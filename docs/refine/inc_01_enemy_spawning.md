@@ -1,7 +1,9 @@
 # Enemy spawning
 
-Status: ship YAML definition completed; runtime integration and verification remain planned.
+Status: runtime integration implemented; build, regression tests, and headless game startup verified. Manual visual and multiplayer checks remain outstanding.
 Increment: 01.
+
+Playtest configuration (2026-11-15): `sMPGWM.Game/config/config.cfg` now enables `use_dev_spawning_fixture=true` for development playtests. The original implementation default below was `false`, which explained the missing alien in the first playtest. Because `reload_config_on_start=true`, editing only the user config cannot enable the fixture persistently. Restart the game and start a fresh host session after changing the packaged config.
 
 ## Outcome
 
@@ -158,3 +160,23 @@ Run the relevant tests during implementation, then the solution regression suite
 ## Completion boundary
 
 This increment is complete when the configurable development fixture creates a correctly assembled, stationary, replicated alien that players can damage with existing hitscan combat. Replacing the fixture must require changing spawn policy at the composition root, without replacing ship construction or replication.
+
+## Implementation verification (2026-11-15)
+
+- Added the disabled-by-default boolean config, independent alien loadout, session-scoped fixture, and host spawn operation with pre-publication initialization.
+- Alien inventories use the world item store, remain empty, and are reconstructed by the factory on replica/restoration paths and disposed on rollback/teardown.
+- `dotnet test sMPGWM.sln --no-restore --verbosity minimal`: passed (633 outer tests, including the Godot integration runner). New Godot tests cover initialized publication, duplicate prevention, restoration without reseeding, authority, and inventory cleanup.
+- Godot 4.7.2 headless main-project launch ran for 300 frames and exited successfully; Steam initialized and the start menu loaded.
+- Manual sprite/collider inspection, all-ten-position physics shots, and a two-peer GodotSteam combat/late-join smoke test have not been performed.
+
+### Playtest follow-up
+
+- Enabled the fixture in the development config. The alien spawns 260 units above the initial host ship.
+- Added enabled/disabled coverage through real session creation, 60 physics steps, teardown, and restart in `GameSessionFactoryTests`. The full solution suite passed again.
+- Ran `sMPGWM.Tests/NetworkSystem/enemy_spawning_smoke.gd` against the main game project. It entered an active LAN host session, verified exactly one visible hostile sprite at `(640, 100)` with a 35-point collider, returned to the start menu, and exited with code 0. This verifies the real scene/startup path, beyond the previous start-menu-only smoke check.
+
+### Uniform ship inventory construction
+
+- Every factory-created ship now owns an empty inventory, independent of ship definition, player ownership, or authority. `ShipFactory.Create()` initializes the inventory through `ShipController.CreateInventory()` before returning. Callers use the non-null `EntityInventory` property directly; partial-construction cleanup remains inside the factory and ship lifecycle. Role-specific loadouts populate equipment separately. Existing player-session inventories remain separate.
+- Restoration reserves saved item/container IDs before constructing ships, preventing collisions with their new empty inventories.
+- Nine `ShipInventoryTests` cases cover uniform creation, repeated initialization, player and world ships, replicas, restoration, saved-ID collisions, and cleanup. The solution regression suite passed.

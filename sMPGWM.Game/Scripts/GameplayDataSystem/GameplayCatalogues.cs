@@ -43,6 +43,7 @@ public sealed class GameplayCatalogues
             return true;
         });
         StartLoadout.ValidateDefinitions(Items);
+        AlienFighterLoadout.ValidateDefinitions(Items);
         foreach (var item in Items.All)
         {
             EquipmentStatCalculator.Precompile(item);

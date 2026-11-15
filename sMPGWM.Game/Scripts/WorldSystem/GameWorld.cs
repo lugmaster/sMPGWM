@@ -108,7 +108,7 @@ public partial class GameWorld : Node
                 participant.ControlledShipChanged -= TrackBinding;
                 participant.Dispose();
             }
-            if (ship != null && GodotObject.IsInstanceValid(ship)) { _entities.Remove(ship.EntityId); ship.Loadout.Dispose(); ship.Runtime.Dispose(); ship.Free(); }
+            if (ship != null && IsInstanceValid(ship)) { _entities.Remove(ship.EntityId); ship.EntityInventory.Dispose(); ship.Loadout.Dispose(); ship.Runtime.Dispose(); ship.Free(); }
             throw;
         }
     }
@@ -150,7 +150,7 @@ public partial class GameWorld : Node
     /// <summary>Creates a world-owned ship without requiring a player connection.</summary>
     public ShipController SpawnEntity(EntitySpawnRecord record) => SpawnEntity(record, announce: true);
 
-    private ShipController SpawnEntity(EntitySpawnRecord record, bool announce)
+    private ShipController SpawnEntity(EntitySpawnRecord record, bool announce, Action<ShipController>? initialize = null)
     {
         if (_entities.ContainsKey(record.EntityId))
             throw new InvalidOperationException("Duplicate entity ID.");
@@ -160,6 +160,7 @@ public partial class GameWorld : Node
         {
             AddChild(ship);
             ship.Restore(record.Position, record.Rotation, record.Velocity, default);
+            initialize?.Invoke(ship);
             _entities.Add(record.EntityId, ship);
             if (announce)
             {
@@ -168,7 +169,26 @@ public partial class GameWorld : Node
             }
             return ship;
         }
-        catch { _entities.Remove(record.EntityId); ship.Loadout.Dispose(); ship.Runtime.Dispose(); ship.Free(); throw; }
+        catch { _entities.Remove(record.EntityId); ship.EntityInventory.Dispose(); ship.Loadout.Dispose(); ship.Runtime.Dispose(); ship.Free(); throw; }
+    }
+
+    public ShipController SpawnHostileShip(string definition, Vector2 position, float rotation, int faction)
+    {
+        if (!AuthoritativeItems) throw new InvalidOperationException("Host authority is required.");
+        if (!position.IsFinite() || !float.IsFinite(rotation)) throw new ArgumentException("Invalid spawn transform.");
+        if (_entities.Count >= WorldTopology.MaxEntities) throw new InvalidOperationException("World entity capacity reached.");
+        _ = GameplayDefinitions.Current.Ships.GetById(definition);
+        return SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"), definition, position, rotation, Vector2.Zero), true, ship =>
+        {
+            var inventory = ship.EntityInventory;
+            GamePlaySystem.AlienFighterLoadout.Equip(ship.Loadout, inventory);
+            foreach (var item in inventory.Container.Entities)
+                if (item != null) throw new InvalidOperationException("Hostile inventory must remain empty.");
+            ship.Runtime.SetFaction(faction);
+            ship.ClearInput();
+            ship.SetLocalControl(false);
+            ship.Weapons.Refresh();
+        });
     }
 
     public void DestroyEntity(string entity)
@@ -177,7 +197,7 @@ public partial class GameWorld : Node
         foreach (var owner in _controllers.Values)
             if (owner.ControlledShip == ship) { owner.AssignShip(null); _records.Remove(owner.ControllingPeerId); }
         _entities.Remove(entity);
-        if (GodotObject.IsInstanceValid(ship)) { ship.Loadout.Dispose(); ship.Runtime.Dispose(); ship.QueueFree(); }
+        if (IsInstanceValid(ship)) { ship.EntityInventory.Dispose(); ship.Loadout.Dispose(); ship.Runtime.Dispose(); ship.QueueFree(); }
     }
 
     internal bool HasSameTopology(WorldTopology topology)

@@ -2,6 +2,7 @@ using sMPGWM.Scripts.StatSystem;
 using System;
 using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
+using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -11,6 +12,8 @@ public partial class ShipController : CharacterBody2D
 {
     internal PlayerSession? ControllingPlayer { get; set; }
     public string EntityId { get; internal set; } = "";
+    private InventoryController? _entityInventory;
+    internal InventoryController EntityInventory => _entityInventory ?? throw new InvalidOperationException("Ship inventory has not been configured.");
     private ShipRuntime? _runtime;
     public ShipRuntime Runtime => _runtime ?? throw new InvalidOperationException("Ship runtime has not been configured.");
     private ShipData _data = null!;
@@ -22,6 +25,8 @@ public partial class ShipController : CharacterBody2D
     public ShipResources Resources => Runtime.Resources;
     private WeaponSystem.ShipWeaponController? _weapons;
     public WeaponSystem.ShipWeaponController Weapons => _weapons ??= new(this);
+
+    internal InventoryController CreateInventory() => _entityInventory ??= new InventoryController(Loadout.Store);
 
     public void ConfigureLoadout(ItemStore store, bool authoritative)
     {
@@ -39,6 +44,7 @@ public partial class ShipController : CharacterBody2D
 
     public override void _ExitTree()
     {
+        _entityInventory?.Dispose();
         _loadout?.Dispose();
         _runtime?.Dispose();
         DefinitionChanged = null;

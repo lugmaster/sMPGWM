@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 
 namespace sMPGWM.Scripts.ShipSystem;
@@ -15,6 +16,7 @@ public static class ShipFactory
         ShipController? ship = null;
         ShipRuntime? runtime = null;
         ShipLoadout? loadout = null;
+        InventoryController? inventory = null;
         try
         {
             ship = GamePlayProvider.CreateShip();
@@ -22,6 +24,7 @@ public static class ShipFactory
             runtime = ship.Runtime;
             ship.ConfigureLoadout(store, authoritative);
             loadout = ship.Loadout;
+            inventory = ship.CreateInventory();
             ship.Position = position; ship.Rotation = rotation; ship.Velocity = velocity;
             var collider = new Vector2[data.ColliderPoints.Count];
             for (var i = 0; i < collider.Length; i++) collider[i] = data.ColliderPoints[i];
@@ -36,7 +39,7 @@ public static class ShipFactory
             var failure = e;
             try
             {
-                try { loadout?.Dispose(); }
+                try { inventory?.Dispose(); loadout?.Dispose(); }
                 finally
                 {
                     if (ship != null)

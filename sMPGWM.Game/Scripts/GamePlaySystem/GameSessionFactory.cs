@@ -118,8 +118,11 @@ internal static class GameSessionFactory
         parent.AddChild(synchronization);
         var notifications = new SessionNotifications(messages);
         network.Failed += coordinator.Fail;
+        var spawningFixture = startup.Role == NetworkRole.Host && startup.RestoredWorld == null &&
+            GameConfigSystem.GameConfig.UseDevSpawningFixture ? new DevelopmentSpawningFixture() : null;
         network.SessionReady += () => coordinator.Initialization.Synchronize(() =>
         {
+            spawningFixture?.Apply(participants);
             if (startup.RestoredWorld?.LocalHotbar is { } savedHotbar) hotbar.RestoreState(savedHotbar);
             else hotbar.InitializeEquipmentAbilities();
             foreach (var ship in participants.Ships) ship.Weapons.Refresh();

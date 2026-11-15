@@ -6,11 +6,21 @@ using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.UtilitySystem;
 
 namespace sMPGWM.Scripts.WorldSystem;
 
 public partial class GameWorld
 {
+    private static ulong MaximumItemIdentity(ItemContainerState container)
+    {
+        var maximum = container.Id.Value;
+        foreach (var item in container.Slots)
+            if (item != null) maximum = Math.Max(maximum, item.Id.Value);
+        if (maximum >= long.MaxValue) throw new ArgumentException("Invalid restored item or container identity.");
+        return maximum;
+    }
+
     private static void ValidateWeaponContinuity(ItemContainerState container, long completedTick, ShipRuntimeState? runtime = null)
     {
         foreach (var item in container.Slots)
@@ -79,6 +89,12 @@ public partial class GameWorld
         foreach (var saved in state.Ships) ValidateWeaponContinuity(saved.Equipment, state.CompletedTick, saved.Runtime);
         if (!new WorldTopology(bindings, entities).IsValid()) throw new ArgumentException("Invalid restored world topology.");
 
+        // Reserve saved identities before allocating empty ship inventories outside the restoration batch.
+        ulong maximumItemIdentity = 0;
+        foreach (var ship in state.Ships) maximumItemIdentity = Math.Max(maximumItemIdentity, MaximumItemIdentity(ship.Equipment));
+        foreach (var player in state.Players) maximumItemIdentity = Math.Max(maximumItemIdentity, MaximumItemIdentity(player.Inventory));
+        RuntimeIds.ReserveThrough(maximumItemIdentity);
+
         var store = new ItemStore();
         var ships = new Dictionary<string, ShipController>(entities.Length, StringComparer.Ordinal);
         var players = new Dictionary<int, PlayerSession>(bindings.Length);
@@ -125,7 +141,7 @@ public partial class GameWorld
         {
             foreach (var owner in players.Values) owner.Dispose();
             foreach (var ship in ships.Values)
-                if (GodotObject.IsInstanceValid(ship)) { ship.Loadout.Dispose(); ship.Runtime.Dispose(); ship.Free(); }
+                if (IsInstanceValid(ship)) { ship.EntityInventory.Dispose(); ship.Loadout.Dispose(); ship.Runtime.Dispose(); ship.Free(); }
             throw;
         }
 

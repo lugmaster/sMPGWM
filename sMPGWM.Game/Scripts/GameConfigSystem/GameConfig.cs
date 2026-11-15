@@ -20,6 +20,7 @@ public static class GameConfig
     public static string Version { get; private set; } = string.Empty;
     public static int ConnectionTimeout { get; private set; }
     public static bool ReloadConfigOnStart { get; private set; }
+    public static bool UseDevSpawningFixture { get; private set; }
     public static bool UseDevLoadout { get; private set; }
     public static bool Development { get; private set; }
     public static string GameDataChecksum => GameplayDefinitions.Checksum;
@@ -40,6 +41,7 @@ public static class GameConfig
             ServerIpAddress = GetConfigValue("general", "server_ip_address").AsString();
             ReloadConfigOnStart = GetConfigValue("config", "reload_config_on_start").AsBool();
             UseDevLoadout = GetConfigValue("general", "use_dev_loadout").AsBool();
+            UseDevSpawningFixture = GetConfigValue("general", "use_dev_spawning_fixture").AsBool();
             Development = GetConfigValue("general", "development").AsBool();
             LobbyGameId = GetConfigValue("general", "lobby_game_id").AsString();
             MaxPlayers = GetConfigValue("general", "max_players").AsInt32();

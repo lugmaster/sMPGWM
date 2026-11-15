@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
@@ -71,8 +72,9 @@ public class GameSessionFactoryTests
         }
     }
 
-    [Test]
-    public void HostCanStartStopAndStartAgainWithAuthenticationSettingsRestored()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void HostCanStartStopAndStartAgainWithAuthenticationSettingsRestored(bool useSpawningFixture)
     {
         var host = ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests");
         var api = (SceneMultiplayer)host.Multiplayer;
@@ -82,63 +84,97 @@ public class GameSessionFactoryTests
         var previousPeer = api.MultiplayerPeer;
         var failures = new List<string>();
         var cleanupErrors = new List<Exception>();
-        for (var attempt = 0; attempt < 2; attempt++)
+        var previousFixture = ConfigLoader.Instance.GetValue("general", "use_dev_spawning_fixture");
+        try
         {
-            var parent = new Node();
-            var world = new Node2D();
-            var canvas = GD.Load<PackedScene>("res://scenes/game/ui_canvas.tscn").Instantiate<UiCanvas>();
-            host.AddChild(parent);
-            parent.AddChild(world);
-            parent.AddChild(canvas);
-            var activations = 0;
-            var coordinator = new SessionCoordinator(() => activations++, failures.Add, cleanupErrors.Add);
-            GameSession? session = null;
-            int port;
-            using (var reservation = new System.Net.Sockets.UdpClient(0))
-                port = ((System.Net.IPEndPoint)reservation.Client.LocalEndPoint!).Port;
-            try
+            ConfigLoader.Instance.SetValue("general", "use_dev_spawning_fixture", useSpawningFixture);
+            GameConfig.Load();
+            for (var attempt = 0; attempt < 2; attempt++)
             {
-                coordinator.Initialization.PrepareDefinitions(sMPGWM.Scripts.GameConfigSystem.GameConfig.EnsureCompatibilityData);
-                coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
-                    new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port),
-                    coordinator));
-                session!.Network.CreateNetwork();
-                Assert.That(failures, Is.Empty);
-                Assert.That(coordinator.State, Is.EqualTo(SessionState.Active));
-                Assert.That(activations, Is.EqualTo(1));
-                Assert.That(session.Player.Participant?.ControlledShip, Is.Not.Null);
-                Assert.That(session.Network.IsConnected(), Is.True);
-                var synchronization = session.Network.Synchronization!;
-                for (int step = 1; step <= 60; step++)
+                var parent = new Node();
+                var world = new Node2D();
+                var canvas = GD.Load<PackedScene>("res://scenes/game/ui_canvas.tscn").Instantiate<UiCanvas>();
+                host.AddChild(parent);
+                parent.AddChild(world);
+                parent.AddChild(canvas);
+                var activations = 0;
+                var coordinator = new SessionCoordinator(() => activations++, failures.Add, cleanupErrors.Add);
+                GameSession? session = null;
+                int port;
+                using (var reservation = new System.Net.Sockets.UdpClient(0))
+                    port = ((System.Net.IPEndPoint)reservation.Client.LocalEndPoint!).Port;
+                try
                 {
+                    coordinator.Initialization.PrepareDefinitions(sMPGWM.Scripts.GameConfigSystem.GameConfig.EnsureCompatibilityData);
+                    coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
+                        new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port),
+                        coordinator));
+                    session!.Network.CreateNetwork();
+                    Assert.That(failures, Is.Empty);
+                    Assert.That(coordinator.State, Is.EqualTo(SessionState.Active));
+                    Assert.That(activations, Is.EqualTo(1));
+                    Assert.That(session.Player.Participant?.ControlledShip, Is.Not.Null);
+                    Assert.That(session.Network.IsConnected(), Is.True);
+                    AssertFixtureShips(session, useSpawningFixture);
+                    var synchronization = session.Network.Synchronization!;
+                    for (int step = 1; step <= 60; step++)
+                    {
+                        synchronization._PhysicsProcess(1.0 / 60);
+                        var states = new System.Collections.Generic.List<MovementSample>();
+                        Assert.That(MovementWire.ReadSnapshot(synchronization.Baseline(), session.Network.ResolveNetworkEntity, states, out _, out var captured), Is.True);
+                        Assert.That(captured, Is.EqualTo(step));
+                        Assert.That(states, Has.Count.EqualTo(1));
+                        Assert.That(states[0].Position, Is.EqualTo(session.Player.Participant!.ControlledShip!.GlobalPosition));
+                    }
+                    Assert.That(synchronization.CompletedTick, Is.EqualTo(60));
+                    AssertFixtureShips(session, useSpawningFixture);
+                    coordinator.Stop();
                     synchronization._PhysicsProcess(1.0 / 60);
-                    var states = new System.Collections.Generic.List<MovementSample>();
-                    Assert.That(MovementWire.ReadSnapshot(synchronization.Baseline(), session.Network.ResolveNetworkEntity, states, out _, out var captured), Is.True);
-                    Assert.That(captured, Is.EqualTo(step));
-                    Assert.That(states, Has.Count.EqualTo(1));
-                    Assert.That(states[0].Position, Is.EqualTo(session.Player.Participant!.ControlledShip!.GlobalPosition));
-                }
-                Assert.That(synchronization.CompletedTick, Is.EqualTo(60));
-                coordinator.Stop();
-                synchronization._PhysicsProcess(1.0 / 60);
-                Assert.That(synchronization.CompletedTick, Is.EqualTo(60), "Teardown disables simulation synchronously.");
-                Assert.That(session.Player.Participant, Is.Null);
-                Assert.That(session.Network.IsConnected(), Is.False);
-                Assert.That(api.AuthCallback, Is.EqualTo(auth));
-                Assert.That(api.AuthTimeout, Is.EqualTo(timeout));
-                Assert.That(api.AllowObjectDecoding, Is.EqualTo(decoding));
-                Assert.That(api.MultiplayerPeer, Is.SameAs(previousPeer));
-                FreeQueuedChildren(parent);
+                    Assert.That(synchronization.CompletedTick, Is.EqualTo(60), "Teardown disables simulation synchronously.");
+                    Assert.That(session.Player.Participant, Is.Null);
+                    Assert.That(session.Network.IsConnected(), Is.False);
+                    Assert.That(api.AuthCallback, Is.EqualTo(auth));
+                    Assert.That(api.AuthTimeout, Is.EqualTo(timeout));
+                    Assert.That(api.AllowObjectDecoding, Is.EqualTo(decoding));
+                    Assert.That(api.MultiplayerPeer, Is.SameAs(previousPeer));
+                    FreeQueuedChildren(parent);
                     Assert.That(NetworkManager.Instance, Is.Null);
-                Assert.That(HeartbeatMonitor.Instance, Is.Null);
-                Assert.That(cleanupErrors, Is.Empty);
-            }
-            finally
-            {
-                coordinator.Stop();
-                parent.Free();
+                    Assert.That(HeartbeatMonitor.Instance, Is.Null);
+                    Assert.That(cleanupErrors, Is.Empty);
+                }
+                finally
+                {
+                    coordinator.Stop();
+                    parent.Free();
+                }
             }
         }
+        finally
+        {
+            ConfigLoader.Instance.SetValue("general", "use_dev_spawning_fixture", previousFixture);
+            GameConfig.Load();
+        }
+    }
+
+    private static void AssertFixtureShips(GameSession session, bool enabled)
+    {
+        Assert.That(session.Network.World.Players.Count, Is.EqualTo(1));
+        Assert.That(session.Network.World.Entities.Count, Is.EqualTo(enabled ? 2 : 1));
+        var aliens = 0;
+        foreach (var ship in session.Network.World.Entities.Values)
+        {
+            if (ship.Data.Name != "alien_fighter") continue;
+            aliens++;
+            Assert.That(ship.ControllingPlayer, Is.Null);
+            Assert.That(ship.Runtime.FactionId, Is.EqualTo(2));
+            Assert.That(ship.GlobalPosition, Is.EqualTo(new Vector2(640, 100)));
+            Assert.That(ship.GlobalRotation, Is.Zero);
+            Assert.That(ship.Velocity, Is.EqualTo(Vector2.Zero));
+            Assert.That(ship.EntityInventory, Is.Not.Null);
+            Assert.That(ship.EntityInventory.Container.Entities, Is.All.Null);
+            Assert.That(ship.GetNode<Sprite2D>("ShipVisuals/Sprite2D").IsVisibleInTree(), Is.True);
+        }
+        Assert.That(aliens, Is.EqualTo(enabled ? 1 : 0));
     }
 
     private static void FreeQueuedChildren(Node parent)

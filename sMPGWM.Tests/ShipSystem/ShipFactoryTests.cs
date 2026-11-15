@@ -37,6 +37,7 @@ public class ShipFactoryTests
         {
             Assert.Throws<InvalidOperationException>(() => _ = ship.Runtime);
             Assert.Throws<InvalidOperationException>(() => _ = ship.Loadout);
+            Assert.Throws<InvalidOperationException>(() => _ = ship.EntityInventory);
             Assert.Throws<InvalidOperationException>(() => _ = ship.Equipment);
             ship.ConfigureLoadout(store, false);
             var loadout = ship.Loadout;

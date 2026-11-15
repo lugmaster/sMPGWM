@@ -13,6 +13,7 @@ public sealed record ParticipantBinding(int Peer, long Generation, string Entity
 /// <summary>Reliable participant presence, entity existence and control assignments in one atomic transaction.</summary>
 public sealed record WorldTopology(ParticipantBinding[] Participants, EntitySpawnRecord[] Entities)
 {
+    // TODO move into GameConfig
     public const int MaxEntities = 128;
     public string Identity => string.Join(";", Participants.OrderBy(p => p.Peer).Select(p => $"{p.Peer}:{p.Generation}:{p.Entity}")) +
         "|" + string.Join(";", Entities.OrderBy(e => e.EntityId).Select(e => e.EntityId));
