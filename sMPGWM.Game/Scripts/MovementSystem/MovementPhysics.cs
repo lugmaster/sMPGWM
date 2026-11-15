@@ -104,6 +104,7 @@ public static class MovementPhysics
     public static float ComputeBrakeDistance(float speed, float friction, float drag, float stopperSpeed)
     {
         if (speed <= stopperSpeed) return 0f;
+        if (friction <= 0f && drag <= 0f) return float.PositiveInfinity;
         if (drag > 0f)
             return (1f / drag) * Mathf.Log((friction + drag * speed) / (friction + drag * stopperSpeed));
         // drag == 0 → linear only
@@ -113,11 +114,14 @@ public static class MovementPhysics
     public static float ComputeBrakeTime(float speed, float friction, float drag, float stopperSpeed)
     {
         if (speed <= stopperSpeed) return 0f;
-        if (drag > 0f)
-            return (1f / friction) * Mathf.Log( (speed * (friction + drag * stopperSpeed)) /
+        if (friction <= 0f && drag <= 0f) return float.PositiveInfinity;
+        if (friction <= 0f) return stopperSpeed <= 0f ? float.PositiveInfinity : (1f / stopperSpeed - 1f / speed) / drag;
+        if (drag > 0f) return (1f / friction) * Mathf.Log( (speed * (friction + drag * stopperSpeed)) /
                                                 (stopperSpeed * (friction + drag * speed)) );
         // drag == 0
         return (1f / friction) * Mathf.Log(speed / stopperSpeed);
     }
 
 }
+
+

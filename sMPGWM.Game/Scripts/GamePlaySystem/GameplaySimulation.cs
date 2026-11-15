@@ -82,8 +82,12 @@ public sealed class GameplaySimulation : IDisposable
                 ship.Runtime.AdvanceResources(tick);
                 ship.RefreshMovementConfiguration();
             }
+            foreach (var ship in _world.Ships)
+                if (_world.AuthoritativeItems && ship.ControllingPlayer == null) ship.Agent?.Step(ship, _world);
             Weapons.MaintainReloads(tick, ready);
             foreach (var player in _world.Participants) player.ControlledShip?.Simulate(1.0 / 60);
+            foreach (var ship in _world.Ships)
+                if (_world.AuthoritativeItems && ship.ControllingPlayer == null && ship.Agent != null) ship.Simulate(1.0 / 60);
             Weapons.Step(tick, ready);
             CompletedTick = tick;
             for (var i = 0; i < count; i++)
@@ -129,3 +133,4 @@ public sealed class GameplaySimulation : IDisposable
     private readonly record struct PendingTransfer(int Peer, string Entity, long Generation,
         TransferRequest Request, Action<TransferResult> Completed);
 }
+

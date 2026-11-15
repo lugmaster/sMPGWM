@@ -168,7 +168,7 @@ public class GameSessionFactoryTests
             Assert.That(ship.ControllingPlayer, Is.Null);
             Assert.That(ship.Runtime.FactionId, Is.EqualTo(2));
             Assert.That(ship.GlobalPosition, Is.EqualTo(new Vector2(640, 100)));
-            Assert.That(ship.GlobalRotation, Is.Zero);
+            Assert.That(float.IsFinite(ship.GlobalRotation), Is.True);
             Assert.That(ship.Velocity, Is.EqualTo(Vector2.Zero));
             Assert.That(ship.EntityInventory, Is.Not.Null);
             Assert.That(ship.EntityInventory.Container.Entities, Is.All.Null);
@@ -187,3 +187,4 @@ public class GameSessionFactoryTests
     }
 
 }
+

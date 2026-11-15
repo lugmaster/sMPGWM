@@ -12,8 +12,8 @@ public sealed class WeaponSimulation : IDisposable
 {
     private readonly GameWorld _world;
     private readonly HitscanQuery _query = new();
-    private readonly ShipController?[] _shooters = new ShipController[10];
-    private readonly PendingHit[] _hits = new PendingHit[90];
+    private readonly ShipController?[] _shooters = new ShipController[NetworkSystem.WorldTopology.MaxEntities];
+    private readonly PendingHit[] _hits = new PendingHit[NetworkSystem.WorldTopology.MaxEntities * 9];
     private int _hitCount;
     public ReloadCommandProcessor ReloadCommands { get; }
     public Func<string, int>? EntityIndex { get; set; }
@@ -57,10 +57,7 @@ public sealed class WeaponSimulation : IDisposable
         if (session == Guid.Empty) return;
         var count = 0;
         foreach (var entity in _world.Ships) entity.ForceUpdateTransform();
-        foreach (var player in _world.Participants)
-        {
-            var ship = player.ControlledShip;
-            if (ship == null || !ready(player.ControllingPeerId)) continue;
+        foreach (var ship in _world.Ships) { if (ship.ControllingPlayer is { } player ? !ready(player.ControllingPeerId) : !_world.AuthoritativeItems || ship.Agent == null) continue;
             if (count == _shooters.Length) throw new InvalidOperationException("Weapon shooter capacity exceeded.");
             var at = count++;
             while (at > 0 && string.CompareOrdinal(_shooters[at - 1]!.EntityId, ship.EntityId) > 0)
@@ -119,7 +116,7 @@ public sealed class WeaponSimulation : IDisposable
             ship.RefreshMovementConfiguration();
             AcceptedCount++;
             _hits[_hitCount++] = new(new(session, tick, binding.Item.Id.Value, EntityIndex!(ship.EntityId),
-                ship.ControllingPlayer!.ControlGeneration, sequence, binding.Profile, muzzle, origin, contact.Position, contact.Normal, contact.Hit, false),
+                ship.ControllingPlayer?.ControlGeneration ?? 0, sequence, binding.Profile, muzzle, origin, contact.Position, contact.Normal, contact.Hit, false),
                 target != null && !ship.Runtime.IsAllyOf(target.Runtime) ? target : null, binding.Definition.Damage);
         }
     }
@@ -145,5 +142,7 @@ public sealed class WeaponSimulation : IDisposable
 
     private readonly record struct PendingHit(AcceptedShot Shot, ShipController? Target, double Damage);
 }
+
+
 
 

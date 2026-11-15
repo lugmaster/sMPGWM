@@ -10,6 +10,7 @@ using sMPGWM.Scripts.WorldSystem;
 namespace sMPGWM.Scripts.ShipSystem;
 public partial class ShipController : CharacterBody2D
 {
+    internal GamePlaySystem.HostileShipAgent? Agent { get; set; }
     internal PlayerSession? ControllingPlayer { get; set; }
     public string EntityId { get; internal set; } = "";
     private InventoryController? _entityInventory;
@@ -197,3 +198,4 @@ public partial class ShipController : CharacterBody2D
         State.Position = GlobalPosition; State.Rotation = GlobalRotation; State.Velocity = Velocity;
     }
 }
+

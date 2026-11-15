@@ -185,6 +185,7 @@ public partial class GameWorld : Node
             foreach (var item in inventory.Container.Entities)
                 if (item != null) throw new InvalidOperationException("Hostile inventory must remain empty.");
             ship.Runtime.SetFaction(faction);
+            ship.Agent = new GamePlaySystem.HostileShipAgent(position);
             ship.ClearInput();
             ship.SetLocalControl(false);
             ship.Weapons.Refresh();
@@ -277,3 +278,4 @@ public partial class GameWorld : Node
 
     public override void _ExitTree() => Clear();
 }
+
