@@ -35,3 +35,53 @@ ships:
       RotationSpeed: 2.0
       Acceleration: 0.1
       AfterBurnerAcceleration: 0.1
+  - name: "alien_fighter"
+    description: "An agile combat ship with bonuses to speed, acceleration, and handling."
+    texture_path: "res://assets/mocks/ship_hostile_reference.png"
+    weapon_fixture_points:
+      - [1, -15]
+      - [1, 15]
+    collider_points:
+      - [19, -5]
+      - [20, -7]
+      - [14, -14]
+      - [8, -15]
+      - [5, -17]
+      - [9, -20]
+      - [3, -26]
+      - [0, -26]
+      - [-3, -30]
+      - [-6, -30]
+      - [-3, -26]
+      - [-13, -23]
+      - [-17, -19]
+      - [-19, -21]
+      - [-23, -21]
+      - [-19, -17]
+      - [-23, -9]
+      - [-23, 9]
+      - [-19, 17]
+      - [-23, 21]
+      - [-19, 21]
+      - [-17, 19]
+      - [-13, 23]
+      - [-3, 26]
+      - [-6, 30]
+      - [-3, 30]
+      - [0, 26]
+      - [3, 26]
+      - [9, 20]
+      - [5, 17]
+      - [8, 15]
+      - [14, 14]
+      - [20, 7]
+      - [19, 5]
+      - [12, 0]
+    mass: 1.0
+    health: 150
+    stat_modifiers:
+      Speed: 50.0
+      AfterBurnerSpeed: 50.0
+      RotationSpeed: 2.0
+      Acceleration: 0.1
+      AfterBurnerAcceleration: 0.1
