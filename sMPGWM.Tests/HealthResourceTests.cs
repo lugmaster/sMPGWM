@@ -13,7 +13,6 @@ public sealed class HealthResourceTests
         Assert.That(ship.Health, Is.EqualTo(new ResourceState(150, 150, 0)));
         ship.InitializeResources();
         Assert.That(ship.Health, Is.EqualTo(new ResourceState(150, 150, 150)));
-        Assert.That(ship.Resources.Health, Is.EqualTo(ship.Health));
         var notifications = 0;
         ship.Changed += () => notifications++;
         var revision = ship.Revision;

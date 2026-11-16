@@ -31,19 +31,19 @@ public static class DevelopmentLoadout
         ("mock_advanced_resource", 1250)
     ];
 
-    public static void Equip(ShipLoadout loadout, InventoryController inventory)
+    public static void Equip(ShipController ship, InventoryController inventory)
     {
         foreach (var (id, _) in InventoryExamples)
             GameplayDefinitions.Current.Items.GetById(id);
-        var store = loadout.Store;
+        var store = ship.Equipment.Items;
         foreach (var (id, quantity) in InventoryExamples)
         {
             var result = store.CreateItems(inventory.Container, id, quantity);
             if (result != InventoryResult.Success)
                 throw new InvalidOperationException($"Could not create development item '{id}': {result}.");
         }
-        StartLoadout.Equip(loadout, inventory);
-        var equipment = loadout.Equipment;
+        StartLoadout.Equip(ship, inventory);
+        var equipment = ship.Equipment;
         for (var index = 0; index < inventory.Container.Entities.Length; index++)
         {
             if (inventory.Container.Entities[index] is not { } item) continue;

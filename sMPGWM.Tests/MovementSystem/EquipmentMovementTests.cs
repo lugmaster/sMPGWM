@@ -1,10 +1,39 @@
 using Godot;
 using sMPGWM.Scripts.MovementSystem;
+using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Tests.MovementSystem;
 public class EquipmentMovementTests
 {
+    [Test, Category("Godot")]
+    public void PersonalSpeedModifierRefreshesMovementWithoutEquipmentChange()
+    {
+        var world = new GameWorld { AuthoritativeItems = true, InitializeLoadout = StartLoadout.Equip };
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
+        try
+        {
+            world.ApproveSpawn(1, new("fighter"));
+            var ship = world.Players[1].ControlledShip!;
+            var speed = ship.MovementConfiguration.Speed;
+            var equipment = ship.Equipment.Snapshot;
+            var revision = ship.MovementConfigurationRevision;
+            var source = new StatContributionSource(StatContributionKind.Player, 1);
+            Assert.That(ship.Runtime.SetStatModifiers(source,
+                [new StatModifier(ShipStat.Speed, StatModifierOperation.Increased, .25)]), Is.True);
+            Assert.That(ship.MovementConfiguration.Speed, Is.EqualTo(ship.Runtime.Stats.Speed));
+            Assert.That(ship.MovementConfiguration.Speed, Is.EqualTo(speed * 1.25f));
+            Assert.That(ship.MovementConfigurationRevision, Is.GreaterThan(revision));
+            Assert.That(ship.MovementConfigurationRevision, Is.EqualTo(ship.Runtime.ConfigurationRevision));
+            Assert.That(ship.Equipment.Snapshot, Is.SameAs(equipment));
+            Assert.That(ship.Runtime.RemoveStatModifiers(source), Is.True);
+            Assert.That(ship.MovementConfiguration.Speed, Is.EqualTo(speed));
+            Assert.That(ship.MovementConfigurationRevision, Is.EqualTo(ship.Runtime.ConfigurationRevision));
+        }
+        finally { world.Free(); }
+    }
+
     [Test]
     public void UnpoweredMovementPreservesVelocityDespiteEveryControl()
     {

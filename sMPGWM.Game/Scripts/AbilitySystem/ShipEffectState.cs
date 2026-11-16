@@ -8,9 +8,9 @@ namespace sMPGWM.Scripts.AbilitySystem;
 public sealed class ShipEffectState
 {
     private readonly List<BehaviourInstance> _instances = new(ShipRuntime.MaxBehaviours);
-    private readonly ShipStatState _stats;
+    private readonly StatsController _stats;
     public IReadOnlyList<BehaviourInstance> Active { get; }
-    internal ShipEffectState(ShipStatState stats) { _stats = stats; Active = _instances.AsReadOnly(); }
+    internal ShipEffectState(StatsController stats) { _stats = stats; Active = _instances.AsReadOnly(); }
     internal bool Apply(SupportedBehaviour definition, long tick, long identity, out bool created)
     {
         if (tick < 0 || identity <= 0) throw new ArgumentOutOfRangeException(nameof(tick));
@@ -24,7 +24,11 @@ public sealed class ShipEffectState
             return true;
         }
         if (_instances.Count >= ShipRuntime.MaxBehaviours) return false;
-        _stats.SetContribution(new(StatContributionKind.Effect, identity), definition.Flat, definition.Fraction);
+        _stats.SetSource(new(StatContributionKind.Effect, identity), stackalloc StatModifier[]
+        {
+            new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, definition.Flat),
+            new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, definition.Fraction)
+        });
         _instances.Add(new(definition.Definition.Id, identity, deadline));
         created = true;
         return true;

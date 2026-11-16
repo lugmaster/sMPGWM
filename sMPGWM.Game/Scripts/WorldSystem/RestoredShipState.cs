@@ -4,8 +4,9 @@ using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Scripts.WorldSystem;
 
-public sealed record RestoredShipState(EntitySpawnRecord Entity, ItemContainerState Equipment,
+public sealed record RestoredShipState(EntitySpawnRecord Entity, ItemContainerState Inventory, ItemContainerState Equipment,
     ShipRuntimeState Runtime, ShipMovementState Movement)
 {
+    public GamePlaySystem.HostileShipAgentState? Agent { get; init; }
     public WeaponGroupConfiguration WeaponGroups { get; init; } = WeaponGroupConfiguration.Empty;
 }

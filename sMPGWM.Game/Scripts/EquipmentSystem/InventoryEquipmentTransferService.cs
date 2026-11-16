@@ -8,8 +8,8 @@ namespace sMPGWM.Scripts.EquipmentSystem;
 /// <summary>Adapts inventory UI edit sessions and cell addresses to the shared item system.</summary>
 public sealed class InventoryEquipmentTransferService : IDisposable, IItemTransfers
 {
-    private InventoryController _inventoryImpl;
-    private EquipmentController _equipmentImpl;
+    private InventoryController? _inventoryImpl;
+    private EquipmentController? _equipmentImpl;
     private ulong _session;
     private bool _disposed;
     private Func<TransferRequest, TransferResult>? _authority;
@@ -26,6 +26,16 @@ public sealed class InventoryEquipmentTransferService : IDisposable, IItemTransf
         _equipmentImpl = equipmentImpl;
     }
 
+    public InventoryEquipmentTransferService() { Ready = false; }
+
+    public void Unbind()
+    {
+        RevokeEditSession();
+        Ready = false;
+        _inventoryImpl = null;
+        _equipmentImpl = null;
+    }
+
     public bool Ready { get; set; } = true;
 
     public void Rebind(InventoryController inventory, EquipmentController equipment)
@@ -40,7 +50,7 @@ public sealed class InventoryEquipmentTransferService : IDisposable, IItemTransf
     public ulong OpenEditSession()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_inventoryImpl.Items.Publishing) throw new InvalidOperationException("Cannot open an edit session during publication.");
+        if (_inventoryImpl?.Items.Publishing == true) throw new InvalidOperationException("Cannot open an edit session during publication.");
         return _session = Ready ? RuntimeIds.Next() : 0UL;
     }
 
@@ -56,7 +66,9 @@ public sealed class InventoryEquipmentTransferService : IDisposable, IItemTransf
     private TransferResult Execute(TransferRequest request, bool commit)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (_disposed || _inventoryImpl.Availability == InventoryResult.Disposed ||
+        if (_disposed) return TransferResult.Disposed;
+        if (_inventoryImpl == null || _equipmentImpl == null) return TransferResult.InvalidSession;
+        if (_inventoryImpl.Availability == InventoryResult.Disposed ||
             _equipmentImpl.Availability == TransferResult.Disposed) return TransferResult.Disposed;
         if (_inventoryImpl.Availability == InventoryResult.PublicationInProgress ||
             _equipmentImpl.Availability == TransferResult.PublicationInProgress) return TransferResult.PublicationInProgress;

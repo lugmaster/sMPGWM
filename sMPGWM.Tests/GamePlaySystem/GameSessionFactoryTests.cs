@@ -1,4 +1,5 @@
 using Godot;
+using System.Reflection;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InventorySystem;
@@ -38,11 +39,15 @@ public class GameSessionFactoryTests
                 session = GameSessionFactory.Create(scope, parent, canvas, world,
                     new NetworkStartupData(failure == "network" ? (NetworkRole)999 : NetworkRole.Host,
                         NetworkType.Lan, 10, 100, Port: 0), coordinator);
+                AssertUnboundPresentation(session, canvas);
+                Assert.That(session.Network.World.Items.IsEmpty, Is.True, "Presentation startup must not allocate gameplay containers.");
                 session.Network.CreateNetwork();
             });
             Assert.That(failures, Has.Count.EqualTo(1));
             Assert.That(coordinator.State, Is.EqualTo(SessionState.Stopped));
             Assert.That(cleanupErrors, Is.Empty);
+            AssertUnboundPresentation(session!, canvas);
+            Assert.That(session!.Network.World.Items.IsEmpty, Is.True);
             Assert.That(canvas.GetNode<Control>("Root/MenuLayer/ModalBlocker").Visible, Is.False);
             session?.Network.FailSession("duplicate failure");
             coordinator.Stop();
@@ -59,7 +64,11 @@ public class GameSessionFactoryTests
                 new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 100), fresh));
             Assert.That(fresh.State, Is.EqualTo(SessionState.Starting));
             Assert.That(session!.Player.Participant, Is.Null);
+            AssertUnboundPresentation(session, canvas);
+            Assert.That(session.Network.World.Items.IsEmpty, Is.True);
             fresh.Stop();
+            fresh.Stop();
+            AssertUnboundPresentation(session, canvas);
             FreeQueuedChildren(parent);
             Assert.That(cleanupErrors, Is.Empty);
             Assert.That(failures, Has.Count.EqualTo(1));
@@ -109,11 +118,17 @@ public class GameSessionFactoryTests
                     coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
                         new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port),
                         coordinator));
-                    session!.Network.CreateNetwork();
+                    AssertUnboundPresentation(session!, canvas);
+                    Assert.That(session!.Network.World.Items.IsEmpty, Is.True);
+                    session.Network.CreateNetwork();
                     Assert.That(failures, Is.Empty);
                     Assert.That(coordinator.State, Is.EqualTo(SessionState.Active));
                     Assert.That(activations, Is.EqualTo(1));
                     Assert.That(session.Player.Participant?.ControlledShip, Is.Not.Null);
+                    Assert.That(session.Hotbar.IsBound, Is.True);
+                    Assert.That(CanvasBinding(canvas, "_inventory"), Is.SameAs(session.Player.Participant!.ControlledShip!.Inventory));
+                    Assert.That(CanvasBinding(canvas, "_equipment"), Is.SameAs(session.Player.Participant.ControlledShip.Equipment));
+                    Assert.That(CanvasBinding(canvas, "_hotbar"), Is.SameAs(session.Hotbar));
                     Assert.That(session.Network.IsConnected(), Is.True);
                     AssertFixtureShips(session, useSpawningFixture);
                     var synchronization = session.Network.Synchronization!;
@@ -132,6 +147,9 @@ public class GameSessionFactoryTests
                     synchronization._PhysicsProcess(1.0 / 60);
                     Assert.That(synchronization.CompletedTick, Is.EqualTo(60), "Teardown disables simulation synchronously.");
                     Assert.That(session.Player.Participant, Is.Null);
+                    coordinator.Stop();
+                    AssertUnboundPresentation(session, canvas);
+                    Assert.That(session.Network.World.Items.IsEmpty, Is.True);
                     Assert.That(session.Network.IsConnected(), Is.False);
                     Assert.That(api.AuthCallback, Is.EqualTo(auth));
                     Assert.That(api.AuthTimeout, Is.EqualTo(timeout));
@@ -156,6 +174,18 @@ public class GameSessionFactoryTests
         }
     }
 
+    private static object? CanvasBinding(UiCanvas canvas, string field) =>
+        typeof(UiCanvas).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(canvas);
+
+    private static void AssertUnboundPresentation(GameSession session, UiCanvas canvas)
+    {
+        Assert.That(session.Hotbar.IsBound, Is.False);
+        Assert.That(CanvasBinding(canvas, "_inventory"), Is.Null);
+        Assert.That(CanvasBinding(canvas, "_equipment"), Is.Null);
+        Assert.That(CanvasBinding(canvas, "_transfers"), Is.Null);
+        Assert.That(CanvasBinding(canvas, "_hotbar"), Is.Null);
+    }
+
     private static void AssertFixtureShips(GameSession session, bool enabled)
     {
         Assert.That(session.Network.World.Players.Count, Is.EqualTo(1));
@@ -163,15 +193,15 @@ public class GameSessionFactoryTests
         var aliens = 0;
         foreach (var ship in session.Network.World.Entities.Values)
         {
-            if (ship.Data.Name != "alien_fighter") continue;
+            if (ship.Definition.Name != "alien_fighter") continue;
             aliens++;
             Assert.That(ship.ControllingPlayer, Is.Null);
             Assert.That(ship.Runtime.FactionId, Is.EqualTo(2));
             Assert.That(ship.GlobalPosition, Is.EqualTo(new Vector2(640, 100)));
             Assert.That(float.IsFinite(ship.GlobalRotation), Is.True);
             Assert.That(ship.Velocity, Is.EqualTo(Vector2.Zero));
-            Assert.That(ship.EntityInventory, Is.Not.Null);
-            Assert.That(ship.EntityInventory.Container.Entities, Is.All.Null);
+            Assert.That(ship.Inventory, Is.Not.Null);
+            Assert.That(ship.Inventory.Container.Entities, Is.All.Null);
             Assert.That(ship.GetNode<Sprite2D>("ShipVisuals/Sprite2D").IsVisibleInTree(), Is.True);
         }
         Assert.That(aliens, Is.EqualTo(enabled ? 1 : 0));

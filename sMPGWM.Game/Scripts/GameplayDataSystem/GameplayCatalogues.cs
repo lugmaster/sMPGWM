@@ -14,7 +14,7 @@ public sealed class GameplayCatalogues
 {
     public DefinitionSet<ItemCategoryDefinition> ItemCategories { get; }
     public DefinitionSet<ItemDefinition> Items { get; }
-    public DefinitionSet<ShipData> Ships { get; }
+    public DefinitionSet<ShipDefinition> Ships { get; }
     public IReadOnlyList<string> SupportDiagnostics { get; }
     public AbilityDefinitions Abilities { get; }
     public DefinitionSet<EffectDefinition> Effects { get; }
@@ -29,7 +29,7 @@ public sealed class GameplayCatalogues
     internal GameplayCatalogues(AbilityDefinitions abilities, DefinitionSet<EffectDefinition> effects, DefinitionSet<BehaviourDefinition> behaviours,
         DefinitionSet<TargetingDefinition> targeting, DefinitionSet<BehaviourClassificationDefinition> classifications, DefinitionSet<StatDefinition> stats,
         DefinitionSet<ConditionDefinition> conditions, DefinitionSet<ProjectileDefinition> projectiles, DefinitionSet<DamageSourceDefinition> damageSources,
-        DefinitionSet<ItemCategoryDefinition> itemCategories, DefinitionSet<ItemDefinition> items, DefinitionSet<ShipData> ships)
+        DefinitionSet<ItemCategoryDefinition> itemCategories, DefinitionSet<ItemDefinition> items, DefinitionSet<ShipDefinition> ships)
     {
         ItemCategories = itemCategories; Items = items; Ships = ships;
         Abilities = abilities; Effects = effects; Behaviours = behaviours; Targeting = targeting;
@@ -37,7 +37,7 @@ public sealed class GameplayCatalogues
         Projectiles = projectiles; DamageSources = damageSources;
         GameplayCatalogueValidator.Validate(this);
         GameplayCatalogueValidator.ValidateItems(this, Items.All);
-        CatalogueParser.WithSource(ShipCatalogueLoader.Source, () =>
+        CatalogueParser.WithSource(GameplayCatalogueLoader.ShipSource, () =>
         {
             EquipmentDefinitionValidator.Validate(Ships.All, Items.All);
             return true;

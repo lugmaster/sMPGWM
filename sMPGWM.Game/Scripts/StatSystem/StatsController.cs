@@ -1,0 +1,314 @@
+using System;
+
+namespace sMPGWM.Scripts.StatSystem;
+
+public sealed class StatsController
+{
+    public const int MaximumContributions = 64;
+    public const int MaximumModifiersPerSource = 32;
+    private const int StatCount = (int)ShipStat.EngineEnergyConsumption + 1;
+    private readonly SourceEntry[] _sources = new SourceEntry[MaximumContributions];
+    private int _count;
+    private bool _effectsEnabled = true;
+    public ResolvedShipStats EquipmentInputs { get; private set; }
+    public ResolvedShipStats Effective { get; private set; }
+    private readonly record struct SourceEntry(StatContributionSource Source, StatModifier[] Modifiers);
+
+    public ResolvedShipStats Preview(ResolvedShipStats inputs, bool? effectsEnabled = null) =>
+        Resolve(inputs, effectsEnabled ?? _effectsEnabled, _sources.AsSpan(0, _count));
+
+    public void SetEquipment(ResolvedShipStats inputs)
+    {
+        var effective = Preview(inputs);
+        EquipmentInputs = inputs;
+        Effective = effective;
+    }
+
+    public void SetEffectsEnabled(bool enabled)
+    {
+        if (_effectsEnabled == enabled) return;
+        var effective = Preview(EquipmentInputs, enabled);
+        _effectsEnabled = enabled;
+        Effective = effective;
+    }
+
+    public ResolvedShipStats PreviewSource(StatContributionSource source, ReadOnlySpan<StatModifier> modifiers)
+    {
+        ValidateSource(source);
+        Span<StatModifier> normalized = stackalloc StatModifier[MaximumModifiersPerSource];
+        Normalize(modifiers, normalized);
+        ValidateCapacity(source, modifiers.Length);
+        return Resolve(EquipmentInputs, _effectsEnabled, _sources.AsSpan(0, _count), source,
+            normalized[..modifiers.Length]);
+    }
+
+    public bool SetSource(StatContributionSource source, ReadOnlySpan<StatModifier> modifiers)
+    {
+        ValidateSource(source);
+        Span<StatModifier> normalized = stackalloc StatModifier[MaximumModifiersPerSource];
+        Normalize(modifiers, normalized);
+        normalized = normalized[..modifiers.Length];
+        ValidateCapacity(source, modifiers.Length);
+        var index = FindSource(source);
+        var existing = index < _count && _sources[index].Source == source;
+        if (existing && normalized.SequenceEqual(_sources[index].Modifiers)) return false;
+        if (!existing && modifiers.IsEmpty) return false;
+        var effective = Resolve(EquipmentInputs, _effectsEnabled, _sources.AsSpan(0, _count), source, normalized);
+        if (modifiers.IsEmpty)
+        {
+            Array.Copy(_sources, index + 1, _sources, index, --_count - index);
+            _sources[_count] = default;
+        }
+        else
+        {
+            var values = normalized.ToArray();
+            if (!existing)
+            {
+                Array.Copy(_sources, index, _sources, index + 1, _count - index);
+                _count++;
+            }
+            _sources[index] = new(source, values);
+        }
+        Effective = effective;
+        return true;
+    }
+
+    public bool RemoveSource(StatContributionSource source) => SetSource(source, ReadOnlySpan<StatModifier>.Empty);
+
+    public StatModifierSourceState[] CaptureSources(bool includeEffects = true)
+    {
+        var count = 0;
+        for (var i = 0; i < _count; i++)
+            if (includeEffects || _sources[i].Source.Kind != StatContributionKind.Effect) count++;
+        var result = new StatModifierSourceState[count];
+        var index = 0;
+        for (var i = 0; i < _count; i++)
+        {
+            var entry = _sources[i];
+            if (includeEffects || entry.Source.Kind != StatContributionKind.Effect)
+                result[index++] = new(entry.Source, entry.Modifiers);
+        }
+        return result;
+    }
+
+    public void RestoreSources(ReadOnlySpan<StatModifierSourceState> sources)
+    {
+        if (sources.Length > MaximumContributions) throw new ArgumentException("Stat source limit exceeded.", nameof(sources));
+        var prepared = new SourceEntry[sources.Length];
+        Span<StatModifier> normalized = stackalloc StatModifier[MaximumModifiersPerSource];
+        for (var i = 0; i < sources.Length; i++)
+        {
+            var state = sources[i] ?? throw new ArgumentException("Missing stat source.", nameof(sources));
+            ValidateSource(state.Source);
+            if (state.Values.IsEmpty) throw new ArgumentException("Restored sources must contain modifiers.", nameof(sources));
+            Normalize(state.Values, normalized);
+            var index = i;
+            while (index > 0 && Compare(prepared[index - 1].Source, state.Source) > 0)
+            {
+                prepared[index] = prepared[index - 1];
+                index--;
+            }
+            if (index > 0 && prepared[index - 1].Source == state.Source)
+                throw new ArgumentException("Duplicate stat source.", nameof(sources));
+            prepared[index] = new(state.Source, normalized[..state.Values.Length].ToArray());
+        }
+        var effective = Resolve(EquipmentInputs, _effectsEnabled, prepared);
+        Array.Clear(_sources);
+        prepared.CopyTo(_sources, 0);
+        _count = prepared.Length;
+        Effective = effective;
+    }
+
+    public StatBreakdown Explain(ShipStat stat)
+    {
+        ValidateStat(stat);
+        var count = 0;
+        for (var i = 0; i < _count; i++)
+            foreach (var modifier in _sources[i].Modifiers)
+                if (modifier.Stat == stat) count++;
+        var entries = new StatBreakdownEntry[count];
+        var available = IsAvailable(EquipmentInputs, stat);
+        var index = 0;
+        for (var i = 0; i < _count; i++)
+        {
+            var source = _sources[i];
+            foreach (var modifier in source.Modifiers)
+                if (modifier.Stat == stat)
+                    entries[index++] = new(source.Source, modifier.Operation, modifier.Value,
+                        available && (_effectsEnabled || source.Source.Kind != StatContributionKind.Effect));
+        }
+        return new(stat, GetValue(EquipmentInputs, stat),
+            stat == ShipStat.ShieldCapacity ? EquipmentInputs.ShieldFlatModifier : 0,
+            available, Array.AsReadOnly(entries), GetValue(Effective, stat));
+    }
+
+    internal void Confirm(ResolvedShipStats stats)
+    {
+        if (!stats.IsValid || stats.ShieldFlatModifier != 0) throw new ArgumentException("Invalid effective stats.");
+        Clear();
+        EquipmentInputs = Effective = stats;
+    }
+
+    internal void Clear() { Array.Clear(_sources); _count = 0; }
+
+    internal void Restore(StatsController prepared)
+    {
+        // Source modifier arrays are immutable after installation.
+        Array.Copy(prepared._sources, _sources, _sources.Length);
+        _count = prepared._count;
+        _effectsEnabled = prepared._effectsEnabled;
+        EquipmentInputs = prepared.EquipmentInputs;
+        Effective = prepared.Effective;
+    }
+
+    private int FindSource(StatContributionSource source)
+    {
+        var index = 0;
+        while (index < _count && Compare(_sources[index].Source, source) < 0) index++;
+        return index;
+    }
+
+    private void ValidateCapacity(StatContributionSource source, int modifierCount)
+    {
+        var index = FindSource(source);
+        if (modifierCount != 0 && _count == MaximumContributions &&
+            (index == _count || _sources[index].Source != source))
+            throw new InvalidOperationException("Stat source limit reached.");
+    }
+
+    private static void ValidateSource(StatContributionSource source)
+    {
+        if (source.Identity <= 0 || !Enum.IsDefined(source.Kind)) throw new ArgumentOutOfRangeException(nameof(source));
+    }
+
+    private static void ValidateStat(ShipStat stat)
+    {
+        if ((uint)stat >= StatCount) throw new ArgumentOutOfRangeException(nameof(stat));
+    }
+
+    private static void Normalize(ReadOnlySpan<StatModifier> modifiers, Span<StatModifier> destination)
+    {
+        if (modifiers.Length > MaximumModifiersPerSource) throw new ArgumentException("Modifier limit exceeded.", nameof(modifiers));
+        for (var i = 0; i < modifiers.Length; i++)
+        {
+            var modifier = modifiers[i];
+            ValidateStat(modifier.Stat);
+            if (!Enum.IsDefined(modifier.Operation) || !double.IsFinite(modifier.Value) ||
+                modifier.Operation == StatModifierOperation.More && modifier.Value < -1)
+                throw new ArgumentOutOfRangeException(nameof(modifiers));
+            var index = i;
+            while (index > 0 && Compare(destination[index - 1], modifier) > 0)
+            {
+                destination[index] = destination[index - 1];
+                index--;
+            }
+            destination[index] = modifier;
+        }
+    }
+
+    private static int Compare(StatContributionSource left, StatContributionSource right)
+    {
+        var kind = ((int)left.Kind).CompareTo((int)right.Kind);
+        return kind != 0 ? kind : left.Identity.CompareTo(right.Identity);
+    }
+
+    private static int Compare(StatModifier left, StatModifier right)
+    {
+        var stat = ((int)left.Stat).CompareTo((int)right.Stat);
+        if (stat != 0) return stat;
+        var operation = ((int)left.Operation).CompareTo((int)right.Operation);
+        return operation != 0 ? operation : left.Value.CompareTo(right.Value);
+    }
+
+    private static ResolvedShipStats Resolve(ResolvedShipStats inputs, bool effectsEnabled,
+        ReadOnlySpan<SourceEntry> sources, StatContributionSource? replacement = null,
+        ReadOnlySpan<StatModifier> modifiers = default)
+    {
+        if (!inputs.IsValid) throw new ArgumentException("Invalid equipment inputs.");
+        Span<double> flat = stackalloc double[StatCount];
+        Span<double> increased = stackalloc double[StatCount];
+        Span<double> more = stackalloc double[StatCount];
+        flat.Clear();
+        increased.Clear();
+        more.Fill(1);
+        flat[(int)ShipStat.ShieldCapacity] = inputs.ShieldFlatModifier;
+        var applied = !replacement.HasValue;
+        foreach (var source in sources)
+        {
+            if (!applied && Compare(replacement!.Value, source.Source) <= 0)
+            {
+                Accumulate(replacement.Value, modifiers, effectsEnabled, flat, increased, more);
+                applied = true;
+            }
+            if (replacement == source.Source) continue;
+            Accumulate(source.Source, source.Modifiers, effectsEnabled, flat, increased, more);
+        }
+        if (!applied) Accumulate(replacement!.Value, modifiers, effectsEnabled, flat, increased, more);
+        Span<double> values = stackalloc double[StatCount];
+        for (var i = 0; i < StatCount; i++)
+        {
+            var stat = (ShipStat)i;
+            // Flat bonuses precede summed increases, followed by independent multipliers.
+            var value = (GetValue(inputs, stat) + flat[i]) * (1 + increased[i]) * more[i];
+            if (!double.IsFinite(flat[i]) || !double.IsFinite(increased[i]) || !double.IsFinite(more[i]) || !double.IsFinite(value))
+                throw new InvalidOperationException("Stat calculation overflow.");
+            values[i] = IsAvailable(inputs, stat) ? Math.Max(0, value) : 0;
+        }
+        var result = inputs with
+        {
+            Speed = (float)values[(int)ShipStat.Speed],
+            AfterBurnerSpeed = (float)values[(int)ShipStat.AfterBurnerSpeed],
+            RotationSpeed = (float)values[(int)ShipStat.RotationSpeed],
+            Acceleration = (float)values[(int)ShipStat.Acceleration],
+            AfterBurnerAcceleration = (float)values[(int)ShipStat.AfterBurnerAcceleration],
+            Mass = values[(int)ShipStat.Mass], Armor = values[(int)ShipStat.Armor],
+            ShieldCapacity = values[(int)ShipStat.ShieldCapacity], ShieldFlatModifier = 0,
+            RechargeTime = values[(int)ShipStat.RechargeTime], DownTime = values[(int)ShipStat.DownTime],
+            EnergyProduction = values[(int)ShipStat.EnergyProduction],
+            EnergyConsumption = values[(int)ShipStat.EnergyConsumption],
+            EnergyStorage = values[(int)ShipStat.EnergyStorage],
+            EngineEnergyConsumption = values[(int)ShipStat.EngineEnergyConsumption]
+        };
+        if (!result.IsValid) throw new InvalidOperationException("Modifiers resolve to invalid stats.");
+        return result;
+    }
+
+    private static void Accumulate(StatContributionSource source, ReadOnlySpan<StatModifier> modifiers, bool effectsEnabled,
+        Span<double> flat, Span<double> increased, Span<double> more)
+    {
+        if (!effectsEnabled && source.Kind == StatContributionKind.Effect) return;
+        foreach (var modifier in modifiers)
+        {
+            var index = (int)modifier.Stat;
+            switch (modifier.Operation)
+            {
+                case StatModifierOperation.Flat: flat[index] += modifier.Value; break;
+                case StatModifierOperation.Increased: increased[index] += modifier.Value; break;
+                case StatModifierOperation.More: more[index] *= 1 + modifier.Value; break;
+            }
+        }
+    }
+
+    private static bool IsAvailable(ResolvedShipStats stats, ShipStat stat) => stat switch
+    {
+        ShipStat.Speed or ShipStat.AfterBurnerSpeed or ShipStat.RotationSpeed or ShipStat.Acceleration or
+            ShipStat.AfterBurnerAcceleration or ShipStat.EngineEnergyConsumption => stats.HasEngine,
+        ShipStat.Armor => stats.HasHull,
+        ShipStat.ShieldCapacity or ShipStat.RechargeTime or ShipStat.DownTime => stats.HasShieldGenerator,
+        ShipStat.EnergyProduction => stats.HasReactor,
+        ShipStat.EnergyStorage => stats.HasBattery,
+        _ => true
+    };
+
+    private static double GetValue(ResolvedShipStats stats, ShipStat stat) => stat switch
+    {
+        ShipStat.Speed => stats.Speed, ShipStat.AfterBurnerSpeed => stats.AfterBurnerSpeed,
+        ShipStat.RotationSpeed => stats.RotationSpeed, ShipStat.Acceleration => stats.Acceleration,
+        ShipStat.AfterBurnerAcceleration => stats.AfterBurnerAcceleration, ShipStat.Mass => stats.Mass,
+        ShipStat.Armor => stats.Armor, ShipStat.ShieldCapacity => stats.ShieldCapacity,
+        ShipStat.RechargeTime => stats.RechargeTime, ShipStat.DownTime => stats.DownTime,
+        ShipStat.EnergyProduction => stats.EnergyProduction, ShipStat.EnergyConsumption => stats.EnergyConsumption,
+        ShipStat.EnergyStorage => stats.EnergyStorage, ShipStat.EngineEnergyConsumption => stats.EngineEnergyConsumption,
+        _ => throw new ArgumentOutOfRangeException(nameof(stat))
+    };
+}

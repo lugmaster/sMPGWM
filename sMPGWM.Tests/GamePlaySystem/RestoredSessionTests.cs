@@ -61,7 +61,7 @@ public class RestoredSessionTests
                     Assert.That(session.Network.Simulation.CompletedTick, Is.EqualTo(60));
                     Assert.That(ship.EntityId, Is.EqualTo(saved!.Ships[0].Entity.EntityId));
                     Assert.That(owner.ControlGeneration, Is.EqualTo(saved.Players[0].Binding.Generation));
-                    Assert.That(owner.Inventory.Container.Id, Is.EqualTo(saved.Players[0].Inventory.Id));
+                    Assert.That(owner.Inventory!.Container.Id, Is.EqualTo(saved.Ships[0].Inventory!.Id));
                     Assert.That(ship.Equipment.Container.Id, Is.EqualTo(saved.Ships[0].Equipment.Id));
                     Assert.That(ship.Equipment.Revision, Is.EqualTo(saved.Ships[0].Equipment.Revision));
                     Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(17));
@@ -91,7 +91,7 @@ public class RestoredSessionTests
         var failures = new List<string>();
         var coordinator = new SessionCoordinator(() => Assert.Fail("Invalid restore activated"), failures.Add, _ => Assert.Fail());
         var saved = new RestoredWorldState(0, 0, 0, Array.Empty<RestoredShipState>(),
-            new[] { new RestoredPlayerState(new ParticipantBinding(2, 0, ""), null!) });
+            new[] { new RestoredPlayerState(new ParticipantBinding(2, 0, "")) });
         coordinator.Initialization.PrepareDefinitions(() => { });
         coordinator.Start(scope => GameSessionFactory.Create(scope, null!, null!, null!,
             new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000) { RestoredWorld = saved },

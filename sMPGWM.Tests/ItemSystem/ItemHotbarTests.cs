@@ -484,5 +484,111 @@ public class ItemHotbarTests
         Assert.That(changes, Is.EqualTo(4));
         _controller.Changed -= Observe;
     }
+    [Test]
+    public void UnboundControllerRejectsEditsAndActivationUntilRealContainersAreBound()
+    {
+        using var controller = new ItemHotbarController(_transfers);
+        controller.SetEditSession(_session);
+        var request = new HotbarAssignmentRequest(_session, controller.Revision, 0,
+            ItemCellAddress.Inventory(0), _inventory.Snapshot.Slots[0]!.Id, _inventory.Revision, _equipment.Revision);
+        Assert.That(controller.IsBound, Is.False);
+        Assert.That(controller.Resolve(0).Available, Is.False);
+        Assert.That(controller.ValidateEdit(_session, 0, 0), Is.EqualTo(HotbarResult.InvalidSession));
+        Assert.That(controller.ValidateMove(_session, 0, 0, 1), Is.EqualTo(HotbarResult.InvalidSession));
+        Assert.That(controller.Move(_session, 0, 0, 1), Is.EqualTo(HotbarResult.InvalidSession));
+        Assert.That(controller.Clear(_session, 0, 0), Is.EqualTo(HotbarResult.InvalidSession));
+        Assert.That(controller.ValidateAssignment(request), Is.EqualTo(HotbarResult.InvalidSession));
+        Assert.That(controller.Assign(request), Is.EqualTo(HotbarResult.InvalidSession));
+        Assert.That(controller.Activate(0, _ => Assert.Fail(), _ => Assert.Fail()), Is.EqualTo(HotbarResult.Unavailable));
+        Assert.Throws<InvalidOperationException>(controller.InitializeEquipmentAbilities);
+        controller.Rebind(_inventory, _equipment);
+        Assert.That(controller.IsBound, Is.True);
+        Assert.That(controller.Assign(request), Is.EqualTo(HotbarResult.InvalidSession));
+        controller.SetEditSession(_session);
+        Assert.That(controller.Assign(request), Is.EqualTo(HotbarResult.Success));
+        Assert.That(controller.Resolve(0).Quantity, Is.EqualTo(15));
+        controller.Dispose();
+        controller.Unbind();
+        Assert.That(controller.IsBound, Is.False);
+        Assert.That(controller.Clear(_session, controller.Revision, 0), Is.EqualTo(HotbarResult.Disposed));
+        Assert.Throws<ObjectDisposedException>(() => controller.Rebind(_inventory, _equipment));
+    }
+
+    [Test]
+    public void UnbindingRetainsAssignmentsRevokesEditsAndDetachesOldContainerEvents()
+    {
+        Assert.That(Assign(0), Is.EqualTo(HotbarResult.Success));
+        var entries = _controller.Entries;
+        var revision = _controller.Revision;
+        Assert.That(_controller.Resolve(0).Quantity, Is.EqualTo(15));
+        var notifications = 0;
+        _controller.Changed += () => notifications++;
+        _controller.Unbind();
+        _controller.Unbind();
+        Assert.That(notifications, Is.EqualTo(1));
+        Assert.That(_controller.IsBound, Is.False);
+        Assert.That(_controller.Entries, Is.SameAs(entries));
+        Assert.That(_controller.Revision, Is.EqualTo(revision));
+        Assert.That(_controller.Resolve(0).Available, Is.False);
+        Assert.That(_controller.Activate(1, _ => Assert.Fail(), _ => Assert.Fail()), Is.EqualTo(HotbarResult.Unavailable));
+        _controller.SetEditSession(_session);
+        Assert.That(_controller.Clear(_session, revision, 0), Is.EqualTo(HotbarResult.InvalidSession));
+        ItemFixture.Place(_inventory.Items, _inventory.Container, 8, "mock_standard_consumable", 1);
+        ItemFixture.Place(_inventory.Items, _equipment.Container, _equipment.FindSlot("weapon_1"), "vulcan_mk1");
+        Assert.That(notifications, Is.EqualTo(1));
+        using var inventory = new InventoryController();
+        using var equipment = new EquipmentController(inventory.Items);
+        ItemFixture.Place(inventory.Items, inventory.Container, 0, "mock_standard_consumable", 2);
+        _transfers.Rebind(inventory, equipment);
+        _controller.Rebind(inventory, equipment);
+        Assert.That(_controller.Entries, Is.SameAs(entries));
+        Assert.That(_controller.Resolve(0).Quantity, Is.EqualTo(2));
+        Assert.That(_controller.Resolve(0).Available, Is.True);
+        var afterRebind = notifications;
+        ItemFixture.MoveAway(_inventory.Items, _inventory.Container, 8);
+        ItemFixture.MoveAway(_inventory.Items, _equipment.Container, _equipment.FindSlot("weapon_1"));
+        Assert.That(notifications, Is.EqualTo(afterRebind));
+        Assert.That(_controller.Resolve(0).Quantity, Is.EqualTo(2));
+        Assert.That(_controller.Clear(_session, revision, 0), Is.EqualTo(HotbarResult.InvalidSession));
+    }
+
+    [Test]
+    public void WeaponAssignmentSurvivesRebindingToARealShipWithoutThatWeapon()
+    {
+        Assert.That(Equip(3), Is.EqualTo(TransferResult.Success));
+        var weapon = _equipment.Snapshot.Slots[_equipment.FindSlot("weapon_1")]!;
+        Assert.That(_controller.Assign(new(_session, _controller.Revision, 0, ItemCellAddress.Equipment("weapon_1"),
+            weapon.Id, _inventory.Revision, _equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+        var binding = _controller.Entries[0];
+        using var inventory = new InventoryController();
+        using var equipment = new EquipmentController(inventory.Items);
+        ItemFixture.Place(inventory.Items, equipment.Container, equipment.FindSlot("weapon_fixture"), "mock_standard_weapon_fixture");
+        _controller.Unbind();
+        _inventory.Items.EvictReplica(_equipment.Container);
+        Assert.That(_controller.Entries[0], Is.EqualTo(binding));
+        _controller.Rebind(inventory, equipment);
+        Assert.That(_controller.Entries[0], Is.EqualTo(binding));
+        Assert.That(_controller.Resolve(0).Available, Is.False);
+        ItemFixture.Place(inventory.Items, equipment.Container, equipment.FindSlot("weapon_1"), "vulcan_mk1");
+        Assert.That(_controller.Entries[0], Is.EqualTo(binding));
+        Assert.That(_controller.Resolve(0).Available, Is.True);
+    }
+
+    [Test]
+    public void RestorationWaitsForRealEquipmentAndPreservesSavedAssignmentsAcrossUnbinding()
+    {
+        Assert.That(Assign(0), Is.EqualTo(HotbarResult.Success));
+        var saved = _controller.CaptureState();
+        using var controller = new ItemHotbarController(_transfers);
+        Assert.Throws<InvalidOperationException>(() => controller.RestoreState(saved));
+        controller.Rebind(_inventory, _equipment);
+        controller.RestoreState(saved);
+        controller.Unbind();
+        controller.Rebind(_inventory, _equipment);
+        controller.InitializeEquipmentAbilities();
+        Assert.That(controller.Entries, Is.EqualTo(saved.Entries));
+        Assert.That(controller.Revision, Is.EqualTo(saved.Revision));
+        Assert.That(controller.Resolve(0).Quantity, Is.EqualTo(15));
+    }
 }
 

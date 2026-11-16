@@ -25,7 +25,7 @@ public sealed class InitialPlayerStateTests
             {
                 world.ApproveSpawn(peer, PlayerStartupData.Create());
                 var owner = world.Players[peer];
-                var snapshot = owner.Inventory.Snapshot;
+                var snapshot = owner.Inventory!.Snapshot;
                 if (development) AssertDevelopmentInventory(snapshot);
                 else Assert.That(snapshot.Occupied, Is.Empty);
                 var ship = owner.ControlledShip!;
@@ -37,13 +37,13 @@ public sealed class InitialPlayerStateTests
                 Assert.That(equipment.Slots[ship.Equipment.FindSlot("weapon_3")]?.DefinitionId,
                     Is.EqualTo(development ? "mock_standard_heavy_weapon" : null));
                 ship.Runtime.SetShieldCurrent(37);
-                world.InitializePlayerLoadout(peer);
-                Assert.That(owner.Inventory.Snapshot, Is.SameAs(snapshot));
+                world.ApproveSpawn(peer, PlayerStartupData.Create());
+                Assert.That(owner.Inventory!.Snapshot, Is.SameAs(snapshot));
                 Assert.That(ship.Equipment.Snapshot, Is.SameAs(equipment));
                 var spare = world.SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"), "fighter", default, 0, default));
                 owner.AssignShip(spare);
-                world.InitializePlayerLoadout(peer);
-                Assert.That(owner.Inventory.Snapshot, Is.SameAs(snapshot));
+                Assert.That(owner.Inventory, Is.SameAs(spare.Inventory));
+                Assert.That(ship.Inventory!.Snapshot, Is.SameAs(snapshot));
                 foreach (var item in spare.Equipment.Snapshot.Slots) Assert.That(item, Is.Null);
                 owner.AssignShip(ship);
                 Assert.That(ship.Equipment.Snapshot, Is.SameAs(equipment));
@@ -70,9 +70,9 @@ public sealed class InitialPlayerStateTests
             source.Players[1].ControlledShip!.Runtime.SetShieldCurrent(37);
             var saved = source.CaptureState(0, 0);
             restored.RestoreState(saved);
-            restored.InitializePlayerLoadout(1);
+            restored.ApproveSpawn(1, new("fighter"));
             var owner = restored.Players[1];
-            Assert.That(owner.Inventory.Snapshot.Slots, Is.EqualTo(saved.Players[0].Inventory.Slots));
+            Assert.That(owner.Inventory!.Snapshot.Slots, Is.EqualTo(saved.Ships[0].Inventory!.Slots));
             Assert.That(owner.ControlledShip!.Equipment.Snapshot.Slots, Is.EqualTo(saved.Ships[0].Equipment.Slots));
             Assert.That(owner.ControlledShip.Runtime.Shield.Current, Is.EqualTo(37));
         }
@@ -126,7 +126,7 @@ public sealed class InitialPlayerStateTests
             Assert.That(ship.Runtime.MovementAvailable, Is.True);
             Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(ship.Runtime.Shield.Capacity));
             Assert.That(ship.Runtime.Energy.Current, Is.Zero);
-            Assert.That(owner.Inventory.Snapshot.Occupied, Is.Empty);
+            Assert.That(owner.Inventory!.Snapshot.Occupied, Is.Empty);
             Assert.That(ship.Equipment.Snapshot.MaxWeaponSlots, Is.EqualTo(9));
             Assert.That(ship.Equipment.Snapshot.UsedWeaponSlots, Is.EqualTo(1));
             Assert.That(ship.Equipment.Snapshot.FreeWeaponSlots, Is.EqualTo(8));
@@ -170,7 +170,7 @@ public sealed class InitialPlayerStateTests
             var owner = world.Players[1];
             var ship = owner.ControlledShip!;
             var equipment = ship.Equipment.Snapshot;
-            var inventory = owner.Inventory.Snapshot;
+            var inventory = owner.Inventory!.Snapshot;
             ship.Runtime.SetShieldCurrent(37);
             using var transfers = new InventoryEquipmentTransferService(owner.Inventory, ship.Equipment);
             using var hotbar = new ItemHotbarController(owner.Inventory, ship.Equipment, transfers);
@@ -178,13 +178,13 @@ public sealed class InitialPlayerStateTests
             hotbar.SetEditSession(123);
             Assert.That(hotbar.Clear(123, hotbar.Revision, 0), Is.EqualTo(HotbarResult.Success));
             var hotbarRevision = hotbar.Revision;
-            world.InitializePlayerLoadout(1);
-            StartLoadout.Equip(ship.Loadout, owner.Inventory);
-            ship.Loadout.InitializeResources();
+            world.ApproveSpawn(1, new("fighter"));
+            StartLoadout.Equip(ship, owner.Inventory);
+            ship.Runtime.InitializeResources();
             hotbar.InitializeEquipmentAbilities();
             Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(37));
             Assert.That(ship.Equipment.Snapshot, Is.SameAs(equipment));
-            Assert.That(owner.Inventory.Snapshot, Is.SameAs(inventory));
+            Assert.That(owner.Inventory!.Snapshot, Is.SameAs(inventory));
             Assert.That(hotbar.Entries[0], Is.Null);
             Assert.That(hotbar.Revision, Is.EqualTo(hotbarRevision));
         }
@@ -199,7 +199,7 @@ public sealed class InitialPlayerStateTests
         {
             world.ApproveSpawn(1, PlayerStartupData.Create());
             var owner = world.Players[1];
-            Assert.That(owner.Inventory.Snapshot.Occupied, Is.Empty);
+            Assert.That(owner.Inventory!.Snapshot.Occupied, Is.Empty);
             foreach (var item in owner.ControlledShip!.Equipment.Snapshot.Slots) Assert.That(item, Is.Null);
             Assert.That(owner.ControlledShip.Runtime.MovementAvailable, Is.False);
         }

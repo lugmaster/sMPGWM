@@ -1,72 +1,104 @@
 using sMPGWM.Scripts.StatSystem;
 using System;
 using Godot;
-using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.InventorySystem;
-using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.ShipSystem;
 public partial class ShipController : CharacterBody2D
 {
-    internal GamePlaySystem.HostileShipAgent? Agent { get; set; }
-    internal PlayerSession? ControllingPlayer { get; set; }
+    private object? _owner;
+    private bool _released;
+    internal event Action<ShipController>? Releasing;
+    internal GamePlaySystem.HostileShipAgent? Agent
+    {
+        get => _owner as GamePlaySystem.HostileShipAgent;
+        set
+        {
+            if (value == null)
+            {
+                if (_owner is GamePlaySystem.HostileShipAgent) _owner = null;
+                return;
+            }
+            if (_owner != null && !ReferenceEquals(_owner, value))
+                throw new InvalidOperationException("Ship already has an owner.");
+            _owner = value;
+        }
+    }
+    internal PlayerSession? ControllingPlayer
+    {
+        get => _owner as PlayerSession;
+        set
+        {
+            if (value == null)
+            {
+                if (_owner is PlayerSession) _owner = null;
+                return;
+            }
+            if (_owner != null && !ReferenceEquals(_owner, value))
+                throw new InvalidOperationException("Ship already has an owner.");
+            _owner = value;
+        }
+    }
     public string EntityId { get; internal set; } = "";
     private InventoryController? _entityInventory;
-    internal InventoryController EntityInventory => _entityInventory ?? throw new InvalidOperationException("Ship inventory has not been configured.");
+    public InventoryController Inventory => _entityInventory ?? throw new InvalidOperationException("Ship inventory has not been configured.");
     private ShipRuntime? _runtime;
     public ShipRuntime Runtime => _runtime ?? throw new InvalidOperationException("Ship runtime has not been configured.");
-    private ShipData _data = null!;
+    private ShipDefinition _data = null!;
     private readonly MovementMotor _motor = new();
-    private ShipLoadout? _loadout;
-    public ShipLoadout Loadout => _loadout ?? throw new InvalidOperationException("Ship loadout has not been configured.");
-    public EquipmentController Equipment => Loadout.Equipment;
     public ResolvedShipStats Stats => Runtime.Stats;
-    public ShipResources Resources => Runtime.Resources;
     private WeaponSystem.ShipWeaponController? _weapons;
     public WeaponSystem.ShipWeaponController Weapons => _weapons ??= new(this);
 
-    internal InventoryController CreateInventory() => _entityInventory ??= new InventoryController(Loadout.Store);
+    internal InventoryController CreateInventory() => _entityInventory ??= new InventoryController(Equipment.Items);
 
-    public void ConfigureLoadout(ItemStore store, bool authoritative)
+    public override void _ExitTree() => ReleaseResources();
+
+    public override void _Notification(int what)
     {
-        if (_loadout == null)
-        {
-            _loadout = new ShipLoadout(this, store, authoritative);
-            _weapons = new(this);
-        }
-        else
-        {
-            if (!ReferenceEquals(_loadout.Store, store)) throw new InvalidOperationException("Ship equipment already belongs to another store.");
-            _loadout.SetAuthoritative(authoritative);
-        }
+        if (what == NotificationPredelete) ReleaseResources();
     }
 
-    public override void _ExitTree()
+    internal void ReleaseResources()
     {
-        _entityInventory?.Dispose();
-        _loadout?.Dispose();
-        _runtime?.Dispose();
-        DefinitionChanged = null;
-        Teleported = null;
+        if (_released) return;
+        _released = true;
+        try { Releasing?.Invoke(this); }
+        finally
+        {
+            Releasing = null;
+            try
+            {
+                Agent?.AssignShip(null);
+                ControllingPlayer?.AssignShip(null);
+            }
+            finally
+            {
+                try { _entityInventory?.Dispose(); }
+                finally
+                {
+                    try { ReleaseEquipment(); }
+                    finally { _runtime?.Dispose(); }
+                }
+                Teleported = null;
+            }
+        }
     }
-    public ShipData Data
+    public ShipDefinition Definition
     {
         get => _data;
         internal set
         {
+            ArgumentNullException.ThrowIfNull(value);
+            if (_data != null) throw new InvalidOperationException("A ship definition cannot be reassigned.");
             _data = value;
-            if (_runtime == null)
-            {
-                _runtime = new ShipRuntime(value);
-                _runtime.Changed += OnRuntimeChanged;
-            }
-            DefinitionChanged?.Invoke();
+            _runtime = new ShipRuntime(value);
+            _runtime.Changed += OnRuntimeChanged;
         }
     }
-    public ShipState State { get; } = new();
-    public event Action? DefinitionChanged;
+
     public MovementConfiguration MovementConfiguration { get; private set; }
     public long MovementConfigurationRevision { get; private set; }
 
@@ -114,7 +146,6 @@ public partial class ShipController : CharacterBody2D
         DiscontinuityRevision = state.DiscontinuityRevision;
         AppliedMovementFlags = state.AppliedFlags;
         _input = state.Input;
-        CaptureState();
         Presentation.Snap();
         PresentedMovementFlags = state.PresentedFlags;
     }
@@ -124,7 +155,6 @@ public partial class ShipController : CharacterBody2D
         Velocity = Runtime.IsAlive ? velocity : Vector2.Zero;
         if (Runtime.IsAlive) _input = input;
         else ClearInput();
-        CaptureState();
     }
     public bool LocallyControlled { get; private set; }
     public event Action? Teleported;
@@ -141,7 +171,8 @@ public partial class ShipController : CharacterBody2D
     }
     private void OnRuntimeChanged()
     {
-        if (!Runtime.WeaponsAvailable && _loadout?.IsAuthoritative == true)
+        if (Runtime.ConfigurationRevision > MovementConfigurationRevision) RefreshMovementConfiguration();
+        if (!Runtime.WeaponsAvailable && _authoritativeEquipment)
         {
             var slots = Equipment.Snapshot.Slots;
             for (var i = 0; i < slots.Count; i++) slots[i]?.WeaponState?.CancelReload();
@@ -153,13 +184,12 @@ public partial class ShipController : CharacterBody2D
         PresentedMovementFlags = 0;
         Presentation.Snap();
         RefreshMovementConfiguration();
-        CaptureState();
     }
     public void ClearInput() => _input = new(Vector2.Zero, 0, false, false, false, _input.AutomaticBraking);
     public void Teleport(Vector2 position, float rotation, Vector2 velocity)
     {
         GlobalPosition = position; GlobalRotation = rotation; Velocity = velocity;
-        checked { DiscontinuityRevision++; } CaptureState(); Teleported?.Invoke();
+        checked { DiscontinuityRevision++; } Teleported?.Invoke();
     }
     // The session coordinator owns tick ordering; ships do not tick independently.
     public void Simulate(double delta)
@@ -191,11 +221,6 @@ public partial class ShipController : CharacterBody2D
             motion = collision.GetRemainder().Slide(normal);
             if (Velocity.Dot(normal) < 0) Velocity = Velocity.Slide(normal);
         }
-        CaptureState();
-    }
-    internal void CaptureState()
-    {
-        State.Position = GlobalPosition; State.Rotation = GlobalRotation; State.Velocity = Velocity;
     }
 }
 

@@ -32,7 +32,7 @@ public sealed class ItemPublicationTests
             }
             foreach (var player in world.Participants)
             {
-                published[player.ControllingPeerId] = (player.ControlGeneration, player.Inventory.Revision, player.ControlledShip!.Equipment.Revision);
+                published[player.ControllingPeerId] = (player.ControlGeneration, player.ControlledShip!.Inventory.Revision, player.ControlledShip!.Equipment.Revision);
                 for (var recipient = 2; recipient <= 10; recipient++)
                     groups[(recipient, player.ControllingPeerId)] = (player.ControlGeneration, player.ControlledShip.Equipment.Revision);
             }

@@ -8,7 +8,7 @@ namespace sMPGWM.Scripts.StatSystem;
 
 internal static class EquipmentDefinitionValidator
 {
-    internal static void Validate(IReadOnlyList<ShipData> ships, IReadOnlyList<ItemDefinition> items)
+    internal static void Validate(IReadOnlyList<ShipDefinition> ships, IReadOnlyList<ItemDefinition> items)
     {
         // Production uses this layout; custom layouts still validate their resolved runtime stats.
         var slots = EquipmentSlotDefinition.Defaults;
@@ -36,7 +36,7 @@ internal static class EquipmentDefinitionValidator
                     try { EquipmentStatCalculator.Calculate(ship.StatModifiers, ship.Mass, equipment, slots); }
                     catch (Exception error) when (error is ArgumentException or InvalidOperationException)
                     {
-                        throw new ArgumentException($"Ships.yml: ship '{ship.Id}', item '{item.Id}': invalid equipment stats. {error.Message}", error);
+                        throw new ArgumentException($"ShipDefinitions.yml: ship '{ship.Id}', item '{item.Id}': invalid equipment stats. {error.Message}", error);
                     }
                 }
                 equipment[index] = null;
@@ -96,8 +96,8 @@ internal static class EquipmentDefinitionValidator
         _ => 0
     };
 
-    private static void Require(bool valid, ShipData ship, string field)
+    private static void Require(bool valid, ShipDefinition ship, string field)
     {
-        if (!valid) throw new ArgumentException($"Ships.yml: ship '{ship.Id}': {field} exceeds runtime numeric bounds.");
+        if (!valid) throw new ArgumentException($"ShipDefinitions.yml: ship '{ship.Id}': {field} exceeds runtime numeric bounds.");
     }
 }

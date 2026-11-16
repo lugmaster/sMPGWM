@@ -53,8 +53,8 @@ public class PlayerSpawningTests
             manager.Spawn(records[1]);
             Assert.That(manager.Players, Has.Count.EqualTo(3));
             Assert.That(ship.Position, Is.EqualTo(new Vector2(900, 600)));
-            Assert.That(ship.Data, Is.SameAs(manager.Players[1].ControlledShip!.Data));
-            Assert.That(ship.State, Is.Not.SameAs(manager.Players[1].ControlledShip!.State));
+            Assert.That(ship.Definition, Is.SameAs(manager.Players[1].ControlledShip!.Definition));
+            Assert.That(manager.Players[1].ControlledShip!.Position, Is.EqualTo(records[0].Position));
             Assert.That(ship.GetNode<CollisionPolygon2D>("CollisionPolygon2D").Polygon, Has.Length.EqualTo(20));
             Assert.That(ship.GetNode<Sprite2D>("ShipVisuals/Sprite2D").Texture, Is.Not.Null);
             Assert.That(ship.LocallyControlled, Is.False);
@@ -161,8 +161,8 @@ public class PlayerSpawningTests
             var ship = manager.Players[1].ControlledShip!;
             Assert.That(ship.GlobalPosition.DistanceTo(record.Position), Is.LessThan(.001));
             ship.Restore(new Vector2(90, 100), .3f, Vector2.Zero, default);
-            Assert.That(ship.State.Position.DistanceTo(ship.GlobalPosition), Is.LessThan(.001));
-            Assert.That(ship.State.Rotation, Is.EqualTo(ship.GlobalRotation).Within(.001));
+            Assert.That(ship.GlobalPosition.DistanceTo(new Vector2(90, 100)), Is.LessThan(.001));
+            Assert.That(ship.GlobalRotation, Is.EqualTo(.3f).Within(.001));
         }
         finally { world.Free(); }
     }

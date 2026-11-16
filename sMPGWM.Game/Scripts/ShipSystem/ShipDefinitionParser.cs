@@ -1,64 +1,74 @@
 using System;
 using Godot;
 using Newtonsoft.Json.Linq;
-using sMPGWM.Scripts.FileLoadingSystem;
 
 namespace sMPGWM.Scripts.ShipSystem;
 
 internal static class ShipDefinitionParser
 {
-    internal static ShipData Parse(JToken row, Func<string, bool> textureAvailable)
+    internal static ShipDefinition Parse(JToken row, Func<string, bool> textureAvailable)
     {
-        var result = DefinitionDeserializer.Deserialize<ShipDefinition>(row,
-            ShipCatalogueLoader.Source.UserPath, ShipCatalogueLoader.Source.SchemaPath);
-        if (!result.IsSuccess) throw new ArgumentException(result.Error!.ToDisplayString());
-        return Create(result.Value!, textureAvailable);
-    }
-
-    internal static ShipData Create(ShipDefinition definition, Func<string, bool> textureAvailable)
-    {
-        var name = definition.Name;
+        if (row is not JObject) throw new ArgumentException("Ship definition must be an object.");
+        var name = row["name"]?.Type == JTokenType.String ? (string)row["name"]! : "";
         void Require(bool condition, string field)
         {
             if (!condition) throw new ArgumentException($"Ship '{name}': invalid {field}.");
         }
-        float Number(double value, string field)
+        string Text(string field)
         {
-            Require(double.IsFinite(value) && float.IsFinite((float)value), field);
-            return (float)value;
+            var token = row[field];
+            Require(token?.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string?)token), field);
+            return (string)token!;
         }
-        Require(!string.IsNullOrWhiteSpace(name), "name (blank)");
-        Require(!string.IsNullOrWhiteSpace(definition.Description), "description (blank)");
-        Require(textureAvailable(definition.TexturePath), "texture_path (unavailable texture)");
-        var points = new Vector2[definition.ColliderPoints.Count];
-        for (var i = 0; i < points.Length; i++)
+        double Number(JToken? token, string field, bool fitsFloat = true)
         {
-            var pair = definition.ColliderPoints[i];
-            Require(pair is { Length: 2 }, "collider_points");
-            points[i] = new Vector2(Number(pair![0], "collider_points"), Number(pair[1], "collider_points"));
+            Require(token?.Type is JTokenType.Integer or JTokenType.Float, field);
+            var value = (double)token!;
+            Require(double.IsFinite(value) && (!fitsFloat || value >= -float.MaxValue && value <= float.MaxValue), field);
+            return value;
         }
-        Require(IsUsablePolygon(points), "collider_points (duplicate, degenerate or intersecting polygon)");
-        Require(definition.WeaponFixturePoints is { Length: > 0 }, "weapon_fixture_points (at least one coordinate pair required)");
-        var weaponFixturePoints = new Vector2[definition.WeaponFixturePoints!.Length];
-        for (var i = 0; i < weaponFixturePoints.Length; i++)
+        Vector2[] Points(string field, int minimum)
         {
-            var pair = definition.WeaponFixturePoints[i];
-            Require(pair is { Length: 2 }, "weapon_fixture_points");
-            weaponFixturePoints[i] = new Vector2(Number(pair![0], "weapon_fixture_points"), Number(pair[1], "weapon_fixture_points"));
+            Require(row[field] is JArray array && array.Count >= minimum, field);
+            var pairs = (JArray)row[field]!;
+            var points = new Vector2[pairs.Count];
+            for (var i = 0; i < points.Length; i++)
+            {
+                Require(pairs[i] is JArray { Count: 2 }, field);
+                points[i] = new Vector2((float)Number(pairs[i][0], field), (float)Number(pairs[i][1], field));
+            }
+            return points;
         }
-        var s = definition.Stats;
-        Number(s.ShieldCapacity, "ShieldCapacity");
-        Number(s.Armor, "Armor");
-        Number(s.RechargeTime, "RechargeTime");
-        Number(s.DownTime, "DownTime");
-        Number(s.EnergyProduction, "EnergyProduction");
-        Number(s.EnergyStorage, "EnergyStorage");
-        Require(definition.Mass >= 0 && definition.Mass <= float.MaxValue / 2, "mass");
-        Require(double.IsFinite(definition.Health) && definition.Health > 0, "health");
-        var stats = new ShipStats(Number(s.Speed, "Speed"), Number(s.AfterBurnerSpeed, "AfterBurnerSpeed"),
-            Number(s.RotationSpeed, "RotationSpeed"), Number(s.Acceleration, "Acceleration"),
-            Number(s.AfterBurnerAcceleration, "AfterBurnerAcceleration"), Number(definition.Mass, "mass"));
-        return new ShipData(definition, points, weaponFixturePoints, stats);
+        foreach (var property in ((JObject)row).Properties())
+            Require(property.Name is "name" or "description" or "texture_path" or "collider_points" or
+                "weapon_fixture_points" or "mass" or "health" or "stat_modifiers", property.Name);
+        name = Text("name");
+        var description = Text("description");
+        var texturePath = Text("texture_path");
+        Require(textureAvailable(texturePath), "texture_path (unavailable texture)");
+        var colliderPoints = Points("collider_points", 3);
+        Require(IsUsablePolygon(colliderPoints), "collider_points (duplicate, degenerate or intersecting polygon)");
+        var weaponFixturePoints = Points("weapon_fixture_points", 1);
+        var mass = Number(row["mass"], "mass");
+        Require(mass >= 0 && mass <= float.MaxValue / 2, "mass");
+        var health = Number(row["health"], "health", false);
+        Require(health > 0, "health");
+        Require(row["stat_modifiers"] is JObject, "stat_modifiers");
+        var modifiers = (JObject)row["stat_modifiers"]!;
+        foreach (var property in modifiers.Properties())
+            Require(property.Name is "ShieldCapacity" or "Speed" or "AfterBurnerSpeed" or "RotationSpeed" or
+                "Acceleration" or "AfterBurnerAcceleration" or "Armor" or "RechargeTime" or "DownTime" or
+                "EnergyProduction" or "EnergyStorage", "stat_modifiers." + property.Name);
+        double Modifier(string field) => modifiers.TryGetValue(field, out var value) ? Number(value, field) : 0;
+        var stats = new ShipStatModifiersDefinition
+        {
+            ShieldCapacity = Modifier("ShieldCapacity"), Speed = Modifier("Speed"),
+            AfterBurnerSpeed = Modifier("AfterBurnerSpeed"), RotationSpeed = Modifier("RotationSpeed"),
+            Acceleration = Modifier("Acceleration"), AfterBurnerAcceleration = Modifier("AfterBurnerAcceleration"),
+            Armor = Modifier("Armor"), RechargeTime = Modifier("RechargeTime"), DownTime = Modifier("DownTime"),
+            EnergyProduction = Modifier("EnergyProduction"), EnergyStorage = Modifier("EnergyStorage")
+        };
+        return new ShipDefinition(name, description, texturePath, colliderPoints, weaponFixturePoints, stats, mass, health);
     }
 
     internal static bool IsUsablePolygon(Vector2[] points)

@@ -52,7 +52,7 @@ public partial class AbilityTargetingController : Node
         if (!_network.ItemBaselineReady || !ship.Runtime.AbilityAdmissionAvailable) return;
         var slot = equipment.FindSlot(binding.SlotKey);
         if (slot < 0 || equipment.Snapshot.Slots[slot] is not { } item ||
-            !ship.Loadout.Provides(binding.SlotKey, checked((long)item.Id.Value), binding.AbilityId) ||
+            !ship.ProvidesEquipmentAbility(binding.SlotKey, checked((long)item.Id.Value), binding.AbilityId) ||
             !_network.Abilities.Definitions.Abilities.IsSupported(binding.AbilityId, out _)) return;
         _binding = binding;
         _source = checked((long)item.Id.Value);
@@ -81,7 +81,7 @@ public partial class AbilityTargetingController : Node
         _player.InputPolicy.IsContextAvailable(InputContext.AbilityTargeting) &&
         _player.Participant?.ControlledShip?.EntityId == _caster && _player.Participant.ControlGeneration == _generation &&
         _binding != null && _network.ItemBaselineReady && _player.Participant.ControlledShip.Runtime.AbilityAdmissionAvailable &&
-        _player.Participant.ControlledShip.Loadout.Provides(_binding.SlotKey, _source, _binding.AbilityId);
+        _player.Participant.ControlledShip.ProvidesEquipmentAbility(_binding.SlotKey, _source, _binding.AbilityId);
 
     public override void _Process(double delta)
     {

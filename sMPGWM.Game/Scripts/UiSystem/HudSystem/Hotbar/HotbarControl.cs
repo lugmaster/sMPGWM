@@ -52,7 +52,10 @@ public partial class HotbarControl : PanelContainer
                 : HudProvider.CreateClickableIcon();
             icon.IconSize = IconSize.Large;
 
-            icon.Pressed += () => SlotPressed?.Invoke(slotIndex);
+            icon.Pressed += () =>
+            {
+                if (!icon.Disabled && icon.IsInsideTree()) SlotPressed?.Invoke(slotIndex);
+            };
             icon.Disabled = !_isProcessingInput && !_canEdit;
 
             _icons[i] = icon;
@@ -68,6 +71,10 @@ public partial class HotbarControl : PanelContainer
         {
             if (children[i] is ClickableIcon child)
             {
+                child.Disabled = true;
+                child.Binding = null;
+                child.SetDisplay(null, new IconDisplayData());
+                child.ReleaseFocus();
                 _buttonContainer.RemoveChild(child);
                 child.QueueFree();
             }
@@ -118,6 +125,7 @@ public partial class HotbarControl : PanelContainer
         _visuals = null;
         _actions.Clear();
         SetEditing(false);
+        ClearButtons();
     }
 
     internal void Refresh()

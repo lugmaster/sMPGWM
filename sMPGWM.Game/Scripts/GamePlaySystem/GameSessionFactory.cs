@@ -3,7 +3,6 @@ using System;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
-using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
 using sMPGWM.Scripts.MessageSystem;
 using sMPGWM.Scripts.NetworkSystem;
@@ -46,10 +45,8 @@ internal static class GameSessionFactory
             participants.RestoreState(restored);
             abilities.RestoreSequence(restored.AbilitySequence);
         }
-        var inventory = scope.Own(new InventoryController(participants.Items));
-        var equipment = scope.Own(new EquipmentController(participants.Items));
-        var transfers = scope.Own(new InventoryEquipmentTransferService(inventory, equipment));
-        var hotbar = scope.Own(new ItemHotbarController(inventory, equipment, transfers,
+        var transfers = scope.Own(new InventoryEquipmentTransferService());
+        var hotbar = scope.Own(new ItemHotbarController(transfers,
             error => Logger.Error($"Hotbar observer failed: {error}")) { SupportsAbility = id => abilities.Definitions.Abilities.IsSupported(id, out _) });
         var player = new PlayerController { Name = "PlayerController" };
         scope.Defer(() => ReleaseNode(player));
@@ -58,9 +55,12 @@ internal static class GameSessionFactory
         scope.Own(new MessagePresentationBinding(messages, canvas, player.InputPolicy));
         scope.Defer(() =>
         {
-            if (GodotObject.IsInstanceValid(canvas)) canvas.UnbindInventory();
+            if (GodotObject.IsInstanceValid(canvas))
+            {
+                canvas.UnbindInventory();
+            }
         });
-        canvas.BindInventory(inventory, equipment, transfers);
+        canvas.UnbindInventory();
         AbilityTargetingController? targeting = null;
         player.Initialize(canvas, transfers, position => hotbar.Activate(position, _ => { },
             request =>
@@ -69,7 +69,6 @@ internal static class GameSessionFactory
                 else Logger.Info($"Item hotbar activation requested: {request}");
             }), world);
         parent.AddChild(player);
-        canvas.BindHotbar(hotbar, Array.Empty<UtilitySystem.UiComponents.IconDefinition>());
         player.SetSessionActive(false);
 
         participants.LocalPlayer = player;
@@ -100,7 +99,7 @@ internal static class GameSessionFactory
         transfers.SetAuthority(network.RequestItemTransfer);
         targeting = new AbilityTargetingController(network, player, canvas) { Name = "AbilityTargeting" };
         world.AddChild(targeting);
-        var bindings = scope.Own(new LocalPlayerBindings(player, network, canvas, transfers, hotbar, targeting, inventory, equipment));
+        var bindings = scope.Own(new LocalPlayerBindings(player, network, canvas, transfers, hotbar, targeting));
         canvas.CancelGameplayAction = () =>
         {
             if (!targeting.IsTargeting) return false;
@@ -122,11 +121,11 @@ internal static class GameSessionFactory
             GameConfigSystem.GameConfig.UseDevSpawningFixture ? new DevelopmentSpawningFixture() : null;
         network.SessionReady += () => coordinator.Initialization.Synchronize(() =>
         {
-            spawningFixture?.Apply(participants);
+            if (spawningFixture != null) participants.Spawning.Apply(spawningFixture);
+            bindings.VerifyReady();
             if (startup.RestoredWorld?.LocalHotbar is { } savedHotbar) hotbar.RestoreState(savedHotbar);
             else hotbar.InitializeEquipmentAbilities();
             foreach (var ship in participants.Ships) ship.Weapons.Refresh();
-            bindings.VerifyReady();
             synchronization.Activate();
         });
         network.MembershipChanged += notifications.MembershipChanged;

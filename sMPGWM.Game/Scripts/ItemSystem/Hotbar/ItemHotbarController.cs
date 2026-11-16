@@ -8,8 +8,8 @@ namespace sMPGWM.Scripts.ItemSystem.Hotbar;
 public sealed class ItemHotbarController : IDisposable
 {
     private readonly ItemHotbarState _state;
-    private IInventoryView _inventory;
-    private IEquipmentView _equipment;
+    private IInventoryView? _inventory;
+    private IEquipmentView? _equipment;
     private readonly IItemTransfers _transfers;
     private readonly Action<Exception>? _reportError;
     private bool _disposed;
@@ -19,9 +19,14 @@ public sealed class ItemHotbarController : IDisposable
     private bool _cachedEquipmentAvailability;
     public Predicate<string>? SupportsAbility { private get; init; }
 
+    public bool IsBound => _inventory != null && _equipment != null;
+
+    public ItemHotbarController(IItemTransfers transfers, Action<Exception>? reportError = null)
+        : this(new ItemHotbarState(), transfers, reportError) { }
+
     public ItemHotbarController(IInventoryView inventory, IEquipmentView equipment, IItemTransfers transfers,
         Action<Exception>? reportError = null)
-        : this(new ItemHotbarState(), inventory, equipment, transfers, reportError) { }
+        : this(transfers, reportError) => AttachViews(inventory, equipment);
 
     // TEST-SUPPORT: HOTBAR-SEED-CONTROLLER-*
     // Tests: sMPGWM.Tests.ItemSystem.ItemHotbarTests
@@ -29,15 +34,15 @@ public sealed class ItemHotbarController : IDisposable
     // Tests: sMPGWM.Tests.NetworkSystem.WeaponFixtureReplicationTests
     internal ItemHotbarController(ItemHotbarState state, IInventoryView inventory, IEquipmentView equipment,
         IItemTransfers transfers, Action<Exception>? reportError = null)
+        : this(state, transfers, reportError) => AttachViews(inventory, equipment);
+
+    private ItemHotbarController(ItemHotbarState state, IItemTransfers transfers, Action<Exception>? reportError)
     {
-        this._state = state;
-        this._inventory = inventory;
-        this._equipment = equipment;
-        this._transfers = transfers;
-        this._reportError = reportError;
+        ArgumentNullException.ThrowIfNull(transfers);
+        _state = state;
+        _transfers = transfers;
+        _reportError = reportError;
         _removeUnequippedWeapon = IsUnequippedWeaponBinding;
-        _inventory.Changed += OnInventoryChanged;
-        _equipment.Changed += OnEquipmentChanged;
     }
 
     internal void InvalidateAvailability()
@@ -49,17 +54,44 @@ public sealed class ItemHotbarController : IDisposable
 
     public void Rebind(IInventoryView inventory, IEquipmentView equipment)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(inventory);
+        ArgumentNullException.ThrowIfNull(equipment);
         _state.SetEditSession(0);
-        _inventory.Changed -= OnInventoryChanged;
-        _equipment.Changed -= OnEquipmentChanged;
+        DetachViews();
+        AttachViews(inventory, equipment);
+        _cachedInventoryRevision = -1;
+        _cachedEquipmentRevision = -1;
+        InvalidateAvailability();
+    }
+
+    public void Unbind()
+    {
+        if (_disposed) return;
+        _state.SetEditSession(0);
+        if (!IsBound) return;
+        DetachViews();
+        _cachedInventoryRevision = -1;
+        _cachedEquipmentRevision = -1;
+        InvalidateAvailability();
+    }
+
+    private void AttachViews(IInventoryView inventory, IEquipmentView equipment)
+    {
+        ArgumentNullException.ThrowIfNull(inventory);
+        ArgumentNullException.ThrowIfNull(equipment);
         _inventory = inventory;
         _equipment = equipment;
         _inventory.Changed += OnInventoryChanged;
         _equipment.Changed += OnEquipmentChanged;
-        _cachedInventoryRevision = -1;
-        _cachedEquipmentRevision = -1;
-        _availability.Clear();
-        RefreshEquipmentBindings();
+    }
+
+    private void DetachViews()
+    {
+        if (_inventory != null) _inventory.Changed -= OnInventoryChanged;
+        if (_equipment != null) _equipment.Changed -= OnEquipmentChanged;
+        _inventory = null;
+        _equipment = null;
     }
 
     public void Dispose()
@@ -67,8 +99,8 @@ public sealed class ItemHotbarController : IDisposable
         if (_disposed) return;
         _disposed = true;
         _state.Changed -= NotifyChanged;
-        _inventory.Changed -= OnInventoryChanged;
-        _equipment.Changed -= OnEquipmentChanged;
+        DetachViews();
+        _availability.Clear();
         _changed = null;
         _observers = Array.Empty<Delegate>();
         _state.Dispose();
@@ -94,6 +126,7 @@ public sealed class ItemHotbarController : IDisposable
     public void InitializeEquipmentAbilities()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_equipment == null) throw new InvalidOperationException("Bind equipment before initializing hotbar assignments.");
         if (_restored) return;
         if (_state.Revision != 0) return;
         foreach (var binding in _state.Entries)
@@ -125,6 +158,7 @@ public sealed class ItemHotbarController : IDisposable
     public void RestoreState(ItemHotbarSnapshot snapshot)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_equipment == null) throw new InvalidOperationException("Bind equipment before restoring hotbar assignments.");
         if (_restored) throw new InvalidOperationException("Hotbar state is already restored.");
         foreach (var binding in snapshot.Entries)
         {
@@ -160,6 +194,7 @@ public sealed class ItemHotbarController : IDisposable
     private long _cachedInventoryRevision = -1;
     private long _cachedEquipmentRevision = -1;
     private static readonly HotbarAvailability InvalidPosition = new(null, null, "", false);
+    private static readonly HotbarAvailability UnboundPosition = new(null, null, "Hotbar is not bound to a ship", false);
     private static readonly HotbarAvailability EmptyPosition = new(null, null, "Empty hotbar position", false);
     public event Action Changed
     {
@@ -189,11 +224,13 @@ public sealed class ItemHotbarController : IDisposable
 
     private void RefreshEquipmentBindings()
     {
+        if (!IsBound) return;
         if (!_state.RemoveBindings(_removeUnequippedWeapon)) NotifyChanged();
     }
 
     private bool IsUnequippedWeaponBinding(HotbarBinding binding)
     {
+        if (_equipment == null) return false;
         var key = binding switch
         {
             WeaponHotbarBinding weapon => weapon.SlotKey,
@@ -219,17 +256,37 @@ public sealed class ItemHotbarController : IDisposable
         }
     }
 
-    public void SetEditSession(ulong session) => _state.SetEditSession(session);
-    public HotbarResult ValidateEdit(ulong session, long revision, int position) => _state.ValidateEdit(session, revision, position);
-    public HotbarResult ValidateMove(ulong session, long revision, int source, int destination) => _state.ValidateMove(session, revision, source, destination);
-    public HotbarResult Move(ulong session, long revision, int source, int destination) => _state.Move(session, revision, source, destination);
-    public HotbarResult Clear(ulong session, long revision, int position) => _state.Clear(session, revision, position);
+    private HotbarResult EditAvailability => _disposed ? HotbarResult.Disposed :
+        IsBound ? HotbarResult.Success : HotbarResult.InvalidSession;
+    public void SetEditSession(ulong session) => _state.SetEditSession(IsBound ? session : 0);
+    public HotbarResult ValidateEdit(ulong session, long revision, int position)
+    {
+        var available = EditAvailability;
+        return available != HotbarResult.Success ? available : _state.ValidateEdit(session, revision, position);
+    }
+    public HotbarResult ValidateMove(ulong session, long revision, int source, int destination)
+    {
+        var available = EditAvailability;
+        return available != HotbarResult.Success ? available : _state.ValidateMove(session, revision, source, destination);
+    }
+    public HotbarResult Move(ulong session, long revision, int source, int destination)
+    {
+        var available = EditAvailability;
+        return available != HotbarResult.Success ? available : _state.Move(session, revision, source, destination);
+    }
+    public HotbarResult Clear(ulong session, long revision, int position)
+    {
+        var available = EditAvailability;
+        return available != HotbarResult.Success ? available : _state.Clear(session, revision, position);
+    }
 
     public HotbarResult ValidateAssignment(HotbarAssignmentRequest request) => EvaluateAssignment(request, false);
     public HotbarResult Assign(HotbarAssignmentRequest request) => EvaluateAssignment(request, true);
 
     private HotbarResult EvaluateAssignment(HotbarAssignmentRequest request, bool commit)
     {
+        var available = EditAvailability;
+        if (available != HotbarResult.Success) return available;
         var (session, hotbarRevision, position, source, entity, inventoryRevision, equipmentRevision) = request;
         var result = _state.ValidateEdit(session, hotbarRevision, position);
         if (result != HotbarResult.Success) return result;
@@ -245,8 +302,8 @@ public sealed class ItemHotbarController : IDisposable
             // A validated transfer to the source itself can only be NoChange or a validation error.
             _ => throw new InvalidOperationException($"Unexpected source validation result: {validation}")
         };
-        var sourceEntity = source.InventoryAddress.HasValue ? _inventory.Snapshot.Slots[source.InventoryAddress.Value] :
-            _equipment.Snapshot.Slots[FindEquipmentSlot(source.EquipmentSlotKey!)];
+        var sourceEntity = source.InventoryAddress.HasValue ? _inventory!.Snapshot.Slots[source.InventoryAddress.Value] :
+            _equipment!.Snapshot.Slots[FindEquipmentSlot(source.EquipmentSlotKey!)];
         var definition = sourceEntity!.Definition;
         var current = _state.Entries[position];
         if (ItemHotbarPolicy.IsConsumable(definition.CategoryName))
@@ -275,6 +332,7 @@ public sealed class ItemHotbarController : IDisposable
 
     private int FindEquipmentSlot(string key)
     {
+        if (_equipment == null) return -1;
         for (var index = 0; index < _equipment.Definitions.Count; index++)
             if (_equipment.Definitions[index].Key == key) return index;
         return -1;
@@ -283,6 +341,7 @@ public sealed class ItemHotbarController : IDisposable
     public HotbarAvailability Resolve(int position)
     {
         if (position is < 0 or >= ItemHotbarState.PositionCount) return InvalidPosition;
+        if (_inventory == null || _equipment == null) return UnboundPosition;
         var inventorySnapshot = _inventory.Snapshot;
         var equipmentSnapshot = _equipment.Snapshot;
         var equipmentAvailable = EquipmentAbilitiesAvailable?.Invoke() ?? true;
@@ -327,7 +386,7 @@ public sealed class ItemHotbarController : IDisposable
                 var index = FindEquipmentSlot(weapon.SlotKey);
                 if (index < 0) return new(null, null, weapon.SlotKey, false);
                 var equipped = equipmentSnapshot.Slots[index];
-                return new(equipped?.DefinitionId, null, _equipment.Definitions[index].DisplayName, equipped != null);
+                return new(equipped?.DefinitionId, null, _equipment!.Definitions[index].DisplayName, equipped != null);
             case ActionHotbarBinding action:
                 return new(null, null, _actionTitles.TryGetValue(action.ActionKey, out var title) ? title : action.ActionKey, true);
             default:

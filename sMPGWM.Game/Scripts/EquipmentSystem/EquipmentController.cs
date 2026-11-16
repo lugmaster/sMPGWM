@@ -8,7 +8,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
 {
     private bool _disposed;
     private WeaponGroupConfiguration _weaponGroups = WeaponGroupConfiguration.Empty;
-    internal Func<ItemEntity?[], Action?>? PrepareLoadoutChange { get; set; }
+    internal Func<ItemEntity?[], Action?>? PrepareShipChange { get; set; }
 
     public IReadOnlyList<EquipmentSlotDefinition> Definitions { get; }
     public ItemStore Items { get; }
@@ -89,7 +89,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             }
             groups = count == 0 ? WeaponGroupConfiguration.Empty : new WeaponGroupConfiguration(bindings);
         }
-        var installLoadout = PrepareLoadoutChange?.Invoke(slots);
+        var installShipChange = PrepareShipChange?.Invoke(slots);
         var previousSlots = Container.Entities;
         for (var i = 0; i < previousSlots.Length; i++)
             if (previousSlots[i]?.WeaponState is { IsReloading: true } state && previousSlots[i]?.Id != slots[i]?.Id &&
@@ -99,7 +99,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             for (var i = 0; i < previousSlots.Length; i++)
                 if (previousSlots[i]?.Id != slots[i]?.Id) previousSlots[i]?.WeaponState?.CancelReload();
             _weaponGroups = groups;
-            installLoadout?.Invoke();
+            installShipChange?.Invoke();
         };
     }
 
@@ -217,7 +217,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
         Items.DestroyContainer(Container);
         Container.Unsubscribe(NotifyObservers);
         _disposed = true;
-        PrepareLoadoutChange = null;
+        PrepareShipChange = null;
         Changed = null;
     }
 }

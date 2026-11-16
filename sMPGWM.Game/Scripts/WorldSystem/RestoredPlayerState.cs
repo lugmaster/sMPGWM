@@ -3,4 +3,4 @@ using sMPGWM.Scripts.NetworkSystem;
 
 namespace sMPGWM.Scripts.WorldSystem;
 
-public sealed record RestoredPlayerState(ParticipantBinding Binding, ItemContainerState Inventory);
+public sealed record RestoredPlayerState(ParticipantBinding Binding);

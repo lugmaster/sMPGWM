@@ -26,10 +26,10 @@ public static class AlienFighterLoadout
         }
     }
 
-    public static void Equip(ShipLoadout loadout, InventoryController inventory)
+    public static void Equip(ShipController ship, InventoryController inventory)
     {
-        var store = loadout.Store;
-        var equipment = loadout.Equipment;
+        var store = ship.Equipment.Items;
+        var equipment = ship.Equipment;
         if (!ReferenceEquals(store, inventory.Items)) throw new ArgumentException("Alien inventory belongs to a different store.");
         var equippedAny = false;
         for (var pass = 0; pass < 2; pass++)

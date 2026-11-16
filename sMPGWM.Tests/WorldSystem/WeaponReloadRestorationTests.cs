@@ -78,10 +78,10 @@ public sealed class WeaponReloadRestorationTests
         try
         {
             var player = source.Players[1];
-            Assert.That(source.Items.CreateItems(player.Inventory.Container, "vulcan_mk1", 1), Is.EqualTo(InventoryResult.Success));
+            Assert.That(source.Items.CreateItems(player.Inventory!.Container, "vulcan_mk1", 1), Is.EqualTo(InventoryResult.Success));
             var saved = source.CaptureState(50, 0);
             WeaponRuntimeState? invalid = null;
-            foreach (var item in saved.Players[0].Inventory.Slots)
+            foreach (var item in saved.Ships[0].Inventory!.Slots)
                 if (item?.DefinitionId == "vulcan_mk1") { invalid = item.WeaponState; break; }
             Assert.That(invalid, Is.Not.Null);
             invalid!.TryAccept(0, 15, true);

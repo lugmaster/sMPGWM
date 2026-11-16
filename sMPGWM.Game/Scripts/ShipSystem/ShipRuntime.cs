@@ -15,13 +15,12 @@ public sealed partial class ShipRuntime : IDisposable
     public const int PhysicsStepsPerSecond = 60;
     public ShipEffectState Effects { get; }
     private readonly List<string> _conditions = new(MaxConditions);
-    private ResourcePool _shield => Resources.ShieldPool;
-    private ResourcePool _energy => Resources.EnergyPool;
-    private ResourcePool _health => Resources.HealthPool;
-    private readonly ShipStatState _stats = new();
+    private readonly ResourcePool _shield;
+    private readonly ResourcePool _energy = new(0, 0);
+    private readonly ResourcePool _health = new(0, 0);
+    private readonly StatsController _stats = new();
     private ShipComponentKind? _pendingComponents;
     private bool _disposed;
-    public ShipResources Resources { get; }
     public IReadOnlyList<Vector2> WeaponFixturePoints { get; } = Array.Empty<Vector2>();
     public ShipComponentCollection Components { get; } = new();
     public bool AbilityAdmissionAvailable => !_disposed && Components.AbilityAdmission != null;
@@ -34,7 +33,7 @@ public sealed partial class ShipRuntime : IDisposable
     public AbilityGrants Grants { get; } = new();
     public ResourceState Shield => new(EquipmentInputs.ShieldCapacity, _shield.Capacity, _shield.Current);
     public ResourceState Energy => new(EquipmentInputs.EnergyStorage, _energy.Capacity, _energy.Current);
-    public ResourceState Health => Resources.Health;
+    public ResourceState Health => new(_health.Capacity, _health.Capacity, _health.Current);
     public ResolvedShipStats Stats => _stats.Effective;
     public bool EnergyDepleted { get; private set; }
     public bool AfterburnerActive { get; private set; }
@@ -65,14 +64,14 @@ public sealed partial class ShipRuntime : IDisposable
         _health.SetCapacity(healthCapacity);
     }
 
-    public ShipRuntime(ShipData data) : this(data.Health)
+    public ShipRuntime(ShipDefinition data) : this(data.Health)
     {
         WeaponFixturePoints = data.WeaponFixturePoints;
     }
 
     public ShipRuntime(double capacity, double current)
     {
-        Resources = new(capacity, current);
+        _shield = new(capacity, current);
         _stats.SetEquipment(new(0, 0, 0, 0, 0, 0, 0, capacity, 5000, 0, 0, 0, 0, false, false, true, false, false));
         Effects = new(_stats);
         Conditions = _conditions.AsReadOnly();
@@ -88,7 +87,8 @@ public sealed partial class ShipRuntime : IDisposable
             Revision, ConfigurationRevision, AuthoritativeTick, _lastResourceTick, ShieldDowntimeDeadline,
             FactionId, AfterburnerActive, _initialized, Components.Presence, _pendingComponents,
             Array.AsReadOnly(behaviours), Array.AsReadOnly(_conditions.ToArray()), Grants.CaptureState())
-            { HealthCapacity = _health.Capacity, HealthCurrent = _health.Current };
+            { HealthCapacity = _health.Capacity, HealthCurrent = _health.Current,
+                StatSources = Array.AsReadOnly(_stats.CaptureSources(includeEffects: false)) };
     }
 
     public void RestoreState(ShipRuntimeState state, GameplayCatalogues definitions)
@@ -107,9 +107,20 @@ public sealed partial class ShipRuntime : IDisposable
             state.Behaviours == null || state.Behaviours.Count > MaxBehaviours || state.Conditions == null || state.Conditions.Count > MaxConditions || state.Grants == null)
             throw new ArgumentException("Invalid restored runtime or equipment mismatch.");
 
-        var prepared = new ShipStatState();
+        var prepared = new StatsController();
         prepared.SetEquipment(state.EquipmentInputs);
         prepared.SetEffectsEnabled((state.Components & ShipComponentKind.Effects) != 0);
+        if (state.StatSources == null || state.StatSources.Count > StatsController.MaximumContributions)
+            throw new ArgumentException("Invalid restored stat sources.");
+        var statSources = new StatModifierSourceState[state.StatSources.Count];
+        for (var i = 0; i < statSources.Length; i++)
+        {
+            var source = state.StatSources[i];
+            if (source == null || source.Source.Kind == StatContributionKind.Effect)
+                throw new ArgumentException("Effect modifiers must be restored through their behaviours.");
+            statSources[i] = source;
+        }
+        prepared.RestoreSources(statSources);
         var behaviours = new BehaviourInstance[state.Behaviours.Count];
         var identities = new HashSet<long>();
         var behaviourIds = new HashSet<string>(StringComparer.Ordinal);
@@ -127,7 +138,11 @@ public sealed partial class ShipRuntime : IDisposable
                     break;
                 }
             if (supported == null) throw new ArgumentException("Unsupported restored behaviour: " + instance.DefinitionId);
-            prepared.SetContribution(new(StatContributionKind.Effect, instance.RuntimeId), supported.Flat, supported.Fraction);
+            prepared.SetSource(new(StatContributionKind.Effect, instance.RuntimeId), new StatModifier[]
+            {
+                new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, supported.Flat),
+                new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, supported.Fraction)
+            });
             behaviours[i] = instance;
         }
         var stats = prepared.Effective;
@@ -184,17 +199,12 @@ public sealed partial class ShipRuntime : IDisposable
         if (!stats.HasBattery) batteryIdentity = 0;
         if (EquipmentInputs == stats && _batteryIdentity == batteryIdentity) return;
         var beforeMovement = MovementAvailable;
-        var movementChanged = Stats.Speed != stats.Speed || Stats.AfterBurnerSpeed != stats.AfterBurnerSpeed ||
-            Stats.RotationSpeed != stats.RotationSpeed || Stats.Acceleration != stats.Acceleration ||
-            Stats.AfterBurnerAcceleration != stats.AfterBurnerAcceleration || Stats.Mass != stats.Mass || Stats.HasEngine != stats.HasEngine;
+        var previous = Stats;
         _stats.SetEquipment(stats);
-        _shield.SetCapacity(Stats.ShieldCapacity);
-        _energy.SetCapacity(stats.EnergyStorage);
         if (_batteryIdentity != batteryIdentity) _energy.SetCurrent(0);
         if (!stats.HasEngine) AfterburnerActive = false;
         _batteryIdentity = batteryIdentity;
-        RefreshPower();
-        if (movementChanged || beforeMovement != MovementAvailable) ConfigurationRevision = checked(ConfigurationRevision + 1);
+        ApplyStatConsequences(previous, beforeMovement);
         Revision = checked(Revision + 1);
         if (publish) PublishChanges();
     }

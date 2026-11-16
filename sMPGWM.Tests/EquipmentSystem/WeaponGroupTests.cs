@@ -158,7 +158,7 @@ public sealed class WeaponGroupTests
         var inventoryBefore = inventory.Snapshot;
         var publications = 0;
         equipment.Changed += _ => publications++;
-        equipment.PrepareLoadoutChange = _ => throw new InvalidOperationException("Rejected loadout preparation");
+        equipment.PrepareShipChange = _ => throw new InvalidOperationException("Rejected loadout preparation");
         try
         {
             var fixtureSlot = equipment.FindSlot("weapon_fixture");
@@ -167,7 +167,7 @@ public sealed class WeaponGroupTests
         }
         finally
         {
-            equipment.PrepareLoadoutChange = null;
+            equipment.PrepareShipChange = null;
         }
         Assert.That(publications, Is.Zero);
         Assert.That(equipment.Snapshot, Is.SameAs(before));

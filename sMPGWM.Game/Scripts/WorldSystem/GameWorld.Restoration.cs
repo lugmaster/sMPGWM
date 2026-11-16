@@ -48,14 +48,14 @@ public partial class GameWorld
         var ships = new RestoredShipState[_entities.Count];
         var index = 0;
         foreach (var ship in _entities.Values)
-            ships[index++] = new RestoredShipState(new EntitySpawnRecord(ship.EntityId, ship.Data.Name,
-                ship.GlobalPosition, ship.GlobalRotation, ship.Velocity), Items.Capture(ship.Equipment.Container),
-                ship.Runtime.CaptureState(), ship.CaptureMovementState()) { WeaponGroups = ship.Equipment.Snapshot.WeaponGroups };
+            ships[index++] = new RestoredShipState(new EntitySpawnRecord(ship.EntityId, ship.Definition.Name,
+                ship.GlobalPosition, ship.GlobalRotation, ship.Velocity), Items.Capture(ship.Inventory.Container), Items.Capture(ship.Equipment.Container),
+                ship.Runtime.CaptureState(), ship.CaptureMovementState()) { WeaponGroups = ship.Equipment.Snapshot.WeaponGroups, Agent = ship.Agent?.CaptureState() };
         var players = new RestoredPlayerState[_controllers.Count];
         index = 0;
         foreach (var owner in _controllers.Values)
             players[index++] = new RestoredPlayerState(new ParticipantBinding(owner.ControllingPeerId,
-                owner.ControlGeneration, owner.ControlledShip?.EntityId ?? ""), Items.Capture(owner.Inventory.Container));
+                owner.ControlGeneration, owner.ControlledShip?.EntityId ?? ""));
         return new RestoredWorldState(completedTick, abilitySequence, _spawnIndex, ships, players, localHotbar);
     }
 
@@ -84,22 +84,34 @@ public partial class GameWorld
         {
             bindings[i] = (state.Players[i] ?? throw new ArgumentException("Missing restored participant.")).Binding
                 ?? throw new ArgumentException("Missing restored ownership binding.");
-            ValidateWeaponContinuity(state.Players[i].Inventory, state.CompletedTick);
+
         }
-        foreach (var saved in state.Ships) ValidateWeaponContinuity(saved.Equipment, state.CompletedTick, saved.Runtime);
+        foreach (var saved in state.Ships)
+        {
+            if (saved.Inventory == null || saved.Equipment == null) throw new ArgumentException("Missing ship containers; legacy saved state is incompatible.");
+            ValidateWeaponContinuity(saved.Inventory, state.CompletedTick);
+            ValidateWeaponContinuity(saved.Equipment, state.CompletedTick, saved.Runtime);
+            if (saved.Agent != null)
+                foreach (var binding in bindings)
+                    if (binding.Entity == saved.Entity.EntityId) throw new ArgumentException("A restored ship cannot have both player and agent owners.");
+        }
         if (!new WorldTopology(bindings, entities).IsValid()) throw new ArgumentException("Invalid restored world topology.");
 
         // Reserve saved identities before allocating empty ship inventories outside the restoration batch.
         ulong maximumItemIdentity = 0;
-        foreach (var ship in state.Ships) maximumItemIdentity = Math.Max(maximumItemIdentity, MaximumItemIdentity(ship.Equipment));
-        foreach (var player in state.Players) maximumItemIdentity = Math.Max(maximumItemIdentity, MaximumItemIdentity(player.Inventory));
+        foreach (var ship in state.Ships)
+        {
+            maximumItemIdentity = Math.Max(maximumItemIdentity, MaximumItemIdentity(ship.Equipment));
+            maximumItemIdentity = Math.Max(maximumItemIdentity, MaximumItemIdentity(ship.Inventory));
+        }
         RuntimeIds.ReserveThrough(maximumItemIdentity);
 
         var store = new ItemStore();
         var ships = new Dictionary<string, ShipController>(entities.Length, StringComparer.Ordinal);
         var players = new Dictionary<int, PlayerSession>(bindings.Length);
         var records = new Dictionary<int, ShipSpawnRecord>(bindings.Length);
-        var containers = new ItemContainerRestoration[entities.Length + bindings.Length];
+        var containers = new ItemContainerRestoration[entities.Length * 2];
+        var agents = new List<GamePlaySystem.HostileShipAgent>();
         var installGroups = new Action[entities.Length];
         try
         {
@@ -107,10 +119,17 @@ public partial class GameWorld
             {
                 var record = entities[i];
                 var ship = ShipFactory.Create(GameplayDefinitions.Current.Ships.GetById(record.ShipId), record.EntityId,
-                    record.Position, record.Rotation, record.Velocity, store, true);
+                    record.Position, record.Rotation, record.Velocity, store, true, initializeResources: false);
                 ships.Add(record.EntityId, ship);
                 var saved = state.Ships[i];
-                containers[i] = new ItemContainerRestoration(ship.Equipment.Container, saved.Equipment);
+                containers[i * 2] = new ItemContainerRestoration(ship.Equipment.Container, saved.Equipment);
+                containers[i * 2 + 1] = new ItemContainerRestoration(ship.Inventory.Container, saved.Inventory);
+                if (saved.Agent != null)
+                {
+                    var agent = new GamePlaySystem.HostileShipAgent(saved.Agent);
+                    agents.Add(agent);
+                    agent.AssignShip(ship);
+                }
                 var slots = new ItemEntity?[saved.Equipment.Slots.Count];
                 for (var slot = 0; slot < slots.Length; slot++) slots[slot] = saved.Equipment.Slots[slot];
                 installGroups[i] = ship.Equipment.PrepareWeaponGroupConfirmation(slots, saved.Equipment.Revision, saved.WeaponGroups);
@@ -118,14 +137,12 @@ public partial class GameWorld
             for (var i = 0; i < bindings.Length; i++)
             {
                 var binding = bindings[i];
-                var owner = new PlayerSession(store) { ControllingPeerId = binding.Peer };
+                var owner = new PlayerSession() { ControllingPeerId = binding.Peer };
                 players.Add(binding.Peer, owner);
                 owner.AssignShip(binding.Entity == "" ? null : ships[binding.Entity]);
                 owner.ApplyGeneration(binding.Generation);
-                owner.InventoryInitialized = true;
-                containers[entities.Length + i] = new ItemContainerRestoration(owner.Inventory.Container, state.Players[i].Inventory);
                 if (owner.ControlledShip is { } ship)
-                    records.Add(binding.Peer, new ShipSpawnRecord(binding.Peer, ship.EntityId, ship.Data.Name,
+                    records.Add(binding.Peer, new ShipSpawnRecord(binding.Peer, ship.EntityId, ship.Definition.Name,
                         ship.Position, ship.Rotation, ship.Velocity));
             }
             store.Restore(containers, () => { foreach (var install in installGroups) install(); });
@@ -139,14 +156,17 @@ public partial class GameWorld
         }
         catch
         {
+            foreach (var agent in agents) agent.Dispose();
             foreach (var owner in players.Values) owner.Dispose();
             foreach (var ship in ships.Values)
-                if (IsInstanceValid(ship)) { ship.EntityInventory.Dispose(); ship.Loadout.Dispose(); ship.Runtime.Dispose(); ship.Free(); }
+                if (IsInstanceValid(ship)) { ship.ReleaseResources(); ship.Free(); }
             throw;
         }
 
         Items = store;
         _entities = ships;
+        foreach (var ship in ships.Values) WireEntityLifetime(ship);
+        foreach (var agent in agents) RegisterAgent(agent);
         _controllers = players;
         _records = records;
         _spawnIndex = state.NextSpawnIndex;

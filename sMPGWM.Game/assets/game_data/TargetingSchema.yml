@@ -49,7 +49,7 @@ properties:
         MaxRange:
           type: number
           exclusiveMinimum: 0
-          maximum: 1.3407807929942596e154
+          maximum: 1.3407807929942596e+154
         Radius:
           type: number
           exclusiveMinimum: 0

@@ -9,31 +9,23 @@ namespace sMPGWM.Scripts.WorldSystem;
 /// <summary>A connection's control binding. The world owns the ship's lifetime.</summary>
 public sealed class PlayerSession : IDisposable
 {
-    public InventoryController Inventory { get; }
-    internal bool InventoryInitialized { get; set; }
+    public InventoryController? Inventory => ControlledShip?.Inventory;
     private bool _disposed;
     internal long ReplicaInventoryIdentity { get; set; }
     internal long ReplicaEquipmentIdentity { get; set; }
     internal long ReplicaGeneration { get; set; } = -1;
 
-    public PlayerSession() : this(new ItemStore()) { }
-    public PlayerSession(ItemStore store) => Inventory = new(store);
 
     public TransferResult Transfer(TransferRequest request)
     {
         if (_disposed) return TransferResult.Disposed;
-        var equipment = ControlledShip?.Equipment;
-        if (equipment == null)
-        {
-            if (request.Source.InventoryAddress is not { } source || request.Destination.InventoryAddress is not { } target)
-                return TransferResult.InvalidLocation;
-            return Inventory.Items.TransferItem(request.SourceEntity, new(Inventory.Container.Id, source),
-                new(Inventory.Container.Id, target), request.InventoryRevision, request.InventoryRevision, request.DestinationEntity);
-        }
-        if (!ReferenceEquals(Inventory.Items, equipment.Items) ||
-            !ItemCellResolver.TryResolve(request.Source, Inventory, equipment, out var from) ||
-            !ItemCellResolver.TryResolve(request.Destination, Inventory, equipment, out var to)) return TransferResult.InvalidLocation;
-        return Inventory.Items.TransferItem(request.SourceEntity, from, to,
+        if (ControlledShip is not { } ship) return TransferResult.InvalidSession;
+        var inventory = ship.Inventory;
+        var equipment = ship.Equipment;
+        if (!ReferenceEquals(inventory.Items, equipment.Items) ||
+            !ItemCellResolver.TryResolve(request.Source, inventory, equipment, out var from) ||
+            !ItemCellResolver.TryResolve(request.Destination, inventory, equipment, out var to)) return TransferResult.InvalidLocation;
+        return inventory.Items.TransferItem(request.SourceEntity, from, to,
             request.Source.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision,
             request.Destination.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision, request.DestinationEntity);
     }
@@ -43,7 +35,6 @@ public sealed class PlayerSession : IDisposable
         if (_disposed) return;
         _disposed = true;
         AssignShip(null);
-        Inventory.Dispose();
         ControlledShipChanged = null;
     }
 
@@ -54,7 +45,9 @@ public sealed class PlayerSession : IDisposable
 
     public void AssignShip(ShipController? ship)
     {
+        if (_disposed && ship != null) throw new ObjectDisposedException(nameof(PlayerSession));
         if (ship == ControlledShip) return;
+        ship?.Agent?.AssignShip(null);
         if (ship?.ControllingPlayer is { } owner && owner != this) owner.AssignShip(null);
         var previous = ControlledShip;
         if (previous != null)

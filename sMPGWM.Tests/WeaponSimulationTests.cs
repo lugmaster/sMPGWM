@@ -401,19 +401,19 @@ public sealed class WeaponSimulationTests
             var slot = ship.Equipment.FindSlot("weapon_2");
             var item = ship.Equipment.Snapshot.Slots[slot]!;
             var empty = -1;
-            for (var i = 0; i < owner.Inventory.Capacity; i++)
-                if (owner.Inventory.Snapshot.Slots[i] == null) { empty = i; break; }
+            for (var i = 0; i < owner.ControlledShip!.Inventory.Capacity; i++)
+                if (owner.ControlledShip!.Inventory.Snapshot.Slots[i] == null) { empty = i; break; }
             Assert.That(empty, Is.GreaterThanOrEqualTo(0));
             Assert.That(source.Items.TransferItem(item.Id, new(ship.Equipment.Container.Id, slot),
-                new(owner.Inventory.Container.Id, empty), ship.Equipment.Revision, owner.Inventory.Revision), Is.EqualTo(TransferResult.Success));
+                new(owner.ControlledShip!.Inventory.Container.Id, empty), ship.Equipment.Revision, owner.ControlledShip!.Inventory.Revision), Is.EqualTo(TransferResult.Success));
             restored.RestoreState(source.CaptureState(0, 0));
             var restoredOwner = restored.Players[1];
             var restoredShip = restoredOwner.ControlledShip!;
-            var restoredItem = restoredOwner.Inventory.Snapshot.Slots[empty]!;
+            var restoredItem = restoredOwner.ControlledShip!.Inventory.Snapshot.Slots[empty]!;
             Assert.That(restoredItem.WeaponState!.Sequence, Is.EqualTo(1));
             Assert.That(restoredItem.WeaponState.NextEligibleTick, Is.EqualTo(20));
-            Assert.That(restored.Items.TransferItem(restoredItem.Id, new(restoredOwner.Inventory.Container.Id, empty),
-                new(restoredShip.Equipment.Container.Id, slot), restoredOwner.Inventory.Revision, restoredShip.Equipment.Revision), Is.EqualTo(TransferResult.Success));
+            Assert.That(restored.Items.TransferItem(restoredItem.Id, new(restoredOwner.ControlledShip!.Inventory.Container.Id, empty),
+                new(restoredShip.Equipment.Container.Id, slot), restoredOwner.ControlledShip!.Inventory.Revision, restoredShip.Equipment.Revision), Is.EqualTo(TransferResult.Success));
             restoredShip.Equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
             var shots = new List<AcceptedShot>();
             Configure(restoredWeapons, shots.Add);
@@ -438,7 +438,7 @@ public sealed class WeaponSimulationTests
             Configure(weapons, _ => { });
             ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 3, ship.Equipment.Revision));
             weapons.Step(0, _ => true);
-            var captured = ship.Loadout.Store.Capture(ship.Equipment.Container);
+            var captured = ship.Equipment.Items.Capture(ship.Equipment.Container);
             for (var tick = 1; tick <= 40; tick++) weapons.Step(tick, _ => true);
             var slot = ship.Equipment.FindSlot("weapon_1");
             Assert.That(captured.Slots[slot]!.WeaponState!.Sequence, Is.EqualTo(1));

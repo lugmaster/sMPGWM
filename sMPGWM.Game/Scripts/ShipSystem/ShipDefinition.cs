@@ -1,24 +1,30 @@
+using sMPGWM.Scripts.GameplayDataSystem;
+using System;
 using System.Collections.Generic;
-using Newtonsoft.Json;
+using Godot;
 
 namespace sMPGWM.Scripts.ShipSystem;
 
-public sealed class ShipDefinition
+public sealed record ShipDefinition : GameplayDefinition
 {
-    [JsonProperty("name", Required = Required.Always)]
-    public string Name { get; set; } = "";
-    [JsonProperty("description", Required = Required.Always)]
-    public string Description { get; set; } = "";
-    [JsonProperty("texture_path", Required = Required.Always)]
-    public string TexturePath { get; set; } = "";
-    [JsonProperty("collider_points", Required = Required.Always)]
-    public List<double[]> ColliderPoints { get; set; } = new();
-    [JsonProperty("weapon_fixture_points", Required = Required.Always)]
-    public double[][] WeaponFixturePoints { get; set; } = [];
-    [JsonProperty("mass", Required = Required.Always)]
-    public double Mass { get; set; }
-    [JsonProperty("health", Required = Required.Always)]
-    public double Health { get; set; }
-    [JsonProperty("stat_modifiers", Required = Required.Always)]
-    public ShipStatModifiersDefinition Stats { get; set; } = new();
+    public string Name { get; }
+    public string TexturePath { get; }
+    public IReadOnlyList<Vector2> ColliderPoints { get; }
+    public IReadOnlyList<Vector2> WeaponFixturePoints { get; }
+    public ShipStatModifiersDefinition StatModifiers { get; }
+    public double Mass { get; }
+    public double Health { get; }
+
+    internal ShipDefinition(string name, string description, string texturePath, Vector2[] points,
+        Vector2[] weaponFixturePoints, ShipStatModifiersDefinition statModifiers, double mass, double health)
+        : base(name, name, description, null)
+    {
+        Name = name;
+        TexturePath = texturePath;
+        ColliderPoints = Array.AsReadOnly((Vector2[])points.Clone());
+        WeaponFixturePoints = Array.AsReadOnly((Vector2[])weaponFixturePoints.Clone());
+        StatModifiers = statModifiers;
+        Mass = mass;
+        Health = health;
+    }
 }

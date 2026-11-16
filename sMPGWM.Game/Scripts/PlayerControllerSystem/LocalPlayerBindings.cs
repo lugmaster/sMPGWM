@@ -1,8 +1,6 @@
 using System;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
-using sMPGWM.Scripts.GamePlaySystem;
-using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -19,8 +17,6 @@ internal sealed class LocalPlayerBindings : IDisposable
     private readonly InventoryEquipmentTransferService _transfers;
     private readonly ItemHotbarController _hotbar;
     private readonly AbilityTargetingController _targeting;
-    private readonly InventoryController _emptyInventory;
-    private readonly EquipmentController _emptyEquipment;
     private PlayerSession? _owner;
     private bool _disposed;
     private ShipController? _boundShip;
@@ -28,23 +24,25 @@ internal sealed class LocalPlayerBindings : IDisposable
 
     public LocalPlayerBindings(PlayerController player, NetworkManager network, UiCanvas canvas,
         InventoryEquipmentTransferService transfers, ItemHotbarController hotbar,
-        AbilityTargetingController targeting,
-        InventoryController emptyInventory, EquipmentController emptyEquipment)
+        AbilityTargetingController targeting)
     {
         _player = player; _network = network; _canvas = canvas; _transfers = transfers;
         _hotbar = hotbar; _targeting = targeting;
-        _emptyInventory = emptyInventory; _emptyEquipment = emptyEquipment;
         player.ParticipantChanged += Bind;
         network.ItemBindingChanged += Refresh;
-        hotbar.EquipmentAbilitiesAvailable = () => _network.ItemBaselineReady && _owner?.ControlledShip?.Runtime.AbilityAdmissionAvailable == true;
+        hotbar.EquipmentAbilitiesAvailable = () => _network.ItemBaselineReady && _boundShip?.Runtime is { IsAlive: true, AbilityAdmissionAvailable: true };
         Bind(player.Participant);
     }
 
     private void Bind(PlayerSession? owner)
     {
         if (_owner != null) _owner.ControlledShipChanged -= ShipChanged;
+        UnbindPresentation();
         if (!_network.World.AuthoritativeItems && _owner?.ControlledShip is { } previous)
-            previous.Loadout.EvictReplica();
+        {
+            previous.EvictEquipmentReplica();
+            previous.Inventory.Items.EvictReplica(previous.Inventory.Container);
+        }
         _owner = owner;
         if (_owner != null) _owner.ControlledShipChanged += ShipChanged;
         _network.ResetItemBinding();
@@ -52,45 +50,55 @@ internal sealed class LocalPlayerBindings : IDisposable
 
     private void ShipChanged(ShipController? previous, ShipController? next)
     {
-        _transfers.RevokeEditSession();
-        _targeting.BindEquipment(null);
-        if (!_network.World.AuthoritativeItems && previous != null) previous.Loadout.EvictReplica();
+        UnbindPresentation();
+        if (!_network.World.AuthoritativeItems && previous != null)
+        {
+            previous.EvictEquipmentReplica();
+            previous.Inventory.Items.EvictReplica(previous.Inventory.Container);
+        }
         _network.ResetItemBinding();
     }
 
     private void RuntimeChanged()
     {
-        var available = _boundShip?.Runtime.AbilityAdmissionAvailable == true;
+        var available = _boundShip?.Runtime is { IsAlive: true, AbilityAdmissionAvailable: true };
         if (available == _admissionAvailable) return;
         _admissionAvailable = available;
         _hotbar.InvalidateAvailability();
     }
 
-    private void Refresh()
+    private void UnbindPresentation()
     {
         if (_boundShip != null) _boundShip.Runtime.Changed -= RuntimeChanged;
-        _boundShip = _owner?.ControlledShip;
-        _admissionAvailable = _boundShip?.Runtime.AbilityAdmissionAvailable == true;
-        if (_boundShip != null) _boundShip.Runtime.Changed += RuntimeChanged;
-        _transfers.RevokeEditSession();
-        _hotbar.SetEditSession(0);
+        _boundShip = null;
+        _admissionAvailable = false;
+        _transfers.Unbind();
         _targeting.BindEquipment(null);
         _canvas.UnbindInventory();
-        var inventory = _owner?.Inventory ?? _emptyInventory;
-        var equipment = _owner?.ControlledShip?.Equipment ?? _emptyEquipment;
-        _transfers.Rebind(inventory, equipment);
-        _transfers.Ready = _owner != null && _network.ItemBaselineReady;
-        _hotbar.Rebind(inventory, equipment);
-        _canvas.BindInventory(inventory, equipment, _transfers);
+        _hotbar.Unbind();
+    }
+
+    private void Refresh()
+    {
+        if (_disposed) return;
+        UnbindPresentation();
+        if (!_network.ItemBaselineReady || _owner?.ControlledShip is not { } ship) return;
+        _boundShip = ship;
+        _admissionAvailable = ship.Runtime.IsAlive && ship.Runtime.AbilityAdmissionAvailable;
+        ship.Runtime.Changed += RuntimeChanged;
+        _transfers.Rebind(ship.Inventory, ship.Equipment);
+        _transfers.Ready = true;
+        _hotbar.Rebind(ship.Inventory, ship.Equipment);
+        _canvas.BindInventory(ship.Inventory, ship.Equipment, _transfers);
         _canvas.BindHotbar(_hotbar, Array.Empty<sMPGWM.Scripts.UtilitySystem.UiComponents.IconDefinition>());
-        _targeting.BindEquipment(_owner?.ControlledShip?.Equipment);
+        _targeting.BindEquipment(ship.Equipment);
     }
 
     public void VerifyReady()
     {
         if (_disposed || _owner == null || _owner != _player.Participant ||
             _boundShip == null || _boundShip != _owner.ControlledShip ||
-            !_network.ItemBaselineReady || !_transfers.Ready)
+            !_network.ItemBaselineReady || !_transfers.Ready || !_hotbar.IsBound)
             throw new InvalidOperationException("Local inventory, equipment, and ship bindings are incomplete.");
     }
 
@@ -98,13 +106,10 @@ internal sealed class LocalPlayerBindings : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        if (_boundShip != null) _boundShip.Runtime.Changed -= RuntimeChanged;
         _player.ParticipantChanged -= Bind;
         _network.ItemBindingChanged -= Refresh;
         if (_owner != null) _owner.ControlledShipChanged -= ShipChanged;
-        _transfers.RevokeEditSession();
+        UnbindPresentation();
         _hotbar.EquipmentAbilitiesAvailable = null;
-        _targeting.BindEquipment(null);
-        _canvas.UnbindInventory();
     }
 }

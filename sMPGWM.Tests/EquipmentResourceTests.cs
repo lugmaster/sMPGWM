@@ -84,9 +84,9 @@ public sealed class EquipmentResourceTests
     [Test]
     public void OwnedModifiersSurviveMissingSystemAndUseAllFlatValues()
     {
-        var pool = new ShipStatState();
+        var pool = new StatsController();
         pool.SetEquipment(new(0, 0, 0, 0, 0, 0, 0, 200, 5000, 0, 0, 0, 0, false, false, true, false, false));
-        pool.SetContribution(new(StatContributionKind.Effect, 1), 50, .2);
+        pool.SetSource(new(StatContributionKind.Effect, 1), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 50), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, .2)]);
         Assert.That(pool.Effective.ShieldCapacity, Is.EqualTo(300));
         pool.SetEquipment(new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, false, false, false, false) { ShieldFlatModifier = 0 });
         Assert.That(pool.Effective.ShieldCapacity, Is.Zero);
@@ -97,7 +97,7 @@ public sealed class EquipmentResourceTests
         Assert.That(pool.Effective.ShieldCapacity, Is.EqualTo(100));
         pool.SetEquipment(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0, false, false, true, false, false) { ShieldFlatModifier = -150 });
         Assert.That(pool.Effective.ShieldCapacity, Is.Zero);
-        pool.SetContribution(new(StatContributionKind.Effect, 2), 100, 0);
+        pool.SetSource(new(StatContributionKind.Effect, 2), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 100), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, 0)]);
         Assert.That(pool.Effective.ShieldCapacity, Is.EqualTo(50));
     }
 

@@ -25,23 +25,23 @@ public sealed class ShipItemOwnershipTests
             var definition = (EngineItemDefinition)GameplayDefinitions.Current.Items.GetById("mock_standard_engine") with
                 { Mass = float.MaxValue };
             var item = new ItemEntity(ItemEntityId.Create(), definition, 1);
-            var slots = new ItemEntity?[player.Inventory.Capacity];
+            var slots = new ItemEntity?[player.ControlledShip!.Inventory.Capacity];
             slots[0] = item;
-            Assert.That(world.Items.Confirm(new[] { new ItemContainerConfirmation(player.Inventory.Container, slots, 1) }), Is.True);
-            var inventory = player.Inventory.Snapshot;
+            Assert.That(world.Items.Confirm(new[] { new ItemContainerConfirmation(player.ControlledShip!.Inventory.Container, slots, 1) }), Is.True);
+            var inventory = player.ControlledShip!.Inventory.Snapshot;
             var equipment = ship.Equipment.Snapshot;
             var stats = ship.Stats;
             var resources = ship.Runtime.Shield;
             var revision = ship.Runtime.Revision;
             var request = new TransferRequest(0, ItemCellAddress.Inventory(0), item.Id, ItemCellAddress.Equipment("engine"), null,
-                player.Inventory.Revision, ship.Equipment.Revision);
+                player.ControlledShip!.Inventory.Revision, ship.Equipment.Revision);
             Assert.That(player.Transfer(request), Is.EqualTo(TransferResult.IncompatiblePlacement));
-            Assert.That(player.Inventory.Snapshot, Is.SameAs(inventory));
+            Assert.That(player.ControlledShip!.Inventory.Snapshot, Is.SameAs(inventory));
             Assert.That(ship.Equipment.Snapshot, Is.SameAs(equipment));
             Assert.That(ship.Stats, Is.EqualTo(stats));
             Assert.That(ship.Runtime.Shield, Is.EqualTo(resources));
             Assert.That(ship.Runtime.Revision, Is.EqualTo(revision));
-            Assert.That(world.Items.GetLocation(item.Id).ContainerId, Is.EqualTo(player.Inventory.Container.Id));
+            Assert.That(world.Items.GetLocation(item.Id).ContainerId, Is.EqualTo(player.ControlledShip!.Inventory.Container.Id));
         }
         finally { world.Free(); }
     }
@@ -91,7 +91,7 @@ public sealed class ShipItemOwnershipTests
             world.EntitySpawned -= Reject;
             world.ApproveSpawn(1, new("fighter"));
             Assert.That(world.Players[1].ControlledShip!.Runtime.Shield.Current, Is.GreaterThan(0));
-            Assert.That(world.Players[1].Inventory.Items, Is.SameAs(world.Items));
+            Assert.That(world.Players[1].ControlledShip!.Inventory.Items, Is.SameAs(world.Items));
         }
         finally { world.Free(); }
     }
@@ -156,16 +156,18 @@ public sealed class ShipItemOwnershipTests
         wrongEquipment[4] = baseline[4].AsInt64() + 100000;
         Assert.That(ItemSnapshotCodec.Apply(wrongEquipment, client.Player), Is.False);
         Assert.That(client.Inventory.Snapshot, Is.SameAs(snapshot));
-        client.Player.ControlledShip!.Loadout.EvictReplica();
+        client.Player.ControlledShip!.EvictEquipmentReplica();
         host.Player.AssignShip(null);
         client.Player.AssignShip(null);
         Assert.That(ItemSnapshotCodec.IsOldBinding(baseline, client.Player), Is.True);
         Assert.That(ItemSnapshotCodec.Apply(baseline, client.Player), Is.False);
-        host.Store.CreateItems(host.Inventory.Container, "mock_standard_consumable", 1);
-        var inventoryOnly = ItemSnapshotCodec.Encode(host.Player);
-        Assert.That(ItemSnapshotCodec.Apply(inventoryOnly, client.Player), Is.True);
-        Assert.That(client.Inventory.Snapshot.Slots[1]!.DefinitionId, Is.EqualTo("mock_standard_consumable"));
+        var noShip = ItemSnapshotCodec.Encode(host.Player);
+        Assert.That(ItemSnapshotCodec.Apply(noShip, client.Player), Is.True);
+        Assert.That(host.Player.Inventory, Is.Null);
+        Assert.That(client.Player.Inventory, Is.Null);
         Assert.That(client.Player.ControlledShip, Is.Null);
+        Assert.That(client.Player.Transfer(new(0, ItemCellAddress.Inventory(0), default,
+            ItemCellAddress.Inventory(1), null, 0, 0)), Is.EqualTo(TransferResult.InvalidSession));
     }
     [Test]
     public void ReplacementOverflowWithLiveEffectPreservesItemsGrantsStatsAndResources()
@@ -178,21 +180,21 @@ public sealed class ShipItemOwnershipTests
             world.ApproveSpawn(1, new("fighter"));
             var player = world.Players[1];
             var ship = player.ControlledShip!;
-            world.Items.CreateItems(player.Inventory.Container, "mock_standard_shield_generator", 1);
-            var original = player.Inventory.Snapshot.Slots[0]!;
+            world.Items.CreateItems(player.ControlledShip!.Inventory.Container, "mock_standard_shield_generator", 1);
+            var original = player.ControlledShip!.Inventory.Snapshot.Slots[0]!;
             var address = ItemCellAddress.Equipment("shield_generator");
             Assert.That(player.Transfer(new(0, ItemCellAddress.Inventory(0), original.Id, address, null,
-                player.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(TransferResult.Success));
+                player.ControlledShip!.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(TransferResult.Success));
             ship.Runtime.SetShieldCurrent(20);
             Assert.That(ship.Runtime.ApplyBehaviour(new SupportedBehaviour(abilities.Definitions.Behaviours.GetById("shieldCapacityBoost"), 1800, 0, .5), 1, 1, out _),
                 Is.True);
             var definition = (ShieldGeneratorItemDefinition)GameplayDefinitions.Current.Items.GetById("mock_standard_shield_generator") with
                 { ShieldCapacity = double.MaxValue / 1.2, RechargeTime = 5000, DownTime = 3000, AbilityIds = new[] { "shieldCapacityBoost" } };
             var candidate = new ItemEntity(ItemEntityId.Create(), definition, 1);
-            var slots = new ItemEntity?[player.Inventory.Capacity];
+            var slots = new ItemEntity?[player.ControlledShip!.Inventory.Capacity];
             slots[0] = candidate;
-            Assert.That(world.Items.Confirm(new[] { new ItemContainerConfirmation(player.Inventory.Container, slots, player.Inventory.Revision + 1) }), Is.True);
-            var inventory = player.Inventory.Snapshot;
+            Assert.That(world.Items.Confirm(new[] { new ItemContainerConfirmation(player.ControlledShip!.Inventory.Container, slots, player.ControlledShip!.Inventory.Revision + 1) }), Is.True);
+            var inventory = player.ControlledShip!.Inventory.Snapshot;
             var equipment = ship.Equipment.Snapshot;
             var stats = ship.Stats;
             var shield = ship.Runtime.Shield;
@@ -202,16 +204,16 @@ public sealed class ShipItemOwnershipTests
             var notifications = 0;
             ship.Runtime.Changed += () => notifications++;
             Assert.That(player.Transfer(new(0, ItemCellAddress.Inventory(0), candidate.Id, address, original.Id,
-                player.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(TransferResult.IncompatiblePlacement));
-            Assert.That(player.Inventory.Snapshot, Is.SameAs(inventory));
+                player.ControlledShip!.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(TransferResult.IncompatiblePlacement));
+            Assert.That(player.ControlledShip!.Inventory.Snapshot, Is.SameAs(inventory));
             Assert.That(ship.Equipment.Snapshot, Is.SameAs(equipment));
             Assert.That(ship.Stats, Is.EqualTo(stats));
             Assert.That(ship.Runtime.Shield, Is.EqualTo(shield));
             Assert.That(ship.Runtime.Energy, Is.EqualTo(energy));
             Assert.That(ship.Runtime.ActiveBehaviours[0], Is.EqualTo(behaviour));
             Assert.That(ship.Runtime.Revision, Is.EqualTo(revision));
-            Assert.That(ship.Loadout.Provides("shield_generator", (long)original.Id.Value, "shieldCapacityBoost"), Is.True);
-            Assert.That(ship.Loadout.Provides("shield_generator", (long)candidate.Id.Value, "shieldCapacityBoost"), Is.False);
+            Assert.That(ship.ProvidesEquipmentAbility("shield_generator", (long)original.Id.Value, "shieldCapacityBoost"), Is.True);
+            Assert.That(ship.ProvidesEquipmentAbility("shield_generator", (long)candidate.Id.Value, "shieldCapacityBoost"), Is.False);
             Assert.That(notifications, Is.Zero);
         }
         finally { world.Free(); }
@@ -232,7 +234,7 @@ public sealed class ShipItemOwnershipTests
         var stats = ship.Stats;
         var shield = ship.Runtime.Shield;
         var revision = ship.Runtime.Revision;
-        ship.Loadout.EvictReplica();
+        ship.EvictEquipmentReplica();
         Assert.That(ship.Equipment.Revision, Is.Zero);
         Assert.That(ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("shield_generator")], Is.Null);
         Assert.That(ship.Runtime.Grants.ContainsSource("item:" + generator.Id, "shieldCapacityBoost"), Is.False);
@@ -241,7 +243,7 @@ public sealed class ShipItemOwnershipTests
         Assert.That(ship.Runtime.Shield, Is.EqualTo(shield));
         Assert.That(ship.Runtime.Revision, Is.EqualTo(revision));
         Assert.That(ItemSnapshotCodec.Apply(ItemSnapshotCodec.Encode(host.Player), client.Player), Is.True);
-        Assert.That(ship.Loadout.Provides("shield_generator", (long)generator.Id.Value, "shieldCapacityBoost"), Is.True);
+        Assert.That(ship.ProvidesEquipmentAbility("shield_generator", (long)generator.Id.Value, "shieldCapacityBoost"), Is.True);
         Assert.That(ship.Runtime.Shield, Is.EqualTo(shield));
     }
 }

@@ -10,14 +10,14 @@ internal sealed class ShipItemTestContext : IDisposable
 {
     private readonly ShipController _ship;
     public PlayerSession Player { get; }
-    public ItemStore Store => Player.Inventory.Items;
-    public InventoryController Inventory => Player.Inventory;
+    public ItemStore Store => _ship.Inventory.Items;
+    public InventoryController Inventory => _ship.Inventory;
     public EquipmentController Equipment => _ship.Equipment;
     public ShipItemTestContext()
     {
         var store = new ItemStore();
-        _ship = ShipFactory.Create(GameplayDefinitions.Current.Ships.GetById("fighter"), "11111111111111111111111111111111", Vector2.Zero, 0, Vector2.Zero, store, false);
-        Player = new(store) { ControllingPeerId = 1 };
+        _ship = ShipFactory.Create(GameplayDefinitions.Current.Ships.GetById("fighter"), "11111111111111111111111111111111", Vector2.Zero, 0, Vector2.Zero, store, false, null);
+        Player = new() { ControllingPeerId = 1 };
         Player.AssignShip(_ship);
     }
     public TransferResult Transfer(TransferRequest request) => Player.Transfer(request);
@@ -31,7 +31,7 @@ internal sealed class ShipItemTestContext : IDisposable
     public void Dispose()
     {
         Player.Dispose();
-        _ship.Loadout.Dispose();
+        _ship.ReleaseEquipment();
         _ship.Runtime.Dispose();
         _ship.Free();
     }

@@ -152,15 +152,15 @@ public partial class EquipmentAbilityVerification : Node // TEST-SUPPORT: EQUIP-
         var second = _secondOwner.ControlledShip!; // TEST-SUPPORT: LIFECYCLE-PROCESS-45 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         var firstEquipment = first.Equipment.Snapshot; // TEST-SUPPORT: LIFECYCLE-PROCESS-46 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         var secondEquipment = second.Equipment.Snapshot; // TEST-SUPPORT: LIFECYCLE-PROCESS-47 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-        var firstShield = first.Resources.Shield; // TEST-SUPPORT: LIFECYCLE-PROCESS-48 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-        var secondShield = second.Resources.Shield; // TEST-SUPPORT: LIFECYCLE-PROCESS-49 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+        var firstShield = first.Runtime.Shield; // TEST-SUPPORT: LIFECYCLE-PROCESS-48 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+        var secondShield = second.Runtime.Shield; // TEST-SUPPORT: LIFECYCLE-PROCESS-49 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         _firstOwner.AssignShip(null); // TEST-SUPPORT: LIFECYCLE-PROCESS-50 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         _secondOwner.AssignShip(null); // TEST-SUPPORT: LIFECYCLE-PROCESS-51 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         _firstOwner.AssignShip(second); // TEST-SUPPORT: LIFECYCLE-PROCESS-52 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         _secondOwner.AssignShip(first); // TEST-SUPPORT: LIFECYCLE-PROCESS-53 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         if (!ReferenceEquals(firstInventory, _firstOwner.Inventory) || !ReferenceEquals(secondInventory, _secondOwner.Inventory) || // TEST-SUPPORT: LIFECYCLE-PROCESS-54 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             !ReferenceEquals(firstEquipment, first.Equipment.Snapshot) || !ReferenceEquals(secondEquipment, second.Equipment.Snapshot) || // TEST-SUPPORT: LIFECYCLE-PROCESS-55 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-            first.Resources.Shield != firstShield || second.Resources.Shield != secondShield) // TEST-SUPPORT: LIFECYCLE-PROCESS-56 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+            first.Runtime.Shield != firstShield || second.Runtime.Shield != secondShield) // TEST-SUPPORT: LIFECYCLE-PROCESS-56 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             throw new InvalidOperationException("Control switch moved ship or player state."); // TEST-SUPPORT: LIFECYCLE-PROCESS-57 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         GD.Print($"SHIELD_CHECK ownership swap={_ownershipStage} first={first.EntityId} second={second.EntityId}"); // TEST-SUPPORT: LIFECYCLE-PROCESS-58 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     } // TEST-SUPPORT: LIFECYCLE-PROCESS-59 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests

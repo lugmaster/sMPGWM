@@ -23,7 +23,7 @@ CATALOGUES = {
     'conditions': ('Conditions.yml', 'ConditionSchema.yml', 'Conditions'),
     'categories': ('items/ItemCategoryDefinitions.yml', 'items/ItemCategorySchema.yml', 'Categories'),
     'items': ('ItemDefinitions.yml', 'items/ItemSchema.yml', 'Items'),
-    'ships': ('Ships.yml', 'ShipsSchema.yml', 'ships'), # TEST-SUPPORT: DATA-VALIDATOR-V2-26 | Tests: tools/validate_gameplay_data.py
+    'ships': ('ShipDefinitions.yml', 'ShipSchema.yml', 'ships'), # TEST-SUPPORT: DATA-VALIDATOR-V2-26 | Tests: tools/validate_gameplay_data.py
     'damage': ('DamageSources.yml', 'DamageSourceSchema.yml', 'DamageSources'),
 }
 

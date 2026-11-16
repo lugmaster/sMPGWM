@@ -4,7 +4,7 @@ namespace sMPGWM.Tests.FileLoader;
 
 public class DefinitionVersionTests
 {
-    [TestCase("Ships.yml", "ShipsSchema.yml")]
+    [TestCase("ShipDefinitions.yml", "ShipSchema.yml")]
     [TestCase("items/engine.yml", "items/engine.schema.yml")]
     [TestCase("items/hull.yml", "items/hull.schema.yml")]
     [TestCase("items/shield_generator.yml", "items/shield_generator.schema.yml")]

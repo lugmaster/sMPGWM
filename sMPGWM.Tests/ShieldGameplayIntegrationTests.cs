@@ -47,32 +47,32 @@ public sealed class ShieldGameplayIntegrationTests
             var sync = network.Synchronization!;
             var ship = session.Player.Participant!.ControlledShip!;
             var items = session.Player.Participant!;
-            items.Inventory.Items.CreateItems(items.Inventory.Container, "mock_standard_shield_generator", 1);
+            ship.Inventory.Items.CreateItems(ship.Inventory.Container, "mock_standard_shield_generator", 1);
             var generatorIndex = -1;
-            for (var i = 0; i < items.Inventory.Capacity; i++)
-                if (items.Inventory.Snapshot.Slots[i]?.DefinitionId == "mock_standard_shield_generator") { generatorIndex = i; break; }
+            for (var i = 0; i < ship.Inventory.Capacity; i++)
+                if (ship.Inventory.Snapshot.Slots[i]?.DefinitionId == "mock_standard_shield_generator") { generatorIndex = i; break; }
             Assert.That(generatorIndex, Is.GreaterThanOrEqualTo(0));
-            var generator = items.Inventory.Snapshot.Slots[generatorIndex]!;
+            var generator = ship.Inventory.Snapshot.Slots[generatorIndex]!;
             var starterIndex = ship.Equipment.FindSlot("shield_generator");
             var starter = ship.Equipment.Snapshot.Slots[starterIndex]!;
             var emptyIndex = 0;
-            while (items.Inventory.Snapshot.Slots[emptyIndex] != null) emptyIndex++;
-            Assert.That(items.Inventory.Items.TransferItem(starter.Id, new(ship.Equipment.Container.Id, starterIndex),
-                new(items.Inventory.Container.Id, emptyIndex), ship.Equipment.Revision, items.Inventory.Revision), Is.EqualTo(TransferResult.Success));
+            while (ship.Inventory.Snapshot.Slots[emptyIndex] != null) emptyIndex++;
+            Assert.That(ship.Inventory.Items.TransferItem(starter.Id, new(ship.Equipment.Container.Id, starterIndex),
+                new(ship.Inventory.Container.Id, emptyIndex), ship.Equipment.Revision, ship.Inventory.Revision), Is.EqualTo(TransferResult.Success));
             Assert.That(ship.Runtime.Grants.Contains("shieldCapacityBoost"), Is.False);
-            using var transfers = new InventoryEquipmentTransferService(items.Inventory, ship.Equipment);
+            using var transfers = new InventoryEquipmentTransferService(ship.Inventory, ship.Equipment);
             transfers.SetAuthority(network.RequestItemTransfer);
             var edit = transfers.OpenEditSession();
             var slot = ItemCellAddress.Equipment("shield_generator");
             Assert.That(transfers.Transfer(new(edit, ItemCellAddress.Inventory(generatorIndex), generator.Id, slot, null,
-                items.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(TransferResult.Pending));
+                ship.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(TransferResult.Pending));
             sync._PhysicsProcess(1d / 60);
             Assert.That(ship.Runtime.Grants.Contains("shieldCapacityBoost"), Is.True);
             Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(100d / 300).Within(.000001), "Reinstallation only permits one tick of regeneration.");
             ship.Runtime.SetShieldCurrent(40);
-            using var hotbar = new ItemHotbarController(items.Inventory, ship.Equipment, transfers);
+            using var hotbar = new ItemHotbarController(ship.Inventory, ship.Equipment, transfers);
             hotbar.SetEditSession(edit);
-            Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, slot, generator.Id, items.Inventory.Revision,
+            Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, slot, generator.Id, ship.Inventory.Revision,
                 ship.Equipment.Revision)), Is.EqualTo(HotbarResult.Success));
             canvas.BindHotbar(hotbar, System.Array.Empty<IconDefinition>());
             var view = canvas.GetNode<HotbarControl>("%PlayerHud/HotbarAnchor/HotbarControl");
@@ -152,7 +152,7 @@ public sealed class ShieldGameplayIntegrationTests
             for (var step = 0; step < 6; step++) sync._PhysicsProcess(1d / 60);
             network.ActivateAbility("shieldCapacityBoost", ship.EntityId, "shield_generator", (long)generator.Id.Value);
             Assert.That(transfers.Transfer(new(edit, slot, generator.Id, ItemCellAddress.Inventory(generatorIndex), null,
-                items.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(TransferResult.Pending));
+                ship.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(TransferResult.Pending));
             sync._PhysicsProcess(1d / 60);
             Assert.That(targeting.IsTargeting, Is.False);
             Assert.That(hotbar.Resolve(0).Available, Is.False);
@@ -177,7 +177,7 @@ public sealed class ShieldGameplayIntegrationTests
             Assert.That(ship.Runtime.Grants.Contains("shieldCapacityBoost"), Is.False);
             Assert.That(ship.Runtime.Shield.Capacity, Is.Zero);
             Assert.That(transfers.Transfer(new(edit, ItemCellAddress.Inventory(generatorIndex), generator.Id, slot, null,
-                items.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(TransferResult.Pending));
+                ship.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(TransferResult.Pending));
             sync._PhysicsProcess(1d / 60);
             Assert.That(ship.Runtime.Shield.Capacity, Is.EqualTo(150), "Live boost resumes when the generator is reinstalled.");
             for (var i = 0; i < 1801; i++) sync._PhysicsProcess(1d / 60);

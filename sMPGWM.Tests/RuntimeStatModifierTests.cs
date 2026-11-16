@@ -1,0 +1,306 @@
+using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.StatSystem;
+
+namespace sMPGWM.Tests;
+
+public sealed class RuntimeStatModifierTests
+{
+    private static ResolvedShipStats Equipment => new(200, 300, 2, 100, 150, 10, 20,
+        100, 1000, 100, 120, 60, 100, true, true, true, true, true);
+
+    [Test]
+    public void SourceReplacementUpdatesResourcesAndMovementWithoutRefilling()
+    {
+        using var ship = new ShipRuntime();
+        ship.ApplyEquipment(Equipment, 1);
+        ship.InitializeResources();
+        for (var tick = 1; tick <= 60; tick++) ship.AdvanceResources(tick);
+        var source = new StatContributionSource(StatContributionKind.Player, 1);
+        var revision = ship.Revision;
+        var configurationRevision = ship.ConfigurationRevision;
+        var notifications = 0;
+        ship.Changed += () => notifications++;
+
+        ship.SetStatModifiers(source, new StatModifier[]
+        {
+            new(ShipStat.Speed, StatModifierOperation.Increased, .25),
+            new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, -60),
+            new(ShipStat.EnergyStorage, StatModifierOperation.Flat, -80)
+        });
+
+        Assert.That(ship.Stats.Speed, Is.EqualTo(250));
+        Assert.That(ship.Shield, Is.EqualTo(new ResourceState(100, 40, 40)));
+        Assert.That(ship.Energy, Is.EqualTo(new ResourceState(100, 20, 20)));
+        Assert.That(ship.Revision, Is.EqualTo(revision + 1));
+        Assert.That(ship.ConfigurationRevision, Is.EqualTo(configurationRevision + 1));
+        Assert.That(notifications, Is.EqualTo(1));
+
+        ship.SetStatModifiers(source, new StatModifier[]
+        {
+            new(ShipStat.Speed, StatModifierOperation.Increased, .5)
+        });
+
+        Assert.That(ship.Stats.Speed, Is.EqualTo(300));
+        Assert.That(ship.Shield, Is.EqualTo(new ResourceState(100, 100, 40)));
+        Assert.That(ship.Energy, Is.EqualTo(new ResourceState(100, 100, 20)));
+        Assert.That(ship.RemoveStatModifiers(source), Is.True);
+        Assert.That(ship.Stats, Is.EqualTo(Equipment));
+        Assert.That(ship.Shield.Current, Is.EqualTo(40));
+        Assert.That(ship.Energy.Current, Is.EqualTo(20));
+        var removedRevision = ship.Revision;
+        Assert.That(ship.RemoveStatModifiers(source), Is.False);
+        Assert.That(ship.Revision, Is.EqualTo(removedRevision));
+    }
+
+    [Test]
+    public void SupplyModifierImmediatelyUpdatesPowerConditionsAndMovementAvailability()
+    {
+        using var ship = new ShipRuntime();
+        ship.ApplyEquipment(Equipment, 1);
+        ship.InitializeResources();
+        var source = new StatContributionSource(StatContributionKind.Player, 2);
+        var configurationRevision = ship.ConfigurationRevision;
+
+        ship.SetStatModifiers(source, new StatModifier[]
+        {
+            new(ShipStat.EnergyProduction, StatModifierOperation.Flat, -100)
+        });
+
+        Assert.That(ship.EnergyDepleted, Is.True);
+        Assert.That(ship.Conditions, Does.Contain("energyDepleted"));
+        Assert.That(ship.MovementAvailable, Is.False);
+        Assert.That(ship.ShieldProtectionAvailable, Is.False);
+        Assert.That(ship.ConfigurationRevision, Is.EqualTo(configurationRevision + 1));
+        ship.RemoveStatModifiers(source);
+        Assert.That(ship.EnergyDepleted, Is.False);
+        Assert.That(ship.Conditions, Does.Not.Contain("energyDepleted"));
+        Assert.That(ship.MovementAvailable, Is.True);
+        Assert.That(ship.ShieldProtectionAvailable, Is.True);
+        Assert.That(ship.ConfigurationRevision, Is.EqualTo(configurationRevision + 2));
+    }
+
+    [TestCase("overflow")]
+    [TestCase("identity")]
+    [TestCase("effect")]
+    public void RejectedModifierChangeLeavesStatsResourcesAndRevisionsUntouched(string invalid)
+    {
+        using var ship = new ShipRuntime();
+        ship.ApplyEquipment(Equipment, 1);
+        ship.InitializeResources();
+        var source = new StatContributionSource(StatContributionKind.Player, 3);
+        ship.SetStatModifiers(source, new StatModifier[]
+        {
+            new(ShipStat.Speed, StatModifierOperation.Flat, 20)
+        });
+        var stats = ship.Stats;
+        var shield = ship.Shield;
+        var energy = ship.Energy;
+        var revision = ship.Revision;
+        var configurationRevision = ship.ConfigurationRevision;
+        var notifications = 0;
+        ship.Changed += () => notifications++;
+        var rejectedSource = invalid switch
+        {
+            "identity" => new StatContributionSource(StatContributionKind.Player, 0),
+            "effect" => new StatContributionSource(StatContributionKind.Effect, 3),
+            _ => source
+        };
+        var value = invalid == "overflow" ? double.MaxValue : 1;
+
+        Assert.Catch<Exception>(() => ship.SetStatModifiers(rejectedSource, new StatModifier[]
+        {
+            new(ShipStat.Speed, StatModifierOperation.Increased, value)
+        }));
+
+        Assert.That(ship.Stats, Is.EqualTo(stats));
+        Assert.That(ship.Shield, Is.EqualTo(shield));
+        Assert.That(ship.Energy, Is.EqualTo(energy));
+        Assert.That(ship.Revision, Is.EqualTo(revision));
+        Assert.That(ship.ConfigurationRevision, Is.EqualTo(configurationRevision));
+        Assert.That(notifications, Is.Zero);
+        ship.RemoveStatModifiers(source);
+        Assert.That(ship.Stats, Is.EqualTo(Equipment));
+    }
+
+    [Test]
+    public void RestoreRetainsPersonalModifiersAndSeparatelyRestoresTimedEffects()
+    {
+        var definitions = GameplayTestData.Load();
+        using var abilities = new AbilityRuntime(definitions);
+        using var original = new ShipRuntime();
+        original.ApplyEquipment(Equipment, 1);
+        original.InitializeResources();
+        var source = new StatContributionSource(StatContributionKind.Player, 4);
+        original.SetStatModifiers(source, new StatModifier[]
+        {
+            new(ShipStat.Speed, StatModifierOperation.Increased, .2),
+            new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 25)
+        });
+        original.Grants.SetSource("player", new[] { "shieldCapacityBoost" });
+        Assert.That(abilities.Activate("shieldCapacityBoost", new(original, original, 0), 0),
+            Is.EqualTo(AbilityActivationResult.Accepted));
+        var saved = original.CaptureState();
+        using var restored = new ShipRuntime();
+        restored.ApplyEquipment(Equipment, 1);
+        restored.RestoreState(saved, definitions);
+
+        Assert.That(restored.Stats, Is.EqualTo(original.Stats));
+        Assert.That(restored.Shield, Is.EqualTo(original.Shield));
+        Assert.That(restored.Energy, Is.EqualTo(original.Energy));
+        Assert.That(restored.ActiveBehaviours, Is.EqualTo(original.ActiveBehaviours));
+        restored.Expire(restored.ActiveBehaviours[0].Deadline);
+        Assert.That(restored.Stats.Speed, Is.EqualTo(240));
+        Assert.That(restored.Stats.ShieldCapacity, Is.EqualTo(125));
+        Assert.That(restored.RemoveStatModifiers(source), Is.True);
+        Assert.That(restored.Stats, Is.EqualTo(Equipment));
+        Assert.That(original.Stats.Speed, Is.EqualTo(240));
+        Assert.That(original.ActiveBehaviours, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void ReplicaConfirmationReplacesLocalContributionsWithResolvedHostValues()
+    {
+        using var host = new ShipRuntime();
+        host.ApplyEquipment(Equipment, 1);
+        host.InitializeResources();
+        var source = new StatContributionSource(StatContributionKind.Player, 5);
+        host.SetStatModifiers(source, new StatModifier[]
+        {
+            new(ShipStat.Speed, StatModifierOperation.Increased, .5),
+            new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 20)
+        });
+        using var replica = new ShipRuntime();
+        replica.SetStatModifiers(source, new StatModifier[]
+        {
+            new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 100)
+        });
+
+        Assert.That(replica.Confirm(host.Revision, host.Shield.Capacity, host.Shield.Current,
+            host.ActiveBehaviours, host.FactionId, host.Conditions, host.Stats, host.Energy.Current,
+            host.EnergyDepleted, host.ShieldProtectionAvailable, host.ShieldDowntimeDeadline,
+            host.AuthoritativeTick, host.ConfigurationRevision, host.AfterburnerActive,
+            host.Health.Capacity, host.Health.Current, host.Components.Presence), Is.True);
+
+        Assert.That(replica.Stats, Is.EqualTo(host.Stats));
+        Assert.That(replica.Shield.Capacity, Is.EqualTo(120));
+        Assert.That(replica.RemoveStatModifiers(source), Is.False);
+        Assert.That(replica.Stats, Is.EqualTo(host.Stats));
+    }
+
+    [Test]
+    public void EquipmentReplacementRetainsSourcesWithoutApplyingMultipliersTwice()
+    {
+        using var ship = new ShipRuntime();
+        ship.ApplyEquipment(Equipment, 1);
+        ship.InitializeResources();
+        var pilot = new StatContributionSource(StatContributionKind.Player, 6);
+        var component = new StatContributionSource(StatContributionKind.Component, 7);
+        ship.SetStatModifiers(pilot, new StatModifier[]
+        {
+            new(ShipStat.Speed, StatModifierOperation.Increased, .25)
+        });
+        ship.SetStatModifiers(component, new StatModifier[]
+        {
+            new(ShipStat.Speed, StatModifierOperation.More, .1)
+        });
+        Assert.That(ship.Stats.Speed, Is.EqualTo(275).Within(.001));
+
+        ship.ApplyEquipment(Equipment with { Speed = 320 }, 1);
+        Assert.That(ship.EquipmentInputs.Speed, Is.EqualTo(320));
+        Assert.That(ship.Stats.Speed, Is.EqualTo(440).Within(.001));
+        ship.ApplyEquipment(Equipment, 1);
+        Assert.That(ship.Stats.Speed, Is.EqualTo(275).Within(.001));
+        ship.RemoveStatModifiers(component);
+        Assert.That(ship.Stats.Speed, Is.EqualTo(250));
+        ship.RemoveStatModifiers(pilot);
+        Assert.That(ship.Stats, Is.EqualTo(Equipment));
+    }
+
+    [Test]
+    public void ReapplyingIdenticalSourceDoesNotPublishOrAdvanceRevisions()
+    {
+        using var ship = new ShipRuntime();
+        ship.ApplyEquipment(Equipment, 1);
+        ship.InitializeResources();
+        var source = new StatContributionSource(StatContributionKind.Player, 8);
+        ship.SetStatModifiers(source, new StatModifier[]
+        {
+            new(ShipStat.Speed, StatModifierOperation.Increased, .25),
+            new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 20)
+        });
+        var revision = ship.Revision;
+        var configurationRevision = ship.ConfigurationRevision;
+        var notifications = 0;
+        ship.Changed += () => notifications++;
+
+        ship.SetStatModifiers(source, new StatModifier[]
+        {
+            new(ShipStat.Speed, StatModifierOperation.Increased, .25),
+            new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 20)
+        });
+
+        Assert.That(ship.Stats.Speed, Is.EqualTo(250));
+        Assert.That(ship.Shield.Capacity, Is.EqualTo(120));
+        Assert.That(ship.Revision, Is.EqualTo(revision));
+        Assert.That(ship.ConfigurationRevision, Is.EqualTo(configurationRevision));
+        Assert.That(notifications, Is.Zero);
+    }
+
+    [TestCase("effect")]
+    [TestCase("modifier")]
+    public void InvalidSavedSourceDoesNotPartiallyRestoreModifiersOrTimedEffects(string invalid)
+    {
+        var definitions = GameplayTestData.Load();
+        using var abilities = new AbilityRuntime(definitions);
+        using var original = new ShipRuntime();
+        original.ApplyEquipment(Equipment, 1);
+        original.InitializeResources();
+        original.SetStatModifiers(new(StatContributionKind.Player, 9), new StatModifier[]
+        {
+            new(ShipStat.Speed, StatModifierOperation.Flat, 30)
+        });
+        original.Grants.SetSource("player", new[] { "shieldCapacityBoost" });
+        Assert.That(abilities.Activate("shieldCapacityBoost", new(original, original, 0), 0),
+            Is.EqualTo(AbilityActivationResult.Accepted));
+        var valid = original.CaptureState();
+        var rejectedSource = new StatContributionSource(
+            invalid == "effect" ? StatContributionKind.Effect : StatContributionKind.Player, 10);
+        var rejected = valid with
+        {
+            StatSources = new[]
+            {
+                new StatModifierSourceState(rejectedSource, new StatModifier[]
+                {
+                    new(ShipStat.Speed, StatModifierOperation.Flat, invalid == "modifier" ? double.NaN : 10)
+                })
+            }
+        };
+        using var target = new ShipRuntime();
+        target.ApplyEquipment(Equipment, 1);
+        target.SetStatModifiers(new(StatContributionKind.Component, 11), new StatModifier[]
+        {
+            new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 10)
+        });
+        target.SetShieldCurrent(17);
+        var stats = target.Stats;
+        var shield = target.Shield;
+        var revision = target.Revision;
+        var configurationRevision = target.ConfigurationRevision;
+        var notifications = 0;
+        target.Changed += () => notifications++;
+
+        Assert.Catch<ArgumentException>(() => target.RestoreState(rejected, definitions));
+
+        Assert.That(target.Stats, Is.EqualTo(stats));
+        Assert.That(target.Shield, Is.EqualTo(shield));
+        Assert.That(target.Revision, Is.EqualTo(revision));
+        Assert.That(target.ConfigurationRevision, Is.EqualTo(configurationRevision));
+        Assert.That(target.ActiveBehaviours, Is.Empty);
+        Assert.That(target.Grants.Contains("shieldCapacityBoost"), Is.False);
+        Assert.That(notifications, Is.Zero);
+        target.RestoreState(valid, definitions);
+        Assert.That(target.Stats, Is.EqualTo(original.Stats));
+        Assert.That(target.ActiveBehaviours, Is.EqualTo(original.ActiveBehaviours));
+    }
+}

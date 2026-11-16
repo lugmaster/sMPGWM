@@ -17,6 +17,13 @@ namespace sMPGWM.Scripts.GameplayDataSystem;
 
 public static class GameplayCatalogueLoader
 {
+    internal static readonly CatalogueSource ShipSource = new("ShipDefinitions.yml", "ShipSchema.yml", "ships",
+        IdentityField: "name", UserDirectory: "ships/");
+
+    internal static DefinitionSet<ShipDefinition> LoadShips(Func<CatalogueSource, JObject> read, Func<string, bool> textureAvailable) =>
+        new(CatalogueParser.Load(new Catalogue<ShipDefinition>(ShipSource,
+            row => ShipDefinitionParser.Parse(row, textureAvailable)), read), ShipSource);
+
     internal static LoadResult<GameplayCatalogues> TryLoad(Func<CatalogueSource, JObject> read,
         Func<string, IconDefinition> resolveIcon, Func<string, bool> textureAvailable)
     {
@@ -73,7 +80,7 @@ public static class GameplayCatalogueLoader
     {
         var categories = ItemCatalogueLoader.LoadCategories(read, resolveIcon);
         var items = ItemCatalogueLoader.LoadItems(read, categories, resolveIcon);
-        var ships = ShipCatalogueLoader.Load(read, textureAvailable);
+        var ships = GameplayCatalogueLoader.LoadShips(read, textureAvailable);
         return new GameplayCatalogues(
             new AbilityDefinitions(CatalogueParser.Load(Abilities, read), Abilities.Source),
             new DefinitionSet<EffectDefinition>(CatalogueParser.Load(Effects, read), Effects.Source),

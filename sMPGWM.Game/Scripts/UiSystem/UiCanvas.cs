@@ -157,7 +157,7 @@ public partial class UiCanvas : CanvasLayer
         _transfers = transfers;
         _inventoryViewState = new InventoryViewState();
         _inventoryMenu?.Bind(inventory, equipment, _inventoryViewState);
-        InventoryEditAvailabilityChanged?.Invoke(_inventoryMenu != null && _hasApplicationFocus);
+        InventoryEditAvailabilityChanged?.Invoke(_inventoryMenu != null && _inventory != null && _equipment != null && _hasApplicationFocus);
     }
 
     internal void UnbindInventory()
@@ -167,8 +167,16 @@ public partial class UiCanvas : CanvasLayer
         _inventory = null;
         _equipment = null;
         _transfers = null;
-        _playerHud.Hotbar.Unbind();
+        UnbindHotbar();
+    }
+
+    internal void UnbindHotbar()
+    {
+        _hotbar?.SetEditSession(0);
         _hotbar = null;
+        _inventoryMenu?.UnbindHotbar();
+        _playerHud.Hotbar.Unbind();
+        InventoryEditAvailabilityChanged?.Invoke(false);
     }
 
     internal void SetInventoryEditSession(ulong session)
@@ -191,16 +199,20 @@ public partial class UiCanvas : CanvasLayer
 
     internal void BindHotbar(ItemHotbarController controller, IReadOnlyList<IconDefinition> actions)
     {
+        UnbindHotbar();
+        if (!controller.IsBound) return;
         _hotbar = controller;
         _playerHud.Hotbar.Bind(controller, actions);
-        InventoryEditAvailabilityChanged?.Invoke(_inventoryMenu != null && _hasApplicationFocus);
+        InventoryEditAvailabilityChanged?.Invoke(_inventoryMenu != null && _inventory != null && _equipment != null && _hasApplicationFocus);
     }
 
     internal void BindHotbar(ItemHotbarController controller, IReadOnlyDictionary<string, IconDefinition> actions)
     {
+        UnbindHotbar();
+        if (!controller.IsBound) return;
         _hotbar = controller;
         _playerHud.Hotbar.Bind(controller, actions);
-        InventoryEditAvailabilityChanged?.Invoke(_inventoryMenu != null && _hasApplicationFocus);
+        InventoryEditAvailabilityChanged?.Invoke(_inventoryMenu != null && _inventory != null && _equipment != null && _hasApplicationFocus);
     }
 
 

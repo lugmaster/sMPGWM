@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.StatSystem;
@@ -25,4 +26,5 @@ public sealed record ShipRuntimeState(
 {
     public double HealthCapacity { get; init; }
     public double HealthCurrent { get; init; }
+    public IReadOnlyList<StatModifierSourceState> StatSources { get; init; } = Array.Empty<StatModifierSourceState>();
 }

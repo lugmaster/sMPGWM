@@ -1,6 +1,16 @@
 # Ship ownership and spawning refactor plan
 
-Status: Planned.
+Status: Implemented and validated (2026-11-16).
+
+Implementation notes:
+
+- Ships own inventory and equipment; player and agent bindings share one exclusive owner slot. Factory assembly completes before world registration and announcement.
+- Definitions are parsed directly into immutable canonical `ShipDefinition` instances through `GameplayCatalogueLoader`. `ShipData`, `ShipStats`, `ShipCatalogueLoader`, and `ShipState` are removed.
+- Restoration installs both ship containers in one atomic item-store batch before restoring runtime, movement, and agent state and publishing the world. It does not apply starter resources. Replica resources remain authoritative-snapshot driven so local initialization cannot advance replication revisions.
+- UI bindings now remain unbound until real ship containers are ready, without creating gameplay containers or placeholder views. See [Remove empty item views](remove-empty-item-views.md) for the follow-up implementation.
+- Legacy `user://config/ships/Ships.yml` is explicitly rejected with instructions to move it to `ShipDefinitions.yml`. The gameplay compatibility protocol is now `7:ship-owned-containers`; saved state requires ship-owned inventory and rejects missing containers.
+- Validation: `dotnet test sMPGWM.sln --no-restore` passed 644 tests, including the wrapper running 428 headless Godot cases. `python tools/validate_gameplay_data.py` validated 137 definitions and 40 rejection checks. Optional performance-matrix tests were not run.
+
 
 Make each ship the unit of ownership, construction, and persistence. Player and hostile ships share the same inventory, equipment, runtime, and construction guarantees. Players and agents own ships; each ship references a validated, immutable definition from the gameplay catalogue.
 

@@ -16,21 +16,7 @@ public partial class GameWorld : Node
 {
     public ItemStore Items { get; private set; } = new();
     public bool AuthoritativeItems { get; set; }
-    public Action<ShipLoadout, InventoryController>? InitializeLoadout { get; set; }
-
-    public void InitializePlayerLoadout(int peer)
-    {
-        var player = _controllers[peer];
-        if (player.InventoryInitialized) return;
-        if (player.ControlledShip is { } ship)
-        {
-            ship.Loadout.SetAuthoritative(true);
-            InitializeLoadout?.Invoke(ship.Loadout, player.Inventory);
-            ship.Loadout.InitializeResources();
-            ship.Weapons.Refresh();
-        }
-        player.InventoryInitialized = true;
-    }
+    public Action<ShipController, InventoryController>? InitializeLoadout { get; set; }
 
     private Dictionary<int, PlayerSession> _controllers = new();
     private Dictionary<int, ShipSpawnRecord> _records = new();
@@ -42,13 +28,12 @@ public partial class GameWorld : Node
 
     private void TrackBinding(ShipController? previous, ShipController? next)
     {
-        if (previous != null) { previous.ClearInput(); _entities[previous.EntityId] = previous; }
-        if (next != null) _entities[next.EntityId] = next;
+        previous?.ClearInput();
     }
     private PlayerSession EnsureParticipant(int peer)
     {
         if (_controllers.TryGetValue(peer, out var existing)) return existing;
-        var participant = new PlayerSession(Items) { ControllingPeerId = peer };
+        var participant = new PlayerSession() { ControllingPeerId = peer };
         participant.ControlledShipChanged += TrackBinding;
         _controllers.Add(peer, participant);
         if (IsInsideTree() && peer == Multiplayer.GetUniqueId()) LocalPlayer?.BindParticipant(participant);
@@ -86,15 +71,19 @@ public partial class GameWorld : Node
         ShipController? ship = null;
         try
         {
-            ship = SpawnEntity(EntitySpawnRecord.From(record), announce: false);
-            ship.Runtime.SetFaction(1);
-            participant = new PlayerSession(Items) { ControllingPeerId = record.PeerId };
+            participant = new PlayerSession() { ControllingPeerId = record.PeerId };
+            ship = SpawnEntity(EntitySpawnRecord.From(record), announce: false, initialize: created =>
+            {
+                created.Runtime.SetFaction(1);
+                if (AuthoritativeItems)
+                {
+                    InitializeLoadout?.Invoke(created, created.Inventory);
+                }
+                participant.AssignShip(created);
+            });
             participant.ControlledShipChanged += TrackBinding;
-            participant.AssignShip(ship);
-            ship.Restore(record.Position, record.Rotation, record.Velocity, default);
             _controllers.Add(record.PeerId, participant);
             _records.Add(record.PeerId, record);
-            if (AuthoritativeItems) InitializePlayerLoadout(record.PeerId);
             EntitySpawned?.Invoke(ship);
             if (IsInsideTree() && record.PeerId == Multiplayer.GetUniqueId()) LocalPlayer?.BindParticipant(participant);
             Logger.Info($"NET spawn peer={record.PeerId} ship={record.ShipId} entity={record.EntityId}");
@@ -108,7 +97,7 @@ public partial class GameWorld : Node
                 participant.ControlledShipChanged -= TrackBinding;
                 participant.Dispose();
             }
-            if (ship != null && IsInstanceValid(ship)) { _entities.Remove(ship.EntityId); ship.EntityInventory.Dispose(); ship.Loadout.Dispose(); ship.Runtime.Dispose(); ship.Free(); }
+            if (ship != null && IsInstanceValid(ship)) { _entities.Remove(ship.EntityId); ship.ReleaseResources(); ship.Free(); }
             throw;
         }
     }
@@ -130,7 +119,7 @@ public partial class GameWorld : Node
     internal ShipSpawnRecord CaptureConstructionRecord(int peer)
     {
         var ship = _controllers[peer].ControlledShip!;
-        var record = new ShipSpawnRecord(peer, ship.EntityId, ship.Data.Name,
+        var record = new ShipSpawnRecord(peer, ship.EntityId, ship.Definition.Name,
             ship.GlobalPosition, ship.GlobalRotation, ship.Velocity);
         _records[peer] = record;
         return record;
@@ -152,45 +141,38 @@ public partial class GameWorld : Node
 
     private ShipController SpawnEntity(EntitySpawnRecord record, bool announce, Action<ShipController>? initialize = null)
     {
-        if (_entities.ContainsKey(record.EntityId))
-            throw new InvalidOperationException("Duplicate entity ID.");
+        if (_entities.ContainsKey(record.EntityId)) throw new InvalidOperationException("Duplicate entity ID.");
+        if (_entities.Count >= WorldTopology.MaxEntities) throw new InvalidOperationException("World entity capacity reached.");
         var ship = ShipFactory.Create(GameplayDefinitions.Current.Ships.GetById(record.ShipId), record.EntityId,
-            record.Position, record.Rotation, record.Velocity, Items, AuthoritativeItems);
+            record.Position, record.Rotation, record.Velocity, Items, AuthoritativeItems, initialize);
         try
         {
-            AddChild(ship);
-            ship.Restore(record.Position, record.Rotation, record.Velocity, default);
-            initialize?.Invoke(ship);
-            _entities.Add(record.EntityId, ship);
-            if (announce)
-            {
-                if (AuthoritativeItems) ship.Loadout.InitializeResources();
-                EntitySpawned?.Invoke(ship);
-            }
+            PublishEntity(ship, announce);
             return ship;
         }
-        catch { _entities.Remove(record.EntityId); ship.EntityInventory.Dispose(); ship.Loadout.Dispose(); ship.Runtime.Dispose(); ship.Free(); throw; }
+        catch
+        {
+            _entities.Remove(record.EntityId);
+            ship.ControllingPlayer?.AssignShip(null);
+            ship.Agent?.AssignShip(null);
+            ship.ReleaseResources(); ship.Free();
+            throw;
+        }
     }
 
-    public ShipController SpawnHostileShip(string definition, Vector2 position, float rotation, int faction)
+    internal void PublishEntity(ShipController ship, bool announce = true)
     {
-        if (!AuthoritativeItems) throw new InvalidOperationException("Host authority is required.");
-        if (!position.IsFinite() || !float.IsFinite(rotation)) throw new ArgumentException("Invalid spawn transform.");
+        if (_entities.ContainsKey(ship.EntityId)) throw new InvalidOperationException("Duplicate entity ID.");
         if (_entities.Count >= WorldTopology.MaxEntities) throw new InvalidOperationException("World entity capacity reached.");
-        _ = GameplayDefinitions.Current.Ships.GetById(definition);
-        return SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"), definition, position, rotation, Vector2.Zero), true, ship =>
-        {
-            var inventory = ship.EntityInventory;
-            GamePlaySystem.AlienFighterLoadout.Equip(ship.Loadout, inventory);
-            foreach (var item in inventory.Container.Entities)
-                if (item != null) throw new InvalidOperationException("Hostile inventory must remain empty.");
-            ship.Runtime.SetFaction(faction);
-            ship.Agent = new GamePlaySystem.HostileShipAgent(position);
-            ship.ClearInput();
-            ship.SetLocalControl(false);
-            ship.Weapons.Refresh();
-        });
+        AddChild(ship);
+        _entities.Add(ship.EntityId, ship);
+        WireEntityLifetime(ship);
+        if (ship.Agent is { } agent) RegisterAgent(agent);
+        if (announce) EntitySpawned?.Invoke(ship);
     }
+
+    public ShipController SpawnHostileShip(string definition, Vector2 position, float rotation, int faction) =>
+        Spawning.Spawn(definition, position, rotation, faction);
 
     public void DestroyEntity(string entity)
     {
@@ -198,7 +180,8 @@ public partial class GameWorld : Node
         foreach (var owner in _controllers.Values)
             if (owner.ControlledShip == ship) { owner.AssignShip(null); _records.Remove(owner.ControllingPeerId); }
         _entities.Remove(entity);
-        if (IsInstanceValid(ship)) { ship.EntityInventory.Dispose(); ship.Loadout.Dispose(); ship.Runtime.Dispose(); ship.QueueFree(); }
+        ReleaseAgent(ship.Agent);
+        if (IsInstanceValid(ship)) { ship.ReleaseResources(); ship.QueueFree(); }
     }
 
     internal bool HasSameTopology(WorldTopology topology)
@@ -220,7 +203,7 @@ public partial class GameWorld : Node
         RefreshConstructionRecords();
         var participants = _controllers.Select(p => new ParticipantBinding(p.Key, p.Value.ControlGeneration,
             p.Value.ControlledShip?.EntityId ?? "")).ToArray();
-        var entities = _entities.Values.Select(ship => new EntitySpawnRecord(ship.EntityId, ship.Data.Name, ship.GlobalPosition, ship.GlobalRotation, ship.Velocity)).ToArray();
+        var entities = _entities.Values.Select(ship => new EntitySpawnRecord(ship.EntityId, ship.Definition.Name, ship.GlobalPosition, ship.GlobalRotation, ship.Velocity)).ToArray();
         var topology = new WorldTopology(participants, entities);
         if (!topology.IsValid()) throw new InvalidOperationException("Invalid world topology.");
         return topology;
@@ -274,6 +257,8 @@ public partial class GameWorld : Node
     {
         foreach (var peerId in new List<int>(_controllers.Keys)) Despawn(peerId);
         foreach (var entity in _entities.Keys.ToArray()) DestroyEntity(entity);
+        foreach (var agent in _agents) agent.Dispose();
+        _agents.Clear();
     }
 
     public override void _ExitTree() => Clear();

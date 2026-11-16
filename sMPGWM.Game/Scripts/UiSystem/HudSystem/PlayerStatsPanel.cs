@@ -82,7 +82,7 @@ public partial class PlayerStatsPanel : PanelContainer
             ref _shieldCurrent, ref _shieldCapacity);
         UpdateBar(_energy, state?.Energy.Current ?? 0, state?.Energy.Capacity ?? 0,
             ref _energyCurrent, ref _energyCapacity);
-        SetValue(0, ship?.State.Velocity.Length() ?? 0);
+        SetValue(0, ship?.Velocity.Length() ?? 0);
         SetValue(1, ship?.Stats.Armor ?? 0);
         SetValue(2, state == null ? 0 : state.Stats.EnergyProduction - state.EnergyConsumption);
         SetValue(3, ship?.Stats.Mass ?? 0);

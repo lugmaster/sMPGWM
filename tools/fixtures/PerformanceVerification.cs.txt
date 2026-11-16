@@ -158,7 +158,7 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
                     var target = network.World.SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"), shooter.Data.Name,
                         shooter.GlobalPosition + Vector2.Right * 70, 0, Vector2.Zero));
                     using var inventory = new InventoryController(network.World.Items);
-                    StartLoadout.Equip(target.Loadout, inventory);
+                    StartLoadout.Equip(target, inventory);
                     target.Runtime.SetFaction(2);
                     target.Runtime.CommitConfiguration(network.Synchronization.CompletedTick);
                     target.Runtime.SetShieldCurrent(target.Runtime.Shield.Capacity);

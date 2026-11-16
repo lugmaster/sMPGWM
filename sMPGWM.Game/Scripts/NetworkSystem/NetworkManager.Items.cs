@@ -141,7 +141,7 @@ public partial class NetworkManager
             FailSession("Inventory snapshot send failed.");
             return false;
         }
-        _publishedItemRevisions[peer] = (player.ControlGeneration, player.Inventory.Revision, player.ControlledShip?.Equipment.Revision ?? 0);
+        _publishedItemRevisions[peer] = (player.ControlGeneration, player.Inventory?.Revision ?? 0, player.ControlledShip?.Equipment.Revision ?? 0);
         return true;
     }
 
@@ -190,7 +190,7 @@ public partial class NetworkManager
             var peer = player.ControllingPeerId;
             if (peer == 1 || !(_joins.Is(peer, PeerJoinPhase.Spawning) || _joins.Is(peer, PeerJoinPhase.Ready))) continue;
             if (!_publishedItemRevisions.TryGetValue(peer, out var published) ||
-                published != (player.ControlGeneration, player.Inventory.Revision, player.ControlledShip?.Equipment.Revision ?? 0))
+                published != (player.ControlGeneration, player.Inventory?.Revision ?? 0, player.ControlledShip?.Equipment.Revision ?? 0))
                 if (!SendItems(peer)) return;
         }
     }

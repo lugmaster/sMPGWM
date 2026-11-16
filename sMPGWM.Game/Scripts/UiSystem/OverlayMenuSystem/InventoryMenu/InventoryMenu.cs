@@ -45,12 +45,22 @@ public partial class InventoryMenu : GameOverlayMenu
 
     internal void BindHotbar(ItemHotbarController? controller, HotbarControl view)
     {
-        if (_hotbar != null) _hotbar.Changed -= OnViewChanging;
-        CancelInteraction();
+        UnbindHotbar();
+        if (controller == null) return;
         _hotbar = controller;
         _interaction?.BindHotbar(controller);
         if (_hotbar != null) _hotbar.Changed += OnViewChanging;
         foreach (var icon in view.Icons) RegisterCell(icon);
+    }
+
+    internal void UnbindHotbar()
+    {
+        CancelInteraction();
+        if (_hotbar != null) _hotbar.Changed -= OnViewChanging;
+        _hotbar = null;
+        _interaction?.BindHotbar(null);
+        foreach (var cell in new List<ClickableIcon>(_cells))
+            if (cell.Binding is ItemCellBinding { IsHotbar: true }) UnregisterCell(cell);
     }
 
     internal void SetInteraction(IItemTransfers? transfers, ulong session)

@@ -32,13 +32,13 @@ public sealed class AbilityCommandExecutionTests
             var target = world.Entities[targetRecord.EntityId];
             ship.Runtime.Grants.SetSource("skill:pilot", new[] { "shieldCapacityBoost" });
             var source = AbilitySource.Grant("skill:pilot");
-            Assert.That(owner.Inventory.Items.CreateItems(owner.Inventory.Container, "mock_standard_shield_generator", 1),
+            Assert.That(owner.ControlledShip!.Inventory.Items.CreateItems(owner.ControlledShip!.Inventory.Container, "mock_standard_shield_generator", 1),
                 Is.EqualTo(InventoryResult.Success));
-            var generator = owner.Inventory.Snapshot.Slots[0]!;
+            var generator = owner.ControlledShip!.Inventory.Snapshot.Slots[0]!;
             if (change == "unequipped")
             {
                 Assert.That(owner.Transfer(new(0, ItemCellAddress.Inventory(0), generator.Id,
-                    ItemCellAddress.Equipment("shield_generator"), null, owner.Inventory.Revision, ship.Equipment.Revision)),
+                    ItemCellAddress.Equipment("shield_generator"), null, owner.ControlledShip!.Inventory.Revision, ship.Equipment.Revision)),
                     Is.EqualTo(TransferResult.Success));
                 source = AbilitySource.Equipment("shield_generator", (long)generator.Id.Value);
             }
@@ -52,7 +52,7 @@ public sealed class AbilityCommandExecutionTests
                     break;
                 case "unequipped":
                     Assert.That(owner.Transfer(new(0, ItemCellAddress.Equipment("shield_generator"), generator.Id,
-                        ItemCellAddress.Inventory(0), null, owner.Inventory.Revision, ship.Equipment.Revision)),
+                        ItemCellAddress.Inventory(0), null, owner.ControlledShip!.Inventory.Revision, ship.Equipment.Revision)),
                         Is.EqualTo(TransferResult.Success));
                     break;
                 case "generation changed":

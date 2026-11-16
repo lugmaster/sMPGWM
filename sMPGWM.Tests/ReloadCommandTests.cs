@@ -19,12 +19,12 @@ public sealed class ReloadCommandTests
             var ship = owner.ControlledShip!;
             var equipment = ship.Equipment;
             var target = equipment.FindSlot("weapon_3");
-            for (var i = 0; i < owner.Inventory.Snapshot.Slots.Count; i++)
+            for (var i = 0; i < owner.ControlledShip!.Inventory.Snapshot.Slots.Count; i++)
             {
-                var item = owner.Inventory.Snapshot.Slots[i];
+                var item = owner.ControlledShip!.Inventory.Snapshot.Slots[i];
                 if (item?.DefinitionId != "mock_standard_medium_weapon") continue;
-                Assert.That(world.Items.TransferItem(item.Id, new(owner.Inventory.Container.Id, i),
-                    new(equipment.Container.Id, target), owner.Inventory.Revision, equipment.Revision,
+                Assert.That(world.Items.TransferItem(item.Id, new(owner.ControlledShip!.Inventory.Container.Id, i),
+                    new(equipment.Container.Id, target), owner.ControlledShip!.Inventory.Revision, equipment.Revision,
                     equipment.Snapshot.Slots[target]!.Id), Is.EqualTo(sMPGWM.Scripts.ItemSystem.TransferResult.Success));
                 item.WeaponState!.TryAccept(0, 1, true);
                 item.WeaponState.CancelReload();
