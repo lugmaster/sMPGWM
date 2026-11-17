@@ -20,7 +20,8 @@ func run() -> void:
             if sprite == null or sprite.texture.resource_path != "res://assets/mocks/ship_hostile_reference.png":
                 continue
             aliens += 1
-            if not sprite.is_visible_in_tree() or child.global_position != Vector2(640, 100):
+            var near_spawn: bool = child.global_position.distance_to(Vector2(640, 100)) < 64 or child.global_position.distance_to(Vector2(640, 300)) < 64
+            if not sprite.is_visible_in_tree() or not near_spawn:
                 push_error("Alien is hidden or incorrectly placed")
                 quit(1)
                 return
@@ -28,11 +29,11 @@ func run() -> void:
                 push_error("Alien collider does not have 35 points")
                 quit(1)
                 return
-        if aliens != 1:
-            push_error("Expected exactly one alien in the active host session, found %d" % aliens)
+        if aliens != 2:
+            push_error("Expected exactly two aliens in the active host session, found %d" % aliens)
             quit(1)
             return
-        print("ENEMY_SPAWNING_SMOKE passed: active host has one visible alien at (640, 100)")
+        print("ENEMY_SPAWNING_SMOKE passed: active host has two visible aliens at separated positions")
         flow.QuitToStartMenu("", 0)
         await create_timer(0.2).timeout
         quit(0)

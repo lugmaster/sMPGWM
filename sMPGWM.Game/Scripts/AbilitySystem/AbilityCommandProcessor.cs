@@ -38,8 +38,7 @@ public sealed class AbilityCommandProcessor
                 result = AbilityActivationResult.CasterChanged;
             else if (!abilities.Definitions.Abilities.TryGetById(request.Ability, out var definition))
                 result = AbilityActivationResult.UnknownAbility;
-            else if (!request.Source.IsAvailable(definition, player.ControlledShip.Runtime,
-                         player.ControlledShip.Equipment))
+            else if (!player.ControlledShip.Abilities.IsAvailable(definition, request.Source))
                 result = AbilityActivationResult.AbilitySourceChanged;
             else if (!world.Entities.TryGetValue(request.Target, out var target))
                 result = AbilityActivationResult.TargetIsNotALivingAlly;

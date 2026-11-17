@@ -1,0 +1,51 @@
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ShipSystem;
+
+namespace sMPGWM.Scripts.AbilitySystem;
+
+/// <summary>A live, ship-owned view of ability sources, independent of its controller.</summary>
+public sealed class AbilitySet
+{
+    private readonly ShipController _ship;
+
+    internal AbilitySet(ShipController ship) => _ship = ship;
+
+    public bool Contains(string abilityId) => TryGetSource(abilityId, out _);
+
+    public bool IsAvailable(AbilityDefinition definition, AbilitySource source) =>
+        source.IsAvailable(definition, _ship.Runtime, _ship.Equipment);
+
+    public bool TryGetSource(string abilityId, out AbilitySource source)
+    {
+        source = default;
+        return GameplayDefinitions.Current.Abilities.TryGetById(abilityId, out var definition) &&
+               TryGetSource(definition, out source);
+    }
+
+    public bool TryGetSource(AbilityDefinition definition, out AbilitySource source)
+    {
+        source = default;
+        if (!_ship.Runtime.AbilityAdmissionAvailable) return false;
+        var equipment = _ship.Equipment;
+        var slots = equipment.Snapshot.Slots;
+        for (var slot = 0; slot < slots.Count; slot++)
+        {
+            if (slots[slot] is not { } item) continue;
+            var ids = item.Definition.AbilityIds;
+            for (var index = 0; index < ids.Count; index++)
+            {
+                if (ids[index] != definition.Id) continue;
+                source = AbilitySource.Equipment(equipment.Definitions[slot].Key, checked((long)item.Id.Value));
+                return true;
+            }
+        }
+        if (_ship.Runtime.Grants.TryGetNamedSource(definition.Id, out var name))
+        {
+            source = AbilitySource.Grant(name);
+            return true;
+        }
+        if (definition.Availability != AbilityAvailability.AllShips) return false;
+        source = AbilitySource.AllShips;
+        return true;
+    }
+}

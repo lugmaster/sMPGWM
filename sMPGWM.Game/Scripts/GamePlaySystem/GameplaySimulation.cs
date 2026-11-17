@@ -83,7 +83,7 @@ public sealed class GameplaySimulation : IDisposable
                 ship.RefreshMovementConfiguration();
             }
             foreach (var ship in _world.Ships)
-                if (_world.AuthoritativeItems && ship.ControllingPlayer == null) ship.Agent?.Step(_world);
+                if (_world.AuthoritativeItems && ship.ControllingPlayer == null) ship.Agent?.Step(_world, _abilities, tick);
             Weapons.MaintainReloads(tick, ready);
             foreach (var player in _world.Participants) player.ControlledShip?.Simulate(1.0 / 60);
             foreach (var ship in _world.Ships)

@@ -62,7 +62,7 @@ These phases describe each participant's **local session lifecycle**, not a shar
 
 ### AbilitySystem
 
-**Ownership:** Each ship holds its available abilities and any active ability effects. Equipment can grant abilities to the ship carrying it. Players choose abilities and targets for their controlled ship; the host has final authority over activation and its outcome. The session owns the shared ability runtime.
+**Ownership:** Each ship owns its inventory, equipment, ability grants, and active effects. Its `AbilitySet` is a live view of equipment, named grants, and universally available abilities; it does not grant or copy abilities. Players own hotbar shortcuts and local targeting. Agents own ability-use priorities and target selection through `AgentAbilityController`, without a hotbar. Both use the controlled ship's ability sources and the session's shared `AbilityRuntime`. The host has final authority over activation and its outcome.
 
 **Responsibility:** Decide whether a ship may use an ability on the selected target, then apply the supported effect. This includes checking the ability's source, the caster's condition, whether the target is a living ally, and targeting range. The supported activation path currently covers instant abilities with no resource cost or cooldown that apply temporary shield-capacity modifiers.
 
@@ -73,6 +73,12 @@ These phases describe each participant's **local session lifecycle**, not a shar
 **Responsibilities during Initialization Phase:** Prepare supported abilities from the loaded gameplay definitions, create the session's ability runtime, and establish each ship's ability grants from its equipment. Connect hotbar activation, targeting, and player feedback. When restoring a session, restore ability-related state alongside the ships. Ability use waits until the required ship and multiplayer state is ready.
 
 **Responsibilities during GamePlay Phase:** Handle ability selection and target validation, submit activation requests, and recheck ownership, equipment availability, caster condition, and target eligibility on the host before applying an effect. Report the outcome to the player. Temporary effects are tracked on the affected ship and expire through the gameplay simulation, with the resulting state synchronized to other players. Targeting is cancelled when the player loses control or the granting equipment is no longer available.
+
+**Player and agent activation:** A hotbar shortcut resolves an equipment slot to the current item identity. A player request carries the caster, control generation, target, ability, and source; the host rejects stale control or replaced equipment before executing it. An agent selects a source directly from the same ship-owned ability set and activates synchronously on the host. Agent actions need no client request or player reply; their effects use the existing gameplay snapshots. Changing controllers does not move or reset equipment, grants, or active effects. Future cooldowns and cast state should also belong to the ship, not to a hotbar or agent.
+
+**Agent support policy:** The development encounter contains two equipped enemy fighters in one explicit squad. Each prioritizes a missing Shield Capacity Boost on itself, then a living squad companion in range, then attacking or patrolling. An accepted support activation suppresses firing for that simulation step; rejected attempts do not stall combat. Agents skip an already-active boost regardless of who applied it and reconsider after expiry. Two generators may therefore each self-shield without redundant companion casts. Policies choose actions but never grant abilities or bypass runtime eligibility. Squad membership survives authoritative state restoration; it is not required on movement replicas.
+
+**Agent movement:** Local avoidance blends nearby ships' separation and predicted closest approach into bounded movement input, while combat aiming remains independent. Coincident ships choose stable opposing directions. It uses the normal movement motor and host replication without recurring neighbour-list allocations. The current 96-unit spacing is tuned for the development fighters; this is local steering, not obstacle pathfinding or a collision-free navigation guarantee.
 
 ### CombatSystem
 
@@ -118,7 +124,7 @@ These phases describe each participant's **local session lifecycle**, not a shar
 
 ### InventorySystem
 
-**Ownership:** Each player owns a personal inventory for the current session. Installed equipment belongs to the ship they control. The host controls actual inventory contents; the owner's client receives a synchronized copy. Search, filters, sorting, and visual arrangement belong to the local player's interface.
+**Ownership:** Each ship owns its inventory and installed equipment. A player accesses the containers of their controlled ship. The host controls actual contents; the controlling player's client receives a synchronized copy. Search, filters, sorting, and visual arrangement belong to the local player's interface.
 
 **Responsibility:** Manage the player's carried-item container and provide an up-to-date view of its contents and available slots. Work with ItemSystem and the equipment system when the player combines stacks or moves items between inventory and equipment.
 
@@ -128,7 +134,7 @@ These phases describe each participant's **local session lifecycle**, not a shar
 
 **Responsibilities during Initialization Phase:** Create the player's inventory container, apply the session's starting-item and starter-equipment setup, and connect the inventory interface to the player's inventory and controlled ship's equipment. Joining clients receive authoritative contents before item transfers become available. This prepares the current session's inventory; it does not load a saved inventory from disk.
 
-**Responsibilities during GamePlay Phase:** Keep the carried-item view current, submit stack merges and equipment transfers for host validation, and show confirmed contents and rejected-transfer feedback. If the controlled ship changes, reconnect the equipment view while retaining the player's personal inventory.
+**Responsibilities during GamePlay Phase:** Keep the carried-item view current, submit stack merges and equipment transfers for host validation, and show confirmed contents and rejected-transfer feedback. If the controlled ship changes, reconnect both inventory and equipment views to the new ship; the previous ship retains its containers.
 
 ### ItemSystem
 

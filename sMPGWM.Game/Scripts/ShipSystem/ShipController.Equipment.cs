@@ -107,11 +107,8 @@ public partial class ShipController
     public bool ProvidesEquipmentAbility(string slot, long source, string ability)
     {
         if (_equipmentReleased || source <= 0) return false;
-        var index = Equipment.FindSlot(slot);
-        if (index < 0 || Equipment.Snapshot.Slots[index] is not { } item || item.Id.Value != (ulong)source) return false;
-        foreach (var id in item.Definition.AbilityIds)
-            if (id == ability) return true;
-        return false;
+        return GameplayDataSystem.GameplayDefinitions.Current.Abilities.TryGetById(ability, out var definition) &&
+               Abilities.IsAvailable(definition, AbilitySystem.AbilitySource.Equipment(slot, source));
     }
 
     internal void ReleaseEquipment()

@@ -33,8 +33,9 @@ public readonly record struct AbilitySource(AbilitySourceKind Kind, string Key, 
         if (equipment == null) return false;
         var index = equipment.FindSlot(Key);
         if (index < 0 || equipment.Snapshot.Slots[index] is not { } item || item.Id.Value != (ulong)Entity) return false;
-        foreach (var id in item.Definition.AbilityIds)
-            if (id == ability) return true;
+        var ids = item.Definition.AbilityIds;
+        for (var i = 0; i < ids.Count; i++)
+            if (ids[i] == ability) return true;
         return false;
     }
 }

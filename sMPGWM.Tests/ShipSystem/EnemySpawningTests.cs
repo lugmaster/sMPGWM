@@ -33,22 +33,24 @@ public class EnemySpawningTests
                 var equipped = 0;
                 foreach (var item in ship.Equipment.Container.Entities) if (item != null) equipped++;
                 Assert.That(equipped, Is.EqualTo(7));
-                Assert.That(ship.Position, Is.EqualTo(new Vector2(640, 100)));
+                Assert.That(ship.Position, Is.EqualTo(new Vector2(640, 100)).Or.EqualTo(new Vector2(640, 300)));
+                Assert.That(ship.Agent.SquadId, Is.EqualTo(1));
                 Assert.That(ship.Velocity, Is.EqualTo(Vector2.Zero));
             };
             var fixture = new DevelopmentSpawningFixture();
             world.Spawning.Apply(fixture);
             world.Spawning.Apply(fixture);
             world.Spawning.Apply(new DevelopmentSpawningFixture());
-            Assert.That(announcements, Is.EqualTo(1));
+            Assert.That(announcements, Is.EqualTo(2));
             Assert.That(world.Players, Is.Empty);
             restored.RestoreState(world.CaptureState(0, 0));
             restored.Spawning.Apply(new DevelopmentSpawningFixture());
-            Assert.That(restored.Entities.Count, Is.EqualTo(1));
+            Assert.That(restored.Entities.Count, Is.EqualTo(2));
             foreach (var ship in restored.Entities.Values)
             {
                 Assert.That(ship.Inventory.Container.Entities, Is.All.Null);
                 Assert.That(ship.Agent!.ControlledShip, Is.SameAs(ship));
+                Assert.That(ship.Agent.SquadId, Is.EqualTo(1));
             }
             world.Clear();
             restored.Clear();

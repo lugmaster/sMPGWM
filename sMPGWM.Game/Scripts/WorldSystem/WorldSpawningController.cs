@@ -43,7 +43,8 @@ public sealed class WorldSpawningController(GameWorld world)
             throw new ArgumentException("Invalid spawn transform.");
         if (world.Entities.Count >= WorldTopology.MaxEntities) throw new InvalidOperationException("World entity capacity reached.");
         var definition = GameplayDefinitions.Current.Ships.GetById(request.DefinitionId);
-        var agent = new HostileShipAgent(request.Position);
+        var agent = new HostileShipAgent(new HostileShipAgentState(request.Position,
+            request.Position + new Vector2(240, 0), 0) { SquadId = request.SquadId });
         ShipController? ship = null;
         try
         {

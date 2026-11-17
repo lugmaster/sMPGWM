@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
 
@@ -7,11 +8,14 @@ namespace sMPGWM.Scripts.GamePlaySystem;
 
 public sealed class HostileShipAgent : IDisposable
 {
+    private static readonly AgentAbilityPolicy[] SupportPolicies = [new("shieldCapacityBoost")];
+    private AgentAbilityController? _abilities;
     private readonly Vector2 _origin;
     private Vector2 _destination;
     private int _waypoint;
     private bool _disposed;
     public ShipController? ControlledShip { get; private set; }
+    public int SquadId { get; }
 
     public HostileShipAgent(Vector2 origin)
         : this(new HostileShipAgentState(origin, origin + new Vector2(240, 0), 0)) { }
@@ -19,14 +23,15 @@ public sealed class HostileShipAgent : IDisposable
     public HostileShipAgent(HostileShipAgentState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (!state.Origin.IsFinite() || !state.Destination.IsFinite() || state.Waypoint is < 0 or > 3)
+        if (!state.Origin.IsFinite() || !state.Destination.IsFinite() || state.Waypoint is < 0 or > 3 || state.SquadId < 0)
             throw new ArgumentException("Invalid hostile agent state.");
         _origin = state.Origin;
         _destination = state.Destination;
         _waypoint = state.Waypoint;
+        SquadId = state.SquadId;
     }
 
-    public HostileShipAgentState CaptureState() => new(_origin, _destination, _waypoint);
+    public HostileShipAgentState CaptureState() => new(_origin, _destination, _waypoint) { SquadId = SquadId };
 
     public void AssignShip(ShipController? ship)
     {
@@ -40,6 +45,7 @@ public sealed class HostileShipAgent : IDisposable
             previous.Agent = null;
         }
         ControlledShip = ship;
+        _abilities = ship == null ? null : new AgentAbilityController(ship, ship.Abilities, SupportPolicies);
         if (ship == null) return;
         ship.SetLocalControl(false);
         ship.Agent = this;
@@ -52,7 +58,19 @@ public sealed class HostileShipAgent : IDisposable
         _disposed = true;
     }
 
+    // TEST-SUPPORT: HOSTILE-AGENT-MOVEMENT-STEP-1
+    // Tests: sMPGWM.Tests.ShipSystem.EnemySpawningTests
     public void Step(GameWorld world)
+        => StepInput(world, false);
+
+    public void Step(GameWorld world, AbilityRuntime abilities, long tick)
+    {
+        if (_disposed) return;
+        var supporting = _abilities?.TrySupport(world, abilities, tick) == true;
+        StepInput(world, supporting);
+    }
+
+    private void StepInput(GameWorld world, bool supporting)
     {
         if (_disposed || !world.AuthoritativeItems || ControlledShip is not { } ship || !ship.Runtime.IsAlive) return;
         ShipController? target = null;
@@ -79,9 +97,12 @@ public sealed class HostileShipAgent : IDisposable
         var friction = (float)(0.15d / (1d + ship.MovementConfiguration.Mass * 0.95d));
         var brakingDistance = MovementSystem.MovementPhysics.ComputeBrakeDistance(speed, friction, .005f, Mathf.Sqrt(5000));
         var brake = distanceToGoal <= brakingDistance + (target == null ? 30 : 260);
-        var direction = brake ? Vector2.Zero : offset.Normalized().Rotated(-ship.GlobalRotation);
+        var desired = brake ? Vector2.Zero : offset.Normalized();
+        var steered = MovementSystem.ShipLocalAvoidance.Steer(world, ship, desired);
+        brake = brake && steered.LengthSquared() <= .01f;
+        var direction = steered.Rotated(-ship.GlobalRotation);
         var aligned = Mathf.Abs(Mathf.Wrap(aim - ship.GlobalRotation, -Mathf.Pi, Mathf.Pi)) < .12f;
         ship.SetInput(new(direction, aim, true, false, brake, true,
-            (byte)(target != null && aligned ? 1 : 0), ship.Equipment.Revision));
+            (byte)(!supporting && target != null && aligned ? 1 : 0), ship.Equipment.Revision));
     }
 }

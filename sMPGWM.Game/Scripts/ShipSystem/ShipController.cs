@@ -46,6 +46,8 @@ public partial class ShipController : CharacterBody2D
     public InventoryController Inventory => _entityInventory ?? throw new InvalidOperationException("Ship inventory has not been configured.");
     private ShipRuntime? _runtime;
     public ShipRuntime Runtime => _runtime ?? throw new InvalidOperationException("Ship runtime has not been configured.");
+    private AbilitySystem.AbilitySet? _abilities;
+    public AbilitySystem.AbilitySet Abilities => _abilities ??= new(this);
     private ShipDefinition _data = null!;
     private readonly MovementMotor _motor = new();
     public ResolvedShipStats Stats => Runtime.Stats;

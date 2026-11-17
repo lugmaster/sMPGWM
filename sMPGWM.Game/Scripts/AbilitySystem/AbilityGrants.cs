@@ -108,4 +108,20 @@ public sealed class AbilityGrants
                 if (id == abilityId) return true;
         return false;
     }
+
+    internal bool TryGetNamedSource(string abilityId, out string source)
+    {
+        foreach (var pair in _sources)
+        {
+            if (!AbilitySource.Grant(pair.Key).IsValid) continue;
+            foreach (var id in pair.Value)
+            {
+                if (id != abilityId) continue;
+                source = pair.Key;
+                return true;
+            }
+        }
+        source = "";
+        return false;
+    }
 }

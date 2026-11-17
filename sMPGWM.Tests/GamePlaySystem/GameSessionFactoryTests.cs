@@ -189,7 +189,7 @@ public class GameSessionFactoryTests
     private static void AssertFixtureShips(GameSession session, bool enabled)
     {
         Assert.That(session.Network.World.Players.Count, Is.EqualTo(1));
-        Assert.That(session.Network.World.Entities.Count, Is.EqualTo(enabled ? 2 : 1));
+        Assert.That(session.Network.World.Entities.Count, Is.EqualTo(enabled ? 3 : 1));
         var aliens = 0;
         foreach (var ship in session.Network.World.Entities.Values)
         {
@@ -197,14 +197,15 @@ public class GameSessionFactoryTests
             aliens++;
             Assert.That(ship.ControllingPlayer, Is.Null);
             Assert.That(ship.Runtime.FactionId, Is.EqualTo(2));
-            Assert.That(ship.GlobalPosition, Is.EqualTo(new Vector2(640, 100)));
+            Assert.That(ship.Agent!.CaptureState().Origin, Is.EqualTo(new Vector2(640, 100)).Or.EqualTo(new Vector2(640, 300)));
+            Assert.That(ship.GlobalPosition.IsFinite(), Is.True);
             Assert.That(float.IsFinite(ship.GlobalRotation), Is.True);
             Assert.That(ship.Velocity, Is.EqualTo(Vector2.Zero));
             Assert.That(ship.Inventory, Is.Not.Null);
             Assert.That(ship.Inventory.Container.Entities, Is.All.Null);
             Assert.That(ship.GetNode<Sprite2D>("ShipVisuals/Sprite2D").IsVisibleInTree(), Is.True);
         }
-        Assert.That(aliens, Is.EqualTo(enabled ? 1 : 0));
+        Assert.That(aliens, Is.EqualTo(enabled ? 2 : 0));
     }
 
     private static void FreeQueuedChildren(Node parent)
