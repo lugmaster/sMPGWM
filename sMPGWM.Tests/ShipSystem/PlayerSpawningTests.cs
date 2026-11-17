@@ -105,11 +105,10 @@ public class PlayerSpawningTests
     }
 
     [Test]
-    public void ShipTransferClearsOldAssociationAndSurvivesOldOwnerRemoval()
+    public void InitialBindingIsIdempotentAndDetachmentPreservesShip()
     {
         var world = new Node2D();
         var first = new PlayerSession { ControllingPeerId = 1 };
-        var second = new PlayerSession { ControllingPeerId = 2 };
         var ship = ShipFactory.Create(GameplayDefinitions.Current.Ships.GetById("fighter"), Guid.NewGuid().ToString("N"), new Vector2(20, 30), 0, Vector2.Zero);
         var changes = 0;
         first.ControlledShipChanged += (_, _) => changes++;
@@ -118,33 +117,12 @@ public class PlayerSpawningTests
             world.AddChild(ship);
             first.AssignShip(ship); first.AssignShip(ship);
             Assert.That(changes, Is.EqualTo(1));
-            second.AssignShip(ship);
-            Assert.That(changes, Is.EqualTo(2));
-            Assert.That(first.ControlledShip, Is.Null);
+            Assert.That(first.ControlledShip, Is.SameAs(ship));
             Assert.That(ship.GetParent(), Is.SameAs(world));
             first.AssignShip(null);
             Assert.That(GodotObject.IsInstanceValid(ship), Is.True);
         }
         finally { world.Free(); }
-    }
-
-    [Test]
-    public void ReliableReplacementAdvancesGenerationAndRejectsStaleTopology()
-    {
-        var manager = new GameWorld();
-        try
-        {
-            var first = new ShipSpawnRecord(1, Guid.NewGuid().ToString("N"), "fighter", Vector2.Zero, 0, Vector2.Zero);
-            manager.Spawn(first);
-            var replacement = first with { EntityId = Guid.NewGuid().ToString("N"), Position = Vector2.One };
-            manager.ApplyTopology(new WorldTopology(new[] { new ParticipantBinding(1, 2, replacement.EntityId) }, new[] { EntitySpawnRecord.From(replacement) }));
-            Assert.That(manager.Players[1].ControlGeneration, Is.EqualTo(2));
-            Assert.That(manager.Players[1].ControlledShip!.EntityId, Is.EqualTo(replacement.EntityId));
-            Assert.Throws<InvalidOperationException>(() => manager.ApplyTopology(
-                new WorldTopology(new[] { new ParticipantBinding(1, 1, first.EntityId) }, new[] { EntitySpawnRecord.From(first) })));
-            Assert.That(manager.Players[1].ControlledShip!.EntityId, Is.EqualTo(replacement.EntityId));
-        }
-        finally { manager.Free(); }
     }
 
     [Test]

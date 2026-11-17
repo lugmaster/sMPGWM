@@ -52,7 +52,7 @@ public class WorldTopologyTests
     }
 
     [Test]
-    public void UncontrolledShipBelongsToWorldAndSurvivesControlChanges()
+    public void DetachedShipRemainsOwnedByWorldUntilCleanup()
     {
         var world = new GameWorld();
         try
@@ -70,52 +70,6 @@ public class WorldTopologyTests
             Assert.That(world.CaptureTopology().Entities.Single().EntityId, Is.EqualTo(record.EntityId));
             world.Clear();
             Assert.That(ship.IsQueuedForDeletion(), Is.True);
-        }
-        finally { world.Free(); }
-    }
-
-    [TestCase(false)]
-    [TestCase(true)]
-    public void AtomicTransferPreservesEntityRegardlessOfParticipantOrder(bool reverse)
-    {
-        var world = new GameWorld();
-        try
-        {
-            var first = Record(1); var second = Record(2);
-            world.Spawn(first); world.Spawn(second);
-            var transferred = world.Players[1].ControlledShip!;
-            var released = world.Players[2].ControlledShip!;
-            var participants = new[] { new ParticipantBinding(1, 2, ""), new ParticipantBinding(2, 2, first.EntityId) };
-            if (reverse) Array.Reverse(participants);
-            var topology = new WorldTopology(participants, new[] { EntitySpawnRecord.From(first), EntitySpawnRecord.From(second) });
-            world.ApplyTopology(topology);
-            Assert.That(world.Players[1].ControlledShip, Is.Null);
-            Assert.That(world.Players[2].ControlledShip, Is.SameAs(transferred));
-            Assert.That(transferred.IsQueuedForDeletion(), Is.False);
-            Assert.That(released.IsQueuedForDeletion(), Is.False);
-            Assert.That(world.Entities[second.EntityId], Is.SameAs(released));
-            Assert.That(world.ApplyTopology(topology), Is.Empty, "Duplicate topology must be idempotent.");
-            world.Despawn(1);
-            Assert.That(transferred.IsQueuedForDeletion(), Is.False);
-            world.DestroyEntity(second.EntityId);
-            Assert.That(released.IsQueuedForDeletion(), Is.True);
-        }
-        finally { world.Free(); }
-    }
-
-    [Test]
-    public void TransferAndDepartureInSameTransactionDoesNotDestroyTransferredShip()
-    {
-        var world = new GameWorld();
-        try
-        {
-            var first = Record(1); var second = Record(2);
-            world.Spawn(first); world.Spawn(second);
-            var transferred = world.Entities[first.EntityId];
-            world.ApplyTopology(new WorldTopology(new[] { new ParticipantBinding(2, 2, first.EntityId) }, new[] { EntitySpawnRecord.From(first), EntitySpawnRecord.From(second) }));
-            Assert.That(world.Players.ContainsKey(1), Is.False);
-            Assert.That(world.Players[2].ControlledShip, Is.SameAs(transferred));
-            Assert.That(transferred.IsQueuedForDeletion(), Is.False);
         }
         finally { world.Free(); }
     }
@@ -141,8 +95,38 @@ public class WorldTopologyTests
         finally { source.Free(); joined.Free(); }
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ParticipantDepartureKeepsOnlyEntitiesPresentInTopology(bool retainEntity)
+    {
+        var world = new GameWorld();
+        try
+        {
+            var first = Record(1);
+            var second = Record(2);
+            world.Spawn(first);
+            world.Spawn(second);
+            var departing = world.Players[1];
+            var body = departing.ControlledShip!;
+            var remaining = world.Players[2].ControlledShip!;
+            var entities = retainEntity
+                ? new[] { EntitySpawnRecord.From(first), EntitySpawnRecord.From(second) }
+                : new[] { EntitySpawnRecord.From(second) };
+            var topology = new WorldTopology(new[] { new ParticipantBinding(2, 1, second.EntityId) }, entities);
+
+            Assert.That(world.ApplyTopology(topology), Is.EqualTo(new[] { 1 }));
+            Assert.That(world.Players.ContainsKey(1), Is.False);
+            Assert.That(departing.ControlledShip, Is.Null);
+            Assert.That(world.Players[2].ControlledShip, Is.SameAs(remaining));
+            Assert.That(world.Entities.ContainsKey(first.EntityId), Is.EqualTo(retainEntity));
+            Assert.That(body.IsQueuedForDeletion(), Is.EqualTo(!retainEntity));
+            Assert.That(world.ApplyTopology(topology), Is.Empty);
+        }
+        finally { world.Free(); }
+    }
+
     [Test]
-    public void SwapPreservesBothBodiesAndStaleTopologyCannotMutateThem()
+    public void DetachmentPreservesBodyAndRejectsStaleTopology()
     {
         var world = new GameWorld();
         try
@@ -151,14 +135,17 @@ public class WorldTopologyTests
             world.Spawn(first); world.Spawn(second);
             var initial = world.CaptureTopology();
             var a = world.Entities[first.EntityId]; var b = world.Entities[second.EntityId];
-            var swap = new WorldTopology(new[] { new ParticipantBinding(1, 3, second.EntityId),
-                new ParticipantBinding(2, 3, first.EntityId) }, initial.Entities);
-            world.ApplyTopology(swap);
-            Assert.That(world.Players[1].ControlledShip, Is.SameAs(b));
-            Assert.That(world.Players[2].ControlledShip, Is.SameAs(a));
+            var detached = new WorldTopology(new[] { new ParticipantBinding(1, 2, ""),
+                new ParticipantBinding(2, 1, second.EntityId) }, initial.Entities);
+            Assert.That(world.ApplyTopology(detached), Is.EqualTo(new[] { 1 }));
+            Assert.That(world.Players[1].ControlledShip, Is.Null);
+            Assert.That(world.Players[2].ControlledShip, Is.SameAs(b));
+            Assert.That(world.Entities[first.EntityId], Is.SameAs(a));
+            Assert.That(a.IsQueuedForDeletion(), Is.False);
+            Assert.That(world.ApplyTopology(detached), Is.Empty);
             Assert.Throws<InvalidOperationException>(() => world.ApplyTopology(initial));
-            Assert.That(world.Players[1].ControlledShip, Is.SameAs(b));
-            Assert.That(world.Players[2].ControlledShip, Is.SameAs(a));
+            Assert.That(world.Players[1].ControlledShip, Is.Null);
+            Assert.That(world.Players[2].ControlledShip, Is.SameAs(b));
         }
         finally { world.Free(); }
     }

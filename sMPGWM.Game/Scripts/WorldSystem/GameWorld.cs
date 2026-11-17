@@ -212,20 +212,30 @@ public partial class GameWorld : Node
     public int[] ApplyTopology(WorldTopology topology)
     {
         if (!topology.IsValid()) throw new InvalidOperationException("Invalid world topology.");
-        // Reject stale or conflicting generations before mutating any existing association.
+        var peers = new HashSet<int>();
+        var entities = new HashSet<string>(StringComparer.Ordinal);
+        var controlled = new HashSet<string>(StringComparer.Ordinal);
+        var changed = new List<int>();
         foreach (var p in topology.Participants)
-            if (_controllers.TryGetValue(p.Peer, out var owner) &&
-                (p.Generation < owner.ControlGeneration || (p.Generation == owner.ControlGeneration &&
-                p.Entity != (owner.ControlledShip?.EntityId ?? ""))))
-                throw new InvalidOperationException("Stale control topology.");
-        var changed = topology.Participants.Where(p => !_controllers.TryGetValue(p.Peer, out var owner) ||
-            owner.ControlGeneration != p.Generation || (owner.ControlledShip?.EntityId ?? "") != p.Entity)
-            .Select(p => p.Peer).Concat(_controllers.Keys.Where(peer => !topology.Participants.Any(p => p.Peer == peer))).Distinct().ToArray();
-        // Detach every changed owner before assigning any ship: transfers and swaps preserve instances.
-        foreach (int peer in changed)
-            if (_controllers.TryGetValue(peer, out var owner)) owner.AssignShip(null);
+        {
+            peers.Add(p.Peer);
+            _controllers.TryGetValue(p.Peer, out var owner);
+            if (owner != null)
+            {
+                var current = owner.ControlledShip?.EntityId ?? "";
+                if (p.Generation < owner.ControlGeneration || p.Generation == owner.ControlGeneration && p.Entity != current)
+                    throw new InvalidOperationException("Stale control topology.");
+            }
+            if (p.Entity != "")
+                controlled.Add(p.Entity);
+            if (owner == null || owner.ControlGeneration != p.Generation || (owner.ControlledShip?.EntityId ?? "") != p.Entity)
+                changed.Add(p.Peer);
+        }
+        foreach (var peer in _controllers.Keys)
+            if (!peers.Contains(peer)) changed.Add(peer);
         foreach (var record in topology.Entities)
         {
+            entities.Add(record.EntityId);
             if (_entities.ContainsKey(record.EntityId)) continue;
             SpawnEntity(record);
         }
@@ -235,22 +245,25 @@ public partial class GameWorld : Node
             owner.AssignShip(p.Entity == "" ? null : _entities[p.Entity]);
             owner.ApplyGeneration(p.Generation);
         }
-        // Released entities remain frozen, so their final authoritative placement travels with topology.
         foreach (var record in topology.Entities)
-            if (!topology.Participants.Any(p => p.Entity == record.EntityId))
+            if (!controlled.Contains(record.EntityId))
             {
                 var ship = _entities[record.EntityId];
                 ship.Restore(record.Position, record.Rotation, record.Velocity, default);
                 ship.Presentation.Snap();
             }
         foreach (var peer in _controllers.Keys.ToArray())
-            if (!topology.Participants.Any(p => p.Peer == peer)) Despawn(peer);
+            if (!peers.Contains(peer))
+            {
+                _controllers[peer].AssignShip(null);
+                Despawn(peer);
+            }
         foreach (var entity in _entities.Keys.ToArray())
-            if (!topology.Entities.Any(e => e.EntityId == entity)) DestroyEntity(entity);
+            if (!entities.Contains(entity)) DestroyEntity(entity);
         _records.Clear();
         foreach (var p in topology.Participants)
             if (p.Entity != "") CaptureConstructionRecord(p.Peer);
-        return changed;
+        return changed.ToArray();
     }
 
     public void Clear()

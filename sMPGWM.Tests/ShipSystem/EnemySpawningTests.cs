@@ -100,7 +100,7 @@ public class EnemySpawningTests
     }
 
     [Test]
-    public void PlayerAndAgentBindingsAreExclusiveAndContainersStayWithShips()
+    public void PlayerAndAgentShipsKeepTheirContainersAndReleaseOnCleanup()
     {
         var world = new GameWorld { AuthoritativeItems = true };
         try
@@ -113,14 +113,11 @@ public class EnemySpawningTests
             var inventory = original.Inventory;
             Assert.That(world.Items.CreateItems(inventory.Container, "mock_standard_engine", 1), Is.EqualTo(InventoryResult.Success));
             var item = inventory.Snapshot.Slots[0]!;
-            player.AssignShip(hostile);
-            Assert.That(agent.ControlledShip, Is.Null);
-            Assert.That(hostile.Agent, Is.Null);
-            Assert.That(player.Inventory, Is.SameAs(hostile.Inventory));
+            Assert.That(player.ControlledShip, Is.SameAs(original));
+            Assert.That(player.Inventory, Is.SameAs(inventory));
             Assert.That(inventory.Snapshot.Slots[0]!.Id, Is.EqualTo(item.Id));
             agent.AssignShip(hostile);
-            Assert.That(player.ControlledShip, Is.Null);
-            Assert.That(player.Inventory, Is.Null);
+            Assert.That(agent.ControlledShip, Is.SameAs(hostile));
             Assert.That(hostile.ControllingPlayer, Is.Null);
             Assert.That(hostile.Agent, Is.SameAs(agent));
             world.DestroyEntity(hostile.EntityId);

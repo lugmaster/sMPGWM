@@ -1,6 +1,5 @@
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
-using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 
@@ -43,7 +42,7 @@ public sealed class AbilitySetTests
     }
 
     [Test]
-    public void NamedGrantsRemainShipOwnedAcrossControlTransfer()
+    public void RemovingNamedGrantDoesNotRemoveAnAlreadyAppliedBehaviour()
     {
         using var context = new ShipItemTestContext();
         var ship = context.Player.ControlledShip!;
@@ -53,17 +52,8 @@ public sealed class AbilitySetTests
         Assert.That(runtime.Activate("shieldCapacityBoost", new(ship.Runtime, ship.Runtime, 0), 1),
             Is.EqualTo(AbilityActivationResult.Accepted));
         var behaviour = ship.Runtime.ActiveBehaviours[0];
-        using var agent = new HostileShipAgent(Godot.Vector2.Zero);
-        agent.AssignShip(ship);
-        Assert.That(context.Player.ControlledShip, Is.Null);
-        Assert.That(ship.Abilities, Is.SameAs(abilities));
         Assert.That(abilities.TryGetSource("shieldCapacityBoost", out var source), Is.True);
         Assert.That(source, Is.EqualTo(AbilitySource.Grant("support")));
-        Assert.That(ship.Runtime.ActiveBehaviours[0], Is.EqualTo(behaviour));
-        context.Player.AssignShip(ship);
-        Assert.That(agent.ControlledShip, Is.Null);
-        Assert.That(ship.Abilities, Is.SameAs(abilities));
-        Assert.That(abilities.Contains("shieldCapacityBoost"), Is.True);
         Assert.That(ship.Runtime.ActiveBehaviours[0], Is.EqualTo(behaviour));
         ship.Runtime.Grants.RemoveSource("support");
         Assert.That(abilities.Contains("shieldCapacityBoost"), Is.False);

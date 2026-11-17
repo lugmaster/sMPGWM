@@ -41,11 +41,9 @@ public sealed class InitialPlayerStateTests
                 Assert.That(owner.Inventory!.Snapshot, Is.SameAs(snapshot));
                 Assert.That(ship.Equipment.Snapshot, Is.SameAs(equipment));
                 var spare = world.SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"), "fighter", default, 0, default));
-                owner.AssignShip(spare);
-                Assert.That(owner.Inventory, Is.SameAs(spare.Inventory));
+                Assert.That(owner.Inventory, Is.SameAs(ship.Inventory));
                 Assert.That(ship.Inventory!.Snapshot, Is.SameAs(snapshot));
                 foreach (var item in spare.Equipment.Snapshot.Slots) Assert.That(item, Is.Null);
-                owner.AssignShip(ship);
                 Assert.That(ship.Equipment.Snapshot, Is.SameAs(equipment));
                 Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(37));
             }

@@ -21,8 +21,6 @@ public partial class ShipController : CharacterBody2D
                 if (_owner is GamePlaySystem.HostileShipAgent) _owner = null;
                 return;
             }
-            if (_owner != null && !ReferenceEquals(_owner, value))
-                throw new InvalidOperationException("Ship already has an owner.");
             _owner = value;
         }
     }
@@ -36,8 +34,6 @@ public partial class ShipController : CharacterBody2D
                 if (_owner is PlayerSession) _owner = null;
                 return;
             }
-            if (_owner != null && !ReferenceEquals(_owner, value))
-                throw new InvalidOperationException("Ship already has an owner.");
             _owner = value;
         }
     }

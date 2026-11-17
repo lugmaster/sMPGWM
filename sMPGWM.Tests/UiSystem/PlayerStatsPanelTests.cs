@@ -158,39 +158,15 @@ public sealed class PlayerStatsPanelTests
             TestContext.Out.WriteLine($"Unchanged stats HUD: 120 frames, {idleBytes} managed bytes");
             Assert.That(idleBytes, Is.Zero);
 
-            var replacement = world.SpawnEntity(new(Guid.NewGuid().ToString("N"), "fighter", Vector2.Zero, 0, Vector2.Zero));
-            replacement.Runtime.ApplyEquipment(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 3000, 0, 0, 0, false, false, true, false, false), 0);
-            replacement.Runtime.SetShieldCurrent(7);
-            replacement.Runtime.SetHealthCurrent(47);
-            owner.AssignShip(replacement);
-            panel._Process(1d / 60);
-            Assert.That(value.Text, Is.EqualTo("7/100"));
-            Assert.That(healthValue.Text, Is.EqualTo("47/150"));
-            ship.Runtime.SetShieldCurrent(3);
-            ship.Runtime.SetHealthCurrent(12);
-            panel._Process(1d / 60);
-            Assert.That(value.Text, Is.EqualTo("7/100"));
-            Assert.That(healthValue.Text, Is.EqualTo("47/150"));
-
-            owner.AssignShip(null);
-            panel._Process(1d / 60);
-            Assert.That(value.Text, Is.EqualTo("0/0"));
-            Assert.That(progress.Value, Is.Zero);
-            Assert.That(progress.MaxValue, Is.Zero);
-            Assert.That(healthValue.Text, Is.EqualTo("0/0"));
-            Assert.That(healthProgress.Value, Is.Zero);
-            Assert.That(healthProgress.MaxValue, Is.Zero);
-            owner.AssignShip(replacement);
-            panel._Process(1d / 60);
             panel.Bind(null);
             Assert.That(healthValue.Text, Is.EqualTo("0/0"));
             Assert.That(value.Text, Is.EqualTo("0/0"));
-            replacement.Runtime.SetShieldCurrent(9);
-            replacement.Runtime.SetHealthCurrent(35);
+            ship.Runtime.SetShieldCurrent(9);
+            ship.Runtime.SetHealthCurrent(35);
             panel._Process(1d / 60);
             Assert.That(value.Text, Is.EqualTo("0/0"));
             panel.Bind(network);
-            Assert.That(value.Text, Is.EqualTo("9/100"));
+            Assert.That(value.Text, Is.EqualTo("9/160"));
             Assert.That(healthValue.Text, Is.EqualTo("35/150"));
             parent.RemoveChild(panel);
             Assert.That(healthValue.Text, Is.EqualTo("0/0"));
@@ -200,9 +176,16 @@ public sealed class PlayerStatsPanelTests
             panel._Process(1d / 60);
             Assert.That(value.Text, Is.EqualTo("0/0"));
             panel.Bind(network);
+            owner.AssignShip(null);
+            panel._Process(1d / 60);
+            Assert.That(value.Text, Is.EqualTo("0/0"));
+            Assert.That(progress.Value, Is.Zero);
+            Assert.That(progress.MaxValue, Is.Zero);
+            Assert.That(healthValue.Text, Is.EqualTo("0/0"));
+            Assert.That(healthProgress.Value, Is.Zero);
+            Assert.That(healthProgress.MaxValue, Is.Zero);
             panel.Free();
-            replacement.Runtime.SetShieldCurrent(11);
-            owner.AssignShip(ship);
+            ship.Runtime.SetShieldCurrent(11);
         }
         finally
         {

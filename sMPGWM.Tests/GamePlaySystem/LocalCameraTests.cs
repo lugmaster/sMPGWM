@@ -19,7 +19,7 @@ namespace sMPGWM.Tests.GamePlaySystem;
 public class LocalCameraTests
 {
     [Test]
-    public void CameraFollowsByParentingAndSurvivesReplacementAndRemoval()
+    public void CameraFollowsByParentingAndSurvivesShipRemoval()
     {
         var host = ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests");
         var world = new Node2D();
@@ -43,11 +43,9 @@ public class LocalCameraTests
         host.AddChild(player);
         var participant = new PlayerSession { ControllingPeerId = 1 };
         var ship = ShipFactory.Create(GameplayDefinitions.Current.Ships.GetById("fighter"), "first", new Vector2(100, 200), 0, Vector2.Zero);
-        var replacement = ShipFactory.Create(GameplayDefinitions.Current.Ships.GetById("fighter"), "second", new Vector2(800, 400), 0, Vector2.Zero);
         try
         {
             world.AddChild(ship);
-            world.AddChild(replacement);
             participant.AssignShip(ship);
             player.BindParticipant(participant);
             var camera = ship.GetNode<Camera2D>("LocalCamera");
@@ -66,16 +64,12 @@ public class LocalCameraTests
             ship.Presentation.Snap();
             Assert.That(camera.GlobalPosition, Is.EqualTo(ship.GlobalPosition));
 
-            participant.AssignShip(replacement);
-            Assert.That(replacement.GetNode<Camera2D>("LocalCamera"), Is.SameAs(camera));
-            var currentCameraPosition = camera.GlobalPosition;
-            ship.Presentation.Present(Vector2.Zero, 0);
-            Assert.That(camera.GlobalPosition, Is.EqualTo(currentCameraPosition), "Old presentation must no longer drive the camera.");
-            ship.Free();
-            Assert.That(GodotObject.IsInstanceValid(camera), Is.True);
             var lastView = camera.GetScreenCenterPosition();
             participant.AssignShip(null);
-            replacement.QueueFree();
+            ship.Presentation.Present(Vector2.Zero, 0);
+            Assert.That(camera.GlobalPosition.DistanceTo(lastView), Is.LessThan(0.01f));
+            ship.Free();
+            Assert.That(GodotObject.IsInstanceValid(camera), Is.True);
             Assert.That(camera.GetParent(), Is.SameAs(world));
             Assert.That(camera.GlobalPosition.DistanceTo(lastView), Is.LessThan(0.01f));
             Assert.That(player.IsProcessing(), Is.False, "Following must not need a player frame callback.");

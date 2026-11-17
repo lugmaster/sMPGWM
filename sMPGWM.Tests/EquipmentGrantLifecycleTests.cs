@@ -13,7 +13,7 @@ namespace sMPGWM.Tests;
 public sealed class EquipmentGrantLifecycleTests
 {
     [Test]
-    public void UnchangedSnapshotsPreserveGrantsAndOwnershipChangesCleanUp()
+    public void UnchangedSnapshotsPreserveGrantsAndEquipmentReleaseCleansUp()
     {
         var world = new GameWorld { AuthoritativeItems = true };
         var clientWorld = new GameWorld();
@@ -52,20 +52,12 @@ public sealed class EquipmentGrantLifecycleTests
             var allocated = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < 120; i++) clientShip.Equipment.NotifyObservers();
             Assert.That(GC.GetAllocatedBytesForCurrentThread() - allocated, Is.Zero);
-            var personal = owner.ControlledShip!.Inventory.Snapshot;
             var stats = ship.Stats;
-            owner.AssignShip(replacement);
-            other.AssignShip(ship);
-            Assert.That(other.Inventory!.Snapshot, Is.SameAs(personal));
-            Assert.That(owner.Inventory, Is.SameAs(replacement.Inventory));
             Assert.That(ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("shield_generator")]!.Id, Is.EqualTo(generator.Id));
             Assert.That(ship.Runtime.Grants.ContainsSource(source, "shieldCapacityBoost"), Is.True);
             Assert.That(ship.Runtime.Grants.ContainsSource("skill:pilot", "shieldCapacityBoost"), Is.True);
             Assert.That(replacement.Runtime.Grants.ContainsSource(source, "shieldCapacityBoost"), Is.False);
             Assert.That(ship.Stats, Is.EqualTo(stats));
-            Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(17));
-            other.AssignShip(null);
-            other.AssignShip(ship);
             Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(17));
             owner.Dispose();
             Assert.That(ship.Runtime.Grants.ContainsSource(source, "shieldCapacityBoost"), Is.True);

@@ -119,7 +119,7 @@ public class ShipInventoryTests
     }
 
     [Test]
-    public void ShipSwitchingChangesContainersWithoutTransferringContents()
+    public void IndependentControllersExposeOnlyTheirAssignedShipsContainers()
     {
         var store = new ItemStore();
         var definition = GameplayDefinitions.Current.Ships.GetById("fighter");
@@ -136,21 +136,18 @@ public class ShipInventoryTests
             var secondItem = second.Inventory.Snapshot.Slots[0]!;
             player.AssignShip(first);
             Assert.That(player.Inventory, Is.SameAs(first.Inventory));
-            player.AssignShip(second);
-            Assert.That(player.Inventory, Is.SameAs(second.Inventory));
+            agent.AssignShip(second);
             Assert.That(store.GetLocation(firstItem.Id).ContainerId, Is.EqualTo(first.Inventory.Container.Id));
             Assert.That(store.GetLocation(secondItem.Id).ContainerId, Is.EqualTo(second.Inventory.Container.Id));
-            agent.AssignShip(second);
-            Assert.That(player.ControlledShip, Is.Null);
-            Assert.That(player.Inventory, Is.Null);
+            Assert.That(player.ControlledShip, Is.SameAs(first));
             Assert.That(agent.ControlledShip, Is.SameAs(second));
             Assert.That(second.ControllingPlayer, Is.Null);
-            player.AssignShip(second);
-            Assert.That(agent.ControlledShip, Is.Null);
-            Assert.That(second.Agent, Is.Null);
             player.Dispose();
+            Assert.That(player.Inventory, Is.Null);
+            Assert.That(first.Inventory.Snapshot.Slots[0]!.Id, Is.EqualTo(firstItem.Id));
+            Assert.That(first.ControllingPlayer, Is.Null);
             Assert.That(second.Inventory.Snapshot.Slots[0]!.Id, Is.EqualTo(secondItem.Id));
-            Assert.That(second.ControllingPlayer, Is.Null);
+            Assert.That(second.Agent, Is.SameAs(agent));
         }
         finally { first.Free(); second.Free(); }
         Assert.That(store.IsEmpty, Is.True);

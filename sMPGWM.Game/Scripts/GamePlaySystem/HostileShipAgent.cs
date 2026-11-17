@@ -33,12 +33,10 @@ public sealed class HostileShipAgent : IDisposable
 
     public HostileShipAgentState CaptureState() => new(_origin, _destination, _waypoint) { SquadId = SquadId };
 
-    public void AssignShip(ShipController? ship)
+    internal void AssignShip(ShipController? ship)
     {
         if (_disposed && ship != null) throw new ObjectDisposedException(nameof(HostileShipAgent));
         if (ReferenceEquals(ship, ControlledShip)) return;
-        if (ship?.ControllingPlayer is { } player) player.AssignShip(null);
-        if (ship?.Agent is { } agent && !ReferenceEquals(agent, this)) agent.AssignShip(null);
         if (ControlledShip is { } previous)
         {
             previous.ClearInput();

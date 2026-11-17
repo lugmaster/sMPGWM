@@ -163,11 +163,8 @@ public sealed class RestoredWorldTests
             ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
             world.ApproveSpawn(1, PlayerStartupData.Create());
             world.ApproveSpawn(2, PlayerStartupData.Create());
-            var spare = world.SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"), "fighter", new Vector2(900, 800), .25f, new Vector2(7, 3)));
-            world.Players[1].AssignShip(spare);
+            world.SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"), "fighter", new Vector2(900, 800), .25f, new Vector2(7, 3)));
             var second = world.Players[2].ControlledShip!;
-            world.Players[2].AssignShip(null);
-            world.Players[2].AssignShip(second);
             Assert.That(world.Items.CreateItems(world.Players[1].Inventory!.Container, "mock_standard_engine", 2), Is.EqualTo(InventoryResult.Success));
             Assert.That(world.Items.CreateItems(world.Players[2].Inventory!.Container, "mock_advanced_shield_generator", 1), Is.EqualTo(InventoryResult.Success));
             second.Runtime.SetFaction(3);

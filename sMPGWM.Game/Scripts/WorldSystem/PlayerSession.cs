@@ -43,12 +43,10 @@ public sealed class PlayerSession : IDisposable
     public ShipController? ControlledShip { get; private set; }
     public event Action<ShipController?, ShipController?>? ControlledShipChanged;
 
-    public void AssignShip(ShipController? ship)
+    internal void AssignShip(ShipController? ship)
     {
         if (_disposed && ship != null) throw new ObjectDisposedException(nameof(PlayerSession));
         if (ship == ControlledShip) return;
-        ship?.Agent?.AssignShip(null);
-        if (ship?.ControllingPlayer is { } owner && owner != this) owner.AssignShip(null);
         var previous = ControlledShip;
         if (previous != null)
         {
