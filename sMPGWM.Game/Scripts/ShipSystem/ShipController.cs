@@ -98,22 +98,21 @@ public partial class ShipController : CharacterBody2D
         }
     }
 
-    public ResolvedShipStats MovementConfiguration { get; private set; }
-    public bool MovementEnabled { get; private set; }
+    public MovementConfiguration MovementConfiguration { get; private set; }
+    public bool MovementEnabled => MovementConfiguration.OperatingPermission;
     public long MovementConfigurationRevision { get; private set; }
 
     public void RefreshMovementConfiguration()
     {
-        InstallMovementConfiguration(Runtime.ConfigurationRevision, Runtime.Stats.ForMovement(), Runtime.MovementAvailable);
+        InstallMovementConfiguration(Runtime.ConfigurationRevision, MovementSystem.MovementConfiguration.FromStats(Runtime.Stats, Runtime.Configuration.HasEngine, Runtime.MovementAvailable));
     }
 
-    internal void InstallMovementConfiguration(long revision, ResolvedShipStats configuration, bool enabled)
+    internal void InstallMovementConfiguration(long revision, MovementConfiguration configuration)
     {
         if (revision < MovementConfigurationRevision) return;
-        if (revision < 0 || !configuration.IsValid || enabled && !configuration.HasEngine) throw new ArgumentException("Invalid movement configuration.");
+        if (revision < 0 || !configuration.IsValid) throw new ArgumentException("Invalid movement configuration.");
         MovementConfiguration = configuration;
         MovementConfigurationRevision = revision;
-        MovementEnabled = enabled;
         _rotationInertia = (float)Math.Min(float.MaxValue, 1d + configuration.Mass * 1.05d);
         _friction = (float)(0.15d / (1d + configuration.Mass * 0.95d));
     }
@@ -127,11 +126,11 @@ public partial class ShipController : CharacterBody2D
     public ShipInputState InputState => _input;
     public long DiscontinuityRevision { get; private set; }
     public ShipMovementState CaptureMovementState() => new(_input, DiscontinuityRevision,
-        AppliedMovementFlags, PresentedMovementFlags, MovementConfigurationRevision, MovementConfiguration, MovementEnabled);
+        AppliedMovementFlags, PresentedMovementFlags, MovementConfigurationRevision, MovementConfiguration);
 
     public void RestoreMovementState(ShipMovementState state)
     {
-        var expected = Runtime.Stats.ForMovement();
+        var expected = MovementSystem.MovementConfiguration.FromStats(Runtime.Stats, Runtime.Configuration.HasEngine, Runtime.MovementAvailable);
         if (!state.Configuration.IsValid || state.Configuration != expected || state.MovementEnabled != Runtime.MovementAvailable || state.ConfigurationRevision != Runtime.ConfigurationRevision ||
             state.DiscontinuityRevision < 0 || state.DiscontinuityRevision == long.MaxValue ||
             state.AppliedFlags > 7 || state.PresentedFlags > 7 || !MovementWire.Valid(state.Input) ||
@@ -139,7 +138,7 @@ public partial class ShipController : CharacterBody2D
                 state.Input.Direction != Vector2.Zero || state.Input.HasAim || state.Input.Afterburner || state.Input.Brake))
             throw new ArgumentException("Invalid restored movement state.");
         MovementConfigurationRevision = 0;
-        InstallMovementConfiguration(state.ConfigurationRevision, state.Configuration, state.MovementEnabled);
+        InstallMovementConfiguration(state.ConfigurationRevision, state.Configuration);
         DiscontinuityRevision = state.DiscontinuityRevision;
         AppliedMovementFlags = state.AppliedFlags;
         _input = state.Input;
@@ -169,11 +168,6 @@ public partial class ShipController : CharacterBody2D
     private void OnRuntimeChanged()
     {
         if (Runtime.ConfigurationRevision > MovementConfigurationRevision) RefreshMovementConfiguration();
-        if (!Runtime.WeaponsAvailable && _authoritativeEquipment)
-        {
-            var slots = Equipment.Snapshot.Slots;
-            for (var i = 0; i < slots.Count; i++) slots[i]?.WeaponState?.CancelReload();
-        }
         if (Runtime.IsAlive) return;
         ClearInput();
         Velocity = Vector2.Zero;

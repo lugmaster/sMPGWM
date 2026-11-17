@@ -91,7 +91,7 @@ public sealed class PlayerStatsPanelTests
             world.ApproveSpawn(1, new("fighter"));
             var owner = world.Players[1];
             var ship = owner.ControlledShip!;
-            ship.Runtime.ApplyBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 3000, 0, 0, 0, false, false, true, false, false) { HealthCapacity = ship.Definition.Health }, 0);
+            ship.Runtime.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 3000, 0, 0, 0) { HealthCapacity = ship.Definition.Health }, 0);
             ship.Runtime.InitializeResources();
             ship.Runtime.SetShieldCurrent(28);
             if (bindBeforeReady) panel.Bind(network);
@@ -127,17 +127,17 @@ public sealed class PlayerStatsPanelTests
             Assert.That(healthValue.Text, Is.EqualTo("82/150"));
             Assert.That(progress.MaxValue, Is.EqualTo(150));
 
-            var authoritative = new ShipRuntime(100, 40);
-            authoritative.Confirm(20, 125, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), authoritative.Stats with { ShieldCapacity = 160, HealthCapacity = 150 }, 0, false, true, 0, 0, 1, false, 100);
+            var authoritative = ShipRuntimeFixture.WithShield(100, 40);
+            authoritative.Confirm(20, 125, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), authoritative.Stats with { ShieldCapacity = 160, HealthCapacity = 150 }, 0, false, true, 0, 0, 1, false, 100, authoritative.Configuration);
             var entityNames = (Dictionary<int, string>)typeof(NetworkManager).GetField("_weaponEntityNames", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(network)!;
             entityNames.Add(1, ship.EntityId);
-            var stateRow = GameplaySnapshotCodec.Encode(ship.EntityId, authoritative);
+            var stateRow = GameplaySnapshotCodec.Encode(ship.EntityId, authoritative.CaptureForSync());
             stateRow[0] = 1;
             var snapshot = new Godot.Collections.Array { stateRow };
             var apply = typeof(NetworkManager).GetMethod("ApplyGameplay", BindingFlags.Instance | BindingFlags.NonPublic)!;
             using var missing = new Godot.Collections.Array();
             Assert.That(apply.Invoke(network, new object[] { missing, true }), Is.False);
-            using var unknown = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), authoritative) };
+            using var unknown = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), authoritative.CaptureForSync()) };
             Assert.That(apply.Invoke(network, new object[] { unknown, true }), Is.False);
             Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(18));
             Assert.That(ship.Runtime.Health.Current, Is.EqualTo(82));

@@ -16,7 +16,7 @@ public sealed class GameplaySimulationTests
     [Test]
     public void StepUsesCurrentBindingAndStopsRemovedPowerBeforeMovement()
     {
-        var world = new GameWorld();
+        var world = new GameWorld { AuthoritativeItems = true, InitializeLoadout = DevelopmentLoadout.Equip };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
         using var abilities = new AbilityRuntime(GameplayTestData.Load());
         using var simulation = new GameplaySimulation(world, abilities);
@@ -25,10 +25,10 @@ public sealed class GameplaySimulationTests
             world.ApproveSpawn(1, new("fighter"));
             var owner = world.Players[1];
             var ship = owner.ControlledShip!;
-            ship.Runtime.ApplyBaseStats(new ResolvedShipStats(100, 200, 1, 1, 2, 1, 0, 0, 0, 0, 10, 1, 10, true, false, false, true, true) { HealthCapacity = ship.Definition.Health }, 1);
             ship.Runtime.InitializeResources();
             ship.Restore(new Vector2(5000, 5000), 0, new Vector2(60, 0), new(Vector2.Right, 0, false, false, false, false));
-            ship.Runtime.StageComponentChange(ShipComponentKind.Power, false);
+            EquipmentTransitions.Remove(ship, "reactor");
+            EquipmentTransitions.Remove(ship, "battery");
             var transfer = new TransferRequest(0, ItemCellAddress.Inventory(0), default, ItemCellAddress.Inventory(1), null, 0, 0);
             var result = TransferResult.Pending;
             Assert.That(simulation.QueueTransfer(1, ship.EntityId, owner.ControlGeneration, transfer, value => result = value), Is.True);

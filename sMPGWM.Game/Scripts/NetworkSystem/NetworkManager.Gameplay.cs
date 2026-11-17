@@ -91,12 +91,15 @@ public partial class NetworkManager
         ReplyAbility(peer, request, result);
     }
 
+    private readonly ShipSystem.ShipGameplaySyncState _gameplayCapture = new();
+
     private Godot.Collections.Array GameplaySnapshot()
     {
         var rows = new Godot.Collections.Array();
         foreach (var ship in World.Ships)
         {
-            var row = GameplaySnapshotCodec.Encode(ship.EntityId, ship.Runtime);
+            ship.CaptureGameplaySyncState(_gameplayCapture);
+            var row = GameplaySnapshotCodec.Encode(ship.EntityId, _gameplayCapture);
             row[0] = GetWeaponEntityIndex(ship.EntityId);
             rows.Add(row);
         }
@@ -124,10 +127,10 @@ public partial class NetworkManager
                 if (!World.Entities.ContainsKey(entry.Entity)) return false;
         }
         foreach (var entry in entries)
+            if (World.Entities.TryGetValue(entry.Entity, out var candidate) && !candidate.ValidateGameplaySyncState(entry)) return false;
+        foreach (var entry in entries)
             if (World.Entities.TryGetValue(entry.Entity, out var ship))
-                ship.Runtime.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
-                    entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable,
-                    entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Components);
+                ship.ApplyGameplaySyncState(entry);
         SeedGameplayDeltas(entries);
         return true;
     }

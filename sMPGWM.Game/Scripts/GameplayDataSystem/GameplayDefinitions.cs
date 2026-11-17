@@ -37,7 +37,7 @@ public static class GameplayDefinitions
                     texture.GetWidth() > 0 && texture.GetHeight() > 0);
             if (!result.IsSuccess) throw new InvalidOperationException(result.Error!.ToDisplayString());
             var catalogues = result.Value!;
-            inputs.Add("GameplayProtocol", "8:unified-ship-stats");
+            inputs.Add("GameplayProtocol", "9:installed-ship-configuration");
             var checksum = ChecksumGenerator.Compute(inputs);
             foreach (var diagnostic in catalogues.SupportDiagnostics) Logger.Warning(diagnostic);
             foreach (var input in inputs) Logger.Info($"Compatibility file={input.Key} hash={ChecksumGenerator.Hash(input.Value)}");

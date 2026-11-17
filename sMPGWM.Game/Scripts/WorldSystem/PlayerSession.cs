@@ -20,14 +20,7 @@ public sealed class PlayerSession : IDisposable
     {
         if (_disposed) return TransferResult.Disposed;
         if (ControlledShip is not { } ship) return TransferResult.InvalidSession;
-        var inventory = ship.Inventory;
-        var equipment = ship.Equipment;
-        if (!ReferenceEquals(inventory.Items, equipment.Items) ||
-            !ItemCellResolver.TryResolve(request.Source, inventory, equipment, out var from) ||
-            !ItemCellResolver.TryResolve(request.Destination, inventory, equipment, out var to)) return TransferResult.InvalidLocation;
-        return inventory.Items.TransferItem(request.SourceEntity, from, to,
-            request.Source.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision,
-            request.Destination.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision, request.DestinationEntity);
+        return ship.RequestItemTransfer(request);
     }
 
     public void Dispose()

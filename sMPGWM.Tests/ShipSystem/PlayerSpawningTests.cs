@@ -78,7 +78,7 @@ public class PlayerSpawningTests
         try
         {
             var input = new ShipInputState(Vector2.Right, Mathf.Pi / 2, true, false, false, true);
-            ship.InstallMovementConfiguration(1, new() { Speed = 350, AfterBurnerSpeed = 600, RotationSpeed = 12, Acceleration = 1.1f, AfterBurnerAcceleration = 1.3f, Mass = 10, HasEngine = true }, true);
+            ship.InstallMovementConfiguration(1, new() { Speed = 350, AfterBurnerSpeed = 600, RotationSpeed = 12, Acceleration = 1.1f, AfterBurnerAcceleration = 1.3f, Mass = 10, HasEngine = true, OperatingPermission = true });
             ship.SetInput(input);
             ship.Simulate(0.1);
             Assert.That(ship.Rotation, Is.GreaterThan(0));

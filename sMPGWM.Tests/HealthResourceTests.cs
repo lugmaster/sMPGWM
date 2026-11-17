@@ -10,7 +10,7 @@ public sealed class HealthResourceTests
     public void ResolvedHealthModifiersClampWithoutHealingOrReviving()
     {
         using var ship = new ShipRuntime();
-        ship.ApplyBaseStats(new ResolvedShipStats { HealthCapacity = 150 }, 0);
+        ship.ApplyTestStats(new ResolvedShipStats { HealthCapacity = 150 }, 0);
         ship.InitializeResources();
         ship.SetHealthCurrent(80);
         var source = new StatContributionSource(StatContributionKind.Player, 1);
@@ -38,8 +38,8 @@ public sealed class HealthResourceTests
         var source = new StatContributionSource(StatContributionKind.Player, 1);
         Assert.Throws<InvalidOperationException>(() => ship.SetStatModifiers(source,
             [new(ShipStat.HealthCapacity, StatModifierOperation.More, -1)]));
-        Assert.Throws<ArgumentException>(() => ship.ApplyBaseStats(default, 0));
-        Assert.Throws<ArgumentException>(() => ship.ApplyBaseStats(ship.BaseStats with { HealthCapacity = double.NaN }, 0));
+        Assert.Throws<ArgumentException>(() => ship.ApplyTestStats(default, 0));
+        Assert.Throws<ArgumentException>(() => ship.ApplyTestStats(ship.BaseStats with { HealthCapacity = double.NaN }, 0));
         Assert.That(ship.Revision, Is.EqualTo(revision));
         Assert.That(ship.Health, Is.EqualTo(new ResourceState(150, 150, 150)));
         Assert.That(ship.RemoveStatModifiers(source), Is.False);
@@ -128,23 +128,23 @@ public sealed class HealthResourceTests
         var definitions = GameplayTestData.Load();
         using var abilities = new AbilityRuntime(definitions);
         using var ship = new ShipRuntime(150);
-        var inputs = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 20, 100, 1000, 100, 120, 60, 100, true, true, true, true, true) { HealthCapacity = 150 };
-        ship.ApplyBaseStats(inputs, 1);
+        var inputs = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 20, 100, 1000, 100, 120, 60, 100) { HealthCapacity = 150 };
+        ship.ApplyTestStats(inputs, 1);
         ship.InitializeResources();
         ship.SetHealthCurrent(74);
         var health = ship.Health;
         ship.Grants.SetSource("player", new[] { "shieldCapacityBoost" });
         Assert.That(abilities.Activate("shieldCapacityBoost", new(ship, ship, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(ship.Health, Is.EqualTo(health));
-        ship.ApplyBaseStats(inputs with { Armor = 80, ShieldCapacity = 200, EnergyStorage = 300 }, 2);
+        ship.ApplyTestStats(inputs with { Armor = 80, ShieldCapacity = 200, EnergyStorage = 300 }, 2);
         Assert.That(ship.Health, Is.EqualTo(health));
-        ship.StageComponentChange(ShipComponentKind.All, false);
+        ship.ApplyConfiguration(new ResolvedShipStats { HealthCapacity = 150 }, default);
         ship.CommitConfiguration(2);
         ship.AdvanceResources(3);
         Assert.That(ship.Health, Is.EqualTo(health));
-        ship.StageComponentChange(ShipComponentKind.All, true);
+        ship.ApplyTestStats(inputs, 1);
         ship.CommitConfiguration(4);
-        ship.ApplyBaseStats(new ResolvedShipStats { HealthCapacity = 150 }, 0);
+        ship.ApplyTestStats(new ResolvedShipStats { HealthCapacity = 150 }, 0);
         Assert.That(ship.Health, Is.EqualTo(health));
     }
 

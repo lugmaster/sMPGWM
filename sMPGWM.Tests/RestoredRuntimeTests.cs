@@ -12,17 +12,16 @@ public sealed class RestoredRuntimeTests
         var definitions = GameplayTestData.Load();
         using var abilities = new AbilityRuntime(definitions);
         using var source = new ShipRuntime();
-        var inputs = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 20, 100, 1000, 100, 120, 60, 100, true, true, true, true, true);
-        source.ApplyBaseStats(inputs, 23);
+        var inputs = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 20, 100, 1000, 100, 120, 60, 100);
+        source.ApplyTestStats(inputs, 23);
         source.InitializeResources();
         source.SetShieldCurrent(30);
         source.AdvanceResources(10);
         source.Grants.SetSource("player", new[] { "shieldCapacityBoost" });
         Assert.That(abilities.Activate("shieldCapacityBoost", new(source, source, 0), 10), Is.EqualTo(AbilityActivationResult.Accepted));
-        source.StageComponentChange(ShipComponentKind.Effects, false);
         var saved = source.CaptureState();
         using var restored = new ShipRuntime();
-        restored.ApplyBaseStats(inputs, 23);
+        restored.ApplyTestStats(inputs, 23);
         restored.RestoreState(saved, definitions);
         Assert.That(restored.Shield, Is.EqualTo(source.Shield));
         Assert.That(restored.Energy, Is.EqualTo(source.Energy));
@@ -37,8 +36,6 @@ public sealed class RestoredRuntimeTests
         source.CommitConfiguration(11);
         restored.CommitConfiguration(11);
         Assert.That(restored.Stats, Is.EqualTo(source.Stats));
-        source.StageComponentChange(ShipComponentKind.Effects, true);
-        restored.StageComponentChange(ShipComponentKind.Effects, true);
         source.CommitConfiguration(12);
         restored.CommitConfiguration(12);
         Assert.That(restored.Stats, Is.EqualTo(source.Stats));
@@ -57,7 +54,7 @@ public sealed class RestoredRuntimeTests
     public void RejectedStateDoesNotMutatePreparedRuntime(string invalid)
     {
         var definitions = GameplayTestData.Load();
-        using var source = new ShipRuntime(100, 0);
+        using var source = ShipRuntimeFixture.WithShield(100, 0);
         source.InitializeResources();
         var saved = source.CaptureState();
         saved = invalid switch
@@ -65,9 +62,9 @@ public sealed class RestoredRuntimeTests
             "resources" => saved with { ShieldCurrent = double.NaN },
             "behaviour" => saved with { Behaviours = new[] { new BehaviourInstance("missing", 1, 20) } },
             "grants" => saved with { Grants = new[] { new AbilityGrantState(null, new(StatContributionKind.Equipment, 5), new[] { "shieldCapacityBoost" }) } },
-            _ => saved with { BatteryIdentity = 1 }
+            _ => saved with { Configuration = saved.Configuration with { BatteryIdentity = 1 } }
         };
-        using var target = new ShipRuntime(100, 12);
+        using var target = ShipRuntimeFixture.WithShield(100, 12);
         var before = target.Shield;
         var revision = target.Revision;
         Assert.Throws<ArgumentException>(() => target.RestoreState(saved, definitions));
@@ -84,7 +81,7 @@ public sealed class RestoredRuntimeTests
     {
         var definitions = GameplayTestData.Load();
         using var abilities = new AbilityRuntime(definitions);
-        using var source = new ShipRuntime(100, 0);
+        using var source = ShipRuntimeFixture.WithShield(100, 0);
         source.InitializeResources();
         source.Grants.SetSource("player", new[] { "shieldCapacityBoost" });
         Assert.That(abilities.Activate("shieldCapacityBoost", new(source, source, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));

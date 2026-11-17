@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.GamePlaySystem;
 using System;
 using System.Collections.Generic;
 using sMPGWM.Scripts.AbilitySystem;
@@ -51,7 +52,11 @@ public sealed class GameplaySimulation : IDisposable
     }
 
     public void Step(long tick, Func<int, bool> ready, Action<int, long, AbilityActivationResult> completed)
+        => Step(new SimulationStep(tick), ready, completed);
+
+    public void Step(SimulationStep step, Func<int, bool> ready, Action<int, long, AbilityActivationResult> completed)
     {
+        var tick = step.Tick;
         if (_disposed) throw new ObjectDisposedException(nameof(GameplaySimulation));
         if (_stepping || tick <= CompletedTick) throw new InvalidOperationException("Gameplay ticks must advance exactly once.");
         _stepping = true;
@@ -71,23 +76,20 @@ public sealed class GameplaySimulation : IDisposable
             }
             foreach (var ship in _world.Ships)
             {
-                ship.Runtime.CommitConfiguration(tick);
+                ship.CommitConfiguration(step);
             }
             _completedAbilities = 0;
             AbilityCommands.Step(tick, _world, _abilities, ready, _recordAbility);
             foreach (var ship in _world.Ships)
             {
-                var input = ship.InputState;
-                ship.Runtime.SetAfterburner(input.Afterburner && !input.Brake && input.Direction.LengthSquared() > .01f);
-                ship.Runtime.AdvanceResources(tick);
-                ship.RefreshMovementConfiguration();
+                ship.AdvanceResources(step);
             }
             foreach (var ship in _world.Ships)
                 if (_world.AuthoritativeItems && ship.ControllingPlayer == null) ship.Agent?.Step(_world, _abilities, tick);
             Weapons.MaintainReloads(tick, ready);
-            foreach (var player in _world.Participants) player.ControlledShip?.Simulate(1.0 / 60);
+            foreach (var player in _world.Participants) player.ControlledShip?.Simulate(step);
             foreach (var ship in _world.Ships)
-                if (_world.AuthoritativeItems && ship.ControllingPlayer == null && ship.Agent != null) ship.Simulate(1.0 / 60);
+                if (_world.AuthoritativeItems && ship.ControllingPlayer == null && ship.Agent != null) ship.Simulate(step);
             Weapons.Step(tick, ready);
             CompletedTick = tick;
             for (var i = 0; i < count; i++)

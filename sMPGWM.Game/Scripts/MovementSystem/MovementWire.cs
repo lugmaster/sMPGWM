@@ -33,7 +33,7 @@ public static class MovementWire
             writer.Long(sample.Generation); writer.Long(sample.Revision);
             writer.Vector(sample.Position); writer.Float(sample.Rotation); writer.Vector(sample.Velocity);
             writer.Input(sample.Input); writer.Long(sample.Arrival); writer.Byte(sample.AppliedFlags);
-            writer.Long(sample.ConfigurationRevision); writer.Configuration(sample.Configuration, sample.MovementEnabled);
+            writer.Long(sample.ConfigurationRevision); writer.Configuration(sample.Configuration);
         }
     }
 
@@ -52,15 +52,15 @@ public static class MovementWire
             var generation = reader.Long(); var revision = reader.Long();
             var position = reader.Vector(); var rotation = reader.Float(); var velocity = reader.Vector();
             var input = reader.Input(out var validInput); var arrival = reader.Long(); var applied = reader.Byte();
-            var configurationRevision = reader.Long(); var configuration = reader.Configuration(out var enabled, out var validConfiguration);
+            var configurationRevision = reader.Long(); var configuration = reader.Configuration(out var validConfiguration);
             if (peer <= 0 || index <= 0 || entity == null || generation < 0 || revision < 0 ||
                 !position.IsFinite() || !velocity.IsFinite() || !float.IsFinite(rotation) || !validInput ||
                 arrival < 0 || arrival > MaxTick || applied > 7 || configurationRevision < 0 || !validConfiguration ||
-                !enabled && applied != 0) { samples.Clear(); return false; }
+                !configuration.OperatingPermission && applied != 0) { samples.Clear(); return false; }
             for (var j = 0; j < samples.Count; j++)
                 if (samples[j].Peer == peer || samples[j].Entity == entity) { samples.Clear(); return false; }
             samples.Add(new(peer, entity, generation, revision, position, rotation, velocity, input, arrival, applied,
-                configurationRevision, configuration, enabled));
+                configurationRevision, configuration));
         }
         return true;
     }
@@ -114,10 +114,10 @@ public static class MovementWire
             Byte((byte)((value.HasAim ? 1 : 0) | (value.Afterburner ? 2 : 0) | (value.Brake ? 4 : 0) | (value.AutomaticBraking ? 8 : 0)));
             Byte(value.FireMask); Long(value.WeaponRevision);
         }
-        public void Configuration(ResolvedShipStats value, bool enabled)
+        public void Configuration(MovementConfiguration value)
         {
             Float(value.Speed); Float(value.AfterBurnerSpeed); Float(value.RotationSpeed);
-            Float(value.Acceleration); Float(value.AfterBurnerAcceleration); Float((float)value.Mass); Byte((byte)((enabled ? 1 : 0) | (value.HasEngine ? 2 : 0)));
+            Float(value.Acceleration); Float(value.AfterBurnerAcceleration); Float((float)value.Mass); Byte((byte)((value.OperatingPermission ? 1 : 0) | (value.HasEngine ? 2 : 0)));
         }
     }
 
@@ -138,16 +138,16 @@ public static class MovementWire
             valid = flags <= 15 && Valid(value);
             return value;
         }
-        public ResolvedShipStats Configuration(out bool enabled, out bool valid)
+        public MovementConfiguration Configuration(out bool valid)
         {
             var speed = Float(); var afterburner = Float(); var rotation = Float();
             var acceleration = Float(); var afterburnerAcceleration = Float(); var mass = Float(); var flags = Byte();
-            enabled = (flags & 1) != 0;
-            var value = new ResolvedShipStats
+            var enabled = (flags & 1) != 0;
+            var value = new MovementConfiguration
             {
                 Speed = speed, AfterBurnerSpeed = afterburner, RotationSpeed = rotation,
                 Acceleration = acceleration, AfterBurnerAcceleration = afterburnerAcceleration,
-                Mass = mass, HasEngine = (flags & 2) != 0
+                Mass = mass, HasEngine = (flags & 2) != 0, OperatingPermission = enabled
             };
             valid = flags <= 3 && value.IsValid && (!enabled || value.HasEngine);
             return value;

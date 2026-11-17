@@ -160,9 +160,7 @@ public partial class NetworkManager
             if (!expired && (ship == null || timeline < shot.Tick)) continue;
             _pendingShots[i] = _pendingShots[--_pendingShotCount];
             _pendingShots[_pendingShotCount] = default;
-            if (!expired && ship != null && shot.Muzzle < ship.Runtime.WeaponFixturePoints.Count &&
-                ship.ControllingPlayer?.ControlGeneration == shot.Generation)
-                ShotReceived?.Invoke(shot, ship, timeline);
+            if (!expired && ship != null) ship.ApplyAcceptedShotEvent(shot, timeline, ShotReceived);
         }
     }
 

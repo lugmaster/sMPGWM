@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.AbilitySystem;
 using System;
 using System.Collections.Generic;
@@ -73,7 +74,7 @@ public partial class SynchronizationCoordinator : Node
 
     public void Activate()
     {
-        if (Engine.PhysicsTicksPerSecond != 60) { Network.FailSession("Synchronization requires 60 Hz physics."); return; }
+        if (Engine.PhysicsTicksPerSecond != SimulationTiming.StepsPerSecond) { Network.FailSession("Synchronization requires 60 Hz physics."); return; }
         if (Network.IsHost())
         {
             Session = Guid.NewGuid();
@@ -153,7 +154,7 @@ public partial class SynchronizationCoordinator : Node
                 if (peer == 1) q.Accept(new(tick, ship.InputState), CompletedTick);
                 ship.SetInput(q.Consume(tick));
             }
-            Network.Simulation.Step(tick, _gameplayReady ??= Network.MovementReady,
+            Network.Simulation.Step(new SimulationStep(tick), _gameplayReady ??= Network.MovementReady,
                 _abilityCompleted ??= Network.CompleteAbility);
             CompletedTick = tick;
             Network.PublishGameplay(tick);

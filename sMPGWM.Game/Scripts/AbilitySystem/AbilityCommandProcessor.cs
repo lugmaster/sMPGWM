@@ -36,17 +36,10 @@ public sealed class AbilityCommandProcessor
             if (!isReady(request.Peer) || !world.Players.TryGetValue(request.Peer, out var player) ||
                 player.ControlledShip?.EntityId != request.Caster || player.ControlGeneration != request.Generation)
                 result = AbilityActivationResult.CasterChanged;
-            else if (!abilities.Definitions.Abilities.TryGetById(request.Ability, out var definition))
-                result = AbilityActivationResult.UnknownAbility;
-            else if (!player.ControlledShip.Abilities.IsAvailable(definition, request.Source))
-                result = AbilityActivationResult.AbilitySourceChanged;
-            else if (!world.Entities.TryGetValue(request.Target, out var target))
-                result = AbilityActivationResult.TargetIsNotALivingAlly;
             else
             {
-                var context = new AbilityActivationContext(player.ControlledShip.Runtime, target.Runtime,
-                    player.ControlledShip.GlobalPosition.DistanceSquaredTo(target.GlobalPosition));
-                result = abilities.Activate(request.Ability, context, tick);
+                world.Entities.TryGetValue(request.Target, out var target);
+                result = player.ControlledShip.RequestAbility(abilities, request.Ability, request.Source, target, tick);
             }
             complete(request.Peer, request.Request, result);
         }

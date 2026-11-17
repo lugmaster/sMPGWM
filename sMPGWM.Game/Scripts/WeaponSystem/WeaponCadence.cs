@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.GamePlaySystem;
 using System;
 
 namespace sMPGWM.Scripts.WeaponSystem;
@@ -12,7 +13,7 @@ public sealed class WeaponCadence
 
     public bool TryAccept(long tick, double attacksPerSecond, bool eligible)
     {
-        if (tick < 0 || !double.IsFinite(attacksPerSecond) || attacksPerSecond <= 0 || attacksPerSecond > 60)
+        if (tick < 0 || !double.IsFinite(attacksPerSecond) || attacksPerSecond <= 0 || attacksPerSecond > SimulationTiming.StepsPerSecond)
             throw new ArgumentOutOfRangeException(nameof(attacksPerSecond));
         var continuous = _lastEligibleTick == tick - 1;
         if (eligible) _lastEligibleTick = tick;
@@ -21,7 +22,7 @@ public sealed class WeaponCadence
         // Preserve fractional phase only within the immediately due physics step.
         var due = NextEligibleTick;
         if (!continuous || tick - due >= 1 || Sequence == 0) due = tick;
-        NextEligibleTick = due + 60 / attacksPerSecond;
+        NextEligibleTick = due + SimulationTiming.StepsPerSecond / attacksPerSecond;
         LastAcceptedTick = tick;
         Sequence = checked(Sequence + 1);
         return true;

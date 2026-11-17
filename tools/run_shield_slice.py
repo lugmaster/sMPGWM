@@ -25,6 +25,7 @@ parser.add_argument("--baseline", action="store_true") # TEST-SUPPORT: SIM-BASEL
 parser.add_argument("--steam-smoke", action="store_true") # TEST-SUPPORT: STEAM-RUNNER-OPTION-0 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 parser.add_argument("--comparison-workload", action="store_true") # TEST-SUPPORT: COMPARE-WORKLOAD-OPTION | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 parser.add_argument("--detached-latejoin", action="store_true") # TEST-SUPPORT: DETACHED-LATEJOIN-OPTION | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+parser.add_argument("--evidence-prefix", default="", help="Prefix output evidence to preserve historical runs.")
 options = parser.parse_args() # TEST-SUPPORT: SHIELD-PROCESS-019 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 players = options.players # TEST-SUPPORT: SHIELD-PROCESS-020 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 project = logs / 'project' # TEST-SUPPORT: EQUIP-STAGE-001 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
@@ -78,6 +79,8 @@ for staged_file in sorted((project / 'Scripts').rglob('*.cs')): # TEST-SUPPORT: 
     staged_digest.update(staged_file.relative_to(project).as_posix().encode()) # TEST-SUPPORT: SCENARIO-SOURCE-3 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     staged_digest.update(staged_file.read_bytes()) # TEST-SUPPORT: SCENARIO-SOURCE-4 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 staged_metadata = f"sourceSha256={staged_digest.hexdigest()} detachedLateJoin={options.detached_latejoin} baseline={options.baseline} comparison={options.comparison_workload} players={players} impaired={options.impaired} movement={options.movement} stagedUtc={time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}\n" # TEST-SUPPORT: SCENARIO-SOURCE-5 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+scenario_config = project / 'config/config.cfg' # TEST-SUPPORT: SHIELD-ISOLATE-SPAWNS-001 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+scenario_config.write_text(scenario_config.read_text().replace('use_dev_spawning_fixture=true', 'use_dev_spawning_fixture=false')) # TEST-SUPPORT: SHIELD-ISOLATE-SPAWNS-002 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 subprocess.run(['dotnet', 'build', str(project / 'sMPGWM.csproj')], check=True, stdout=subprocess.DEVNULL) # TEST-SUPPORT: EQUIP-STAGE-008 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 if options.variants: # TEST-SUPPORT: ABILITY-PROCESS-005 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     import yaml # TEST-SUPPORT: ABILITY-PROCESS-006 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
@@ -170,7 +173,7 @@ try: # TEST-SUPPORT: SHIELD-PROCESS-065 | Tests: sMPGWM.Tests.AbilityGameplayPro
         success &= 'SHIELD_CHECK steam success=True' in content # TEST-SUPPORT: STEAM-RUNNER-RESULT-5 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         print(f'Steam host lifecycle: success={success}; logs={logs}', flush=True) # TEST-SUPPORT: STEAM-RUNNER-RESULT-6 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         raise SystemExit(0 if success else 1) # TEST-SUPPORT: STEAM-RUNNER-RESULT-7 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-    evidence = root / ('docs/plans/evidence/' + ('baseline-' if options.baseline else 'comparison-' if options.comparison_workload else 'cleanup-detached-latejoin-' if options.detached_latejoin else 'cleanup-') + ('equipment-resources-variants' if options.variants else 'equipment-resources') + '-enet-' + str(players) + ('-impaired' if options.impaired else '') + ('-moving' if options.movement else '') + '.txt') # TEST-SUPPORT: ABILITY-PROCESS-027 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+    evidence = root / ('docs/plans/evidence/' + options.evidence_prefix + ('baseline-' if options.baseline else 'comparison-' if options.comparison_workload else 'cleanup-detached-latejoin-' if options.detached_latejoin else 'cleanup-') + ('equipment-resources-variants' if options.variants else 'equipment-resources') + '-enet-' + str(players) + ('-impaired' if options.impaired else '') + ('-moving' if options.movement else '') + '.txt') # TEST-SUPPORT: ABILITY-PROCESS-027 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     evidence.parent.mkdir(parents=True, exist_ok=True) # TEST-SUPPORT: SHIELD-PROCESS-082 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     with evidence.open('w', encoding='utf-8') as report: # TEST-SUPPORT: SHIELD-PROCESS-083 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         report.write(staged_metadata) # TEST-SUPPORT: SCENARIO-SOURCE-REPORT | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
@@ -202,12 +205,12 @@ try: # TEST-SUPPORT: SHIELD-PROCESS-065 | Tests: sMPGWM.Tests.AbilityGameplayPro
         component_observations = {} # TEST-SUPPORT: COMPONENT-CONVERGENCE-1 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         for name, _, _ in processes: # TEST-SUPPORT: COMPONENT-CONVERGENCE-2 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             content = (logs / (name + '.log')).read_text(encoding='utf-8') # TEST-SUPPORT: COMPONENT-CONVERGENCE-3 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-            for match in re.finditer(r'entity=(\w+) .*?revision=(\d+) .*?components=(\d+)', content): # TEST-SUPPORT: COMPONENT-CONVERGENCE-4 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+            for match in re.finditer(r'entity=(\w+) .*?revision=(\d+) .*?capabilities=(\d+)', content): # TEST-SUPPORT: COMPONENT-CONVERGENCE-4 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 entity, revision, components = match.groups() # TEST-SUPPORT: COMPONENT-CONVERGENCE-5 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 key = (entity, revision) # TEST-SUPPORT: COMPONENT-CONVERGENCE-6 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 if key in component_observations and component_observations[key] != components: success = False # TEST-SUPPORT: COMPONENT-CONVERGENCE-7 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 component_observations[key] = components # TEST-SUPPORT: COMPONENT-CONVERGENCE-8 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-        success &= options.comparison_workload or 'component stage=9' in host_content and 'ownership swap=1' in host_content # TEST-SUPPORT: COMPONENT-CONVERGENCE-9 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+        success &= options.comparison_workload or 'equipment stage=9' in host_content and 'ownership swap=1' in host_content # TEST-SUPPORT: COMPONENT-CONVERGENCE-9 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     success &= count > 0 # TEST-SUPPORT: ABILITY-PROCESS-039 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     print(f'Convergence: {count} observations, {len(observations)} entity revisions; success={success}', flush=True) # TEST-SUPPORT: ABILITY-PROCESS-040 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     print(f'Raw logs: {logs}', flush=True) # TEST-SUPPORT: SHIELD-PROCESS-089 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests

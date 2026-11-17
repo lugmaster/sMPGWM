@@ -58,14 +58,14 @@ public sealed class AbilityPreparationTests
         var separate = GameplayTestData.Load();
         Assert.That(separate.Abilities.TryGetPlan("shieldCapacityBoost", out var separatePlan), Is.True);
         Assert.That(separatePlan, Is.Not.SameAs(plan));
-        var state = new ShipRuntime(100, 40);
+        var state = ShipRuntimeFixture.WithShield(100, 40);
         state.Grants.SetSource("skill", new[] { "shieldCapacityBoost" });
         var context = new AbilityActivationContext(state, state, 0);
         Assert.That(first.Activate("shieldCapacityBoost", context, 100), Is.EqualTo(AbilityActivationResult.Accepted));
         var firstId = state.ActiveBehaviours[0].RuntimeId;
         first.Dispose();
         Assert.That(first.Activate("shieldCapacityBoost", context, 100), Is.EqualTo(AbilityActivationResult.SessionEnded));
-        var otherState = new ShipRuntime(100, 40);
+        var otherState = ShipRuntimeFixture.WithShield(100, 40);
         otherState.Grants.SetSource("skill", new[] { "shieldCapacityBoost" });
         var otherContext = new AbilityActivationContext(otherState, otherState, 0);
         Assert.That(second.Activate("shieldCapacityBoost", otherContext, 200), Is.EqualTo(AbilityActivationResult.Accepted));

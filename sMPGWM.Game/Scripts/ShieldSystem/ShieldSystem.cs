@@ -1,15 +1,44 @@
 using System;
-using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.StatSystem;
 
 namespace sMPGWM.Scripts.ShieldSystem;
+
 public sealed class ShieldSystem
 {
-    internal double Advance(double shield, ResolvedShipStats stats, bool powered, long tick, long deadline)
+    public double Current { get; private set; }
+    public long DowntimeDeadline { get; private set; }
+
+    internal static bool IsValid(double current, double capacity, long deadline) =>
+        double.IsFinite(current) && current >= 0 && current <= capacity && deadline >= 0;
+
+    internal static bool ProtectionAvailable(bool installed, bool permitted, double current, long tick, long deadline) =>
+        installed && permitted && current > 0 && tick >= deadline;
+
+    internal void Install(double current, long deadline)
     {
-        if (!stats.HasShieldGenerator || stats.ShieldCapacity <= 0) return shield;
-        var amount = stats.ShieldCapacity * Math.Min(1, 1000d / ShipRuntime.PhysicsStepsPerSecond / stats.RechargeTime);
-        if (!powered) return Math.Max(0, shield - amount);
-        return tick >= deadline ? shield + Math.Min(amount, stats.ShieldCapacity - shield) : shield;
+        Current = current;
+        DowntimeDeadline = deadline;
+    }
+
+    internal void Reconcile(double capacity) => Current = Math.Min(Current, capacity);
+
+    internal double AbsorbedDamage(double damage, bool permitted) => permitted ? Math.Min(damage, Current) : 0;
+
+    internal void Change(double current, ResolvedShipStats stats, bool installed, long tick)
+    {
+        if (!IsValid(current, stats.ShieldCapacity, DowntimeDeadline)) throw new ArgumentOutOfRangeException(nameof(current));
+        var depleted = Current > 0 && current == 0 && installed && stats.ShieldCapacity > 0;
+        var deadline = depleted ? checked(tick + SimulationTiming.MillisecondsToTicks(stats.DownTime)) : DowntimeDeadline;
+        Install(current, deadline);
+    }
+
+    internal void Advance(ResolvedShipStats stats, bool installed, bool powered, SimulationStep step)
+    {
+        if (!installed || stats.ShieldCapacity <= 0) return;
+        var amount = stats.ShieldCapacity * Math.Min(1, 1000d * step.DeltaSeconds / stats.RechargeTime);
+        var current = !powered ? Math.Max(0, Current - amount) :
+            step.Tick >= DowntimeDeadline ? Current + Math.Min(amount, stats.ShieldCapacity - Current) : Current;
+        Change(current, stats, installed, step.Tick);
     }
 }

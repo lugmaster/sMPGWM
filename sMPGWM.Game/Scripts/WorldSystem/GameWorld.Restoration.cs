@@ -31,7 +31,7 @@ public partial class GameWorld
                 throw new ArgumentException("Restored weapon state does not match its item or completed tick.");
             if (item.WeaponState is not { IsReloading: true } state) continue;
             if (runtime == null || state.ReloadStartTick > completedTick || state.ReloadDeadlineTick <= completedTick ||
-                (runtime.Components & (ShipComponentKind.Power | ShipComponentKind.Weapons)) != (ShipComponentKind.Power | ShipComponentKind.Weapons))
+                !runtime.Configuration.HasWeaponFixture)
                 throw new ArgumentException("Restored reload requires an equipped, powered weapon in the current tick domain.");
             foreach (var condition in runtime.Conditions)
                 if (condition is "dead" or "energyDepleted") throw new ArgumentException("Unavailable ships cannot retain reloads.");
@@ -48,9 +48,7 @@ public partial class GameWorld
         var ships = new RestoredShipState[_entities.Count];
         var index = 0;
         foreach (var ship in _entities.Values)
-            ships[index++] = new RestoredShipState(new EntitySpawnRecord(ship.EntityId, ship.Definition.Name,
-                ship.GlobalPosition, ship.GlobalRotation, ship.Velocity), Items.Capture(ship.Inventory.Container), Items.Capture(ship.Equipment.Container),
-                ship.Runtime.CaptureState(), ship.CaptureMovementState()) { WeaponGroups = ship.Equipment.Snapshot.WeaponGroups, Agent = ship.Agent?.CaptureState() };
+            ships[index++] = ship.CaptureRestorationState();
         var players = new RestoredPlayerState[_controllers.Count];
         index = 0;
         foreach (var owner in _controllers.Values)
@@ -122,17 +120,14 @@ public partial class GameWorld
                     record.Position, record.Rotation, record.Velocity, store, true, initializeResources: false);
                 ships.Add(record.EntityId, ship);
                 var saved = state.Ships[i];
-                containers[i * 2] = new ItemContainerRestoration(ship.Equipment.Container, saved.Equipment);
-                containers[i * 2 + 1] = new ItemContainerRestoration(ship.Inventory.Container, saved.Inventory);
+                installGroups[i] = ship.PrepareRestorationContainers(saved, out containers[i * 2], out containers[i * 2 + 1]);
                 if (saved.Agent != null)
                 {
                     var agent = new GamePlaySystem.HostileShipAgent(saved.Agent);
                     agents.Add(agent);
                     agent.AssignShip(ship);
                 }
-                var slots = new ItemEntity?[saved.Equipment.Slots.Count];
-                for (var slot = 0; slot < slots.Length; slot++) slots[slot] = saved.Equipment.Slots[slot];
-                installGroups[i] = ship.Equipment.PrepareWeaponGroupConfirmation(slots, saved.Equipment.Revision, saved.WeaponGroups);
+
             }
             for (var i = 0; i < bindings.Length; i++)
             {
@@ -149,8 +144,7 @@ public partial class GameWorld
             foreach (var saved in state.Ships)
             {
                 var ship = ships[saved.Entity.EntityId];
-                ship.Runtime.RestoreState(saved.Runtime, GameplayDefinitions.Current);
-                ship.RestoreMovementState(saved.Movement);
+                ship.ApplyRestorationState(saved);
             }
             foreach (var ship in ships.Values) AddChild(ship);
         }

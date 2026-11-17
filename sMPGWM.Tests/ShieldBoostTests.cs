@@ -13,7 +13,7 @@ public sealed class ShieldBoostTests
         using var runtime = new AbilityRuntime(GameplayTestData.Load(variants: true));
         for (var i = 0; i < states.Length; i++)
         {
-            states[i] = new(100, 40);
+            states[i] = ShipRuntimeFixture.WithShield(100, 40);
             states[i].Grants.SetSource("fixture", new[] { "shieldCapacityBoost", "shieldVariant" });
             runtime.Activate("shieldCapacityBoost", new(states[i], states[i], 0), 0);
             runtime.Activate("shieldVariant", new(states[i], states[i], 0), 0);
@@ -50,7 +50,7 @@ public sealed class ShieldBoostTests
     public void RefreshPreservesInstanceAndExpiresOnlyAtNewDeadline()
     {
         using var runtime = new AbilityRuntime(GameplayTestData.Load());
-        var state = new ShipRuntime(120, 40);
+        var state = ShipRuntimeFixture.WithShield(120, 40);
         state.Grants.SetSource("fixture", new[] { "shieldCapacityBoost" });
         runtime.Activate("shieldCapacityBoost", new(state, state, 0), 100);
         Assert.That(state.Shield.Capacity, Is.EqualTo(170));
@@ -65,11 +65,12 @@ public sealed class ShieldBoostTests
     [Test]
     public void ConfirmedRevisionsCannotBeReplayedOrRolledBack()
     {
-        var state = new ShipRuntime(100, 40);
-        Assert.That(state.Confirm(3, 140, new[] { new BehaviourInstance("shieldCapacityBoost", 1, 1800) }, 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 150 }, 0, false, true, 0, 0, 1, false, 0), Is.True);
-        Assert.That(state.Confirm(2, 40, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 100 }, 0, false, true, 0, 0, 1, false, 0), Is.False);
-        Assert.That(state.Confirm(3, 40, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 100 }, 0, false, true, 0, 0, 1, false, 0), Is.False);
+        var state = ShipRuntimeFixture.WithShield(100, 40);
+        var revision = state.Revision;
+        Assert.That(state.Confirm(revision + 2, 140, new[] { new BehaviourInstance("shieldCapacityBoost", 1, 1800) }, 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 150 }, 0, false, true, 0, 0, 1, false, 0, state.Configuration), Is.True);
+        Assert.That(state.Confirm(revision + 1, 40, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 100 }, 0, false, true, 0, 0, 1, false, 0, state.Configuration), Is.False);
+        Assert.That(state.Confirm(revision + 2, 40, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 100 }, 0, false, true, 0, 0, 1, false, 0, state.Configuration), Is.False);
         Assert.That(state.Shield.Current, Is.EqualTo(140));
-        Assert.That(state.Confirm(4, 100, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 100 }, 0, false, true, 0, 0, 1, false, 0), Is.True);
+        Assert.That(state.Confirm(revision + 3, 100, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 100 }, 0, false, true, 0, 0, 1, false, 0, state.Configuration), Is.True);
     }
 }

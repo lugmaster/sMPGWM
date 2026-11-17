@@ -1,0 +1,31 @@
+using System;
+using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.EquipmentSystem;
+using sMPGWM.Scripts.ItemSystem;
+
+namespace sMPGWM.Scripts.ShipSystem;
+
+public partial class ShipController
+{
+    internal AbilityActivationResult RequestAbility(AbilityRuntime abilities, string ability, AbilitySource source,
+        ShipController? target, long tick)
+    {
+        if (!abilities.Definitions.Abilities.TryGetById(ability, out var definition)) return AbilityActivationResult.UnknownAbility;
+        if (!Abilities.IsAvailable(definition, source)) return AbilityActivationResult.AbilitySourceChanged;
+        if (target == null) return AbilityActivationResult.TargetIsNotALivingAlly;
+        var context = new AbilityActivationContext(Runtime, target.Runtime, GlobalPosition.DistanceSquaredTo(target.GlobalPosition));
+        return abilities.Activate(ability, context, tick);
+    }
+
+    internal TransferResult RequestItemTransfer(TransferRequest request)
+    {
+        var inventory = Inventory;
+        var equipment = Equipment;
+        if (!ReferenceEquals(inventory.Items, equipment.Items) ||
+            !ItemCellResolver.TryResolve(request.Source, inventory, equipment, out var from) ||
+            !ItemCellResolver.TryResolve(request.Destination, inventory, equipment, out var to)) return TransferResult.InvalidLocation;
+        return inventory.Items.TransferItem(request.SourceEntity, from, to,
+            request.Source.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision,
+            request.Destination.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision, request.DestinationEntity);
+    }
+}

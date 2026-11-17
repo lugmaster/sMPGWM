@@ -53,7 +53,7 @@ public class EquipmentMovementTests
         var samples = new MovementSample[10];
         for (var i = 0; i < samples.Length; i++)
             samples[i] = new(i + 1, Guid.NewGuid().ToString("N"), 1, 0, new Vector2(i, i), .5f,
-                Vector2.One, default, 20, 0, 7, new() { Speed = 350, AfterBurnerSpeed = 600, RotationSpeed = 3, Acceleration = 2, AfterBurnerAcceleration = 4, Mass = 9, HasEngine = true }, i % 2 == 0);
+                Vector2.One, default, 20, 0, 7, new() { Speed = 350, AfterBurnerSpeed = 600, RotationSpeed = 3, Acceleration = 2, AfterBurnerAcceleration = 4, Mass = 9, HasEngine = true, OperatingPermission = i % 2 == 0 });
         var bytes = codec.Snapshot(Guid.NewGuid(), 20, samples);
         Assert.That(bytes.Length, Is.EqualTo(1105));
         Assert.That(bytes.Length, Is.LessThanOrEqualTo(MovementWire.MaxBytes));
@@ -65,7 +65,7 @@ public class EquipmentMovementTests
     {
         var codec = new sMPGWM.Tests.MovementSystem.MovementCodecFixture();
         var sample = new MovementSample(1, Guid.NewGuid().ToString("N"), 1, 0, Vector2.Zero, 0,
-            Vector2.Zero, default, 20, 0, 7, new() { Speed = 350, AfterBurnerSpeed = 600, RotationSpeed = 3, Acceleration = 2, AfterBurnerAcceleration = 4, Mass = 9, HasEngine = true }, true);
+            Vector2.Zero, default, 20, 0, 7, new() { Speed = 350, AfterBurnerSpeed = 600, RotationSpeed = 3, Acceleration = 2, AfterBurnerAcceleration = 4, Mass = 9, HasEngine = true, OperatingPermission = true });
         var bytes = codec.Snapshot(Guid.NewGuid(), 20, new[] { sample });
         bytes[^1] = 4;
         Assert.That(codec.ReadSnapshot(bytes, out _, out _, out _), Is.False);
@@ -87,7 +87,7 @@ public class EquipmentMovementTests
             world.ApproveSpawn(1, new("fighter"));
             var owner = world.Players[1];
             var ship = owner.ControlledShip!;
-            ship.InstallMovementConfiguration(1, new() { Speed = 350, AfterBurnerSpeed = 600, RotationSpeed = 3, Acceleration = 2, AfterBurnerAcceleration = 4, Mass = 9, HasEngine = true }, true);
+            ship.InstallMovementConfiguration(1, new() { Speed = 350, AfterBurnerSpeed = 600, RotationSpeed = 3, Acceleration = 2, AfterBurnerAcceleration = 4, Mass = 9, HasEngine = true, OperatingPermission = true });
             var prediction = new LocalMovementPrediction();
             prediction.ApplyBaseline(0, MovementStateAdapter.Capture(1, owner, 0), ship);
             ship.SetInput(new(Vector2.Right, 0, false, false, false, false));
@@ -95,7 +95,7 @@ public class EquipmentMovementTests
             var authoritative = MovementStateAdapter.Capture(1, owner, 4) with
             {
                 Position = new Vector2(12, 20), ConfigurationRevision = 2,
-                MovementEnabled = false
+                Configuration = ship.MovementConfiguration with { OperatingPermission = false }
             };
             Assert.That(prediction.Reconcile(1, owner, 4, authoritative), Is.True);
             Assert.That(prediction.Tick, Is.EqualTo(4));

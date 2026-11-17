@@ -23,14 +23,14 @@ internal static class GameplaySnapshotCodec
         values[12] = s.EnergyStorage; values[13] = s.EngineEnergyConsumption; values[14] = s.HealthCapacity;
     }
 
-    internal static int SystemFlags(ResolvedShipStats s) =>
+    internal static int SystemFlags(InstalledShipConfiguration s) =>
         (s.HasEngine ? 1 : 0) | (s.HasHull ? 2 : 0) | (s.HasShieldGenerator ? 4 : 0) |
-        (s.HasReactor ? 8 : 0) | (s.HasBattery ? 16 : 0);
+        (s.HasReactor ? 8 : 0) | (s.HasBattery ? 16 : 0) | (s.HasWeaponFixture ? 32 : 0) | (s.WeaponCapacity << 6);
 
-    internal static Godot.Collections.Array Encode(string entity, ShipRuntime state)
+    internal static Godot.Collections.Array Encode(string entity, ShipGameplaySyncState state)
     {
         using var behaviours = new Godot.Collections.Array();
-        foreach (var active in state.ActiveBehaviours)
+        foreach (var active in state.Behaviours)
         {
             using var row = new Godot.Collections.Array { active.DefinitionId, active.RuntimeId, active.Deadline };
             behaviours.Add(row);
@@ -40,11 +40,11 @@ internal static class GameplaySnapshotCodec
         var s = state.Stats;
         var values = new double[StatCount];
         WriteStats(s, values);
-        var systems = SystemFlags(s);
-        return new() { entity, state.Revision, state.Shield.Current, behaviours,
-            state.FactionId, conditions, values, systems, state.Energy.Current, state.ConfigurationRevision,
+        var systems = SystemFlags(state.Configuration);
+        return new() { entity, state.Revision, state.Current, behaviours,
+            state.FactionId, conditions, values, systems, state.EnergyCurrent, state.ConfigurationRevision,
             state.AuthoritativeTick, state.ShieldDowntimeDeadline, state.EnergyDepleted, state.ShieldProtectionAvailable, state.AfterburnerActive,
-            (int)state.Components.Presence, state.Health.Current };
+            checked((long)state.Configuration.BatteryIdentity), state.HealthCurrent };
     }
 
     internal static bool TryDecode(Godot.Collections.Array rows, GameplayCatalogues definitions, out GameplaySnapshotEntry[] entries)
@@ -91,16 +91,13 @@ internal static class GameplaySnapshotCodec
         var faction = row[4].AsInt64();
         var statsValues = statsValue.AsFloat64Array();
         var systems = row[7].AsInt64();
-        if (statsValues.Length != StatCount || systems < 0 || systems > 31) return false;
+        if (statsValues.Length != StatCount || systems < 0 || systems > 1023) return false;
         for (var j = 0; j < statsValues.Length; j++)
             if (!double.IsFinite(statsValues[j]) || statsValues[j] < 0) return false;
         var stats = new ResolvedShipStats((float)statsValues[0], (float)statsValues[1], (float)statsValues[2],
             (float)statsValues[3], (float)statsValues[4], statsValues[5], statsValues[6], statsValues[7],
-            statsValues[8], statsValues[9], statsValues[10], statsValues[11], statsValues[12],
-            (systems & 1) != 0, (systems & 2) != 0, (systems & 4) != 0, (systems & 8) != 0, (systems & 16) != 0)
+            statsValues[8], statsValues[9], statsValues[10], statsValues[11], statsValues[12])
             { EngineEnergyConsumption = statsValues[13], HealthCapacity = statsValues[14] };
-        var capacity = stats.ShieldCapacity;
-        var healthCapacity = stats.HealthCapacity;
         var energy = row[8].AsDouble();
         var configurationRevision = row[9].AsInt64();
         var tick = row[10].AsInt64();
@@ -108,16 +105,12 @@ internal static class GameplaySnapshotCodec
         var depleted = row[12].AsBool();
         var protection = row[13].AsBool();
         var afterburnerActive = row[14].AsBool();
-        var componentBits = row[15].AsInt64();
+        var batteryIdentity = row[15].AsInt64();
+        if (batteryIdentity < 0) return false;
+        var configuration = new InstalledShipConfiguration((systems & 1) != 0, (systems & 2) != 0, (systems & 4) != 0,
+            (systems & 8) != 0, (systems & 16) != 0, (systems & 32) != 0, (ulong)batteryIdentity, (int)(systems >> 6));
+        if (!configuration.IsValid) return false;
         var healthCurrent = row[16].AsDouble();
-        if (!double.IsFinite(healthCurrent) ||
-            healthCurrent < 0 || healthCurrent > healthCapacity) return false;
-        if (componentBits < 0 || componentBits > (long)ShipComponentKind.All) return false;
-        var components = (ShipComponentKind)componentBits;
-        if (!stats.IsValid || !double.IsFinite(energy) || energy < 0 || energy > stats.EnergyStorage ||
-            configurationRevision < 1 || tick < 0 || shieldDeadline < 0 ||
-            afterburnerActive && (!stats.HasEngine || (components & ShipComponentKind.Movement) == 0) ||
-            depleted != (stats.EnergyProduction < stats.GetEnergyConsumption(afterburnerActive) && energy == 0)) return false;
         if (faction < 0 || faction > int.MaxValue) return false;
         using var conditionRows = conditionsValue.AsGodotArray();
         if (conditionRows.Count > ShipRuntime.MaxConditions) return false;
@@ -133,20 +126,9 @@ internal static class GameplaySnapshotCodec
                 if (conditions[k] == id) return false;
             conditions.Add(id);
         }
-        var hasDepletedCondition = false;
-        foreach (var condition in conditions)
-            if (condition == "energyDepleted") hasDepletedCondition = true;
-        if (hasDepletedCondition != depleted) return false;
-        var dead = false;
-        foreach (var condition in conditions) if (condition == "dead") dead = true;
-        if (healthCapacity > 0 && (dead != (healthCurrent == 0) || dead && afterburnerActive)) return false;
-        if (protection != (!dead && (components & (ShipComponentKind.Power | ShipComponentKind.Shield)) ==
-            (ShipComponentKind.Power | ShipComponentKind.Shield) && stats.HasShieldGenerator && capacity > 0 &&
-            current > 0 && !depleted && shieldDeadline <= tick)) return false;
-        if (!Guid.TryParseExact(entity, "N", out _) || revision < 1 ||
-            !double.IsFinite(current) || current < 0 || capacity < current) return false;
+        if (!Guid.TryParseExact(entity, "N", out _)) return false;
         using var values = behavioursValue.AsGodotArray();
-        if (values.Count > ShipRuntime.MaxBehaviours || healthCapacity > 0 && dead && values.Count != 0) return false;
+        if (values.Count > ShipRuntime.MaxBehaviours) return false;
         var behaviours = decoded.Behaviours;
         behaviours.Clear();
         for (var j = 0; j < values.Count; j++)
@@ -168,7 +150,9 @@ internal static class GameplaySnapshotCodec
         decoded.EnergyDepleted = depleted; decoded.ShieldProtectionAvailable = protection;
         decoded.ShieldDowntimeDeadline = shieldDeadline; decoded.AuthoritativeTick = tick;
         decoded.ConfigurationRevision = configurationRevision; decoded.AfterburnerActive = afterburnerActive;
-        decoded.Components = components; decoded.HealthCurrent = healthCurrent;
+        decoded.Configuration = configuration; decoded.HealthCurrent = healthCurrent;
+        try { ShipRuntime.ValidateSyncShape(decoded); }
+        catch (ArgumentException) { return false; }
         return true;
     }
 }

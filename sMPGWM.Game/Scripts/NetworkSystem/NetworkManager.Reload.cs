@@ -21,18 +21,18 @@ public partial class NetworkManager
             owner.ControlledShip is not { } ship ||
             (!IsHost() && (_clientJoin.Phase != ClientJoinPhase.Ready || !ItemBaselineReady))) return;
         var items = new Godot.Collections.Array();
-        foreach (var item in ship.Equipment.Snapshot.Slots)
-            if (item?.Definition is WeaponItemDefinition { Supply: AmmunitionSupplyDefinition } && item.WeaponPlan != null && item.WeaponState != null)
-                items.Add(checked((long)item.Id.Value));
+        Span<ulong> targets = stackalloc ulong[9];
+        var targetCount = ship.CaptureReloadTargets(targets);
+        for (var i = 0; i < targetCount; i++) items.Add(checked((long)targets[i]));
         if (items.Count == 0 || items.Count > 9) return;
         var entity = GetWeaponEntityIndex(ship.EntityId);
         if (entity == 0 || _nextReloadRequest >= long.MaxValue - 1) return;
         var request = ++_nextReloadRequest;
         _pendingReloadEntity = entity;
         _pendingReloadGeneration = owner.ControlGeneration;
-        _pendingReloadEquipment = ship.Equipment.Revision;
+        _pendingReloadEquipment = ship.EquipmentSyncRevision;
         var payload = new Godot.Collections.Array { Synchronization.SessionWireIdentity, entity,
-            owner.ControlGeneration, request, ship.Equipment.Revision, items };
+            owner.ControlGeneration, request, ship.EquipmentSyncRevision, items };
         ReloadFeedback?.Invoke(ReloadResult.Pending);
         if (IsHost()) QueueReload(1, payload);
         else if (RpcId(1, nameof(RequestReload), payload) != Error.Ok) ReloadFeedback?.Invoke(ReloadResult.SendFailed);
@@ -106,7 +106,7 @@ public partial class NetworkManager
     {
         if (request == _nextReloadRequest && World.LocalPlayer?.Participant is { } owner &&
             owner.ControlledShip is { } ship && GetWeaponEntityIndex(ship.EntityId) == _pendingReloadEntity &&
-            owner.ControlGeneration == _pendingReloadGeneration && ship.Equipment.Revision == _pendingReloadEquipment)
+            owner.ControlGeneration == _pendingReloadGeneration && ship.EquipmentSyncRevision == _pendingReloadEquipment)
             ReloadFeedback?.Invoke(result);
     }
 

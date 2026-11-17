@@ -13,32 +13,32 @@ public sealed class ResourceSnapshotTests
     public void DrainDowntimeAndMalformedStateRoundTrip()
     {
         var definitions = GameplayTestData.Load();
-        var host = new ShipRuntime(0, 0);
-        var stats = new ResolvedShipStats(200, 300, 4, 100, 200, 10, 20, 100, 1000, 1000, 5, 10, 100, true, true, true, true, true);
-        host.ApplyBaseStats(stats, 1);
+        var host = ShipRuntimeFixture.WithShield(0, 0);
+        var stats = new ResolvedShipStats(200, 300, 4, 100, 200, 10, 20, 100, 1000, 1000, 5, 10, 100);
+        host.ApplyTestStats(stats, 1);
         host.InitializeResources();
         host.AdvanceResources(1);
         Assert.That(host.Shield.Current, Is.GreaterThan(0));
         Assert.That(host.ShieldProtectionAvailable, Is.False);
         var entity = Guid.NewGuid().ToString("N");
-        var rows = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host) };
+        var rows = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) };
         Assert.That(GameplaySnapshotCodec.TryDecode(rows, definitions, out var decoded), Is.True);
         var entry = decoded[0];
-        var client = new ShipRuntime(0, 0);
+        var client = ShipRuntimeFixture.WithShield(0, 0);
         Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
             entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0), Is.True);
+            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Configuration), Is.True);
         Assert.That(client.Shield, Is.EqualTo(host.Shield));
         Assert.That(client.Energy, Is.EqualTo(host.Energy));
         Assert.That(client.MovementAvailable, Is.False);
         for (var tick = 2; tick <= 62; tick++) host.AdvanceResources(tick);
         Assert.That(host.Shield.Current, Is.Zero);
         Assert.That(host.ShieldDowntimeDeadline, Is.GreaterThan(host.AuthoritativeTick));
-        Assert.That(GameplaySnapshotCodec.TryDecode(new() { GameplaySnapshotCodec.Encode(entity, host) }, definitions, out decoded), Is.True);
+        Assert.That(GameplaySnapshotCodec.TryDecode(new() { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) }, definitions, out decoded), Is.True);
         Assert.That(decoded[0].ShieldDowntimeDeadline, Is.EqualTo(host.ShieldDowntimeDeadline));
         foreach (var mode in new[] { "energy", "protection", "presence", "numeric", "revision", "condition", "rate" })
         {
-            var row = GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), host);
+            var row = GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), host.CaptureForSync());
             if (mode == "energy") row[8] = 101d;
             else if (mode == "protection") row[13] = true;
             else if (mode == "presence") row[7] = 0;
@@ -51,7 +51,7 @@ public sealed class ResourceSnapshotTests
                 values[0] = double.PositiveInfinity;
                 row[6] = values;
             }
-            Assert.That(GameplaySnapshotCodec.TryDecode(new() { GameplaySnapshotCodec.Encode(entity, host), row }, definitions, out var rejected), Is.False);
+            Assert.That(GameplaySnapshotCodec.TryDecode(new() { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()), row }, definitions, out var rejected), Is.False);
             Assert.That(rejected, Is.Empty);
         }
     }
@@ -60,13 +60,13 @@ public sealed class ResourceSnapshotTests
     public void AfterburnerDemandAndStateRoundTripAndRejectMalformedValues()
     {
         var definitions = GameplayTestData.Load();
-        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 8.5, 8, 0, true, false, false, true, false) { EngineEnergyConsumption = 4 };
+        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 8.5, 8, 0) { EngineEnergyConsumption = 4 };
         var host = new ShipRuntime();
-        host.ApplyBaseStats(stats, 0);
+        host.ApplyTestStats(stats, 0);
         host.SetAfterburner(true);
         host.AdvanceResources(1);
         var entity = Guid.NewGuid().ToString("N");
-        Assert.That(GameplaySnapshotCodec.TryDecode(new() { GameplaySnapshotCodec.Encode(entity, host) }, definitions, out var decoded), Is.True);
+        Assert.That(GameplaySnapshotCodec.TryDecode(new() { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) }, definitions, out var decoded), Is.True);
         var entry = decoded[0];
         Assert.That(entry.AfterburnerActive, Is.True);
         Assert.That(entry.Stats, Is.EqualTo(stats));
@@ -74,17 +74,17 @@ public sealed class ResourceSnapshotTests
         var client = new ShipRuntime();
         Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
             entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0), Is.True);
+            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Configuration), Is.True);
         Assert.That(client.AfterburnerActive, Is.True);
         Assert.That(client.EnergyConsumption, Is.EqualTo(9));
         Assert.That(client.EnergyDepleted, Is.True);
         Assert.That(client.Stats, Is.EqualTo(stats));
         Assert.Throws<ArgumentException>(() => new ShipRuntime().Confirm(entry.Revision, entry.Current,
             entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted,
-            entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, false, 0));
+            entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, false, 0, entry.Configuration));
         foreach (var mode in new[] { "flagType", "flagDemand", "demand", "negative", "nonfinite", "noEngine", "overflow", "statsLength", "rowLength" })
         {
-            var row = GameplaySnapshotCodec.Encode(entity, host);
+            var row = GameplaySnapshotCodec.Encode(entity, host.CaptureForSync());
             var values = row[6].AsFloat64Array();
             if (mode == "flagType") row[14] = 1;
             else if (mode == "flagDemand") row[14] = false;
@@ -101,11 +101,11 @@ public sealed class ResourceSnapshotTests
         }
         host.SetAfterburner(false);
         host.AdvanceResources(2);
-        Assert.That(GameplaySnapshotCodec.TryDecode(new() { GameplaySnapshotCodec.Encode(entity, host) }, definitions, out decoded), Is.True);
+        Assert.That(GameplaySnapshotCodec.TryDecode(new() { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) }, definitions, out decoded), Is.True);
         entry = decoded[0];
         Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
             entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0), Is.True);
+            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Configuration), Is.True);
         Assert.That(client.AfterburnerActive, Is.False);
         Assert.That(client.EnergyConsumption, Is.EqualTo(8));
         Assert.That(client.EnergyDepleted, Is.False);

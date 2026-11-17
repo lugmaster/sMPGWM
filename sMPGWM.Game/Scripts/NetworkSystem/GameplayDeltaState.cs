@@ -17,7 +17,7 @@ internal sealed class GameplayDeltaState : IDisposable
     private readonly string?[] _conditions = new string?[ShipRuntime.MaxConditions];
     private int _behaviourCount = -1, _conditionCount = -1;
     private ResolvedShipStats _stats;
-    private ShipComponentKind _components;
+    private InstalledShipConfiguration _installed;
     private int _faction;
     private long _revision, _configurationEpoch, _effectEpoch;
     private readonly Array _row = new(), _configuration = new(), _effects = new(), _resources = new(), _empty = new();
@@ -47,15 +47,15 @@ internal sealed class GameplayDeltaState : IDisposable
         _effects[1] = _activeConditions;
     }
 
-    public Array? Encode(int entity, ShipRuntime state)
+    public Array? Encode(int entity, ShipGameplaySyncState state)
     {
         if (_revision == state.Revision) return null;
-        var configurationChanged = _revision == 0 || _stats != state.Stats || _components != state.Components.Presence ||
+        var configurationChanged = _revision == 0 || _stats != state.Stats || _installed != state.Configuration ||
             _faction != state.FactionId;
-        var effectsChanged = _behaviourCount != state.ActiveBehaviours.Count || _conditionCount != state.Conditions.Count;
+        var effectsChanged = _behaviourCount != state.Behaviours.Count || _conditionCount != state.Conditions.Count;
         if (!effectsChanged)
         {
-            for (var i = 0; i < _behaviourCount; i++) if (_behaviours[i] != state.ActiveBehaviours[i]) { effectsChanged = true; break; }
+            for (var i = 0; i < _behaviourCount; i++) if (_behaviours[i] != state.Behaviours[i]) { effectsChanged = true; break; }
             for (var i = 0; i < _conditionCount; i++) if (_conditions[i] != state.Conditions[i]) { effectsChanged = true; break; }
         }
         if (configurationChanged)
@@ -64,20 +64,20 @@ internal sealed class GameplayDeltaState : IDisposable
             GameplaySnapshotCodec.WriteStats(s, _statValues);
             _configuration[0] = state.FactionId;
             _configuration[1] = _statValues;
-            _configuration[2] = GameplaySnapshotCodec.SystemFlags(s);
-            _configuration[3] = (int)state.Components.Presence;
+            _configuration[2] = GameplaySnapshotCodec.SystemFlags(state.Configuration);
+            _configuration[3] = checked((long)state.Configuration.BatteryIdentity);
             _configurationEpoch = state.Revision;
-            _stats = state.Stats; _components = state.Components.Presence;
+            _stats = state.Stats; _installed = state.Configuration;
             _faction = state.FactionId;
         }
         if (effectsChanged)
         {
             _activeBehaviours.Clear(); _activeConditions.Clear();
             System.Array.Clear(_conditions);
-            _behaviourCount = state.ActiveBehaviours.Count; _conditionCount = state.Conditions.Count;
+            _behaviourCount = state.Behaviours.Count; _conditionCount = state.Conditions.Count;
             for (var i = 0; i < _behaviourCount; i++)
             {
-                var active = _behaviours[i] = state.ActiveBehaviours[i];
+                var active = _behaviours[i] = state.Behaviours[i];
                 var row = _behaviourRows[i];
                 row[0] = active.DefinitionId; row[1] = active.RuntimeId; row[2] = active.Deadline;
                 _activeBehaviours.Add(row);
@@ -87,10 +87,10 @@ internal sealed class GameplayDeltaState : IDisposable
             _effectEpoch = state.Revision;
         }
         _revision = state.Revision;
-        _resources[0] = state.Revision; _resources[1] = state.Shield.Current; _resources[2] = state.Energy.Current;
+        _resources[0] = state.Revision; _resources[1] = state.Current; _resources[2] = state.EnergyCurrent;
         _resources[3] = state.ConfigurationRevision; _resources[4] = state.AuthoritativeTick;
         _resources[5] = state.ShieldDowntimeDeadline; _resources[6] = state.EnergyDepleted;
-        _resources[7] = state.ShieldProtectionAvailable; _resources[8] = state.AfterburnerActive; _resources[9] = state.Health.Current;
+        _resources[7] = state.ShieldProtectionAvailable; _resources[8] = state.AfterburnerActive; _resources[9] = state.HealthCurrent;
         _row[0] = entity; _row[1] = _configurationEpoch; _row[2] = _effectEpoch;
         _row[3] = configurationChanged ? _configurationVariant : _emptyVariant;
         _row[4] = effectsChanged ? _effectsVariant : _emptyVariant; _row[5] = _resourcesVariant;

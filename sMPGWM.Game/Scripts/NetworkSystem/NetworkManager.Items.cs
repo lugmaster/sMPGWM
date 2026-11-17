@@ -94,7 +94,7 @@ public partial class NetworkManager
     {
         if (_stopped || !ItemBaselineReady || World.LocalPlayer?.Participant is not { } player || player.ControlledShip is not { } ship)
             return TransferResult.InvalidSession;
-        if (IsHost()) return ship.Equipment.SetWeaponGroups(slot, ItemEntityId.FromNetwork(identity), revision, primary, secondary);
+        if (IsHost()) return ship.RequestWeaponGroups(slot, ItemEntityId.FromNetwork(identity), revision, primary, secondary);
         if (_pendingItemRequest != 0) return TransferResult.Pending;
         _pendingItemRequest = ++_nextItemRequest;
         if (RpcId(1, nameof(ChangeWeaponGroups), Synchronization!.SessionWireIdentity, _pendingItemRequest,
@@ -119,7 +119,7 @@ public partial class NetworkManager
         {
             _itemRequests[peer] = request;
             if (generation == player.ControlGeneration && identity > 0)
-                result = ship.Equipment.SetWeaponGroups(slot, ItemEntityId.FromNetwork(identity), revision, primary, secondary);
+                result = ship.RequestWeaponGroups(slot, ItemEntityId.FromNetwork(identity), revision, primary, secondary);
         }
         _groupOutcomes[peer] = (request, result);
         ReplyItemTransfer(peer, request, result, GetWeaponEntityIndex(ship.EntityId), player.ControlGeneration);
@@ -141,7 +141,7 @@ public partial class NetworkManager
             FailSession("Inventory snapshot send failed.");
             return false;
         }
-        _publishedItemRevisions[peer] = (player.ControlGeneration, player.Inventory?.Revision ?? 0, player.ControlledShip?.Equipment.Revision ?? 0);
+        _publishedItemRevisions[peer] = (player.ControlGeneration, player.ControlledShip?.InventorySyncRevision ?? 0, player.ControlledShip?.EquipmentSyncRevision ?? 0);
         return true;
     }
 
@@ -151,7 +151,7 @@ public partial class NetworkManager
         {
             if (participant.ControlledShip is not { } ship) continue;
             var owner = participant.ControllingPeerId;
-            var version = (participant.ControlGeneration, ship.Equipment.Revision);
+            var version = (participant.ControlGeneration, ship.EquipmentSyncRevision);
             Godot.Collections.Array? slots = null, groups = null;
             Variant slotsValue = default, groupsValue = default;
             try
@@ -165,15 +165,15 @@ public partial class NetworkManager
                     if (_groupPublished.TryGetValue(key, out var previous) && previous == version) continue;
                     if (slots == null)
                     {
-                        var snapshot = ship.Equipment.Snapshot;
-                        slots = ItemSnapshotCodec.EncodeSlots(snapshot.Slots);
-                        groups = WeaponGroupSnapshotCodec.Encode(snapshot.WeaponGroups);
+                        var snapshot = ship.CaptureItemSyncState();
+                        slots = ItemSnapshotCodec.EncodeSlots(snapshot.EquipmentSlots);
+                        groups = WeaponGroupSnapshotCodec.Encode(snapshot.Groups);
                         slotsValue = slots;
                         groupsValue = groups;
                     }
                     if (RpcId(recipient, nameof(ReceiveRemoteEquipment), (ReadOnlySpan<Variant>)[
                             Synchronization!.SessionWireIdentity, owner, participant.ControlGeneration,
-                            ship.Equipment.Revision, slotsValue, groupsValue]) != Error.Ok)
+                            ship.EquipmentSyncRevision, slotsValue, groupsValue]) != Error.Ok)
                     { FailSession("Equipment snapshot send failed."); return; }
                     _groupPublished[key] = version;
                 }
@@ -190,7 +190,7 @@ public partial class NetworkManager
             var peer = player.ControllingPeerId;
             if (peer == 1 || !(_joins.Is(peer, PeerJoinPhase.Spawning) || _joins.Is(peer, PeerJoinPhase.Ready))) continue;
             if (!_publishedItemRevisions.TryGetValue(peer, out var published) ||
-                published != (player.ControlGeneration, player.Inventory?.Revision ?? 0, player.ControlledShip?.Equipment.Revision ?? 0))
+                published != (player.ControlGeneration, player.ControlledShip?.InventorySyncRevision ?? 0, player.ControlledShip?.EquipmentSyncRevision ?? 0))
                 if (!SendItems(peer)) return;
         }
     }
@@ -201,17 +201,14 @@ public partial class NetworkManager
     {
         if (!IsHostMessage() || Synchronization == null || session != Synchronization.SessionWireIdentity || !_clientJoin.HasWorld ||
             !World.Players.TryGetValue(owner, out var player) || generation != player.ControlGeneration || player.ControlledShip is not { } ship ||
-            rows.Count != ship.Equipment.Definitions.Count || revision < ship.Equipment.Revision || revision == long.MaxValue) return;
+            rows.Count != ship.EquipmentSyncSlotCount || revision < ship.EquipmentSyncRevision || revision == long.MaxValue) return;
         if (!ItemSnapshotCodec.DecodeSlots(rows, new HashSet<long>(), out var slots) ||
             !WeaponGroupSnapshotCodec.TryDecode(groupRows, out var groups))
         {
             FailSession("Invalid equipment snapshot.");
             return;
         }
-        Action installGroups;
-        try { installGroups = ship.Equipment.PrepareWeaponGroupConfirmation(slots, revision, groups); }
-        catch (ArgumentException) { FailSession("Invalid weapon group snapshot."); return; }
-        if (!World.Items.Confirm(new[] { new ItemContainerConfirmation(ship.Equipment.Container, slots, revision) }, installGroups))
+        if (!ship.ApplyEquipmentSyncState(slots, revision, groups))
             FailSession("Invalid equipment snapshot.");
     }
 

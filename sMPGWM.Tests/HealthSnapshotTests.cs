@@ -15,25 +15,25 @@ public sealed class HealthSnapshotTests
         host.InitializeResources();
         host.SetHealthCurrent(87);
         var entity = Guid.NewGuid().ToString("N");
-        Assert.That(GameplaySnapshotCodec.TryDecode(new() { GameplaySnapshotCodec.Encode(entity, host) }, definitions, out var entries), Is.True);
+        Assert.That(GameplaySnapshotCodec.TryDecode(new() { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) }, definitions, out var entries), Is.True);
         var entry = entries[0];
         Assert.That(entry.Stats.HealthCapacity, Is.EqualTo(150));
         Assert.That(entry.HealthCurrent, Is.EqualTo(87));
         Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
             entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Components), Is.True);
+            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Configuration), Is.True);
         Assert.That(client.Health, Is.EqualTo(host.Health));
         host.SetHealthCurrent(0);
-        Assert.That(GameplaySnapshotCodec.TryDecode(new() { GameplaySnapshotCodec.Encode(entity, host) }, definitions, out entries), Is.True);
+        Assert.That(GameplaySnapshotCodec.TryDecode(new() { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) }, definitions, out entries), Is.True);
         var depleted = entries[0];
         Assert.That(client.Confirm(depleted.Revision, depleted.Current, depleted.Behaviours, depleted.FactionId, depleted.Conditions,
             depleted.Stats, depleted.EnergyCurrent, depleted.EnergyDepleted, depleted.ShieldProtectionAvailable, depleted.ShieldDowntimeDeadline,
-            depleted.AuthoritativeTick, depleted.ConfigurationRevision, depleted.AfterburnerActive, depleted.HealthCurrent, depleted.Components), Is.True);
+            depleted.AuthoritativeTick, depleted.ConfigurationRevision, depleted.AfterburnerActive, depleted.HealthCurrent, depleted.Configuration), Is.True);
         Assert.That(client.Health.Current, Is.Zero);
         Assert.That(client.Health.Capacity, Is.EqualTo(150));
         Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
             entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Components), Is.False);
+            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Configuration), Is.False);
         Assert.That(client.Health.Current, Is.Zero);
     }
 
@@ -45,7 +45,7 @@ public sealed class HealthSnapshotTests
         host.InitializeResources();
         foreach (var mode in new[] { "capacityType", "currentType", "negativeCapacity", "negativeCurrent", "capacityNaN", "currentNaN", "infiniteCapacity", "infiniteCurrent", "overCapacity", "missing" })
         {
-            var row = GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), host);
+            var row = GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), host.CaptureForSync());
             var values = row[6].AsFloat64Array();
             if (mode == "capacityType") row[6] = new Godot.Collections.Array { 150 };
             else if (mode == "currentType") row[16] = "150";
@@ -58,7 +58,7 @@ public sealed class HealthSnapshotTests
             else if (mode == "overCapacity") row[16] = 151d;
             else row.RemoveAt(16);
             if (mode != "capacityType") row[6] = values;
-            var rows = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), host), row };
+            var rows = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), host.CaptureForSync()), row };
             Assert.That(GameplaySnapshotCodec.TryDecode(rows, definitions, out var rejected), Is.False, mode);
             Assert.That(rejected, Is.Empty, mode);
         }

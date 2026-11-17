@@ -14,35 +14,35 @@ public sealed class AbilitySnapshotTests
     {
         var data = GameplayTestData.Load(variants: true);
         using var runtime = new AbilityRuntime(data);
-        var host = new ShipRuntime(100, 40);
+        var host = ShipRuntimeFixture.WithShield(100, 40);
         host.Grants.SetSource("fixture", new[] { "shieldCapacityBoost", "shieldVariant" });
         var context = new AbilityActivationContext(host, host, 0);
         runtime.Activate("shieldCapacityBoost", context, 0);
         runtime.Activate("shieldVariant", context, 0);
         var entity = Guid.NewGuid().ToString("N");
-        var baseline = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host) };
+        var baseline = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) };
         Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out var entries), Is.True);
-        var late = new ShipRuntime(100, 40);
+        var late = ShipRuntimeFixture.WithShield(100, 40);
         var entry = entries[0];
-        Assert.That(late.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Components), Is.True);
+        Assert.That(late.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Configuration), Is.True);
         Assert.That(late.ActiveBehaviours, Is.EqualTo(host.ActiveBehaviours));
         Assert.That(late.Shield.Capacity, Is.EqualTo(175));
         Assert.That(late.Shield.Current, Is.EqualTo(40));
         Assert.That(late.ActiveBehaviours[1].Deadline, Is.EqualTo(600));
         host.Expire(600);
-        var update = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host) };
+        var update = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) };
         Assert.That(GameplaySnapshotCodec.TryDecode(update, data, out var updated), Is.True);
-        Assert.That(late.Confirm(updated[0].Revision, updated[0].Current, updated[0].Behaviours, updated[0].FactionId, updated[0].Conditions, updated[0].Stats, updated[0].EnergyCurrent, updated[0].EnergyDepleted, updated[0].ShieldProtectionAvailable, updated[0].ShieldDowntimeDeadline, updated[0].AuthoritativeTick, updated[0].ConfigurationRevision, updated[0].AfterburnerActive, 0, updated[0].Components), Is.True);
-        Assert.That(late.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Components), Is.False);
+        Assert.That(late.Confirm(updated[0].Revision, updated[0].Current, updated[0].Behaviours, updated[0].FactionId, updated[0].Conditions, updated[0].Stats, updated[0].EnergyCurrent, updated[0].EnergyDepleted, updated[0].ShieldProtectionAvailable, updated[0].ShieldDowntimeDeadline, updated[0].AuthoritativeTick, updated[0].ConfigurationRevision, updated[0].AfterburnerActive, 0, updated[0].Configuration), Is.True);
+        Assert.That(late.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Configuration), Is.False);
         Assert.That(late.ActiveBehaviours.Count, Is.EqualTo(1));
         Assert.That(late.Shield.Capacity, Is.EqualTo(150));
 
-        var invalid = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host), GameplaySnapshotCodec.Encode(entity, host) };
+        var invalid = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()), GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) };
         Assert.That(GameplaySnapshotCodec.TryDecode(invalid, data, out var rejected), Is.False);
         Assert.That(rejected, Is.Empty);
         foreach (var mode in new[] { "unknown", "duplicateDefinition", "duplicateInstance", "negativeDeadline", "nan", "tooMany" })
         {
-            var row = GameplaySnapshotCodec.Encode(entity, host);
+            var row = GameplaySnapshotCodec.Encode(entity, host.CaptureForSync());
             var behaviours = row[3].AsGodotArray();
             if (mode == "unknown") behaviours[0].AsGodotArray()[0] = "missing";
             else if (mode == "duplicateDefinition") behaviours.Add(new Godot.Collections.Array { "shieldCapacityBoost", 999L, 1800L });
@@ -56,11 +56,11 @@ public sealed class AbilitySnapshotTests
         var tenShips = new Godot.Collections.Array();
         for (var i = 0; i < 10; i++)
         {
-            var state = new ShipRuntime(100, 40);
+            var state = ShipRuntimeFixture.WithShield(100, 40);
             state.Grants.SetSource("fixture", new[] { "shieldCapacityBoost", "shieldVariant" });
             runtime.Activate("shieldCapacityBoost", new(state, state, 0), 0);
             runtime.Activate("shieldVariant", new(state, state, 0), 0);
-            tenShips.Add(GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), state));
+            tenShips.Add(GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), state.CaptureForSync()));
         }
         Assert.That(GameplaySnapshotCodec.TryDecode(tenShips, data, out entries), Is.True);
         Assert.That(entries.Length, Is.EqualTo(10));

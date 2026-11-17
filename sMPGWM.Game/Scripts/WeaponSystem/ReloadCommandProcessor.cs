@@ -48,7 +48,7 @@ public sealed class ReloadCommandProcessor(GameWorld world)
                 var ship = world.Players[command.Peer].ControlledShip!;
                 result = ReloadResult.Unavailable;
                 if (ship.Runtime.IsAlive && ship.Runtime.PoweredSystemsAvailable &&
-                    (ship.Runtime.Components.Presence & ShipComponentKind.Weapons) != 0 && CanStartBatch(ship, command.Items, tick))
+                    ship.Runtime.Configuration.HasWeaponFixture && CanStartBatch(ship, command.Items, tick))
                 {
                     var at = 0;
                     foreach (var item in ship.Equipment.Snapshot.Slots)

@@ -16,26 +16,26 @@ public sealed class ReplicationBoundaryTests
     public void ResourceAndEligibilitySnapshotsConverge()
     {
         var data = GameplayTestData.Load();
-        var host = new ShipRuntime(100, 40);
-        var client = new ShipRuntime(100, 40);
+        var host = ShipRuntimeFixture.WithShield(100, 40);
+        var client = ShipRuntimeFixture.WithShield(100, 40);
         var entity = Guid.NewGuid().ToString("N");
         host.SetShieldCurrent(17);
         host.SetFaction(2);
         host.SetCondition(data.Conditions.GetById("dead"), true);
-        var rows = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host) };
+        var rows = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) };
         Assert.That(GameplaySnapshotCodec.TryDecode(rows, data, out var entries), Is.True);
         var entry = entries[0];
-        Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Components), Is.True);
+        Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Configuration), Is.True);
         Assert.That(client.Shield.Current, Is.EqualTo(17));
         Assert.That(client.IsAlive, Is.False);
         Assert.That(client.FactionId, Is.EqualTo(2));
         host.SetCondition(data.Conditions.GetById("dead"), false);
-        var latest = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host) };
+        var latest = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) };
         Assert.That(GameplaySnapshotCodec.TryDecode(latest, data, out var updated), Is.True);
         var next = updated[0];
-        Assert.That(client.Confirm(next.Revision, next.Current, next.Behaviours, next.FactionId, next.Conditions, next.Stats, next.EnergyCurrent, next.EnergyDepleted, next.ShieldProtectionAvailable, next.ShieldDowntimeDeadline, next.AuthoritativeTick, next.ConfigurationRevision, next.AfterburnerActive, 0, next.Components), Is.True);
+        Assert.That(client.Confirm(next.Revision, next.Current, next.Behaviours, next.FactionId, next.Conditions, next.Stats, next.EnergyCurrent, next.EnergyDepleted, next.ShieldProtectionAvailable, next.ShieldDowntimeDeadline, next.AuthoritativeTick, next.ConfigurationRevision, next.AfterburnerActive, 0, next.Configuration), Is.True);
         Assert.That(client.IsAlive, Is.True);
-        Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Components), Is.False);
+        Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Configuration), Is.False);
         foreach (var mode in new[] { "unknown", "duplicate", "faction", "tooMany" })
         {
             var malformed = rows.Duplicate(true);
@@ -74,7 +74,7 @@ public sealed class ReplicationBoundaryTests
     {
         using var items = new ShipItemTestContext();
         var ability = GameplayTestData.Load().Abilities.GetById("shieldCapacityBoost");
-        var state = new ShipRuntime(100, 40);
+        var state = ShipRuntimeFixture.WithShield(100, 40);
         items.Store.CreateItems(items.Inventory.Container, "mock_standard_shield_generator", 2);
         var first = items.Inventory.Snapshot.Slots[0]!;
         var second = items.Inventory.Snapshot.Slots[1]!;

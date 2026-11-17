@@ -1,0 +1,17 @@
+using System.Collections.Generic;
+using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.StatSystem;
+
+namespace sMPGWM.Scripts.ShipSystem;
+
+internal class ShipGameplaySyncState
+{
+    public long Revision, ShieldDowntimeDeadline, AuthoritativeTick, ConfigurationRevision;
+    public double Current, EnergyCurrent, HealthCurrent;
+    public int FactionId;
+    public bool EnergyDepleted, ShieldProtectionAvailable, AfterburnerActive;
+    public InstalledShipConfiguration Configuration;
+    public ResolvedShipStats Stats;
+    public readonly List<BehaviourInstance> Behaviours = new(ShipRuntime.MaxBehaviours);
+    public readonly List<string> Conditions = new(ShipRuntime.MaxConditions);
+}

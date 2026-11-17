@@ -57,6 +57,35 @@ public partial class EquipmentAbilityVerification : Node // TEST-SUPPORT: EQUIP-
     private bool _drainingBaselineSeen; // TEST-SUPPORT: DETACHED-LATEJOIN-5 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     private bool _restoredBaselineSeen; // TEST-SUPPORT: DETACHED-LATEJOIN-6 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 
+    // TEST-SUPPORT: EQUIPMENT-LIFECYCLE-TRANSFER-001
+    // Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+    private static void ChangeEquipment(ShipController ship, string key, bool installed)
+    {
+        var owner = ship.ControllingPlayer;
+        if (owner == null) return;
+        var slot = ship.Equipment.FindSlot(key);
+        var equipped = ship.Equipment.Snapshot.Slots[slot];
+        if ((equipped != null) == installed) return;
+        for (var i = 0; i < ship.Inventory.Capacity; i++)
+        {
+            var item = ship.Inventory.Snapshot.Slots[i];
+            if (installed ? item?.Definition.CategoryId != ship.Equipment.Definitions[slot].AcceptedCategory : item != null) continue;
+            var result = installed
+                ? owner.Transfer(new(0, ItemCellAddress.Inventory(i), item!.Id, ItemCellAddress.Equipment(key), null, ship.Inventory.Revision, ship.Equipment.Revision))
+                : owner.Transfer(new(0, ItemCellAddress.Equipment(key), equipped!.Id, ItemCellAddress.Inventory(i), null, ship.Inventory.Revision, ship.Equipment.Revision));
+            if (result != TransferResult.Success) throw new InvalidOperationException(result.ToString());
+            return;
+        }
+        throw new InvalidOperationException("Equipment transition has no inventory cell.");
+    }
+
+    // TEST-SUPPORT: EQUIPMENT-LIFECYCLE-MASK-001
+    // Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+    private static int CapabilityMask(InstalledShipConfiguration configuration) =>
+        (configuration.HasEngine ? 1 : 0) | (configuration.HasShieldGenerator ? 2 : 0) |
+        (configuration.HasReactor ? 4 : 0) | (configuration.HasBattery ? 8 : 0) |
+        (configuration.HasHull ? 16 : 0) | (configuration.HasWeaponFixture ? 32 : 0);
+
     private void ExerciseDetachedLateJoin(NetworkManager network) // TEST-SUPPORT: DETACHED-LATEJOIN-8 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     { // TEST-SUPPORT: DETACHED-LATEJOIN-9 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         if (!_detachedLateJoin) return; // TEST-SUPPORT: DETACHED-LATEJOIN-10 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
@@ -65,20 +94,20 @@ public partial class EquipmentAbilityVerification : Node // TEST-SUPPORT: EQUIP-
             var first = true; // TEST-SUPPORT: DETACHED-LATEJOIN-13 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             foreach (var entity in network.World.Entities.Values) // TEST-SUPPORT: DETACHED-LATEJOIN-14 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             { // TEST-SUPPORT: DETACHED-LATEJOIN-15 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-                entity.Runtime.StageComponentChange(ShipComponentKind.Power, false); // TEST-SUPPORT: DETACHED-LATEJOIN-16 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+                ChangeEquipment(entity, "reactor", false); ChangeEquipment(entity, "battery", false); // TEST-SUPPORT: DETACHED-LATEJOIN-16 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 if (first) { entity.Runtime.SetShieldCurrent(0); first = false; } // TEST-SUPPORT: DETACHED-LATEJOIN-17 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             } // TEST-SUPPORT: DETACHED-LATEJOIN-18 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             _lateJoinStage = 1; // TEST-SUPPORT: DETACHED-LATEJOIN-19 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         } // TEST-SUPPORT: DETACHED-LATEJOIN-20 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         if (_host && _lateJoinStage == 1 && _active >= 16) // TEST-SUPPORT: DETACHED-LATEJOIN-21 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         { // TEST-SUPPORT: DETACHED-LATEJOIN-22 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-            foreach (var entity in network.World.Entities.Values) entity.Runtime.StageComponentChange(ShipComponentKind.Power, true); // TEST-SUPPORT: DETACHED-LATEJOIN-23 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+            foreach (var entity in network.World.Entities.Values) { ChangeEquipment(entity, "reactor", true); ChangeEquipment(entity, "battery", true); } // TEST-SUPPORT: DETACHED-LATEJOIN-23 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             _lateJoinStage = 2; // TEST-SUPPORT: DETACHED-LATEJOIN-24 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         } // TEST-SUPPORT: DETACHED-LATEJOIN-25 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         foreach (var entity in network.World.Entities.Values) // TEST-SUPPORT: DETACHED-LATEJOIN-26 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         { // TEST-SUPPORT: DETACHED-LATEJOIN-27 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             var state = entity.Runtime; // TEST-SUPPORT: DETACHED-LATEJOIN-28 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-            if (!state.Components.Has(ShipComponentKind.Power)) // TEST-SUPPORT: DETACHED-LATEJOIN-29 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+            if (!state.Configuration.HasReactor && !state.Configuration.HasBattery) // TEST-SUPPORT: DETACHED-LATEJOIN-29 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             { // TEST-SUPPORT: DETACHED-LATEJOIN-30 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 if (_detachedBaselineEntity.Length == 0 && state.Shield.Current == 0 && state.ShieldDowntimeDeadline > state.AuthoritativeTick) // TEST-SUPPORT: DETACHED-LATEJOIN-31 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 { // TEST-SUPPORT: DETACHED-LATEJOIN-32 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
@@ -116,10 +145,10 @@ public partial class EquipmentAbilityVerification : Node // TEST-SUPPORT: EQUIP-
         if (!_host || _comparisonWorkload) return; // TEST-SUPPORT: LIFECYCLE-PROCESS-9 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         if (_componentStage < 10 && _active >= 46 + _componentStage * 2) // TEST-SUPPORT: LIFECYCLE-PROCESS-10 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         { // TEST-SUPPORT: LIFECYCLE-PROCESS-11 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-            var component = (ShipComponentKind)(1 << (_componentStage / 2)); // TEST-SUPPORT: LIFECYCLE-PROCESS-12 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+            var component = new[] { "engine", "hull", "reactor", "battery", "weapon_fixture" }[_componentStage / 2]; // TEST-SUPPORT: LIFECYCLE-PROCESS-12 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             var attach = _componentStage % 2 == 1; // TEST-SUPPORT: LIFECYCLE-PROCESS-13 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-            foreach (var entity in network.World.Entities.Values) entity.Runtime.StageComponentChange(component, attach); // TEST-SUPPORT: LIFECYCLE-PROCESS-14 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-            GD.Print($"SHIELD_CHECK component stage={_componentStage} component={component} attached={attach}"); // TEST-SUPPORT: LIFECYCLE-PROCESS-15 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+            foreach (var entity in network.World.Entities.Values) ChangeEquipment(entity, component, attach); // TEST-SUPPORT: LIFECYCLE-PROCESS-14 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+            GD.Print($"SHIELD_CHECK equipment stage={_componentStage} component={component} attached={attach}"); // TEST-SUPPORT: LIFECYCLE-PROCESS-15 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             _componentStage++; // TEST-SUPPORT: LIFECYCLE-PROCESS-16 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         } // TEST-SUPPORT: LIFECYCLE-PROCESS-17 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         if (_ownershipStage == 0 && _active >= 57) // TEST-SUPPORT: LIFECYCLE-PROCESS-18 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
@@ -158,7 +187,7 @@ public partial class EquipmentAbilityVerification : Node // TEST-SUPPORT: EQUIP-
         _secondOwner.AssignShip(null); // TEST-SUPPORT: LIFECYCLE-PROCESS-51 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         _firstOwner.AssignShip(second); // TEST-SUPPORT: LIFECYCLE-PROCESS-52 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         _secondOwner.AssignShip(first); // TEST-SUPPORT: LIFECYCLE-PROCESS-53 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-        if (!ReferenceEquals(firstInventory, _firstOwner.Inventory) || !ReferenceEquals(secondInventory, _secondOwner.Inventory) || // TEST-SUPPORT: LIFECYCLE-PROCESS-54 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+        if (!ReferenceEquals(firstInventory, first.Inventory) || !ReferenceEquals(secondInventory, second.Inventory) || // TEST-SUPPORT: LIFECYCLE-PROCESS-54 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             !ReferenceEquals(firstEquipment, first.Equipment.Snapshot) || !ReferenceEquals(secondEquipment, second.Equipment.Snapshot) || // TEST-SUPPORT: LIFECYCLE-PROCESS-55 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             first.Runtime.Shield != firstShield || second.Runtime.Shield != secondShield) // TEST-SUPPORT: LIFECYCLE-PROCESS-56 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             throw new InvalidOperationException("Control switch moved ship or player state."); // TEST-SUPPORT: LIFECYCLE-PROCESS-57 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
@@ -351,14 +380,16 @@ public partial class EquipmentAbilityVerification : Node // TEST-SUPPORT: EQUIP-
                 ExerciseLifecycle(network); // TEST-SUPPORT: LIFECYCLE-PROCESS-CALL | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 ExercisePower(network); // TEST-SUPPORT: RESOURCE-PROCESS-100 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 CheckAuthorityChanges(network); // TEST-SUPPORT: AUTHORITY-PROCESS-025 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+                var captured = new ShipGameplaySyncState(); // TEST-SUPPORT: RESOURCE-SYNC-CAPTURE-001 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 var gameplayRows = _host ? new Godot.Collections.Array() : null; // TEST-SUPPORT: RESOURCE-BYTES-002 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 foreach (var entity in network.World.Entities.Values) // TEST-SUPPORT: EQUIP-PROCESS-120 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 {
-                    gameplayRows?.Add(GameplaySnapshotCodec.Encode(entity.EntityId, entity.Runtime)); // TEST-SUPPORT: RESOURCE-BYTES-003 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+                    entity.CaptureGameplaySyncState(captured); // TEST-SUPPORT: RESOURCE-SYNC-CAPTURE-002 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+                    gameplayRows?.Add(GameplaySnapshotCodec.Encode(entity.EntityId, captured)); // TEST-SUPPORT: RESOURCE-BYTES-003 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                     var state = entity.Runtime; // TEST-SUPPORT: EQUIP-PROCESS-122 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                     var instances = new System.Text.StringBuilder(); // TEST-SUPPORT: EQUIP-PROCESS-123 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                     foreach (var active in state.ActiveBehaviours) instances.Append($"{active.DefinitionId}:{active.RuntimeId}:{active.Deadline},"); // TEST-SUPPORT: EQUIP-PROCESS-124 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-                    GD.Print($"SHIELD_CHECK state time={_active:F1} entity={entity.EntityId} current={state.Shield.Current} max={state.Shield.Capacity} behaviours={instances} revision={state.Revision} energy={state.Energy.Current} storage={state.Energy.Capacity} depleted={state.EnergyDepleted} protection={state.ShieldProtectionAvailable} downtime={state.ShieldDowntimeDeadline} components={(int)state.Components.Presence}"); // TEST-SUPPORT: EQUIP-PROCESS-125 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+                    GD.Print($"SHIELD_CHECK state time={_active:F1} entity={entity.EntityId} current={state.Shield.Current} max={state.Shield.Capacity} behaviours={instances} revision={state.Revision} energy={state.Energy.Current} storage={state.Energy.Capacity} depleted={state.EnergyDepleted} protection={state.ShieldProtectionAvailable} downtime={state.ShieldDowntimeDeadline} capabilities={CapabilityMask(state.Configuration)}"); // TEST-SUPPORT: EQUIP-PROCESS-125 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 }
                 if (gameplayRows != null) _maxGameplayBytes = Math.Max(_maxGameplayBytes, GD.VarToBytes(gameplayRows).Length); // TEST-SUPPORT: RESOURCE-BYTES-004 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 _boostSeen |= ship.Runtime.Shield.Capacity == (_variants ? 175 : 150); // TEST-SUPPORT: EQUIP-PROCESS-127 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests

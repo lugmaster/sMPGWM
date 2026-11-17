@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.GamePlaySystem;
 using System;
 using System.Collections.Generic;
 using Godot;
@@ -12,38 +13,35 @@ public sealed partial class ShipRuntime : IDisposable
 {
     public const int MaxBehaviours = 64;
     public const int MaxConditions = 64;
-    public const int PhysicsStepsPerSecond = 60;
     public ShipEffectState Effects { get; }
     private readonly List<string> _conditions = new(MaxConditions);
-    private double _shield;
-    private double _energy;
-    private double _health;
+    private readonly ShieldSystem.ShieldSystem _shieldSystem = new();
+    private readonly EnergySystem.EnergySystem _energySystem = new();
+    private readonly HealthSystem.HealthSystem _healthSystem = new();
     private readonly StatsController _stats = new();
-    private ShipComponentKind? _pendingComponents;
     private bool _disposed;
     public IReadOnlyList<Vector2> WeaponFixturePoints { get; } = Array.Empty<Vector2>();
-    public ShipComponentCollection Components { get; } = new();
-    public bool AbilityAdmissionAvailable => !_disposed && Components.AbilityAdmission != null;
+    public InstalledShipConfiguration Configuration => _stats.Configuration;
+    public bool AbilityAdmissionAvailable => !_disposed;
     public ResolvedShipStats BaseStats => _stats.BaseStats;
-    private ulong _batteryIdentity;
     private bool _initialized;
     private long _lastResourceTick = -1;
     public IReadOnlyList<BehaviourInstance> ActiveBehaviours => Effects.Active;
     public IReadOnlyList<string> Conditions { get; }
     public AbilityGrants Grants { get; } = new();
-    public ResourceState Shield => new(BaseStats.ShieldCapacity, Stats.ShieldCapacity, _shield);
-    public ResourceState Energy => new(BaseStats.EnergyStorage, Stats.EnergyStorage, _energy);
-    public ResourceState Health => new(BaseStats.HealthCapacity, Stats.HealthCapacity, _health);
+    public ResourceState Shield => new(BaseStats.ShieldCapacity, Stats.ShieldCapacity, _shieldSystem.Current);
+    public ResourceState Energy => new(BaseStats.EnergyStorage, Stats.EnergyStorage, _energySystem.Current);
+    public ResourceState Health => new(BaseStats.HealthCapacity, Stats.HealthCapacity, _healthSystem.Current);
     public ResolvedShipStats Stats => _stats.Effective;
-    public bool EnergyDepleted { get; private set; }
+    public bool EnergyDepleted => _energySystem.Depleted;
     public bool AfterburnerActive { get; private set; }
     public double EnergyConsumption => Stats.GetEnergyConsumption(AfterburnerActive);
-    public bool PoweredSystemsAvailable => IsAlive && Components.Power != null && !EnergyDepleted;
-    public bool WeaponsAvailable => PoweredSystemsAvailable && Components.Has(ShipComponentKind.Weapons);
-    public bool MovementAvailable => Components.Movement?.Available(Stats, PoweredSystemsAvailable) == true;
-    public bool ShieldProtectionAvailable => Components.Shield != null && Stats.HasShieldGenerator && PoweredSystemsAvailable &&
-        _shield > 0 && AuthoritativeTick >= ShieldDowntimeDeadline;
-    public long ShieldDowntimeDeadline { get; private set; }
+    public bool PoweredSystemsAvailable => IsAlive && !EnergyDepleted;
+    public bool WeaponsAvailable => PoweredSystemsAvailable && Configuration.HasWeaponFixture;
+    public bool MovementAvailable => Configuration.HasEngine && PoweredSystemsAvailable;
+    public bool ShieldProtectionAvailable => ShieldSystem.ShieldSystem.ProtectionAvailable(Configuration.HasShieldGenerator, PoweredSystemsAvailable,
+        _shieldSystem.Current, AuthoritativeTick, ShieldDowntimeDeadline);
+    public long ShieldDowntimeDeadline => _shieldSystem.DowntimeDeadline;
     public long AuthoritativeTick { get; private set; }
     public long ConfigurationRevision { get; private set; } = 1;
     public int FactionId { get; private set; }
@@ -51,17 +49,17 @@ public sealed partial class ShipRuntime : IDisposable
     public long Revision { get; private set; } = 1;
     public event Action? Changed;
 
-    public ShipRuntime() : this(0, 0)
+    public ShipRuntime()
     {
-        _stats.SetBaseStats(default);
-        _shield = 0;
+        Effects = new(_stats);
+        Conditions = _conditions.AsReadOnly();
     }
 
     public ShipRuntime(double healthCapacity) : this()
     {
         if (!double.IsFinite(healthCapacity) || healthCapacity <= 0)
             throw new ArgumentOutOfRangeException(nameof(healthCapacity));
-        _stats.SetBaseStats(BaseStats with { HealthCapacity = healthCapacity });
+        _stats.SetBaseStats(BaseStats with { HealthCapacity = healthCapacity }, default);
     }
 
     public ShipRuntime(ShipDefinition data) : this(data.Health)
@@ -69,48 +67,36 @@ public sealed partial class ShipRuntime : IDisposable
         WeaponFixturePoints = data.WeaponFixturePoints;
     }
 
-    public ShipRuntime(double capacity, double current)
-    {
-        if (!double.IsFinite(current) || current < 0 || current > capacity)
-            throw new ArgumentOutOfRangeException(nameof(current));
-        _shield = current;
-        _stats.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, capacity, 5000, 0, 0, 0, 0, false, false, true, false, false));
-        Effects = new(_stats);
-        Conditions = _conditions.AsReadOnly();
-    }
-
-    public ShipRuntimeState CaptureState()
+    internal ShipRuntimeState CaptureState()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_initialized || _committing) throw new InvalidOperationException("Capture requires initialized gameplay state between commits.");
         var behaviours = new BehaviourInstance[ActiveBehaviours.Count];
         for (var i = 0; i < behaviours.Length; i++) behaviours[i] = ActiveBehaviours[i];
-        return new(BaseStats, _batteryIdentity, _shield, _energy,
+        return new(BaseStats, Configuration, _shieldSystem.Current, _energySystem.Current,
             Revision, ConfigurationRevision, AuthoritativeTick, _lastResourceTick, ShieldDowntimeDeadline,
-            FactionId, AfterburnerActive, _initialized, Components.Presence, _pendingComponents,
+            FactionId, AfterburnerActive, _initialized,
             Array.AsReadOnly(behaviours), Array.AsReadOnly(_conditions.ToArray()), Grants.CaptureState())
-            { HealthCurrent = _health,
+            { HealthCurrent = _healthSystem.Current,
                 StatSources = Array.AsReadOnly(_stats.CaptureSources(includeEffects: false)) };
     }
 
-    public void RestoreState(ShipRuntimeState state, GameplayCatalogues definitions)
+    internal void RestoreState(ShipRuntimeState state, GameplayCatalogues definitions)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(definitions);
         if (_initialized || _committing) throw new InvalidOperationException("Restore requires an uninitialized authoritative runtime.");
-        if (!state.Initialized || state.BaseStats != BaseStats || state.BatteryIdentity != _batteryIdentity ||
+        if (!state.Initialized || state.BaseStats != BaseStats || state.Configuration != Configuration ||
             state.Revision < 1 || state.Revision == long.MaxValue || state.ConfigurationRevision < 1 || state.ConfigurationRevision == long.MaxValue ||
             state.AuthoritativeTick < 0 || state.LastResourceTick < -1 || state.LastResourceTick > state.AuthoritativeTick ||
-            state.ShieldDowntimeDeadline < 0 || state.FactionId < 0 || (state.Components & ~ShipComponentKind.All) != 0 ||
-            state.PendingComponents is { } pending && (pending & ~ShipComponentKind.All) != 0 ||
-            state.AfterburnerActive && (!state.BaseStats.HasEngine || (state.Components & ShipComponentKind.Movement) == 0) ||
+            state.ShieldDowntimeDeadline < 0 || state.FactionId < 0 || !state.Configuration.IsValid ||
+            state.AfterburnerActive && !state.Configuration.HasEngine ||
             state.Behaviours == null || state.Behaviours.Count > MaxBehaviours || state.Conditions == null || state.Conditions.Count > MaxConditions || state.Grants == null)
             throw new ArgumentException("Invalid restored runtime or equipment mismatch.");
 
         var prepared = new StatsController();
-        prepared.SetBaseStats(state.BaseStats);
-        prepared.SetEffectsEnabled((state.Components & ShipComponentKind.Effects) != 0);
+        prepared.SetBaseStats(state.BaseStats, state.Configuration);
         if (state.StatSources == null || state.StatSources.Count > StatsController.MaximumContributions)
             throw new ArgumentException("Invalid restored stat sources.");
         var statSources = new StatModifierSourceState[state.StatSources.Count];
@@ -147,11 +133,11 @@ public sealed partial class ShipRuntime : IDisposable
             behaviours[i] = instance;
         }
         var stats = prepared.Effective;
-        if (!double.IsFinite(state.HealthCurrent) || state.HealthCurrent < 0 || state.HealthCurrent > stats.HealthCapacity ||
-            !double.IsFinite(state.ShieldCurrent) || state.ShieldCurrent < 0 || state.ShieldCurrent > stats.ShieldCapacity ||
-            !double.IsFinite(state.EnergyCurrent) || state.EnergyCurrent < 0 || state.EnergyCurrent > stats.EnergyStorage)
+        if (!HealthSystem.HealthSystem.IsValid(state.HealthCurrent, stats.HealthCapacity) ||
+            !ShieldSystem.ShieldSystem.IsValid(state.ShieldCurrent, stats.ShieldCapacity, state.ShieldDowntimeDeadline) ||
+            !EnergySystem.EnergySystem.IsValid(state.EnergyCurrent, stats.EnergyStorage))
             throw new ArgumentException("Invalid restored resource values.");
-        var depleted = stats.EnergyProduction < stats.GetEnergyConsumption(state.AfterburnerActive) && state.EnergyCurrent == 0;
+        var depleted = EnergySystem.EnergySystem.IsDepleted(state.EnergyCurrent, stats.EnergyProduction, stats.GetEnergyConsumption(state.AfterburnerActive));
         var conditions = new string[state.Conditions.Count];
         var conditionIds = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < conditions.Length; i++)
@@ -166,55 +152,51 @@ public sealed partial class ShipRuntime : IDisposable
         if (stats.HealthCapacity > 0 && (conditionIds.Contains("dead") != (state.HealthCurrent == 0) ||
             conditionIds.Contains("dead") && (state.AfterburnerActive || behaviours.Length != 0)))
             throw new ArgumentException("Restored health and death state are inconsistent.");
-        if (state.PendingComponents is { } proposed)
-            prepared.Preview(state.BaseStats, (proposed & ShipComponentKind.Effects) != 0);
-        var installComponents = Components.Prepare(state.Components);
         var installGrants = Grants.PrepareRestore(state.Grants, definitions);
 
         _stats.Restore(prepared);
         Effects.Confirm(behaviours);
-        installComponents();
         installGrants();
         _conditions.Clear();
         _conditions.AddRange(conditions);
-        _shield = state.ShieldCurrent;
-        _energy = state.EnergyCurrent;
-        _health = state.HealthCurrent;
-        _pendingComponents = state.PendingComponents;
+        _shieldSystem.Install(state.ShieldCurrent, state.ShieldDowntimeDeadline);
+        _energySystem.Install(state.EnergyCurrent, state.Configuration.BatteryIdentity, depleted);
+        _healthSystem.Install(state.HealthCurrent);
         _lastResourceTick = state.LastResourceTick;
-        ShieldDowntimeDeadline = state.ShieldDowntimeDeadline;
         AuthoritativeTick = state.AuthoritativeTick;
         AfterburnerActive = state.AfterburnerActive;
-        EnergyDepleted = depleted;
         FactionId = state.FactionId;
         ConfigurationRevision = state.ConfigurationRevision;
         Revision = state.Revision;
         _initialized = true;
-        PublishChanges();
+        PublishInstalledState();
     }
 
-    public void ApplyBaseStats(ResolvedShipStats stats, ulong batteryIdentity, bool publish = true)
+    internal void ApplyConfiguration(ResolvedShipStats stats, InstalledShipConfiguration configuration, bool publish = true)
     {
-        ValidateBaseStats(stats, batteryIdentity);
-        if (!stats.HasBattery) batteryIdentity = 0;
-        if (BaseStats == stats && _batteryIdentity == batteryIdentity) return;
+        ValidateConfiguration(stats, configuration);
+        if (BaseStats == stats && Configuration == configuration) return;
+        ValidateReloadCancellation();
         var beforeMovement = MovementAvailable;
         var previous = Stats;
-        _stats.SetBaseStats(stats);
-        if (_batteryIdentity != batteryIdentity) _energy = 0;
-        if (!stats.HasEngine) AfterburnerActive = false;
-        _batteryIdentity = batteryIdentity;
+        var previousEngine = Configuration.HasEngine;
+        var previousConfigurationRevision = ConfigurationRevision;
+        _stats.SetBaseStats(stats, configuration);
+        _energySystem.Reconcile(Stats.EnergyStorage, configuration.BatteryIdentity);
+        if (!configuration.HasEngine) AfterburnerActive = false;
         ApplyStatConsequences(previous, beforeMovement);
+        if (previousEngine != configuration.HasEngine && previousConfigurationRevision == ConfigurationRevision)
+            ConfigurationRevision = checked(ConfigurationRevision + 1);
         Revision = checked(Revision + 1);
         if (publish) PublishChanges();
     }
 
-    public void ValidateBaseStats(ResolvedShipStats stats, ulong batteryIdentity)
+    internal void ValidateConfiguration(ResolvedShipStats stats, InstalledShipConfiguration configuration)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (BaseStats.HealthCapacity > 0 && stats.HealthCapacity == 0)
             throw new ArgumentException("A ship must retain a positive health capacity.", nameof(stats));
-        _stats.Preview(stats);
+        _stats.Preview(stats, configuration);
         _ = checked(Revision + 1);
         _ = checked(ConfigurationRevision + 1);
     }
@@ -222,10 +204,11 @@ public sealed partial class ShipRuntime : IDisposable
     public void InitializeResources()
     {
         if (_disposed || _initialized) return;
+        ValidateReloadCancellation();
         _initialized = true;
-        _shield = Stats.ShieldCapacity;
-        if (IsAlive) _health = Stats.HealthCapacity;
-        _energy = 0;
+        _shieldSystem.Install(Stats.ShieldCapacity, ShieldDowntimeDeadline);
+        if (IsAlive) _healthSystem.Install(Stats.HealthCapacity);
+        _energySystem.Install(0, _energySystem.BatteryIdentity, false);
         var beforeMovement = MovementAvailable;
         RefreshPower();
         if (beforeMovement != MovementAvailable) ConfigurationRevision = checked(ConfigurationRevision + 1);
@@ -236,8 +219,9 @@ public sealed partial class ShipRuntime : IDisposable
     public void SetAfterburner(bool active)
     {
         if (_disposed) return;
-        active &= IsAlive && Stats.HasEngine && Components.Movement != null;
+        active &= IsAlive && Configuration.HasEngine;
         if (AfterburnerActive == active) return;
+        ValidateReloadCancellation();
         var beforeMovement = MovementAvailable;
         // Keep demand while depleted so holding afterburner cannot oscillate the power state.
         AfterburnerActive = active;
@@ -247,25 +231,28 @@ public sealed partial class ShipRuntime : IDisposable
         PublishChanges();
     }
 
-    public bool AdvanceResources(long tick)
+    public bool AdvanceResources(long tick) => AdvanceResources(new SimulationStep(tick));
+
+    public bool AdvanceResources(SimulationStep step)
     {
+        var tick = step.Tick;
         if (_disposed) return false;
         if (tick < 0) throw new ArgumentOutOfRangeException(nameof(tick));
         if (tick <= _lastResourceTick || tick < AuthoritativeTick) return false;
+        if (IsAlive) ValidateReloadCancellation();
         _lastResourceTick = tick;
         AuthoritativeTick = tick;
         if (!IsAlive) return false;
-        var beforeEnergy = _energy;
-        var beforeShield = _shield;
+        var beforeEnergy = _energySystem.Current;
+        var beforeShield = _shieldSystem.Current;
         var beforeDepleted = EnergyDepleted;
         var beforeMovement = MovementAvailable;
         var previousDeadline = ShieldDowntimeDeadline;
-        _energy = Components.Power?.Advance(_energy, Stats, EnergyConsumption) ?? _energy;
+        _energySystem.Advance(Stats.EnergyStorage, Stats.EnergyProduction, EnergyConsumption, step);
         RefreshPower();
-        if (Components.Shield is { } shieldSystem)
-            ChangeShield(shieldSystem.Advance(_shield, Stats, PoweredSystemsAvailable, tick, ShieldDowntimeDeadline));
+        _shieldSystem.Advance(Stats, Configuration.HasShieldGenerator, PoweredSystemsAvailable, step);
         if (beforeMovement != MovementAvailable) ConfigurationRevision = checked(ConfigurationRevision + 1);
-        var changed = beforeEnergy != _energy || beforeShield != _shield ||
+        var changed = beforeEnergy != _energySystem.Current || beforeShield != _shieldSystem.Current ||
             beforeDepleted != EnergyDepleted || previousDeadline != ShieldDowntimeDeadline || tick == ShieldDowntimeDeadline;
         if (!changed) return false;
         Revision = checked(Revision + 1);
@@ -276,12 +263,13 @@ public sealed partial class ShipRuntime : IDisposable
     public bool TrySpendEnergy(double cost)
     {
         if (!double.IsFinite(cost) || cost < 0) throw new ArgumentOutOfRangeException(nameof(cost));
-        if (_disposed || !IsAlive || !PoweredSystemsAvailable || _energy < cost) return false;
+        if (_disposed || !IsAlive || !PoweredSystemsAvailable || !_energySystem.CanSpend(cost)) return false;
         if (cost == 0) return true;
+        ValidateReloadCancellation();
         var revision = checked(Revision + 1);
         var configurationRevision = checked(ConfigurationRevision + 1);
         var beforeMovement = MovementAvailable;
-        _energy = _energy - cost;
+        _energySystem.Spend(cost);
         RefreshPower();
         if (beforeMovement != MovementAvailable) ConfigurationRevision = configurationRevision;
         Revision = revision;
@@ -291,21 +279,14 @@ public sealed partial class ShipRuntime : IDisposable
 
     private void RefreshPower()
     {
-        EnergyDepleted = Stats.EnergyProduction < EnergyConsumption && _energy == 0;
+        _energySystem.RefreshPower(Stats.EnergyProduction, EnergyConsumption);
         var index = _conditions.IndexOf("energyDepleted");
         if (EnergyDepleted && index < 0) _conditions.Add("energyDepleted");
         else if (!EnergyDepleted && index >= 0) _conditions.RemoveAt(index);
     }
 
-    private void ChangeShield(double current)
-    {
-        var depleted = _shield > 0 && current == 0 && Stats.HasShieldGenerator && Stats.ShieldCapacity > 0;
-        var deadline = depleted ? checked(AuthoritativeTick + (long)Math.Ceiling(Stats.DownTime * PhysicsStepsPerSecond / 1000d)) : ShieldDowntimeDeadline;
-        if (!double.IsFinite(current) || current < 0 || current > Stats.ShieldCapacity)
-            throw new ArgumentOutOfRangeException(nameof(current));
-        _shield = current;
-        ShieldDowntimeDeadline = deadline;
-    }
+    private void ChangeShield(double current) =>
+        _shieldSystem.Change(current, Stats, Configuration.HasShieldGenerator, AuthoritativeTick);
 
     public bool IsAllyOf(ShipRuntime other) => ReferenceEquals(this, other) ||
         FactionId != 0 && FactionId == other.FactionId;
@@ -337,6 +318,7 @@ public sealed partial class ShipRuntime : IDisposable
         var index = _conditions.IndexOf(condition.Id);
         if (active == (index >= 0)) return false;
         if (active && _conditions.Count >= MaxConditions - 2) throw new InvalidOperationException("Condition limit reached.");
+        if (condition.Id == "dead" && active) ValidateReloadCancellation();
         var revision = checked(Revision + 1);
         if (active) _conditions.Add(condition.Id);
         else _conditions.RemoveAt(index);
@@ -348,15 +330,16 @@ public sealed partial class ShipRuntime : IDisposable
     public bool SetHealthCurrent(double current)
     {
         if (_disposed) return false;
-        if (!double.IsFinite(current) || current < 0 || current > Stats.HealthCapacity)
+        if (!HealthSystem.HealthSystem.IsValid(current, Stats.HealthCapacity))
             throw new ArgumentOutOfRangeException(nameof(current));
         if (!IsAlive && Stats.HealthCapacity > 0 && current > 0)
             throw new InvalidOperationException("Dead ships cannot be revived implicitly.");
         var dies = Stats.HealthCapacity > 0 && current == 0 && IsAlive;
-        if (current == _health && !dies) return false;
+        if (current == _healthSystem.Current && !dies) return false;
+        if (dies) ValidateReloadCancellation();
         var revision = checked(Revision + 1);
         var configurationRevision = dies ? checked(ConfigurationRevision + 1) : ConfigurationRevision;
-        _health = current;
+        _healthSystem.Install(current);
         if (dies) EnterDeath(configurationRevision);
         Revision = revision;
         PublishChanges();
@@ -370,14 +353,15 @@ public sealed partial class ShipRuntime : IDisposable
         if (!double.IsFinite(amount) || amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
         var protectedByShield = ShieldProtectionAvailable;
         if (!IsAlive || Stats.HealthCapacity == 0 || amount == 0) return new(0, 0, protectedByShield, false);
-        var absorbed = protectedByShield ? Math.Min(amount, _shield) : 0;
-        var health = Math.Max(0, _health - (amount - absorbed) * (100d / (100d + Math.Max(0, Stats.Armor))));
-        var healthDamage = _health - health;
+        var absorbed = _shieldSystem.AbsorbedDamage(amount, protectedByShield);
+        var health = _healthSystem.PreviewDamage(amount - absorbed, Stats.Armor);
+        var healthDamage = _healthSystem.Current - health;
         var dies = health == 0;
+        if (dies) ValidateReloadCancellation();
         var revision = checked(Revision + 1);
         var configurationRevision = dies ? checked(ConfigurationRevision + 1) : ConfigurationRevision;
-        if (absorbed > 0) ChangeShield(_shield - absorbed);
-        _health = health;
+        if (absorbed > 0) ChangeShield(_shieldSystem.Current - absorbed);
+        _healthSystem.Install(health);
         if (dies) EnterDeath(configurationRevision);
         Revision = revision;
         PublishChanges();
@@ -397,7 +381,7 @@ public sealed partial class ShipRuntime : IDisposable
     public bool SetShieldCurrent(double current)
     {
         if (_disposed) return false;
-        if (current == _shield) return false;
+        if (current == _shieldSystem.Current) return false;
         var revision = checked(Revision + 1);
         ChangeShield(current);
         Revision = revision;
@@ -406,14 +390,27 @@ public sealed partial class ShipRuntime : IDisposable
     }
 
     private bool _committing;
-    internal void PublishChanges() { if (!_committing && !_disposed) Changed?.Invoke(); }
+    internal void PublishChanges()
+    {
+        if (_committing || _disposed) return;
+        CoordinateWeapons();
+        Changed?.Invoke();
+    }
+
+    private void PublishInstalledState()
+    {
+        if (!_committing && !_disposed) Changed?.Invoke();
+    }
 
     internal bool ApplyBehaviour(SupportedBehaviour definition, long tick, long instance, out bool created)
     {
         if (!IsAlive) { created = false; return false; }
+        ValidateReloadCancellation();
         var nextRevision = checked(Revision + 1);
+        var previous = Stats;
+        var movementAvailable = MovementAvailable;
         if (!Effects.Apply(definition, tick, instance, out created)) return false;
-        ClampResources();
+        ApplyStatConsequences(previous, movementAvailable);
         Revision = nextRevision;
         return true;
     }
@@ -421,110 +418,118 @@ public sealed partial class ShipRuntime : IDisposable
     public bool Expire(long tick)
     {
         if (_disposed || tick < AuthoritativeTick) return false;
+        ValidateReloadCancellation();
         AuthoritativeTick = tick;
+        var previous = Stats;
+        var movementAvailable = MovementAvailable;
         if (!Effects.Expire(tick)) return false;
-        ClampResources();
+        ApplyStatConsequences(previous, movementAvailable);
         Revision = checked(Revision + 1);
         PublishChanges();
         return true;
     }
 
-    public bool Confirm(long revision, double current, IReadOnlyList<BehaviourInstance> behaviours,
+    internal bool Confirm(long revision, double current, IReadOnlyList<BehaviourInstance> behaviours,
         int factionId, IReadOnlyList<string> conditions, ResolvedShipStats stats, double energyCurrent,
         bool energyDepleted, bool shieldProtectionAvailable, long shieldDowntimeDeadline, long authoritativeTick,
         long configurationRevision, bool afterburnerActive, double healthCurrent,
-        ShipComponentKind components = ShipComponentKind.All)
+        InstalledShipConfiguration configuration)
     {
         if (_disposed || revision <= Revision || authoritativeTick < AuthoritativeTick || configurationRevision < ConfigurationRevision) return false;
-        var dead = false;
-        for (var i = 0; i < conditions.Count; i++) if (conditions[i] == "dead") dead = true;
-        if (stats.HealthCapacity > 0 && (dead != (healthCurrent == 0) || dead && (afterburnerActive || behaviours.Count != 0)) ||
-            _initialized && Stats.HealthCapacity > 0 && !IsAlive && !dead)
-            throw new ArgumentException("Confirmed health and death state are inconsistent.");
-        if ((components & ~ShipComponentKind.All) != 0 || !stats.IsValid || stats.ShieldFlatModifier != 0 ||
-            !double.IsFinite(current) || current < 0 || current > stats.ShieldCapacity ||
-            !double.IsFinite(healthCurrent) || healthCurrent < 0 || healthCurrent > stats.HealthCapacity ||
-            !double.IsFinite(energyCurrent) || energyCurrent < 0 || energyCurrent > stats.EnergyStorage ||
-            shieldDowntimeDeadline < 0 || authoritativeTick < 0 || configurationRevision < 1 ||
-            behaviours.Count > MaxBehaviours || factionId < 0 || conditions.Count > MaxConditions ||
-            afterburnerActive && (!stats.HasEngine || (components & ShipComponentKind.Movement) == 0) ||
-            energyDepleted != (stats.EnergyProduction < stats.GetEnergyConsumption(afterburnerActive) && energyCurrent == 0) ||
-            shieldProtectionAvailable != (!dead && (components & (ShipComponentKind.Power | ShipComponentKind.Shield)) == (ShipComponentKind.Power | ShipComponentKind.Shield) && stats.HasShieldGenerator && !energyDepleted && current > 0 && authoritativeTick >= shieldDowntimeDeadline))
-            throw new ArgumentException("Invalid confirmed gameplay state.");
-        var hasDepleted = false;
-        for (var i = 0; i < conditions.Count; i++) if (conditions[i] == "energyDepleted") hasDepleted = true;
-        if (hasDepleted != energyDepleted) throw new ArgumentException("Inconsistent energy condition.");
-        _stats.Confirm(stats);
-        Components.Install(components);
-        _pendingComponents = null;
-        _shield = current;
-        _energy = energyCurrent;
-        _health = healthCurrent;
+        if (_initialized && Stats.HealthCapacity > 0 && !IsAlive && healthCurrent > 0)
+            throw new ArgumentException("Dead ships cannot be revived by confirmation.");
+        ValidateConfirmation(current, behaviours, factionId, conditions, stats, energyCurrent,
+            energyDepleted, shieldProtectionAvailable, shieldDowntimeDeadline, authoritativeTick,
+            configurationRevision, afterburnerActive, healthCurrent, configuration);
+        _stats.Confirm(stats, configuration);
+        _shieldSystem.Install(current, shieldDowntimeDeadline);
+        _energySystem.Install(energyCurrent, configuration.BatteryIdentity, energyDepleted);
+        _healthSystem.Install(healthCurrent);
         AfterburnerActive = afterburnerActive;
-        EnergyDepleted = energyDepleted;
-        ShieldDowntimeDeadline = shieldDowntimeDeadline;
         AuthoritativeTick = authoritativeTick;
         ConfigurationRevision = configurationRevision;
         _initialized = true;
         CopyConfirmedState(revision, behaviours, factionId, conditions);
-        PublishChanges();
+        PublishInstalledState();
         return true;
     }
 
-    public bool StageComponentChange(ShipComponentKind component, bool attached)
+    internal void ValidateSyncState(ShipGameplaySyncState state)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (component == ShipComponentKind.None || (component & ~ShipComponentKind.All) != 0)
-            throw new ArgumentOutOfRangeException(nameof(component));
-        var current = _pendingComponents ?? Components.Presence;
-        var proposed = attached ? current | component : current & ~component;
-        if (current == proposed) return false;
-        _stats.Preview(BaseStats, (proposed & ShipComponentKind.Effects) != 0);
-        _pendingComponents = proposed;
-        return true;
+        if (_initialized && Stats.HealthCapacity > 0 && !IsAlive && state.HealthCurrent > 0)
+            throw new ArgumentException("Dead ships cannot be revived by confirmation.");
+        ValidateSyncShape(state);
+    }
+
+    internal static void ValidateSyncShape(ShipGameplaySyncState state)
+    {
+        if (state.Revision < 1) throw new ArgumentException("Invalid gameplay revision.");
+        ValidateConfirmation(state.Current, state.Behaviours, state.FactionId, state.Conditions, state.Stats,
+            state.EnergyCurrent, state.EnergyDepleted, state.ShieldProtectionAvailable, state.ShieldDowntimeDeadline,
+            state.AuthoritativeTick, state.ConfigurationRevision, state.AfterburnerActive, state.HealthCurrent,
+            state.Configuration);
+    }
+
+    private static void ValidateConfirmation(double current, IReadOnlyList<BehaviourInstance> behaviours,
+        int factionId, IReadOnlyList<string> conditions, ResolvedShipStats stats, double energyCurrent,
+        bool energyDepleted, bool shieldProtectionAvailable, long shieldDowntimeDeadline, long authoritativeTick,
+        long configurationRevision, bool afterburnerActive, double healthCurrent, InstalledShipConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(conditions);
+        ArgumentNullException.ThrowIfNull(behaviours);
+        if (conditions.Count > MaxConditions || behaviours.Count > MaxBehaviours)
+            throw new ArgumentException("Confirmed gameplay state exceeds limits.");
+        var dead = false;
+        for (var i = 0; i < conditions.Count; i++)
+        {
+            if (string.IsNullOrWhiteSpace(conditions[i]) || conditions[i].Length > 64)
+                throw new ArgumentException("Invalid confirmed condition.");
+            for (var j = 0; j < i; j++)
+                if (conditions[i] == conditions[j]) throw new ArgumentException("Duplicate confirmed condition.");
+            if (conditions[i] == "dead") dead = true;
+        }
+        for (var i = 0; i < behaviours.Count; i++)
+        {
+            var instance = behaviours[i];
+            if (instance.RuntimeId <= 0 || instance.Deadline < 0 || string.IsNullOrWhiteSpace(instance.DefinitionId))
+                throw new ArgumentException("Invalid confirmed behaviour.");
+            for (var j = 0; j < i; j++)
+                if (instance.RuntimeId == behaviours[j].RuntimeId || instance.DefinitionId == behaviours[j].DefinitionId)
+                    throw new ArgumentException("Duplicate confirmed behaviour.");
+        }
+        if (stats.HealthCapacity > 0 && (dead != (healthCurrent == 0) || dead && (afterburnerActive || behaviours.Count != 0)))
+            throw new ArgumentException("Confirmed health and death state are inconsistent.");
+        if (!configuration.Allows(stats) || stats.ShieldFlatModifier != 0 ||
+            !ShieldSystem.ShieldSystem.IsValid(current, stats.ShieldCapacity, shieldDowntimeDeadline) ||
+            !HealthSystem.HealthSystem.IsValid(healthCurrent, stats.HealthCapacity) ||
+            !EnergySystem.EnergySystem.IsValid(energyCurrent, stats.EnergyStorage) ||
+            shieldDowntimeDeadline < 0 || authoritativeTick < 0 || configurationRevision < 1 ||
+            behaviours.Count > MaxBehaviours || factionId < 0 || conditions.Count > MaxConditions ||
+            afterburnerActive && !configuration.HasEngine ||
+            energyDepleted != EnergySystem.EnergySystem.IsDepleted(energyCurrent, stats.EnergyProduction, stats.GetEnergyConsumption(afterburnerActive)) ||
+            shieldProtectionAvailable != ShieldSystem.ShieldSystem.ProtectionAvailable(configuration.HasShieldGenerator, !dead && !energyDepleted, current, authoritativeTick, shieldDowntimeDeadline))
+            throw new ArgumentException("Invalid confirmed gameplay state.");
+        var hasDepleted = false;
+        for (var i = 0; i < conditions.Count; i++) if (conditions[i] == "energyDepleted") hasDepleted = true;
+        if (hasDepleted != energyDepleted) throw new ArgumentException("Inconsistent energy condition.");
     }
 
     public bool CommitConfiguration(long tick)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_disposed || tick < AuthoritativeTick) return false;
-        var before = Revision;
-        var movement = MovementAvailable;
-        _committing = true;
-        try
-        {
-            Expire(tick);
-            if (_pendingComponents is { } proposed && proposed != Components.Presence)
-            {
-                var install = Components.Prepare(proposed);
-                _ = checked(Revision + 1);
-                _ = checked(ConfigurationRevision + 1);
-                EffectProcessingSystem.ResolvePresence(_stats, (proposed & ShipComponentKind.Effects) != 0);
-                install();
-                ClampResources();
-                if (Components.Movement == null) AfterburnerActive = false;
-                RefreshPower();
-                if (movement != MovementAvailable) ConfigurationRevision = checked(ConfigurationRevision + 1);
-                Revision = checked(Revision + 1);
-            }
-            _pendingComponents = null;
-        }
-        finally { _committing = false; }
-        if (before != Revision) PublishChanges();
-        return before != Revision;
+        if (tick < AuthoritativeTick) return false;
+        return Expire(tick);
     }
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-        _pendingComponents = null;
-        Components.Dispose();
         _stats.Clear();
-        _stats.Confirm(default);
-        _shield = 0;
-        _energy = 0;
-        _health = 0;
+        _stats.Confirm(default, default);
+        _shieldSystem.Install(0, 0);
+        _energySystem.Install(0, _energySystem.BatteryIdentity, false);
+        _healthSystem.Install(0);
         Effects.Clear();
         _conditions.Clear();
         Grants.Clear();

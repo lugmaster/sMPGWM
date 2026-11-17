@@ -24,8 +24,8 @@ public sealed class WeaponDamageTests
     private static ShipRuntime Create(double shield, double armor = 0)
     {
         var ship = new ShipRuntime(100);
-        ship.ApplyBaseStats(new ResolvedShipStats(10, 20, 1, 1, 1, 10, armor, shield,
-            1000, 1000, 120, 0, 100, true, true, true, true, true) { HealthCapacity = 100 }, 1);
+        ship.ApplyTestStats(new ResolvedShipStats(10, 20, 1, 1, 1, 10, armor, shield,
+            1000, 1000, 120, 0, 100) { HealthCapacity = 100 }, 1);
         ship.InitializeResources();
         return ship;
     }
@@ -57,12 +57,13 @@ public sealed class WeaponDamageTests
     public void UnavailableChargedShieldDoesNotAbsorbAndLaterHitsDoNotReportShield()
     {
         using var ship = Create(5);
-        ship.StageComponentChange(ShipComponentKind.Shield, false);
+        var powered = ship.BaseStats;
+        ship.ApplyConfiguration(powered with { EnergyProduction = 0, EnergyConsumption = 1 }, ship.Configuration with { HasReactor = false });
         ship.CommitConfiguration(0);
         Assert.That(ship.ApplyDamage(20), Is.False);
         Assert.That(ship.Shield.Current, Is.EqualTo(5));
         Assert.That(ship.Health.Current, Is.EqualTo(80));
-        ship.StageComponentChange(ShipComponentKind.Shield, true);
+        ship.ApplyTestStats(powered, 1);
         ship.CommitConfiguration(1);
         Assert.That(ship.ApplyDamage(5), Is.True);
         Assert.That(ship.ApplyDamage(1), Is.False);

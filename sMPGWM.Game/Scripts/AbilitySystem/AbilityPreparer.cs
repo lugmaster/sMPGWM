@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.GamePlaySystem;
 using System;
 using sMPGWM.Scripts.GameplayDataSystem;
 namespace sMPGWM.Scripts.AbilitySystem;
@@ -39,7 +40,7 @@ internal static class AbilityPreparer
                 default: return path + ": modifier operation is not implemented.";
             }
         }
-        plan = new(ability, targeting, new(behaviour, (long)Math.Ceiling(duration * 60 / 1000), flat, fraction));
+        plan = new(ability, targeting, new(behaviour, SimulationTiming.MillisecondsToTicks(duration), flat, fraction));
         return null;
     }
 

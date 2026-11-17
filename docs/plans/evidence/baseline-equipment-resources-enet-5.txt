@@ -1,0 +1,6 @@
+Unchanged HEAD baseline, five peers, comparison workload, 2026-11-18.
+Command: python tools/run_shield_slice.py --players 5 --baseline --comparison-workload
+Result: failed process assertions; development enemies killed ships during the non-combat scenario.
+Raw logs: C:/Users/lober/AppData/Local/Temp/shield-slice-3veeimcw
+Host: 5337 steps, mean step 0.3755 ms, max 20.5159 ms, publication mean interval 33.2834 ms.
+This run is not a valid resource/performance equivalence baseline.

@@ -155,7 +155,9 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
                 {
                     var shooter = participant.ControlledShip;
                     if (shooter == null || !_targeted.Add(shooter.EntityId)) continue;
-                    var target = network.World.SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"), shooter.Data.Name,
+                    // TEST-SUPPORT: PERF-COMBAT-TARGET-DEFINITION-001
+                    // Tests: sMPGWM.Tests.PerformanceProcessTests
+                    var target = network.World.SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"), shooter.Definition.Name,
                         shooter.GlobalPosition + Vector2.Right * 70, 0, Vector2.Zero));
                     using var inventory = new InventoryController(network.World.Items);
                     StartLoadout.Equip(target, inventory);

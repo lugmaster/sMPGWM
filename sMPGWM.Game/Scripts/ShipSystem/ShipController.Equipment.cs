@@ -8,8 +8,6 @@ namespace sMPGWM.Scripts.ShipSystem;
 public partial class ShipController
 {
     private EquipmentController? _equipment;
-    private ItemEntityId?[] _equipmentSourceItems = Array.Empty<ItemEntityId?>();
-    private StatContributionSource?[] _equipmentSources = Array.Empty<StatContributionSource?>();
     private bool _authoritativeEquipment;
     private bool _equipmentReleased;
     private bool _publishEquipmentGameplay;
@@ -25,8 +23,6 @@ public partial class ShipController
             return;
         }
         _equipment = new(store, EquipmentSlotDefinition.Defaults);
-        _equipmentSourceItems = new ItemEntityId?[Equipment.Definitions.Count];
-        _equipmentSources = new StatContributionSource?[Equipment.Definitions.Count];
         Equipment.PrepareShipChange = PrepareEquipmentChange;
         Equipment.Container.PublishDomainChange = PublishEquipmentChange;
         try { SetEquipmentAuthority(authoritative); }
@@ -56,39 +52,12 @@ public partial class ShipController
 
     private Action PrepareEquipmentChange(ItemEntity?[] slots)
     {
-        var stats = _authoritativeEquipment ? EquipmentStatCalculator.Calculate(Definition.StatModifiers, Definition.Mass,
-            slots, Equipment.Definitions) with { HealthCapacity = Definition.Health } : default;
-        var batterySlot = Equipment.FindSlot("battery");
-        var battery = batterySlot >= 0 ? slots[batterySlot]?.Id.Value ?? 0 : 0;
-        if (_authoritativeEquipment) Runtime.ValidateBaseStats(stats, battery);
-        Action?[]? grants = null;
-        for (var i = 0; i < slots.Length; i++)
+        var install = Runtime.PrepareEquipmentChange(Definition, Equipment, slots, _authoritativeEquipment);
+        return () =>
         {
-            if (slots[i] is not { } item || item.Definition.AbilityIds.Count == 0 || _equipmentSourceItems[i] == item.Id) continue;
-            var source = new StatContributionSource(StatContributionKind.Equipment, checked((long)item.Id.Value));
-            grants ??= new Action?[slots.Length];
-            grants[i] = Runtime.Grants.PrepareSource(source, item.Definition.AbilityIds);
-        }
-        return () => ApplyEquipmentChange(slots, stats, battery, grants);
-    }
-
-    private void ApplyEquipmentChange(ItemEntity?[] slots, ResolvedShipStats stats, ulong battery, Action?[]? grants)
-    {
-        for (var i = 0; i < slots.Length; i++)
-            if (_equipmentSourceItems[i] != slots[i]?.Id && _equipmentSources[i] is { } previous)
-                Runtime.Grants.RemoveSource(previous);
-        for (var i = 0; i < slots.Length; i++)
-        {
-            if (_equipmentSourceItems[i] == slots[i]?.Id) continue;
-            _equipmentSourceItems[i] = slots[i]?.Id;
-            _equipmentSources[i] = slots[i] is { } item && item.Definition.AbilityIds.Count != 0
-                ? new StatContributionSource(StatContributionKind.Equipment, (long)item.Id.Value) : null;
-            grants?[i]?.Invoke();
-        }
-        if (!_authoritativeEquipment) return;
-        Runtime.ApplyBaseStats(stats, battery, publish: false);
-        RefreshMovementConfiguration();
-        _publishEquipmentGameplay = true;
+            install();
+            _publishEquipmentGameplay = _authoritativeEquipment;
+        };
     }
 
     private void PublishEquipmentChange()
@@ -115,8 +84,7 @@ public partial class ShipController
     {
         if (_equipmentReleased) return;
         _equipmentReleased = true;
-        for (var i = 0; i < _equipmentSources.Length; i++)
-            if (_equipmentSources[i] is { } source) Runtime.Grants.RemoveSource(source);
+        _runtime?.ReleaseEquipmentGrants();
         _equipment?.Dispose();
         _publishEquipmentGameplay = false;
     }

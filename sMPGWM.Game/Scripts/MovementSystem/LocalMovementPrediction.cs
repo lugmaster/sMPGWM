@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.GamePlaySystem;
 using System;
 using Godot;
 using sMPGWM.Scripts.ShipSystem;
@@ -26,7 +27,7 @@ public sealed class LocalMovementPrediction
         if (AtCapacity) throw new InvalidOperationException("Prediction history capacity exceeded.");
         var ship = owner.ControlledShip!;
         var command = new MovementCommand(++Tick, ship.InputState);
-        ship.Simulate(1.0 / 60);
+        ship.Simulate(new SimulationStep(Tick));
         _history[(int)(Tick % Capacity)] = (command, MovementStateAdapter.Capture(peer, owner, Tick));
         if (_count++ == 0) _oldest = Tick;
     }
@@ -66,7 +67,7 @@ public sealed class LocalMovementPrediction
             for (long t = tick + 1; t <= Tick; t++)
             {
                 var saved = _history[(int)(t % Capacity)];
-                ship.SetInput(saved.Command.Input); ship.Simulate(1.0 / 60);
+                ship.SetInput(saved.Command.Input); ship.Simulate(new SimulationStep(t));
                 _history[(int)(t % Capacity)] = (saved.Command, MovementStateAdapter.Capture(peer, owner, t));
             }
             ship.Presentation.CorrectFrom(displayed, angle);

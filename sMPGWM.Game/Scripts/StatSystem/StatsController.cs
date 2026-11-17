@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.ShipSystem;
 using System;
 
 namespace sMPGWM.Scripts.StatSystem;
@@ -9,18 +10,26 @@ public sealed class StatsController
     private const int StatCount = (int)ShipStat.HealthCapacity + 1;
     private readonly SourceEntry[] _sources = new SourceEntry[MaximumContributions];
     private int _count;
+    private EquipmentStatContribution[] _equipmentContributions = Array.Empty<EquipmentStatContribution>();
+
+    internal void SetEquipmentContributions(EquipmentStatContribution[] contributions) => _equipmentContributions = contributions;
     private bool _effectsEnabled = true;
+    public InstalledShipConfiguration Configuration { get; private set; }
     public ResolvedShipStats BaseStats { get; private set; }
     public ResolvedShipStats Effective { get; private set; }
     private readonly record struct SourceEntry(StatContributionSource Source, StatModifier[] Modifiers);
 
     public ResolvedShipStats Preview(ResolvedShipStats inputs, bool? effectsEnabled = null) =>
-        Resolve(inputs, effectsEnabled ?? _effectsEnabled, _sources.AsSpan(0, _count));
+        Resolve(inputs, Configuration, effectsEnabled ?? _effectsEnabled, _sources.AsSpan(0, _count));
 
-    public void SetBaseStats(ResolvedShipStats inputs)
+    public ResolvedShipStats Preview(ResolvedShipStats inputs, InstalledShipConfiguration configuration) =>
+        Resolve(inputs, configuration, _effectsEnabled, _sources.AsSpan(0, _count));
+
+    public void SetBaseStats(ResolvedShipStats inputs, InstalledShipConfiguration configuration)
     {
-        var effective = Preview(inputs);
+        var effective = Preview(inputs, configuration);
         BaseStats = inputs;
+        Configuration = configuration;
         Effective = effective;
     }
 
@@ -38,7 +47,7 @@ public sealed class StatsController
         Span<StatModifier> normalized = stackalloc StatModifier[MaximumModifiersPerSource];
         Normalize(modifiers, normalized);
         ValidateCapacity(source, modifiers.Length);
-        return Resolve(BaseStats, _effectsEnabled, _sources.AsSpan(0, _count), source,
+        return Resolve(BaseStats, Configuration, _effectsEnabled, _sources.AsSpan(0, _count), source,
             normalized[..modifiers.Length]);
     }
 
@@ -53,7 +62,7 @@ public sealed class StatsController
         var existing = index < _count && _sources[index].Source == source;
         if (existing && normalized.SequenceEqual(_sources[index].Modifiers)) return false;
         if (!existing && modifiers.IsEmpty) return false;
-        var effective = Resolve(BaseStats, _effectsEnabled, _sources.AsSpan(0, _count), source, normalized);
+        var effective = Resolve(BaseStats, Configuration, _effectsEnabled, _sources.AsSpan(0, _count), source, normalized);
         if (modifiers.IsEmpty)
         {
             Array.Copy(_sources, index + 1, _sources, index, --_count - index);
@@ -112,7 +121,7 @@ public sealed class StatsController
                 throw new ArgumentException("Duplicate stat source.", nameof(sources));
             prepared[index] = new(state.Source, normalized[..state.Values.Length].ToArray());
         }
-        var effective = Resolve(BaseStats, _effectsEnabled, prepared);
+        var effective = Resolve(BaseStats, Configuration, _effectsEnabled, prepared);
         Array.Clear(_sources);
         prepared.CopyTo(_sources, 0);
         _count = prepared.Length;
@@ -127,7 +136,7 @@ public sealed class StatsController
             foreach (var modifier in _sources[i].Modifiers)
                 if (modifier.Stat == stat) count++;
         var entries = new StatBreakdownEntry[count];
-        var available = IsAvailable(BaseStats, stat);
+        var available = IsAvailable(BaseStats, Configuration, stat);
         var index = 0;
         for (var i = 0; i < _count; i++)
         {
@@ -137,16 +146,25 @@ public sealed class StatsController
                     entries[index++] = new(source.Source, modifier.Operation, modifier.Value,
                         available && (_effectsEnabled || source.Source.Kind != StatContributionKind.Effect));
         }
+        var equipmentCount = 0;
+        for (var i = 0; i < _equipmentContributions.Length; i++)
+            if (_equipmentContributions[i].Stat == stat) equipmentCount++;
+        var equipment = new EquipmentStatContribution[equipmentCount];
+        var equipmentIndex = 0;
+        for (var i = 0; i < _equipmentContributions.Length; i++)
+            if (_equipmentContributions[i].Stat == stat) equipment[equipmentIndex++] = _equipmentContributions[i];
         return new(stat, GetValue(BaseStats, stat),
             stat == ShipStat.ShieldCapacity ? BaseStats.ShieldFlatModifier : 0,
-            available, Array.AsReadOnly(entries), GetValue(Effective, stat));
+            available, Array.AsReadOnly(entries), GetValue(Effective, stat)) { EquipmentContributions = Array.AsReadOnly(equipment) };
     }
 
-    internal void Confirm(ResolvedShipStats stats)
+    internal void Confirm(ResolvedShipStats stats, InstalledShipConfiguration configuration)
     {
-        if (!stats.IsValid || stats.ShieldFlatModifier != 0) throw new ArgumentException("Invalid effective stats.");
+        if (!configuration.Allows(stats) || stats.ShieldFlatModifier != 0) throw new ArgumentException("Invalid effective stats.");
         Clear();
+        _equipmentContributions = Array.Empty<EquipmentStatContribution>();
         BaseStats = Effective = stats;
+        Configuration = configuration;
     }
 
     internal void Clear() { Array.Clear(_sources); _count = 0; }
@@ -158,6 +176,7 @@ public sealed class StatsController
         _count = prepared._count;
         _effectsEnabled = prepared._effectsEnabled;
         BaseStats = prepared.BaseStats;
+        Configuration = prepared.Configuration;
         Effective = prepared.Effective;
     }
 
@@ -220,11 +239,11 @@ public sealed class StatsController
         return operation != 0 ? operation : left.Value.CompareTo(right.Value);
     }
 
-    private static ResolvedShipStats Resolve(ResolvedShipStats inputs, bool effectsEnabled,
+    private static ResolvedShipStats Resolve(ResolvedShipStats inputs, InstalledShipConfiguration configuration, bool effectsEnabled,
         ReadOnlySpan<SourceEntry> sources, StatContributionSource? replacement = null,
         ReadOnlySpan<StatModifier> modifiers = default)
     {
-        if (!inputs.IsValid) throw new ArgumentException("Invalid base stats.");
+        if (!configuration.Allows(inputs)) throw new ArgumentException("Invalid base stats.");
         Span<double> flat = stackalloc double[StatCount];
         Span<double> increased = stackalloc double[StatCount];
         Span<double> more = stackalloc double[StatCount];
@@ -252,7 +271,7 @@ public sealed class StatsController
             var value = (GetValue(inputs, stat) + flat[i]) * (1 + increased[i]) * more[i];
             if (!double.IsFinite(flat[i]) || !double.IsFinite(increased[i]) || !double.IsFinite(more[i]) || !double.IsFinite(value))
                 throw new InvalidOperationException("Stat calculation overflow.");
-            values[i] = IsAvailable(inputs, stat) ? Math.Max(0, value) : 0;
+            values[i] = IsAvailable(inputs, configuration, stat) ? Math.Max(0, value) : 0;
         }
         var result = inputs with
         {
@@ -270,7 +289,7 @@ public sealed class StatsController
             EngineEnergyConsumption = values[(int)ShipStat.EngineEnergyConsumption],
             HealthCapacity = values[(int)ShipStat.HealthCapacity]
         };
-        if (!result.IsValid || inputs.HealthCapacity > 0 && result.HealthCapacity == 0)
+        if (!configuration.Allows(result) || inputs.HealthCapacity > 0 && result.HealthCapacity == 0)
             throw new InvalidOperationException("Modifiers resolve to invalid stats.");
         return result;
     }
@@ -291,14 +310,14 @@ public sealed class StatsController
         }
     }
 
-    private static bool IsAvailable(ResolvedShipStats stats, ShipStat stat) => stat switch
+    private static bool IsAvailable(ResolvedShipStats stats, InstalledShipConfiguration configuration, ShipStat stat) => stat switch
     {
         ShipStat.Speed or ShipStat.AfterBurnerSpeed or ShipStat.RotationSpeed or ShipStat.Acceleration or
-            ShipStat.AfterBurnerAcceleration or ShipStat.EngineEnergyConsumption => stats.HasEngine,
-        ShipStat.Armor => stats.HasHull,
-        ShipStat.ShieldCapacity or ShipStat.RechargeTime or ShipStat.DownTime => stats.HasShieldGenerator,
-        ShipStat.EnergyProduction => stats.HasReactor,
-        ShipStat.EnergyStorage => stats.HasBattery,
+            ShipStat.AfterBurnerAcceleration or ShipStat.EngineEnergyConsumption => configuration.HasEngine,
+        ShipStat.Armor => configuration.HasHull,
+        ShipStat.ShieldCapacity or ShipStat.RechargeTime or ShipStat.DownTime => configuration.HasShieldGenerator,
+        ShipStat.EnergyProduction => configuration.HasReactor,
+        ShipStat.EnergyStorage => configuration.HasBattery,
         ShipStat.HealthCapacity => stats.HealthCapacity > 0,
         _ => true
     };

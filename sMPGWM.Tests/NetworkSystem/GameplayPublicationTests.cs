@@ -32,7 +32,7 @@ public sealed class GameplayPublicationTests
         {
             batch.Clear();
             state.SetHealthCurrent(90 + i % 2);
-            if (publisher.Encode(1, state) != null) batch.Add(publisher.RowVariant);
+            if (publisher.Encode(1, state.CaptureForSync()) != null) batch.Add(publisher.RowVariant);
             consumer[0] = batchValue;
         }
     }

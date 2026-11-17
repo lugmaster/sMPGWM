@@ -25,7 +25,7 @@ public class DefinitionPreparationTests
         Assert.That(GameplayDefinitions.Current.Ships.All, Is.Not.Empty);
         var inputs = GetInputs();
         Assert.That(inputs, Has.Count.EqualTo(45));
-        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("8:unified-ship-stats"));
+        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("9:installed-ship-configuration"));
         Assert.That(inputs.ContainsKey("ItemSchema.yml"), Is.False);
         Assert.That(inputs.ContainsKey("ItemDefinitions.yml"), Is.False);
         Assert.That(GameConfig.GameDataChecksum, Is.EqualTo(ChecksumGenerator.Compute(inputs)));

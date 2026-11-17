@@ -92,14 +92,46 @@ public static class EquipmentStatCalculator
             Resolve(shield, shield?.RechargeTime ?? 0, modifiers.RechargeTime),
             Resolve(shield, shield?.DownTime ?? 0, modifiers.DownTime),
             Resolve(reactor, reactor?.EnergyProduction ?? 0, modifiers.EnergyProduction), demand,
-            Resolve(battery, battery?.EnergyStorage ?? 0, modifiers.EnergyStorage),
-            engine != null, hull != null, shield != null, reactor != null, battery != null)
+            Resolve(battery, battery?.EnergyStorage ?? 0, modifiers.EnergyStorage))
         {
             EngineEnergyConsumption = engineDemand,
             ShieldFlatModifier = shield == null ? 0 : modifiers.ShieldCapacity
         };
-        if (!result.IsValid) throw new ArgumentException("Equipment resolves to invalid stats, recharge duration, or overflowing movement values.");
+        if (!InstalledShipConfiguration.FromEquipment(equipment).Allows(result)) throw new ArgumentException("Equipment resolves to invalid stats, recharge duration, or overflowing movement values.");
         return result;
+    }
+
+    internal static EquipmentStatContribution[] CaptureContributions(IReadOnlyList<ItemEntity?> equipment)
+    {
+        var result = new List<EquipmentStatContribution>();
+        for (var i = 0; i < equipment.Count; i++)
+        {
+            if (equipment[i] is not { } item) continue;
+            var value = Cache.GetValue(item.Definition, static definition => new Values(definition));
+            void Add(ShipStat stat, double amount) => result.Add(new(item.Id.Value, item.Definition.Id, stat, amount));
+            Add(ShipStat.Mass, value.Mass);
+            Add(ShipStat.EnergyConsumption, value.EnergyConsumption);
+            switch (item.Definition)
+            {
+                case EngineItemDefinition:
+                    Add(ShipStat.Speed, value.Speed);
+                    Add(ShipStat.AfterBurnerSpeed, value.AfterBurnerSpeed);
+                    Add(ShipStat.RotationSpeed, value.RotationSpeed);
+                    Add(ShipStat.Acceleration, value.Acceleration);
+                    Add(ShipStat.AfterBurnerAcceleration, value.AfterBurnerAcceleration);
+                    Add(ShipStat.EngineEnergyConsumption, value.EnergyConsumption);
+                    break;
+                case HullItemDefinition: Add(ShipStat.Armor, value.Armor); break;
+                case ShieldGeneratorItemDefinition:
+                    Add(ShipStat.ShieldCapacity, value.ShieldCapacity);
+                    Add(ShipStat.RechargeTime, value.RechargeTime);
+                    Add(ShipStat.DownTime, value.DownTime);
+                    break;
+                case ReactorItemDefinition: Add(ShipStat.EnergyProduction, value.EnergyProduction); break;
+                case BatteryItemDefinition: Add(ShipStat.EnergyStorage, value.EnergyStorage); break;
+            }
+        }
+        return result.ToArray();
     }
 
     private static double Resolve(Values? component, double baseline, double flat) =>

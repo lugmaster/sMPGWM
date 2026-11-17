@@ -46,6 +46,26 @@ public sealed class EquipmentStatCalculatorTests
     }
 
     [Test]
+    public void EquipmentExplanationsRetainItemIdentityWithoutApplyingContributionsTwice()
+    {
+        var engine = new EngineItemDefinition("engine", "Engine", "engine", "", false, 1, null!)
+        { CategoryId = "engine", Speed = 200, AfterBurnerSpeed = 0, RotationSpeed = 0,
+            Acceleration = 0, AfterBurnerAcceleration = 0, EnergyConsumption = 3, Mass = 2 };
+        var equipment = new ItemEntity?[] { new(ItemEntityId.FromNetwork(42), engine, 1) };
+        var slots = new[] { new EquipmentSlotDefinition("engine", "Engine", "engine") };
+        var stats = new StatsController();
+        stats.SetBaseStats(EquipmentStatCalculator.Calculate(new ShipStatModifiersDefinition { Speed = 50 }, 10, equipment, slots),
+            InstalledShipConfiguration.FromEquipment(equipment));
+        stats.SetEquipmentContributions(EquipmentStatCalculator.CaptureContributions(equipment));
+        var explanation = stats.Explain(ShipStat.Speed);
+        Assert.That(explanation.EquipmentContributions, Has.Count.EqualTo(1));
+        Assert.That(explanation.EquipmentContributions[0].ItemIdentity, Is.EqualTo(42));
+        Assert.That(explanation.EquipmentContributions[0].DefinitionId, Is.EqualTo("engine"));
+        Assert.That(explanation.EquipmentContributions[0].Value, Is.EqualTo(200));
+        Assert.That(explanation.EffectiveValue, Is.EqualTo(250));
+    }
+
+    [Test]
     public void InvalidTimingAndOverflowAreRejected()
     {
         var shield = new ShieldGeneratorItemDefinition("shield", "shield", "shield_generator", "", false, 1, new IconDefinition { IconTexture = null! })
@@ -58,6 +78,6 @@ public sealed class EquipmentStatCalculatorTests
         Assert.Throws<ArgumentException>(() => EquipmentStatCalculator.Calculate(new ShipStatModifiersDefinition { RechargeTime = -1000 }, 1, equipment, slots));
         Assert.Throws<InvalidOperationException>(() => StatValueCalculator.Calculate(double.MaxValue, double.MaxValue, 0));
         Assert.Throws<InvalidOperationException>(() => StatValueCalculator.Calculate(100, 0, double.MaxValue));
-        Assert.That(new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 100, double.Epsilon, 0, 0, 0, 0, false, false, true, false, false).IsValid, Is.False);
+        Assert.That(new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 100, double.Epsilon, 0, 0, 0, 0).IsValid, Is.False);
     }
 }

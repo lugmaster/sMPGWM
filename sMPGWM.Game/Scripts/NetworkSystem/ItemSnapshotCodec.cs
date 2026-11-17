@@ -15,15 +15,15 @@ internal static class ItemSnapshotCodec
 
     internal static Array Encode(PlayerSession player)
     {
-        using var inventory = player.Inventory is { } container ? EncodeSlots(container.Snapshot.Slots) : new Array();
-        using var equipment = player.ControlledShip is { } ship ? EncodeSlots(ship.Equipment.Snapshot.Slots) : new Array();
-        using var groups = WeaponGroupSnapshotCodec.Encode(player.ControlledShip?.Equipment.Snapshot.WeaponGroups ?? WeaponGroupConfiguration.Empty);
+        var state = player.ControlledShip?.CaptureItemSyncState();
+        using var inventory = state != null ? EncodeSlots(state.InventorySlots) : new Array();
+        using var equipment = state != null ? EncodeSlots(state.EquipmentSlots) : new Array();
+        using var groups = WeaponGroupSnapshotCodec.Encode(state?.Groups ?? WeaponGroupConfiguration.Empty);
         return new Array
         {
             player.ControllingPeerId, player.ControlGeneration, player.ControlledShip?.EntityId ?? "",
-            checked((long)(player.Inventory?.Container.Id.Value ?? 0)), checked((long)(player.ControlledShip?.Equipment.Container.Id.Value ?? 0)),
-            player.Inventory?.Revision ?? 0, player.ControlledShip?.Equipment.Revision ?? 0,
-            inventory, equipment, groups
+            checked((long)(state?.InventoryIdentity ?? 0)), checked((long)(state?.EquipmentIdentity ?? 0)),
+            state?.InventoryRevision ?? 0, state?.EquipmentRevision ?? 0, inventory, equipment, groups
         };
     }
 
@@ -56,8 +56,8 @@ internal static class ItemSnapshotCodec
         var equipmentIdentity = rows[4].AsInt64();
         if (player.ReplicaGeneration == player.ControlGeneration &&
             (player.ReplicaInventoryIdentity != inventoryIdentity || player.ReplicaEquipmentIdentity != equipmentIdentity)) return false;
-        var equipment = player.ControlledShip?.Equipment;
-        if (equipment == null ? rows[4].AsInt64() != 0 : rows[4].AsInt64() <= 0 || rows[4].AsInt64() == rows[3].AsInt64()) return false;
+        var ship = player.ControlledShip;
+        if (ship == null ? rows[4].AsInt64() != 0 : rows[4].AsInt64() <= 0 || rows[4].AsInt64() == rows[3].AsInt64()) return false;
         var inventoryRevision = rows[5].AsInt64();
         var equipmentRevision = rows[6].AsInt64();
         if (inventoryRevision < 0 || equipmentRevision < 0 || inventoryRevision == long.MaxValue || equipmentRevision == long.MaxValue)
@@ -65,7 +65,7 @@ internal static class ItemSnapshotCodec
         using var inventoryRows = rows[7].AsGodotArray();
         using var equipmentRows = rows[8].AsGodotArray();
         using var groupRows = rows[9].AsGodotArray();
-        if (player.Inventory is not { } inventory)
+        if (ship == null)
         {
             if (inventoryIdentity != 0 || equipmentIdentity != 0 || inventoryRevision != 0 || equipmentRevision != 0 ||
                 inventoryRows.Count != 0 || equipmentRows.Count != 0 ||
@@ -77,25 +77,12 @@ internal static class ItemSnapshotCodec
         }
         if (inventoryIdentity <= 0) return false;
         if (inventoryRows.Count < InventoryController.InitialCapacity || inventoryRows.Count > MaxInventorySlots ||
-            equipmentRows.Count != (equipment?.Definitions.Count ?? 0)) return false;
+            equipmentRows.Count != ship.EquipmentSyncSlotCount) return false;
         var identities = new HashSet<long>();
         if (!DecodeSlots(inventoryRows, identities, out var inventorySlots) ||
             !DecodeSlots(equipmentRows, identities, out var equipmentSlots) ||
             !WeaponGroupSnapshotCodec.TryDecode(groupRows, out var groups)) return false;
-        if (equipment == null && groups.Bindings.Count != 0) return false;
-        if (equipment != null)
-            for (var i = 0; i < equipmentSlots.Length; i++)
-                if (equipmentSlots[i] is { } item && (item.Count != 1 || !equipment.CanPlace(equipment.Definitions[i].Key, item.DefinitionId)))
-                    return false;
-        if (inventoryRevision < inventory.Revision || equipment != null && equipmentRevision < equipment.Revision) return true;
-        var batch = equipment == null
-            ? new[] { new ItemContainerConfirmation(inventory.Container, inventorySlots, inventoryRevision) }
-            : new[] { new ItemContainerConfirmation(inventory.Container, inventorySlots, inventoryRevision),
-                new ItemContainerConfirmation(equipment.Container, equipmentSlots, equipmentRevision) };
-        System.Action? installGroups;
-        try { installGroups = equipment?.PrepareWeaponGroupConfirmation(equipmentSlots, equipmentRevision, groups); }
-        catch (System.ArgumentException) { return false; }
-        if (!inventory.Items.Confirm(batch, installGroups)) return false;
+        if (!ship.ApplyItemSyncState(inventorySlots, inventoryRevision, equipmentSlots, equipmentRevision, groups)) return false;
         player.ReplicaInventoryIdentity = inventoryIdentity;
         player.ReplicaEquipmentIdentity = equipmentIdentity;
         player.ReplicaGeneration = player.ControlGeneration;

@@ -20,7 +20,7 @@ internal sealed record GameplaySnapshotEntry(
     long AuthoritativeTick,
     long ConfigurationRevision)
 {
-    public ShipComponentKind Components { get; init; } = ShipComponentKind.All;
+    public InstalledShipConfiguration Configuration { get; init; }
     public bool AfterburnerActive { get; init; }
     public double HealthCurrent { get; init; }
 }

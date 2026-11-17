@@ -29,25 +29,9 @@ public sealed class WeaponSimulation : IDisposable
 
     public void MaintainReloads(long tick, Func<int, bool> ready)
     {
-        foreach (var ship in _world.Ships)
-        {
-            ship.Weapons.Refresh();
-            CancelUnavailableReloads(ship);
-        }
+        foreach (var ship in _world.Ships) ship.Runtime.MaintainReloads(tick);
         ReloadCommands.Step(tick, ready);
-        foreach (var ship in _world.Ships)
-        {
-            if (!ship.Runtime.WeaponsAvailable) continue;
-            for (var i = 0; i < ship.Weapons.Count; i++)
-                ship.Weapons.GetBinding(i).Item.WeaponState!.CompleteReload(tick);
-        }
-    }
-
-    private static void CancelUnavailableReloads(ShipController ship)
-    {
-        if (ship.Runtime.WeaponsAvailable) return;
-        for (var i = 0; i < ship.Weapons.Count; i++)
-            ship.Weapons.GetBinding(i).Item.WeaponState!.CancelReload();
+        foreach (var ship in _world.Ships) ship.Runtime.MaintainReloads(tick);
     }
 
     public void Step(long tick, Func<int, bool> ready)
@@ -90,15 +74,8 @@ public sealed class WeaponSimulation : IDisposable
         {
             var binding = weapons.GetBinding(i);
             var state = binding.Item.WeaponState!;
-            var eligible = enabled && ship.Runtime.WeaponsAvailable &&
-                (input.FireMask & binding.Groups) != 0 && fixtures.Count != 0;
-            if (eligible && binding.Definition.Supply is AmmunitionSupplyDefinition && state.Rounds == 0)
-                state.TryStartReload(tick);
-            if (!eligible || !state.CanAccept(tick, binding.Definition.AttackSpeed))
-            { state.TryAccept(tick, binding.Definition.AttackSpeed, eligible); continue; }
-            state.ValidateAcceptance(tick, binding.Definition.AttackSpeed);
-            if (binding.Definition.Supply is EnergySupplyDefinition energy && ship.Runtime.Energy.Current < energy.EnergyPerShot)
-            { state.TryAccept(tick, binding.Definition.AttackSpeed, false); continue; }
+            var requested = enabled && (input.FireMask & binding.Groups) != 0;
+            if (!ship.Runtime.PrepareShotAdmission(binding, tick, requested, out var admission)) continue;
             var sequence = checked(state.Sequence + 1);
             var muzzle = (int)((sequence - 1) % fixtures.Count);
             var origin = ship.GlobalTransform * fixtures[muzzle];
@@ -110,10 +87,7 @@ public sealed class WeaponSimulation : IDisposable
             }
             var contact = _query.Cast(ship, origin, origin + direction * (float)binding.Definition.Range);
             var target = contact.Target;
-            if (binding.Definition.Supply is EnergySupplyDefinition payment && !ship.Runtime.TrySpendEnergy(payment.EnergyPerShot)) continue;
-            if (!state.TryAccept(tick, binding.Definition.AttackSpeed, true)) continue;
-            CancelUnavailableReloads(ship);
-            ship.RefreshMovementConfiguration();
+            if (!ship.Runtime.CommitShotAdmission(admission)) continue;
             AcceptedCount++;
             _hits[_hitCount++] = new(new(session, tick, binding.Item.Id.Value, EntityIndex!(ship.EntityId),
                 ship.ControllingPlayer?.ControlGeneration ?? 0, sequence, binding.Profile, muzzle, origin, contact.Position, contact.Normal, contact.Hit, false),

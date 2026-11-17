@@ -21,7 +21,7 @@ public sealed class AbilityRuntime : IDisposable
         if (!context.Caster.AbilityAdmissionAvailable) return AbilityActivationResult.AbilityNotGranted;
         if (!Definitions.Abilities.TryGetPlan(abilityId, out var plan))
             return Definitions.Abilities.TryGetById(abilityId, out _) ? AbilityActivationResult.UnsupportedAbility : AbilityActivationResult.AbilityNotGranted;
-        if (!context.Caster.Components.AbilityAdmission!.Allows(plan.Definition, context.Caster.Grants))
+        if (!AbilityAdmissionSystem.Allows(plan.Definition, context.Caster.Grants))
             return AbilityActivationResult.AbilityNotGranted;
         if (AbilityEligibility.Rejection(plan.Definition, plan.Targeting, context) is { } rejection) return rejection;
         try

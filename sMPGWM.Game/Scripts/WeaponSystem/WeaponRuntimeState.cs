@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.GamePlaySystem;
 using System;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.NetworkSystem;
@@ -26,20 +27,20 @@ public sealed class WeaponRuntimeState
         if (supply is not AmmunitionSupplyDefinition ammunition) return;
         Capacity = ammunition.AmmoCapacity;
         Rounds = Capacity;
-        var duration = Math.Ceiling(ammunition.ReloadDurationMs * 60 / 1000);
+        var duration = (double)SimulationTiming.MillisecondsToTicks(ammunition.ReloadDurationMs);
         if (!double.IsFinite(duration) || duration > SnapshotEnvelope.MaxTick)
             throw new ArgumentOutOfRangeException(nameof(supply));
         ReloadDurationTicks = Math.Max(1, (long)duration);
     }
 
     public bool CanAccept(long tick, double attacksPerSecond) => tick >= 0 &&
-        double.IsFinite(attacksPerSecond) && attacksPerSecond > 0 && attacksPerSecond <= 60 &&
+        double.IsFinite(attacksPerSecond) && attacksPerSecond > 0 && attacksPerSecond <= SimulationTiming.StepsPerSecond &&
         !IsReloading && (Capacity == 0 || Rounds > 0) && tick > LastAcceptedTick && tick + 1e-9 >= NextEligibleTick;
 
     public void ValidateAcceptance(long tick, double attacksPerSecond)
     {
         if (!CanAccept(tick, attacksPerSecond)) throw new InvalidOperationException("Weapon cannot accept this shot.");
-        if (tick > SnapshotEnvelope.MaxTick - 60 / attacksPerSecond || Sequence >= long.MaxValue - 1 || Revision >= long.MaxValue - 1 ||
+        if (tick > SnapshotEnvelope.MaxTick - SimulationTiming.StepsPerSecond / attacksPerSecond || Sequence >= long.MaxValue - 1 || Revision >= long.MaxValue - 1 ||
             Capacity > 0 && Rounds == 1 && tick > SnapshotEnvelope.MaxTick - ReloadDurationTicks)
             throw new OverflowException("Weapon state exceeds its supported domain.");
     }

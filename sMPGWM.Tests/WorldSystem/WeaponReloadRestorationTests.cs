@@ -43,9 +43,9 @@ public sealed class WeaponReloadRestorationTests
         finally { target.Clear(); target.Free(); source.Clear(); source.Free(); }
     }
 
-    [TestCase(ShipComponentKind.Power)]
-    [TestCase(ShipComponentKind.Weapons)]
-    public void RemovingRequiredComponentOnDeadlineCancelsWithoutFilling(ShipComponentKind component)
+    [TestCase("reactor")]
+    [TestCase("weapon_1")]
+    public void RemovingRequiredEquipmentOnDeadlineCancelsWithoutFilling(string component)
     {
         var world = CreateWorld(true);
         try
@@ -56,16 +56,73 @@ public sealed class WeaponReloadRestorationTests
             state.TryStartReload(1);
             Assert.That(state.ReloadDeadlineTick, Is.EqualTo(91));
             using var simulation = new WeaponSimulation(world);
-            ship.Runtime.StageComponentChange(component, false);
+            var removed = EquipmentTransitions.Remove(ship, component);
+            var battery = component == "reactor" ? EquipmentTransitions.Remove(ship, "battery") : -1;
             ship.Runtime.CommitConfiguration(91);
             simulation.MaintainReloads(91, _ => false);
             Assert.That(state.IsReloading, Is.False);
             Assert.That(state.Rounds, Is.EqualTo(59));
-            ship.Runtime.StageComponentChange(component, true);
+            EquipmentTransitions.Install(ship, component, removed);
+            if (battery >= 0) EquipmentTransitions.Install(ship, "battery", battery);
             ship.Runtime.CommitConfiguration(92);
             simulation.MaintainReloads(92, _ => true);
             Assert.That(state.Rounds, Is.EqualTo(59));
             Assert.That(state.IsReloading, Is.False);
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
+    [TestCase("modifier")]
+    [TestCase("afterburner")]
+    [TestCase("resources")]
+    [TestCase("expiry")]
+    [TestCase("health")]
+    [TestCase("damage")]
+    public void ReloadCancellationOverflowRejectsCoordinationBeforeAnyMutation(string operation)
+    {
+        var world = CreateWorld(true);
+        try
+        {
+            var ship = world.Players[1].ControlledShip!;
+            var runtime = ship.Runtime;
+            var weapon = Magazine(ship);
+            weapon.TryAccept(0, 15, true);
+            weapon.TryStartReload(1);
+            weapon.Restore(long.MaxValue - 1, weapon.NextEligibleTick, weapon.Sequence, weapon.LastAcceptedTick,
+                weapon.Rounds, weapon.ReloadStartTick, weapon.ReloadDeadlineTick);
+            var before = runtime.CaptureState();
+            var stats = runtime.Stats;
+            var notifications = 0;
+            runtime.Changed += () => notifications++;
+            Assert.Throws<OverflowException>(() =>
+            {
+                switch (operation)
+                {
+                    case "modifier": runtime.SetStatModifiers(new(sMPGWM.Scripts.StatSystem.StatContributionKind.Player, 1),
+                        [new(sMPGWM.Scripts.StatSystem.ShipStat.EnergyProduction, sMPGWM.Scripts.StatSystem.StatModifierOperation.More, -1)]); break;
+                    case "afterburner": runtime.SetAfterburner(true); break;
+                    case "resources": runtime.AdvanceResources(runtime.AuthoritativeTick + 1); break;
+                    case "expiry": runtime.Expire(runtime.AuthoritativeTick + 1); break;
+                    case "health": runtime.SetHealthCurrent(0); break;
+                    case "damage": runtime.ResolveDamage(double.MaxValue); break;
+                }
+            });
+            var after = runtime.CaptureState();
+            Assert.That(after.Revision, Is.EqualTo(before.Revision));
+            Assert.That(after.ConfigurationRevision, Is.EqualTo(before.ConfigurationRevision));
+            Assert.That(after.AuthoritativeTick, Is.EqualTo(before.AuthoritativeTick));
+            Assert.That(after.LastResourceTick, Is.EqualTo(before.LastResourceTick));
+            Assert.That(after.HealthCurrent, Is.EqualTo(before.HealthCurrent));
+            Assert.That(after.EnergyCurrent, Is.EqualTo(before.EnergyCurrent));
+            Assert.That(after.ShieldCurrent, Is.EqualTo(before.ShieldCurrent));
+            Assert.That(after.AfterburnerActive, Is.EqualTo(before.AfterburnerActive));
+            Assert.That(runtime.Stats, Is.EqualTo(stats));
+            Assert.That(runtime.Conditions, Does.Not.Contain("dead"));
+            Assert.That(weapon.IsReloading, Is.True);
+            Assert.That(weapon.Revision, Is.EqualTo(long.MaxValue - 1));
+            Assert.That(notifications, Is.Zero);
+            weapon.Restore(4, weapon.NextEligibleTick, weapon.Sequence, weapon.LastAcceptedTick,
+                weapon.Rounds, weapon.ReloadStartTick, weapon.ReloadDeadlineTick);
         }
         finally { world.Clear(); world.Free(); }
     }

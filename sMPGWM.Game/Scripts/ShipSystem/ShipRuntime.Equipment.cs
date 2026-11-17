@@ -1,0 +1,74 @@
+using System;
+using sMPGWM.Scripts.EquipmentSystem;
+using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.StatSystem;
+
+namespace sMPGWM.Scripts.ShipSystem;
+
+public sealed partial class ShipRuntime
+{
+    private ItemEntityId?[] _equipmentSourceItems = Array.Empty<ItemEntityId?>();
+    private StatContributionSource?[] _equipmentSources = Array.Empty<StatContributionSource?>();
+    private EquipmentController? _coordinatedEquipment;
+
+    internal Action PrepareEquipmentChange(ShipDefinition definition, EquipmentController equipment, ItemEntity?[] slots, bool authoritative)
+    {
+        var sourceItems = _equipmentSourceItems.Length == slots.Length ? _equipmentSourceItems : new ItemEntityId?[slots.Length];
+        var sources = _equipmentSources.Length == slots.Length ? _equipmentSources : new StatContributionSource?[slots.Length];
+        var stats = authoritative ? EquipmentStatCalculator.Calculate(definition.StatModifiers, definition.Mass,
+            slots, equipment.Definitions) with { HealthCapacity = definition.Health } : default;
+        var configuration = InstalledShipConfiguration.FromEquipment(slots);
+        var contributions = EquipmentStatCalculator.CaptureContributions(slots);
+        if (authoritative) ValidateConfiguration(stats, configuration);
+        if (authoritative)
+        {
+            ValidateReloadCancellation();
+            for (var i = 0; i < slots.Length; i++)
+                if (slots[i]?.WeaponState is { IsReloading: true, Revision: >= long.MaxValue - 1 })
+                    throw new OverflowException("Cannot reconcile incoming weapon reload.");
+        }
+        Action?[]? grants = null;
+        for (var i = 0; i < slots.Length; i++)
+        {
+            if (slots[i] is not { } item || item.Definition.AbilityIds.Count == 0 || sourceItems[i] == item.Id) continue;
+            var source = new StatContributionSource(StatContributionKind.Equipment, checked((long)item.Id.Value));
+            grants ??= new Action?[slots.Length];
+            grants[i] = Grants.PrepareSource(source, item.Definition.AbilityIds);
+        }
+        return () =>
+        {
+            _equipmentSourceItems = sourceItems;
+            _equipmentSources = sources;
+            ApplyEquipmentChange(equipment, slots, stats, configuration, contributions, grants, authoritative);
+        };
+    }
+
+    private void ApplyEquipmentChange(EquipmentController equipment, ItemEntity?[] slots, ResolvedShipStats stats, InstalledShipConfiguration configuration, EquipmentStatContribution[] contributions, Action?[]? grants, bool authoritative)
+    {
+        for (var i = 0; i < slots.Length; i++)
+            if (_equipmentSourceItems[i] != slots[i]?.Id && _equipmentSources[i] is { } previous)
+                Grants.RemoveSource(previous);
+        for (var i = 0; i < slots.Length; i++)
+        {
+            if (_equipmentSourceItems[i] == slots[i]?.Id) continue;
+            _equipmentSourceItems[i] = slots[i]?.Id;
+            _equipmentSources[i] = slots[i] is { } item && item.Definition.AbilityIds.Count != 0
+                ? new StatContributionSource(StatContributionKind.Equipment, (long)item.Id.Value) : null;
+            grants?[i]?.Invoke();
+        }
+        _coordinatedEquipment = authoritative ? equipment : null;
+        if (!authoritative) return;
+        ApplyConfiguration(stats, configuration, publish: false);
+        _stats.SetEquipmentContributions(contributions);
+        CoordinateWeapons();
+    }
+
+    internal void ReleaseEquipmentGrants()
+    {
+        for (var i = 0; i < _equipmentSources.Length; i++)
+            if (_equipmentSources[i] is { } source) Grants.RemoveSource(source);
+        Array.Clear(_equipmentSources);
+        Array.Clear(_equipmentSourceItems);
+        _coordinatedEquipment = null;
+    }
+}

@@ -1,0 +1,25 @@
+namespace sMPGWM.Scripts.ShipSystem;
+
+public sealed partial class ShipRuntime
+{
+    internal void CaptureSyncState(ShipGameplaySyncState state)
+    {
+        state.Revision = Revision;
+        state.Current = Shield.Current;
+        state.EnergyCurrent = Energy.Current;
+        state.HealthCurrent = Health.Current;
+        state.Stats = Stats;
+        state.Configuration = Configuration;
+        state.FactionId = FactionId;
+        state.ConfigurationRevision = ConfigurationRevision;
+        state.AuthoritativeTick = AuthoritativeTick;
+        state.ShieldDowntimeDeadline = ShieldDowntimeDeadline;
+        state.EnergyDepleted = EnergyDepleted;
+        state.ShieldProtectionAvailable = ShieldProtectionAvailable;
+        state.AfterburnerActive = AfterburnerActive;
+        state.Behaviours.Clear();
+        state.Conditions.Clear();
+        for (var i = 0; i < ActiveBehaviours.Count; i++) state.Behaviours.Add(ActiveBehaviours[i]);
+        for (var i = 0; i < Conditions.Count; i++) state.Conditions.Add(Conditions[i]);
+    }
+}

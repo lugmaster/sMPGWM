@@ -13,31 +13,32 @@ public sealed class GameplayBoundaryTests
     [Test]
     public void ResourceMutationsOwnRevisionAndPublishCommittedState()
     {
-        var state = new ShipRuntime(100, 40);
+        var state = ShipRuntimeFixture.WithShield(100, 40);
         var initial = state.Shield;
+        var revision = state.Revision;
         var observedRevision = 0L;
         var observedCurrent = 0d;
         state.Changed += () => { observedRevision = state.Revision; observedCurrent = state.Shield.Current; };
         Assert.That(state.SetShieldCurrent(17), Is.True);
-        Assert.That(state.Revision, Is.EqualTo(2));
-        Assert.That(observedRevision, Is.EqualTo(2));
+        Assert.That(state.Revision, Is.EqualTo(revision + 1));
+        Assert.That(observedRevision, Is.EqualTo(revision + 1));
         Assert.That(observedCurrent, Is.EqualTo(17));
         Assert.That(initial.Current, Is.EqualTo(40));
         Assert.That(state.SetShieldCurrent(17), Is.False);
         Assert.Throws<ArgumentOutOfRangeException>(() => state.SetShieldCurrent(double.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => state.SetShieldCurrent(101));
-        Assert.That(state.Revision, Is.EqualTo(2));
+        Assert.That(state.Revision, Is.EqualTo(revision + 1));
         Assert.That(state.Shield.Current, Is.EqualTo(17));
         Assert.That(state.SetShieldCurrent(100), Is.True);
-        Assert.That(state.Revision, Is.EqualTo(3));
+        Assert.That(state.Revision, Is.EqualTo(revision + 2));
     }
 
     [Test]
     public void EligibilityUsesLifeFactionAndConditions()
     {
         using var runtime = new AbilityRuntime(GameplayTestData.Load());
-        var caster = new ShipRuntime(100, 40);
-        var target = new ShipRuntime(100, 40);
+        var caster = ShipRuntimeFixture.WithShield(100, 40);
+        var target = ShipRuntimeFixture.WithShield(100, 40);
         caster.Grants.SetSource("skill", new[] { "shieldCapacityBoost" });
         caster.SetFaction(1);
         target.SetFaction(1);
@@ -67,17 +68,18 @@ public sealed class GameplayBoundaryTests
     public void ObserverFailureDoesNotBecomeActivationRejection()
     {
         using var runtime = new AbilityRuntime(GameplayTestData.Load());
-        var state = new ShipRuntime(100, 40);
+        var state = ShipRuntimeFixture.WithShield(100, 40);
         state.Grants.SetSource("skill", new[] { "shieldCapacityBoost" });
         var context = new AbilityActivationContext(state, state, 0);
         var failure = new InvalidOperationException("Observer failed");
+        var revision = state.Revision;
         state.Changed += () => throw failure;
         Assert.That(Assert.Throws<InvalidOperationException>(() => runtime.Activate("shieldCapacityBoost", context, 0)), Is.SameAs(failure));
-        Assert.That(state.Revision, Is.EqualTo(2));
+        Assert.That(state.Revision, Is.EqualTo(revision + 1));
         Assert.That(state.ActiveBehaviours.Count, Is.EqualTo(1));
         Assert.That(state.Shield.Capacity, Is.EqualTo(150));
         Assert.That(Assert.Throws<InvalidOperationException>(() => runtime.Activate("shieldCapacityBoost", context, 1)), Is.SameAs(failure));
-        Assert.That(state.Revision, Is.EqualTo(3));
+        Assert.That(state.Revision, Is.EqualTo(revision + 2));
         Assert.That(state.ActiveBehaviours[0].Deadline, Is.EqualTo(1801));
         Assert.That(state.ActiveBehaviours.Count, Is.EqualTo(1));
     }
@@ -92,7 +94,7 @@ public sealed class GameplayBoundaryTests
         });
         using var runtime = new AbilityRuntime(data);
         var ability = data.Abilities.GetById("shieldCapacityBoost");
-        var state = new ShipRuntime(100, 40);
+        var state = ShipRuntimeFixture.WithShield(100, 40);
         Assert.That(AbilitySource.AllShips.IsAvailable(ability, state, null), Is.True);
         Assert.That(runtime.Activate(ability.Id, new(state, state, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
         var restricted = ability with { Availability = AbilityAvailability.ExampleLoadout };

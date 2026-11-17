@@ -12,6 +12,34 @@ namespace sMPGWM.Tests;
 [Category("Godot")]
 public sealed class WeaponSimulationTests
 {
+    [Test]
+    public void EnergyPublicationIncludesCommittedShotSequence()
+    {
+        var world = CreateWorld();
+        using var weapons = new WeaponSimulation(world);
+        try
+        {
+            var ship = world.Players[1].ControlledShip!;
+            ship.Equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
+            var item = ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_2")]!;
+            var sequence = item.WeaponState!.Sequence;
+            var energy = ship.Runtime.Energy.Current;
+            var publications = 0;
+            ship.Runtime.Changed += () =>
+            {
+                publications++;
+                Assert.That(item.WeaponState.Sequence, Is.EqualTo(sequence + 1));
+                Assert.That(ship.Runtime.Energy.Current, Is.LessThan(energy));
+            };
+            Configure(weapons, _ => { });
+            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, ship.Equipment.Revision));
+            weapons.Step(1, _ => true);
+            Assert.That(publications, Is.EqualTo(1));
+            Assert.That(weapons.AcceptedCount, Is.EqualTo(1));
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void IdleWeaponStepsDoNotAllocateAfterPreparation(bool fullSimulation)
@@ -246,7 +274,9 @@ public sealed class WeaponSimulationTests
             weapons.Step(0, _ => true);
             ship.SetInput(ship.InputState with { WeaponRevision = ship.Equipment.Revision });
             weapons.Step(1, _ => false);
-            ship.Runtime.StageComponentChange(ShipComponentKind.Power, false);
+            EquipmentTransitions.Remove(ship, "reactor");
+            EquipmentTransitions.Remove(ship, "battery");
+            ship.SetInput(ship.InputState with { WeaponRevision = ship.Equipment.Revision });
             ship.Runtime.CommitConfiguration(2);
             weapons.Step(2, _ => true);
             Assert.That(weapons.AcceptedCount, Is.Zero);
@@ -312,7 +342,8 @@ public sealed class WeaponSimulationTests
             target.Runtime.SetShieldCurrent(charged ? target.Runtime.Shield.Capacity : 0);
             if (!powered)
             {
-                target.Runtime.StageComponentChange(ShipComponentKind.Power, false);
+                EquipmentTransitions.Remove(target, "reactor");
+                EquipmentTransitions.Remove(target, "battery");
                 target.Runtime.CommitConfiguration(0);
             }
             shooter.GlobalPosition = new(10000, 10000);
@@ -461,9 +492,9 @@ public sealed class WeaponSimulationTests
     {
         var stats = ship.Runtime.BaseStats;
         var battery = ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("battery")]!.Id.Value;
-        ship.Runtime.ApplyBaseStats(stats with { EnergyProduction = 1200 + stats.EnergyConsumption }, battery);
+        ship.Runtime.ApplyConfiguration(stats with { EnergyProduction = 1200 + stats.EnergyConsumption }, ship.Runtime.Configuration);
         ship.Runtime.AdvanceResources(0);
-        ship.Runtime.ApplyBaseStats(stats, battery);
+        ship.Runtime.ApplyConfiguration(stats, ship.Runtime.Configuration);
     }
 
     [Test]

@@ -5,13 +5,13 @@ namespace sMPGWM.Tests;
 public sealed class StatsControllerTests
 {
     private static ResolvedShipStats Inputs => new(100, 150, 2, 50, 75, 10, 20, 100, 1000, 500,
-        100, 20, 80, true, true, true, true, true) { EngineEnergyConsumption = 10, ShieldFlatModifier = 10 };
+        100, 20, 80) { EngineEnergyConsumption = 10, ShieldFlatModifier = 10 };
 
     [Test]
     public void SourcesComposeAcrossStatsAndReplacementRemovesPreviousModifiers()
     {
         var stats = new StatsController();
-        stats.SetBaseStats(Inputs);
+        stats.SetBaseStats(Inputs, RuntimeTestConfiguration.ForStats(Inputs));
         var item = new StatContributionSource(StatContributionKind.Equipment, 42);
         var pilot = new StatContributionSource(StatContributionKind.Player, 7);
         stats.SetSource(item, [new(ShipStat.Speed, StatModifierOperation.Flat, 20),
@@ -34,8 +34,8 @@ public sealed class StatsControllerTests
     {
         var first = new StatsController();
         var second = new StatsController();
-        first.SetBaseStats(Inputs);
-        second.SetBaseStats(Inputs);
+        first.SetBaseStats(Inputs, RuntimeTestConfiguration.ForStats(Inputs));
+        second.SetBaseStats(Inputs, RuntimeTestConfiguration.ForStats(Inputs));
         var item = new StatContributionSource(StatContributionKind.Equipment, 42);
         var pilot = new StatContributionSource(StatContributionKind.Player, 7);
         StatModifier[] modifiers = [new(ShipStat.Speed, StatModifierOperation.More, .1),
@@ -55,7 +55,7 @@ public sealed class StatsControllerTests
     public void InvalidReplacementOrRemovalCannotChangeCurrentSources()
     {
         var stats = new StatsController();
-        stats.SetBaseStats(Inputs);
+        stats.SetBaseStats(Inputs, RuntimeTestConfiguration.ForStats(Inputs));
         var engine = new StatContributionSource(StatContributionKind.Equipment, 1);
         var pilot = new StatContributionSource(StatContributionKind.Player, 2);
         stats.SetSource(engine, [new(ShipStat.EnergyConsumption, StatModifierOperation.Flat, 20)]);
@@ -79,7 +79,7 @@ public sealed class StatsControllerTests
             new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 30)]);
         Assert.That(stats.Effective.Speed, Is.Zero);
         Assert.That(stats.Explain(ShipStat.Speed).Modifiers[0].Active, Is.False);
-        stats.SetBaseStats(Inputs);
+        stats.SetBaseStats(Inputs, RuntimeTestConfiguration.ForStats(Inputs));
         Assert.That(stats.Effective.Speed, Is.EqualTo(120));
         Assert.That(stats.Effective.ShieldCapacity, Is.EqualTo(140));
         Assert.That(stats.Explain(ShipStat.Speed).Modifiers[0].Active, Is.True);
@@ -89,7 +89,7 @@ public sealed class StatsControllerTests
     public void EffectDisableAndBreakdownKeepOtherSourcesAndReportBaseShieldModifier()
     {
         var stats = new StatsController();
-        stats.SetBaseStats(Inputs);
+        stats.SetBaseStats(Inputs, RuntimeTestConfiguration.ForStats(Inputs));
         var player = new StatContributionSource(StatContributionKind.Player, 1);
         var effect = new StatContributionSource(StatContributionKind.Effect, 2);
         stats.SetSource(player, [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 20)]);
@@ -110,7 +110,7 @@ public sealed class StatsControllerTests
     public void PreviewAndSnapshotRestoreDoNotMutateExistingValues()
     {
         var stats = new StatsController();
-        stats.SetBaseStats(Inputs);
+        stats.SetBaseStats(Inputs, RuntimeTestConfiguration.ForStats(Inputs));
         var player = new StatContributionSource(StatContributionKind.Player, 7);
         stats.SetSource(player, [new(ShipStat.Speed, StatModifierOperation.Increased, .2)]);
         stats.SetSource(new(StatContributionKind.Effect, 8), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 30)]);
@@ -119,7 +119,7 @@ public sealed class StatsControllerTests
         Assert.That(stats.PreviewSource(player, ReadOnlySpan<StatModifier>.Empty).Speed, Is.EqualTo(100));
         Assert.That(stats.Effective.Speed, Is.EqualTo(120));
         var restored = new StatsController();
-        restored.SetBaseStats(Inputs);
+        restored.SetBaseStats(Inputs, RuntimeTestConfiguration.ForStats(Inputs));
         restored.RestoreSources(captured);
         Assert.That(restored.Effective.Speed, Is.EqualTo(120));
         Assert.That(restored.Effective.ShieldCapacity, Is.EqualTo(110));
@@ -133,7 +133,7 @@ public sealed class StatsControllerTests
     public void CachedReadsPreviewsAndUnchangedSourcesAllocateNothing()
     {
         var stats = new StatsController();
-        stats.SetBaseStats(Inputs);
+        stats.SetBaseStats(Inputs, RuntimeTestConfiguration.ForStats(Inputs));
         var source = new StatContributionSource(StatContributionKind.Player, 7);
         StatModifier[] modifiers = [new(ShipStat.Speed, StatModifierOperation.Increased, .2)];
         stats.SetSource(source, modifiers);

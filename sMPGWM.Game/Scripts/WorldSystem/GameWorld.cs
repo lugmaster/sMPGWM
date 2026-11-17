@@ -119,8 +119,8 @@ public partial class GameWorld : Node
     internal ShipSpawnRecord CaptureConstructionRecord(int peer)
     {
         var ship = _controllers[peer].ControlledShip!;
-        var record = new ShipSpawnRecord(peer, ship.EntityId, ship.Definition.Name,
-            ship.GlobalPosition, ship.GlobalRotation, ship.Velocity);
+        var state = ship.CaptureSpawnSyncState();
+        var record = new ShipSpawnRecord(peer, state.EntityId, state.ShipId, state.Position, state.Rotation, state.Velocity);
         _records[peer] = record;
         return record;
     }
@@ -203,7 +203,9 @@ public partial class GameWorld : Node
         RefreshConstructionRecords();
         var participants = _controllers.Select(p => new ParticipantBinding(p.Key, p.Value.ControlGeneration,
             p.Value.ControlledShip?.EntityId ?? "")).ToArray();
-        var entities = _entities.Values.Select(ship => new EntitySpawnRecord(ship.EntityId, ship.Definition.Name, ship.GlobalPosition, ship.GlobalRotation, ship.Velocity)).ToArray();
+        var entities = new EntitySpawnRecord[_entities.Count];
+        var entityIndex = 0;
+        foreach (var ship in _entities.Values) entities[entityIndex++] = ship.CaptureSpawnSyncState();
         var topology = new WorldTopology(participants, entities);
         if (!topology.IsValid()) throw new InvalidOperationException("Invalid world topology.");
         return topology;
@@ -249,8 +251,7 @@ public partial class GameWorld : Node
             if (!controlled.Contains(record.EntityId))
             {
                 var ship = _entities[record.EntityId];
-                ship.Restore(record.Position, record.Rotation, record.Velocity, default);
-                ship.Presentation.Snap();
+                ship.ApplySpawnSyncState(record);
             }
         foreach (var peer in _controllers.Keys.ToArray())
             if (!peers.Contains(peer))

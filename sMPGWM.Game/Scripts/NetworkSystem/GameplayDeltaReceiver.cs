@@ -10,10 +10,13 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal sealed class GameplayDeltaReceiver : IDisposable
 {
+    public ShipSyncApplyResult LastApplyResult { get; private set; }
+
     private readonly Dictionary<string, Cache> _states = new(StringComparer.Ordinal);
     private readonly ShipController?[] _ships = new ShipController?[WorldTopology.MaxEntities];
     private readonly ShipResourceUpdate[] _resources = new ShipResourceUpdate[WorldTopology.MaxEntities];
     private readonly GameplaySnapshotBuffer?[] _full = new GameplaySnapshotBuffer?[WorldTopology.MaxEntities];
+    private readonly bool[] _missingBaseline = new bool[WorldTopology.MaxEntities];
     private readonly bool[] _changed = new bool[WorldTopology.MaxEntities];
     private readonly long[] _configurationEpochs = new long[WorldTopology.MaxEntities];
     private readonly long[] _effectEpochs = new long[WorldTopology.MaxEntities];
@@ -31,16 +34,20 @@ internal sealed class GameplayDeltaReceiver : IDisposable
         }
     }
 
-    public void Seed(string entity, ShipRuntime runtime)
+    public void Seed(string entity, ShipController ship)
     {
         if (_states.Remove(entity, out var previous)) previous.Row.Dispose();
-        _states.Add(entity, new(GameplaySnapshotCodec.Encode(entity, runtime), 0, 0));
+        var captured = new ShipGameplaySyncState();
+        ship.CaptureGameplaySyncState(captured);
+        _states.Add(entity, new(GameplaySnapshotCodec.Encode(entity, captured), 0, 0));
     }
 
     public bool Apply(Array rows, GameWorld world, GameplayCatalogues definitions, Func<int, string?> resolve)
     {
+        LastApplyResult = ShipSyncApplyResult.Invalid;
         if (rows.Count > _ships.Length) return false;
         var committed = false;
+        var missingBaseline = false;
         try
         {
             for (var i = 0; i < rows.Count; i++)
@@ -70,17 +77,18 @@ internal sealed class GameplayDeltaReceiver : IDisposable
                     effects.Count != 0 && effects.Count != GameplayDeltaState.EffectFields.Length) return false;
                 _resources[i] = update;
                 _configurationEpochs[i] = configurationEpoch; _effectEpochs[i] = effectEpoch;
-                if (update.Revision <= ship.Runtime.Revision) continue;
-                if (update.Tick < ship.Runtime.AuthoritativeTick || update.ConfigurationRevision < ship.Runtime.ConfigurationRevision ||
-                    !ship.Runtime.IsAlive && ship.Runtime.Health.Capacity > 0 && update.Health > 0) return false;
+                if (update.Revision <= ship.GameplaySyncRevision) continue;
+                if (!ship.CanApplyResourceSyncState(update)) return false;
                 _states.TryGetValue(entity, out var cache);
                 if (cache != null && (configurationEpoch < cache.ConfigurationEpoch || effectEpoch < cache.EffectEpoch)) return false;
-                if (cache == null && (config.Count == 0 || effects.Count == 0)) return false;
+                if (cache == null && (config.Count == 0 || effects.Count == 0))
+                { missingBaseline = true; _missingBaseline[i] = true; continue; }
                 if (cache != null && (cache.ConfigurationEpoch != 0 && configurationEpoch != cache.ConfigurationEpoch && config.Count == 0 ||
-                    cache.EffectEpoch != 0 && effectEpoch != cache.EffectEpoch && effects.Count == 0)) return false;
+                    cache.EffectEpoch != 0 && effectEpoch != cache.EffectEpoch && effects.Count == 0))
+                { missingBaseline = true; _missingBaseline[i] = true; continue; }
                 if (config.Count == 0 && effects.Count == 0)
                 {
-                    if (!ship.Runtime.ValidResources(update)) return false;
+                    if (!ship.ValidateResourceSyncState(update)) return false;
                     continue;
                 }
                 var full = _pending[i] ??= new Array();
@@ -98,18 +106,17 @@ internal sealed class GameplayDeltaReceiver : IDisposable
                 }
                 for (var j = 0; j < resources.Count; j++) full[GameplayDeltaState.ResourceFields[j]] = resources[j];
                 var decoded = _full[i] ??= new GameplaySnapshotBuffer();
-                if (!GameplaySnapshotCodec.TryDecodeRow(full, definitions, decoded)) return false;
+                if (!GameplaySnapshotCodec.TryDecodeRow(full, definitions, decoded) || !ship.ValidateGameplaySyncState(decoded)) return false;
                 _changed[i] = true;
             }
             for (var i = 0; i < rows.Count; i++)
             {
                 var ship = _ships[i]!;
+                if (_missingBaseline[i]) continue;
                 if (_changed[i])
                 {
                     var entry = _full[i]!;
-                    ship.Runtime.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
-                        entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable,
-                        entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Components);
+                    ship.ApplyGameplaySyncState(entry);
                     if (_states.TryGetValue(ship.EntityId, out var previous))
                     {
                         (previous.Row, _pending[i]) = (_pending[i]!, previous.Row);
@@ -121,20 +128,21 @@ internal sealed class GameplayDeltaReceiver : IDisposable
                         _pending[i] = null;
                     }
                 }
-                else if (ship.Runtime.ConfirmResources(_resources[i]) && _states.TryGetValue(ship.EntityId, out var cache))
+                else if (ship.ApplyResourceSyncState(_resources[i]) == ShipSyncApplyResult.Applied && _states.TryGetValue(ship.EntityId, out var cache))
                 {
                     cache.ConfigurationEpoch = _configurationEpochs[i];
                     cache.EffectEpoch = _effectEpochs[i];
                 }
             }
+            LastApplyResult = missingBaseline ? ShipSyncApplyResult.MissingBaseline : ShipSyncApplyResult.Applied;
             committed = true;
-            return true;
+            return !missingBaseline;
         }
         finally
         {
             for (var i = 0; i < rows.Count; i++)
             {
-                _changed[i] = false; _ships[i] = null;
+                _changed[i] = false; _missingBaseline[i] = false; _ships[i] = null;
                 if (!committed) { _pending[i]?.Dispose(); _pending[i] = null; }
                 _full[i]?.Conditions.Clear(); _full[i]?.Behaviours.Clear();
             }

@@ -7,7 +7,7 @@ namespace sMPGWM.Scripts.ShipSystem;
 
 public sealed record ShipRuntimeState(
     ResolvedShipStats BaseStats,
-    ulong BatteryIdentity,
+    InstalledShipConfiguration Configuration,
     double ShieldCurrent,
     double EnergyCurrent,
     long Revision,
@@ -18,8 +18,6 @@ public sealed record ShipRuntimeState(
     int FactionId,
     bool AfterburnerActive,
     bool Initialized,
-    ShipComponentKind Components,
-    ShipComponentKind? PendingComponents,
     IReadOnlyList<BehaviourInstance> Behaviours,
     IReadOnlyList<string> Conditions,
     IReadOnlyList<AbilityGrantState> Grants)

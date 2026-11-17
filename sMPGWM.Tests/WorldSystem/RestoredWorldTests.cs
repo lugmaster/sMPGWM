@@ -54,7 +54,7 @@ public sealed class RestoredWorldTests
                 Assert.That(runtime.BaseStats, Is.EqualTo(ship.Runtime.BaseStats));
                 Assert.That(runtime.ShieldCurrent, Is.EqualTo(ship.Runtime.ShieldCurrent));
                 Assert.That(runtime.EnergyCurrent, Is.EqualTo(ship.Runtime.EnergyCurrent));
-                Assert.That(runtime.BatteryIdentity, Is.EqualTo(ship.Runtime.BatteryIdentity));
+                Assert.That(runtime.Configuration.BatteryIdentity, Is.EqualTo(ship.Runtime.Configuration.BatteryIdentity));
                 Assert.That(runtime.AuthoritativeTick, Is.EqualTo(ship.Runtime.AuthoritativeTick));
                 Assert.That(runtime.LastResourceTick, Is.EqualTo(ship.Runtime.LastResourceTick));
                 Assert.That(runtime.ShieldDowntimeDeadline, Is.EqualTo(ship.Runtime.ShieldDowntimeDeadline));
