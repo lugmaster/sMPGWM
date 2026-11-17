@@ -10,7 +10,7 @@ public sealed class ResourcePoolTests
     public void InvalidContributionCannotCorruptThePool()
     {
         var pool = new StatsController();
-        pool.SetEquipment(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0, false, false, true, false, false));
+        pool.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0, false, false, true, false, false));
         pool.SetSource(new(StatContributionKind.Effect, 1), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 50), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, 0)]);
         Assert.Throws<ArgumentOutOfRangeException>(() => pool.SetSource(new(StatContributionKind.Effect, 1), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, double.NaN), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, 0)]));
         Assert.Throws<InvalidOperationException>(() => pool.SetSource(new(StatContributionKind.Effect, 2), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 0), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, double.MaxValue)]));
@@ -23,9 +23,9 @@ public sealed class ResourcePoolTests
     public void ModifierInsertionOrderDoesNotChangeBaselineArithmetic()
     {
         var first = new StatsController();
-        first.SetEquipment(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0, false, false, true, false, false));
+        first.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0, false, false, true, false, false));
         var second = new StatsController();
-        second.SetEquipment(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0, false, false, true, false, false));
+        second.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0, false, false, true, false, false));
         first.SetSource(new(StatContributionKind.Effect, 1), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 20), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, .1)]);
         first.SetSource(new(StatContributionKind.Effect, 2), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 50), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, .2)]);
         second.SetSource(new(StatContributionKind.Effect, 2), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 50), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, .2)]);
@@ -38,7 +38,7 @@ public sealed class ResourcePoolTests
     public void ContributionsPreserveCurrentAndRemoveOnlyTheirOwner()
     {
         var pool = new StatsController();
-        pool.SetEquipment(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0, false, false, true, false, false));
+        pool.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0, false, false, true, false, false));
         pool.SetSource(new(StatContributionKind.Effect, 1), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 20), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, 0)]);
         pool.SetSource(new(StatContributionKind.Effect, 2), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 50), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, 0)]);
         Assert.That(pool.Effective.ShieldCapacity, Is.EqualTo(170));
@@ -52,16 +52,16 @@ public sealed class ResourcePoolTests
     [Test]
     public void FractionsUseBaseAndCapacityReductionClampsCurrent()
     {
-        var resource = new ResourcePool(100, 100);
-        var pool = new StatsController();
-        pool.SetEquipment(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0, false, false, true, false, false));
-        pool.SetSource(new(StatContributionKind.Effect, 1), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 50), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, .2)]);
-        Assert.That(pool.Effective.ShieldCapacity, Is.EqualTo(180));
-        pool.SetSource(new(StatContributionKind.Effect, 2), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, -100), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, 0)]);
-        resource.SetCapacity(pool.Effective.ShieldCapacity);
-        Assert.That(resource.Current, Is.EqualTo(60));
-        pool.RemoveSource(new(StatContributionKind.Effect, 2));
-        resource.SetCapacity(pool.Effective.ShieldCapacity);
-        Assert.That(resource.Current, Is.EqualTo(60));
+        using var ship = new ShipRuntime(100, 100);
+        var first = new StatContributionSource(StatContributionKind.Player, 1);
+        var second = new StatContributionSource(StatContributionKind.Player, 2);
+        ship.SetStatModifiers(first, [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 50),
+            new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, .2)]);
+        Assert.That(ship.Shield.Capacity, Is.EqualTo(180));
+        ship.SetStatModifiers(second, [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, -100)]);
+        Assert.That(ship.Shield.Current, Is.EqualTo(60));
+        ship.RemoveStatModifiers(second);
+        Assert.That(ship.Shield.Capacity, Is.EqualTo(180));
+        Assert.That(ship.Shield.Current, Is.EqualTo(60));
     }
 }

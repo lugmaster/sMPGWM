@@ -45,7 +45,8 @@ public partial class ShipController : CharacterBody2D
     private AbilitySystem.AbilitySet? _abilities;
     public AbilitySystem.AbilitySet Abilities => _abilities ??= new(this);
     private ShipDefinition _data = null!;
-    private readonly MovementMotor _motor = new();
+    private float _rotationInertia;
+    private float _friction;
     public ResolvedShipStats Stats => Runtime.Stats;
     private WeaponSystem.ShipWeaponController? _weapons;
     public WeaponSystem.ShipWeaponController Weapons => _weapons ??= new(this);
@@ -97,24 +98,24 @@ public partial class ShipController : CharacterBody2D
         }
     }
 
-    public MovementConfiguration MovementConfiguration { get; private set; }
+    public ResolvedShipStats MovementConfiguration { get; private set; }
+    public bool MovementEnabled { get; private set; }
     public long MovementConfigurationRevision { get; private set; }
 
     public void RefreshMovementConfiguration()
     {
-        var stats = Runtime.Stats;
-        var configuration = new MovementConfiguration(stats.Speed, stats.AfterBurnerSpeed, stats.RotationSpeed,
-            stats.Acceleration, stats.AfterBurnerAcceleration, (float)stats.Mass, Runtime.MovementAvailable);
-        InstallMovementConfiguration(Runtime.ConfigurationRevision, configuration);
+        InstallMovementConfiguration(Runtime.ConfigurationRevision, Runtime.Stats.ForMovement(), Runtime.MovementAvailable);
     }
 
-    internal void InstallMovementConfiguration(long revision, MovementConfiguration configuration)
+    internal void InstallMovementConfiguration(long revision, ResolvedShipStats configuration, bool enabled)
     {
         if (revision < MovementConfigurationRevision) return;
-        if (revision < 0 || !configuration.IsValid) throw new ArgumentException("Invalid movement configuration.");
+        if (revision < 0 || !configuration.IsValid || enabled && !configuration.HasEngine) throw new ArgumentException("Invalid movement configuration.");
         MovementConfiguration = configuration;
         MovementConfigurationRevision = revision;
-        _motor.Configure(configuration);
+        MovementEnabled = enabled;
+        _rotationInertia = (float)Math.Min(float.MaxValue, 1d + configuration.Mass * 1.05d);
+        _friction = (float)(0.15d / (1d + configuration.Mass * 0.95d));
     }
     private ShipInputState _input;
     public byte AppliedMovementFlags { get; private set; }
@@ -126,21 +127,19 @@ public partial class ShipController : CharacterBody2D
     public ShipInputState InputState => _input;
     public long DiscontinuityRevision { get; private set; }
     public ShipMovementState CaptureMovementState() => new(_input, DiscontinuityRevision,
-        AppliedMovementFlags, PresentedMovementFlags, MovementConfigurationRevision, MovementConfiguration);
+        AppliedMovementFlags, PresentedMovementFlags, MovementConfigurationRevision, MovementConfiguration, MovementEnabled);
 
     public void RestoreMovementState(ShipMovementState state)
     {
-        var stats = Runtime.Stats;
-        var expected = new MovementConfiguration(stats.Speed, stats.AfterBurnerSpeed, stats.RotationSpeed,
-            stats.Acceleration, stats.AfterBurnerAcceleration, (float)stats.Mass, Runtime.MovementAvailable);
-        if (!state.Configuration.IsValid || state.Configuration != expected || state.ConfigurationRevision != Runtime.ConfigurationRevision ||
+        var expected = Runtime.Stats.ForMovement();
+        if (!state.Configuration.IsValid || state.Configuration != expected || state.MovementEnabled != Runtime.MovementAvailable || state.ConfigurationRevision != Runtime.ConfigurationRevision ||
             state.DiscontinuityRevision < 0 || state.DiscontinuityRevision == long.MaxValue ||
             state.AppliedFlags > 7 || state.PresentedFlags > 7 || !MovementWire.Valid(state.Input) ||
             !Runtime.IsAlive && (state.AppliedFlags != 0 || state.PresentedFlags != 0 || state.Input.FireMask != 0 ||
                 state.Input.Direction != Vector2.Zero || state.Input.HasAim || state.Input.Afterburner || state.Input.Brake))
             throw new ArgumentException("Invalid restored movement state.");
         MovementConfigurationRevision = 0;
-        InstallMovementConfiguration(state.ConfigurationRevision, state.Configuration);
+        InstallMovementConfiguration(state.ConfigurationRevision, state.Configuration, state.MovementEnabled);
         DiscontinuityRevision = state.DiscontinuityRevision;
         AppliedMovementFlags = state.AppliedFlags;
         _input = state.Input;
@@ -199,13 +198,19 @@ public partial class ShipController : CharacterBody2D
             return;
         }
         var previousRotation = GlobalRotation;
-        var s = MovementConfiguration;
-        if (s.Enabled)
+        if (MovementEnabled)
         {
-            GlobalRotation = _motor.Rotate(GlobalRotation, _input, (float)delta);
-            Velocity = _motor.Drive(Velocity, GlobalTransform.X.Normalized(), GlobalTransform.Y.Normalized(), _input, (float)delta);
+            var stats = MovementConfiguration;
+            if (_input.HasAim)
+                GlobalRotation = MovementPhysics.RotationStep(GlobalRotation, _input.AimAngle,
+                    stats.RotationSpeed, _rotationInertia, (float)delta);
+            Velocity = MovementPhysics.MovementStep(Velocity, _input.Brake ? Vector2.Zero : _input.Direction,
+                GlobalTransform.X.Normalized(), GlobalTransform.Y.Normalized(),
+                _input.Afterburner ? stats.AfterBurnerAcceleration : stats.Acceleration,
+                _input.Afterburner ? stats.AfterBurnerSpeed : stats.Speed, _friction, (float)delta,
+                _input.Brake || _input.AutomaticBraking);
         }
-        bool thrust = s.Enabled && !_input.Brake && _input.Direction.LengthSquared() > .01f;
+        bool thrust = MovementEnabled && !_input.Brake && _input.Direction.LengthSquared() > .01f;
         AppliedMovementFlags = (byte)((thrust ? 1 : 0) |
             (GlobalRotation != previousRotation ? 2 : 0) | (thrust && _input.Afterburner ? 4 : 0));
         PresentedMovementFlags = AppliedMovementFlags;

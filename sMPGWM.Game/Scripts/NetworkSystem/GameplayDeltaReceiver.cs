@@ -84,7 +84,7 @@ internal sealed class GameplayDeltaReceiver : IDisposable
                     continue;
                 }
                 var full = _pending[i] ??= new Array();
-                full.Resize(19);
+                full.Resize(GameplaySnapshotCodec.FieldCount);
                 full[0] = entity;
                 for (var j = 0; j < GameplayDeltaState.ConfigurationFields.Length; j++)
                 {
@@ -107,10 +107,9 @@ internal sealed class GameplayDeltaReceiver : IDisposable
                 if (_changed[i])
                 {
                     var entry = _full[i]!;
-                    ship.Runtime.Confirm(entry.Revision, entry.Capacity, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
+                    ship.Runtime.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
                         entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable,
-                        entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive,
-                        entry.HealthCapacity, entry.HealthCurrent, entry.Components);
+                        entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Components);
                     if (_states.TryGetValue(ship.EntityId, out var previous))
                     {
                         (previous.Row, _pending[i]) = (_pending[i]!, previous.Row);

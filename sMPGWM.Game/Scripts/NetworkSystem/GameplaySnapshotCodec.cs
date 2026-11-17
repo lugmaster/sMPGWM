@@ -11,6 +11,22 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class GameplaySnapshotCodec
 {
+    internal const int FieldCount = 17;
+    internal const int StatCount = 15;
+
+    internal static void WriteStats(ResolvedShipStats s, Span<double> values)
+    {
+        values[0] = s.Speed; values[1] = s.AfterBurnerSpeed; values[2] = s.RotationSpeed;
+        values[3] = s.Acceleration; values[4] = s.AfterBurnerAcceleration; values[5] = s.Mass;
+        values[6] = s.Armor; values[7] = s.ShieldCapacity; values[8] = s.RechargeTime;
+        values[9] = s.DownTime; values[10] = s.EnergyProduction; values[11] = s.EnergyConsumption;
+        values[12] = s.EnergyStorage; values[13] = s.EngineEnergyConsumption; values[14] = s.HealthCapacity;
+    }
+
+    internal static int SystemFlags(ResolvedShipStats s) =>
+        (s.HasEngine ? 1 : 0) | (s.HasHull ? 2 : 0) | (s.HasShieldGenerator ? 4 : 0) |
+        (s.HasReactor ? 8 : 0) | (s.HasBattery ? 16 : 0);
+
     internal static Godot.Collections.Array Encode(string entity, ShipRuntime state)
     {
         using var behaviours = new Godot.Collections.Array();
@@ -22,15 +38,13 @@ internal static class GameplaySnapshotCodec
         using var conditions = new Godot.Collections.Array();
         foreach (var condition in state.Conditions) conditions.Add(condition);
         var s = state.Stats;
-        var values = new double[] { s.Speed, s.AfterBurnerSpeed, s.RotationSpeed, s.Acceleration,
-            s.AfterBurnerAcceleration, s.Mass, s.Armor, s.ShieldCapacity, s.RechargeTime, s.DownTime,
-            s.EnergyProduction, s.EnergyConsumption, s.EnergyStorage, s.EngineEnergyConsumption };
-        var systems = (s.HasEngine ? 1 : 0) | (s.HasHull ? 2 : 0) | (s.HasShieldGenerator ? 4 : 0) |
-            (s.HasReactor ? 8 : 0) | (s.HasBattery ? 16 : 0);
-        return new() { entity, state.Revision, state.Shield.Capacity, state.Shield.Current, behaviours,
+        var values = new double[StatCount];
+        WriteStats(s, values);
+        var systems = SystemFlags(s);
+        return new() { entity, state.Revision, state.Shield.Current, behaviours,
             state.FactionId, conditions, values, systems, state.Energy.Current, state.ConfigurationRevision,
             state.AuthoritativeTick, state.ShieldDowntimeDeadline, state.EnergyDepleted, state.ShieldProtectionAvailable, state.AfterburnerActive,
-            (int)state.Components.Presence, state.Health.Capacity, state.Health.Current };
+            (int)state.Components.Presence, state.Health.Current };
     }
 
     internal static bool TryDecode(Godot.Collections.Array rows, GameplayCatalogues definitions, out GameplaySnapshotEntry[] entries)
@@ -57,51 +71,50 @@ internal static class GameplaySnapshotCodec
 
     internal static bool TryDecodeRow(Godot.Collections.Array row, GameplayCatalogues definitions, GameplaySnapshotBuffer decoded)
     {
-        if (row.Count != 19) return false;
+        if (row.Count != FieldCount) return false;
         using var entityValue = row[0];
-        using var behavioursValue = row[4];
-        using var conditionsValue = row[6];
-        using var statsValue = row[7];
+        using var behavioursValue = row[3];
+        using var conditionsValue = row[5];
+        using var statsValue = row[6];
         if (entityValue.VariantType != Variant.Type.String || row[1].VariantType != Variant.Type.Int ||
-            row[2].VariantType != Variant.Type.Float || row[3].VariantType != Variant.Type.Float ||
-            behavioursValue.VariantType != Variant.Type.Array || row[5].VariantType != Variant.Type.Int ||
+            row[2].VariantType != Variant.Type.Float ||
+            behavioursValue.VariantType != Variant.Type.Array || row[4].VariantType != Variant.Type.Int ||
             conditionsValue.VariantType != Variant.Type.Array || statsValue.VariantType != Variant.Type.PackedFloat64Array ||
-            row[8].VariantType != Variant.Type.Int || row[9].VariantType != Variant.Type.Float ||
-            row[10].VariantType != Variant.Type.Int || row[11].VariantType != Variant.Type.Int ||
-            row[12].VariantType != Variant.Type.Int || row[13].VariantType != Variant.Type.Bool ||
-            row[14].VariantType != Variant.Type.Bool || row[15].VariantType != Variant.Type.Bool || row[16].VariantType != Variant.Type.Int ||
-            row[17].VariantType != Variant.Type.Float || row[18].VariantType != Variant.Type.Float) return false;
+            row[7].VariantType != Variant.Type.Int || row[8].VariantType != Variant.Type.Float ||
+            row[9].VariantType != Variant.Type.Int || row[10].VariantType != Variant.Type.Int ||
+            row[11].VariantType != Variant.Type.Int || row[12].VariantType != Variant.Type.Bool ||
+            row[13].VariantType != Variant.Type.Bool || row[14].VariantType != Variant.Type.Bool || row[15].VariantType != Variant.Type.Int ||
+            row[16].VariantType != Variant.Type.Float) return false;
         var entity = entityValue.AsString();
         var revision = row[1].AsInt64();
-        var capacity = row[2].AsDouble(); var current = row[3].AsDouble();
-        var faction = row[5].AsInt64();
+        var current = row[2].AsDouble();
+        var faction = row[4].AsInt64();
         var statsValues = statsValue.AsFloat64Array();
-        var systems = row[8].AsInt64();
-        if (statsValues.Length != 14 || systems < 0 || systems > 31) return false;
+        var systems = row[7].AsInt64();
+        if (statsValues.Length != StatCount || systems < 0 || systems > 31) return false;
         for (var j = 0; j < statsValues.Length; j++)
             if (!double.IsFinite(statsValues[j]) || statsValues[j] < 0) return false;
         var stats = new ResolvedShipStats((float)statsValues[0], (float)statsValues[1], (float)statsValues[2],
             (float)statsValues[3], (float)statsValues[4], statsValues[5], statsValues[6], statsValues[7],
             statsValues[8], statsValues[9], statsValues[10], statsValues[11], statsValues[12],
             (systems & 1) != 0, (systems & 2) != 0, (systems & 4) != 0, (systems & 8) != 0, (systems & 16) != 0)
-            { EngineEnergyConsumption = statsValues[13] };
-        var energy = row[9].AsDouble();
-        var configurationRevision = row[10].AsInt64();
-        var tick = row[11].AsInt64();
-        var shieldDeadline = row[12].AsInt64();
-        var depleted = row[13].AsBool();
-        var protection = row[14].AsBool();
-        var afterburnerActive = row[15].AsBool();
-        var componentBits = row[16].AsInt64();
-        var healthCapacity = row[17].AsDouble();
-        var healthCurrent = row[18].AsDouble();
-        if (!double.IsFinite(healthCapacity) || healthCapacity < 0 || !double.IsFinite(healthCurrent) ||
+            { EngineEnergyConsumption = statsValues[13], HealthCapacity = statsValues[14] };
+        var capacity = stats.ShieldCapacity;
+        var healthCapacity = stats.HealthCapacity;
+        var energy = row[8].AsDouble();
+        var configurationRevision = row[9].AsInt64();
+        var tick = row[10].AsInt64();
+        var shieldDeadline = row[11].AsInt64();
+        var depleted = row[12].AsBool();
+        var protection = row[13].AsBool();
+        var afterburnerActive = row[14].AsBool();
+        var componentBits = row[15].AsInt64();
+        var healthCurrent = row[16].AsDouble();
+        if (!double.IsFinite(healthCurrent) ||
             healthCurrent < 0 || healthCurrent > healthCapacity) return false;
         if (componentBits < 0 || componentBits > (long)ShipComponentKind.All) return false;
         var components = (ShipComponentKind)componentBits;
-        if (!stats.IsValid || capacity != stats.ShieldCapacity || !double.IsFinite(energy) || energy < 0 || energy > stats.EnergyStorage ||
-            (!stats.HasShieldGenerator && (capacity != 0 || current != 0)) ||
-            (stats.HasShieldGenerator && !double.IsFinite(capacity * (1000d / 60 / stats.RechargeTime))) ||
+        if (!stats.IsValid || !double.IsFinite(energy) || energy < 0 || energy > stats.EnergyStorage ||
             configurationRevision < 1 || tick < 0 || shieldDeadline < 0 ||
             afterburnerActive && (!stats.HasEngine || (components & ShipComponentKind.Movement) == 0) ||
             depleted != (stats.EnergyProduction < stats.GetEnergyConsumption(afterburnerActive) && energy == 0)) return false;
@@ -131,7 +144,7 @@ internal static class GameplaySnapshotCodec
             (ShipComponentKind.Power | ShipComponentKind.Shield) && stats.HasShieldGenerator && capacity > 0 &&
             current > 0 && !depleted && shieldDeadline <= tick)) return false;
         if (!Guid.TryParseExact(entity, "N", out _) || revision < 1 ||
-            !double.IsFinite(capacity) || !double.IsFinite(current) || current < 0 || capacity < current) return false;
+            !double.IsFinite(current) || current < 0 || capacity < current) return false;
         using var values = behavioursValue.AsGodotArray();
         if (values.Count > ShipRuntime.MaxBehaviours || healthCapacity > 0 && dead && values.Count != 0) return false;
         var behaviours = decoded.Behaviours;
@@ -150,12 +163,12 @@ internal static class GameplaySnapshotCodec
                 if (behaviours[k].DefinitionId == id || behaviours[k].RuntimeId == instance) return false;
             behaviours.Add(new(id, instance, deadline));
         }
-        decoded.Entity = entity; decoded.Revision = revision; decoded.Capacity = capacity; decoded.Current = current;
+        decoded.Entity = entity; decoded.Revision = revision; decoded.Current = current;
         decoded.FactionId = (int)faction; decoded.Stats = stats; decoded.EnergyCurrent = energy;
         decoded.EnergyDepleted = depleted; decoded.ShieldProtectionAvailable = protection;
         decoded.ShieldDowntimeDeadline = shieldDeadline; decoded.AuthoritativeTick = tick;
         decoded.ConfigurationRevision = configurationRevision; decoded.AfterburnerActive = afterburnerActive;
-        decoded.Components = components; decoded.HealthCapacity = healthCapacity; decoded.HealthCurrent = healthCurrent;
+        decoded.Components = components; decoded.HealthCurrent = healthCurrent;
         return true;
     }
 }

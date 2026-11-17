@@ -91,7 +91,7 @@ public sealed class PlayerStatsPanelTests
             world.ApproveSpawn(1, new("fighter"));
             var owner = world.Players[1];
             var ship = owner.ControlledShip!;
-            ship.Runtime.ApplyEquipment(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 3000, 0, 0, 0, false, false, true, false, false), 0);
+            ship.Runtime.ApplyBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 3000, 0, 0, 0, false, false, true, false, false) { HealthCapacity = ship.Definition.Health }, 0);
             ship.Runtime.InitializeResources();
             ship.Runtime.SetShieldCurrent(28);
             if (bindBeforeReady) panel.Bind(network);
@@ -128,7 +128,7 @@ public sealed class PlayerStatsPanelTests
             Assert.That(progress.MaxValue, Is.EqualTo(150));
 
             var authoritative = new ShipRuntime(100, 40);
-            authoritative.Confirm(20, 160, 125, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), authoritative.Stats with { ShieldCapacity = 160 }, 0, false, true, 0, 0, 1, false, 150, 100);
+            authoritative.Confirm(20, 125, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), authoritative.Stats with { ShieldCapacity = 160, HealthCapacity = 150 }, 0, false, true, 0, 0, 1, false, 100);
             var entityNames = (Dictionary<int, string>)typeof(NetworkManager).GetField("_weaponEntityNames", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(network)!;
             entityNames.Add(1, ship.EntityId);
             var stateRow = GameplaySnapshotCodec.Encode(ship.EntityId, authoritative);

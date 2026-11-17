@@ -12,8 +12,6 @@ public sealed partial class ShipRuntime
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (source.Kind == StatContributionKind.Effect)
             throw new ArgumentException("Effect modifiers are managed by the ability lifecycle.", nameof(source));
-        var proposed = _stats.PreviewSource(source, modifiers);
-        ValidateShieldRate(proposed.ShieldCapacity, proposed);
         var revision = checked(Revision + 1);
         _ = checked(ConfigurationRevision + 1);
         var previous = Stats;
@@ -30,13 +28,19 @@ public sealed partial class ShipRuntime
     private void ApplyStatConsequences(ResolvedShipStats previous, bool movementAvailable)
     {
         var current = Stats;
-        _shield.SetCapacity(current.ShieldCapacity);
-        _energy.SetCapacity(current.EnergyStorage);
+        ClampResources();
         RefreshPower();
         if (previous.Speed != current.Speed || previous.AfterBurnerSpeed != current.AfterBurnerSpeed ||
             previous.RotationSpeed != current.RotationSpeed || previous.Acceleration != current.Acceleration ||
             previous.AfterBurnerAcceleration != current.AfterBurnerAcceleration || previous.Mass != current.Mass ||
             previous.HasEngine != current.HasEngine || movementAvailable != MovementAvailable)
             ConfigurationRevision = checked(ConfigurationRevision + 1);
+    }
+
+    private void ClampResources()
+    {
+        _health = Math.Min(_health, Stats.HealthCapacity);
+        _shield = Math.Min(_shield, Stats.ShieldCapacity);
+        _energy = Math.Min(_energy, Stats.EnergyStorage);
     }
 }

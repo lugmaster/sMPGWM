@@ -13,7 +13,7 @@ public sealed class RestoredRuntimeTests
         using var abilities = new AbilityRuntime(definitions);
         using var source = new ShipRuntime();
         var inputs = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 20, 100, 1000, 100, 120, 60, 100, true, true, true, true, true);
-        source.ApplyEquipment(inputs, 23);
+        source.ApplyBaseStats(inputs, 23);
         source.InitializeResources();
         source.SetShieldCurrent(30);
         source.AdvanceResources(10);
@@ -22,7 +22,7 @@ public sealed class RestoredRuntimeTests
         source.StageComponentChange(ShipComponentKind.Effects, false);
         var saved = source.CaptureState();
         using var restored = new ShipRuntime();
-        restored.ApplyEquipment(inputs, 23);
+        restored.ApplyBaseStats(inputs, 23);
         restored.RestoreState(saved, definitions);
         Assert.That(restored.Shield, Is.EqualTo(source.Shield));
         Assert.That(restored.Energy, Is.EqualTo(source.Energy));

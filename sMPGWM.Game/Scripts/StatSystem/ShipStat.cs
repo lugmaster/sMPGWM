@@ -4,5 +4,5 @@ public enum ShipStat
 {
     Speed, AfterBurnerSpeed, RotationSpeed, Acceleration, AfterBurnerAcceleration,
     Mass, Armor, ShieldCapacity, RechargeTime, DownTime, EnergyProduction,
-    EnergyConsumption, EnergyStorage, EngineEnergyConsumption
+    EnergyConsumption, EnergyStorage, EngineEnergyConsumption, HealthCapacity
 }

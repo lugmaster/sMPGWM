@@ -10,22 +10,21 @@ namespace sMPGWM.Scripts.NetworkSystem;
 // Reliable positional rows: entity, configuration epoch, effects epoch, configuration, effects, resources.
 internal sealed class GameplayDeltaState : IDisposable
 {
-    internal static readonly int[] ConfigurationFields = [2, 5, 7, 8, 16, 17];
-    internal static readonly int[] EffectFields = [4, 6];
-    internal static readonly int[] ResourceFields = [1, 3, 9, 10, 11, 12, 13, 14, 15, 18];
+    internal static readonly int[] ConfigurationFields = [4, 6, 7, 15];
+    internal static readonly int[] EffectFields = [3, 5];
+    internal static readonly int[] ResourceFields = [1, 2, 8, 9, 10, 11, 12, 13, 14, 16];
     private readonly BehaviourInstance[] _behaviours = new BehaviourInstance[ShipRuntime.MaxBehaviours];
     private readonly string?[] _conditions = new string?[ShipRuntime.MaxConditions];
     private int _behaviourCount = -1, _conditionCount = -1;
     private ResolvedShipStats _stats;
     private ShipComponentKind _components;
     private int _faction;
-    private double _healthCapacity;
     private long _revision, _configurationEpoch, _effectEpoch;
     private readonly Array _row = new(), _configuration = new(), _effects = new(), _resources = new(), _empty = new();
     private readonly Array _activeBehaviours = new(), _activeConditions = new();
     private readonly Array[] _behaviourRows = new Array[ShipRuntime.MaxBehaviours];
     private readonly Variant _configurationVariant, _effectsVariant, _resourcesVariant, _emptyVariant;
-    private readonly double[] _statValues = new double[14];
+    private readonly double[] _statValues = new double[GameplaySnapshotCodec.StatCount];
     internal Variant RowVariant { get; }
 
     public GameplayDeltaState()
@@ -52,7 +51,7 @@ internal sealed class GameplayDeltaState : IDisposable
     {
         if (_revision == state.Revision) return null;
         var configurationChanged = _revision == 0 || _stats != state.Stats || _components != state.Components.Presence ||
-            _faction != state.FactionId || _healthCapacity != state.Health.Capacity;
+            _faction != state.FactionId;
         var effectsChanged = _behaviourCount != state.ActiveBehaviours.Count || _conditionCount != state.Conditions.Count;
         if (!effectsChanged)
         {
@@ -62,19 +61,14 @@ internal sealed class GameplayDeltaState : IDisposable
         if (configurationChanged)
         {
             var s = state.Stats;
-            _statValues[0] = s.Speed; _statValues[1] = s.AfterBurnerSpeed; _statValues[2] = s.RotationSpeed;
-            _statValues[3] = s.Acceleration; _statValues[4] = s.AfterBurnerAcceleration; _statValues[5] = s.Mass;
-            _statValues[6] = s.Armor; _statValues[7] = s.ShieldCapacity; _statValues[8] = s.RechargeTime;
-            _statValues[9] = s.DownTime; _statValues[10] = s.EnergyProduction; _statValues[11] = s.EnergyConsumption;
-            _statValues[12] = s.EnergyStorage; _statValues[13] = s.EngineEnergyConsumption;
-            _configuration[0] = state.Shield.Capacity; _configuration[1] = state.FactionId;
-            _configuration[2] = _statValues;
-            _configuration[3] = (s.HasEngine ? 1 : 0) | (s.HasHull ? 2 : 0) | (s.HasShieldGenerator ? 4 : 0) |
-                (s.HasReactor ? 8 : 0) | (s.HasBattery ? 16 : 0);
-            _configuration[4] = (int)state.Components.Presence; _configuration[5] = state.Health.Capacity;
+            GameplaySnapshotCodec.WriteStats(s, _statValues);
+            _configuration[0] = state.FactionId;
+            _configuration[1] = _statValues;
+            _configuration[2] = GameplaySnapshotCodec.SystemFlags(s);
+            _configuration[3] = (int)state.Components.Presence;
             _configurationEpoch = state.Revision;
             _stats = state.Stats; _components = state.Components.Presence;
-            _faction = state.FactionId; _healthCapacity = state.Health.Capacity;
+            _faction = state.FactionId;
         }
         if (effectsChanged)
         {

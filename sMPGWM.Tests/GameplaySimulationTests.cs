@@ -25,7 +25,7 @@ public sealed class GameplaySimulationTests
             world.ApproveSpawn(1, new("fighter"));
             var owner = world.Players[1];
             var ship = owner.ControlledShip!;
-            ship.Runtime.ApplyEquipment(new ResolvedShipStats(100, 200, 1, 1, 2, 1, 0, 0, 0, 0, 10, 1, 10, true, false, false, true, true), 1);
+            ship.Runtime.ApplyBaseStats(new ResolvedShipStats(100, 200, 1, 1, 2, 1, 0, 0, 0, 0, 10, 1, 10, true, false, false, true, true) { HealthCapacity = ship.Definition.Health }, 1);
             ship.Runtime.InitializeResources();
             ship.Restore(new Vector2(5000, 5000), 0, new Vector2(60, 0), new(Vector2.Right, 0, false, false, false, false));
             ship.Runtime.StageComponentChange(ShipComponentKind.Power, false);
@@ -37,7 +37,7 @@ public sealed class GameplaySimulationTests
             simulation.Step(1, _ => true, (_, _, _) => { });
             Assert.That(result, Is.EqualTo(TransferResult.InvalidSession));
             Assert.That(ship.Runtime.Energy.Current, Is.Zero);
-            Assert.That(ship.MovementConfiguration.Enabled, Is.False);
+            Assert.That(ship.MovementEnabled, Is.False);
             Assert.That(ship.Velocity, Is.EqualTo(new Vector2(60, 0)));
             Assert.That(ship.GlobalPosition.X, Is.EqualTo(5001).Within(.001));
             Assert.Throws<InvalidOperationException>(() => simulation.Step(1, _ => true, (_, _, _) => { }));

@@ -110,7 +110,7 @@ public partial class NetworkManager
         {
             if (value.VariantType != Variant.Type.Array) return false;
             var row = value.AsGodotArray();
-            if (row.Count != 19 || row[0].VariantType != Variant.Type.Int || row[0].AsInt64() is <= 0 or > int.MaxValue ||
+            if (row.Count != GameplaySnapshotCodec.FieldCount || row[0].VariantType != Variant.Type.Int || row[0].AsInt64() is <= 0 or > int.MaxValue ||
                 ResolveNetworkEntity(row[0].AsInt32()) is not { } entity) return false;
             var copy = row.Duplicate();
             copy[0] = entity;
@@ -125,10 +125,9 @@ public partial class NetworkManager
         }
         foreach (var entry in entries)
             if (World.Entities.TryGetValue(entry.Entity, out var ship))
-                ship.Runtime.Confirm(entry.Revision, entry.Capacity, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
+                ship.Runtime.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
                     entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable,
-                    entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive,
-                    entry.HealthCapacity, entry.HealthCurrent, entry.Components);
+                    entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Components);
         SeedGameplayDeltas(entries);
         return true;
     }

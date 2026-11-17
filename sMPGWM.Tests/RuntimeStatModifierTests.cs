@@ -13,7 +13,7 @@ public sealed class RuntimeStatModifierTests
     public void SourceReplacementUpdatesResourcesAndMovementWithoutRefilling()
     {
         using var ship = new ShipRuntime();
-        ship.ApplyEquipment(Equipment, 1);
+        ship.ApplyBaseStats(Equipment, 1);
         ship.InitializeResources();
         for (var tick = 1; tick <= 60; tick++) ship.AdvanceResources(tick);
         var source = new StatContributionSource(StatContributionKind.Player, 1);
@@ -57,7 +57,7 @@ public sealed class RuntimeStatModifierTests
     public void SupplyModifierImmediatelyUpdatesPowerConditionsAndMovementAvailability()
     {
         using var ship = new ShipRuntime();
-        ship.ApplyEquipment(Equipment, 1);
+        ship.ApplyBaseStats(Equipment, 1);
         ship.InitializeResources();
         var source = new StatContributionSource(StatContributionKind.Player, 2);
         var configurationRevision = ship.ConfigurationRevision;
@@ -86,7 +86,7 @@ public sealed class RuntimeStatModifierTests
     public void RejectedModifierChangeLeavesStatsResourcesAndRevisionsUntouched(string invalid)
     {
         using var ship = new ShipRuntime();
-        ship.ApplyEquipment(Equipment, 1);
+        ship.ApplyBaseStats(Equipment, 1);
         ship.InitializeResources();
         var source = new StatContributionSource(StatContributionKind.Player, 3);
         ship.SetStatModifiers(source, new StatModifier[]
@@ -129,7 +129,7 @@ public sealed class RuntimeStatModifierTests
         var definitions = GameplayTestData.Load();
         using var abilities = new AbilityRuntime(definitions);
         using var original = new ShipRuntime();
-        original.ApplyEquipment(Equipment, 1);
+        original.ApplyBaseStats(Equipment, 1);
         original.InitializeResources();
         var source = new StatContributionSource(StatContributionKind.Player, 4);
         original.SetStatModifiers(source, new StatModifier[]
@@ -142,7 +142,7 @@ public sealed class RuntimeStatModifierTests
             Is.EqualTo(AbilityActivationResult.Accepted));
         var saved = original.CaptureState();
         using var restored = new ShipRuntime();
-        restored.ApplyEquipment(Equipment, 1);
+        restored.ApplyBaseStats(Equipment, 1);
         restored.RestoreState(saved, definitions);
 
         Assert.That(restored.Stats, Is.EqualTo(original.Stats));
@@ -162,7 +162,7 @@ public sealed class RuntimeStatModifierTests
     public void ReplicaConfirmationReplacesLocalContributionsWithResolvedHostValues()
     {
         using var host = new ShipRuntime();
-        host.ApplyEquipment(Equipment, 1);
+        host.ApplyBaseStats(Equipment, 1);
         host.InitializeResources();
         var source = new StatContributionSource(StatContributionKind.Player, 5);
         host.SetStatModifiers(source, new StatModifier[]
@@ -176,11 +176,10 @@ public sealed class RuntimeStatModifierTests
             new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 100)
         });
 
-        Assert.That(replica.Confirm(host.Revision, host.Shield.Capacity, host.Shield.Current,
+        Assert.That(replica.Confirm(host.Revision, host.Shield.Current,
             host.ActiveBehaviours, host.FactionId, host.Conditions, host.Stats, host.Energy.Current,
             host.EnergyDepleted, host.ShieldProtectionAvailable, host.ShieldDowntimeDeadline,
-            host.AuthoritativeTick, host.ConfigurationRevision, host.AfterburnerActive,
-            host.Health.Capacity, host.Health.Current, host.Components.Presence), Is.True);
+            host.AuthoritativeTick, host.ConfigurationRevision, host.AfterburnerActive, host.Health.Current, host.Components.Presence), Is.True);
 
         Assert.That(replica.Stats, Is.EqualTo(host.Stats));
         Assert.That(replica.Shield.Capacity, Is.EqualTo(120));
@@ -192,7 +191,7 @@ public sealed class RuntimeStatModifierTests
     public void EquipmentReplacementRetainsSourcesWithoutApplyingMultipliersTwice()
     {
         using var ship = new ShipRuntime();
-        ship.ApplyEquipment(Equipment, 1);
+        ship.ApplyBaseStats(Equipment, 1);
         ship.InitializeResources();
         var pilot = new StatContributionSource(StatContributionKind.Player, 6);
         var component = new StatContributionSource(StatContributionKind.Component, 7);
@@ -206,10 +205,10 @@ public sealed class RuntimeStatModifierTests
         });
         Assert.That(ship.Stats.Speed, Is.EqualTo(275).Within(.001));
 
-        ship.ApplyEquipment(Equipment with { Speed = 320 }, 1);
-        Assert.That(ship.EquipmentInputs.Speed, Is.EqualTo(320));
+        ship.ApplyBaseStats(Equipment with { Speed = 320 }, 1);
+        Assert.That(ship.BaseStats.Speed, Is.EqualTo(320));
         Assert.That(ship.Stats.Speed, Is.EqualTo(440).Within(.001));
-        ship.ApplyEquipment(Equipment, 1);
+        ship.ApplyBaseStats(Equipment, 1);
         Assert.That(ship.Stats.Speed, Is.EqualTo(275).Within(.001));
         ship.RemoveStatModifiers(component);
         Assert.That(ship.Stats.Speed, Is.EqualTo(250));
@@ -221,7 +220,7 @@ public sealed class RuntimeStatModifierTests
     public void ReapplyingIdenticalSourceDoesNotPublishOrAdvanceRevisions()
     {
         using var ship = new ShipRuntime();
-        ship.ApplyEquipment(Equipment, 1);
+        ship.ApplyBaseStats(Equipment, 1);
         ship.InitializeResources();
         var source = new StatContributionSource(StatContributionKind.Player, 8);
         ship.SetStatModifiers(source, new StatModifier[]
@@ -254,7 +253,7 @@ public sealed class RuntimeStatModifierTests
         var definitions = GameplayTestData.Load();
         using var abilities = new AbilityRuntime(definitions);
         using var original = new ShipRuntime();
-        original.ApplyEquipment(Equipment, 1);
+        original.ApplyBaseStats(Equipment, 1);
         original.InitializeResources();
         original.SetStatModifiers(new(StatContributionKind.Player, 9), new StatModifier[]
         {
@@ -277,7 +276,7 @@ public sealed class RuntimeStatModifierTests
             }
         };
         using var target = new ShipRuntime();
-        target.ApplyEquipment(Equipment, 1);
+        target.ApplyBaseStats(Equipment, 1);
         target.SetStatModifiers(new(StatContributionKind.Component, 11), new StatModifier[]
         {
             new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 10)

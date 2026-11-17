@@ -7,6 +7,62 @@ namespace sMPGWM.Tests;
 public sealed class HealthResourceTests
 {
     [Test]
+    public void ResolvedHealthModifiersClampWithoutHealingOrReviving()
+    {
+        using var ship = new ShipRuntime();
+        ship.ApplyBaseStats(new ResolvedShipStats { HealthCapacity = 150 }, 0);
+        ship.InitializeResources();
+        ship.SetHealthCurrent(80);
+        var source = new StatContributionSource(StatContributionKind.Player, 1);
+        ship.SetStatModifiers(source, [new(ShipStat.HealthCapacity, StatModifierOperation.Flat, 50),
+            new(ShipStat.HealthCapacity, StatModifierOperation.Increased, .5)]);
+        Assert.That(ship.Stats.HealthCapacity, Is.EqualTo(300));
+        Assert.That(ship.Health, Is.EqualTo(new ResourceState(150, 300, 80)));
+        Assert.That(ship.ExplainStat(ShipStat.HealthCapacity).EffectiveValue, Is.EqualTo(300));
+        ship.SetStatModifiers(source, [new(ShipStat.HealthCapacity, StatModifierOperation.Flat, -100)]);
+        Assert.That(ship.Health, Is.EqualTo(new ResourceState(150, 50, 50)));
+        ship.RemoveStatModifiers(source);
+        Assert.That(ship.Health, Is.EqualTo(new ResourceState(150, 150, 50)));
+        ship.SetHealthCurrent(0);
+        ship.SetStatModifiers(source, [new(ShipStat.HealthCapacity, StatModifierOperation.Flat, 50)]);
+        Assert.That(ship.Health, Is.EqualTo(new ResourceState(150, 200, 0)));
+        Assert.That(ship.IsAlive, Is.False);
+    }
+
+    [Test]
+    public void InvalidHealthCapacityChangesPreserveStateAndRevision()
+    {
+        using var ship = new ShipRuntime(150);
+        ship.InitializeResources();
+        var revision = ship.Revision;
+        var source = new StatContributionSource(StatContributionKind.Player, 1);
+        Assert.Throws<InvalidOperationException>(() => ship.SetStatModifiers(source,
+            [new(ShipStat.HealthCapacity, StatModifierOperation.More, -1)]));
+        Assert.Throws<ArgumentException>(() => ship.ApplyBaseStats(default, 0));
+        Assert.Throws<ArgumentException>(() => ship.ApplyBaseStats(ship.BaseStats with { HealthCapacity = double.NaN }, 0));
+        Assert.That(ship.Revision, Is.EqualTo(revision));
+        Assert.That(ship.Health, Is.EqualTo(new ResourceState(150, 150, 150)));
+        Assert.That(ship.RemoveStatModifiers(source), Is.False);
+    }
+
+    [Test]
+    public void RestoreDerivesHealthCapacityFromBaseStatsAndModifiers()
+    {
+        var definitions = GameplayTestData.Load();
+        using var source = new ShipRuntime(150);
+        source.InitializeResources();
+        source.SetStatModifiers(new(StatContributionKind.Player, 1),
+            [new(ShipStat.HealthCapacity, StatModifierOperation.Flat, 50)]);
+        source.SetHealthCurrent(175);
+        using var restored = new ShipRuntime(150);
+        restored.RestoreState(source.CaptureState(), definitions);
+        Assert.That(restored.Stats, Is.EqualTo(source.Stats));
+        Assert.That(restored.Health, Is.EqualTo(new ResourceState(150, 200, 175)));
+        restored.RemoveStatModifiers(new(StatContributionKind.Player, 1));
+        Assert.That(restored.Health, Is.EqualTo(new ResourceState(150, 150, 150)));
+    }
+
+    [Test]
     public void InitializesAndPublishesValidatedHealthChanges()
     {
         using var ship = new ShipRuntime(150);
@@ -72,15 +128,15 @@ public sealed class HealthResourceTests
         var definitions = GameplayTestData.Load();
         using var abilities = new AbilityRuntime(definitions);
         using var ship = new ShipRuntime(150);
-        var inputs = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 20, 100, 1000, 100, 120, 60, 100, true, true, true, true, true);
-        ship.ApplyEquipment(inputs, 1);
+        var inputs = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 20, 100, 1000, 100, 120, 60, 100, true, true, true, true, true) { HealthCapacity = 150 };
+        ship.ApplyBaseStats(inputs, 1);
         ship.InitializeResources();
         ship.SetHealthCurrent(74);
         var health = ship.Health;
         ship.Grants.SetSource("player", new[] { "shieldCapacityBoost" });
         Assert.That(abilities.Activate("shieldCapacityBoost", new(ship, ship, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(ship.Health, Is.EqualTo(health));
-        ship.ApplyEquipment(inputs with { Armor = 80, ShieldCapacity = 200, EnergyStorage = 300 }, 2);
+        ship.ApplyBaseStats(inputs with { Armor = 80, ShieldCapacity = 200, EnergyStorage = 300 }, 2);
         Assert.That(ship.Health, Is.EqualTo(health));
         ship.StageComponentChange(ShipComponentKind.All, false);
         ship.CommitConfiguration(2);
@@ -88,7 +144,7 @@ public sealed class HealthResourceTests
         Assert.That(ship.Health, Is.EqualTo(health));
         ship.StageComponentChange(ShipComponentKind.All, true);
         ship.CommitConfiguration(4);
-        ship.ApplyEquipment(default, 0);
+        ship.ApplyBaseStats(new ResolvedShipStats { HealthCapacity = 150 }, 0);
         Assert.That(ship.Health, Is.EqualTo(health));
     }
 
@@ -100,11 +156,11 @@ public sealed class HealthResourceTests
         source.InitializeResources();
         source.SetHealthCurrent(61);
         var saved = source.CaptureState();
-        Assert.That(saved.HealthCapacity, Is.EqualTo(150));
+        Assert.That(saved.BaseStats.HealthCapacity, Is.EqualTo(150));
         Assert.That(saved.HealthCurrent, Is.EqualTo(61));
         using var restored = new ShipRuntime(150);
         var revision = restored.Revision;
-        foreach (var invalid in new[] { saved with { HealthCapacity = 200 }, saved with { HealthCapacity = double.NaN }, saved with { HealthCurrent = -1 }, saved with { HealthCurrent = 151 }, saved with { HealthCurrent = double.NaN }, saved with { HealthCurrent = double.PositiveInfinity } })
+        foreach (var invalid in new[] { saved with { BaseStats = saved.BaseStats with { HealthCapacity = 200 } }, saved with { BaseStats = saved.BaseStats with { HealthCapacity = double.NaN } }, saved with { HealthCurrent = -1 }, saved with { HealthCurrent = 151 }, saved with { HealthCurrent = double.NaN }, saved with { HealthCurrent = double.PositiveInfinity } })
         {
             Assert.Throws<ArgumentException>(() => restored.RestoreState(invalid, definitions));
             Assert.That(restored.Health, Is.EqualTo(new ResourceState(150, 150, 0)));

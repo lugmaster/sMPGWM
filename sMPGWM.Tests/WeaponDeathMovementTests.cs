@@ -28,7 +28,7 @@ public sealed class WeaponDeathMovementTests
             Assert.That(ship.Velocity, Is.EqualTo(Vector2.Zero));
             Assert.That(ship.InputState.FireMask, Is.Zero);
             Assert.That(ship.InputState.Direction, Is.EqualTo(Vector2.Zero));
-            Assert.That(ship.MovementConfiguration.Enabled, Is.False);
+            Assert.That(ship.MovementEnabled, Is.False);
             presentation.Apply(1, ship, 1, alive with { Position = position + Vector2.One * 100 }, false);
             presentation.Render(1, 10, world.Players);
             ship.Simulate(1d / 60);

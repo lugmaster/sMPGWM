@@ -25,7 +25,7 @@ public sealed class ReplicationBoundaryTests
         var rows = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host) };
         Assert.That(GameplaySnapshotCodec.TryDecode(rows, data, out var entries), Is.True);
         var entry = entries[0];
-        Assert.That(client.Confirm(entry.Revision, entry.Capacity, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, 0, entry.Components), Is.True);
+        Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Components), Is.True);
         Assert.That(client.Shield.Current, Is.EqualTo(17));
         Assert.That(client.IsAlive, Is.False);
         Assert.That(client.FactionId, Is.EqualTo(2));
@@ -33,17 +33,17 @@ public sealed class ReplicationBoundaryTests
         var latest = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host) };
         Assert.That(GameplaySnapshotCodec.TryDecode(latest, data, out var updated), Is.True);
         var next = updated[0];
-        Assert.That(client.Confirm(next.Revision, next.Capacity, next.Current, next.Behaviours, next.FactionId, next.Conditions, next.Stats, next.EnergyCurrent, next.EnergyDepleted, next.ShieldProtectionAvailable, next.ShieldDowntimeDeadline, next.AuthoritativeTick, next.ConfigurationRevision, next.AfterburnerActive, 0, 0, next.Components), Is.True);
+        Assert.That(client.Confirm(next.Revision, next.Current, next.Behaviours, next.FactionId, next.Conditions, next.Stats, next.EnergyCurrent, next.EnergyDepleted, next.ShieldProtectionAvailable, next.ShieldDowntimeDeadline, next.AuthoritativeTick, next.ConfigurationRevision, next.AfterburnerActive, 0, next.Components), Is.True);
         Assert.That(client.IsAlive, Is.True);
-        Assert.That(client.Confirm(entry.Revision, entry.Capacity, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, 0, entry.Components), Is.False);
+        Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Components), Is.False);
         foreach (var mode in new[] { "unknown", "duplicate", "faction", "tooMany" })
         {
             var malformed = rows.Duplicate(true);
             var row = malformed[0].AsGodotArray();
-            var conditions = row[6].AsGodotArray();
+            var conditions = row[5].AsGodotArray();
             if (mode == "unknown") conditions[0] = "not-a-condition";
             else if (mode == "duplicate") conditions.Add("dead");
-            else if (mode == "faction") row[5] = -1L;
+            else if (mode == "faction") row[4] = -1L;
             else for (var i = 0; i < ShipRuntime.MaxConditions; i++) conditions.Add("dead");
             Assert.That(GameplaySnapshotCodec.TryDecode(malformed, data, out var rejected), Is.False, mode);
             Assert.That(rejected, Is.Empty);

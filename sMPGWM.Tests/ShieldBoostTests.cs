@@ -66,10 +66,10 @@ public sealed class ShieldBoostTests
     public void ConfirmedRevisionsCannotBeReplayedOrRolledBack()
     {
         var state = new ShipRuntime(100, 40);
-        Assert.That(state.Confirm(3, 150, 140, new[] { new BehaviourInstance("shieldCapacityBoost", 1, 1800) }, 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 150 }, 0, false, true, 0, 0, 1, false, 0, 0), Is.True);
-        Assert.That(state.Confirm(2, 100, 40, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 100 }, 0, false, true, 0, 0, 1, false, 0, 0), Is.False);
-        Assert.That(state.Confirm(3, 100, 40, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 100 }, 0, false, true, 0, 0, 1, false, 0, 0), Is.False);
+        Assert.That(state.Confirm(3, 140, new[] { new BehaviourInstance("shieldCapacityBoost", 1, 1800) }, 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 150 }, 0, false, true, 0, 0, 1, false, 0), Is.True);
+        Assert.That(state.Confirm(2, 40, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 100 }, 0, false, true, 0, 0, 1, false, 0), Is.False);
+        Assert.That(state.Confirm(3, 40, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 100 }, 0, false, true, 0, 0, 1, false, 0), Is.False);
         Assert.That(state.Shield.Current, Is.EqualTo(140));
-        Assert.That(state.Confirm(4, 100, 100, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 100 }, 0, false, true, 0, 0, 1, false, 0, 0), Is.True);
+        Assert.That(state.Confirm(4, 100, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), state.Stats with { ShieldCapacity = 100 }, 0, false, true, 0, 0, 1, false, 0), Is.True);
     }
 }

@@ -73,7 +73,7 @@ public partial class GameWorld
             if (saved.Entity == null || saved.Runtime == null || saved.Runtime.Behaviours == null ||
                 saved.Runtime.AuthoritativeTick > state.CompletedTick)
                 throw new ArgumentException("Restored runtime is ahead of the completed world tick.");
-            if (saved.Runtime.HealthCapacity > 0 && saved.Runtime.HealthCurrent == 0 && saved.Entity.Velocity != Vector2.Zero)
+            if (saved.Runtime.BaseStats.HealthCapacity > 0 && saved.Runtime.HealthCurrent == 0 && saved.Entity.Velocity != Vector2.Zero)
                 throw new ArgumentException("A restored wreck must have zero velocity.");
             foreach (var behaviour in saved.Runtime.Behaviours)
                 if (behaviour.RuntimeId > state.AbilitySequence || behaviour.Deadline <= state.CompletedTick)

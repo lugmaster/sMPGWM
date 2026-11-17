@@ -15,25 +15,25 @@ public sealed partial class ShipRuntime : IDisposable
     public const int PhysicsStepsPerSecond = 60;
     public ShipEffectState Effects { get; }
     private readonly List<string> _conditions = new(MaxConditions);
-    private readonly ResourcePool _shield;
-    private readonly ResourcePool _energy = new(0, 0);
-    private readonly ResourcePool _health = new(0, 0);
+    private double _shield;
+    private double _energy;
+    private double _health;
     private readonly StatsController _stats = new();
     private ShipComponentKind? _pendingComponents;
     private bool _disposed;
     public IReadOnlyList<Vector2> WeaponFixturePoints { get; } = Array.Empty<Vector2>();
     public ShipComponentCollection Components { get; } = new();
     public bool AbilityAdmissionAvailable => !_disposed && Components.AbilityAdmission != null;
-    public ResolvedShipStats EquipmentInputs => _stats.EquipmentInputs;
+    public ResolvedShipStats BaseStats => _stats.BaseStats;
     private ulong _batteryIdentity;
     private bool _initialized;
     private long _lastResourceTick = -1;
     public IReadOnlyList<BehaviourInstance> ActiveBehaviours => Effects.Active;
     public IReadOnlyList<string> Conditions { get; }
     public AbilityGrants Grants { get; } = new();
-    public ResourceState Shield => new(EquipmentInputs.ShieldCapacity, _shield.Capacity, _shield.Current);
-    public ResourceState Energy => new(EquipmentInputs.EnergyStorage, _energy.Capacity, _energy.Current);
-    public ResourceState Health => new(_health.Capacity, _health.Capacity, _health.Current);
+    public ResourceState Shield => new(BaseStats.ShieldCapacity, Stats.ShieldCapacity, _shield);
+    public ResourceState Energy => new(BaseStats.EnergyStorage, Stats.EnergyStorage, _energy);
+    public ResourceState Health => new(BaseStats.HealthCapacity, Stats.HealthCapacity, _health);
     public ResolvedShipStats Stats => _stats.Effective;
     public bool EnergyDepleted { get; private set; }
     public bool AfterburnerActive { get; private set; }
@@ -42,7 +42,7 @@ public sealed partial class ShipRuntime : IDisposable
     public bool WeaponsAvailable => PoweredSystemsAvailable && Components.Has(ShipComponentKind.Weapons);
     public bool MovementAvailable => Components.Movement?.Available(Stats, PoweredSystemsAvailable) == true;
     public bool ShieldProtectionAvailable => Components.Shield != null && Stats.HasShieldGenerator && PoweredSystemsAvailable &&
-        _shield.Current > 0 && AuthoritativeTick >= ShieldDowntimeDeadline;
+        _shield > 0 && AuthoritativeTick >= ShieldDowntimeDeadline;
     public long ShieldDowntimeDeadline { get; private set; }
     public long AuthoritativeTick { get; private set; }
     public long ConfigurationRevision { get; private set; } = 1;
@@ -53,15 +53,15 @@ public sealed partial class ShipRuntime : IDisposable
 
     public ShipRuntime() : this(0, 0)
     {
-        _stats.SetEquipment(default);
-        _shield.SetCapacity(0);
+        _stats.SetBaseStats(default);
+        _shield = 0;
     }
 
     public ShipRuntime(double healthCapacity) : this()
     {
         if (!double.IsFinite(healthCapacity) || healthCapacity <= 0)
             throw new ArgumentOutOfRangeException(nameof(healthCapacity));
-        _health.SetCapacity(healthCapacity);
+        _stats.SetBaseStats(BaseStats with { HealthCapacity = healthCapacity });
     }
 
     public ShipRuntime(ShipDefinition data) : this(data.Health)
@@ -71,8 +71,10 @@ public sealed partial class ShipRuntime : IDisposable
 
     public ShipRuntime(double capacity, double current)
     {
-        _shield = new(capacity, current);
-        _stats.SetEquipment(new(0, 0, 0, 0, 0, 0, 0, capacity, 5000, 0, 0, 0, 0, false, false, true, false, false));
+        if (!double.IsFinite(current) || current < 0 || current > capacity)
+            throw new ArgumentOutOfRangeException(nameof(current));
+        _shield = current;
+        _stats.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, capacity, 5000, 0, 0, 0, 0, false, false, true, false, false));
         Effects = new(_stats);
         Conditions = _conditions.AsReadOnly();
     }
@@ -83,11 +85,11 @@ public sealed partial class ShipRuntime : IDisposable
         if (!_initialized || _committing) throw new InvalidOperationException("Capture requires initialized gameplay state between commits.");
         var behaviours = new BehaviourInstance[ActiveBehaviours.Count];
         for (var i = 0; i < behaviours.Length; i++) behaviours[i] = ActiveBehaviours[i];
-        return new(EquipmentInputs, _batteryIdentity, _shield.Current, _energy.Current,
+        return new(BaseStats, _batteryIdentity, _shield, _energy,
             Revision, ConfigurationRevision, AuthoritativeTick, _lastResourceTick, ShieldDowntimeDeadline,
             FactionId, AfterburnerActive, _initialized, Components.Presence, _pendingComponents,
             Array.AsReadOnly(behaviours), Array.AsReadOnly(_conditions.ToArray()), Grants.CaptureState())
-            { HealthCapacity = _health.Capacity, HealthCurrent = _health.Current,
+            { HealthCurrent = _health,
                 StatSources = Array.AsReadOnly(_stats.CaptureSources(includeEffects: false)) };
     }
 
@@ -97,18 +99,17 @@ public sealed partial class ShipRuntime : IDisposable
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(definitions);
         if (_initialized || _committing) throw new InvalidOperationException("Restore requires an uninitialized authoritative runtime.");
-        if (!state.Initialized || state.EquipmentInputs != EquipmentInputs || state.BatteryIdentity != _batteryIdentity ||
-            state.HealthCapacity != _health.Capacity ||
+        if (!state.Initialized || state.BaseStats != BaseStats || state.BatteryIdentity != _batteryIdentity ||
             state.Revision < 1 || state.Revision == long.MaxValue || state.ConfigurationRevision < 1 || state.ConfigurationRevision == long.MaxValue ||
             state.AuthoritativeTick < 0 || state.LastResourceTick < -1 || state.LastResourceTick > state.AuthoritativeTick ||
             state.ShieldDowntimeDeadline < 0 || state.FactionId < 0 || (state.Components & ~ShipComponentKind.All) != 0 ||
             state.PendingComponents is { } pending && (pending & ~ShipComponentKind.All) != 0 ||
-            state.AfterburnerActive && (!state.EquipmentInputs.HasEngine || (state.Components & ShipComponentKind.Movement) == 0) ||
+            state.AfterburnerActive && (!state.BaseStats.HasEngine || (state.Components & ShipComponentKind.Movement) == 0) ||
             state.Behaviours == null || state.Behaviours.Count > MaxBehaviours || state.Conditions == null || state.Conditions.Count > MaxConditions || state.Grants == null)
             throw new ArgumentException("Invalid restored runtime or equipment mismatch.");
 
         var prepared = new StatsController();
-        prepared.SetEquipment(state.EquipmentInputs);
+        prepared.SetBaseStats(state.BaseStats);
         prepared.SetEffectsEnabled((state.Components & ShipComponentKind.Effects) != 0);
         if (state.StatSources == null || state.StatSources.Count > StatsController.MaximumContributions)
             throw new ArgumentException("Invalid restored stat sources.");
@@ -146,8 +147,7 @@ public sealed partial class ShipRuntime : IDisposable
             behaviours[i] = instance;
         }
         var stats = prepared.Effective;
-        ValidateShieldRate(stats.ShieldCapacity, stats);
-        if (!double.IsFinite(state.HealthCurrent) || state.HealthCurrent < 0 || state.HealthCurrent > _health.Capacity ||
+        if (!double.IsFinite(state.HealthCurrent) || state.HealthCurrent < 0 || state.HealthCurrent > stats.HealthCapacity ||
             !double.IsFinite(state.ShieldCurrent) || state.ShieldCurrent < 0 || state.ShieldCurrent > stats.ShieldCapacity ||
             !double.IsFinite(state.EnergyCurrent) || state.EnergyCurrent < 0 || state.EnergyCurrent > stats.EnergyStorage)
             throw new ArgumentException("Invalid restored resource values.");
@@ -163,11 +163,11 @@ public sealed partial class ShipRuntime : IDisposable
         }
         if (conditionIds.Contains("energyDepleted") != depleted)
             throw new ArgumentException("Restored energy condition is inconsistent.");
-        if (state.HealthCapacity > 0 && (conditionIds.Contains("dead") != (state.HealthCurrent == 0) ||
+        if (stats.HealthCapacity > 0 && (conditionIds.Contains("dead") != (state.HealthCurrent == 0) ||
             conditionIds.Contains("dead") && (state.AfterburnerActive || behaviours.Length != 0)))
             throw new ArgumentException("Restored health and death state are inconsistent.");
         if (state.PendingComponents is { } proposed)
-            prepared.Preview(state.EquipmentInputs, (proposed & ShipComponentKind.Effects) != 0);
+            prepared.Preview(state.BaseStats, (proposed & ShipComponentKind.Effects) != 0);
         var installComponents = Components.Prepare(state.Components);
         var installGrants = Grants.PrepareRestore(state.Grants, definitions);
 
@@ -177,9 +177,9 @@ public sealed partial class ShipRuntime : IDisposable
         installGrants();
         _conditions.Clear();
         _conditions.AddRange(conditions);
-        _shield.Confirm(stats.ShieldCapacity, state.ShieldCurrent);
-        _energy.Confirm(stats.EnergyStorage, state.EnergyCurrent);
-        _health.SetCurrent(state.HealthCurrent);
+        _shield = state.ShieldCurrent;
+        _energy = state.EnergyCurrent;
+        _health = state.HealthCurrent;
         _pendingComponents = state.PendingComponents;
         _lastResourceTick = state.LastResourceTick;
         ShieldDowntimeDeadline = state.ShieldDowntimeDeadline;
@@ -193,15 +193,15 @@ public sealed partial class ShipRuntime : IDisposable
         PublishChanges();
     }
 
-    public void ApplyEquipment(ResolvedShipStats stats, ulong batteryIdentity, bool publish = true)
+    public void ApplyBaseStats(ResolvedShipStats stats, ulong batteryIdentity, bool publish = true)
     {
-        ValidateEquipment(stats, batteryIdentity);
+        ValidateBaseStats(stats, batteryIdentity);
         if (!stats.HasBattery) batteryIdentity = 0;
-        if (EquipmentInputs == stats && _batteryIdentity == batteryIdentity) return;
+        if (BaseStats == stats && _batteryIdentity == batteryIdentity) return;
         var beforeMovement = MovementAvailable;
         var previous = Stats;
-        _stats.SetEquipment(stats);
-        if (_batteryIdentity != batteryIdentity) _energy.SetCurrent(0);
+        _stats.SetBaseStats(stats);
+        if (_batteryIdentity != batteryIdentity) _energy = 0;
         if (!stats.HasEngine) AfterburnerActive = false;
         _batteryIdentity = batteryIdentity;
         ApplyStatConsequences(previous, beforeMovement);
@@ -209,11 +209,12 @@ public sealed partial class ShipRuntime : IDisposable
         if (publish) PublishChanges();
     }
 
-    public void ValidateEquipment(ResolvedShipStats stats, ulong batteryIdentity)
+    public void ValidateBaseStats(ResolvedShipStats stats, ulong batteryIdentity)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var resolved = _stats.Preview(stats);
-        ValidateShieldRate(resolved.ShieldCapacity, resolved);
+        if (BaseStats.HealthCapacity > 0 && stats.HealthCapacity == 0)
+            throw new ArgumentException("A ship must retain a positive health capacity.", nameof(stats));
+        _stats.Preview(stats);
         _ = checked(Revision + 1);
         _ = checked(ConfigurationRevision + 1);
     }
@@ -222,9 +223,9 @@ public sealed partial class ShipRuntime : IDisposable
     {
         if (_disposed || _initialized) return;
         _initialized = true;
-        _shield.SetCurrent(_shield.Capacity);
-        if (IsAlive) _health.SetCurrent(_health.Capacity);
-        _energy.SetCurrent(0);
+        _shield = Stats.ShieldCapacity;
+        if (IsAlive) _health = Stats.HealthCapacity;
+        _energy = 0;
         var beforeMovement = MovementAvailable;
         RefreshPower();
         if (beforeMovement != MovementAvailable) ConfigurationRevision = checked(ConfigurationRevision + 1);
@@ -254,17 +255,17 @@ public sealed partial class ShipRuntime : IDisposable
         _lastResourceTick = tick;
         AuthoritativeTick = tick;
         if (!IsAlive) return false;
-        var beforeEnergy = _energy.Current;
-        var beforeShield = _shield.Current;
+        var beforeEnergy = _energy;
+        var beforeShield = _shield;
         var beforeDepleted = EnergyDepleted;
         var beforeMovement = MovementAvailable;
         var previousDeadline = ShieldDowntimeDeadline;
-        Components.Power?.Advance(_energy, Stats.EnergyProduction, EnergyConsumption);
+        _energy = Components.Power?.Advance(_energy, Stats, EnergyConsumption) ?? _energy;
         RefreshPower();
         if (Components.Shield is { } shieldSystem)
             ChangeShield(shieldSystem.Advance(_shield, Stats, PoweredSystemsAvailable, tick, ShieldDowntimeDeadline));
         if (beforeMovement != MovementAvailable) ConfigurationRevision = checked(ConfigurationRevision + 1);
-        var changed = beforeEnergy != _energy.Current || beforeShield != _shield.Current ||
+        var changed = beforeEnergy != _energy || beforeShield != _shield ||
             beforeDepleted != EnergyDepleted || previousDeadline != ShieldDowntimeDeadline || tick == ShieldDowntimeDeadline;
         if (!changed) return false;
         Revision = checked(Revision + 1);
@@ -275,12 +276,12 @@ public sealed partial class ShipRuntime : IDisposable
     public bool TrySpendEnergy(double cost)
     {
         if (!double.IsFinite(cost) || cost < 0) throw new ArgumentOutOfRangeException(nameof(cost));
-        if (_disposed || !IsAlive || !PoweredSystemsAvailable || _energy.Current < cost) return false;
+        if (_disposed || !IsAlive || !PoweredSystemsAvailable || _energy < cost) return false;
         if (cost == 0) return true;
         var revision = checked(Revision + 1);
         var configurationRevision = checked(ConfigurationRevision + 1);
         var beforeMovement = MovementAvailable;
-        _energy.SetCurrent(_energy.Current - cost);
+        _energy = _energy - cost;
         RefreshPower();
         if (beforeMovement != MovementAvailable) ConfigurationRevision = configurationRevision;
         Revision = revision;
@@ -290,7 +291,7 @@ public sealed partial class ShipRuntime : IDisposable
 
     private void RefreshPower()
     {
-        EnergyDepleted = Stats.EnergyProduction < EnergyConsumption && _energy.Current == 0;
+        EnergyDepleted = Stats.EnergyProduction < EnergyConsumption && _energy == 0;
         var index = _conditions.IndexOf("energyDepleted");
         if (EnergyDepleted && index < 0) _conditions.Add("energyDepleted");
         else if (!EnergyDepleted && index >= 0) _conditions.RemoveAt(index);
@@ -298,16 +299,12 @@ public sealed partial class ShipRuntime : IDisposable
 
     private void ChangeShield(double current)
     {
-        var depleted = _shield.Current > 0 && current == 0 && Stats.HasShieldGenerator && _shield.Capacity > 0;
+        var depleted = _shield > 0 && current == 0 && Stats.HasShieldGenerator && Stats.ShieldCapacity > 0;
         var deadline = depleted ? checked(AuthoritativeTick + (long)Math.Ceiling(Stats.DownTime * PhysicsStepsPerSecond / 1000d)) : ShieldDowntimeDeadline;
-        _shield.SetCurrent(current);
+        if (!double.IsFinite(current) || current < 0 || current > Stats.ShieldCapacity)
+            throw new ArgumentOutOfRangeException(nameof(current));
+        _shield = current;
         ShieldDowntimeDeadline = deadline;
-    }
-
-    private static void ValidateShieldRate(double capacity, ResolvedShipStats stats)
-    {
-        if (stats.HasShieldGenerator && !double.IsFinite(capacity * (1000d / PhysicsStepsPerSecond / stats.RechargeTime)))
-            throw new InvalidOperationException("Shield regeneration rate overflow.");
     }
 
     public bool IsAllyOf(ShipRuntime other) => ReferenceEquals(this, other) ||
@@ -332,7 +329,7 @@ public sealed partial class ShipRuntime : IDisposable
         if (string.IsNullOrWhiteSpace(condition.Id) || condition.Id.Length > 64)
             throw new ArgumentException("Invalid condition ID.", nameof(condition));
         if (condition.Id == "energyDepleted") throw new InvalidOperationException("Energy depletion is derived from the power supply.");
-        if (condition.Id == "dead" && _health.Capacity > 0)
+        if (condition.Id == "dead" && Stats.HealthCapacity > 0)
         {
             if (!active && !IsAlive) throw new InvalidOperationException("Dead ships cannot be revived implicitly.");
             return active && IsAlive && SetHealthCurrent(0);
@@ -351,15 +348,15 @@ public sealed partial class ShipRuntime : IDisposable
     public bool SetHealthCurrent(double current)
     {
         if (_disposed) return false;
-        if (!double.IsFinite(current) || current < 0 || current > _health.Capacity)
+        if (!double.IsFinite(current) || current < 0 || current > Stats.HealthCapacity)
             throw new ArgumentOutOfRangeException(nameof(current));
-        if (!IsAlive && _health.Capacity > 0 && current > 0)
+        if (!IsAlive && Stats.HealthCapacity > 0 && current > 0)
             throw new InvalidOperationException("Dead ships cannot be revived implicitly.");
-        var dies = _health.Capacity > 0 && current == 0 && IsAlive;
-        if (current == _health.Current && !dies) return false;
+        var dies = Stats.HealthCapacity > 0 && current == 0 && IsAlive;
+        if (current == _health && !dies) return false;
         var revision = checked(Revision + 1);
         var configurationRevision = dies ? checked(ConfigurationRevision + 1) : ConfigurationRevision;
-        _health.SetCurrent(current);
+        _health = current;
         if (dies) EnterDeath(configurationRevision);
         Revision = revision;
         PublishChanges();
@@ -372,15 +369,15 @@ public sealed partial class ShipRuntime : IDisposable
     {
         if (!double.IsFinite(amount) || amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
         var protectedByShield = ShieldProtectionAvailable;
-        if (!IsAlive || _health.Capacity == 0 || amount == 0) return new(0, 0, protectedByShield, false);
-        var absorbed = protectedByShield ? Math.Min(amount, _shield.Current) : 0;
-        var health = Math.Max(0, _health.Current - (amount - absorbed) * (100d / (100d + Math.Max(0, Stats.Armor))));
-        var healthDamage = _health.Current - health;
+        if (!IsAlive || Stats.HealthCapacity == 0 || amount == 0) return new(0, 0, protectedByShield, false);
+        var absorbed = protectedByShield ? Math.Min(amount, _shield) : 0;
+        var health = Math.Max(0, _health - (amount - absorbed) * (100d / (100d + Math.Max(0, Stats.Armor))));
+        var healthDamage = _health - health;
         var dies = health == 0;
         var revision = checked(Revision + 1);
         var configurationRevision = dies ? checked(ConfigurationRevision + 1) : ConfigurationRevision;
-        if (absorbed > 0) ChangeShield(_shield.Current - absorbed);
-        _health.SetCurrent(health);
+        if (absorbed > 0) ChangeShield(_shield - absorbed);
+        _health = health;
         if (dies) EnterDeath(configurationRevision);
         Revision = revision;
         PublishChanges();
@@ -392,7 +389,7 @@ public sealed partial class ShipRuntime : IDisposable
         _conditions.Add("dead");
         AfterburnerActive = false;
         Effects.Expire(long.MaxValue);
-        _shield.SetCapacity(Stats.ShieldCapacity);
+        ClampResources();
         RefreshPower();
         ConfigurationRevision = configurationRevision;
     }
@@ -400,7 +397,7 @@ public sealed partial class ShipRuntime : IDisposable
     public bool SetShieldCurrent(double current)
     {
         if (_disposed) return false;
-        if (current == _shield.Current) return false;
+        if (current == _shield) return false;
         var revision = checked(Revision + 1);
         ChangeShield(current);
         Revision = revision;
@@ -416,7 +413,7 @@ public sealed partial class ShipRuntime : IDisposable
         if (!IsAlive) { created = false; return false; }
         var nextRevision = checked(Revision + 1);
         if (!Effects.Apply(definition, tick, instance, out created)) return false;
-        _shield.SetCapacity(Stats.ShieldCapacity);
+        ClampResources();
         Revision = nextRevision;
         return true;
     }
@@ -426,30 +423,30 @@ public sealed partial class ShipRuntime : IDisposable
         if (_disposed || tick < AuthoritativeTick) return false;
         AuthoritativeTick = tick;
         if (!Effects.Expire(tick)) return false;
-        _shield.SetCapacity(Stats.ShieldCapacity);
+        ClampResources();
         Revision = checked(Revision + 1);
         PublishChanges();
         return true;
     }
 
-    public bool Confirm(long revision, double capacity, double current, IReadOnlyList<BehaviourInstance> behaviours,
+    public bool Confirm(long revision, double current, IReadOnlyList<BehaviourInstance> behaviours,
         int factionId, IReadOnlyList<string> conditions, ResolvedShipStats stats, double energyCurrent,
         bool energyDepleted, bool shieldProtectionAvailable, long shieldDowntimeDeadline, long authoritativeTick,
-        long configurationRevision, bool afterburnerActive, double healthCapacity, double healthCurrent,
+        long configurationRevision, bool afterburnerActive, double healthCurrent,
         ShipComponentKind components = ShipComponentKind.All)
     {
         if (_disposed || revision <= Revision || authoritativeTick < AuthoritativeTick || configurationRevision < ConfigurationRevision) return false;
         var dead = false;
         for (var i = 0; i < conditions.Count; i++) if (conditions[i] == "dead") dead = true;
-        if (healthCapacity > 0 && (dead != (healthCurrent == 0) || dead && (afterburnerActive || behaviours.Count != 0)) ||
-            _initialized && _health.Capacity > 0 && !IsAlive && !dead)
+        if (stats.HealthCapacity > 0 && (dead != (healthCurrent == 0) || dead && (afterburnerActive || behaviours.Count != 0)) ||
+            _initialized && Stats.HealthCapacity > 0 && !IsAlive && !dead)
             throw new ArgumentException("Confirmed health and death state are inconsistent.");
-        if ((components & ~ShipComponentKind.All) != 0 || !stats.IsValid || stats.ShieldFlatModifier != 0 || capacity != stats.ShieldCapacity || !double.IsFinite(capacity) || capacity < 0 || !double.IsFinite(current) || current < 0 || current > capacity ||
-            !double.IsFinite(healthCapacity) || healthCapacity < 0 || !double.IsFinite(healthCurrent) || healthCurrent < 0 || healthCurrent > healthCapacity ||
+        if ((components & ~ShipComponentKind.All) != 0 || !stats.IsValid || stats.ShieldFlatModifier != 0 ||
+            !double.IsFinite(current) || current < 0 || current > stats.ShieldCapacity ||
+            !double.IsFinite(healthCurrent) || healthCurrent < 0 || healthCurrent > stats.HealthCapacity ||
             !double.IsFinite(energyCurrent) || energyCurrent < 0 || energyCurrent > stats.EnergyStorage ||
             shieldDowntimeDeadline < 0 || authoritativeTick < 0 || configurationRevision < 1 ||
             behaviours.Count > MaxBehaviours || factionId < 0 || conditions.Count > MaxConditions ||
-            (!stats.HasShieldGenerator && (capacity != 0 || current != 0)) ||
             afterburnerActive && (!stats.HasEngine || (components & ShipComponentKind.Movement) == 0) ||
             energyDepleted != (stats.EnergyProduction < stats.GetEnergyConsumption(afterburnerActive) && energyCurrent == 0) ||
             shieldProtectionAvailable != (!dead && (components & (ShipComponentKind.Power | ShipComponentKind.Shield)) == (ShipComponentKind.Power | ShipComponentKind.Shield) && stats.HasShieldGenerator && !energyDepleted && current > 0 && authoritativeTick >= shieldDowntimeDeadline))
@@ -457,13 +454,12 @@ public sealed partial class ShipRuntime : IDisposable
         var hasDepleted = false;
         for (var i = 0; i < conditions.Count; i++) if (conditions[i] == "energyDepleted") hasDepleted = true;
         if (hasDepleted != energyDepleted) throw new ArgumentException("Inconsistent energy condition.");
-        ValidateShieldRate(capacity, stats);
         _stats.Confirm(stats);
         Components.Install(components);
         _pendingComponents = null;
-        _shield.Confirm(capacity, current);
-        _energy.Confirm(stats.EnergyStorage, energyCurrent);
-        _health.Confirm(healthCapacity, healthCurrent);
+        _shield = current;
+        _energy = energyCurrent;
+        _health = healthCurrent;
         AfterburnerActive = afterburnerActive;
         EnergyDepleted = energyDepleted;
         ShieldDowntimeDeadline = shieldDowntimeDeadline;
@@ -483,7 +479,7 @@ public sealed partial class ShipRuntime : IDisposable
         var current = _pendingComponents ?? Components.Presence;
         var proposed = attached ? current | component : current & ~component;
         if (current == proposed) return false;
-        _stats.Preview(EquipmentInputs, (proposed & ShipComponentKind.Effects) != 0);
+        _stats.Preview(BaseStats, (proposed & ShipComponentKind.Effects) != 0);
         _pendingComponents = proposed;
         return true;
     }
@@ -505,7 +501,7 @@ public sealed partial class ShipRuntime : IDisposable
                 _ = checked(ConfigurationRevision + 1);
                 EffectProcessingSystem.ResolvePresence(_stats, (proposed & ShipComponentKind.Effects) != 0);
                 install();
-                _shield.SetCapacity(Stats.ShieldCapacity);
+                ClampResources();
                 if (Components.Movement == null) AfterburnerActive = false;
                 RefreshPower();
                 if (movement != MovementAvailable) ConfigurationRevision = checked(ConfigurationRevision + 1);
@@ -526,9 +522,9 @@ public sealed partial class ShipRuntime : IDisposable
         Components.Dispose();
         _stats.Clear();
         _stats.Confirm(default);
-        _shield.SetCapacity(0);
-        _energy.SetCapacity(0);
-        _health.SetCapacity(0);
+        _shield = 0;
+        _energy = 0;
+        _health = 0;
         Effects.Clear();
         _conditions.Clear();
         Grants.Clear();

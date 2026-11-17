@@ -207,7 +207,7 @@ public partial class SynchronizationCoordinator : Node
             if (World.Players.TryGetValue(sample.Peer, out var owner) && owner.ControlledShip is { } ship &&
                 ship.EntityId == sample.Entity && owner.ControlGeneration == sample.Generation &&
                 (sample.ConfigurationRevision < ship.MovementConfigurationRevision ||
-                 sample.ConfigurationRevision == ship.MovementConfigurationRevision && sample.Configuration != ship.MovementConfiguration))
+                 sample.ConfigurationRevision == ship.MovementConfigurationRevision && (sample.Configuration != ship.MovementConfiguration || sample.MovementEnabled != ship.MovementEnabled)))
                 return false;
         if (baseline)
         {

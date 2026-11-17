@@ -24,8 +24,8 @@ public sealed class WeaponDamageTests
     private static ShipRuntime Create(double shield, double armor = 0)
     {
         var ship = new ShipRuntime(100);
-        ship.ApplyEquipment(new ResolvedShipStats(10, 20, 1, 1, 1, 10, armor, shield,
-            1000, 1000, 120, 0, 100, true, true, true, true, true), 1);
+        ship.ApplyBaseStats(new ResolvedShipStats(10, 20, 1, 1, 1, 10, armor, shield,
+            1000, 1000, 120, 0, 100, true, true, true, true, true) { HealthCapacity = 100 }, 1);
         ship.InitializeResources();
         return ship;
     }

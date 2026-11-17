@@ -9,13 +9,22 @@ public readonly record struct ResolvedShipStats(
     double EnergyStorage, bool HasEngine, bool HasHull, bool HasShieldGenerator,
     bool HasReactor, bool HasBattery)
 {
+    public double HealthCapacity { get; init; }
     public double ShieldFlatModifier { get; init; }
     public double EngineEnergyConsumption { get; init; }
 
     public double GetEnergyConsumption(bool afterburnerActive) =>
         EnergyConsumption + (afterburnerActive ? EngineEnergyConsumption * 0.25 : 0);
 
+    public ResolvedShipStats ForMovement() => new()
+    {
+        Speed = Speed, AfterBurnerSpeed = AfterBurnerSpeed, RotationSpeed = RotationSpeed,
+        Acceleration = Acceleration, AfterBurnerAcceleration = AfterBurnerAcceleration,
+        Mass = (float)Mass, HasEngine = HasEngine
+    };
+
     public bool IsValid =>
+        double.IsFinite(HealthCapacity) && HealthCapacity >= 0 &&
         float.IsFinite(Speed) && Speed >= 0 && float.IsFinite(AfterBurnerSpeed) && AfterBurnerSpeed >= 0 &&
         float.IsFinite(RotationSpeed) && RotationSpeed >= 0 && float.IsFinite(Acceleration) && Acceleration >= 0 &&
         float.IsFinite(AfterBurnerAcceleration) && AfterBurnerAcceleration >= 0 &&

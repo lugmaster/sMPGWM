@@ -459,11 +459,11 @@ public sealed class WeaponSimulationTests
 
     private static void Charge(ShipController ship)
     {
-        var stats = ship.Runtime.EquipmentInputs;
+        var stats = ship.Runtime.BaseStats;
         var battery = ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("battery")]!.Id.Value;
-        ship.Runtime.ApplyEquipment(stats with { EnergyProduction = 1200 + stats.EnergyConsumption }, battery);
+        ship.Runtime.ApplyBaseStats(stats with { EnergyProduction = 1200 + stats.EnergyConsumption }, battery);
         ship.Runtime.AdvanceResources(0);
-        ship.Runtime.ApplyEquipment(stats, battery);
+        ship.Runtime.ApplyBaseStats(stats, battery);
     }
 
     [Test]

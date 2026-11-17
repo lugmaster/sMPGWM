@@ -229,7 +229,7 @@ public sealed class ShipItemOwnershipTests
             host.Inventory.Revision, host.Equipment.Revision)), Is.EqualTo(TransferResult.Success));
         Assert.That(ItemSnapshotCodec.Apply(ItemSnapshotCodec.Encode(host.Player), client.Player), Is.True);
         var ship = client.Player.ControlledShip!;
-        ship.Runtime.ApplyEquipment(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 3000, 0, 0, 0, false, false, true, false, false), 0);
+        ship.Runtime.ApplyBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 3000, 0, 0, 0, false, false, true, false, false) { HealthCapacity = ship.Definition.Health }, 0);
         ship.Runtime.SetShieldCurrent(37);
         var stats = ship.Stats;
         var shield = ship.Runtime.Shield;

@@ -57,10 +57,10 @@ public partial class ShipController
     private Action PrepareEquipmentChange(ItemEntity?[] slots)
     {
         var stats = _authoritativeEquipment ? EquipmentStatCalculator.Calculate(Definition.StatModifiers, Definition.Mass,
-            slots, Equipment.Definitions) : default;
+            slots, Equipment.Definitions) with { HealthCapacity = Definition.Health } : default;
         var batterySlot = Equipment.FindSlot("battery");
         var battery = batterySlot >= 0 ? slots[batterySlot]?.Id.Value ?? 0 : 0;
-        if (_authoritativeEquipment) Runtime.ValidateEquipment(stats, battery);
+        if (_authoritativeEquipment) Runtime.ValidateBaseStats(stats, battery);
         Action?[]? grants = null;
         for (var i = 0; i < slots.Length; i++)
         {
@@ -86,7 +86,7 @@ public partial class ShipController
             grants?[i]?.Invoke();
         }
         if (!_authoritativeEquipment) return;
-        Runtime.ApplyEquipment(stats, battery, publish: false);
+        Runtime.ApplyBaseStats(stats, battery, publish: false);
         RefreshMovementConfiguration();
         _publishEquipmentGameplay = true;
     }

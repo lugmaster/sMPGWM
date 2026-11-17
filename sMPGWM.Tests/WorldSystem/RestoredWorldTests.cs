@@ -51,7 +51,7 @@ public sealed class RestoredWorldTests
                 AssertContainer(target.Items, restored.Inventory!.Container, ship.Inventory);
                 AssertContainer(target.Items, restored.Equipment.Container, ship.Equipment);
                 var runtime = restored.Runtime.CaptureState();
-                Assert.That(runtime.EquipmentInputs, Is.EqualTo(ship.Runtime.EquipmentInputs));
+                Assert.That(runtime.BaseStats, Is.EqualTo(ship.Runtime.BaseStats));
                 Assert.That(runtime.ShieldCurrent, Is.EqualTo(ship.Runtime.ShieldCurrent));
                 Assert.That(runtime.EnergyCurrent, Is.EqualTo(ship.Runtime.EnergyCurrent));
                 Assert.That(runtime.BatteryIdentity, Is.EqualTo(ship.Runtime.BatteryIdentity));

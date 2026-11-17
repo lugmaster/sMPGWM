@@ -11,6 +11,40 @@ namespace sMPGWM.Tests.NetworkSystem;
 public sealed class GameplayDeltaTests
 {
     [Test]
+    public void HealthCapacityModifiersReplicateWithResourcesAgainstTheNewMaximum()
+    {
+        var definitions = GameplayTestData.Load();
+        var world = new GameWorld();
+        using var publisher = new GameplayDeltaState();
+        using var receiver = new GameplayDeltaReceiver();
+        using var host = new ShipRuntime(150);
+        host.InitializeResources();
+        host.SetFaction(7);
+        try
+        {
+            world.ApproveSpawn(1, PlayerStartupData.Create());
+            var ship = world.Players[1].ControlledShip!;
+            string? Resolve(int index) => index == 1 ? ship.EntityId : null;
+            Assert.That(receiver.Apply(new() { publisher.Encode(1, host)! }, world, definitions, Resolve), Is.True);
+            var source = new StatContributionSource(StatContributionKind.Player, 1);
+            host.SetStatModifiers(source, [new(ShipStat.HealthCapacity, StatModifierOperation.Flat, 150)]);
+            host.SetHealthCurrent(250);
+            Assert.That(receiver.Apply(new() { publisher.Encode(1, host)! }, world, definitions, Resolve), Is.True);
+            Assert.That(ship.Runtime.Stats.HealthCapacity, Is.EqualTo(300));
+            Assert.That(ship.Runtime.Health.Current, Is.EqualTo(250));
+            host.SetHealthCurrent(200);
+            var resources = publisher.Encode(1, host)!;
+            Assert.That(resources[3].AsGodotArray(), Is.Empty);
+            Assert.That(receiver.Apply(new() { resources }, world, definitions, Resolve), Is.True);
+            host.RemoveStatModifiers(source);
+            Assert.That(receiver.Apply(new() { publisher.Encode(1, host)! }, world, definitions, Resolve), Is.True);
+            Assert.That(ship.Runtime.Stats.HealthCapacity, Is.EqualTo(150));
+            Assert.That(ship.Runtime.Health.Current, Is.EqualTo(150));
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
+    [Test]
     public void ResourcePublicationReusesStorageWithinMeasuredAllocationBudget()
     {
         using var host = new ShipRuntime(100);
@@ -58,8 +92,8 @@ public sealed class GameplayDeltaTests
     {
         var definitions = GameplayTestData.Load();
         using var host = new ShipRuntime(100);
-        host.ApplyEquipment(new ResolvedShipStats(10, 20, 1, 1, 1, 10, 0, 100,
-            1000, 1000, 120, 0, 100, true, true, true, true, true), 1);
+        host.ApplyBaseStats(new ResolvedShipStats(10, 20, 1, 1, 1, 10, 0, 100,
+            1000, 1000, 120, 0, 100, true, true, true, true, true) { HealthCapacity = 100 }, 1);
         host.InitializeResources();
         host.SetFaction(7);
         host.SetCondition(definitions.Conditions.GetById("dead"), true);
@@ -92,8 +126,8 @@ public sealed class GameplayDeltaTests
         using var publisher = new GameplayDeltaState();
         using var receiver = new GameplayDeltaReceiver();
         using var host = new ShipRuntime(100);
-        host.ApplyEquipment(new ResolvedShipStats(10, 20, 1, 1, 1, 10, 0, 100,
-            1000, 1000, 120, 0, 100, true, true, true, true, true), 1);
+        host.ApplyBaseStats(new ResolvedShipStats(10, 20, 1, 1, 1, 10, 0, 100,
+            1000, 1000, 120, 0, 100, true, true, true, true, true) { HealthCapacity = 100 }, 1);
         host.InitializeResources();
         try
         {
@@ -101,7 +135,7 @@ public sealed class GameplayDeltaTests
             var ship = world.Players[1].ControlledShip!;
             string? Resolve(int index) => index == 1 ? ship.EntityId : null;
             var first = publisher.Encode(1, host)!;
-            Assert.That(first[3].AsGodotArray().Count, Is.EqualTo(6));
+            Assert.That(first[3].AsGodotArray().Count, Is.EqualTo(4));
             Assert.That(first[4].AsGodotArray().Count, Is.EqualTo(2));
             Assert.That(receiver.Apply(new() { first }, world, definitions, Resolve), Is.True);
             host.AdvanceResources(1);
@@ -114,7 +148,7 @@ public sealed class GameplayDeltaTests
 
             host.SetFaction(7);
             var config = publisher.Encode(1, host)!;
-            Assert.That(config[3].AsGodotArray().Count, Is.EqualTo(6));
+            Assert.That(config[3].AsGodotArray().Count, Is.EqualTo(4));
             Assert.That(config[4].AsGodotArray(), Is.Empty);
             Assert.That(receiver.Apply(new() { config }, world, definitions, Resolve), Is.True);
             Assert.That(ship.Runtime.FactionId, Is.EqualTo(7));

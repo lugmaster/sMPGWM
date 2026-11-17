@@ -12,7 +12,7 @@ public sealed class ShipComponentLifecycleTests
     {
         using var ship = new ShipRuntime();
         var inputs = new ResolvedShipStats(10, 20, 1, 10, 20, 1, 0, 100, 1000, 100, 120, 60, 100, true, false, true, true, true);
-        ship.ApplyEquipment(inputs, 1);
+        ship.ApplyBaseStats(inputs, 1);
         ship.InitializeResources();
         ship.SetShieldCurrent(50);
         ship.AdvanceResources(1);
@@ -87,7 +87,7 @@ public sealed class ShipComponentLifecycleTests
     public void ReattachedShieldRetainsAbsoluteDowntime()
     {
         using var ship = new ShipRuntime();
-        ship.ApplyEquipment(new(0, 0, 0, 0, 0, 0, 0, 100, 1000, 1000, 0, 0, 0, false, false, true, false, false), 0);
+        ship.ApplyBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 1000, 1000, 0, 0, 0, false, false, true, false, false), 0);
         ship.InitializeResources();
         ship.SetShieldCurrent(0);
         var deadline = ship.ShieldDowntimeDeadline;
@@ -114,13 +114,13 @@ public sealed class ShipComponentLifecycleTests
         Assert.That(GameplaySnapshotCodec.TryDecode(new() { row }, definitions, out var entries), Is.True);
         var entry = entries[0];
         using var replica = new ShipRuntime();
-        Assert.That(replica.Confirm(entry.Revision, entry.Capacity, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
+        Assert.That(replica.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
             entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, 0, entry.Components), Is.True);
+            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Components), Is.True);
         Assert.That(replica.PoweredSystemsAvailable, Is.False);
         Assert.That(replica.AbilityAdmissionAvailable, Is.False);
         Assert.That(replica.Stats.ShieldCapacity, Is.EqualTo(replica.Shield.Capacity));
-        row[14] = true;
+        row[13] = true;
         Assert.That(GameplaySnapshotCodec.TryDecode(new() { row }, definitions, out _), Is.False);
     }
     [Test]

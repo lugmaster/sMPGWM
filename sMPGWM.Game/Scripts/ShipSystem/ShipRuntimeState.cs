@@ -6,7 +6,7 @@ using sMPGWM.Scripts.StatSystem;
 namespace sMPGWM.Scripts.ShipSystem;
 
 public sealed record ShipRuntimeState(
-    ResolvedShipStats EquipmentInputs,
+    ResolvedShipStats BaseStats,
     ulong BatteryIdentity,
     double ShieldCurrent,
     double EnergyCurrent,
@@ -24,7 +24,6 @@ public sealed record ShipRuntimeState(
     IReadOnlyList<string> Conditions,
     IReadOnlyList<AbilityGrantState> Grants)
 {
-    public double HealthCapacity { get; init; }
     public double HealthCurrent { get; init; }
     public IReadOnlyList<StatModifierSourceState> StatSources { get; init; } = Array.Empty<StatModifierSourceState>();
 }
