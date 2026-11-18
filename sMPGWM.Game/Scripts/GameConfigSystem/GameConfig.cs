@@ -26,6 +26,9 @@ public static class GameConfig
     public static string GameDataChecksum => GameplayDefinitions.Checksum;
     public static string ConfigDataChecksum { get; private set; } = string.Empty;
     
+    public static double RotationMassFactor { get; private set; }
+    public static double FrictionMassFactor { get; private set; }
+    
     public static void Load()
     {
         Logger.Info("Loading game config values.");
@@ -45,6 +48,8 @@ public static class GameConfig
             Development = GetConfigValue("general", "development").AsBool();
             LobbyGameId = GetConfigValue("general", "lobby_game_id").AsString();
             MaxPlayers = GetConfigValue("general", "max_players").AsInt32();
+            RotationMassFactor = GetConfigValue("general", "rotation_mass_factor").AsDouble();
+            FrictionMassFactor = GetConfigValue("general", "friction_mass_factor").AsDouble();
             KeyBindingSettings.LoadConfiguration(
                 ConfigLoader.Instance.GetDefaultValue(KeyBindingSettings.ConfigSection, KeyBindingSettings.ConfigKey),
                 GetConfigValue(KeyBindingSettings.ConfigSection, KeyBindingSettings.ConfigKey),

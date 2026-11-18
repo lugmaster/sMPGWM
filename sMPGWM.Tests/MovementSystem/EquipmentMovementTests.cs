@@ -9,6 +9,63 @@ namespace sMPGWM.Tests.MovementSystem;
 public class EquipmentMovementTests
 {
     [Test, Category("Godot")]
+    public void MassChangesRefreshCachedRotationAndBraking()
+    {
+        var world = new GameWorld();
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
+        try
+        {
+            world.ApproveSpawn(1, new("fighter"));
+            var ship = world.Players[1].ControlledShip!;
+            (float Mass, float Rotation, float Speed)[] cases =
+            [
+                (0, 0.53333333f, 291.75f),
+                (219, 0.16164065f, 292.25653f),
+                (233, 0.15474636f, 292.26661f),
+                (0, 0.53333333f, 291.75f)
+            ];
+            foreach (var sample in cases)
+            {
+                ship.InstallMovementConfiguration(ship.MovementConfigurationRevision + 1,
+                    new() { Speed = 350, RotationSpeed = 32, Mass = sample.Mass, HasEngine = true, OperatingPermission = true });
+                ship.Restore(new Vector2(10000, 10000), 0, new Vector2(300, 0),
+                    new(Vector2.Zero, 1, true, false, false, true));
+
+                ship.Simulate(1d / 60);
+
+                Assert.That(ship.GlobalRotation, Is.EqualTo(sample.Rotation).Within(0.000001f));
+                Assert.That(ship.Velocity.X, Is.EqualTo(sample.Speed).Within(0.0001f));
+                Assert.That(ship.Velocity.Y, Is.Zero);
+            }
+        }
+        finally { world.Free(); }
+    }
+
+    [TestCase(219, 20), Category("Godot")]
+    [TestCase(233, 21)]
+    public void LoadedShipCompletesHalfTurnWithoutOvershooting(float mass, int steps)
+    {
+        var world = new GameWorld();
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
+        try
+        {
+            world.ApproveSpawn(1, new("fighter"));
+            var ship = world.Players[1].ControlledShip!;
+            ship.InstallMovementConfiguration(ship.MovementConfigurationRevision + 1,
+                new() { RotationSpeed = 32, Mass = mass, HasEngine = true, OperatingPermission = true });
+            ship.SetInput(new(Vector2.Zero, Mathf.Pi, true, false, false, false));
+            for (var step = 1; step < steps; step++) ship.Simulate(1d / 60);
+            Assert.That(Mathf.Abs(Mathf.AngleDifference(ship.GlobalRotation, Mathf.Pi)), Is.GreaterThan(0.001f));
+
+            ship.Simulate(1d / 60);
+            Assert.That(Mathf.Abs(Mathf.AngleDifference(ship.GlobalRotation, Mathf.Pi)), Is.LessThan(0.000001f));
+            ship.Simulate(1d / 60);
+            Assert.That(Mathf.Abs(Mathf.AngleDifference(ship.GlobalRotation, Mathf.Pi)), Is.LessThan(0.000001f));
+        }
+        finally { world.Free(); }
+    }
+
+    [Test, Category("Godot")]
     public void PersonalSpeedModifierRefreshesMovementWithoutEquipmentChange()
     {
         var world = new GameWorld { AuthoritativeItems = true, Loadout = new StartLoadout() };
@@ -112,4 +169,3 @@ public class EquipmentMovementTests
         finally { world.Free(); }
     }
 }
-

@@ -11,11 +11,11 @@ public static class MovementPhysics
         float currentRotation,
         float targetRotationAngle,
         float rotationSpeedPerSecond,
-        float rotationInertia,
+        float inverseRotationInertia,
         float delta,
         float angleEpsilon = 0.001f)
     {
-        var rotationSpeedPerFrame = rotationSpeedPerSecond / rotationInertia * delta;
+        var rotationSpeedPerFrame = rotationSpeedPerSecond * inverseRotationInertia * delta;
 
         var signedDeltaAngle = Mathf.PosMod(
             targetRotationAngle - currentRotation + Mathf.Pi,
@@ -123,5 +123,4 @@ public static class MovementPhysics
     }
 
 }
-
 

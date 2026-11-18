@@ -1,6 +1,7 @@
 using sMPGWM.Scripts.StatSystem;
 using System;
 using Godot;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -8,6 +9,10 @@ using sMPGWM.Scripts.WorldSystem;
 namespace sMPGWM.Scripts.ShipSystem;
 public partial class ShipController : CharacterBody2D
 {
+    private static double RotationMassFactor => GameConfig.RotationMassFactor;
+    private static double FrictionMassFactor => GameConfig.FrictionMassFactor;
+    
+
     private object? _owner;
     private bool _released;
     internal event Action<ShipController>? Releasing;
@@ -45,7 +50,7 @@ public partial class ShipController : CharacterBody2D
     private AbilitySystem.AbilitySet? _abilities;
     public AbilitySystem.AbilitySet Abilities => _abilities ??= new(this);
     private ShipDefinition _data = null!;
-    private float _rotationInertia;
+    private float _inverseRotationInertia;
     private float _friction;
     public ResolvedShipStats Stats => Runtime.Stats;
     private WeaponSystem.ShipWeaponController? _weapons;
@@ -113,8 +118,8 @@ public partial class ShipController : CharacterBody2D
         if (revision < 0 || !configuration.IsValid) throw new ArgumentException("Invalid movement configuration.");
         MovementConfiguration = configuration;
         MovementConfigurationRevision = revision;
-        _rotationInertia = (float)Math.Min(float.MaxValue, 1d + configuration.Mass * 1.05d);
-        _friction = (float)(0.15d / (1d + configuration.Mass * 0.95d));
+        _inverseRotationInertia = (float)(1d / (1d + configuration.Mass * RotationMassFactor * 0.01));
+        _friction = (float)(0.15d / (1d + configuration.Mass * FrictionMassFactor * 0.01));
     }
     private ShipInputState _input;
     public byte AppliedMovementFlags { get; private set; }
@@ -197,7 +202,7 @@ public partial class ShipController : CharacterBody2D
             var stats = MovementConfiguration;
             if (_input.HasAim)
                 GlobalRotation = MovementPhysics.RotationStep(GlobalRotation, _input.AimAngle,
-                    stats.RotationSpeed, _rotationInertia, (float)delta);
+                    stats.RotationSpeed, _inverseRotationInertia, (float)delta);
             Velocity = MovementPhysics.MovementStep(Velocity, _input.Brake ? Vector2.Zero : _input.Direction,
                 GlobalTransform.X.Normalized(), GlobalTransform.Y.Normalized(),
                 _input.Afterburner ? stats.AfterBurnerAcceleration : stats.Acceleration,
@@ -220,4 +225,3 @@ public partial class ShipController : CharacterBody2D
         }
     }
 }
-
