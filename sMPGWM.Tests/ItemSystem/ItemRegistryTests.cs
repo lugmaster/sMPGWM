@@ -19,8 +19,8 @@ public class ItemRegistryTests
         Assert.That(((WeaponFixtureItemDefinition)items["basic_weapon_fixture"]).WeaponSlots, Is.EqualTo(9));
         Assert.That(items["basic_weapon_fixture"].Mass, Is.EqualTo(1));
         Assert.That(typeof(WeaponFixtureItemDefinition).GetProperty("EnergyConsumption"), Is.Null);
-        Assert.That(items["hydrazin_thruster"].CanStack, Is.False);
-        Assert.That(items["hydrazin_thruster"].StackLimit, Is.EqualTo(1));
+        Assert.That(items["ion_thruster"].CanStack, Is.False);
+        Assert.That(items["ion_thruster"].StackLimit, Is.EqualTo(1));
         Assert.That(items["mock_standard_consumable"].CanStack, Is.True);
         Assert.That(items["mock_standard_consumable"].StackLimit, Is.EqualTo(10));
         Assert.That(items["mock_standard_consumable"].CategoryName, Is.EqualTo(categories["consumable"].DisplayName));

@@ -3,6 +3,7 @@ using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -16,7 +17,7 @@ public sealed class GameplaySimulationTests
     [Test]
     public void StepUsesCurrentBindingAndStopsRemovedPowerBeforeMovement()
     {
-        var world = new GameWorld { AuthoritativeItems = true, InitializeLoadout = DevelopmentLoadout.Equip };
+        var world = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
         using var abilities = new AbilityRuntime(GameplayTestData.Load());
         using var simulation = new GameplaySimulation(world, abilities);

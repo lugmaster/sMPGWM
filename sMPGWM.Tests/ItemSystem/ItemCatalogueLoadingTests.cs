@@ -20,9 +20,9 @@ public sealed class ItemCatalogueLoadingTests
             return document;
         }, categories, _ => null!);
         Assert.That(items.All.Count, Is.EqualTo(21));
-        Assert.That(items.All[0].Id, Is.EqualTo("hydrazin_thruster"));
+        Assert.That(items.All[0].Id, Is.EqualTo("ion_thruster"));
         Assert.That(items.All[^1].Id, Is.EqualTo("basic_weapon_fixture"));
-        Assert.That(items.GetById("hydrazin_thruster"), Is.TypeOf<EngineItemDefinition>());
+        Assert.That(items.GetById("ion_thruster"), Is.TypeOf<EngineItemDefinition>());
         Assert.That(items.GetById("mock_standard_consumable").StackLimit, Is.EqualTo(10));
         Assert.That(reads, Is.EqualTo(new[]
         {
@@ -43,11 +43,11 @@ public sealed class ItemCatalogueLoadingTests
         var error = Assert.Throws<CatalogueLoadException>(() => ItemCatalogueLoader.LoadItems(source =>
         {
             var document = Read(source);
-            if (source.FileName == "hull.yml") document["Items"]![0]!["Id"] = "hydrazin_thruster";
+            if (source.FileName == "hull.yml") document["Items"]![0]!["Id"] = "ion_thruster";
             return document;
         }, categories, _ => null!));
         Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("hull.yml"));
-        Assert.That(error.Message, Does.Contain("hull.yml").And.Contain("engine.yml").And.Contain("hydrazin_thruster"));
+        Assert.That(error.Message, Does.Contain("hull.yml").And.Contain("engine.yml").And.Contain("ion_thruster"));
     }
 
     [Test]

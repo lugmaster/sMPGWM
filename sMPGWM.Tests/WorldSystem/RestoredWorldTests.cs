@@ -4,6 +4,8 @@ using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Tests.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
 
@@ -16,7 +18,7 @@ public sealed class RestoredWorldTests
     public void CapturedWorldRestoresOwnersItemsResourcesEffectsAndContinuityWithoutDefaults()
     {
         var source = CreateSource(out var abilities);
-        var target = new GameWorld { AuthoritativeItems = true, InitializeLoadout = (_, _) => Assert.Fail("Restore applied starter defaults") };
+        var target = new GameWorld { AuthoritativeItems = true, Loadout = new CallbackLoadout((_, _) => Assert.Fail("Restore applied starter defaults")) };
         try
         {
             ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(target);
@@ -102,7 +104,7 @@ public sealed class RestoredWorldTests
     public void MalformedWorldDoesNotPublishOrChangeSourceAndCanRetry(string invalid)
     {
         var source = CreateSource(out var abilities);
-        var target = new GameWorld { AuthoritativeItems = true, InitializeLoadout = (_, _) => Assert.Fail("Restore applied defaults") };
+        var target = new GameWorld { AuthoritativeItems = true, Loadout = new CallbackLoadout((_, _) => Assert.Fail("Restore applied defaults")) };
         try
         {
             ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(target);
@@ -156,7 +158,7 @@ public sealed class RestoredWorldTests
     private static GameWorld CreateSource(out AbilityRuntime abilities)
     {
         using var initial = new InventoryController();
-        var world = new GameWorld { AuthoritativeItems = true, InitializeLoadout = StartLoadout.Equip };
+        var world = new GameWorld { AuthoritativeItems = true, Loadout = new StartLoadout() };
         abilities = new AbilityRuntime(GameplayDefinitions.Current);
         try
         {
@@ -165,7 +167,7 @@ public sealed class RestoredWorldTests
             world.ApproveSpawn(2, PlayerStartupData.Create());
             world.SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"), "fighter", new Vector2(900, 800), .25f, new Vector2(7, 3)));
             var second = world.Players[2].ControlledShip!;
-            Assert.That(world.Items.CreateItems(world.Players[1].Inventory!.Container, "hydrazin_thruster", 2), Is.EqualTo(InventoryResult.Success));
+            Assert.That(world.Items.CreateItems(world.Players[1].Inventory!.Container, "ion_thruster", 2), Is.EqualTo(InventoryResult.Success));
             Assert.That(world.Items.CreateItems(world.Players[2].Inventory!.Container, "plasma_field_deflector", 1), Is.EqualTo(InventoryResult.Success));
             second.Runtime.SetFaction(3);
             Assert.That(abilities.Activate("shieldCapacityBoost", new(second.Runtime, second.Runtime, 0), 100), Is.EqualTo(AbilityActivationResult.Accepted));

@@ -36,7 +36,7 @@ public class ItemHotbarTests
         ItemFixture.Place(_inventory.Items, _inventory.Container, 1, "mock_standard_consumable", 8);
         ItemFixture.Place(_inventory.Items, _inventory.Container, 2, "mock_advanced_consumable", 9);
         ItemFixture.Place(_inventory.Items, _inventory.Container, 3, "vulcan_mk1");
-        ItemFixture.Place(_inventory.Items, _inventory.Container, 4, "hydrazin_thruster");
+        ItemFixture.Place(_inventory.Items, _inventory.Container, 4, "ion_thruster");
     }
 
     [TearDown]

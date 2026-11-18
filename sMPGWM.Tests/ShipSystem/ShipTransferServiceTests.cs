@@ -1,5 +1,6 @@
 using Godot;
 using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
 
@@ -11,7 +12,7 @@ public sealed class ShipTransferServiceTests
     [Test]
     public void UnimplementedOperationLeavesBothShipsAndTheirContentsUntouched()
     {
-        var world = new GameWorld { AuthoritativeItems = true, InitializeLoadout = StartLoadout.Equip };
+        var world = new GameWorld { AuthoritativeItems = true, Loadout = new StartLoadout() };
         try
         {
             world.ApproveSpawn(1, new("fighter"));

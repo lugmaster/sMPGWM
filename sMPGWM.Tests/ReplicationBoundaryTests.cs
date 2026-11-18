@@ -57,11 +57,11 @@ public sealed class ReplicationBoundaryTests
         using var client = new ShipItemTestContext();
         var store = host.Store;
         Assert.Throws<ArgumentOutOfRangeException>(() => store.CreateContainer(ItemContainer.MaxCapacity + 1));
-        Assert.That(store.CreateItems(host.Inventory.Container, "hydrazin_thruster", ItemContainer.MaxCapacity), Is.EqualTo(InventoryResult.Success));
+        Assert.That(store.CreateItems(host.Inventory.Container, "ion_thruster", ItemContainer.MaxCapacity), Is.EqualTo(InventoryResult.Success));
         var snapshot = host.Inventory.Snapshot;
         var revision = host.Inventory.Revision;
         Assert.That(snapshot.Capacity, Is.EqualTo(ItemSnapshotCodec.MaxInventorySlots));
-        Assert.That(store.CreateItems(host.Inventory.Container, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.CapacityExceeded));
+        Assert.That(store.CreateItems(host.Inventory.Container, "ion_thruster", 1), Is.EqualTo(InventoryResult.CapacityExceeded));
         Assert.That(host.Inventory.Revision, Is.EqualTo(revision));
         Assert.That(host.Inventory.Snapshot, Is.SameAs(snapshot));
         Assert.That(ItemSnapshotCodec.Apply(ItemSnapshotCodec.Encode(host.Player), client.Player), Is.True);

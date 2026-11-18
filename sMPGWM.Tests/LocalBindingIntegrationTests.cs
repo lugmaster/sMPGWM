@@ -9,6 +9,7 @@ using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InputSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.UiSystem;
 namespace sMPGWM.Tests;
@@ -36,7 +37,7 @@ public sealed class LocalBindingIntegrationTests
             Assert.That(session.Hotbar.IsBound, Is.False);
             session.Network.World.ApproveSpawn(1, new("fighter"));
             var ship = session.Player.Participant!.ControlledShip!;
-            StartLoadout.Equip(ship, ship.Inventory);
+            new StartLoadout().Equip(ship, ship.Inventory);
             Assert.That(ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_1")], Is.Not.Null);
             Assert.That(session.Network.ItemBaselineReady, Is.False);
             Assert.That(session.Hotbar.IsBound, Is.False);

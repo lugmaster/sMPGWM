@@ -216,7 +216,7 @@ public partial class EquipmentAbilityVerification : Node // TEST-SUPPORT: EQUIP-
                         items.Inventory.Revision, items.ControlledShip!.Equipment.Revision), result => { if (result != TransferResult.Success) throw new InvalidOperationException(result.ToString()); }); // TEST-SUPPORT: RESOURCE-PROCESS-025 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                     break; // TEST-SUPPORT: RESOURCE-PROCESS-026 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 }
-                if (_powerStage == 2 && inventoryItem?.DefinitionId == "mock_standard_reactor") // TEST-SUPPORT: RESOURCE-PROCESS-028 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+                if (_powerStage == 2 && inventoryItem?.DefinitionId == "neutron_reactor") // TEST-SUPPORT: RESOURCE-PROCESS-028 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 {
                     network.Simulation.QueueTransfer(items.ControllingPeerId, items.ControlledShip!.EntityId, items.ControlGeneration, new(0, ItemCellAddress.Inventory(i), inventoryItem.Id, ItemCellAddress.Equipment(slot), equipped?.Id, // TEST-SUPPORT: RESOURCE-PROCESS-030 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                         items.Inventory.Revision, items.ControlledShip!.Equipment.Revision), result => { if (result != TransferResult.Success) throw new InvalidOperationException(result.ToString()); }); // TEST-SUPPORT: RESOURCE-PROCESS-031 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests

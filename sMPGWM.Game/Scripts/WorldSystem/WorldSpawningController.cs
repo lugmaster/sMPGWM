@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
 
@@ -32,12 +33,12 @@ public sealed class WorldSpawningController(GameWorld world)
     }
 
     public ShipController Spawn(string definition, Vector2 position, float rotation, int faction) =>
-        Spawn(new HostileSpawnRequest(definition, position, rotation, faction, AlienFighterLoadout.Equip));
+        Spawn(new HostileSpawnRequest(definition, position, rotation, faction, new AlienFighterLoadout()));
 
     public ShipController Spawn(HostileSpawnRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(request.InitializeLoadout);
+        ArgumentNullException.ThrowIfNull(request.Loadout);
         if (!world.AuthoritativeItems) throw new InvalidOperationException("Host authority is required.");
         if (!request.Position.IsFinite() || !float.IsFinite(request.Rotation))
             throw new ArgumentException("Invalid spawn transform.");
@@ -51,7 +52,7 @@ public sealed class WorldSpawningController(GameWorld world)
             ship = ShipFactory.Create(definition, Guid.NewGuid().ToString("N"), request.Position,
                 request.Rotation, Vector2.Zero, world.Items, true, created =>
                 {
-                    request.InitializeLoadout(created, created.Inventory);
+                    request.Loadout.Equip(created, created.Inventory);
                     created.Runtime.SetFaction(request.Faction);
                     agent.AssignShip(created);
                 });

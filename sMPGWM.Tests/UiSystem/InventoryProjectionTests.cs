@@ -11,7 +11,7 @@ public class InventoryProjectionTests
     [Test]
     public void Tabs_FollowLoadedCategoryOrderAndIncludeEmptyCategories()
     {
-        var id = "hydrazin_thruster";
+        var id = "ion_thruster";
         using var inventory = new InventoryController();
         inventory.Items.CreateItems(inventory.Container, id, 1);
         var state = new InventoryViewState { SelectedTab = 1 };
@@ -47,7 +47,7 @@ public class InventoryProjectionTests
     public void Sorting_ReversesOnlyNamesAndRetainsDeterministicTies(int sort)
     {
         using var inventory = new InventoryController();
-        inventory.Items.CreateItems(inventory.Container, "hydrazin_thruster", 1);
+        inventory.Items.CreateItems(inventory.Container, "ion_thruster", 1);
         inventory.Items.CreateItems(inventory.Container, "impuls_thruster", 2);
         inventory.Items.CreateItems(inventory.Container, "iron_hull", 2);
         var before = inventory.Snapshot;
@@ -94,7 +94,7 @@ public class InventoryProjectionTests
         Assert.That(cells[12].Entity, Is.Null);
     }
 
-    private static readonly string Engine = "hydrazin_thruster";
+    private static readonly string Engine = "ion_thruster";
 
     [TestCase(0, "light_weapon,medium_weapon,heavy_weapon")]
     [TestCase(1, "light_weapon")]
@@ -106,7 +106,7 @@ public class InventoryProjectionTests
         inventory.Items.CreateItems(inventory.Container, "mock_standard_heavy_weapon", 1);
         inventory.Items.CreateItems(inventory.Container, "mock_standard_medium_weapon", 1);
         inventory.Items.CreateItems(inventory.Container, "vulcan_mk1", 1);
-        inventory.Items.CreateItems(inventory.Container, "hydrazin_thruster", 1);
+        inventory.Items.CreateItems(inventory.Container, "ion_thruster", 1);
         var before = inventory.Snapshot;
         var state = new InventoryViewState { WeaponFilter = filter, SelectedTab = 1 };
         while (state.SelectedCategoryId != "light_weapon") state.SelectedTab++;

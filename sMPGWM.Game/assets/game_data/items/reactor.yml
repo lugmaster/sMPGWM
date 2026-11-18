@@ -4,11 +4,11 @@ Items:
   DisplayName: Neutron Reactor
   CategoryId: reactor
   Description: The most basic reactor. It relies on neutronic chain reactions from splitting atoms
-  Mass: 1
-  EnergyProduction: 50
+  Mass: 100
+  EnergyProduction: 175
 - Id: fusion_reactor
   DisplayName: Fusion Reactor
   CategoryId: reactor
   Description: A more advanced reactor that relies on fusing atoms.
-  Mass: 1
-  EnergyProduction: 75
+  Mass: 125
+  EnergyProduction: 200

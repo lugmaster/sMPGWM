@@ -1,12 +1,10 @@
-using System;
 using Godot;
-using sMPGWM.Scripts.InventorySystem;
-using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.LoadoutSystem;
 
 namespace sMPGWM.Scripts.GamePlaySystem;
 
 public sealed record HostileSpawnRequest(string DefinitionId, Vector2 Position, float Rotation, int Faction,
-    Action<ShipController, InventoryController> InitializeLoadout)
+    ILoadout Loadout)
 {
     public int SquadId { get; init; }
 }

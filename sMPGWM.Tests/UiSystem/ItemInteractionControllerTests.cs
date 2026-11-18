@@ -53,7 +53,7 @@ public class ItemInteractionControllerTests
     [Test]
     public void NativeDrag_HoverIsReadOnlyAndTokenCommitsOnlyOnce()
     {
-        Seed(("hydrazin_thruster", 1));
+        Seed(("ion_thruster", 1));
         var before = _inventory.Snapshot;
         var token = _controller.BeginDrag(Bag(0), _inventory.Revision, _equipment.Revision, 0);
         Assert.That(token, Is.Not.EqualTo(0UL));
@@ -73,7 +73,7 @@ public class ItemInteractionControllerTests
     [TestCase("engine", TransferResult.Success)]
     public void NativeDrag_AlwaysEndsCarrying(string slot, TransferResult expected)
     {
-        Seed(("hydrazin_thruster", 1));
+        Seed(("ion_thruster", 1));
         var token = _controller.BeginDrag(Bag(0), _inventory.Revision, _equipment.Revision, 0);
         Assert.That(_controller.Drop(token, Slot(slot)), Is.EqualTo(expected));
         Assert.That(_controller.IsCarrying, Is.False);
@@ -86,14 +86,14 @@ public class ItemInteractionControllerTests
     [TestCase("revision")]
     public void NativeDrag_InvalidatedTokensCannotCommit(string reason)
     {
-        Seed(("hydrazin_thruster", 1));
+        Seed(("ion_thruster", 1));
         var token = _controller.BeginDrag(Bag(0), _inventory.Revision, _equipment.Revision, 0);
         switch (reason)
         {
             case "cancel": _controller.Cancel(); break;
             case "session": _controller.SetSession(_transfers.OpenEditSession()); break;
             case "mapping": _controller.Refresh(_inventory.Revision, _equipment.Revision, 1); break;
-            case "revision": _inventory.Items.CreateItems(_inventory.Container, "hydrazin_thruster", 1); break;
+            case "revision": _inventory.Items.CreateItems(_inventory.Container, "ion_thruster", 1); break;
         }
         var before = _inventory.Snapshot;
         Assert.That(_controller.Drop(token, Slot("engine")), Is.Not.EqualTo(TransferResult.Success));
@@ -123,7 +123,7 @@ public class ItemInteractionControllerTests
     [Test]
     public void PickupValidateAndEquip_PreserveSourceUntilCommit()
     {
-        Seed(("hydrazin_thruster", 1));
+        Seed(("ion_thruster", 1));
         var source = Bag(0);
         var before = _inventory.Snapshot;
         Click(source);
@@ -144,7 +144,7 @@ public class ItemInteractionControllerTests
     {
         Click(Bag(0));
         Assert.That(_controller.IsCarrying, Is.False);
-        Seed(("hydrazin_thruster", 1));
+        Seed(("ion_thruster", 1));
         var before = _inventory.Snapshot;
         Click(Bag(0));
         Click(Bag(0));
@@ -158,7 +158,7 @@ public class ItemInteractionControllerTests
     [Test]
     public void InvalidTargetRetainsCarrying_AndNextValidTargetWorks()
     {
-        Seed(("hydrazin_thruster", 1));
+        Seed(("ion_thruster", 1));
         var before = _inventory.Snapshot;
         Click(Bag(0));
         Click(Slot("hull"));
@@ -189,9 +189,9 @@ public class ItemInteractionControllerTests
     [TestCase(false)]
     public void ChangedRevisionOrMapping_CancelsWithoutPickingUpTarget(bool revision)
     {
-        Seed(("hydrazin_thruster", 1), ("hydrazin_thruster", 1));
+        Seed(("ion_thruster", 1), ("ion_thruster", 1));
         Click(Bag(0));
-        if (revision) _inventory.Items.CreateItems(_inventory.Container, "hydrazin_thruster", 1);
+        if (revision) _inventory.Items.CreateItems(_inventory.Container, "ion_thruster", 1);
         var before = _inventory.Snapshot;
         Click(Bag(1), revision ? 0 : 1);
         Assert.That(_controller.IsCarrying, Is.False);
@@ -201,7 +201,7 @@ public class ItemInteractionControllerTests
     [Test]
     public void RevokedSessionAndStaleDisplayedTarget_CancelWithoutMutation()
     {
-        Seed(("hydrazin_thruster", 1));
+        Seed(("ion_thruster", 1));
         Click(Bag(0));
         _transfers.RevokeEditSession();
         Click(Bag(2));
@@ -217,7 +217,7 @@ public class ItemInteractionControllerTests
     [Test]
     public void ReopenSessionAndEquipmentRefresh_ClearPendingSource()
     {
-        Seed(("hydrazin_thruster", 1));
+        Seed(("ion_thruster", 1));
         Click(Bag(0));
         _controller.SetSession(_transfers.OpenEditSession());
         Assert.That(_controller.IsCarrying, Is.False);
@@ -323,7 +323,7 @@ public class ItemInteractionControllerTests
     [TestCase("ineligible", TransferResult.IncompatiblePlacement, true)]
     public void HotbarSourceRejectionsApplyPickupPolicy(string reason, TransferResult expected, bool retained)
     {
-        Seed(("mock_standard_consumable", 3), ("hydrazin_thruster", 1));
+        Seed(("mock_standard_consumable", 3), ("ion_thruster", 1));
         using var hotbar = ConfigureHotbar();
         var source = reason == "ineligible" ? Bag(1) : Bag(0);
         if (reason == "location") source = source with { Location = ItemCellAddress.Inventory(_inventory.Capacity) };

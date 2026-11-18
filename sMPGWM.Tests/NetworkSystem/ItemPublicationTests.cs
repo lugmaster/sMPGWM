@@ -1,6 +1,7 @@
 using System.Reflection;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -75,7 +76,7 @@ public sealed class ItemPublicationTests
     [TestCase(10)]
     public void EncodingOncePerOwnerAvoidsRecipientScaledSnapshotAllocation(int players)
     {
-        var world = new GameWorld { AuthoritativeItems = true, InitializeLoadout = DevelopmentLoadout.Equip };
+        var world = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
         try
         {
             world.ApproveSpawn(1, PlayerStartupData.Create());

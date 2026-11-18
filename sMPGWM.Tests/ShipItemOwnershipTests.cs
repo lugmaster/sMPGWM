@@ -6,6 +6,7 @@ using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.WorldSystem;
 using GameWorld = sMPGWM.Scripts.WorldSystem.GameWorld;
 namespace sMPGWM.Tests;
@@ -22,7 +23,7 @@ public sealed class ShipItemOwnershipTests
             world.ApproveSpawn(1, new("fighter"));
             var player = world.Players[1];
             var ship = player.ControlledShip!;
-            var definition = (EngineItemDefinition)GameplayDefinitions.Current.Items.GetById("hydrazin_thruster") with
+            var definition = (EngineItemDefinition)GameplayDefinitions.Current.Items.GetById("ion_thruster") with
                 { Mass = float.MaxValue };
             var item = new ItemEntity(ItemEntityId.Create(), definition, 1);
             var slots = new ItemEntity?[player.ControlledShip!.Inventory.Capacity];
@@ -51,8 +52,8 @@ public sealed class ShipItemOwnershipTests
         var store = new ItemStore();
         using var first = new InventoryController(store);
         using var retained = new InventoryController(store);
-        store.CreateItems(first.Container, "hydrazin_thruster", 1);
-        store.CreateItems(retained.Container, "hydrazin_thruster", 1);
+        store.CreateItems(first.Container, "ion_thruster", 1);
+        store.CreateItems(retained.Container, "ion_thruster", 1);
         var before = first.Snapshot;
         var conflicting = new ItemEntity?[first.Capacity];
         Assert.That(store.Confirm(new[] { new ItemContainerConfirmation(first.Container, conflicting, first.Revision) }), Is.False);
@@ -69,8 +70,8 @@ public sealed class ShipItemOwnershipTests
     {
         var store = new ItemStore();
         using var initial = new InventoryController(store);
-        store.CreateItems(initial.Container, "hydrazin_thruster", 1);
-        var world = new GameWorld { AuthoritativeItems = true, InitializeLoadout = sMPGWM.Scripts.GamePlaySystem.StartLoadout.Equip };
+        store.CreateItems(initial.Container, "ion_thruster", 1);
+        var world = new GameWorld { AuthoritativeItems = true, Loadout = new StartLoadout() };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
         ShipController? failedShip = null;
         ItemEntityId failedItem = default;
@@ -112,7 +113,7 @@ public sealed class ShipItemOwnershipTests
                 var store = shared ? common : new ItemStore();
                 inventories[i] = new(store);
                 equipment[i] = new(store);
-                Assert.That(store.CreateItems(inventories[i].Container, "hydrazin_thruster", 128), Is.EqualTo(InventoryResult.Success));
+                Assert.That(store.CreateItems(inventories[i].Container, "ion_thruster", 128), Is.EqualTo(InventoryResult.Success));
             }
             var inventory = inventories[0];
             var installed = equipment[0];
@@ -145,7 +146,7 @@ public sealed class ShipItemOwnershipTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        host.Store.CreateItems(host.Inventory.Container, "hydrazin_thruster", 1);
+        host.Store.CreateItems(host.Inventory.Container, "ion_thruster", 1);
         var baseline = ItemSnapshotCodec.Encode(host.Player);
         Assert.That(ItemSnapshotCodec.Apply(baseline, client.Player), Is.True);
         var snapshot = client.Inventory.Snapshot;

@@ -3,6 +3,7 @@ using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WeaponSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -96,7 +97,7 @@ public sealed class WeaponSimulationTests
     [TestCase(true)]
     public void HitscanIgnoresPickupAndShieldAreasAndUsesLatestPhysicsHullSurface(bool transformedParent)
     {
-        var world = new GameWorld { AuthoritativeItems = true, InitializeLoadout = DevelopmentLoadout.Equip };
+        var world = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
         var root = ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests");
         using var query = new sMPGWM.Scripts.CollisionSystem.HitscanQuery();
         Node2D? parent = null;
@@ -480,7 +481,7 @@ public sealed class WeaponSimulationTests
 
     private static GameWorld CreateWorld()
     {
-        var world = new GameWorld { AuthoritativeItems = true, InitializeLoadout = DevelopmentLoadout.Equip };
+        var world = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
         world.ApproveSpawn(1, PlayerStartupData.Create());
         world.Players[1].ControlledShip!.Equipment.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_2"]);

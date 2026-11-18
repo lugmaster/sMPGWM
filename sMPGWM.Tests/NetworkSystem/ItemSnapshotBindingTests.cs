@@ -13,7 +13,7 @@ public sealed class ItemSnapshotBindingTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        host.Store.CreateItems(host.Inventory.Container, "hydrazin_thruster", 1);
+        host.Store.CreateItems(host.Inventory.Container, "ion_thruster", 1);
         using var snapshot = ItemSnapshotCodec.Encode(host.Player);
         Assert.That(ItemSnapshotCodec.Apply(snapshot, client.Player), Is.True);
         var inventory = client.Inventory.Snapshot;
@@ -33,7 +33,7 @@ public sealed class ItemSnapshotBindingTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        host.Store.CreateItems(host.Inventory.Container, "hydrazin_thruster", 1);
+        host.Store.CreateItems(host.Inventory.Container, "ion_thruster", 1);
         using var initial = ItemSnapshotCodec.Encode(host.Player);
         Assert.That(ItemSnapshotCodec.Apply(initial, client.Player), Is.True);
         var inventory = host.Inventory.Snapshot;

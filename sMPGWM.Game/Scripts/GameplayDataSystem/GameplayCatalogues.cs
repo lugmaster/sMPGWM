@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
-using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.ConditionSystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.StatSystem;
 
@@ -12,6 +12,8 @@ namespace sMPGWM.Scripts.GameplayDataSystem;
 
 public sealed class GameplayCatalogues
 {
+    private static readonly ILoadout[] RequiredLoadouts = [new StartLoadout(), new AlienFighterLoadout()];
+
     public DefinitionSet<ItemCategoryDefinition> ItemCategories { get; }
     public DefinitionSet<ItemDefinition> Items { get; }
     public DefinitionSet<ShipDefinition> Ships { get; }
@@ -42,8 +44,7 @@ public sealed class GameplayCatalogues
             EquipmentDefinitionValidator.Validate(Ships.All, Items.All);
             return true;
         });
-        StartLoadout.ValidateDefinitions(Items);
-        AlienFighterLoadout.ValidateDefinitions(Items);
+        foreach (var loadout in RequiredLoadouts) loadout.ValidateDefinitions(Items);
         foreach (var item in Items.All)
         {
             EquipmentStatCalculator.Precompile(item);

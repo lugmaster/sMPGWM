@@ -9,7 +9,7 @@ namespace sMPGWM.Tests.InventorySystem;
 [Category("Godot")]
 public class InventoryControllerTests
 {
-    private static readonly string Engine = "hydrazin_thruster";
+    private static readonly string Engine = "ion_thruster";
     private static readonly string Repair = "mock_standard_consumable";
     private static readonly string Resource = "lithium_ore";
 

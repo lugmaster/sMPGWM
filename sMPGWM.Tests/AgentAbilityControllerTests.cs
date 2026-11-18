@@ -2,6 +2,7 @@ using Godot;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
 
@@ -156,5 +157,5 @@ public sealed class AgentAbilityControllerTests
     }
 
     private static ShipController Spawn(GameWorld world, Vector2 position, int squad = 7) =>
-        world.Spawning.Spawn(new HostileSpawnRequest("alien_fighter", position, 0, 2, AlienFighterLoadout.Equip) { SquadId = squad });
+        world.Spawning.Spawn(new HostileSpawnRequest("alien_fighter", position, 0, 2, new AlienFighterLoadout()) { SquadId = squad });
 }

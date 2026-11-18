@@ -4,6 +4,7 @@ using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.MessageSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.PlayerControllerSystem;
@@ -36,7 +37,7 @@ internal static class GameSessionFactory
         var participants = new GameWorld
         {
             Name = nameof(GameWorld), AuthoritativeItems = startup.Role == NetworkRole.Host,
-            InitializeLoadout = GameConfigSystem.GameConfig.UseDevLoadout ? DevelopmentLoadout.Equip : StartLoadout.Equip
+            Loadout = GameConfigSystem.GameConfig.UseDevLoadout ? new DevelopmentLoadout() : new StartLoadout()
         };
         scope.Defer(() => ReleaseNode(participants));
         scope.Defer(participants.Clear);

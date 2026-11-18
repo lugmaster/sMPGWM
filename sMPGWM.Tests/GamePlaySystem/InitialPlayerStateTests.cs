@@ -5,6 +5,7 @@ using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
 
@@ -18,7 +19,7 @@ public sealed class InitialPlayerStateTests
     public void HostPresetAppliesOnceToEachJoiningPlayer(bool development)
     {
         var world = new GameWorld { AuthoritativeItems = true,
-            InitializeLoadout = development ? DevelopmentLoadout.Equip : StartLoadout.Equip };
+            Loadout = development ? new DevelopmentLoadout() : new StartLoadout() };
         try
         {
             for (var peer = 1; peer <= 3; peer++)
@@ -30,7 +31,11 @@ public sealed class InitialPlayerStateTests
                 else Assert.That(snapshot.Occupied, Is.Empty);
                 var ship = owner.ControlledShip!;
                 var equipment = ship.Equipment.Snapshot;
+                Assert.That(equipment.Slots[ship.Equipment.FindSlot("weapon_fixture")]!.DefinitionId,
+                    Is.EqualTo(development ? "advanced_weapon_fixture" : "basic_weapon_fixture"));
+                Assert.That(equipment.MaxWeaponSlots, Is.EqualTo(development ? 9 : 3));
                 Assert.That(equipment.UsedWeaponSlots, Is.EqualTo(development ? 5 : 1));
+                Assert.That(equipment.FreeWeaponSlots, Is.EqualTo(development ? 4 : 2));
                 Assert.That(equipment.Slots[ship.Equipment.FindSlot("weapon_1")]!.DefinitionId, Is.EqualTo("vulcan_mk1"));
                 Assert.That(equipment.Slots[ship.Equipment.FindSlot("weapon_2")]?.DefinitionId,
                     Is.EqualTo(development ? "laser_mk1" : null));
@@ -56,9 +61,9 @@ public sealed class InitialPlayerStateTests
     public void RestorationPreservesLoadoutWhenPresetChanges(bool development)
     {
         var source = new GameWorld { AuthoritativeItems = true,
-            InitializeLoadout = development ? DevelopmentLoadout.Equip : StartLoadout.Equip };
+            Loadout = development ? new DevelopmentLoadout() : new StartLoadout() };
         var restored = new GameWorld { AuthoritativeItems = true,
-            InitializeLoadout = development ? StartLoadout.Equip : DevelopmentLoadout.Equip };
+            Loadout = development ? new StartLoadout() : new DevelopmentLoadout() };
         try
         {
             var host = ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests");
@@ -79,16 +84,17 @@ public sealed class InitialPlayerStateTests
 
     private static void AssertDevelopmentInventory(InventorySnapshot snapshot)
     {
-        Assert.That(snapshot.Occupied.Count, Is.EqualTo(32));
-        AssertStacks(snapshot, "hydrazin_thruster", 1);
+        Assert.That(snapshot.Occupied.Count, Is.EqualTo(79));
+        AssertStacks(snapshot, "ion_thruster", 1);
         AssertStacks(snapshot, "impuls_thruster", 1, 1);
         AssertStacks(snapshot, "iron_hull", 1);
         AssertStacks(snapshot, "steel_hull", 1, 1);
         AssertStacks(snapshot, "electromagnetic_deflector", 1);
         AssertStacks(snapshot, "plasma_field_deflector", 1, 1);
-        AssertStacks(snapshot, "mock_standard_reactor", 1);
+        AssertStacks(snapshot, "neutron_reactor", 1);
         AssertStacks(snapshot, "fusion_reactor", 1, 1);
-        AssertStacks(snapshot, "basic_weapon_fixture", 1);
+        AssertStacks(snapshot, "basic_weapon_fixture", 1, 1);
+        AssertStacks(snapshot, "advanced_weapon_fixture");
         AssertStacks(snapshot, "vulcan_mk1", 1);
         AssertStacks(snapshot, "laser_mk1", 1);
         AssertStacks(snapshot, "mock_standard_medium_weapon", 1, 1);
@@ -97,8 +103,10 @@ public sealed class InitialPlayerStateTests
         AssertStacks(snapshot, "mock_advanced_heavy_weapon", 1, 1);
         AssertStacks(snapshot, "mock_standard_consumable", 10, 10, 7);
         AssertStacks(snapshot, "mock_advanced_consumable", 1000, 250);
-        AssertStacks(snapshot, "lithium_ore", 10, 10, 7);
-        AssertStacks(snapshot, "iron_ore", 1000, 250);
+        AssertStacks(snapshot, "lithium_ore", 27);
+        var ironStacks = new int[50];
+        Array.Fill(ironStacks, 25);
+        AssertStacks(snapshot, "iron_ore", ironStacks);
     }
 
     private static void AssertStacks(InventorySnapshot inventory, string definition, params int[] expected)
@@ -112,9 +120,9 @@ public sealed class InitialPlayerStateTests
     [Test]
     public void ProductionStartupCanMoveAndActivateEquippedAbility()
     {
-        StartLoadout.ValidateDefinitions(GameplayDefinitions.Current.Items);
+        new StartLoadout().ValidateDefinitions(GameplayDefinitions.Current.Items);
         using var initial = new InventoryController();
-        var world = new GameWorld { AuthoritativeItems = true, InitializeLoadout = StartLoadout.Equip };
+        var world = new GameWorld { AuthoritativeItems = true, Loadout = new StartLoadout() };
         try
         {
             ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
@@ -125,9 +133,9 @@ public sealed class InitialPlayerStateTests
             Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(ship.Runtime.Shield.Capacity));
             Assert.That(ship.Runtime.Energy.Current, Is.Zero);
             Assert.That(owner.Inventory!.Snapshot.Occupied, Is.Empty);
-            Assert.That(ship.Equipment.Snapshot.MaxWeaponSlots, Is.EqualTo(9));
+            Assert.That(ship.Equipment.Snapshot.MaxWeaponSlots, Is.EqualTo(3));
             Assert.That(ship.Equipment.Snapshot.UsedWeaponSlots, Is.EqualTo(1));
-            Assert.That(ship.Equipment.Snapshot.FreeWeaponSlots, Is.EqualTo(8));
+            Assert.That(ship.Equipment.Snapshot.FreeWeaponSlots, Is.EqualTo(2));
             Assert.That(ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_fixture")]!.DefinitionId, Is.EqualTo("basic_weapon_fixture"));
             Assert.That(ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_1")]!.Definition.CategoryId, Is.EqualTo("light_weapon"));
             for (var weapon = 2; weapon <= 9; weapon++)
@@ -161,7 +169,7 @@ public sealed class InitialPlayerStateTests
     public void RepeatedInitializationPreservesItemsResourcesAndUserHotbar()
     {
         using var initial = new InventoryController();
-        var world = new GameWorld { AuthoritativeItems = true, InitializeLoadout = StartLoadout.Equip };
+        var world = new GameWorld { AuthoritativeItems = true, Loadout = new StartLoadout() };
         try
         {
             world.ApproveSpawn(1, PlayerStartupData.Create());
@@ -177,7 +185,7 @@ public sealed class InitialPlayerStateTests
             Assert.That(hotbar.Clear(123, hotbar.Revision, 0), Is.EqualTo(HotbarResult.Success));
             var hotbarRevision = hotbar.Revision;
             world.ApproveSpawn(1, new("fighter"));
-            StartLoadout.Equip(ship, owner.Inventory);
+            new StartLoadout().Equip(ship, owner.Inventory);
             ship.Runtime.InitializeResources();
             hotbar.InitializeEquipmentAbilities();
             Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(37));
@@ -204,4 +212,3 @@ public sealed class InitialPlayerStateTests
         finally { world.Clear(); world.Free(); }
     }
 }
-

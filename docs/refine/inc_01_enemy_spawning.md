@@ -75,11 +75,11 @@ Initial equipment:
 
 | Slot | Item definition |
 | --- | --- |
-| `engine` | `hydrazin_thruster` |
+| `engine` | `ion_thruster` |
 | `hull` | `iron_hull` |
 | `shield_generator` | `electromagnetic_deflector` |
-| `reactor` | `mock_standard_reactor` |
-| `battery` | `lithium_oxide_battery` |
+| `reactor` | `neutron_reactor` |
+| `battery` | `lithium_graphite_battery` |
 | `weapon_fixture` | `basic_weapon_fixture` |
 | `weapon_1` | `vulcan_mk1` |
 

@@ -112,7 +112,7 @@ public sealed class WeaponCapacityTests
         var weapons = new[] { Add(inventory, "vulcan_mk1"), Add(inventory, "mock_standard_medium_weapon"), Add(inventory, "mock_standard_heavy_weapon") };
         for (var i = 0; i < weapons.Length; i++)
             Assert.That(Equip(inventory, equipment, weapons[i], "weapon_" + (i + 1)), Is.EqualTo(TransferResult.Success));
-        Assert.That(inventory.Items.CreateItems(inventory.Container, "hydrazin_thruster", 127), Is.EqualTo(InventoryResult.Success));
+        Assert.That(inventory.Items.CreateItems(inventory.Container, "ion_thruster", 127), Is.EqualTo(InventoryResult.Success));
         var inventoryBefore = inventory.Snapshot;
         var equipmentBefore = equipment.Snapshot;
         var source = new ItemLocation(equipment.Container.Id, equipment.FindSlot("weapon_fixture"));

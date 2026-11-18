@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.LoadoutSystem;
 using System; // TEST-SUPPORT: PERF-WORKLOAD-0001 | Tests: sMPGWM.Tests.PerformanceProcessTests
 using System.Diagnostics; // TEST-SUPPORT: PERF-WORKLOAD-0002 | Tests: sMPGWM.Tests.PerformanceProcessTests
 using System.IO; // TEST-SUPPORT: PERF-WORKLOAD-0003 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -160,7 +161,7 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
                     var target = network.World.SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"), shooter.Definition.Name,
                         shooter.GlobalPosition + Vector2.Right * 70, 0, Vector2.Zero));
                     using var inventory = new InventoryController(network.World.Items);
-                    StartLoadout.Equip(target, inventory);
+                    new StartLoadout().Equip(target, inventory);
                     target.Runtime.SetFaction(2);
                     target.Runtime.CommitConfiguration(network.Synchronization.CompletedTick);
                     target.Runtime.SetShieldCurrent(target.Runtime.Shield.Capacity);

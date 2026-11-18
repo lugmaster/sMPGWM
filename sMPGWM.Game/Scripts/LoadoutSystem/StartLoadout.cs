@@ -3,30 +3,12 @@ using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.EquipmentSystem;
-using sMPGWM.Scripts.GameplayDataSystem;
 
-namespace sMPGWM.Scripts.GamePlaySystem;
+namespace sMPGWM.Scripts.LoadoutSystem;
 
-public static class StartLoadout
+public sealed class StartLoadout() : LoadoutBase("Starter")
 {
-    public static void ValidateDefinitions(DefinitionSet<ItemDefinition> items)
-    {
-        foreach (var slot in EquipmentSlotDefinition.Defaults)
-        {
-            var definitionId = GetStarterItem(slot);
-            if (definitionId == null) continue;
-            if (!items.TryGetById(definitionId, out var definition))
-                throw new ArgumentException($"Starter loadout slot '{slot.Key}': missing required item '{definitionId}'.");
-            if (slot.IsWeaponSlot ? WeaponSlotPolicy.GetCost(definition.CategoryId) == 0 : definition.CategoryId != slot.AcceptedCategory)
-            {
-                var message = $"Starter equipment '{definition.Id}', CategoryId: does not fit '{slot.Key}'.";
-                if (items.SourceFor(definition.Id) is { } source) throw new CatalogueLoadException(source, message);
-                throw new ArgumentException(message);
-            }
-        }
-    }
-
-    public static void Equip(ShipController ship, InventoryController inventory)
+    public override void Equip(ShipController ship, InventoryController inventory)
     {
         var store = ship.Equipment.Items;
         var equipment = ship.Equipment;
@@ -38,7 +20,7 @@ public static class StartLoadout
             {
                 var slot = equipment.Definitions[index];
                 if (slot.IsWeaponSlot != (pass == 1) || equipment.Container.Entities[index] != null) continue;
-                var definition = GetStarterItem(slot);
+                var definition = GetEquipmentItem(slot);
                 if (definition == null) continue;
                 equippedAny = true;
                 var sourceIndex = Find(inventory.Container, definition);
@@ -57,13 +39,13 @@ public static class StartLoadout
         if (equippedAny) equipment.ApplyWeaponGroupDefinition(["weapon_1"], []);
     }
 
-    private static string? GetStarterItem(EquipmentSlotDefinition slot) => slot.Key switch
+    protected override string? GetEquipmentItem(EquipmentSlotDefinition slot) => slot.Key switch
     {
-        "engine" => "hydrazin_thruster",
+        "engine" => "ion_thruster",
         "hull" => "iron_hull",
         "shield_generator" => "electromagnetic_deflector",
-        "reactor" => "mock_standard_reactor",
-        "battery" => "lithium_oxide_battery",
+        "reactor" => "neutron_reactor",
+        "battery" => "lithium_graphite_battery",
         "weapon_fixture" => "basic_weapon_fixture",
         "weapon_1" => "vulcan_mk1",
         _ => null

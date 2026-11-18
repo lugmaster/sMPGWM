@@ -2,8 +2,10 @@ using Godot;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.LoadoutSystem;
 
 namespace sMPGWM.Tests.ShipSystem;
 
@@ -84,7 +86,7 @@ public class EnemySpawningTests
         try
         {
             var ship = world.Spawning.Spawn("alien_fighter", Vector2.Zero, 0, 2);
-            Assert.That(world.Items.CreateItems(ship.Inventory.Container, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.Success));
+            Assert.That(world.Items.CreateItems(ship.Inventory.Container, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
             var item = ship.Inventory.Snapshot.Slots[0]!;
             ship.Position = new Vector2(240, 0);
             ship.Agent!.Step(world);
@@ -111,7 +113,7 @@ public class EnemySpawningTests
             var hostile = world.Spawning.Spawn("alien_fighter", Vector2.Zero, 0, 2);
             var agent = hostile.Agent!;
             var inventory = original.Inventory;
-            Assert.That(world.Items.CreateItems(inventory.Container, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.Success));
+            Assert.That(world.Items.CreateItems(inventory.Container, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
             var item = inventory.Snapshot.Slots[0]!;
             Assert.That(player.ControlledShip, Is.SameAs(original));
             Assert.That(player.Inventory, Is.SameAs(inventory));
@@ -141,14 +143,14 @@ public class EnemySpawningTests
             world.EntitySpawned += _ => publications++;
             var fixture = new SpawningFixture("retry-test",
             [
-                new("alien_fighter", Vector2.Zero, 0, 2, AlienFighterLoadout.Equip),
-                new("alien_fighter", Vector2.One, 0, 2, (loadout, inventory) =>
+                new("alien_fighter", Vector2.Zero, 0, 2, new AlienFighterLoadout()),
+                new("alien_fighter", Vector2.One, 0, 2, new CallbackLoadout((loadout, inventory) =>
                 {
-                    AlienFighterLoadout.Equip(loadout, inventory);
+                    new AlienFighterLoadout().Equip(loadout, inventory);
                     if (!fail) return;
                     failedItem = loadout.Equipment.Snapshot.Slots[loadout.Equipment.FindSlot("engine")]!.Id;
                     throw new InvalidOperationException("Reject construction.");
-                })
+                }))
             ]);
             Assert.Throws<InvalidOperationException>(() => world.Spawning.Apply(fixture));
             Assert.That(world.Entities, Has.Count.EqualTo(1));
@@ -191,7 +193,7 @@ public class EnemySpawningTests
         {
             var requests = new HostileSpawnRequest[WorldTopology.MaxEntities + 1];
             for (var i = 0; i < requests.Length; i++)
-                requests[i] = new("alien_fighter", new Vector2(i, 0), 0, 2, static (_, _) => { });
+                requests[i] = new("alien_fighter", new Vector2(i, 0), 0, 2, new CallbackLoadout(static (_, _) => { }));
             var fixture = new SpawningFixture("capacity-test", requests);
             world.Spawning.Apply(fixture);
             Assert.That(world.Entities, Has.Count.EqualTo(WorldTopology.MaxEntities));

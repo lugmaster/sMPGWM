@@ -1,8 +1,10 @@
 using Godot;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.LoadoutSystem;
 
 namespace sMPGWM.Tests.WorldSystem;
 
@@ -15,11 +17,11 @@ public sealed class WeaponGroupRestorationTests
     [TestCase(true, true)]
     public void WorldCapturePreservesWeaponConfigurationBeforePublishingRestoredShips(bool primary, bool secondary)
     {
-        var source = new GameWorld { AuthoritativeItems = true, InitializeLoadout = DevelopmentLoadout.Equip };
+        var source = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
         var target = new GameWorld
         {
             AuthoritativeItems = true,
-            InitializeLoadout = (_, _) => Assert.Fail("Restoration reapplied startup groups.")
+            Loadout = new CallbackLoadout((_, _) => Assert.Fail("Restoration reapplied startup groups."))
         };
         try
         {

@@ -1,6 +1,7 @@
 using Godot;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.WorldSystem;
 
@@ -10,7 +11,7 @@ public class EquipmentMovementTests
     [Test, Category("Godot")]
     public void PersonalSpeedModifierRefreshesMovementWithoutEquipmentChange()
     {
-        var world = new GameWorld { AuthoritativeItems = true, InitializeLoadout = StartLoadout.Equip };
+        var world = new GameWorld { AuthoritativeItems = true, Loadout = new StartLoadout() };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
         try
         {

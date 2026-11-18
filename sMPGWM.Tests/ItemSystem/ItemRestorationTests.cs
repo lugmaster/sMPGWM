@@ -10,7 +10,7 @@ public sealed class ItemRestorationTests
     [Test]
     public void RestorePreservesIdentityRevisionLocationsAndReservesFutureIds()
     {
-        var definition = GameplayDefinitions.Current.Items.GetById("hydrazin_thruster");
+        var definition = GameplayDefinitions.Current.Items.GetById("ion_thruster");
         var highest = checked((long)ItemEntityId.Create().Value + 1000);
         var firstId = new ItemContainerId((ulong)highest - 2);
         var secondId = new ItemContainerId((ulong)highest - 1);
@@ -61,7 +61,7 @@ public sealed class ItemRestorationTests
         });
         Assert.That(first.Id, Is.EqualTo(secondId));
         Assert.That(second.Id, Is.EqualTo(firstId));
-        Assert.That(store.CreateItems(first, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.Success));
+        Assert.That(store.CreateItems(first, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
         Assert.That(store.GetLocation(first.Slots[0]!.Value), Is.EqualTo(new ItemLocation(secondId, 0)));
     }
 
@@ -70,7 +70,7 @@ public sealed class ItemRestorationTests
     [TestCase("prepare")]
     public void InvalidRestorePreservesEveryTargetAndRetainedItem(string reason)
     {
-        var definition = GameplayDefinitions.Current.Items.GetById("hydrazin_thruster");
+        var definition = GameplayDefinitions.Current.Items.GetById("ion_thruster");
         var store = new ItemStore();
         var retained = store.CreateContainer(1);
         Assert.That(store.CreateItems(retained, definition.Id, 1), Is.EqualTo(InventoryResult.Success));
@@ -115,7 +115,7 @@ public sealed class ItemRestorationTests
         using var equipment = new sMPGWM.Scripts.EquipmentSystem.EquipmentController(store);
         var oldInventory = inventory.Snapshot;
         var oldEquipment = equipment.Snapshot;
-        var definition = GameplayDefinitions.Current.Items.GetById("hydrazin_thruster");
+        var definition = GameplayDefinitions.Current.Items.GetById("ion_thruster");
         var inventoryItem = new ItemEntity(ItemEntityId.Create(), definition, 1);
         var equippedItem = new ItemEntity(ItemEntityId.Create(), definition, 1);
         var inventorySlots = new ItemEntity?[inventory.Capacity];

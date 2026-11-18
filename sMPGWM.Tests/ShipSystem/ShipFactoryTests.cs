@@ -3,6 +3,7 @@ using Godot;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
 
@@ -83,7 +84,7 @@ public class ShipFactoryTests
         inventory.Changed += _ => failure = Assert.Throws<InvalidOperationException>(() =>
             ShipFactory.Create(data, "failed-before-loadout", Vector2.Zero, 0, Vector2.Zero, store, false, null));
         var orphanCount = Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount);
-        Assert.That(store.CreateItems(inventory.Container, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.Success));
+        Assert.That(store.CreateItems(inventory.Container, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
         Assert.That(failure, Is.Not.Null);
         Assert.That(failure!.InnerException, Is.TypeOf<InvalidOperationException>());
         Assert.That(failure.InnerException!.Message, Is.EqualTo("Cannot create storage during publication."));
@@ -119,7 +120,7 @@ public class ShipFactoryTests
         using var owner = new PlayerSession { ControllingPeerId = 1 };
         var ship = ShipFactory.Create(definition, "complete", Vector2.Zero, 0, Vector2.Zero, store, true, assembled =>
         {
-            StartLoadout.Equip(assembled, assembled.Inventory);
+            new StartLoadout().Equip(assembled, assembled.Inventory);
             assembled.Runtime.SetFaction(1);
             owner.AssignShip(assembled);
         });
@@ -153,7 +154,7 @@ public class ShipFactoryTests
             ShipFactory.Create(definition, "rollback", Vector2.Zero, 0, Vector2.Zero, store, true, assembled =>
             {
                 owner.AssignShip(assembled);
-                StartLoadout.Equip(assembled, assembled.Inventory);
+                new StartLoadout().Equip(assembled, assembled.Inventory);
                 throw new ArgumentException("initializer failed");
             }));
         Assert.That(error!.InnerException, Is.TypeOf<ArgumentException>());

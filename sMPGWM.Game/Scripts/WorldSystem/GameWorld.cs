@@ -5,6 +5,7 @@ using System.Linq;
 using Godot;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.PlayerControllerSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -16,7 +17,7 @@ public partial class GameWorld : Node
 {
     public ItemStore Items { get; private set; } = new();
     public bool AuthoritativeItems { get; set; }
-    public Action<ShipController, InventoryController>? InitializeLoadout { get; set; }
+    public ILoadout? Loadout { get; set; }
 
     private Dictionary<int, PlayerSession> _controllers = new();
     private Dictionary<int, ShipSpawnRecord> _records = new();
@@ -77,7 +78,7 @@ public partial class GameWorld : Node
                 created.Runtime.SetFaction(1);
                 if (AuthoritativeItems)
                 {
-                    InitializeLoadout?.Invoke(created, created.Inventory);
+                    Loadout?.Equip(created, created.Inventory);
                 }
                 participant.AssignShip(created);
             });
@@ -277,4 +278,3 @@ public partial class GameWorld : Node
 
     public override void _ExitTree() => Clear();
 }
-
