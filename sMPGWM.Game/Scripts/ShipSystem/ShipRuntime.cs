@@ -25,6 +25,7 @@ public sealed partial class ShipRuntime : IDisposable
     public bool AbilityAdmissionAvailable => !_disposed;
     public ResolvedShipStats BaseStats => _stats.BaseStats;
     private bool _initialized;
+    internal bool IsInitialized => _initialized;
     private long _lastResourceTick = -1;
     public IReadOnlyList<BehaviourInstance> ActiveBehaviours => Effects.Active;
     public IReadOnlyList<string> Conditions { get; }
@@ -366,6 +367,36 @@ public sealed partial class ShipRuntime : IDisposable
         Revision = revision;
         PublishChanges();
         return new(absorbed, healthDamage, protectedByShield, dies);
+    }
+
+    internal void Recycle()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (IsAlive) throw new InvalidOperationException("Only dead ships can be recycled.");
+        _conditions.Clear();
+        _healthSystem.Install(Stats.HealthCapacity);
+        _shieldSystem.Install(Stats.ShieldCapacity, 0);
+        _energySystem.Install(Stats.EnergyStorage, _energySystem.BatteryIdentity, false);
+        Revision = checked(Revision + 1);
+        ConfigurationRevision = checked(ConfigurationRevision + 1);
+        RefreshPower();
+        PublishChanges();
+    }
+
+    internal void ResetForRespawn()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (IsAlive) throw new InvalidOperationException("Respawn requires a dead ship.");
+        Effects.Expire(long.MaxValue);
+        _conditions.Clear();
+        AfterburnerActive = false;
+        _healthSystem.Install(Stats.HealthCapacity);
+        _shieldSystem.Install(Stats.ShieldCapacity, 0);
+        _energySystem.Install(0, _energySystem.BatteryIdentity, false);
+        RefreshPower();
+        Revision = checked(Revision + 1);
+        ConfigurationRevision = checked(ConfigurationRevision + 1);
+        PublishChanges();
     }
 
     private void EnterDeath(long configurationRevision)

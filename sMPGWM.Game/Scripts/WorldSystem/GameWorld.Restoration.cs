@@ -53,7 +53,11 @@ public partial class GameWorld
         index = 0;
         foreach (var owner in _controllers.Values)
             players[index++] = new RestoredPlayerState(new ParticipantBinding(owner.ControllingPeerId,
-                owner.ControlGeneration, owner.ControlledShip?.EntityId ?? ""));
+                owner.ControlGeneration, owner.ControlledShip?.EntityId ?? ""))
+            {
+                SpawnOrigin = owner.SpawnOrigin, SpawnRotation = owner.SpawnRotation,
+                RespawnDeadlineTick = owner.RespawnDeadlineTick
+            };
         return new RestoredWorldState(completedTick, abilitySequence, _spawnIndex, ships, players, localHotbar);
     }
 
@@ -82,7 +86,10 @@ public partial class GameWorld
         {
             bindings[i] = (state.Players[i] ?? throw new ArgumentException("Missing restored participant.")).Binding
                 ?? throw new ArgumentException("Missing restored ownership binding.");
-
+            var player = state.Players[i];
+            if (player.SpawnOrigin is { } origin && !origin.IsFinite() || !float.IsFinite(player.SpawnRotation) ||
+                player.RespawnDeadlineTick < -1 || player.RespawnDeadlineTick > SnapshotEnvelope.MaxTick)
+                throw new ArgumentException("Invalid restored respawn metadata.");
         }
         foreach (var saved in state.Ships)
         {
@@ -136,6 +143,10 @@ public partial class GameWorld
                 players.Add(binding.Peer, owner);
                 owner.AssignShip(binding.Entity == "" ? null : ships[binding.Entity]);
                 owner.ApplyGeneration(binding.Generation);
+                var savedPlayer = state.Players[i];
+                owner.SpawnOrigin = savedPlayer.SpawnOrigin ?? owner.ControlledShip?.Position ?? Vector2.Zero;
+                owner.SpawnRotation = savedPlayer.SpawnRotation;
+                owner.RespawnDeadlineTick = savedPlayer.RespawnDeadlineTick;
                 if (owner.ControlledShip is { } ship)
                     records.Add(binding.Peer, new ShipSpawnRecord(binding.Peer, ship.EntityId, ship.Definition.Name,
                         ship.Position, ship.Rotation, ship.Velocity));

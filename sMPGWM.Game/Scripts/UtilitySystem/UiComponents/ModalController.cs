@@ -12,16 +12,22 @@ public partial class ModalController : AbstractSingleton<ModalController>
     private readonly PackedScene _alertScene = GD.Load<PackedScene>("res://scenes/ui/player_hud/alert_modal.tscn");
 
     public void ShowAlert(Texture2D titleIcon, string titleLabel, string message, Action onConfirmed)
+        => ShowActionAlert(titleIcon, titleLabel, message, "OK", false, onConfirmed);
+
+    public AlertModal ShowActionAlert(Texture2D titleIcon, string titleLabel, string message,
+        string buttonTitle, bool required, Action onConfirmed)
     {
         // Own a canvas so alerts also work when the game's UiCanvas is unavailable (e.g. loading failed).
         // The layer is freed with the alert; keep this unless a shared, persistent UI host becomes useful.
         var layer = new CanvasLayer { Layer = 100, ProcessMode = ProcessModeEnum.Always };
         var alert = _alertScene.Instantiate<AlertModal>();
         alert.Configure(titleIcon, titleLabel, message);
+        alert.ConfigureConfirmation(buttonTitle, required);
         alert.OnMenuClosed += onConfirmed;
         alert.TreeExited += layer.QueueFree;
         AddChild(layer);
         layer.AddChild(alert);
+        return alert;
     }
 
     public void ShowLoadinScreen()

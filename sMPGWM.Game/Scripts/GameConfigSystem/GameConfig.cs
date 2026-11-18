@@ -19,6 +19,8 @@ public static class GameConfig
     public static string ServerIpAddress { get; set; } = string.Empty;
     public static string Version { get; private set; } = string.Empty;
     public static int ConnectionTimeout { get; private set; }
+    /// <summary>Automatic player respawn delay, in milliseconds.</summary>
+    public static double RespawnInterval { get; private set; } = 90000;
     public static bool ReloadConfigOnStart { get; private set; }
     public static bool UseDevSpawningFixture { get; private set; }
     public static bool UseDevLoadout { get; private set; }
@@ -40,6 +42,9 @@ public static class GameConfig
             LogLevelValue = GetConfigValue("general", "log_level_value").AsString();
             Version = GetConfigValue("general", "version").AsString();
             ConnectionTimeout = GetConfigValue("general", "connection_timeout").AsInt32();
+            RespawnInterval = GetConfigValue("general", "respawn_interval").AsDouble();
+            if (!double.IsFinite(RespawnInterval) || RespawnInterval <= 0 || RespawnInterval > 86400000)
+                throw new InvalidOperationException("respawn_interval must be greater than 0 and at most 86400000 milliseconds.");
             RunSteamEx = GetConfigValue("general", "run_steam_ex").AsBool();
             ServerIpAddress = GetConfigValue("general", "server_ip_address").AsString();
             ReloadConfigOnStart = GetConfigValue("config", "reload_config_on_start").AsBool();

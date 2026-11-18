@@ -106,6 +106,16 @@ public sealed class WeaponRuntimeState
         Sequence == other.Sequence && LastAcceptedTick == other.LastAcceptedTick && Rounds == other.Rounds &&
         ReloadStartTick == other.ReloadStartTick && ReloadDeadlineTick == other.ReloadDeadlineTick;
 
+    internal void ResetForRespawn()
+    {
+        var revision = checked(Revision + 1);
+        // Shot identities must remain unique for network and presentation deduplication.
+        _cadence.ResetCooldown();
+        Rounds = Capacity;
+        ReloadStartTick = ReloadDeadlineTick = -1;
+        Revision = revision;
+    }
+
     public WeaponRuntimeState Capture()
     {
         var copy = new WeaponRuntimeState(_supply);

@@ -62,6 +62,7 @@ public sealed class GameplaySimulation : IDisposable
         _stepping = true;
         try
         {
+            _world.Spawning.Step(step.DeltaSeconds);
             var count = _transfers.Count;
             for (var i = 0; i < count; i++)
             {
@@ -91,6 +92,7 @@ public sealed class GameplaySimulation : IDisposable
             foreach (var ship in _world.Ships)
                 if (_world.AuthoritativeItems && ship.ControllingPlayer == null && ship.Agent != null) ship.Simulate(step);
             Weapons.Step(tick, ready);
+            _world.StepPlayerRespawns(tick, ready);
             CompletedTick = tick;
             for (var i = 0; i < count; i++)
             {

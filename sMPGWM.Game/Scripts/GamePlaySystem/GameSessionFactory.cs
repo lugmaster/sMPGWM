@@ -118,17 +118,18 @@ internal static class GameSessionFactory
         parent.AddChild(synchronization);
         var notifications = new SessionNotifications(messages);
         network.Failed += coordinator.Fail;
-        var spawningFixture = startup.Role == NetworkRole.Host && startup.RestoredWorld == null &&
-            GameConfigSystem.GameConfig.UseDevSpawningFixture ? new DevelopmentSpawningFixture() : null;
         network.SessionReady += () => coordinator.Initialization.Synchronize(() =>
         {
-            if (spawningFixture != null) participants.Spawning.Apply(spawningFixture);
+            if (startup.Role == NetworkRole.Host && startup.RestoredWorld == null && GameConfigSystem.GameConfig.UseDevSpawningFixture)
+                participants.Spawning.Request = new HostileSpawnRequest("alien_fighter", new Vector2(640, 200), 0, 2,
+                    new AlienFighterLoadout()) { SquadId = 1 };
             bindings.VerifyReady();
             if (startup.RestoredWorld?.LocalHotbar is { } savedHotbar) hotbar.RestoreState(savedHotbar);
             else hotbar.InitializeEquipmentAbilities();
             foreach (var ship in participants.Ships) ship.Weapons.Refresh();
             synchronization.Activate();
         });
+        scope.Own(new PlayerRespawnController(player, network));
         network.MembershipChanged += notifications.MembershipChanged;
         network.LocalJoined += notifications.LocalJoined;
         parent.AddChild(network);

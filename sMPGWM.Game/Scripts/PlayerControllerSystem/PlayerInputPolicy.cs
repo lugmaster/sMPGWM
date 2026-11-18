@@ -6,13 +6,14 @@ namespace sMPGWM.Scripts.PlayerControllerSystem;
 public sealed class PlayerInputPolicy
 {
     private bool _sessionIsActive;
+    private bool _shipActive = true;
     private bool _hasBlockingWindow;
 
     private bool _hasPendingAcknowledgement;
     private bool _abilityTargeting;
     private bool _abilityWaitingForRelease;
     private bool _inventoryInteractionAvailable;
-    public bool CanControlPlayer => _sessionIsActive && !_hasBlockingWindow && !_hasPendingAcknowledgement;
+    public bool CanControlPlayer => _sessionIsActive && _shipActive && !_hasBlockingWindow && !_hasPendingAcknowledgement;
 
     // Contexts overlap: targeting captures flight pointer actions while movement remains available.
     public bool IsContextAvailable(InputContext context) => context switch
@@ -21,7 +22,7 @@ public sealed class PlayerInputPolicy
         InputContext.AbilityTargeting => CanControlPlayer && _abilityTargeting,
         InputContext.MenuShortcuts => _sessionIsActive && !_hasPendingAcknowledgement,
         InputContext.MenuInteraction => _sessionIsActive,
-        InputContext.InventoryInteraction => _sessionIsActive && !_hasPendingAcknowledgement && _inventoryInteractionAvailable,
+        InputContext.InventoryInteraction => _sessionIsActive && _shipActive && !_hasPendingAcknowledgement && _inventoryInteractionAvailable,
         _ => false
     };
 
@@ -48,6 +49,13 @@ public sealed class PlayerInputPolicy
         NotifyChanged(wasAllowed);
     }
     public event Action<bool>? CanControlPlayerChanged;
+
+    public void SetShipActive(bool active)
+    {
+        var wasAllowed = CanControlPlayer;
+        _shipActive = active;
+        NotifyChanged(wasAllowed);
+    }
 
     public void SetSessionActive(bool active)
     {

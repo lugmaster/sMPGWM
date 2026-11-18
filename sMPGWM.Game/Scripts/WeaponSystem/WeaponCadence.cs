@@ -39,6 +39,12 @@ public sealed class WeaponCadence
         LastAcceptedTick = last;
     }
 
+    internal void ResetCooldown()
+    {
+        NextEligibleTick = LastAcceptedTick + 1;
+        _lastEligibleTick = -2;
+    }
+
     public WeaponCadence Capture()
     {
         var copy = new WeaponCadence();

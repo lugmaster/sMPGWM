@@ -24,6 +24,32 @@ public partial class PlayerController : Node
     private ShipController? _ship;
     private Camera2D _camera = null!;
     private Node _world = null!;
+    private bool _respawnViewSuspended;
+    private bool _audio2DEnabled;
+    private bool _audio3DEnabled;
+
+    public void SuspendRespawnView()
+    {
+        if (_respawnViewSuspended) return;
+        _respawnViewSuspended = true;
+        var viewport = _world.GetViewport();
+        _audio2DEnabled = viewport.AudioListenerEnable2D;
+        _audio3DEnabled = viewport.AudioListenerEnable3D;
+        viewport.AudioListenerEnable2D = false;
+        viewport.AudioListenerEnable3D = false;
+        _camera.Enabled = false;
+    }
+
+    public void ResumeRespawnView()
+    {
+        if (!_respawnViewSuspended) return;
+        _respawnViewSuspended = false;
+        var viewport = _world.GetViewport();
+        viewport.AudioListenerEnable2D = _audio2DEnabled;
+        viewport.AudioListenerEnable3D = _audio3DEnabled;
+        _camera.Enabled = true;
+        SnapCamera();
+    }
 
     public void Initialize(UiCanvas canvas, InventoryEquipmentTransferService transfer, Action<int> activate, Node world)
     {
@@ -158,6 +184,7 @@ public partial class PlayerController : Node
     public void Shutdown()
     {
         if (_shutdown) return;
+        ResumeRespawnView();
         UnbindParticipant();
         _shutdown = true;
         ReloadRequested = null;

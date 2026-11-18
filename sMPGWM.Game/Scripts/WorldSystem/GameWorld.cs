@@ -72,7 +72,8 @@ public partial class GameWorld : Node
         ShipController? ship = null;
         try
         {
-            participant = new PlayerSession() { ControllingPeerId = record.PeerId };
+            participant = new PlayerSession() { ControllingPeerId = record.PeerId,
+                SpawnOrigin = record.Position, SpawnRotation = record.Rotation };
             ship = SpawnEntity(EntitySpawnRecord.From(record), announce: false, initialize: created =>
             {
                 created.Runtime.SetFaction(1);
@@ -165,7 +166,7 @@ public partial class GameWorld : Node
     {
         if (_entities.ContainsKey(ship.EntityId)) throw new InvalidOperationException("Duplicate entity ID.");
         if (_entities.Count >= WorldTopology.MaxEntities) throw new InvalidOperationException("World entity capacity reached.");
-        AddChild(ship);
+        if (ship.GetParent() == null) AddChild(ship);
         _entities.Add(ship.EntityId, ship);
         WireEntityLifetime(ship);
         if (ship.Agent is { } agent) RegisterAgent(agent);
@@ -270,6 +271,7 @@ public partial class GameWorld : Node
 
     public void Clear()
     {
+        _spawning?.Clear();
         foreach (var peerId in new List<int>(_controllers.Keys)) Despawn(peerId);
         foreach (var entity in _entities.Keys.ToArray()) DestroyEntity(entity);
         foreach (var agent in _agents) agent.Dispose();

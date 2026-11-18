@@ -1,4 +1,5 @@
 using System;
+using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
@@ -29,12 +30,28 @@ public sealed class PlayerSession : IDisposable
         _disposed = true;
         AssignShip(null);
         ControlledShipChanged = null;
+        Respawning = null;
     }
 
     public int ControllingPeerId { get; init; }
     public long ControlGeneration { get; private set; }
     public ShipController? ControlledShip { get; private set; }
     public event Action<ShipController?, ShipController?>? ControlledShipChanged;
+    public event Action? Respawning;
+    public Vector2 SpawnOrigin { get; internal set; }
+    public float SpawnRotation { get; internal set; }
+    internal long RespawnDeadlineTick { get; set; } = -1;
+    internal bool RespawnRequested { get; set; }
+
+    internal void BeginRespawn() => Respawning?.Invoke();
+
+    internal void CompleteRespawn()
+    {
+        ControlGeneration = checked(ControlGeneration + 1);
+        RespawnDeadlineTick = -1;
+        RespawnRequested = false;
+        ControlledShipChanged?.Invoke(ControlledShip, ControlledShip);
+    }
 
     internal void AssignShip(ShipController? ship)
     {
@@ -49,6 +66,8 @@ public sealed class PlayerSession : IDisposable
         if (ship != null) ship.ControllingPlayer = this;
         checked { ControlGeneration++; }
         ControlledShip = ship;
+        RespawnDeadlineTick = -1;
+        RespawnRequested = false;
         ControlledShipChanged?.Invoke(previous, ship);
     }
 

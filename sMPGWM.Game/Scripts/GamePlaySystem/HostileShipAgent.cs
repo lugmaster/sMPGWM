@@ -10,12 +10,12 @@ public sealed class HostileShipAgent : IDisposable
 {
     private static readonly AgentAbilityPolicy[] SupportPolicies = [new("shieldCapacityBoost")];
     private AgentAbilityController? _abilities;
-    private readonly Vector2 _origin;
+    private Vector2 _origin;
     private Vector2 _destination;
     private int _waypoint;
     private bool _disposed;
     public ShipController? ControlledShip { get; private set; }
-    public int SquadId { get; }
+    public int SquadId { get; private set; }
 
     public HostileShipAgent(Vector2 origin)
         : this(new HostileShipAgentState(origin, origin + new Vector2(240, 0), 0)) { }
@@ -47,6 +47,17 @@ public sealed class HostileShipAgent : IDisposable
         if (ship == null) return;
         ship.SetLocalControl(false);
         ship.Agent = this;
+    }
+
+    internal void Recycle(Vector2 origin, int squadId)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _origin = origin;
+        _destination = origin + new Vector2(240, 0);
+        _waypoint = 0;
+        SquadId = squadId;
+        if (ControlledShip is { } ship)
+            _abilities = new AgentAbilityController(ship, ship.Abilities, SupportPolicies);
     }
 
     public void Dispose()

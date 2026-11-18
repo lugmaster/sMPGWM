@@ -7,8 +7,8 @@ namespace sMPGWM.Scripts.WorldSystem;
 
 public partial class GameWorld
 {
-    private WorldSpawningController? _spawning;
-    public WorldSpawningController Spawning => _spawning ??= new(this);
+    private AgentSpawner? _spawning;
+    public AgentSpawner Spawning => _spawning ??= new(this);
     private readonly HashSet<HostileShipAgent> _agents = new();
 
     internal void RegisterAgent(HostileShipAgent agent)
@@ -18,6 +18,16 @@ public partial class GameWorld
             !_entities.TryGetValue(ship.EntityId, out var registered) || !ReferenceEquals(registered, ship))
             throw new InvalidOperationException("Only an authoritative world can own a bound hostile agent.");
         _agents.Add(agent);
+    }
+
+    internal void InactivateEntity(ShipController ship)
+    {
+        if (!_entities.Remove(ship.EntityId)) return;
+        ship.Releasing -= OnShipReleasing;
+        ship.ClearInput();
+        ship.Velocity = Godot.Vector2.Zero;
+        ship.Hide();
+        ship.ProcessMode = Godot.Node.ProcessModeEnum.Disabled;
     }
 
     internal void WireEntityLifetime(ShipController ship) => ship.Releasing += OnShipReleasing;

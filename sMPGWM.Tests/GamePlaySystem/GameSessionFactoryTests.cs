@@ -188,6 +188,7 @@ public class GameSessionFactoryTests
 
     private static void AssertFixtureShips(GameSession session, bool enabled)
     {
+        if (enabled) { session.Network.World.Spawning.Step(1); session.Network.World.Spawning.Step(1); }
         Assert.That(session.Network.World.Players.Count, Is.EqualTo(1));
         Assert.That(session.Network.World.Entities.Count, Is.EqualTo(enabled ? 3 : 1));
         var aliens = 0;
@@ -197,10 +198,10 @@ public class GameSessionFactoryTests
             aliens++;
             Assert.That(ship.ControllingPlayer, Is.Null);
             Assert.That(ship.Runtime.FactionId, Is.EqualTo(2));
-            Assert.That(ship.Agent!.CaptureState().Origin, Is.EqualTo(new Vector2(640, 100)).Or.EqualTo(new Vector2(640, 300)));
+            Assert.That(ship.Agent!.CaptureState().Origin.DistanceTo(new Vector2(640, 200)), Is.LessThanOrEqualTo(100));
             Assert.That(ship.GlobalPosition.IsFinite(), Is.True);
             Assert.That(float.IsFinite(ship.GlobalRotation), Is.True);
-            Assert.That(ship.Velocity, Is.EqualTo(Vector2.Zero));
+            Assert.That(ship.Velocity.IsFinite(), Is.True);
             Assert.That(ship.Inventory, Is.Not.Null);
             Assert.That(ship.Inventory.Container.Entities, Is.All.Null);
             Assert.That(ship.GetNode<Sprite2D>("ShipVisuals/Sprite2D").IsVisibleInTree(), Is.True);

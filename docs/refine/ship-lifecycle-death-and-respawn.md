@@ -1,6 +1,18 @@
 # Ship lifecycle death and respawn
 
-Status: Draft for refinement in a new context. Lifecycle changes below are not implemented or approved design decisions unless explicitly marked as settled.
+Status: Player death and respawn are implemented as described below. The remaining construction, ownership, revival, and transfer proposals are still draft.
+
+## Implemented player death and respawn
+
+- Death keeps the player bound to the inactive ship. Movement, firing, and abilities are unavailable. The existing alert modal offers a **Respawn** button; closing the window cannot bypass that action.
+- The host automatically respawns the player after `general.respawn_interval` milliseconds (default **90000**, or 90 seconds). The same host transition handles manual requests. Revival during the wait remains out of scope.
+- The original startup position and rotation belong to the player session. They and the pending respawn deadline survive world capture/restoration.
+- Camera and viewport audio listeners remain active during the death wait, suspend when respawn starts, and resume once the new life is ready. Client presentation waits for both item and gameplay state.
+- The host reuses the ship and retains inventory, equipment, and hotbar bindings. Health and shields reset to full, battery charge to zero, behaviours and conditions are cleared, and weapons are reloaded with cooldowns reset. Weapon shot sequences remain increasing across lives so network and presentation filters accept new shots. Ability cooldowns are not currently supported by the ability runtime.
+- Each respawn assigns a new network entity identity and advances the player's control generation. Existing topology, item, gameplay, and movement replication reconstruct the new life on clients and reject previous-life requests. This does not use or implement ship transfer.
+- Agents use `AgentSpawner` for timed spawning and recycling; `SpawnInterval` is measured in milliseconds (default **1000**). Spawning fixtures have been removed.
+
+The historical audit and open questions below remain context for the broader lifecycle work; the implemented rules above supersede their player-death and respawn questions.
 
 Define ship construction, player readiness, agent ownership, death, and respawn together. Establish lifecycle guarantees first, then remove gameplay checks that become redundant. Death and respawn must be decided before treating every missing ship as a disconnect or implementation error.
 
@@ -93,7 +105,10 @@ Keep checks required by loading, teardown, malformed or delayed network messages
 - `sMPGWM.Game/Scripts/WorldSystem/GameWorld.cs`
 - `sMPGWM.Game/Scripts/WorldSystem/GameWorld.Spawning.cs`
 - `sMPGWM.Game/Scripts/WorldSystem/GameWorld.Restoration.cs`
-- `sMPGWM.Game/Scripts/WorldSystem/WorldSpawningController.cs`
+- `sMPGWM.Game/Scripts/WorldSystem/AgentSpawner.cs`
+- `sMPGWM.Game/Scripts/WorldSystem/GameWorld.Respawn.cs`
+- `sMPGWM.Game/Scripts/PlayerControllerSystem/PlayerRespawnController.cs`
+- `sMPGWM.Game/Scripts/NetworkSystem/NetworkManager.Respawn.cs`
 - `sMPGWM.Game/Scripts/WorldSystem/PlayerSession.cs`
 - `sMPGWM.Game/Scripts/GamePlaySystem/GameSessionFactory.cs`
 - `sMPGWM.Game/Scripts/GamePlaySystem/GameplaySimulation.cs`

@@ -13,67 +13,43 @@ namespace sMPGWM.Tests.ShipSystem;
 public class EnemySpawningTests
 {
     [Test]
-    public void FixturePublishesCompleteShipOnceAndRestoresWithoutReseeding()
+    public void SpawnerCapsPopulationAndRecyclesDeadShipsWithinRadius()
     {
         var world = new GameWorld { AuthoritativeItems = true };
-        var restored = new GameWorld { AuthoritativeItems = true };
         var root = ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests");
         root.AddChild(world);
-        root.AddChild(restored);
         try
         {
-            var announcements = 0;
-            world.EntitySpawned += ship =>
-            {
-                announcements++;
-                Assert.That(ship.Runtime.FactionId, Is.EqualTo(2));
-                Assert.That(ship.ControllingPlayer, Is.Null);
-                Assert.That(ship.Agent!.ControlledShip, Is.SameAs(ship));
-                Assert.That(ship.Inventory, Is.Not.Null);
-                Assert.That(ship.Inventory.Items, Is.SameAs(world.Items));
-                Assert.That(ship.Inventory.Container.Entities, Is.All.Null);
-                var equipped = 0;
-                foreach (var item in ship.Equipment.Container.Entities) if (item != null) equipped++;
-                Assert.That(equipped, Is.EqualTo(7));
-                Assert.That(ship.Position, Is.EqualTo(new Vector2(640, 100)).Or.EqualTo(new Vector2(640, 300)));
-                Assert.That(ship.Agent.SquadId, Is.EqualTo(1));
-                Assert.That(ship.Velocity, Is.EqualTo(Vector2.Zero));
-            };
-            var fixture = new DevelopmentSpawningFixture();
-            world.Spawning.Apply(fixture);
-            world.Spawning.Apply(fixture);
-            world.Spawning.Apply(new DevelopmentSpawningFixture());
-            Assert.That(announcements, Is.EqualTo(2));
-            Assert.That(world.Players, Is.Empty);
-            restored.RestoreState(world.CaptureState(0, 0));
-            restored.Spawning.Apply(new DevelopmentSpawningFixture());
-            Assert.That(restored.Entities.Count, Is.EqualTo(2));
-            foreach (var ship in restored.Entities.Values)
-            {
-                Assert.That(ship.Inventory.Container.Entities, Is.All.Null);
-                Assert.That(ship.Agent!.ControlledShip, Is.SameAs(ship));
-                Assert.That(ship.Agent.SquadId, Is.EqualTo(1));
-            }
-            world.Clear();
-            restored.Clear();
-            Assert.That(world.Items.IsEmpty, Is.True);
-            Assert.That(restored.Items.IsEmpty, Is.True);
-        }
-        finally { world.Free(); restored.Free(); }
-    }
-
-    [Test]
-    public void ReplicaCannotExecuteHostSpawn()
-    {
-        var world = new GameWorld();
-        try
-        {
-            world.Spawning.Apply(new DevelopmentSpawningFixture());
+            var spawner = world.Spawning;
+            spawner.MaximumSpawnAmount = 1;
+            spawner.SpawnInterval = 2000;
+            spawner.Radius = 50;
+            spawner.Request = new HostileSpawnRequest("alien_fighter", new Vector2(640, 200), 0, 2, new AlienFighterLoadout());
+            spawner.Step(1);
             Assert.That(world.Entities, Is.Empty);
-            Assert.Throws<InvalidOperationException>(() => world.SpawnHostileShip("alien_fighter", Vector2.Zero, 0, 2));
+            spawner.Step(1);
+            sMPGWM.Scripts.ShipSystem.ShipController ship = null!;
+            foreach (var entity in world.Entities.Values) ship = entity;
+            var identity = ship.EntityId;
+            Assert.That(ship.GlobalPosition.DistanceTo(spawner.Request.Position), Is.LessThanOrEqualTo(50));
+            spawner.Step(0.5);
+            Assert.That(world.Entities.Count, Is.EqualTo(1));
+            ship.Runtime.SetHealthCurrent(0);
+            spawner.Step(0);
+            Assert.That(world.Entities, Is.Empty);
+            Assert.That(ship.Visible, Is.False);
+            spawner.Step(1.5);
+            Assert.That(world.Entities[ship.EntityId], Is.SameAs(ship));
+            Assert.That(ship.EntityId, Is.Not.EqualTo(identity));
+            Assert.That(ship.Runtime.IsAlive, Is.True);
+            Assert.That(ship.Visible, Is.True);
         }
         finally { world.Free(); }
     }
+
+
+
+
 
     [Test]
     public void HostileInventoryAndAgentProgressSurviveRestoration()
@@ -131,41 +107,7 @@ public class EnemySpawningTests
         finally { world.Free(); }
     }
 
-    [Test]
-    public void FailedFixtureEntryRollsBackAndRetryResumesAfterCompletedEntries()
-    {
-        var world = new GameWorld { AuthoritativeItems = true };
-        try
-        {
-            var fail = true;
-            var publications = 0;
-            ItemEntityId failedItem = default;
-            world.EntitySpawned += _ => publications++;
-            var fixture = new SpawningFixture("retry-test",
-            [
-                new("alien_fighter", Vector2.Zero, 0, 2, new AlienFighterLoadout()),
-                new("alien_fighter", Vector2.One, 0, 2, new CallbackLoadout((loadout, inventory) =>
-                {
-                    new AlienFighterLoadout().Equip(loadout, inventory);
-                    if (!fail) return;
-                    failedItem = loadout.Equipment.Snapshot.Slots[loadout.Equipment.FindSlot("engine")]!.Id;
-                    throw new InvalidOperationException("Reject construction.");
-                }))
-            ]);
-            Assert.Throws<InvalidOperationException>(() => world.Spawning.Apply(fixture));
-            Assert.That(world.Entities, Has.Count.EqualTo(1));
-            Assert.That(publications, Is.EqualTo(1));
-            Assert.Throws<KeyNotFoundException>(() => world.Items.GetItem(failedItem));
-            fail = false;
-            world.Spawning.Apply(fixture);
-            world.Spawning.Apply(fixture);
-            Assert.That(world.Entities, Has.Count.EqualTo(2));
-            Assert.That(publications, Is.EqualTo(2));
-            world.Clear();
-            Assert.That(world.Items.IsEmpty, Is.True);
-        }
-        finally { world.Free(); }
-    }
+
 
     [Test]
     public void DirectShipFreeRemovesWorldEntityAndDisposesItsAgent()
@@ -185,32 +127,5 @@ public class EnemySpawningTests
         finally { world.Free(); }
     }
 
-    [Test]
-    public void FixtureWaitsForCapacityAndResumesWithoutRepeatingCompletedEntries()
-    {
-        var world = new GameWorld { AuthoritativeItems = true };
-        try
-        {
-            var requests = new HostileSpawnRequest[WorldTopology.MaxEntities + 1];
-            for (var i = 0; i < requests.Length; i++)
-                requests[i] = new("alien_fighter", new Vector2(i, 0), 0, 2, new CallbackLoadout(static (_, _) => { }));
-            var fixture = new SpawningFixture("capacity-test", requests);
-            world.Spawning.Apply(fixture);
-            Assert.That(world.Entities, Has.Count.EqualTo(WorldTopology.MaxEntities));
-            Assert.Throws<InvalidOperationException>(() => world.Spawning.Spawn(requests[0]));
-            string? removed = null;
-            foreach (var ship in world.Entities.Values) { removed = ship.EntityId; break; }
-            world.DestroyEntity(removed!);
-            world.Spawning.Apply(fixture);
-            Assert.That(world.Entities, Has.Count.EqualTo(WorldTopology.MaxEntities));
-            var lastFound = false;
-            foreach (var ship in world.Entities.Values)
-                if (ship.Position == requests[^1].Position) lastFound = true;
-            Assert.That(lastFound, Is.True);
-            world.Clear();
-            world.Spawning.Apply(fixture);
-            Assert.That(world.Entities, Is.Empty);
-        }
-        finally { world.Free(); }
-    }
+
 }
