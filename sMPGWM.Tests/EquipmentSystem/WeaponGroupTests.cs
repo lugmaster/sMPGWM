@@ -15,7 +15,7 @@ public sealed class WeaponGroupTests
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.Items);
-        Equip(inventory, equipment, "mock_standard_weapon_fixture", "weapon_fixture");
+        Equip(inventory, equipment, "basic_weapon_fixture", "weapon_fixture");
         var item = Equip(inventory, equipment, "vulcan_mk1", "weapon_1");
         var slot = equipment.FindSlot("weapon_1");
         var before = equipment.Snapshot;
@@ -50,7 +50,7 @@ public sealed class WeaponGroupTests
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.Items);
-        var fixture = Equip(inventory, equipment, "mock_standard_weapon_fixture", "weapon_fixture");
+        var fixture = Equip(inventory, equipment, "basic_weapon_fixture", "weapon_fixture");
         var item = Equip(inventory, equipment, "vulcan_mk1", "weapon_1");
         var slot = equipment.FindSlot("weapon_1");
         Assert.That(equipment.SetWeaponGroups(slot, item.Id, equipment.Revision, true, true), Is.EqualTo(TransferResult.Success));
@@ -72,7 +72,7 @@ public sealed class WeaponGroupTests
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.Items);
-        Equip(inventory, equipment, "mock_standard_weapon_fixture", "weapon_fixture");
+        Equip(inventory, equipment, "basic_weapon_fixture", "weapon_fixture");
         var first = Equip(inventory, equipment, "vulcan_mk1", "weapon_1");
         var slot = equipment.FindSlot("weapon_1");
         Assert.That(equipment.SetWeaponGroups(slot, first.Id, equipment.Revision, false, true), Is.EqualTo(TransferResult.Success));
@@ -94,7 +94,7 @@ public sealed class WeaponGroupTests
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.Items);
-        Equip(inventory, equipment, "mock_standard_weapon_fixture", "weapon_fixture");
+        Equip(inventory, equipment, "basic_weapon_fixture", "weapon_fixture");
         var first = Equip(inventory, equipment, "vulcan_mk1", "weapon_1");
         var second = Equip(inventory, equipment, "vulcan_mk1", "weapon_2");
         var firstSlot = equipment.FindSlot("weapon_1");
@@ -121,7 +121,7 @@ public sealed class WeaponGroupTests
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.Items);
-        Equip(inventory, equipment, "mock_standard_weapon_fixture", "weapon_fixture");
+        Equip(inventory, equipment, "basic_weapon_fixture", "weapon_fixture");
         var item = Equip(inventory, equipment, "vulcan_mk1", "weapon_1");
         var slot = equipment.FindSlot("weapon_1");
         var before = equipment.Snapshot;
@@ -150,7 +150,7 @@ public sealed class WeaponGroupTests
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.Items);
-        var fixture = Equip(inventory, equipment, "mock_standard_weapon_fixture", "weapon_fixture");
+        var fixture = Equip(inventory, equipment, "basic_weapon_fixture", "weapon_fixture");
         var item = Equip(inventory, equipment, "vulcan_mk1", "weapon_1");
         var slot = equipment.FindSlot("weapon_1");
         Assert.That(equipment.SetWeaponGroups(slot, item.Id, equipment.Revision, false, true), Is.EqualTo(TransferResult.Success));

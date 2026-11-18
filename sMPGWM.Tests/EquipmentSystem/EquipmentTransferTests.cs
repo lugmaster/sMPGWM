@@ -148,8 +148,8 @@ public class EquipmentTransferTests
     [Test]
     public void EquipmentSwap_ValidatesReversePlacementAndPreservesIdentity()
     {
-        ItemFixture.Place(_inventoryImpl.Items, _equipmentImpl.Container, _equipmentImpl.FindSlot("weapon_fixture"), "mock_standard_weapon_fixture");
-        Seed((0, "vulcan_mk1", 1), (1, "vulcan_mk1", 1), (2, "mock_standard_heavy_weapon", 1), (3, "mock_standard_hull", 1));
+        ItemFixture.Place(_inventoryImpl.Items, _equipmentImpl.Container, _equipmentImpl.FindSlot("weapon_fixture"), "basic_weapon_fixture");
+        Seed((0, "vulcan_mk1", 1), (1, "vulcan_mk1", 1), (2, "mock_standard_heavy_weapon", 1), (3, "iron_hull", 1));
         Move(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("weapon_1"));
         Move(ItemCellAddress.Inventory(1), ItemCellAddress.Equipment("weapon_2"));
         Move(ItemCellAddress.Inventory(2), ItemCellAddress.Equipment("weapon_3"));
@@ -191,7 +191,7 @@ public class EquipmentTransferTests
     [Test]
     public void DifferentDefinitions_SwapAndEmptyDestinationsMoveWithoutGrowing()
     {
-        Seed((0, "mock_standard_consumable", 7), (1, "mock_standard_resource", 8));
+        Seed((0, "mock_standard_consumable", 7), (1, "lithium_ore", 8));
         var before = _inventoryImpl.Snapshot;
         Assert.That(Move(ItemCellAddress.Inventory(0), ItemCellAddress.Inventory(1)), Is.EqualTo(TransferResult.Success));
         Assert.That(_inventoryImpl.Snapshot.Slots[0], Is.SameAs(before.Slots[1]));
@@ -206,7 +206,7 @@ public class EquipmentTransferTests
     [Test]
     public void ValidationAndNoOps_DoNotPublishOrChangeSnapshots()
     {
-        Seed((0, "mock_standard_engine", 1));
+        Seed((0, "hydrazin_thruster", 1));
         var inventoryBefore = _inventoryImpl.Snapshot;
         var equipmentBefore = _equipmentImpl.Snapshot;
         var notifications = 0;
@@ -224,7 +224,7 @@ public class EquipmentTransferTests
     [Test]
     public void StaleRequestsAndRevokedSessions_AreRejectedWithoutMutation()
     {
-        Seed((0, "mock_standard_engine", 1));
+        Seed((0, "hydrazin_thruster", 1));
         var request = Request(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("engine"));
         Assert.That(_transfers.Transfer(request with { SourceEntity = ItemEntityId.Create() }), Is.EqualTo(TransferResult.StaleEntity));
         Assert.That(_transfers.Transfer(request with { DestinationEntity = ItemEntityId.Create() }), Is.EqualTo(TransferResult.StaleEntity));
@@ -247,7 +247,7 @@ public class EquipmentTransferTests
     [Test]
     public void Notifications_ObserveAtomicStateAndBlockAllReentrantMutations()
     {
-        Seed((0, "mock_standard_engine", 1));
+        Seed((0, "hydrazin_thruster", 1));
         var request = Request(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("engine"));
         var notifications = 0;
         var inventoryRevision = _inventoryImpl.Revision;
@@ -258,7 +258,7 @@ public class EquipmentTransferTests
             Assert.That(_equipmentImpl.Snapshot.Slots[0]!.Id, Is.EqualTo(request.SourceEntity));
             Assert.That(_inventoryImpl.Revision, Is.EqualTo(inventoryRevision + 1));
             Assert.That(_equipmentImpl.Revision, Is.EqualTo(1));
-            Assert.That(_inventoryImpl.Items.CreateItems(_inventoryImpl.Container, "mock_standard_engine", 1), Is.EqualTo(InventoryResult.PublicationInProgress));
+            Assert.That(_inventoryImpl.Items.CreateItems(_inventoryImpl.Container, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.PublicationInProgress));
             Assert.That(_transfers.Transfer(request), Is.EqualTo(TransferResult.PublicationInProgress));
             using var otherCoordinator = new InventoryEquipmentTransferService(_inventoryImpl, _equipmentImpl);
             Assert.That(otherCoordinator.Transfer(request), Is.EqualTo(TransferResult.PublicationInProgress));
@@ -269,13 +269,13 @@ public class EquipmentTransferTests
         Assert.That(_transfers.Transfer(request), Is.EqualTo(TransferResult.Success));
         Assert.That(notifications, Is.EqualTo(2));
         _inventoryImpl.Changed -= inventoryObserver;
-        Assert.That(_inventoryImpl.Items.CreateItems(_inventoryImpl.Container, "mock_standard_engine", 1), Is.EqualTo(InventoryResult.Success));
+        Assert.That(_inventoryImpl.Items.CreateItems(_inventoryImpl.Container, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.Success));
     }
 
     [Test]
     public void Replacement_SwapsBothOwnersAndStaleEmptyTargetCannotBeOverwritten()
     {
-        Seed((0, "mock_standard_engine", 1), (1, "mock_standard_engine", 1));
+        Seed((0, "hydrazin_thruster", 1), (1, "hydrazin_thruster", 1));
         Move(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("engine"));
         var before = _equipmentImpl.Snapshot.Slots[0];
         var replacement = _inventoryImpl.Snapshot.Slots[1];
@@ -283,7 +283,7 @@ public class EquipmentTransferTests
         Assert.That(Move(ItemCellAddress.Inventory(1), ItemCellAddress.Equipment("engine")), Is.EqualTo(TransferResult.Success));
         Assert.That(_equipmentImpl.Snapshot.Slots[0], Is.SameAs(replacement));
         Assert.That(_inventoryImpl.Snapshot.Slots[1], Is.SameAs(before));
-        _inventoryImpl.Items.CreateItems(_inventoryImpl.Container, "mock_standard_hull", 1);
+        _inventoryImpl.Items.CreateItems(_inventoryImpl.Container, "iron_hull", 1);
         var inventoryBefore = _inventoryImpl.Snapshot;
         Assert.That(_transfers.Transfer(stale), Is.EqualTo(TransferResult.StaleRevision));
         Assert.That(_transfers.Transfer(stale with { InventoryRevision = _inventoryImpl.Revision, SourceEntity = before!.Id }),
@@ -297,7 +297,7 @@ public class EquipmentTransferTests
     [TestCase(true, typeof(OutOfMemoryException))]
     public void SubscriberFailure_PropagatesAfterAtomicCommit(bool equipmentFails, Type exceptionType)
     {
-        Seed((0, "mock_standard_engine", 1));
+        Seed((0, "hydrazin_thruster", 1));
         var request = Request(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("engine"));
         var failure = (Exception)Activator.CreateInstance(exceptionType)!;
         if (equipmentFails) _equipmentImpl.Changed += _ => throw failure;
@@ -318,9 +318,9 @@ public class EquipmentTransferTests
     [Test]
     public void FullInventory_RejectsIllegalSwapWithoutGrowingOrAutoRouting()
     {
-        _inventoryImpl.Items.CreateItems(_inventoryImpl.Container, "mock_standard_engine", 128);
+        _inventoryImpl.Items.CreateItems(_inventoryImpl.Container, "hydrazin_thruster", 128);
         Move(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("engine"));
-        _inventoryImpl.Items.CreateItems(_inventoryImpl.Container, "mock_standard_hull", 1);
+        _inventoryImpl.Items.CreateItems(_inventoryImpl.Container, "iron_hull", 1);
         var inventoryBefore = _inventoryImpl.Snapshot;
         var equipmentBefore = _equipmentImpl.Snapshot;
         Assert.That(Move(ItemCellAddress.Equipment("engine"), ItemCellAddress.Inventory(0)), Is.EqualTo(TransferResult.IncompatiblePlacement));
@@ -333,7 +333,7 @@ public class EquipmentTransferTests
     [TestCase("coordinator")]
     public void DisposedOwners_RejectTransfersAndNextGameIsIndependent(string owner)
     {
-        Seed((0, "mock_standard_engine", 1));
+        Seed((0, "hydrazin_thruster", 1));
         var request = Request(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("engine"));
         if (owner == "inventoryImpl") _inventoryImpl.Dispose();
         if (owner == "equipmentImpl") _equipmentImpl.Dispose();

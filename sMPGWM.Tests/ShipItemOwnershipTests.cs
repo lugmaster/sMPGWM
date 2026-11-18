@@ -22,7 +22,7 @@ public sealed class ShipItemOwnershipTests
             world.ApproveSpawn(1, new("fighter"));
             var player = world.Players[1];
             var ship = player.ControlledShip!;
-            var definition = (EngineItemDefinition)GameplayDefinitions.Current.Items.GetById("mock_standard_engine") with
+            var definition = (EngineItemDefinition)GameplayDefinitions.Current.Items.GetById("hydrazin_thruster") with
                 { Mass = float.MaxValue };
             var item = new ItemEntity(ItemEntityId.Create(), definition, 1);
             var slots = new ItemEntity?[player.ControlledShip!.Inventory.Capacity];
@@ -51,8 +51,8 @@ public sealed class ShipItemOwnershipTests
         var store = new ItemStore();
         using var first = new InventoryController(store);
         using var retained = new InventoryController(store);
-        store.CreateItems(first.Container, "mock_standard_engine", 1);
-        store.CreateItems(retained.Container, "mock_standard_engine", 1);
+        store.CreateItems(first.Container, "hydrazin_thruster", 1);
+        store.CreateItems(retained.Container, "hydrazin_thruster", 1);
         var before = first.Snapshot;
         var conflicting = new ItemEntity?[first.Capacity];
         Assert.That(store.Confirm(new[] { new ItemContainerConfirmation(first.Container, conflicting, first.Revision) }), Is.False);
@@ -69,7 +69,7 @@ public sealed class ShipItemOwnershipTests
     {
         var store = new ItemStore();
         using var initial = new InventoryController(store);
-        store.CreateItems(initial.Container, "mock_standard_engine", 1);
+        store.CreateItems(initial.Container, "hydrazin_thruster", 1);
         var world = new GameWorld { AuthoritativeItems = true, InitializeLoadout = sMPGWM.Scripts.GamePlaySystem.StartLoadout.Equip };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
         ShipController? failedShip = null;
@@ -112,7 +112,7 @@ public sealed class ShipItemOwnershipTests
                 var store = shared ? common : new ItemStore();
                 inventories[i] = new(store);
                 equipment[i] = new(store);
-                Assert.That(store.CreateItems(inventories[i].Container, "mock_standard_engine", 128), Is.EqualTo(InventoryResult.Success));
+                Assert.That(store.CreateItems(inventories[i].Container, "hydrazin_thruster", 128), Is.EqualTo(InventoryResult.Success));
             }
             var inventory = inventories[0];
             var installed = equipment[0];
@@ -145,7 +145,7 @@ public sealed class ShipItemOwnershipTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        host.Store.CreateItems(host.Inventory.Container, "mock_standard_engine", 1);
+        host.Store.CreateItems(host.Inventory.Container, "hydrazin_thruster", 1);
         var baseline = ItemSnapshotCodec.Encode(host.Player);
         Assert.That(ItemSnapshotCodec.Apply(baseline, client.Player), Is.True);
         var snapshot = client.Inventory.Snapshot;
@@ -180,7 +180,7 @@ public sealed class ShipItemOwnershipTests
             world.ApproveSpawn(1, new("fighter"));
             var player = world.Players[1];
             var ship = player.ControlledShip!;
-            world.Items.CreateItems(player.ControlledShip!.Inventory.Container, "mock_standard_shield_generator", 1);
+            world.Items.CreateItems(player.ControlledShip!.Inventory.Container, "electromagnetic_deflector", 1);
             var original = player.ControlledShip!.Inventory.Snapshot.Slots[0]!;
             var address = ItemCellAddress.Equipment("shield_generator");
             Assert.That(player.Transfer(new(0, ItemCellAddress.Inventory(0), original.Id, address, null,
@@ -188,7 +188,7 @@ public sealed class ShipItemOwnershipTests
             ship.Runtime.SetShieldCurrent(20);
             Assert.That(ship.Runtime.ApplyBehaviour(new SupportedBehaviour(abilities.Definitions.Behaviours.GetById("shieldCapacityBoost"), 1800, 0, .5), 1, 1, out _),
                 Is.True);
-            var definition = (ShieldGeneratorItemDefinition)GameplayDefinitions.Current.Items.GetById("mock_standard_shield_generator") with
+            var definition = (ShieldGeneratorItemDefinition)GameplayDefinitions.Current.Items.GetById("electromagnetic_deflector") with
                 { ShieldCapacity = double.MaxValue / 1.2, RechargeTime = 5000, DownTime = 3000, AbilityIds = new[] { "shieldCapacityBoost" } };
             var candidate = new ItemEntity(ItemEntityId.Create(), definition, 1);
             var slots = new ItemEntity?[player.ControlledShip!.Inventory.Capacity];
@@ -223,7 +223,7 @@ public sealed class ShipItemOwnershipTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        host.Store.CreateItems(host.Inventory.Container, "mock_standard_shield_generator", 1);
+        host.Store.CreateItems(host.Inventory.Container, "electromagnetic_deflector", 1);
         var generator = host.Inventory.Snapshot.Slots[0]!;
         Assert.That(host.Transfer(new(0, ItemCellAddress.Inventory(0), generator.Id, ItemCellAddress.Equipment("shield_generator"), null,
             host.Inventory.Revision, host.Equipment.Revision)), Is.EqualTo(TransferResult.Success));

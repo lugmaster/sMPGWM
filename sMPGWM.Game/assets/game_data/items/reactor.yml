@@ -1,14 +1,14 @@
 Version: 3.0.0
 Items:
-- Id: mock_standard_reactor
-  DisplayName: Standard Reactor
+- Id: neutron_reactor
+  DisplayName: Neutron Reactor
   CategoryId: reactor
-  Description: Standard component. Try moving, merging, equipping, or assigning eligible items to the hotbar.
+  Description: The most basic reactor. It relies on neutronic chain reactions from splitting atoms
   Mass: 1
-  EnergyProduction: 24
-- Id: mock_advanced_reactor
-  DisplayName: Advanced Reactor
+  EnergyProduction: 50
+- Id: fusion_reactor
+  DisplayName: Fusion Reactor
   CategoryId: reactor
-  Description: Alternate component for equipment swaps and separate item stacks.
+  Description: A more advanced reactor that relies on fusing atoms.
   Mass: 1
-  EnergyProduction: 24
+  EnergyProduction: 75

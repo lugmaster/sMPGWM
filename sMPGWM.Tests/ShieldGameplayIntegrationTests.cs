@@ -47,10 +47,10 @@ public sealed class ShieldGameplayIntegrationTests
             var sync = network.Synchronization!;
             var ship = session.Player.Participant!.ControlledShip!;
             var items = session.Player.Participant!;
-            ship.Inventory.Items.CreateItems(ship.Inventory.Container, "mock_standard_shield_generator", 1);
+            ship.Inventory.Items.CreateItems(ship.Inventory.Container, "electromagnetic_deflector", 1);
             var generatorIndex = -1;
             for (var i = 0; i < ship.Inventory.Capacity; i++)
-                if (ship.Inventory.Snapshot.Slots[i]?.DefinitionId == "mock_standard_shield_generator") { generatorIndex = i; break; }
+                if (ship.Inventory.Snapshot.Slots[i]?.DefinitionId == "electromagnetic_deflector") { generatorIndex = i; break; }
             Assert.That(generatorIndex, Is.GreaterThanOrEqualTo(0));
             var generator = ship.Inventory.Snapshot.Slots[generatorIndex]!;
             var starterIndex = ship.Equipment.FindSlot("shield_generator");

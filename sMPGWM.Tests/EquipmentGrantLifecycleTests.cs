@@ -32,7 +32,7 @@ public sealed class EquipmentGrantLifecycleTests
             var client = clientWorld.Players[1];
             var clientShip = client.ControlledShip!;
             ship.Runtime.Grants.SetSource("skill:pilot", new[] { "shieldCapacityBoost" });
-            Assert.That(world.Items.CreateItems(owner.ControlledShip!.Inventory.Container, "mock_standard_shield_generator", 1), Is.EqualTo(InventoryResult.Success));
+            Assert.That(world.Items.CreateItems(owner.ControlledShip!.Inventory.Container, "electromagnetic_deflector", 1), Is.EqualTo(InventoryResult.Success));
             var generator = owner.ControlledShip!.Inventory.Snapshot.Slots[0]!;
             var slot = ItemCellAddress.Equipment("shield_generator");
             Assert.That(owner.Transfer(new(0, ItemCellAddress.Inventory(0), generator.Id, slot, null,

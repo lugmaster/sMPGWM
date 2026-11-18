@@ -11,7 +11,7 @@ public sealed class ItemStoreTransactionTests
         var store = new ItemStore();
         var source = store.CreateContainer(1);
         var destination = store.CreateContainer(1);
-        Assert.That(store.CreateItems(source, "mock_standard_engine", 1), Is.EqualTo(InventoryResult.Success));
+        Assert.That(store.CreateItems(source, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.Success));
         var id = source.Slots[0]!.Value;
         var item = store.GetItem(id);
         var from = new ItemLocation(source.Id, 0);
@@ -52,8 +52,8 @@ public sealed class ItemStoreTransactionTests
         var source = store.CreateContainer(1);
         var destination = store.CreateContainer(1);
         var retained = store.CreateContainer(1);
-        Assert.That(store.CreateItems(source, "mock_standard_engine", 1), Is.EqualTo(InventoryResult.Success));
-        Assert.That(store.CreateItems(retained, "mock_standard_engine", 1), Is.EqualTo(InventoryResult.Success));
+        Assert.That(store.CreateItems(source, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.Success));
+        Assert.That(store.CreateItems(retained, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.Success));
         var original = store.GetItem(source.Slots[0]!.Value);
         var other = store.GetItem(retained.Slots[0]!.Value);
         var sourceSlots = source.Slots;
@@ -87,10 +87,10 @@ public sealed class ItemStoreTransactionTests
         var store = new ItemStore();
         var source = store.CreateContainer(1);
         var destination = store.CreateContainer(1);
-        Assert.That(store.CreateItems(source, "mock_standard_engine", 1), Is.EqualTo(InventoryResult.Success));
+        Assert.That(store.CreateItems(source, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.Success));
         var baseline = MeasureTransfers(store, source, destination);
         var unrelated = store.CreateContainer(2048);
-        Assert.That(store.CreateItems(unrelated, "mock_standard_engine", 2048), Is.EqualTo(InventoryResult.Success));
+        Assert.That(store.CreateItems(unrelated, "hydrazin_thruster", 2048), Is.EqualTo(InventoryResult.Success));
         var populated = MeasureTransfers(store, source, destination);
         TestContext.Out.WriteLine($"512 transfers: baseline={baseline.Bytes} bytes/{baseline.Milliseconds:F3} ms/gen0={baseline.Collections}; 2048 unrelated items={populated.Bytes} bytes/{populated.Milliseconds:F3} ms/gen0={populated.Collections}");
         Assert.That(populated.Bytes, Is.EqualTo(baseline.Bytes));

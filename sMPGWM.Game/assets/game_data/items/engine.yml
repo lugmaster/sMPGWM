@@ -1,24 +1,24 @@
 Version: 3.0.0
 Items:
-- Id: mock_standard_engine
-  DisplayName: Standard Engine
+- Id: ion_thruster
+  DisplayName: Ion Thruster
   CategoryId: engine
-  Description: Standard component. Try moving, merging, equipping, or assigning eligible items to the hotbar.
+  Description: The most basic thruster. 
   EnergyConsumption: 16
   Speed: 300
   AfterBurnerSpeed: 400
   RotationSpeed: 30
   Acceleration: 1.2
   AfterBurnerAcceleration: 1.7
-  Mass: 1
-- Id: mock_advanced_engine
-  DisplayName: Advanced Engine
+  Mass: 10
+- Id: impuls_thruster
+  DisplayName: Impuls Thruster
   CategoryId: engine
-  Description: Alternate component for equipment swaps and separate item stacks.
+  Description: A more advanced thruster.
   EnergyConsumption: 16
-  Speed: 300
-  AfterBurnerSpeed: 400
-  RotationSpeed: 30
-  Acceleration: 1.2
-  AfterBurnerAcceleration: 1.7
-  Mass: 1
+  Speed: 350
+  AfterBurnerSpeed: 450
+  RotationSpeed: 35
+  Acceleration: 1.5
+  AfterBurnerAcceleration: 2.1
+  Mass: 115

@@ -57,11 +57,11 @@ public sealed class ReplicationBoundaryTests
         using var client = new ShipItemTestContext();
         var store = host.Store;
         Assert.Throws<ArgumentOutOfRangeException>(() => store.CreateContainer(ItemContainer.MaxCapacity + 1));
-        Assert.That(store.CreateItems(host.Inventory.Container, "mock_standard_engine", ItemContainer.MaxCapacity), Is.EqualTo(InventoryResult.Success));
+        Assert.That(store.CreateItems(host.Inventory.Container, "hydrazin_thruster", ItemContainer.MaxCapacity), Is.EqualTo(InventoryResult.Success));
         var snapshot = host.Inventory.Snapshot;
         var revision = host.Inventory.Revision;
         Assert.That(snapshot.Capacity, Is.EqualTo(ItemSnapshotCodec.MaxInventorySlots));
-        Assert.That(store.CreateItems(host.Inventory.Container, "mock_standard_engine", 1), Is.EqualTo(InventoryResult.CapacityExceeded));
+        Assert.That(store.CreateItems(host.Inventory.Container, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.CapacityExceeded));
         Assert.That(host.Inventory.Revision, Is.EqualTo(revision));
         Assert.That(host.Inventory.Snapshot, Is.SameAs(snapshot));
         Assert.That(ItemSnapshotCodec.Apply(ItemSnapshotCodec.Encode(host.Player), client.Player), Is.True);
@@ -75,7 +75,7 @@ public sealed class ReplicationBoundaryTests
         using var items = new ShipItemTestContext();
         var ability = GameplayTestData.Load().Abilities.GetById("shieldCapacityBoost");
         var state = ShipRuntimeFixture.WithShield(100, 40);
-        items.Store.CreateItems(items.Inventory.Container, "mock_standard_shield_generator", 2);
+        items.Store.CreateItems(items.Inventory.Container, "electromagnetic_deflector", 2);
         var first = items.Inventory.Snapshot.Slots[0]!;
         var second = items.Inventory.Snapshot.Slots[1]!;
         Assert.That(items.Transfer(new(0, ItemCellAddress.Inventory(0), first.Id, ItemCellAddress.Equipment("shield_generator"), null,

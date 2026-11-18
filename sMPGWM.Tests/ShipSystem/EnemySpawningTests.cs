@@ -84,7 +84,7 @@ public class EnemySpawningTests
         try
         {
             var ship = world.Spawning.Spawn("alien_fighter", Vector2.Zero, 0, 2);
-            Assert.That(world.Items.CreateItems(ship.Inventory.Container, "mock_standard_engine", 1), Is.EqualTo(InventoryResult.Success));
+            Assert.That(world.Items.CreateItems(ship.Inventory.Container, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.Success));
             var item = ship.Inventory.Snapshot.Slots[0]!;
             ship.Position = new Vector2(240, 0);
             ship.Agent!.Step(world);
@@ -111,7 +111,7 @@ public class EnemySpawningTests
             var hostile = world.Spawning.Spawn("alien_fighter", Vector2.Zero, 0, 2);
             var agent = hostile.Agent!;
             var inventory = original.Inventory;
-            Assert.That(world.Items.CreateItems(inventory.Container, "mock_standard_engine", 1), Is.EqualTo(InventoryResult.Success));
+            Assert.That(world.Items.CreateItems(inventory.Container, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.Success));
             var item = inventory.Snapshot.Slots[0]!;
             Assert.That(player.ControlledShip, Is.SameAs(original));
             Assert.That(player.Inventory, Is.SameAs(inventory));

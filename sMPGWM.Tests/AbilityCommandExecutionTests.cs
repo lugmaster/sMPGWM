@@ -32,7 +32,7 @@ public sealed class AbilityCommandExecutionTests
             var target = world.Entities[targetRecord.EntityId];
             ship.Runtime.Grants.SetSource("skill:pilot", new[] { "shieldCapacityBoost" });
             var source = AbilitySource.Grant("skill:pilot");
-            Assert.That(owner.ControlledShip!.Inventory.Items.CreateItems(owner.ControlledShip!.Inventory.Container, "mock_standard_shield_generator", 1),
+            Assert.That(owner.ControlledShip!.Inventory.Items.CreateItems(owner.ControlledShip!.Inventory.Container, "electromagnetic_deflector", 1),
                 Is.EqualTo(InventoryResult.Success));
             var generator = owner.ControlledShip!.Inventory.Snapshot.Slots[0]!;
             if (change == "unequipped")

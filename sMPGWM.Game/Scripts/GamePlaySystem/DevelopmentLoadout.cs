@@ -10,15 +10,15 @@ public static class DevelopmentLoadout
 {
     private static readonly (string Id, long Quantity)[] InventoryExamples =
     [
-        ("mock_standard_engine", 2),
-        ("mock_advanced_engine", 2),
-        ("mock_standard_hull", 2),
-        ("mock_advanced_hull", 2),
-        ("mock_standard_shield_generator", 2),
-        ("mock_advanced_shield_generator", 2),
+        ("hydrazin_thruster", 2),
+        ("impuls_thruster", 2),
+        ("iron_hull", 2),
+        ("steel_hull", 2),
+        ("electromagnetic_deflector", 2),
+        ("plasma_field_deflector", 2),
         ("mock_standard_reactor", 2),
-        ("mock_advanced_reactor", 2),
-        ("mock_standard_weapon_fixture", 2),
+        ("fusion_reactor", 2),
+        ("basic_weapon_fixture", 2),
         ("vulcan_mk1", 2),
         ("laser_mk1", 2),
         ("mock_standard_medium_weapon", 2),
@@ -27,8 +27,8 @@ public static class DevelopmentLoadout
         ("mock_advanced_heavy_weapon", 2),
         ("mock_standard_consumable", 27),
         ("mock_advanced_consumable", 1250),
-        ("mock_standard_resource", 27),
-        ("mock_advanced_resource", 1250)
+        ("lithium_ore", 27),
+        ("iron_ore", 1250)
     ];
 
     public static void Equip(ShipController ship, InventoryController inventory)

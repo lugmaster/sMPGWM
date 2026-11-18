@@ -130,7 +130,7 @@ public class ShipInventoryTests
         try
         {
             Assert.That(player.Inventory, Is.Null);
-            Assert.That(store.CreateItems(first.Inventory.Container, "mock_standard_engine", 1), Is.EqualTo(InventoryResult.Success));
+            Assert.That(store.CreateItems(first.Inventory.Container, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.Success));
             Assert.That(store.CreateItems(second.Inventory.Container, "mock_standard_consumable", 2), Is.EqualTo(InventoryResult.Success));
             var firstItem = first.Inventory.Snapshot.Slots[0]!;
             var secondItem = second.Inventory.Snapshot.Slots[0]!;

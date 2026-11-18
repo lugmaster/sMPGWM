@@ -102,7 +102,7 @@ if options.variants: # TEST-SUPPORT: ABILITY-PROCESS-005 | Tests: sMPGWM.Tests.A
     item_file = project / 'assets/game_data/items/shield_generator.yml' # TEST-SUPPORT: EQUIP-STAGE-009 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     item_data = yaml.safe_load(item_file.read_text()) # TEST-SUPPORT: EQUIP-STAGE-010 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     for item in item_data['Items']: # TEST-SUPPORT: EQUIP-STAGE-011 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-        if item['Id'] == 'mock_advanced_shield_generator': item['AbilityIds'] = ['shieldVariant'] # TEST-SUPPORT: EQUIP-STAGE-012 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+        if item['Id'] == 'plasma_field_deflector': item['AbilityIds'] = ['shieldVariant'] # TEST-SUPPORT: EQUIP-STAGE-012 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     item_file.write_text(yaml.safe_dump(item_data, sort_keys=False), encoding='utf-8') # TEST-SUPPORT: EQUIP-STAGE-013 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 processes = [] # TEST-SUPPORT: SHIELD-PROCESS-021 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 stop_proxy = threading.Event() # TEST-SUPPORT: SHIELD-PROCESS-022 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests

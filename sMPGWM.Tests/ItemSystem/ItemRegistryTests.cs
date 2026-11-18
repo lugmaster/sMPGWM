@@ -16,11 +16,11 @@ public class ItemRegistryTests
         Assert.That(items.Count, Is.EqualTo(21));
         Assert.That(items["mock_standard_medium_weapon"].CategoryId, Is.EqualTo("medium_weapon"));
         Assert.That(items["mock_advanced_medium_weapon"].CategoryId, Is.EqualTo("medium_weapon"));
-        Assert.That(((WeaponFixtureItemDefinition)items["mock_standard_weapon_fixture"]).WeaponSlots, Is.EqualTo(9));
-        Assert.That(items["mock_standard_weapon_fixture"].Mass, Is.EqualTo(1));
+        Assert.That(((WeaponFixtureItemDefinition)items["basic_weapon_fixture"]).WeaponSlots, Is.EqualTo(9));
+        Assert.That(items["basic_weapon_fixture"].Mass, Is.EqualTo(1));
         Assert.That(typeof(WeaponFixtureItemDefinition).GetProperty("EnergyConsumption"), Is.Null);
-        Assert.That(items["mock_standard_engine"].CanStack, Is.False);
-        Assert.That(items["mock_standard_engine"].StackLimit, Is.EqualTo(1));
+        Assert.That(items["hydrazin_thruster"].CanStack, Is.False);
+        Assert.That(items["hydrazin_thruster"].StackLimit, Is.EqualTo(1));
         Assert.That(items["mock_standard_consumable"].CanStack, Is.True);
         Assert.That(items["mock_standard_consumable"].StackLimit, Is.EqualTo(10));
         Assert.That(items["mock_standard_consumable"].CategoryName, Is.EqualTo(categories["consumable"].DisplayName));

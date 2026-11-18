@@ -9,9 +9,9 @@ namespace sMPGWM.Tests.InventorySystem;
 [Category("Godot")]
 public class InventoryControllerTests
 {
-    private static readonly string Engine = "mock_standard_engine";
+    private static readonly string Engine = "hydrazin_thruster";
     private static readonly string Repair = "mock_standard_consumable";
-    private static readonly string Resource = "mock_standard_resource";
+    private static readonly string Resource = "lithium_ore";
 
     [Test]
     public void NewInventory_Has128GenuineEmptyAddresses()

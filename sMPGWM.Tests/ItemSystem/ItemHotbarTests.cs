@@ -27,7 +27,7 @@ public class ItemHotbarTests
         _inventory = new InventoryController();
         _equipment = new EquipmentController(_inventory.Items);
         _transfers = new InventoryEquipmentTransferService(_inventory, _equipment);
-        ItemFixture.Place(_inventory.Items, _equipment.Container, _equipment.FindSlot("weapon_fixture"), "mock_standard_weapon_fixture");
+        ItemFixture.Place(_inventory.Items, _equipment.Container, _equipment.FindSlot("weapon_fixture"), "basic_weapon_fixture");
         _state = new ItemHotbarState(Enumerable.Range(0, 10).Select(index => new ActionHotbarBinding(index.ToString())));
         _controller = new ItemHotbarController(_state, _inventory, _equipment, _transfers);
         _session = _transfers.OpenEditSession();
@@ -36,7 +36,7 @@ public class ItemHotbarTests
         ItemFixture.Place(_inventory.Items, _inventory.Container, 1, "mock_standard_consumable", 8);
         ItemFixture.Place(_inventory.Items, _inventory.Container, 2, "mock_advanced_consumable", 9);
         ItemFixture.Place(_inventory.Items, _inventory.Container, 3, "vulcan_mk1");
-        ItemFixture.Place(_inventory.Items, _inventory.Container, 4, "mock_standard_engine");
+        ItemFixture.Place(_inventory.Items, _inventory.Container, 4, "hydrazin_thruster");
     }
 
     [TearDown]
@@ -562,7 +562,7 @@ public class ItemHotbarTests
         var binding = _controller.Entries[0];
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.Items);
-        ItemFixture.Place(inventory.Items, equipment.Container, equipment.FindSlot("weapon_fixture"), "mock_standard_weapon_fixture");
+        ItemFixture.Place(inventory.Items, equipment.Container, equipment.FindSlot("weapon_fixture"), "basic_weapon_fixture");
         _controller.Unbind();
         _inventory.Items.EvictReplica(_equipment.Container);
         Assert.That(_controller.Entries[0], Is.EqualTo(binding));

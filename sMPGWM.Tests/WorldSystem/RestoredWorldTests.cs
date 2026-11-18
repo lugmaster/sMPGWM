@@ -165,8 +165,8 @@ public sealed class RestoredWorldTests
             world.ApproveSpawn(2, PlayerStartupData.Create());
             world.SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"), "fighter", new Vector2(900, 800), .25f, new Vector2(7, 3)));
             var second = world.Players[2].ControlledShip!;
-            Assert.That(world.Items.CreateItems(world.Players[1].Inventory!.Container, "mock_standard_engine", 2), Is.EqualTo(InventoryResult.Success));
-            Assert.That(world.Items.CreateItems(world.Players[2].Inventory!.Container, "mock_advanced_shield_generator", 1), Is.EqualTo(InventoryResult.Success));
+            Assert.That(world.Items.CreateItems(world.Players[1].Inventory!.Container, "hydrazin_thruster", 2), Is.EqualTo(InventoryResult.Success));
+            Assert.That(world.Items.CreateItems(world.Players[2].Inventory!.Container, "plasma_field_deflector", 1), Is.EqualTo(InventoryResult.Success));
             second.Runtime.SetFaction(3);
             Assert.That(abilities.Activate("shieldCapacityBoost", new(second.Runtime, second.Runtime, 0), 100), Is.EqualTo(AbilityActivationResult.Accepted));
             second.Runtime.AdvanceResources(120);

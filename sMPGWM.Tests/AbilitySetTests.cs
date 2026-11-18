@@ -16,7 +16,7 @@ public sealed class AbilitySetTests
         var abilities = ship.Abilities;
         var definition = GameplayDefinitions.Current.Abilities.GetById("shieldCapacityBoost");
         Assert.That(abilities.Contains("shieldCapacityBoost"), Is.False);
-        context.Store.CreateItems(context.Inventory.Container, "mock_standard_shield_generator", 1);
+        context.Store.CreateItems(context.Inventory.Container, "electromagnetic_deflector", 1);
         var item = context.Inventory.Snapshot.Slots[0]!;
         Assert.That(context.Transfer(new(0, ItemCellAddress.Inventory(0), item.Id,
             ItemCellAddress.Equipment("shield_generator"), null, context.Inventory.Revision,
@@ -29,7 +29,7 @@ public sealed class AbilitySetTests
             context.Equipment.Revision)), Is.EqualTo(TransferResult.Success));
         Assert.That(abilities.Contains("shieldCapacityBoost"), Is.False);
         Assert.That(abilities.IsAvailable(definition, source), Is.False);
-        context.Store.CreateItems(context.Inventory.Container, "mock_advanced_shield_generator", 1);
+        context.Store.CreateItems(context.Inventory.Container, "plasma_field_deflector", 1);
         var replacement = context.Inventory.Snapshot.Slots[1]!;
         Assert.That(context.Transfer(new(0, ItemCellAddress.Inventory(1), replacement.Id,
             ItemCellAddress.Equipment("shield_generator"), null, context.Inventory.Revision,

@@ -38,7 +38,7 @@ public sealed class AbilityArchitectureTests
         var items = ItemTestData.ParseItems(GameplayTestData.Read("ItemDefinitions.yml", "items/ItemSchema.yml"), categories, _ => null!);
         var all = new List<ItemDefinition>(items.Values);
         GameplayCatalogueValidator.ValidateItems(data, all);
-        Assert.That(items["infectedCargo"].BehaviourGrants[0], Is.EqualTo(new ItemBehaviourGrant("infection", BehaviourGrantWhile.Carried, BehaviourGrantLifetime.WhileSourceActive)));
+        Assert.That(items["graphit_raw"].BehaviourGrants[0], Is.EqualTo(new ItemBehaviourGrant("infection", BehaviourGrantWhile.Carried, BehaviourGrantLifetime.WhileSourceActive)));
         var invalidItem = new ResourceItemDefinition("invalid", "Invalid", "Resource", "", false, 1, null!)
         {
             CategoryId = "resource", Mass = 1,

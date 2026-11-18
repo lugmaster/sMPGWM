@@ -12,7 +12,7 @@ public sealed class WeaponGroupReplicationTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        Equip(host, "mock_standard_weapon_fixture", "weapon_fixture");
+        Equip(host, "basic_weapon_fixture", "weapon_fixture");
         var weapon = Equip(host, "vulcan_mk1", "weapon_1");
         var slot = host.Equipment.FindSlot("weapon_1");
         weapon.WeaponState!.TryAccept(0, 15, true);
@@ -42,7 +42,7 @@ public sealed class WeaponGroupReplicationTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        Equip(host, "mock_standard_weapon_fixture", "weapon_fixture");
+        Equip(host, "basic_weapon_fixture", "weapon_fixture");
         Equip(host, "vulcan_mk1", "weapon_1");
         var slot = host.Equipment.FindSlot("weapon_1");
         using var snapshot = ItemSnapshotCodec.Encode(host.Player);
@@ -57,7 +57,7 @@ public sealed class WeaponGroupReplicationTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        Equip(host, "mock_standard_weapon_fixture", "weapon_fixture");
+        Equip(host, "basic_weapon_fixture", "weapon_fixture");
         var weapon = Equip(host, "vulcan_mk1", "weapon_1");
         weapon.WeaponState!.TryAccept(0, 15, true);
         var slot = host.Equipment.FindSlot("weapon_1");
@@ -74,7 +74,7 @@ public sealed class WeaponGroupReplicationTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        Equip(host, "mock_standard_weapon_fixture", "weapon_fixture");
+        Equip(host, "basic_weapon_fixture", "weapon_fixture");
         var weapon = Equip(host, "vulcan_mk1", "weapon_1");
         var slot = host.Equipment.FindSlot("weapon_1");
         using var initial = ItemSnapshotCodec.Encode(host.Player);
@@ -102,10 +102,10 @@ public sealed class WeaponGroupReplicationTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        Equip(host, "mock_standard_weapon_fixture", "weapon_fixture");
+        Equip(host, "basic_weapon_fixture", "weapon_fixture");
         var weapon = Equip(host, "vulcan_mk1", "weapon_1");
         var slot = host.Equipment.FindSlot("weapon_1");
-        Assert.That(host.Store.CreateItems(host.Inventory.Container, "mock_standard_resource", 7), Is.EqualTo(InventoryResult.Success));
+        Assert.That(host.Store.CreateItems(host.Inventory.Container, "lithium_ore", 7), Is.EqualTo(InventoryResult.Success));
         Assert.That(host.Equipment.SetWeaponGroups(slot, weapon.Id, host.Equipment.Revision, primary, secondary),
             Is.AnyOf(TransferResult.Success, TransferResult.NoChange));
         using var payload = ItemSnapshotCodec.Encode(host.Player);
@@ -141,7 +141,7 @@ public sealed class WeaponGroupReplicationTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        Equip(host, "mock_standard_weapon_fixture", "weapon_fixture");
+        Equip(host, "basic_weapon_fixture", "weapon_fixture");
         for (var i = 0; i < 4; i++)
         {
             var key = "weapon_" + (i + 1);
@@ -166,7 +166,7 @@ public sealed class WeaponGroupReplicationTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        Equip(host, "mock_standard_weapon_fixture", "weapon_fixture");
+        Equip(host, "basic_weapon_fixture", "weapon_fixture");
         var weapon = Equip(host, "vulcan_mk1", "weapon_1");
         using var initial = ItemSnapshotCodec.Encode(host.Player);
         Assert.That(ItemSnapshotCodec.Apply(initial, client.Player), Is.True);
@@ -177,7 +177,7 @@ public sealed class WeaponGroupReplicationTests
         client.Inventory.Changed += _ => published++;
         Assert.That(host.Equipment.SetWeaponGroups(host.Equipment.FindSlot("weapon_1"), weapon.Id,
             host.Equipment.Revision, true, true), Is.EqualTo(TransferResult.Success));
-        Assert.That(host.Store.CreateItems(host.Inventory.Container, "mock_standard_resource", 7), Is.EqualTo(InventoryResult.Success));
+        Assert.That(host.Store.CreateItems(host.Inventory.Container, "lithium_ore", 7), Is.EqualTo(InventoryResult.Success));
         using var malformed = ItemSnapshotCodec.Encode(host.Player);
         var groups = malformed[9].AsGodotArray();
         var group = groups[0].AsGodotArray();

@@ -307,7 +307,7 @@ public partial class EquipmentAbilityVerification : Node // TEST-SUPPORT: EQUIP-
             if (_step < (_variants ? 8 : 4) && _active > 2 + _step * 2 && _active >= _nextAttempt) // TEST-SUPPORT: EQUIP-PROCESS-052 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             {
                 _nextAttempt = _active + .2; // TEST-SUPPORT: EQUIP-PROCESS-054 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-                var definition = _variants && _step % 2 == 1 ? "mock_advanced_shield_generator" : "mock_standard_shield_generator"; // TEST-SUPPORT: EQUIP-PROCESS-055 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+                var definition = _variants && _step % 2 == 1 ? "plasma_field_deflector" : "electromagnetic_deflector"; // TEST-SUPPORT: EQUIP-PROCESS-055 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 var equipment = network.World.LocalPlayer!.Participant!.ControlledShip!.Equipment; // TEST-SUPPORT: EQUIP-PROCESS-056 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 var inventory = network.World.LocalPlayer!.Participant!.Inventory; // TEST-SUPPORT: EQUIP-PROCESS-057 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                 var slotIndex = equipment.FindSlot("shield_generator"); // TEST-SUPPORT: EQUIP-PROCESS-058 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests

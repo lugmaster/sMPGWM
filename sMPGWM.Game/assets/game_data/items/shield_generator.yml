@@ -1,24 +1,24 @@
 Version: 3.0.0
 Items:
-- Id: mock_standard_shield_generator
-  DisplayName: Standard Shield Generator
+- Id: electromagnetic_deflector
+  DisplayName: Electromagnetic Deflector
   CategoryId: shield_generator
   AbilityIds:
   - shieldCapacityBoost
-  Description: Standard component. Try moving, merging, equipping, or assigning eligible items to the hotbar.
+  Description: The most basic shield generator out there.
   ShieldCapacity: 100
   RechargeTime: 5000
   DownTime: 3000
-  EnergyConsumption: 1
-  Mass: 1
-- Id: mock_advanced_shield_generator
-  DisplayName: Advanced Shield Generator
+  EnergyConsumption: 100
+  Mass: 25
+- Id: plasma_field_deflector
+  DisplayName: Plasma Field Deflector
   CategoryId: shield_generator
   AbilityIds:
   - shieldCapacityBoost
   Description: Alternate component for equipment swaps and separate item stacks.
-  ShieldCapacity: 100
-  RechargeTime: 5000
+  ShieldCapacity: 120
+  RechargeTime: 2000
   DownTime: 3000
-  EnergyConsumption: 1
-  Mass: 1
+  EnergyConsumption: 125
+  Mass: 25

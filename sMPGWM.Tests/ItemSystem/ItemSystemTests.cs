@@ -29,7 +29,7 @@ public class ItemSystemTests
         Assert.That(store.CreateItems(inventory.Container, Engine, 1), Is.EqualTo(InventoryResult.Disposed));
     }
 
-    private const string Engine = "mock_standard_engine";
+    private const string Engine = "hydrazin_thruster";
     private const string Consumable = "mock_standard_consumable";
 
     [Test]

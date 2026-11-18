@@ -11,7 +11,7 @@ public class InventoryProjectionTests
     [Test]
     public void Tabs_FollowLoadedCategoryOrderAndIncludeEmptyCategories()
     {
-        var id = "mock_standard_engine";
+        var id = "hydrazin_thruster";
         using var inventory = new InventoryController();
         inventory.Items.CreateItems(inventory.Container, id, 1);
         var state = new InventoryViewState { SelectedTab = 1 };
@@ -26,7 +26,7 @@ public class InventoryProjectionTests
     [TestCase(10, "", 128)]
     public void Browsing_PreservesGenuineCapacityAndSourceBindings(int occupied, string search, int expected)
     {
-        var resource = "mock_standard_resource";
+        var resource = "lithium_ore";
         using var inventory = new InventoryController();
         for (var index = 0; index < occupied; index++)
             ItemFixture.Place(inventory.Items, inventory.Container, index, index < 3 ? Engine : resource);
@@ -47,9 +47,9 @@ public class InventoryProjectionTests
     public void Sorting_ReversesOnlyNamesAndRetainsDeterministicTies(int sort)
     {
         using var inventory = new InventoryController();
-        inventory.Items.CreateItems(inventory.Container, "mock_standard_engine", 1);
-        inventory.Items.CreateItems(inventory.Container, "mock_advanced_engine", 2);
-        inventory.Items.CreateItems(inventory.Container, "mock_standard_hull", 2);
+        inventory.Items.CreateItems(inventory.Container, "hydrazin_thruster", 1);
+        inventory.Items.CreateItems(inventory.Container, "impuls_thruster", 2);
+        inventory.Items.CreateItems(inventory.Container, "iron_hull", 2);
         var before = inventory.Snapshot;
         var state = new InventoryViewState { SelectedSort = sort };
         var ordered = sort == 0
@@ -68,7 +68,7 @@ public class InventoryProjectionTests
     {
         using var inventory = new InventoryController();
         ItemFixture.Place(inventory.Items, inventory.Container, 0, Engine);
-        ItemFixture.Place(inventory.Items, inventory.Container, 3, "mock_advanced_engine");
+        ItemFixture.Place(inventory.Items, inventory.Container, 3, "impuls_thruster");
         var snapshot = inventory.Snapshot;
         var state = new InventoryViewState();
         var cells = InventoryProjection.Create(snapshot, state);
@@ -94,7 +94,7 @@ public class InventoryProjectionTests
         Assert.That(cells[12].Entity, Is.Null);
     }
 
-    private static readonly string Engine = "mock_standard_engine";
+    private static readonly string Engine = "hydrazin_thruster";
 
     [TestCase(0, "light_weapon,medium_weapon,heavy_weapon")]
     [TestCase(1, "light_weapon")]
@@ -106,7 +106,7 @@ public class InventoryProjectionTests
         inventory.Items.CreateItems(inventory.Container, "mock_standard_heavy_weapon", 1);
         inventory.Items.CreateItems(inventory.Container, "mock_standard_medium_weapon", 1);
         inventory.Items.CreateItems(inventory.Container, "vulcan_mk1", 1);
-        inventory.Items.CreateItems(inventory.Container, "mock_standard_engine", 1);
+        inventory.Items.CreateItems(inventory.Container, "hydrazin_thruster", 1);
         var before = inventory.Snapshot;
         var state = new InventoryViewState { WeaponFilter = filter, SelectedTab = 1 };
         while (state.SelectedCategoryId != "light_weapon") state.SelectedTab++;

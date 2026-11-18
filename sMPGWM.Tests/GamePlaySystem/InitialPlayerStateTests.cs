@@ -80,15 +80,15 @@ public sealed class InitialPlayerStateTests
     private static void AssertDevelopmentInventory(InventorySnapshot snapshot)
     {
         Assert.That(snapshot.Occupied.Count, Is.EqualTo(32));
-        AssertStacks(snapshot, "mock_standard_engine", 1);
-        AssertStacks(snapshot, "mock_advanced_engine", 1, 1);
-        AssertStacks(snapshot, "mock_standard_hull", 1);
-        AssertStacks(snapshot, "mock_advanced_hull", 1, 1);
-        AssertStacks(snapshot, "mock_standard_shield_generator", 1);
-        AssertStacks(snapshot, "mock_advanced_shield_generator", 1, 1);
+        AssertStacks(snapshot, "hydrazin_thruster", 1);
+        AssertStacks(snapshot, "impuls_thruster", 1, 1);
+        AssertStacks(snapshot, "iron_hull", 1);
+        AssertStacks(snapshot, "steel_hull", 1, 1);
+        AssertStacks(snapshot, "electromagnetic_deflector", 1);
+        AssertStacks(snapshot, "plasma_field_deflector", 1, 1);
         AssertStacks(snapshot, "mock_standard_reactor", 1);
-        AssertStacks(snapshot, "mock_advanced_reactor", 1, 1);
-        AssertStacks(snapshot, "mock_standard_weapon_fixture", 1);
+        AssertStacks(snapshot, "fusion_reactor", 1, 1);
+        AssertStacks(snapshot, "basic_weapon_fixture", 1);
         AssertStacks(snapshot, "vulcan_mk1", 1);
         AssertStacks(snapshot, "laser_mk1", 1);
         AssertStacks(snapshot, "mock_standard_medium_weapon", 1, 1);
@@ -97,8 +97,8 @@ public sealed class InitialPlayerStateTests
         AssertStacks(snapshot, "mock_advanced_heavy_weapon", 1, 1);
         AssertStacks(snapshot, "mock_standard_consumable", 10, 10, 7);
         AssertStacks(snapshot, "mock_advanced_consumable", 1000, 250);
-        AssertStacks(snapshot, "mock_standard_resource", 10, 10, 7);
-        AssertStacks(snapshot, "mock_advanced_resource", 1000, 250);
+        AssertStacks(snapshot, "lithium_ore", 10, 10, 7);
+        AssertStacks(snapshot, "iron_ore", 1000, 250);
     }
 
     private static void AssertStacks(InventorySnapshot inventory, string definition, params int[] expected)
@@ -128,7 +128,7 @@ public sealed class InitialPlayerStateTests
             Assert.That(ship.Equipment.Snapshot.MaxWeaponSlots, Is.EqualTo(9));
             Assert.That(ship.Equipment.Snapshot.UsedWeaponSlots, Is.EqualTo(1));
             Assert.That(ship.Equipment.Snapshot.FreeWeaponSlots, Is.EqualTo(8));
-            Assert.That(ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_fixture")]!.DefinitionId, Is.EqualTo("mock_standard_weapon_fixture"));
+            Assert.That(ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_fixture")]!.DefinitionId, Is.EqualTo("basic_weapon_fixture"));
             Assert.That(ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_1")]!.Definition.CategoryId, Is.EqualTo("light_weapon"));
             for (var weapon = 2; weapon <= 9; weapon++)
                 Assert.That(ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_" + weapon)], Is.Null);

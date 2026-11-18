@@ -1,14 +1,14 @@
 Version: 3.0.0
 Items:
-- Id: mock_standard_hull
-  DisplayName: Standard Hull
+- Id: iron_hull
+  DisplayName: Iron Hull
   CategoryId: hull
-  Description: Standard component. Try moving, merging, equipping, or assigning eligible items to the hotbar.
-  Armor: 1
-  Mass: 1
-- Id: mock_advanced_hull
-  DisplayName: Advanced Hull
+  Description: An iron hull. Not the most durable Hull, but is does its job.
+  Armor: 10
+  Mass: 50
+- Id: steel_hull
+  DisplayName: Steel
   CategoryId: hull
-  Description: Alternate component for equipment swaps and separate item stacks.
-  Armor: 1
-  Mass: 1
+  Description: A steel hull. More durable and lighter than iron the hull. 
+  Armor: 15
+  Mass: 40

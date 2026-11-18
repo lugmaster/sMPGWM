@@ -1,0 +1,20 @@
+Version: 3.0.0
+Items:
+  - Id: lithium_ore
+    DisplayName: Lithium Ore
+    Description: Can be refined into Lithium
+    CategoryId: resource
+    StackLimit: 50
+    Mass: 10
+  - Id: iron_ore
+    DisplayName: Iron Ore
+    Description: Can be refine into Iron
+    CategoryId: resource
+    StackLimit: 25
+    Mass: 15
+  - Id: graphite_raw
+    DisplayName: Raw Graphit
+    Description: Can refined into Graphite
+    CategoryId: resource
+    StackLimit: 75
+    Mass: 5

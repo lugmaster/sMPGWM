@@ -83,7 +83,7 @@ public class ShipFactoryTests
         inventory.Changed += _ => failure = Assert.Throws<InvalidOperationException>(() =>
             ShipFactory.Create(data, "failed-before-loadout", Vector2.Zero, 0, Vector2.Zero, store, false, null));
         var orphanCount = Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount);
-        Assert.That(store.CreateItems(inventory.Container, "mock_standard_engine", 1), Is.EqualTo(InventoryResult.Success));
+        Assert.That(store.CreateItems(inventory.Container, "hydrazin_thruster", 1), Is.EqualTo(InventoryResult.Success));
         Assert.That(failure, Is.Not.Null);
         Assert.That(failure!.InnerException, Is.TypeOf<InvalidOperationException>());
         Assert.That(failure.InnerException!.Message, Is.EqualTo("Cannot create storage during publication."));

@@ -4,16 +4,16 @@ Items:
   DisplayName: Vulcan Mk1
   CategoryId: light_weapon
   Description: Fast-firing physical SMG with a reloadable magazine.
-  Mass: 1
+  Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
   PresentationId: smg_standard
   DamageSource: physical
-  Damage: 1.8
+  Damage: 2.8
   AttackSpeed: 15
   Range: 800
   SpreadDegrees: 6
-  EnergyConsumption: 1
+  EnergyConsumption: 5
   Supply:
     Mode: Ammunition
     AmmoCapacity: 60
@@ -22,15 +22,15 @@ Items:
   DisplayName: Laser Mk1
   CategoryId: light_weapon
   Description: Precise laser firing repeated energy-powered pulses.
-  Mass: 1
+  Mass: 3
   Archetype: Laser
   DeliveryType: HitScan
   PresentationId: laser_standard
   DamageSource: laser
-  Damage: 9
-  AttackSpeed: 3
+  Damage: 6
+  AttackSpeed: 5
   Range: 1200
-  EnergyConsumption: 2
+  EnergyConsumption: 5
   Supply:
     Mode: Energy
-    EnergyPerShot: 4
+    EnergyPerShot: 2

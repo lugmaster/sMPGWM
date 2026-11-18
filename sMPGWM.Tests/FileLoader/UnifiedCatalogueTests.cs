@@ -14,7 +14,7 @@ public sealed class UnifiedCatalogueTests
         {
             if (file == "engine.yml") document["Items"]![0]!["Id"] = "renamedEngine";
         }));
-        Assert.That(error!.Message, Does.Contain("Starter loadout").And.Contain("mock_standard_engine"));
+        Assert.That(error!.Message, Does.Contain("Starter loadout").And.Contain("hydrazin_thruster"));
     }
 
     [Test]

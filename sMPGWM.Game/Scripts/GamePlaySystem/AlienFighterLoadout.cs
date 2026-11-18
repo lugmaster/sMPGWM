@@ -59,12 +59,12 @@ public static class AlienFighterLoadout
 
     private static string? GetAlienItem(EquipmentSlotDefinition slot) => slot.Key switch
     {
-        "engine" => "mock_standard_engine",
-        "hull" => "mock_standard_hull",
-        "shield_generator" => "mock_standard_shield_generator",
+        "engine" => "hydrazin_thruster",
+        "hull" => "iron_hull",
+        "shield_generator" => "electromagnetic_deflector",
         "reactor" => "mock_standard_reactor",
-        "battery" => "mock_standard_battery",
-        "weapon_fixture" => "mock_standard_weapon_fixture",
+        "battery" => "lithium_oxide_battery",
+        "weapon_fixture" => "basic_weapon_fixture",
         "weapon_1" => "vulcan_mk1",
         _ => null
     };

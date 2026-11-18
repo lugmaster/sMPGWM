@@ -50,7 +50,7 @@ public class ItemDisplayTests
             .And.Contain("EnergyConsumption: 2 /s").And.Not.Contain("AmmoCapacity:").And.Not.Contain("ReloadDuration:"));
     }
 
-    [TestCase("mock_standard_resource")]
+    [TestCase("lithium_ore")]
     [TestCase("mock_standard_consumable")]
     public void StackableItemTooltipsShowPerItemMassAndQuantity(string id)
     {
@@ -68,7 +68,7 @@ public class ItemDisplayTests
     [Category("Godot")]
     public void Tooltip_PreservesExactAggregateQuantityBeyondIndividualStackLimit()
     {
-        var definition = GameplayDefinitions.Current.Items.GetById("mock_advanced_resource");
+        var definition = GameplayDefinitions.Current.Items.GetById("iron_ore");
         var display = ItemDisplayFormatter.Create(definition.Id, int.MaxValue);
         Assert.That(display.Tooltip, Does.Contain("2147483647"));
     }

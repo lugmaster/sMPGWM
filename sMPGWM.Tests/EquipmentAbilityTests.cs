@@ -14,7 +14,7 @@ public sealed class EquipmentAbilityTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        host.Store.CreateItems(host.Inventory.Container, "mock_standard_shield_generator", 2);
+        host.Store.CreateItems(host.Inventory.Container, "electromagnetic_deflector", 2);
         var generator = host.Inventory.Snapshot.Slots[0]!;
         var initial = ItemSnapshotCodec.Encode(host.Player);
         Assert.That(ItemSnapshotCodec.Apply(initial, client.Player), Is.True);

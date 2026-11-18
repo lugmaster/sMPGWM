@@ -126,7 +126,7 @@ public sealed class LocalBindingIntegrationTests
             var staleNotifications = 0;
             void OnHotbarChanged() => staleNotifications++;
             hotbar.Changed += OnHotbarChanged;
-            Assert.That(ship.Inventory.Items.CreateItems(ship.Inventory.Container, "mock_standard_resource", 1), Is.EqualTo(InventoryResult.Success));
+            Assert.That(ship.Inventory.Items.CreateItems(ship.Inventory.Container, "lithium_ore", 1), Is.EqualTo(InventoryResult.Success));
             ship.ReleaseEquipment();
             Assert.That(staleNotifications, Is.Zero, "Detached containers must not notify the local hotbar.");
             hotbar.Changed -= OnHotbarChanged;

@@ -14,7 +14,7 @@ public sealed class ItemTransferBoundaryTests
     {
         using var items = new ShipItemTestContext();
         using var transfers = new InventoryEquipmentTransferService(items.Inventory, items.Equipment);
-        Assert.That(items.Store.CreateItems(items.Inventory.Container, "mock_standard_shield_generator", 1),
+        Assert.That(items.Store.CreateItems(items.Inventory.Container, "electromagnetic_deflector", 1),
             Is.EqualTo(InventoryResult.Success));
         var generator = items.Inventory.Snapshot.Slots[0]!;
         var request = new TransferRequest(0, ItemCellAddress.Inventory(0), generator.Id,
