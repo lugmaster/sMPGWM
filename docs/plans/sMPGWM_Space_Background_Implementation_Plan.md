@@ -1,218 +1,130 @@
-# sMPGWM — Infinite Procedural Space Background
+﻿# sMPGWM space background replacement plan
 
-## Implementation plan for coding agent
+Status: proposed implementation, grounded in the current repository. This replaces the earlier standalone-chat plan. Planning only; no runtime implementation is included.
 
-**Project:** sMPGWM — 2D top-down multiplayer space shooter  
-**Engine:** Godot 4.7.x Mono / C#  
-**Target:** Stable 60 FPS gameplay; visual background generated locally on each client  
-**Status:** Proposed implementation; prototype and benchmark before production integration
+## Objective and decisions
 
-## 1. Objective
+Replace the internals of `sMPGWM.Game/Scripts/ParallaxSystem/ParallaxMotion.cs` with five shader-rendered parallax layers. Keep `ParallaxMotion : Node2D` as the main owner of initialization, generation, baking, caching, camera mapping, rendering, and disposal. Do not introduce a competing SpaceBackground controller.
 
-Create a reusable, visually rich **infinite 2D space background** made from layered procedural nebulae and stars, with **independent parallax scrolling** for a sense of depth. The background must:
+Prioritize predictable frame time and precomputation. Bake static appearance; runtime shaders sample and composite baked textures instead of evaluating multi-octave procedural clouds every frame. An unbounded world cannot be baked in full: bake reusable inputs offline and world-specific regions ahead of visibility, retaining a bounded cache.
 
-- Appear continuous while the camera moves, without visible seams, resets, or obvious tile repetition.
-- Support a large, chunk-organized multiplayer universe without requiring an enormous background texture.
-- Be deterministic for a given universe seed and camera/world position.
-- Run entirely as client-side visual presentation; never require network replication of nebula pixels or texture data.
-- Be artist-adjustable through exposed per-layer parameters.
-- Remain reusable as an independent game system rather than depending on inventory, UI, gameplay entity, or networking internals.
+Interpret `ParallaxMotionConfig.class` as a C# class in `ParallaxMotionConfig.cs`, in namespace `sMPGWM.Scripts.ParallaxSystem`. All background scalar parameters, defaults, limits, algorithm constants, and shader tuning values belong there. Runtime coordinates and counters remain runtime state; ordinary indexing and mathematical identities are not configuration settings. Do not duplicate configurable defaults in shaders.
 
-**Key architectural rule:** Separate **procedural background generation**, **parallax/camera mapping**, and **gameplay chunk loading**. A visual layer is not required to have the same boundaries as a gameplay chunk.
+No blocking questions are needed for this plan. Default assumptions: static backgrounds, no twinkle, haze behind gameplay initially, an explicitly supplied deterministic seed, and visual equivalence rather than bit-identical final GPU screenshots across hardware.
 
-## 2. Five-layer visual design
+## Current scope: endless flight without gameplay chunks
 
-Use the following as initial *tunable presets*, not hard-coded constants. Define a parallax factor as the fraction of camera translation applied to the sampling position; **1.0 = world-anchored**, **0.0 = screen-anchored**. Lower values appear farther away.
+Implement and test continuous five-layer parallax while flying through the existing space scene. The gameplay chunk system is explicitly deferred: no chunk manager, gameplay chunk creation/loading/unloading, entity streaming, chunk persistence, chunk network messages, or changes to inventory ownership. The background must initialize and run without any of these systems.
 
-| Order (back → front) | Layer | Initial factor | Purpose | Rendering notes |
-| --- | --- | ---: | --- | --- |
-| 1 | **Deep Space** | `0.05` | Near-black base, subtle gradients and very tiny/dim distant stars | Lowest contrast; avoid visually busy noise |
-| 2 | **Distant Nebula** | `0.15` | Huge diffuse blue/violet cloud structures | Large-scale noise, soft density mask, low opacity |
-| 3 | **Main Nebula** | `0.35` | Detailed colored gas clouds, filaments, pockets of empty space | Multi-octave noise, domain warp, density shaping, gradients |
-| 4 | **Starfield** | `0.60` | Sharper stars with variation in brightness and size | Deterministic positions; optionally subtle twinkle; avoid excessive overdraw |
-| 5 | **Foreground Haze** *(optional)* | `1.15` | Faint wisps moving slightly faster than the world | **Render above the player** only if intentional; low opacity and gameplay readability are priorities |
+The visual texture tiles described below are private rendering/cache units owned by `ParallaxMotion`. They only bound the memory and bake cost of an endless background; they are not gameplay chunks and do not determine where entities exist or which world areas are loaded. This limited visual caching remains in scope to satisfy the baking and runtime requirements.
 
-**Visual grouping:** Noise octaves within a nebula constitute its *texture/shape*, not independent parallax layers. Parallax applies to the complete visual layer. An optional separate gameplay-world star/object layer (factor `1.0`) may be added later for objects that require genuine, stable world locations; it must not be confused with decorative stars.
+For this milestone, use an explicit fixed development seed from `ParallaxMotionConfig` and the existing rendered camera. Keep a narrow input contract for a future world seed/version and absolute camera origin. Default that origin to zero in the current scene. Do not implement a world-wide floating-origin system, save migration, or seed replication just to test the background.
 
-## 3. Proposed architecture
+Later, the world/chunk system can supply persistent world identity and its absolute origin through that contract. This changes the source of background inputs, not the generation algorithm, shader design, or visual cache. Endless means continuous camera-driven coverage within the documented coordinate range, not unlimited precision in the existing gameplay coordinates.
 
-A possible conceptual scene arrangement (adapt to the project's existing root/scene conventions):
+## Existing integration points
 
-```text
-SpaceBackground (Node2D or dedicated presentation root)
-├── DeepSpaceLayer        (viewport-filling CanvasItem + shader)
-├── DistantNebulaLayer    (viewport-filling CanvasItem + shader)
-├── MainNebulaLayer       (viewport-filling CanvasItem + shader)
-└── StarfieldLayer        (viewport-filling CanvasItem + shader or deterministic stars)
+- `ParallaxMotion` currently loads nebula/star textures through `GamePlayProvider`, creates two `Parallax2D` children, and fills each with a repeating 3-by-3 sprite grid. Its current sizes, depth, and scroll factors are embedded literals.
+- `GameSessionFactory.Create` adds the background to `GameWorld` before adding that world to the scene tree. Preserve this ownership and session cleanup path; supply configuration and the development background identity before background initialization.
+- `PlayerController` owns `LocalCamera`, updates it from ship presentation, and switches smoothing with prediction. Read the actual rendered camera/canvas transform, not just the ship position or the camera's target position.
+- `GameWorld` owns entities and player sessions. Do not add generation to its simulation or the 30 Hz network loop.
+- `ItemStore.cs` is a reference for explicit ownership and allocation-conscious code only. The background has no inventory dependency.
+- Project rendering settings select the Windows D3D12 driver. Validate the eventual shader and texture implementation against the project's actual renderer and export configuration.
+- The inspected integration points do not currently provide a world seed/background generation descriptor. Use the explicit development identity for this milestone; persistent world identity integration and dynamic gameplay chunks are future work.
 
-ForegroundHazeLayer       (separate draw order / CanvasLayer above gameplay, optional)
-```
+## Five-layer appearance
 
-`SpaceBackground` orchestrates visual settings and camera-relative coordinates. Each individual layer owns its material/parameters. Keep layer logic composable and reusable. Integrate with the game's camera via an explicit method or signal; do not let each layer independently discover gameplay state.
+All five layers exist, with independently configurable settings and deterministic layer salts.
 
-### Rendering strategy
+| Layer, back to front | Initial parallax factor | Baked content |
+| --- | ---: | --- |
+| Deep space | 0.05 | Near-black color field and tiny dim stars |
+| Distant nebula | 0.15 | Broad, low-contrast clouds |
+| Main nebula | 0.35 | Density masks, warped filaments, colored gas |
+| Starfield | 0.60 | Sparse, sharper decorative stars |
+| Foreground haze | 1.15 | Faint wisps, disabled by a quality setting if needed |
 
-**Prototype first:** Render each procedural layer only across the visible viewport and sample from an effectively unbounded deterministic field. Do **not** generate a texture for every gameplay chunk initially.
+These factors are config defaults, not shader literals. Factor 1 follows world translation; factor 0 is screen-anchored. Initially render every layer behind ships, effects, and UI. Config may enable an explicitly separate foreground canvas for haze later; validate combat readability before using it.
 
-1. Use Godot `canvas_item` shaders for the procedural nebula layers.
-2. Pass camera position, viewport-to-world scale, parallax factor and seed/seed-derived offsets as required.
-3. Derive sampling positions from a stable coordinate space and camera movement (not from time and not solely from local `UV`).
-4. When the camera moves, the viewport samples another portion of the *same* field. Crossing a gameplay chunk boundary must not reset the shader.
-5. Use a fixed seed per universe; optional distinct per-layer seed offsets prevent correlated patterns.
-6. Treat Godot `Parallax2D` as an optional helper, not a requirement. Its content repetition behavior is useful for tiling but not sufficient by itself for a nonrepeating procedural universe.
+## Configuration contract
 
-### Coordinate/parallax contract
+Use one validated configuration snapshot per background instance. Store fixed-size per-layer parameter arrays in the config, validate matching lengths, and prevent mutation while jobs use the snapshot. Keep all numerical defaults in this class, including:
 
-For an axis-aligned, unrotated camera, conceptually:
+- Layer factors, enabled flags, ordering, scales, rotations, opacity, colors and gradient stops.
+- Noise frequencies, octave counts, weights, warp strengths, thresholds, density curves, salts and hash constants.
+- Star density, size and brightness ranges, and haze controls.
+- Tile dimensions in layer space, bake resolutions, texture format policy, filter gutters and mip policy.
+- Cache memory limits, maximum resident slots, worker concurrency, queued job limits, prefetch distances, upload limits and frame-time budgets.
+- Quality presets, supported zoom/viewport limits, coordinate range and precision constraints, generation version and configuration schema version.
 
-```text
-sample_position = screen_offset_in_world_units + camera_world_position * parallax_factor
-```
+Use an immutable runtime background descriptor for the supplied seed and generation identity. For this milestone its seed comes from the fixed development default in config; future persistent world data can override it without changing rendering. Never randomize it on initialization or tile creation. Compute reusable reciprocals, palette tables, octave weights and material parameter names once. Upload static shader parameters only at initialization or an explicit configuration change. Derived values come from config instead of independently chosen literals.
 
-This is a conceptual formula, **not drop-in GLSL**. The implementation must correctly account for canvas orientation, zoom, viewport size, camera center and coordinate units. In particular, `screen_offset_in_world_units` must be centered relative to the viewport, and the camera-to-shader translation must be in the same units as the procedural noise scale.
+## Deterministic coordinates and future world contract
 
-With the player centered on screen, a layer with factor `0.35` should translate visually by 35% of the camera's world-space displacement (after projection), while world-anchored objects translate by 100%.
+A background field is identified by world seed, generator version, and canonical appearance-config fingerprint. A cache entry additionally includes layer index, signed layer-tile coordinates, bake resolution/LOD and format. Use a specified stable hash and canonical serialization; never use process-dependent `GetHashCode`, wall-clock time, player IDs, or mutable global random state.
 
-Use high-level/double-precision world or chunk-origin coordinates where required for a very large universe. GPU shader floats have limited precision: implement a camera-relative origin/rebasing scheme if visible jitter or noise instability occurs far from `(0, 0)`. **Do not assume shader floats remain precise at arbitrary world distances.** When rebasing, preserve the procedural field's identity across origin changes (e.g. high/low split, stable tile origin with local offsets, or another carefully tested method).
+Deferred world integration: persist the world descriptor in new/restored-world data and distribute it through session initialization to joining clients before revealing the background. When that work is undertaken, use versioned positional arrays and scalar payloads under the repository's networking rules. Send identity/settings metadata only, never pixels or per-frame background state. Existing worlds will need an explicit stable migration default. Unknown generator versions must not silently produce a different universe. None of these persistence or network schema changes is required for the current background milestone.
 
-### Multiplayer separation
+Same world identity, same absolute camera position, and same appearance settings produce the same field, regardless of visit order, eviction, restart, peer, or gameplay chunk loading. Screenshot equality additionally requires equal zoom, viewport and quality. Different quality levels preserve feature positions and broad appearance while reducing detail.
 
-- Background rendering is **cosmetic and client-side**.
-- Clients can share the same universe seed/configuration but can freely vary viewport size, graphics quality and camera position.
-- No background pixels, per-frame positions or generated textures should be synchronized over the network.
-- Decorative parallax stars are not gameplay entities. Any star, station, planet, nebula region or other feature with gameplay significance must be represented by world data and coordinates separately.
+Gameplay chunks and visual tiles are separate grids. A gameplay chunk position maps to absolute world coordinates; it does not select a freshly seeded isolated image. Parallax deliberately means decorative features are not fixed gameplay landmarks, and chunk coordinate alone does not define a camera-independent screenshot.
 
-## 4. Procedural nebula shader design
+Within the background, use signed integer visual-tile coordinates plus bounded local coordinates as the canonical large-world representation. Apply floor division correctly at negative boundaries. Avoid constructing a giant float position. Define a supported coordinate range and checked overflow behavior. Preserve parallax multiplication precision using split coordinates or configured rational factors before reducing to local sampling coordinates. Pass only bounded tile-local floats to shaders. Test a supplied absolute-origin offset without implementing gameplay rebasing; a future floating-origin change must alter local presentation coordinates, never field identity. This prepares background precision but does not extend the precision of the current ship physics.
 
-Recreate the main *ideas* of Blender node-based procedural nebula tutorials in Godot shaders rather than trying to port Blender's shader nodes one-to-one.
+Conceptually, for each layer:
 
-| Blender concept | Godot-side implementation idea |
-| --- | --- |
-| Noise / Musgrave-like layering | Noise function, layered fractal Brownian motion (FBM), or noise texture sampling |
-| Voronoi / cellular structures | Cellular/Voronoi shader function if artistically useful |
-| Mapping / vector math | Explicit coordinate scale, rotation, translation and warp |
-| ColorRamp | Gradient texture or parameterized multi-stop colors |
-| Mix / multiply / add | `mix()`, arithmetic, compositing |
-| Emission/glow appearance | Bright colors plus optional HDR/bloom pipeline; validate actual project renderer configuration |
+`sample = inverse_camera_basis(screen_offset) + absolute_camera_center * layer_factor`
 
-Nebula construction should be exposed as independently adjustable stages:
+Account for zoom, rotation, canvas transforms, viewport resizing, smoothing and camera snapping. Compute the visible tile footprint in each layer's coordinate space. Do not assume gameplay chunks currently visible are sufficient for every parallax layer.
 
-1. **Large-scale mask:** broad dense gas regions separated by substantial empty space.
-2. **Mid-scale detail:** layered FBM or related noise for cloud bodies.
-3. **Fine detail:** limited high-frequency wisps and edges.
-4. **Domain warping:** distort sampling coordinates to create irregular, organic swirls.
-5. **Density shaping:** thresholds/curves/smoothstep for boundaries and transparency.
-6. **Colorization:** gradient between dark space, cool gas, warm gas, and highlights.
-7. **Compositing:** alpha and blending calibrated to preserve gameplay readability.
+## Baking and seamless sampling
 
-Start with modest octave counts and expose parameters such as `noise_scale`, `octaves`, `warp_strength`, `density_threshold`, `opacity`, palette/gradient and `seed_offset`. Avoid an expensive full-screen shader with many unbounded noise evaluations.
+1. Offline/build-time: bake reusable palette lookup tables and reusable noise inputs where beneficial. Record generator/config versions with baked assets. Do not tile one finished nebula image across the world.
+2. World/session preparation: bake initial visible regions and a prefetch margin before revealing gameplay. Prewarm materials and upload initial textures through the loading path.
+3. Streaming: generate future layer tiles from absolute field coordinates on bounded background workers. CPU workers produce pixel buffers only; scene tree changes, texture uploads and resource disposal occur on the main thread.
+4. Resident rendering: shaders perform texture sampling and composition. Bake static noise, warping, density shaping, colorization and star placement into tile pixels. No continuous cloud generation or animation in the frame loop.
 
-**Potential future enhancement:** Introduce a deterministic *large-scale nebula region distribution* (sparse regions with unique centers, palettes and intensity) above the continuous noise field, so the universe has recognizable cloud areas and long stretches of empty space. This is not required for the first prototype.
+Define noise on a shared globally indexed lattice. Tile seeds may select deterministic features, but must not independently restart the noise field at tile boundaries. Stars crossing an edge are generated from canonical owning cells and included in neighboring gutters. Adjacent tile texel centers sample the same continuous field at consistent spacing.
 
-## 5. Performance and fallback design
+Generate borders from true neighboring field samples, not duplicated edge pixels. Account for the full filter footprint at every supported mip level; independently downsampling insufficient gutters is not acceptable. Verify alpha handling and color space to prevent dark seams. Texture arrays or an atlas with protected borders are candidates; select the supported, measured option in the first rendering spike.
 
-The game targets **60 FPS**, meaning the total frame budget is about **16.67 ms**; the background receives only a fraction of it. Measure actual GPU frame costs before choosing a production implementation.
+Cache under a bounded byte budget, including CPU buffers, queued results, GPU textures, gutters and mip levels. Pin visible tiles, prioritize near-visible jobs, coalesce duplicate requests, cancel stale generation, and evict non-visible entries. Track generation epochs so results from a previous world/config cannot install into a new session.
 
-Prototype options in this order:
+Prepare a deterministic coarse fallback from the same field for missing high-resolution tiles. Teleports and extreme zoom-out must not expose empty areas or trigger synchronous generation. If no destination coverage exists, prepare it behind the session/loading transition. Do not disguise cache misses by substituting unrelated random tiles. Detail transitions must preserve feature positions.
 
-1. **Fully procedural per-pixel viewport shader** — minimal texture memory and naturally continuous sampling; could be GPU-heavy.
-2. **Hybrid** — use seamless/precomputed noise texture samples for some octaves and procedural warping/compositing for appearance.
-3. **Generated/cacheable textures** — bake background regions to textures when needed and reuse them; only if benchmarks justify the complexity.
+Disk caching is deferred for this milestone. A future implementation must reuse the complete versioned key, support invalidation, and remain bounded. It is an optimization, not the source of world identity.
 
-If caching is required, use **globally continuous coordinates** for texture generation and include an overlap/margin where sampling/filtering requires it. Never seed each chunk independently without continuity guarantees, and do not accept obvious borders as a byproduct of caching. Implement cache eviction for inactive visual regions independently from gameplay chunk lifecycle.
+## Runtime and ownership
 
-Implement graphics presets, at minimum:
+`ParallaxMotion` owns fixed layer/material arrays, reusable draw slots, pending jobs and resident cache state. Private methods and nested implementation state keep orchestration here. Shaders and passive configuration/data types can live separately; do not distribute scheduling across independently processing layer nodes.
 
-- **Low:** reduced cloud/detail complexity, no optional foreground haze.
-- **Medium:** default layered cloud and star rendering.
-- **High:** enhanced fine detail and optional foreground haze.
+Per rendered frame: read the rendered camera transform, update changed bounded offsets, and render resident textures. Recompute coverage only when its bounds change. Avoid LINQ, new collections, task creation, node creation, texture generation, resource loads and dynamic uniform-name construction in steady state.
 
-Do not use an arbitrary fixed hardware assumption: benchmark on project-relevant resolutions (at least 1080p and 1440p), zoom settings and representative camera motion.
+Bound streaming work and upload bytes per frame. Allocation during a bounded cache miss is acceptable if measured and pooled where useful; no claim of zero allocation applies to texture creation. Profile main-thread upload stalls separately from worker generation. Keep all baking off the network tick.
 
-## 6. Rendering and UX requirements
+On session teardown, cancel work, reject late results, release owned GPU/CPU resources, and detach signals. Preserve `SessionScope` ownership conventions. Background reinitialization must not reuse state from a previous world.
 
-- Background layers must cover the full viewport during camera translation and zoom; resizing must not expose unrendered edges.
-- Avoid gaps, popping or seams when the camera crosses gameplay chunk boundaries.
-- Background structures should retain their pattern while the camera moves; do not use `TIME` to make the entire noise field drift by default.
-- If twinkling or slow cloud animation is added, it must be subtle, optional and independent from player/camera movement.
-- Distinct color/opacity settings for each layer; the ship, projectiles, enemies, pickups and UI must remain readable.
-- Foreground haze is optional and intentionally above gameplay; its opacity should never obscure critical combat cues.
-- Account for Godot draw order / `CanvasLayer` behavior instead of assuming one parent hierarchy guarantees all desired overlap.
-- Avoid allocation-heavy per-frame C# work; camera/material parameters should update without rebuilding scenes or resources each frame.
+## Implementation sequence and review gates
 
-## 7. Phased implementation tasks
+1. **Identity and configuration:** add `ParallaxMotionConfig.cs`, validation, fixed development seed, versioned background descriptor and cache-key contract. Define the future seed/absolute-origin inputs without changing startup network or restoration schemas. Add deterministic coordinate/hash fixtures.
+2. **One baked layer:** replace the sprite-grid internals in an isolated development scene using a representative main nebula. Prove tile seams, camera mapping, negative coordinates, precision and bounded uploads. Measure the bake/cache approach before multiplying its cost across layers.
+3. **Five layers:** add the remaining baked content and cheap shaders, independent factors, palettes, ordered composition and quality settings. Keep all constants/config defaults centralized.
+4. **Bounded visual caching:** implement background-only prefetch, eviction, coarse coverage, cancellation and generation epochs. Exercise rapid motion, teleportation and cache pressure. Do not introduce a gameplay chunk system.
+5. **Project integration:** retain construction in `GameSessionFactory`, wire the development descriptor and rendered camera, and replace the old texture-grid path. Demonstrate endless flight in the existing scene without a chunk service. Remove provider methods/assets only after a repository-wide reference check proves they are unused.
+6. **Validation and tuning:** profile representative gameplay with 5 and 10 players, recording the background's incremental cost and network cadence. Finalize budgets in config using measurements.
 
-### Phase A — Standalone visual proof of concept
+Expected files: existing `ParallaxMotion.cs`; new `ParallaxMotionConfig.cs`; shader/baked-asset files under the project's established asset conventions; minimal construction/camera wiring if needed; tests under `sMPGWM.Tests/ParallaxSystem`. Separate any additional public data types into their own matching files. No gameplay chunk, world persistence, network schema, or `ItemStore` changes.
 
-- [ ] Create an isolated test scene with a camera and a simple spaceship marker.
-- [ ] Implement one viewport-filling procedural nebula shader.
-- [ ] Expose seed, scale, warp, density, gradient and opacity settings.
-- [ ] Verify that translation samples a continuous field and not a screen-locked texture.
-- [ ] Test camera zoom and viewport resizing.
+## Acceptance and performance evidence
 
-**Exit condition:** camera movement reveals new cloud shapes continuously with no viewport edges or obvious tile repetition.
+- Deterministic fixtures cover explicit seeds, layer salts, positive/negative boundaries, visitation order, eviction/regeneration, and recreation with the same descriptor. Actual restored-world and joining-peer identity integration tests belong to the deferred world integration.
+- Coordinate tests cover equivalent positions before/after rebasing and extremes of the documented supported range.
+- Visual tests cover seams at all quality levels, filtering/mips, slow pan, reverse pan, fast traversal, zoom, resize, camera smoothing/prediction transitions and teleports.
+- Stars remain stable and clouds remain continuous across visual tiles and arbitrary simulated world-region boundaries. No gameplay chunks need to exist for these tests. No obvious short-period repetition.
+- The existing flight scene shows continuous parallax without a chunk manager or chunk lifecycle calls. Revisiting the same camera position with the same descriptor reproduces the same background.
+- Teardown/restart tests catch leaked resources and late job installation.
+- Record CPU/GPU frame time, p95/p99 spikes, steady-state managed allocations, bake throughput, queue depth, cache memory and upload stalls at 1080p and 1440p on named hardware.
+- The full game must sustain its 60 FPS target and stable 30 Hz simulation/network cadence. Establish a measured background sub-budget before production acceptance; do not assume worker baking makes uploads free.
+- Tests that require production-side support use unique `TEST-SUPPORT` or `TEST-SUPPORT-CLASS` markers and fully qualified consuming test names as required by AGENTS.md.
 
-### Phase B — Five-layer parallax setup
-
-- [ ] Create the five configurable visual layer definitions listed above.
-- [ ] Set initial parallax factors `0.05`, `0.15`, `0.35`, `0.60`, `1.15`.
-- [ ] Implement independent seed offsets, palettes, scales and opacities.
-- [ ] Add deterministic decorative star distribution.
-- [ ] Place optional foreground haze in the correct draw order.
-- [ ] Confirm camera translation produces expected relative motion at each depth.
-
-**Exit condition:** depth is clearly visible during movement and layer positions remain stable when the camera stops or revisits a location.
-
-### Phase C — Infinite-universe correctness
-
-- [ ] Move the camera across multiple simulated world/gameplay chunk boundaries.
-- [ ] Return to previously viewed positions and verify matching visual output for the same seed/configuration.
-- [ ] Test large world positions and floating-origin/rebasing scenarios.
-- [ ] Document whether the implementation uses shader-only rendering or cached background tiles.
-- [ ] Ensure multiplayer simulation does not depend on the background renderer.
-
-**Exit condition:** no seams, resets, coordinate jitter or unintended changes in the sampled visual field under tested movement/origin scenarios.
-
-### Phase D — Profile and optimize
-
-- [ ] Measure baseline and background-enabled frame/GPU times at 1080p and 1440p.
-- [ ] Profile stationary, panning and zooming cameras.
-- [ ] Tune octave counts, texture fetches, transparency and draw passes.
-- [ ] Implement Low/Medium/High presets.
-- [ ] Only add texture baking/cache infrastructure if results justify it.
-
-**Exit condition:** rendering satisfies the project's 60 FPS budget on chosen target hardware; record actual measurements rather than claiming generic performance.
-
-### Phase E — Project integration
-
-- [ ] Wrap the background implementation in a reusable scene/system interface.
-- [ ] Connect to the existing camera or game presentation layer without coupling to chunk-loader internals.
-- [ ] Store visual presets and seed configuration in reusable project resources or agreed configuration objects.
-- [ ] Verify correct layering against real ships, weapons, UI and effects.
-- [ ] Document how artists change palettes, scales, density and parallax factors.
-
-**Exit condition:** backgrounds are reusable, adjustable and isolated from gameplay/network architecture.
-
-## 8. Acceptance criteria
-
-The implementation is ready to merge when all applicable conditions are demonstrated:
-
-1. The camera can pan in any direction over a large simulated area without visible seams, repetition caused by texture tiling, or blank edges.
-2. All five defined visual layers exist as configurable presets; optional haze can be toggled off.
-3. Different parallax factors produce visibly different apparent motion, and the layers remain coherent when the camera reverses direction.
-4. Same seed + same sample coordinate + same visual settings yield the same backdrop (allow for negligible GPU numerical differences).
-5. Crossing gameplay chunk boundaries does not alter the visual field.
-6. The renderer remains independent of multiplayer synchronization and gameplay chunk streaming.
-7. Camera zoom, resizing and large-coordinate cases are tested and documented.
-8. Background contrast does not compromise combat readability.
-9. Performance numbers are recorded and a graphics-quality fallback is available.
-
-## 9. Scope boundaries and agent instructions
-
-**In scope:** visual prototype, deterministic procedural noise, camera/world-coordinate mapping, five-layer parallax, starfield, optional haze, benchmarking, reusable configuration and integration.
-
-**Out of scope for initial version:** gameplay-affecting nebula effects, physical volumetric 3D rendering, network transmission of procedural textures, fully simulated galaxy generation, collision/navigation for background stars, and a complex texture-cache system before profiling shows it is needed.
-
-Follow existing sMPGWM conventions: Godot/C#, small modular systems exposing interfaces/events where appropriate, `var` when practical, minimal comments, no decorative icons in code comments, avoid unnecessary LINQ/allocations in hot paths, and prioritize predictable efficient implementations.
-
-**Implementation preference:** begin with a simple, measurable shader-based proof of concept. Preserve the ability to swap rendering internals later without changing camera, seed or layer configuration contracts.
+This work prepares a stable interface for the planned chunk system. Implementing gameplay chunk streaming, gameplay-affecting nebulae, or a full galaxy simulation is outside this replacement.
