@@ -50,7 +50,7 @@ public partial class HotbarControl : PanelContainer
             var icon = i < iconDefinitions.Count
                 ? BaseFactory.CreateClickableIcon(iconDefinitions[i])
                 : HudProvider.CreateClickableIcon();
-            icon.IconSize = IconSize.Large;
+            icon.IconSize = IconSize.Medium;
 
             icon.Pressed += () =>
             {

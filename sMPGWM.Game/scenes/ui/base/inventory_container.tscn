@@ -24,5 +24,12 @@ layout_mode = 2
 
 [node name="ItemGrid" parent="." unique_id=931566361 instance=ExtResource("4_otley")]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(337, 333)
+custom_minimum_size = Vector2(332, 236)
 layout_mode = 2
+theme_override_constants/scrollbar_h_separation = 8
+vertical_scroll_mode = 2
+
+[node name="SlotGrid" parent="ItemGrid" index="0"]
+size_flags_horizontal = 0
+
+[editable path="ItemGrid"]

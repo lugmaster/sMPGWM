@@ -129,7 +129,7 @@ public partial class EquipmentContainer : TabContainer
             }
 
             var icon = _cells[index];
-            icon.IconSize = IconSize.Medium;
+            icon.IconSize = IconSize.Compact;
             if (!definition.IsWeaponSlot)
                 icon.Binding = ItemCellBinding.Equipment(definition.Key, snapshot.Slots[index], snapshot.Revision);
             visuals.Apply(icon, snapshot.Slots[index], definition.DisplayName);

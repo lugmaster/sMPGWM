@@ -27,13 +27,13 @@ func capture_visual(name: String) -> void:
     expect(root.get_texture().get_image().save_png(path) == OK, "Visual evidence must save: %s" % path)
 
 func verify_cells(menu: Node, pointer_overlay: Control) -> void:
-    var equipment := menu.get_node("%EquipmentContainer") as TabContainer
-    var bag := menu.get_node("%InventoryContainer").get_node("%ItemGrid")
+    var equipment := menu.get_node("%EquipmentSection/%EquipmentContainer") as TabContainer
+    var bag := menu.get_node("%PlayerInventory/%InventoryContainer").get_node("%ItemGrid")
     var grid := bag.get_node("%SlotGrid")
     expect(equipment.get_tab_count() == 3, "Equipment must have Ship, Weapons, and Crew tabs")
     expect(grid.get_child_count() == 128, "Bag must replace previews with 128 cells")
     expect(grid.columns == 8, "Bag must retain eight columns")
-    var tabs := menu.get_node("%InventoryContainer").get_node("%CategoryTabs") as TabBar
+    var tabs := menu.get_node("%PlayerInventory/%InventoryContainer").get_node("%CategoryTabs") as TabBar
     expect(tabs.tab_count == 10 and tabs.get_tab_icon(0) == null, "Categories must use native tabs with a text-only All tab")
     expect(equipment.get_node("Weapons/Slots/SlotGrid").columns == 3, "Weapons must use three columns for nine UI cells")
     expect(equipment.get_node("Weapons/Capacity/Value").text == "0/0", "Missing fixture must show zero free and maximum capacity")
@@ -143,7 +143,7 @@ func run() -> void:
         expect(overlay.get_parent() == canvas.get_node("Root") and overlay.get_index() == overlay.get_parent().get_child_count() - 1, "Pointer visuals must draw last under the shared UI root")
         await verify_cells(menu, canvas.get_node("%ItemPointerOverlay"))
         await verify_window_overflow(canvas, row)
-        var search := menu.get_node("%InventoryContainer").get_node("FilterToolbar/LineEdit") as LineEdit
+        var search := menu.get_node("%PlayerInventory/%InventoryContainer").get_node("FilterToolbar/LineEdit") as LineEdit
         expect(search.text.is_empty(), "A new game must have independent view choices")
         search.text = "retained choice"
         search.text_changed.emit(search.text)
@@ -157,7 +157,7 @@ func run() -> void:
         await settle()
         menu = row.get_child(1)
         expect(menu.get_instance_id() != original_id, "Reopen must create a fresh view")
-        expect(menu.get_node("%InventoryContainer").get_node("FilterToolbar/LineEdit").text == "retained choice", "View choices must survive reopening")
+        expect(menu.get_node("%PlayerInventory/%InventoryContainer").get_node("FilterToolbar/LineEdit").text == "retained choice", "View choices must survive reopening")
         await verify_cells(menu, canvas.get_node("%ItemPointerOverlay"))
         canvas.call("CloseAllMenus")
         canvas.call("OpenMenu", 0)

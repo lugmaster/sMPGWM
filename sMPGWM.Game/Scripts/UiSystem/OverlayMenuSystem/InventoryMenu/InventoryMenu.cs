@@ -16,7 +16,7 @@ namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 public partial class InventoryMenu : GameOverlayMenu
 {
     internal NetworkManager? WeaponGroupRequests;
-    protected override string ScreenTitle => "InventoryMenu";
+    protected override string ScreenTitle => "Ship Management";
     private readonly HashSet<ClickableIcon> _cells = new();
     private IInventoryView? _inventory;
     private IEquipmentView? _equipment;
@@ -110,8 +110,8 @@ public partial class InventoryMenu : GameOverlayMenu
     protected override void OnReady()
     {
         base.OnReady();
-        _inventoryView = GetNode<InventoryContainer>("%InventoryContainer");
-        _equipmentView = GetNode<EquipmentContainer>("%EquipmentContainer");
+        _inventoryView = GetNode<InventoryContainer>("%PlayerInventory/%InventoryContainer");
+        _equipmentView = GetNode<EquipmentContainer>("%EquipmentSection/%EquipmentContainer");
         if (_inventory != null) BindViews();
     }
 

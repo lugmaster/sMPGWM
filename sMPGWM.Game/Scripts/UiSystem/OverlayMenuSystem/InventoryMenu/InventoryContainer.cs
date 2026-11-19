@@ -3,6 +3,7 @@ using sMPGWM.Scripts.GameplayDataSystem;
 
 using Godot;
 using System;
+using System.Collections.Generic;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.UiSystem.Items;
@@ -19,9 +20,8 @@ public partial class InventoryContainer : VBoxContainer
     private TabBar _tabs = null!;
     private OptionButton _sort = null!;
     private MenuButton _weaponFilter = null!;
-    private Label _emptyResult = null!;
     private ItemGrid _grid = null!;
-    internal System.Collections.Generic.IReadOnlyList<ClickableIcon> Cells => _grid.Cells;
+    internal IReadOnlyList<ClickableIcon> Cells => _grid.Cells;
     internal event Action<ClickableIcon>? CellCreated;
     internal event Action? ViewChanging;
     internal event Action? ViewChanged;
@@ -72,13 +72,6 @@ public partial class InventoryContainer : VBoxContainer
         _sort.AddItem("Name descending");
         _sort.AddItem("Custom");
         _sort.AllowReselect = true;
-        _emptyResult = GetNodeOrNull<Label>("EmptyResult");
-        if (_emptyResult == null)
-        {
-            _emptyResult = new Label { Name = "EmptyResult", Text = "No matching items", MouseFilter = MouseFilterEnum.Ignore };
-            AddChild(_emptyResult);
-            MoveChild(_emptyResult, GetNode<ItemGrid>("%ItemGrid").GetIndex());
-        }
         _search.Text = state.SearchText;
         _tabs.CurrentTab = state.SelectedTab;
         RefreshFilterControls();
@@ -102,7 +95,6 @@ public partial class InventoryContainer : VBoxContainer
     {
         RefreshFilterControls();
         var cells = InventoryProjection.Create(snapshot, _viewState);
-        _emptyResult.Visible = cells.Count == snapshot.EmptyAddresses.Count;
         _grid.Render(cells,
             (icon, binding) => visuals.Apply(icon, binding.Entity));
     }
@@ -134,7 +126,13 @@ public partial class InventoryContainer : VBoxContainer
     public override void _ExitTree() => Unbind();
 
     private void OnSearchChanged(string text) { ViewChanging?.Invoke(); _viewState.SearchText = text; ViewChanged?.Invoke(); }
-    private void OnTabChanged(long index) { ViewChanging?.Invoke(); _viewState.SelectedTab = (int)index; ViewChanged?.Invoke(); }
+    private void OnTabChanged(long index)
+    {
+        ViewChanging?.Invoke();
+        _viewState.SelectedTab = (int)index;
+        ViewChanged?.Invoke();
+        _grid.ScrollVertical = 0;
+    }
     private void OnWeaponFilterChanged(long id)
     {
         if (id is < 0 or > 5) return;

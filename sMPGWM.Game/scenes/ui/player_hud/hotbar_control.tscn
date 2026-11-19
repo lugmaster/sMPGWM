@@ -4,9 +4,6 @@
 [ext_resource type="PackedScene" uid="uid://bxfy1glfrrw6a" path="res://scenes/ui/base/clickable_icon.tscn" id="2_2ryyu"]
 
 [node name="HotbarControl" type="PanelContainer" unique_id=1772562676]
-custom_minimum_size = Vector2(560, 70)
-offset_right = 560.0
-offset_bottom = 70.0
 mouse_filter = 2
 script = ExtResource("1_2ryyu")
 

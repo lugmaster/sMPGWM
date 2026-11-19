@@ -40,7 +40,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="ModalBlocker" type="Control" parent="Root/MenuLayer"]
+[node name="ModalBlocker" type="Control" parent="Root/MenuLayer" unique_id=1949944756]
 visible = false
 layout_mode = 1
 anchors_preset = 15
@@ -67,6 +67,8 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_top = 30.0
+offset_bottom = 22.399963
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2

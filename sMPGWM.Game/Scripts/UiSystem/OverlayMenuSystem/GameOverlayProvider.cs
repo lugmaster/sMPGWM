@@ -9,7 +9,7 @@ internal static class GameOverlayProvider
 {
     private const string GameOverlayMenuPath = "res://scenes/ui/menu/game_overlay_menu/";
     private const string MainMenuPath = GameOverlayMenuPath + "main_menu.tscn";
-    private const string InventoryMenuPath = GameOverlayMenuPath + "inventory_menu.tscn";
+    private const string InventoryMenuPath = GameOverlayMenuPath + "ship_management_menu.tscn";
     private const string MapMenuPath = GameOverlayMenuPath + "map_menu.tscn";
     private const string MessageChildrenPath = GameOverlayMenuPath + "message_menu/";
     public static SettingsOverlayMenu CreateSettingsMenu() => SceneLoader.LoadAndInstantiate<SettingsOverlayMenu>(GameOverlayMenuPath + "settings_overlay_menu.tscn");

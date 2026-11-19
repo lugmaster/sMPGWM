@@ -10,6 +10,7 @@ public static class IconSizeExtensions
         return size switch
         {
             IconSize.Small => 24,
+            IconSize.Compact => 28,
             IconSize.Medium => 40,
             IconSize.Large => 56,
             _ => throw new ArgumentOutOfRangeException(nameof(size), size, null)

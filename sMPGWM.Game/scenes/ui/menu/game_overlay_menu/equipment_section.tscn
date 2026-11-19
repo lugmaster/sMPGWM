@@ -1,0 +1,16 @@
+[gd_scene format=3 uid="uid://ojetd6yq2msn"]
+
+[ext_resource type="PackedScene" uid="uid://02s031l46k2w" path="res://scenes/ui/base/equipment_container.tscn" id="1_2vbm8"]
+
+[node name="EquipmentSection" type="VBoxContainer" unique_id=73216420]
+theme_override_constants/separation = 6
+
+[node name="EquipmentTitle" type="Label" parent="." unique_id=1100233978]
+layout_mode = 2
+text = "Equipment"
+horizontal_alignment = 1
+
+[node name="EquipmentContainer" parent="." unique_id=1604407974 instance=ExtResource("1_2vbm8")]
+unique_name_in_owner = true
+layout_mode = 2
+current_tab = 0

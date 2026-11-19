@@ -37,7 +37,7 @@ public partial class ItemGrid: ScrollContainer
             if (index == _cells.Count)
             {
                 var cell = HudProvider.CreateClickableIcon();
-                cell.IconSize = IconSize.Medium;
+                cell.IconSize = IconSize.Compact;
                 _cells.Add(cell);
                 _slotGrid.AddChild(cell);
                 CellCreated?.Invoke(cell);

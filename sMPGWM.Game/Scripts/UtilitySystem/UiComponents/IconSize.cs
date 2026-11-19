@@ -4,5 +4,6 @@ public enum IconSize
 {
     Small,
     Medium,
-    Large
+    Large,
+    Compact
 }

@@ -1,0 +1,29 @@
+[gd_scene format=3 uid="uid://b0ofgmyw23tcc"]
+
+[ext_resource type="PackedScene" uid="uid://bli57o43qurcm" path="res://scenes/ui/base/game_overlay_menu.tscn" id="1_wmxy3"]
+[ext_resource type="Script" uid="uid://cl1188dtswktr" path="res://Scripts/UiSystem/OverlayMenuSystem/InventoryMenu/InventoryMenu.cs" id="2_myhhu"]
+[ext_resource type="PackedScene" uid="uid://ojetd6yq2msn" path="res://scenes/ui/menu/game_overlay_menu/equipment_section.tscn" id="3_wmxy3"]
+[ext_resource type="PackedScene" uid="uid://bcx03uwxfmus3" path="res://scenes/ui/menu/game_overlay_menu/player_inventory.tscn" id="4_hoj24"]
+
+[node name="Inventory" unique_id=1431156458 instance=ExtResource("1_wmxy3")]
+script = ExtResource("2_myhhu")
+
+[node name="TitleLabel" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/HeaderContainer" parent_id_path=PackedInt32Array(20106782) index="0" unique_id=1532561777]
+text = "Ship Management"
+
+[node name="MainLayout" type="HBoxContainer" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer" parent_id_path=PackedInt32Array(2135748070) index="0" unique_id=523829343]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+
+[node name="EquipmentSection" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/MainLayout" index="0" unique_id=73216420 instance=ExtResource("3_wmxy3")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="VSeparator" type="VSeparator" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/MainLayout" index="1" unique_id=79184226]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="PlayerInventory" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/MainLayout" index="2" unique_id=1851448290 instance=ExtResource("4_hoj24")]
+unique_name_in_owner = true
+layout_mode = 2

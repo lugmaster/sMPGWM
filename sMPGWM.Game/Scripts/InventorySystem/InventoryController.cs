@@ -5,7 +5,7 @@ namespace sMPGWM.Scripts.InventorySystem;
 public sealed class InventoryController : IDisposable, IInventoryView
 {
     // TODO move capacity and growth decisions to the container. 
-    public const int InitialCapacity = 128;
+    public const int InitialCapacity = 192;
     public const int GrowthChunk = 64;
 
     private bool _disposed;
