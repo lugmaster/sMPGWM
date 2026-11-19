@@ -3,7 +3,7 @@ using System.Reflection;
 
 namespace sMPGWM.Scripts.UtilitySystem.UiComponents;
 
-public static class Icons
+public static class IconsOne
 {
     public static bool IsDefined(string key) => FindProperty(key) != null;
 
@@ -30,7 +30,7 @@ public static class Icons
         if (separator <= 0 || separator == key.Length - 1)
             return null;
 
-        var group = typeof(Icons).GetNestedType(key[..separator], BindingFlags.Public);
+        var group = typeof(IconsOne).GetNestedType(key[..separator], BindingFlags.Public);
         var property = group?.GetProperty(key[(separator + 1)..], BindingFlags.Public | BindingFlags.Static);
         return property?.PropertyType == typeof(IconDefinition) ? property : null;
     }
@@ -38,7 +38,7 @@ public static class Icons
     internal static IconDefinition[] LoadDefinitions(out IconAtlasProvider atlasProvider)
     {
         atlasProvider = new IconAtlasProvider(
-            "res://assets/ui/icons/atlases/icons_0.png");
+            "res://assets/ui/icons/atlases/icons_1.png");
         return
         [
             atlasProvider.CreateIcon(0, 1, 1, 16, 16),

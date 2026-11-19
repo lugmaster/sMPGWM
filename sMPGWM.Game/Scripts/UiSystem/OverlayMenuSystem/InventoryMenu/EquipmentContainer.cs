@@ -40,7 +40,7 @@ public partial class EquipmentContainer : TabContainer
         _weaponCapacity = capacity.GetNode<Label>("Value");
         SetTabIcon(0, ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.GetById("hull")));
         SetTabIcon(1, ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.GetById("light_weapon")));
-        SetTabIcon(2, Icons.Travel.PersonPeopleThree.IconTexture);
+        SetTabIcon(2, IconsOne.Travel.PersonPeopleThree.IconTexture);
         for (var index = 0; index < GetTabCount(); index++) SetTabIconMaxWidth(index, 14);
         TabChanged += OnTabChanged;
     }

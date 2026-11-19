@@ -250,6 +250,37 @@ public sealed class ItemDefinitionSchemaTests
         }
     }
 
+    [TestCase("IconsOne.Software.WarningSignCircleQuestionMarkHelp", true)]
+    [TestCase("IconsTwo.Andymeneely.PoliceBadge", true)]
+    [TestCase("Software.WarningSignCircleQuestionMarkHelp", false)]
+    [TestCase("icons3.Software.WarningSignCircleQuestionMarkHelp", false)]
+    [TestCase("Icons1.Software.WarningSignCircleQuestionMarkHelp", false)]
+    [TestCase("icons1.Software.WarningSignCircleQuestionMarkHelp", false)]
+    [TestCase("icons2.Andymeneely.PoliceBadge", false)]
+    [TestCase("iconsone.Software.WarningSignCircleQuestionMarkHelp", false)]
+    [TestCase("IconsOne.Software", false)]
+    [TestCase("IconsOne.Software.WarningSignCircleQuestionMarkHelp.Extra", false)]
+    [TestCase("IconsTwo.Andymeneely.PoliceBadge\n", false)]
+    public void ItemAndCategoryIconKeysRequireAKnownAtlasPrefix(string key, bool valid)
+    {
+        foreach (var category in new[]
+        {
+            "engine", "hull", "shield_generator", "reactor", "battery", "weapon_fixture",
+            "light_weapon", "medium_weapon", "heavy_weapon", "consumable", "resource"
+        })
+        {
+            var schema = $"items/{category}.schema.yml";
+            var document = GameplayTestData.Read($"items/{category}.yml", schema);
+            document["Items"]![0]!["Icon"] = key;
+            AssertSchema(document, schema, valid);
+            AssertSchema(document, "items/ItemSchema.yml", valid);
+        }
+
+        var categories = GameplayTestData.Read("items/ItemCategoryDefinitions.yml", "items/ItemCategorySchema.yml");
+        categories["Categories"]![0]!["Icon"] = key;
+        AssertSchema(categories, "items/ItemCategorySchema.yml", valid);
+    }
+
     [TestCase("Values")]
     [TestCase("Weapon")]
     [TestCase("SupplyMode")]

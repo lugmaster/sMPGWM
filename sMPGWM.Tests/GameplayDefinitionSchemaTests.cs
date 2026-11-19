@@ -43,8 +43,31 @@ public sealed class GameplayDefinitionSchemaTests
     {
         var document = GameplayTestData.Read(file, schema);
         var row = document[root]![0]!;
-        row["Icon"] = "Software.WarningSignCircleQuestionMarkHelp\n";
+        row["Icon"] = "IconsOne.Software.WarningSignCircleQuestionMarkHelp\n";
         AssertSchema(document, schema, false);
+    }
+
+    [TestCase("IconsOne.Software.WarningSignCircleQuestionMarkHelp", true)]
+    [TestCase("IconsTwo.Andymeneely.PoliceBadge", true)]
+    [TestCase("Software.WarningSignCircleQuestionMarkHelp", false)]
+    [TestCase("icons3.Software.WarningSignCircleQuestionMarkHelp", false)]
+    [TestCase("Icons1.Software.WarningSignCircleQuestionMarkHelp", false)]
+    [TestCase("icons1.Software.WarningSignCircleQuestionMarkHelp", false)]
+    [TestCase("icons2.Andymeneely.PoliceBadge", false)]
+    [TestCase("iconsone.Software.WarningSignCircleQuestionMarkHelp", false)]
+    [TestCase("IconsOne.Software", false)]
+    [TestCase("IconsOne.Software.WarningSignCircleQuestionMarkHelp.Extra", false)]
+    [TestCase("IconsTwo.Andymeneely.PoliceBadge\n", false)]
+    public void IconKeysRequireAKnownAtlasPrefix(string key, bool valid)
+    {
+        foreach (var name in new[] { "Ability", "Behaviour" })
+        {
+            var root = $"{name}Definitions";
+            var schema = $"{name}Schema.yml";
+            var document = GameplayTestData.Read($"{root}.yml", schema);
+            document[root]![0]!["Icon"] = key;
+            AssertSchema(document, schema, valid);
+        }
     }
 
     [TestCase("DisplayName")]

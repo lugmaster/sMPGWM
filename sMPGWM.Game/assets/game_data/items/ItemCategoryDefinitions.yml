@@ -2,47 +2,47 @@ Version: 3.0.0
 Categories:
 - Id: engine
   DisplayName: Engines
-  Icon: Travel.CarVeichleEngine
+  Icon: IconsOne.Travel.CarVeichleEngine
   Description: Engines move ships. Afterburner thrust increases engine energy consumption by 25%.
 - Id: hull
   DisplayName: Hulls
-  Icon: Travel.SpaceshipJetShooter
+  Icon: IconsOne.Travel.SpaceshipJetShooter
   Description: Provide protection against attacks. The better the hull, the better the protection
 - Id: shield_generator
   DisplayName: Shield Generators
-  Icon: RPG.ItemStatShieldDefenseArmor
+  Icon: IconsOne.RPG.ItemStatShieldDefenseArmor
   Description: Provide protection against attacks. Shields consume Energy
 - Id: reactor
   DisplayName: Reactors
-  Icon: Weather.AtomicEnergyNuclearPowerPlant
+  Icon: IconsOne.Weather.AtomicEnergyNuclearPowerPlant
   Description: Delivers the ships energy. Without energy no weapons, no shield, no moving
 - Id: battery
   DisplayName: Battery
-  Icon: Software.BatteryPowerLevelCharging
+  Icon: IconsOne.Software.BatteryPowerLevelCharging
   Description: A Battery can store overgenerated energy from a ships reactors
 - Id: weapon_fixture
   DisplayName: Weapon Fixture
-  Icon: Software.HardwareCPUProcessorComputing
+  Icon: IconsTwo.Lorc.TeslaTurret
   Description: Provides shared weapon capacity. Light weapons use 1 slot, medium weapons 2, and heavy weapons 3.
 - Id: light_weapon
   DisplayName: Light Weapons
-  Icon: Warfare.WeaponSniperRifleGun
+  Icon: IconsOne.Warfare.WeaponSniperRifleGun
   Description: A weapon that uses 1 weapon slot.
 - Id: medium_weapon
   DisplayName: Medium Weapons
-  Icon: Warfare.WeaponSniperRifleGun
+  Icon: IconsOne.Warfare.WeaponSniperRifleGun
   Description: A weapon that uses 2 weapon slots.
 - Id: heavy_weapon
   DisplayName: Heavy Weapons
-  Icon: Warfare.AmmoRocketMissileRPG
+  Icon: IconsOne.Warfare.AmmoRocketMissileRPG
   Description: A weapon that uses 3 weapon slots.
 - Id: consumable
   CanStack: true
   DisplayName: Consumables
-  Icon: Alchemy.PotionVialBottleHeartHealthLifeFull
+  Icon: IconsOne.Alchemy.PotionVialBottleHeartHealthLifeFull
   Description: An item that can be consumed to trigger an effect
 - Id: resource
   CanStack: true
   DisplayName: Resources
-  Icon: Alchemy.Arsenic
+  Icon: IconsOne.Alchemy.Arsenic
   Description: Materials and cargo carried in a ship's inventory.

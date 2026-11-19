@@ -150,7 +150,7 @@ public partial class HotbarControl : PanelContainer
             else if (_controller.Entries[position] is EquipmentAbilityHotbarBinding ability)
             {
                 var definition = GameplayDefinitions.Current.Abilities.GetById(ability.AbilityId);
-                var texture = (definition.Icon ?? UtilitySystem.UiComponents.Icons.Software.WarningSignCircleQuestionMarkHelp).IconTexture;
+                var texture = (definition.Icon ?? UtilitySystem.UiComponents.IconsOne.Software.WarningSignCircleQuestionMarkHelp).IconTexture;
                 icon.SetDisplay(texture, new IconDisplayData(availability.Label));
                 icon.DisplayModulate = Colors.White;
                 icon.Modulate = availability.Available ? Colors.White : new Color(1, 1, 1, .35f);

@@ -51,8 +51,8 @@ public sealed class DefinitionValueBoundsTests
     {
         var document = Read(category);
         var invalidIcons = category == "engine"
-            ? new[] { "", " ", "MissingGroup", ".MissingGroup", "Software.", "Software.Invalid.Key", "Software.WarningSignCircleQuestionMarkHelp\n" }
-            : new[] { " ", "Software.Invalid.Key", "Software.WarningSignCircleQuestionMarkHelp\n" };
+            ? new[] { "", " ", "MissingGroup", ".MissingGroup", "IconsOne.Software.", "IconsOne.Software.Invalid.Key", "IconsOne.Software.WarningSignCircleQuestionMarkHelp\n", "Software.WarningSignCircleQuestionMarkHelp" }
+            : new[] { " ", "IconsOne.Software.Invalid.Key", "IconsOne.Software.WarningSignCircleQuestionMarkHelp\n", "Software.WarningSignCircleQuestionMarkHelp" };
         foreach (var icon in invalidIcons)
         {
             document["Items"]![0]!["Icon"] = icon;
@@ -60,7 +60,7 @@ public sealed class DefinitionValueBoundsTests
         }
         document["Items"]![0]!["Icon"] = null;
         AssertAccepted(document, category);
-        document["Items"]![0]!["Icon"] = "Software.WarningSignCircleQuestionMarkHelp";
+        document["Items"]![0]!["Icon"] = "IconsOne.Software.WarningSignCircleQuestionMarkHelp";
         AssertAccepted(document, category);
     }
 

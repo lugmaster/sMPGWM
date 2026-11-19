@@ -26,7 +26,7 @@ BehaviourDefinitions:
       - Weapons
       - Shields
       - Abilities
-    Icon: Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
+    Icon: IconsOne.Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
   - Id: infection
     DisplayName: Infection
     Description: Each independent stack contributes three additive baseline penalties.
@@ -60,7 +60,7 @@ BehaviourDefinitions:
     BlockedByConditions:
       - infectionImmune
     BlockedPolicy: Suppress
-    Icon: Hats.GasMaskCommando
+    Icon: IconsOne.Hats.GasMaskCommando
   - Id: onDeathFailSafe
     DisplayName: Death Fail Safe
     Description: Once, prevent a lethal damage result and set Health to 10% maximum before death commits.
@@ -77,7 +77,7 @@ BehaviourDefinitions:
       ConsumeOnSuccess: true
     ClassificationIds:
       - healthFailSafe
-    Icon: Misc.SyringeDrugsMedicine2
+    Icon: IconsOne.Misc.SyringeDrugsMedicine2
   - Id: delayedExplosion
     DisplayName: Delayed Explosion
     Description: Each charge detonates only on natural expiration. Death and disarming prevent detonation.
@@ -92,7 +92,7 @@ BehaviourDefinitions:
     ClassificationIds:
       - attachedExplosive
     OnExpireEffectId: detonate
-    Icon: Warfare.ExplosionBomb
+    Icon: IconsOne.Warfare.ExplosionBomb
   - Id: energyProductionSurge
     DisplayName: Energy Production Surge
     Description: Increase production without changing stored energy.
@@ -109,7 +109,7 @@ BehaviourDefinitions:
         ValueKind: Value
         Operation: AddBaselineFraction
         Value: 0.25
-    Icon: Software.PowerPluggedCordElectricity
+    Icon: IconsOne.Software.PowerPluggedCordElectricity
   - Id: energyStorageMalfunction
     DisplayName: Energy Storage Malfunction
     Description: Halve capacity; strip production buffs once on accepted application. New buffs do not remove this
@@ -134,7 +134,7 @@ BehaviourDefinitions:
       - malfunctionImmune
     BlockedPolicy: Remove
     OnApplyEffectId: removeProductionBuffs
-    Icon: Software.MobileCarrierSignalNoneDisabled
+    Icon: IconsOne.Software.MobileCarrierSignalNoneDisabled
   - Id: maxHealthRot
     DisplayName: Max Health Rot
     Description: Each successful periodic tick accumulates a temporary capacity penalty; removing it never heals.
@@ -191,7 +191,7 @@ BehaviourDefinitions:
       ExceptReasons:
         - Death
       EffectId: overheatingCooldown
-    Icon: Weather.ThermometherTemperatureCelsiusFahrenheitKelvin1
+    Icon: IconsOne.Weather.ThermometherTemperatureCelsiusFahrenheitKelvin1
   - Id: overheatingCooldown
     DisplayName: Overheated
     Description: Reduce attack rate and prevent heat-sensitive activations; ordinary cleansing is forbidden.
@@ -212,7 +212,7 @@ BehaviourDefinitions:
         Value: -0.75
     GrantedConditions:
       - overheated
-    Icon: Weather.ThermometherTemperatureCelsiusFahrenheitKelvin2
+    Icon: IconsOne.Weather.ThermometherTemperatureCelsiusFahrenheitKelvin2
   - Id: shieldCapacityBoost
     DisplayName: Shield Capacity Boost
     Description: Add capacity only; normal recharge fills it. Removal clamps current Shield if needed.
@@ -229,4 +229,4 @@ BehaviourDefinitions:
         ValueKind: Maximum
         Operation: AddFlat
         Value: 50
-    Icon: Weather.SunnyWarmHotSummerSeason
+    Icon: IconsOne.Weather.SunnyWarmHotSummerSeason

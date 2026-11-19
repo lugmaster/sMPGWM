@@ -9,7 +9,7 @@ Add-Type -AssemblyName System.Drawing
 $gameRoot = (Resolve-Path -LiteralPath $GameDirectory).Path
 $sourceDirectory = Join-Path $gameRoot 'assets/ui/icons/1-bit_Pixel_Icons'
 $outputDirectory = Join-Path $gameRoot 'assets/ui/icons/atlases'
-$accessorPath = Join-Path $gameRoot 'Scripts/UtilitySystem/UiComponents/Icons.cs'
+$accessorPath = Join-Path $gameRoot 'Scripts/UtilitySystem/UiComponents/IconsOne.cs'
 $atlasSize = 1024
 $cellSize = 20
 $padding = 1
@@ -27,6 +27,11 @@ function ConvertTo-Identifier([string] $value) {
         throw "Invalid C# identifier: $value"
     }
     return $identifier
+}
+
+function Get-AtlasName([int] $index) {
+    if ($index -eq 0) { return 'icons_1' }
+    return "icons_1_$($index + 1)"
 }
 
 $domains = @(Get-ChildItem -LiteralPath $sourceDirectory -Filter 'Icons_*.png' -File |
@@ -76,6 +81,7 @@ foreach ($sprite in $sprites) {
 [void][System.IO.Directory]::CreateDirectory($outputDirectory)
 $atlasCount = [int][Math]::Ceiling($entries.Count / $capacity)
 for ($atlasIndex = 0; $atlasIndex -lt $atlasCount; $atlasIndex++) {
+    $atlasName = Get-AtlasName $atlasIndex
     $atlas = [System.Drawing.Bitmap]::new($atlasSize, $atlasSize, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $graphics = [System.Drawing.Graphics]::FromImage($atlas)
     $graphics.CompositingMode = [System.Drawing.Drawing2D.CompositingMode]::SourceCopy
@@ -99,14 +105,14 @@ for ($atlasIndex = 0; $atlasIndex -lt $atlasCount; $atlasIndex++) {
                 $bitmap.Dispose()
             }
         }
-        $atlas.Save((Join-Path $outputDirectory "icons_$atlasIndex.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+        $atlas.Save((Join-Path $outputDirectory "$atlasName.png"), [System.Drawing.Imaging.ImageFormat]::Png)
     }
     finally {
         $graphics.Dispose()
         $atlas.Dispose()
     }
 
-    $resourcePath = "res://assets/ui/icons/atlases/icons_$atlasIndex.png"
+    $resourcePath = "res://assets/ui/icons/atlases/$atlasName.png"
     $md5 = [System.Security.Cryptography.MD5]::Create()
     try {
         $pathHash = ([System.BitConverter]::ToString($md5.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($resourcePath)))).Replace('-', '').ToLowerInvariant()
@@ -114,7 +120,7 @@ for ($atlasIndex = 0; $atlasIndex -lt $atlasCount; $atlasIndex++) {
     finally {
         $md5.Dispose()
     }
-    $importedPath = "res://.godot/imported/icons_$atlasIndex.png-$pathHash.ctex"
+    $importedPath = "res://.godot/imported/$atlasName.png-$pathHash.ctex"
     $importSettings = @"
 [remap]
 
@@ -136,7 +142,7 @@ compress/mode=0
 mipmaps/generate=false
 process/fix_alpha_border=false
 "@
-    $importPath = Join-Path $outputDirectory "icons_$atlasIndex.png.import"
+    $importPath = Join-Path $outputDirectory "$atlasName.png.import"
     if (-not (Test-Path -LiteralPath $importPath)) {
         [System.IO.File]::WriteAllText($importPath, $importSettings.Replace("`r`n", "`n") + "`n")
     }
@@ -148,9 +154,9 @@ $code = [System.Text.StringBuilder]::new()
 [void]$code.AppendLine('using System;')
 [void]$code.AppendLine('using System.Reflection;')
 [void]$code.AppendLine()
-[void]$code.AppendLine('namespace sMPGWM.Scripts.Util.UiComponents;')
+[void]$code.AppendLine('namespace sMPGWM.Scripts.UtilitySystem.UiComponents;')
 [void]$code.AppendLine()
-[void]$code.AppendLine('public static class Icons')
+[void]$code.AppendLine('public static class IconsOne')
 [void]$code.AppendLine('{')
 $lookupHelpers = @'
     public static bool IsDefined(string key) => FindProperty(key) != null;
@@ -178,7 +184,7 @@ $lookupHelpers = @'
         if (separator <= 0 || separator == key.Length - 1)
             return null;
 
-        var group = typeof(Icons).GetNestedType(key[..separator], BindingFlags.Public);
+        var group = typeof(IconsOne).GetNestedType(key[..separator], BindingFlags.Public);
         var property = group?.GetProperty(key[(separator + 1)..], BindingFlags.Public | BindingFlags.Static);
         return property?.PropertyType == typeof(IconDefinition) ? property : null;
     }
@@ -189,8 +195,9 @@ $lookupHelpers = @'
 [void]$code.AppendLine('    {')
 [void]$code.AppendLine('        atlasProvider = new IconAtlasProvider(')
 for ($atlasIndex = 0; $atlasIndex -lt $atlasCount; $atlasIndex++) {
+    $atlasName = Get-AtlasName $atlasIndex
     $suffix = if ($atlasIndex -eq $atlasCount - 1) { ');' } else { ',' }
-    [void]$code.AppendLine("            `"res://assets/ui/icons/atlases/icons_$atlasIndex.png`"$suffix")
+    [void]$code.AppendLine("            `"res://assets/ui/icons/atlases/$atlasName.png`"$suffix")
 }
 [void]$code.AppendLine('        return')
 [void]$code.AppendLine('        [')

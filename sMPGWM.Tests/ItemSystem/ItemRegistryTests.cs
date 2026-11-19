@@ -107,7 +107,8 @@ public class ItemRegistryTests
             };
             Assert.That(items["test"].StackLimit, Is.EqualTo(expected));
             Assert.That(items["test"].CanStack, Is.EqualTo(expected > 1));
-            Assert.That(Icons.IsDefined(iconKey!), Is.True);
+            Assert.That(iconKey, Is.EqualTo("IconsOne.Software.WarningSignCircleQuestionMarkHelp"));
+            Assert.That(IconReferences.IsDefined(iconKey!), Is.True);
         }
     }
 

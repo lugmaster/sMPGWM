@@ -32,7 +32,7 @@ public static class GameplayDefinitions
                 throw new InvalidOperationException("Legacy ship definitions found at user://config/ships/Ships.yml. " +
                     "Move custom definitions to user://config/ships/ShipDefinitions.yml and remove the legacy file before starting.");
             var result = GameplayCatalogueLoader.TryLoad(source => FileLoader.LoadYaml(
-                source.UserPath, source.DefaultPath, source.SchemaPath, inputs), Icons.Get,
+                source.UserPath, source.DefaultPath, source.SchemaPath, inputs), IconReferences.Get,
                 path => ResourceLoader.Load<Texture2D>(path) is { } texture &&
                     texture.GetWidth() > 0 && texture.GetHeight() > 0);
             if (!result.IsSuccess) throw new InvalidOperationException(result.Error!.ToDisplayString());

@@ -19,9 +19,9 @@ public partial class MenuToolbarControl : PanelContainer
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        Configure("InventoryButton", UiWindowId.InventoryMenu, "Inventory", Icons.Travel.BackpackBagSchool);
-        Configure("MapButton", UiWindowId.MapMenu, "Map", Icons.MapMarkers.TravelMapFolded);
-        Configure("MainMenuButton", UiWindowId.MainMenu, "Main Menu", Icons.Controller.ButtonsMenuOptionsSettings);
+        Configure("InventoryButton", UiWindowId.InventoryMenu, "Inventory", IconsOne.Travel.BackpackBagSchool);
+        Configure("MapButton", UiWindowId.MapMenu, "Map", IconsOne.MapMarkers.TravelMapFolded);
+        Configure("MainMenuButton", UiWindowId.MainMenu, "Main Menu", IconsOne.Controller.ButtonsMenuOptionsSettings);
         _messages = GetNode<NotificationIcon>("ButtonContainer/NotificationContainer/NotificationIcon");
         _messages.Pressed += RequestMessages;
         PresentNotification(NotificationKind.UnreadMessages, 0);
@@ -73,7 +73,7 @@ public partial class MenuToolbarControl : PanelContainer
         if (kind != NotificationKind.UnreadMessages) throw new ArgumentOutOfRangeException(nameof(kind));
         _unreadCount = count;
         var tooltip = count == 0 ? "Messages, no unread messages" : $"Messages, {count} unread messages";
-        _messages.Present(Icons.Software.EmailMessageUnreadClosed.IconTexture, Tooltip(UiWindowId.MessageMenu, tooltip), count);
+        _messages.Present(IconsOne.Software.EmailMessageUnreadClosed.IconTexture, Tooltip(UiWindowId.MessageMenu, tooltip), count);
     }
 
     internal void SetNavigationEnabled(bool enabled)

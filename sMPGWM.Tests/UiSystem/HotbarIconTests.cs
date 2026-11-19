@@ -75,7 +75,7 @@ public sealed class HotbarIconTests
         using var transfers = new InventoryEquipmentTransferService(inventory, equipment);
         using var controller = new ItemHotbarController(inventory, equipment, transfers);
         controller.BindAction(0, "0");
-        var actions = new[] { Icons.Weather.SunnyWarmHotSummerSeason };
+        var actions = new[] { IconsOne.Weather.SunnyWarmHotSummerSeason };
         var canvas = GD.Load<PackedScene>("res://scenes/game/ui_canvas.tscn").Instantiate<UiCanvas>();
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(canvas);
         try
@@ -139,8 +139,8 @@ public sealed class HotbarIconTests
         controller.BindAction(1, secondKey);
         var session = transfers.OpenEditSession();
         controller.SetEditSession(session);
-        var first = Icons.Weather.SunnyWarmHotSummerSeason;
-        var second = Icons.Misc.MedkitMedicineHealthPickup;
+        var first = IconsOne.Weather.SunnyWarmHotSummerSeason;
+        var second = IconsOne.Misc.MedkitMedicineHealthPickup;
         var named = new Dictionary<string, IconDefinition> { [firstKey] = first, [secondKey] = second };
         var view = GD.Load<PackedScene>("res://scenes/ui/player_hud/hotbar_control.tscn").Instantiate<HotbarControl>();
         var root = ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests");

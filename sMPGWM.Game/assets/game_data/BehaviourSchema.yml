@@ -295,7 +295,7 @@ properties:
                 - Skip
         Icon:
           type: string
-          pattern: ^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+          pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
       dependencies:
         OnExpireEffectId:
           properties:

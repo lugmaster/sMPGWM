@@ -28,7 +28,7 @@ public static class ItemDefinitionParser
         var id = RequiredString(row, "Id");
         var (canStack, limit) = ResolveStacking(row, false, 1);
         return new ItemCategoryDefinition(id, RequiredString(row, "DisplayName"),
-            resolveIcon(row["Icon"] is null ? "Software.WarningSignCircleQuestionMarkHelp" : IconKey(row)))
+            resolveIcon(row["Icon"] is null ? "IconsOne.Software.WarningSignCircleQuestionMarkHelp" : IconKey(row)))
         {
             Description = RequiredString(row, "Description"),
             CanStack = canStack,
@@ -133,8 +133,8 @@ public static class ItemDefinitionParser
     private static string IconKey(JToken row)
     {
         var key = RequiredString(row, "Icon");
-        if (!Regex.IsMatch(key, @"\A[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*\z"))
-            throw new ArgumentException("Icon: expected a Group.Name icon key.");
+        if (!Regex.IsMatch(key, @"\AIcons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*\z"))
+            throw new ArgumentException("Icon: expected an IconsOne.Group.Name or IconsTwo.Group.Name icon key.");
         return key;
     }
 

@@ -50,7 +50,7 @@ properties:
           type:
           - string
           - 'null'
-          pattern: ^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+          pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
         StackLimit:
           type: integer
           minimum: 2

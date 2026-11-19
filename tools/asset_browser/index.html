@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sMPGWM · Icon picker</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="catalog.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div><span class="eyebrow">sMPGWM / DEVELOPMENT TOOLS</span><h1>Icon picker</h1></div>
+    <p>Find an icon. Click to copy its C# reference.</p>
+  </header>
+  <nav id="tabs" class="tabs" aria-label="Icon atlases"></nav>
+  <main>
+    <section class="library" aria-label="Icon library">
+      <div class="toolbar">
+        <label class="search-label">Search icons
+          <input id="search" type="search" placeholder="Name, group, or #index…" autocomplete="off" spellcheck="false">
+        </label>
+        <label>Group<select id="group"><option value="">All groups</option></select></label>
+      </div>
+      <div class="results-bar"><span id="results" role="status"></span><span class="hint">Press / to search</span></div>
+      <div id="error" class="error" role="alert" hidden></div>
+      <div id="grid" class="grid"></div>
+      <div id="empty" class="empty" hidden>No matching icons. Try another name, group, or index.</div>
+      <div class="pagination">
+        <div class="pagination-options">
+          <label for="page-size">Icons per page
+            <select id="page-size"><option value="60">60</option><option value="120" selected>120</option><option value="240">240</option><option value="all">All</option></select>
+          </label>
+          <span id="page-label" role="status" aria-live="polite"></span>
+        </div>
+        <nav class="page-navigation" aria-label="Icon pages">
+          <div class="page-direction">
+            <button id="first" type="button" aria-label="First page">First</button>
+            <button id="previous" type="button" aria-label="Previous page">Previous</button>
+          </div>
+          <div id="page-numbers" class="page-numbers"></div>
+          <div class="page-direction">
+            <button id="next" type="button" aria-label="Next page">Next</button>
+            <button id="last" type="button" aria-label="Last page">Last</button>
+          </div>
+        </nav>
+      </div>
+    </section>
+    <aside class="inspector" aria-label="Selected icon">
+      <div class="inspector-heading"><h2>Selection</h2><span id="selected-size" class="badge">No icon</span></div>
+      <div id="preview-wrap" class="preview-wrap"><canvas id="preview" width="224" height="224" aria-label="Selected icon preview"></canvas><span id="preview-placeholder">Choose an icon</span></div>
+      <div class="preview-controls">
+        <label>Background<select id="background"><option value="dark">Dark</option><option value="checker">Checkerboard</option><option value="light">Light</option></select></label>
+        <label>Preview<select id="zoom"><option value="1">1× actual size</option><option value="2">2×</option><option value="4" selected>4×</option></select></label>
+      </div>
+      <div id="selection" hidden>
+        <h3 id="selected-name"></h3>
+        <p id="selected-group" class="muted"></p>
+        <label class="value-label" for="reference">C# reference</label>
+        <textarea id="reference" rows="3" readonly spellcheck="false"></textarea>
+        <button id="copy-reference" class="primary" type="button">Copy reference</button>
+        <div class="detail-row"><label for="index">Index<input id="index" readonly></label><button id="copy-index" type="button">Copy index</button></div>
+        <p class="note">Indices are local to this icon set.</p>
+        <label class="value-label" for="key">Lookup key</label>
+        <textarea id="key" rows="2" readonly spellcheck="false"></textarea>
+        <button id="copy-key" type="button">Copy lookup key</button>
+        <p id="key-help" class="note"></p>
+        <dl><dt>Atlas</dt><dd id="atlas-name"></dd><dt>Region (x, y, w, h)</dt><dd id="region"></dd></dl>
+      </div>
+      <p class="local-note">Local files only. Refresh the catalog after regenerating either icon set; see the <a href="README.md">README</a>.</p>
+    </aside>
+  </main>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

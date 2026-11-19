@@ -29,10 +29,10 @@ public partial class PlayerStatsPanel : PanelContainer
         _health = AddBar(bars, "Health");
         _shield = AddBar(bars, "Shield");
         _energy = AddBar(bars, "Energy");
-        AddValue(grid, 0, "Current velocity", Icons.Arrows.MediaControlsFastForward);
-        AddValue(grid, 1, "Hull", Icons.Travel.SpaceshipJetShooter);
-        AddValue(grid, 2, "Net energy production per second", Icons.Software.BatteryPowerLevelCharging);
-        AddValue(grid, 3, "Mass", Icons.Sports.FitnessKettlebellWeight);
+        AddValue(grid, 0, "Current velocity", IconsOne.Arrows.MediaControlsFastForward);
+        AddValue(grid, 1, "Hull", IconsOne.Travel.SpaceshipJetShooter);
+        AddValue(grid, 2, "Net energy production per second", IconsOne.Software.BatteryPowerLevelCharging);
+        AddValue(grid, 3, "Mass", IconsOne.Sports.FitnessKettlebellWeight);
         Refresh();
     }
 

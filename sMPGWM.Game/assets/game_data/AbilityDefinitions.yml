@@ -14,7 +14,7 @@ AbilityDefinitions:
       - disabled
       - disrupted
       - silenced
-    Icon: Misc.MedkitMedicineHealthPickup
+    Icon: IconsOne.Misc.MedkitMedicineHealthPickup
   - Id: disruptiveExplosion
     DisplayName: Disruptive Explosion
     Description: Activate Disruptive Explosion.
@@ -29,7 +29,7 @@ AbilityDefinitions:
       - disabled
       - disrupted
       - silenced
-    Icon: Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
+    Icon: IconsOne.Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
   - Id: removeDisrupted
     DisplayName: Remove Disrupted
     Description: Activate Remove Disrupted.
@@ -44,7 +44,7 @@ AbilityDefinitions:
       - disabled
       - disrupted
       - silenced
-    Icon: Software.WiFiWirelessSignal2
+    Icon: IconsOne.Software.WiFiWirelessSignal2
   - Id: infection
     DisplayName: Infection
     Description: Activate Infection.
@@ -59,7 +59,7 @@ AbilityDefinitions:
       - disabled
       - disrupted
       - silenced
-    Icon: Hats.GasMaskCommando
+    Icon: IconsOne.Hats.GasMaskCommando
   - Id: infectionProjectile
     DisplayName: Infection Projectile
     Description: Activate Infection Projectile.
@@ -74,7 +74,7 @@ AbilityDefinitions:
       - disabled
       - disrupted
       - silenced
-    Icon: Hats.GasMaskCommando
+    Icon: IconsOne.Hats.GasMaskCommando
   - Id: removeInfection
     DisplayName: Remove Infection
     Description: Activate Remove Infection.
@@ -89,7 +89,7 @@ AbilityDefinitions:
       - disabled
       - disrupted
       - silenced
-    Icon: Misc.HeartbeatLine1
+    Icon: IconsOne.Misc.HeartbeatLine1
   - Id: shieldRecharge
     DisplayName: Shield Recharge
     Description: Activate Shield Recharge.
@@ -104,7 +104,7 @@ AbilityDefinitions:
       - disabled
       - disrupted
       - silenced
-    Icon: Arrows.RoundaboutRotationCircleReloadRefreshLoop
+    Icon: IconsOne.Arrows.RoundaboutRotationCircleReloadRefreshLoop
   - Id: onDeathFailSafe
     DisplayName: Death Fail Safe
     Description: Activate Death Fail Safe.
@@ -119,7 +119,7 @@ AbilityDefinitions:
       - disabled
       - disrupted
       - silenced
-    Icon: Misc.SyringeDrugsMedicine2
+    Icon: IconsOne.Misc.SyringeDrugsMedicine2
   - Id: delayedExplosion
     DisplayName: Delayed Explosion
     Description: Activate Delayed Explosion.
@@ -134,7 +134,7 @@ AbilityDefinitions:
       - disabled
       - disrupted
       - silenced
-    Icon: Warfare.ExplosionBomb
+    Icon: IconsOne.Warfare.ExplosionBomb
   - Id: energyProductionSurge
     DisplayName: Energy Production Surge
     Description: Activate Energy Production Surge.
@@ -149,7 +149,7 @@ AbilityDefinitions:
       - disabled
       - disrupted
       - silenced
-    Icon: Software.PowerPluggedCordElectricity
+    Icon: IconsOne.Software.PowerPluggedCordElectricity
   - Id: energyStorageMalfunction
     DisplayName: Energy Storage Malfunction
     Description: Activate Energy Storage Malfunction.
@@ -164,7 +164,7 @@ AbilityDefinitions:
       - disabled
       - disrupted
       - silenced
-    Icon: Software.MobileCarrierSignalNoneDisabled
+    Icon: IconsOne.Software.MobileCarrierSignalNoneDisabled
   - Id: maxHealthRot
     DisplayName: Max Health Rot
     Description: Activate Max Health Rot.
@@ -209,7 +209,7 @@ AbilityDefinitions:
       - silenced
       - energyDepleted
       - overheated
-    Icon: Weather.ThermometherTemperatureCelsiusFahrenheitKelvin1
+    Icon: IconsOne.Weather.ThermometherTemperatureCelsiusFahrenheitKelvin1
   - Id: shieldCapacityBoost
     DisplayName: Shield Capacity Boost
     Description: Activate Shield Capacity Boost.
@@ -224,7 +224,7 @@ AbilityDefinitions:
       - disabled
       - disrupted
       - silenced
-    Icon: Weather.SunnyWarmHotSummerSeason
+    Icon: IconsOne.Weather.SunnyWarmHotSummerSeason
   - Id: heal
     DisplayName: heal
     Description: Activate heal.
@@ -239,7 +239,7 @@ AbilityDefinitions:
       - disabled
       - disrupted
       - silenced
-    Icon: Misc.MedkitMedicineHealthPickup
+    Icon: IconsOne.Misc.MedkitMedicineHealthPickup
   - Id: disrupted
     DisplayName: Disrupt
     Description: Disrupt a living hostile ship.
@@ -254,4 +254,4 @@ AbilityDefinitions:
       - disabled
       - disrupted
       - silenced
-    Icon: Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
+    Icon: IconsOne.Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
