@@ -16,6 +16,7 @@ public static class AbilityActivationResultText
         AbilityActivationResult.OnCooldown => "Rejected: ability is on cooldown",
         AbilityActivationResult.CasterIsDead => "Rejected: caster is dead",
         AbilityActivationResult.BlockedByCondition => "Rejected: blocked by condition",
+        AbilityActivationResult.TargetIsNotALivingHostile => "Rejected: target is not an eligible hostile ship",
         AbilityActivationResult.TargetIsNotALivingAlly => "Rejected: target is not an eligible ally",
         AbilityActivationResult.OutOfRange => "Rejected: out of range",
         AbilityActivationResult.CasterChanged => "Rejected: caster changed",

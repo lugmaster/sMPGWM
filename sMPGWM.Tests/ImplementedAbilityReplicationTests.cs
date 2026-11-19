@@ -21,6 +21,10 @@ public sealed class ImplementedAbilityReplicationTests
             { HealthCapacity = 100 }, new(true, false, true, true, true, true, 1, 1));
         host.InitializeResources();
         host.Grants.SetSource("skill", new[] { ability });
+        using var enemy = new ShipRuntime(100);
+        enemy.SetFaction(2);
+        enemy.Grants.SetSource("skill", new[] { ability });
+        var caster = ability == "disrupted" ? enemy : host;
         var world = new GameWorld();
         using var publisher = new GameplayDeltaState();
         using var receiver = new GameplayDeltaReceiver();
@@ -31,7 +35,7 @@ public sealed class ImplementedAbilityReplicationTests
             string? Resolve(int index) => index == 1 ? replica.EntityId : null;
             using (var baseline = new Godot.Collections.Array { publisher.Encode(1, host.CaptureForSync())! })
                 Assert.That(receiver.Apply(baseline, world, definitions, Resolve), Is.True);
-            Assert.That(abilities.Activate(ability, new(host, host, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
+            Assert.That(abilities.Activate(ability, new(caster, host, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
             host.AdvanceResources(1);
             using (var changed = new Godot.Collections.Array { publisher.Encode(1, host.CaptureForSync())! })
                 Assert.That(receiver.Apply(changed, world, definitions, Resolve), Is.True);
@@ -57,7 +61,7 @@ public sealed class ImplementedAbilityReplicationTests
             Assert.That(replica.Runtime.MovementAvailable && replica.Runtime.WeaponsAvailable &&
                 replica.Runtime.ShieldProtectionAvailable, Is.True);
             Assert.That(replica.Runtime.Stats.EnergyProduction, Is.EqualTo(20));
-            Assert.That(replica.Runtime.IsAbilityOnCooldown(ability, expiration), Is.True);
+            Assert.That(replica.Runtime.IsAbilityOnCooldown(ability, expiration), Is.EqualTo(ability != "disrupted"));
         }
         finally { world.Clear(); world.Free(); }
     }
@@ -65,7 +69,7 @@ public sealed class ImplementedAbilityReplicationTests
     private static void AssertEffect(ShipRuntime runtime, string ability)
     {
         Assert.That(runtime.ActiveBehaviours, Has.Count.EqualTo(1));
-        Assert.That(runtime.IsAbilityOnCooldown(ability, 1), Is.True);
+        Assert.That(runtime.IsAbilityOnCooldown(ability, 1), Is.EqualTo(ability != "disrupted"));
         if (ability == "disrupted")
         {
             Assert.That(runtime.Conditions, Does.Contain("disrupted"));

@@ -167,7 +167,7 @@ public sealed class AbilityArchitectureTests
                 if (file != "AbilityDefinitions.yml") return;
                 var ability = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "shieldCapacityBoost");
                 if (field == "Costs") ability[field] = new JArray(new JObject { ["StatId"] = "energy_storage", ["Amount"] = 1 });
-                else ability[field] = "hostile";
+                else ability[field] = "hostileMechanical";
             }));
             Assert.That(unsupported.Definitions.Abilities.IsSupported("shieldCapacityBoost", out _), Is.False, field);
             Assert.That(unsupported.Activate("shieldCapacityBoost", context, 1), Is.EqualTo(AbilityActivationResult.UnsupportedAbility));
@@ -175,3 +175,5 @@ public sealed class AbilityArchitectureTests
         Assert.That(state.Shield.Capacity, Is.EqualTo(100));
     }
 }
+
+

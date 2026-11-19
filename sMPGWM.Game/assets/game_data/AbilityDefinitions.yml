@@ -241,9 +241,9 @@ AbilityDefinitions:
       - silenced
     Icon: Misc.MedkitMedicineHealthPickup
   - Id: disrupted
-    DisplayName: disrupted
-    Description: Activate disrupted.
-    TargetingId: self
+    DisplayName: Disrupt
+    Description: Disrupt a living hostile ship.
+    TargetingId: hostile
     EffectId: applyDisrupted
     Activation: Instant
     CooldownMs: 3000

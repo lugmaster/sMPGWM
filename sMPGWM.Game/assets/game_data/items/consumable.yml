@@ -27,7 +27,7 @@ Items:
   DisplayName: Disrupted Mock Item
   CategoryId: consumable
   AbilityIds: [disrupted]
-  Description: Test consumable that disrupts your ship briefly.
+  Description: Test consumable that disrupts a hostile ship briefly.
   StackLimit: 100
   Mass: 1
 - Id: revive-mock-item

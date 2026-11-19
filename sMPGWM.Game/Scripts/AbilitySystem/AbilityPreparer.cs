@@ -11,7 +11,7 @@ internal static class AbilityPreparer
         if (ability.Activation != ActivationKind.Instant || ability.Costs.Count != 0)
             return path + ": only instant, zero-cost activation is implemented.";
         var targeting = definitions.Targeting.GetById(ability.TargetingId);
-        if (targeting.Relation is not (TargetRelation.Self or TargetRelation.SelfOrAlly or TargetRelation.AllyOther) ||
+        if (targeting.Relation is not (TargetRelation.Self or TargetRelation.SelfOrAlly or TargetRelation.AllyOther or TargetRelation.Hostile) ||
             targeting.MechanicalOnly || targeting.Radius != null)
             return path + $": targeting '{targeting.Id}' is not implemented.";
         var effect = definitions.Effects.GetById(ability.EffectId);

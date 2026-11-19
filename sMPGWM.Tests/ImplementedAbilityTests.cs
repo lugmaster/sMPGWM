@@ -40,8 +40,12 @@ public sealed class ImplementedAbilityTests
         var data = GameplayTestData.Load();
         using var abilities = new AbilityRuntime(data);
         using var ship = Ship();
+        using var caster = Ship();
+        caster.SetFaction(2);
+        Assert.That(abilities.Activate("disrupted", new(caster, caster, 0), 0), Is.Not.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(abilities.Activate("disrupted", new(ship, caster, 601 * 601), 0), Is.EqualTo(AbilityActivationResult.OutOfRange));
         Assert.That(ship.MovementAvailable && ship.WeaponsAvailable && ship.ShieldProtectionAvailable, Is.True);
-        Assert.That(abilities.Activate("disrupted", new(ship, ship, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(abilities.Activate("disrupted", new(caster, ship, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(ship.Conditions, Does.Contain("disrupted"));
         Assert.That(ship.MovementAvailable || ship.WeaponsAvailable || ship.ShieldProtectionAvailable, Is.False);
         Assert.That(abilities.Activate("heal", new(ship, ship, 0), 1), Is.EqualTo(AbilityActivationResult.BlockedByCondition));
@@ -51,9 +55,9 @@ public sealed class ImplementedAbilityTests
         Assert.That(ship.Conditions, Does.Not.Contain("disrupted"));
         Assert.That(ship.MovementAvailable && ship.WeaponsAvailable && ship.ShieldProtectionAvailable, Is.True);
         ship.SetCondition(data.Conditions.GetById("disruptionImmune"), true);
-        Assert.That(abilities.Activate("disrupted", new(ship, ship, 0), 180), Is.EqualTo(AbilityActivationResult.BlockedByCondition));
+        Assert.That(abilities.Activate("disrupted", new(caster, ship, 0), 180), Is.EqualTo(AbilityActivationResult.BlockedByCondition));
         ship.SetCondition(data.Conditions.GetById("disruptionImmune"), false);
-        Assert.That(abilities.Activate("disrupted", new(ship, ship, 0), 180), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(abilities.Activate("disrupted", new(caster, ship, 0), 180), Is.EqualTo(AbilityActivationResult.Accepted));
         ship.SetCondition(data.Conditions.GetById("disruptionImmune"), true);
         Assert.That(ship.Conditions, Does.Not.Contain("disrupted"));
         Assert.That(ship.MovementAvailable, Is.True);
@@ -130,8 +134,10 @@ public sealed class ImplementedAbilityTests
         var data = GameplayTestData.Load();
         using var abilities = new AbilityRuntime(data);
         using var ship = Ship();
+        using var caster = Ship();
+        caster.SetFaction(2);
         abilities.Activate("onDeathFailSafe", new(ship, ship, 0), 0);
-        abilities.Activate("disrupted", new(ship, ship, 0), 0);
+        abilities.Activate("disrupted", new(caster, ship, 0), 0);
         using var restored = new ShipRuntime(100);
         restored.ApplyConfiguration(ship.BaseStats, ship.Configuration);
         restored.RestoreState(ship.CaptureState(), data);

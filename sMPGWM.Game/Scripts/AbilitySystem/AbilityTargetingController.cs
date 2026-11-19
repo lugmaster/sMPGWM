@@ -143,7 +143,7 @@ public partial class AbilityTargetingController : Node
         var targeting = _network.Abilities.Definitions.Targeting.GetById(ability.TargetingId);
         var target = ShipTargetPicker.Pick(_network.World, caster.GetCanvasTransform().AffineInverse() * mouse.Position,
             targeting.LifeState == TargetLifeState.RevivableWreck);
-        if (target == null) { _canvas.ShowGameplayFeedback("Select an eligible allied ship."); return; }
+        if (target == null) { _canvas.ShowGameplayFeedback("Select an eligible ship."); return; }
         var context = new AbilityActivationContext(caster.Runtime, target.Runtime,
             caster.GlobalPosition.DistanceSquaredTo(target.GlobalPosition));
         if (AbilityEligibility.Rejection(ability, targeting, context) is { } rejection)

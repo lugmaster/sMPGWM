@@ -22,4 +22,5 @@ public enum AbilityActivationResult
     SendFailed = 17,
     AbilityNotSelected = 18,
     OnCooldown = 19,
+    TargetIsNotALivingHostile = 20,
 }
