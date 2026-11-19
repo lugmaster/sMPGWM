@@ -11,7 +11,7 @@ namespace sMPGWM.Scripts.MovementSystem;
 /// <summary>Bounded positional records using session-scoped entity indices and caller-owned buffers.</summary>
 public static class MovementWire
 {
-    public const int MaxPlayers = 10, MaxCommands = 6, MaxBytes = 1400;
+    public const int MaxPlayers = 10, MaxCommands = 6, MaxBytes = SnapshotHeaderBytes + WorldTopology.MaxEntities * SampleBytes;
     public const int SnapshotHeaderBytes = 25, SampleBytes = 108;
     public const int CommandHeaderBytes = 29, CommandBytes = 30, MaxCommandBytes = CommandHeaderBytes + MaxCommands * CommandBytes;
     public const long MaxTick = SnapshotEnvelope.MaxTick;
@@ -19,7 +19,7 @@ public static class MovementWire
     public static void SnapshotInto(Guid session, long tick, IReadOnlyList<MovementSample> samples,
         Func<string, int> entityIndex, Span<byte> destination)
     {
-        if (session == Guid.Empty || tick < 0 || tick > MaxTick || samples.Count > MaxPlayers ||
+        if (session == Guid.Empty || tick < 0 || tick > MaxTick || samples.Count > WorldTopology.MaxEntities ||
             destination.Length != SnapshotHeaderBytes + samples.Count * SampleBytes)
             throw new ArgumentException("Invalid movement snapshot or buffer size.");
         var writer = new Writer(destination);
@@ -44,7 +44,7 @@ public static class MovementWire
         if (bytes.Length < SnapshotHeaderBytes || bytes.Length > MaxBytes) return false;
         var reader = new Reader(bytes);
         session = reader.Guid(); tick = reader.Long(); var count = reader.Byte();
-        if (session == Guid.Empty || tick < 0 || tick > MaxTick || count > MaxPlayers ||
+        if (session == Guid.Empty || tick < 0 || tick > MaxTick || count > WorldTopology.MaxEntities ||
             bytes.Length != SnapshotHeaderBytes + count * SampleBytes) return false;
         for (var i = 0; i < count; i++)
         {
@@ -53,12 +53,12 @@ public static class MovementWire
             var position = reader.Vector(); var rotation = reader.Float(); var velocity = reader.Vector();
             var input = reader.Input(out var validInput); var arrival = reader.Long(); var applied = reader.Byte();
             var configurationRevision = reader.Long(); var configuration = reader.Configuration(out var validConfiguration);
-            if (peer <= 0 || index <= 0 || entity == null || generation < 0 || revision < 0 ||
+            if (peer < 0 || index <= 0 || entity == null || generation < 0 || revision < 0 ||
                 !position.IsFinite() || !velocity.IsFinite() || !float.IsFinite(rotation) || !validInput ||
                 arrival < 0 || arrival > MaxTick || applied > 7 || configurationRevision < 0 || !validConfiguration ||
                 !configuration.OperatingPermission && applied != 0) { samples.Clear(); return false; }
             for (var j = 0; j < samples.Count; j++)
-                if (samples[j].Peer == peer || samples[j].Entity == entity) { samples.Clear(); return false; }
+                if ((peer != 0 && samples[j].Peer == peer) || samples[j].Entity == entity) { samples.Clear(); return false; }
             samples.Add(new(peer, entity, generation, revision, position, rotation, velocity, input, arrival, applied,
                 configurationRevision, configuration));
         }

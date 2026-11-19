@@ -11,11 +11,11 @@ public sealed class MovementWireTests
     {
         var fixture = new MovementCodecFixture();
         var session = Guid.NewGuid();
-        var samples = new MovementSample[MovementWire.MaxPlayers];
+        var samples = new MovementSample[sMPGWM.Scripts.NetworkSystem.WorldTopology.MaxEntities];
         for (var i = 0; i < samples.Length; i++)
-            samples[i] = new(i + 1, Guid.NewGuid().ToString("N"), 1, 0, Vector2.Zero, 0, Vector2.Zero, default, 20);
+            samples[i] = new(i < MovementWire.MaxPlayers ? i + 1 : 0, Guid.NewGuid().ToString("N"), 1, 0, Vector2.Zero, 0, Vector2.Zero, default, 20);
         var bytes = fixture.Snapshot(session, 20, samples);
-        var decoded = new List<MovementSample>(MovementWire.MaxPlayers);
+        var decoded = new List<MovementSample>(samples.Length);
         Func<string, int> index = fixture.Index;
         Func<int, string?> resolve = fixture.Resolve;
         var commands = new MovementCommand[] { new(20, default), new(21, default) };

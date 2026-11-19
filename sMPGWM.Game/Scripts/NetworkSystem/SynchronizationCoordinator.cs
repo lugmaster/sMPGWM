@@ -50,12 +50,12 @@ public partial class SynchronizationCoordinator : Node
     private readonly Dictionary<int, CommandQueue> _queues = new(MovementWire.MaxPlayers);
     private readonly Dictionary<int, (string, long)> _bindings = new(MovementWire.MaxPlayers);
     private readonly Dictionary<int, ulong> _traffic = new(MovementWire.MaxPlayers);
-    private readonly List<MovementSample> _snapshotSamples = new(MovementWire.MaxPlayers);
+    private readonly List<MovementSample> _snapshotSamples = new(WorldTopology.MaxEntities);
     private readonly List<int> _departedPeers = new(MovementWire.MaxPlayers);
-    private readonly List<MovementSample> _receivedSamples = new(MovementWire.MaxPlayers);
+    private readonly List<MovementSample> _receivedSamples = new(WorldTopology.MaxEntities);
     private readonly MovementCommand[] _receivedCommands = new MovementCommand[MovementWire.MaxCommands];
     private readonly MovementCommand[] _recentCommands = new MovementCommand[MovementWire.MaxCommands];
-    private readonly byte[][] _snapshotBuffers = CreateBuffers(MovementWire.MaxPlayers + 1, MovementWire.SnapshotHeaderBytes, MovementWire.SampleBytes);
+    private readonly byte[][] _snapshotBuffers = CreateBuffers(WorldTopology.MaxEntities + 1, MovementWire.SnapshotHeaderBytes, MovementWire.SampleBytes);
     private readonly byte[][] _commandBuffers = CreateBuffers(MovementWire.MaxCommands + 1, MovementWire.CommandHeaderBytes, MovementWire.CommandBytes);
     private Func<string, int>? _entityIndex;
     private Func<int, string?>? _resolveEntity;
@@ -100,6 +100,9 @@ public partial class SynchronizationCoordinator : Node
                 _snapshotSamples.Add(MovementStateAdapter.Capture(owner.ControllingPeerId, owner,
                     _queues.TryGetValue(owner.ControllingPeerId, out var queue) ? queue.LatestArrival : CompletedTick));
             }
+        foreach (var ship in World.Ships)
+            if (ship.ControllingPlayer == null)
+                _snapshotSamples.Add(ship.CaptureMovementSyncState(0, 0, CompletedTick));
         var bytes = _snapshotBuffers[_snapshotSamples.Count];
         MovementWire.SnapshotInto(Session, CompletedTick, _snapshotSamples, _entityIndex ??= Network.GetWeaponEntityIndex, bytes);
         return bytes;
@@ -213,11 +216,14 @@ public partial class SynchronizationCoordinator : Node
         if (baseline)
         {
             if (!_client.AcceptsBaseline(session, request)) return false;
-            var expected = 0;
-            foreach (var owner in World.Participants) if (owner.ControlledShip != null) expected++;
+            var expected = World.Entities.Count;
             if (samples.Count != expected) return false;
             foreach (var sample in samples)
-                if (!World.Players.TryGetValue(sample.Peer, out var owner) || owner.ControlledShip?.EntityId != sample.Entity ||
+                if (sample.Peer == 0)
+                {
+                    if (!World.Entities.TryGetValue(sample.Entity, out var entity) || entity.ControllingPlayer != null || sample.Generation != 0) return false;
+                }
+                else if (!World.Players.TryGetValue(sample.Peer, out var owner) || owner.ControlledShip?.EntityId != sample.Entity ||
                     owner.ControlGeneration != sample.Generation) return false;
             Session = session;
             Network.ClearShotPresentation(session, tick);
@@ -231,13 +237,16 @@ public partial class SynchronizationCoordinator : Node
         // Warm-up snapshots refresh liveness and remote proxies but cannot reconcile an unfinished history.
         bool reconcile = baseline || _client.Phase == ClientSynchronizationPhase.Predicting;
         _receiveTick = tick; _receiveBaseline = baseline; _receiveReconcile = reconcile;
+        foreach (var sample in samples)
+            if (sample.Peer == 0 && sample.Generation == 0 && World.Entities.TryGetValue(sample.Entity, out var ship) && ship.ControllingPlayer == null)
+                _remote.Apply(Network.GetWeaponEntityIndex(sample.Entity), ship, tick, sample, baseline);
         MovementSnapshotApplication.Apply(samples, World.Players,
             _applyRemote ??= ApplyRemoteSample, _applyLocal ??= ApplyLocalSample);
         return true;
     }
 
     private void ApplyRemoteSample(PlayerSession owner, MovementSample sample) =>
-        _remote.Apply(sample.Peer, owner.ControlledShip!, _receiveTick, sample, _receiveBaseline);
+        _remote.Apply(Network.GetWeaponEntityIndex(sample.Entity), owner.ControlledShip!, _receiveTick, sample, _receiveBaseline);
 
     private void ApplyLocalSample(PlayerSession owner, MovementSample sample)
     {
@@ -253,7 +262,7 @@ public partial class SynchronizationCoordinator : Node
     {
         if (!_active || Network.IsHost() || !_client.CanPresent) return;
         Network.PresentShots(_clock.HostEstimate, _clock.PresentationTick);
-        _remote.Render(delta, _clock.PresentationTick, World.Players);
+        _remote.RenderEntities(delta, _clock.PresentationTick, World.Entities);
         Player.Participant?.ControlledShip?.Presentation.RenderLocal(delta);
     }
 
@@ -269,7 +278,7 @@ public partial class SynchronizationCoordinator : Node
     public void BindingChanged(int peer)
     {
         Network.Simulation.RemovePeer(peer);
-        ResetCommands(peer); _remote.Remove(peer);
+        ResetCommands(peer);
         if (peer == Multiplayer.GetUniqueId())
         {
             _prediction.Reset(CompletedTick);

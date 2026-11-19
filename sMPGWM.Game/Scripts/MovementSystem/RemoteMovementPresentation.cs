@@ -9,6 +9,7 @@ public sealed class RemoteMovementPresentation
 {
     private readonly Dictionary<int, List<(long Tick, MovementSample State)>> _buffers = new();
     private double _cursor;
+    private readonly List<int> _removed = new();
     public void Reset(long tick) { _buffers.Clear(); _cursor = tick; }
     public void Remove(int peer) => _buffers.Remove(peer);
     public void Apply(int peer, ShipController ship, long tick, MovementSample sample, bool baseline)
@@ -51,6 +52,30 @@ public sealed class RemoteMovementPresentation
             var presented = MovementPresentation.Sample(lower.Tick, lower.State, upper.Tick, upper.State, _cursor);
             owner.ControlledShip.Presentation.MovementFlags = presented.AppliedFlags;
             owner.ControlledShip.Presentation.Present(presented.Position, presented.Rotation);
+        }
+    }
+    public void RenderEntities(double delta, double target, IReadOnlyDictionary<string, ShipController> entities)
+    {
+        _removed.Clear();
+        foreach (var (key, buffer) in _buffers)
+            if (buffer.Count == 0 || !entities.ContainsKey(buffer[^1].State.Entity)) _removed.Add(key);
+        foreach (var key in _removed) _buffers.Remove(key);
+        _cursor += Math.Clamp(target - _cursor, 0, delta * 66);
+        foreach (var (peer, buffer) in _buffers)
+        {
+            if (buffer.Count == 0 || !entities.TryGetValue(buffer[^1].State.Entity, out var ship)) continue;
+            if (!ship.Runtime.IsAlive)
+            {
+                buffer.Clear();
+                ship.Presentation.MovementFlags = 0;
+                ship.Presentation.Snap();
+                continue;
+            }
+            while (buffer.Count > 2 && buffer[1].Tick <= _cursor) buffer.RemoveAt(0);
+            var lower = buffer[0]; var upper = buffer.Count > 1 ? buffer[1] : lower;
+            var presented = MovementPresentation.Sample(lower.Tick, lower.State, upper.Tick, upper.State, _cursor);
+            ship.Presentation.MovementFlags = presented.AppliedFlags;
+            ship.Presentation.Present(presented.Position, presented.Rotation);
         }
     }
 }

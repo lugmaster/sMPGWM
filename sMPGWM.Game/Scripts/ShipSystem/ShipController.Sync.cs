@@ -207,7 +207,7 @@ public partial class ShipController
         Action<AcceptedShot, ShipController?, double>? present)
     {
         if (shot.Muzzle < 0 || shot.Muzzle >= Runtime.WeaponFixturePoints.Count ||
-            ControllingPlayer?.ControlGeneration != shot.Generation) return;
+            (ControllingPlayer?.ControlGeneration ?? 0) != shot.Generation) return;
         present?.Invoke(shot, this, timeline);
     }
 

@@ -1,6 +1,47 @@
 ﻿# sMPGWM space background replacement plan
 
-Status: proposed implementation, grounded in the current repository. This replaces the earlier standalone-chat plan. Planning only; no runtime implementation is included.
+Status: background replacement implemented on 2026-11-19. Gameplay chunks, world persistence, seed replication and disk caching remain deferred. The design and scope below are retained for reference; implementation details and validation follow here.
+
+## Implemented behavior and configuration
+
+- `ParallaxMotion.cs` owns camera mapping, draw slots, background-only cache scheduling, uploads and cleanup. `ParallaxMotion.Baking.cs` is another part of the same class and contains the deterministic CPU baker. Existing construction in `GameSessionFactory` uses the new implementation automatically.
+- `ParallaxMotionConfig.cs` owns tuning, work/memory limits, immutable layer defaults, quality presets and stable generation identity. Set `Config` and optional `WorldSeed` before adding the node to the tree. They cannot change while the instance is active. `SetWorldOrigin(long x, long y)` supplies an optional absolute origin in whole world units; the existing flight scene uses zero.
+- Five independent layers share a cheap premultiplied-alpha sampling shader in `assets/world/parallax/baked_layer.gdshader`. All layers, including haze, currently render behind gameplay. No background animation or above-gameplay haze path is included.
+- The default seed is fixed. Clouds use 2048-world-unit tiles; the sharper starfield uses 512-world-unit tiles. Both use 32-pixel coarse interiors and 256-pixel detail interiors with globally sampled gutters. Linear filtering is used without mipmaps. Low uses 128-pixel detail and disables haze; High uses 512-pixel detail.
+- Initial coarse coverage is prepared synchronously during `_Ready`, before the scene is shown. Subsequent bakes run on at most two workers. Coarse visible coverage and prefetch are prioritized ahead of detail. Main-thread uploads are limited to two textures and 2 MiB per frame by default.
+- Coarse textures remain resident alongside detailed textures. A whole visible layer changes resolution together to avoid seams between different bake resolutions. On an uncached teleport, the last complete screen is held until destination coarse coverage is ready; a resize scales that retained view. This can briefly pause background motion, without blocking simulation or exposing gaps.
+- The cache has 384 slots and a conservative 128 MiB default byte budget, including coarse/detail residency and transient bake/upload reserves. High reserves 448 MiB. The supported visible footprint must fit half the slots so that an entirely different destination can be prepared alongside the displayed view. Unsupported footprints/coordinate ranges retain the complete view and warn once, rather than attempting unbounded allocation.
+- The camera is sampled through its viewport canvas transform in late `_Process` (configured priority 1000), after normal camera processing. Background work is independent of physics/network ticks. Worker jobs only capture immutable data and are canceled on teardown; no job can install into another session.
+- Public diagnostics are `IsCoverageReady`, `ResidentTileCount`, `PendingBakeCount`, and `CachedTextureBytes`. The last value reports actual cached texture payload, not all driver/native allocation overhead. Cache contents are private to an immutable seed/config instance, so identity cannot collide across worlds.
+
+### Verification commands
+
+`dotnet test sMPGWM.Tests/sMPGWM.Tests.csproj --verbosity minimal`
+
+`dotnet test sMPGWM.Tests/sMPGWM.Tests.csproj --filter FullyQualifiedName~Parallax --verbosity minimal`
+
+The full suite passed 748 outer test cases, including the engine-test wrapper; its separate Godot report passed 513 cases. Four of those Godot cases check background lifetime, unsupported-footprint recovery, independent instances, and zero managed allocation across 256 cached updates after warmup. The normal suite also launches a separate Godot process to exercise real camera flight, zoom, teleportation, rebasing, background-worker uploads and session replacement. Long explicit stress matrices are not part of this regular suite. The existing `UiIcon.Size` compiler warning remains unrelated.
+
+### Rendered measurements
+
+Run `sMPGWM.Tests/ParallaxSystem/run_rendered_benchmark.ps1` after building. It stages an isolated project under the ignored root `artifacts` directory and saves JSON/captures under `sMPGWM.Tests/TestResults`. It does not start a gameplay session or use the player's settings.
+
+Final run: `parallax-rendered-20261119-165808`, Godot 4.7.2, Debug build, D3D12 Forward+, NVIDIA RTX 4060 Ti, AMD Ryzen 7 7700, 60 FPS cap. Each phase sampled 240 frames. These are short isolated-background measurements, not a sustained full-game performance guarantee.
+
+| Phase | 1080p mean GPU time | 1440p mean GPU time |
+| --- | ---: | ---: |
+| Empty baseline | 0.008 ms | 0.011 ms |
+| Stationary background | 0.430 ms | 0.374 ms |
+| Panning background | 0.403 ms | 0.777 ms |
+| Zooming background | 0.296 ms | 0.420 ms |
+
+Active render CPU plus setup averaged 0.092-0.142 ms. The largest active frame p99 was 17.945 ms at the frame cap; therefore this screening run does not establish that every frame meets 16.67 ms. Peak residency was 282 tiles / 74,258,112 texture-payload bytes / two pending jobs. None of the measured motion phases retained the previous view for missing coverage. Initial coarse setup took 61.146 ms in the cold 1080p case and 14.24 ms in the warm 1440p case; this cost belongs to scene loading. Both resolution captures showed visible nebula structure and sharper stars with no apparent seams. GPU power-state variation can explain non-monotonic resolution timings; use repeated Release measurements on target hardware for shipping budgets.
+
+### Multiplayer startup smoke
+
+The existing isolated performance harness ran five and ten local players for 30 seconds each with `--scenario active --configuration Debug --repeats 1`. Both runs exited successfully and all 15 peers completed their workload. Evidence is in `docs/measurements/parallax-network-20261119-165928`, including the shader source and SHA256 alongside the harness outputs.
+
+Startup-inclusive host simulation-step p99 was 0.783 ms for five players and 1.143 ms for ten. In the supplemental post-join window (10-28 seconds), average publication cadence was 30.006 Hz / 30.001 Hz, with interval p99 of 33.876 ms / 34.086 ms. The five-player run had one 134.405 ms interval; the ten-player maximum was 43.367 ms. This is startup smoke evidence, not proof of spike-free sustained play. Scheduled client shutdown produced ENet send errors (three / nine respectively); logs also included ability/icon warnings, but no background or shader exceptions. No network code was changed for this work.
 
 ## Objective and decisions
 
