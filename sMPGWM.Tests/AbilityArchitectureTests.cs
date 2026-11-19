@@ -160,14 +160,13 @@ public sealed class AbilityArchitectureTests
         Assert.That(runtime.Activate("shieldCapacityBoost", context with { DistanceSquared = 360001 }, 0), Is.EqualTo(AbilityActivationResult.OutOfRange));
         Assert.That(state.Revision, Is.EqualTo(revision));
         Assert.That(state.ActiveBehaviours, Is.Empty);
-        foreach (var field in new[] { "CooldownMs", "Costs", "TargetingId" })
+        foreach (var field in new[] { "Costs", "TargetingId" })
         {
             using var unsupported = new AbilityRuntime(GameplayTestData.Load(edit: (file, document) =>
             {
                 if (file != "AbilityDefinitions.yml") return;
                 var ability = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "shieldCapacityBoost");
-                if (field == "CooldownMs") ability[field] = .5;
-                else if (field == "Costs") ability[field] = new JArray(new JObject { ["StatId"] = "energy_storage", ["Amount"] = 1 });
+                if (field == "Costs") ability[field] = new JArray(new JObject { ["StatId"] = "energy_storage", ["Amount"] = 1 });
                 else ability[field] = "hostile";
             }));
             Assert.That(unsupported.Definitions.Abilities.IsSupported("shieldCapacityBoost", out _), Is.False, field);

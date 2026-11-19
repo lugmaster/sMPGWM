@@ -14,7 +14,8 @@ public sealed class AbilitySelectionCodecTests
         [
             new("shieldCapacityBoost", AbilitySourceKind.Equipment, "shield_generator"),
             new("shieldCapacityBoost", AbilitySourceKind.Grant, "pilot"),
-            new("revive", AbilitySourceKind.AllShips, "")
+            new("revive", AbilitySourceKind.AllShips, ""),
+            new("heal", AbilitySourceKind.Consumable, "heal-mock-item")
         ];
         using var rows = AbilitySelectionCodec.Encode(entries);
         Assert.That(AbilitySelectionCodec.TryDecode(rows, out var decoded), Is.True);

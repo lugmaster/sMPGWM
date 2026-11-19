@@ -19,6 +19,29 @@ public sealed class ItemHotbarController : IDisposable
     public Func<bool>? EquipmentAbilitiesAvailable { get; set; }
     private bool _cachedEquipmentAvailability;
     public Predicate<string>? SupportsAbility { private get; init; }
+    public Predicate<string>? AbilityAvailable { private get; set; }
+    private int _abilityAvailabilityMask = -1;
+
+    internal void RefreshAbilityAvailability()
+    {
+        var mask = 0;
+        for (var i = 0; i < _state.Entries.Count; i++)
+        {
+            var available = true;
+            if (_state.Entries[i] is EquipmentAbilityHotbarBinding equipment)
+                available = AbilityAvailable?.Invoke(equipment.AbilityId) != false;
+            else if (_state.Entries[i] is ConsumableHotbarBinding consumable)
+            {
+                var ids = GameplayDefinitions.Current.Items.GetById(consumable.DefinitionId).AbilityIds;
+                for (var index = 0; index < ids.Count; index++)
+                    if (AbilityAvailable?.Invoke(ids[index]) == false) { available = false; break; }
+            }
+            if (available) mask |= 1 << i;
+        }
+        if (mask == _abilityAvailabilityMask) return;
+        _abilityAvailabilityMask = mask;
+        InvalidateAvailability();
+    }
 
     public bool IsBound => _inventory != null && _equipment != null;
 
@@ -160,13 +183,17 @@ public sealed class ItemHotbarController : IDisposable
     {
         var count = 0;
         foreach (var binding in _state.Entries)
-            if (binding is EquipmentAbilityHotbarBinding) count++;
+            if (binding is EquipmentAbilityHotbarBinding || binding is ConsumableHotbarBinding consumable &&
+                GameplayDefinitions.Current.Items.GetById(consumable.DefinitionId).AbilityIds.Count == 1) count++;
         if (count == 0) return Array.Empty<AbilitySelectionEntry>();
         var entries = new AbilitySelectionEntry[count];
         var index = 0;
         foreach (var binding in _state.Entries)
             if (binding is EquipmentAbilityHotbarBinding ability)
                 entries[index++] = new(ability.AbilityId, AbilitySourceKind.Equipment, ability.SlotKey);
+            else if (binding is ConsumableHotbarBinding consumable &&
+                     GameplayDefinitions.Current.Items.GetById(consumable.DefinitionId).AbilityIds is { Count: 1 } ids)
+                entries[index++] = new(ids[0], AbilitySourceKind.Consumable, consumable.DefinitionId);
         return entries;
     }
 
@@ -354,6 +381,7 @@ public sealed class ItemHotbarController : IDisposable
 
     public HotbarAvailability Resolve(int position)
     {
+        RefreshAbilityAvailability();
         if (position is < 0 or >= ItemHotbarState.PositionCount) return InvalidPosition;
         if (_inventory == null || _equipment == null) return UnboundPosition;
         var inventorySnapshot = _inventory.Snapshot;
@@ -390,12 +418,17 @@ public sealed class ItemHotbarController : IDisposable
                     foreach (var id in source.Definition.AbilityIds)
                         if (id == ability.AbilityId) { available = true; break; }
                 var definition = GameplayDefinitions.Current.Abilities.GetById(ability.AbilityId);
-                return new(source?.DefinitionId, null, definition.DisplayName, available && _cachedEquipmentAvailability && SupportsAbility?.Invoke(ability.AbilityId) != false);
+                return new(source?.DefinitionId, null, definition.DisplayName, available && _cachedEquipmentAvailability &&
+                    SupportsAbility?.Invoke(ability.AbilityId) != false && AbilityAvailable?.Invoke(ability.AbilityId) != false);
             case ConsumableHotbarBinding consumable:
                 long quantity = 0;
                 foreach (var entity in inventorySnapshot.Slots)
                     if (entity?.DefinitionId == consumable.DefinitionId) quantity = checked(quantity + entity.Count);
-                return new(consumable.DefinitionId, quantity, GameplayDefinitions.Current.Items.GetById(consumable.DefinitionId).DisplayName, quantity > 0);
+                var consumableDefinition = GameplayDefinitions.Current.Items.GetById(consumable.DefinitionId);
+                var consumableAvailable = quantity > 0;
+                foreach (var id in consumableDefinition.AbilityIds)
+                    if (AbilityAvailable?.Invoke(id) == false || SupportsAbility?.Invoke(id) == false) consumableAvailable = false;
+                return new(consumable.DefinitionId, quantity, consumableDefinition.DisplayName, consumableAvailable);
             case WeaponHotbarBinding weapon:
                 var index = FindEquipmentSlot(weapon.SlotKey);
                 if (index < 0) return new(null, null, weapon.SlotKey, false);

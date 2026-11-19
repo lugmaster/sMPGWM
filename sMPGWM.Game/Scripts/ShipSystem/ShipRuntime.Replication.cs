@@ -15,7 +15,7 @@ public sealed partial class ShipRuntime
             (!update.Afterburner || !dead && Configuration.HasEngine) &&
             update.Depleted == EnergySystem.EnergySystem.IsDepleted(update.Energy, Stats.EnergyProduction, Stats.GetEnergyConsumption(update.Afterburner)) &&
             _conditions.Contains("energyDepleted") == update.Depleted &&
-            update.Protected == ShieldSystem.ShieldSystem.ProtectionAvailable(Configuration.HasShieldGenerator, !dead && !update.Depleted, update.Shield, update.Tick, update.ShieldDeadline);
+            update.Protected == ShieldSystem.ShieldSystem.ProtectionAvailable(Configuration.HasShieldGenerator, !dead && !update.Depleted && !_conditions.Contains("disrupted"), update.Shield, update.Tick, update.ShieldDeadline);
     }
 
     internal bool ConfirmResources(ShipResourceUpdate update)

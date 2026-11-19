@@ -48,7 +48,7 @@ public sealed class AgentAbilityController
             foreach (var candidate in world.Ships)
             {
                 if (ReferenceEquals(candidate, _ship) || candidate.Agent?.SquadId != agent.SquadId ||
-                    HasBehaviour(candidate.Runtime, plan.Behaviour.Definition.Id)) continue;
+                    plan.Behaviour is { } behaviour && HasBehaviour(candidate.Runtime, behaviour.Definition.Id)) continue;
                 var distance = _ship.GlobalPosition.DistanceSquaredTo(candidate.GlobalPosition);
                 var context = new AbilityActivationContext(_ship.Runtime, candidate.Runtime, distance);
                 if (AbilityEligibility.Rejection(plan.Definition, plan.Targeting, context) != null ||
@@ -65,7 +65,8 @@ public sealed class AgentAbilityController
     private bool TryActivate(ShipController target, AbilitySource source, AbilityExecutionPlan plan,
         AbilityRuntime runtime, long tick)
     {
-        if (HasBehaviour(target.Runtime, plan.Behaviour.Definition.Id) ||
+        if (plan.Behaviour is { } behaviour && HasBehaviour(target.Runtime, behaviour.Definition.Id) ||
+            runtime.IsOnCooldown(_ship.Runtime, plan.Definition.Id, tick) ||
             !_abilities.IsAvailable(plan.Definition, source)) return false;
         return _ship.RequestAbility(runtime, plan.Definition.Id, source, target, tick) == AbilityActivationResult.Accepted;
     }

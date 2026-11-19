@@ -145,6 +145,7 @@ internal sealed class GameplayDeltaReceiver : IDisposable
                 _changed[i] = false; _missingBaseline[i] = false; _ships[i] = null;
                 if (!committed) { _pending[i]?.Dispose(); _pending[i] = null; }
                 _full[i]?.Conditions.Clear(); _full[i]?.Behaviours.Clear();
+                _full[i]?.Cooldowns.Clear();
             }
         }
     }

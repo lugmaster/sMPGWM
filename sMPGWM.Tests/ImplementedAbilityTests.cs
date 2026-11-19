@@ -1,0 +1,145 @@
+using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.StatSystem;
+
+namespace sMPGWM.Tests;
+
+public sealed class ImplementedAbilityTests
+{
+    private static ShipRuntime Ship()
+    {
+        var ship = new ShipRuntime(100);
+        ship.ApplyConfiguration(new ResolvedShipStats(100, 150, 1, 1, 1, 1, 0, 50, 5000, 0, 20, 5, 100)
+            { HealthCapacity = 100 }, new(true, false, true, true, true, true, 1, 1));
+        ship.InitializeResources();
+        ship.Grants.SetSource("skill", new[] { "heal", "disrupted", "onDeathFailSafe", "energyProductionSurge" });
+        ship.SetFaction(1);
+        return ship;
+    }
+
+    [Test]
+    public void HealRestoresThirtyFiveHealthClampsAndRejectsIncurable()
+    {
+        var data = GameplayTestData.Load();
+        using var abilities = new AbilityRuntime(data);
+        using var caster = Ship();
+        using var target = Ship();
+        target.SetHealthCurrent(50);
+        Assert.That(abilities.Activate("heal", new(caster, target, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(target.Health.Current, Is.EqualTo(85));
+        Assert.That(abilities.Activate("heal", new(caster, target, 0), 180), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(target.Health.Current, Is.EqualTo(100));
+        target.SetCondition(data.Conditions.GetById("incurable"), true);
+        Assert.That(abilities.Activate("heal", new(caster, target, 0), 360), Is.EqualTo(AbilityActivationResult.BlockedByCondition));
+        Assert.That(caster.IsAbilityOnCooldown("heal", 360), Is.False);
+    }
+
+    [Test]
+    public void DisruptionBlocksSystemsAndAbilitiesUntilExpirationAndHonorsImmunity()
+    {
+        var data = GameplayTestData.Load();
+        using var abilities = new AbilityRuntime(data);
+        using var ship = Ship();
+        Assert.That(ship.MovementAvailable && ship.WeaponsAvailable && ship.ShieldProtectionAvailable, Is.True);
+        Assert.That(abilities.Activate("disrupted", new(ship, ship, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(ship.Conditions, Does.Contain("disrupted"));
+        Assert.That(ship.MovementAvailable || ship.WeaponsAvailable || ship.ShieldProtectionAvailable, Is.False);
+        Assert.That(abilities.Activate("heal", new(ship, ship, 0), 1), Is.EqualTo(AbilityActivationResult.BlockedByCondition));
+        ship.Expire(89);
+        Assert.That(ship.MovementAvailable, Is.False);
+        ship.Expire(90);
+        Assert.That(ship.Conditions, Does.Not.Contain("disrupted"));
+        Assert.That(ship.MovementAvailable && ship.WeaponsAvailable && ship.ShieldProtectionAvailable, Is.True);
+        ship.SetCondition(data.Conditions.GetById("disruptionImmune"), true);
+        Assert.That(abilities.Activate("disrupted", new(ship, ship, 0), 180), Is.EqualTo(AbilityActivationResult.BlockedByCondition));
+        ship.SetCondition(data.Conditions.GetById("disruptionImmune"), false);
+        Assert.That(abilities.Activate("disrupted", new(ship, ship, 0), 180), Is.EqualTo(AbilityActivationResult.Accepted));
+        ship.SetCondition(data.Conditions.GetById("disruptionImmune"), true);
+        Assert.That(ship.Conditions, Does.Not.Contain("disrupted"));
+        Assert.That(ship.MovementAvailable, Is.True);
+    }
+
+    [Test]
+    public void FailSafePreventsOneLethalDamageResultWithoutEnteringDeath()
+    {
+        var data = GameplayTestData.Load();
+        using var abilities = new AbilityRuntime(data);
+        using var ship = Ship();
+        Assert.That(abilities.Activate("onDeathFailSafe", new(ship, ship, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
+        ship.ResolveDamage(1000);
+        Assert.That(ship.IsAlive, Is.True);
+        Assert.That(ship.Health.Current, Is.EqualTo(10));
+        Assert.That(ship.ActiveBehaviours, Is.Empty);
+        ship.ResolveDamage(1000);
+        Assert.That(ship.IsAlive, Is.False);
+    }
+
+    [Test]
+    public void ExpiredFailSafeDoesNotPreventDeath()
+    {
+        using var abilities = new AbilityRuntime(GameplayTestData.Load());
+        using var ship = Ship();
+        abilities.Activate("onDeathFailSafe", new(ship, ship, 0), 0);
+        ship.Expire(1200);
+        ship.ResolveDamage(1000);
+        Assert.That(ship.IsAlive, Is.False);
+    }
+
+    [Test]
+    public void ReviveRequiresAnotherAlliedWreckAndRestoresFiftyHealth()
+    {
+        using var abilities = new AbilityRuntime(GameplayTestData.Load());
+        using var caster = Ship();
+        using var target = Ship();
+        Assert.That(abilities.Activate("revive", new(caster, target, 0), 0), Is.EqualTo(AbilityActivationResult.TargetIsNotALivingAlly));
+        target.ResolveDamage(1000);
+        target.SetFaction(2);
+        Assert.That(abilities.Activate("revive", new(caster, target, 0), 0), Is.EqualTo(AbilityActivationResult.TargetIsNotALivingAlly));
+        target.SetFaction(1);
+        Assert.That(abilities.Activate("revive", new(caster, target, 601 * 601), 0), Is.EqualTo(AbilityActivationResult.OutOfRange));
+        Assert.That(abilities.Activate("revive", new(caster, target, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(target.IsAlive, Is.True);
+        Assert.That(target.Health.Current, Is.EqualTo(50));
+        Assert.That(target.Conditions, Does.Not.Contain("dead"));
+    }
+
+    [Test]
+    public void EnergySurgeChangesProductionWithoutInstantlyRestoringEnergyAndSurvivesRestore()
+    {
+        var data = GameplayTestData.Load();
+        using var abilities = new AbilityRuntime(data);
+        using var ship = Ship();
+        var stored = ship.Energy.Current;
+        Assert.That(abilities.Activate("energyProductionSurge", new(ship, ship, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(ship.Stats.EnergyProduction, Is.EqualTo(25));
+        Assert.That(ship.Energy.Current, Is.EqualTo(stored));
+        using var restored = new ShipRuntime(100);
+        restored.ApplyConfiguration(ship.BaseStats, ship.Configuration);
+        restored.RestoreState(ship.CaptureState(), data);
+        Assert.That(restored.Stats.EnergyProduction, Is.EqualTo(25));
+        restored.Expire(149);
+        Assert.That(restored.Stats.EnergyProduction, Is.EqualTo(25));
+        restored.Expire(150);
+        Assert.That(restored.Stats.EnergyProduction, Is.EqualTo(20));
+        Assert.That(restored.IsAbilityOnCooldown("energyProductionSurge", 179), Is.True);
+    }
+
+    [Test]
+    public void RestoredDisruptionExpiresAndRestoredFailSafeProtects()
+    {
+        var data = GameplayTestData.Load();
+        using var abilities = new AbilityRuntime(data);
+        using var ship = Ship();
+        abilities.Activate("onDeathFailSafe", new(ship, ship, 0), 0);
+        abilities.Activate("disrupted", new(ship, ship, 0), 0);
+        using var restored = new ShipRuntime(100);
+        restored.ApplyConfiguration(ship.BaseStats, ship.Configuration);
+        restored.RestoreState(ship.CaptureState(), data);
+        Assert.That(restored.MovementAvailable, Is.False);
+        restored.Expire(90);
+        Assert.That(restored.MovementAvailable, Is.True);
+        restored.ResolveDamage(1000);
+        Assert.That(restored.Health.Current, Is.EqualTo(10));
+        Assert.That(restored.IsAlive, Is.True);
+    }
+}

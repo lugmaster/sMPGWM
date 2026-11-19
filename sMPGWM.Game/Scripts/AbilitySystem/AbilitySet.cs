@@ -13,7 +13,7 @@ public sealed class AbilitySet
     public bool Contains(string abilityId) => TryGetSource(abilityId, out _);
 
     public bool IsAvailable(AbilityDefinition definition, AbilitySource source) =>
-        source.IsAvailable(definition, _ship.Runtime, _ship.Equipment);
+        source.IsAvailable(definition, _ship.Runtime, _ship.Equipment, _ship.Inventory);
 
     public bool TryGetSource(string abilityId, out AbilitySource source)
     {
@@ -35,6 +35,19 @@ public sealed class AbilitySet
             {
                 if (ids[index] != definition.Id) continue;
                 source = AbilitySource.Equipment(equipment.Definitions[slot].Key, checked((long)item.Id.Value));
+                return true;
+            }
+        }
+        var inventory = _ship.Inventory.Snapshot.Slots;
+        for (var slot = 0; slot < inventory.Count; slot++)
+        {
+            var item = inventory[slot];
+            if (item == null || !ItemSystem.Hotbar.ItemHotbarPolicy.IsConsumable(item.Definition.CategoryName)) continue;
+            var ids = item.Definition.AbilityIds;
+            for (var index = 0; index < ids.Count; index++)
+            {
+                if (ids[index] != definition.Id) continue;
+                source = AbilitySource.Consumable(item.DefinitionId, checked((long)item.Id.Value));
                 return true;
             }
         }

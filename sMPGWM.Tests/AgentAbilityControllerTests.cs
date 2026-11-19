@@ -183,14 +183,14 @@ public sealed class AgentAbilityControllerTests
             spawner.MaximumSpawnAmount = 1;
             spawner.Radius = 0;
             spawner.Request = new("alien_fighter", Vector2.Zero, 0, 2, new AlienFighterLoadout());
-            spawner.Step(1);
+            spawner.Step(spawner.SpawnInterval / 1000);
             ShipController? original = null;
             foreach (var ship in world.Ships) original = ship;
             Assert.That(original, Is.Not.Null);
             Assert.That(original!.AbilitySelection.Entries, Has.Count.EqualTo(1));
             original.Runtime.SetCondition(abilities.Definitions.Conditions.GetById("dead"), true);
             spawner.Request = spawner.Request with { Loadout = new StartLoadout() };
-            spawner.Step(1);
+            spawner.Step(spawner.SpawnInterval / 1000);
             Assert.That(world.Entities[original.EntityId], Is.SameAs(original));
             Assert.That(original.Runtime.IsAlive, Is.True);
             Assert.That(original.Abilities.Contains("shieldCapacityBoost"), Is.True);

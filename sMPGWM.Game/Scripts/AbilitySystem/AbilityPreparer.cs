@@ -1,6 +1,6 @@
 using sMPGWM.Scripts.GamePlaySystem;
-using System;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.StatSystem;
 namespace sMPGWM.Scripts.AbilitySystem;
 internal static class AbilityPreparer
 {
@@ -8,40 +8,81 @@ internal static class AbilityPreparer
     {
         plan = null;
         var path = $"Ability '{ability.Id}'";
-        if (ability.Activation != ActivationKind.Instant || ability.CooldownMs != 0 || ability.Costs.Count != 0)
-            return path + ": only instant, zero-cost, zero-cooldown activation is implemented.";
+        if (ability.Activation != ActivationKind.Instant || ability.Costs.Count != 0)
+            return path + ": only instant, zero-cost activation is implemented.";
         var targeting = definitions.Targeting.GetById(ability.TargetingId);
-        if (targeting.Relation is not (TargetRelation.Self or TargetRelation.SelfOrAlly) ||
-            targeting.LifeState != TargetLifeState.Alive || targeting.MechanicalOnly || targeting.Radius != null)
-            return path + $" → targeting '{targeting.Id}': targeting mode is not implemented.";
-        if (definitions.Effects.GetById(ability.EffectId) is not ApplyBehaviourEffect apply)
-            return path + $" → effect '{ability.EffectId}': operation is not implemented.";
+        if (targeting.Relation is not (TargetRelation.Self or TargetRelation.SelfOrAlly or TargetRelation.AllyOther) ||
+            targeting.MechanicalOnly || targeting.Radius != null)
+            return path + $": targeting '{targeting.Id}' is not implemented.";
+        var effect = definitions.Effects.GetById(ability.EffectId);
+        if (effect is ReviveEffect && targeting.LifeState == TargetLifeState.RevivableWreck)
+        {
+            plan = new(ability, targeting, null, effect);
+            return null;
+        }
+        if (targeting.LifeState != TargetLifeState.Alive)
+            return path + ": effect requires a living target.";
+        if (effect is RestoreResourceEffect { StatId: "health" })
+        {
+            plan = new(ability, targeting, null, effect);
+            return null;
+        }
+        if (effect is not ApplyBehaviourEffect apply)
+            return path + $": effect '{ability.EffectId}' is not implemented.";
         var behaviour = definitions.Behaviours.GetById(apply.BehaviourId);
-        path += $" → effect '{apply.Id}' → behaviour '{behaviour.Id}'";
+        path += $": behaviour '{behaviour.Id}'";
         if (behaviour.Lifetime.Kind != BehaviourLifetimeKind.Timed ||
             behaviour.Lifetime.DurationMs is not { } duration || duration > 3600000 ||
             behaviour.Stacking.Policy != StackingPolicy.RefreshDuration || behaviour.Stacking.Scope != StackingScope.PerTargetDefinition)
             return path + ": lifetime or stacking policy is not implemented.";
         if (behaviour.OnApplyEffectId != null || behaviour.OnExpireEffectId != null || behaviour.OnRemove != null ||
-            behaviour.LethalProtection != null || behaviour.PeriodicAccumulator != null ||
-            behaviour.GrantedConditions.Count != 0 || behaviour.GrantedConditionsAfterFirstTick.Count != 0 ||
-            behaviour.BlockedByConditions.Count != 0 || behaviour.BlockedPolicy != null ||
-            behaviour.Interrupts.Count != 0 || behaviour.DisabledCapabilities.Count != 0)
-            return path + ": hooks, condition contributions, and reactions are not implemented.";
-        var flat = 0d; var fraction = 0d;
-        foreach (var modifier in behaviour.Modifiers)
+            behaviour.PeriodicAccumulator != null || behaviour.GrantedConditionsAfterFirstTick.Count != 0 ||
+            behaviour.BlockedPolicy is not (null or BlockedBehaviourPolicy.Remove))
+            return path + ": hooks and periodic reactions are not implemented.";
+        if (behaviour.GrantedConditions.Count != 0 || behaviour.DisabledCapabilities.Count != 0 || behaviour.Interrupts.Count != 0)
         {
-            if (modifier.StatId != "shield" || modifier.ValueKind != ModifierValueKind.Maximum)
-                return path + ": only Shield maximum modifiers are implemented.";
-            switch (modifier.Operation)
+            if (behaviour.GrantedConditions.Count != 1 || behaviour.GrantedConditions[0] != "disrupted" ||
+                behaviour.DisabledCapabilities.Count != 4)
+                return path + ": only the disruption capability profile is implemented.";
+            foreach (var capability in System.Enum.GetValues<DisabledCapability>())
             {
-                case ModifierOperation.AddFlat: flat += modifier.Value; break;
-                case ModifierOperation.AddBaselineFraction: fraction += modifier.Value; break;
-                default: return path + ": modifier operation is not implemented.";
+                var found = false;
+                foreach (var disabled in behaviour.DisabledCapabilities)
+                    if (capability == disabled) found = true;
+                if (!found) return path + ": incomplete disruption capability profile.";
             }
         }
-        plan = new(ability, targeting, new(behaviour, SimulationTiming.MillisecondsToTicks(duration), flat, fraction));
+        if (behaviour.LethalProtection != null &&
+            (behaviour.Modifiers.Count != 0 || behaviour.GrantedConditions.Count != 0))
+            return path + ": lethal protection with additional contributions is not implemented.";
+        var flat = 0d; var fraction = 0d;
+        var modifiers = new StatModifier[behaviour.Modifiers.Count];
+        for (var i = 0; i < modifiers.Length; i++)
+        {
+            var modifier = behaviour.Modifiers[i];
+            var stat = modifier.StatId switch
+            {
+                "shield" when modifier.ValueKind == ModifierValueKind.Maximum => ShipStat.ShieldCapacity,
+                "energy_production" when modifier.ValueKind == ModifierValueKind.Value => ShipStat.EnergyProduction,
+                _ => (ShipStat?)null
+            };
+            if (stat == null) return path + ": stat modifier is not implemented.";
+            var operation = modifier.Operation switch
+            {
+                ModifierOperation.AddFlat => StatModifierOperation.Flat,
+                ModifierOperation.AddBaselineFraction => StatModifierOperation.Increased,
+                _ => (StatModifierOperation?)null
+            };
+            if (operation == null) return path + ": modifier operation is not implemented.";
+            modifiers[i] = new(stat.Value, operation.Value, modifier.Value);
+            if (stat == ShipStat.ShieldCapacity)
+            {
+                if (operation == StatModifierOperation.Flat) flat += modifier.Value;
+                else fraction += modifier.Value;
+            }
+        }
+        plan = new(ability, targeting,
+            new(behaviour, SimulationTiming.MillisecondsToTicks(duration), flat, fraction) { Modifiers = modifiers }, effect);
         return null;
     }
-
 }

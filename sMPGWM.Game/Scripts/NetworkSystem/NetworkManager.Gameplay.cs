@@ -31,7 +31,7 @@ public partial class NetworkManager
         if (_stopped || Synchronization == null || !source.IsValid ||
             World.LocalPlayer?.Participant?.ControlledShip is not { } ship ||
             (!IsHost() && (_clientJoin.Phase != ClientJoinPhase.Ready ||
-                source.Kind == AbilitySourceKind.Equipment && !ItemBaselineReady))) return;
+                source.Kind is AbilitySourceKind.Equipment or AbilitySourceKind.Consumable && !ItemBaselineReady))) return;
         var owner = World.LocalPlayer.Participant;
         if (!FlushAbilitySelection()) return;
         var caster = GetWeaponEntityIndex(ship.EntityId);

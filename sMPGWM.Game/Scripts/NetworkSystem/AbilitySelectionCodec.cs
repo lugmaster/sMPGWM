@@ -36,8 +36,9 @@ internal static class AbilitySelectionCodec
             var ability = row[0].AsString();
             var kind = row[1].AsInt64();
             var key = row[2].AsString();
-            if (ability.Length is < 1 or > 64 || kind < 0 || kind > (int)AbilitySourceKind.AllShips ||
-                !new AbilitySource((AbilitySourceKind)kind, key, kind == (int)AbilitySourceKind.Equipment ? 1 : 0).IsValid)
+            if (ability.Length is < 1 or > 64 || kind < 0 || kind > (int)AbilitySourceKind.Consumable ||
+                !new AbilitySource((AbilitySourceKind)kind, key,
+                    kind is (int)AbilitySourceKind.Equipment or (int)AbilitySourceKind.Consumable ? 1 : 0).IsValid)
                 return false;
             decoded[i] = new(ability, (AbilitySourceKind)kind, key);
         }

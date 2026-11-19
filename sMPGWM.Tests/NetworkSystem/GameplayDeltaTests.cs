@@ -136,7 +136,7 @@ public sealed class GameplayDeltaTests
             string? Resolve(int index) => index == 1 ? ship.EntityId : null;
             var first = publisher.Encode(1, host.CaptureForSync())!;
             Assert.That(first[3].AsGodotArray().Count, Is.EqualTo(4));
-            Assert.That(first[4].AsGodotArray().Count, Is.EqualTo(2));
+            Assert.That(first[4].AsGodotArray().Count, Is.EqualTo(GameplayDeltaState.EffectFields.Length));
             Assert.That(receiver.Apply(new() { first }, world, definitions, Resolve), Is.True);
             host.AdvanceResources(1);
             var delta = publisher.Encode(1, host.CaptureForSync())!;
@@ -155,7 +155,7 @@ public sealed class GameplayDeltaTests
 
             host.SetCondition(definitions.Conditions.GetById("dead"), true);
             var death = publisher.Encode(1, host.CaptureForSync())!;
-            Assert.That(death[4].AsGodotArray().Count, Is.EqualTo(2));
+            Assert.That(death[4].AsGodotArray().Count, Is.EqualTo(GameplayDeltaState.EffectFields.Length));
             Assert.That(receiver.Apply(new() { death }, world, definitions, Resolve), Is.True);
             Assert.That(ship.Runtime.IsAlive, Is.False);
         }

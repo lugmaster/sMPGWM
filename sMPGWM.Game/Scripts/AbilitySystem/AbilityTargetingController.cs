@@ -15,12 +15,12 @@ public partial class AbilityTargetingController : Node
     private readonly PlayerController _player;
     private readonly UiCanvas _canvas;
     private EquipmentController? _equipment;
-    private EquipmentAbilityHotbarBinding? _binding;
-    private long _source;
+    private string? _ability;
+    private AbilitySource _source;
     private string _caster = "";
     private long _generation;
     private bool _waitForRelease;
-    public bool IsTargeting => _binding != null;
+    public bool IsTargeting => _ability != null;
     public bool BlocksPointerActions => IsTargeting || _waitForRelease;
 
     public AbilityTargetingController(NetworkManager network, PlayerController player, UiCanvas canvas)
@@ -54,8 +54,36 @@ public partial class AbilityTargetingController : Node
         if (slot < 0 || equipment.Snapshot.Slots[slot] is not { } item ||
             !ship.ProvidesEquipmentAbility(binding.SlotKey, checked((long)item.Id.Value), binding.AbilityId) ||
             !_network.Abilities.Definitions.Abilities.IsSupported(binding.AbilityId, out _)) return;
-        _binding = binding;
-        _source = checked((long)item.Id.Value);
+        Begin(binding.AbilityId, AbilitySource.Equipment(binding.SlotKey, checked((long)item.Id.Value)));
+    }
+
+    public void Begin(ConsumableHotbarBinding binding)
+    {
+        Cancel();
+        if (!_player.Input.IsGameplayInputAvailable || !_network.ItemBaselineReady ||
+            _player.Participant?.ControlledShip is not { } ship) return;
+        foreach (var item in ship.Inventory.Snapshot.Slots)
+        {
+            if (item?.DefinitionId != binding.DefinitionId || item.Definition.AbilityIds.Count != 1) continue;
+            Begin(item.Definition.AbilityIds[0], AbilitySource.Consumable(binding.DefinitionId, checked((long)item.Id.Value)));
+            return;
+        }
+    }
+
+    private void Begin(string abilityId, AbilitySource source)
+    {
+        var ship = _player.Participant!.ControlledShip!;
+        if (!_network.Abilities.Definitions.Abilities.IsSupported(abilityId, out _) ||
+            ship.Runtime.IsAbilityOnCooldown(abilityId, ship.Runtime.AuthoritativeTick)) return;
+        var definition = _network.Abilities.Definitions.Abilities.GetById(abilityId);
+        if (!ship.Abilities.IsAvailable(definition, source)) return;
+        if (_network.Abilities.Definitions.Targeting.GetById(definition.TargetingId).Relation == TargetRelation.Self)
+        {
+            _network.ActivateAbility(abilityId, ship.EntityId, source);
+            return;
+        }
+        _ability = abilityId;
+        _source = source;
         _caster = ship.EntityId;
         _generation = _player.Participant.ControlGeneration;
         _waitForRelease = Input.IsMouseButtonPressed(MouseButton.Left);
@@ -67,8 +95,8 @@ public partial class AbilityTargetingController : Node
 
     public void Cancel()
     {
-        if (_binding == null) return;
-        _binding = null;
+        if (_ability == null) return;
+        _ability = null;
         _waitForRelease = Input.IsMouseButtonPressed(MouseButton.Left) || Input.IsMouseButtonPressed(MouseButton.Right);
         PublishInputState();
         Input.SetCustomMouseCursor(null);
@@ -80,8 +108,8 @@ public partial class AbilityTargetingController : Node
     private bool ContextValid() => _player.Input.IsGameplayInputAvailable &&
         _player.InputPolicy.IsContextAvailable(InputContext.AbilityTargeting) &&
         _player.Participant?.ControlledShip?.EntityId == _caster && _player.Participant.ControlGeneration == _generation &&
-        _binding != null && _network.ItemBaselineReady && _player.Participant.ControlledShip.Runtime.AbilityAdmissionAvailable &&
-        _player.Participant.ControlledShip.ProvidesEquipmentAbility(_binding.SlotKey, _source, _binding.AbilityId);
+        _ability != null && _network.ItemBaselineReady && _player.Participant.ControlledShip.Runtime.AbilityAdmissionAvailable &&
+        _player.Participant.ControlledShip.Abilities.IsAvailable(_network.Abilities.Definitions.Abilities.GetById(_ability), _source);
 
     public override void _Process(double delta)
     {
@@ -111,18 +139,19 @@ public partial class AbilityTargetingController : Node
         GetViewport().SetInputAsHandled();
         if (!ContextValid()) { Cancel(); return; }
         var caster = _player.Participant!.ControlledShip!;
-        var target = ShipTargetPicker.Pick(_network.World, caster.GetCanvasTransform().AffineInverse() * mouse.Position);
-        if (target == null) { _canvas.ShowGameplayFeedback("Select a living allied ship."); return; }
-        var ability = _network.Abilities.Definitions.Abilities.GetById(_binding!.AbilityId);
+        var ability = _network.Abilities.Definitions.Abilities.GetById(_ability!);
         var targeting = _network.Abilities.Definitions.Targeting.GetById(ability.TargetingId);
+        var target = ShipTargetPicker.Pick(_network.World, caster.GetCanvasTransform().AffineInverse() * mouse.Position,
+            targeting.LifeState == TargetLifeState.RevivableWreck);
+        if (target == null) { _canvas.ShowGameplayFeedback("Select an eligible allied ship."); return; }
         var context = new AbilityActivationContext(caster.Runtime, target.Runtime,
             caster.GlobalPosition.DistanceSquaredTo(target.GlobalPosition));
         if (AbilityEligibility.Rejection(ability, targeting, context) is { } rejection)
         { _canvas.ShowGameplayFeedback(AbilityActivationResultText.Format(rejection)); return; }
-        var binding = _binding;
+        var abilityId = _ability!;
         var source = _source;
         Cancel();
-        _network.ActivateAbility(binding.AbilityId, target.EntityId, binding.SlotKey, source);
+        _network.ActivateAbility(abilityId, target.EntityId, source);
     }
 
     private void AvailabilityChanged(bool available) { if (!available) Cancel(); }

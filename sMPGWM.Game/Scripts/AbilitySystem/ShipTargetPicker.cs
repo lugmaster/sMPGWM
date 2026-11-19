@@ -7,13 +7,14 @@ namespace sMPGWM.Scripts.AbilitySystem;
 
 internal static class ShipTargetPicker
 {
-    internal static ShipController? Pick(GameWorld world, Vector2 position)
+    internal static ShipController? Pick(GameWorld world, Vector2 position, bool includeDead = false)
     {
         ShipController? nearest = null;
         var distance = float.PositiveInfinity;
         foreach (var ship in world.Entities.Values)
         {
-            if (!ship.Runtime.IsAlive || ship.GetNodeOrNull<CollisionPolygon2D>("CollisionPolygon2D") is not { Disabled: false } collision)
+            if (!includeDead && !ship.Runtime.IsAlive || ship.GetNodeOrNull<CollisionPolygon2D>("CollisionPolygon2D") is not { } collision ||
+                collision.Disabled && ship.Runtime.IsAlive)
                 continue;
             var visuals = ship.GetNode<Node2D>("ShipVisuals");
             var transform = visuals.GlobalTransform * ship.GlobalTransform.AffineInverse() * collision.GlobalTransform;

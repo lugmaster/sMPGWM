@@ -40,7 +40,8 @@ public sealed class AbilityPreparationTests
                 new JObject { ["StatId"] = "shield", ["ValueKind"] = "Maximum", ["Operation"] = "AddBaselineFraction", ["Value"] = double.MaxValue });
         });
         Assert.That(data.Abilities.TryGetPlan("shieldCapacityBoost", out var plan), Is.True);
-        Assert.That(plan.Behaviour.Flat, Is.EqualTo(double.MaxValue));
+        Assert.That(plan.Behaviour, Is.Not.Null);
+        Assert.That(plan.Behaviour!.Flat, Is.EqualTo(double.MaxValue));
         Assert.That(plan.Behaviour.Fraction, Is.EqualTo(double.MaxValue));
     }
 

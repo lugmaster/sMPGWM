@@ -21,4 +21,5 @@ public enum AbilityActivationResult
     Busy = 16,
     SendFailed = 17,
     AbilityNotSelected = 18,
+    OnCooldown = 19,
 }

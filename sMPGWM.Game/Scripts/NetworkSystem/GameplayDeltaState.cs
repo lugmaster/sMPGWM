@@ -11,11 +11,12 @@ namespace sMPGWM.Scripts.NetworkSystem;
 internal sealed class GameplayDeltaState : IDisposable
 {
     internal static readonly int[] ConfigurationFields = [4, 6, 7, 15];
-    internal static readonly int[] EffectFields = [3, 5];
+    internal static readonly int[] EffectFields = [3, 5, 17];
     internal static readonly int[] ResourceFields = [1, 2, 8, 9, 10, 11, 12, 13, 14, 16];
     private readonly BehaviourInstance[] _behaviours = new BehaviourInstance[ShipRuntime.MaxBehaviours];
     private readonly string?[] _conditions = new string?[ShipRuntime.MaxConditions];
-    private int _behaviourCount = -1, _conditionCount = -1;
+    private readonly AbilityCooldownState[] _cooldowns = new AbilityCooldownState[ShipRuntime.MaxAbilityCooldowns];
+    private int _behaviourCount = -1, _conditionCount = -1, _cooldownCount = -1;
     private ResolvedShipStats _stats;
     private InstalledShipConfiguration _installed;
     private int _faction;
@@ -23,6 +24,8 @@ internal sealed class GameplayDeltaState : IDisposable
     private readonly Array _row = new(), _configuration = new(), _effects = new(), _resources = new(), _empty = new();
     private readonly Array _activeBehaviours = new(), _activeConditions = new();
     private readonly Array[] _behaviourRows = new Array[ShipRuntime.MaxBehaviours];
+    private readonly Array _activeCooldowns = new();
+    private readonly Array[] _cooldownRows = new Array[ShipRuntime.MaxAbilityCooldowns];
     private readonly Variant _configurationVariant, _effectsVariant, _resourcesVariant, _emptyVariant;
     private readonly double[] _statValues = new double[GameplaySnapshotCodec.StatCount];
     internal Variant RowVariant { get; }
@@ -45,6 +48,12 @@ internal sealed class GameplayDeltaState : IDisposable
         }
         _effects[0] = _activeBehaviours;
         _effects[1] = _activeConditions;
+        for (var i = 0; i < _cooldownRows.Length; i++)
+        {
+            _cooldownRows[i] = new();
+            _cooldownRows[i].Resize(2);
+        }
+        _effects[2] = _activeCooldowns;
     }
 
     public Array? Encode(int entity, ShipGameplaySyncState state)
@@ -52,11 +61,13 @@ internal sealed class GameplayDeltaState : IDisposable
         if (_revision == state.Revision) return null;
         var configurationChanged = _revision == 0 || _stats != state.Stats || _installed != state.Configuration ||
             _faction != state.FactionId;
-        var effectsChanged = _behaviourCount != state.Behaviours.Count || _conditionCount != state.Conditions.Count;
+        var effectsChanged = _behaviourCount != state.Behaviours.Count || _conditionCount != state.Conditions.Count ||
+            _cooldownCount != state.Cooldowns.Count;
         if (!effectsChanged)
         {
             for (var i = 0; i < _behaviourCount; i++) if (_behaviours[i] != state.Behaviours[i]) { effectsChanged = true; break; }
             for (var i = 0; i < _conditionCount; i++) if (_conditions[i] != state.Conditions[i]) { effectsChanged = true; break; }
+            for (var i = 0; i < _cooldownCount; i++) if (_cooldowns[i] != state.Cooldowns[i]) { effectsChanged = true; break; }
         }
         if (configurationChanged)
         {
@@ -73,6 +84,7 @@ internal sealed class GameplayDeltaState : IDisposable
         if (effectsChanged)
         {
             _activeBehaviours.Clear(); _activeConditions.Clear();
+            _activeCooldowns.Clear();
             System.Array.Clear(_conditions);
             _behaviourCount = state.Behaviours.Count; _conditionCount = state.Conditions.Count;
             for (var i = 0; i < _behaviourCount; i++)
@@ -84,6 +96,15 @@ internal sealed class GameplayDeltaState : IDisposable
             }
             for (var i = 0; i < _conditionCount; i++)
                 _activeConditions.Add(_conditions[i] = state.Conditions[i]);
+            _cooldownCount = state.Cooldowns.Count;
+            System.Array.Clear(_cooldowns);
+            for (var i = 0; i < _cooldownCount; i++)
+            {
+                var cooldown = _cooldowns[i] = state.Cooldowns[i];
+                var row = _cooldownRows[i];
+                row[0] = cooldown.AbilityId; row[1] = cooldown.Deadline;
+                _activeCooldowns.Add(row);
+            }
             _effectEpoch = state.Revision;
         }
         _revision = state.Revision;
@@ -117,6 +138,8 @@ internal sealed class GameplayDeltaState : IDisposable
         _configurationVariant.Dispose(); _effectsVariant.Dispose(); _resourcesVariant.Dispose(); _emptyVariant.Dispose();
         _row.Dispose(); _configuration.Dispose(); _effects.Dispose(); _resources.Dispose(); _empty.Dispose();
         _activeBehaviours.Dispose(); _activeConditions.Dispose();
+        _activeCooldowns.Dispose();
         foreach (var row in _behaviourRows) row.Dispose();
+        foreach (var row in _cooldownRows) row.Dispose();
     }
 }

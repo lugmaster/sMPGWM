@@ -14,4 +14,5 @@ internal class ShipGameplaySyncState
     public ResolvedShipStats Stats;
     public readonly List<BehaviourInstance> Behaviours = new(ShipRuntime.MaxBehaviours);
     public readonly List<string> Conditions = new(ShipRuntime.MaxConditions);
+    public readonly List<AbilityCooldownState> Cooldowns = new(ShipRuntime.MaxAbilityCooldowns);
 }

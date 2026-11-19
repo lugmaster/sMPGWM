@@ -7,11 +7,11 @@ using sMPGWM.Scripts.ItemSystem.Hotbar;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.MessageSystem;
 using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.ParallaxSystem;
 using sMPGWM.Scripts.PlayerControllerSystem;
 using sMPGWM.Scripts.UiSystem;
-using GameWorld = sMPGWM.Scripts.WorldSystem.GameWorld;
+using sMPGWM.Scripts.WorldSystem;
 using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
-using ParallaxMotion = sMPGWM.Scripts.ParallaxSystem.ParallaxMotion;
 
 namespace sMPGWM.Scripts.GamePlaySystem;
 
@@ -67,6 +67,7 @@ internal static class GameSessionFactory
             request =>
             {
                 if (request.Binding is EquipmentAbilityHotbarBinding binding) targeting?.Begin(binding);
+                else if (request.Binding is ConsumableHotbarBinding consumable) targeting?.Begin(consumable);
                 else Logger.Info($"Item hotbar activation requested: {request}");
             }), world);
         parent.AddChild(player);

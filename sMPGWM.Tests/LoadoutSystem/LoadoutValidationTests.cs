@@ -23,11 +23,12 @@ public sealed class LoadoutValidationTests
     public void MissingEquipmentReportsLoadoutNameSlotAndItem(string name)
     {
         var loadout = CreateLoadout(name);
-        var items = Without(GameplayTestData.Load().Items, "ion_thruster");
+        var engine = name == "Development" ? "impuls_thruster" : "ion_thruster";
+        var items = Without(GameplayTestData.Load().Items, engine);
 
         var error = Assert.Throws<ArgumentException>(() => loadout.ValidateDefinitions(items));
 
-        Assert.That(error!.Message, Does.Contain(name + " loadout").And.Contain("engine").And.Contain("ion_thruster"));
+        Assert.That(error!.Message, Does.Contain(name + " loadout").And.Contain("engine").And.Contain(engine));
     }
 
     [TestCase("Starter")]
@@ -37,10 +38,11 @@ public sealed class LoadoutValidationTests
     {
         var loadout = CreateLoadout(name);
         var items = GameplayTestData.Load().Items;
+        var engine = name == "Development" ? "impuls_thruster" : "ion_thruster";
         var definitions = new ItemDefinition[items.All.Count];
         for (var index = 0; index < definitions.Length; index++)
-            definitions[index] = items.All[index].Id == "ion_thruster"
-                ? new ConsumableItemDefinition("ion_thruster", "Invalid engine", "Consumables", "", false, 1, null!) { Mass = 0 }
+            definitions[index] = items.All[index].Id == engine
+                ? new ConsumableItemDefinition(engine, "Invalid engine", "Consumables", "", false, 1, null!) { Mass = 0 }
                 : items.All[index];
         var source = new CatalogueSource("invalid-items.yml", "items.schema.yml", "Items");
         var invalid = new DefinitionSet<ItemDefinition>(definitions, source);
@@ -48,7 +50,7 @@ public sealed class LoadoutValidationTests
         var error = Assert.Throws<CatalogueLoadException>(() => loadout.ValidateDefinitions(invalid));
 
         Assert.That(error!.CatalogueSource, Is.SameAs(source));
-        Assert.That(error.Message, Does.Contain(name + " equipment").And.Contain("ion_thruster").And.Contain("engine"));
+        Assert.That(error.Message, Does.Contain(name + " equipment").And.Contain(engine).And.Contain("engine"));
     }
 
     [Test]
@@ -66,13 +68,13 @@ public sealed class LoadoutValidationTests
     [Test]
     public void DevelopmentAlsoValidatesInventoryOnlyItems()
     {
-        var items = Without(GameplayTestData.Load().Items, "fusion_reactor");
+        var items = Without(GameplayTestData.Load().Items, "heal-mock-item");
 
         Assert.DoesNotThrow(() => CreateLoadout("Starter").ValidateDefinitions(items));
         Assert.DoesNotThrow(() => CreateLoadout("Alien").ValidateDefinitions(items));
         var error = Assert.Throws<ArgumentException>(() => CreateLoadout("Development").ValidateDefinitions(items));
 
-        Assert.That(error!.Message, Does.Contain("Development inventory").And.Contain("fusion_reactor"));
+        Assert.That(error!.Message, Does.Contain("Development inventory").And.Contain("heal-mock-item"));
     }
 
     private static ILoadout CreateLoadout(string name) => name switch

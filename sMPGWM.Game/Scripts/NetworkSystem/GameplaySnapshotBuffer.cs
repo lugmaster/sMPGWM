@@ -14,6 +14,6 @@ internal sealed class GameplaySnapshotBuffer : ShipGameplaySyncState
         ShieldDowntimeDeadline, AuthoritativeTick, ConfigurationRevision)
     {
         AfterburnerActive = AfterburnerActive, Configuration = Configuration,
-        HealthCurrent = HealthCurrent
+        HealthCurrent = HealthCurrent, Cooldowns = Cooldowns.ToArray()
     };
 }

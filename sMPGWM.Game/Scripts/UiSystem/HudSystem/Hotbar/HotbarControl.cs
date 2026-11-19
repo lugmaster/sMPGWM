@@ -88,7 +88,7 @@ public partial class HotbarControl : PanelContainer
         for (var i = 0; i < children.Count; i++)
         {
             if (children[i] is ClickableIcon child)
-                child.Disabled = !_isProcessingInput && !_canEdit;
+                child.Disabled = !_canEdit && (!_isProcessingInput || _controller?.Resolve(i).Available == false);
         }
 
     }
@@ -137,6 +137,7 @@ public partial class HotbarControl : PanelContainer
             var icon = icons[position];
             icon.Binding = ItemCellBinding.Hotbar(position, _controller.Revision);
             var availability = _controller.Resolve(position);
+            icon.Disabled = !_canEdit && (!_isProcessingInput || !availability.Available);
             if (_controller.Entries[position] is ActionHotbarBinding action)
             {
                 _actions.TryGetValue(action.ActionKey, out var definition);

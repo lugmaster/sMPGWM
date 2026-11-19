@@ -236,6 +236,34 @@ public sealed class ItemStore
         return TransferResult.Success;
     }
 
+    internal bool UseOne(ItemContainer container, ItemEntityId id, Func<Action, bool> activate)
+    {
+        if (Publishing || !Owns(container) || container.Disposed || container.Revision == long.MaxValue ||
+            !_locations.TryGetValue(id, out var location) || location.ContainerId != container.Id) return false;
+        var item = container.Entities[location.SlotIndex]!;
+        if (!Hotbar.ItemHotbarPolicy.IsConsumable(item.Definition.CategoryName)) return false;
+        var slots = (ItemEntity?[])container.Entities.Clone();
+        slots[location.SlotIndex] = item.Count == 1 ? null : new ItemEntity(item.Id, item.Definition, item.Count - 1);
+        var changes = new Dictionary<ItemContainer, ItemEntity?[]> { [container] = slots };
+        var transaction = Prepare(changes);
+        var committed = false;
+        Publishing = true;
+        try
+        {
+            return activate(() =>
+            {
+                if (committed) throw new InvalidOperationException("Consumption is already committed.");
+                transaction.Commit();
+                committed = true;
+            });
+        }
+        finally
+        {
+            Publishing = false;
+            if (committed) Publish(changes.Keys);
+        }
+    }
+
     private bool Owns(ItemContainer container) => _containers.TryGetValue(container.Id, out var registered) && ReferenceEquals(container, registered);
 
     internal bool Confirm(ItemContainer inventory, ItemEntity?[] inventorySlots, long inventoryRevision,

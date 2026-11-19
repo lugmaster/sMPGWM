@@ -4,5 +4,6 @@ public enum AbilitySourceKind
 {
     Equipment,
     Grant,
-    AllShips
+    AllShips,
+    Consumable
 }

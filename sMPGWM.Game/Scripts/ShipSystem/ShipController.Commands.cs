@@ -14,7 +14,19 @@ public partial class ShipController
         if (!AbilitySelection.Contains(ability, source)) return AbilityActivationResult.AbilityNotSelected;
         if (!Abilities.IsAvailable(definition, source)) return AbilityActivationResult.AbilitySourceChanged;
         if (target == null) return AbilityActivationResult.TargetIsNotALivingAlly;
+        if (abilities.Definitions.Targeting.GetById(definition.TargetingId).LifeState == TargetLifeState.RevivableWreck &&
+            target.ControllingPlayer?.RespawnRequested == true) return AbilityActivationResult.TargetIsNotALivingAlly;
         var context = new AbilityActivationContext(Runtime, target.Runtime, GlobalPosition.DistanceSquaredTo(target.GlobalPosition));
+        if (source.Kind == AbilitySourceKind.Consumable)
+        {
+            var result = AbilityActivationResult.AbilitySourceChanged;
+            Inventory.Items.UseOne(Inventory.Container, ItemEntityId.FromNetwork(source.Entity), commit =>
+            {
+                result = abilities.Activate(ability, context, tick, sourceValidated: true, commitSource: commit);
+                return result == AbilityActivationResult.Accepted;
+            });
+            return result;
+        }
         return abilities.Activate(ability, context, tick);
     }
 

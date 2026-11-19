@@ -11,7 +11,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class GameplaySnapshotCodec
 {
-    internal const int FieldCount = 17;
+    internal const int FieldCount = 18;
     internal const int StatCount = 15;
 
     internal static void WriteStats(ResolvedShipStats s, Span<double> values)
@@ -37,6 +37,12 @@ internal static class GameplaySnapshotCodec
         }
         using var conditions = new Godot.Collections.Array();
         foreach (var condition in state.Conditions) conditions.Add(condition);
+        using var cooldowns = new Godot.Collections.Array();
+        foreach (var cooldown in state.Cooldowns)
+        {
+            using var row = new Godot.Collections.Array { cooldown.AbilityId, cooldown.Deadline };
+            cooldowns.Add(row);
+        }
         var s = state.Stats;
         var values = new double[StatCount];
         WriteStats(s, values);
@@ -44,7 +50,7 @@ internal static class GameplaySnapshotCodec
         return new() { entity, state.Revision, state.Current, behaviours,
             state.FactionId, conditions, values, systems, state.EnergyCurrent, state.ConfigurationRevision,
             state.AuthoritativeTick, state.ShieldDowntimeDeadline, state.EnergyDepleted, state.ShieldProtectionAvailable, state.AfterburnerActive,
-            checked((long)state.Configuration.BatteryIdentity), state.HealthCurrent };
+            checked((long)state.Configuration.BatteryIdentity), state.HealthCurrent, cooldowns };
     }
 
     internal static bool TryDecode(Godot.Collections.Array rows, GameplayCatalogues definitions, out GameplaySnapshotEntry[] entries)
@@ -84,7 +90,7 @@ internal static class GameplaySnapshotCodec
             row[9].VariantType != Variant.Type.Int || row[10].VariantType != Variant.Type.Int ||
             row[11].VariantType != Variant.Type.Int || row[12].VariantType != Variant.Type.Bool ||
             row[13].VariantType != Variant.Type.Bool || row[14].VariantType != Variant.Type.Bool || row[15].VariantType != Variant.Type.Int ||
-            row[16].VariantType != Variant.Type.Float) return false;
+            row[16].VariantType != Variant.Type.Float || row[17].VariantType != Variant.Type.Array) return false;
         var entity = entityValue.AsString();
         var revision = row[1].AsInt64();
         var current = row[2].AsDouble();
@@ -151,6 +157,23 @@ internal static class GameplaySnapshotCodec
         decoded.ShieldDowntimeDeadline = shieldDeadline; decoded.AuthoritativeTick = tick;
         decoded.ConfigurationRevision = configurationRevision; decoded.AfterburnerActive = afterburnerActive;
         decoded.Configuration = configuration; decoded.HealthCurrent = healthCurrent;
+        using var cooldownRows = row[17].AsGodotArray();
+        if (cooldownRows.Count > ShipRuntime.MaxAbilityCooldowns) return false;
+        decoded.Cooldowns.Clear();
+        for (var i = 0; i < cooldownRows.Count; i++)
+        {
+            using var cooldownValue = cooldownRows[i];
+            if (cooldownValue.VariantType != Variant.Type.Array) return false;
+            using var cooldown = cooldownValue.AsGodotArray();
+            if (cooldown.Count != 2 || cooldown[0].VariantType != Variant.Type.String ||
+                cooldown[1].VariantType != Variant.Type.Int) return false;
+            var ability = cooldown[0].AsString();
+            var deadline = cooldown[1].AsInt64();
+            if (!definitions.Abilities.TryGetById(ability, out _) || deadline <= 0) return false;
+            for (var j = 0; j < decoded.Cooldowns.Count; j++)
+                if (decoded.Cooldowns[j].AbilityId == ability) return false;
+            decoded.Cooldowns.Add(new(ability, deadline));
+        }
         try { ShipRuntime.ValidateSyncShape(decoded); }
         catch (ArgumentException) { return false; }
         return true;

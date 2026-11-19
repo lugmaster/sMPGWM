@@ -16,3 +16,38 @@ Items:
   Description: Alternate component for equipment swaps and separate item stacks.
   StackLimit: 1000
   Mass: 1
+- Id: heal-mock-item
+  DisplayName: Heal Mock Item
+  CategoryId: consumable
+  AbilityIds: [heal]
+  Description: Test consumable that restores 35 health to a living ally.
+  StackLimit: 100
+  Mass: 1
+- Id: disrupted-mock-item
+  DisplayName: Disrupted Mock Item
+  CategoryId: consumable
+  AbilityIds: [disrupted]
+  Description: Test consumable that disrupts your ship briefly.
+  StackLimit: 100
+  Mass: 1
+- Id: revive-mock-item
+  DisplayName: Revive Mock Item
+  CategoryId: consumable
+  AbilityIds: [revive]
+  Description: Test consumable that revives an allied wreck with up to 50 health.
+  StackLimit: 100
+  Mass: 1
+- Id: onDeathFailSafe-mock-item
+  DisplayName: Death Fail Safe Mock Item
+  CategoryId: consumable
+  AbilityIds: [onDeathFailSafe]
+  Description: Test consumable that protects an ally against one lethal hit.
+  StackLimit: 100
+  Mass: 1
+- Id: energyProductionSurge-mock-item
+  DisplayName: Energy Production Surge Mock Item
+  CategoryId: consumable
+  AbilityIds: [energyProductionSurge]
+  Description: Test consumable that temporarily increases an ally's energy production.
+  StackLimit: 100
+  Mass: 1

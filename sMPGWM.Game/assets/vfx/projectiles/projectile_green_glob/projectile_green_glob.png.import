@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dbm81mue3tf57"
-path="res://.godot/imported/projectile_heavy_canon_standard.png-a4eaf3cc3a8fced5b0a46ffe20d58da2.ctex"
+uid="uid://dc1vh1uf73ujm"
+path="res://.godot/imported/projectile_green_glob.png-7b454f8dfb448eeb535171325e659b28.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/vfx/projectile_heavy_canon_standard/projectile_heavy_canon_standard.png"
-dest_files=["res://.godot/imported/projectile_heavy_canon_standard.png-a4eaf3cc3a8fced5b0a46ffe20d58da2.ctex"]
+source_file="res://assets/vfx/projectiles/projectile_green_glob/projectile_green_glob.png"
+dest_files=["res://.godot/imported/projectile_green_glob.png-7b454f8dfb448eeb535171325e659b28.ctex"]
 
 [params]
 

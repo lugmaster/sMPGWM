@@ -103,6 +103,7 @@ public sealed class ShieldGameplayIntegrationTests
             Assert.That(ship.Runtime.ActiveBehaviours[0].Deadline, Is.GreaterThan(deadline));
             var allySpawn = network.World.ApproveSpawn(2, network.Startup.Player);
             var ally = network.World.Entities[allySpawn.EntityId];
+            var allyBaseShield = ally.Runtime.Shield.Capacity;
             var allyIndex = network.GetWeaponEntityIndex(ally.EntityId);
             var generation = session.Player.Participant.ControlGeneration;
             foreach (var invalid in new[]
@@ -128,7 +129,7 @@ public sealed class ShieldGameplayIntegrationTests
             targeting._UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true,
                 Position = ship.GetCanvasTransform() * ally.DisplayedPosition });
             sync._PhysicsProcess(1d / 60);
-            Assert.That(ally.Runtime.Shield.Capacity, Is.EqualTo(150));
+            Assert.That(ally.Runtime.Shield.Capacity, Is.EqualTo(allyBaseShield + 50));
             var allyDeadline = ally.Runtime.ActiveBehaviours[0].Deadline;
             ally.Teleport(ship.Position + new Vector2(1000, 0), 0, Vector2.Zero);
             ally.Presentation.Snap();
@@ -184,7 +185,7 @@ public sealed class ShieldGameplayIntegrationTests
             Assert.That(ship.Runtime.Shield.Capacity, Is.EqualTo(150), "Live boost resumes when the generator is reinstalled.");
             for (var i = 0; i < 1801; i++) sync._PhysicsProcess(1d / 60);
             Assert.That(ship.Runtime.Shield.Capacity, Is.EqualTo(100));
-            Assert.That(ally.Runtime.Shield.Capacity, Is.EqualTo(100));
+            Assert.That(ally.Runtime.Shield.Capacity, Is.EqualTo(allyBaseShield));
             var removedSpawn = network.World.ApproveSpawn(3, network.Startup.Player);
             var removedIndex = network.GetWeaponEntityIndex(removedSpawn.EntityId);
             network.World.Despawn(3);

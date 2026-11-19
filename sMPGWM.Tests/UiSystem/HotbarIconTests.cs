@@ -1,4 +1,7 @@
 using Godot;
+using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
@@ -13,6 +16,57 @@ namespace sMPGWM.Tests.UiSystem;
 [Category("Godot")]
 public sealed class HotbarIconTests
 {
+    [Test]
+    public void CooldownDisablesActivationButAllowsEditingAndReenablesAfterExpiry()
+    {
+        using var context = new ShipItemTestContext();
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var transfers = new InventoryEquipmentTransferService(context.Inventory, context.Equipment);
+        var ship = context.Player.ControlledShip!;
+        ship.Runtime.InitializeResources();
+        ship.Runtime.SetHealthCurrent(10);
+        using var controller = new ItemHotbarController(context.Inventory, context.Equipment, transfers)
+        { AbilityAvailable = id => !ship.Runtime.IsAbilityOnCooldown(id, ship.Runtime.AuthoritativeTick) };
+        ship.Runtime.Changed += controller.RefreshAbilityAvailability;
+        context.Store.CreateItems(context.Inventory.Container, "heal-mock-item", 2);
+        var item = context.Inventory.Snapshot.Slots[0]!;
+        var session = transfers.OpenEditSession();
+        controller.SetEditSession(session);
+        Assert.That(controller.Assign(new(session, controller.Revision, 0, ItemCellAddress.Inventory(0), item.Id,
+            context.Inventory.Revision, context.Equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+        ship.AbilitySelection.Replace(controller.CaptureAbilitySelection());
+        var canvas = GD.Load<PackedScene>("res://scenes/game/ui_canvas.tscn").Instantiate<UiCanvas>();
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(canvas);
+        try
+        {
+            canvas.BindInventory(context.Inventory, context.Equipment, transfers);
+            canvas.BindHotbar(controller, Array.Empty<IconDefinition>());
+            canvas.SetGameplayInputEnabled(true);
+            var icon = canvas.GetNode<PlayerHud>("%PlayerHud").Hotbar.Icons[0];
+            Assert.That(icon.Disabled, Is.False);
+            Assert.That(ship.RequestAbility(abilities, "heal", AbilitySource.Consumable(item.DefinitionId, (long)item.Id.Value), ship, 100),
+                Is.EqualTo(AbilityActivationResult.Accepted));
+            Assert.That(icon.Disabled, Is.True);
+            canvas.SetNavigationEnabled(true);
+            canvas.OpenMenu(UiWindowId.InventoryMenu);
+            canvas.SetInventoryEditSession(session);
+            Assert.That(icon.Disabled, Is.False);
+            Assert.That(icon.DragRequested, Is.Not.Null);
+            canvas.SetInventoryEditSession(0);
+            canvas.CloseMenu(UiWindowId.InventoryMenu);
+            canvas.SetGameplayInputEnabled(true);
+            Assert.That(icon.Disabled, Is.True);
+            ship.Runtime.AdvanceResources(280);
+            Assert.That(icon.Disabled, Is.False);
+            Assert.That(controller.Entries[0], Is.EqualTo(new ConsumableHotbarBinding("heal-mock-item")));
+        }
+        finally
+        {
+            ship.Runtime.Changed -= controller.RefreshAbilityAvailability;
+            canvas.Free();
+        }
+    }
+
     [Test]
     public void CanvasUnbindClearsHotbarDisplayAndEditorWithoutErasingAssignments()
     {

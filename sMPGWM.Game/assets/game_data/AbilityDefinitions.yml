@@ -6,7 +6,7 @@ AbilityDefinitions:
     TargetingId: revivableAlly
     EffectId: revive
     Activation: Instant
-    CooldownMs: 0
+    CooldownMs: 3000
     Costs: []
     Availability: AllShips
     BlockedByConditions:
@@ -111,7 +111,7 @@ AbilityDefinitions:
     TargetingId: support
     EffectId: onDeathFailSafe
     Activation: Instant
-    CooldownMs: 0
+    CooldownMs: 3000
     Costs: []
     Availability: ExampleLoadout
     BlockedByConditions:
@@ -141,7 +141,7 @@ AbilityDefinitions:
     TargetingId: support
     EffectId: energyProductionSurge
     Activation: Instant
-    CooldownMs: 0
+    CooldownMs: 3000
     Costs: []
     Availability: ExampleLoadout
     BlockedByConditions:
@@ -225,3 +225,33 @@ AbilityDefinitions:
       - disrupted
       - silenced
     Icon: Weather.SunnyWarmHotSummerSeason
+  - Id: heal
+    DisplayName: heal
+    Description: Activate heal.
+    TargetingId: support
+    EffectId: raiseHealth
+    Activation: Instant
+    CooldownMs: 3000
+    Costs: []
+    Availability: ExampleLoadout
+    BlockedByConditions:
+      - dead
+      - disabled
+      - disrupted
+      - silenced
+    Icon: Misc.MedkitMedicineHealthPickup
+  - Id: disrupted
+    DisplayName: disrupted
+    Description: Activate disrupted.
+    TargetingId: self
+    EffectId: applyDisrupted
+    Activation: Instant
+    CooldownMs: 3000
+    Costs: []
+    Availability: ExampleLoadout
+    BlockedByConditions:
+      - dead
+      - disabled
+      - disrupted
+      - silenced
+    Icon: Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty

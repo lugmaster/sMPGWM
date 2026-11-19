@@ -84,15 +84,15 @@ public sealed class InitialPlayerStateTests
 
     private static void AssertDevelopmentInventory(InventorySnapshot snapshot)
     {
-        Assert.That(snapshot.Occupied.Count, Is.EqualTo(79));
-        AssertStacks(snapshot, "ion_thruster", 1);
-        AssertStacks(snapshot, "impuls_thruster", 1, 1);
-        AssertStacks(snapshot, "iron_hull", 1);
-        AssertStacks(snapshot, "steel_hull", 1, 1);
-        AssertStacks(snapshot, "electromagnetic_deflector", 1);
-        AssertStacks(snapshot, "plasma_field_deflector", 1, 1);
-        AssertStacks(snapshot, "neutron_reactor", 1);
-        AssertStacks(snapshot, "fusion_reactor", 1, 1);
+        Assert.That(snapshot.Occupied.Count, Is.EqualTo(84));
+        AssertStacks(snapshot, "ion_thruster", 1, 1);
+        AssertStacks(snapshot, "impuls_thruster", 1);
+        AssertStacks(snapshot, "iron_hull", 1, 1);
+        AssertStacks(snapshot, "steel_hull", 1);
+        AssertStacks(snapshot, "electromagnetic_deflector", 1, 1);
+        AssertStacks(snapshot, "plasma_field_deflector", 1);
+        AssertStacks(snapshot, "neutron_reactor", 1, 1);
+        AssertStacks(snapshot, "fusion_reactor", 1);
         AssertStacks(snapshot, "basic_weapon_fixture", 1, 1);
         AssertStacks(snapshot, "advanced_weapon_fixture");
         AssertStacks(snapshot, "vulcan_mk1", 1);
@@ -103,6 +103,11 @@ public sealed class InitialPlayerStateTests
         AssertStacks(snapshot, "mock_advanced_heavy_weapon", 1, 1);
         AssertStacks(snapshot, "mock_standard_consumable", 10, 10, 7);
         AssertStacks(snapshot, "mock_advanced_consumable", 1000, 250);
+        AssertStacks(snapshot, "heal-mock-item", 20);
+        AssertStacks(snapshot, "disrupted-mock-item", 20);
+        AssertStacks(snapshot, "revive-mock-item", 20);
+        AssertStacks(snapshot, "onDeathFailSafe-mock-item", 20);
+        AssertStacks(snapshot, "energyProductionSurge-mock-item", 20);
         AssertStacks(snapshot, "lithium_ore", 27);
         var ironStacks = new int[50];
         Array.Fill(ironStacks, 25);

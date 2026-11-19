@@ -17,12 +17,12 @@ public partial class ShipController
     internal bool ApplyGameplaySyncState(GameplaySnapshotEntry entry) => Runtime.Confirm(entry.Revision,
         entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent,
         entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Configuration);
+        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Configuration, entry.Cooldowns);
 
     internal bool ApplyGameplaySyncState(ShipGameplaySyncState entry) => Runtime.Confirm(entry.Revision,
         entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent,
         entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Configuration);
+        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Configuration, entry.Cooldowns);
 
     private readonly ShipGameplaySyncState _incomingGameplayState = new();
 
@@ -43,8 +43,8 @@ public partial class ShipController
         state.AuthoritativeTick = entry.AuthoritativeTick; state.ShieldDowntimeDeadline = entry.ShieldDowntimeDeadline;
         state.EnergyDepleted = entry.EnergyDepleted; state.ShieldProtectionAvailable = entry.ShieldProtectionAvailable;
         state.AfterburnerActive = entry.AfterburnerActive;
-        state.Behaviours.Clear(); state.Conditions.Clear();
-        state.Behaviours.AddRange(entry.Behaviours); state.Conditions.AddRange(entry.Conditions);
+        state.Behaviours.Clear(); state.Conditions.Clear(); state.Cooldowns.Clear();
+        state.Behaviours.AddRange(entry.Behaviours); state.Conditions.AddRange(entry.Conditions); state.Cooldowns.AddRange(entry.Cooldowns);
         try { Runtime.ValidateSyncState(state); return true; }
         catch (ArgumentException) { return false; }
     }
@@ -53,8 +53,7 @@ public partial class ShipController
     internal long GameplaySyncTick => Runtime.AuthoritativeTick;
     internal long GameplayConfigurationRevision => Runtime.ConfigurationRevision;
     internal bool CanApplyResourceSyncState(ShipResourceUpdate update) =>
-        update.Tick >= Runtime.AuthoritativeTick && update.ConfigurationRevision >= Runtime.ConfigurationRevision &&
-        (Runtime.IsAlive || Runtime.Health.Capacity == 0 || update.Health == 0);
+        update.Tick >= Runtime.AuthoritativeTick && update.ConfigurationRevision >= Runtime.ConfigurationRevision;
     internal bool ValidateResourceSyncState(ShipResourceUpdate update) => Runtime.ValidResources(update);
     internal ShipSyncApplyResult ApplyResourceSyncState(ShipResourceUpdate update, bool baselineAvailable = true)
     {

@@ -188,7 +188,12 @@ public class GameSessionFactoryTests
 
     private static void AssertFixtureShips(GameSession session, bool enabled)
     {
-        if (enabled) { session.Network.World.Spawning.Step(1); session.Network.World.Spawning.Step(1); }
+        if (enabled)
+        {
+            var spawning = session.Network.World.Spawning;
+            spawning.Step(spawning.SpawnInterval / 1000);
+            spawning.Step(spawning.SpawnInterval / 1000);
+        }
         Assert.That(session.Network.World.Players.Count, Is.EqualTo(1));
         Assert.That(session.Network.World.Entities.Count, Is.EqualTo(enabled ? 3 : 1));
         var aliens = 0;

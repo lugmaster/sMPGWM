@@ -28,6 +28,15 @@ public sealed class DevelopmentLoadout() : LoadoutBase("Development")
         ("mock_advanced_heavy_weapon", 2),
         ("mock_standard_consumable", 27),
         ("mock_advanced_consumable", 1250),
+        // TEST-SUPPORT: ABILITY-CONSUMABLE-SEED-001
+        // Tests: sMPGWM.Tests.ConsumableAbilityTests
+        // Tests: sMPGWM.Tests.GamePlaySystem.InitialPlayerStateTests
+        // Tests: sMPGWM.Tests.LoadoutSystem.LoadoutValidationTests
+        ("heal-mock-item", 20),
+        ("disrupted-mock-item", 20),
+        ("revive-mock-item", 20),
+        ("onDeathFailSafe-mock-item", 20),
+        ("energyProductionSurge-mock-item", 20),
         ("lithium_ore", 27),
         ("iron_ore", 1250)
     ];

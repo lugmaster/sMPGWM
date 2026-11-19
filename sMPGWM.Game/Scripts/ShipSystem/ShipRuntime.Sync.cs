@@ -19,7 +19,9 @@ public sealed partial class ShipRuntime
         state.AfterburnerActive = AfterburnerActive;
         state.Behaviours.Clear();
         state.Conditions.Clear();
+        state.Cooldowns.Clear();
         for (var i = 0; i < ActiveBehaviours.Count; i++) state.Behaviours.Add(ActiveBehaviours[i]);
         for (var i = 0; i < Conditions.Count; i++) state.Conditions.Add(Conditions[i]);
+        for (var i = 0; i < AbilityCooldowns.Count; i++) state.Cooldowns.Add(AbilityCooldowns[i]);
     }
 }
