@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
@@ -11,9 +12,10 @@ namespace sMPGWM.Tests.GamePlaySystem;
 [Category("Godot")]
 public class RestoredSessionTests
 {
-    [TestCase(false)]
-    [TestCase(true)]
-    public void HostRestartsFromSuppliedStateWithoutFreshSpawnOrClockReset(bool emptyHotbar)
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public void HostRestartsFromSuppliedStateWithoutFreshSpawnOrClockReset(bool emptyHotbar, bool withoutHotbar)
     {
         var host = ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests");
         RestoredWorldState? saved = null;
@@ -46,12 +48,32 @@ public class RestoredSessionTests
                 var ship = owner.ControlledShip!;
                 if (attempt == 0)
                 {
+                    Assert.That(session.Hotbar.CaptureAbilitySelection(), Is.Empty);
+                    Assert.That(ship.AbilitySelection.Entries, Is.Empty);
+                    var bindings = new HotbarBinding?[10];
+                    bindings[0] = new EquipmentAbilityHotbarBinding("shield_generator", "shieldCapacityBoost");
+                    bindings[1] = bindings[0];
+                    session.Hotbar.RestoreState(new ItemHotbarSnapshot(0, bindings));
+                    Assert.That(ship.AbilitySelection.Entries, Is.EqualTo(new[]
+                    {
+                        new AbilitySelectionEntry("shieldCapacityBoost", AbilitySourceKind.Equipment, "shield_generator")
+                    }));
+                    session.Hotbar.SetEditSession(123);
+                    Assert.That(session.Hotbar.Clear(123, session.Hotbar.Revision, 0), Is.EqualTo(HotbarResult.Success));
+                    Assert.That(ship.AbilitySelection.Entries, Has.Count.EqualTo(1));
+                    Assert.That(session.Hotbar.Move(123, session.Hotbar.Revision, 1, 4), Is.EqualTo(HotbarResult.Success));
+                    Assert.That(ship.AbilitySelection.Entries, Has.Count.EqualTo(1));
+                    if (emptyHotbar)
+                    {
+                        Assert.That(session.Hotbar.Clear(123, session.Hotbar.Revision, 4), Is.EqualTo(HotbarResult.Success));
+                        Assert.That(ship.AbilitySelection.Entries, Is.Empty);
+                    }
                     for (var tick = 0; tick < 60; tick++) synchronization._PhysicsProcess(1.0 / 60);
                     ship.Runtime.SetShieldCurrent(17);
                     saved = session.CaptureState();
-                    if (emptyHotbar)
+                    if (withoutHotbar)
                         saved = new RestoredWorldState(saved.CompletedTick, saved.AbilitySequence, saved.NextSpawnIndex,
-                            saved.Ships, saved.Players, new ItemHotbarSnapshot(0, new HotbarBinding?[10]));
+                            saved.Ships, saved.Players);
                     oldSession = synchronization.Session;
                 }
                 else
@@ -66,10 +88,21 @@ public class RestoredSessionTests
                     Assert.That(ship.Equipment.Revision, Is.EqualTo(saved.Ships[0].Equipment.Revision));
                     Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(17));
                     Assert.That(ship.Runtime.Energy.Current, Is.EqualTo(saved.Ships[0].Runtime.EnergyCurrent));
-                    Assert.That(session.Hotbar.Revision, Is.EqualTo(saved.LocalHotbar!.Revision));
-                    Assert.That(session.Hotbar.Entries, Is.EqualTo(saved.LocalHotbar.Entries));
+                    if (withoutHotbar)
+                    {
+                        Assert.That(session.Hotbar.Revision, Is.Zero);
+                        Assert.That(session.Hotbar.Entries[0], Is.EqualTo(
+                            new EquipmentAbilityHotbarBinding("shield_generator", "shieldCapacityBoost")));
+                    }
+                    else
+                    {
+                        Assert.That(session.Hotbar.Revision, Is.EqualTo(saved.LocalHotbar!.Revision));
+                        Assert.That(session.Hotbar.Entries, Is.EqualTo(saved.LocalHotbar.Entries));
+                    }
+                    Assert.That(ship.AbilitySelection.Entries.Count, Is.EqualTo(emptyHotbar ? 0 : 1));
+                    var restoredBindings = session.Hotbar.Entries;
                     session.Hotbar.InitializeEquipmentAbilities();
-                    Assert.That(session.Hotbar.Entries, Is.EqualTo(saved.LocalHotbar.Entries));
+                    Assert.That(session.Hotbar.Entries, Is.SameAs(restoredBindings));
                     synchronization._PhysicsProcess(1.0 / 60);
                     Assert.That(synchronization.CompletedTick, Is.EqualTo(61));
                     Assert.That(ship.Runtime.AuthoritativeTick, Is.EqualTo(61));

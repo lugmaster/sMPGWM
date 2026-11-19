@@ -2,6 +2,29 @@
 
 Status: Player death and respawn are implemented as described below. The remaining construction, ownership, revival, and transfer proposals are still draft.
 
+## Implemented ability selection
+
+- Ships own both `AbilitySet` (capabilities supplied by equipment, grants, and innate availability) and `AbilitySelection` (the configured subset used by their controller). Selection has no intrinsic capacity limit. Capabilities and selection survive death; activation still checks whether the ship can act.
+- Fresh players start with an empty hotbar and selection. Hotbar edits update the ship's selection; duplicate bindings select an ability once, and clearing the last binding deselects it. The hotbar retains its ten-position limit. Weapon, consumable, and action bindings retain their existing separate semantics.
+- Agent loadouts define `SelectedAbilities`. Fresh spawns and recycled agents apply that configuration before publication. Agent support behaviour chooses targets from selected abilities; it no longer owns a hardcoded list of selected ability IDs. Restoration uses the saved selection without reseeding from the loadout.
+- Both player commands and agent behaviour activate through `ShipController.RequestAbility`, which checks selection membership and the current source before entering the shared ability runtime. Equipment selections refer to slot and ability; requests still carry the concrete item identity so a replaced source cannot satisfy a stale activation.
+- Removing equipment leaves its ability selection and hotbar binding configured but unavailable, including ability bindings in weapon slots. Reinstalling a compatible source makes it usable again. Player respawn retains selection alongside equipment and hotbar bindings.
+- World capture/restoration stores selection per ship. Saved local hotbar bindings rebuild the player selection; without saved hotbar state, equipment selections are projected into available hotbar positions while preserving the saved gameplay selection. The existing player UI exposes equipment abilities; grant and innate selectors are supported by the gameplay model but have no dedicated hotbar editor yet.
+- Client hotbar edits send reliable positional rows `[abilityId, sourceKind, sourceKey]` to the host, scoped by session, numeric ship reference, and control generation. Selection updates precede activation on the same reliable channel. Join/respawn bindings resend selection when ready; previous-life updates are rejected. This adds no periodic selection snapshot and advances the compatibility protocol to 16.
+
+Initial validation (2026-11-19, before updating stale weapon tests):
+
+- Build and `git diff --check` pass. The initial `dotnet test sMPGWM.sln --no-restore --verbosity minimal` run reports 686 outer tests passed and 12 failed, including the Godot wrapper. Inside Godot, 476 of 492 cases pass. All 22 added Godot cases pass; updated coverage includes duplicate bindings, last-binding removal, unavailable sources, shared activation, stale item identity, queued deselection, manual/automatic respawn, and restoration with/without local hotbar state.
+- An isolated detached worktree at the original commit `7407893` reproduces the exact same 12 outer failures and 16 nested Godot failures (catalogue counts, removed mock items, and changed weapon statistics/capacity). No new failing test names remain. Baseline evidence is retained locally under ignored `docs/measurements/2026-11-19-ability-selection-baseline/`; current detailed results are in `sMPGWM.Tests/TestResults/ability-selection.trx` and `sMPGWM.Tests/bin/Debug/net8.0/godot-results.xml`.
+- `python tools/run_shield_slice.py --players 3 --impaired --evidence-prefix ability-selection-` passes: host and both late clients exit 0, with convergence across 613 observations and 179 entity revisions under 20–60 ms delay each way, 1% packet loss, and delay-induced reordering. A scenario report is saved in `docs/plans/evidence/ability-selection-cleanup-equipment-resources-enet-3-impaired.txt`; raw logs are retained locally in the temporary `shield-slice-afg8ktd5` directory. This verifies ENet; Steam transport and a manual graphical playtest were not exercised.
+
+Test cleanup follow-up (2026-11-19):
+
+- Updated stale weapon damage, firing cadence, supply, equipment IDs, catalogue ordering, and tooltip expectations. Capacity tests now distinguish the basic three-slot fixture from the advanced nine-slot fixture, with explicit weighted-capacity rejection coverage. Behaviour tests derive balance-dependent expectations from the equipped definitions; catalogue tests retain explicit authored-value assertions.
+- The marked headless test host now drains pending managed finalizers after the test runner returns and before native Godot shutdown. This resolves the reproduced shutdown crash after successful assertions while preserving the original test exit status.
+- Final `dotnet test sMPGWM.sln --no-restore --verbosity minimal --logger "trx;LogFileName=weapon-test-cleanup.trx"` passes all 698 selected outer tests, including all 496 Godot cases. `git diff --check` passes. The initial baseline failures above are resolved by the test updates.
+- Fixed the staged nine-weapon performance loadouts and reactor override. Two-peer, 30-second combat smoke runs at configured 60 shots/second passed for both normal and diagnostic loadouts; every process exited 0 and reported successful shot/shield-hit checks. Evidence is retained locally under ignored `docs/measurements/2026-11-19-weapons-cleanup-normal/` and `docs/measurements/2026-11-19-weapons-cleanup-diagnostic/`. These are smoke checks, not the full opt-in performance matrices.
+
 ## Implemented player death and respawn
 
 - Death keeps the player bound to the inactive ship. Movement, firing, and abilities are unavailable. The existing alert modal offers a **Respawn** button; closing the window cannot bypass that action.
@@ -18,7 +41,7 @@ Define ship construction, player readiness, agent ownership, death, and respawn 
 
 ## Settled constraints
 
-- Ships own inventory, equipment, ability grants, `AbilitySet`, and active effects. Player hotbars and agent policies select actions; the shared ability runtime executes them on the host.
+- Ships own inventory, equipment, ability grants, `AbilitySet`, `AbilitySelection`, and active effects. Player hotbars and agent loadouts configure selection; player input and agent behaviour request activation through the shared ship entry point on the host.
 - The intended rule is that every published gameplay ship has a player or an agent, and every player who has left loading has a valid ship.
 - Clarify whether “every spawned ship has an agent” means a default agent replaced during initial player binding, or simply that every non-player ship has an agent. Do not assume both controllers should execute on a player ship.
 - The user explicitly rejected ownership-conflict checks scattered across `PlayerSession`, `HostileShipAgent`, `ShipController`, and topology application. These checks were removed. Do not reintroduce them or move them into another generic binding helper.

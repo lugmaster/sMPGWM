@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
@@ -68,11 +69,15 @@ public class EnemySpawningTests
             ship.Agent!.Step(world);
             var agentState = ship.Agent.CaptureState();
             Assert.That(agentState.Waypoint, Is.EqualTo(1));
+            Assert.That(ship.AbilitySelection.Entries, Has.Count.EqualTo(1));
+            ship.AbilitySelection.Replace(Array.Empty<AbilitySelectionEntry>());
             restored.RestoreState(world.CaptureState(0, 0));
             var replica = restored.Entities[ship.EntityId];
             Assert.That(replica.Inventory.Snapshot.Slots[0]!.Id, Is.EqualTo(item.Id));
             Assert.That(replica.Agent!.ControlledShip, Is.SameAs(replica));
             Assert.That(replica.Agent.CaptureState(), Is.EqualTo(agentState));
+            Assert.That(replica.AbilitySelection.Entries, Is.Empty);
+            Assert.That(replica.Abilities.Contains("shieldCapacityBoost"), Is.True);
         }
         finally { world.Free(); restored.Free(); }
     }

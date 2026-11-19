@@ -17,7 +17,7 @@ public sealed class WeaponFixtureReplicationTests
         using var client = new ShipItemTestContext();
         var fixtureSlot = host.Equipment.FindSlot("weapon_fixture");
         var mediumSlot = host.Equipment.FindSlot("weapon_2");
-        var fixture = ItemFixture.Place(host.Store, host.Equipment.Container, fixtureSlot, "basic_weapon_fixture");
+        var fixture = ItemFixture.Place(host.Store, host.Equipment.Container, fixtureSlot, "advanced_weapon_fixture");
         ItemFixture.Place(host.Store, host.Equipment.Container, host.Equipment.FindSlot("weapon_1"), "vulcan_mk1");
         var medium = ItemFixture.Place(host.Store, host.Equipment.Container, mediumSlot, "mock_standard_medium_weapon");
         ItemFixture.Place(host.Store, host.Equipment.Container, host.Equipment.FindSlot("weapon_3"), "mock_standard_heavy_weapon");
@@ -61,7 +61,7 @@ public sealed class WeaponFixtureReplicationTests
     }
 
     [Test]
-    public void FixtureRemovalClearsWeaponAbilityBindingsInOneHotbarChange()
+    public void FixtureRemovalClearsWeaponBindingAndRetainsAbilitySelectionInOneHotbarChange()
     {
         using var host = new ShipItemTestContext();
         var fixture = ItemFixture.Place(host.Store, host.Equipment.Container, host.Equipment.FindSlot("weapon_fixture"), "basic_weapon_fixture");
@@ -79,7 +79,9 @@ public sealed class WeaponFixtureReplicationTests
         Assert.That(host.Transfer(new(0, ItemCellAddress.Equipment("weapon_fixture"), fixture.Id,
             ItemCellAddress.Inventory(0), null, host.Inventory.Revision, host.Equipment.Revision)), Is.EqualTo(TransferResult.Success));
         Assert.That(hotbar.Entries[0], Is.Null);
-        Assert.That(hotbar.Entries[1], Is.Null);
+        Assert.That(hotbar.Entries[1], Is.EqualTo(new EquipmentAbilityHotbarBinding("weapon_1", "shieldCapacityBoost")));
+        Assert.That(hotbar.Resolve(1).Available, Is.False);
+        Assert.That(hotbar.CaptureAbilitySelection(), Has.Length.EqualTo(1));
         Assert.That(hotbar.Entries[2], Is.EqualTo(new ActionHotbarBinding("retained")));
         Assert.That(changes, Is.EqualTo(1));
     }

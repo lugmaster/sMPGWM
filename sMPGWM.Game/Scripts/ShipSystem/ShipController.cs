@@ -49,6 +49,8 @@ public partial class ShipController : CharacterBody2D
     public ShipRuntime Runtime => _runtime ?? throw new InvalidOperationException("Ship runtime has not been configured.");
     private AbilitySystem.AbilitySet? _abilities;
     public AbilitySystem.AbilitySet Abilities => _abilities ??= new(this);
+    private AbilitySystem.AbilitySelection? _abilitySelection;
+    public AbilitySystem.AbilitySelection AbilitySelection => _abilitySelection ??= new(this);
     private ShipDefinition _data = null!;
     private float _inverseRotationInertia;
     private float _friction;

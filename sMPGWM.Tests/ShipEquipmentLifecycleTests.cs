@@ -34,7 +34,18 @@ public sealed class ShipEquipmentLifecycleTests
     [TestCase("weapon_fixture")]
     public void InstalledEquipmentDeterminesCapabilitiesAndRemovalReturnsToBareShip(string category)
     {
-        var definition = GameplayTestData.Load().Items.GetById("mock_standard_" + category);
+        var definitionId = category switch
+        {
+            "engine" => "ion_thruster",
+            "hull" => "iron_hull",
+            "shield_generator" => "electromagnetic_deflector",
+            "reactor" => "neutron_reactor",
+            "battery" => "lithium_graphite_battery",
+            "weapon_fixture" => "basic_weapon_fixture",
+            _ => throw new ArgumentOutOfRangeException(nameof(category))
+        };
+        var definition = GameplayTestData.Load().Items.GetById(definitionId);
+        Assert.That(definition.CategoryId, Is.EqualTo(category));
         var item = new ItemEntity(ItemEntityId.FromNetwork(42), definition, 1);
         var slots = new[] { new EquipmentSlotDefinition(category, category, category) };
         var equipment = new ItemEntity?[] { item };

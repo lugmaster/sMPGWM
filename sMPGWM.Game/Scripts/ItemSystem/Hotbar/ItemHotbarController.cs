@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.InventorySystem;
@@ -155,6 +156,20 @@ public sealed class ItemHotbarController : IDisposable
     public IReadOnlyList<HotbarBinding?> Entries => _state.Entries;
     public ItemHotbarSnapshot CaptureState() => new(_state.Revision, _state.Entries);
 
+    public AbilitySelectionEntry[] CaptureAbilitySelection()
+    {
+        var count = 0;
+        foreach (var binding in _state.Entries)
+            if (binding is EquipmentAbilityHotbarBinding) count++;
+        if (count == 0) return Array.Empty<AbilitySelectionEntry>();
+        var entries = new AbilitySelectionEntry[count];
+        var index = 0;
+        foreach (var binding in _state.Entries)
+            if (binding is EquipmentAbilityHotbarBinding ability)
+                entries[index++] = new(ability.AbilityId, AbilitySourceKind.Equipment, ability.SlotKey);
+        return entries;
+    }
+
     public void RestoreState(ItemHotbarSnapshot snapshot)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -234,7 +249,6 @@ public sealed class ItemHotbarController : IDisposable
         var key = binding switch
         {
             WeaponHotbarBinding weapon => weapon.SlotKey,
-            EquipmentAbilityHotbarBinding ability => ability.SlotKey,
             _ => null
         };
         if (key == null) return false;

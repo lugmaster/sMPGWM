@@ -38,21 +38,26 @@ public class ItemDisplayTests
             GameplayTestData.Read("ItemDefinitions.yml", "items/ItemSchema.yml"), categories, _ => null!);
         var ammunition = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(1), definitions["vulcan_mk1"], 1));
         var energy = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(2), definitions["laser_mk1"], 1));
+        var ammunitionLines = ammunition.Tooltip.Split('\n');
+        var energyLines = energy.Tooltip.Split('\n');
 
         Assert.That(ammunition.Tooltip, Does.Contain("\n" + definitions["vulcan_mk1"].Description + "\n"));
         Assert.That(energy.Tooltip, Does.Contain("\n" + definitions["laser_mk1"].Description + "\n"));
 
-        Assert.That(ammunition.Tooltip, Does.Contain("Mass: 1").And.Contain("Supply: Ammunition")
+        Assert.That(ammunitionLines, Does.Contain("Mass: 3").And.Contain("Supply: Ammunition")
             .And.Contain("AmmoCapacity: 60").And.Contain("ReloadDuration: 1500 ms")
-            .And.Contain("EnergyConsumption: 1 /s").And.Not.Contain("EnergyPerShot:"));
-        Assert.That(energy.Tooltip, Does.Contain("Mass: 1").And.Contain("Supply: Energy")
-            .And.Contain("EnergyPerShot: 4").And.Contain("SpreadDegrees: 0 degrees")
-            .And.Contain("EnergyConsumption: 2 /s").And.Not.Contain("AmmoCapacity:").And.Not.Contain("ReloadDuration:"));
+            .And.Contain("Damage: 2.8").And.Contain("SpreadDegrees: 6 degrees")
+            .And.Contain("EnergyConsumption: 5 /s"));
+        Assert.That(ammunition.Tooltip, Does.Not.Contain("EnergyPerShot:"));
+        Assert.That(energyLines, Does.Contain("Mass: 3").And.Contain("Supply: Energy")
+            .And.Contain("EnergyPerShot: 2").And.Contain("Damage: 6").And.Contain("SpreadDegrees: 0 degrees")
+            .And.Contain("EnergyConsumption: 5 /s"));
+        Assert.That(energy.Tooltip, Does.Not.Contain("AmmoCapacity:").And.Not.Contain("ReloadDuration:"));
     }
 
-    [TestCase("lithium_ore")]
-    [TestCase("mock_standard_consumable")]
-    public void StackableItemTooltipsShowPerItemMassAndQuantity(string id)
+    [TestCase("lithium_ore", 10)]
+    [TestCase("mock_standard_consumable", 1)]
+    public void StackableItemTooltipsShowPerItemMassAndQuantity(string id, int mass)
     {
         var categories = ItemTestData.ParseCategories(
             GameplayTestData.Read("items/ItemCategoryDefinitions.yml", "items/ItemCategorySchema.yml"), _ => null!);
@@ -61,7 +66,8 @@ public class ItemDisplayTests
         var display = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(1), definitions[id], 3));
 
         Assert.That(display.Quantity, Is.EqualTo(3));
-        Assert.That(display.Tooltip, Does.Contain("Mass: 1").And.Contain("Quantity: 3").And.Not.Contain("Supply:"));
+        Assert.That(display.Tooltip.Split('\n'), Does.Contain($"Mass: {mass}").And.Contain("Quantity: 3"));
+        Assert.That(display.Tooltip, Does.Not.Contain("Supply:"));
     }
 
     [Test]

@@ -11,6 +11,11 @@ public sealed class AgentAbilityController
     private readonly ShipController _ship;
     private readonly AbilitySet _abilities;
     private readonly AgentAbilityPolicy[] _policies;
+    private readonly bool _supportAllSelected;
+
+    public AgentAbilityController(ShipController ship)
+        : this(ship, (ship ?? throw new ArgumentNullException(nameof(ship))).Abilities,
+            Array.Empty<AgentAbilityPolicy>()) => _supportAllSelected = true;
 
     public AgentAbilityController(ShipController ship, AbilitySet abilities, IReadOnlyList<AgentAbilityPolicy> policies)
     {
@@ -29,12 +34,15 @@ public sealed class AgentAbilityController
         if (!world.AuthoritativeItems || _ship.Agent is not { } agent || _ship.ControllingPlayer != null ||
             !_ship.Runtime.IsAlive || !world.Entities.TryGetValue(_ship.EntityId, out var registered) ||
             !ReferenceEquals(registered, _ship)) return false;
-        foreach (var policy in _policies)
+        var selection = _ship.AbilitySelection.Entries;
+        for (var index = 0; index < selection.Count; index++)
         {
-            if (!_abilities.TryGetSource(policy.AbilityId, out var source) ||
-                !runtime.Definitions.Abilities.TryGetPlan(policy.AbilityId, out var plan)) continue;
-            if (policy.TargetSelf && TryActivate(_ship, source, plan, runtime, tick)) return true;
-            if (!policy.TargetCompanions || agent.SquadId == 0) continue;
+            var selected = selection[index];
+            if (!TryGetTargets(selected.AbilityId, out var targetSelf, out var targetCompanions) ||
+                !_ship.AbilitySelection.TryGetSource(selected, out var source) ||
+                !runtime.Definitions.Abilities.TryGetPlan(selected.AbilityId, out var plan)) continue;
+            if (targetSelf && TryActivate(_ship, source, plan, runtime, tick)) return true;
+            if (!targetCompanions || agent.SquadId == 0) continue;
             ShipController? companion = null;
             var nearest = float.PositiveInfinity;
             foreach (var candidate in world.Ships)
@@ -59,9 +67,22 @@ public sealed class AgentAbilityController
     {
         if (HasBehaviour(target.Runtime, plan.Behaviour.Definition.Id) ||
             !_abilities.IsAvailable(plan.Definition, source)) return false;
-        var context = new AbilityActivationContext(_ship.Runtime, target.Runtime,
-            _ship.GlobalPosition.DistanceSquaredTo(target.GlobalPosition));
-        return runtime.Activate(plan.Definition.Id, context, tick) == AbilityActivationResult.Accepted;
+        return _ship.RequestAbility(runtime, plan.Definition.Id, source, target, tick) == AbilityActivationResult.Accepted;
+    }
+
+    private bool TryGetTargets(string abilityId, out bool targetSelf, out bool targetCompanions)
+    {
+        targetSelf = _supportAllSelected;
+        targetCompanions = _supportAllSelected;
+        if (_supportAllSelected) return true;
+        foreach (var policy in _policies)
+        {
+            if (policy.AbilityId != abilityId) continue;
+            targetSelf = policy.TargetSelf;
+            targetCompanions = policy.TargetCompanions;
+            return true;
+        }
+        return false;
     }
 
     private static bool HasBehaviour(ShipRuntime runtime, string id)

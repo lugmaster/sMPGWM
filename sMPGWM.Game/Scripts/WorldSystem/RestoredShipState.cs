@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -9,4 +12,5 @@ public sealed record RestoredShipState(EntitySpawnRecord Entity, ItemContainerSt
 {
     public GamePlaySystem.HostileShipAgentState? Agent { get; init; }
     public WeaponGroupConfiguration WeaponGroups { get; init; } = WeaponGroupConfiguration.Empty;
+    public IReadOnlyList<AbilitySelectionEntry> AbilitySelection { get; init; } = Array.Empty<AbilitySelectionEntry>();
 }

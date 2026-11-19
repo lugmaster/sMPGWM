@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.InventorySystem;
@@ -10,6 +12,7 @@ namespace sMPGWM.Scripts.LoadoutSystem;
 public abstract class LoadoutBase(string name) : ILoadout
 {
     protected string Name { get; } = name;
+    public virtual IReadOnlyList<AbilitySelectionEntry> SelectedAbilities => Array.Empty<AbilitySelectionEntry>();
 
     public virtual void ValidateDefinitions(DefinitionSet<ItemDefinition> items)
     {

@@ -101,6 +101,7 @@ public sealed class RestoredWorldTests
     [TestCase("topology")]
     [TestCase("expired")]
     [TestCase("sequence")]
+    [TestCase("selection")]
     public void MalformedWorldDoesNotPublishOrChangeSourceAndCanRetry(string invalid)
     {
         var source = CreateSource(out var abilities);
@@ -114,6 +115,10 @@ public sealed class RestoredWorldTests
             for (var i = 0; i < ships.Length; i++) ships[i] = valid.Ships[i];
             for (var i = 0; i < players.Length; i++) players[i] = valid.Players[i];
             if (invalid == "runtime") ships[0] = ships[0] with { Runtime = ships[0].Runtime with { ShieldCurrent = double.NaN } };
+            if (invalid == "selection") ships[0] = ships[0] with
+            {
+                AbilitySelection = [new("unknown-ability", AbilitySourceKind.Grant, "support")]
+            };
             if (invalid == "movement") ships[0] = ships[0] with { Movement = ships[0].Movement with { ConfigurationRevision = -1 } };
             if (invalid == "items") ships[0] = ships[0] with
             {

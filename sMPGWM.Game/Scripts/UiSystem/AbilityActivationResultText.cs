@@ -9,6 +9,7 @@ public static class AbilityActivationResultText
         AbilityActivationResult.SessionEnded => "Rejected: session ended",
         AbilityActivationResult.UnsupportedAbility => "Rejected: unsupported ability",
         AbilityActivationResult.AbilityNotGranted => "Rejected: ability not granted",
+        AbilityActivationResult.AbilityNotSelected => "Rejected: ability not selected",
         AbilityActivationResult.BehaviourLimit => "Rejected: behaviour limit",
         AbilityActivationResult.InvalidGameplayValues => "Rejected: invalid gameplay values",
         AbilityActivationResult.Accepted => "Accepted",

@@ -70,6 +70,7 @@ public sealed class AgentAbilityControllerTests
     [TestCase("silenced")]
     [TestCase("dead")]
     [TestCase("unequipped")]
+    [TestCase("unselected")]
     public void IneligibleAgentDoesNotActivate(string rejection)
     {
         var world = CreateWorld();
@@ -77,6 +78,7 @@ public sealed class AgentAbilityControllerTests
         try
         {
             var ship = Spawn(world, Vector2.Zero);
+            if (rejection == "unselected") ship.AbilitySelection.Replace(Array.Empty<AbilitySelectionEntry>());
             if (rejection == "replica") world.AuthoritativeItems = false;
             if (rejection is "silenced" or "dead")
                 ship.Runtime.SetCondition(abilities.Definitions.Conditions.GetById(rejection), true);
@@ -145,6 +147,56 @@ public sealed class AgentAbilityControllerTests
             var first = Spawn(world, Vector2.Zero);
             var second = Spawn(world, new(0, 200));
             Assert.Throws<ArgumentException>(() => new AgentAbilityController(first, second.Abilities, [new("shieldCapacityBoost")]));
+        }
+        finally { world.Free(); }
+    }
+
+    [Test]
+    public void LoadoutSelectionCanBeRemovedAndReselectedWithoutChangingCapabilities()
+    {
+        var world = CreateWorld();
+        using var abilities = new AbilityRuntime(GameplayTestData.Load());
+        try
+        {
+            var ship = Spawn(world, Vector2.Zero);
+            Assert.That(ship.AbilitySelection.Entries, Is.EqualTo(new AlienFighterLoadout().SelectedAbilities));
+            ship.AbilitySelection.Replace(Array.Empty<AbilitySelectionEntry>());
+            Assert.That(ship.Abilities.Contains("shieldCapacityBoost"), Is.True);
+            ship.Agent!.Step(world, abilities, 1);
+            Assert.That(abilities.CaptureSequence(), Is.Zero);
+            ship.AbilitySelection.Replace(new AlienFighterLoadout().SelectedAbilities);
+            ship.Agent.Step(world, abilities, 2);
+            Assert.That(ship.Runtime.Shield.Capacity, Is.EqualTo(150));
+            Assert.That(abilities.CaptureSequence(), Is.EqualTo(1));
+        }
+        finally { world.Free(); }
+    }
+
+    [Test]
+    public void RecyclingAppliesCurrentLoadoutSelection()
+    {
+        var world = CreateWorld();
+        using var abilities = new AbilityRuntime(GameplayTestData.Load());
+        try
+        {
+            var spawner = world.Spawning;
+            spawner.MaximumSpawnAmount = 1;
+            spawner.Radius = 0;
+            spawner.Request = new("alien_fighter", Vector2.Zero, 0, 2, new AlienFighterLoadout());
+            spawner.Step(1);
+            ShipController? original = null;
+            foreach (var ship in world.Ships) original = ship;
+            Assert.That(original, Is.Not.Null);
+            Assert.That(original!.AbilitySelection.Entries, Has.Count.EqualTo(1));
+            original.Runtime.SetCondition(abilities.Definitions.Conditions.GetById("dead"), true);
+            spawner.Request = spawner.Request with { Loadout = new StartLoadout() };
+            spawner.Step(1);
+            Assert.That(world.Entities[original.EntityId], Is.SameAs(original));
+            Assert.That(original.Runtime.IsAlive, Is.True);
+            Assert.That(original.Abilities.Contains("shieldCapacityBoost"), Is.True);
+            Assert.That(original.AbilitySelection.Entries, Is.Empty);
+            original.Agent!.Step(world, abilities, 1);
+            Assert.That(abilities.CaptureSequence(), Is.Zero);
         }
         finally { world.Free(); }
     }

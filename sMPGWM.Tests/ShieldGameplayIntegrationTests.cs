@@ -74,6 +74,7 @@ public sealed class ShieldGameplayIntegrationTests
             hotbar.SetEditSession(edit);
             Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, slot, generator.Id, ship.Inventory.Revision,
                 ship.Equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+            network.RequestAbilitySelection(hotbar.CaptureAbilitySelection());
             canvas.BindHotbar(hotbar, System.Array.Empty<IconDefinition>());
             var view = canvas.GetNode<HotbarControl>("%PlayerHud/HotbarAnchor/HotbarControl");
             Assert.That(view.Icons[0].Icon, Is.SameAs(GameplayDefinitions.Current.Abilities.GetById("shieldCapacityBoost").Icon!.IconTexture));
@@ -160,6 +161,7 @@ public sealed class ShieldGameplayIntegrationTests
             sync._PhysicsProcess(1d / 60);
             Assert.That(ship.Runtime.ActiveBehaviours[0].Deadline, Is.EqualTo(before));
             ship.Runtime.Grants.SetSource("skill:pilot", new[] { "shieldCapacityBoost" });
+            network.RequestAbilitySelection([new("shieldCapacityBoost", AbilitySourceKind.Grant, "skill:pilot")]);
             for (var step = 0; step < 6; step++) sync._PhysicsProcess(1d / 60);
             network.ActivateAbility("shieldCapacityBoost", ship.EntityId, AbilitySource.Grant("skill:pilot"));
             sync._PhysicsProcess(1d / 60);

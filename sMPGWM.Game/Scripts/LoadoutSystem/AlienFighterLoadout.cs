@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -8,6 +10,9 @@ namespace sMPGWM.Scripts.LoadoutSystem;
 
 public sealed class AlienFighterLoadout() : LoadoutBase("Alien")
 {
+    public override IReadOnlyList<AbilitySelectionEntry> SelectedAbilities { get; } = Array.AsReadOnly<AbilitySelectionEntry>(
+        [new("shieldCapacityBoost", AbilitySourceKind.Equipment, "shield_generator")]);
+
     public override void Equip(ShipController ship, InventoryController inventory)
     {
         var store = ship.Equipment.Items;

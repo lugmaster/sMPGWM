@@ -16,7 +16,7 @@ public sealed class AgentSpawner(GameWorld world)
     public HostileSpawnRequest? Request { get; set; }
     public int MaximumSpawnAmount { get; set; } = 2;
     /// <summary>Time between spawns, in milliseconds.</summary>
-    public double SpawnInterval { get; set; } = 1000;
+    public double SpawnInterval { get; set; } = 15000;
     public float Radius { get; set; } = 100;
 
     public void Step(double delta)
@@ -45,6 +45,7 @@ public sealed class AgentSpawner(GameWorld world)
         if (recycled == null) _pool.Add(Spawn(request));
         else
         {
+            recycled.AbilitySelection.Replace(request.Loadout.SelectedAbilities);
             recycled.EntityId = Guid.NewGuid().ToString("N");
             recycled.Runtime.Recycle();
             recycled.Runtime.SetFaction(request.Faction);
@@ -87,6 +88,7 @@ public sealed class AgentSpawner(GameWorld world)
                 request.Rotation, Vector2.Zero, world.Items, true, created =>
                 {
                     request.Loadout.Equip(created, created.Inventory);
+                    created.AbilitySelection.Replace(request.Loadout.SelectedAbilities);
                     created.Runtime.SetFaction(request.Faction);
                     agent.AssignShip(created);
                 });

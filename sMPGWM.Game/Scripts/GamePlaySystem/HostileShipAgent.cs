@@ -8,7 +8,6 @@ namespace sMPGWM.Scripts.GamePlaySystem;
 
 public sealed class HostileShipAgent : IDisposable
 {
-    private static readonly AgentAbilityPolicy[] SupportPolicies = [new("shieldCapacityBoost")];
     private AgentAbilityController? _abilities;
     private Vector2 _origin;
     private Vector2 _destination;
@@ -43,7 +42,7 @@ public sealed class HostileShipAgent : IDisposable
             previous.Agent = null;
         }
         ControlledShip = ship;
-        _abilities = ship == null ? null : new AgentAbilityController(ship, ship.Abilities, SupportPolicies);
+        _abilities = ship == null ? null : new AgentAbilityController(ship);
         if (ship == null) return;
         ship.SetLocalControl(false);
         ship.Agent = this;
@@ -57,7 +56,7 @@ public sealed class HostileShipAgent : IDisposable
         _waypoint = 0;
         SquadId = squadId;
         if (ControlledShip is { } ship)
-            _abilities = new AgentAbilityController(ship, ship.Abilities, SupportPolicies);
+            _abilities = new AgentAbilityController(ship);
     }
 
     public void Dispose()

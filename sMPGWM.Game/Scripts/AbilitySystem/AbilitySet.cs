@@ -25,7 +25,6 @@ public sealed class AbilitySet
     public bool TryGetSource(AbilityDefinition definition, out AbilitySource source)
     {
         source = default;
-        if (!_ship.Runtime.AbilityAdmissionAvailable) return false;
         var equipment = _ship.Equipment;
         var slots = equipment.Snapshot.Slots;
         for (var slot = 0; slot < slots.Count; slot++)

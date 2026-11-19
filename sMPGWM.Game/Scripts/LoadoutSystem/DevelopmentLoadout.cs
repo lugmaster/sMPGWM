@@ -78,10 +78,10 @@ public sealed class DevelopmentLoadout() : LoadoutBase("Development")
 
     protected override string? GetEquipmentItem(EquipmentSlotDefinition slot) => slot.Key switch
     {
-        "engine" => "ion_thruster",
-        "hull" => "iron_hull",
-        "shield_generator" => "electromagnetic_deflector",
-        "reactor" => "neutron_reactor",
+        "engine" => "impuls_thruster",
+        "hull" => "steel_hull",
+        "shield_generator" => "plasma_field_deflector",
+        "reactor" => "fusion_reactor",
         "battery" => "lithium_graphite_battery",
         "weapon_fixture" => "advanced_weapon_fixture",
         "weapon_1" => "vulcan_mk1",

@@ -1,5 +1,6 @@
 using sMPGWM.Scripts.GameplayDataSystem;
 using System.Collections;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
@@ -70,6 +71,44 @@ public class ItemHotbarTests
     private TransferResult Equip(int source) => _transfers.Transfer(new TransferRequest(_session, ItemCellAddress.Inventory(source),
         _inventory.Snapshot.Slots[source]!.Id, ItemCellAddress.Equipment("weapon_1"), _equipment.Snapshot.Slots[_equipment.FindSlot("weapon_1")]?.Id,
         _inventory.Revision, _equipment.Revision));
+
+    [Test]
+    public void SelectedEquipmentAbilitySurvivesSourceRemovalAndUsesReplacement()
+    {
+        var slot = _equipment.FindSlot("shield_generator");
+        ItemFixture.Place(_inventory.Items, _equipment.Container, slot, "electromagnetic_deflector");
+        var source = _equipment.Snapshot.Slots[slot]!;
+        Assert.That(_controller.Assign(new(_session, _controller.Revision, 0,
+            ItemCellAddress.Equipment("shield_generator"), source.Id, _inventory.Revision,
+            _equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+        var expected = new AbilitySelectionEntry("shieldCapacityBoost", AbilitySourceKind.Equipment, "shield_generator");
+        Assert.That(_controller.CaptureAbilitySelection(), Is.EqualTo(new[] { expected }));
+        Assert.That(_controller.Resolve(0).Available, Is.True);
+        var revision = _controller.Revision;
+        ItemFixture.MoveAway(_inventory.Items, _equipment.Container, slot);
+        Assert.That(_controller.Resolve(0).Available, Is.False);
+        Assert.That(_controller.Revision, Is.EqualTo(revision));
+        Assert.That(_controller.CaptureAbilitySelection(), Is.EqualTo(new[] { expected }));
+        ItemFixture.Place(_inventory.Items, _equipment.Container, slot, "plasma_field_deflector");
+        Assert.That(_controller.Resolve(0).Available, Is.True);
+        Assert.That(_controller.CaptureAbilitySelection(), Is.EqualTo(new[] { expected }));
+        Assert.That(_controller.Clear(_session, _controller.Revision, 0), Is.EqualTo(HotbarResult.Success));
+        Assert.That(_controller.CaptureAbilitySelection(), Is.Empty);
+    }
+
+    [Test]
+    public void MissingWeaponSourceRetainsConfiguredAbilityBinding()
+    {
+        using var controller = new ItemHotbarController(_inventory, _equipment, _transfers);
+        var entries = new HotbarBinding?[10];
+        entries[0] = new EquipmentAbilityHotbarBinding("weapon_1", "shieldCapacityBoost");
+        controller.RestoreState(new ItemHotbarSnapshot(0, entries));
+        Assert.That(controller.Entries[0], Is.EqualTo(entries[0]));
+        ItemFixture.Place(_inventory.Items, _inventory.Container, 8, "mock_standard_consumable");
+        Assert.That(controller.Entries[0], Is.EqualTo(entries[0]));
+        Assert.That(controller.CaptureAbilitySelection(), Has.Length.EqualTo(1));
+        Assert.That(controller.Resolve(0).Available, Is.False);
+    }
 
     [Test]
     public void ConsumableAssignmentAggregatesOnlyMatchingDefinitionAndChangesNoOwnership()

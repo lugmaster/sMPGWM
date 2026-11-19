@@ -10,6 +10,7 @@ public sealed class ItemCatalogueLoadingTests
     public void SourcesPreserveOrderAndProduceTypedDefinitionsWithoutMutatingDocuments()
     {
         var reads = new List<string>();
+        var expectedIds = new List<string>();
         var documents = new Dictionary<string, JObject>();
         var categories = ItemCatalogueLoader.LoadCategories(Read, _ => null!);
         var items = ItemCatalogueLoader.LoadItems(source =>
@@ -17,11 +18,12 @@ public sealed class ItemCatalogueLoadingTests
             reads.Add(source.UserPath);
             var document = Read(source);
             documents.Add(source.FileName, document);
+            foreach (var row in (JArray)document["Items"]!) expectedIds.Add((string)row["Id"]!);
             return document;
         }, categories, _ => null!);
-        Assert.That(items.All.Count, Is.EqualTo(21));
-        Assert.That(items.All[0].Id, Is.EqualTo("ion_thruster"));
-        Assert.That(items.All[^1].Id, Is.EqualTo("basic_weapon_fixture"));
+        Assert.That(items.All.Count, Is.EqualTo(expectedIds.Count));
+        for (var index = 0; index < expectedIds.Count; index++)
+            Assert.That(items.All[index].Id, Is.EqualTo(expectedIds[index]));
         Assert.That(items.GetById("ion_thruster"), Is.TypeOf<EngineItemDefinition>());
         Assert.That(items.GetById("mock_standard_consumable").StackLimit, Is.EqualTo(10));
         Assert.That(reads, Is.EqualTo(new[]

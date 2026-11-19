@@ -1,9 +1,12 @@
 using Godot;
 using System.Reflection;
+using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.ItemSystem.Hotbar;
 using sMPGWM.Scripts.PlayerControllerSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -113,7 +116,20 @@ public sealed class PlayerRespawnPresentationTests
             var owner = session.Player.Participant!;
             var ship = owner.ControlledShip!;
             var camera = ship.GetNode<Camera2D>("LocalCamera");
+            var transfers = (InventoryEquipmentTransferService)typeof(UiCanvas)
+                .GetField("_transfers", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(canvas)!;
+            var edit = transfers.OpenEditSession();
+            session.Hotbar.SetEditSession(edit);
+            var generator = ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("shield_generator")]!;
+            Assert.That(session.Hotbar.Assign(new(edit, session.Hotbar.Revision, 0,
+                ItemCellAddress.Equipment("shield_generator"), generator.Id, ship.Inventory.Revision,
+                ship.Equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+            var selected = ship.AbilitySelection.Entries;
+            Assert.That(selected, Has.Count.EqualTo(1));
+            var bindings = session.Hotbar.Entries;
             ship.Runtime.SetHealthCurrent(0);
+            Assert.That(ship.AbilitySelection.Entries, Is.SameAs(selected));
+            Assert.That(session.Hotbar.Resolve(0).Available, Is.False);
             var alert = FindAlert(modals);
             Assert.That(alert, Is.Not.Null);
             Assert.That(alert!.GetNode<Button>("%ContentContainer/OkButton").Text, Is.EqualTo("Respawn"));
@@ -145,6 +161,12 @@ public sealed class PlayerRespawnPresentationTests
             Assert.That(viewport.AudioListenerEnable3D, Is.True);
             Assert.That(session.Player.InputPolicy.CanControlPlayer, Is.True);
             Assert.That(session.Hotbar.IsBound, Is.True);
+            Assert.That(session.Hotbar.Entries, Is.SameAs(bindings));
+            Assert.That(ship.AbilitySelection.Entries, Is.SameAs(selected));
+            Assert.That(session.Hotbar.Resolve(0).Available, Is.True);
+            Assert.That(ship.RequestAbility(session.Network.Abilities, "shieldCapacityBoost",
+                AbilitySource.Equipment("shield_generator", checked((long)generator.Id.Value)), ship,
+                session.Network.Synchronization!.CompletedTick + 1), Is.EqualTo(AbilityActivationResult.Accepted));
 
             ship.Runtime.SetHealthCurrent(0);
             var secondAlert = FindAlert(modals)!;

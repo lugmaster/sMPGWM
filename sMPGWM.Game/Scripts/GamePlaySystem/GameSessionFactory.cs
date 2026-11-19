@@ -124,8 +124,7 @@ internal static class GameSessionFactory
                 participants.Spawning.Request = new HostileSpawnRequest("alien_fighter", new Vector2(640, 200), 0, 2,
                     new AlienFighterLoadout()) { SquadId = 1 };
             bindings.VerifyReady();
-            if (startup.RestoredWorld?.LocalHotbar is { } savedHotbar) hotbar.RestoreState(savedHotbar);
-            else hotbar.InitializeEquipmentAbilities();
+            bindings.InitializeAbilitySelection(startup.RestoredWorld?.LocalHotbar);
             foreach (var ship in participants.Ships) ship.Weapons.Refresh();
             synchronization.Activate();
         });

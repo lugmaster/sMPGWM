@@ -33,6 +33,7 @@ public partial class NetworkManager
             (!IsHost() && (_clientJoin.Phase != ClientJoinPhase.Ready ||
                 source.Kind == AbilitySourceKind.Equipment && !ItemBaselineReady))) return;
         var owner = World.LocalPlayer.Participant;
+        if (!FlushAbilitySelection()) return;
         var caster = GetWeaponEntityIndex(ship.EntityId);
         var target = GetWeaponEntityIndex(targetEntity);
         if (caster == 0 || target == 0)
@@ -162,6 +163,7 @@ public partial class NetworkManager
     }
     private void ClearGameplay()
     {
+        _pendingAbilitySelection = null;
         _simulation?.Dispose(); _abilityResults.Clear(); AbilityFeedback = null;
         ClearGameplayDeltas();
         Abilities?.Dispose();

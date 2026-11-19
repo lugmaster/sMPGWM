@@ -1,4 +1,5 @@
 using sMPGWM.Scripts.InventorySystem;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.UtilitySystem.Mocks;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 
@@ -20,7 +21,7 @@ public class InventoryProjectionTests
         Assert.That(InventoryProjection.Create(inventory.Snapshot, state).Count, Is.EqualTo(127));
     }
 
-    [TestCase(10, " engine ", 121)]
+    [TestCase(10, "engine-name", 121)]
     [TestCase(128, "missing", 0)]
     [TestCase(0, "missing", 128)]
     [TestCase(10, "", 128)]
@@ -31,15 +32,23 @@ public class InventoryProjectionTests
         for (var index = 0; index < occupied; index++)
             ItemFixture.Place(inventory.Items, inventory.Container, index, index < 3 ? Engine : resource);
         var before = inventory.Snapshot;
+        var engineName = GameplayDefinitions.Current.Items.GetById(Engine).DisplayName;
+        if (search == "engine-name") search = " " + engineName.ToUpperInvariant() + " ";
         var state = new InventoryViewState { SearchText = search };
         var cells = InventoryProjection.Create(before, state);
         Assert.That(cells.Count, Is.EqualTo(expected));
-        Assert.That(cells.Where(cell => cell.Entity == null).Select(cell => cell.Address), Is.EqualTo(before.EmptyAddresses));
-        Assert.That(cells.All(cell => cell.Entity == before.Slots[cell.Address] && cell.Revision == before.Revision), Is.True);
+        var emptyAddresses = new List<int>();
+        foreach (var cell in cells)
+        {
+            if (cell.Entity == null) emptyAddresses.Add(cell.Address);
+            Assert.That(cell.Entity, Is.SameAs(before.Slots[cell.Address]));
+            Assert.That(cell.Revision, Is.EqualTo(before.Revision));
+        }
+        Assert.That(emptyAddresses, Is.EqualTo(before.EmptyAddresses));
         Assert.That(inventory.Snapshot, Is.SameAs(before));
         state.SelectedTab = 8;
-        state.SearchText = "engine";
-        Assert.That(InventoryProjection.Create(before, state).All(cell => cell.Entity == null), Is.True);
+        state.SearchText = engineName;
+        foreach (var cell in InventoryProjection.Create(before, state)) Assert.That(cell.Entity, Is.Null);
     }
 
     [TestCase(0)]

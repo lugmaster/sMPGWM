@@ -223,7 +223,7 @@ public partial class ShipController
 
     internal RestoredShipState CaptureRestorationState() => new(CaptureSpawnSyncState(), Equipment.Items.Capture(Inventory.Container),
         Equipment.Items.Capture(Equipment.Container), Runtime.CaptureState(), CaptureMovementState())
-        { WeaponGroups = Equipment.Snapshot.WeaponGroups, Agent = Agent?.CaptureState() };
+        { WeaponGroups = Equipment.Snapshot.WeaponGroups, Agent = Agent?.CaptureState(), AbilitySelection = AbilitySelection.Entries };
 
     internal Action PrepareRestorationContainers(RestoredShipState saved, out ItemContainerRestoration equipment,
         out ItemContainerRestoration inventory)
@@ -238,6 +238,7 @@ public partial class ShipController
     internal void ApplyRestorationState(RestoredShipState saved)
     {
         Runtime.RestoreState(saved.Runtime, GameplayDefinitions.Current);
+        AbilitySelection.Replace(saved.AbilitySelection);
         RestoreMovementState(saved.Movement);
     }
 }

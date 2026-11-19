@@ -118,7 +118,7 @@ public sealed class InitialPlayerStateTests
     }
 
     [Test]
-    public void ProductionStartupCanMoveAndActivateEquippedAbility()
+    public void ProductionStartupCanMoveAndManuallySelectEquippedAbility()
     {
         new StartLoadout().ValidateDefinitions(GameplayDefinitions.Current.Items);
         using var initial = new InventoryController();
@@ -146,14 +146,24 @@ public sealed class InitialPlayerStateTests
             using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
             using var hotbar = new ItemHotbarController(owner.Inventory, ship.Equipment, transfers)
             { SupportsAbility = id => abilities.Definitions.Abilities.IsSupported(id, out _) };
-            hotbar.InitializeEquipmentAbilities();
+            Assert.That(hotbar.CaptureAbilitySelection(), Is.Empty);
+            Assert.That(ship.AbilitySelection.Entries, Is.Empty);
+            var session = transfers.OpenEditSession();
+            hotbar.SetEditSession(session);
+            var sourceItem = ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("shield_generator")]!;
+            Assert.That(hotbar.Assign(new(session, hotbar.Revision, 0,
+                ItemCellAddress.Equipment("shield_generator"), sourceItem.Id,
+                owner.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+            ship.AbilitySelection.Replace(hotbar.CaptureAbilitySelection());
             Assert.That(hotbar.Entries[0], Is.TypeOf<EquipmentAbilityHotbarBinding>());
             Assert.That(hotbar.Resolve(0).Available, Is.True);
             var activated = false;
             Assert.That(hotbar.Activate(0, _ => Assert.Fail("Unexpected action binding."), request =>
             {
                 var binding = (EquipmentAbilityHotbarBinding)request.Binding;
-                Assert.That(abilities.Activate(binding.AbilityId, new(ship.Runtime, ship.Runtime, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
+                Assert.That(ship.RequestAbility(abilities, binding.AbilityId,
+                    AbilitySource.Equipment(binding.SlotKey, checked((long)sourceItem.Id.Value)), ship, 0),
+                    Is.EqualTo(AbilityActivationResult.Accepted));
                 activated = true;
             }), Is.EqualTo(HotbarResult.Success));
             Assert.That(activated, Is.True);

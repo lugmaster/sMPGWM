@@ -61,7 +61,7 @@ internal static class GameplayTestData
             if (!Documents.TryGetValue(key, out var document))
             {
                 if (file == "ItemDefinitions.yml")
-                    {
+                {
                     var rows = new JArray();
                     string? version = null;
                     foreach (var source in sMPGWM.Scripts.ItemSystem.ItemCatalogueLoader.ItemSources)

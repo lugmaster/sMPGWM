@@ -18,6 +18,7 @@ public sealed class AbilityCommandExecutionTests
     [TestCase("not ready", AbilityActivationResult.CasterChanged)]
     [TestCase("condition changed", AbilityActivationResult.CasterIsDead)]
     [TestCase("target removed", AbilityActivationResult.TargetIsNotALivingAlly)]
+    [TestCase("deselected", AbilityActivationResult.AbilityNotSelected)]
     public void ExecutionRevalidatesQueuedCommands(string change, AbilityActivationResult expected)
     {
         var world = new GameWorld();
@@ -43,9 +44,13 @@ public sealed class AbilityCommandExecutionTests
                 source = AbilitySource.Equipment("shield_generator", (long)generator.Id.Value);
             }
             var processor = new AbilityCommandProcessor();
+            ship.AbilitySelection.Replace([new("shieldCapacityBoost", source.Kind, source.Key)]);
             processor.Enqueue((1, 42, record.EntityId, owner.ControlGeneration, targetRecord.EntityId, "shieldCapacityBoost", source));
             switch (change)
             {
+                case "deselected":
+                    ship.AbilitySelection.Replace([]);
+                    break;
                 case "grant revoked":
                     ship.Runtime.Grants.RemoveSource("skill:pilot");
                     ship.Runtime.Grants.SetSource("another grant", new[] { "shieldCapacityBoost" });

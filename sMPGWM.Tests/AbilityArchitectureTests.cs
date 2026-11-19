@@ -35,10 +35,15 @@ public sealed class AbilityArchitectureTests
         Assert.Throws<NotSupportedException>(() => ((IList<string>)ability.BlockedByConditions).Add("dead"));
 
         var categories = ItemTestData.ParseCategories(GameplayTestData.Read("items/ItemCategoryDefinitions.yml", "items/ItemCategorySchema.yml"), _ => null!);
-        var items = ItemTestData.ParseItems(GameplayTestData.Read("ItemDefinitions.yml", "items/ItemSchema.yml"), categories, _ => null!);
+        var itemDocument = GameplayTestData.Read("ItemDefinitions.yml", "items/ItemSchema.yml");
+        GameplayTestData.Find((JArray)itemDocument["Items"]!, "graphite_raw")["BehaviourGrants"] = new JArray(new JObject
+        {
+            ["BehaviourId"] = "infection", ["While"] = "Carried", ["Lifetime"] = "WhileSourceActive"
+        });
+        var items = ItemTestData.ParseItems(itemDocument, categories, _ => null!);
         var all = new List<ItemDefinition>(items.Values);
         GameplayCatalogueValidator.ValidateItems(data, all);
-        Assert.That(items["graphit_raw"].BehaviourGrants[0], Is.EqualTo(new ItemBehaviourGrant("infection", BehaviourGrantWhile.Carried, BehaviourGrantLifetime.WhileSourceActive)));
+        Assert.That(items["graphite_raw"].BehaviourGrants[0], Is.EqualTo(new ItemBehaviourGrant("infection", BehaviourGrantWhile.Carried, BehaviourGrantLifetime.WhileSourceActive)));
         var invalidItem = new ResourceItemDefinition("invalid", "Invalid", "Resource", "", false, 1, null!)
         {
             CategoryId = "resource", Mass = 1,

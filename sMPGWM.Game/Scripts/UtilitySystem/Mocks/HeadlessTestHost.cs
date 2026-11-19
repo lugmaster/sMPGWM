@@ -9,6 +9,8 @@ namespace sMPGWM.Scripts.UtilitySystem.Mocks;
 // TEST-SUPPORT-CLASS: HEADLESS-HOST-001 | Tests: sMPGWM.Tests.GodotIntegrationTests
 public partial class HeadlessTestHost : Node
 {
+    private int _exitCode = 1;
+
     public override void _Ready()
     {
         try
@@ -26,12 +28,22 @@ public partial class HeadlessTestHost : Node
             var tests = context.LoadFromAssemblyPath(assemblyPath);
             var result = tests.GetType("sMPGWM.Tests.GodotTestRunner")!.GetMethod("Run")!
                 .Invoke(null, new object[] { args[1] });
-            GetTree().Quit((int)result!);
+            _exitCode = (int)result!;
         }
         catch (Exception exception)
         {
             GD.PushError(exception.ToString());
-            GetTree().Quit(1);
         }
+    }
+
+    public override void _Process(double delta)
+    {
+        SetProcess(false);
+        // Finalize test-created wrappers after the runner returns and before native bindings shut down.
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GetTree().Quit(_exitCode);
     }
 }

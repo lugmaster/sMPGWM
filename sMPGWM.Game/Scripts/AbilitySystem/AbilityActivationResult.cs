@@ -20,4 +20,5 @@ public enum AbilityActivationResult
     RateLimit = 15,
     Busy = 16,
     SendFailed = 17,
+    AbilityNotSelected = 18,
 }

@@ -312,6 +312,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     public override void _PhysicsProcess(double delta)
     {
         if (_stopped) return;
+        FlushAbilitySelection();
         var now = Time.GetTicksMsec();
         if (_clientJoin.Expired(now))
             FailSession(_clientJoin.Phase == ClientJoinPhase.AwaitingHello ? "Host reply timed out." : "Player spawning timed out.");

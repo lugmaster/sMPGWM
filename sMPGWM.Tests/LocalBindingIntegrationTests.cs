@@ -96,7 +96,9 @@ public sealed class LocalBindingIntegrationTests
             var generator = ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("shield_generator")]!;
             var edit = transfers.OpenEditSession();
             hotbar.SetEditSession(edit);
-            Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, slot, generator.Id, owner.Inventory!.Revision, ship.Equipment.Revision)), Is.EqualTo(HotbarResult.NoChange));
+            Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, slot, generator.Id, owner.Inventory!.Revision, ship.Equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+            var selection = ship.AbilitySelection.Entries;
+            Assert.That(selection, Has.Count.EqualTo(1));
             var binding = (EquipmentAbilityHotbarBinding)hotbar.Entries[0]!;
             targeting.Begin(binding);
             Assert.That(targeting.IsTargeting, Is.True);
@@ -108,6 +110,7 @@ public sealed class LocalBindingIntegrationTests
             Assert.That(owner.ControlledShip, Is.SameAs(ship));
             Assert.That(ship.Inventory.Snapshot, Is.SameAs(originalInventory));
             Assert.That(ship.Equipment.Snapshot, Is.SameAs(equipmentBeforeDeath));
+            Assert.That(ship.AbilitySelection.Entries, Is.SameAs(selection));
             Assert.That(CanvasBinding(canvas, "_inventory"), Is.SameAs(ship.Inventory));
             Assert.That(CanvasBinding(canvas, "_equipment"), Is.SameAs(ship.Equipment));
             Assert.That(hotbar.IsBound, Is.True);
@@ -117,6 +120,7 @@ public sealed class LocalBindingIntegrationTests
             owner.AssignShip(null);
             Assert.That(targeting.IsTargeting, Is.False);
             Assert.That(hotbar.IsBound, Is.False);
+            Assert.That(ship.AbilitySelection.Entries, Is.SameAs(selection));
             Assert.That(CanvasBinding(canvas, "_hotbar"), Is.Null);
             Assert.That(CanvasBinding(canvas, "_equipment"), Is.Null);
             Assert.That(CanvasBinding(canvas, "_inventory"), Is.Null);

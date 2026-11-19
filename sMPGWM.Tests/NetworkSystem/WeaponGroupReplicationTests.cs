@@ -141,7 +141,7 @@ public sealed class WeaponGroupReplicationTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        Equip(host, "basic_weapon_fixture", "weapon_fixture");
+        Equip(host, "advanced_weapon_fixture", "weapon_fixture");
         for (var i = 0; i < 4; i++)
         {
             var key = "weapon_" + (i + 1);
@@ -152,6 +152,8 @@ public sealed class WeaponGroupReplicationTests
         using var payload = ItemSnapshotCodec.Encode(host.Player);
         Assert.That(ItemSnapshotCodec.Apply(payload, client.Player), Is.True);
         Assert.That(client.Equipment.Snapshot.WeaponGroups.Bindings.Count, Is.EqualTo(4));
+        Assert.That(client.Equipment.Snapshot.MaxWeaponSlots, Is.EqualTo(9));
+        Assert.That(client.Equipment.Snapshot.UsedWeaponSlots, Is.EqualTo(4));
         Assert.That(client.Equipment.Snapshot.WeaponGroups.Bindings, Is.EqualTo(host.Equipment.Snapshot.WeaponGroups.Bindings));
     }
 

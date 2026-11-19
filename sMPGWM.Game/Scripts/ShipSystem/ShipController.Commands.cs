@@ -11,6 +11,7 @@ public partial class ShipController
         ShipController? target, long tick)
     {
         if (!abilities.Definitions.Abilities.TryGetById(ability, out var definition)) return AbilityActivationResult.UnknownAbility;
+        if (!AbilitySelection.Contains(ability, source)) return AbilityActivationResult.AbilityNotSelected;
         if (!Abilities.IsAvailable(definition, source)) return AbilityActivationResult.AbilitySourceChanged;
         if (target == null) return AbilityActivationResult.TargetIsNotALivingAlly;
         var context = new AbilityActivationContext(Runtime, target.Runtime, GlobalPosition.DistanceSquaredTo(target.GlobalPosition));

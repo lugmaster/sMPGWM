@@ -131,11 +131,13 @@ def replace(path, old, new): # TEST-SUPPORT: PERF-RUN-036 | Tests: sMPGWM.Tests.
 coordinator = project / "Scripts/NetworkSystem/SynchronizationCoordinator.cs" # TEST-SUPPORT: PERF-RUN-041 | Tests: sMPGWM.Tests.PerformanceProcessTests
 if args.weapons == 9: # TEST-SUPPORT: PERF-FIRE-LOAD-003 | Tests: sMPGWM.Tests.PerformanceProcessTests
     groups = '[' + ', '.join('"weapon_' + str(index) + '"' for index in range(1,10)) + ']' # TEST-SUPPORT: PERF-FIRE-LOAD-004 | Tests: sMPGWM.Tests.PerformanceProcessTests
+    replace(project / "Scripts/LoadoutSystem/StartLoadout.cs", '        "weapon_fixture" => "basic_weapon_fixture",', cs('        "weapon_fixture" => "advanced_weapon_fixture",')) # TEST-SUPPORT: PERF-FIRE-LOAD-FIXTURE-001 | Tests: sMPGWM.Tests.PerformanceProcessTests
     replace(project / "Scripts/LoadoutSystem/StartLoadout.cs", '        "weapon_1" => "vulcan_mk1",', cs('        var key when key.StartsWith("weapon_", StringComparison.Ordinal) => "vulcan_mk1",')) # TEST-SUPPORT: PERF-FIRE-LOAD-005 | Tests: sMPGWM.Tests.PerformanceProcessTests
     replace(project / "Scripts/LoadoutSystem/StartLoadout.cs", '        if (equippedAny) equipment.ApplyWeaponGroupDefinition(["weapon_1"], []);', cs('        if (equippedAny) equipment.ApplyWeaponGroupDefinition(' + groups + ', ' + groups + ');')) # TEST-SUPPORT: PERF-FIRE-LOAD-006 | Tests: sMPGWM.Tests.PerformanceProcessTests
+    replace(project / "Scripts/LoadoutSystem/DevelopmentLoadout.cs", '\n'.join(['        "weapon_1" => "vulcan_mk1",', '        "weapon_2" => "laser_mk1",', '        "weapon_3" => "mock_standard_heavy_weapon",']), cs('        var key when key.StartsWith("weapon_", StringComparison.Ordinal) => "vulcan_mk1",')) # TEST-SUPPORT: PERF-FIRE-LOAD-DEVELOPMENT-001 | Tests: sMPGWM.Tests.PerformanceProcessTests
     replace(project / "Scripts/LoadoutSystem/DevelopmentLoadout.cs", '        equipment.ApplyWeaponGroupDefinition(["weapon_1", "weapon_3"], ["weapon_2"]);', cs('        equipment.ApplyWeaponGroupDefinition(' + groups + ', ' + groups + ');')) # TEST-SUPPORT: PERF-FIRE-LOAD-007 | Tests: sMPGWM.Tests.PerformanceProcessTests
     reactor = project / "assets/game_data/items/reactor.yml" # TEST-SUPPORT: PERF-FIRE-LOAD-010 | Tests: sMPGWM.Tests.PerformanceProcessTests
-    reactor.write_text(reactor.read_text().replace('EnergyProduction: 24', 'EnergyProduction: 1000')) # TEST-SUPPORT: PERF-FIRE-LOAD-011 | Tests: sMPGWM.Tests.PerformanceProcessTests
+    replace(reactor, '  EnergyProduction: 175', '  EnergyProduction: 1000') # TEST-SUPPORT: PERF-FIRE-LOAD-011 | Tests: sMPGWM.Tests.PerformanceProcessTests
 if args.scenario == "combat":
     shield = project / "assets/game_data/items/shield_generator.yml"
     shield.write_text(shield.read_text().replace("ShieldCapacity: 100", "ShieldCapacity: 1000000"))

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
@@ -21,6 +22,10 @@ internal sealed class LocalPlayerBindings : IDisposable
     private bool _disposed;
     private ShipController? _boundShip;
     private bool _admissionAvailable;
+    private bool _selectionInitialized;
+    private long _selectionHotbarRevision = -1;
+    private IReadOnlyList<HotbarBinding?>? _selectionBindings;
+    private ShipController? _selectionShip;
 
     public LocalPlayerBindings(PlayerController player, NetworkManager network, UiCanvas canvas,
         InventoryEquipmentTransferService transfers, ItemHotbarController hotbar,
@@ -30,6 +35,7 @@ internal sealed class LocalPlayerBindings : IDisposable
         _hotbar = hotbar; _targeting = targeting;
         player.ParticipantChanged += Bind;
         network.ItemBindingChanged += Refresh;
+        hotbar.Changed += HotbarChanged;
         hotbar.EquipmentAbilitiesAvailable = () => _network.ItemBaselineReady && _boundShip?.Runtime is { IsAlive: true, AbilityAdmissionAvailable: true };
         Bind(player.Participant);
     }
@@ -67,6 +73,47 @@ internal sealed class LocalPlayerBindings : IDisposable
         _hotbar.InvalidateAvailability();
     }
 
+    public void InitializeAbilitySelection(ItemHotbarSnapshot? savedHotbar)
+    {
+        if (_selectionInitialized) throw new InvalidOperationException("Local ability selection is already initialized.");
+        var ship = _boundShip ?? throw new InvalidOperationException("Bind the local ship before initializing ability selection.");
+        if (savedHotbar != null) _hotbar.RestoreState(savedHotbar);
+        else if (ship.AbilitySelection.Entries.Count != 0)
+        {
+            var bindings = new HotbarBinding?[ItemHotbarState.PositionCount];
+            var position = 0;
+            foreach (var entry in ship.AbilitySelection.Entries)
+            {
+                if (entry.Kind != AbilitySourceKind.Equipment) continue;
+                bindings[position++] = new EquipmentAbilityHotbarBinding(entry.Key, entry.AbilityId);
+                if (position == bindings.Length) break;
+            }
+            _hotbar.RestoreState(new ItemHotbarSnapshot(0, bindings));
+        }
+        _selectionInitialized = true;
+        _selectionHotbarRevision = _hotbar.Revision;
+        _selectionBindings = _hotbar.Entries;
+        _selectionShip = ship;
+        if (savedHotbar != null) ship.AbilitySelection.Replace(_hotbar.CaptureAbilitySelection());
+        _network.RequestAbilitySelection(ship.AbilitySelection.Entries);
+    }
+
+    private void HotbarChanged() => SynchronizeAbilitySelection(false);
+
+    private void SynchronizeAbilitySelection(bool force)
+    {
+        if (!_selectionInitialized || _boundShip is not { } ship || !_hotbar.IsBound ||
+            !force && _selectionHotbarRevision == _hotbar.Revision &&
+            ReferenceEquals(_selectionBindings, _hotbar.Entries)) return;
+        var changed = _selectionHotbarRevision != _hotbar.Revision ||
+            !ReferenceEquals(_selectionBindings, _hotbar.Entries) || !ReferenceEquals(_selectionShip, ship);
+        _selectionHotbarRevision = _hotbar.Revision;
+        _selectionBindings = _hotbar.Entries;
+        _selectionShip = ship;
+        if (changed) ship.AbilitySelection.Replace(_hotbar.CaptureAbilitySelection());
+        _network.RequestAbilitySelection(ship.AbilitySelection.Entries);
+    }
+
     private void UnbindPresentation()
     {
         if (_boundShip != null) _boundShip.Runtime.Changed -= RuntimeChanged;
@@ -83,15 +130,16 @@ internal sealed class LocalPlayerBindings : IDisposable
         if (_disposed) return;
         UnbindPresentation();
         if (!_network.ItemBaselineReady || _owner?.ControlledShip is not { } ship) return;
-        _boundShip = ship;
         _admissionAvailable = ship.Runtime.IsAlive && ship.Runtime.AbilityAdmissionAvailable;
         ship.Runtime.Changed += RuntimeChanged;
         _transfers.Rebind(ship.Inventory, ship.Equipment);
         _transfers.Ready = true;
         _hotbar.Rebind(ship.Inventory, ship.Equipment);
+        _boundShip = ship;
         _canvas.BindInventory(ship.Inventory, ship.Equipment, _transfers);
         _canvas.BindHotbar(_hotbar, Array.Empty<sMPGWM.Scripts.UtilitySystem.UiComponents.IconDefinition>());
         _targeting.BindEquipment(ship.Equipment);
+        SynchronizeAbilitySelection(true);
     }
 
     public void VerifyReady()
@@ -108,8 +156,10 @@ internal sealed class LocalPlayerBindings : IDisposable
         _disposed = true;
         _player.ParticipantChanged -= Bind;
         _network.ItemBindingChanged -= Refresh;
+        _hotbar.Changed -= HotbarChanged;
         if (_owner != null) _owner.ControlledShipChanged -= ShipChanged;
         UnbindPresentation();
         _hotbar.EquipmentAbilitiesAvailable = null;
+        _selectionShip = null;
     }
 }

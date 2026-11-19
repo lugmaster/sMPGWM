@@ -216,6 +216,13 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
                         foreach (var ability in equipped.Definition.AbilityIds) // TEST-SUPPORT: PERF-WORKLOAD-0147 | Tests: sMPGWM.Tests.PerformanceProcessTests
                         { // TEST-SUPPORT: PERF-WORKLOAD-0148 | Tests: sMPGWM.Tests.PerformanceProcessTests
                             if (!network.Abilities.Definitions.Abilities.IsSupported(ability, out _)) continue; // TEST-SUPPORT: PERF-WORKLOAD-0149 | Tests: sMPGWM.Tests.PerformanceProcessTests
+                            // TEST-SUPPORT: PERF-ABILITY-SELECTION-001
+                            // Tests: sMPGWM.Tests.PerformanceProcessTests
+                            if (!ship.AbilitySelection.Contains(ability, AbilitySource.Equipment("shield_generator", checked((long)equipped.Id.Value))))
+                            {
+                                ship.AbilitySelection.Replace([new(ability, AbilitySourceKind.Equipment, "shield_generator")]);
+                                network.RequestAbilitySelection(ship.AbilitySelection.Entries);
+                            }
                             network.ActivateAbility(ability, ship.EntityId, "shield_generator", checked((long)equipped.Id.Value)); // TEST-SUPPORT: PERF-WORKLOAD-0150 | Tests: sMPGWM.Tests.PerformanceProcessTests
                             break; // TEST-SUPPORT: PERF-WORKLOAD-0151 | Tests: sMPGWM.Tests.PerformanceProcessTests
                         } // TEST-SUPPORT: PERF-WORKLOAD-0152 | Tests: sMPGWM.Tests.PerformanceProcessTests
