@@ -141,6 +141,8 @@ The individual load chooser requires explicit confirmation; choosing a row does 
 
 The desktop orb column is 260 pixels. Universe settings display four separate size fieldsets and Minimum/Maximum count labels. [web/settings.js](web/settings.js) retains original data paths, including numeric array indices; it clones settings and writes edited scalar values back to those paths. The visual grouping requires no data migration.
 
+Palette-wide HSV sliders are browser working state only. Hue adds -180 to 180 degrees; saturation/value add -100 to 100 percentage points with clamping. Each adjustment is calculated from a baseline RGB snapshot, including hidden-layer slots, while alpha stays unchanged. The resulting normal color fields feed the existing RGBA save/preview path. `fillPalette` resets the sliders and baseline on load, scene changes and upstream-color reset. Manual RGB edits rebase all adjustments; alpha-only edits do not. No HSV fields enter colors, orb recipes, revisions or exports. Existing tuple references remain immutable.
+
 ## Geometry and size semantics
 
 Each system has a size category inherited by its sun, planets and moons. Every body of the same role and size has the same configured diameter within a universe preset, regardless of orb recipe. There is no random per-body diameter variation.

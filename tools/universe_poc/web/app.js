@@ -12,6 +12,7 @@ let collectionGeneration = 0;
 let collectionDirty = false, universeDirty = false, running = false, selectingRun = 0;
 let orbDirty = false, savedOrb = null, undoScene = null, generation = 0;
 let draftColors = {}, draftSamples = [], draftSampleOrb = null, requestingPreview = false;
+let paletteBaseline = [];
 const selectedFrames = new Set();
 
 async function api(path, payload) {
@@ -196,6 +197,44 @@ function fillPalette(color) {
     alpha.title = "Alpha: 0 transparent through 255 opaque.";
     label.append(document.createTextNode(slot), input, alpha); $("palette").append(label);
   });
+  resetPaletteAdjustments();
+}
+function resetPaletteAdjustments() {
+  paletteBaseline = [...$("palette").querySelectorAll("input[type=color]")].map(input => input.value);
+  for (const channel of ["hue", "saturation", "value"]) {
+    $(`palette-${channel}`).value = "0";
+    $(`palette-${channel}-value`).value = channel === "hue" ? "0°" : "0%";
+  }
+}
+function adjustPaletteColor(hex, hue, saturation, value) {
+  if (hue === 0 && saturation === 0 && value === 0) return hex;
+  const rgb = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255);
+  const maximum = Math.max(...rgb), minimum = Math.min(...rgb), delta = maximum - minimum;
+  let h = 0;
+  if (delta > 0) {
+    if (maximum === rgb[0]) h = (rgb[1] - rgb[2]) / delta;
+    else if (maximum === rgb[1]) h = (rgb[2] - rgb[0]) / delta + 2;
+    else h = (rgb[0] - rgb[1]) / delta + 4;
+    h *= 60;
+  }
+  h = ((h + hue) % 360 + 360) % 360;
+  const s = Math.max(0, Math.min(1, (maximum === 0 ? 0 : delta / maximum) + saturation / 100));
+  const v = Math.max(0, Math.min(1, maximum + value / 100));
+  const chroma = v * s, x = chroma * (1 - Math.abs((h / 60) % 2 - 1)), offset = v - chroma;
+  const sector = Math.floor(h / 60);
+  const channels = [[chroma, x, 0], [x, chroma, 0], [0, chroma, x], [0, x, chroma], [x, 0, chroma], [chroma, 0, x]][sector];
+  return "#" + channels.map(channel => Math.round((channel + offset) * 255).toString(16).padStart(2, "0")).join("");
+}
+function applyPaletteAdjustments() {
+  const hue = Number($("palette-hue").value), saturation = Number($("palette-saturation").value), value = Number($("palette-value").value);
+  $("palette-hue-value").value = `${hue}°`;
+  $("palette-saturation-value").value = `${saturation}%`;
+  $("palette-value-value").value = `${value}%`;
+  $("palette").querySelectorAll("input[type=color]").forEach((input, index) => {
+    input.value = adjustPaletteColor(paletteBaseline[index], hue, saturation, value);
+  });
+  $("color-select").value = "";
+  markOrb();
 }
 function refreshColors(preferred) {
   const colors = Object.values(draftColors).filter((color) => color.scene_type === orb?.scene_type);
@@ -530,6 +569,10 @@ action("add-member", async () => {
   collection.content = content; markCollection();
 });
 action("save-color", saveColor);
+action("reset-hsv", () => {
+  for (const channel of ["hue", "saturation", "value"]) $(`palette-${channel}`).value = "0";
+  applyPaletteAdjustments();
+});
 action("update-renderer", () => { orb.provenance = clone(bootstrap.renderer_identity); markOrb(); $("recipe-status").textContent = "Installed renderer selected for the next revision. Generate a new preview to review this construction."; });
 action("reset-colors", () => { fillPalette({ name: `${scene().name} palette`, rgba: scene().colors }); $("color-select").value = ""; markOrb(); });
 action("capture", async () => {
@@ -574,7 +617,13 @@ for (const prefix of ["edit-collection", "run-collection", "edit-universe", "run
   $(`${prefix}-revision`).onchange = () => { $(`${prefix}-revision`).title = $(`${prefix}-revision`).value; if (prefix.startsWith("run")) loadRunPair().catch(report); };
 }
 for (const id of ["orb-name", "roles", "sizes", "seed-salt", "layer-options", "rotation", "light-x", "light-y", "dither"]) $(id).addEventListener("input", markOrb);
-for (const id of ["palette", "palette-name"]) $(id).addEventListener("input", markOrb);
+for (const channel of ["hue", "saturation", "value"]) $(`palette-${channel}`).addEventListener("input", applyPaletteAdjustments);
+$("palette").addEventListener("input", (event) => {
+  if (event.target.matches("input[type=color]")) resetPaletteAdjustments();
+  $("color-select").value = "";
+  markOrb();
+});
+$("palette-name").addEventListener("input", markOrb);
 $("preview-seed").addEventListener("input", availability);
 $("member-select").addEventListener("change", availability);
 $("collection-name").oninput = markCollection;

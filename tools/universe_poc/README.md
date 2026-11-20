@@ -31,6 +31,8 @@ Set `source_project` to the PixelPlanets project and `godot_executable` to the l
 
 The bundled **Default** collection and **Default** universe preset are read-only. Choose another name and Save As to customize either. The default collection contains **Default Sun** (Star) and **Desert** (Terran Dry), each with frames 1, 4 and 7 and actual upstream palettes.
 
+**Adjust all colors** provides shared Hue, Saturation and Value sliders above the palette. They update the normal RGB fields while preserving alpha. Save the resulting color preset and review new tuples as usual; existing tuples keep their colors. Loading a color or orb preset resets the sliders to zero. **Reset HSV** restores the starting RGB colors; manual RGB edits establish a new starting palette. HSV adjustments are editor-only and are never stored as extra preset fields.
+
 ## Configure the universe
 
 Save geometry, populations, diameters, orbital spacing and export options independently in **Universe settings**. Size settings are visually grouped into **Ultra Large**, **Large**, **Medium** and **Small**; this grouping does not change stored data.

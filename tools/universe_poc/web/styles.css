@@ -84,6 +84,20 @@ button {
 .palette input {
   width: 100%;
 }
+#palette-hsv input[type="range"] {
+  width: 100%;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.hsv-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hsv-label output {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 #sizes label {
   display: block;
   margin: 8px 0;

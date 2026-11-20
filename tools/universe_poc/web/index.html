@@ -48,6 +48,13 @@
           <label class="field checkbox-field"><input id="dither" type="checkbox">Dither</label>
           <label class="field">Saved color preset<select id="color-select"></select></label>
           <label class="field">Color preset name<input id="palette-name" type="text" maxlength="120" required></label>
+          <fieldset id="palette-hsv"><legend>Adjust all colors</legend>
+            <label class="field"><span class="hsv-label">Hue <output id="palette-hue-value" for="palette-hue">0°</output></span><input id="palette-hue" type="range" min="-180" max="180" step="1" value="0"></label>
+            <label class="field"><span class="hsv-label">Saturation <output id="palette-saturation-value" for="palette-saturation">0%</output></span><input id="palette-saturation" type="range" min="-100" max="100" step="1" value="0"></label>
+            <label class="field"><span class="hsv-label">Value <output id="palette-value-value" for="palette-value">0%</output></span><input id="palette-value" type="range" min="-100" max="100" step="1" value="0"></label>
+            <button id="reset-hsv" type="button">Reset HSV</button>
+            <p class="hint">Adjusts the colors below; alpha stays unchanged. Sliders reset when loading colors.</p>
+          </fieldset>
           <div id="palette" class="palette"></div>
           <div class="toolbar"><button id="save-color">Save color preset</button><button id="reset-colors">Upstream colors</button></div>
           <p id="color-status" class="hint" role="status">Editing colors creates a new definition. Existing tuples keep their colors.</p>
