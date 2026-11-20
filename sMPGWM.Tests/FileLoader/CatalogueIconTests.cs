@@ -92,7 +92,7 @@ public sealed class CatalogueIconTests
             Assert.That(actual, Is.Null);
             return;
         }
-        Assert.That(key, Does.StartWith("IconsOne."));
+        Assert.That(key, Does.StartWith("IconsOne.").Or.StartWith("IconsTwo."));
         Assert.That(actual, Is.Not.Null, key);
         Assert.That(actual!.IconTexture, Is.SameAs(IconReferences.Get(key).IconTexture), key);
     }

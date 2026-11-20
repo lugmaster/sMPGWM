@@ -7,6 +7,31 @@ namespace sMPGWM.Tests.ItemSystem;
 [Category("Godot")]
 public sealed class ItemRestorationTests
 {
+    [TestCase("basic_radar")]
+    [TestCase("advanced_radar")]
+    [TestCase("basic_scanner")]
+    public void SensorItemsCreateAndRestoreThroughTheRegisteredCatalogue(string definitionId)
+    {
+        var store = new ItemStore();
+        var container = store.CreateContainer(2);
+        Assert.That(store.CreateItems(container, definitionId, 2), Is.EqualTo(InventoryResult.Success));
+        var snapshot = store.Capture(container);
+        Assert.That(snapshot.Slots[0]!.Id, Is.Not.EqualTo(snapshot.Slots[1]!.Id));
+
+        var restored = new ItemStore();
+        var destination = restored.CreateContainer(2);
+        restored.Restore(new[] { new ItemContainerRestoration(destination, snapshot) });
+        for (var i = 0; i < 2; i++)
+        {
+            var item = restored.GetItem(destination.Slots[i]!.Value);
+            Assert.That(item.Id, Is.EqualTo(snapshot.Slots[i]!.Id));
+            Assert.That(item.Definition, Is.SameAs(GameplayDefinitions.Current.Items.GetById(definitionId)));
+            Assert.That(item.Count, Is.EqualTo(1));
+            Assert.That(item.WeaponState, Is.Null);
+            Assert.That(restored.GetLocation(item.Id), Is.EqualTo(new ItemLocation(destination.Id, i)));
+        }
+    }
+
     [Test]
     public void RestorePreservesIdentityRevisionLocationsAndReservesFutureIds()
     {

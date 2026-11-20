@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://bx0y6mgnv4sxp" path="res://scenes/ui/player_hud/radar_control.tscn" id="2_radar"]
 [ext_resource type="PackedScene" uid="uid://dp0ih827sy63x" path="res://scenes/ui/player_hud/hotbar_control.tscn" id="3_adh7x"]
 [ext_resource type="PackedScene" uid="uid://cgn2pypx344h0" path="res://scenes/ui/player_hud/menu_toolbar.tscn" id="5_emtwj"]
+[ext_resource type="PackedScene" uid="uid://b5l7at35cg3pe" path="res://scenes/ui/player_hud/scanner_control.tscn" id="6_4hd2l"]
 
 [node name="PlayerHud" type="Control" unique_id=530051118]
 layout_mode = 3
@@ -29,10 +30,6 @@ mouse_filter = 2
 [node name="PlayerStatsPanel" parent="StatsAnchor" unique_id=1531154431 instance=ExtResource("1_stats")]
 unique_name_in_owner = true
 layout_mode = 1
-anchors_preset = 0
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 360.0
 offset_bottom = 0.0
 
 [node name="RadarAnchor" type="Control" parent="." unique_id=975005193]
@@ -95,3 +92,28 @@ offset_left = -220.0
 offset_bottom = 48.0
 grow_horizontal = 0
 grow_vertical = 1
+
+[node name="ScannerAnchor" type="Control" parent="." unique_id=1680171601]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -280.0
+offset_right = 272.0
+offset_bottom = -24.0
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="ScannerControl" parent="ScannerAnchor" unique_id=1057477566 instance=ExtResource("6_4hd2l")]
+custom_minimum_size = Vector2(128, 128)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -64.0
+offset_top = -64.0
+offset_right = 64.0
+offset_bottom = 64.0

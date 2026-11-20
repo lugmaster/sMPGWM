@@ -48,7 +48,7 @@ UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, 
 def read(name):
     if name == 'ItemDefinitions.yml': # TEST-SUPPORT: ITEM-SPLIT-PY-001 | Tests: tools/validate_gameplay_data.py
         combined = None
-        for category in ['engine', 'hull', 'shield_generator', 'reactor', 'light_weapon', 'medium_weapon', 'heavy_weapon', 'consumable', 'resource', 'battery', 'weapon_fixture']:
+        for category in ['engine', 'hull', 'shield_generator', 'reactor', 'light_weapon', 'medium_weapon', 'heavy_weapon', 'consumable', 'resource', 'battery', 'weapon_fixture', 'radar', 'scanner']:
             filename = 'items/' + category + '.yml'
             part = read(filename)
             if combined is None:

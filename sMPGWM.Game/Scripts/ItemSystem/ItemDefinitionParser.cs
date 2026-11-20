@@ -16,6 +16,8 @@ public static class ItemDefinitionParser
     private static readonly string[] ShieldFields = ["ShieldCapacity", "RechargeTime", "DownTime", "EnergyConsumption"];
     private static readonly string[] ReactorFields = ["EnergyProduction"];
     private static readonly string[] BatteryFields = ["EnergyStorage", "EnergyConsumption"];
+    private static readonly string[] RadarFields = ["Radius", "EnergyConsumption"];
+    private static readonly string[] ScannerFields = ["Radius", "EnergyConsumption"];
     private static readonly string[] FixtureFields = ["WeaponSlots"];
     private static readonly string[] WeaponFields = ["Archetype", "DeliveryType", "PresentationId", "DamageSource", "Damage", "AttackSpeed", "Range", "SpreadDegrees", "EnergyConsumption", "Supply"];
     private static readonly string[] AmmunitionFields = ["Mode", "AmmoCapacity", "ReloadDuration"];
@@ -82,6 +84,14 @@ public static class ItemDefinitionParser
             {
                 Mass = mass, EnergyStorage = Number(row, "EnergyStorage"), EnergyConsumption = Number(row, "EnergyConsumption")
             },
+            "radar" => new RadarItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
+            {
+                Mass = mass, Radius = Number(row, "Radius"), EnergyConsumption = Number(row, "EnergyConsumption")
+            },
+            "scanner" => new ScannerItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
+            {
+                Mass = mass, Radius = Number(row, "Radius"), EnergyConsumption = Number(row, "EnergyConsumption")
+            },
             "weapon_fixture" => new WeaponFixtureItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
                 Mass = mass, WeaponSlots = Integer(row, "WeaponSlots", 0, 9)
@@ -108,6 +118,8 @@ public static class ItemDefinitionParser
         "shield_generator" => ShieldFields,
         "reactor" => ReactorFields,
         "battery" => BatteryFields,
+        "radar" => RadarFields,
+        "scanner" => ScannerFields,
         "weapon_fixture" => FixtureFields,
         "light_weapon" or "medium_weapon" or "heavy_weapon" => WeaponFields,
         "consumable" or "resource" => Array.Empty<string>(),

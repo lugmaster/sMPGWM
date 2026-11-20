@@ -1,0 +1,16 @@
+Version: 3.0.0
+Items:
+  - Id: basic_radar
+    DisplayName: Basic Radar
+    Description: Scans other ships in a given radius.
+    CategoryId: radar
+    Radius: 1500
+    EnergyConsumption: 25
+    Mass: 10
+  - Id: advanced_radar
+    DisplayName: Basic Radar
+    Description: Scans other ships in a given radius.
+    CategoryId: radar
+    Radius: 2500
+    EnergyConsumption: 25
+    Mass: 10

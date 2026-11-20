@@ -11,7 +11,8 @@ internal sealed class KeyBindingConfiguration
     private static readonly string[] RequiredActions =
     [
         "Forwards", "Backwards", "StrafeLeft", "StrafeRight", "AfterBurner", "Break", "EnableAutoBreaking",
-        "Action", "PrimaryFire", "SecondaryFire", "RotateShip", "TargetSwitch", "TargetNearestSwitch", "MainMenu", "InventoryMenu",
+        "Action", "PrimaryFire", "SecondaryFire", "RotateShip", "TargetEnemySwitch", "TargetNearestEnemySwitch",
+        "TargetUnhostileSwitch", "TargetNearestUnhostileSwitch", "MainMenu", "InventoryMenu",
         "MapMenu", "MessageMenu", "ReloadWeapons"
     ];
 

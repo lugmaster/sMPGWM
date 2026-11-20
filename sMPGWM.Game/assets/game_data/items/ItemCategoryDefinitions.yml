@@ -20,6 +20,14 @@ Categories:
   DisplayName: Battery
   Icon: IconsOne.Software.BatteryPowerLevelCharging
   Description: A Battery can store overgenerated energy from a ships reactors
+- Id: radar
+  DisplayName: Radar
+  Icon: IconsTwo.Lorc.RadarDish
+  Description: A Radar that can detect ships in a radius
+- Id: scanner
+  DisplayName: Scanner
+  Icon: IconsOne.MapMarkers.SatelliteDish
+  Description: A Scanner that reveals information about a target Ship
 - Id: weapon_fixture
   DisplayName: Weapon Fixture
   Icon: IconsTwo.Lorc.TeslaTurret

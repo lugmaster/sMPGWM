@@ -84,7 +84,7 @@ public sealed class InitialPlayerStateTests
 
     private static void AssertDevelopmentInventory(InventorySnapshot snapshot)
     {
-        Assert.That(snapshot.Occupied.Count, Is.EqualTo(84));
+        Assert.That(snapshot.Occupied.Count, Is.EqualTo(90));
         AssertStacks(snapshot, "ion_thruster", 1, 1);
         AssertStacks(snapshot, "impuls_thruster", 1);
         AssertStacks(snapshot, "iron_hull", 1, 1);
@@ -93,6 +93,9 @@ public sealed class InitialPlayerStateTests
         AssertStacks(snapshot, "plasma_field_deflector", 1);
         AssertStacks(snapshot, "neutron_reactor", 1, 1);
         AssertStacks(snapshot, "fusion_reactor", 1);
+        AssertStacks(snapshot, "basic_radar", 1, 1);
+        AssertStacks(snapshot, "advanced_radar", 1, 1);
+        AssertStacks(snapshot, "basic_scanner", 1, 1);
         AssertStacks(snapshot, "basic_weapon_fixture", 1, 1);
         AssertStacks(snapshot, "advanced_weapon_fixture");
         AssertStacks(snapshot, "vulcan_mk1", 1);

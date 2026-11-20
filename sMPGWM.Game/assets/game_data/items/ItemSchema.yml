@@ -23,6 +23,8 @@ properties:
       - $ref: '#/definitions/consumable'
       - $ref: '#/definitions/resource'
       - $ref: '#/definitions/battery'
+      - $ref: '#/definitions/radar'
+      - $ref: '#/definitions/scanner'
       - $ref: '#/definitions/weapon_fixture'
 definitions:
   engine:
@@ -1103,6 +1105,168 @@ definitions:
         type: integer
         minimum: 0
         maximum: 9
+      Mass:
+        type: number
+        minimum: 0
+        maximum: 1.7014117331926443e+38
+  radar:
+    type: object
+    additionalProperties: false
+    required:
+    - Id
+    - DisplayName
+    - Description
+    - CategoryId
+    - Radius
+    - EnergyConsumption
+    - Mass
+    not:
+      required:
+      - CanStack
+      - StackLimit
+    properties:
+      Id:
+        type: string
+        pattern: \S
+      DisplayName:
+        type: string
+        pattern: \S
+      CategoryId:
+        const: radar
+      Description:
+        type: string
+        pattern: \S
+      CanStack:
+        type: boolean
+      Icon:
+        type:
+        - string
+        - 'null'
+        pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+      StackLimit:
+        type: integer
+        minimum: 2
+        maximum: 2147483646
+      AbilityIds:
+        type: array
+        items:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+          maxLength: 64
+        minItems: 1
+      BehaviourGrants:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required:
+          - BehaviourId
+          - While
+          - Lifetime
+          properties:
+            BehaviourId:
+              type: string
+              pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+              maxLength: 64
+            While:
+              type: string
+              enum:
+              - Carried
+              - Equipped
+            Lifetime:
+              type: string
+              enum:
+              - WhileSourceActive
+        minItems: 1
+      Radius:
+        type: number
+        minimum: 0
+        maximum: 1.7976931348623157e+308
+      EnergyConsumption:
+        type: number
+        minimum: 0
+        maximum: 1.7976931348623157e+308
+      Mass:
+        type: number
+        minimum: 0
+        maximum: 1.7014117331926443e+38
+  scanner:
+    type: object
+    additionalProperties: false
+    required:
+    - Id
+    - DisplayName
+    - Description
+    - CategoryId
+    - Radius
+    - EnergyConsumption
+    - Mass
+    not:
+      required:
+      - CanStack
+      - StackLimit
+    properties:
+      Id:
+        type: string
+        pattern: \S
+      DisplayName:
+        type: string
+        pattern: \S
+      CategoryId:
+        const: scanner
+      Description:
+        type: string
+        pattern: \S
+      CanStack:
+        type: boolean
+      Icon:
+        type:
+        - string
+        - 'null'
+        pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+      StackLimit:
+        type: integer
+        minimum: 2
+        maximum: 2147483646
+      AbilityIds:
+        type: array
+        items:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+          maxLength: 64
+        minItems: 1
+      BehaviourGrants:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required:
+          - BehaviourId
+          - While
+          - Lifetime
+          properties:
+            BehaviourId:
+              type: string
+              pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+              maxLength: 64
+            While:
+              type: string
+              enum:
+              - Carried
+              - Equipped
+            Lifetime:
+              type: string
+              enum:
+              - WhileSourceActive
+        minItems: 1
+      Radius:
+        type: number
+        minimum: 0
+        maximum: 1.7976931348623157e+308
+      EnergyConsumption:
+        type: number
+        minimum: 0
+        maximum: 1.7976931348623157e+308
       Mass:
         type: number
         minimum: 0

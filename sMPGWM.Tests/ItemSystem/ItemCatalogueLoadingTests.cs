@@ -31,7 +31,8 @@ public sealed class ItemCatalogueLoadingTests
             "user://config/items/engine.yml", "user://config/items/hull.yml", "user://config/items/shield_generator.yml",
             "user://config/items/reactor.yml", "user://config/items/light_weapon.yml", "user://config/items/medium_weapon.yml",
             "user://config/items/heavy_weapon.yml", "user://config/items/consumable.yml", "user://config/items/resource.yml",
-            "user://config/items/battery.yml", "user://config/items/weapon_fixture.yml"
+            "user://config/items/battery.yml", "user://config/items/weapon_fixture.yml",
+            "user://config/items/radar.yml", "user://config/items/scanner.yml"
         }));
         foreach (var source in ItemCatalogueLoader.ItemSources)
             Assert.That(JToken.DeepEquals(documents[source.FileName], Read(source)), Is.True, source.FileName);

@@ -17,6 +17,8 @@ public sealed class ItemDescriptionTests
     [TestCase("heavy_weapon")]
     [TestCase("consumable")]
     [TestCase("resource")]
+    [TestCase("radar")]
+    [TestCase("scanner")]
     public void EveryItemSchemaRequiresNonblankDescriptions(string category)
     {
         var document = GameplayTestData.Read($"items/{category}.yml", $"items/{category}.schema.yml");

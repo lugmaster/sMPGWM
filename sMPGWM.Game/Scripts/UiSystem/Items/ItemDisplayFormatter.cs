@@ -52,6 +52,14 @@ internal static class ItemDisplayFormatter
                 AppendNumber(tooltip, nameof(battery.EnergyStorage), battery.EnergyStorage);
                 AppendNumber(tooltip, nameof(battery.EnergyConsumption), battery.EnergyConsumption, " /s");
                 break;
+            case RadarItemDefinition radar:
+                AppendNumber(tooltip, nameof(radar.Radius), radar.Radius);
+                AppendNumber(tooltip, nameof(radar.EnergyConsumption), radar.EnergyConsumption, " /s");
+                break;
+            case ScannerItemDefinition scanner:
+                AppendNumber(tooltip, nameof(scanner.Radius), scanner.Radius);
+                AppendNumber(tooltip, nameof(scanner.EnergyConsumption), scanner.EnergyConsumption, " /s");
+                break;
             case WeaponFixtureItemDefinition fixture:
                 AppendNumber(tooltip, nameof(fixture.WeaponSlots), fixture.WeaponSlots);
                 break;

@@ -20,8 +20,10 @@ public partial class InputController : AbstractSingleton<InputController>
     public bool InventoryMenuJustPressed { get; private set; }
     public bool MapMenuJustPressed { get; private set; }
     public bool AfterBurnerPressed { get; private set; }
-    public bool TargetSwitchJustReleased { get; private set; }
-    public bool TargetNearestSwitchJustReleased { get; private set; }
+    public bool TargetEnemySwitchJustReleased { get; private set; }
+    public bool TargetNearestEnemySwitchJustReleased { get; private set; }
+    public bool TargetUnhostileSwitchJustReleased { get; private set; }
+    public bool TargetNearestUnhostileSwitchJustReleased { get; private set; }
     public bool AutoBreakingEnabled { get; private set; }
     public bool BreakPressed { get; private set; }
     
@@ -114,26 +116,13 @@ public partial class InputController : AbstractSingleton<InputController>
         BreakPressed = _breakInput.IsActive();
     }
 
-    // target nearest switch relies on shift + key input. 
-    // with this implementation it worked. otherwise most of the time only target switch was triggered. 
+    // Prefer the nearest action when a modified key also releases its unmodified action.
     private void DetectTargetSwitchPressed()
     {
-        if (Input.IsActionJustReleased("TargetNearestSwitch"))
-        {
-            TargetNearestSwitchJustReleased = true;
-            TargetSwitchJustReleased = false;
-            return;
-        }
-
-        if (Input.IsActionJustReleased("TargetSwitch"))
-        {
-            TargetNearestSwitchJustReleased = false;
-            TargetSwitchJustReleased = true;
-            return;
-        }
-
-        TargetNearestSwitchJustReleased = false;
-        TargetSwitchJustReleased = false;
+        TargetNearestEnemySwitchJustReleased = Input.IsActionJustReleased("TargetNearestEnemySwitch");
+        TargetEnemySwitchJustReleased = !TargetNearestEnemySwitchJustReleased && Input.IsActionJustReleased("TargetEnemySwitch");
+        TargetNearestUnhostileSwitchJustReleased = Input.IsActionJustReleased("TargetNearestUnhostileSwitch");
+        TargetUnhostileSwitchJustReleased = !TargetNearestUnhostileSwitchJustReleased && Input.IsActionJustReleased("TargetUnhostileSwitch");
     }
 
     private void ResetInputState()
@@ -145,8 +134,10 @@ public partial class InputController : AbstractSingleton<InputController>
         }
 
         Direction = Vector2.Zero;
-        TargetSwitchJustReleased = false;
-        TargetNearestSwitchJustReleased = false;
+        TargetEnemySwitchJustReleased = false;
+        TargetNearestEnemySwitchJustReleased = false;
+        TargetUnhostileSwitchJustReleased = false;
+        TargetNearestUnhostileSwitchJustReleased = false;
         UpdateInputs();
     }
     

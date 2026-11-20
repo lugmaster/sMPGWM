@@ -1,0 +1,9 @@
+Version: 3.0.0
+Items:
+  - Id: basic_scanner
+    DisplayName: Basic Scanner
+    Description: Allows to target other ships and gain information about there health, shield, energy and speed.
+    CategoryId: scanner
+    Radius: 1000
+    EnergyConsumption: 25
+    Mass: 10

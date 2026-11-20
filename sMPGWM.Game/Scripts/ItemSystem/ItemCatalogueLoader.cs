@@ -15,7 +15,7 @@ internal static class ItemCatalogueLoader
     {
         Source("engine"), Source("hull"), Source("shield_generator"), Source("reactor"),
         Source("light_weapon"), Source("medium_weapon"), Source("heavy_weapon"), Source("consumable"),
-        Source("resource"), Source("battery"), Source("weapon_fixture")
+        Source("resource"), Source("battery"), Source("weapon_fixture"), Source("radar"), Source("scanner")
     });
 
     private static CatalogueSource Source(string category) =>
