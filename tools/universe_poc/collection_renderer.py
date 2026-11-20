@@ -1,4 +1,4 @@
-"""Serialized collection capture support; universe generation never imports Godot."""
+"""Serialized PixelPlanets capture support for previews and selected world tuples."""
 
 import os
 import json
@@ -61,11 +61,15 @@ def prepare(root, defaults):
             "adapter_fingerprint": adapter, "renderer_fingerprint": fingerprint}, destination, engine
 
 
-def capture(root, defaults, batch_directory, recipe, job, cancel):
+def capture(root, defaults, batch_directory, recipe, job, cancel, frame_indices=None):
+    indices = list(range(9)) if frame_indices is None else list(frame_indices)
+    if not indices or len(indices) != len(set(indices)) or any(type(i) is not int or not 0 <= i < 9 for i in indices):
+        raise ValueError("Requested frame indices must be unique integers in 0..8")
+    indices.sort()
     started = time.monotonic()
     metadata, renderer, engine = prepare(root, defaults)
     recipe = {**recipe, **metadata}
-    cache_key = digest(encode([recipe, defaults.get("generation", {}).get("rendering_method", "gl_compatibility"),
+    cache_key = digest(encode([recipe, indices, defaults.get("generation", {}).get("rendering_method", "gl_compatibility"),
                                defaults.get("generation", {}).get("rendering_driver", "opengl3")]))
     cache = root / "cache/derived_images/candidates" / cache_key
     diagnostics = root / "diagnostics/collection_jobs" / job["id"]
@@ -73,7 +77,7 @@ def capture(root, defaults, batch_directory, recipe, job, cancel):
     if (cache / "complete.json").is_file():
         try:
             frames = json.loads((cache / "complete.json").read_bytes())
-            if len(frames) != 9:
+            if [frame['frame_number'] - 1 for frame in frames] != indices:
                 raise ValueError("Incomplete cache")
             for frame in frames:
                 prefix = f"frame_{frame['frame_number']:02d}"
@@ -94,7 +98,7 @@ def capture(root, defaults, batch_directory, recipe, job, cancel):
         except (OSError, ValueError, KeyError):
             pass
     requests = []
-    for index in range(9):
+    for index in indices:
         requests.append({**recipe, "id": f"frame_{index + 1:02d}", "render_px": 4096,
                          "phase": index / 9, "frame_number": index + 1})
     request_path = batch_directory / "requests.json"
@@ -143,6 +147,7 @@ def capture(root, defaults, batch_directory, recipe, job, cancel):
             image.save(frame / "thumbnail.png")
         source.replace(frame / "source.png")
         frames.append({"frame_number": request["frame_number"], "phase": request["phase"],
+                       "renderer_environment": [line for line in log.splitlines() if any(word in line for word in ("OpenGL", "Vulkan", "Adapter", "Driver", "GPU"))],
                        "sha256": digest((frame / "source.png").read_bytes())})
     shutil.copy2(renderer / "LICENSE.PixelPlanets", batch_directory / "LICENSE.PixelPlanets")
     if source_fingerprint(Path(defaults["source_project"]).resolve()) != metadata["upstream_fingerprint"]:
@@ -152,7 +157,7 @@ def capture(root, defaults, batch_directory, recipe, job, cancel):
         prefix = f"frame_{frame['frame_number']:02d}"
         shutil.copytree(batch_directory / prefix, cache / prefix, dirs_exist_ok=True)
     (cache / "complete.json").write_bytes(encode(frames))
-    (diagnostics / "metrics.json").write_bytes(encode({"capture_count": 9, "cache_hit": False,
+    (diagnostics / "metrics.json").write_bytes(encode({"capture_count": len(indices), "cache_hit": False,
                                                        "seconds": time.monotonic() - started,
                                                        "renderer_peak_working_set_bytes": renderer_peak or None,
                                                        "authoring_process_peak_working_set_bytes": peak_memory_bytes()}))

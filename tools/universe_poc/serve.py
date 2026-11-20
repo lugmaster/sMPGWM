@@ -13,6 +13,8 @@ import re
 import shutil
 import sys
 import threading
+import uuid
+from copy import deepcopy
 from urllib.parse import unquote, urlsplit
 import webbrowser
 
@@ -78,9 +80,22 @@ class UniverseServer(ThreadingHTTPServer):
         self.state = {"status": "idle", "run_id": None, "log": "", "error": None}
         self.worker = None
         self.collections = CollectionService(self.root, read_json(self.root / "config.json"))
+        from recipe_service import RecipeService
+        from recipe_renderer import GPU_LOCK
+        self.collections.gpu_lock = GPU_LOCK
+        self.recipes = RecipeService(self.root, read_json(self.root / "config.json"))
+        self.recipe_jobs = {}
+        self.recipe_workers = []
+        self.recipe_cancellations = {}
+        self.generation_cancel = threading.Event()
         super().__init__(address, self.Handler)
 
     def server_close(self):
+        self.generation_cancel.set()
+        for cancel in self.recipe_cancellations.values():
+            cancel.set()
+        for worker in self.recipe_workers:
+            worker.join()
         self.collections.close()
         if self.worker and self.worker.is_alive():
             self.worker.join()
@@ -91,7 +106,8 @@ class UniverseServer(ThreadingHTTPServer):
         export_root = self.root / "exports"
         if export_root.resolve() != export_root:
             raise ValueError("Export root cannot be a symbolic link")
-        for path in sorted(export_root.glob("*/*/*/seed_*/manifest.json")):
+        paths = list(export_root.glob("*/*/*/seed_*/manifest.json")) + list(export_root.glob("*/manifest.json"))
+        for path in sorted(paths):
             try:
                 if not path.resolve().is_relative_to(export_root):
                     continue
@@ -113,15 +129,18 @@ class UniverseServer(ThreadingHTTPServer):
         parts = relative.split("/")
         root = self.root / "exports"
         file = (root / relative).resolve()
-        if (root.resolve() != root or len(parts) < 5 or not file.is_relative_to(root)
+        if (root.resolve() != root or len(parts) < 2 or not file.is_relative_to(root)
                 or any(part in ("", ".", "..") or "\\" in part or ":" in part for part in parts)
                 or file.suffix not in (".png", ".json")):
             raise FileNotFoundError("Unknown export")
-        folder = root.joinpath(*parts[:4])
+        depth = 1 if re.fullmatch(r"[a-f0-9]{16}", parts[0]) else 4
+        if len(parts) <= depth:
+            raise FileNotFoundError("Unknown export")
+        folder = root.joinpath(*parts[:depth])
         manifest = read_json(folder / "manifest.json")
         if manifest.get("status") != "complete":
             raise FileNotFoundError("Export is incomplete")
-        name = "/".join(parts[4:])
+        name = "/".join(parts[depth:])
         if name == "manifest.json":
             return file
         expected = manifest.get("outputs", {}).get(name)
@@ -166,6 +185,8 @@ class UniverseServer(ThreadingHTTPServer):
             self.worker.start()
 
     def post(self, path, payload):
+        if path.startswith("/api/recipes/"):
+            return self.recipe_post(path[len("/api/recipes/"):], payload)
         service = self.collections
         draft_id = payload.get("draft_id")
         if path == "/api/drafts":
@@ -200,6 +221,163 @@ class UniverseServer(ThreadingHTTPServer):
             self.start_generation(payload["preset_id"], payload.get("revision"), payload["seed"])
             return {"status": "running"}
         raise FileNotFoundError("Unknown endpoint")
+
+    def recipe_post(self, action, payload):
+        if action == "collection/member":
+            return self.recipes.add_collection_member(payload["content"], payload["orb_id"],
+                payload["revision"], replace=payload.get("replace", False))
+        if action == "orb/extract":
+            return self.recipes.extract_orb(payload["collection_id"], payload.get("collection_revision"),
+                payload["orb_id"], select_revision=payload.get("select_revision", False))
+        for kind in ("collection", "universe", "orb"):
+            if action == kind + "/load":
+                return getattr(self.recipes, "load_" + kind)(payload["id"], payload.get("revision"))
+            if action == kind + "/save":
+                if type(payload.get("save_as", False)) is not bool:
+                    raise ValueError("save_as must be true or false")
+                if kind == "collection":
+                    self.recipes.validate_collection_submission(payload["content"], payload.get("id"), payload.get("revision"))
+                saved = getattr(self.recipes, "save_" + kind)(payload["name"], payload["content"],
+                    identity=payload.get("id"), save_as=payload.get("save_as", False))
+                if kind in ("collection", "orb"):
+                    with self.lock:
+                        jobs = deepcopy(list(self.recipe_jobs.values()))
+                    retain = self.recipes.retain_previews if kind == "collection" else self.recipes.retain_orb_previews
+                    return retain(saved, jobs)
+                return saved
+        if action == "preview":
+            from orb_model import validate_color, validate_orb
+            from recipe_renderer import preview
+            orb, color, seed = deepcopy(payload["orb"]), deepcopy(payload["color"]), payload["seed"]
+            self.validate_world_seed(seed)
+            catalogue = {item["id"]: item for item in self.recipes.bootstrap()["types"]}
+            validate_color(color, catalogue)
+            # Validate this construction using the requested palette, regardless of existing draft tuples.
+            sample = deepcopy(orb)
+            sample["tuples"] = [{"frame_index": 0, "color_preset_id": color["color_preset_id"]}]
+            validate_orb(sample, {color["color_preset_id"]: color}, catalogue)
+            job_id = uuid.uuid4().hex
+            directory = self.root / "workspace/orb_drafts" / job_id
+            if directory.resolve() != directory:
+                raise ValueError("Preview workspace cannot contain symbolic links")
+            directory.mkdir(parents=True)
+            preview_config = read_json(self.root / "config.json")
+            rendering = preview_config.get("generation", {})
+            job = {"id": job_id, "status": "queued", "completed": 0, "total": 9, "frames": [],
+                   "provenance": deepcopy(orb["provenance"]), "orb_preset_id": orb["orb_preset_id"],
+                   "color_preset_id": color["color_preset_id"],
+                   "rendering_method": rendering.get("rendering_method", "gl_compatibility"),
+                   "rendering_driver": rendering.get("rendering_driver", "opengl3")}
+            cancel = threading.Event()
+            self.recipe_jobs[job_id] = job
+            self.recipe_cancellations[job_id] = cancel
+            def run_preview():
+                try:
+                    job["status"] = "running"
+                    recipe, frames = preview(self.root, preview_config,
+                                             orb, color, seed, directory, job, cancel)
+                    if cancel.is_set():
+                        raise InterruptedError("Preview cancelled")
+                    references = {}
+                    for frame in frames:
+                        index = frame["frame_number"] - 1
+                        for field in ("source", "thumbnail"):
+                            name = f"frame_{index + 1:02d}/{field}.png"
+                            references[name] = digest((directory / name).read_bytes())
+                            frame[field + "_url"] = f"/recipe-assets/{job_id}/{name}"
+                        frame["frame_index"] = index
+                    with self.lock:
+                        job.update(status="complete", completed=9, frames=frames, files=references,
+                                   recipe=recipe, preview_world_seed=seed)
+                except Exception as error:
+                    with self.lock:
+                        job.update(status="cancelled" if isinstance(error, InterruptedError) else "failed", error=str(error))
+            worker = threading.Thread(target=run_preview, daemon=True)
+            self.recipe_workers.append(worker)
+            worker.start()
+            return deepcopy(job)
+        if action == "tuples/add":
+            from orb_model import validate_orb, validate_color
+            from recipe_renderer import resolve_recipe
+            job = self.recipe_jobs.get(payload["job_id"])
+            if not job or job["status"] != "complete":
+                raise ValueError("Select a completed preview before adding tuples")
+            orb, color = deepcopy(payload["orb"]), payload["color"]
+            validate_color(color, self.recipes.catalogue)
+            if (job["preview_world_seed"] != payload["seed"] or
+                    job["provenance"] != orb["provenance"] or
+                    resolve_recipe(orb, color, payload["seed"]) != job["recipe"]):
+                raise ValueError("Construction or palette changed; regenerate the preview before adding tuples")
+            frames = payload["frames"]
+            if not isinstance(frames, list) or not frames or any(type(v) is not int or not 0 <= v < 9 for v in frames):
+                raise ValueError("Select frame indices in 0..8")
+            added, duplicates = 0, 0
+            for frame in frames:
+                item = {"frame_index": frame, "color_preset_id": color["color_preset_id"]}
+                if item in orb["tuples"]:
+                    duplicates += 1
+                else:
+                    orb["tuples"].append(item)
+                    added += 1
+            sample = deepcopy(orb)
+            sample["tuples"] = [{"frame_index": frames[0], "color_preset_id": color["color_preset_id"]}]
+            validate_orb(sample, {color["color_preset_id"]: color}, self.recipes.catalogue)
+            return {"orb": orb, "added": added, "duplicates": duplicates}
+        if action == "cancel":
+            if payload.get("job_id"):
+                self.recipe_cancellations[payload["job_id"]].set()
+            else:
+                self.generation_cancel.set()
+            return {"status": "cancelling"}
+        if action == "generate":
+            return self.start_recipe_generation(payload)
+        raise FileNotFoundError("Unknown recipe endpoint")
+
+    @staticmethod
+    def validate_world_seed(seed):
+        if type(seed) is not int or not 0 <= seed <= 2**53 - 1:
+            raise ValueError("World seed must be an integer in 0..9007199254740991")
+
+    def start_recipe_generation(self, payload):
+        from recipe_generate import generate_recipe_universe
+        self.validate_world_seed(payload["seed"])
+        collection = self.recipes.load_collection(payload["collection_id"], payload.get("collection_revision"))
+        universe = self.recipes.load_universe(payload["universe_id"], payload.get("universe_revision"))
+        if not collection["readiness"]["ready"]:
+            raise ValueError("Collection is incomplete or invalid: " + str(collection["readiness"]))
+        pinned = {"collection_id": collection["id"], "collection_revision": collection["revision"],
+                  "universe_id": universe["id"], "universe_revision": universe["revision"], "seed": payload["seed"]}
+        with self.lock:
+            if self.state["status"] == "running":
+                raise RuntimeError("A universe generation is already running")
+            self.generation_cancel = threading.Event()
+            self.state = {"status": "running", "log": "", "error": None, "inputs": pinned}
+        def progress(message):
+            with self.lock:
+                self.state["log"] = (self.state["log"] + str(message) + "\n")[-MAX_LOG:]
+        def run():
+            try:
+                result = generate_recipe_universe(self.root, **pinned, progress=progress, cancel=self.generation_cancel)
+                with self.lock:
+                    self.state.update(status="complete", result=result)
+            except Exception as error:
+                LOGGER.exception("Recipe generation stopped")
+                with self.lock:
+                    self.state.update(status="cancelled" if isinstance(error, InterruptedError) else "failed", error=str(error))
+        self.worker = threading.Thread(target=run, daemon=True)
+        self.worker.start()
+        return {"status": "running", "inputs": pinned}
+
+    def recipe_asset(self, relative):
+        job_id, name = relative.split("/", 1)
+        job = self.recipe_jobs.get(job_id)
+        if not job or job["status"] != "complete" or name not in job["files"]:
+            raise FileNotFoundError("Unknown preview asset")
+        root = self.root / "workspace/orb_drafts" / job_id
+        file = (root / name).resolve()
+        if root.resolve() != root or not file.is_relative_to(root) or digest(file.read_bytes()) != job["files"][name]:
+            raise ValueError("Preview asset changed")
+        return file
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args) -> None:
@@ -249,7 +427,24 @@ class UniverseServer(ThreadingHTTPServer):
                 return
             path = unquote(urlsplit(self.path).path)
             try:
-                if path == "/api/config":
+                if path == "/api/recipes/bootstrap":
+                    self.send_json(200, self.server.recipes.bootstrap())
+                elif path == "/api/recipes/orb/list":
+                    self.send_json(200, {"orbs": self.server.recipes.orbs.list_entries()})
+                elif path.startswith("/api/recipes/jobs/"):
+                    with self.server.lock:
+                        job = deepcopy(self.server.recipe_jobs[path.rsplit("/", 1)[-1]])
+                    self.send_json(200, job)
+                elif path.startswith("/recipe-assets/"):
+                    self.send_file(self.server.recipe_asset(path[len("/recipe-assets/"):]))
+                elif path.startswith("/recipe-collection-assets/"):
+                    identity, relative = path[len("/recipe-collection-assets/"):].split("/", 1)
+                    self.send_file(self.server.recipes.collection_asset(identity, relative))
+                elif path.startswith("/recipe-orb-assets/"):
+                    from recipe_previews import preview_asset
+                    identity, relative = path[len("/recipe-orb-assets/"):].split("/", 1)
+                    self.send_file(preview_asset(self.server.recipes.orbs, identity, relative))
+                elif path == "/api/config":
                     config = read_json(self.server.root / "config.json")
                     self.send_json(200, config, {"X-Universe-Defaults": digest(encode(config))})
                 elif path == "/api/catalogue":
@@ -330,7 +525,13 @@ class UniverseServer(ThreadingHTTPServer):
                 return
             path = urlsplit(self.path).path
             if path not in ("/api/generate", "/api/drafts", "/api/settings", "/api/candidates",
-                            "/api/cancel", "/api/accept", "/api/remove", "/api/save", "/api/rebuild"):
+                            "/api/cancel", "/api/accept", "/api/remove", "/api/save", "/api/rebuild",
+                            "/api/recipes/collection/load", "/api/recipes/collection/save",
+                            "/api/recipes/universe/load", "/api/recipes/universe/save",
+                            "/api/recipes/orb/load", "/api/recipes/orb/save",
+                            "/api/recipes/orb/extract", "/api/recipes/collection/member",
+                            "/api/recipes/tuples/add",
+                            "/api/recipes/preview", "/api/recipes/generate", "/api/recipes/cancel"):
                 self.send_json(404, {"error": "Not found."})
                 return
             if self.headers.get("X-Universe-Request") != "1":
@@ -394,9 +595,6 @@ def main() -> None:
         server.serve_forever()
     except KeyboardInterrupt:
         LOGGER.info("Stop requested.")
-        if server.worker and server.worker.is_alive():
-            LOGGER.info("Waiting for the current generation to finish before closing...")
-            server.worker.join()
     finally:
         server.server_close()
         LOGGER.info("Universe editor stopped.")

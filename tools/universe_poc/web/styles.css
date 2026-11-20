@@ -32,7 +32,7 @@ button {
 }
 .workshop {
   display: grid;
-  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  grid-template-columns: 260px minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
@@ -93,15 +93,23 @@ button {
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 12px;
 }
+.settings-fields > .size-settings {
+  grid-column: 1 / -1;
+  margin: 8px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.size-settings > legend {
+  padding: 0 8px;
+  color: var(--accent);
+  font-weight: 600;
+}
 .setting-note {
   display: none;
   color: var(--muted);
   font-size: 0.8rem;
   line-height: 1.4;
-}
-.field:hover .setting-note,
-.field:focus-within .setting-note {
-  display: block;
 }
 .export-gallery img {
   width: 100%;
@@ -718,3 +726,28 @@ footer {
     align-items: flex-start;
   }
 }
+.library-panel { margin-bottom: 24px; }
+.check-options { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 12px 0; }
+.check-options .field { margin: 0; }
+.coverage-scroll { overflow-x: auto; margin: 14px 0; }
+.coverage-scroll table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+.coverage-scroll th, .coverage-scroll td { padding: 9px; border: 1px solid var(--line); text-align: left; }
+.covered { color: var(--accent); }
+.missing { color: #f2cc89; }
+.tuple-list { display: grid; gap: 8px; }
+.tuple-row { display: flex; align-items: center; gap: 12px; padding: 8px; background: #0b131f; border-radius: 6px; }
+.tuple-row span { flex: 1; overflow-wrap: anywhere; }
+.tuple-row img { width: 64px; height: 64px; object-fit: contain; }
+#settings { margin-bottom: 24px; }
+#orb-editor > button { max-width: 100%; margin-bottom: 12px; }
+#builder > .panel > .toolbar .field, #generator .toolbar .field, #settings .toolbar .field { flex: 1 1 210px; }
+main { min-width: 0; }
+fieldset legend { margin-top: 12px; }
+.setting-help { pointer-events: none; }
+
+#orb-editor { min-width: 0; padding: 18px 14px; }
+#orb-editor .toolbar { gap: 8px; }
+#orb-editor button { white-space: normal; overflow-wrap: anywhere; }
+#orb-status { overflow-wrap: anywhere; }
+#orb-library { width: min(480px, calc(100vw - 32px)); }
+#orb-library select { width: 100%; min-width: 0; }

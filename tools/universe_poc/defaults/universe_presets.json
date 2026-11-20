@@ -1,0 +1,106 @@
+{
+  "name": "Default",
+  "bundle_version": 1,
+  "content": {
+    "layout_count": 3,
+    "preview": {
+      "scale_divisor": 10,
+      "chunk_size_world": 2000,
+      "draw_grid": true,
+      "draw_orbits": true,
+      "draw_system_bounds": false,
+      "draw_clusters": true,
+      "draw_quadrants": false
+    },
+    "universe": {
+      "width_world": 192000,
+      "height_world": 108000,
+      "minimum_system_gap_world": 3500,
+      "placement_attempts": 1500,
+      "edge_margin_world": 8000,
+      "cluster_gap_world": 8000,
+      "cluster_spread_world": 65000,
+      "local_neighbor_gap_world": 9500,
+      "cluster_shape_variation": 0.65,
+      "arrangement_attempts": 512
+    },
+    "size_sets": {
+      "ultra_large": {
+        "count": 1,
+        "system_radius_world": 31000,
+        "sun_diameter_world": 10000,
+        "planet_diameter_world": 1800,
+        "moon_diameter_world": 360,
+        "planet_count": [
+          6,
+          7
+        ],
+        "moon_count": [
+          1,
+          1
+        ],
+        "orbit_gap_world": 400,
+        "moon_orbit_gap_world": 120,
+        "orbit_jitter_world": 200,
+        "system_padding_world": 800
+      },
+      "large": {
+        "count": 3,
+        "system_radius_world": 26000,
+        "sun_diameter_world": 5000,
+        "planet_diameter_world": 1400,
+        "moon_diameter_world": 280,
+        "planet_count": [
+          4,
+          6
+        ],
+        "moon_count": [
+          0,
+          2
+        ],
+        "orbit_gap_world": 350,
+        "moon_orbit_gap_world": 100,
+        "orbit_jitter_world": 200,
+        "system_padding_world": 500
+      },
+      "medium": {
+        "count": 6,
+        "system_radius_world": 16000,
+        "sun_diameter_world": 3500,
+        "planet_diameter_world": 900,
+        "moon_diameter_world": 180,
+        "planet_count": [
+          3,
+          5
+        ],
+        "moon_count": [
+          0,
+          2
+        ],
+        "orbit_gap_world": 250,
+        "moon_orbit_gap_world": 70,
+        "orbit_jitter_world": 150,
+        "system_padding_world": 400
+      },
+      "small": {
+        "count": 12,
+        "system_radius_world": 9000,
+        "sun_diameter_world": 2000,
+        "planet_diameter_world": 550,
+        "moon_diameter_world": 110,
+        "planet_count": [
+          2,
+          4
+        ],
+        "moon_count": [
+          0,
+          2
+        ],
+        "orbit_gap_world": 150,
+        "moon_orbit_gap_world": 45,
+        "orbit_jitter_world": 100,
+        "system_padding_world": 300
+      }
+    }
+  }
+}

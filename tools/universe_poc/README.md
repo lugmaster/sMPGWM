@@ -1,78 +1,78 @@
 # Universe Workshop
 
-Local Python/Pillow and Godot prototype for curated body collections and four quadrant-anchored clusters. Game code is independent of this tool.
+Local authoring and generation tool for sMPGWM's universe prototype, in `tools/universe_poc`. Python handles recipes, geometry and exports; Godot renders PixelPlanets artwork. The tool is separate from the C# game and its networking.
+
+- [Technical reference](TECHNICAL_REFERENCE.md): architecture, schemas, deterministic rules, APIs and maintenance guidance. Use this as context for future development conversations.
+- [Implementation plan](IMPLEMENTATION_PLAN.md): design requirements and acceptance criteria.
+- [Performance and verification](PERFORMANCE.md): recorded checks, timings and their workload limits.
 
 ## Start
 
-Install `python -m pip install -r tools/universe_poc/requirements.txt`, then double-click `start_web.cmd` or run:
+From the repository root:
 
 ```powershell
+python -m pip install -r tools/universe_poc/requirements.txt
 python tools/universe_poc/serve.py
 ```
 
-Open the printed localhost URL. Only collection capture needs `source_project` (PixelPlanets) and `godot_executable` configured in `config.json`. Universe generation uses saved images and works without either dependency. The web application binds to localhost and rejects foreign origins.
+Alternatively, double-click `tools/universe_poc/start_web.cmd`. Open the localhost URL printed by the server; the default port is 8765. Use `--port 8766` to change it or `--no-open` to suppress automatic browser opening.
 
-## Author a preset
+Set `source_project` to the PixelPlanets project and `godot_executable` to the local Godot executable in [config.json](config.json). New renders require compatible engine, upstream and adapter fingerprints. Verified cached sources can be reused without the renderer, and completed exports own their images. Engine paths and timeouts stay in local application configuration.
 
-1. In **Preset builder**, choose Sun, Planet, or Moon and an allowed type. Palette slots and **Layers** checkboxes start from the upstream scene defaults. Toggle individual layers (such as clouds, rings, or flares); visibility is saved with each accepted recipe. Choose an asset seed and optional palette label; dithering defaults off.
-2. **Generate nine frames** captures phases 0/9 through 8/9 of the same recipe at 4096 pixels. Inspect a thumbnail, select individual frames or all, select size categories, then **Add selected**. Capturing does not accept anything automatically. Changing recipe controls requires regeneration before acceptance; changing sizes reuses captures.
-3. Repeat for each required role. The collection browser filters by role, size and type; readiness lists missing pools. Adding the same frame/size recipe twice does not duplicate its sampling weight.
-4. Edit universe settings in the draft and apply them. Body diameter changes mark derivatives stale; **Rebuild derivatives from originals** explicitly prepares the new sizes without Godot.
-5. **Save revision** publishes immutable membership and settings, and updates the preset pointer. **Save as independent preset** copies all required assets into a separate preset. Loading a revision opens an editable draft; prior revisions remain intact.
+## Create an orb and collection
 
-Use **Use recipe** on a collection entry to restore its saved controls, including
-layer checkboxes. Generate new candidates after editing; existing accepted images
-remain unchanged. Hidden layers retain their palette values. Switching type resets
-layer options to that type's defaults; resetting the palette does not reset layers.
+1. Select **New orb preset**, or use **Load orb preset** to choose an individual saved name and revision. An orb draft is separate from collection membership.
+2. Choose a name, body roles, size-types and PixelPlanets type. Every supported scene permits any nonempty combination of Sun, Planet and Moon roles and the four size-types.
+3. Review layers, colors, alpha, rotation, lighting and seed salt. Changing type immediately installs its layer and palette defaults and clears draft tuples. **Undo type switch** recovers the preceding draft; switching does not render automatically.
+4. Enter a **Preview world seed**, generate nine frames, and accept the desired frame/color tuples. Frame labels are 1 through 9. Generated but unaccepted candidates do not count as saved tuples.
+5. **Save orb preset** publishes the individual orb. It needs a valid name, construction, roles, sizes and at least one unique tuple. **Save orb preset as** creates a different semantic identity; its world surfaces may differ.
+6. Use **Add saved orb / replace pin** to add the active saved revision to the collection. Replacing an existing pin is explicit. **Edit member snapshot** opens an isolated copy; **Extract saved member to orb library** imports its saved revision for reuse.
+7. **Save collection** publishes reviewed member pins, excluding unsaved orb edits. An empty or partially covered collection can be saved, but generation requires all 12 role/size combinations. Saving an individual orb never updates collection pins automatically.
 
-A complete default preset covers all twelve role/size combinations. A disabled role count does not require that pool. Partial collections can be saved and continued later, but cannot generate until their required pools are covered.
+The bundled **Default** collection and **Default** universe preset are read-only. Choose another name and Save As to customize either. The default collection contains **Default Sun** (Star) and **Desert** (Terran Dry), each with frames 1, 4 and 7 and actual upstream palettes.
 
-## Generate
+## Configure the universe
 
-In **Universe generator**, select a saved preset/revision and a universe seed. The saved revision owns layout settings. Generation selects accepted assets uniformly within each role/size pool, with replacement, and never renders new appearances.
+Save geometry, populations, diameters, orbital spacing and export options independently in **Universe settings**. Size settings are visually grouped into **Ultra Large**, **Large**, **Medium** and **Small**; this grouping does not change stored data.
 
-The default 22 systems consist of one ultra-large and three large anchors randomly assigned to NW/NE/SW/SE, six balanced medium members, and twelve small systems filling local pockets. Anchor centers stay in their quadrants; cluster members may cross axes. Clearance uses actual envelopes, with 3,500 world units inside clusters and 8,000 between clusters. Local neighbor connectivity prevents isolated small satellites. These connections are validation/preview aids, not gameplay travel lanes.
+| Setting | Meaning |
+| --- | --- |
+| Count | Number of systems in this size category; the one ultra-large and three large anchors are fixed. |
+| Planet Count / Minimum and Maximum | Inclusive random number of planets per system. Equal bounds give a fixed count. |
+| Moon Count / Minimum and Maximum | Inclusive random number of moons per planet. Set both to zero for no moons. |
+| Sun, Planet and Moon Diameter World | One fixed diameter per role and size category, with no per-body random size variation. |
+| System Radius World | Maximum allowed system envelope, not a fixed occupied radius. Actual extent follows the generated orbits, moon envelopes and padding. |
+
+Reducing planet count generally reduces the occupied system footprint without changing body diameters. World dimensions remain unchanged. Default medium planets have diameter 900 world units, with 3-5 planets per medium system and 0-2 moons per planet. Saved universe revisions determine the values used in a run.
+
+## Generate and reuse
+
+In **Generate universe**, choose exactly two saved inputs: **Orb preset collection** and **Universe generation preset**, with their revisions, plus **World seed**. The backend pins the pair when the job starts. Progress and cancellation are available in the UI.
+
+For each body, generation uniformly chooses an eligible orb, then uniformly chooses one of that orb's unique tuples. Each semantic orb shares one surface seed throughout a world. Only selected distinct tuples are rendered at 4096 square; each required output diameter is resized from that original and reused across matching bodies and layouts. Three selected frame/color tuples can require three textures at a given diameter. The technical reference explains the cache keys and gameplay-integration boundary.
+
+Completed exports contain originals, derivatives, recipes, selected identities, seed/provenance metadata, layouts, maps, an overview, a catalogue and attribution. View them in the export gallery or under `exports/<run-id>/`.
 
 ```powershell
-python tools/universe_poc/generate.py --preset PRESET_ID --revision REVISION_ID --seed 20261120
+python tools/universe_poc/generate.py --collection COLLECTION_ID --collection-revision REVISION --universe UNIVERSE_ID --universe-revision REVISION --seed 20261120
 ```
 
-Revision and seed pin geometry and appearances; generator implementation and image/font dependency fingerprints are recorded. Verified complete exports may be reused. Incomplete output is never listed as a completed export. Increasing layout count preserves earlier layout identities and images.
-
-## Files
-
-- `presets/<id>/`: portable authored data, immutable revisions, retained originals, derivatives, thumbnails and attribution. Copy the directory to move a preset. See [preset format](presets/README.md).
-- `workspace/drafts/`: disposable drafts and candidates; deleting these discards unsaved work.
-- `workspace/renderer/`: prepared renderer copies keyed by source/adapter/engine fingerprints. Upstream files are never modified.
-- `exports/<preset>/<revision>/<generator>/seed_<seed>/`: exact inputs, manifest, overview, collection catalogue, and per-layout JSON/maps/screens.
-- `diagnostics/`: job errors and timings, renderer verification and browser screenshots.
-- `cache/`: disposable candidate reuse data; no saved preset depends on it.
-
-Generated workspace, exports, diagnostics and caches are ignored by Git. Curated presets remain eligible for backup/version control; PNGs follow the repository's existing asset policy. Generated assets are not automatically staged or committed. Legacy `runs/` is not read or served by the new application. Legacy cleanup remains a separate one-time operation.
-
-## Verification
+## Verify and maintain
 
 ```powershell
 cd tools/universe_poc
 python -m unittest discover -v
 ```
 
-Tests cover geometry across hundreds of seeds, portable immutable revisions, checksum failures, selection determinism, export reuse/failure handling, and localhost HTTP boundaries. See [performance measurements](PERFORMANCE.md).
-
-Optional real-browser verification uses Playwright and installed Microsoft Edge:
+Optional browser checks require Playwright and installed Microsoft Edge:
 
 ```powershell
 python -m pip install playwright
-python serve.py --no-open --port 8766
-# In a second terminal:
+python verify_browser.py
 python verify_browser.py --demo
+python verify_recipe_pipeline.py
 ```
 
-`--demo` deliberately authors a new portable preset through the UI (three selected frames per role, all sizes) and exports a universe. Without it, the browser check creates only an empty disposable draft. Screenshots and demonstration identifiers go under `diagnostics/browser/`. Actual shader verification is available in `verify_collection_renderer.py` and requires configured Godot/PixelPlanets.
+`--demo` exercises real nine-frame authoring, saved layers/colors, collection pins and an export. The pipeline verifier checks cold captures, warm reuse, changed diameters and changed seeds. Both renderer checks use 4096-square sources with reduced-resolution, one-layout map exports; they are not full default-workload benchmarks. See [PERFORMANCE.md](PERFORMANCE.md) for recorded evidence.
 
-`python verify_layer_ui.py` checks every type's layer checkboxes, keyboard use,
-stale-candidate protection, and disabled-layer save/load in isolated storage.
-`python verify_layers.py` checks layer visibility against real GPU pixels,
-including transparent all-off frames and exact cache reuse for all ten types.
-
-No live orbital simulation, factions, multiplayer replication, ships, trading, stations or combat are implemented here.
+Keep `orb_presets/`, `orb_collections/` and `universe_presets/` when preserving authored work. `defaults/` holds bundled definitions and attribution. `workspace/`, `cache/` and `diagnostics/` hold working files and verification artifacts; `exports/` holds completed outputs. Legacy conversion and historical extraction are explicit operations documented in the [technical reference](TECHNICAL_REFERENCE.md#historical-data-and-extraction).

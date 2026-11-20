@@ -72,3 +72,37 @@ entry count, and authoring process peak memory under `diagnostics/collection_job
 The UI selected frames 1, 4, and 7 from Star, Terran Wet, and Asteroid, accepting each into all four size categories (36 entries). Preset `4a758ce1bfa848abbacb787525cdcd75`, revision `d0ff3d6d0cbcf66eb1a67389271bbcf47fd6441c2f267579525f8d43d39e9565`, generated three full-resolution layouts with seed 20261120.
 
 A fresh CLI process measured 12.49 seconds total export time: 0.092 seconds for layouts/appearance assignment and 12.06 seconds for maps/screens. The layouts needed 0, 1, and 1 arrangement restarts. GPU captures: zero. Initial process peak working set was 27.45 MiB; final process peak was 1,031.92 MiB. The earlier browser-server run took 15.85 seconds, with concurrent development activity. These are current-implementation observations, not a controlled map-cache speedup comparison. Outputs and exact dependency fingerprints are retained in the semantic export directories.
+
+## Recipe model verification (2026-11-20)
+
+`verify_recipe_pipeline.py` exercised actual local Godot rendering in an isolated workspace with the bundled Default collection, one layout, the default 192,000 x 108,000 geometry, and export scale divisor 50 (3,840 x 2,160 map). This is a reduced export-resolution check, not a measurement of the default divisor-10 three-layout export.
+
+| Run | GPU source captures | Source cache hits | Total seconds | Source preparation seconds | Derivative seconds | Map seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Seed 20261120, cold | 6 | 0 | 17.48 | 8.26 | 7.61 | 1.16 |
+| Same seed, alternate small-moon diameter | 0 | 6 | 2.21 | 0.01 | 0.64 | 1.18 |
+| Seed 20261121, cold | 6 | 0 | 16.92 | 7.65 | 7.69 | 1.17 |
+
+An exact repeat reused the verified completed export. Alternate diameters reused 30 derivatives and left collection revisions unchanged. Changed-seed source checksums differed. Python process peak working set was about 270 MB; this value excludes the separate Godot process. Per-capture diagnostics record renderer peak working set. The generated catalogue and screen were visually inspected: source art, transparent boundaries, orbit placement and quadrant layout rendered correctly. Timings are local observations, not cross-machine guarantees.
+
+Evidence is retained under `workspace/recipe_verification/ef5c9c49c2e5/`, with `verification.json`, completed exports and job timing files. Workspace data is ignored by Git. Bundled sample thumbnails carry their own preview seed, source checksum and renderer provenance; they are illustrative images, not fixed world assets.
+
+Final validation: 78 unit/integration tests passed. `verify_browser.py --demo` passed with real nine-frame capture, duplicate/stale-preview checks, independent saves and pinned generation through to completed exports. All three tabs passed the 390-pixel mobile-width check. The browser export used one layout and scale divisor 50; source captures remained 4096 square.
+
+## Individual orb library acceptance (2026-11-20)
+
+The reusable-orb implementation passed 105 unit/integration tests, including immutable member pins, standalone collection validation, conflicting extraction, strict HTTP publication admission, invalid-save atomicity, and protected defaults. The focused member-pin suite also passed after the final historical-empty-member recovery adjustment. JavaScript syntax and `git diff --check` passed.
+
+`python verify_browser.py --demo` passed against an isolated store with the configured Godot renderer. The editor measured 260 pixels at a 1440-pixel viewport. All three tabs fit a 390-pixel viewport without horizontal overflow. Checks exercised all ten scene layer schemas, immediate reset and undo, exact alpha and non-default layer restoration, cancellation/focus return, stale A-to-B-to-A results, individual publication, explicit collection pins, and generation from the saved pair. A Gas Giant 2 preview with Ring disabled and alpha 191 retained three owned samples after save/load. Unsaved tuple removal left collection membership intact.
+
+The final browser run captured nine 4096-square sources in 14.521 seconds and completed its one-layout export in 15.152 seconds (34.928 seconds for the whole workflow). The map used scale divisor 50, so this is not verification of the full default three-layout, divisor-10 workload. Screenshots and machine-readable timings are in `diagnostics/browser/evidence.json`, `recipe-editor.png`, `recipe-universe.png`, and `recipe-{builder,settings,generator}-mobile.png`. Screenshots were visually inspected for usable controls and visible rendered bodies. Browser fixture data is temporary; screenshots and timing evidence are retained.
+
+A separate GPU pipeline check passed cold capture, exact completed-export reuse, changed body diameters, and changed world seed. Evidence is retained in `workspace/recipe_verification/17b38afa813e/verification.json` and its diagnostics. Sources remain 4096 square; maps are one layout at divisor 50.
+
+| Run | GPU captures | Source cache hits | Total seconds |
+| --- | ---: | ---: | ---: |
+| Seed 20261120, cold | 6 | 0 | 17.89 |
+| Same seed, alternate small-moon diameter | 0 | 6 | 2.19 |
+| Seed 20261121, cold | 6 | 0 | 16.62 |
+
+The exact repeat reused the completed export. Alternate diameters reused 30 derivatives. Changed-seed source checksums differed. These are local observations, not cross-machine performance guarantees; earlier sections retain historical baseline measurements.

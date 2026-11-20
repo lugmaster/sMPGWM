@@ -4,7 +4,9 @@ from pathlib import Path
 import re
 
 SIZES = ("ultra_large", "large", "medium", "small")
+BODY_ROLES = ("suns", "planets", "moons")
 PLANETS = ("terran_wet", "terran_dry", "islands", "no_atmosphere", "gas_giant_1", "gas_giant_2", "ice", "lava")
+# Format-one compatibility only; recipe presets choose roles independently of scenes.
 ROLES = {"suns": ("gas_giant_1", "star"), "planets": PLANETS, "moons": (*PLANETS, "asteroid")}
 SCENES = {"terran_wet": "Rivers/Rivers", "terran_dry": "DryTerran/DryTerran",
           "islands": "LandMasses/LandMasses", "no_atmosphere": "NoAtmosphere/NoAtmosphere",

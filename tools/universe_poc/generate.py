@@ -154,12 +154,13 @@ def implementation_version() -> str:
     return GENERATOR_VERSION + "-" + digest(encode(hashes))[:16]
 
 
-def contact_sheet(entries: list[dict], preset_root: Path, destination: Path) -> None:
+def contact_sheet(entries: list[dict], preset_root: Path, destination: Path,
+                  title: str = "Accepted collection / PixelPlanets (Deep-Fold, MIT)") -> None:
     columns, cell_width, cell_height = 6, 220, 150
     rows = max(1, math.ceil(len(entries) / columns))
     image = Image.new("RGB", (columns * cell_width, 60 + rows * cell_height), "#0c1421")
     draw, font = ImageDraw.Draw(image), ImageFont.load_default(size=13)
-    draw.text((16, 18), "Accepted collection / PixelPlanets (Deep-Fold, MIT)", font=font, fill="#eef4ff")
+    draw.text((16, 18), title, font=font, fill="#eef4ff")
     for index, entry in enumerate(entries):
         x, y = index % columns * cell_width, 60 + index // columns * cell_height
         with Image.open(preset_root / entry["thumbnail"]) as source:
@@ -291,12 +292,23 @@ def generate_universe(root: Path, preset_id: str, revision: str | None, seed: in
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--preset", required=True, help="Saved preset ID")
+    parser.add_argument("--preset", help="Legacy format-one preset ID")
     parser.add_argument("--revision", help="Saved revision; defaults to the preset's current revision")
+    parser.add_argument("--collection", help="Orb preset collection ID")
+    parser.add_argument("--collection-revision")
+    parser.add_argument("--universe", help="Universe generation preset ID")
+    parser.add_argument("--universe-revision")
     parser.add_argument("--seed", type=int, required=True, help="Universe seed")
     args = parser.parse_args()
+    if bool(args.preset) == bool(args.collection) or (args.collection and not args.universe):
+        parser.error("Choose --collection with --universe, or --preset for a legacy export")
     try:
-        result = generate_universe(ROOT, args.preset, args.revision, args.seed, print)
+        if args.collection:
+            from recipe_generate import generate_recipe_universe
+            result = generate_recipe_universe(ROOT, args.collection, args.collection_revision,
+                                              args.universe, args.universe_revision, args.seed, progress=print)
+        else:
+            result = generate_universe(ROOT, args.preset, args.revision, args.seed, print)
         print(ROOT / result["export_relative_path"] / "overview.png")
         return 0
     except (OSError, ValueError, KeyError, TypeError) as error:

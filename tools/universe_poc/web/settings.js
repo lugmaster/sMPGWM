@@ -65,7 +65,7 @@ const explanations = {
     "No parser cap; limited by map space",
   ],
   sun_diameter_world: [
-    "Full sun footprint. Texture derivatives scale against the largest sun's 4096 pixels; every body derivative must remain 8-4096 pixels. Must be smaller than twice the system radius. Changing diameters requires derivative rebuilding.",
+    "Full sun footprint. Texture derivatives scale against the largest sun's 4096 pixels; every body derivative must remain 8-4096 pixels. Must be smaller than twice the system radius. Generation prepares derivatives for these diameters.",
     "1",
     "1,000,000",
   ],
@@ -75,7 +75,7 @@ const explanations = {
     "1,000,000",
   ],
   moon_diameter_world: [
-    "Full moon footprint. Changing diameters requires explicit derivative rebuilding.",
+    "Full moon footprint. Generation prepares derivatives directly from the original images for these diameters.",
     "1",
     "1,000,000",
   ],
@@ -150,10 +150,24 @@ export function settingsForm(container, settings, defaults) {
     fields.className = "settings-fields";
     details.append(fields);
     container.append(details);
-    function walk(value, path) {
+    function walk(value, path, target = fields) {
+      if (group === "size_sets" && path.length === 2) {
+        const section = document.createElement("fieldset");
+        section.className = "size-settings";
+        const legend = document.createElement("legend");
+        legend.textContent = title(path[1]);
+        const sizeFields = document.createElement("div");
+        sizeFields.className = "settings-fields";
+        section.append(legend, sizeFields);
+        target.append(section);
+        target = sizeFields;
+      }
       if (typeof value === "object") {
-        for (const [key, item] of Object.entries(value))
-          walk(item, [...path, key]);
+        const keys = group === "size_sets" && path.length === 1
+          ? ["ultra_large", "large", "medium", "small"] : Object.keys(value);
+        for (const key of keys) {
+          if (key in value) walk(value[key], [...path, key], target);
+        }
         return;
       }
       if (!["number", "boolean"].includes(typeof value)) return;
@@ -162,8 +176,9 @@ export function settingsForm(container, settings, defaults) {
       label.className = "field";
       const name = document.createElement("span");
       name.textContent = path
-        .slice(group === "size_sets" ? 1 : 0)
-        .map(title)
+        .slice(group === "size_sets" ? 2 : 0)
+        .map((part) => ["planet_count", "moon_count"].includes(key) && /^[01]$/.test(part)
+          ? (part === "0" ? "Minimum" : "Maximum") : title(part))
         .join(" / ");
       const input = document.createElement("input");
       input.type = typeof value === "boolean" ? "checkbox" : "number";
@@ -196,7 +211,7 @@ export function settingsForm(container, settings, defaults) {
       input.title = help.textContent;
       input.dataset.workshopHelp = help.textContent;
       label.append(name, input, help);
-      fields.append(label);
+      target.append(label);
       edits.push({ path, input, boolean: typeof value === "boolean" });
     }
     walk(settings[group], [group]);

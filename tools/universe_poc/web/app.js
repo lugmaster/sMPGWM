@@ -1,572 +1,594 @@
+﻿import { settingsForm, title } from "./settings.js";
+
 import { initBuilderHelp } from "./builder_help.js";
-import { settingsForm, title } from "./settings.js";
+
 const $ = (id) => document.getElementById(id);
-let defaults,
-  catalogue,
-  draft,
-  batch,
-  activeJob,
-  readSettings,
-  presets = [],
-  exports = [],
-  revisionReady = false;
-const selected = new Set();
-let defaultsFingerprint = "";
-let recipeOrientation = 0;
-let recipeLight = [1.0, 0.5];
+const ROLES = ["suns", "planets", "moons"];
+const SIZES = ["ultra_large", "large", "medium", "small"];
+const clone = (value) => structuredClone(value);
+let bootstrap, collection, universe, orb, readSettings, activeJob, preview;
+let collections = [], universes = [], exports = [], runCollection, runUniverse;
+let collectionGeneration = 0;
+let collectionDirty = false, universeDirty = false, running = false, selectingRun = 0;
+let orbDirty = false, savedOrb = null, undoScene = null, generation = 0;
+let draftColors = {}, draftSamples = [], draftSampleOrb = null, requestingPreview = false;
+const selectedFrames = new Set();
+
 async function api(path, payload) {
-  const response = await fetch(
-    path,
-    payload === undefined
-      ? {}
-      : {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-Universe-Request": "1",
-            "X-Universe-Defaults": defaultsFingerprint,
-          },
-          body: JSON.stringify(payload),
-        },
-  );
-  if (path === "/api/config")
-    defaultsFingerprint = response.headers.get("X-Universe-Defaults") || "";
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || response.statusText);
-  return data;
+  const response = await fetch(path, payload === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json", "X-Universe-Request": "1" },
+    body: JSON.stringify(payload),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || response.statusText);
+  return result;
 }
 function report(error) {
   $("error").textContent = error.message || String(error);
   $("error").hidden = false;
 }
-function action(id, fn) {
+function action(id, callback) {
   $(id).addEventListener("click", async () => {
     $("error").hidden = true;
     $(id).disabled = true;
-    try {
-      await fn();
-    } catch (error) {
-      report(error);
-    } finally {
-      $(id).disabled = false;
-      availability();
-    }
+    try { await callback(); } catch (error) { report(error); }
+    finally { $(id).disabled = false; availability(); }
   });
 }
 function option(value, label) {
-  const item = document.createElement("option");
-  item.value = value;
-  item.textContent = label;
-  return item;
+  const node = document.createElement("option");
+  node.value = value; node.textContent = label;
+  return node;
 }
-function imageUrl(scope, id, path) {
-  return `/assets/${scope}/${id}/${path.split("/").map(encodeURIComponent).join("/")}`;
+function scene() { return bootstrap.types.find((item) => item.id === orb?.scene_type); }
+function isReadOnly(entry, kind) {
+  return Boolean(entry && (entry.read_only || (entry.id && entry.id === bootstrap?.[`default_${kind}_id`])));
 }
-function stage(builder) {
-  $("builder").hidden = !builder;
-  $("generator").hidden = builder;
-  $("builder-tab").setAttribute("aria-pressed", builder);
-  $("generator-tab").setAttribute("aria-pressed", !builder);
+function libraryStatus(entry, kind, dirty) {
+  if (isReadOnly(entry, kind)) return "Default is read-only; choose a new name and Save As. Draft edits customize the copy.";
+  return dirty ? "Unsaved edits." : entry?.revision ? `Saved revision ${entry.revision}.` : "New unsaved entry.";
 }
-function recipe() {
-  return {
-    role: $("role").value,
-    type: $("type").value,
-    seed: Number($("asset-seed").value),
-    colors: [...$("palette").querySelectorAll("input[type=color]")].map(
-      (input) =>
-        input.value +
-        Number(input.nextElementSibling.value).toString(16).padStart(2, "0"),
-    ),
-    dither: $("dither").checked,
-    layers: Object.fromEntries(
-      [...$("layer-options").querySelectorAll("input")].map((input) => [
-        input.value,
-        input.checked,
-      ]),
-    ),
-    rotation_radians: recipeOrientation,
-    light_origin: recipeLight,
-    palette_name: $("palette-name").value,
-  };
+function checkSave(entry, kind, name, saveAs) {
+  if (isReadOnly(entry, kind) && !saveAs) throw new Error("Default is read-only; choose a new name and Save As.");
+  if (name.trim().toLowerCase() === "default") throw new Error("Default is a reserved name. Choose a different name for your copy.");
 }
-let batchRecipeKey = null;
-function recipeKey() {
-  return JSON.stringify(recipe());
+function stage(name) {
+  for (const id of ["builder", "settings", "generator"]) {
+    $(id).hidden = id !== name;
+    $(`${id}-tab`).setAttribute("aria-pressed", String(id === name));
+  }
+}
+function canonical(value) {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object") return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
+  return JSON.stringify(value);
+}
+async function sha256(value) {
+  const data = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical(value)));
+  return [...new Uint8Array(data)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+function newId() { return crypto.randomUUID().replaceAll("-", ""); }
+function seed(id) {
+  const value = Number($(id).value);
+  if (!Number.isSafeInteger(value) || value < 0 || $(id).value === "") throw new Error("World seeds must be integers from 0 to 9007199254740991.");
+  return value;
+}
+function checked(id) { return [...$(id).querySelectorAll("input:checked")].map((input) => input.value); }
+function checkboxes(id, values, saved) {
+  $(id).replaceChildren();
+  for (const value of values) {
+    const label = document.createElement("label"), input = document.createElement("input");
+    label.className = "field checkbox-field";
+    input.type = "checkbox"; input.value = value; input.checked = saved.includes(value);
+    input.title = id === "roles" ? `${title(value)} eligibility applies to every tuple. Select any combination of 1 to 3 body roles, independently of the scene and sizes.` : `${title(value)} eligibility applies to every tuple. Select any combination of 1 to 4 size-types; diameters belong to the universe preset.`;
+    label.append(input, document.createTextNode(title(value)));
+    $(id).append(label);
+  }
+}
+function syncOrb() {
+  if (!orb) return;
+  orb.name = $("orb-name").value;
+  orb.body_roles = checked("roles"); orb.size_types = checked("sizes");
+  orb.seed_salt = $("seed-salt").value;
+  orb.construction.layers = Object.fromEntries([...$("layer-options").querySelectorAll("input")].map((input) => [input.value, input.checked]));
+  orb.construction.rotation_radians = Number($("rotation").value);
+  orb.construction.light_origin = [Number($("light-x").value), Number($("light-y").value)];
+  orb.construction.dither = $("dither").checked;
+}
+function colorFromForm() {
+  const type = scene();
+  const rgba = [...$("palette").querySelectorAll("input[type=color]")].map((input) => {
+    const value = Number(input.nextElementSibling.value);
+    if (!Number.isInteger(value) || value < 0 || value > 255) throw new Error("Palette alpha must be an integer from 0 through 255.");
+    return input.value.toLowerCase() + value.toString(16).padStart(2, "0");
+  });
+  return { format_version: 1, name: $("palette-name").value, scene_type: orb.scene_type, slots: type.slots, palette_groups: type.palette_groups, rgba };
+}
+function previewKey() {
+  syncOrb();
+  if (!orb) return "";
+  const color = colorFromForm();
+  return canonical([orb.orb_preset_id, orb.scene_type, orb.construction, orb.provenance, orb.seed_salt, color.rgba, $("preview-seed").value]);
 }
 function availability() {
-  const stale = batch && batchRecipeKey !== recipeKey();
-  $("accept").disabled =
-    !batch || stale || selected.size === 0 || Boolean(activeJob);
-  $("capture").disabled = Boolean(activeJob);
+  const fresh = isPreviewFresh();
+  $("save-collection").disabled = !collection || isReadOnly(collection, "collection");
+  $("save-universe").disabled = !universe || isReadOnly(universe, "universe");
+  $("accept").disabled = !fresh || selectedFrames.size === 0 || Boolean(activeJob);
+  $("capture").disabled = !orb || Boolean(activeJob) || requestingPreview || running;
   $("cancel").disabled = !activeJob;
-  $("recipe-status").textContent = stale
-    ? "Controls changed. These frames belong to the previous recipe; regenerate before adding."
-    : "Nine phases of one fixed recipe. Click a thumbnail to inspect it.";
-  $("generate").disabled = !$("preset-select").value || !revisionReady;
-  $("load").disabled = !$("preset-select").value || !$("revision-select").value;
+  $("remove-orb").disabled = !$("member-select").value;
+  $("edit-member").disabled = !$("member-select").value;
+  $("extract-member").disabled = !collection?.revision || !$("member-select").value;
+  $("add-member").disabled = !savedOrb;
+  $("undo-scene").disabled = !undoScene;
+  const reason = orbSaveError();
+  $("save-orb").disabled = Boolean(reason); $("copy-orb").disabled = Boolean(reason);
+  $("orb-status").textContent = reason || (orbDirty ? `${orb.name}: unsaved orb draft.` : savedOrb ? `${orb.name}: saved revision ${savedOrb.revision.slice(0, 16)}.` : `${orb?.name || "Orb"}: working draft; save to the individual library.`);
+  $("orb-status").title = savedOrb ? `Orb ${savedOrb.id}; saved revision ${savedOrb.revision}` : "";
+  const member = collection?.content.member_pins?.find(item => item.orb_preset_id === $("member-select").value);
+  $("member-status").textContent = member ? `Pinned orb ${member.orb_preset_id}, revision ${member.revision}.` : $("member-select").value ? "Historical collection snapshot; extraction is optional for generation." : "No collection members.";
+  $("save-color").disabled = !orb;
+  $("update-renderer").disabled = !orb || !bootstrap?.renderer_identity || canonical(orb.provenance) === canonical(bootstrap.renderer_identity);
+  $("generate").disabled = !runCollection?.readiness?.ready || !runUniverse || running || Boolean(activeJob);
+  $("cancel-generation").disabled = !running;
+  if (preview) $("recipe-status").textContent = fresh
+    ? `Example surfaces for preview world seed ${preview.seed}. Frame indices retain their original phase out of nine.`
+    : "Construction, palette or preview seed changed. Generate a new preview before adding tuples.";
 }
-function palettes() {
-  const type = catalogue.types.find((item) => item.id === $("type").value);
+function isPreviewFresh(candidate = preview) {
+  try { return Boolean(candidate && candidate.generation === generation && candidate.key === previewKey()); }
+  catch { return false; }
+}
+function orbSaveError() {
+  if (!orb) return "Create or load an orb preset.";
+  if (!orb.name.trim() || orb.name.length > 120) return "Enter an orb name (1 to 120 characters).";
+  if (orb.name.trim().toLowerCase() === "default") return "Default is reserved; choose a different name.";
+  for (const [field, allowed, label] of [["body_roles", ROLES, "body role"], ["size_types", SIZES, "size-type"]]) {
+    const values = orb[field];
+    if (!values.length || new Set(values).size !== values.length || values.some(value => !allowed.includes(value))) return `Select at least one valid ${label}.`;
+  }
+  if (!orb.tuples.length) return "Add at least one frame/color tuple before saving.";
+  const type = scene(), recipe = orb.construction;
+  if (!type || recipe.scene !== type.scene || recipe.source_resolution !== 4096 || canonical(recipe.palette_groups) !== canonical(type.palette_groups)
+      || canonical(Object.keys(recipe.layers).sort()) !== canonical(type.layers.map(layer => layer.id).sort())
+      || Object.values(recipe.layers).some(value => typeof value !== "boolean")) return "Review the scene and layer construction.";
+  if (![recipe.rotation_radians, ...recipe.light_origin].every(Number.isFinite)) return "Rotation and light coordinates must be finite.";
+  if (!orb.provenance?.engine_version || ["renderer_fingerprint", "adapter_fingerprint", "upstream_fingerprint"].some(key => !/^[a-f0-9]{64}$/.test(orb.provenance[key] || ""))) return "Select a compatible installed renderer before saving.";
+  const unique = new Set();
+  for (const tuple of orb.tuples) {
+    const color = draftColors[tuple.color_preset_id], key = `${tuple.frame_index}/${tuple.color_preset_id}`;
+    if (!Number.isInteger(tuple.frame_index) || tuple.frame_index < 0 || tuple.frame_index > 8 || unique.has(key)) return "Tuples must have unique frame/color pairs.";
+    unique.add(key);
+    if (!color || color.scene_type !== type.id || canonical(color.slots) !== canonical(type.slots) || canonical(color.palette_groups) !== canonical(type.palette_groups)
+        || color.rgba.length !== type.slots.length || color.rgba.some(value => !/^#[a-f0-9]{8}$/.test(value))) return "A tuple references an incompatible color definition.";
+  }
+  return "";
+}
+function markOrb() {
+  syncOrb(); orbDirty = true; drawTuples(); availability();
+}
+function markCollection() {
+  collectionGeneration++; collectionDirty = true;
+  $("collection-status").textContent = libraryStatus(collection, "collection", true) + " Only pinned members will be saved; the active orb draft is excluded.";
+  refreshOrbOptions(); drawCoverage(); availability();
+}
+function refreshOrbOptions() {
+  const previous = $("member-select").value;
+  $("member-select").replaceChildren(...collection.content.orb_presets.map((item) => option(item.orb_preset_id, item.name)));
+  if (collection.content.orb_presets.some(item => item.orb_preset_id === previous)) $("member-select").value = previous;
+}
+function allowReplaceOrb() { return !orbDirty || confirm("Discard unsaved orb edits?"); }
+function invalidatePreview() {
+  generation++; preview = null; selectedFrames.clear(); $("frames").replaceChildren();
+  if (activeJob) api("/api/recipes/cancel", {job_id: activeJob.id}).catch(report);
+}
+function fillPalette(color) {
+  $("palette-name").value = color.name || `${scene().name} palette`;
   $("palette").replaceChildren();
-  type.colors.forEach((color, i) => {
-    const label = document.createElement("label");
-    label.className = "field";
-    const input = document.createElement("input");
-    input.type = "color";
-    input.value = color.slice(0, 7);
-    input.title = `${type.slots?.[i] || `Palette slot ${i + 1}`}. Default: ${color}. RGB range #000000 to #ffffff.`;
-    const alpha = document.createElement("input");
-    alpha.type = "number";
-    alpha.min = 0;
-    alpha.max = 255;
-    alpha.value = parseInt(color.slice(7) || "ff", 16);
-    alpha.title = "Alpha: 0 transparent to 255 opaque. Default: " + alpha.value;
-    alpha.setAttribute(
-      "aria-label",
-      `${type.slots?.[i] || `Color ${i + 1}`} alpha`,
-    );
-    label.append(
-      document.createTextNode(type.slots?.[i] || `Color ${i + 1}`),
-      input,
-      alpha,
-    );
-    $("palette").append(label);
+  scene().slots.forEach((slot, index) => {
+    const value = color.rgba[index];
+    const label = document.createElement("label"), input = document.createElement("input"), alpha = document.createElement("input");
+    label.className = "field"; input.type = "color"; input.value = value.slice(0, 7);
+    alpha.type = "number"; alpha.min = "0"; alpha.max = "255"; alpha.step = "1";
+    alpha.value = parseInt(value.slice(7), 16); alpha.setAttribute("aria-label", `${slot} alpha`);
+    input.title = `${slot}: RGB color, including colors in hidden layers.`;
+    alpha.title = "Alpha: 0 transparent through 255 opaque.";
+    label.append(document.createTextNode(slot), input, alpha); $("palette").append(label);
   });
-  availability();
 }
-function layers(saved = {}) {
-  const type = catalogue.types.find((item) => item.id === $("type").value);
+function refreshColors(preferred) {
+  const colors = Object.values(draftColors).filter((color) => color.scene_type === orb?.scene_type);
+  $("color-select").replaceChildren(option("", "New color preset"), ...colors.map((color) => option(color.color_preset_id, color.name)));
+  if (preferred && colors.some((color) => color.color_preset_id === preferred)) $("color-select").value = preferred;
+}
+async function saveColor() {
+  if (!orb) throw new Error("Create an orb preset first.");
+  const token = generation, color = colorFromForm();
+  if (!color.name.trim()) throw new Error("A color preset needs a name.");
+  const id = await sha256([color.scene_type, color.slots, color.rgba]);
+  if (token !== generation) throw new Error("Orb changed while saving the color; retry on the current draft.");
+  color.color_preset_id = id;
+  draftColors[id] = color;
+  refreshColors(id); markOrb();
+  $("color-status").textContent = `Saved color definition: ${color.name}. Identical colors share one identity.`;
+  return color;
+}
+function makeOrb(type) {
+  return {
+    model_version: 2, orb_preset_id: newId(), name: "New orb", scene_type: type.id,
+    provenance: clone(bootstrap.renderer_identity || {}),
+    body_roles: ["planets", "moons"], size_types: [...SIZES],
+    construction: { scene: type.scene, source_resolution: 4096, palette_groups: clone(type.palette_groups),
+      layers: Object.fromEntries(type.layers.map((layer) => [layer.id, layer.default_enabled])),
+      rotation_radians: 0, light_origin: [1, 0.5], dither: false },
+    seed_policy: "shared-preset-sha256-v1", seed_salt: newId(), tuples: [],
+  };
+}
+function showOrb(next, colors = {}, samples = [], saved = null) {
+  invalidatePreview(); orb = next ? clone(next) : null; draftColors = clone(colors); draftSamples = clone(samples); draftSampleOrb = next ? clone(next) : null;
+  savedOrb = saved; orbDirty = false; undoScene = null;
+  $("recipe-status").textContent = "Preview a color preset to inspect its nine animation phases.";
+  refreshOrbOptions();
+  for (const control of $("orb-editor").querySelectorAll("input, select, button")) control.disabled = !orb;
+  $("new-orb").disabled = false; $("load-orb").disabled = false;
+  if (!orb) { $("tuples").replaceChildren(); $("tuple-status").textContent = "Create an orb preset to begin."; availability(); return; }
+  const type = scene();
+  $("orb-name").value = orb.name; $("type").value = orb.scene_type;
+  checkboxes("roles", ROLES, orb.body_roles); checkboxes("sizes", SIZES, orb.size_types);
   $("layer-options").replaceChildren();
   for (const layer of type.layers) {
-    const label = document.createElement("label");
-    label.className = "field checkbox-field";
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.value = layer.id;
-    input.checked = saved[layer.id] ?? layer.default_enabled;
-    input.title = `${layer.label}: show or hide this layer. Default: ${layer.default_enabled ? "on" : "off"}. Options: off or on. Saved with each accepted recipe. Changing layers requires regeneration. All layers off produces transparent frames.`;
-    label.append(input, document.createTextNode(layer.label));
-    $("layer-options").append(label);
+    const label = document.createElement("label"), input = document.createElement("input");
+    label.className = "field checkbox-field"; input.type = "checkbox"; input.value = layer.id;
+    input.checked = orb.construction.layers[layer.id];
+    input.title = `${layer.label}: default ${layer.default_enabled ? "visible" : "hidden"}. Changing this invalidates previews.`;
+    label.append(input, document.createTextNode(layer.label)); $("layer-options").append(label);
   }
+  $("seed-salt").value = orb.seed_salt; $("rotation").value = orb.construction.rotation_radians;
+  $("light-x").value = orb.construction.light_origin[0]; $("light-y").value = orb.construction.light_origin[1];
+  $("dither").checked = orb.construction.dither;
+  const colorId = orb.tuples[0]?.color_preset_id;
+  refreshColors(colorId);
+  fillPalette(draftColors[colorId] || { name: `${type.name} palette`, rgba: type.colors });
+  drawTuples(); availability();
+}
+function localCoverage(content) {
+  const coverage = Object.fromEntries(ROLES.map((role) => [role, Object.fromEntries(SIZES.map((size) => [size, false]))]));
+  let invalid = 0;
+  for (const item of content.orb_presets) {
+    const type = bootstrap.types.find((candidate) => candidate.id === item.scene_type);
+    const tupleKeys = new Set();
+    const valid = type && item.name.trim() && item.body_roles.length && item.size_types.length && item.tuples.length
+      && item.body_roles.every((role) => ROLES.includes(role)) && item.size_types.every((size) => SIZES.includes(size)) && item.tuples.every((tuple) => {
+        const color = content.colors[tuple.color_preset_id], key = `${tuple.frame_index}/${tuple.color_preset_id}`;
+        const unique = !tupleKeys.has(key); tupleKeys.add(key);
+        return unique && Number.isInteger(tuple.frame_index) && tuple.frame_index >= 0 && tuple.frame_index < 9 && color?.scene_type === item.scene_type;
+      });
+    if (!valid) { invalid++; continue; }
+    for (const role of item.body_roles) for (const size of item.size_types) coverage[role][size] = true;
+  }
+  const missing = ROLES.flatMap((role) => SIZES.filter((size) => !coverage[role][size]).map((size) => `${role}/${size}`));
+  return { coverage, missing, ready: !invalid && !missing.length, errors: invalid ? [`${invalid} invalid or empty orb presets`] : [] };
+}
+function coverageTable(container, readiness) {
+  const table = document.createElement("table"), head = document.createElement("tr");
+  const corner = document.createElement("th"); corner.textContent = "Role / size"; head.append(corner);
+  for (const size of SIZES) { const cell = document.createElement("th"); cell.textContent = title(size); cell.scope = "col"; head.append(cell); }
+  table.append(head);
+  for (const role of ROLES) {
+    const row = document.createElement("tr"), label = document.createElement("th"); label.textContent = title(role); label.scope = "row"; row.append(label);
+    for (const size of SIZES) {
+      const cell = document.createElement("td"), covered = readiness.coverage?.[role]?.[size];
+      cell.textContent = covered ? "Covered" : "Missing"; cell.className = covered ? "covered" : "missing"; row.append(cell);
+    }
+    table.append(row);
+  }
+  container.replaceChildren(table);
+}
+function drawCoverage() {
+  const readiness = localCoverage(collection.content); coverageTable($("coverage"), readiness);
+  $("coverage-status").textContent = readiness.ready ? "All 12 combinations covered. Save a revision to use these edits."
+    : `Work in progress. ${readiness.errors.join(". ")}${readiness.missing.length ? ` Missing: ${readiness.missing.join(", ")}.` : ""} Saved incomplete collections cannot generate worlds.`;
+}
+function drawTuples() {
+  $("tuples").replaceChildren();
+  if (!orb) return;
+  $("tuple-status").textContent = `${orb.tuples.length} unique tuples; ${orb.body_roles.map(title).join(", ") || "no roles"}; ${orb.size_types.map(title).join(", ") || "no sizes"}.`;
+  for (const tuple of orb.tuples) {
+    const row = document.createElement("div"), label = document.createElement("span"), remove = document.createElement("button"); row.className = "tuple-row";
+    const sampleOrb = draftSampleOrb;
+    const sample = draftSamples.find((item) => item.orb_preset_id === orb.orb_preset_id && item.frame_index === tuple.frame_index && item.color_preset_id === tuple.color_preset_id);
+    if (sample && sampleOrb && canonical([sampleOrb.construction, sampleOrb.provenance, sampleOrb.seed_salt]) === canonical([orb.construction, orb.provenance, orb.seed_salt])) {
+      const image = document.createElement("img"); image.loading = "lazy"; image.src = sample.thumbnail_url;
+      image.alt = `Frame ${tuple.frame_index + 1}, sample world seed ${sample.preview_world_seed}`; image.title = image.alt; row.append(image);
+    } else if (isPreviewFresh() && tuple.color_preset_id === preview.colorId) {
+      const frame = preview.frames.find((item) => item.frame_index === tuple.frame_index);
+      if (frame) {
+        const image = document.createElement("img"); image.loading = "lazy"; image.src = frame.thumbnail_url;
+        image.alt = `Frame ${tuple.frame_index + 1}, sample world seed ${preview.seed}`; row.append(image);
+      }
+    }
+    label.textContent = `Frame ${tuple.frame_index + 1} / ${draftColors[tuple.color_preset_id]?.name || "Missing color"}`;
+    remove.textContent = "Remove"; remove.title = `Remove ${label.textContent}`;
+    remove.onclick = () => { orb.tuples.splice(orb.tuples.indexOf(tuple), 1); markOrb(); };
+    row.append(label, remove); $("tuples").append(row);
+  }
+}
+function showCollection(value) {
+  collectionGeneration++; collection = clone(value); collection.previewOrbs = clone(collection.content.orb_presets); collectionDirty = false;
+  $("collection-name").value = collection.name;
+  $("collection-status").textContent = libraryStatus(collection, "collection", false);
+  if (!orb) showOrb(collection.content.orb_presets[0], collection.content.colors, collection.previews || []);
+  refreshOrbOptions(); drawCoverage(); availability();
+}
+function showUniverse(value) {
+  universe = clone(value); universeDirty = false;
+  $("universe-name").value = universe.name;
+  readSettings = settingsForm($("config-fields"), universe.content, bootstrap.settings);
+  $("universe-status").textContent = libraryStatus(universe, "universe", false);
   availability();
 }
-function changeType() {
-  recipeOrientation = 0;
-  recipeLight = [1.0, 0.5];
-  layers();
-  palettes();
+function fillLibrary(id, entries, prefer) {
+  const previous = prefer ?? $(id).value;
+  $(id).replaceChildren(option("", "Select a saved entry"), ...entries.map((entry) => option(entry.id, entry.name)));
+  if (entries.some((entry) => entry.id === previous)) $(id).value = previous;
 }
-function types() {
-  $("type").replaceChildren(
-    ...catalogue.types
-      .filter((item) => item.roles.includes($("role").value))
-      .map((item) => option(item.id, item.name)),
-  );
-  changeType();
-  sizeInfo();
+function fillRevisions(prefix, entries) {
+  const entry = entries.find((item) => item.id === $(prefix).value), revision = $(`${prefix}-revision`), previous = revision.value;
+  if (!entry) { revision.replaceChildren(); return; }
+  const revisions = entry.revisions || [entry.current_revision];
+  revision.replaceChildren(...revisions.map((item) => {
+    const id = typeof item === "string" ? item : item.revision || item.id;
+    return option(id, id === entry.current_revision ? `${id.slice(0, 16)} (current)` : id.slice(0, 16));
+  }));
+  revision.value = revisions.includes(previous) ? previous : entry.current_revision;
+  revision.title = revision.value;
 }
-function restoreRecipe(entry) {
-  const saved = entry.recipe;
-  $("role").value = entry.role;
-  types();
-  $("type").value = entry.type;
-  changeType();
-  layers(saved.layers);
-  $("asset-seed").value = saved.seed;
-  $("palette-name").value = saved.palette_name || "";
-  $("dither").checked = saved.dither;
-  recipeOrientation = saved.rotation_radians;
-  recipeLight = saved.light_origin;
-  const colors = $("palette").querySelectorAll("input[type=color]");
-  saved.colors.forEach((color, index) => {
-    colors[index].value = color.slice(0, 7);
-    colors[index].nextElementSibling.value = parseInt(
-      color.slice(7) || "ff",
-      16,
-    );
-  });
-  availability();
-  $("layers").scrollIntoView({ block: "center" });
+async function refreshLibraries(initial = false) {
+  bootstrap = await api("/api/recipes/bootstrap"); collections = bootstrap.collections; universes = bootstrap.universes;
+  const defaultCollection = bootstrap.default_collection_id;
+  const defaultUniverse = bootstrap.default_universe_id;
+  for (const prefix of ["edit-collection", "run-collection"]) { fillLibrary(prefix, collections, initial ? defaultCollection : undefined); fillRevisions(prefix, collections); }
+  for (const prefix of ["edit-universe", "run-universe"]) { fillLibrary(prefix, universes, initial ? defaultUniverse : undefined); fillRevisions(prefix, universes); }
+  await loadRunPair();
 }
-function sizeInfo() {
-  const role = $("role").value,
-    key = { suns: "sun", planets: "planet", moons: "moon" }[role];
-  $("size-info").textContent = catalogue.sizes
-    .map((size) => {
-      const diameter =
-        draft.settings.size_sets[size.id][`${key}_diameter_world`];
-      return `${title(size.id)}: ${diameter} world units / ${Math.round((4096 * diameter) / Math.max(...Object.values(draft.settings.size_sets).map((item) => item.sun_diameter_world)))} px`;
-    })
-    .join(" / ");
+async function loadLibrary(kind, prefix) {
+  if (!$(prefix).value || !$(`${prefix}-revision`).value) throw new Error("Choose a saved entry and revision first.");
+  return api(`/api/recipes/${kind}/load`, { id: $(prefix).value, revision: $(`${prefix}-revision`).value });
 }
-function inspect(url) {
-  $("inspection-image").src = url;
-  $("inspection").showModal();
+async function loadRunPair() {
+  const request = ++selectingRun; runCollection = null; runUniverse = null; availability();
+  $("run-readiness").textContent = "Checking saved revisions…";
+  try {
+    const [first, second] = await Promise.all([
+      $("run-collection").value ? loadLibrary("collection", "run-collection") : null,
+      $("run-universe").value ? loadLibrary("universe", "run-universe") : null,
+    ]);
+    if (request !== selectingRun) return;
+    runCollection = first; runUniverse = second;
+    if (first) {
+      first.readiness ||= localCoverage(first.content); coverageTable($("run-coverage"), first.readiness);
+    } else $("run-coverage").replaceChildren();
+    $("saved-settings").textContent = second ? JSON.stringify(second.content, null, 2) : "";
+    $("run-readiness").textContent = !first || !second ? "Select both saved inputs."
+      : !first.readiness.ready ? `Collection is incomplete or invalid: ${[...(first.readiness.errors || []), ...(first.readiness.missing || [])].join(", ")}`
+      : `${first.name} / ${first.revision} + ${second.name} / ${second.revision}. ${bootstrap.renderer?.ready ? "Local renderer available; exact dependencies checked before rendering." : `Renderer unavailable: ${bootstrap.renderer?.error || "not configured"}. Generation requires verified cached sources.`}`;
+  } finally { availability(); }
+}
+async function saveCollection(saveAs) {
+  checkSave(collection, "collection", $("collection-name").value, saveAs);
+  syncOrb();
+  for (const item of collection.content.orb_presets) {
+    if (!item.body_roles.length) throw new Error(`${item.name || "Orb preset"}: select at least one body role.`);
+    if (!item.size_types.length) throw new Error(`${item.name || "Orb preset"}: select at least one size-type.`);
+  }
+  const previousPreview = preview, token = collectionGeneration;
+  const result = await api("/api/recipes/collection/save", { id: collection.id, revision: collection.revision, name: $("collection-name").value, content: collection.content, save_as: saveAs });
+  if (token !== collectionGeneration) { await refreshLibraries(); return; }
+  collection = clone(result); collectionDirty = false; drawCoverage(); refreshOrbOptions();
+  $("collection-status").textContent = `Saved revision ${result.revision}. Active orb draft is not included; only pinned members were saved.`;
+  if (isPreviewFresh(previousPreview)) { preview = previousPreview; drawTuples(); }
+  await refreshLibraries(); $("edit-collection").value = result.id; fillRevisions("edit-collection", collections); $("edit-collection-revision").value = result.revision;
+}
+async function saveUniverse(saveAs) {
+  checkSave(universe, "universe", $("universe-name").value, saveAs);
+  const result = await api("/api/recipes/universe/save", { id: universe.id, name: $("universe-name").value, content: readSettings(), save_as: saveAs });
+  showUniverse(result); await refreshLibraries(); $("edit-universe").value = result.id; fillRevisions("edit-universe", universes); $("edit-universe-revision").value = result.revision;
 }
 function drawFrames() {
-  $("frames").replaceChildren();
-  selected.clear();
-  for (const frame of batch.frames) {
-    const card = document.createElement("div");
-    card.className = "frame-card";
-    const button = document.createElement("button"),
-      img = document.createElement("img");
-    img.src = imageUrl("draft", draft.id, frame.thumbnail);
-    img.alt = `Inspect frame ${frame.frame_number}`;
-    button.append(img);
-    button.onclick = () => inspect(imageUrl("draft", draft.id, frame.source));
-    const label = document.createElement("label"),
-      input = document.createElement("input");
-    input.type = "checkbox";
-    input.dataset.frame = frame.frame_number;
-    input.onchange = () => {
-      input.checked
-        ? selected.add(frame.frame_number)
-        : selected.delete(frame.frame_number);
-      availability();
-    };
-    label.append(
-      input,
-      document.createTextNode(
-        `Frame ${frame.frame_number} / phase ${frame.frame_number - 1}/9`,
-      ),
-    );
-    card.append(button, label);
-    $("frames").append(card);
+  $("frames").replaceChildren(); selectedFrames.clear();
+  for (const frame of preview.frames) {
+    const card = document.createElement("div"), inspect = document.createElement("button"), image = document.createElement("img"), label = document.createElement("label"), input = document.createElement("input");
+    card.className = "frame-card"; image.loading = "lazy"; image.src = frame.thumbnail_url; image.alt = `Frame ${frame.frame_index + 1}`;
+    inspect.append(image); inspect.title = `Inspect full-resolution Frame ${frame.frame_index + 1}`;
+    inspect.onclick = () => { $("inspection-image").src = frame.source_url || frame.thumbnail_url; $("inspection").showModal(); };
+    input.type = "checkbox"; input.value = frame.frame_index;
+    input.onchange = () => { if (input.checked) selectedFrames.add(frame.frame_index); else selectedFrames.delete(frame.frame_index); availability(); };
+    label.append(input, document.createTextNode(`Frame ${frame.frame_index + 1}`)); card.append(inspect, label); $("frames").append(card);
   }
-  availability();
-}
-async function showDraft(value) {
-  draft = value;
-  readSettings = settingsForm($("config-fields"), draft.settings, defaults);
-  sizeInfo();
-  await drawCollection();
-}
-async function drawCollection() {
-  $("collection").replaceChildren();
-  const counts = {};
-  for (const entry of draft.entries) {
-    const size = entry.size || entry.size_category || entry.size_set;
-    const pool = `${entry.role}/${size}`;
-    counts[pool] = (counts[pool] || 0) + 1;
-    if (
-      ($("filter-role").value && entry.role !== $("filter-role").value) ||
-      ($("filter-size").value && size !== $("filter-size").value) ||
-      ($("filter-type").value && entry.type !== $("filter-type").value)
-    )
-      continue;
-    const card = document.createElement("div");
-    card.className = "frame-card";
-    const img = document.createElement("img");
-    img.loading = "lazy";
-    img.src = imageUrl("draft", draft.id, "accepted/" + entry.thumbnail);
-    img.alt = entry.display_name || entry.asset_id;
-    const name = document.createElement("p");
-    name.textContent = `${entry.display_name || entry.asset_id} / ${pool}`;
-    const remove = document.createElement("button");
-    remove.textContent = "Remove";
-    remove.onclick = async () => {
-      try {
-        await showDraft(
-          await api("/api/remove", {
-            draft_id: draft.id,
-            asset_id: entry.asset_id,
-          }),
-        );
-      } catch (error) {
-        report(error);
-      }
-    };
-    const editRecipe = document.createElement("button");
-    editRecipe.textContent = "Use recipe";
-    editRecipe.title =
-      "Restore this accepted asset's recipe controls, including saved layers. Generate new candidates to make changes; this entry remains unchanged.";
-    editRecipe.onclick = () => {
-      try {
-        restoreRecipe(entry);
-      } catch (error) {
-        report(error);
-      }
-    };
-    card.append(img, name, remove, editRecipe);
-    $("collection").append(card);
-  }
-  $("counts").textContent =
-    `${draft.entries.length} accepted entries. ${Object.entries(counts)
-      .map(([key, count]) => `${key}: ${count}`)
-      .join(" / ")}`;
-  const result = await api(`/api/drafts/${draft.id}/preflight`);
-  $("readiness").textContent = result.ready
-    ? "Ready: every required role and size pool is covered."
-    : `Not ready. Missing: ${JSON.stringify(result.missing)}. Stale derivatives: ${JSON.stringify(result.stale)}.`;
-}
-async function refreshPresets() {
-  presets = (await api("/api/presets")).presets;
-  const previous = $("preset-select").value;
-  $("preset-select").replaceChildren(
-    option("", "Select a saved preset"),
-    ...presets.map((item) => option(item.id || item.preset_id, item.name)),
-  );
-  if (presets.some((item) => (item.id || item.preset_id) === previous))
-    $("preset-select").value = previous;
-  refreshRevisions();
-}
-function refreshRevisions() {
-  const item = presets.find(
-    (item) => (item.id || item.preset_id) === $("preset-select").value,
-  );
-  $("revision-select").replaceChildren(
-    ...(item?.revisions || []).map((rev) =>
-      option(
-        typeof rev === "string" ? rev : rev.id,
-        typeof rev === "string" ? rev.slice(0, 16) : rev.id.slice(0, 16),
-      ),
-    ),
-  );
-  if (item) $("revision-select").value = item.current_revision;
-  revisionReady = false;
-  $("saved-settings").textContent = "Loading saved settings...";
-  availability();
-  loadRevision().catch(report);
-}
-async function loadRevision() {
-  const preset = $("preset-select").value,
-    revision = $("revision-select").value;
-  revisionReady = false;
-  availability();
-  if (!preset || !revision) {
-    $("saved-settings").textContent = "Select a saved revision.";
-    return;
-  }
-  const result = await api(`/api/presets/${preset}/revisions/${revision}`);
-  if (
-    preset !== $("preset-select").value ||
-    revision !== $("revision-select").value
-  )
-    return;
-  $("saved-settings").textContent = JSON.stringify(result.settings, null, 2);
-  revisionReady = result.readiness.ready;
-  $("generation-status").textContent = revisionReady
-    ? "Ready to generate."
-    : `Missing pools: ${JSON.stringify(result.readiness.missing)}. Stale: ${JSON.stringify(result.readiness.stale)}`;
   availability();
 }
 async function refreshExports() {
   const previous = $("export-select").value;
   exports = (await api("/api/exports")).exports;
-  $("export-select").replaceChildren(
-    ...exports.map((item) => option(item.id, item.id)),
-  );
-  if (exports.some((item) => item.id === previous))
-    $("export-select").value = previous;
+  $("export-select").replaceChildren(...exports.map((entry) => option(entry.id, entry.id)));
+  if (exports.some((entry) => entry.id === previous)) $("export-select").value = previous;
   drawExport();
 }
 function drawExport() {
   $("export-gallery").replaceChildren();
-  const item = exports.find((item) => item.id === $("export-select").value);
-  if (!item) return;
-  const paths = item.images.filter((path) => !path.endsWith("/map.png"));
-  paths.sort((a, b) =>
-    a === "overview.png" ? -1 : b === "overview.png" ? 1 : a.localeCompare(b),
-  );
-  for (const path of paths) {
-    const link = document.createElement("a"),
-      img = document.createElement("img");
-    link.href = `/exports/${item.id}/${path}`;
-    link.target = "_blank";
-    link.rel = "noopener";
-    img.src = link.href;
-    img.loading = "lazy";
-    img.alt = path;
-    link.append(document.createTextNode(path), img);
-    $("export-gallery").append(link);
+  const entry = exports.find((item) => item.id === $("export-select").value);
+  const inputs = entry?.manifest.inputs;
+  $("export-info").textContent = inputs
+    ? `${inputs.collection_name} / ${inputs.collection_revision} · ${inputs.universe_name} / ${inputs.universe_revision} · World seed ${inputs.seed}`
+    : entry ? "Legacy completed export" : "";
+  if (!entry) return;
+  const manifest = document.createElement("a");
+  manifest.href = `/exports/${entry.id}/manifest.json`; manifest.target = "_blank"; manifest.rel = "noopener";
+  manifest.textContent = "Open export manifest and provenance"; $("export-gallery").append(manifest);
+  for (const path of entry.images.filter((path) => !path.startsWith("assets/") && !path.endsWith("/map.png"))) {
+    const link = document.createElement("a"), image = document.createElement("img");
+    link.href = `/exports/${entry.id}/${path}`; link.target = "_blank"; link.rel = "noopener";
+    image.src = link.href; image.loading = "lazy"; image.alt = path;
+    link.append(document.createTextNode(path), image); $("export-gallery").append(link);
     if (path.endsWith("/screen.png")) {
-      const full = document.createElement("a");
-      full.href = `/exports/${item.id}/${path.replace("screen.png", "map.png")}`;
-      full.target = "_blank";
-      full.rel = "noopener";
-      full.textContent = "Open full-resolution map";
-      $("export-gallery").append(full);
+      const full = document.createElement("a"); full.href = `/exports/${entry.id}/${path.replace("screen.png", "map.png")}`;
+      full.target = "_blank"; full.rel = "noopener"; full.textContent = "Open full-resolution map"; $("export-gallery").append(full);
     }
   }
 }
 async function poll() {
   try {
     if (activeJob) {
-      const job = await api(`/api/jobs/${activeJob}`);
-      $("capture-status").textContent =
-        `${job.status}: ${job.completed || 0}/9 frames${job.error ? ` / ${job.error}` : ""}`;
+      const current = activeJob, job = await api(`/api/recipes/jobs/${current.id}`);
+      $("capture-status").textContent = `${job.status}${job.completed !== undefined ? `: ${job.completed}/9 frames` : ""}${job.error ? `: ${job.error}` : ""}`;
       if (!["queued", "running"].includes(job.status)) {
-        activeJob = null;
-        if (job.status === "complete") {
-          batch = await api(`/api/drafts/${draft.id}/batches/${job.batch_id}`);
-          drawFrames();
-        }
-        availability();
+        if (activeJob?.id === current.id) activeJob = null;
+        if (job.status === "complete" && current.generation === generation) { preview = { ...current, frames: job.frames }; drawFrames(); }
       }
     }
-    const status = await api("/api/status");
-    $("generation-status").textContent =
-      status.status + (status.error ? `: ${status.error}` : "");
-    $("log").textContent = status.log;
-    if (status.status === "complete" && poll.lastStatus !== "complete")
-      await refreshExports();
-    poll.lastStatus = status.status;
-  } catch (error) {
-    report(error);
-  } finally {
-    setTimeout(poll, 1500);
-  }
+    const state = await api("/api/status"); running = state.status === "running";
+    $("generation-status").textContent = state.status + (state.error ? `: ${state.error}` : "");
+    $("log").textContent = state.log || "";
+    if (state.status === "complete" && poll.previous !== "complete") await refreshExports();
+    poll.previous = state.status; availability();
+  } catch (error) { report(error); }
+  finally { setTimeout(poll, 1500); }
 }
-action("builder-tab", () => stage(true));
-action("generator-tab", async () => {
-  stage(false);
-  await refreshPresets();
-  await refreshExports();
+
+for (const name of ["builder", "settings", "generator"]) action(`${name}-tab`, () => stage(name));
+action("new-collection", () => { if (collectionDirty && !confirm("Discard unsaved collection edits?")) return; showCollection({ name: "New collection", content: { orb_presets: [], colors: {} } }); });
+action("load-collection", async () => { const loaded = await loadLibrary("collection", "edit-collection"); if (collectionDirty && !confirm("Discard unsaved collection edits?")) return; showCollection(loaded); });
+action("save-collection", () => saveCollection(false)); action("copy-collection", () => saveCollection(true));
+action("new-universe", () => showUniverse({ name: "New universe", content: clone(bootstrap.settings) }));
+action("load-universe", async () => showUniverse(await loadLibrary("universe", "edit-universe")));
+action("save-universe", () => saveUniverse(false)); action("copy-universe", () => saveUniverse(true));
+action("new-orb", () => {
+  const next = makeOrb(bootstrap.types.find((type) => type.id === "terran_dry") || bootstrap.types[0]);
+  if (!allowReplaceOrb()) return;
+  showOrb(next); markOrb();
 });
-action("new-seed", () => {
-  $("asset-seed").value =
-    crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff;
-  availability();
+action("remove-orb", () => {
+  const removed = $("member-select").value;
+  collection.content.orb_presets = collection.content.orb_presets.filter(item => item.orb_preset_id !== removed);
+  if (collection.content.member_pins) collection.content.member_pins = collection.content.member_pins.filter(item => item.orb_preset_id !== removed);
+  markCollection();
 });
-action("reset-colors", palettes);
-action("close-inspection", () => $("inspection").close());
-action("select-all", () => {
-  for (const input of $("frames").querySelectorAll("input")) {
-    input.checked = true;
-    selected.add(Number(input.dataset.frame));
-  }
+$("type").onchange = () => {
+  if (!orb || $("type").value === orb.scene_type) return;
+  syncOrb(); const prior = {orb: clone(orb), colors: clone(draftColors), palette: colorFromForm(), samples: clone(draftSamples), saved: savedOrb};
+  const type = bootstrap.types.find(item => item.id === $("type").value), next = clone(orb), fresh = makeOrb(type);
+  next.scene_type = type.id;
+  Object.assign(next.construction, {scene: type.scene, layers: fresh.construction.layers, palette_groups: fresh.construction.palette_groups});
+  next.tuples = []; showOrb(next); undoScene = prior; markOrb();
+  $("recipe-status").textContent = "Type changed: tuples cleared. Review the new palette and layers, or Undo type switch.";
+};
+action("undo-scene", () => { if (undoScene) { const prior = undoScene; showOrb(prior.orb, prior.colors, prior.samples, prior.saved); fillPalette(prior.palette); markOrb(); } });
+action("load-orb", async () => {
+  await refreshLibraries(); fillLibrary("library-orb", bootstrap.orbs); fillRevisions("library-orb", bootstrap.orbs); $("orb-library").showModal();
 });
-action("clear-selection", () => {
-  selected.clear();
-  for (const input of $("frames").querySelectorAll("input"))
-    input.checked = false;
+$("library-orb").onchange = () => fillRevisions("library-orb", bootstrap.orbs);
+action("cancel-orb", () => $("orb-library").close());
+$("orb-library").addEventListener("close", () => $("load-orb").focus());
+action("confirm-orb", async () => {
+  const loaded = await loadLibrary("orb", "library-orb");
+  if (!allowReplaceOrb()) return;
+  showOrb(loaded.content.orb_presets[0], loaded.content.colors, loaded.previews || [], loaded); $("orb-library").close();
 });
+async function saveOrb(copy) {
+  syncOrb();
+  const reason = orbSaveError(); if (reason) throw new Error(reason);
+  const token = generation, before = canonical([orb, draftColors]);
+  const name = copy ? prompt("Name for the new orb preset", orb.name + " copy") : orb.name;
+  if (!name) return;
+  const result = await api("/api/recipes/orb/save", {name, id: orb.orb_preset_id, save_as: copy, content: {orb_presets: [clone(orb)], colors: clone(draftColors)}});
+  if (token === generation && before === canonical([orb, draftColors])) showOrb(result.content.orb_presets[0], result.content.colors, result.previews || [], result);
+  await refreshLibraries();
+}
+action("save-orb", () => saveOrb(false)); action("copy-orb", () => saveOrb(true));
+action("edit-member", () => {
+  if (!allowReplaceOrb()) return;
+  showOrb(collection.content.orb_presets.find(item => item.orb_preset_id === $("member-select").value), collection.content.colors, collection.previews || []);
+});
+action("extract-member", async () => {
+  const loaded = await api("/api/recipes/orb/extract", {collection_id: collection.id, collection_revision: collection.revision, orb_id: $("member-select").value});
+  await refreshLibraries();
+  if (!allowReplaceOrb()) return;
+  if (loaded.draft) { showOrb(loaded.orb, loaded.colors); markOrb(); }
+  else showOrb(loaded.content.orb_presets[0], loaded.content.colors, loaded.previews || [], loaded);
+  $("recipe-status").textContent = loaded.draft ? loaded.message : loaded.requires_selection
+    ? "Imported this exact historical revision. The library current revision is unchanged; choose revisions explicitly in Load orb preset."
+    : "Imported the saved member into the reusable orb library. The source collection is unchanged.";
+});
+action("add-member", async () => {
+  if (!savedOrb) throw new Error("Save or load an individual orb revision first.");
+  const exists = collection.content.orb_presets.some(item => item.orb_preset_id === savedOrb.id);
+  if (exists && !confirm("Replace the existing member with this saved revision? Unsaved orb edits are excluded.")) return;
+  const token = collectionGeneration;
+  const content = await api("/api/recipes/collection/member", {content: collection.content, orb_id: savedOrb.id, revision: savedOrb.revision, replace: exists});
+  if (token !== collectionGeneration) throw new Error("Collection changed while selecting the member; add the saved revision again.");
+  collection.content = content; markCollection();
+});
+action("save-color", saveColor);
+action("update-renderer", () => { orb.provenance = clone(bootstrap.renderer_identity); markOrb(); $("recipe-status").textContent = "Installed renderer selected for the next revision. Generate a new preview to review this construction."; });
+action("reset-colors", () => { fillPalette({ name: `${scene().name} palette`, rgba: scene().colors }); $("color-select").value = ""; markOrb(); });
 action("capture", async () => {
-  batch = null;
-  $("frames").replaceChildren();
-  selected.clear();
-  batchRecipeKey = recipeKey();
-  const job = await api("/api/candidates", {
-    draft_id: draft.id,
-    recipe: recipe(),
-  });
-  activeJob = job.id;
+  const token = generation;
+  requestingPreview = true; availability();
+  try {
+    syncOrb(); const color = await saveColor();
+    if (token !== generation) return;
+    const worldSeed = seed("preview-seed"), key = previewKey(), recipe = clone(orb);
+    const job = await api("/api/recipes/preview", { orb: recipe, color, seed: worldSeed });
+    if (token !== generation) { await api("/api/recipes/cancel", {job_id: job.id}); return; }
+    activeJob = { generation: token, id: job.id, key, colorId: color.color_preset_id, seed: worldSeed };
+    $("capture-status").textContent = "Preview queued. Nine 4096-pixel sources will be rendered.";
+  } finally { requestingPreview = false; }
 });
-action("cancel", () => api("/api/cancel", { job_id: activeJob }));
+action("cancel", () => api("/api/recipes/cancel", { job_id: activeJob.id }));
+action("select-all", () => { for (const input of $("frames").querySelectorAll("input")) { input.checked = true; selectedFrames.add(Number(input.value)); } });
+action("clear-selection", () => { selectedFrames.clear(); for (const input of $("frames").querySelectorAll("input")) input.checked = false; });
 action("accept", async () => {
-  const sizes = [...$("sizes").querySelectorAll("input:checked")].map(
-    (item) => item.value,
-  );
-  await showDraft(
-    await api("/api/accept", {
-      draft_id: draft.id,
-      batch_id: batch.id,
-      frames: [...selected],
-      sizes,
-      recipe: recipe(),
-    }),
-  );
+  if (!isPreviewFresh()) throw new Error("Preview is stale. Generate a current preview first.");
+  const token = generation, before = canonical(orb), key = previewKey();
+  const result = await api("/api/recipes/tuples/add", { job_id: preview.id, orb: clone(orb), color: draftColors[preview.colorId], seed: preview.seed, frames: [...selectedFrames] });
+  if (token !== generation || before !== canonical(orb) || key !== previewKey()) return;
+  orb.tuples = result.orb.tuples;
+  markOrb(); $("tuple-status").textContent += ` Added ${result.added}; ${result.duplicates} duplicates skipped.`;
 });
-action("apply-settings", async () =>
-  showDraft(
-    await api("/api/settings", {
-      draft_id: draft.id,
-      settings: readSettings(),
-    }),
-  ),
-);
-action("rebuild", async () =>
-  showDraft(await api("/api/rebuild", { draft_id: draft.id })),
-);
-async function save(saveAs) {
-  await api("/api/settings", { draft_id: draft.id, settings: readSettings() });
-  const result = await api("/api/save", {
-    draft_id: draft.id,
-    name: $("preset-name").value,
-    save_as: saveAs,
-  });
-  $("save-status").textContent =
-    `Saved ${result.preset_id}, revision ${result.revision.slice(0, 16)}`;
-  await refreshPresets();
-  $("preset-select").value = result.preset_id;
-  refreshRevisions();
-  await showDraft(await api(`/api/drafts/${draft.id}`));
+action("close-inspection", () => $("inspection").close());
+action("refresh-libraries", () => refreshLibraries());
+action("generate", async () => {
+  await api("/api/recipes/generate", { collection_id: runCollection.id, collection_revision: runCollection.revision,
+    universe_id: runUniverse.id, universe_revision: runUniverse.revision, seed: seed("world-seed") });
+  running = true; $("generation-status").textContent = "Starting generation from the selected saved revisions.";
+});
+action("cancel-generation", () => api("/api/recipes/cancel", {}));
+
+$("color-select").onchange = () => {
+  const color = draftColors[$("color-select").value];
+  fillPalette(color || { name: `${scene().name} palette`, rgba: scene().colors }); markOrb();
+};
+for (const prefix of ["edit-collection", "run-collection", "edit-universe", "run-universe"]) {
+  $(prefix).onchange = () => { fillRevisions(prefix, prefix.endsWith("collection") ? collections : universes); if (prefix.startsWith("run")) loadRunPair().catch(report); };
+  $(`${prefix}-revision`).onchange = () => { $(`${prefix}-revision`).title = $(`${prefix}-revision`).value; if (prefix.startsWith("run")) loadRunPair().catch(report); };
 }
-action("save", () => save(false));
-action("save-as", () => save(true));
-action("new-draft", async () => {
-  if (activeJob) throw new Error("Finish or cancel the capture first.");
-  batch = null;
-  $("frames").replaceChildren();
-  await showDraft(await api("/api/drafts", {}));
-});
-action("refresh-presets", refreshPresets);
-action("load", async () => {
-  if (activeJob) throw new Error("Finish or cancel the capture first.");
-  if (!$("preset-select").value || !$("revision-select").value)
-    throw new Error("Select a saved preset revision first.");
-  batch = null;
-  $("frames").replaceChildren();
-  const value = await api("/api/drafts", {
-    preset_id: $("preset-select").value,
-    revision: $("revision-select").value,
-  });
-  await showDraft(value);
-  $("saved-settings").textContent = JSON.stringify(value.settings, null, 2);
-  stage(true);
-});
-action("generate", () =>
-  api("/api/generate", {
-    preset_id: $("preset-select").value,
-    revision: $("revision-select").value,
-    seed: Number($("universe-seed").value),
-  }),
-);
-$("revision-select").onchange = () => loadRevision().catch(report);
-$("role").onchange = types;
-$("type").onchange = changeType;
-$("preset-select").onchange = refreshRevisions;
+for (const id of ["orb-name", "roles", "sizes", "seed-salt", "layer-options", "rotation", "light-x", "light-y", "dither"]) $(id).addEventListener("input", markOrb);
+for (const id of ["palette", "palette-name"]) $(id).addEventListener("input", markOrb);
+$("preview-seed").addEventListener("input", availability);
+$("member-select").addEventListener("change", availability);
+$("collection-name").oninput = markCollection;
+for (const id of ["universe-name", "config-fields"]) $(id).addEventListener("input", () => { universeDirty = true; $("universe-status").textContent = libraryStatus(universe, "universe", true); availability(); });
 $("export-select").onchange = drawExport;
-for (const id of [
-  "asset-seed",
-  "palette",
-  "palette-name",
-  "dither",
-  "layer-options",
-])
-  $(id).addEventListener("input", availability);
-for (const id of ["filter-role", "filter-size", "filter-type"])
-  $(id).onchange = () => drawCollection().catch(report);
+window.addEventListener("beforeunload", (event) => { if (orbDirty || collectionDirty || universeDirty) { event.preventDefault(); event.returnValue = ""; } });
 async function start() {
-  if (location.protocol === "file:")
-    throw new Error(
-      "Start tools/universe_poc/start_web.cmd and open the localhost address it prints.",
-    );
-  [defaults, catalogue] = await Promise.all([
-    api("/api/config"),
-    api("/api/catalogue"),
-  ]);
-  draft = await api("/api/drafts", {});
-  for (const size of catalogue.sizes) {
-    const label = document.createElement("label"),
-      input = document.createElement("input");
-    input.type = "checkbox";
-    input.value = size.id;
-    input.checked = true;
-    label.append(input, document.createTextNode(title(size.id)));
-    $("sizes").append(label);
-    $("filter-size").append(option(size.id, title(size.id)));
-  }
-  $("filter-type").append(
-    ...catalogue.types.map((item) => option(item.id, item.name)),
-  );
-  types();
-  await showDraft(draft);
-  initBuilderHelp(defaults, catalogue);
-  await refreshPresets();
-  await refreshExports();
-  poll();
+  if (location.protocol === "file:") throw new Error("Start start_web.cmd and open its localhost address.");
+  await refreshLibraries(true);
+  $("type").replaceChildren(...bootstrap.types.map((type) => option(type.id, type.name)));
+  $("world-seed").value = bootstrap.suggested_seed ?? 20261120;
+  showCollection(runCollection || { name: "New collection", content: { orb_presets: [], colors: {} } });
+  showUniverse(runUniverse || { name: "New universe", content: clone(bootstrap.settings) });
+  initBuilderHelp();
+  await refreshExports(); poll();
 }
 start().catch(report);
