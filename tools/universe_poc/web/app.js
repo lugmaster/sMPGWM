@@ -23,7 +23,8 @@ const labels = {
   orbit_gap_world: "Planetary clearance", moon_orbit_gap_world: "Moon clearance",
   orbit_jitter_world: "Extra orbital spacing", system_padding_world: "System padding",
   variants_per_preset: "Planet variants", sun_variants: "Sun variants",
-  moon_variants: "Moon variants", timeout_seconds: "Render timeout (seconds)"
+  moon_variants: "Moon variants", timeout_seconds: "Render timeout (seconds)",
+  max_texture_px: "Largest sun texture (pixels)", dither: "Dither"
 };
 let defaults = null;
 let configBase = null;
@@ -34,6 +35,313 @@ let activeImage = null;
 let submitting = false;
 let connected = false;
 let presetBusy = false;
+
+const helpPopover = document.createElement("div");
+helpPopover.id = "setting-help";
+helpPopover.className = "setting-help";
+helpPopover.setAttribute("role", "tooltip");
+helpPopover.hidden = true;
+document.body.append(helpPopover);
+let helpTarget = null;
+let helpInput = null;
+let helpHideTimer = null;
+
+function hideSettingHelp() {
+  clearTimeout(helpHideTimer);
+  helpTarget?.removeAttribute("aria-describedby");
+  helpInput?.removeAttribute("aria-describedby");
+  helpTarget = null;
+  helpInput = null;
+  helpPopover.hidden = true;
+}
+
+function scheduleHelpHide() {
+  clearTimeout(helpHideTimer);
+  helpHideTimer = setTimeout(() => {
+    if (helpPopover.matches(":hover") || helpTarget?.matches(":hover") ||
+        document.activeElement === helpTarget || document.activeElement === helpInput) return;
+    hideSettingHelp();
+  }, 150);
+}
+
+function showSettingHelp(target, input, path, labelText) {
+  hideSettingHelp();
+  const help = getSettingHelp(path, defaults, readConfig(false));
+  const heading = document.createElement("strong");
+  heading.className = "setting-help-title";
+  heading.textContent = typeof path.at(-1) === "number" && path[0] !== "color_schemas"
+    ? `${title(path.at(-2))}: ${labelText}` : labelText;
+  const description = document.createElement("p");
+  description.textContent = help.description;
+  const values = document.createElement("dl");
+  for (const [name, value] of [["Default", help.defaultValue], ["Minimum", help.min], ["Maximum", help.max]]) {
+    const term = document.createElement("dt");
+    term.textContent = name;
+    const detail = document.createElement("dd");
+    detail.textContent = value;
+    values.append(term, detail);
+  }
+  helpPopover.replaceChildren(heading, description, values);
+  if (help.note) {
+    const note = document.createElement("p");
+    note.className = "setting-help-note";
+    note.textContent = help.note;
+    helpPopover.append(note);
+  }
+  helpTarget = target;
+  helpInput = input;
+  target.setAttribute("aria-describedby", helpPopover.id);
+  input?.setAttribute("aria-describedby", helpPopover.id);
+  helpPopover.hidden = false;
+  positionSettingHelp();
+}
+
+function positionSettingHelp() {
+  if (!helpTarget || helpPopover.hidden) return;
+  const anchor = helpTarget.getBoundingClientRect();
+  if (!anchor.height || anchor.bottom < 0 || anchor.top > window.innerHeight) {
+    hideSettingHelp();
+    return;
+  }
+  const box = helpPopover.getBoundingClientRect();
+  const beside = helpTarget.closest(".editor").getBoundingClientRect().right + 12;
+  const fitsBeside = beside + box.width <= window.innerWidth - 12;
+  const left = fitsBeside ? beside : Math.max(12, Math.min(anchor.left, window.innerWidth - box.width - 12));
+  let top = fitsBeside ? anchor.top : anchor.bottom + 8;
+  if (!fitsBeside && top + box.height > window.innerHeight - 12) top = anchor.top - box.height - 8;
+  top = Math.max(12, Math.min(top, window.innerHeight - box.height - 12));
+  helpPopover.style.left = `${left}px`;
+  helpPopover.style.top = `${top}px`;
+}
+
+function attachSettingHelp(label, input, path, labelText) {
+  label.classList.add("help-label");
+  if (!input) label.tabIndex = 0;
+  label.addEventListener("mouseenter", () => showSettingHelp(label, input, path, labelText));
+  label.addEventListener("mouseleave", scheduleHelpHide);
+  const focusTarget = input || label;
+  focusTarget.addEventListener("focus", () => showSettingHelp(label, input, path, labelText));
+  focusTarget.addEventListener("blur", scheduleHelpHide);
+}
+
+helpPopover.addEventListener("mouseenter", () => clearTimeout(helpHideTimer));
+helpPopover.addEventListener("mouseleave", scheduleHelpHide);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") hideSettingHelp();
+});
+window.addEventListener("resize", positionSettingHelp);
+document.addEventListener("scroll", event => {
+  if (!helpPopover.contains(event.target)) positionSettingHelp();
+}, true);
+
+function getSettingHelp(path, defaults, current) {
+  const atPath = (object, parts) => parts.reduce((value, key) => value?.[key], object);
+  const format = value => {
+    if (Array.isArray(value)) return value.map(format).join(" to ");
+    if (typeof value === "boolean") return value ? "On" : "Off";
+    if (typeof value === "number") return value.toLocaleString("en-US", { maximumFractionDigits: 12 });
+    return value === undefined ? "Not configured" : String(value);
+  };
+  const endpoint = typeof path.at(-1) === "number" && path[0] !== "color_schemas";
+  const key = path.at(endpoint ? -2 : -1);
+  const value = atPath(defaults, path);
+  const state = current || defaults;
+  const settings = path[0] === "size_sets" ? state.size_sets?.[path[1]] : null;
+  const band = path.includes("placement_bands");
+  const noSpaceCap = "No fixed cap; limited by available space and browser precision";
+  const help = { description: "", defaultValue: format(value), min: "0", max: noSpaceCap, note: "" };
+
+  if (path[0] === "color_schemas") {
+    return {
+      description: "One color slot in this body's palette. Changes affect every sprite using this schema, including both planets and moons of this type.",
+      defaultValue: format(value), min: "#000000", max: "#FFFFFF",
+      note: "Any six-digit RGB hex color. Schema 1 starts with the original colors; schemas 2 and 3 are alternatives. Editing a color does not change the surface pattern. Save a preset to keep your edits."
+    };
+  }
+
+  switch (key) {
+    case "seed":
+      help.description = "Starting number for randomness: system positions, body counts within their ranges, type and palette selections, and sprite patterns. A larger number does not make a larger universe.";
+      help.max = "9,007,199,254,740,991 in the browser";
+      help.note = "Use the same seed and settings to reproduce a layout. Keep it fixed when comparing setting changes. The CLI also supports seeds up to 9,223,372,036,854,775,807.";
+      break;
+    case "layout_count":
+      help.description = "Number of alternative universe maps produced by one Generate action. All layouts share a sprite catalogue; each has its own arrangement.";
+      help.min = "1";
+      help.max = "20";
+      help.note = "Higher values take more map-rendering time and disk space. Increasing the count preserves the earlier layouts and adds alternatives.";
+      break;
+    case "width_world":
+    case "height_world":
+      help.description = `Total world ${key === "width_world" ? "width, east to west" : "height, north to south"}. Increasing the dimensions gives systems more room without enlarging the bodies themselves.`;
+      help.min = "1 world unit";
+      help.max = "1,000,000 world units";
+      help.note = "Width and height must keep a 16:9 ratio and divide evenly by the export scale divisor. The detailed export can contain at most 300 million pixels. Placement bands may also need widening to use a larger map.";
+      break;
+    case "minimum_system_gap_world":
+      help.description = "Minimum empty space between the outer envelopes of two solar systems, including their planet and moon orbits. Increasing it spreads systems apart; decreasing it lets them pack closer.";
+      help.min = "0 world units";
+      help.note = "Zero allows envelopes to touch, but never overlap. This does not change spacing inside a system. An oversized gap can make the layout impossible.";
+      break;
+    case "placement_attempts":
+      help.description = "Candidate positions tried for each system before abandoning that arrangement. More attempts can find a fit in crowded layouts; fewer attempts fail sooner.";
+      help.min = "1";
+      help.max = "1,000,000";
+      help.note = "The generator can restart the complete arrangement up to 128 times. More attempts cost time; they do not relax any spacing or boundary rules.";
+      break;
+    case "edge_margin_world": {
+      const width = state?.universe?.width_world;
+      const divisor = state?.preview?.scale_divisor;
+      const minimum = Math.ceil(Math.max(140 * divisor, 76 * width / 1920));
+      help.description = "Empty border between each map edge and the outer edge of any system envelope. Increasing it leaves a wider border and less room for systems; decreasing it allows systems closer to the edges.";
+      help.min = Number.isFinite(minimum) ? `${format(minimum)} world units with current settings` : "Depends on world width and export scale";
+      help.note = "The minimum reserves space for the map title and footer: max(140 × export divisor, 76 × world width / 1920), rounded up. The full system envelope still has to fit inside the remaining area.";
+      break;
+    }
+    case "horizontal_stretch":
+      help.description = "Stretches system-center placement bands east to west. At 1 the bands are circular; at 2 their horizontal radius is twice their vertical radius.";
+      help.min = "Greater than 0; decimals allowed";
+      help.max = "No fixed cap; must be finite and allow systems to fit";
+      help.note = "Sprites and internal orbits stay circular. Large values send more candidate positions beyond the map edges and may make placement harder.";
+      break;
+    case "scale_divisor":
+      help.description = "World units represented by one pixel in the detailed map export. A larger divisor makes a smaller, faster export; a smaller divisor produces a larger, more detailed image.";
+      help.min = "1";
+      help.max = "1,000";
+      help.note = "Export width = world width / divisor, likewise for height. Both world dimensions must divide evenly, and the export is limited to 300 million pixels. This does not change sprite texture resolution or world geometry.";
+      break;
+    case "chunk_size_world":
+      help.description = "Spacing of the visual chunk-grid lines in world units. Smaller values make a denser grid; larger values make wider cells.";
+      help.min = "1 world unit";
+      help.max = "1,000,000 world units";
+      help.note = "Only affects the drawn grid. It does not divide the generated world into gameplay chunks or change placement. Visible when Draw chunk grid is on.";
+      break;
+    case "draw_grid":
+      help.description = "Draws the chunk grid over the map artwork so you can judge scale and spacing.";
+      help.min = "Off";
+      help.max = "On";
+      help.note = "The grid is only a visual overlay. Chunk size sets its spacing.";
+      break;
+    case "draw_orbits":
+      help.description = "Draws the circular orbital lanes of planets around their suns and moons around their planets.";
+      help.min = "Off";
+      help.max = "On";
+      help.note = "Hiding the lines does not change orbital spacing, collision checks, or body positions.";
+      break;
+    case "draw_system_bounds":
+      help.description = "Draws each system's full envelope: the outer extent reserved for all its orbits plus system padding. Useful for judging the empty gaps between systems.";
+      help.min = "Off";
+      help.max = "On";
+      help.note = "These are diagnostic outlines. They do not enlarge systems or alter their placement.";
+      break;
+    case "count":
+      help.description = band
+        ? "Number of this size's systems placed in this named band. Moving counts between bands changes the distribution without changing the total system count."
+        : "Number of solar systems of this size in each generated layout. Increasing it adds complete systems with their suns, planets, and moons.";
+      help.min = band ? "0" : "1";
+      help.max = band ? noSpaceCap : "1,000,000; practical limit depends on map space";
+      help.note = band || settings?.placement_bands
+        ? "All named band counts for this size must add up to its System count. More systems may require wider bands, smaller gaps, or a larger map."
+        : "More systems may require wider placement bands, smaller gaps, or a larger map. The ultra-large class defaults to one central system.";
+      break;
+    case "center_radius_world":
+      help.description = "Minimum and maximum distance of system centers from the world center, measured before horizontal stretch. Increasing the range moves systems outward; small values keep them near the center.";
+      help.min = "0 world units";
+      help.note = "Minimum must be no greater than maximum. The measured radius is sqrt((x / horizontal stretch)² + y²). Whole system envelopes must still fit inside the map and clear other systems.";
+      if (!band && settings?.placement_bands) {
+        help.note = "Currently unused for placement: this size has named placement bands below, and their ranges take priority. Minimum must still be no greater than maximum.";
+      }
+      break;
+    case "system_radius_world":
+      help.description = "Maximum allowed outer radius of one system in this size class. The actual envelope is calculated from its generated planet and moon orbits, then padded.";
+      help.min = "1 world unit";
+      help.max = "1,000,000 world units";
+      help.note = "Increasing this limit permits larger envelopes; it does not automatically spread the planets out. A limit below the required orbital extent causes generation to fail. The whole envelope must also fit the map.";
+      break;
+    case "sun_diameter_world":
+    case "planet_diameter_world":
+    case "moon_diameter_world": {
+      const body = key.split("_")[0];
+      help.description = `Full ${body} sprite diameter in world units for this size class, including any rings or flares. Increasing it makes the body larger and increases the space its system needs.`;
+      help.min = "1 world unit";
+      help.max = "1,000,000 world units";
+      help.note = "Moon diameter must be smaller than planet diameter, and planet diameter smaller than sun diameter. The sun must fit inside the maximum system radius. Texture sizes scale against the largest sun; every resulting texture must be 8–4096 pixels across.";
+      break;
+    }
+    case "planet_count":
+    case "moon_count":
+      help.description = key === "planet_count"
+        ? "Inclusive range for the randomly selected number of planets in each system of this size. Higher counts need more orbital space."
+        : "Inclusive range for the randomly selected number of moons around each planet in this size class. More moons enlarge each planet's reserved orbital envelope.";
+      help.min = "0";
+      help.note = "Minimum must be no greater than maximum. Equal endpoints give a fixed count; [0, 0] removes these bodies. The resulting orbits must fit the maximum system radius.";
+      break;
+    case "orbit_gap_world":
+      help.description = "Minimum clearance between neighboring planetary orbital lanes. Each lane includes the planet's complete moon-orbit envelope.";
+      help.min = "0 world units";
+      help.note = "Increasing it spreads planets farther apart and enlarges the system. It also separates the innermost planet envelope from the sun. Extra orbital spacing adds random distance on top.";
+      break;
+    case "moon_orbit_gap_world":
+      help.description = "Minimum clearance between a planet and its first moon's orbit, and between neighboring moon orbital lanes.";
+      help.min = "0 world units";
+      help.note = "Increasing it moves moons farther apart and enlarges their planet's reserved envelope. It has no visible effect on planets with no moons.";
+      break;
+    case "orbit_jitter_world":
+      help.description = "Maximum extra random distance added to each planetary orbital gap, chosen from zero through this value.";
+      help.min = "0 world units";
+      help.note = "Zero removes this source of spacing variation. Higher values make orbital spacing less uniform and may require a larger maximum system radius.";
+      break;
+    case "system_padding_world":
+      help.description = "Additional empty space reserved beyond the outermost orbital extent of a system.";
+      help.min = "0 world units";
+      help.note = "Increasing it enlarges the system envelope used for inter-system spacing and edge checks. It does not move the system's bodies or their orbits.";
+      break;
+    case "variants_per_preset":
+      help.description = "Surface patterns generated for each planet type in each size class. Every pattern is available in all three color schemas.";
+      help.min = "1";
+      help.max = "999";
+      help.note = "Combinations per planet type = patterns × 3 schemas. More patterns increase sprite-rendering time and disk usage. This does not increase the number of planets placed in a layout.";
+      break;
+    case "sun_variants":
+      help.description = "This setting currently does not change generated suns. Star and Gas Giant 1 each use a fixed three surface patterns and three color schemas: nine combinations per type and size.";
+      help.min = "1 (stored setting)";
+      help.max = "999 (stored setting)";
+      help.note = "Effective pattern count is fixed at 3 regardless of the value entered here. Leave this at its default.";
+      break;
+    case "moon_variants":
+      help.description = "Surface patterns generated for each moon type in each size class. Each pattern is available in three color schemas.";
+      help.min = "1";
+      help.max = "999";
+      help.note = "Asteroid is the exception: it always uses three patterns, giving nine combinations. Higher values add variety for the other moon types, with more rendering time and disk usage; they do not add moons to a system.";
+      break;
+    case "timeout_seconds":
+      help.description = "Maximum time allowed for the Godot sprite-rendering process, in seconds. Increase it if a large catalogue needs more time to finish.";
+      help.min = "1 second";
+      help.max = "3,600 seconds (1 hour)";
+      help.note = "This is a time budget, not a speed control. It does not limit the subsequent Python map-rendering stage.";
+      break;
+    case "dither":
+      help.description = "Enables the supported PixelPlanets shaders' dithering pattern to soften transitions between palette colors. Off keeps the color bands cleaner.";
+      help.min = "Off";
+      help.max = "On";
+      help.note = "Applies during the initial 4096-pixel render. Downsampling can soften the pattern, and shaders that do not implement dithering are unaffected.";
+      break;
+    case "max_texture_px":
+      help.description = "Final texture width and height of the largest sun. Smaller bodies receive proportionally smaller textures based on their world diameters.";
+      help.min = "1 pixel as a setting; effective minimum depends on the smallest body";
+      help.max = "4,096 pixels";
+      help.note = "Every sprite initially renders at 4096 × 4096, then shrinks if needed. All resulting textures must stay at least 8 pixels across, so low values may not work with small moons. Independent of the map export scale divisor.";
+      break;
+    default:
+      help.description = "Value saved with the current generation settings and with presets.";
+      help.max = "Depends on the setting";
+  }
+
+  if (endpoint) {
+    help.description = `${path.at(-1) === 0 ? "Lower" : "Upper"} endpoint. ${help.description}`;
+  }
+  return help;
+}
 
 function showError(message) {
   ui.error.textContent = message || "";
@@ -64,6 +372,10 @@ function scalarField(value, path, labelText) {
     input.checked = value;
     wrapper.classList.add("checkbox-field");
     wrapper.append(input, label);
+  } else if (typeof value === "string") {
+    input.type = "color";
+    input.value = value;
+    wrapper.append(label, input);
   } else {
     input.type = "number";
     input.required = true;
@@ -73,6 +385,7 @@ function scalarField(value, path, labelText) {
     wrapper.append(label, input);
   }
   fields.push({ input, path, boolean: typeof value === "boolean" });
+  attachSettingHelp(label, input, path, labelText);
   input.addEventListener("input", () => {
     input.setCustomValidity("");
     updateMetrics();
@@ -91,6 +404,7 @@ function appendFields(container, object, path) {
       range.className = "range-field";
       const legend = document.createElement("legend");
       legend.textContent = title(key);
+      attachSettingHelp(legend, null, fieldPath, title(key));
       const inputs = document.createElement("div");
       inputs.className = "range-inputs";
       inputs.append(scalarField(value[0], [...fieldPath, 0], "Minimum"), scalarField(value[1], [...fieldPath, 1], "Maximum"));
@@ -109,6 +423,7 @@ function appendFields(container, object, path) {
 }
 
 function renderForm(config = defaults) {
+  hideSettingHelp();
   configBase = structuredClone(config);
   fields = [];
   ui["config-fields"].replaceChildren();
@@ -116,6 +431,7 @@ function renderForm(config = defaults) {
     ["Run settings", { seed: config.seed, layout_count: config.layout_count }, [], true],
     ["Universe & spacing", config.universe, ["universe"], true],
     ["Preview & overlays", config.preview, ["preview"], false],
+    ["Ultra-large central system", config.size_sets.ultra_large, ["size_sets", "ultra_large"], false],
     ["Large systems", config.size_sets.large, ["size_sets", "large"], false],
     ["Medium systems", config.size_sets.medium, ["size_sets", "medium"], false],
     ["Small systems & bands", config.size_sets.small, ["size_sets", "small"], false],
@@ -133,14 +449,31 @@ function renderForm(config = defaults) {
     details.append(summary, container);
     ui["config-fields"].append(details);
   }
+  for (const [type, schemas] of Object.entries(config.color_schemas)) {
+    const details = document.createElement("details");
+    details.className = "settings-group";
+    const summary = document.createElement("summary");
+    summary.textContent = `${title(type)} color schemas`;
+    details.append(summary);
+    schemas.forEach((colors, index) => {
+      const heading = document.createElement("h3");
+      heading.textContent = `Schema ${index + 1}${index === 0 ? " (default)" : ""}`;
+      details.append(heading);
+      const row = document.createElement("div");
+      row.className = "group-fields";
+      colors.forEach((color, slot) => row.append(scalarField(color, ["color_schemas", type, index, slot], `Color ${slot + 1}`)));
+      details.append(row);
+    });
+    ui["config-fields"].append(details);
+  }
   updateMetrics();
 }
 
 function readConfig(validate) {
   const config = structuredClone(configBase);
   for (const field of fields) {
-    const value = field.boolean ? field.input.checked : field.input.valueAsNumber;
-    if (validate && !field.boolean) {
+    const value = field.boolean ? field.input.checked : (field.input.type === "color" ? field.input.value : field.input.valueAsNumber);
+    if (validate && !field.boolean && field.input.type !== "color") {
       if (!Number.isFinite(value) || (field.input.step !== "any" && !Number.isSafeInteger(value))) {
         field.input.setCustomValidity("Enter a finite, safe integer (at most 9,007,199,254,740,991). Use config.json and the CLI for larger seeds.");
         field.input.closest("details").open = true;

@@ -58,8 +58,8 @@ func _render_requests():
 			_fail("Scene must be inside the unchanged Planets directory: " + scene_path)
 			return
 		var render_px = int(request.render_px)
-		if render_px < 8 or render_px > 16384:
-			_fail("render_px must be between 8 and 16384: " + sprite_id)
+		if render_px < 8 or render_px > 4096:
+			_fail("render_px must be between 8 and 4096: " + sprite_id)
 			return
 		var packed = ResourceLoader.load(scene_path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE)
 		if packed == null:
@@ -68,7 +68,7 @@ func _render_requests():
 		var planet = packed.instantiate()
 		planet.override_time = true
 		var viewport = SubViewport.new()
-		viewport.size = Vector2i(render_px, render_px)
+		viewport.size = Vector2i(4096, 4096)
 		viewport.transparent_bg = true
 		viewport.disable_3d = true
 		viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
@@ -79,12 +79,16 @@ func _render_requests():
 		viewport.add_child(holder)
 		holder.add_child(planet)
 		var extent = float(planet.relative_scale)
-		var body_pixels = float(render_px) / extent
+		var body_pixels = 4096.0 / extent
 		seed(int(request.seed))
 		planet.set_seed(int(request.seed))
 		planet.set_pixels(body_pixels)
 		planet.position = Vector2.ONE * body_pixels * 0.5 * (extent - 1.0)
-		planet.set_dither(false)
+		planet.set_dither(request.get("dither", false))
+		var colors = PackedColorArray()
+		for color in request.colors:
+			colors.append(Color(color))
+		planet.set_colors(colors)
 		planet.set_rotates(float(request.rotation_radians))
 		planet.set_light(Vector2(1.0, 0.5))
 		planet.set_custom_time(float(request.phase))
@@ -95,6 +99,8 @@ func _render_requests():
 		if captured == null or captured.is_empty():
 			_fail("Renderer returned no pixels for " + sprite_id)
 			return
+		if render_px != 4096:
+			captured.resize(render_px, render_px, Image.INTERPOLATE_LANCZOS)
 		var png_path = output_directory.path_join(sprite_id + ".png")
 		var save_result = captured.save_png(png_path)
 		if save_result != OK:

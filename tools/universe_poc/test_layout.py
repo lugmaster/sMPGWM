@@ -52,12 +52,21 @@ class UniverseLayoutTests(unittest.TestCase):
                          config["universe"]["height_world"] * 16)
         stretch = config["universe"]["horizontal_stretch"]
         total_moons = 0
+        central_positions = set()
         for seed in range(100):
             with self.subTest(seed=seed):
                 layout = generate_layout(config, seed)
-                self.assertEqual(layout["system_count"], 21)
+                self.assertEqual(layout["system_count"], 22)
                 self.assertEqual([sum(s["size_set"] == size for s in layout["systems"])
-                                  for size in ("large", "medium", "small")], [3, 6, 12])
+                                  for size in ("ultra_large", "large", "medium", "small")], [1, 3, 6, 12])
+                central = next(s for s in layout["systems"] if s["size_set"] == "ultra_large")
+                central_positions.add((central["x"], central["y"]))
+                self.assertLessEqual(central["center_radius_world"], 5000)
+                self.assertGreater(central["sun"]["diameter_world"],
+                                   config["size_sets"]["large"]["sun_diameter_world"])
+                self.assertGreater(central["system_radius_world"],
+                                   max(s["system_radius_world"] for s in layout["systems"]
+                                       if s["size_set"] == "large"))
                 small = [s for s in layout["systems"] if s["size_set"] == "small"]
                 self.assertEqual(sum(s["placement_band"] == "interstitial" for s in small), 4)
                 self.assertEqual(sum(s["placement_band"] == "outer" for s in small), 8)
@@ -77,12 +86,22 @@ class UniverseLayoutTests(unittest.TestCase):
                         self.assertIsInstance(body["y"], int)
                         total_moons += body["kind"] == "moon"
         self.assertGreater(total_moons, 0)
+        self.assertEqual(len(central_positions), 100)
 
     def test_seed_is_reproducible_and_changes_layout(self):
         config = sample_config()
         first = generate_layout(config, 123)
         self.assertEqual(first, generate_layout(config, 123))
         self.assertNotEqual(first, generate_layout(config, 124))
+
+    def test_default_layout_uses_east_and_west_borders(self):
+        config = sample_config()
+        layout = generate_layout(config, config["seed"])
+        outer_systems = [s for s in layout["systems"] if s["size_set"] != "ultra_large"]
+        east = max(s["x"] + s["system_radius_world"] for s in outer_systems)
+        west = min(s["x"] - s["system_radius_world"] for s in outer_systems)
+        self.assertGreater(east, layout["width_world"] * 0.4)
+        self.assertLess(west, -layout["width_world"] * 0.4)
 
     def test_default_pipeline_layout_seeds_fit(self):
         from generate import derived_seed
@@ -91,7 +110,7 @@ class UniverseLayoutTests(unittest.TestCase):
         for index in range(config["layout_count"]):
             with self.subTest(index=index):
                 layout = generate_layout(config, derived_seed(config["seed"], "layout", index))
-                self.assertEqual(layout["system_count"], 21)
+                self.assertEqual(layout["system_count"], 22)
                 validate_layout(layout, config)
 
     def test_impossible_layout_has_actionable_error(self):

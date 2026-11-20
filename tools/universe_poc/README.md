@@ -22,6 +22,7 @@ The Python runner reads these settings from the configuration:
 | `generation.timeout_seconds` | Timeout for the sprite-rendering process. |
 | `generation.variants_per_preset` | Variants per planet type and size set. |
 | `generation.sun_variants`, `generation.moon_variants` | Sun and moon variants per size set. |
+| `generation.max_texture_px` | Final texture width/height of the largest sun (4096 by default). Other body textures scale proportionally to their world diameters. |
 
 For each run, Python prepares a separate `renderer/` project containing the adapter, unchanged upstream assets, and the original license. It passes two arguments after Godot's `--` separator:
 
@@ -44,9 +45,9 @@ Python also records `kind`, `type`, `size_set`, `variant`, and `diameter_world`.
 
 ### Sprite behavior and attribution
 
-Animation is frozen. The adapter renders a consistent light direction; Python map assembly orients each planet and moon's illuminated side toward its sun. Moons use the No Atmosphere appearance.
+Animation is frozen. The adapter renders a consistent light direction; Python map assembly orients each planet and moon's illuminated side toward its sun. Suns use Gas Giant 1 or Star. Planets use all supported terrestrial and ringed gas types; moons additionally use Asteroid. Black Hole and Galaxy are excluded.
 
-Configured body diameters describe the **complete sprite footprint**, including rings and flares. PixelPlanets reserves twice the central disk width for sun flares and three times the disk width for ringed gas planets. World diameter and texture resolution are separate concepts; this tool renders textures at the configured preview resolution.
+Configured body diameters describe the **complete sprite footprint**, including rings and flares. PixelPlanets reserves twice the central disk width for sun flares and three times the disk width for ringed gas planets. Every sprite initially renders at 4096 x 4096. The largest sun retains this resolution; smaller bodies are downsampled with Lanczos filtering to `round(max_texture_px * body_diameter / largest_sun_diameter)`. Texture sizes are independent of map-export scale. Dithering defaults to off.
 
 Artwork is generated with **PixelPlanets by Deep-Fold**:
 
@@ -104,7 +105,7 @@ Configuration files must remain inside the prototype folder. Relative `--config`
 | `preview.scale_divisor` | World units per detailed-export pixel; world dimensions must divide evenly by this value. |
 | `preview.chunk_size_world`, `draw_grid`, `draw_orbits`, `draw_system_bounds` | Visual chunk-grid size and map overlays. |
 
-The default configuration produces three layouts, each containing 3 large, 6 medium, and 12 small systems. Its 192,000 × 108,000 world at scale divisor 10 produces 19,200 × 10,800 detailed maps and 1,920 × 1,080 screen views. Counts and dimensions are configuration values, not fixed limits of the generator.
+The default configuration produces three layouts, each containing 1 ultra-large, 3 large, 6 medium, and 12 small systems (22 total). The ultra-large system sits near the center with a small, reproducible offset determined by the layout seed. Wider horizontal placement spreads the surrounding systems farther east and west while preserving map margins and system clearances. Its 192,000 × 108,000 world at scale divisor 10 produces 19,200 × 10,800 detailed maps and 1,920 × 1,080 screen views. Counts and dimensions are configuration values, not fixed limits of the generator.
 
 **Geometry and reproducibility**
 
@@ -182,11 +183,25 @@ python -B -m unittest discover -s tools/universe_poc -p "test_*.py" -v
 
 `test_layout.py` covers repeatability, distribution, geometry, and clearance. `test_pipeline.py` covers configuration and sprite requests. `test_web.py` covers generation requests, diagnostics, outputs, presets, concurrency, and local request/file restrictions using a substitute subprocess. The generation pipeline separately verifies sprite dimensions, nonempty pixels, and unchanged upstream files.
 
+Each type has three editable color schemas (the upstream default and two seeded hue variations). Asteroid, Star, and Gas Giant 1 have nine sprites each (three patterns times three schemas); other types use the configured variant count. Layouts randomly select a type, sprite pattern, and schema. Color swatches are editable in the web interface and saved with presets. Existing presets need the new type lists, color schemas, and dither setting.
+
+Catalogue examples and JSON `sprite_name` values use `type_colorSchema_order`, such as `star_1_01` or `terran_wet_3_09`. Schema and order labels start at one; schema 1 is the default palette. Each pattern keeps the same seed, phase, and orientation across its palettes. Disk filenames retain size and body-kind prefixes to distinguish texture resolutions.
+
+With the default configuration, each size set contains:
+
+| Body kind | Types | Schemas per type | Patterns per schema | Combinations |
+| --- | ---: | ---: | ---: | ---: |
+| Sun | 2 | 3 | 3 | 18 |
+| Moon | 8 | 3 | 3 | 72 |
+| Planet | 7 | 3 | 9 | 189 |
+
+This is 279 combinations per size set and 1,116 rendered files across all four size sets. A random universe samples this catalogue; it does not guarantee that every combination appears in a map. The sprite catalogue shows every generated combination. Previously saved run images are static and require a new generation to reflect code or setting changes.
+
 ## 3. HTML/JavaScript web interface
 
 The interface consists of `web/index.html`, `web/app.js`, and `web/styles.css`. It uses plain HTML, JavaScript, and CSS with no build step, npm dependencies, external assets, or internet services. Open it through the Python server; opening `index.html` as a local file displays launcher instructions because a browser cannot execute Python directly.
 
-1. **Edit settings.** Numeric fields, range endpoints, and preview toggles are grouped by run, universe, size set, preview, and sprite generation. Summary values show system count, world dimensions, and detailed export dimensions.
+1. **Edit settings.** Numeric fields, range endpoints, and preview toggles are grouped by run, universe, size set, preview, and sprite generation. Hover a dotted setting label or focus its input to see its effect, default from `config.json`, minimum, maximum, and any dependent limits. Range headings and color swatches also have help; Escape dismisses it. These explanations do not add validation. Summary values show system count, world dimensions, and detailed export dimensions.
 2. **Save or load a preset.** Enter a name and choose **Save preset**, or select a saved name and choose **Load preset**. These actions do not generate images. **Reset settings** restores the defaults loaded from `config.json` when the page opened.
 3. **Generate.** Choose **Generate universe** to submit the current settings. The page polls progress, displays errors and diagnostic paths, and selects the completed run when generation finishes.
 4. **Review results.** Select a saved iteration and view its overview, screen maps, or sprite catalogue. Open a layout's full-detail PNG separately for closer inspection. Saved iterations remain available for comparison.

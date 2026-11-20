@@ -10,6 +10,7 @@ import math
 import os
 from pathlib import Path
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -20,7 +21,7 @@ sys.dont_write_bytecode = True
 
 from PIL import Image, ImageDraw, ImageFont
 
-from layout import generate_layout
+from layout import SIZE_ORDER, generate_layout
 from map_render import render_map
 
 ROOT = Path(__file__).resolve().parent
@@ -33,7 +34,8 @@ SCENES = {
     "gas_giant_2": "GasPlanetLayers/GasPlanetLayers",
     "ice": "IceWorld/IceWorld",
     "lava": "LavaWorld/LavaWorld",
-    "sun": "Star/Star",
+    "star": "Star/Star",
+    "asteroid": "Asteroids/Asteroid",
     "moon": "NoAtmosphere/NoAtmosphere",
 }
 
@@ -50,6 +52,11 @@ def derived_seed(seed: int, *parts: object) -> int:
 def positive_int(value: object, name: str, maximum: int = 1_000_000) -> None:
     if type(value) is not int or not 1 <= value <= maximum:
         raise ValueError(f"{name} must be an integer between 1 and {maximum}.")
+
+
+def texture_pixels(config: dict, diameter: int) -> int:
+    largest_sun = max(settings["sun_diameter_world"] for settings in config["size_sets"].values())
+    return round(config["generation"]["max_texture_px"] * diameter / largest_sun)
 
 
 def validate_config(config: dict) -> None:
@@ -81,11 +88,26 @@ def validate_config(config: dict) -> None:
     for name in ("variants_per_preset", "sun_variants", "moon_variants"):
         positive_int(config["generation"][name], f"generation.{name}", 999)
     positive_int(config["generation"]["timeout_seconds"], "generation.timeout_seconds", 3600)
+    positive_int(config["generation"]["max_texture_px"], "generation.max_texture_px", 4096)
     types = config["planet_types"]
     if not types or len(types) != len(set(types)) or any(t not in SCENES or t in ("sun", "moon") for t in types):
         raise ValueError("planet_types must contain distinct supported planet type IDs.")
-    if set(config["size_sets"]) != {"small", "medium", "large"}:
-        raise ValueError("size_sets must contain small, medium, and large.")
+    allowed_planets = set(SCENES) - {"moon", "asteroid", "star", "gas_giant_1"}
+    for kind, allowed in (("planet", allowed_planets), ("moon", allowed_planets | {"asteroid"}), ("sun", {"star", "gas_giant_1"})):
+        values = config[f"{kind}_types"]
+        if not values or len(values) != len(set(values)) or not set(values) <= allowed:
+            raise ValueError(f"Invalid {kind}_types.")
+        for value in values:
+            schemas = config["color_schemas"][value]
+            if len(schemas) != 3 or not schemas[0] or any(len(s) != len(schemas[0]) for s in schemas):
+                raise ValueError("Each type needs three equal-length color schemas.")
+            for schema in schemas:
+                if any(not isinstance(c, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in schema):
+                    raise ValueError("Color schemas require hex colors.")
+    if type(config["generation"]["dither"]) is not bool:
+        raise ValueError("dither must be boolean.")
+    if set(config["size_sets"]) != set(SIZE_ORDER):
+        raise ValueError("size_sets must contain ultra_large, large, medium, and small.")
     for size, settings in config["size_sets"].items():
         for name in ("count", "system_radius_world", "sun_diameter_world", "planet_diameter_world", "moon_diameter_world"):
             positive_int(settings[name], f"size_sets.{size}.{name}")
@@ -94,33 +116,37 @@ def validate_config(config: dict) -> None:
             if not isinstance(pair, list) or len(pair) != 2 or any(type(v) is not int or v < 0 for v in pair) or pair[0] > pair[1]:
                 raise ValueError(f"size_sets.{size}.{name} needs an ordered pair of nonnegative integers.")
         for kind in ("sun", "planet", "moon"):
-            px = round(settings[f"{kind}_diameter_world"] / preview["scale_divisor"])
-            if not 8 <= px <= 5000:
-                raise ValueError(f"{size} {kind} preview diameter must be 8..5000 pixels; got {px}.")
+            px = texture_pixels(config, settings[f"{kind}_diameter_world"])
+            if not 8 <= px <= 4096:
+                raise ValueError(f"{size} {kind} texture diameter must be 8..4096 pixels; got {px}.")
 
 
 def make_requests(config: dict) -> list[dict]:
     requests = []
-    for size in ("large", "medium", "small"):
+    for size in SIZE_ORDER:
         settings = config["size_sets"][size]
-        for planet_type in [*config["planet_types"], "sun", "moon"]:
-            kind = planet_type if planet_type in ("sun", "moon") else "planet"
+        for kind, planet_type in [(kind, t) for kind in ("planet", "sun", "moon") for t in config[f"{kind}_types"]]:
             count_key = f"{kind}_variants" if kind != "planet" else "variants_per_preset"
-            count = config["generation"][count_key]
+            count = 3 if planet_type in ("asteroid", "star", "gas_giant_1") else config["generation"][count_key]
             rng = random.Random(derived_seed(config["seed"], "sprites", size, planet_type))
             # Upstream reduces seeds modulo 1000; choose distinct nonzero residues.
             seeds = rng.sample(range(1, 1000), count)
             diameter = settings[f"{kind}_diameter_world"]
             for variant, seed in enumerate(seeds):
-                requests.append({
-                    "id": f"{size}_{planet_type}_{variant:02d}",
-                    "kind": kind, "type": planet_type, "size_set": size, "variant": variant,
-                    "diameter_world": diameter,
-                    "render_px": round(diameter / config["preview"]["scale_divisor"]),
-                    "seed": seed, "phase": round(rng.random(), 8),
-                    "rotation_radians": round(rng.uniform(0, math.tau), 8),
-                    "scene": f"res://Planets/{SCENES[planet_type]}.tscn",
-                })
+                phase = round(rng.random(), 8)
+                rotation = round(rng.uniform(0, math.tau), 8)
+                for schema_index, colors in enumerate(config["color_schemas"][planet_type]):
+                    requests.append({
+                        "id": f"{size}_{kind}_{planet_type}_{variant:02d}_{schema_index}",
+                        "sprite_name": f"{planet_type}_{schema_index + 1}_{variant + 1:02d}",
+                        "color_schema": schema_index, "colors": colors, "dither": config["generation"]["dither"],
+                        "kind": kind, "type": planet_type, "size_set": size, "variant": variant,
+                        "diameter_world": diameter,
+                        "render_px": texture_pixels(config, diameter),
+                        "seed": seed, "phase": phase,
+                        "rotation_radians": rotation,
+                        "scene": f"res://Planets/{SCENES[planet_type]}.tscn",
+                    })
     return requests
 
 
@@ -232,23 +258,25 @@ def render_sprites(config: dict, run_dir: Path, requests: list[dict]) -> dict:
 def contact_sheet(requests: list[dict], sprites_dir: Path, destination: Path) -> None:
     groups = {}
     for request in requests:
-        groups.setdefault((request["size_set"], request["type"]), []).append(request)
-    cell, left, top = 100, 175, 65
+        groups.setdefault((request["size_set"], request["kind"] + ": " + request["type"] + " palette " + str(request["color_schema"] + 1)), []).append(request)
+    cell_width, cell_height, left, top = 190, 110, 250, 65
     columns = max(len(group) for group in groups.values())
-    image = Image.new("RGB", (left + columns * cell + 20, top + len(groups) * cell), "#0c1421")
+    image = Image.new("RGB", (left + columns * cell_width + 20, top + len(groups) * cell_height), "#0c1421")
     draw = ImageDraw.Draw(image)
     font = ImageFont.load_default(size=14)
     draw.text((18, 16), "PixelPlanets / Deep-Fold - generated static catalogue", fill="#ebeff7", font=font)
     for row, ((size, kind), group) in enumerate(groups.items()):
-        y = top + row * cell
+        y = top + row * cell_height
         draw.text((12, y + 30), f"{size}\n{kind}", fill="#bbc9db", font=font)
         for column, request in enumerate(group):
             with Image.open(sprites_dir / (request["id"] + ".png")) as source:
                 sprite = source.convert("RGBA")
                 sprite.thumbnail((80, 80), Image.Resampling.LANCZOS)
-                x = left + column * cell + (cell - sprite.width) // 2
+                x = left + column * cell_width + (cell_width - sprite.width) // 2
                 image.paste(sprite, (x, y), sprite)
-            draw.text((left + column * cell + 36, y + 81), f'{request["variant"]:02d}', fill="#8fa2b8", font=font)
+            name = request["sprite_name"]
+            x = left + column * cell_width + (cell_width - draw.textlength(name, font=font)) / 2
+            draw.text((x, y + 81), name, fill="#8fa2b8", font=font)
     image.save(destination)
 
 
@@ -259,7 +287,7 @@ def overview(images: list[Path], destination: Path, config: dict) -> None:
     canvas = Image.new("RGB", (columns * cell_width, rows * cell_height), "#0c1421")
     draw = ImageDraw.Draw(canvas)
     font = ImageFont.load_default(size=22)
-    counts = " / ".join(f'{config["size_sets"][size]["count"]} {size}' for size in ("large", "medium", "small"))
+    counts = " / ".join(f'{config["size_sets"][size]["count"]} {size.replace("_", " ")}' for size in SIZE_ORDER)
     for index, path in enumerate(images):
         x = index % columns * cell_width
         y = index // columns * cell_height

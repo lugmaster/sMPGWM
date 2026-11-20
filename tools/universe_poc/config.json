@@ -10,14 +10,15 @@
     "moon_variants": 3,
     "timeout_seconds": 600,
     "rendering_method": "gl_compatibility",
-    "rendering_driver": "opengl3"
+    "rendering_driver": "opengl3",
+    "dither": false,
+    "max_texture_px": 4096
   },
   "planet_types": [
     "terran_wet",
     "terran_dry",
     "islands",
     "no_atmosphere",
-    "gas_giant_1",
     "gas_giant_2",
     "ice",
     "lava"
@@ -35,14 +36,37 @@
     "minimum_system_gap_world": 3500,
     "placement_attempts": 1500,
     "edge_margin_world": 8000,
-    "horizontal_stretch": 1.65
+    "horizontal_stretch": 2.0
   },
   "size_sets": {
+    "ultra_large": {
+      "count": 1,
+      "center_radius_world": [
+        0,
+        2500
+      ],
+      "system_radius_world": 31000,
+      "sun_diameter_world": 10000,
+      "planet_diameter_world": 1800,
+      "moon_diameter_world": 360,
+      "planet_count": [
+        6,
+        7
+      ],
+      "moon_count": [
+        1,
+        1
+      ],
+      "orbit_gap_world": 400,
+      "moon_orbit_gap_world": 120,
+      "orbit_jitter_world": 200,
+      "system_padding_world": 800
+    },
     "large": {
       "count": 3,
       "center_radius_world": [
-        14000,
-        27000
+        26000,
+        41000
       ],
       "system_radius_world": 26000,
       "sun_diameter_world": 5000,
@@ -64,8 +88,8 @@
     "medium": {
       "count": 6,
       "center_radius_world": [
-        31000,
-        39000
+        22000,
+        45000
       ],
       "system_radius_world": 16000,
       "sun_diameter_world": 3500,
@@ -87,7 +111,7 @@
     "small": {
       "count": 12,
       "center_radius_world": [
-        42000,
+        38000,
         47000
       ],
       "system_radius_world": 9000,
@@ -111,19 +135,352 @@
           "id": "interstitial",
           "count": 4,
           "center_radius_world": [
-            19000,
-            31000
+            20000,
+            40000
           ]
         },
         {
           "id": "outer",
           "count": 8,
           "center_radius_world": [
-            42000,
+            38000,
             47000
           ]
         }
       ]
     }
+  },
+  "sun_types": [
+    "gas_giant_1",
+    "star"
+  ],
+  "moon_types": [
+    "terran_wet",
+    "terran_dry",
+    "islands",
+    "no_atmosphere",
+    "gas_giant_2",
+    "ice",
+    "lava",
+    "asteroid"
+  ],
+  "color_schemas": {
+    "terran_wet": [
+      [
+        "#63ab3f",
+        "#3b7d4f",
+        "#2f5753",
+        "#283540",
+        "#4fa4b8",
+        "#404973",
+        "#f5ffe8",
+        "#dfe0e8",
+        "#686f99",
+        "#404973"
+      ],
+      [
+        "#3fab7f",
+        "#3b6e7d",
+        "#2f3657",
+        "#312840",
+        "#5b4fb8",
+        "#664073",
+        "#bfffd6",
+        "#ddaee8",
+        "#8e6899",
+        "#664073"
+      ],
+      [
+        "#ab3f9f",
+        "#7d3b4c",
+        "#573d2f",
+        "#403e28",
+        "#b8924f",
+        "#657340",
+        "#f7bfff",
+        "#d5e8ae",
+        "#8a9968",
+        "#657340"
+      ]
+    ],
+    "terran_dry": [
+      [
+        "#ff8933",
+        "#e64539",
+        "#ad2f45",
+        "#52333f",
+        "#3d2936"
+      ],
+      [
+        "#33ff33",
+        "#76e639",
+        "#7aad2f",
+        "#4c5233",
+        "#3d3c29"
+      ],
+      [
+        "#ff33eb",
+        "#ba39e6",
+        "#6e2fad",
+        "#3c3352",
+        "#29293d"
+      ]
+    ],
+    "islands": [
+      [
+        "#92e8c0",
+        "#4fa4b8",
+        "#2c354d",
+        "#c8d45d",
+        "#63ab3f",
+        "#2f5753",
+        "#283540",
+        "#dfe0e8",
+        "#a3a7c2",
+        "#686f99",
+        "#404973"
+      ],
+      [
+        "#92a1e8",
+        "#824fb8",
+        "#4d2c4c",
+        "#5dd48c",
+        "#3faba7",
+        "#372f57",
+        "#3a2840",
+        "#e8aedd",
+        "#c291ba",
+        "#996891",
+        "#73406d"
+      ],
+      [
+        "#e8d492",
+        "#8cb84f",
+        "#2d4d2c",
+        "#d45dad",
+        "#ab3f4a",
+        "#52572f",
+        "#2f4028",
+        "#aee8b5",
+        "#91c296",
+        "#68996c",
+        "#407343"
+      ]
+    ],
+    "no_atmosphere": [
+      [
+        "#a3a7c2",
+        "#4c6885",
+        "#3a3f5e",
+        "#4c6885",
+        "#3a3f5e"
+      ],
+      [
+        "#c2919f",
+        "#854c71",
+        "#5e3a44",
+        "#854c71",
+        "#5e3a44"
+      ],
+      [
+        "#afc291",
+        "#84854c",
+        "#515e3a",
+        "#84854c",
+        "#515e3a"
+      ]
+    ],
+    "gas_giant_1": [
+      [
+        "#3b2027",
+        "#3b2027",
+        "#000000",
+        "#21181b",
+        "#f0b541",
+        "#cf752b",
+        "#ab5130",
+        "#7d3833"
+      ],
+      [
+        "#3b3620",
+        "#3b3620",
+        "#000000",
+        "#211f18",
+        "#72f041",
+        "#7bcf2b",
+        "#83ab30",
+        "#747d33"
+      ],
+      [
+        "#27203b",
+        "#27203b",
+        "#000000",
+        "#1a1821",
+        "#f041ce",
+        "#cc2bcf",
+        "#9230ab",
+        "#5f337d"
+      ]
+    ],
+    "gas_giant_2": [
+      [
+        "#eec39a",
+        "#d9a066",
+        "#8f563b",
+        "#663931",
+        "#45283c",
+        "#222034",
+        "#eec39a",
+        "#b37a50",
+        "#8f563b",
+        "#553036",
+        "#322337",
+        "#222034"
+      ],
+      [
+        "#9aeea5",
+        "#66d977",
+        "#3e8f3b",
+        "#3c6631",
+        "#454428",
+        "#342025",
+        "#9aeea5",
+        "#50b357",
+        "#3e8f3b",
+        "#435530",
+        "#372b23",
+        "#342025"
+      ],
+      [
+        "#c49aee",
+        "#a266d9",
+        "#573b8f",
+        "#3a3166",
+        "#283b45",
+        "#203422",
+        "#c49aee",
+        "#7c50b3",
+        "#573b8f",
+        "#303555",
+        "#233732",
+        "#203422"
+      ]
+    ],
+    "ice": [
+      [
+        "#faffff",
+        "#c7d4e1",
+        "#928fb8",
+        "#4fa4b8",
+        "#4c6885",
+        "#3a3f5e",
+        "#e1f2ff",
+        "#c0e3ff",
+        "#5e70a5",
+        "#404973"
+      ],
+      [
+        "#e5bfff",
+        "#e1a9db",
+        "#b88a99",
+        "#a24fb8",
+        "#854c7f",
+        "#5e3a4d",
+        "#ffbffd",
+        "#ffbffc",
+        "#a55e8c",
+        "#73405d"
+      ],
+      [
+        "#fff6bf",
+        "#cde1a9",
+        "#8db88a",
+        "#b3b84f",
+        "#70854c",
+        "#445e3a",
+        "#ecffbf",
+        "#ecffbf",
+        "#7aa55e",
+        "#507340"
+      ]
+    ],
+    "lava": [
+      [
+        "#8f4d57",
+        "#52333f",
+        "#3d2936",
+        "#52333f",
+        "#3d2936",
+        "#ff8933",
+        "#e64539",
+        "#ad2f45"
+      ],
+      [
+        "#4d8f57",
+        "#365233",
+        "#303d29",
+        "#365233",
+        "#303d29",
+        "#33ffc7",
+        "#39e679",
+        "#2fad3f"
+      ],
+      [
+        "#4d578f",
+        "#333f52",
+        "#29363d",
+        "#333f52",
+        "#29363d",
+        "#8933ff",
+        "#4539e6",
+        "#2f45ad"
+      ]
+    ],
+    "star": [
+      [
+        "#ffffe4",
+        "#f5ffe8",
+        "#77d6c1",
+        "#1c92a7",
+        "#033e5e",
+        "#77d6c1",
+        "#ffffe4"
+      ],
+      [
+        "#bfffcb",
+        "#bfffe7",
+        "#777ad6",
+        "#4b1ca7",
+        "#34035e",
+        "#777ad6",
+        "#bfffcb"
+      ],
+      [
+        "#ffbfdd",
+        "#ffbfc1",
+        "#b8d677",
+        "#48a71c",
+        "#0d5e03",
+        "#b8d677",
+        "#ffbfdd"
+      ]
+    ],
+    "asteroid": [
+      [
+        "#a3a7c2",
+        "#4c6885",
+        "#3a3f5e"
+      ],
+      [
+        "#c291be",
+        "#754c85",
+        "#5e3a5b"
+      ],
+      [
+        "#91c2a4",
+        "#4c854d",
+        "#3a5e47"
+      ]
+    ]
   }
 }

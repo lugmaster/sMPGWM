@@ -65,6 +65,9 @@ def check_scalars(value: object, template: object, path: str = "config") -> None
             raise ValueError(f"{path} must be an integer.")
         if type(value) is int and abs(value) > 2**53 - 1:
             raise ValueError(f"{path} exceeds the browser's safe integer range.")
+    elif path.startswith("config.color_schemas."):
+        if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+            raise ValueError(f"{path} must be a hex color.")
     elif value != template or type(value) is not type(template):
         raise ValueError(f"{path} is read-only; edit config.json to change it.")
 

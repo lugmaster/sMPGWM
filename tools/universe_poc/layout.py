@@ -7,7 +7,7 @@ import math
 import random
 
 
-SIZE_ORDER = ("large", "medium", "small")
+SIZE_ORDER = ("ultra_large", "large", "medium", "small")
 
 
 def _distance(a: dict, b: dict) -> float:
@@ -101,7 +101,8 @@ def validate_config(config: dict) -> None:
 def _body(body_id: str, kind: str, type_name: str, size: str, variant: int,
           diameter: int, position: dict, parent_id: str | None, rotation: float = 0) -> dict:
     return {"id": body_id, "kind": kind, "type": type_name,
-            "sprite_id": f"{size}_{type_name}_{variant:02d}",
+            "variant": variant,
+            "sprite_id": f"{size}_{kind}_{type_name}_{variant:02d}",
             "x": position["x"], "y": position["y"], "diameter_world": diameter,
             "parent_id": parent_id, "rotation_degrees": round(rotation % 360, 6)}
 
@@ -121,7 +122,7 @@ def _populate(system: dict, settings: dict, config: dict, rng: random.Random) ->
     generation = config["generation"]
     size = system["size_set"]
     sun_id = f"{system['id']}/sun"
-    sun = _body(sun_id, "sun", "sun", size, rng.randrange(generation["sun_variants"]),
+    sun = _body(sun_id, "sun", rng.choice(config["sun_types"]), size, rng.randrange(3),
                 settings["sun_diameter_world"], system, None, rng.uniform(0, 360))
     system["sun"] = sun
     system["planets"] = []
@@ -153,13 +154,19 @@ def _populate(system: dict, settings: dict, config: dict, rng: random.Random) ->
         planet["moons"] = []
         for moon_index, moon_orbit in enumerate(moon_radii):
             position = _point(planet["x"], planet["y"], moon_orbit, rng.uniform(0, math.tau))
-            moon = _body(f"{planet_id}/moon_{moon_index + 1:02d}", "moon", "moon", size,
-                         rng.randrange(generation["moon_variants"]), settings["moon_diameter_world"],
+            moon_type = rng.choice(config["moon_types"])
+            moon_variants = 3 if moon_type == "asteroid" else generation["moon_variants"]
+            moon = _body(f"{planet_id}/moon_{moon_index + 1:02d}", "moon", moon_type, size,
+                         rng.randrange(moon_variants), settings["moon_diameter_world"],
                          position, planet_id, _toward(position, sun))
             moon["orbit_radius_world"] = round(_distance(moon, planet), 6)
             planet["moons"].append(moon)
         system["planets"].append(planet)
         previous_outer = planet["orbit_radius_world"] + envelope
+    for body in iter_bodies(system):
+        body["color_schema"] = rng.randrange(3)
+        body["sprite_name"] = f"{body['type']}_{body['color_schema'] + 1}_{body['variant'] + 1:02d}"
+        body["sprite_id"] += f"_{body['color_schema']}"
     actual_radius = math.ceil(previous_outer + settings.get("system_padding_world", 300))
     if actual_radius > settings["system_radius_world"]:
         raise ValueError(f"{size}: system_radius_world is too small for separate orbital lanes; "

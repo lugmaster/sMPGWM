@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 from layout import SIZE_ORDER, iter_bodies
 
 
-SIZE_COLORS = {"large": "#edbb72", "medium": "#7ab9cd", "small": "#b7a1d4"}
+SIZE_COLORS = {"ultra_large": "#f28f99", "large": "#edbb72", "medium": "#7ab9cd", "small": "#b7a1d4"}
 
 
 def _font(size: int, bold: bool = False):
@@ -128,14 +128,20 @@ def render_map(layout: dict, sprite_requests: list[dict], sprites_dir: Path,
     scale_text = "screen overview" if screen else f"1:{divisor:g} world scale"
     draw.text((26, 46 if screen else 81), f"Seed {layout['seed']}    |    {layout['system_count']} solar systems    |    "
               f"{layout['body_count']} bodies    |    {scale_text}", font=_font(14 if screen else 25), fill="#92a5bd")
-    legend_width = 630 if screen else 1030
-    legend_x = max(900, width - legend_width)
-    if legend_x + legend_width <= width:
-        for size in SIZE_ORDER:
-            text = f"{config['size_sets'][size]['count']} {size.upper()}"
+    legend_font = _font(17 if screen else 27, True)
+    legend_entries = []
+    legend_width = 0
+    for size in SIZE_ORDER:
+        text = f"{config['size_sets'][size]['count']} {size.replace('_', ' ').upper()}"
+        entry_width = math.ceil(draw.textlength(text, font=legend_font)) + 50
+        legend_entries.append((size, text, entry_width))
+        legend_width += entry_width
+    legend_x = width - legend_width - 24
+    if legend_x >= 900:
+        for size, text, entry_width in legend_entries:
             draw.ellipse((legend_x, 22, legend_x + 10, 32), fill=SIZE_COLORS[size])
-            draw.text((legend_x + 20, 15), text, font=_font(17 if screen else 27, True), fill=SIZE_COLORS[size])
-            legend_x += 200 if screen else 310
+            draw.text((legend_x + 20, 15), text, font=legend_font, fill=SIZE_COLORS[size])
+            legend_x += entry_width
     bottom = map_height - footer
     draw.rectangle((0, bottom, width - 1, map_height - 1), fill="#0b111d")
     draw.line((0, bottom, width, bottom), fill="#344054", width=2)
