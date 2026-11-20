@@ -1,6 +1,18 @@
 # Radar scanner and ship targeting implementation plan
 
-Status: ready for implementation in a separate context. Planning only; no gameplay implementation is part of this change.
+Status: gameplay implementation delivered; focused automated validation passes. Rendered multiplayer acceptance and performance profiling remain pending.
+
+## Implementation and validation (2026-11-20)
+
+- Playtest follow-up: per user request, fresh development loadouts now equip `basic_radar` and `basic_scanner`. Normal starter loadouts, restored equipment, enemy spawning, and power values are unchanged. The current development loadout draws 227 energy/sec against 200 production; power balancing is left to the user. Radar now explicitly reports missing equipment, power loss, disruption, or ship destruction. Focused loadout and radar-readout checks pass.
+- Added radar/scanner slots at indices 15/16, continuous sensor demand, finite radius validation, and migration of the recognized 15-slot default restoration layout. Transport compatibility is now protocol 17. Starter equipment remains unchanged.
+- Added shared effective weapon values, modifier validation, combat damage/cadence/reload integration, and cached sustained DPS. Reload duration is captured at reload start; fractional cadence and short overlapping reloads use consistent scheduling.
+- Added local sensor state, four existing selection inputs, heading-up radar, shared relationship colors, sprite-transformed brackets, and one shared-world scanner viewport. Scanner clearing invalidates pending summaries and removes the displayed texture.
+- Added authoritative scan subscriptions with session/control/subscription identity, range and power revalidation, bounded positional summaries, and ability definition IDs only. Weapon rows and local ability descriptions refresh on configuration changes.
+- Final focused validation: 74 outer tests passed, including the integration wrapper running 63/63 selected Godot cases. Coverage includes sensors, scanner subscription invalidation, summary caching/malformed payloads, viewport construction, restoration, actual weapon damage, cadence/reload timing, and allocation regressions. `SMPGWM_GODOT_FIXTURES` optionally selects semicolon-separated fully qualified fixtures in the Godot runner; unset retains the complete integration suite.
+- Gameplay-data validation passed: 153 definitions and 40 invalid-content rejection checks. `git diff --check` passed.
+- The complete suite is not green: 17 inventory-capacity failures were reproduced in isolated HEAD (tests expect 128 slots while production starts at 192). Full runs also encountered the JSON-schema library's validation quota and variable allocation-test failures; both allocation cases passed in the final isolated acceptance run. Results are retained in `sMPGWM.Tests/TestResults/radar-acceptance.trx`; the wider failed runs are retained separately.
+- Not yet verified: rendered viewport appearance/short effects, delayed RPC delivery in a live transport session, Steam multiplayer parity, and 5/10-player or 128-ship CPU/GPU/bandwidth profiling. The scanner shares ships and combat effects but excludes the existing main-camera-specific parallax CanvasLayer, leaving the viewport clear background behind the shared world.
 
 ## Outcome
 
@@ -64,7 +76,7 @@ These are implementation choices rather than additional game-design requirements
 - Render scanner imagery initially at 30 FPS and radar/selection geometry at the 60 FPS presentation cadence. Refresh contact eligibility at 30 Hz and immediately on lifecycle, power, and equipment changes. Refresh eligibility before consuming a selection input.
 - Keep the scanner camera world-aligned while following the target's displayed position. Start with a modest 1.5x zoom relative to the main view and limit zoom when necessary to fit the ship with padding. Do not let rotation change framing every frame; use rotation-safe bounds for fitting.
 - Keep empty panel framing stable. Hide the scanner image, stats, and dropdown when scanning is unavailable; do not leave a frozen target image. A short unavailable/out-of-range label is acceptable. Radar coordinates remain readable while the local ship exists, including without a working radar.
-- Do not change starter loadouts automatically. Existing development inventory contains sensors for manual equipment testing.
+- Do not change normal starter loadouts automatically. Per the playtest follow-up, development loadouts equip both basic sensors and retain spare sensors in inventory; power balancing is handled separately by the user.
 
 ## Existing integration points
 

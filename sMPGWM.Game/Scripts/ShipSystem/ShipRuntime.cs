@@ -100,6 +100,7 @@ public sealed partial class ShipRuntime : IDisposable
 
         ValidateCooldowns(state.Cooldowns, definitions);
         var prepared = new StatsController();
+        prepared.SetWeaponEquipment(_coordinatedEquipment?.Snapshot.Slots);
         prepared.SetBaseStats(state.BaseStats, state.Configuration);
         if (state.StatSources == null || state.StatSources.Count > StatsController.MaximumContributions)
             throw new ArgumentException("Invalid restored stat sources.");

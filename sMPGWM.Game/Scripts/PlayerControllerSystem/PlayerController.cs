@@ -14,6 +14,8 @@ public partial class PlayerController : Node
     public PlayerSession? Participant { get; private set; }
     public event Action<PlayerSession?>? ParticipantChanged;
     public event Action? ReloadRequested;
+    public SensorSystem.ShipSensorController? Sensors { get; set; }
+    private int _sensorStep;
     public InputController Input { get; } = new() { Name = "InputController" };
     private UiCanvas _canvas = null!;
     private InventoryEquipmentTransferService _transfer = null!;
@@ -141,6 +143,10 @@ public partial class PlayerController : Node
         if (_ship == null || !_authorityReady || !IsMultiplayerAuthority()) return;
         if (Input.IsGameplayInputAvailable && InputPolicy.IsContextAvailable(InputContext.Flight))
         {
+            if (Input.TargetNearestEnemySwitchJustReleased) Sensors?.HandleSelection(false, true);
+            else if (Input.TargetEnemySwitchJustReleased) Sensors?.HandleSelection(false, false);
+            if (Input.TargetNearestUnhostileSwitchJustReleased) Sensors?.HandleSelection(true, true);
+            else if (Input.TargetUnhostileSwitchJustReleased) Sensors?.HandleSelection(true, false);
             if (Input.ReloadWeaponsJustPressed) ReloadRequested?.Invoke();
             var aim = _ship.GetGlobalMousePosition() - _ship.GlobalPosition;
             _ship.SetInput(new(Input.Direction, aim.Angle(), Input.RotateShipButtonPressed && aim.LengthSquared() > 0,
@@ -155,6 +161,10 @@ public partial class PlayerController : Node
 
     }
     public void UsePredictionCamera(bool enabled) => _camera.PositionSmoothingEnabled = !enabled;
+    public override void _PhysicsProcess(double delta)
+    {
+        if (!_shutdown && (++_sensorStep & 1) == 0) Sensors?.Refresh();
+    }
     public void ResetFireInput()
     {
         Input.SetGameplayInputEnabled(false);

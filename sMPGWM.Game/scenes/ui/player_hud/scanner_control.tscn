@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://b5l7at35cg3pe"]
 
 [ext_resource type="Script" uid="uid://cd8864igysqap" path="res://Scripts/UiSystem/HudSystem/ScannerControl.cs" id="1_l7wqd"]
-[ext_resource type="Texture2D" uid="uid://luwcbmofe3d6" path="res://assets/mocks/ship_hostile_reference.png" id="2_lpob4"]
 
 [node name="ScannerControl" type="Control" unique_id=1057477566]
 custom_minimum_size = Vector2(160, 160)
@@ -12,14 +11,3 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_l7wqd")
-
-[node name="ScannerImage" type="TextureRect" parent="." unique_id=1378969988]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-texture = ExtResource("2_lpob4")
-expand_mode = 1
-stretch_mode = 5

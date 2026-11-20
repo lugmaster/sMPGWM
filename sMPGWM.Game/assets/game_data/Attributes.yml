@@ -64,3 +64,9 @@ Stats:
   - Id: down_time
     DisplayName: Shield Down Time
     Description: Milliseconds without shield protection or regeneration after shield charge reaches zero.
+  - Id: weapon_damage
+    DisplayName: Weapon Damage
+    Description: Outgoing damage per successful weapon hit before target defenses.
+  - Id: reload_duration
+    DisplayName: Reload Duration
+    Description: Milliseconds required for a weapon magazine reload.

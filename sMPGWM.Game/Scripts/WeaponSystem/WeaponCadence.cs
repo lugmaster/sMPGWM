@@ -11,17 +11,18 @@ public sealed class WeaponCadence
     public long LastAcceptedTick { get; private set; } = -1;
     private long _lastEligibleTick = -2;
 
-    public bool TryAccept(long tick, double attacksPerSecond, bool eligible)
+    public bool TryAccept(long tick, double attacksPerSecond, bool eligible, bool ready = true, bool resetPhase = false)
     {
-        if (tick < 0 || !double.IsFinite(attacksPerSecond) || attacksPerSecond <= 0 || attacksPerSecond > SimulationTiming.StepsPerSecond)
+        if (tick < 0 || !double.IsFinite(attacksPerSecond) || attacksPerSecond < 0 || attacksPerSecond > SimulationTiming.StepsPerSecond)
             throw new ArgumentOutOfRangeException(nameof(attacksPerSecond));
+        if (attacksPerSecond == 0) { _lastEligibleTick = -2; return false; }
         var continuous = _lastEligibleTick == tick - 1;
         if (eligible) _lastEligibleTick = tick;
         else _lastEligibleTick = -2;
-        if (!eligible || tick <= LastAcceptedTick || tick + 1e-9 < NextEligibleTick) return false;
+        if (!eligible || !ready || tick <= LastAcceptedTick || tick + 1e-9 < NextEligibleTick) return false;
         // Preserve fractional phase only within the immediately due physics step.
         var due = NextEligibleTick;
-        if (!continuous || tick - due >= 1 || Sequence == 0) due = tick;
+        if (resetPhase || !continuous || tick - due >= 1 || Sequence == 0) due = tick;
         NextEligibleTick = due + SimulationTiming.StepsPerSecond / attacksPerSecond;
         LastAcceptedTick = tick;
         Sequence = checked(Sequence + 1);

@@ -290,6 +290,8 @@ public partial class UiCanvas : CanvasLayer
     }
 
     internal void SetGameplayInputEnabled(bool enabled) => _playerHud.SetGameplayInputEnabled(enabled);
+    internal void BindSensors(SensorSystem.ShipSensorController? sensors, NetworkSystem.NetworkManager? network)
+        => _playerHud.BindSensors(sensors, network);
 
     private void RequestHotbarAction(int slotIndex) => OnRequestHotbarAction?.Invoke(slotIndex);
 

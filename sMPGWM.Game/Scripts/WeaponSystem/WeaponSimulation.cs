@@ -91,7 +91,7 @@ public sealed class WeaponSimulation : IDisposable
             AcceptedCount++;
             _hits[_hitCount++] = new(new(session, tick, binding.Item.Id.Value, EntityIndex!(ship.EntityId),
                 ship.ControllingPlayer?.ControlGeneration ?? 0, sequence, binding.Profile, muzzle, origin, contact.Position, contact.Normal, contact.Hit, false),
-                target != null && !ship.Runtime.IsAllyOf(target.Runtime) ? target : null, binding.Definition.Damage);
+                target != null && !ship.Runtime.IsAllyOf(target.Runtime) ? target : null, binding.Values.Damage);
         }
     }
 

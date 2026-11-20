@@ -1,0 +1,181 @@
+using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.StatSystem;
+using sMPGWM.Scripts.WeaponSystem;
+
+namespace sMPGWM.Tests;
+
+public sealed class WeaponSustainedDpsTests
+{
+    [TestCase(15, 60, 90)]
+    [TestCase(13, 60, 90)]
+    [TestCase(13, 3, 4)]
+    [TestCase(13, 1, 4)]
+    [TestCase(13, 3, 5)]
+    [TestCase(13, 1, 5)]
+    [TestCase(15, 1, 4)]
+    [TestCase(15, 1, 2)]
+    [TestCase(7.3, 7, 8)]
+    [TestCase(7.3, 7, 9)]
+    [TestCase(60, 1, 1)]
+    [TestCase(59.5, 1, 1)]
+    public void CalculatorMatchesContinuousAcceptedShotTiming(double rate, int capacity, long reload)
+    {
+        var state = new WeaponRuntimeState(new AmmunitionSupplyDefinition(capacity, reload * 1000d / 60));
+        const int ticks = 600000;
+        var shots = 0;
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            state.CompleteReload(tick);
+            if (state.TryAccept(tick, rate, true, reload)) shots++;
+        }
+        var expected = WeaponSustainedDps.Calculate(10, rate, capacity, reload);
+        Assert.That(shots * 10d * 60 / ticks, Is.EqualTo(expected).Within(capacity * 10d * 60 / ticks));
+    }
+
+    [Test]
+    public void ReferenceMagazineOverlapsLastShotCooldown()
+    {
+        Assert.That(WeaponSustainedDps.Calculate(10, 15, 60, 90), Is.EqualTo(600d * 60 / 326).Within(1e-10));
+        Assert.That(WeaponSustainedDps.Calculate(10, 15, 0, 0), Is.EqualTo(150));
+        Assert.That(WeaponSustainedDps.Calculate(10, 0, 60, 90), Is.Zero);
+    }
+
+    [Test]
+    public void SharedModifiersChangeValuesAndRevisionWithoutFollowingResourceChanges()
+    {
+        var stats = new StatsController();
+        var weapon = Weapon();
+        var baseline = WeaponValueResolver.Resolve(weapon, stats);
+        var source = new StatContributionSource(StatContributionKind.Player, 1);
+        var revision = stats.WeaponRevision;
+        stats.SetSource(source, [new(ShipStat.Armor, StatModifierOperation.Flat, 1)]);
+        Assert.That(stats.WeaponRevision, Is.EqualTo(revision));
+        stats.SetSource(source, [new(ShipStat.WeaponDamage, StatModifierOperation.Flat, 5),
+            new(ShipStat.WeaponDamage, StatModifierOperation.Increased, .2),
+            new(ShipStat.WeaponAttackSpeed, StatModifierOperation.Increased, 1),
+            new(ShipStat.WeaponReloadDuration, StatModifierOperation.Increased, -.5)]);
+        var effective = WeaponValueResolver.Resolve(weapon, stats);
+        Assert.That(effective.Damage, Is.EqualTo(18));
+        Assert.That(effective.AttackSpeed, Is.EqualTo(30));
+        Assert.That(effective.ReloadDurationTicks, Is.EqualTo(45));
+        Assert.That(effective.MagazineCapacity, Is.EqualTo(60));
+        Assert.That(effective.SustainedDps, Is.EqualTo(60d * 18 * 60 / 163));
+        Assert.That(stats.WeaponRevision, Is.GreaterThan(revision));
+        stats.RemoveSource(source);
+        Assert.That(WeaponValueResolver.Resolve(weapon, stats), Is.EqualTo(baseline));
+    }
+
+    [Test]
+    public void ZeroCadenceDisablesAndPositiveCadenceCapsAtSimulationRate()
+    {
+        var stats = new StatsController();
+        var source = new StatContributionSource(StatContributionKind.Player, 1);
+        stats.SetSource(source, [new(ShipStat.WeaponAttackSpeed, StatModifierOperation.Increased, -1)]);
+        var values = WeaponValueResolver.Resolve(Weapon(), stats);
+        var state = new WeaponRuntimeState(new EnergySupplyDefinition(1));
+        Assert.That(state.TryAccept(0, values.AttackSpeed, true), Is.False);
+        Assert.That(state.Sequence, Is.Zero);
+        Assert.That(values.SustainedDps, Is.Zero);
+        stats.SetSource(source, [new(ShipStat.WeaponAttackSpeed, StatModifierOperation.Increased, 100)]);
+        Assert.That(WeaponValueResolver.Resolve(Weapon(), stats).AttackSpeed, Is.EqualTo(60));
+    }
+
+    [Test]
+    public void ActiveReloadRetainsItsDurationAcrossModifiersAndRestoration()
+    {
+        var state = new WeaponRuntimeState(new AmmunitionSupplyDefinition(2, 1500));
+        state.TryAccept(0, 15, true, 45);
+        state.TryAccept(4, 15, true, 45);
+        Assert.That(state.ReloadDeadlineTick, Is.EqualTo(49));
+        state.TryAccept(5, 30, true, 10);
+        Assert.That(state.ReloadDeadlineTick, Is.EqualTo(49));
+        var restored = state.Capture();
+        Assert.That(restored.ActiveReloadDurationTicks, Is.EqualTo(45));
+        restored.CompleteReload(49);
+        restored.TryAccept(49, 30, true, 10);
+        restored.TryAccept(51, 30, true, 10);
+        Assert.That(restored.ReloadDeadlineTick, Is.EqualTo(61));
+    }
+
+    [Test]
+    public void BehaviourApplicationRefreshAndExpiryInvalidateEffectiveValues()
+    {
+        var definitions = GameplayTestData.Load();
+        var ability = definitions.Abilities.GetById("shieldCapacityBoost");
+        Assert.That(AbilityPreparer.Prepare(definitions, ability, out var plan), Is.Null);
+        var behaviour = plan!.Behaviour! with
+        {
+            DurationTicks = 10,
+            Modifiers = [new(ShipStat.WeaponDamage, StatModifierOperation.Increased, 1)]
+        };
+        using var runtime = new ShipRuntime(100);
+        runtime.InitializeResources();
+        var baseline = runtime.ResolveWeaponValues(Weapon());
+        var revision = runtime.WeaponModifierRevision;
+        Assert.That(runtime.ApplyBehaviour(behaviour, 0, 1, out _), Is.True);
+        Assert.That(runtime.ResolveWeaponValues(Weapon()).Damage, Is.EqualTo(baseline.Damage * 2));
+        Assert.That(runtime.WeaponModifierRevision, Is.GreaterThan(revision));
+        revision = runtime.WeaponModifierRevision;
+        runtime.ApplyBehaviour(behaviour, 5, 2, out _);
+        Assert.That(runtime.WeaponModifierRevision, Is.EqualTo(revision));
+        runtime.Expire(10);
+        Assert.That(runtime.ResolveWeaponValues(Weapon()).Damage, Is.EqualTo(baseline.Damage * 2));
+        runtime.Expire(15);
+        Assert.That(runtime.ResolveWeaponValues(Weapon()), Is.EqualTo(baseline));
+        Assert.That(runtime.WeaponModifierRevision, Is.GreaterThan(revision));
+    }
+
+    [TestCase(ShipStat.WeaponDamage, double.MaxValue)]
+    [TestCase(ShipStat.WeaponReloadDuration, double.MaxValue)]
+    [TestCase(ShipStat.WeaponReloadDuration, 1e18)]
+    public void InvalidWeaponModifiersRejectBeforeSourceOrRevisionChanges(ShipStat stat, double value)
+    {
+        var stats = new StatsController();
+        stats.SetWeaponEquipment([new ItemEntity(ItemEntityId.FromNetwork(1), Weapon(), 1)]);
+        var source = new StatContributionSource(StatContributionKind.Player, 1);
+        var revision = stats.WeaponRevision;
+        var baseline = WeaponValueResolver.Resolve(Weapon(), stats);
+        Assert.Throws<InvalidOperationException>(() => stats.PreviewSource(source,
+            [new(stat, StatModifierOperation.Increased, value)]));
+        Assert.Throws<InvalidOperationException>(() => stats.SetSource(source,
+            [new(stat, StatModifierOperation.Increased, value)]));
+        Assert.That(stats.WeaponRevision, Is.EqualTo(revision));
+        Assert.That(WeaponValueResolver.Resolve(Weapon(), stats), Is.EqualTo(baseline));
+        Assert.That(stats.CaptureSources(), Is.Empty);
+    }
+
+    [Test]
+    public void ShotAdmissionUsesEffectiveCadenceAndReloadWithoutResettingCooldown()
+    {
+        var definition = new ShipDefinition("test", "", "", [], [Godot.Vector2.Zero], new(), 1, 100);
+        using var runtime = new ShipRuntime(definition);
+        runtime.ApplyConfiguration(runtime.BaseStats, new(false, false, false, false, false, true));
+        runtime.InitializeResources();
+        var weapon = Weapon() with { Supply = new AmmunitionSupplyDefinition(2, 1500) };
+        var item = new ItemEntity(ItemEntityId.FromNetwork(1), weapon, 1);
+        var source = new StatContributionSource(StatContributionKind.Player, 1);
+        var binding = new ShipWeaponController.Binding(item, weapon, runtime.ResolveWeaponValues(weapon), 0, 1);
+        Assert.That(runtime.PrepareShotAdmission(binding, 0, true, out var admission), Is.True);
+        Assert.That(runtime.CommitShotAdmission(admission), Is.True);
+        runtime.SetStatModifiers(source, [new(ShipStat.WeaponAttackSpeed, StatModifierOperation.Increased, 1),
+            new(ShipStat.WeaponReloadDuration, StatModifierOperation.Increased, -.5)]);
+        binding = binding with { Values = runtime.ResolveWeaponValues(weapon) };
+        Assert.That(runtime.PrepareShotAdmission(binding, 2, true, out _), Is.False);
+        Assert.That(runtime.PrepareShotAdmission(binding, 4, true, out admission), Is.True);
+        Assert.That(runtime.CommitShotAdmission(admission), Is.True);
+        Assert.That(item.WeaponState!.NextEligibleTick, Is.EqualTo(6));
+        Assert.That(item.WeaponState.ReloadDeadlineTick, Is.EqualTo(49));
+        runtime.RemoveStatModifiers(source);
+        Assert.That(item.WeaponState.ReloadDeadlineTick, Is.EqualTo(49));
+    }
+
+    private static WeaponItemDefinition Weapon() => new("test", "Test", "light_weapon", "", false, 1, null!)
+    {
+        CategoryId = "light_weapon", Mass = 0, Damage = 10, AttackSpeed = 15, Range = 800,
+        EnergyConsumption = 0, Archetype = "SMG", DeliveryType = WeaponDeliveryType.HitScan,
+        PresentationId = "smg_standard", DamageSource = "physical", Supply = new AmmunitionSupplyDefinition(60, 1500)
+    };
+}
+

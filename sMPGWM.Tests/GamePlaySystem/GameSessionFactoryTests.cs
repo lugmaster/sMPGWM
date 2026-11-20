@@ -44,6 +44,7 @@ public class GameSessionFactoryTests
                 session.Network.CreateNetwork();
             });
             Assert.That(failures, Has.Count.EqualTo(1));
+            Assert.That(session, Is.Not.Null, string.Join("\n", failures));
             Assert.That(coordinator.State, Is.EqualTo(SessionState.Stopped));
             Assert.That(cleanupErrors, Is.Empty);
             AssertUnboundPresentation(session!, canvas);

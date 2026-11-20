@@ -340,6 +340,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (Array.IndexOf(Multiplayer.GetPeers(), peer) >= 0)
             ((SceneMultiplayer)Multiplayer).DisconnectPeer(peer);
         _abilityResults.Remove(peer);
+        _scanSubscriptions.Remove(peer);
+        _scanRequestTimes.Remove(peer);
         _simulation?.RemovePeer(peer);
         _baselineRequests.Remove(peer); _timingRequests.Remove(peer);
         RemovePlayerItems(peer);
@@ -492,6 +494,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         _stopped = true;
         if (World != null) World.EntitySpawned -= PrepareGameplayReplication;
         ClearReloads();
+        ClearScanner();
         ClearGameplay();
         ClearWeapons();
         ClearItems();

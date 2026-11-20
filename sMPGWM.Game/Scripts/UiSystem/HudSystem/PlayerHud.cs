@@ -21,12 +21,24 @@ public partial class PlayerHud : Control
     private HotbarControl _hotbarControl = null!;
     private bool _isProcessingInput;
     internal HotbarControl Hotbar => _hotbarControl;
+    private TargetBracketControl _brackets = null!;
+
+    internal void BindSensors(SensorSystem.ShipSensorController? sensors, NetworkSystem.NetworkManager? network)
+    {
+        GetNode<RadarControl>("RadarAnchor/RadarControl").Bind(sensors);
+        GetNode<ScannerControl>("ScannerAnchor/ScannerControl").Bind(sensors, network);
+        _brackets.Sensors = sensors;
+    }
 
     public override void _EnterTree()
     {
         Logger.Trace($"{nameof(PlayerHud)}.{nameof(_EnterTree)} called.");
         _toolbar = GetNode<MenuToolbarControl>("%MenuToolbar");
         _hotbarControl = GetNode<HotbarControl>("%HotbarControl");
+        _brackets = new TargetBracketControl { Name = "TargetBrackets", MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(_brackets);
+        _brackets.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        MoveChild(_brackets, 0);
     }
 
     public override void _Ready()
@@ -34,6 +46,7 @@ public partial class PlayerHud : Control
         Logger.Trace($"{nameof(PlayerHud)}.{nameof(_Ready)} called.");
         _toolbar.MenuRequested += RequestMenu;
         _hotbarControl.SlotPressed += OnHotbarSlotPressed;
+        _hotbarControl.Resized += ApplyLayout;
 
         GetViewport().SizeChanged += ApplyLayout;
         ApplyLayout();
@@ -45,14 +58,29 @@ public partial class PlayerHud : Control
         Logger.Trace($"{nameof(PlayerHud)}.{nameof(_ExitTree)} called.");
         _toolbar.MenuRequested -= RequestMenu;
         if (_hotbarControl != null)
+        {
             _hotbarControl.SlotPressed -= OnHotbarSlotPressed;
+            _hotbarControl.Resized -= ApplyLayout;
+        }
 
         GetViewport().SizeChanged -= ApplyLayout;
     }
 
     private void ApplyLayout()
     {
-        // TODO implement later
+        var hotbar = _hotbarControl.GetGlobalRect();
+        PositionSensorPanel(GetNode<Control>("ScannerAnchor"), hotbar);
+        PositionSensorPanel(GetNode<Control>("RadarAnchor"), hotbar);
+    }
+
+    private void PositionSensorPanel(Control anchor, Rect2 hotbar)
+    {
+        var panel = anchor.GetGlobalRect();
+        var overlapsHorizontally = panel.Position.X < hotbar.End.X && panel.End.X > hotbar.Position.X;
+        var bottom = GetGlobalRect().End.Y - 24;
+        var lift = overlapsHorizontally ? Mathf.Max(0, bottom - hotbar.Position.Y + 8) : 0;
+        anchor.OffsetTop = -280 - lift;
+        anchor.OffsetBottom = -24 - lift;
     }
 
     private void OnHotbarSlotPressed(int slotIndex)

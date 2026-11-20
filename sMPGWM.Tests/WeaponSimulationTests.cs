@@ -339,10 +339,13 @@ public sealed class WeaponSimulationTests
         }
     }
 
-    [TestCase(true, true)]
-    [TestCase(false, true)]
-    [TestCase(true, false)]
-    public void ShieldContactRecordsDamageTimeAvailability(bool charged, bool powered)
+    [TestCase(true, true, false)]
+    [TestCase(false, true, false)]
+    [TestCase(true, false, false)]
+    [TestCase(true, true, true)]
+    [TestCase(false, true, true)]
+    [TestCase(true, false, true)]
+    public void ShieldContactRecordsDamageTimeAvailability(bool charged, bool powered, bool boosted)
     {
         var world = CreateWorld();
         using var weapons = new WeaponSimulation(world);
@@ -364,6 +367,10 @@ public sealed class WeaponSimulationTests
             shooter.GlobalPosition = new(10000, 10000);
             shooter.Equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
             var laser = (WeaponItemDefinition)shooter.Equipment.Snapshot.Slots[shooter.Equipment.FindSlot("weapon_2")]!.Definition;
+            if (boosted) shooter.Runtime.SetStatModifiers(new(sMPGWM.Scripts.StatSystem.StatContributionKind.Player, 1),
+                [new(sMPGWM.Scripts.StatSystem.ShipStat.WeaponDamage, sMPGWM.Scripts.StatSystem.StatModifierOperation.Increased, 1)]);
+            var damage = shooter.Weapons.GetEffectiveValues(shooter.Equipment.FindSlot("weapon_2")).Damage;
+            Assert.That(damage, Is.EqualTo(laser.Damage * (boosted ? 2 : 1)));
             var origin = shooter.GlobalTransform * shooter.Runtime.WeaponFixturePoints[0];
             PhysicsServer2D.ShapeSetData(shape, 10f);
             AddBlocker(body, shape, shooter, origin + Vector2.Right * 100);
@@ -378,8 +385,8 @@ public sealed class WeaponSimulationTests
             Assert.That(shots.Count, Is.EqualTo(1));
             Assert.That(shots[0].Hit, Is.True);
             Assert.That(shots[0].ShieldContact, Is.EqualTo(charged && powered));
-            Assert.That(target.Runtime.Shield.Current, Is.EqualTo(charged && powered ? shield - laser.Damage : shield));
-            Assert.That(target.Runtime.Health.Current, Is.EqualTo(charged && powered ? health : health - laser.Damage * 100 / (100 + target.Runtime.Stats.Armor)).Within(1e-9));
+            Assert.That(target.Runtime.Shield.Current, Is.EqualTo(charged && powered ? shield - damage : shield));
+            Assert.That(target.Runtime.Health.Current, Is.EqualTo(charged && powered ? health : health - damage * 100 / (100 + target.Runtime.Stats.Armor)).Within(1e-9));
             Assert.That(target.Runtime.ShieldDowntimeDeadline, Is.EqualTo(downtime));
         }
         finally

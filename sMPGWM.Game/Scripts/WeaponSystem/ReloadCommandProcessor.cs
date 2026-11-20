@@ -55,7 +55,7 @@ public sealed class ReloadCommandProcessor(GameWorld world)
                     {
                         if (at == command.Items.Length) break;
                         if (item?.Id.Value != command.Items[at]) continue;
-                        item.WeaponState!.TryStartReload(tick);
+                        item.WeaponState!.TryStartReload(tick, ship.Runtime.ResolveWeaponValues((WeaponItemDefinition)item.Definition).ReloadDurationTicks);
                         at++;
                     }
                     result = ReloadResult.Applied;
@@ -75,7 +75,7 @@ public sealed class ReloadCommandProcessor(GameWorld world)
             var state = item.WeaponState!;
             at++;
             if (state.Capacity == 0 || state.Rounds == state.Capacity || state.IsReloading) continue;
-            if (tick < 0 || tick > SnapshotEnvelope.MaxTick - state.ReloadDurationTicks || state.Revision >= long.MaxValue - 1)
+            if (tick < 0 || tick > SnapshotEnvelope.MaxTick - ship.Runtime.ResolveWeaponValues((WeaponItemDefinition)item.Definition).ReloadDurationTicks || state.Revision >= long.MaxValue - 1)
                 return false;
         }
         return true;

@@ -64,6 +64,9 @@ internal static class AbilityPreparer
             {
                 "shield" when modifier.ValueKind == ModifierValueKind.Maximum => ShipStat.ShieldCapacity,
                 "energy_production" when modifier.ValueKind == ModifierValueKind.Value => ShipStat.EnergyProduction,
+                "weapon_damage" when modifier.ValueKind == ModifierValueKind.Value => ShipStat.WeaponDamage,
+                "attack_speed" when modifier.ValueKind == ModifierValueKind.Value => ShipStat.WeaponAttackSpeed,
+                "reload_duration" when modifier.ValueKind == ModifierValueKind.Value => ShipStat.WeaponReloadDuration,
                 _ => (ShipStat?)null
             };
             if (stat == null) return path + ": stat modifier is not implemented.";

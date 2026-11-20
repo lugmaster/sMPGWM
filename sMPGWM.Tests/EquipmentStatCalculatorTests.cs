@@ -9,6 +9,27 @@ namespace sMPGWM.Tests;
 public sealed class EquipmentStatCalculatorTests
 {
     [Test]
+    public void SensorsContributeMassAndContinuousDemandWithoutAfterburnerSurcharge()
+    {
+        var radar = new RadarItemDefinition("radar", "Radar", "radar", "", false, 1, null!)
+        { CategoryId = "radar", Radius = 2500, EnergyConsumption = 25, Mass = 2 };
+        var scanner = new ScannerItemDefinition("scanner", "Scanner", "scanner", "", false, 1, null!)
+        { CategoryId = "scanner", Radius = 1000, EnergyConsumption = 25, Mass = 3 };
+        var slots = new[] { new EquipmentSlotDefinition("radar", "Radar", "radar"),
+            new EquipmentSlotDefinition("scanner", "Scanner", "scanner") };
+        var equipment = new ItemEntity?[] { new(ItemEntityId.FromNetwork(1), radar, 1),
+            new(ItemEntityId.FromNetwork(2), scanner, 1) };
+        var stats = EquipmentStatCalculator.Calculate(new(), 10, equipment, slots);
+        Assert.That(stats.Mass, Is.EqualTo(15));
+        Assert.That(stats.EnergyConsumption, Is.EqualTo(50));
+        Assert.That(stats.GetEnergyConsumption(true), Is.EqualTo(50));
+        equipment[0] = null;
+        stats = EquipmentStatCalculator.Calculate(new(), 10, equipment, slots);
+        Assert.That(stats.EnergyConsumption, Is.EqualTo(25));
+        Assert.That(stats.Mass, Is.EqualTo(13));
+    }
+
+    [Test]
     public void InstalledComponentsReceiveModifiersAndWeaponsContributeOnlyMassAndDemand()
     {
         var engine = new EngineItemDefinition("engine", "engine", "engine", "", false, 1, new IconDefinition { IconTexture = null! })

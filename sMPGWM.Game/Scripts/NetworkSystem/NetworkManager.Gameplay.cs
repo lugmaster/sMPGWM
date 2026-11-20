@@ -84,6 +84,7 @@ public partial class NetworkManager
         PublishItemChanges();
         PublishWeaponStates(tick);
         PublishGameplayDeltas();
+        PublishScannerSummaries();
     }
 
     internal void CompleteAbility(int peer, long request, AbilityActivationResult result)

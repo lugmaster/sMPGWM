@@ -31,6 +31,10 @@ public sealed class InitialPlayerStateTests
                 else Assert.That(snapshot.Occupied, Is.Empty);
                 var ship = owner.ControlledShip!;
                 var equipment = ship.Equipment.Snapshot;
+                Assert.That(equipment.Slots[ship.Equipment.FindSlot("radar")]?.DefinitionId,
+                    Is.EqualTo(development ? "basic_radar" : null));
+                Assert.That(equipment.Slots[ship.Equipment.FindSlot("scanner")]?.DefinitionId,
+                    Is.EqualTo(development ? "basic_scanner" : null));
                 Assert.That(equipment.Slots[ship.Equipment.FindSlot("weapon_fixture")]!.DefinitionId,
                     Is.EqualTo(development ? "advanced_weapon_fixture" : "basic_weapon_fixture"));
                 Assert.That(equipment.MaxWeaponSlots, Is.EqualTo(development ? 9 : 3));
@@ -84,7 +88,7 @@ public sealed class InitialPlayerStateTests
 
     private static void AssertDevelopmentInventory(InventorySnapshot snapshot)
     {
-        Assert.That(snapshot.Occupied.Count, Is.EqualTo(90));
+        Assert.That(snapshot.Occupied.Count, Is.EqualTo(88));
         AssertStacks(snapshot, "ion_thruster", 1, 1);
         AssertStacks(snapshot, "impuls_thruster", 1);
         AssertStacks(snapshot, "iron_hull", 1, 1);
@@ -93,9 +97,9 @@ public sealed class InitialPlayerStateTests
         AssertStacks(snapshot, "plasma_field_deflector", 1);
         AssertStacks(snapshot, "neutron_reactor", 1, 1);
         AssertStacks(snapshot, "fusion_reactor", 1);
-        AssertStacks(snapshot, "basic_radar", 1, 1);
+        AssertStacks(snapshot, "basic_radar", 1);
         AssertStacks(snapshot, "advanced_radar", 1, 1);
-        AssertStacks(snapshot, "basic_scanner", 1, 1);
+        AssertStacks(snapshot, "basic_scanner", 1);
         AssertStacks(snapshot, "basic_weapon_fixture", 1, 1);
         AssertStacks(snapshot, "advanced_weapon_fixture");
         AssertStacks(snapshot, "vulcan_mk1", 1);
@@ -149,7 +153,10 @@ public sealed class InitialPlayerStateTests
             for (var weapon = 2; weapon <= 9; weapon++)
                 Assert.That(ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_" + weapon)], Is.Null);
             for (var index = 0; index < ship.Equipment.Definitions.Count; index++)
-                if (!ship.Equipment.Definitions[index].IsWeaponSlot) Assert.That(ship.Equipment.Snapshot.Slots[index], Is.Not.Null);
+                if (ship.Equipment.Definitions[index].AcceptedCategory is "radar" or "scanner")
+                    Assert.That(ship.Equipment.Snapshot.Slots[index], Is.Null);
+                else if (!ship.Equipment.Definitions[index].IsWeaponSlot)
+                    Assert.That(ship.Equipment.Snapshot.Slots[index], Is.Not.Null);
             using var transfers = new InventoryEquipmentTransferService(owner.Inventory, ship.Equipment);
             using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
             using var hotbar = new ItemHotbarController(owner.Inventory, ship.Equipment, transfers)

@@ -95,6 +95,8 @@ public sealed class DevelopmentLoadout() : LoadoutBase("Development")
         "shield_generator" => "plasma_field_deflector",
         "reactor" => "fusion_reactor",
         "battery" => "lithium_graphite_battery",
+        "radar" => "basic_radar",
+        "scanner" => "basic_scanner",
         "weapon_fixture" => "advanced_weapon_fixture",
         "weapon_1" => "vulcan_mk1",
         "weapon_2" => "laser_mk1",

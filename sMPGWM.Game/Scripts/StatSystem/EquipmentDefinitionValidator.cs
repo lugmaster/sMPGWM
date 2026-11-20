@@ -93,6 +93,8 @@ internal static class EquipmentDefinitionValidator
         EngineItemDefinition engine => engine.EnergyConsumption,
         ShieldGeneratorItemDefinition shield => shield.EnergyConsumption,
         BatteryItemDefinition battery => battery.EnergyConsumption,
+        RadarItemDefinition radar => radar.EnergyConsumption,
+        ScannerItemDefinition scanner => scanner.EnergyConsumption,
         _ => 0
     };
 

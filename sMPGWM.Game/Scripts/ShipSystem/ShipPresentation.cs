@@ -6,7 +6,8 @@ namespace sMPGWM.Scripts.ShipSystem;
 /// <summary>Owns visual transforms and correction offsets. Camera policy belongs to PlayerController.</summary>
 public sealed class ShipPresentation(ShipController ship)
 {
-    private Node2D Visuals => ship.GetNode<Node2D>("ShipVisuals");
+    private Node2D? _visuals;
+    private Node2D Visuals => _visuals ??= ship.GetNode<Node2D>("ShipVisuals");
     private Vector2 _offset;
     private float _angleOffset;
     public Vector2 Position => Visuals.GlobalPosition;

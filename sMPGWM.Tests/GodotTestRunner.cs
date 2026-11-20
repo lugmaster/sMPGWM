@@ -13,7 +13,16 @@ public static class GodotTestRunner
             ["NumberOfTestWorkers"] = 0,
             ["RunOnMainThread"] = true
         });
-        var result = runner.Run(TestListener.NULL, TestFilter.FromXml("<filter><cat>Godot</cat></filter>"));
+        var fixtures = Environment.GetEnvironmentVariable("SMPGWM_GODOT_FIXTURES");
+        var filter = "<filter><cat>Godot</cat></filter>";
+        if (!string.IsNullOrWhiteSpace(fixtures))
+        {
+            var selected = new System.Text.StringBuilder("<filter><and><cat>Godot</cat><or>");
+            foreach (var fixture in fixtures.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                selected.Append("<class>").Append(System.Security.SecurityElement.Escape(fixture)).Append("</class>");
+            filter = selected.Append("</or></and></filter>").ToString();
+        }
+        var result = runner.Run(TestListener.NULL, TestFilter.FromXml(filter));
         File.WriteAllText(reportPath, result.ToXml(true).OuterXml);
         return result.FailCount == 0 && result.SkipCount == 0 && result.PassCount > 0 ? 0 : 1;
     }

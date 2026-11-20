@@ -87,11 +87,22 @@ public class EquipmentTransferTests
         Assert.That(_equipmentImpl.Definitions.Select(slot => slot.Key), Is.EqualTo(new[]
         {
             "engine", "hull", "shield_generator", "reactor", "battery", "weapon_fixture",
-            "weapon_1", "weapon_2", "weapon_3", "weapon_4", "weapon_5", "weapon_6", "weapon_7", "weapon_8", "weapon_9"
+            "weapon_1", "weapon_2", "weapon_3", "weapon_4", "weapon_5", "weapon_6", "weapon_7", "weapon_8", "weapon_9", "radar", "scanner"
         }));
         Assert.That(_equipmentImpl.Snapshot.Slots, Has.All.Null);
         Assert.Throws<NotSupportedException>(() => ((IList<EquipmentSlotDefinition>)_equipmentImpl.Definitions).Clear());
         Assert.Throws<NotSupportedException>(() => ((IList<ItemEntity?>)_equipmentImpl.Snapshot.Slots)[0] = null);
+    }
+
+    [TestCase("radar")]
+    [TestCase("scanner")]
+    public void SensorCategoriesAllowOnlyOneSlot(string category)
+    {
+        Assert.Throws<ArgumentException>(() => new EquipmentController(new ItemStore(), new[]
+        {
+            new EquipmentSlotDefinition("first", "First", category),
+            new EquipmentSlotDefinition("second", "Second", category)
+        }));
     }
 
     [Test]

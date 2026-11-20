@@ -77,6 +77,11 @@ internal static class GameSessionFactory
         participants.AddChild(new ParallaxMotion { Name = nameof(ParallaxMotion) });
         world.AddChild(participants);
         var network = new NetworkManager { Name = nameof(NetworkManager), Startup = startup, World = participants, Abilities = abilities, Simulation = scope.Own(new GameplaySimulation(participants, abilities)) };
+        var sensors = scope.Own(new SensorSystem.ShipSensorController(participants));
+        player.Sensors = sensors;
+        sensors.Changed += () => network.UpdateScanTarget(sensors.ScanTarget);
+        canvas.BindSensors(sensors, network);
+        scope.Defer(() => canvas.BindSensors(null, null));
         player.ReloadRequested += network.ReloadWeapons;
         var effects = new VfxSystem.ShotPresentationController { Name = "WeaponEffects" };
         scope.Defer(() => ReleaseNode(effects));

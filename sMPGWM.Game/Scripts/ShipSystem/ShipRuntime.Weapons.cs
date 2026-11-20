@@ -6,6 +6,9 @@ namespace sMPGWM.Scripts.ShipSystem;
 
 public sealed partial class ShipRuntime
 {
+    public long WeaponModifierRevision => _stats.WeaponRevision;
+    public EffectiveWeaponValues ResolveWeaponValues(WeaponItemDefinition definition) => WeaponValueResolver.Resolve(definition, _stats);
+
     private void CoordinateWeapons()
     {
         if (!_initialized || WeaponsAvailable || _coordinatedEquipment == null) return;
@@ -17,19 +20,20 @@ public sealed partial class ShipRuntime
     {
         admission = default;
         var state = binding.Item.WeaponState!;
-        var eligible = requested && WeaponsAvailable && WeaponFixturePoints.Count != 0;
+        var values = binding.Values;
+        var eligible = values.AttackSpeed > 0 && requested && WeaponsAvailable && WeaponFixturePoints.Count != 0;
         if (eligible && binding.Definition.Supply is AmmunitionSupplyDefinition && state.Rounds == 0)
-            state.TryStartReload(tick);
-        if (!eligible || !state.CanAccept(tick, binding.Definition.AttackSpeed))
+            state.TryStartReload(tick, values.ReloadDurationTicks);
+        if (!eligible || !state.CanAccept(tick, binding.Values.AttackSpeed))
         {
-            state.TryAccept(tick, binding.Definition.AttackSpeed, eligible);
+            state.TryAccept(tick, binding.Values.AttackSpeed, eligible);
             return false;
         }
-        state.ValidateAcceptance(tick, binding.Definition.AttackSpeed);
+        state.ValidateAcceptance(tick, binding.Values.AttackSpeed, values.ReloadDurationTicks);
         var cost = binding.Definition.Supply is EnergySupplyDefinition energy ? energy.EnergyPerShot : 0;
         if (Energy.Current < cost)
         {
-            state.TryAccept(tick, binding.Definition.AttackSpeed, false);
+            state.TryAccept(tick, binding.Values.AttackSpeed, false);
             return false;
         }
         ValidateReloadCancellation();
@@ -42,13 +46,13 @@ public sealed partial class ShipRuntime
         var binding = admission.Binding;
         var state = binding.Item.WeaponState!;
         var tick = admission.Tick;
-        if (!WeaponsAvailable || !state.CanAccept(tick, binding.Definition.AttackSpeed) || Energy.Current < admission.EnergyCost) return false;
+        if (!WeaponsAvailable || !state.CanAccept(tick, binding.Values.AttackSpeed) || Energy.Current < admission.EnergyCost) return false;
         var revision = Revision;
         _committing = true;
         try
         {
             if (!TrySpendEnergy(admission.EnergyCost)) return false;
-            if (!state.TryAccept(tick, binding.Definition.AttackSpeed, true))
+            if (!state.TryAccept(tick, binding.Values.AttackSpeed, true, binding.Values.ReloadDurationTicks))
                 throw new InvalidOperationException("Prepared shot admission became invalid.");
             CoordinateWeapons();
             return true;

@@ -132,6 +132,7 @@ internal sealed class LocalPlayerBindings : IDisposable
 
     private void UnbindPresentation()
     {
+        _player.Sensors?.Bind(null);
         if (_boundShip != null) _boundShip.Runtime.Changed -= RuntimeChanged;
         _boundShip = null;
         _admissionAvailable = false;
@@ -152,6 +153,7 @@ internal sealed class LocalPlayerBindings : IDisposable
         _transfers.Ready = true;
         _hotbar.Rebind(ship.Inventory, ship.Equipment);
         _boundShip = ship;
+        _player.Sensors?.Bind(ship);
         _canvas.BindInventory(ship.Inventory, ship.Equipment, _transfers);
         _canvas.BindHotbar(_hotbar, Array.Empty<sMPGWM.Scripts.UtilitySystem.UiComponents.IconDefinition>());
         _targeting.BindEquipment(ship.Equipment);

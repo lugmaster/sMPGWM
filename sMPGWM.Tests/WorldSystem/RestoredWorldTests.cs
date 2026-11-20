@@ -15,6 +15,47 @@ namespace sMPGWM.Tests.WorldSystem;
 public sealed class RestoredWorldTests
 {
     [Test]
+    public void LegacyEquipmentLayoutsRestoreWithEmptySensorSlots()
+    {
+        var source = CreateSource(out var abilities);
+        var target = new GameWorld { AuthoritativeItems = true };
+        try
+        {
+            ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(target);
+            var saved = source.CaptureState(120, abilities.CaptureSequence());
+            var ships = new RestoredShipState[saved.Ships.Count];
+            for (var i = 0; i < ships.Length; i++)
+            {
+                var equipment = saved.Ships[i].Equipment;
+                var legacySlots = new ItemEntity?[15];
+                for (var slot = 0; slot < legacySlots.Length; slot++) legacySlots[slot] = equipment.Slots[slot];
+                ships[i] = saved.Ships[i] with
+                {
+                    Equipment = new ItemContainerState(equipment.Id, equipment.Revision, 0, legacySlots)
+                };
+            }
+            target.RestoreState(new RestoredWorldState(saved.CompletedTick, saved.AbilitySequence,
+                saved.NextSpawnIndex, ships, saved.Players, saved.LocalHotbar));
+            foreach (var ship in ships)
+            {
+                var restored = target.Entities[ship.Entity.EntityId].Equipment.Snapshot;
+                Assert.That(restored.Slots.Count, Is.EqualTo(17));
+                Assert.That(restored.Revision, Is.EqualTo(ship.Equipment.Revision));
+                for (var slot = 0; slot < 15; slot++)
+                    Assert.That(restored.Slots[slot]?.Id, Is.EqualTo(ship.Equipment.Slots[slot]?.Id));
+                Assert.That(restored.Slots[15], Is.Null);
+                Assert.That(restored.Slots[16], Is.Null);
+            }
+        }
+        finally
+        {
+            abilities.Dispose();
+            target.Clear(); target.Free();
+            source.Clear(); source.Free();
+        }
+    }
+
+    [Test]
     public void CapturedWorldRestoresOwnersItemsResourcesEffectsAndContinuityWithoutDefaults()
     {
         var source = CreateSource(out var abilities);

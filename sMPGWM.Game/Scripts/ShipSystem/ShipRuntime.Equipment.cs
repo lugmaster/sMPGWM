@@ -22,6 +22,7 @@ public sealed partial class ShipRuntime
         if (authoritative) ValidateConfiguration(stats, configuration);
         if (authoritative)
         {
+            _stats.ValidateWeaponEquipment(slots);
             ValidateReloadCancellation();
             for (var i = 0; i < slots.Length; i++)
                 if (slots[i]?.WeaponState is { IsReloading: true, Revision: >= long.MaxValue - 1 })
@@ -56,6 +57,7 @@ public sealed partial class ShipRuntime
                 ? new StatContributionSource(StatContributionKind.Equipment, (long)item.Id.Value) : null;
             grants?[i]?.Invoke();
         }
+        _stats.SetWeaponEquipment(authoritative ? slots : null);
         _coordinatedEquipment = authoritative ? equipment : null;
         if (!authoritative) return;
         ApplyConfiguration(stats, configuration, publish: false);
@@ -70,5 +72,6 @@ public sealed partial class ShipRuntime
         Array.Clear(_equipmentSources);
         Array.Clear(_equipmentSourceItems);
         _coordinatedEquipment = null;
+        _stats.SetWeaponEquipment(null);
     }
 }

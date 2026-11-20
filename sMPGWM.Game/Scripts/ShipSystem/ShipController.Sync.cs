@@ -227,11 +227,12 @@ public partial class ShipController
     internal Action PrepareRestorationContainers(RestoredShipState saved, out ItemContainerRestoration equipment,
         out ItemContainerRestoration inventory)
     {
-        equipment = new(Equipment.Container, saved.Equipment);
+        var equipmentState = EquipmentRestoration.MigrateLegacyDefaultLayout(saved.Equipment, Equipment.Definitions);
+        equipment = new(Equipment.Container, equipmentState);
         inventory = new(Inventory.Container, saved.Inventory);
-        var slots = new ItemEntity?[saved.Equipment.Slots.Count];
-        for (var i = 0; i < slots.Length; i++) slots[i] = saved.Equipment.Slots[i];
-        return Equipment.PrepareWeaponGroupConfirmation(slots, saved.Equipment.Revision, saved.WeaponGroups);
+        var slots = new ItemEntity?[equipmentState.Slots.Count];
+        for (var i = 0; i < slots.Length; i++) slots[i] = equipmentState.Slots[i];
+        return Equipment.PrepareWeaponGroupConfirmation(slots, equipmentState.Revision, saved.WeaponGroups);
     }
 
     internal void ApplyRestorationState(RestoredShipState saved)

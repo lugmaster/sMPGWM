@@ -26,6 +26,8 @@ public sealed record EquipmentSlotDefinition(string Key, string DisplayName, str
             new EquipmentSlotDefinition("weapon_6", "Weapon 6", "weapon"),
             new EquipmentSlotDefinition("weapon_7", "Weapon 7", "weapon"),
             new EquipmentSlotDefinition("weapon_8", "Weapon 8", "weapon"),
-            new EquipmentSlotDefinition("weapon_9", "Weapon 9", "weapon")
+            new EquipmentSlotDefinition("weapon_9", "Weapon 9", "weapon"),
+            new EquipmentSlotDefinition("radar", "Radar", "radar"),
+            new EquipmentSlotDefinition("scanner", "Scanner", "scanner")
         });
 }
