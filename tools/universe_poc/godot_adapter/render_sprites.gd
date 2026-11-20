@@ -39,6 +39,14 @@ func _render_requests():
 	var manifest = []
 	var seen_ids = {}
 	var requests = parser.data
+	var viewport = SubViewport.new()
+	viewport.size = Vector2i(4096, 4096)
+	viewport.transparent_bg = true
+	viewport.disable_3d = true
+	viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	root.add_child(viewport)
 	for index in range(requests.size()):
 		var request = requests[index]
 		if not request is Dictionary:
@@ -67,14 +75,6 @@ func _render_requests():
 			return
 		var planet = packed.instantiate()
 		planet.override_time = true
-		var viewport = SubViewport.new()
-		viewport.size = Vector2i(4096, 4096)
-		viewport.transparent_bg = true
-		viewport.disable_3d = true
-		viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
-		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
-		root.add_child(viewport)
 		var holder = Node2D.new()
 		viewport.add_child(holder)
 		holder.add_child(planet)
@@ -88,10 +88,27 @@ func _render_requests():
 		var colors = PackedColorArray()
 		for color in request.colors:
 			colors.append(Color(color))
-		planet.set_colors(colors)
+		if request.has("palette_groups"):
+			for group in request.palette_groups:
+				var layer = planet.get_node(str(group.node))
+				layer.material.set_shader_parameter(str(group.uniform), colors.slice(int(group.offset), int(group.offset) + int(group.count)))
+		else:
+			planet.set_colors(colors)
 		planet.set_rotates(float(request.rotation_radians))
-		planet.set_light(Vector2(1.0, 0.5))
+		var light = request.get("light_origin", [1.0, 0.5])
+		planet.set_light(Vector2(float(light[0]), float(light[1])))
 		planet.set_custom_time(float(request.phase))
+		if request.has("layers"):
+			var layers = planet.get_layers()
+			if not request.layers is Dictionary or request.layers.size() != layers.size():
+				_fail("Layers must match the scene's direct child layers: " + sprite_id)
+				return
+			for layer in layers:
+				var layer_name = str(layer.name)
+				if not request.layers.has(layer_name) or typeof(request.layers[layer_name]) != TYPE_BOOL:
+					_fail("Layer checkbox state must be boolean: " + layer_name)
+					return
+				planet.get_node(NodePath(layer_name)).visible = request.layers[layer_name]
 		planet.set_process(false)
 		await process_frame
 		await RenderingServer.frame_post_draw
@@ -112,10 +129,10 @@ func _render_requests():
 		entry["relative_scale"] = extent
 		entry["output_width"] = captured.get_width()
 		entry["output_height"] = captured.get_height()
-		entry["light_origin"] = [1.0, 0.5]
+		entry["light_origin"] = light
 		manifest.append(entry)
 		print("SPRITE %s/%s %s (%s px)" % [index + 1, requests.size(), sprite_id, render_px])
-		viewport.queue_free()
+		holder.queue_free()
 		await process_frame
 	var manifest_path = output_directory.path_join("render_manifest.json")
 	var manifest_file = FileAccess.open(manifest_path, FileAccess.WRITE)

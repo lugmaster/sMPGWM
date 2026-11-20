@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
+import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
@@ -11,12 +11,9 @@ import math
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import sys
 import threading
-import traceback
 from urllib.parse import unquote, urlsplit
-import uuid
 import webbrowser
 
 sys.dont_write_bytecode = True
@@ -28,8 +25,8 @@ if __name__ == "__main__":
     LOGGER.info("Starting universe editor with Python %s (%s)", sys.version.split()[0], sys.executable)
     LOGGER.info("Loading generator dependencies...")
 
-from generate import validate_config as validate_pipeline
-from layout import validate_config as validate_layout
+from collection_store import CollectionService
+from preset_store import digest, encode
 
 if __name__ == "__main__":
     LOGGER.info("Generator dependencies loaded.")
@@ -43,18 +40,18 @@ def read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def check_scalars(value: object, template: object, path: str = "config") -> None:
+def check_scalars(value: object, template: object, path: str = "config", *, enforce_readonly=True) -> None:
     """Only numeric and boolean values may change through the browser."""
     if isinstance(template, dict):
         if not isinstance(value, dict) or value.keys() != template.keys():
             raise ValueError(f"{path}: configuration fields must match config.json.")
         for key in template:
-            check_scalars(value[key], template[key], f"{path}.{key}")
+            check_scalars(value[key], template[key], f"{path}.{key}", enforce_readonly=enforce_readonly)
     elif isinstance(template, list):
         if not isinstance(value, list) or len(value) != len(template):
             raise ValueError(f"{path}: array length must match config.json.")
         for index, item in enumerate(template):
-            check_scalars(value[index], item, f"{path}[{index}]")
+            check_scalars(value[index], item, f"{path}[{index}]", enforce_readonly=enforce_readonly)
     elif type(template) is bool:
         if type(value) is not bool:
             raise ValueError(f"{path} must be true or false.")
@@ -65,10 +62,7 @@ def check_scalars(value: object, template: object, path: str = "config") -> None
             raise ValueError(f"{path} must be an integer.")
         if type(value) is int and abs(value) > 2**53 - 1:
             raise ValueError(f"{path} exceeds the browser's safe integer range.")
-    elif path.startswith("config.color_schemas."):
-        if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
-            raise ValueError(f"{path} must be a hex color.")
-    elif value != template or type(value) is not type(template):
+    elif type(value) is not type(template) or (enforce_readonly and value != template):
         raise ValueError(f"{path} is read-only; edit config.json to change it.")
 
 
@@ -80,148 +74,132 @@ class UniverseServer(ThreadingHTTPServer):
     def __init__(self, address: tuple[str, int], root: Path = ROOT):
         self.root = root.resolve()
         self.lock = threading.Lock()
+        self.mutation_lock = threading.Lock()
         self.state = {"status": "idle", "run_id": None, "log": "", "error": None}
         self.worker = None
+        self.collections = CollectionService(self.root, read_json(self.root / "config.json"))
         super().__init__(address, self.Handler)
 
-    def preset_path(self, name: str) -> Path:
-        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,79}", name) or name != name.strip():
-            raise ValueError("Preset names must be 1-80 letters, numbers, spaces, underscores, or hyphens; start with a letter or number.")
-        if name.upper() in {"CON", "PRN", "AUX", "NUL", *[f"COM{i}" for i in range(1, 10)], *[f"LPT{i}" for i in range(1, 10)]}:
-            raise ValueError("That preset name is reserved by Windows. Choose another name.")
-        folder = self.root / "presets"
-        path = folder / f"{name}.json"
-        if folder.resolve() != folder or path.resolve() != path:
-            raise ValueError("Presets must be regular files inside the presets folder.")
-        return path
+    def server_close(self):
+        self.collections.close()
+        if self.worker and self.worker.is_alive():
+            self.worker.join()
+        super().server_close()
 
-    def presets(self) -> list[dict]:
-        folder = self.root / "presets"
-        if folder.resolve() != folder:
-            raise ValueError("The presets folder must remain inside the prototype.")
+    def exports(self):
         result = []
-        for path in sorted(folder.glob("*.json"), key=lambda item: item.name.casefold()):
+        export_root = self.root / "exports"
+        if export_root.resolve() != export_root:
+            raise ValueError("Export root cannot be a symbolic link")
+        for path in sorted(export_root.glob("*/*/*/seed_*/manifest.json")):
             try:
-                if self.preset_path(path.stem).is_file():
-                    result.append({"name": path.stem})
-            except ValueError:
+                if not path.resolve().is_relative_to(export_root):
+                    continue
+                manifest = read_json(path)
+                if manifest.get("status") != "complete":
+                    continue
+                relative = path.parent.relative_to(export_root).as_posix()
+                images = []
+                for name in sorted(manifest["outputs"]):
+                    image = (path.parent / name).resolve()
+                    if image.suffix == ".png" and image.is_relative_to(path.parent) and image.is_file():
+                        images.append(name)
+                result.append({"id": relative, "manifest": manifest, "images": images})
+            except (OSError, ValueError, KeyError, TypeError):
                 continue
         return result
 
-    def load_preset(self, name: str) -> dict:
-        path = self.preset_path(name)
-        if not path.is_file():
-            raise FileNotFoundError(f"Preset not found: {name}")
-        if path.stat().st_size > MAX_REQUEST:
-            raise ValueError("Preset exceeds the 128 KiB limit.")
-        config = read_json(path)
-        check_scalars(config, read_json(self.root / "config.json"))
-        LOGGER.info("Loaded preset: %s", path)
-        return {"name": name, "config": config}
+    def export_file(self, relative):
+        parts = relative.split("/")
+        root = self.root / "exports"
+        file = (root / relative).resolve()
+        if (root.resolve() != root or len(parts) < 5 or not file.is_relative_to(root)
+                or any(part in ("", ".", "..") or "\\" in part or ":" in part for part in parts)
+                or file.suffix not in (".png", ".json")):
+            raise FileNotFoundError("Unknown export")
+        folder = root.joinpath(*parts[:4])
+        manifest = read_json(folder / "manifest.json")
+        if manifest.get("status") != "complete":
+            raise FileNotFoundError("Export is incomplete")
+        name = "/".join(parts[4:])
+        if name == "manifest.json":
+            return file
+        expected = manifest.get("outputs", {}).get(name)
+        if not isinstance(expected, str):
+            raise FileNotFoundError("File is not part of the completed export")
+        with file.open("rb") as source:
+            actual = hashlib.file_digest(source, "sha256").hexdigest()
+        if actual != expected:
+            raise ValueError("Export file has changed; regenerate or restore the saved output")
+        return file
 
-    def save_preset(self, name: str, config: dict) -> dict:
-        path = self.preset_path(name)
-        check_scalars(config, read_json(self.root / "config.json"))
-        content = json.dumps(config, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-        if len(content.encode("utf-8")) > MAX_REQUEST:
-            raise ValueError("Preset exceeds the 128 KiB limit.")
-        with self.lock:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            if path.exists():
-                raise RuntimeError(f"Preset '{name}' already exists. Choose another name to preserve it.")
-            try:
-                with path.open("x", encoding="utf-8") as output:
-                    output.write(content)
-            except FileExistsError as error:
-                raise RuntimeError(f"Preset '{name}' already exists. Choose another name.") from error
-        LOGGER.info("Saved preset: %s", path)
-        return {"name": name}
-
-    def start_generation(self, config: dict) -> None:
+    def start_generation(self, preset_id, revision, seed):
+        from generate import generate_universe
         with self.lock:
             if self.state["status"] == "running":
-                raise RuntimeError("A generation is already running. Wait for it to finish.")
-            requests = self.root / "runs" / "_web_requests"
-            requests.mkdir(parents=True, exist_ok=True)
-            stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%fZ")
-            config_path = requests / f"{stamp}_{uuid.uuid4().hex}.json"
-            settings_json = json.dumps(config, indent=2, ensure_ascii=False) + "\n"
-            config_path.write_text(settings_json, encoding="utf-8")
-            LOGGER.info("Saved submitted settings: %s", config_path)
-            try:
-                check_scalars(config, read_json(self.root / "config.json"))
-                validate_pipeline(config)
-                validate_layout(config)
-            except (ValueError, KeyError, TypeError, OverflowError) as error:
-                log_path = config_path.with_suffix(".log")
-                log_path.write_text(
-                    f"Submitted UTC: {stamp}\nStatus: rejected\nStage: configuration_validation\n"
-                    f"Error: {type(error).__name__}: {error}\n"
-                    f"Settings file: {config_path}\nPython: {sys.version}\n"
-                    f"\nSubmitted settings:\n{settings_json}\nTraceback:\n{traceback.format_exc()}",
-                    encoding="utf-8")
-                LOGGER.error("Configuration validation failed: %s. Diagnostic log: %s", error, log_path)
-                raise ValueError(f"{error}\n\nSaved settings: {config_path}\nDiagnostic log: {log_path}") from error
-            LOGGER.info("Generation accepted: seed %s, %s layout(s).", config["seed"], config["layout_count"])
-            self.state = {"status": "running", "run_id": None, "log": "", "error": None}
-            self.worker = threading.Thread(target=self.generate, args=(config_path,), daemon=True)
+                raise RuntimeError("A universe generation is already running")
+            # Pin the revision before the background worker starts.
+            from preset_store import PresetStore
+            store = PresetStore(self.root / "presets")
+            if revision is None:
+                revision = read_json(store.path(preset_id, "preset.json"))["current_revision"]
+            from collection_catalogue import preflight_manifest
+            readiness = preflight_manifest(store.load(preset_id, revision))
+            if not readiness["ready"]:
+                raise ValueError(f"Preset is not ready: {readiness}")
+            if type(seed) is not int or not 0 <= seed <= 2**53 - 1:
+                raise ValueError("Universe seed must be an integer in 0..9007199254740991")
+            self.state = {"status": "running", "log": "", "error": None}
+            def progress(message):
+                with self.lock:
+                    self.state["log"] = (self.state["log"] + str(message) + "\n")[-MAX_LOG:]
+            def run():
+                try:
+                    result = generate_universe(self.root, preset_id, revision, seed, progress=progress)
+                    with self.lock:
+                        self.state.update(status="complete", result=result)
+                except Exception as error:
+                    LOGGER.exception("Universe generation failed")
+                    with self.lock:
+                        self.state.update(status="failed", error=str(error))
+            self.worker = threading.Thread(target=run, daemon=True)
             self.worker.start()
 
-    def generate(self, config_path: Path) -> None:
-        log_path = config_path.with_suffix(".log")
-        try:
-            command = [sys.executable, "-B", "-u", str(self.root / "generate.py"),
-                       "--config", str(config_path), "--no-open"]
-            LOGGER.info("Starting generator: %s", subprocess.list2cmdline(command))
-            flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-            with log_path.open("w", encoding="utf-8") as log:
-                with subprocess.Popen(command, cwd=self.root, stdout=subprocess.PIPE,
-                                      stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                                      errors="replace", creationflags=flags) as process:
-                    for line in process.stdout:
-                        LOGGER.info("%s", line.rstrip())
-                        log.write(line)
-                        log.flush()
-                        with self.lock:
-                            self.state["log"] = (self.state["log"] + line)[-MAX_LOG:]
-                            if "Iteration: " in line:
-                                candidate = Path(line.split("Iteration: ", 1)[1].strip()).resolve()
-                                if candidate.parent == (self.root / "runs").resolve():
-                                    self.state["run_id"] = candidate.name
-                    code = process.wait()
-            with self.lock:
-                run_id = self.state["run_id"]
-            manifest = read_json(self.root / "runs" / run_id / "run.json") if run_id else {}
-            if code or manifest.get("status") != "complete":
-                raise RuntimeError(manifest.get("error") or f"Generation failed (exit {code}). See the log below.")
-            with self.lock:
-                self.state["status"] = "complete"
-            LOGGER.info("Generation complete: %s. Ready for another generation.", run_id)
-        except Exception as error:
-            LOGGER.error("Generation failed: %s. Process log: %s", error, log_path)
-            with self.lock:
-                self.state["status"] = "failed"
-                self.state["error"] = str(error)
-                self.state["log"] = (self.state["log"] + f"\n{error}\n")[-MAX_LOG:]
-            with log_path.open("a", encoding="utf-8") as log:
-                log.write(f"\n{error}\n")
-
-    def runs(self) -> list[dict]:
-        result = []
-        for folder in sorted((self.root / "runs").glob("*"), reverse=True):
-            if not folder.is_dir() or folder.is_symlink() or folder.name.startswith("_"):
-                continue
-            try:
-                manifest = read_json(folder / "run.json")
-                config = read_json(folder / "resolved_config.json")
-                images = [path.name for path in sorted(folder.glob("*.png")) if path.is_file()]
-                result.append({"id": folder.name, "status": manifest.get("status", "unknown"),
-                               "seed": config.get("seed"), "elapsed_seconds": manifest.get("elapsed_seconds"),
-                               "images": images})
-            except (OSError, ValueError):
-                # A running generator may be midway through writing its manifest.
-                continue
-        return result
+    def post(self, path, payload):
+        service = self.collections
+        draft_id = payload.get("draft_id")
+        if path == "/api/drafts":
+            return service.create_draft(settings=read_json(self.root / "config.json"),
+                                        preset_id=payload.get("preset_id"), revision=payload.get("revision"))
+        if path == "/api/settings":
+            check_scalars(payload["settings"], read_json(self.root / "config.json"), enforce_readonly=False)
+            check_scalars(payload["settings"], service.get_draft(draft_id)["settings"])
+            from generate import validate_config
+            validate_config(payload["settings"])
+            service.update_settings(draft_id, payload["settings"])
+            return service.get_draft(draft_id)
+        if path == "/api/candidates":
+            return service.start_candidates(draft_id, payload["recipe"])
+        if path == "/api/cancel":
+            service.cancel_job(payload["job_id"])
+            return {"status": "cancelling"}
+        if path == "/api/accept":
+            service.accept(draft_id, payload["batch_id"], payload["frames"], payload["sizes"], recipe=payload["recipe"])
+            return service.get_draft(draft_id)
+        if path == "/api/remove":
+            service.remove(draft_id, payload["asset_id"])
+            return service.get_draft(draft_id)
+        if path == "/api/save":
+            if type(payload.get("save_as", False)) is not bool:
+                raise ValueError("save_as must be true or false")
+            return service.save(draft_id, payload["name"], save_as=payload.get("save_as", False))
+        if path == "/api/rebuild":
+            service.rebuild(draft_id)
+            return service.get_draft(draft_id)
+        if path == "/api/generate":
+            self.start_generation(payload["preset_id"], payload.get("revision"), payload["seed"])
+            return {"status": "running"}
+        raise FileNotFoundError("Unknown endpoint")
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args) -> None:
@@ -242,13 +220,15 @@ class UniverseServer(ThreadingHTTPServer):
                              "object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
             super().end_headers()
 
-        def send_json(self, status: int, value: object) -> None:
+        def send_json(self, status: int, value: object, headers=None) -> None:
             if status >= 400 and isinstance(value, dict):
                 LOGGER.warning("Request rejected: %s", value.get("error", status))
             body = json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
+            for name, header in (headers or {}).items():
+                self.send_header(name, header)
             self.end_headers()
             self.wfile.write(body)
 
@@ -270,34 +250,55 @@ class UniverseServer(ThreadingHTTPServer):
             path = unquote(urlsplit(self.path).path)
             try:
                 if path == "/api/config":
-                    self.send_json(200, read_json(self.server.root / "config.json"))
+                    config = read_json(self.server.root / "config.json")
+                    self.send_json(200, config, {"X-Universe-Defaults": digest(encode(config))})
+                elif path == "/api/catalogue":
+                    self.send_json(200, self.server.collections.catalogue(read_json(self.server.root / "config.json")))
                 elif path == "/api/presets":
-                    self.send_json(200, {"presets": self.server.presets()})
+                    self.send_json(200, {"presets": self.server.collections.list_presets()})
                 elif path.startswith("/api/presets/"):
-                    self.send_json(200, self.server.load_preset(path[len("/api/presets/"):]))
+                    parts = path.split("/")
+                    if len(parts) != 6 or parts[4] != "revisions":
+                        raise FileNotFoundError("Unknown revision")
+                    from collection_catalogue import preflight_manifest
+                    manifest = self.server.collections.store.load(parts[3], parts[5])
+                    self.send_json(200, {"settings": manifest["settings"], "readiness": preflight_manifest(manifest)})
+                elif path.startswith("/api/drafts/"):
+                    parts = path.split("/")
+                    service = self.server.collections
+                    if len(parts) == 4:
+                        value = service.get_draft(parts[3])
+                    elif len(parts) == 5 and parts[4] == "preflight":
+                        value = service.preflight(parts[3])
+                    elif len(parts) == 6 and parts[4] == "batches":
+                        value = service.get_batch(parts[3], parts[5])
+                    else:
+                        raise FileNotFoundError("Unknown draft resource")
+                    self.send_json(200, value)
+                elif path.startswith("/api/jobs/"):
+                    parts = path.split("/")
+                    if len(parts) != 4:
+                        raise FileNotFoundError("Unknown job")
+                    self.send_json(200, self.server.collections.job(parts[3]))
                 elif path == "/api/status":
                     with self.server.lock:
                         state = self.server.state.copy()
                     self.send_json(200, state)
-                elif path == "/api/runs":
-                    self.send_json(200, {"runs": self.server.runs()})
-                elif path in ("/", "/index.html", "/app.js", "/styles.css"):
-                    filename = "index.html" if path == "/" else path[1:]
-                    self.send_file(self.server.root / "web" / filename)
-                elif path.startswith("/runs/"):
-                    parts = path.split("/")
-                    if len(parts) != 4 or any(not part or part in (".", "..") or "\\" in part or ":" in part
-                                              for part in parts[2:]):
-                        self.send_json(404, {"error": "Output not found."})
-                        return
-                    folder = (self.server.root / "runs" / parts[2]).resolve()
-                    file = (folder / parts[3]).resolve()
-                    if (folder.parent != (self.server.root / "runs").resolve() or file.parent != folder
-                            or parts[2].startswith("_") or file.suffix not in (".png", ".json", ".log")
-                            or not (folder / "run.json").is_file()):
-                        self.send_json(404, {"error": "Output not found."})
-                        return
+                elif path == "/api/exports":
+                    self.send_json(200, {"exports": self.server.exports()})
+                elif path in ("/", "/index.html", "/app.js", "/settings.js", "/builder_help.js", "/styles.css"):
+                    self.send_file(self.server.root / "web" / ("index.html" if path == "/" else path[1:]))
+                elif path.startswith("/assets/"):
+                    parts = path.split("/", 4)
+                    if len(parts) != 5:
+                        raise FileNotFoundError("Unknown asset")
+                    file = self.server.collections.asset_path(parts[2], parts[3], parts[4])
+                    if file.suffix != ".png":
+                        raise FileNotFoundError("Only image assets are served")
                     self.send_file(file)
+                elif path.startswith("/exports/"):
+                    relative = path[len("/exports/"):]
+                    self.send_file(self.server.export_file(relative))
                 else:
                     self.send_json(404, {"error": "Not found."})
             except FileNotFoundError as error:
@@ -328,7 +329,8 @@ class UniverseServer(ThreadingHTTPServer):
             if not self.local_request():
                 return
             path = urlsplit(self.path).path
-            if path not in ("/api/generate", "/api/presets"):
+            if path not in ("/api/generate", "/api/drafts", "/api/settings", "/api/candidates",
+                            "/api/cancel", "/api/accept", "/api/remove", "/api/save", "/api/rebuild"):
                 self.send_json(404, {"error": "Not found."})
                 return
             if self.headers.get("X-Universe-Request") != "1":
@@ -343,14 +345,17 @@ class UniverseServer(ThreadingHTTPServer):
                     raise ValueError("Request must contain at most 128 KiB of JSON.")
                 self.connection.settimeout(10)
                 payload = json.loads(self.rfile.read(length))
-                expected = {"name", "config"} if path == "/api/presets" else {"config"}
-                if not isinstance(payload, dict) or set(payload) != expected:
-                    raise ValueError(f"Expected a JSON object containing {', '.join(sorted(expected))}.")
-                if path == "/api/presets":
-                    self.send_json(201, self.server.save_preset(payload["name"], payload["config"]))
-                else:
-                    self.server.start_generation(payload["config"])
-                    self.send_json(202, {"status": "running"})
+                if not isinstance(payload, dict):
+                    raise ValueError("Expected a JSON object")
+                with self.server.mutation_lock:
+                    if path == "/api/settings":
+                        current = digest(encode(read_json(self.server.root / "config.json")))
+                        if self.headers.get("X-Universe-Defaults") != current:
+                            raise RuntimeError("Application defaults changed or are missing; refresh the editor before updating settings")
+                    result = self.server.post(path, payload)
+                self.send_json(200, result)
+            except FileNotFoundError as error:
+                self.send_json(404, {"error": str(error)})
             except RuntimeError as error:
                 self.send_json(409, {"error": str(error)})
             except (ValueError, KeyError, TypeError, OverflowError) as error:

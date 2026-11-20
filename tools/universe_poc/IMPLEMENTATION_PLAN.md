@@ -1,257 +1,326 @@
-**Implementation handover: curated body collections and quadrant-based universe clusters**
+# Update plan: named orb presets and independent universe presets
 
-Status: implementation plan only. Application changes and destructive cleanup are future implementation steps. This document consolidates the agreed requirements and supersedes earlier proposals for automatic sprite catalogues and a central ultra-large system.
+Status: specification review and implementation plan only. The application has not yet been changed to this model. This plan supersedes the previous flat accepted-image pools, combined appearance/settings presets, and prohibition on GPU work during universe generation. Keep the existing quadrant geometry, layer controls, nine-frame semantics, licensing, and locality protections unless explicitly changed below.
 
-**1. Final workflow and scope**
+## 1. Verified requirements and decisions
 
-The application has two explicit stages:
+The requested model is consistent when the following entities and rules are distinguished:
 
-1. **Build a preset.** Choose body types, predefined size categories, and colors. Generate nine animation-frame candidates, inspect their thumbnails, and add only selected frames to collections of suns, planets, and moons. Save the collections, their actual image files, and the universe settings together as a self-contained preset.
-2. **Generate a universe.** Select a saved preset and a universe seed. Arrange systems according to the quadrant/cluster rules and choose their appearances exclusively from that preset's accepted collections. This stage must not invoke Godot, generate new body appearances, or silently add assets.
-
-The same saved preset revision, universe seed, and generator version must reproduce the same geometry and asset selections. Saved images make this independent of subsequent changes to PixelPlanets or the collection renderer. Pixel-identical map exports additionally require the same image-library and font versions; record those dependencies.
-
-Scope remains the local prototype under `tools/universe_poc/`. Preserve Godot/C# game code, including `InventoryController.cs`. Faction AI, gameplay stations, ships, combat, trading, multiplayer replication, and live orbital simulation remain future work.
-
-**2. Agreed rules and explicit assumptions**
-
-- Four clusters, with one big-star system assigned to each world quadrant: northwest, northeast, southwest, southeast.
-- Randomly permute one ultra-large and three large anchors among those quadrants. The ultra-large system no longer occupies the world center.
-- Sample anchor positions within their usable quadrant areas. Do not snap them to quadrant centers, mirror their positions, or force identical cluster shapes.
-- Place medium systems around their assigned anchors, then use small systems to fill available local pockets.
-- Preserve larger empty gaps between clusters. Ships can eventually cross those gaps; distance is a travel-cost barrier, not an impassable boundary or a mandatory travel lane.
-- Initial population remains 22 systems: 1 ultra-large, 3 large, 6 medium, 12 small.
-- Every candidate body image initially renders at 4096 x 4096. The largest sun retains that resolution; smaller bodies receive derivatives made directly from the original.
-- Dithering defaults to off. Body appearances are static selected frames in the generated universe.
-- The existing four size categories remain: `ultra_large`, `large`, `medium`, `small`.
-
-Implementation assumption: small systems fill gaps **within clusters**, preserving the chosen inter-cluster voids. The user did not explicitly resolve the earlier question about small systems between clusters; this assumption follows the agreed travel-barrier goal. Do not introduce inter-cluster stepping-stone systems without a later specification change.
-
-Implementation assumption: quadrants constrain anchor centers, while member systems may extend across a quadrant axis if their cluster remains compact and all separation rules pass. Quadrants are placement guides, not rectangular clipping masks.
-
-**3. Collection-builder interface**
-
-Provide a dedicated collection-authoring view, separate from universe-layout settings.
-
-| Control or action | Required behavior |
+| Entity | Responsibility |
 | --- | --- |
-| Body role | Choose Sun, Planet, or Moon; filter allowed types accordingly. |
-| Type | Choose an allowed PixelPlanets scene from the catalogue below. |
-| Size categories | Select one or more of the four predefined categories. Show the resulting world diameters and final texture dimensions. |
-| Colors | Show the selected type's actual editable palette slots, initialized from upstream defaults. Save exact palette values with each accepted asset recipe. |
-| Asset seed | Controls the generated body's surface, independently of the universe seed. Provide an explicit new-seed action for another appearance. |
-| Dither | Default off; part of the asset recipe. |
-| Generate nine frames | Capture nine phases of the same body, then display a 3 x 3 thumbnail grid with frame numbers. |
-| Select frames | Allow individual selection, select all, clear selection, and a larger inspection view. |
-| Add selected | Add only selected frames to the draft collection for the chosen role and size categories. |
-| Collection browser | Filter by role, size, and type; show counts, names, thumbnails, and removal from the draft collection. |
-| Save preset | Save settings and accepted assets together. Unsaved candidates are not part of the preset. |
+| PixelPlanets type | The scene used to construct an orb, e.g. Terran Dry or Gas Giant 1. This is different from a size-type. |
+| Size-type | One of `ultra_large`, `large`, `medium`, `small`. The UI may call these size categories. |
+| Body role | Sun, Planet, or Moon; internal values remain `suns`, `planets`, `moons`. |
+| Color preset | A named, saved palette with exact RGBA slots compatible with the orb's scene. |
+| Orb preset | A named construction recipe, nonempty role and size eligibility sets, and a nonempty set of unique `(frame_index, color_preset)` tuples. |
+| Orb preset collection | A named, revisioned collection of orb presets, including their construction data and color definitions. Saved separately from universe settings. |
+| Universe generation preset | A named, revisioned set of world geometry, population, body-diameter, orbit, and export settings. Contains no orb recipes or collection membership. |
+| Universe generation preset collection | The library of available named universe generation presets, including `Default`. The run form selects one preset from this library. |
+| Generation request | One saved orb collection revision, one saved universe preset revision, and a world seed. |
 
-Generating candidates must not automatically accept any of them. Adding the same accepted frame/size recipe twice must not duplicate its sampling weight. Changing builder settings starts a new recipe; it does not recolor or replace existing collection entries.
+Confirmed by the user: changing the world seed changes **both procedural surfaces and selection**, not just the selection of fixed saved images. Construction recipes are therefore authoritative; preview PNGs are illustrative samples, not the source of all future worlds.
 
-When recipe fields change after preview generation, mark the grid as belonging to its original recipe and require regeneration before adding it under the changed settings. Avoid a mismatch between displayed controls and the images actually accepted.
+Required behavior:
 
-Keep palette editing inside the builder. Optional reset-to-default and explicit randomize-palette actions are useful, but there is no mandatory three-schema catalogue for every type and no automatic generation of all type/color combinations.
+- Replace the user-facing **Draft collection** panel with an **Orb preset** editor. Internal unsaved drafts may still exist for safe editing, but individual role/size image entries are no longer the authored sampling unit.
+- An orb preset has a required name, 1..4 selected size-types, and 1..3 selected body roles, subject to scene compatibility.
+- Eligibility applies to the entire orb preset and every tuple inside it. Tuples have no separate role or size flags.
+- For each requested `(role, size)`, select a matching orb preset uniformly, then select one of that preset's tuples uniformly, with replacement.
+- Duplicate tuples within an orb preset are forbidden.
+- A collection is valid only if every one of the **12 role x size combinations** has at least one eligible, valid, nonempty orb preset.
+- Save/load orb collections separately from universe generation presets. Generation requires a valid saved collection and valid saved universe settings.
+- Provide named defaults and two named dropdowns: **Orb preset collection** and **Universe generation preset**, plus **World seed**.
+- Preserve semantic orb identity in generated output so future mechanics can distinguish a Desert orb from another orb, regardless of its size or role.
 
-Type availability:
+### Explicit implementation assumptions
 
-| Role | Allowed types |
-| --- | --- |
-| Suns | Gas Giant 1, Star |
-| Planets | Terran Wet, Terran Dry, Islands, No Atmosphere, Gas Giant 2, Ice, Lava |
-| Moons | All planet types above, plus Asteroid |
+These fill gaps in the wording rather than expanding the requested feature:
 
-Black Hole and Galaxy remain excluded. The type catalogue belongs to the builder/backend; it is not a universe-generation knob.
+1. Each orb preset uses one base PixelPlanets scene and one set of layer, lighting, rotation, and dither settings. Only frame and color preset vary inside its tuples. Different base constructions require different orb presets.
+2. A collection stores each orb preset once by stable identity and pins its revision. Multiple memberships of the same identity cannot increase selection weight. Two genuinely different orb presets remain distinct even if their constructions happen to look alike.
+3. The phrase "universe generation preset collection" means a library of named settings presets, not a third user-selected container. Two dropdowns select an orb collection and a single universe settings preset.
+4. A color preset is a saved palette definition compatible with one scene's editable slots, not an unrestricted whole-orb recipe. The collection owns the exact referenced definitions.
+5. Keep the existing scene/role compatibility table. "Maximum all roles" is possible for Gas Giant 1; it does not implicitly make Star a planet or every planet type a sun.
 
-**4. Nine-frame capture semantics**
+The user reiterated the two-stage selection protocol when asked about repeated uses. The planning interpretation is therefore: derive one surface seed per orb preset per world and reuse it across all uses of that preset in the world. The same preset and tuple produce the same original pixels wherever selected. Do not introduce an additional per-body surface-variation draw after tuple selection. This surface-sharing rule is an implementation interpretation of that response; world-seeded construction and preset-then-tuple selection were explicitly confirmed.
 
-Generate nine frames from **one body recipe**, not nine independently randomized bodies. Keep the asset seed, colors, lighting, dimensions, dithering, and base orientation fixed. Change only animation phase.
+## 2. Construction model and saved identities
 
-Follow the upstream export convention: `set_custom_time(i / 9)` for frame indices `i = 0..8`. This gives normalized phases from `0/9` through `8/9` without duplicating both endpoints. These are normalized export phases, not seconds. Source evidence: PixelPlanets `GUI/GUI.gd`, `export_gif()`, samples `i / frames` in the same way.
+### Orb preset
 
-Respect scene-specific time behavior. Star layers and gas-planet rings use different internal multipliers. Asteroid's `set_custom_time()` changes rotation, while its normal `update_time()` does nothing. Apply base rotation before custom time; calling `set_rotates()` afterward can overwrite the chosen Asteroid frame. Verify this explicitly in renderer tests.
+Store:
 
-For each candidate, capture a transparent 4096 image, then derive browser thumbnails and requested size outputs. Changing selected size categories must not require another GPU capture of the same recipe/phase. Keep frame labels visible and preserve each selected frame's original phase even when only a subset is accepted.
+- Stable `orb_preset_id`, required display `name`, immutable construction revision/content hash, and model version.
+- Nonempty, duplicate-free `body_roles` and `size_types` sets.
+- One `scene_type` and its validated scene identifier.
+- Exact layer visibility, base orientation, lighting origin, dither, source resolution fixed at 4096, and relevant renderer settings.
+- Versioned seed-derivation policy and a saved per-preset seed salt. The final surface seed comes from the world seed; an authoring preview seed is not a fixed runtime asset seed.
+- A nonempty array of unique tuples referencing immutable color definitions.
+- Upstream scene/shader fingerprint, adapter fingerprint, renderer/engine identity, and any construction schema/version needed to reproduce the recipe.
 
-Recipe metadata must include role compatibility, type/scene, asset seed, exact palette, phase, frame number, base orientation, lighting, dither, source resolution, renderer/engine versions, and upstream/adapter fingerprints. Derivative metadata additionally includes size category, target dimensions, resize method/version, and source-image checksum.
+A tuple stores `frame_index` and immutable `color_preset_id`/content reference. Store frame indices as integers `0..8`; show **Frame 1..9** in the UI. The capture phase is always `frame_index / 9`. Preserve the original frame index even if only a subset of frames is selected.
 
-**5. Preset ownership, identities, and deterministic selection**
+A color definition stores a human-readable name, stable content identity, compatible scene/slot schema, exact RGBA values including alpha, and its own format version. Renaming a palette is not a change to its colors. Editing colors creates a new immutable definition; existing saved tuples keep their original references.
 
-Presets own the actual accepted PNGs, thumbnails, retained 4096 originals, recipes, collection membership, and universe settings. A preset must be portable by copying its directory. It must not depend on a draft, an old output folder, another preset, or an external cache.
-
-Use immutable image assets and stable content identities. Separate the source identity from the derivative identity: the latter includes source identity, target dimensions, and resize recipe. Store full checksums even if directory IDs use shorter filesystem-safe forms. Detect identity collisions rather than overwriting a different file.
-
-Retain the requested human-readable `type_colorSchema_order` display convention, for example `star_amber_03`. Here the schema identifies the accepted recipe's saved palette, and the order is its original candidate frame number. Automatically assign a stable palette label if the user does not name it. This label is not the unique asset ID; different seeds can produce different images with the same display name.
-
-Loading a saved preset opens an editable draft. Saving changes creates a new immutable revision manifest and updates the preset's current-revision pointer. Old revisions continue to reference their original immutable assets. Removing an entry from a draft does not delete files needed by a saved revision. First release does not need automatic garbage collection.
-
-Universe generation pins one saved revision at start. Draft edits made while it works must not affect that generation. Save As copies the needed revision and assets into an independent preset; never create references into the original preset's folder.
-
-For each generated body, select uniformly from accepted entries in the required **role + size category** pool, with replacement. More accepted entries of a type give that type more opportunities to be selected. Do not retain the old uniform-type-then-variant selection algorithm or silently borrow from another size/role.
-
-Sort pool entries by stable asset identity before seeded selection. Do not use filesystem order, timestamps, UI order, or Python's process-randomized `hash()`. Use separate deterministic random streams for system contents, cluster assignment, positions, and appearance selection. Changing the universe seed must never modify collection assets.
-
-Preflight collection coverage against enabled population settings. A required pool must contain at least one valid accepted image; a role whose configured count can never be positive does not need a pool. Show missing role/size combinations before starting expensive work. Missing or altered files produce a clear error, never an automatic replacement render.
-
-**6. Texture sizes and changes to size settings**
-
-Retain the existing proportional rule:
+Uniqueness key inside one orb preset:
 
 ```text
-final_pixels = round(largest_sun_texture_pixels * body_world_diameter / largest_sun_world_diameter)
+(frame_index, canonical_color_content_id)
 ```
 
-For this milestone, `largest_sun_texture_pixels` is fixed at 4096, matching the user's requirement. Replace the old editable largest-texture control with a read-only resolution display in the builder. Current sun outputs are 4096, 2048, 1434, and 819 pixels across for ultra-large through small; other body roles scale by their own world diameters. World size and map-export scale remain independent of source image quality.
+Canonicalize the scene-compatible slot definition and exact color values. Identical palettes under different labels resolve to the same color identity, preventing aliases from duplicating tuple weight. Adding an existing tuple returns a clear duplicate result and leaves the tuple count unchanged. Different frames with the same color, or the same frame with different colors, are allowed. The same tuple may occur in different orb presets.
 
-Retain accepted 4096 originals so future body-size changes can produce correct derivatives without Godot. A change to body diameters must explicitly mark affected draft derivatives for rebuilding. Rebuild them from the originals during preset preparation, assign new derivative identities, and save a new revision. Do not silently mutate saved revisions or resize collection files during universe generation.
+Changes to scene/layers/base construction create a new preset revision and invalidate its previews. Changing a scene requires compatible color definitions and an explicit tuple review; do not silently reinterpret old palette slots. Draft edits never modify saved revisions.
 
-**7. Semantic storage layout**
+### Semantic identity
 
-Replace timestamped catch-all `runs/` folders with directories organized by ownership and purpose. Keep all local data under the prototype folder.
+For example:
+
+```text
+name: Desert
+scene_type: terran_dry
+body_roles: [planets, moons]
+size_types: [ultra_large, large, medium, small]
+tuples: [(0, sand_palette), (3, sand_palette), (6, ochre_palette)]
+```
+
+The generator may use Desert for any planet or moon size. It cannot use it for a sun. This single preset covers eight of twelve combinations; it does not make a complete collection by itself.
+
+Generated bodies retain the orb preset ID and pinned revision, its display name snapshot, tuple identity, frame index, color identity, resolved surface seed, and resolved image checksum. Future mechanics should reference the stable preset identity rather than a mutable display name. This update only preserves that information; it does not implement gameplay mechanics or change game-network payloads.
+
+## 3. Eligibility, collection validity, and selection
+
+Keep these scene compatibility rules:
+
+| Role | Allowed PixelPlanets types |
+| --- | --- |
+| Suns | Gas Giant 1, Star |
+| Planets | Terran Wet, Terran Dry, Islands, No Atmosphere, Gas Giant 1, Gas Giant 2, Ice, Lava |
+| Moons | All planet types above, plus Asteroid |
+
+Black Hole and Galaxy remain excluded. Role checkboxes are constrained by the selected scene. A saved preset specifying an incompatible role fails validation; do not silently drop that role.
+
+A preset with roles `{planets, moons}` and sizes `{large, small}` qualifies for all four combinations in that Cartesian product. It does not support arbitrary per-role size exceptions. Such exceptions require separate presets unless the specification is extended later.
+
+Build and display a 3-by-4 coverage matrix. A cell is covered only by a valid orb preset that includes both the row's role and the column's size and has at least one valid tuple. An empty tuple list, unknown palette reference, incompatible scene, or malformed layer recipe cannot count toward coverage. Any malformed member makes the collection structurally invalid; never silently omit it during generation.
+
+Merely mentioning all roles and all sizes in separate presets is insufficient. For example, one preset for small suns and another for large planets does not cover large suns. Unlike the old implementation, **all twelve cells are required even when the selected universe settings currently disable some populations**. Collection validity is independent of a particular universe preset.
+
+Incomplete collections may be saved as work in progress and loaded for editing, but are clearly marked invalid and cannot start generation. Unsaved edits cannot be used by an active generation job.
+
+Expose a lookup that returns all eligible orb presets for the requested body role and size-type. Generation then performs the two random choices; the lookup itself does not pick a tuple. Selection for a body is:
+
+```text
+eligible = presets whose roles contain requested_role
+                   and whose sizes contain requested_size
+sort eligible by stable orb_preset_id
+selected_preset = uniform seeded choice(eligible)
+selected_tuple = uniform seeded choice(sorted unique tuples of selected_preset)
+```
+
+Use separate deterministic streams for preset selection and tuple selection, keyed by the world seed, stable layout index and stable body ID. Include a versioned stream label and the selected preset ID for tuple selection. Do not seed these streams with the complete run-manifest hash: display-name edits change that hash but must not change selection. Do not select a PixelPlanets type first, flatten all tuples across presets, or weight a preset by the number of tuples or eligibility flags it contains.
+
+If three presets match a large sun request, each receives probability `1/3`. If they contain 1, 2, and 9 tuples respectively, individual tuple probabilities are `1/3`, `1/6`, and `1/27`. Adding tuples increases variety within that preset but does not increase its chance of being selected.
+
+Order in the editor, directory enumeration, timestamps, and Python's randomized `hash()` must not affect selection. Duplicate collection references are rejected. With replacement means repeated choices are valid, not an error.
+
+## 4. World-seeded construction and deterministic rendering
+
+The old zero-GPU universe rule is superseded by the user's explicit confirmation. The new pipeline resolves recipes and renders missing world-specific source images before map assembly. It still renders only authored tuples; generation cannot invent new palettes, frames, types, layers, or presets.
+
+Proposed seed rule for shared surfaces:
+
+```text
+surface_seed = stable_hash(seed_policy_version,
+                           world_seed,
+                           orb_preset_id,
+                           saved_seed_salt) mapped to the supported engine seed range
+```
+
+Under this proposal:
+
+- All frames/color variants within an orb preset share its world-specific surface seed.
+- Changing color or phase changes only that tuple's appearance, not the surface seed.
+- Body role, size, UI position, display name, and selection order do not affect the surface seed.
+- Repeated uses of the same preset/tuple share one 4096 original; each role/size gets the appropriate derivative.
+- Multiple layouts within one request share the same world-specific surface definitions, while layout-derived streams choose their presets/tuples and geometry independently.
+- A new world seed changes seed inputs to both surface construction and selection. This is not a mathematical guarantee that every visible pixel or every selection differs for every pair of seeds.
+
+Per-body surface variations are outside this update: stable body IDs seed selection, not a third procedural variation after the tuple is chosen. Record the shared-per-preset surface policy/version in the collection and export. Do not let cache availability alter either selection or construction.
+
+The authoring preview has an explicit **Preview world seed**. It exercises the same derivation rule and shows nine phases for the selected preset/color combination. It is labelled as an example for that seed. Saving tuples stores construction instructions and references, not a promise that those exact preview pixels occur in every world. The editable saved seed salt provides an explicit way to alter an orb preset's procedural construction without changing its semantic ID.
+
+Specify the stable-hash encoding and supported seed range, and use a versioned PRNG with unbiased bounded choices; do not depend on unspecified host-language hash behavior. For repeatable generation, pin both input revisions, seed-policy version, generator version, renderer adapter, upstream source fingerprint, engine version, resize implementation, and image/font dependencies. Record rendering backend and GPU/driver provenance as well; bit-identical GPU re-renders require a verified compatible rendering environment, while completed exports retain their actual images and checksums. Store resolved seeds and selected references in each layout/export.
+
+Changing palettes/eligibility must not alter the independent geometry streams. Adding extra layouts preserves earlier layout seeds, body identities, and selections. Display-only renames must not reseed an orb. Shader/engine upgrades require an explicit new renderer compatibility version or collection revision; never silently claim equivalent pixels under a changed runtime.
+
+## 5. Rendering, derivatives, and portable data
+
+Separate three concerns:
+
+1. **Authored recipe data:** orb collection revisions, palette definitions, construction settings, and provenance. These remain usable without draft/cache folders.
+2. **Preview and reusable image data:** thumbnails and optional retained sample originals, plus disposable world-specific capture/derivative caches.
+3. **Completed world output:** exact selected recipes, resolved seeds, generated source/derivative references and checksums, layout JSON, and map images needed to retain that world independently of later edits.
+
+Orb collections store size eligibility by category name, not world diameters. World diameters belong to the chosen universe settings preset. For every selected tuple, prepare role/size derivatives using:
+
+```text
+final_pixels = round(4096 * selected_body_world_diameter / largest_sun_world_diameter)
+```
+
+All original captures are 4096 square. Derive smaller outputs directly from the original; retain alpha, palette slots, layer visibility and existing light-orientation behavior. Size eligibility alone does not require another GPU capture. The same source may be reused across roles, while derivatives are keyed by actual dimensions and resize recipe.
+
+Changing body diameters creates different prepared derivatives for that universe profile; it must not make the independent orb collection dirty or mutate its revisions. This replaces the old requirement to rebuild size-specific collection assets before saving a combined preset.
+
+Capture-cache identity includes resolved construction, layers, exact colors, phase, resolved surface seed, source resolution, and renderer/upstream/engine fingerprints. It does not rely on display names or timestamps. Verify cache files before reuse. Source identity and derivative identity remain separate.
+
+On a new world seed, missing renders require a compatible local Godot/PixelPlanets installation. If exact cached sources and required provenance are available, reuse is allowed. Missing dependencies fail clearly before starting unavailable work. Completed exports remain viewable without Godot. Unlike the previous fixed-image model, copying an authored collection alone does not guarantee offline generation of arbitrary new seeds; it preserves all authored instructions and identifies the renderer dependencies required to construct them.
+
+Resolve selected presets/tuples first, then render only distinct needed combinations. Keep authoring's nine-frame inspection workflow, but remove the renderer's assumption that every runtime request must capture all nine frames. Reuse a cleared SubViewport, serialize GPU work, process one source at a time, and keep bounded map-display sprite caches. Do not materialize all combinations across every preset, palette, frame, role, and size by default.
+
+Progress distinguishes validation, layout/selection, source preparation, derivatives, and map export. Cancellation stops the actual renderer process and never publishes a partial world as complete or modifies authored collections. Diagnostics record render count, cache hits, preparation time, layout time, map time, retries, and peak memory separately.
+
+## 6. Independent storage and revisions
+
+Introduce a new model version rather than interpreting current format-1 manifests as orb collections. Reuse canonical JSON, checksums, safe opaque IDs, immutable file installation, and atomic revision publication where practical.
+
+Proposed local structure:
 
 ```text
 tools/universe_poc/
-  IMPLEMENTATION_PLAN.md
-  config.json                         # application defaults for new drafts
-  presets/
-    README.md
-    <preset-id>/
-      preset.json                     # name, stable ID, current revision
-      revisions/
-        <revision-id>.json            # immutable settings + collection membership
-      sources/
-        <type>/<source-id>/
-          source.png                  # accepted 4096 original
-          recipe.json
-      collections/
-        <role>/<size-category>/<type>/<asset-id>/
-          sprite.png                  # accepted final-size derivative
-          thumbnail.png
-          asset.json                  # source reference, dimensions, checksums
-      attribution/
-        LICENSE.PixelPlanets
+  orb_collections/<collection-id>/
+    collection.json                    # name, identity, current revision
+    revisions/<revision-id>.json        # exact orb/color membership and definitions
+    previews/                          # owned sample images, with preview seeds
+    attribution/LICENSE.PixelPlanets
+  universe_presets/<preset-id>/
+    preset.json                        # name, identity, current revision
+    revisions/<revision-id>.json        # geometry/population/orbits/export settings
+  defaults/
+    orb_collection.json                # complete named Default recipe collection
+    universe_presets.json              # library containing named Default settings
   workspace/
-    drafts/<draft-id>/
-      draft.json
-      candidates/<batch-id>/
-        batch.json
-        frame_01/                     # through frame_09
-          source.png
-          thumbnail.png
-      accepted/                       # staged assets not yet saved to a preset
-    renderer/<renderer-fingerprint>/  # prepared offscreen renderer copy
-  exports/
-    <preset-id>/<revision-id>/<generator-version>/seed_<seed>/
-      inputs.json
-      manifest.json
-      overview.png
-      collection_catalogue.png
-      layouts/
-        layout_01/
-          layout.json
-          map.png
-          screen.png
-        layout_02/
-        layout_03/
-  diagnostics/
-    collection_jobs/<job-id>/
-    universe_jobs/<job-id>/
+    orb_drafts/<draft-id>/
+    universe_drafts/<draft-id>/
+    renderer/<renderer-fingerprint>/
   cache/
-    derived_images/                  # disposable; never required by saved presets
+    orb_sources/<source-id>/
+    orb_derivatives/<derivative-id>/
+  exports/<short-run-id>/
+    inputs.json                        # both IDs/revisions, seed, versions
+    manifest.json                      # full fingerprints and output checksums
+    recipes.json                       # selected construction/palette snapshots
+    assets/                            # owned world-specific images
+    overview.png
+    orb_catalogue.png
+    layouts/layout_01/{layout.json,map.png,screen.png}
+  diagnostics/{collection_jobs,universe_jobs}/
 ```
 
-`<role>` is `suns`, `planets`, or `moons`. IDs must be safe, reasonably short path components. Names presented in the UI are metadata, not arbitrary paths. Relative references inside presets resolve against that preset's root. Keep all historical revision references within the same portable preset.
+The run ID is a safe short prefix of a hash over both input revisions, world seed, generator and construction/rendering versions, with full-hash collision checks. Avoid deeply nested full revision hashes on Windows. This changes the old export path because two independent inputs now define a world.
 
-The export manifest records the exact preset revision/content fingerprint, asset checksums, seed, generator version, and image/font dependencies. Keep job timestamps and timing logs in diagnostics; do not let them change deterministic layout content. Repeating an identical export may reuse a verified completed output. Publish new output atomically and never serve partially written results as complete.
+Each orb collection must own the complete recipe and color data for every pinned member. It must not require another collection's directory, a draft, or a global mutable color library. Copying its directory preserves its authored meaning. A universe preset directory is independently portable and contains no mandatory reference to a particular orb collection; compatibility is checked on the selected pair at generation time.
 
-Update ignore rules for workspace, exports, diagnostics, and disposable caches. Curated presets are intentional authored data and must remain eligible for backup/version control; account for their binary size and existing repository asset policies. Do not silently commit generated assets.
+Save As preserves semantic orb IDs when making an independent copy of a collection; creating a genuinely new orb preset assigns a new identity. A collection cannot contain two revisions of the same semantic orb ID at once. Old revisions retain their original membership. Color edits, preset edits, removal, and rename publish new revisions without rewriting history.
 
-**8. Quadrant and cluster placement algorithm**
+Engine executable paths, local PixelPlanets paths, job timeouts, and local service settings remain application configuration, not portable universe geometry settings. The world seed is a run input; a stored suggested seed may initialize the form but must not obscure the submitted seed.
 
-Preserve existing planetary/lunar generation and clearance checks. Compute each system's full envelope before placing its center.
+## 7. Editor and generation workflow
 
-1. Create the one ultra-large and three large anchors, plus requested medium and small systems, with stable system identities and independent content seeds.
-2. Seededly permute the four anchors among the four quadrants. Remove the old near-world-center rule for the ultra-large system.
-3. Assign medium systems to clusters with a balanced allocation. For six mediums, shuffle the initial `2, 2, 1, 1` allocation independently of which anchor is ultra-large.
-4. Sample anchor positions broadly within their usable quadrants. Check actual footprints against map boundaries and leave feasible room for members. Reject and retry positions instead of clamping them toward quadrant centers.
-5. Place medium members relative to their anchor using seeded candidate sampling, varied angles/distances, and cluster-specific shape/orientation. Enforce the internal gap and a maximum cluster spread.
-6. Fill remaining pockets with all requested small systems. Score feasible candidates for useful local coverage near their assigned cluster; randomize among suitable candidates. Keep total counts exact and avoid identical rings or an artificially identical small-system count in every cluster.
-7. Enforce cross-cluster separation between actual system envelopes using a larger gap than within a cluster. Do not reserve oversized circular cluster bounds as the authoritative collision shape.
-8. Retry a failed cluster locally within a bounded budget, then retry the overall anchor arrangement if necessary. Never silently drop systems, enlarge the map, or weaken gaps.
+### Orb preset editor
 
-Use a separate local-neighbor distance criterion to prevent accepted small systems becoming isolated satellites. After placement, a graph linking members within that local gap threshold must connect back to the anchor. This graph is a geometry check; it does not restrict future ship movement.
+- Select/create a named orb collection; show its validity matrix and save/load/revision actions.
+- Select/create/name an orb preset within it, e.g. **Desert**.
+- Show multi-select **Body roles** and **Size-types** checkboxes on the preset, with nonempty-set validation and scene compatibility.
+- Show PixelPlanets type, layer checkboxes, orientation/lighting where supported, dither, seed salt, and preview world seed.
+- Select/create/name a compatible color preset; retain exact editable RGBA slots, including hidden-layer colors.
+- Generate/inspect nine candidate frames for the selected color preset and preview seed.
+- **Add selected tuples** adds `(frame_index, color_preset)` pairs. Display a tuple list with frame label, color name, preview and removal. It is no longer a list of separate assets per role and size.
+- Prevent duplicates in the UI and backend. Changing preview construction marks thumbnails stale; accepting a preview from a different recipe is forbidden.
+- Show the preset's eligibility once, applying to every tuple. Adding/removing a role or size does not clone tuples or increase sampling weight.
+- Saving an orb collection never saves or overwrites universe settings. Invalid drafts may be saved, with missing cells and errors visible.
 
-Record stable numeric cluster indices, quadrant, anchor/member references, world positions, world-center distances, and anchor-relative distances. Do not silently reuse the old `center_radius_world` field for a different measurement. Keep future faction ownership separate from geographic cluster identity.
+### Universe settings library
 
-Prototype defaults must be tuned on representative seeds. Begin with the existing 192,000 x 108,000 world, existing system dimensions, and 3,500 internal gap; choose the larger inter-cluster gap and spread limits only after checking feasibility. The current central-sized system occupies roughly 50,000-60,000 world units across before neighboring systems are added. If the desired separation cannot fit, report the needed map/size adjustment explicitly.
+- Separate editor/save/load/revision controls for named universe generation presets.
+- Retain world dimensions, the four-quadrant anchor scheme, population/body sizes, orbital settings, placement settings, layout count, and map overlays/export controls.
+- Saving these settings never alters an orb preset collection, its tuples, or color definitions.
 
-**9. Web application and API changes**
+### Universe generator
 
-Present two clearly labeled stages: **Preset builder** and **Universe generator**. The preset builder owns appearance controls, candidate jobs, accepted collections, readiness, and save/load/revision actions. The universe generator selects a saved revision, takes a seed, shows its layout settings, and generates/browses outputs. Editing those settings creates a draft/new revision rather than silently overriding the selected saved preset.
+Provide two required dropdowns displaying human-readable names:
 
-Remove these obsolete universe controls and their configuration paths:
+1. **Orb preset collection**, initially `Default`.
+2. **Universe generation preset**, initially `Default`.
 
-- Per-type color-schema sections and automatic three-schema generation.
-- Automatic planet, sun, and moon variant counts; the user's accepted entries now determine variety.
-- Editable type-distribution lists and implicit automatic sprite-catalogue generation.
-- Central ultra-large placement, world-centered placement bands, and the old global horizontal-stretch meaning.
+Show selected revisions, world seed, collection coverage, and pair/dependency readiness. Invalid collections remain selectable for inspection if useful, but **Generate universe** stays disabled until a saved valid pair is selected. Check again on the backend. Deleted or changed selections require refresh/reselection rather than silently substituting a different preset.
 
-Move type, palette, asset seed, dither, and rendering-job controls into collection authoring. Retain relevant world dimensions, population/body dimensions, orbit settings, map-export controls, seed, and layouts-per-generation. Rename any retained setting whose meaning changes; do not leave misleading inactive controls.
+The UI submits both explicit revision IDs shown in the selectors. Pin those exact revisions throughout the job; never silently substitute a newer current revision. If the CLI/API permits omitted revision IDs, resolve each once at job admission and return the resolved pair before work starts. Subsequent editor changes cannot alter the job. Exports display both names, both pinned revisions, and the world seed.
 
-Add cluster controls for internal gap, inter-cluster gap, spread, shape variation, small-system fill/neighbor distance, and placement attempts. Show the required one-ultra-large/three-large anchor arrangement explicitly. Add cluster labels/outlines and optional quadrant guides to map overlays, plus per-cluster population counts in summaries.
+Keep keyboard access, responsive layout, lazy thumbnails, progress/cancellation, and hover/focus help explaining defaults, limits, units and dependent constraints. Static routes must serve any added browser modules. Preserve localhost origin/host checks, bounded metadata JSON requests, and manifest-owned asset serving.
 
-Preserve hover/focus help for every new and retained setting. Explain effect, default, min/max, units, and dependent limits. Defaults come from application/type defaults, not the edited preset. Distinguish unrestricted practical limits from actual parser/renderer bounds. Do not add unnecessary browser-side validation; retain the backend checks needed for coherent geometry, readable assets, and safe file access.
+## 8. Defaults
 
-Extend backend responsibilities to list the type/size catalogue, create/read drafts, launch/poll candidate jobs, add/remove accepted draft entries, save/load/list preset revisions, preflight collection coverage, launch universe generation, and list exports. Use opaque server-owned IDs in requests. Update static-asset routes if splitting the browser code into modules.
+Ship a reproducible, versioned **Default** orb collection with real usable construction recipes, palettes, layers, and nonempty tuple sets. A minimal understandable starter can contain:
 
-Replace the old scalar-only preset comparison with a versioned model supporting collection membership and asset references. Keep JSON requests limited to metadata; serve images as files rather than base64 payloads. Restrict file serving to validated preset/candidate/export assets and retain localhost request protections.
+| Orb preset | Scene | Roles | Sizes | Suggested tuples |
+| --- | --- | --- | --- | --- |
+| Default Sun | Star | Sun | All four | Frames 1, 4, 7 with a named upstream-default star palette |
+| Desert | Terran Dry | Planet, Moon | All four | Frames 1, 4, 7 with a named sand palette |
 
-Candidate rendering needs progress, cancellation, and useful errors. Serialize GPU jobs initially. A failed/cancelled batch must not appear complete or alter saved collections. Saving uses a staging area and atomically publishes a revision only after every required asset is present. Stale browser defaults or deleted presets should prompt refresh/reselection rather than retaining misleading visible data.
+This covers all twelve cells. Validate actual defaults, not just a claimed validity flag. Gas Giant 1 may be included as an additional all-role preset; it is not necessary to inflate the starter catalogue. Author and visually verify supplied palettes and sample previews rather than claiming unrendered placeholders are approved examples.
 
-**10. Performance improvement step**
+Ship a universe settings library containing **Default**, based on the working current defaults: 192,000 x 108,000 world; 1 ultra-large, 3 large, 6 medium and 12 small systems; 3,500 internal gap; 8,000 inter-cluster gap; existing orbital and body dimensions, and the currently tested placement budgets. Keep one shuffled big-star anchor in each quadrant and retain real-envelope clearance and local-connectivity validation. No center-anchored ultra-large system, faction simulation, or mandatory travel lanes are introduced.
 
-The primary improvement is architectural: universe generation performs **zero GPU captures** and reuses accepted preset files. The previous estimate of 216 automatic source renders and 1,116 automatic outputs is superseded; curated collection size now determines available appearances and disk usage.
+Install bundled defaults only when absent, using stable bundled identities/versioning. Never replace user-edited defaults or silently overwrite a saved revision on startup. Named user copies are separate from bundled source defaults.
 
-For authoring, render each of the nine unique source frames once, then reuse it for every selected size category. Use recipe/phase fingerprints for exact candidate reuse, including renderer/upstream versions. Do not treat a cache hit as collection acceptance. Keep presets independent of any disposable cache.
+## 9. Changes to the current implementation
 
-Process one 4096 source and its derivatives at a time. An uncompressed RGBA source is about 64 MiB; do not keep a whole collection of originals in memory. Generate browser thumbnails and lazy-load them instead of sending full-size sources for the grid.
+| Area | Required update |
+| --- | --- |
+| `collection_catalogue.py` | Retain scene/layer and role compatibility; introduce full 12-cell recipe coverage independent of universe population settings. |
+| `collection_store.py` | Replace flat accepted-entry authoring with orb presets, color definitions, tuple uniqueness and collection revisions. Separate universe settings storage. |
+| `preset_store.py` | Reuse immutable storage primitives, with distinct versioned manifest types and validation for the two libraries. |
+| `collection_renderer.py` | Resolve world-seeded construction and cache exact selected tuples; support requested-frame runtime preparation as well as nine-frame authoring previews. |
+| `godot_adapter/render_sprites.gd` | Keep source resolution, layer visibility, phase order and cancellation compatibility; process arbitrary validated selected-frame requests. |
+| `generate.py` | Replace flat pools with two-stage selection, pin two revisions, derive surface seeds, prepare missing assets, and export semantic orb identities. |
+| `layout.py` | Preserve geometry behavior and stable body IDs; keep appearance/recipe decisions outside geometry generation. |
+| `map_render.py` | Consume prepared world assets while preserving lighting correction, alpha and bounded image caches. |
+| `serve.py` | Separate collection/universe library APIs, tuple editing, preview/preparation jobs, combined readiness, and two-input generation requests. |
+| Browser modules | Replace Draft collection with the orb preset/tuple editor; add independent library save/load controls and two named run dropdowns. |
+| Tests/docs | Replace obsolete no-GPU and flat-pool assertions; retain geometry, provenance, cancellation, portability and locality regression coverage. |
 
-Reuse one SubViewport during a batch, preserving clear/frame-synchronization behavior. Reuse scenes only after verifying that shader/material mutations cannot leak between recipes. Reuse a prepared renderer copy keyed by source and adapter fingerprints; never modify original upstream assets.
+## 10. Migration and implementation sequence
 
-During map assembly, cache sprites at their required map-display dimensions and bound that cache. Avoid retaining every 4096 source or repeatedly resizing the same accepted image per occurrence. Preserve existing lighting orientation and alpha behavior.
+This request authorizes writing this update plan, not implementing it or deleting data. The existing app remains on the previous model until the update is undertaken.
 
-Keep largest-footprint-first placement, independent random streams, local retries, and cheap geometric rejection checks. At 22 systems, profile before introducing a spatial index. Add one only if larger configurable populations demonstrate a bottleneck.
+1. **Lock the schema contract.** Encode the explicit requirements and stated interpretations above: shared-per-preset world surfaces, two-stage selection, names/identities, frame indexing, color identity, and two named run dropdowns.
+2. **Implement domain models and validation.** Add orb/color/tuple structures, role/size sets, semantic IDs, exact tuple uniqueness, and the 12-cell matrix. Test the data model independently of Godot.
+3. **Split persistence.** Create independent revisioned orb collections and universe settings libraries; implement list/load/save/Save As and draft editing with atomic publication.
+4. **Implement deterministic selection and seed resolution.** Test equal preset probability independent of tuple counts, stable per-body choice streams, and the selected surface policy before introducing GPU work.
+5. **Adapt rendering and preparation.** Share a recipe resolver between preview and runtime; add selected-frame rendering, source/derivative caches, dependency validation, cancellation, and diagnostics.
+6. **Build the new authoring UI.** Add named presets, role/size checkboxes, color presets, unique tuples, coverage, and independent saves. Keep safe draft behavior while replacing the old flat-image presentation.
+7. **Integrate generator and defaults.** Add both selectors, pinned run inputs, invalid-pair handling, bundled defaults, semantic output metadata and atomic completed exports.
+8. **Offer explicit legacy conversion.** Preserve existing format-1 preset directories and exports. Extract their geometry into named universe presets. Group appearance recipes by compatible scene/layers/base construction, map old frame numbers to zero-based indices, and deduplicate tuple/color references. Union roles/sizes only when their resulting Cartesian-product eligibility is intended; split groups otherwise. Require users to name semantic groups and choose seed salts where old fixed seeds differ. Show missing coverage and changed world-seeded behavior. Never pretend conversion preserves old world pixels or overwrite historical revisions.
+9. **Verify and document.** Exercise defaults and a custom Desert example through the UI, produce new seeded worlds, measure cache/memory/capture behavior, update docs, then remove superseded code paths once their replacements pass.
 
-Measure candidate-render time, capture count, preset-save time, universe-layout time, map-export time, peak memory, placement retries, and seed success rate separately. Optimize without changing selected pixels, counts, or spacing rules silently.
+Legacy `runs/` cleanup is separate from this migration and must not block it. No new cleanup is requested here. Preserve current uncommitted work, Godot/C# game code, upstream assets and attribution.
 
-**11. Cleanup and implementation sequence**
+## 11. Acceptance criteria
 
-1. **Inventory and clean obsolete data.** Respect existing working-tree edits. Ensure editor/generation jobs are stopped. The user has authorized clearing old `runs/` contents and old saved presets because they are incompatible. Delete legacy runs, temporary QA output, request logs, latest pointers, and legacy preset JSON files; keep documentation, this plan, source code, and upstream assets. Verify resolved targets stay inside the explicit tool directories and handle Windows long paths. This is a one-time migration, never startup behavior for new curated presets.
-2. **Implement storage and versioned models.** Create self-contained preset/revision/asset storage, drafts, semantic exports, checksums, atomic writes, and clear incompatibility errors. Update ignore rules and filesystem access routes.
-3. **Implement collection rendering and authoring.** Add fixed-recipe nine-phase jobs, thumbnail inspection/selection, role/size pools, accepted-source retention, and preset save/load. Verify curated presets remain usable after drafts/caches are removed.
-4. **Switch generation to accepted assets.** Remove automatic catalogue creation from the universe path, implement stable pool selection and completeness checks, and preserve appearance names/metadata.
-5. **Implement quadrant clusters.** Replace global bands with the placement algorithm above, add cluster metadata, and extend geometry validation.
-6. **Update all web settings and previews.** Complete two-stage navigation, settings cleanup, tooltips, cluster overlays, readiness indicators, preset revisions, and semantic export browsing.
-7. **Optimize and measure.** Apply the performance improvements above, comparing source captures, memory, and stage timings with an unoptimized baseline of the new workflow.
-8. **Remove superseded code and finish documentation.** Delete obsolete run-folder routing, old band validators, automatic variant/schema branches, and outdated tests/help text. Update README, preset format documentation, and UI terminology. Keep runtime diagnostics needed to investigate failures.
-9. **Verify and create a new demonstration.** Author a small complete preset through the UI, then produce a fresh clustered universe from that saved preset. Clearly distinguish these new demonstration assets from the cleared legacy data.
+- Orb presets require a name, 1..4 sizes, 1..3 compatible roles, and at least one tuple to be valid. Eligibility is preset-wide, not duplicated on tuples.
+- Exact duplicate tuples are rejected; identical palette aliases cannot create duplicate sampling weight. Different frames/colors remain valid distinct tuples.
+- Collection validity checks all twelve role/size cells, including cases where every role and size appears somewhere but a specific pair is missing. Disabled universe populations do not relax it.
+- Three eligible presets receive equal first-stage probability regardless of tuple counts. Unit tests verify two-stage decisions; a reproducible distribution check detects accidental flat sampling without relying on a flaky random threshold.
+- Same pinned inputs, world seed and versions reproduce geometry, selected semantic presets, tuples and resolved seeds regardless of list/file order. The chosen surface policy is tested explicitly.
+- Changing the world seed drives new surface-seed inputs as well as selection; changing only display names or tuple order does not. Increasing layout count preserves previous layouts.
+- Layer visibility, exact colors, base settings and frame phase survive save/load, copy, Save As and generation. Invalid color references, layers, or role/type masks fail clearly.
+- Authoring previews use the same resolver as runtime. Old preview images cannot be added under changed construction settings. An accepted tuple is a recipe choice, not a frozen preview seed.
+- One collection works with two universe profiles having different body diameters without modifying the collection. Correct derivatives are produced from 4096 sources; original captures are reused where the resolved recipe matches.
+- Cold generation creates only needed images; a verified warm run reuses them. Missing/incompatible renderer dependencies give actionable errors. Completed exports remain viewable independently of renderer availability.
+- Interrupted/cancelled jobs never publish complete exports or alter saved libraries. Corrupt caches cannot masquerade as valid output. Full checksums and input revisions are recorded.
+- Bundled Default recipes cover all twelve cells and both Default selectors resolve on a clean setup. Existing user-edited defaults are not overwritten.
+- Browser checks cover named collection/universe saves and loads, role/size multi-selection, palette/tuple editing, duplicate prevention, incomplete coverage, two dropdowns, revisions, seed changes, progress/cancellation, keyboard use and responsive views.
+- Existing quadrant, orbit, map-boundary, connectivity, exact-population and gap tests continue to pass. Game code and upstream shader sources remain unchanged.
 
-Likely implementation areas: `layout.py`, `generate.py`, `map_render.py`, `serve.py`, `godot_adapter/render_sprites.gd`, the browser files, defaults, tests, and documentation. Separate collection/preset storage and rendering-job responsibilities into focused Python modules as needed. Split the growing browser code into manageable settings/help, collection-editor, and output-gallery modules without adding a required frontend build pipeline.
-
-**12. Verification and completion criteria**
-
-- One recipe produces exactly nine phase samples with fixed surface seed and colors; selecting three adds exactly those three frames per selected size, with their correct frame identities.
-- Each allowed type works, including Asteroid rotation, Star layers, and ringed gas planets. Excluded role/type combinations cannot enter generation pools.
-- All captures begin at 4096. Largest-sun outputs stay 4096; smaller derivatives have the expected dimensions and are generated directly from their original. Thumbnails are separate from generation assets.
-- Saving, reloading, copying, and Save As preserve accepted pixels, recipes, settings, and collection membership. Removing candidates/caches does not break a saved preset. Existing saved revisions survive later draft edits/removals.
-- Empty required pools, missing files, checksum mismatches, stale derivatives, cancelled jobs, and interrupted saves have actionable failures without silently creating replacement content.
-- Same saved revision and seed reproduce geometry and asset selection regardless of directory enumeration or UI order. With pinned rendering dependencies, repeated map exports match pixel hashes. Timing logs are excluded from deterministic comparisons.
-- Universe generation succeeds from saved assets without launching Godot, including when the source PixelPlanets project is unavailable.
-- Across hundreds of seeds: all four quadrants receive one anchor; the ultra-large assignment varies; positions are reproducible and vary away from quadrant centers; every requested system appears once; local clusters remain connected; all map, orbit, internal, and inter-cluster clearances pass.
-- Changing the seed rearranges/selects accepted assets but never mutates collection files. Increasing layouts per generation preserves earlier layout identities.
-- Previews show cluster identity and population clearly. Visually inspect multiple seeds for organic shapes, useful small-system infill, and visible empty space between clusters.
-- Browser tests cover the two stages, all nine thumbnails, selection/add/remove, multi-size acceptance, readiness, save/load/revisions, settings/tooltips, keyboard use, responsive layout, and export browsing.
-- Record performance measurements and verify unchanged original upstream assets and preserved licensing.
-- No game-code changes, faction simulation, automatic legacy-preset migration, or mandatory cross-cluster travel lanes are required for this milestone.
-
-Deliverable: a user-authored, portable preset of pregenerated suns/planets/moons, and a deterministic universe generator that consumes it to produce four quadrant-anchored clusters through the updated web interface.
+Deliverable: two independently saved named libraries, recipe-based orb presets with unique frame/color tuples and semantic identity, and a deterministic world-seeded generator that selects a matching preset first and a tuple second.

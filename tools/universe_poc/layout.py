@@ -34,11 +34,6 @@ def _check_range(value: list, label: str, *, integer: bool = False) -> None:
         raise ValueError(f"{label} must contain integers.")
 
 
-def _bands(settings: dict) -> list[dict]:
-    return settings.get("placement_bands", [{"id": "default", "count": settings["count"],
-                                             "center_radius_world": settings["center_radius_world"]}])
-
-
 def validate_config(config: dict) -> None:
     universe = config["universe"]
     for name in ("width_world", "height_world", "placement_attempts"):
@@ -49,19 +44,22 @@ def validate_config(config: dict) -> None:
         value = universe.get(name, 0)
         if type(value) is not int or value < 0:
             raise ValueError(f"universe.{name} must be a nonnegative integer.")
-    stretch = universe.get("horizontal_stretch", 1.0)
-    if isinstance(stretch, bool) or not isinstance(stretch, (int, float)) or not math.isfinite(stretch) or stretch <= 0:
-        raise ValueError("universe.horizontal_stretch must be a finite positive number.")
+    for name in ("cluster_gap_world", "cluster_spread_world", "local_neighbor_gap_world", "arrangement_attempts"):
+        if type(universe[name]) is not int or universe[name] <= 0:
+            raise ValueError(f"universe.{name} must be a positive integer.")
+    if universe["cluster_gap_world"] <= universe["minimum_system_gap_world"]:
+        raise ValueError("Cluster gap must exceed the internal system gap.")
+    if universe["local_neighbor_gap_world"] < universe["minimum_system_gap_world"] + 4:
+        raise ValueError("Local neighbor gap must exceed the internal system gap by at least four world units for coordinate rounding.")
+    variation = universe["cluster_shape_variation"]
+    if isinstance(variation, bool) or not isinstance(variation, (int, float)) or not 0 <= variation <= 1:
+        raise ValueError("Cluster shape variation must be between zero and one.")
+    if config["size_sets"]["ultra_large"]["count"] != 1 or config["size_sets"]["large"]["count"] != 3:
+        raise ValueError("Four clusters require one ultra-large and three large anchors.")
     for name in ("scale_divisor", "chunk_size_world"):
         value = config["preview"][name]
         if type(value) is not int or value <= 0:
             raise ValueError(f"preview.{name} must be a positive integer.")
-    if not config["planet_types"]:
-        raise ValueError("planet_types cannot be empty.")
-    for name in ("variants_per_preset", "sun_variants", "moon_variants"):
-        value = config["generation"][name]
-        if type(value) is not int or value <= 0:
-            raise ValueError(f"generation.{name} must be a positive integer.")
     for size in SIZE_ORDER:
         settings = config["size_sets"][size]
         if type(settings["count"]) is not int or settings["count"] < 0:
@@ -72,24 +70,8 @@ def validate_config(config: dict) -> None:
         for name in ("orbit_gap_world", "moon_orbit_gap_world", "orbit_jitter_world", "system_padding_world"):
             if type(settings.get(name, 0)) is not int or settings.get(name, 0) < 0:
                 raise ValueError(f"{size}.{name} must be a nonnegative integer.")
-        _check_range(settings["center_radius_world"], f"{size}.center_radius_world")
         _check_range(settings["planet_count"], f"{size}.planet_count", integer=True)
         _check_range(settings["moon_count"], f"{size}.moon_count", integer=True)
-        bands = _bands(settings)
-        if not isinstance(bands, list) or not bands:
-            raise ValueError(f"{size}.placement_bands must be a nonempty array.")
-        ids = set()
-        total = 0
-        for band in bands:
-            if not isinstance(band.get("id"), str) or not band["id"] or band["id"] in ids:
-                raise ValueError(f"{size}.placement_bands needs distinct nonempty IDs.")
-            ids.add(band["id"])
-            if type(band["count"]) is not int or band["count"] < 0:
-                raise ValueError(f"{size}.{band['id']}.count must be a nonnegative integer.")
-            total += band["count"]
-            _check_range(band["center_radius_world"], f"{size}.{band['id']}.center_radius_world")
-        if total != settings["count"]:
-            raise ValueError(f"{size}.placement_bands counts must sum to {settings['count']}.")
         if settings["sun_diameter_world"] >= settings["system_radius_world"] * 2:
             raise ValueError(f"{size}: the sun must fit inside its system envelope.")
         if settings["planet_diameter_world"] >= settings["sun_diameter_world"]:
@@ -98,11 +80,9 @@ def validate_config(config: dict) -> None:
             raise ValueError(f"{size}: moons must be smaller than planets.")
 
 
-def _body(body_id: str, kind: str, type_name: str, size: str, variant: int,
-          diameter: int, position: dict, parent_id: str | None, rotation: float = 0) -> dict:
-    return {"id": body_id, "kind": kind, "type": type_name,
-            "variant": variant,
-            "sprite_id": f"{size}_{kind}_{type_name}_{variant:02d}",
+def _body(body_id: str, kind: str, size: str, diameter: int,
+          position: dict, parent_id: str | None, rotation: float = 0) -> dict:
+    return {"id": body_id, "kind": kind, "size_set": size,
             "x": position["x"], "y": position["y"], "diameter_world": diameter,
             "parent_id": parent_id, "rotation_degrees": round(rotation % 360, 6)}
 
@@ -119,10 +99,9 @@ def iter_bodies(system: dict):
 
 
 def _populate(system: dict, settings: dict, config: dict, rng: random.Random) -> None:
-    generation = config["generation"]
     size = system["size_set"]
     sun_id = f"{system['id']}/sun"
-    sun = _body(sun_id, "sun", rng.choice(config["sun_types"]), size, rng.randrange(3),
+    sun = _body(sun_id, "sun", size,
                 settings["sun_diameter_world"], system, None, rng.uniform(0, 360))
     system["sun"] = sun
     system["planets"] = []
@@ -144,29 +123,20 @@ def _populate(system: dict, settings: dict, config: dict, rng: random.Random) ->
         envelope = math.ceil(moon_outer + 2)
         orbit = math.ceil(previous_outer + planet_gap + envelope + rng.randint(0, jitter) + 2)
         position = _point(0, 0, orbit, rng.uniform(0, math.tau))
-        type_name = rng.choice(config["planet_types"])
         planet_id = f"{system['id']}/planet_{planet_index + 1:02d}"
-        planet = _body(planet_id, "planet", type_name, size,
-                       rng.randrange(generation["variants_per_preset"]), settings["planet_diameter_world"],
+        planet = _body(planet_id, "planet", size, settings["planet_diameter_world"],
                        position, sun_id, _toward(position, sun))
         planet["orbit_radius_world"] = round(_distance(planet, sun), 6)
         planet["envelope_radius_world"] = envelope
         planet["moons"] = []
         for moon_index, moon_orbit in enumerate(moon_radii):
             position = _point(planet["x"], planet["y"], moon_orbit, rng.uniform(0, math.tau))
-            moon_type = rng.choice(config["moon_types"])
-            moon_variants = 3 if moon_type == "asteroid" else generation["moon_variants"]
-            moon = _body(f"{planet_id}/moon_{moon_index + 1:02d}", "moon", moon_type, size,
-                         rng.randrange(moon_variants), settings["moon_diameter_world"],
+            moon = _body(f"{planet_id}/moon_{moon_index + 1:02d}", "moon", size, settings["moon_diameter_world"],
                          position, planet_id, _toward(position, sun))
             moon["orbit_radius_world"] = round(_distance(moon, planet), 6)
             planet["moons"].append(moon)
         system["planets"].append(planet)
         previous_outer = planet["orbit_radius_world"] + envelope
-    for body in iter_bodies(system):
-        body["color_schema"] = rng.randrange(3)
-        body["sprite_name"] = f"{body['type']}_{body['color_schema'] + 1}_{body['variant'] + 1:02d}"
-        body["sprite_id"] += f"_{body['color_schema']}"
     actual_radius = math.ceil(previous_outer + settings.get("system_padding_world", 300))
     if actual_radius > settings["system_radius_world"]:
         raise ValueError(f"{size}: system_radius_world is too small for separate orbital lanes; "
@@ -185,43 +155,42 @@ def _check_orbit(body: dict, parent: dict) -> float:
 
 
 def validate_layout(layout: dict, config: dict) -> None:
-    """Validate swept orbital areas, rounded positions, radial bands, and separation."""
+    """Validate orbital lanes, cluster connectivity, envelopes, and map bounds."""
     systems = layout["systems"]
     expected = sum(config["size_sets"][size]["count"] for size in SIZE_ORDER)
     if len(systems) != expected:
         raise ValueError(f"Expected {expected} systems, got {len(systems)}.")
     universe = config["universe"]
+    if layout["width_world"] != universe["width_world"] or layout["height_world"] != universe["height_world"]:
+        raise ValueError("Layout dimensions differ from the saved settings.")
     gap = universe["minimum_system_gap_world"]
     margin = universe.get("edge_margin_world", 0)
-    stretch = universe.get("horizontal_stretch", 1.0)
     for size in SIZE_ORDER:
         settings = config["size_sets"][size]
         selected = [system for system in systems if system["size_set"] == size]
         if len(selected) != settings["count"]:
             raise ValueError(f"Incorrect system count for {size}.")
-        for band in _bands(settings):
-            if sum(s["placement_band"] == band["id"] for s in selected) != band["count"]:
-                raise ValueError(f"Incorrect placement band count for {size}/{band['id']}.")
     for index, system in enumerate(systems):
         settings = config["size_sets"][system["size_set"]]
         radius = system["system_radius_world"]
-        band = next(b for b in _bands(settings) if b["id"] == system["placement_band"])
-        distance = math.hypot(system["x"] / stretch, system["y"])
-        if not band["center_radius_world"][0] <= distance <= band["center_radius_world"][1]:
-            raise ValueError(f"{system['id']} is outside its radial band.")
         if radius > settings["system_radius_world"]:
             raise ValueError(f"{system['id']} exceeds its maximum system envelope.")
         if abs(system["x"]) + radius + margin > layout["width_world"] / 2 or abs(system["y"]) + radius + margin > layout["height_world"] / 2:
             raise ValueError(f"{system['id']} is outside the map bounds.")
         for other in systems[:index]:
-            if _distance(system, other) < radius + other["system_radius_world"] + gap:
+            required_gap = gap if system["cluster_index"] == other["cluster_index"] else universe["cluster_gap_world"]
+            if _distance(system, other) < radius + other["system_radius_world"] + required_gap:
                 raise ValueError(f"System envelopes overlap: {system['id']} and {other['id']}.")
         sun = system["sun"]
+        if not settings["planet_count"][0] <= len(system["planets"]) <= settings["planet_count"][1]:
+            raise ValueError(f"Incorrect planet count for {system['id']}.")
         if _distance(sun, system) != 0 or sun["parent_id"] is not None:
             raise ValueError(f"The sun must be centered in {system['id']}.")
         previous_outer = sun["diameter_world"] / 2
         ordered = sorted(system["planets"], key=lambda p: p["orbit_radius_world"])
         for planet in ordered:
+            if not settings["moon_count"][0] <= len(planet["moons"]) <= settings["moon_count"][1]:
+                raise ValueError(f"Incorrect moon count for {planet['id']}.")
             orbit = _check_orbit(planet, sun)
             envelope = planet["envelope_radius_world"]
             previous_moon_outer = planet["diameter_world"] / 2
@@ -240,90 +209,193 @@ def validate_layout(layout: dict, config: dict) -> None:
             raise ValueError(f"Orbits extend outside system envelope {system['id']}.")
         bodies = list(iter_bodies(system))
         for body_index, body in enumerate(bodies):
+            if body["size_set"] != system["size_set"] or body["diameter_world"] != settings[f"{body['kind']}_diameter_world"]:
+                raise ValueError(f"Incorrect body dimensions for {body['id']}.")
             body_radius = body["diameter_world"] / 2
             if _distance(body, system) + body_radius > radius:
                 raise ValueError(f"{body['id']} lies outside its system envelope.")
             for other in bodies[:body_index]:
                 if _distance(body, other) < body_radius + other["diameter_world"] / 2:
                     raise ValueError(f"Body footprints overlap: {body['id']} and {other['id']}.")
+    if len({system["id"] for system in systems}) != len(systems):
+        raise ValueError("Duplicate system identity.")
+    identities = set()
+    for system in systems:
+        for body in iter_bodies(system):
+            if body["id"] in identities:
+                raise ValueError("Duplicate body identity.")
+            identities.add(body["id"])
+    if layout["system_count"] != len(systems) or layout["body_count"] != len(identities):
+        raise ValueError("Incorrect layout population metadata.")
+    if any(type(system["cluster_index"]) is not int or system["cluster_index"] not in range(4) for system in systems):
+        raise ValueError("Cluster indices must be integers between zero and three.")
+    clusters = layout["clusters"]
+    if len(clusters) != 4 or {cluster["quadrant"] for cluster in clusters} != set(QUADRANTS):
+        raise ValueError("Expected one cluster in each quadrant.")
+    for index, cluster in enumerate(clusters):
+        members = [system for system in systems if system["cluster_index"] == index]
+        if cluster["index"] != index or len(cluster["member_ids"]) != len(members) or {system["id"] for system in members} != set(cluster["member_ids"]):
+            raise ValueError("Incorrect cluster membership.")
+        for size in SIZE_ORDER:
+            if cluster["population"][size] != sum(system["size_set"] == size for system in members):
+                raise ValueError("Incorrect cluster population metadata.")
+        anchors = [system for system in members if system["size_set"] in ("large", "ultra_large")]
+        if len(anchors) != 1 or anchors[0]["id"] != cluster["anchor_id"]:
+            raise ValueError("Each cluster needs exactly one designated anchor.")
+        anchor = anchors[0]
+        sx, sy = QUADRANTS[cluster["quadrant"]]
+        if anchor["x"] * sx <= 0 or anchor["y"] * sy <= 0:
+            raise ValueError("Anchor is outside its assigned quadrant.")
+        connected = {anchor["id"]}
+        for system in members:
+            distance = _distance(system, anchor)
+            if distance > universe["cluster_spread_world"]:
+                raise ValueError("Cluster exceeds maximum spread.")
+            if system["anchor_id"] != anchor["id"] or system["quadrant"] != cluster["quadrant"]:
+                raise ValueError("Incorrect cluster reference.")
+            if abs(system["anchor_distance_world"] - distance) > 0.000002 or abs(system["world_center_distance_world"] - math.hypot(system["x"], system["y"])) > 0.000002:
+                raise ValueError("Incorrect system distance metadata.")
+        for _ in members:
+            for system in members:
+                if any(other["id"] in connected and _distance(system, other) <= system["system_radius_world"] + other["system_radius_world"] + universe["local_neighbor_gap_world"] for other in members):
+                    connected.add(system["id"])
+        if len(connected) != len(members):
+            raise ValueError("Cluster contains an isolated member.")
+
+
+QUADRANTS = {"northwest": (-1, -1), "northeast": (1, -1), "southwest": (-1, 1), "southeast": (1, 1)}
 
 
 def generate_layout(config: dict, seed: int) -> dict:
     validate_config(config)
     universe = config["universe"]
-    layout = {"seed": seed, "width_world": universe["width_world"], "height_world": universe["height_world"],
-              "scale_divisor": config["preview"]["scale_divisor"],
-              "coordinate_convention": "Origin at universe center; +x right, +y down; rotation clockwise in degrees.",
-              "diameter_convention": "Full sprite footprint, including rings or stellar flares.",
-              "band_radius_convention": "hypot(x / horizontal_stretch, y); center_radius_world is actual distance.",
-              "horizontal_stretch": universe.get("horizontal_stretch", 1.0), "systems": []}
-    groups = []
+    systems = []
     for size in SIZE_ORDER:
-        settings = config["size_sets"][size]
-        number = 0
-        for band in _bands(settings):
-            group = []
-            for _ in range(band["count"]):
-                number += 1
-                system = {"id": f"{size[0].upper()}{number:02d}", "size_set": size, "x": 0, "y": 0,
-                          "placement_band": band["id"], "band_range_world": band["center_radius_world"]}
-                _populate(system, settings, config, _rng(seed, system["id"]))
-                group.append(system)
-            groups.append(group)
-    # Position large envelopes first; retry the entire arrangement if a later band cannot fit.
-    stretch = universe.get("horizontal_stretch", 1.0)
+        for number in range(config["size_sets"][size]["count"]):
+            system = {"id": f"{size[0].upper()}{number + 1:02d}", "size_set": size, "x": 0, "y": 0}
+            _populate(system, config["size_sets"][size], config, _rng(seed, f"contents:{system['id']}"))
+            systems.append(system)
+    assignment_rng = _rng(seed, "cluster_assignment")
+    anchors = systems[:4].copy()
+    assignment_rng.shuffle(anchors)
+    clusters = []
+    for index, (quadrant, anchor) in enumerate(zip(QUADRANTS, anchors)):
+        anchor.update(cluster_index=index, quadrant=quadrant, anchor_id=anchor["id"])
+        clusters.append({"index": index, "quadrant": quadrant, "anchor_id": anchor["id"], "member_ids": [anchor["id"]]})
+    allocation = list(range(4))
+    assignment_rng.shuffle(allocation)
+    mediums = [system for system in systems if system["size_set"] == "medium"]
+    smalls = [system for system in systems if system["size_set"] == "small"]
+    for number, system in enumerate(mediums):
+        index = allocation[number % 4]
+        system.update(cluster_index=index, quadrant=clusters[index]["quadrant"], anchor_id=anchors[index]["id"])
+        clusters[index]["member_ids"].append(system["id"])
+    # Small populations vary between clusters; assignment is independent of anchor size.
+    for system in smalls:
+        index = assignment_rng.randrange(4)
+        system.update(cluster_index=index, quadrant=clusters[index]["quadrant"], anchor_id=anchors[index]["id"])
+        clusters[index]["member_ids"].append(system["id"])
+    margin = universe["edge_margin_world"]
+    half_width = universe["width_world"] / 2 - margin
+    half_height = universe["height_world"] / 2 - margin
     gap = universe["minimum_system_gap_world"]
-    margin = universe.get("edge_margin_world", 0)
-    rng = _rng(seed, "centers")
-    max_attempts = universe["placement_attempts"]
-    last_id = ""
-    for restart in range(128):
-        centers = []
-        failed = False
-        for group in groups:
-            offset = rng.uniform(0, math.tau)
-            for index, system in enumerate(group):
-                radius = system["system_radius_world"]
-                low, high = system["band_range_world"]
-                candidate = None
-                for attempt in range(max_attempts):
-                    if attempt < max_attempts // 2:
-                        angle = offset + index * math.tau / len(group) + rng.uniform(-0.42, 0.42) * math.tau / len(group)
-                    else:
-                        angle = rng.uniform(0, math.tau)
-                    distance = rng.uniform(low, high)
-                    position = {"x": round(math.cos(angle) * distance * stretch), "y": round(math.sin(angle) * distance)}
-                    actual_band_radius = math.hypot(position["x"] / stretch, position["y"])
-                    if not low <= actual_band_radius <= high:
-                        continue
-                    if abs(position["x"]) + radius + margin > universe["width_world"] / 2 or abs(position["y"]) + radius + margin > universe["height_world"] / 2:
-                        continue
-                    if all(_distance(position, other) >= radius + other["system_radius_world"] + gap for other in centers):
-                        candidate = position
-                        break
-                if candidate is None:
-                    failed = True
-                    last_id = system["id"]
+    spread = universe["cluster_spread_world"]
+    rng = _rng(seed, "positions")
+    last_id = "anchor"
+
+    def fits(candidate, placed):
+        radius = candidate["system_radius_world"]
+        if abs(candidate["x"]) + radius > half_width or abs(candidate["y"]) + radius > half_height:
+            return False
+        for other in placed:
+            required = gap if candidate["cluster_index"] == other["cluster_index"] else universe["cluster_gap_world"]
+            if _distance(candidate, other) < radius + other["system_radius_world"] + required:
+                return False
+        return True
+
+    ordered_anchors = sorted(anchors, key=lambda system: -system["system_radius_world"])
+    for restart in range(universe["arrangement_attempts"]):
+        placed = []
+        for anchor in ordered_anchors:
+            radius = anchor["system_radius_world"]
+            if radius >= half_width or radius >= half_height:
+                raise ValueError("Anchor envelope cannot fit map bounds; enlarge the map or reduce body dimensions.")
+            sx, sy = QUADRANTS[anchor["quadrant"]]
+            for _ in range(universe["placement_attempts"]):
+                candidate = {**anchor, "x": sx * rng.randint(1, int(half_width - radius)),
+                             "y": sy * rng.randint(1, int(half_height - radius))}
+                if fits(candidate, placed):
+                    placed.append(candidate)
                     break
-                centers.append({**candidate, "system_radius_world": radius, "system": system})
+            else:
+                break
+        if len(placed) != 4:
+            continue
+        anchor_positions = {system["id"]: system for system in placed}
+        failed = False
+        cluster_order = list(range(4))
+        rng.shuffle(cluster_order)
+        for stage in (mediums, smalls):
+            for index in cluster_order:
+                anchor = anchor_positions[anchors[index]["id"]]
+                members = sorted([system for system in stage if system["cluster_index"] == index],
+                                 key=lambda system: (system["size_set"] == "small", -system["system_radius_world"]))
+                orientation = rng.uniform(0, math.tau)
+                variation = universe["cluster_shape_variation"]
+                base_count = len(placed)
+                for local_retry in range(4):
+                    del placed[base_count:]
+                    for system in members:
+                        last_id = system["id"]
+                        neighbors = [item for item in placed if item["cluster_index"] == index]
+                        choices = []
+                        for attempt in range(universe["placement_attempts"]):
+                            neighbor = rng.choice(neighbors)
+                            angle = rng.uniform(0, math.tau)
+                            distance = neighbor["system_radius_world"] + system["system_radius_world"] + rng.uniform(gap + 2, universe["local_neighbor_gap_world"] - 2)
+                            candidate = {**system, **_point(neighbor["x"], neighbor["y"], distance, angle)}
+                            anchor_distance = _distance(candidate, anchor)
+                            if anchor_distance > spread or not fits(candidate, placed):
+                                continue
+                            score = anchor_distance * (1 + variation * 0.3 * math.sin(angle - orientation))
+                            # Prefer filling pockets close to more than one member.
+                            if system["size_set"] == "small" and len(neighbors) > 1:
+                                distances = sorted(_distance(candidate, other) - other["system_radius_world"] for other in neighbors)
+                                score += distances[1] * 0.6
+                            choices.append((score, candidate))
+                            if len(choices) >= 12:
+                                break
+                        if not choices:
+                            break
+                        choices.sort(key=lambda choice: choice[0])
+                        placed.append(rng.choice(choices[:3])[1])
+                    else:
+                        break
+                else:
+                    failed = True
+                    break
             if failed:
                 break
         if not failed:
-            for center in centers:
-                system = center["system"]
-                system["x"], system["y"] = center["x"], center["y"]
-                system["center_radius_world"] = round(math.hypot(center["x"], center["y"]), 6)
-                system["band_radius_world"] = round(math.hypot(center["x"] / stretch, center["y"]), 6)
-                for body in iter_bodies(system):
-                    body["x"] += center["x"]
-                    body["y"] += center["y"]
-                layout["systems"].append(system)
-            layout["placement_restarts"] = restart
             break
     else:
-        raise ValueError(f"Could not place {last_id} with its orbital envelope and empty-space gap. "
-                         "Widen center_radius_world bands, reduce gap/count/body sizes, or enlarge the map.")
-    layout["system_count"] = len(layout["systems"])
-    layout["body_count"] = sum(1 for system in layout["systems"] for _ in iter_bodies(system))
+        raise ValueError(f"Could not place {last_id} with the requested cluster gaps and spread. Enlarge the map, reduce body dimensions/counts, or explicitly adjust cluster gaps/spread.")
+    positions = {system["id"]: system for system in placed}
+    for system in systems:
+        center = positions[system["id"]]
+        system["x"], system["y"] = center["x"], center["y"]
+        system["world_center_distance_world"] = round(math.hypot(system["x"], system["y"]), 6)
+        system["anchor_distance_world"] = round(_distance(system, positions[system["anchor_id"]]), 6)
+        for body in iter_bodies(system):
+            body["x"] += system["x"]
+            body["y"] += system["y"]
+    for cluster in clusters:
+        cluster["population"] = {size: sum(system["cluster_index"] == cluster["index"] and system["size_set"] == size for system in systems) for size in SIZE_ORDER}
+    layout = {"seed": seed, "width_world": universe["width_world"], "height_world": universe["height_world"],
+              "scale_divisor": config["preview"]["scale_divisor"], "systems": systems, "clusters": clusters,
+              "coordinate_convention": "Origin at world center; +x right, +y down; clockwise rotation in degrees.",
+              "diameter_convention": "Full sprite footprint including rings and flares.",
+              "placement_restarts": restart, "system_count": len(systems),
+              "body_count": sum(1 for system in systems for _ in iter_bodies(system))}
     validate_layout(layout, config)
     return layout

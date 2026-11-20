@@ -50,43 +50,36 @@ class UniverseLayoutTests(unittest.TestCase):
         config = sample_config()
         self.assertEqual(config["universe"]["width_world"] * 9,
                          config["universe"]["height_world"] * 16)
-        stretch = config["universe"]["horizontal_stretch"]
         total_moons = 0
-        central_positions = set()
-        for seed in range(100):
+        anchor_positions = set()
+        ultra_quadrants = set()
+        small_allocations = set()
+        for seed in range(300):
             with self.subTest(seed=seed):
                 layout = generate_layout(config, seed)
                 self.assertEqual(layout["system_count"], 22)
                 self.assertEqual([sum(s["size_set"] == size for s in layout["systems"])
                                   for size in ("ultra_large", "large", "medium", "small")], [1, 3, 6, 12])
-                central = next(s for s in layout["systems"] if s["size_set"] == "ultra_large")
-                central_positions.add((central["x"], central["y"]))
-                self.assertLessEqual(central["center_radius_world"], 5000)
-                self.assertGreater(central["sun"]["diameter_world"],
-                                   config["size_sets"]["large"]["sun_diameter_world"])
-                self.assertGreater(central["system_radius_world"],
-                                   max(s["system_radius_world"] for s in layout["systems"]
-                                       if s["size_set"] == "large"))
-                small = [s for s in layout["systems"] if s["size_set"] == "small"]
-                self.assertEqual(sum(s["placement_band"] == "interstitial" for s in small), 4)
-                self.assertEqual(sum(s["placement_band"] == "outer" for s in small), 8)
+                ultra = next(s for s in layout["systems"] if s["size_set"] == "ultra_large")
+                anchor_positions.add((ultra["x"], ultra["y"]))
+                ultra_quadrants.add(ultra["quadrant"])
+                self.assertEqual(sorted(cluster["population"]["medium"] for cluster in layout["clusters"]), [1, 1, 2, 2])
+                small_allocations.add(tuple(cluster["population"]["small"] for cluster in layout["clusters"]))
                 validate_layout(layout, config)
-                for index, system in enumerate(layout["systems"]):
-                    settings = config["size_sets"][system["size_set"]]
-                    self.assert_orbital_clearance(system, settings)
-                    self.assertAlmostEqual(system["center_radius_world"],
-                                           math.hypot(system["x"], system["y"]), places=5)
-                    self.assertAlmostEqual(system["band_radius_world"],
-                                           math.hypot(system["x"] / stretch, system["y"]), places=5)
-                    for other in layout["systems"][:index]:
-                        separation = distance(system, other) - system["system_radius_world"] - other["system_radius_world"]
-                        self.assertGreaterEqual(separation, config["universe"]["minimum_system_gap_world"])
+                for system in layout["systems"]:
+                    self.assert_orbital_clearance(system, config["size_sets"][system["size_set"]])
+                    self.assertAlmostEqual(system["world_center_distance_world"], math.hypot(system["x"], system["y"]), places=5)
+                    self.assertNotIn("center_radius_world", system)
+                    self.assertNotIn("placement_band", system)
                     for body in iter_bodies(system):
                         self.assertIsInstance(body["x"], int)
                         self.assertIsInstance(body["y"], int)
+                        self.assertNotIn("sprite_id", body)
                         total_moons += body["kind"] == "moon"
         self.assertGreater(total_moons, 0)
-        self.assertEqual(len(central_positions), 100)
+        self.assertEqual(len(anchor_positions), 300)
+        self.assertEqual(len(ultra_quadrants), 4)
+        self.assertGreater(len(small_allocations), 10)
 
     def test_seed_is_reproducible_and_changes_layout(self):
         config = sample_config()
@@ -94,24 +87,43 @@ class UniverseLayoutTests(unittest.TestCase):
         self.assertEqual(first, generate_layout(config, 123))
         self.assertNotEqual(first, generate_layout(config, 124))
 
-    def test_default_layout_uses_east_and_west_borders(self):
+    def test_configuration_rejects_wrong_anchor_counts(self):
         config = sample_config()
-        layout = generate_layout(config, config["seed"])
-        outer_systems = [s for s in layout["systems"] if s["size_set"] != "ultra_large"]
-        east = max(s["x"] + s["system_radius_world"] for s in outer_systems)
-        west = min(s["x"] - s["system_radius_world"] for s in outer_systems)
-        self.assertGreater(east, layout["width_world"] * 0.4)
-        self.assertLess(west, -layout["width_world"] * 0.4)
+        config["size_sets"]["large"]["count"] = 2
+        with self.assertRaisesRegex(ValueError, "anchors"):
+            generate_layout(config, 123)
 
-    def test_default_pipeline_layout_seeds_fit(self):
-        from generate import derived_seed
-
+    def test_validator_rejects_wrong_anchor_quadrant(self):
         config = sample_config()
-        for index in range(config["layout_count"]):
-            with self.subTest(index=index):
-                layout = generate_layout(config, derived_seed(config["seed"], "layout", index))
-                self.assertEqual(layout["system_count"], 22)
+        layout = generate_layout(config, 123)
+        layout["clusters"][0]["quadrant"] = layout["clusters"][1]["quadrant"]
+        with self.assertRaises(ValueError):
+            validate_layout(layout, config)
+
+    def test_validator_rejects_changed_dimensions_and_population(self):
+        config = sample_config()
+        original = generate_layout(config, 123)
+        for field, value in (("width_world", original["width_world"] + 100),
+                             ("body_count", original["body_count"] + 1)):
+            layout = copy.deepcopy(original)
+            layout[field] = value
+            with self.assertRaises(ValueError):
                 validate_layout(layout, config)
+        layout = copy.deepcopy(original)
+        layout["systems"][0]["sun"]["diameter_world"] -= 10
+        with self.assertRaisesRegex(ValueError, "dimensions"):
+            validate_layout(layout, config)
+
+    def test_contents_do_not_change_with_placement_settings(self):
+        config = sample_config()
+        first = generate_layout(config, 123)
+        config["universe"]["cluster_shape_variation"] = 0
+        second = generate_layout(config, 123)
+        for left, right in zip(first["systems"], second["systems"]):
+            self.assertEqual(left["system_radius_world"], right["system_radius_world"])
+            for a, b in zip(iter_bodies(left), iter_bodies(right)):
+                self.assertEqual(a["x"] - left["x"], b["x"] - right["x"])
+                self.assertEqual(a["y"] - left["y"], b["y"] - right["y"])
 
     def test_impossible_layout_has_actionable_error(self):
         config = sample_config()

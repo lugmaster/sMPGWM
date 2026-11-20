@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections import OrderedDict
 from pathlib import Path
 import random
 
@@ -12,6 +13,7 @@ from layout import SIZE_ORDER, iter_bodies
 
 
 SIZE_COLORS = {"ultra_large": "#f28f99", "large": "#edbb72", "medium": "#7ab9cd", "small": "#b7a1d4"}
+CLUSTER_COLORS = ((126, 195, 230), (240, 179, 116), (159, 206, 143), (196, 156, 226))
 
 
 def _font(size: int, bold: bool = False):
@@ -54,6 +56,18 @@ def render_map(layout: dict, sprite_requests: list[dict], sprites_dir: Path,
             radius = system["system_radius_world"] / divisor
             bounds.ellipse((x - radius, y - radius, x + radius, y + radius), outline=(110, 128, 157, 100), width=2)
 
+    if preview.get("draw_quadrants", False):
+        guides = ImageDraw.Draw(image, "RGBA")
+        guides.line((width // 2, 0, width // 2, map_height), fill=(180, 190, 210, 110), width=2)
+        guides.line((0, map_height // 2, width, map_height // 2), fill=(180, 190, 210, 110), width=2)
+    if preview.get("draw_clusters", True):
+        outlines = ImageDraw.Draw(image, "RGBA")
+        for system in layout["systems"]:
+            x, y = position(system)
+            radius = system["system_radius_world"] / divisor
+            color = CLUSTER_COLORS[system["cluster_index"]]
+            outlines.ellipse((x - radius, y - radius, x + radius, y + radius), outline=(*color, 130), width=2)
+
     if preview.get("draw_orbits", True):
         orbit_draw = ImageDraw.Draw(image, "RGBA")
         for system in layout["systems"]:
@@ -68,27 +82,45 @@ def render_map(layout: dict, sprite_requests: list[dict], sprites_dir: Path,
                                        outline=(90, 111, 143, 85), width=1)
 
     requests = {entry["id"]: entry for entry in sprite_requests}
-    textures: dict[str, Image.Image] = {}
+    textures = OrderedDict()
+    cached_bytes = 0
+    cache_limit = 64 * 1024 * 1024
     for system in layout["systems"]:
         for body in iter_bodies(system):
             sprite_id = body["sprite_id"]
             if sprite_id not in requests:
                 raise ValueError(f"Missing sprite request for {sprite_id}.")
-            if sprite_id not in textures:
-                with Image.open(sprites_dir / f"{sprite_id}.png") as source:
-                    textures[sprite_id] = source.convert("RGBA")
-            texture = textures[sprite_id]
             pixels = max(1, round(body["diameter_world"] / divisor))
-            sprite = texture.resize((pixels, pixels), Image.Resampling.LANCZOS)
+            key = (sprite_id, pixels)
+            if key not in textures:
+                reference = requests[sprite_id].get("path", f"{sprite_id}.png")
+                with Image.open(sprites_dir / reference) as source:
+                    converted = source.convert("RGBA")
+                    texture = converted.resize((pixels, pixels), Image.Resampling.LANCZOS)
+                    converted.close()
+                needed = pixels * pixels * 4
+                while textures and cached_bytes + needed > cache_limit:
+                    _, previous = textures.popitem(last=False)
+                    cached_bytes -= previous.width * previous.height * 4
+                    previous.close()
+                textures[key] = texture
+                cached_bytes += needed
+            else:
+                textures.move_to_end(key)
+            sprite = textures[key]
             rotation = body["rotation_degrees"]
             if rotation:
                 # Pillow positive angles are counterclockwise; world coordinates use +y down.
                 rotated = sprite.rotate(-rotation, resample=Image.Resampling.BICUBIC, expand=True)
-                sprite.close()
                 sprite = rotated
             x, y = position(body)
             image.paste(sprite, (x - sprite.width // 2, y - sprite.height // 2), sprite)
-            sprite.close()
+            if rotation:
+                sprite.close()
+            if cached_bytes > cache_limit:
+                _, oversized = textures.popitem(last=False)
+                cached_bytes -= oversized.width * oversized.height * 4
+                oversized.close()
     for texture in textures.values():
         texture.close()
 
@@ -113,7 +145,10 @@ def render_map(layout: dict, sprite_requests: list[dict], sprites_dir: Path,
     for system in layout["systems"]:
         x, y = position(system)
         system_radius = system["system_radius_world"] / divisor
-        label = f"{system['id']}  /  {len(system['planets'])} planets"
+        label = f"C{system['cluster_index'] + 1} / {system['id']} / {len(system['planets'])} planets"
+        if preview.get("draw_clusters", True) and system["id"] == system["anchor_id"]:
+            cluster = layout["clusters"][system["cluster_index"]]
+            label += f" / {cluster['quadrant']} / {len(cluster['member_ids'])} systems"
         box = draw.textbbox((0, 0), label, font=label_font)
         text_width = box[2] - box[0]
         label_height = 19 if screen else 31
