@@ -1,0 +1,129 @@
+{
+  "seed": 20261120,
+  "layout_count": 3,
+  "source_project": "C:/Users/lober/Documents/Godot/PixelPlanets",
+  "godot_executable": "C:/Users/lober/godot_engine/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe",
+  "open_result": true,
+  "generation": {
+    "variants_per_preset": 9,
+    "sun_variants": 3,
+    "moon_variants": 3,
+    "timeout_seconds": 600,
+    "rendering_method": "gl_compatibility",
+    "rendering_driver": "opengl3"
+  },
+  "planet_types": [
+    "terran_wet",
+    "terran_dry",
+    "islands",
+    "no_atmosphere",
+    "gas_giant_1",
+    "gas_giant_2",
+    "ice",
+    "lava"
+  ],
+  "preview": {
+    "scale_divisor": 10,
+    "chunk_size_world": 2000,
+    "draw_grid": true,
+    "draw_orbits": true,
+    "draw_system_bounds": false
+  },
+  "universe": {
+    "width_world": 192000,
+    "height_world": 108000,
+    "minimum_system_gap_world": 3500,
+    "placement_attempts": 1500,
+    "edge_margin_world": 8000,
+    "horizontal_stretch": 1.65
+  },
+  "size_sets": {
+    "large": {
+      "count": 3,
+      "center_radius_world": [
+        14000,
+        27000
+      ],
+      "system_radius_world": 26000,
+      "sun_diameter_world": 5000,
+      "planet_diameter_world": 1400,
+      "moon_diameter_world": 280,
+      "planet_count": [
+        4,
+        6
+      ],
+      "moon_count": [
+        0,
+        2
+      ],
+      "orbit_gap_world": 350,
+      "moon_orbit_gap_world": 100,
+      "orbit_jitter_world": 200,
+      "system_padding_world": 500
+    },
+    "medium": {
+      "count": 6,
+      "center_radius_world": [
+        31000,
+        39000
+      ],
+      "system_radius_world": 16000,
+      "sun_diameter_world": 3500,
+      "planet_diameter_world": 900,
+      "moon_diameter_world": 180,
+      "planet_count": [
+        3,
+        5
+      ],
+      "moon_count": [
+        0,
+        2
+      ],
+      "orbit_gap_world": 250,
+      "moon_orbit_gap_world": 70,
+      "orbit_jitter_world": 150,
+      "system_padding_world": 400
+    },
+    "small": {
+      "count": 12,
+      "center_radius_world": [
+        42000,
+        47000
+      ],
+      "system_radius_world": 9000,
+      "sun_diameter_world": 2000,
+      "planet_diameter_world": 550,
+      "moon_diameter_world": 110,
+      "planet_count": [
+        2,
+        4
+      ],
+      "moon_count": [
+        0,
+        2
+      ],
+      "orbit_gap_world": 150,
+      "moon_orbit_gap_world": 45,
+      "orbit_jitter_world": 100,
+      "system_padding_world": 300,
+      "placement_bands": [
+        {
+          "id": "interstitial",
+          "count": 4,
+          "center_radius_world": [
+            19000,
+            31000
+          ]
+        },
+        {
+          "id": "outer",
+          "count": 8,
+          "center_radius_world": [
+            42000,
+            47000
+          ]
+        }
+      ]
+    }
+  }
+}

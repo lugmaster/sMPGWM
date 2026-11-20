@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Universe Workshop · sMPGWM</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div>
+      <p class="eyebrow">sMPGWM / Procedural layout prototype</p>
+      <h1>Universe Workshop</h1>
+      <p class="subtitle">Tune the universe. Generate a snapshot. Explore the results.</p>
+    </div>
+    <span class="local-badge">Local workspace</span>
+  </header>
+
+  <noscript><p class="notice">Enable JavaScript to edit settings and generate previews.</p></noscript>
+  <div id="error" class="notice error" role="alert" hidden></div>
+  <section id="launch-help" class="notice" hidden>
+    <h2>Start the local server</h2>
+    <p>A browser cannot run Python directly from a file. Double-click <code>tools\universe_poc\start_web.cmd</code>, or run this from the repository root:</p>
+    <pre>python .\tools\universe_poc\serve.py</pre>
+    <p>Use the localhost address printed by the server. Everything stays on this computer.</p>
+  </section>
+
+  <main id="workspace" class="workspace">
+    <aside class="editor panel" aria-label="Generation settings">
+      <div class="panel-heading">
+        <div><p class="eyebrow">Configuration</p><h2>Shape your universe</h2></div>
+      </div>
+      <p class="hint">Values start from <code>config.json</code>. Each generation saves its own inputs; your default file stays unchanged.</p>
+      <fieldset id="preset-controls" class="preset-controls" disabled>
+        <legend>Presets</legend>
+        <label class="field" for="preset-name"><span class="field-label">Save current settings as</span><input id="preset-name" type="text" maxlength="80" autocomplete="off" placeholder="Preset name" aria-describedby="preset-hint"></label>
+        <button id="save-preset" class="secondary" type="button">Save preset</button>
+        <label class="field" for="preset-select"><span class="field-label">Saved presets</span><select id="preset-select"><option value="">No presets yet</option></select></label>
+        <button id="load-preset" class="secondary" type="button" disabled>Load preset</button>
+        <p id="preset-hint" class="hint">Saved in <code>presets/</code>. Use letters, numbers, spaces, hyphens, or underscores. Existing names are kept unchanged.</p>
+        <p id="preset-status" class="hint" role="status" aria-live="polite">Save experiments even when their settings cannot generate a valid layout.</p>
+      </fieldset>
+      <form id="config-form">
+        <fieldset id="settings" disabled>
+          <div id="config-fields"><p class="hint">Loading settings…</p></div>
+          <div class="actions">
+            <button id="generate" class="primary" type="submit">Generate universe</button>
+            <button id="reset" class="secondary" type="button">Reset settings</button>
+          </div>
+        </fieldset>
+      </form>
+      <p class="hint footnote">World units describe full sprite footprints. Width and height must stay 16:9. Small-system band counts must add up to the small-system count.</p>
+    </aside>
+
+    <section class="results" aria-label="Generated results">
+      <div class="metrics panel" aria-label="Configuration summary">
+        <div><span class="metric-label">Solar systems</span><strong id="system-count">—</strong></div>
+        <div><span class="metric-label">World dimensions</span><strong id="world-size">—</strong></div>
+        <div><span class="metric-label">Detailed export</span><strong id="export-size">—</strong></div>
+      </div>
+
+      <section class="panel progress-panel" aria-label="Generation progress">
+        <div class="status-row"><span id="status" class="status" aria-live="polite">Connecting…</span><span id="run-time" class="hint"></span></div>
+        <p id="status-detail" class="hint">The Python pipeline runs locally and saves every iteration.</p>
+        <details id="log-details">
+          <summary>Generation log</summary>
+          <pre id="log" tabindex="0">No generation started in this server session.</pre>
+        </details>
+      </section>
+
+      <section class="panel gallery-panel" aria-label="Output images">
+        <div class="gallery-heading">
+          <div><p class="eyebrow">Saved iterations</p><h2>Preview gallery</h2></div>
+          <div class="run-picker"><label for="run-select">Iteration</label><select id="run-select" disabled><option>No iterations yet</option></select></div>
+        </div>
+        <p id="run-info" class="hint">Generate a universe to see its maps here.</p>
+        <div id="image-tabs" class="image-tabs" role="group" aria-label="Choose an output image"></div>
+        <div id="empty-state" class="empty-state"><div class="orbit-mark" aria-hidden="true"></div><h3>Your next universe starts here</h3><p>Adjust the settings, then generate a new set of maps.<br>Previous iterations remain available in this gallery.</p></div>
+        <figure id="image-view" hidden>
+          <a id="preview-link" target="_blank" rel="noopener" title="Open image in a new tab"><img id="preview-image" alt="" decoding="async"></a>
+          <figcaption><span id="image-caption"></span><div class="image-links"><a id="open-image" target="_blank" rel="noopener">Open image</a><a id="detail-image" target="_blank" rel="noopener" hidden>Open full detail</a></div></figcaption>
+        </figure>
+      </section>
+      <footer>Planet artwork: PixelPlanets by Deep-Fold · MIT · © 2020 Deep-Fold</footer>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,26 @@
+; This adapter loads an unchanged copy of Deep-Fold's PixelPlanets scenes.
+config_version=5
+
+[application]
+config/name="Universe POC Sprite Renderer"
+config/features=PackedStringArray("4.2", "GL Compatibility")
+
+[display]
+window/size/viewport_width=32
+window/size/viewport_height=32
+window/size/window_width_override=32
+window/size/window_height_override=32
+window/size/initial_position_type=0
+window/size/initial_position=Vector2i(-32000, -32000)
+window/size/borderless=true
+window/size/no_focus=true
+window/vsync/vsync_mode=0
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0, 0, 0, 0)
+
+[debug]
+file_logging/enable_file_logging=false
