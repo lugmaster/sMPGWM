@@ -26,10 +26,10 @@ public partial class GameWorld
         foreach (var item in container.Slots)
         {
             if (item == null) continue;
-            if ((item.Definition is WeaponItemDefinition) != (item.WeaponState != null) ||
-                item.WeaponState is { } cadence && cadence.LastAcceptedTick > completedTick)
+            if ((item.ItemDefinition is WeaponItemDefinition) != (item.WeaponRuntimeState != null) ||
+                item.WeaponRuntimeState is { } cadence && cadence.LastAcceptedTick > completedTick)
                 throw new ArgumentException("Restored weapon state does not match its item or completed tick.");
-            if (item.WeaponState is not { IsReloading: true } state) continue;
+            if (item.WeaponRuntimeState is not { IsReloading: true } state) continue;
             if (runtime == null || state.ReloadStartTick > completedTick || state.ReloadDeadlineTick <= completedTick ||
                 !runtime.Configuration.HasWeaponFixture)
                 throw new ArgumentException("Restored reload requires an equipped, powered weapon in the current tick domain.");
@@ -49,9 +49,9 @@ public partial class GameWorld
         var index = 0;
         foreach (var ship in _entities.Values)
             ships[index++] = ship.CaptureRestorationState();
-        var players = new RestoredPlayerState[_controllers.Count];
+        var players = new RestoredPlayerState[_players.Count];
         index = 0;
-        foreach (var owner in _controllers.Values)
+        foreach (var owner in _players.Values)
             players[index++] = new RestoredPlayerState(new ParticipantBinding(owner.ControllingPeerId,
                 owner.ControlGeneration, owner.ControlledShip?.EntityId ?? ""))
             {
@@ -65,7 +65,7 @@ public partial class GameWorld
     {
         ArgumentNullException.ThrowIfNull(state);
         if (ReferenceEquals(state, _restoredState)) return;
-        if (!AuthoritativeItems || _restoredState != null || _controllers.Count != 0 || _entities.Count != 0 || !Items.IsEmpty)
+        if (!AuthoritativeItems || _restoredState != null || _players.Count != 0 || _entities.Count != 0 || !ItemStore.IsEmpty)
             throw new InvalidOperationException("World restoration requires a fresh authoritative world.");
         var entities = new EntitySpawnRecord[state.Ships.Count];
         for (var i = 0; i < entities.Length; i++)
@@ -96,7 +96,7 @@ public partial class GameWorld
             if (saved.Inventory == null || saved.Equipment == null) throw new ArgumentException("Missing ship containers; legacy saved state is incompatible.");
             ValidateWeaponContinuity(saved.Inventory, state.CompletedTick);
             ValidateWeaponContinuity(saved.Equipment, state.CompletedTick, saved.Runtime);
-            if (saved.Agent != null)
+            if (saved.HostileShipAgentState != null)
                 foreach (var binding in bindings)
                     if (binding.Entity == saved.Entity.EntityId) throw new ArgumentException("A restored ship cannot have both player and agent owners.");
         }
@@ -128,9 +128,9 @@ public partial class GameWorld
                 ships.Add(record.EntityId, ship);
                 var saved = state.Ships[i];
                 installGroups[i] = ship.PrepareRestorationContainers(saved, out containers[i * 2], out containers[i * 2 + 1]);
-                if (saved.Agent != null)
+                if (saved.HostileShipAgentState != null)
                 {
-                    var agent = new GamePlaySystem.HostileShipAgent(saved.Agent);
+                    var agent = new GamePlaySystem.HostileShipAgent(saved.HostileShipAgentState);
                     agents.Add(agent);
                     agent.AssignShip(ship);
                 }
@@ -168,11 +168,11 @@ public partial class GameWorld
             throw;
         }
 
-        Items = store;
+        ItemStore = store;
         _entities = ships;
         foreach (var ship in ships.Values) WireEntityLifetime(ship);
         foreach (var agent in agents) RegisterAgent(agent);
-        _controllers = players;
+        _players = players;
         _records = records;
         _spawnIndex = state.NextSpawnIndex;
         InitialCompletedTick = state.CompletedTick;

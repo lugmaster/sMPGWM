@@ -18,15 +18,15 @@ public sealed class StatsControllerTests
             new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, .2)]);
         stats.SetSource(pilot, [new(ShipStat.Speed, StatModifierOperation.Increased, .1),
             new(ShipStat.Speed, StatModifierOperation.More, .5)]);
-        Assert.That(stats.Effective.Speed, Is.EqualTo(198));
-        Assert.That(stats.Effective.ShieldCapacity, Is.EqualTo(132));
+        Assert.That(stats.ResolvedShipStats.Speed, Is.EqualTo(198));
+        Assert.That(stats.ResolvedShipStats.ShieldCapacity, Is.EqualTo(132));
         stats.SetSource(item, [new(ShipStat.EnergyStorage, StatModifierOperation.Flat, 20)]);
-        Assert.That(stats.Effective.Speed, Is.EqualTo(165));
-        Assert.That(stats.Effective.ShieldCapacity, Is.EqualTo(110));
-        Assert.That(stats.Effective.EnergyStorage, Is.EqualTo(100));
+        Assert.That(stats.ResolvedShipStats.Speed, Is.EqualTo(165));
+        Assert.That(stats.ResolvedShipStats.ShieldCapacity, Is.EqualTo(110));
+        Assert.That(stats.ResolvedShipStats.EnergyStorage, Is.EqualTo(100));
         Assert.That(stats.RemoveSource(pilot), Is.True);
-        Assert.That(stats.Effective.Speed, Is.EqualTo(100));
-        Assert.That(stats.Effective.EnergyStorage, Is.EqualTo(100));
+        Assert.That(stats.ResolvedShipStats.Speed, Is.EqualTo(100));
+        Assert.That(stats.ResolvedShipStats.EnergyStorage, Is.EqualTo(100));
     }
 
     [Test]
@@ -45,10 +45,10 @@ public sealed class StatsControllerTests
         Array.Reverse(modifiers);
         second.SetSource(item, modifiers);
         second.SetSource(pilot, [new(ShipStat.Speed, StatModifierOperation.Increased, .3)]);
-        Assert.That(first.Effective, Is.EqualTo(second.Effective));
+        Assert.That(first.ResolvedShipStats, Is.EqualTo(second.ResolvedShipStats));
         Assert.That(first.SetSource(item, modifiers), Is.False);
         modifiers[0] = new(ShipStat.Speed, StatModifierOperation.Flat, 5000);
-        Assert.That(first.Effective, Is.EqualTo(second.Effective));
+        Assert.That(first.ResolvedShipStats, Is.EqualTo(second.ResolvedShipStats));
     }
 
     [Test]
@@ -60,13 +60,13 @@ public sealed class StatsControllerTests
         var pilot = new StatContributionSource(StatContributionKind.Player, 2);
         stats.SetSource(engine, [new(ShipStat.EnergyConsumption, StatModifierOperation.Flat, 20)]);
         stats.SetSource(pilot, [new(ShipStat.EngineEnergyConsumption, StatModifierOperation.Flat, 25)]);
-        var before = stats.Effective;
+        var before = stats.ResolvedShipStats;
         Assert.Throws<InvalidOperationException>(() => stats.RemoveSource(engine));
         Assert.Throws<InvalidOperationException>(() => stats.SetSource(engine,
             [new(ShipStat.Speed, StatModifierOperation.More, double.MaxValue)]));
         Assert.Throws<ArgumentOutOfRangeException>(() => stats.SetSource(engine,
             [new(ShipStat.Speed, StatModifierOperation.Flat, double.NaN)]));
-        Assert.That(stats.Effective, Is.EqualTo(before));
+        Assert.That(stats.ResolvedShipStats, Is.EqualTo(before));
         Assert.That(stats.Explain(ShipStat.EnergyConsumption).Modifiers.Count, Is.EqualTo(1));
     }
 
@@ -77,11 +77,11 @@ public sealed class StatsControllerTests
         var source = new StatContributionSource(StatContributionKind.Player, 7);
         stats.SetSource(source, [new(ShipStat.Speed, StatModifierOperation.Flat, 20),
             new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 30)]);
-        Assert.That(stats.Effective.Speed, Is.Zero);
+        Assert.That(stats.ResolvedShipStats.Speed, Is.Zero);
         Assert.That(stats.Explain(ShipStat.Speed).Modifiers[0].Active, Is.False);
         stats.SetBaseStats(Inputs, RuntimeTestConfiguration.ForStats(Inputs));
-        Assert.That(stats.Effective.Speed, Is.EqualTo(120));
-        Assert.That(stats.Effective.ShieldCapacity, Is.EqualTo(140));
+        Assert.That(stats.ResolvedShipStats.Speed, Is.EqualTo(120));
+        Assert.That(stats.ResolvedShipStats.ShieldCapacity, Is.EqualTo(140));
         Assert.That(stats.Explain(ShipStat.Speed).Modifiers[0].Active, Is.True);
     }
 
@@ -94,7 +94,7 @@ public sealed class StatsControllerTests
         var effect = new StatContributionSource(StatContributionKind.Effect, 2);
         stats.SetSource(player, [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 20)]);
         stats.SetSource(effect, [new(ShipStat.ShieldCapacity, StatModifierOperation.More, .5)]);
-        Assert.That(stats.Effective.ShieldCapacity, Is.EqualTo(195));
+        Assert.That(stats.ResolvedShipStats.ShieldCapacity, Is.EqualTo(195));
         stats.SetEffectsEnabled(false);
         var breakdown = stats.Explain(ShipStat.ShieldCapacity);
         Assert.That(breakdown.BaseValue, Is.EqualTo(100));
@@ -117,16 +117,16 @@ public sealed class StatsControllerTests
         var captured = stats.CaptureSources(false);
         Assert.That(captured.Length, Is.EqualTo(1));
         Assert.That(stats.PreviewSource(player, ReadOnlySpan<StatModifier>.Empty).Speed, Is.EqualTo(100));
-        Assert.That(stats.Effective.Speed, Is.EqualTo(120));
+        Assert.That(stats.ResolvedShipStats.Speed, Is.EqualTo(120));
         var restored = new StatsController();
         restored.SetBaseStats(Inputs, RuntimeTestConfiguration.ForStats(Inputs));
         restored.RestoreSources(captured);
-        Assert.That(restored.Effective.Speed, Is.EqualTo(120));
-        Assert.That(restored.Effective.ShieldCapacity, Is.EqualTo(110));
+        Assert.That(restored.ResolvedShipStats.Speed, Is.EqualTo(120));
+        Assert.That(restored.ResolvedShipStats.ShieldCapacity, Is.EqualTo(110));
         Assert.Throws<ArgumentException>(() => restored.RestoreSources([captured[0], captured[0]]));
-        Assert.That(restored.Effective.Speed, Is.EqualTo(120));
+        Assert.That(restored.ResolvedShipStats.Speed, Is.EqualTo(120));
         stats.RemoveSource(player);
-        Assert.That(restored.Effective.Speed, Is.EqualTo(120));
+        Assert.That(restored.ResolvedShipStats.Speed, Is.EqualTo(120));
     }
 
     [Test]
@@ -147,7 +147,7 @@ public sealed class StatsControllerTests
         var speed = 0f;
         for (var i = 0; i < 1000; i++)
         {
-            speed += stats.Effective.Speed;
+            speed += stats.ResolvedShipStats.Speed;
             stats.PreviewSource(source, modifiers);
             stats.SetSource(source, modifiers);
             stats.Preview(Inputs);

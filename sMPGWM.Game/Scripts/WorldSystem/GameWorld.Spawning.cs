@@ -8,21 +8,32 @@ namespace sMPGWM.Scripts.WorldSystem;
 public partial class GameWorld
 {
     private AgentSpawner? _spawning;
-    public AgentSpawner Spawning => _spawning ??= new(this);
+    public AgentSpawner AgentSpawner => _spawning ??= new(this);
     private readonly HashSet<HostileShipAgent> _agents = new();
+    internal SquadMembershipIndex SquadMembershipIndex { get; } = new();
 
     internal void RegisterAgent(HostileShipAgent agent)
     {
         if (!AuthoritativeItems || agent.ControlledShip is not { } ship ||
-            !ReferenceEquals(ship.Agent, agent) || !ReferenceEquals(ship.Inventory.Items, Items) ||
+            !ReferenceEquals(ship.Agent, agent) || !ReferenceEquals(ship.InventoryController.ItemStore, ItemStore) ||
             !_entities.TryGetValue(ship.EntityId, out var registered) || !ReferenceEquals(registered, ship))
             throw new InvalidOperationException("Only an authoritative world can own a bound hostile agent.");
-        _agents.Add(agent);
+        if (_agents.Add(agent)) agent.BindingChanged += AgentBindingChanged;
+        SquadMembershipIndex.Add(agent);
+    }
+
+    private void AgentBindingChanged(HostileShipAgent agent)
+    {
+        SquadMembershipIndex.Remove(agent);
+        if (agent.ControlledShip is { } ship && ReferenceEquals(ship.Agent, agent) &&
+            _entities.TryGetValue(ship.EntityId, out var registered) && ReferenceEquals(registered, ship))
+            SquadMembershipIndex.Add(agent);
     }
 
     internal void InactivateEntity(ShipController ship)
     {
         if (!_entities.Remove(ship.EntityId)) return;
+        if (ship.Agent is { } agent) SquadMembershipIndex.Remove(agent);
         ship.Releasing -= OnShipReleasing;
         ship.ClearInput();
         ship.Velocity = Godot.Vector2.Zero;
@@ -45,6 +56,8 @@ public partial class GameWorld
     {
         if (agent == null) return;
         _agents.Remove(agent);
+        agent.BindingChanged -= AgentBindingChanged;
+        SquadMembershipIndex.Remove(agent);
         agent.Dispose();
     }
 }

@@ -36,23 +36,23 @@ public sealed class PlayerRespawnPresentationTests
         PlayerRespawnController? presentation = null;
         try
         {
-            coordinator.Initialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
+            coordinator.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
             coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
                 new NetworkStartupData(NetworkRole.Client, NetworkType.Lan, 10, 1000), coordinator));
             host.ApproveSpawn(1, new("fighter"));
             var owner = host.Players[1];
-            var client = session!.Network.World;
+            var client = session!.NetworkManager.GameWorld;
             client.ApplyTopology(host.CaptureTopology());
             using (var items = ItemSnapshotCodec.Encode(owner))
                 Assert.That(ItemSnapshotCodec.Apply(items, client.Players[1]), Is.True);
-            SetItemBaseline(session.Network);
+            SetItemBaseline(session.NetworkManager);
             var state = new ShipGameplaySyncState();
             owner.ControlledShip!.CaptureGameplaySyncState(state);
             Assert.That(client.Players[1].ControlledShip!.ApplyGameplaySyncState(state), Is.True);
-            presentation = new PlayerRespawnController(session.Player, session.Network);
+            presentation = new PlayerRespawnController(session.PlayerController, session.NetworkManager);
             typeof(PlayerRespawnController).GetMethod("Activate", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(presentation, null);
-            session.Player.SetSessionActive(true);
-            owner.ControlledShip.Runtime.SetHealthCurrent(0);
+            session.PlayerController.SetSessionActive(true);
+            owner.ControlledShip.ShipRuntime.SetHealthCurrent(0);
             owner.ControlledShip.CaptureGameplaySyncState(state);
             Assert.That(client.Players[1].ControlledShip!.ApplyGameplaySyncState(state), Is.True);
             var camera = client.Players[1].ControlledShip!.GetNode<Camera2D>("LocalCamera");
@@ -63,13 +63,13 @@ public sealed class PlayerRespawnPresentationTests
             Assert.That(camera.Enabled, Is.False);
             using (var items = ItemSnapshotCodec.Encode(owner))
                 Assert.That(ItemSnapshotCodec.Apply(items, client.Players[1]), Is.True);
-            SetItemBaseline(session.Network);
+            SetItemBaseline(session.NetworkManager);
             Assert.That(camera.Enabled, Is.False, "Item readiness must not expose an uninitialized gameplay replica.");
             owner.ControlledShip.CaptureGameplaySyncState(state);
             Assert.That(client.Players[1].ControlledShip!.ApplyGameplaySyncState(state), Is.True);
             Assert.That(camera.Enabled, Is.True);
-            Assert.That(session.Player.InputPolicy.CanControlPlayer, Is.True);
-            Assert.That(session.Hotbar.IsBound, Is.True);
+            Assert.That(session.PlayerController.PlayerInputPolicy.CanControlPlayer, Is.True);
+            Assert.That(session.ItemHotbarController.IsBound, Is.True);
             Assert.That(failures, Is.Empty);
         }
         finally { presentation?.Dispose(); coordinator.Stop(); parent.Free(); }
@@ -107,34 +107,34 @@ public sealed class PlayerRespawnPresentationTests
             int port;
             using (var reservation = new System.Net.Sockets.UdpClient(0))
                 port = ((System.Net.IPEndPoint)reservation.Client.LocalEndPoint!).Port;
-            coordinator.Initialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
+            coordinator.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
             coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
                 new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port), coordinator));
-            session!.Network.CreateNetwork();
+            session!.NetworkManager.CreateNetwork();
             Assert.That(failures, Is.Empty);
-            session.Player.SetSessionActive(true);
-            var owner = session.Player.Participant!;
+            session.PlayerController.SetSessionActive(true);
+            var owner = session.PlayerController.PlayerSession!;
             var ship = owner.ControlledShip!;
             var camera = ship.GetNode<Camera2D>("LocalCamera");
             var transfers = (InventoryEquipmentTransferService)typeof(UiCanvas)
                 .GetField("_transfers", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(canvas)!;
             var edit = transfers.OpenEditSession();
-            session.Hotbar.SetEditSession(edit);
-            var generator = ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("shield_generator")]!;
-            Assert.That(session.Hotbar.Assign(new(edit, session.Hotbar.Revision, 0,
-                ItemCellAddress.Equipment("shield_generator"), generator.Id, ship.Inventory.Revision,
-                ship.Equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+            session.ItemHotbarController.SetEditSession(edit);
+            var generator = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("shield_generator")]!;
+            Assert.That(session.ItemHotbarController.Assign(new(edit, session.ItemHotbarController.Revision, 0,
+                ItemCellAddress.Equipment("shield_generator"), generator.Id, ship.InventoryController.Revision,
+                ship.EquipmentController.Revision)), Is.EqualTo(HotbarResult.Success));
             var selected = ship.AbilitySelection.Entries;
             Assert.That(selected, Has.Count.EqualTo(1));
-            var bindings = session.Hotbar.Entries;
-            ship.Runtime.SetHealthCurrent(0);
+            var bindings = session.ItemHotbarController.Entries;
+            ship.ShipRuntime.SetHealthCurrent(0);
             Assert.That(ship.AbilitySelection.Entries, Is.SameAs(selected));
-            Assert.That(session.Hotbar.Resolve(0).Available, Is.False);
+            Assert.That(session.ItemHotbarController.Resolve(0).Available, Is.False);
             var alert = FindAlert(modals);
             Assert.That(alert, Is.Not.Null);
             Assert.That(alert!.GetNode<Button>("%ContentContainer/OkButton").Text, Is.EqualTo("Respawn"));
             Assert.That(alert.GetNode<Button>("%CloseButton").Visible, Is.False);
-            Assert.That(session.Player.InputPolicy.CanControlPlayer, Is.False);
+            Assert.That(session.PlayerController.PlayerInputPolicy.CanControlPlayer, Is.False);
             Assert.That(camera.Enabled, Is.True);
             Assert.That(viewport.AudioListenerEnable2D, Is.True);
             Assert.That(viewport.AudioListenerEnable3D, Is.True);
@@ -142,8 +142,8 @@ public sealed class PlayerRespawnPresentationTests
             owner.Respawning += () => suspended = !camera.Enabled && !viewport.AudioListenerEnable2D && !viewport.AudioListenerEnable3D;
             if (automatic)
             {
-                session.Network.World.StepPlayerRespawns(1, _ => true);
-                session.Network.World.StepPlayerRespawns(owner.RespawnDeadlineTick, _ => true);
+                session.NetworkManager.GameWorld.StepPlayerRespawns(1, _ => true);
+                session.NetworkManager.GameWorld.StepPlayerRespawns(owner.RespawnDeadlineTick, _ => true);
             }
             else
             {
@@ -151,24 +151,24 @@ public sealed class PlayerRespawnPresentationTests
                 Assert.That(camera.Enabled, Is.False);
                 Assert.That(viewport.AudioListenerEnable2D, Is.False);
                 Assert.That(viewport.AudioListenerEnable3D, Is.False);
-                session.Network.Synchronization!._PhysicsProcess(1d / 60);
+                session.NetworkManager.SynchronizationCoordinator!._PhysicsProcess(1d / 60);
             }
             Assert.That(suspended, Is.True);
             Assert.That(alert.Visible, Is.False);
-            Assert.That(ship.Runtime.IsAlive, Is.True);
+            Assert.That(ship.ShipRuntime.IsAlive, Is.True);
             Assert.That(camera.Enabled, Is.True);
             Assert.That(viewport.AudioListenerEnable2D, Is.True);
             Assert.That(viewport.AudioListenerEnable3D, Is.True);
-            Assert.That(session.Player.InputPolicy.CanControlPlayer, Is.True);
-            Assert.That(session.Hotbar.IsBound, Is.True);
-            Assert.That(session.Hotbar.Entries, Is.SameAs(bindings));
+            Assert.That(session.PlayerController.PlayerInputPolicy.CanControlPlayer, Is.True);
+            Assert.That(session.ItemHotbarController.IsBound, Is.True);
+            Assert.That(session.ItemHotbarController.Entries, Is.SameAs(bindings));
             Assert.That(ship.AbilitySelection.Entries, Is.SameAs(selected));
-            Assert.That(session.Hotbar.Resolve(0).Available, Is.True);
-            Assert.That(ship.RequestAbility(session.Network.Abilities, "shieldCapacityBoost",
+            Assert.That(session.ItemHotbarController.Resolve(0).Available, Is.True);
+            Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "shieldCapacityBoost",
                 AbilitySource.Equipment("shield_generator", checked((long)generator.Id.Value)), ship,
-                session.Network.Synchronization!.CompletedTick + 1), Is.EqualTo(AbilityActivationResult.Accepted));
+                session.NetworkManager.SynchronizationCoordinator!.CompletedTick + 1), Is.EqualTo(AbilityActivationResult.Accepted));
 
-            ship.Runtime.SetHealthCurrent(0);
+            ship.ShipRuntime.SetHealthCurrent(0);
             var secondAlert = FindAlert(modals)!;
             Assert.That(secondAlert, Is.Not.Null);
             coordinator.Stop();

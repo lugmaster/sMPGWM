@@ -30,8 +30,8 @@ public static class ShipFactory
                 ?? throw new InvalidOperationException("Texture unavailable: " + data.TexturePath);
             ship.SetLocalControl(false);
             initialize?.Invoke(ship);
-            if (authoritative && initializeResources) ship.Runtime.InitializeResources();
-            ship.Weapons.Refresh();
+            if (authoritative && initializeResources) ship.ShipRuntime.InitializeResources();
+            ship.ShipWeaponController.Refresh();
             ship.RefreshMovementConfiguration();
             return ship;
         }

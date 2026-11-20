@@ -24,25 +24,25 @@ public readonly record struct AbilitySource(AbilitySourceKind Kind, string Key, 
         _ => false
     };
 
-    public bool IsAvailable(AbilityDefinition ability, ShipRuntime caster, EquipmentController? items, InventoryController? inventory = null) =>
+    public bool IsAvailable(AbilityDefinition ability, ShipRuntime caster, EquipmentController? equipment, InventoryController? inventory = null) =>
         IsValid && caster.AbilityAdmissionAvailable && (Kind switch
         {
-            AbilitySourceKind.Equipment => Provides(items, ability.Id),
+            AbilitySourceKind.Equipment => Provides(equipment, ability.Id),
             AbilitySourceKind.Consumable => ProvidesConsumable(inventory, ability.Id),
-            AbilitySourceKind.Grant => caster.Grants.ContainsSource(Key, ability.Id),
+            AbilitySourceKind.Grant => caster.AbilityGrants.ContainsSource(Key, ability.Id),
             AbilitySourceKind.AllShips => ability.Availability == AbilityAvailability.AllShips,
             _ => false
         });
     private bool ProvidesConsumable(InventoryController? inventory, string ability)
     {
         if (inventory == null) return false;
-        var slots = inventory.Snapshot.Slots;
+        var slots = inventory.InventorySnapshot.Slots;
         for (var slot = 0; slot < slots.Count; slot++)
         {
             var item = slots[slot];
             if (item == null || item.Id.Value != (ulong)Entity || item.DefinitionId != Key ||
-                !ItemHotbarPolicy.IsConsumable(item.Definition.CategoryName)) continue;
-            var ids = item.Definition.AbilityIds;
+                !ItemHotbarPolicy.IsConsumable(item.ItemDefinition.CategoryName)) continue;
+            var ids = item.ItemDefinition.AbilityIds;
             for (var index = 0; index < ids.Count; index++)
                 if (ids[index] == ability) return true;
         }
@@ -52,8 +52,8 @@ public readonly record struct AbilitySource(AbilitySourceKind Kind, string Key, 
     {
         if (equipment == null) return false;
         var index = equipment.FindSlot(Key);
-        if (index < 0 || equipment.Snapshot.Slots[index] is not { } item || item.Id.Value != (ulong)Entity) return false;
-        var ids = item.Definition.AbilityIds;
+        if (index < 0 || equipment.EquipmentSnapshot.Slots[index] is not { } item || item.Id.Value != (ulong)Entity) return false;
+        var ids = item.ItemDefinition.AbilityIds;
         for (var i = 0; i < ids.Count; i++)
             if (ids[i] == ability) return true;
         return false;

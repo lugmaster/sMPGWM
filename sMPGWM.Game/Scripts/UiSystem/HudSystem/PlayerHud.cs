@@ -20,14 +20,14 @@ public partial class PlayerHud : Control
 
     private HotbarControl _hotbarControl = null!;
     private bool _isProcessingInput;
-    internal HotbarControl Hotbar => _hotbarControl;
+    internal HotbarControl HotbarControl => _hotbarControl;
     private TargetBracketControl _brackets = null!;
 
     internal void BindSensors(SensorSystem.ShipSensorController? sensors, NetworkSystem.NetworkManager? network)
     {
         GetNode<RadarControl>("RadarAnchor/RadarControl").Bind(sensors);
         GetNode<ScannerControl>("ScannerAnchor/ScannerControl").Bind(sensors, network);
-        _brackets.Sensors = sensors;
+        _brackets.ShipSensorController = sensors;
     }
 
     public override void _EnterTree()

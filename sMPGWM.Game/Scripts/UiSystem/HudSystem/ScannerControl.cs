@@ -12,7 +12,7 @@ namespace sMPGWM.Scripts.UiSystem.HudSystem;
 public partial class ScannerControl : Control
 {
     private ShipSensorController? _sensors;
-    private NetworkManager? _network;
+    private IScannerSummarySource? _summarySource;
     private ShipController? _target;
     private Sprite2D? _sprite;
     private SubViewport _viewport = null!;
@@ -23,48 +23,44 @@ public partial class ScannerControl : Control
     private PanelContainer _dropdown = null!;
     private Label _details = null!;
     private double _renderTime, _readoutTime;
+    private float _imageHeight;
     private bool _framePending;
     private ScannerSummary? _shownSummary;
     private readonly StringBuilder _text = new();
 
-    public void Bind(ShipSensorController? sensors, NetworkManager? network)
+    public void Bind(ShipSensorController? sensors, IScannerSummarySource? summarySource)
     {
         if (_sensors != null) _sensors.Changed -= SensorsChanged;
-        _sensors = sensors; _network = network;
+        _sensors = sensors; _summarySource = summarySource;
         if (sensors != null) sensors.Changed += SensorsChanged;
         if (IsNodeReady()) SensorsChanged();
     }
     public override void _Ready()
     {
-        ProcessPriority = 100;
-        MouseFilter = MouseFilterEnum.Stop;
-        _viewport = new SubViewport { Name = "ScannerViewport", Size = new Vector2I(256, 152),
-            Disable3D = true, GuiDisableInput = true, AudioListenerEnable2D = false,
-            AudioListenerEnable3D = false, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled };
-        AddChild(_viewport);
-        _camera = new Camera2D { Name = "ScannerCamera", PositionSmoothingEnabled = false, IgnoreRotation = true };
-        _viewport.AddChild(_camera);
+        _viewport = GetNode<SubViewport>("ScannerViewport");
+        _camera = GetNode<Camera2D>("ScannerViewport/ScannerCamera");
+        _image = GetNode<TextureRect>("ScannerImage");
+        _stats = GetNode<Label>("Stats");
+        _unavailable = GetNode<Label>("Unavailable");
+        _dropdown = GetNode<PanelContainer>("DetailsPanel");
+        _details = GetNode<Label>("DetailsPanel/Scroll/Details");
         _camera.MakeCurrent();
-        _image = new TextureRect { Name = "ScannerImage", MouseFilter = MouseFilterEnum.Ignore,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale };
-        AddChild(_image);
-        _stats = new Label { MouseFilter = MouseFilterEnum.Ignore };
-        _stats.AddThemeFontSizeOverride("font_size", 13);
-        AddChild(_stats);
-        _unavailable = new Label { Text = "Scanner unavailable", HorizontalAlignment = HorizontalAlignment.Center,
-            MouseFilter = MouseFilterEnum.Ignore };
-        AddChild(_unavailable);
-        _dropdown = new PanelContainer { Visible = false, MouseFilter = MouseFilterEnum.Stop };
-        AddChild(_dropdown);
-        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(320, 200),
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        _dropdown.AddChild(scroll);
-        _details = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(300, 0),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
-        _details.AddThemeFontSizeOverride("font_size", 13);
-        scroll.AddChild(_details);
+        Resized += ApplyLayout;
         RenderingServer.FramePostDraw += FrameDrawn;
+        ApplyLayout();
+        ClearDisplay();
         SensorsChanged();
+    }
+    private void ApplyLayout()
+    {
+        _imageHeight = Mathf.Max(64, Size.Y - 100);
+        _image.Size = new(Size.X, _imageHeight);
+        _stats.Position = new(4, _imageHeight + 4);
+        _unavailable.Position = new(0, _imageHeight * .5f);
+        _unavailable.Size = new(Size.X, 24);
+        _viewport.Size = new Vector2I(Math.Max(2, (int)Size.X), Math.Max(2, (int)_imageHeight));
+        _renderTime = 0;
+        QueueRedraw();
     }
     private void SensorsChanged()
     {
@@ -88,42 +84,36 @@ public partial class ScannerControl : Control
     }
     private void FrameDrawn()
     {
-        if (!_framePending || _target == null || _network?.ScanSummary == null) return;
+        if (!_framePending || _target == null || _summarySource?.ScannerSummary == null) return;
         _framePending = false;
         if (_image.Texture == null) _image.Texture = _viewport.GetTexture();
         _image.Show(); _stats.Show(); _unavailable.Hide();
     }
     public override void _Process(double delta)
     {
-        QueueRedraw();
-        var imageHeight = Mathf.Max(64, Size.Y - 100);
-        _image.Size = new(Size.X, imageHeight);
-        _stats.Position = new(4, imageHeight + 4);
-        _unavailable.Position = new(0, imageHeight * .5f); _unavailable.Size = new(Size.X, 24);
-        if (_target == null || _network?.ScanSummary == null || !IsVisibleInTree())
+        if (_target == null || _summarySource?.ScannerSummary == null || !IsVisibleInTree())
         {
-            if (_image.Texture != null) ClearDisplay();
+            if (_image.Texture != null || _framePending) ClearDisplay();
             return;
         }
         var target = _target;
-        _camera.GlobalPosition = target.DisplayedPosition;
-        var mainCamera = target.GetViewport().GetCamera2D();
-        var zoom = (mainCamera?.Zoom.X ?? 1) * 1.5f;
-        if (_sprite is { } sprite)
-        {
-            var rect = sprite.GetRect();
-            var extent = new Vector2(
-                Mathf.Max(Mathf.Abs(rect.Position.X), Mathf.Abs(rect.End.X)) * Mathf.Abs(sprite.GlobalScale.X),
-                Mathf.Max(Mathf.Abs(rect.Position.Y), Mathf.Abs(rect.End.Y)) * Mathf.Abs(sprite.GlobalScale.Y)).Length();
-            if (extent > 0) zoom = Mathf.Min(zoom, Mathf.Min(Size.X, imageHeight) / (extent * 2 + 24));
-        }
-        _camera.Zoom = Vector2.One * Mathf.Max(.001f, zoom);
-        _camera.ForceUpdateScroll();
         _renderTime -= delta;
         if (_renderTime <= 0)
         {
             _renderTime = 1d / 30;
-            _viewport.Size = new Vector2I(Math.Max(2, (int)Size.X), Math.Max(2, (int)imageHeight));
+            _camera.GlobalPosition = target.DisplayedPosition;
+            var mainCamera = target.GetViewport().GetCamera2D();
+            var zoom = (mainCamera?.Zoom.X ?? 1) * 1.5f;
+            if (_sprite is { } sprite)
+            {
+                var rect = sprite.GetRect();
+                var extent = new Vector2(
+                    Mathf.Max(Mathf.Abs(rect.Position.X), Mathf.Abs(rect.End.X)) * Mathf.Abs(sprite.GlobalScale.X),
+                    Mathf.Max(Mathf.Abs(rect.Position.Y), Mathf.Abs(rect.End.Y)) * Mathf.Abs(sprite.GlobalScale.Y)).Length();
+                if (extent > 0) zoom = Mathf.Min(zoom, Mathf.Min(Size.X, _imageHeight) / (extent * 2 + 24));
+            }
+            _camera.Zoom = Vector2.One * Mathf.Max(.001f, zoom);
+            _camera.ForceUpdateScroll();
             _viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
             _framePending = true;
         }
@@ -131,14 +121,14 @@ public partial class ScannerControl : Control
         if (_readoutTime <= 0)
         {
             _readoutTime = .1;
-            var runtime = target.Runtime;
+            var runtime = target.ShipRuntime;
             var text = string.Create(CultureInfo.InvariantCulture,
                 $"X {target.GlobalPosition.X:F2}  Y {target.GlobalPosition.Y:F2}\nHealth {runtime.Health.Current:F0}/{runtime.Health.Capacity:F0}  Shield {runtime.Shield.Current:F0}/{runtime.Shield.Capacity:F0}\nEnergy {runtime.Energy.Current:F0}/{runtime.Energy.Capacity:F0}  Speed {target.Velocity.Length():F2}");
             if (_stats.Text != text) _stats.Text = text;
             PresentSummary();
         }
         var hovered = GetViewport().GuiGetHoveredControl();
-        _dropdown.Visible = _network?.ScanSummary != null && (hovered == this || hovered != null && IsAncestorOf(hovered));
+        _dropdown.Visible = _summarySource?.ScannerSummary != null && (hovered == this || hovered != null && IsAncestorOf(hovered));
         if (_dropdown.Visible)
         {
             var view = GetViewportRect().Size;
@@ -148,7 +138,7 @@ public partial class ScannerControl : Control
     }
     private void PresentSummary()
     {
-        var summary = _network?.ScanSummary;
+        var summary = _summarySource?.ScannerSummary;
         if (ReferenceEquals(summary, _shownSummary)) return;
         _shownSummary = summary;
         _text.Clear();
@@ -170,7 +160,7 @@ public partial class ScannerControl : Control
         _text.AppendLine("Selected abilities");
         foreach (var id in summary.AbilityDefinitionIds)
         {
-            if (!catalogues.Abilities.TryGetById(id, out var ability)) continue;
+            if (!catalogues.AbilityDefinitions.TryGetById(id, out var ability)) continue;
             _text.AppendLine(ability.DisplayName).AppendLine(ability.Description);
         }
         _details.Text = _text.ToString();
@@ -178,8 +168,9 @@ public partial class ScannerControl : Control
     public override void _Draw() => DrawRect(new Rect2(Vector2.Zero, Size), new Color(.35f, .5f, .6f), false);
     public override void _ExitTree()
     {
+        Resized -= ApplyLayout;
         RenderingServer.FramePostDraw -= FrameDrawn;
         if (_sensors != null) _sensors.Changed -= SensorsChanged;
-        _sensors = null; _network = null; _target = null; _sprite = null;
+        _sensors = null; _summarySource = null; _target = null; _sprite = null;
     }
 }

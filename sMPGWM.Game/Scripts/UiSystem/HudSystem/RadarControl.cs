@@ -33,9 +33,9 @@ public partial class RadarControl : Control
         if (owner != null)
         {
             if (_sensors!.RadarRadius < 0) readout = "No radar equipped";
-            else if (!owner.Runtime.IsAlive) readout = "Radar offline: ship destroyed";
-            else if (owner.Runtime.EnergyDepleted) readout = "Radar offline: no power";
-            else if (!owner.Runtime.PoweredSystemsAvailable) readout = "Radar offline: disrupted";
+            else if (!owner.ShipRuntime.IsAlive) readout = "Radar offline: ship destroyed";
+            else if (owner.ShipRuntime.EnergyDepleted) readout = "Radar offline: no power";
+            else if (!owner.ShipRuntime.PoweredSystemsAvailable) readout = "Radar offline: disrupted";
             else if (_sensors.SelectedTarget is { } target)
                 readout = string.Create(CultureInfo.InvariantCulture, $"Target {ShipSensorController.Distance(owner, target):F2}");
         }
@@ -51,7 +51,6 @@ public partial class RadarControl : Control
         DrawLine(center + new Vector2(-4, 0), center + new Vector2(4, 0), Colors.White);
         DrawLine(center + new Vector2(0, -4), center + new Vector2(0, 4), Colors.White);
         if (_sensors?.Observer is not { } observer || _sensors.RadarRadius < 0) return;
-        var angle = -observer.Presentation.Rotation - Mathf.Pi / 2;
         for (var i = 0; i < _sensors.ContactCount; i++)
         {
             var target = _sensors.GetContact(i);
@@ -63,8 +62,8 @@ public partial class RadarControl : Control
             var scale = length > 0 && _sensors.RadarRadius > 0
                 ? Math.Min(Math.Max(0, radius - 4), length / _sensors.RadarRadius * radius) / length : 0;
             x *= scale; y *= scale;
-            var plotted = new Vector2((float)x, (float)y).Rotated(angle);
-            var color = ShipRelationPalette.For(observer.Runtime.IsAllyOf(target.Runtime));
+            var plotted = new Vector2((float)x, (float)y);
+            var color = ShipRelationPalette.For(observer.ShipRuntime.IsAllyOf(target.ShipRuntime));
             DrawRect(new Rect2(center + plotted - new Vector2(2, 2), new Vector2(4, 4)), color);
             if (ReferenceEquals(target, _sensors.SelectedTarget))
                 DrawRect(new Rect2(center + plotted - new Vector2(5, 5), new Vector2(10, 10)), color, false);

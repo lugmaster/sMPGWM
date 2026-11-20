@@ -18,20 +18,20 @@ public sealed class ShipSyncBoundaryTests
             world.ApproveSpawn(2, PlayerStartupData.Create());
             var host = world.Players[1].ControlledShip!;
             var replica = world.Players[2].ControlledShip!;
-            host.Runtime.SetHealthCurrent(75);
+            host.ShipRuntime.SetHealthCurrent(75);
             var first = new ShipGameplaySyncState();
             var second = new ShipGameplaySyncState();
             host.CaptureGameplaySyncState(first);
             host.CaptureGameplaySyncState(second);
             Assert.That(first.Revision, Is.EqualTo(second.Revision));
-            host.Runtime.SetHealthCurrent(50);
+            host.ShipRuntime.SetHealthCurrent(50);
             Assert.That(first.HealthCurrent, Is.EqualTo(75));
             Assert.That(replica.ValidateGameplaySyncState(first), Is.True);
             Assert.That(replica.ApplyGameplaySyncState(first), Is.True);
-            var revision = replica.Runtime.Revision;
+            var revision = replica.ShipRuntime.Revision;
             Assert.That(replica.ApplyGameplaySyncState(first), Is.False);
-            Assert.That(replica.Runtime.Revision, Is.EqualTo(revision));
-            Assert.That(replica.Runtime.Health.Current, Is.EqualTo(75));
+            Assert.That(replica.ShipRuntime.Revision, Is.EqualTo(revision));
+            Assert.That(replica.ShipRuntime.Health.Current, Is.EqualTo(75));
         }
         finally { world.Clear(); world.Free(); }
     }
@@ -45,10 +45,10 @@ public sealed class ShipSyncBoundaryTests
         {
             world.ApproveSpawn(1, PlayerStartupData.Create());
             var ship = world.Players[1].ControlledShip!;
-            var revision = ship.Runtime.Revision;
+            var revision = ship.ShipRuntime.Revision;
             Assert.That(ship.ApplyWeaponSyncState([], ship.EquipmentSyncRevision + 1, 0),
                 Is.EqualTo(ShipSyncApplyResult.MissingBaseline));
-            Assert.That(ship.Runtime.Revision, Is.EqualTo(revision));
+            Assert.That(ship.ShipRuntime.Revision, Is.EqualTo(revision));
             Assert.That(ship.ApplyWeaponSyncState([], ship.EquipmentSyncRevision - 1, 0),
                 Is.EqualTo(ShipSyncApplyResult.Stale));
         }
@@ -82,8 +82,8 @@ public sealed class ShipSyncBoundaryTests
             Assert.That(receiver.Apply(new() { missing, secondPublisher.Encode(2, secondHost.CaptureForSync())! },
                 world, definitions, Resolve), Is.False);
             Assert.That(receiver.LastApplyResult, Is.EqualTo(ShipSyncApplyResult.MissingBaseline));
-            Assert.That(first.Runtime.Health.Current, Is.EqualTo(100));
-            Assert.That(second.Runtime.Health.Current, Is.EqualTo(70));
+            Assert.That(first.ShipRuntime.Health.Current, Is.EqualTo(100));
+            Assert.That(second.ShipRuntime.Health.Current, Is.EqualTo(70));
         }
         finally { world.Clear(); world.Free(); }
     }

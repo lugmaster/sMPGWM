@@ -35,7 +35,7 @@ public sealed class CatalogueIconTests
             AssertIcon(catalogues.Items.GetById((string)row["Id"]!).Icon, key);
         }
         foreach (var row in documents["AbilityDefinitions.yml"]["AbilityDefinitions"]!)
-            AssertIcon(catalogues.Abilities.GetById((string)row["Id"]!).Icon, (string?)row["Icon"]);
+            AssertIcon(catalogues.AbilityDefinitions.GetById((string)row["Id"]!).Icon, (string?)row["Icon"]);
         foreach (var row in documents["BehaviourDefinitions.yml"]["BehaviourDefinitions"]!)
             AssertIcon(catalogues.Behaviours.GetById((string)row["Id"]!).Icon, (string?)row["Icon"]);
     }
@@ -67,7 +67,7 @@ public sealed class CatalogueIconTests
         Assert.That(catalogues.ItemCategories.GetById("battery").Icon, Is.SameAs(IconsTwo.Andymeneely.PoliceBadge));
         Assert.That(catalogues.Items.GetById("lithium_graphite_battery").Icon, Is.SameAs(IconsTwo.Andymeneely.PoliceBadge));
         Assert.That(catalogues.Items.GetById("lithium_graphene_battery").Icon, Is.SameAs(IconsTwo.Andymeneely.Riposte));
-        Assert.That(catalogues.Abilities.GetById("revive").Icon!.IconTexture, Is.SameAs(IconsTwo.Andymeneely.PoliceBadge.IconTexture));
+        Assert.That(catalogues.AbilityDefinitions.GetById("revive").Icon!.IconTexture, Is.SameAs(IconsTwo.Andymeneely.PoliceBadge.IconTexture));
         Assert.That(catalogues.Behaviours.GetById("disrupted").Icon!.IconTexture, Is.SameAs(IconsTwo.Andymeneely.Riposte.IconTexture));
     }
 

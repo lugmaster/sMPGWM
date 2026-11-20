@@ -7,7 +7,7 @@ using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
 using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UtilitySystem;
-using sMPGWM.Scripts.UtilitySystem.Mocks;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.ItemSystem;
 
@@ -26,18 +26,18 @@ public class ItemHotbarTests
     public void SetUp()
     {
         _inventory = new InventoryController();
-        _equipment = new EquipmentController(_inventory.Items);
+        _equipment = new EquipmentController(_inventory.ItemStore);
         _transfers = new InventoryEquipmentTransferService(_inventory, _equipment);
-        ItemFixture.Place(_inventory.Items, _equipment.Container, _equipment.FindSlot("weapon_fixture"), "basic_weapon_fixture");
+        ItemFixture.Place(_inventory.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("weapon_fixture"), "basic_weapon_fixture");
         _state = new ItemHotbarState(Enumerable.Range(0, 10).Select(index => new ActionHotbarBinding(index.ToString())));
         _controller = new ItemHotbarController(_state, _inventory, _equipment, _transfers);
         _session = _transfers.OpenEditSession();
         _state.SetEditSession(_session);
-        ItemFixture.Place(_inventory.Items, _inventory.Container, 0, "mock_standard_consumable", 7);
-        ItemFixture.Place(_inventory.Items, _inventory.Container, 1, "mock_standard_consumable", 8);
-        ItemFixture.Place(_inventory.Items, _inventory.Container, 2, "mock_advanced_consumable", 9);
-        ItemFixture.Place(_inventory.Items, _inventory.Container, 3, "vulcan_mk1");
-        ItemFixture.Place(_inventory.Items, _inventory.Container, 4, "ion_thruster");
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 0, "mock_standard_consumable", 7);
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 1, "mock_standard_consumable", 8);
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 2, "mock_advanced_consumable", 9);
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 3, "vulcan_mk1");
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 4, "ion_thruster");
     }
 
     [TearDown]
@@ -58,26 +58,26 @@ public class ItemHotbarTests
         _controller.Dispose();
         _controller.Dispose();
         _controller.Changed += () => notifications++;
-        ItemFixture.Place(_inventory.Items, _inventory.Container, 5, "mock_standard_consumable");
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 5, "mock_standard_consumable");
         Assert.That(notifications, Is.Zero);
         Assert.That(_controller.Clear(_session, _controller.Revision, 0), Is.EqualTo(HotbarResult.Disposed));
         Assert.That(_controller.Activate(0, _ => Assert.Fail(), _ => Assert.Fail()), Is.EqualTo(HotbarResult.Disposed));
     }
 
     private HotbarResult Assign(int source, int position = 0) => _controller.Assign(new HotbarAssignmentRequest(
-        _session, _state.Revision, position, ItemCellAddress.Inventory(source), _inventory.Snapshot.Slots[source]!.Id,
+        _session, _state.Revision, position, ItemCellAddress.Inventory(source), _inventory.InventorySnapshot.Slots[source]!.Id,
         _inventory.Revision, _equipment.Revision));
 
     private TransferResult Equip(int source) => _transfers.Transfer(new TransferRequest(_session, ItemCellAddress.Inventory(source),
-        _inventory.Snapshot.Slots[source]!.Id, ItemCellAddress.Equipment("weapon_1"), _equipment.Snapshot.Slots[_equipment.FindSlot("weapon_1")]?.Id,
+        _inventory.InventorySnapshot.Slots[source]!.Id, ItemCellAddress.Equipment("weapon_1"), _equipment.EquipmentSnapshot.Slots[_equipment.FindSlot("weapon_1")]?.Id,
         _inventory.Revision, _equipment.Revision));
 
     [Test]
     public void SelectedEquipmentAbilitySurvivesSourceRemovalAndUsesReplacement()
     {
         var slot = _equipment.FindSlot("shield_generator");
-        ItemFixture.Place(_inventory.Items, _equipment.Container, slot, "electromagnetic_deflector");
-        var source = _equipment.Snapshot.Slots[slot]!;
+        ItemFixture.Place(_inventory.ItemStore, _equipment.ItemContainer, slot, "electromagnetic_deflector");
+        var source = _equipment.EquipmentSnapshot.Slots[slot]!;
         Assert.That(_controller.Assign(new(_session, _controller.Revision, 0,
             ItemCellAddress.Equipment("shield_generator"), source.Id, _inventory.Revision,
             _equipment.Revision)), Is.EqualTo(HotbarResult.Success));
@@ -85,11 +85,11 @@ public class ItemHotbarTests
         Assert.That(_controller.CaptureAbilitySelection(), Is.EqualTo(new[] { expected }));
         Assert.That(_controller.Resolve(0).Available, Is.True);
         var revision = _controller.Revision;
-        ItemFixture.MoveAway(_inventory.Items, _equipment.Container, slot);
+        ItemFixture.MoveAway(_inventory.ItemStore, _equipment.ItemContainer, slot);
         Assert.That(_controller.Resolve(0).Available, Is.False);
         Assert.That(_controller.Revision, Is.EqualTo(revision));
         Assert.That(_controller.CaptureAbilitySelection(), Is.EqualTo(new[] { expected }));
-        ItemFixture.Place(_inventory.Items, _equipment.Container, slot, "plasma_field_deflector");
+        ItemFixture.Place(_inventory.ItemStore, _equipment.ItemContainer, slot, "plasma_field_deflector");
         Assert.That(_controller.Resolve(0).Available, Is.True);
         Assert.That(_controller.CaptureAbilitySelection(), Is.EqualTo(new[] { expected }));
         Assert.That(_controller.Clear(_session, _controller.Revision, 0), Is.EqualTo(HotbarResult.Success));
@@ -104,7 +104,7 @@ public class ItemHotbarTests
         entries[0] = new EquipmentAbilityHotbarBinding("weapon_1", "shieldCapacityBoost");
         controller.RestoreState(new ItemHotbarSnapshot(0, entries));
         Assert.That(controller.Entries[0], Is.EqualTo(entries[0]));
-        ItemFixture.Place(_inventory.Items, _inventory.Container, 8, "mock_standard_consumable");
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 8, "mock_standard_consumable");
         Assert.That(controller.Entries[0], Is.EqualTo(entries[0]));
         Assert.That(controller.CaptureAbilitySelection(), Has.Length.EqualTo(1));
         Assert.That(controller.Resolve(0).Available, Is.False);
@@ -113,12 +113,12 @@ public class ItemHotbarTests
     [Test]
     public void ConsumableAssignmentAggregatesOnlyMatchingDefinitionAndChangesNoOwnership()
     {
-        var inventory = _inventory.Snapshot;
-        var equipment = _equipment.Snapshot;
+        var inventory = _inventory.InventorySnapshot;
+        var equipment = _equipment.EquipmentSnapshot;
         Assert.That(Assign(0), Is.EqualTo(HotbarResult.Success));
         Assert.That(_controller.Resolve(0).Quantity, Is.EqualTo(15L));
-        Assert.That(_inventory.Snapshot, Is.SameAs(inventory));
-        Assert.That(_equipment.Snapshot, Is.SameAs(equipment));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(inventory));
+        Assert.That(_equipment.EquipmentSnapshot, Is.SameAs(equipment));
         Assert.That(Assign(1, 1), Is.EqualTo(HotbarResult.Success));
         Assert.That(_state.Entries[0], Is.EqualTo(_state.Entries[1]));
         var snapshot = _state.Entries;
@@ -132,19 +132,19 @@ public class ItemHotbarTests
     public void AggregateRetainsZeroQuantityDefinitionAndSumsMultipleStacks()
     {
         Assign(0);
-        ItemFixture.MoveAway(_inventory.Items, _inventory.Container, 0, 1);
+        ItemFixture.MoveAway(_inventory.ItemStore, _inventory.ItemContainer, 0, 1);
         Assert.That(_controller.Resolve(0), Is.EqualTo(new HotbarAvailability("mock_standard_consumable", 0, GameplayDefinitions.Current.Items.GetById("mock_standard_consumable").DisplayName, false)));
         Assert.That(_state.Entries[0], Is.TypeOf<ConsumableHotbarBinding>());
         using var inventory = new InventoryController();
-        using var equipment = new EquipmentController(inventory.Items);
+        using var equipment = new EquipmentController(inventory.ItemStore);
         using var transfers = new InventoryEquipmentTransferService(inventory, equipment);
         using var state = new ItemHotbarState();
         var session = transfers.OpenEditSession();
         state.SetEditSession(session);
         var quantity = (long)GameplayDefinitions.Current.Items.GetById("mock_advanced_consumable").StackLimit * 2;
-        inventory.Items.CreateItems(inventory.Container, "mock_advanced_consumable", quantity);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_advanced_consumable", quantity);
         var controller = new ItemHotbarController(state, inventory, equipment, transfers);
-        controller.Assign(new HotbarAssignmentRequest(session, 0, 0, ItemCellAddress.Inventory(0), inventory.Snapshot.Slots[0]!.Id, inventory.Revision, 0));
+        controller.Assign(new HotbarAssignmentRequest(session, 0, 0, ItemCellAddress.Inventory(0), inventory.InventorySnapshot.Slots[0]!.Id, inventory.Revision, 0));
         Assert.That(controller.Resolve(0).Quantity, Is.EqualTo(quantity));
     }
 
@@ -161,18 +161,18 @@ public class ItemHotbarTests
     public void WeaponSlotLinkTracksReplacementEmptyAndRefill()
     {
         Equip(3);
-        var first = _equipment.Snapshot.Slots[_equipment.FindSlot("weapon_1")]!;
+        var first = _equipment.EquipmentSnapshot.Slots[_equipment.FindSlot("weapon_1")]!;
         Assert.That(_controller.Assign(new HotbarAssignmentRequest(_session, 0, 0, ItemCellAddress.Equipment("weapon_1"), first.Id, _inventory.Revision, _equipment.Revision)), Is.EqualTo(HotbarResult.Success));
         Assert.That(_state.Entries[0], Is.EqualTo(new WeaponHotbarBinding("weapon_1")));
         _transfers.Transfer(new TransferRequest(_session, ItemCellAddress.Equipment("weapon_1"), first.Id,
             ItemCellAddress.Inventory(3), null, _inventory.Revision, _equipment.Revision));
         Assert.That(_controller.Resolve(0).Available, Is.False);
         Assert.That(_controller.Entries[0], Is.Null);
-        _inventory.Items.CreateItems(_inventory.Container, "vulcan_mk1", 1);
+        _inventory.ItemStore.CreateItems(_inventory.ItemContainer, "vulcan_mk1", 1);
         Equip(5);
         Assert.That(_controller.Resolve(0).Available, Is.False);
         Assert.That(_controller.Entries[0], Is.Null);
-        Assert.That(_equipment.Snapshot.Slots[_equipment.FindSlot("weapon_1")]!.Id, Is.Not.EqualTo(first.Id));
+        Assert.That(_equipment.EquipmentSnapshot.Slots[_equipment.FindSlot("weapon_1")]!.Id, Is.Not.EqualTo(first.Id));
     }
 
     [Test]
@@ -211,7 +211,7 @@ public class ItemHotbarTests
     [Test]
     public void AssignmentRejectsStaleSourceTargetAndSession()
     {
-        var entity = _inventory.Snapshot.Slots[0]!;
+        var entity = _inventory.InventorySnapshot.Slots[0]!;
         Assert.That(_controller.Assign(new HotbarAssignmentRequest(_session, 0, 0, ItemCellAddress.Inventory(0), entity.Id, 0, 0)), Is.EqualTo(HotbarResult.StaleRevision));
         Assert.That(_controller.Assign(new HotbarAssignmentRequest(_session, 0, 0, ItemCellAddress.Inventory(0), ItemEntityId.Create(), _inventory.Revision, 0)), Is.EqualTo(HotbarResult.StaleRevision));
         Assign(0);
@@ -231,10 +231,10 @@ public class ItemHotbarTests
     public void MergeAndMovesPreserveDefinitionAggregate()
     {
         Assign(0);
-        _transfers.Transfer(new TransferRequest(_session, ItemCellAddress.Inventory(0), _inventory.Snapshot.Slots[0]!.Id,
-            ItemCellAddress.Inventory(1), _inventory.Snapshot.Slots[1]!.Id, _inventory.Revision, _equipment.Revision));
+        _transfers.Transfer(new TransferRequest(_session, ItemCellAddress.Inventory(0), _inventory.InventorySnapshot.Slots[0]!.Id,
+            ItemCellAddress.Inventory(1), _inventory.InventorySnapshot.Slots[1]!.Id, _inventory.Revision, _equipment.Revision));
         Assert.That(_controller.Resolve(0).Quantity, Is.EqualTo(15L));
-        _transfers.Transfer(new TransferRequest(_session, ItemCellAddress.Inventory(1), _inventory.Snapshot.Slots[1]!.Id,
+        _transfers.Transfer(new TransferRequest(_session, ItemCellAddress.Inventory(1), _inventory.InventorySnapshot.Slots[1]!.Id,
             ItemCellAddress.Inventory(7), null, _inventory.Revision, _equipment.Revision));
         Assert.That(_controller.Resolve(0).Quantity, Is.EqualTo(15L));
     }
@@ -243,7 +243,7 @@ public class ItemHotbarTests
     public void UnavailableLinksMoveAndClearButCannotActivate()
     {
         Equip(3);
-        var weapon = _equipment.Snapshot.Slots[_equipment.FindSlot("weapon_1")]!;
+        var weapon = _equipment.EquipmentSnapshot.Slots[_equipment.FindSlot("weapon_1")]!;
         _controller.Assign(new HotbarAssignmentRequest(_session, 0, 0, ItemCellAddress.Equipment("weapon_1"), weapon.Id, _inventory.Revision, _equipment.Revision));
         _transfers.Transfer(new TransferRequest(_session, ItemCellAddress.Equipment("weapon_1"), weapon.Id,
             ItemCellAddress.Inventory(3), null, _inventory.Revision, _equipment.Revision));
@@ -281,7 +281,7 @@ public class ItemHotbarTests
         Assert.That(activated, Is.Empty);
         Assert.That(request!.DefinitionId, Is.EqualTo("mock_standard_consumable"));
         Assert.That(request.Quantity, Is.EqualTo(15L));
-        Assert.That(_inventory.Snapshot.Slots[0]!.Count, Is.EqualTo(7));
+        Assert.That(_inventory.InventorySnapshot.Slots[0]!.Count, Is.EqualTo(7));
     }
 
     [Test]
@@ -320,7 +320,7 @@ public class ItemHotbarTests
     public void SourceValidationErrorsArePreservedWithoutMutation(string reason, HotbarResult expected)
     {
         var source = ItemCellAddress.Inventory(0);
-        var entity = _inventory.Snapshot.Slots[0]!.Id;
+        var entity = _inventory.InventorySnapshot.Slots[0]!.Id;
         var revision = _inventory.Revision;
         switch (reason)
         {
@@ -332,10 +332,10 @@ public class ItemHotbarTests
             case "session": _transfers.RevokeEditSession(); break;
             case "revision": revision--; break;
             case "entity": entity = ItemEntityId.Create(); break;
-            case "ineligible": source = ItemCellAddress.Inventory(4); entity = _inventory.Snapshot.Slots[4]!.Id; break;
+            case "ineligible": source = ItemCellAddress.Inventory(4); entity = _inventory.InventorySnapshot.Slots[4]!.Id; break;
         }
-        var inventory = _inventory.Snapshot;
-        var equipment = _equipment.Snapshot;
+        var inventory = _inventory.InventorySnapshot;
+        var equipment = _equipment.EquipmentSnapshot;
         var entries = _state.Entries;
         var hotbarRevision = _state.Revision;
         var notifications = 0;
@@ -346,8 +346,8 @@ public class ItemHotbarTests
             revision, _equipment.Revision);
         Assert.That(_controller.ValidateAssignment(request), Is.EqualTo(expected));
         Assert.That(_controller.Assign(request), Is.EqualTo(expected));
-        Assert.That(_inventory.Snapshot, Is.SameAs(inventory));
-        Assert.That(_equipment.Snapshot, Is.SameAs(equipment));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(inventory));
+        Assert.That(_equipment.EquipmentSnapshot, Is.SameAs(equipment));
         Assert.That(_state.Entries, Is.SameAs(entries));
         Assert.That(_state.Revision, Is.EqualTo(hotbarRevision));
         Assert.That(notifications, Is.Zero);
@@ -359,15 +359,15 @@ public class ItemHotbarTests
     {
         if (weapon) Assert.That(Equip(3), Is.EqualTo(TransferResult.Success));
         var source = weapon ? ItemCellAddress.Equipment("weapon_1") : ItemCellAddress.Inventory(0);
-        var entity = weapon ? _equipment.Snapshot.Slots[_equipment.FindSlot("weapon_1")]!.Id : _inventory.Snapshot.Slots[0]!.Id;
+        var entity = weapon ? _equipment.EquipmentSnapshot.Slots[_equipment.FindSlot("weapon_1")]!.Id : _inventory.InventorySnapshot.Slots[0]!.Id;
         HotbarResult AssignLink(int position, bool commit)
         {
             var request = new HotbarAssignmentRequest(_session, _state.Revision, position, source, entity,
                 _inventory.Revision, _equipment.Revision);
             return commit ? _controller.Assign(request) : _controller.ValidateAssignment(request);
         }
-        var inventory = _inventory.Snapshot;
-        var equipment = _equipment.Snapshot;
+        var inventory = _inventory.InventorySnapshot;
+        var equipment = _equipment.EquipmentSnapshot;
         var notifications = 0;
         _state.Changed += () => notifications++;
         _inventory.Changed += _ => notifications++;
@@ -385,7 +385,7 @@ public class ItemHotbarTests
         Assert.That(notifications, Is.EqualTo(1));
         Assert.That(AssignLink(1, true), Is.EqualTo(HotbarResult.Success));
         // A different consumable entity still produces the same definition link.
-        if (!weapon) entity = _inventory.Snapshot.Slots[1]!.Id;
+        if (!weapon) entity = _inventory.InventorySnapshot.Slots[1]!.Id;
         if (!weapon) source = ItemCellAddress.Inventory(1);
         var entries = _state.Entries;
         var revision = _state.Revision;
@@ -396,8 +396,8 @@ public class ItemHotbarTests
         Assert.That(_state.Move(_session, revision, 0, 1), Is.EqualTo(HotbarResult.NoChange));
         Assert.That(_state.Entries, Is.SameAs(entries));
         Assert.That(_state.Revision, Is.EqualTo(revision));
-        Assert.That(_inventory.Snapshot, Is.SameAs(inventory));
-        Assert.That(_equipment.Snapshot, Is.SameAs(equipment));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(inventory));
+        Assert.That(_equipment.EquipmentSnapshot, Is.SameAs(equipment));
         Assert.That(notifications, Is.Zero);
     }
 
@@ -411,7 +411,7 @@ public class ItemHotbarTests
         _state.Changed += () => notifications++;
         _inventory.Changed += _ =>
         {
-            var entity = _inventory.Snapshot.Slots[0]!;
+            var entity = _inventory.InventorySnapshot.Slots[0]!;
             validation = _controller.ValidateAssignment(new HotbarAssignmentRequest(_session, 0, 0, ItemCellAddress.Inventory(0), entity.Id, _inventory.Revision, _equipment.Revision));
             commit = Assign(0);
         };
@@ -431,7 +431,7 @@ public class ItemHotbarTests
         Assert.That(_controller.Resolve(0), Is.SameAs(first));
         Assert.That(_controller.Resolve(1), Is.SameAs(first));
 
-        ItemFixture.Place(_inventory.Items, _inventory.Container, 8, "mock_standard_consumable", 2);
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 8, "mock_standard_consumable", 2);
         var updated = _controller.Resolve(0);
         Assert.That(updated.Quantity, Is.EqualTo(17));
         Assert.That(updated, Is.Not.SameAs(first));
@@ -446,15 +446,15 @@ public class ItemHotbarTests
     public void AvailabilityCacheTracksEquipmentOnlyChanges()
     {
         Equip(3);
-        var entity = _equipment.Snapshot.Slots[_equipment.FindSlot("weapon_1")]!;
+        var entity = _equipment.EquipmentSnapshot.Slots[_equipment.FindSlot("weapon_1")]!;
         _controller.Assign(new HotbarAssignmentRequest(_session, _controller.Revision, 0,
             ItemCellAddress.Equipment("weapon_1"), entity.Id, _inventory.Revision, _equipment.Revision));
         Assert.That(_controller.Resolve(0).Available, Is.True);
         var inventoryRevision = _inventory.Revision;
-        ItemFixture.MoveAway(_inventory.Items, _equipment.Container, _equipment.FindSlot("weapon_1"));
+        ItemFixture.MoveAway(_inventory.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("weapon_1"));
         Assert.That(_inventory.Revision, Is.EqualTo(inventoryRevision));
         Assert.That(_controller.Resolve(0).Available, Is.False);
-        ItemFixture.Place(_inventory.Items, _equipment.Container, _equipment.FindSlot("weapon_1"), "vulcan_mk1");
+        ItemFixture.Place(_inventory.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("weapon_1"), "vulcan_mk1");
         Assert.That(_controller.Resolve(0).Available, Is.False);
         Assert.That(_controller.Entries[0], Is.Null);
     }
@@ -507,15 +507,15 @@ public class ItemHotbarTests
         _controller.Changed += Observe;
         _controller.Clear(_session, _controller.Revision, 0);
         Assert.That(changes, Is.EqualTo(1));
-        ItemFixture.Place(_inventory.Items, _inventory.Container, 8, "mock_standard_consumable", 1);
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 8, "mock_standard_consumable", 1);
         Assert.That(changes, Is.EqualTo(2));
-        ItemFixture.Place(_inventory.Items, _equipment.Container, _equipment.FindSlot("weapon_1"), "vulcan_mk1");
+        ItemFixture.Place(_inventory.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("weapon_1"), "vulcan_mk1");
         Assert.That(changes, Is.EqualTo(3));
 
         _controller.Changed -= Observe;
         _controller.Clear(_session, _controller.Revision, 1);
-        ItemFixture.MoveAway(_inventory.Items, _inventory.Container, 8);
-        ItemFixture.MoveAway(_inventory.Items, _equipment.Container, _equipment.FindSlot("weapon_1"));
+        ItemFixture.MoveAway(_inventory.ItemStore, _inventory.ItemContainer, 8);
+        ItemFixture.MoveAway(_inventory.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("weapon_1"));
         Assert.That(changes, Is.EqualTo(3));
 
         _controller.Changed += Observe;
@@ -529,7 +529,7 @@ public class ItemHotbarTests
         using var controller = new ItemHotbarController(_transfers);
         controller.SetEditSession(_session);
         var request = new HotbarAssignmentRequest(_session, controller.Revision, 0,
-            ItemCellAddress.Inventory(0), _inventory.Snapshot.Slots[0]!.Id, _inventory.Revision, _equipment.Revision);
+            ItemCellAddress.Inventory(0), _inventory.InventorySnapshot.Slots[0]!.Id, _inventory.Revision, _equipment.Revision);
         Assert.That(controller.IsBound, Is.False);
         Assert.That(controller.Resolve(0).Available, Is.False);
         Assert.That(controller.ValidateEdit(_session, 0, 0), Is.EqualTo(HotbarResult.InvalidSession));
@@ -572,20 +572,20 @@ public class ItemHotbarTests
         Assert.That(_controller.Activate(1, _ => Assert.Fail(), _ => Assert.Fail()), Is.EqualTo(HotbarResult.Unavailable));
         _controller.SetEditSession(_session);
         Assert.That(_controller.Clear(_session, revision, 0), Is.EqualTo(HotbarResult.InvalidSession));
-        ItemFixture.Place(_inventory.Items, _inventory.Container, 8, "mock_standard_consumable", 1);
-        ItemFixture.Place(_inventory.Items, _equipment.Container, _equipment.FindSlot("weapon_1"), "vulcan_mk1");
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 8, "mock_standard_consumable", 1);
+        ItemFixture.Place(_inventory.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("weapon_1"), "vulcan_mk1");
         Assert.That(notifications, Is.EqualTo(1));
         using var inventory = new InventoryController();
-        using var equipment = new EquipmentController(inventory.Items);
-        ItemFixture.Place(inventory.Items, inventory.Container, 0, "mock_standard_consumable", 2);
+        using var equipment = new EquipmentController(inventory.ItemStore);
+        ItemFixture.Place(inventory.ItemStore, inventory.ItemContainer, 0, "mock_standard_consumable", 2);
         _transfers.Rebind(inventory, equipment);
         _controller.Rebind(inventory, equipment);
         Assert.That(_controller.Entries, Is.SameAs(entries));
         Assert.That(_controller.Resolve(0).Quantity, Is.EqualTo(2));
         Assert.That(_controller.Resolve(0).Available, Is.True);
         var afterRebind = notifications;
-        ItemFixture.MoveAway(_inventory.Items, _inventory.Container, 8);
-        ItemFixture.MoveAway(_inventory.Items, _equipment.Container, _equipment.FindSlot("weapon_1"));
+        ItemFixture.MoveAway(_inventory.ItemStore, _inventory.ItemContainer, 8);
+        ItemFixture.MoveAway(_inventory.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("weapon_1"));
         Assert.That(notifications, Is.EqualTo(afterRebind));
         Assert.That(_controller.Resolve(0).Quantity, Is.EqualTo(2));
         Assert.That(_controller.Clear(_session, revision, 0), Is.EqualTo(HotbarResult.InvalidSession));
@@ -595,20 +595,20 @@ public class ItemHotbarTests
     public void WeaponAssignmentSurvivesRebindingToARealShipWithoutThatWeapon()
     {
         Assert.That(Equip(3), Is.EqualTo(TransferResult.Success));
-        var weapon = _equipment.Snapshot.Slots[_equipment.FindSlot("weapon_1")]!;
+        var weapon = _equipment.EquipmentSnapshot.Slots[_equipment.FindSlot("weapon_1")]!;
         Assert.That(_controller.Assign(new(_session, _controller.Revision, 0, ItemCellAddress.Equipment("weapon_1"),
             weapon.Id, _inventory.Revision, _equipment.Revision)), Is.EqualTo(HotbarResult.Success));
         var binding = _controller.Entries[0];
         using var inventory = new InventoryController();
-        using var equipment = new EquipmentController(inventory.Items);
-        ItemFixture.Place(inventory.Items, equipment.Container, equipment.FindSlot("weapon_fixture"), "basic_weapon_fixture");
+        using var equipment = new EquipmentController(inventory.ItemStore);
+        ItemFixture.Place(inventory.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_fixture"), "basic_weapon_fixture");
         _controller.Unbind();
-        _inventory.Items.EvictReplica(_equipment.Container);
+        _inventory.ItemStore.EvictReplica(_equipment.ItemContainer);
         Assert.That(_controller.Entries[0], Is.EqualTo(binding));
         _controller.Rebind(inventory, equipment);
         Assert.That(_controller.Entries[0], Is.EqualTo(binding));
         Assert.That(_controller.Resolve(0).Available, Is.False);
-        ItemFixture.Place(inventory.Items, equipment.Container, equipment.FindSlot("weapon_1"), "vulcan_mk1");
+        ItemFixture.Place(inventory.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_1"), "vulcan_mk1");
         Assert.That(_controller.Entries[0], Is.EqualTo(binding));
         Assert.That(_controller.Resolve(0).Available, Is.True);
     }

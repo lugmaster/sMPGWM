@@ -34,9 +34,9 @@ public class LocalCameraTests
         SetField(hud, "_hotbarControl", hotbar);
         SetField(canvas, "_playerHud", hud);
         SetField(canvas, "_windowManager", windows);
-        var items = new ItemStore();
-        using var inventory = new InventoryController(items);
-        using var equipment = new EquipmentController(items);
+        var store = new ItemStore();
+        using var inventory = new InventoryController(store);
+        using var equipment = new EquipmentController(store);
         using var transfer = new InventoryEquipmentTransferService(inventory, equipment);
         var player = new PlayerController();
         player.Initialize(canvas, transfer, _ => { }, world);
@@ -59,14 +59,14 @@ public class LocalCameraTests
             Assert.That(camera.GetScreenCenterPosition().DistanceTo(ship.GlobalPosition), Is.LessThan(0.01f));
 
             player.UsePredictionCamera(true);
-            ship.Presentation.Present(new Vector2(890, 495), 2);
+            ship.ShipPresentation.Present(new Vector2(890, 495), 2);
             Assert.That(camera.GlobalPosition, Is.EqualTo(ship.DisplayedPosition));
-            ship.Presentation.Snap();
+            ship.ShipPresentation.Snap();
             Assert.That(camera.GlobalPosition, Is.EqualTo(ship.GlobalPosition));
 
             var lastView = camera.GetScreenCenterPosition();
             participant.AssignShip(null);
-            ship.Presentation.Present(Vector2.Zero, 0);
+            ship.ShipPresentation.Present(Vector2.Zero, 0);
             Assert.That(camera.GlobalPosition.DistanceTo(lastView), Is.LessThan(0.01f));
             ship.Free();
             Assert.That(GodotObject.IsInstanceValid(camera), Is.True);

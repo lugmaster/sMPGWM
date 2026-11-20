@@ -18,17 +18,17 @@ public sealed class ShipLocalAvoidanceTests
         {
             world.ApproveSpawn(1, new("fighter"));
             world.Players[1].ControlledShip!.GlobalPosition = new(200, 0);
-            var first = world.Spawning.Spawn("alien_fighter", new(0, -20), 0, 2);
-            var second = world.Spawning.Spawn("alien_fighter", new(0, 20), 0, 2);
+            var first = world.AgentSpawner.Spawn("alien_fighter", new(0, -20), 0, 2);
+            var second = world.AgentSpawner.Spawn("alien_fighter", new(0, 20), 0, 2);
             first.Agent!.Step(world, abilities, 1);
             second.Agent!.Step(world, abilities, 1);
-            Assert.That(first.InputState.Direction.Y, Is.LessThan(0));
-            Assert.That(second.InputState.Direction.Y, Is.GreaterThan(0));
-            Assert.That(first.InputState.Brake, Is.False);
-            Assert.That(second.InputState.Brake, Is.False);
-            Assert.That(first.InputState.AimAngle, Is.EqualTo(new Vector2(200, 20).Angle()));
-            Assert.That(second.InputState.AimAngle, Is.EqualTo(new Vector2(200, -20).Angle()));
-            Assert.That(first.InputState.Direction.Length(), Is.LessThanOrEqualTo(1));
+            Assert.That(first.ShipInputState.Direction.Y, Is.LessThan(0));
+            Assert.That(second.ShipInputState.Direction.Y, Is.GreaterThan(0));
+            Assert.That(first.ShipInputState.Brake, Is.False);
+            Assert.That(second.ShipInputState.Brake, Is.False);
+            Assert.That(first.ShipInputState.AimAngle, Is.EqualTo(new Vector2(200, 20).Angle()));
+            Assert.That(second.ShipInputState.AimAngle, Is.EqualTo(new Vector2(200, -20).Angle()));
+            Assert.That(first.ShipInputState.Direction.Length(), Is.LessThanOrEqualTo(1));
         }
         finally { world.Free(); }
     }

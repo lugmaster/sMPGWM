@@ -15,7 +15,7 @@ public sealed class ItemPublicationTests
     public void UnchangedTenPlayerPublicationDoesNotAllocate()
     {
         var world = new GameWorld();
-        var network = new NetworkManager { World = world };
+        var network = new NetworkManager { GameWorld = world };
         try
         {
             var joins = new HostJoinProtocol(10000);
@@ -33,9 +33,9 @@ public sealed class ItemPublicationTests
             }
             foreach (var player in world.Participants)
             {
-                published[player.ControllingPeerId] = (player.ControlGeneration, player.ControlledShip!.Inventory.Revision, player.ControlledShip!.Equipment.Revision);
+                published[player.ControllingPeerId] = (player.ControlGeneration, player.ControlledShip!.InventoryController.Revision, player.ControlledShip!.EquipmentController.Revision);
                 for (var recipient = 2; recipient <= 10; recipient++)
-                    groups[(recipient, player.ControllingPeerId)] = (player.ControlGeneration, player.ControlledShip.Equipment.Revision);
+                    groups[(recipient, player.ControllingPeerId)] = (player.ControlGeneration, player.ControlledShip.EquipmentController.Revision);
             }
             var publish = typeof(NetworkManager).GetMethod("PublishItemChanges", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .CreateDelegate<Action>(network);
@@ -80,7 +80,7 @@ public sealed class ItemPublicationTests
         try
         {
             world.ApproveSpawn(1, PlayerStartupData.Create());
-            var snapshot = world.Players[1].ControlledShip!.Equipment.Snapshot;
+            var snapshot = world.Players[1].ControlledShip!.EquipmentController.EquipmentSnapshot;
             for (var i = 0; i < 100; i++) Encode();
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < 100; i++)
@@ -96,7 +96,7 @@ public sealed class ItemPublicationTests
             void Encode()
             {
                 using var slots = ItemSnapshotCodec.EncodeSlots(snapshot.Slots);
-                using var groups = WeaponGroupSnapshotCodec.Encode(snapshot.WeaponGroups);
+                using var groups = WeaponGroupSnapshotCodec.Encode(snapshot.WeaponGroupConfiguration);
             }
         }
         finally { world.Clear(); world.Free(); }

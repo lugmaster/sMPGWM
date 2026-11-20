@@ -9,7 +9,7 @@ public static class ItemCellResolver
     {
         var isInventory = cell.InventoryAddress.HasValue;
         var index = isInventory ? cell.InventoryAddress!.Value : equipment.FindSlot(cell.EquipmentSlotKey!);
-        var container = isInventory ? inventory.Container : equipment.Container;
+        var container = isInventory ? inventory.ItemContainer : equipment.ItemContainer;
         location = new ItemLocation(container.Id, index);
         return index >= 0 && index < container.Capacity;
     }

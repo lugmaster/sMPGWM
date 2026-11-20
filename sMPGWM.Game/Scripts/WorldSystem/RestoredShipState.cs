@@ -10,7 +10,7 @@ namespace sMPGWM.Scripts.WorldSystem;
 public sealed record RestoredShipState(EntitySpawnRecord Entity, ItemContainerState Inventory, ItemContainerState Equipment,
     ShipRuntimeState Runtime, ShipMovementState Movement)
 {
-    public GamePlaySystem.HostileShipAgentState? Agent { get; init; }
-    public WeaponGroupConfiguration WeaponGroups { get; init; } = WeaponGroupConfiguration.Empty;
+    public GamePlaySystem.HostileShipAgentState? HostileShipAgentState { get; init; }
+    public WeaponGroupConfiguration WeaponGroupConfiguration { get; init; } = WeaponGroupConfiguration.Empty;
     public IReadOnlyList<AbilitySelectionEntry> AbilitySelection { get; init; } = Array.Empty<AbilitySelectionEntry>();
 }

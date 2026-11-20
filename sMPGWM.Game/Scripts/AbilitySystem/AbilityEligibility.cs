@@ -7,13 +7,7 @@ public static class AbilityEligibility
     public static AbilityActivationResult? Rejection(AbilityDefinition ability, TargetingDefinition targeting,
         in AbilityActivationContext context)
     {
-        if (!context.Caster.IsAlive) return AbilityActivationResult.CasterIsDead;
-        foreach (var condition in context.Caster.Conditions)
-        {
-            if (condition == "disrupted") return AbilityActivationResult.BlockedByCondition;
-            foreach (var blocked in ability.BlockedByConditions)
-                if (condition == blocked) return AbilityActivationResult.BlockedByCondition;
-        }
+        if (CasterRejected(ability, context, out var abilityActivationResult)) return abilityActivationResult;
         if (!context.Target.AbilityAdmissionAvailable ||
             (targeting.LifeState == TargetLifeState.Alive ? !context.Target.IsAlive : context.Target.IsAlive || context.Target.Health.Capacity <= 0) ||
             (targeting.Relation == TargetRelation.Hostile
@@ -28,5 +22,36 @@ public static class AbilityEligibility
             targeting.MaxRange is { } range && context.DistanceSquared > range * range)
             return AbilityActivationResult.OutOfRange;
         return null;
+    }
+
+    internal static bool CasterRejected(AbilityDefinition ability, AbilityActivationContext context,
+        out AbilityActivationResult? abilityActivationResult)
+    {
+        if (!context.Caster.IsAlive)
+        {
+            abilityActivationResult = AbilityActivationResult.CasterIsDead;
+            return true;
+        }
+
+        var conditions = context.Caster.Conditions;
+        for (var index = 0; index < conditions.Count; index++)
+        {
+            var condition = conditions[index];
+            if (condition == "disrupted")
+            {
+                abilityActivationResult = AbilityActivationResult.BlockedByCondition;
+                return true;
+            }
+
+            for (var blocked = 0; blocked < ability.BlockedByConditions.Count; blocked++)
+                if (condition == ability.BlockedByConditions[blocked])
+                {
+                    abilityActivationResult = AbilityActivationResult.BlockedByCondition;
+                    return true;
+                }
+        }
+
+        abilityActivationResult = null;
+        return false;
     }
 }

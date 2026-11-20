@@ -12,79 +12,79 @@ namespace sMPGWM.Scripts.ShipSystem;
 
 public partial class ShipController
 {
-    internal void CaptureGameplaySyncState(ShipGameplaySyncState destination) => Runtime.CaptureSyncState(destination);
+    internal void CaptureGameplaySyncState(ShipGameplaySyncState destination) => ShipRuntime.CaptureSyncState(destination);
 
-    internal bool ApplyGameplaySyncState(GameplaySnapshotEntry entry) => Runtime.Confirm(entry.Revision,
+    internal bool ApplyGameplaySyncState(GameplaySnapshotEntry entry) => ShipRuntime.Confirm(entry.Revision,
         entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent,
         entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Configuration, entry.Cooldowns);
+        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.InstalledShipConfiguration, entry.Cooldowns);
 
-    internal bool ApplyGameplaySyncState(ShipGameplaySyncState entry) => Runtime.Confirm(entry.Revision,
-        entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent,
+    internal bool ApplyGameplaySyncState(ShipGameplaySyncState entry) => ShipRuntime.Confirm(entry.Revision,
+        entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.ResolvedShipStats, entry.EnergyCurrent,
         entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Configuration, entry.Cooldowns);
+        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.InstalledShipConfiguration, entry.Cooldowns);
 
     private readonly ShipGameplaySyncState _incomingGameplayState = new();
 
     internal bool ValidateGameplaySyncState(ShipGameplaySyncState entry)
     {
-        if (entry.Revision <= Runtime.Revision) return true;
-        try { Runtime.ValidateSyncState(entry); return true; }
+        if (entry.Revision <= ShipRuntime.Revision) return true;
+        try { ShipRuntime.ValidateSyncState(entry); return true; }
         catch (ArgumentException) { return false; }
     }
 
     internal bool ValidateGameplaySyncState(GameplaySnapshotEntry entry)
     {
-        if (entry.Revision <= Runtime.Revision) return true;
+        if (entry.Revision <= ShipRuntime.Revision) return true;
         var state = _incomingGameplayState;
         state.Revision = entry.Revision; state.Current = entry.Current; state.EnergyCurrent = entry.EnergyCurrent;
-        state.HealthCurrent = entry.HealthCurrent; state.Stats = entry.Stats; state.Configuration = entry.Configuration;
+        state.HealthCurrent = entry.HealthCurrent; state.ResolvedShipStats = entry.Stats; state.InstalledShipConfiguration = entry.InstalledShipConfiguration;
         state.FactionId = entry.FactionId; state.ConfigurationRevision = entry.ConfigurationRevision;
         state.AuthoritativeTick = entry.AuthoritativeTick; state.ShieldDowntimeDeadline = entry.ShieldDowntimeDeadline;
         state.EnergyDepleted = entry.EnergyDepleted; state.ShieldProtectionAvailable = entry.ShieldProtectionAvailable;
         state.AfterburnerActive = entry.AfterburnerActive;
         state.Behaviours.Clear(); state.Conditions.Clear(); state.Cooldowns.Clear();
         state.Behaviours.AddRange(entry.Behaviours); state.Conditions.AddRange(entry.Conditions); state.Cooldowns.AddRange(entry.Cooldowns);
-        try { Runtime.ValidateSyncState(state); return true; }
+        try { ShipRuntime.ValidateSyncState(state); return true; }
         catch (ArgumentException) { return false; }
     }
 
-    internal long GameplaySyncRevision => Runtime.Revision;
-    internal long GameplaySyncTick => Runtime.AuthoritativeTick;
-    internal long GameplayConfigurationRevision => Runtime.ConfigurationRevision;
+    internal long GameplaySyncRevision => ShipRuntime.Revision;
+    internal long GameplaySyncTick => ShipRuntime.AuthoritativeTick;
+    internal long GameplayConfigurationRevision => ShipRuntime.ConfigurationRevision;
     internal bool CanApplyResourceSyncState(ShipResourceUpdate update) =>
-        update.Tick >= Runtime.AuthoritativeTick && update.ConfigurationRevision >= Runtime.ConfigurationRevision;
-    internal bool ValidateResourceSyncState(ShipResourceUpdate update) => Runtime.ValidResources(update);
+        update.Tick >= ShipRuntime.AuthoritativeTick && update.ConfigurationRevision >= ShipRuntime.ConfigurationRevision;
+    internal bool ValidateResourceSyncState(ShipResourceUpdate update) => ShipRuntime.ValidResources(update);
     internal ShipSyncApplyResult ApplyResourceSyncState(ShipResourceUpdate update, bool baselineAvailable = true)
     {
-        if (update.Revision <= Runtime.Revision) return ShipSyncApplyResult.Stale;
+        if (update.Revision <= ShipRuntime.Revision) return ShipSyncApplyResult.Stale;
         if (!baselineAvailable) return ShipSyncApplyResult.MissingBaseline;
-        if (!CanApplyResourceSyncState(update) || !Runtime.ValidResources(update)) return ShipSyncApplyResult.Invalid;
-        return Runtime.ConfirmResources(update) ? ShipSyncApplyResult.Applied : ShipSyncApplyResult.Stale;
+        if (!CanApplyResourceSyncState(update) || !ShipRuntime.ValidResources(update)) return ShipSyncApplyResult.Invalid;
+        return ShipRuntime.ConfirmResources(update) ? ShipSyncApplyResult.Applied : ShipSyncApplyResult.Stale;
     }
 
     internal MovementSample CaptureMovementSyncState(int peer, long generation, long arrival) =>
         new(peer, EntityId, generation, DiscontinuityRevision, GlobalPosition, GlobalRotation, Velocity,
-            InputState, arrival, AppliedMovementFlags, MovementConfigurationRevision, MovementConfiguration);
+            ShipInputState, arrival, AppliedMovementFlags, MovementConfigurationRevision, MovementConfiguration);
 
     internal void ApplyMovementSyncState(MovementSample sample)
     {
-        if (!Runtime.IsAlive && sample.ConfigurationRevision < Runtime.ConfigurationRevision) return;
+        if (!ShipRuntime.IsAlive && sample.ConfigurationRevision < ShipRuntime.ConfigurationRevision) return;
         InstallMovementConfiguration(sample.ConfigurationRevision, sample.Configuration);
         Restore(sample.Position, sample.Rotation, sample.Velocity, sample.Input);
-        RestoreMovementMetadata(sample.Revision, Runtime.IsAlive ? sample.AppliedFlags : (byte)0);
+        RestoreMovementMetadata(sample.Revision, ShipRuntime.IsAlive ? sample.AppliedFlags : (byte)0);
     }
 
-    internal long EquipmentSyncRevision => Equipment.Revision;
-    internal long InventorySyncRevision => Inventory.Revision;
-    internal int EquipmentSyncSlotCount => Equipment.Definitions.Count;
+    internal long EquipmentSyncRevision => EquipmentController.Revision;
+    internal long InventorySyncRevision => InventoryController.Revision;
+    internal int EquipmentSyncSlotCount => EquipmentController.Definitions.Count;
 
     internal TransferResult RequestWeaponGroups(int slot, ItemEntityId identity, long revision, bool primary, bool secondary) =>
-        Equipment.SetWeaponGroups(slot, identity, revision, primary, secondary);
+        EquipmentController.SetWeaponGroups(slot, identity, revision, primary, secondary);
 
-    internal ShipItemSyncState CaptureItemSyncState() => new(Inventory.Container.Id.Value, Equipment.Container.Id.Value,
-        Inventory.Revision, Equipment.Revision, CopySyncItems(Inventory.Snapshot.Slots),
-        CopySyncItems(Equipment.Snapshot.Slots), Equipment.Snapshot.WeaponGroups);
+    internal ShipItemSyncState CaptureItemSyncState() => new(InventoryController.ItemContainer.Id.Value, EquipmentController.ItemContainer.Id.Value,
+        InventoryController.Revision, EquipmentController.Revision, CopySyncItems(InventoryController.InventorySnapshot.Slots),
+        CopySyncItems(EquipmentController.EquipmentSnapshot.Slots), EquipmentController.EquipmentSnapshot.WeaponGroupConfiguration);
 
     private static ItemEntity?[] CopySyncItems(IReadOnlyList<ItemEntity?> slots)
     {
@@ -92,8 +92,8 @@ public partial class ShipController
         for (var i = 0; i < slots.Count; i++)
         {
             if (slots[i] is not { } item) continue;
-            var copy = new ItemEntity(item.Id, item.Definition, item.Count);
-            if (item.WeaponState is { } weapon && copy.WeaponState is { } target)
+            var copy = new ItemEntity(item.Id, item.ItemDefinition, item.Count);
+            if (item.WeaponRuntimeState is { } weapon && copy.WeaponRuntimeState is { } target)
                 target.Restore(weapon.Revision, weapon.NextEligibleTick, weapon.Sequence, weapon.LastAcceptedTick,
                     weapon.Rounds, weapon.ReloadStartTick, weapon.ReloadDeadlineTick);
             result[i] = copy;
@@ -104,28 +104,28 @@ public partial class ShipController
     internal bool ApplyItemSyncState(ItemEntity?[] inventory, long inventoryRevision,
         ItemEntity?[] equipment, long equipmentRevision, WeaponGroupConfiguration groups)
     {
-        if (inventoryRevision < Inventory.Revision || equipmentRevision < Equipment.Revision) return true;
+        if (inventoryRevision < InventoryController.Revision || equipmentRevision < EquipmentController.Revision) return true;
         if (!PrepareEquipmentSyncState(equipment, equipmentRevision, groups, out var confirmation, out var install)) return false;
-        return Equipment.Items.Confirm(new[] {
-            new ItemContainerConfirmation(Inventory.Container, inventory, inventoryRevision), confirmation }, install);
+        return EquipmentController.ItemStore.Confirm(new[] {
+            new ItemContainerConfirmation(InventoryController.ItemContainer, inventory, inventoryRevision), confirmation }, install);
     }
 
     internal bool ApplyEquipmentSyncState(ItemEntity?[] equipment, long revision, WeaponGroupConfiguration groups)
     {
-        if (revision < Equipment.Revision) return true;
+        if (revision < EquipmentController.Revision) return true;
         return PrepareEquipmentSyncState(equipment, revision, groups, out var confirmation, out var install) &&
-            Equipment.Items.Confirm(new[] { confirmation }, install);
+            EquipmentController.ItemStore.Confirm(new[] { confirmation }, install);
     }
 
     internal bool PrepareEquipmentSyncState(ItemEntity?[] slots, long revision, WeaponGroupConfiguration groups,
         out ItemContainerConfirmation confirmation, out Action? install)
     {
-        confirmation = new(Equipment.Container, slots, revision);
+        confirmation = new(EquipmentController.ItemContainer, slots, revision);
         install = null;
-        if (slots.Length != Equipment.Definitions.Count || revision < 0 || revision == long.MaxValue) return false;
+        if (slots.Length != EquipmentController.Definitions.Count || revision < 0 || revision == long.MaxValue) return false;
         for (var i = 0; i < slots.Length; i++)
-            if (slots[i] is { } item && (item.Count != 1 || !Equipment.CanPlace(Equipment.Definitions[i].Key, item.DefinitionId))) return false;
-        try { install = Equipment.PrepareWeaponGroupConfirmation(slots, revision, groups); }
+            if (slots[i] is { } item && (item.Count != 1 || !EquipmentController.CanPlace(EquipmentController.Definitions[i].Key, item.DefinitionId))) return false;
+        try { install = EquipmentController.PrepareWeaponGroupConfirmation(slots, revision, groups); }
         catch (ArgumentException) { return false; }
         return true;
     }
@@ -133,10 +133,10 @@ public partial class ShipController
     internal int CaptureWeaponSyncState(Span<ShipWeaponSyncState> destination)
     {
         var count = 0;
-        var slots = Equipment.Snapshot.Slots;
+        var slots = EquipmentController.EquipmentSnapshot.Slots;
         for (var i = 0; i < slots.Count; i++)
         {
-            if (slots[i] is not { WeaponState: { } state } item) continue;
+            if (slots[i] is not { WeaponRuntimeState: { } state } item) continue;
             if (count == destination.Length) throw new InvalidOperationException("Equipped weapon state exceeds protocol capacity.");
             destination[count++] = new(item.Id.Value, state.Revision, state.NextEligibleTick, state.Sequence,
                 state.LastAcceptedTick, state.Rounds, state.ReloadStartTick, state.ReloadDeadlineTick);
@@ -150,11 +150,11 @@ public partial class ShipController
 
     internal ShipSyncApplyResult ApplyWeaponSyncState(ReadOnlySpan<ShipWeaponSyncState> updates, long equipmentRevision, long tick)
     {
-        if (equipmentRevision < Equipment.Revision) return ShipSyncApplyResult.Stale;
-        if (equipmentRevision > Equipment.Revision) return ShipSyncApplyResult.MissingBaseline;
+        if (equipmentRevision < EquipmentController.Revision) return ShipSyncApplyResult.Stale;
+        if (equipmentRevision > EquipmentController.Revision) return ShipSyncApplyResult.MissingBaseline;
         if (updates.Length > _confirmedWeapons.Length) return ShipSyncApplyResult.Invalid;
         var changed = false;
-        var slots = Equipment.Snapshot.Slots;
+        var slots = EquipmentController.EquipmentSnapshot.Slots;
         for (var i = 0; i < updates.Length; i++)
         {
             var update = updates[i];
@@ -162,7 +162,7 @@ public partial class ShipController
             ItemEntity? match = null;
             for (var slot = 0; slot < slots.Count; slot++)
                 if (slots[slot] is { } item && item.Id.Value == update.Item) { match = item; break; }
-            if (match?.WeaponState is not { } current || match.Definition is not WeaponItemDefinition weapon ||
+            if (match?.WeaponRuntimeState is not { } current || match.ItemDefinition is not WeaponItemDefinition weapon ||
                 update.LastAcceptedTick > tick || update.ReloadStartTick > tick || update.ReloadDeadlineTick >= 0 && update.ReloadDeadlineTick <= tick) return ShipSyncApplyResult.Invalid;
             if (!ReferenceEquals(_preparedWeaponSupplies[i], weapon.Supply))
             {
@@ -193,9 +193,9 @@ public partial class ShipController
     internal int CaptureReloadTargets(Span<ulong> targets)
     {
         var count = 0;
-        foreach (var item in Equipment.Snapshot.Slots)
-            if (item?.Definition is WeaponItemDefinition { Supply: AmmunitionSupplyDefinition } &&
-                item.WeaponPlan != null && item.WeaponState != null)
+        foreach (var item in EquipmentController.EquipmentSnapshot.Slots)
+            if (item?.ItemDefinition is WeaponItemDefinition { Supply: AmmunitionSupplyDefinition } &&
+                item.WeaponExecutionPlan != null && item.WeaponRuntimeState != null)
             {
                 if (count == targets.Length) throw new InvalidOperationException("Reload target capacity exceeded.");
                 targets[count++] = item.Id.Value;
@@ -206,7 +206,7 @@ public partial class ShipController
     internal void ApplyAcceptedShotEvent(AcceptedShot shot, double timeline,
         Action<AcceptedShot, ShipController?, double>? present)
     {
-        if (shot.Muzzle < 0 || shot.Muzzle >= Runtime.WeaponFixturePoints.Count ||
+        if (shot.Muzzle < 0 || shot.Muzzle >= ShipRuntime.WeaponFixturePoints.Count ||
             (ControllingPlayer?.ControlGeneration ?? 0) != shot.Generation) return;
         present?.Invoke(shot, this, timeline);
     }
@@ -217,27 +217,27 @@ public partial class ShipController
     internal void ApplySpawnSyncState(EntitySpawnRecord record)
     {
         Restore(record.Position, record.Rotation, record.Velocity, default);
-        Presentation.Snap();
+        ShipPresentation.Snap();
     }
 
-    internal RestoredShipState CaptureRestorationState() => new(CaptureSpawnSyncState(), Equipment.Items.Capture(Inventory.Container),
-        Equipment.Items.Capture(Equipment.Container), Runtime.CaptureState(), CaptureMovementState())
-        { WeaponGroups = Equipment.Snapshot.WeaponGroups, Agent = Agent?.CaptureState(), AbilitySelection = AbilitySelection.Entries };
+    internal RestoredShipState CaptureRestorationState() => new(CaptureSpawnSyncState(), EquipmentController.ItemStore.Capture(InventoryController.ItemContainer),
+        EquipmentController.ItemStore.Capture(EquipmentController.ItemContainer), ShipRuntime.CaptureState(), CaptureMovementState())
+        { WeaponGroupConfiguration = EquipmentController.EquipmentSnapshot.WeaponGroupConfiguration, HostileShipAgentState = Agent?.CaptureState(), AbilitySelection = AbilitySelection.Entries };
 
     internal Action PrepareRestorationContainers(RestoredShipState saved, out ItemContainerRestoration equipment,
         out ItemContainerRestoration inventory)
     {
-        var equipmentState = EquipmentRestoration.MigrateLegacyDefaultLayout(saved.Equipment, Equipment.Definitions);
-        equipment = new(Equipment.Container, equipmentState);
-        inventory = new(Inventory.Container, saved.Inventory);
+        var equipmentState = EquipmentRestoration.MigrateLegacyDefaultLayout(saved.Equipment, EquipmentController.Definitions);
+        equipment = new(EquipmentController.ItemContainer, equipmentState);
+        inventory = new(InventoryController.ItemContainer, saved.Inventory);
         var slots = new ItemEntity?[equipmentState.Slots.Count];
         for (var i = 0; i < slots.Length; i++) slots[i] = equipmentState.Slots[i];
-        return Equipment.PrepareWeaponGroupConfirmation(slots, equipmentState.Revision, saved.WeaponGroups);
+        return EquipmentController.PrepareWeaponGroupConfirmation(slots, equipmentState.Revision, saved.WeaponGroupConfiguration);
     }
 
     internal void ApplyRestorationState(RestoredShipState saved)
     {
-        Runtime.RestoreState(saved.Runtime, GameplayDefinitions.Current);
+        ShipRuntime.RestoreState(saved.Runtime, GameplayDefinitions.Current);
         AbilitySelection.Replace(saved.AbilitySelection);
         RestoreMovementState(saved.Movement);
     }

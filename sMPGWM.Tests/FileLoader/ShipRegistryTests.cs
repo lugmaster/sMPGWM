@@ -19,7 +19,7 @@ public class ShipRegistryTests
         var data = ShipDefinitionParser.Parse(definition, _ => true);
         using var runtime = new ShipRuntime(data);
         var rows = new[] { data, ShipDefinitionParser.Parse(Definition("Fighter"), _ => true) };
-        var registry = new DefinitionSet<ShipDefinition>(rows, GameplayCatalogueLoader.ShipSource);
+        var definitions = new DefinitionSet<ShipDefinition>(rows, GameplayCatalogueLoader.ShipSource);
         rows[0] = rows[1];
         definition["collider_points"]![0]![0] = 99;
         definition["weapon_fixture_points"]![0]![0] = 99;
@@ -28,18 +28,18 @@ public class ShipRegistryTests
         definition["mass"] = 99;
         definition["description"] = "Changed after loading.";
         definition["stat_modifiers"]!["Speed"] = 99;
-        Assert.That(registry.All, Has.Count.EqualTo(2));
-        Assert.That(registry.TryGetById("FIGHTER", out _), Is.False);
-        Assert.That(registry.GetById("fighter").ColliderPoints[0], Is.EqualTo(Vector2.Zero));
+        Assert.That(definitions.All, Has.Count.EqualTo(2));
+        Assert.That(definitions.TryGetById("FIGHTER", out _), Is.False);
+        Assert.That(definitions.GetById("fighter").ColliderPoints[0], Is.EqualTo(Vector2.Zero));
         Assert.That(data.WeaponFixturePoints, Is.EqualTo(new[] { new Vector2(1, -15), new Vector2(1, 15) }));
         Assert.That(runtime.WeaponFixturePoints, Is.SameAs(data.WeaponFixturePoints));
-        Assert.That(registry.GetById("fighter").Health, Is.EqualTo(150));
-        Assert.That(registry.GetById("fighter").Mass, Is.EqualTo(1));
-        Assert.That(registry.GetById("fighter").StatModifiers.Speed, Is.Zero);
-        Assert.That(registry.GetById("fighter").Description, Is.EqualTo("A test ship."));
+        Assert.That(definitions.GetById("fighter").Health, Is.EqualTo(150));
+        Assert.That(definitions.GetById("fighter").Mass, Is.EqualTo(1));
+        Assert.That(definitions.GetById("fighter").StatModifiers.Speed, Is.Zero);
+        Assert.That(definitions.GetById("fighter").Description, Is.EqualTo("A test ship."));
         Assert.Throws<NotSupportedException>(() => ((IList<Vector2>)data.ColliderPoints)[0] = Vector2.One);
         Assert.Throws<NotSupportedException>(() => ((IList<Vector2>)runtime.WeaponFixturePoints)[0] = Vector2.One);
-        Assert.Throws<NotSupportedException>(() => ((IList<ShipDefinition>)registry.All)[0] = rows[1]);
+        Assert.Throws<NotSupportedException>(() => ((IList<ShipDefinition>)definitions.All)[0] = rows[1]);
     }
     [TestCase(double.NaN)]
     [TestCase(double.PositiveInfinity)]

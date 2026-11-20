@@ -8,8 +8,8 @@ public sealed partial class ShipRuntime
         state.Current = Shield.Current;
         state.EnergyCurrent = Energy.Current;
         state.HealthCurrent = Health.Current;
-        state.Stats = Stats;
-        state.Configuration = Configuration;
+        state.ResolvedShipStats = ResolvedShipStats;
+        state.InstalledShipConfiguration = InstalledShipConfiguration;
         state.FactionId = FactionId;
         state.ConfigurationRevision = ConfigurationRevision;
         state.AuthoritativeTick = AuthoritativeTick;

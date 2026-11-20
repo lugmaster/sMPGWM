@@ -25,16 +25,16 @@ public sealed partial class ShipRuntime
             _stats.ValidateWeaponEquipment(slots);
             ValidateReloadCancellation();
             for (var i = 0; i < slots.Length; i++)
-                if (slots[i]?.WeaponState is { IsReloading: true, Revision: >= long.MaxValue - 1 })
+                if (slots[i]?.WeaponRuntimeState is { IsReloading: true, Revision: >= long.MaxValue - 1 })
                     throw new OverflowException("Cannot reconcile incoming weapon reload.");
         }
         Action?[]? grants = null;
         for (var i = 0; i < slots.Length; i++)
         {
-            if (slots[i] is not { } item || item.Definition.AbilityIds.Count == 0 || sourceItems[i] == item.Id) continue;
+            if (slots[i] is not { } item || item.ItemDefinition.AbilityIds.Count == 0 || sourceItems[i] == item.Id) continue;
             var source = new StatContributionSource(StatContributionKind.Equipment, checked((long)item.Id.Value));
             grants ??= new Action?[slots.Length];
-            grants[i] = Grants.PrepareSource(source, item.Definition.AbilityIds);
+            grants[i] = AbilityGrants.PrepareSource(source, item.ItemDefinition.AbilityIds);
         }
         return () =>
         {
@@ -48,12 +48,12 @@ public sealed partial class ShipRuntime
     {
         for (var i = 0; i < slots.Length; i++)
             if (_equipmentSourceItems[i] != slots[i]?.Id && _equipmentSources[i] is { } previous)
-                Grants.RemoveSource(previous);
+                AbilityGrants.RemoveSource(previous);
         for (var i = 0; i < slots.Length; i++)
         {
             if (_equipmentSourceItems[i] == slots[i]?.Id) continue;
             _equipmentSourceItems[i] = slots[i]?.Id;
-            _equipmentSources[i] = slots[i] is { } item && item.Definition.AbilityIds.Count != 0
+            _equipmentSources[i] = slots[i] is { } item && item.ItemDefinition.AbilityIds.Count != 0
                 ? new StatContributionSource(StatContributionKind.Equipment, (long)item.Id.Value) : null;
             grants?[i]?.Invoke();
         }
@@ -68,7 +68,7 @@ public sealed partial class ShipRuntime
     internal void ReleaseEquipmentGrants()
     {
         for (var i = 0; i < _equipmentSources.Length; i++)
-            if (_equipmentSources[i] is { } source) Grants.RemoveSource(source);
+            if (_equipmentSources[i] is { } source) AbilityGrants.RemoveSource(source);
         Array.Clear(_equipmentSources);
         Array.Clear(_equipmentSourceItems);
         _coordinatedEquipment = null;

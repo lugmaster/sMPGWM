@@ -77,23 +77,23 @@ public sealed class PlayerStatsPanelTests
         var canvas = GD.Load<PackedScene>("res://scenes/game/ui_canvas.tscn").Instantiate<UiCanvas>();
         parent.AddChild(canvas);
         using var items = new ShipItemTestContext();
-        using var transfers = new InventoryEquipmentTransferService(items.Inventory, items.Equipment);
+        using var transfers = new InventoryEquipmentTransferService(items.InventoryController, items.EquipmentController);
         using var runtime = new AbilityRuntime(GameplayTestData.Load());
         var player = new PlayerController();
         player.Initialize(canvas, transfers, _ => { }, parent);
         parent.AddChild(player);
         var world = new GameWorld { LocalPlayer = player };
         parent.AddChild(world);
-        var network = new NetworkManager { World = world, Abilities = runtime };
+        var network = new NetworkManager { GameWorld = world, AbilityRuntime = runtime };
         var panel = GD.Load<PackedScene>("res://scenes/ui/player_hud/player_stats_panel.tscn").Instantiate<PlayerStatsPanel>();
         try
         {
             world.ApproveSpawn(1, new("fighter"));
             var owner = world.Players[1];
             var ship = owner.ControlledShip!;
-            ship.Runtime.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 3000, 0, 0, 0) { HealthCapacity = ship.Definition.Health }, 0);
-            ship.Runtime.InitializeResources();
-            ship.Runtime.SetShieldCurrent(28);
+            ship.ShipRuntime.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 3000, 0, 0, 0) { HealthCapacity = ship.Definition.Health }, 0);
+            ship.ShipRuntime.InitializeResources();
+            ship.ShipRuntime.SetShieldCurrent(28);
             if (bindBeforeReady) panel.Bind(network);
             parent.AddChild(panel);
             if (!bindBeforeReady) panel.Bind(network);
@@ -114,13 +114,13 @@ public sealed class PlayerStatsPanelTests
             Assert.That(progress.Value, Is.EqualTo(28));
             Assert.That(progress.MaxValue, Is.EqualTo(100));
 
-            ship.Runtime.SetShieldCurrent(18);
-            ship.Runtime.SetHealthCurrent(82);
+            ship.ShipRuntime.SetShieldCurrent(18);
+            ship.ShipRuntime.SetHealthCurrent(82);
             panel._Process(1d / 60);
             Assert.That(value.Text, Is.EqualTo("18/100"));
             Assert.That(healthValue.Text, Is.EqualTo("82/150"));
-            ship.Runtime.Grants.SetSource("skill:pilot", new[] { "shieldCapacityBoost" });
-            Assert.That(runtime.Activate("shieldCapacityBoost", new(ship.Runtime, ship.Runtime, 0), 1),
+            ship.ShipRuntime.AbilityGrants.SetSource("skill:pilot", new[] { "shieldCapacityBoost" });
+            Assert.That(runtime.Activate("shieldCapacityBoost", new(ship.ShipRuntime, ship.ShipRuntime, 0), 1),
                 Is.EqualTo(AbilityActivationResult.Accepted));
             panel._Process(1d / 60);
             Assert.That(value.Text, Is.EqualTo("18/150"));
@@ -128,7 +128,7 @@ public sealed class PlayerStatsPanelTests
             Assert.That(progress.MaxValue, Is.EqualTo(150));
 
             var authoritative = ShipRuntimeFixture.WithShield(100, 40);
-            authoritative.Confirm(20, 125, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), authoritative.Stats with { ShieldCapacity = 160, HealthCapacity = 150 }, 0, false, true, 0, 0, 1, false, 100, authoritative.Configuration);
+            authoritative.Confirm(20, 125, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), authoritative.ResolvedShipStats with { ShieldCapacity = 160, HealthCapacity = 150 }, 0, false, true, 0, 0, 1, false, 100, authoritative.InstalledShipConfiguration);
             var entityNames = (Dictionary<int, string>)typeof(NetworkManager).GetField("_weaponEntityNames", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(network)!;
             entityNames.Add(1, ship.EntityId);
             var stateRow = GameplaySnapshotCodec.Encode(ship.EntityId, authoritative.CaptureForSync());
@@ -139,8 +139,8 @@ public sealed class PlayerStatsPanelTests
             Assert.That(apply.Invoke(network, new object[] { missing, true }), Is.False);
             using var unknown = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), authoritative.CaptureForSync()) };
             Assert.That(apply.Invoke(network, new object[] { unknown, true }), Is.False);
-            Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(18));
-            Assert.That(ship.Runtime.Health.Current, Is.EqualTo(82));
+            Assert.That(ship.ShipRuntime.Shield.Current, Is.EqualTo(18));
+            Assert.That(ship.ShipRuntime.Health.Current, Is.EqualTo(82));
             Assert.That(apply.Invoke(network, new object[] { snapshot, true }), Is.True);
             Assert.That(apply.Invoke(network, new object[] { snapshot, false }), Is.True);
             panel._Process(1d / 60);
@@ -161,8 +161,8 @@ public sealed class PlayerStatsPanelTests
             panel.Bind(null);
             Assert.That(healthValue.Text, Is.EqualTo("0/0"));
             Assert.That(value.Text, Is.EqualTo("0/0"));
-            ship.Runtime.SetShieldCurrent(9);
-            ship.Runtime.SetHealthCurrent(35);
+            ship.ShipRuntime.SetShieldCurrent(9);
+            ship.ShipRuntime.SetHealthCurrent(35);
             panel._Process(1d / 60);
             Assert.That(value.Text, Is.EqualTo("0/0"));
             panel.Bind(network);
@@ -185,7 +185,7 @@ public sealed class PlayerStatsPanelTests
             Assert.That(healthProgress.Value, Is.Zero);
             Assert.That(healthProgress.MaxValue, Is.Zero);
             panel.Free();
-            ship.Runtime.SetShieldCurrent(11);
+            ship.ShipRuntime.SetShieldCurrent(11);
         }
         finally
         {

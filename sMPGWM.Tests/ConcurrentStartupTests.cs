@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
 
 namespace sMPGWM.Tests;
 
@@ -58,19 +60,27 @@ public sealed class ConcurrentStartupTests
             for (var round = 0; round < 3; round++)
                 await StartThree(staging, round);
 
-            var userFiles = Directory.GetFiles(Path.Combine(staging, "userdata"), "*.yml", SearchOption.AllDirectories);
-            Assert.That(userFiles, Has.Length.EqualTo(22));
-            foreach (var file in userFiles)
-            {
-                var relative = Path.GetRelativePath(Path.Combine(staging, "userdata"), file);
-                var source = relative.Contains(Path.DirectorySeparatorChar + "items" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
-                    ? Path.Combine(game, "assets/game_data/items", Path.GetFileName(file))
-                    : Path.Combine(game, "assets/game_data", Path.GetFileName(file));
-                Assert.That(File.ReadAllText(file), Is.EqualTo(File.ReadAllText(source)), relative);
-            }
             var userConfigs = Directory.GetFiles(Path.Combine(staging, "userdata"), "config.cfg", SearchOption.AllDirectories);
             Assert.That(userConfigs, Has.Length.EqualTo(1));
             Assert.That(File.ReadAllText(userConfigs[0]), Is.EqualTo(config));
+            var userConfigDirectory = Path.GetDirectoryName(userConfigs[0])!;
+            var expectedFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            AddExpected(GameplayCatalogueLoader.ShipSource);
+            AddExpected(ItemCatalogueLoader.CategorySource);
+            foreach (var source in GameplayCatalogueLoader.Sources) AddExpected(source);
+            foreach (var source in ItemCatalogueLoader.ItemSources) AddExpected(source);
+            var userFiles = Directory.GetFiles(Path.Combine(staging, "userdata"), "*.yml", SearchOption.AllDirectories);
+            Assert.That(userFiles, Is.EquivalentTo(expectedFiles.Keys));
+            foreach (var file in userFiles)
+                Assert.That(File.ReadAllText(file), Is.EqualTo(File.ReadAllText(expectedFiles[file])),
+                    Path.GetRelativePath(userConfigDirectory, file));
+
+            void AddExpected(CatalogueSource source)
+            {
+                var destination = Path.GetFullPath(Path.Combine(userConfigDirectory, source.UserDirectory, source.FileName));
+                var authored = Path.Combine(game, "assets/game_data", source.DefaultDirectory, source.FileName);
+                expectedFiles.Add(destination, authored);
+            }
             Assert.That(Directory.GetFiles(Path.Combine(staging, "userdata"), "*.tmp", SearchOption.AllDirectories), Is.Empty);
         }
         finally

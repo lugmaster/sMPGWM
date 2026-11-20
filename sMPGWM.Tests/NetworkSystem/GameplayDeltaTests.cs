@@ -30,16 +30,16 @@ public sealed class GameplayDeltaTests
             host.SetStatModifiers(source, [new(ShipStat.HealthCapacity, StatModifierOperation.Flat, 150)]);
             host.SetHealthCurrent(250);
             Assert.That(receiver.Apply(new() { publisher.Encode(1, host.CaptureForSync())! }, world, definitions, Resolve), Is.True);
-            Assert.That(ship.Runtime.Stats.HealthCapacity, Is.EqualTo(300));
-            Assert.That(ship.Runtime.Health.Current, Is.EqualTo(250));
+            Assert.That(ship.ShipRuntime.ResolvedShipStats.HealthCapacity, Is.EqualTo(300));
+            Assert.That(ship.ShipRuntime.Health.Current, Is.EqualTo(250));
             host.SetHealthCurrent(200);
             var resources = publisher.Encode(1, host.CaptureForSync())!;
             Assert.That(resources[3].AsGodotArray(), Is.Empty);
             Assert.That(receiver.Apply(new() { resources }, world, definitions, Resolve), Is.True);
             host.RemoveStatModifiers(source);
             Assert.That(receiver.Apply(new() { publisher.Encode(1, host.CaptureForSync())! }, world, definitions, Resolve), Is.True);
-            Assert.That(ship.Runtime.Stats.HealthCapacity, Is.EqualTo(150));
-            Assert.That(ship.Runtime.Health.Current, Is.EqualTo(150));
+            Assert.That(ship.ShipRuntime.ResolvedShipStats.HealthCapacity, Is.EqualTo(150));
+            Assert.That(ship.ShipRuntime.Health.Current, Is.EqualTo(150));
         }
         finally { world.Clear(); world.Free(); }
     }
@@ -114,7 +114,7 @@ public sealed class GameplayDeltaTests
         Assert.That(actual[0].Stats, Is.EqualTo(expected[0].Stats));
         Assert.That(actual[0].Conditions, Is.EqualTo(expected[0].Conditions));
         Assert.That(actual[0].FactionId, Is.EqualTo(expected[0].FactionId));
-        Assert.That(actual[0].Configuration, Is.EqualTo(expected[0].Configuration));
+        Assert.That(actual[0].InstalledShipConfiguration, Is.EqualTo(expected[0].InstalledShipConfiguration));
         Assert.That(actual[0].HealthCurrent, Is.EqualTo(expected[0].HealthCurrent));
     }
 
@@ -143,7 +143,7 @@ public sealed class GameplayDeltaTests
             Assert.That(delta[3].AsGodotArray(), Is.Empty);
             Assert.That(delta[4].AsGodotArray(), Is.Empty);
             Assert.That(receiver.Apply(new() { delta }, world, definitions, Resolve), Is.True);
-            Assert.That(ship.Runtime.Energy.Current, Is.EqualTo(host.Energy.Current));
+            Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(host.Energy.Current));
             Assert.That(publisher.Encode(1, host.CaptureForSync()), Is.Null);
 
             host.SetFaction(7);
@@ -151,13 +151,13 @@ public sealed class GameplayDeltaTests
             Assert.That(config[3].AsGodotArray().Count, Is.EqualTo(4));
             Assert.That(config[4].AsGodotArray(), Is.Empty);
             Assert.That(receiver.Apply(new() { config }, world, definitions, Resolve), Is.True);
-            Assert.That(ship.Runtime.FactionId, Is.EqualTo(7));
+            Assert.That(ship.ShipRuntime.FactionId, Is.EqualTo(7));
 
             host.SetCondition(definitions.Conditions.GetById("dead"), true);
             var death = publisher.Encode(1, host.CaptureForSync())!;
             Assert.That(death[4].AsGodotArray().Count, Is.EqualTo(GameplayDeltaState.EffectFields.Length));
             Assert.That(receiver.Apply(new() { death }, world, definitions, Resolve), Is.True);
-            Assert.That(ship.Runtime.IsAlive, Is.False);
+            Assert.That(ship.ShipRuntime.IsAlive, Is.False);
         }
         finally { world.Clear(); world.Free(); }
     }
@@ -182,8 +182,8 @@ public sealed class GameplayDeltaTests
             string? Resolve(int index) => index == 1 ? firstShip.EntityId : index == 2 ? secondShip.EntityId : null;
             using var initial = new Godot.Collections.Array { firstPublisher.Encode(1, firstHost.CaptureForSync())!, secondPublisher.Encode(2, secondHost.CaptureForSync())! };
             Assert.That(receiver.Apply(initial, world, definitions, Resolve), Is.True);
-            var firstFaction = firstShip.Runtime.FactionId;
-            var secondFaction = secondShip.Runtime.FactionId;
+            var firstFaction = firstShip.ShipRuntime.FactionId;
+            var secondFaction = secondShip.ShipRuntime.FactionId;
             firstHost.SetFaction(7);
             firstHost.SetCondition(definitions.Conditions.GetById("jammed"), true);
             secondHost.SetFaction(8);
@@ -195,16 +195,16 @@ public sealed class GameplayDeltaTests
             using (var conditions = effects[1].AsGodotArray()) conditions.Add("missing");
             using var rejected = new Godot.Collections.Array { first, invalid };
             Assert.That(receiver.Apply(rejected, world, definitions, Resolve), Is.False);
-            Assert.That(firstShip.Runtime.FactionId, Is.EqualTo(firstFaction));
-            Assert.That(secondShip.Runtime.FactionId, Is.EqualTo(secondFaction));
-            Assert.That(firstShip.Runtime.Conditions, Is.Empty);
-            Assert.That(secondShip.Runtime.Conditions, Is.Empty);
+            Assert.That(firstShip.ShipRuntime.FactionId, Is.EqualTo(firstFaction));
+            Assert.That(secondShip.ShipRuntime.FactionId, Is.EqualTo(secondFaction));
+            Assert.That(firstShip.ShipRuntime.Conditions, Is.Empty);
+            Assert.That(secondShip.ShipRuntime.Conditions, Is.Empty);
             using var valid = new Godot.Collections.Array { second, first };
             Assert.That(receiver.Apply(valid, world, definitions, Resolve), Is.True);
-            Assert.That(firstShip.Runtime.FactionId, Is.EqualTo(7));
-            Assert.That(secondShip.Runtime.FactionId, Is.EqualTo(8));
-            Assert.That(firstShip.Runtime.Conditions, Is.EquivalentTo(new[] { "jammed" }));
-            Assert.That(secondShip.Runtime.Conditions, Is.EquivalentTo(new[] { "silenced" }));
+            Assert.That(firstShip.ShipRuntime.FactionId, Is.EqualTo(7));
+            Assert.That(secondShip.ShipRuntime.FactionId, Is.EqualTo(8));
+            Assert.That(firstShip.ShipRuntime.Conditions, Is.EquivalentTo(new[] { "jammed" }));
+            Assert.That(secondShip.ShipRuntime.Conditions, Is.EquivalentTo(new[] { "silenced" }));
 
             firstHost.SetHealthCurrent(90); secondHost.SetHealthCurrent(80);
             using var resources = new Godot.Collections.Array { firstPublisher.Encode(1, firstHost.CaptureForSync())!, secondPublisher.Encode(2, secondHost.CaptureForSync())! };
@@ -212,10 +212,10 @@ public sealed class GameplayDeltaTests
             firstHost.SetFaction(9); secondHost.SetFaction(10);
             using var configuration = new Godot.Collections.Array { firstPublisher.Encode(1, firstHost.CaptureForSync())!, secondPublisher.Encode(2, secondHost.CaptureForSync())! };
             Assert.That(receiver.Apply(configuration, world, definitions, Resolve), Is.True);
-            Assert.That(firstShip.Runtime.Conditions, Is.EquivalentTo(new[] { "jammed" }));
-            Assert.That(secondShip.Runtime.Conditions, Is.EquivalentTo(new[] { "silenced" }));
-            Assert.That(firstShip.Runtime.Health.Current, Is.EqualTo(90));
-            Assert.That(secondShip.Runtime.Health.Current, Is.EqualTo(80));
+            Assert.That(firstShip.ShipRuntime.Conditions, Is.EquivalentTo(new[] { "jammed" }));
+            Assert.That(secondShip.ShipRuntime.Conditions, Is.EquivalentTo(new[] { "silenced" }));
+            Assert.That(firstShip.ShipRuntime.Health.Current, Is.EqualTo(90));
+            Assert.That(secondShip.ShipRuntime.Health.Current, Is.EqualTo(80));
         }
         finally { world.Clear(); world.Free(); }
     }
@@ -253,8 +253,8 @@ public sealed class GameplayDeltaTests
             TestContext.Out.WriteLine($"Configuration/effect reception bytes/1000: {allocated}.");
             Assert.That(valid, Is.True);
             Assert.That(allocated, Is.LessThanOrEqualTo(3_600_000));
-            Assert.That(ship.Runtime.FactionId, Is.EqualTo(host.FactionId));
-            Assert.That(ship.Runtime.Conditions, Is.EqualTo(host.Conditions));
+            Assert.That(ship.ShipRuntime.FactionId, Is.EqualTo(host.FactionId));
+            Assert.That(ship.ShipRuntime.Conditions, Is.EqualTo(host.Conditions));
         }
         finally { world.Clear(); world.Free(); }
     }
@@ -277,29 +277,29 @@ public sealed class GameplayDeltaTests
             receiver.Seed(ship.EntityId, ship);
             host.SetHealthCurrent(90);
             var row = publisher.Encode(1, host.CaptureForSync())!;
-            var revision = ship.Runtime.Revision;
+            var revision = ship.ShipRuntime.Revision;
             using var duplicate = row.Duplicate(true);
             Assert.That(receiver.Apply(new() { row, duplicate }, world, definitions, Resolve), Is.False);
-            Assert.That(ship.Runtime.Revision, Is.EqualTo(revision));
+            Assert.That(ship.ShipRuntime.Revision, Is.EqualTo(revision));
             var values = duplicate[5].AsGodotArray(); values[9] = double.NaN;
             Assert.That(receiver.Apply(new() { duplicate }, world, definitions, Resolve), Is.False);
-            Assert.That(ship.Runtime.Revision, Is.EqualTo(revision));
+            Assert.That(ship.ShipRuntime.Revision, Is.EqualTo(revision));
             Assert.That(receiver.Apply(new() { row }, world, definitions, Resolve), Is.True);
-            Assert.That(ship.Runtime.Health.Current, Is.EqualTo(90));
+            Assert.That(ship.ShipRuntime.Health.Current, Is.EqualTo(90));
             host.AdvanceResources(10);
             host.SetHealthCurrent(80);
             var next = publisher.Encode(1, host.CaptureForSync())!;
             using var missingConfiguration = next.Duplicate(true);
             missingConfiguration[1] = host.Revision;
             Assert.That(receiver.Apply(new() { missingConfiguration }, world, definitions, Resolve), Is.False);
-            Assert.That(ship.Runtime.Health.Current, Is.EqualTo(90));
+            Assert.That(ship.ShipRuntime.Health.Current, Is.EqualTo(90));
             Assert.That(receiver.Apply(new() { next }, world, definitions, Resolve), Is.True);
             host.SetHealthCurrent(70);
             var later = publisher.Encode(1, host.CaptureForSync())!;
             using var backwards = later.Duplicate(true);
             backwards[5].AsGodotArray()[4] = 9L;
             Assert.That(receiver.Apply(new() { backwards }, world, definitions, Resolve), Is.False);
-            Assert.That(ship.Runtime.Health.Current, Is.EqualTo(80));
+            Assert.That(ship.ShipRuntime.Health.Current, Is.EqualTo(80));
             Assert.That(receiver.Apply(new() { later }, world, definitions, Resolve), Is.True);
         }
         finally { world.Clear(); world.Free(); }

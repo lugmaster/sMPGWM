@@ -8,8 +8,8 @@ public partial class EnetNetwork : BaseNetwork
 {
     protected override void StartTransport()
     {
-        var hosting = Startup.Role == NetworkRole.Host;
-        if (Startup.Port is < 1 or > 65535 || (!hosting && !IPAddress.TryParse(Startup.Address, out _)))
+        var hosting = NetworkStartupData.Role == NetworkRole.Host;
+        if (NetworkStartupData.Port is < 1 or > 65535 || (!hosting && !IPAddress.TryParse(NetworkStartupData.Address, out _)))
         {
             FailTransport("Invalid LAN endpoint.");
             return;
@@ -20,8 +20,8 @@ public partial class EnetNetwork : BaseNetwork
         var peer = new ENetMultiplayerPeer();
         Peer = peer;
         var result = hosting
-            ? peer.CreateServer(Startup.Port, Math.Max(1, Startup.MaxPlayers - 1))
-            : peer.CreateClient(Startup.Address, Startup.Port);
+            ? peer.CreateServer(NetworkStartupData.Port, Math.Max(1, NetworkStartupData.MaxPlayers - 1))
+            : peer.CreateClient(NetworkStartupData.Address, NetworkStartupData.Port);
         if (result != Error.Ok) { FailTransport($"ENet startup failed: {result}"); return; }
         Multiplayer.MultiplayerPeer = peer;
         if (hosting) ReadyTransport();

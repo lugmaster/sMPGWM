@@ -75,7 +75,7 @@ public static class EquipmentStatCalculator
         for (var i = 0; i < slots.Count; i++)
         {
             if (equipment[i] is not { } item) continue;
-            var value = Cache.GetValue(item.Definition, static item => new Values(item));
+            var value = Cache.GetValue(item.ItemDefinition, static item => new Values(item));
             mass += value.Mass;
             demand += value.EnergyConsumption;
             switch (slots[i].AcceptedCategory)
@@ -113,11 +113,11 @@ public static class EquipmentStatCalculator
         for (var i = 0; i < equipment.Count; i++)
         {
             if (equipment[i] is not { } item) continue;
-            var value = Cache.GetValue(item.Definition, static definition => new Values(definition));
-            void Add(ShipStat stat, double amount) => result.Add(new(item.Id.Value, item.Definition.Id, stat, amount));
+            var value = Cache.GetValue(item.ItemDefinition, static definition => new Values(definition));
+            void Add(ShipStat stat, double amount) => result.Add(new(item.Id.Value, item.ItemDefinition.Id, stat, amount));
             Add(ShipStat.Mass, value.Mass);
             Add(ShipStat.EnergyConsumption, value.EnergyConsumption);
-            switch (item.Definition)
+            switch (item.ItemDefinition)
             {
                 case EngineItemDefinition:
                     Add(ShipStat.Speed, value.Speed);

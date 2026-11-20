@@ -11,15 +11,15 @@ public partial class NetworkManager
 {
     private readonly Dictionary<int, ActivationHistory> _abilityResults = new();
     private GameplaySimulation? _simulation;
-    public GameplaySimulation Simulation
+    public GameplaySimulation GameplaySimulation
     {
-        get => _simulation ??= new GameplaySimulation(World, Abilities);
+        get => _simulation ??= new GameplaySimulation(GameWorld, AbilityRuntime);
         init => _simulation = value;
     }
     private string _pendingCaster = "";
     private long _pendingGeneration;
     private long _nextRequest;
-    public AbilityRuntime Abilities { get; init; } = null!;
+    public AbilityRuntime AbilityRuntime { get; init; } = null!;
     private bool _gameplayDirty = true;
     public event Action<AbilityActivationResult>? AbilityFeedback;
 
@@ -28,11 +28,11 @@ public partial class NetworkManager
 
     public void ActivateAbility(string ability, string targetEntity, AbilitySource source)
     {
-        if (_stopped || Synchronization == null || !source.IsValid ||
-            World.LocalPlayer?.Participant?.ControlledShip is not { } ship ||
+        if (_stopped || SynchronizationCoordinator == null || !source.IsValid ||
+            GameWorld.LocalPlayer?.PlayerSession?.ControlledShip is not { } ship ||
             (!IsHost() && (_clientJoin.Phase != ClientJoinPhase.Ready ||
                 source.Kind is AbilitySourceKind.Equipment or AbilitySourceKind.Consumable && !ItemBaselineReady))) return;
-        var owner = World.LocalPlayer.Participant;
+        var owner = GameWorld.LocalPlayer.PlayerSession;
         if (!FlushAbilitySelection()) return;
         var caster = GetWeaponEntityIndex(ship.EntityId);
         var target = GetWeaponEntityIndex(targetEntity);
@@ -41,9 +41,9 @@ public partial class NetworkManager
         _pendingCaster = ship.EntityId; _pendingGeneration = owner.ControlGeneration;
         var request = ++_nextRequest;
         AbilityFeedback?.Invoke(AbilityActivationResult.Pending);
-        if (IsHost()) QueueAbility(1, Synchronization.SessionWireIdentity, request, caster, owner.ControlGeneration,
+        if (IsHost()) QueueAbility(1, SynchronizationCoordinator.SessionWireIdentity, request, caster, owner.ControlGeneration,
             target, ability, source.Key, source.Entity, (int)source.Kind);
-        else if (RpcId(1, nameof(RequestAbility), Synchronization.SessionWireIdentity, request, caster,
+        else if (RpcId(1, nameof(RequestAbility), SynchronizationCoordinator.SessionWireIdentity, request, caster,
                      owner.ControlGeneration, target, ability, source.Key, source.Entity, (int)source.Kind) != Error.Ok)
             AbilityFeedback?.Invoke(AbilityActivationResult.SendFailed);
     }
@@ -57,24 +57,24 @@ public partial class NetworkManager
         string ability, string slot, long source, int sourceKind)
     {
         var origin = new AbilitySource((AbilitySourceKind)sourceKind, slot, source);
-        if (!IsHost() || !MovementReady(peer) || Synchronization == null || session != Synchronization.SessionWireIdentity ||
+        if (!IsHost() || !MovementReady(peer) || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
             request <= 0 || caster <= 0 || target <= 0 || ability.Length is < 1 or > 64 || !origin.IsValid ||
-            ResolveNetworkEntity(caster) is not { } casterEntity || !World.Players.TryGetValue(peer, out var owner) ||
+            ResolveNetworkEntity(caster) is not { } casterEntity || !GameWorld.Players.TryGetValue(peer, out var owner) ||
             owner.ControlledShip?.EntityId != casterEntity || owner.ControlGeneration != generation) return;
         if (!_abilityResults.TryGetValue(peer, out var history)) _abilityResults.Add(peer, history = new());
-        if (!history.Admit(request, Synchronization.CompletedTick, out var result))
+        if (!history.Admit(request, SynchronizationCoordinator.CompletedTick, out var result))
         { ReplyAbility(peer, request, result); return; }
-        if (ResolveNetworkEntity(target) is not { } targetEntity || !World.Entities.ContainsKey(targetEntity))
+        if (ResolveNetworkEntity(target) is not { } targetEntity || !GameWorld.Entities.ContainsKey(targetEntity))
         {
             CompleteAbility(peer, request, AbilityActivationResult.TargetIsNotALivingAlly);
             return;
         }
-        if (Simulation.AbilityCommands.Count >= 32)
+        if (GameplaySimulation.AbilityCommandProcessor.Count >= 32)
         {
             history.Complete(request, AbilityActivationResult.Busy);
             ReplyAbility(peer, request, AbilityActivationResult.Busy); return;
         }
-        Simulation.AbilityCommands.Enqueue((peer, request, casterEntity, generation, targetEntity, ability, origin));
+        GameplaySimulation.AbilityCommandProcessor.Enqueue((peer, request, casterEntity, generation, targetEntity, ability, origin));
     }
 
     public void PublishGameplay(long tick)
@@ -98,7 +98,7 @@ public partial class NetworkManager
     private Godot.Collections.Array GameplaySnapshot()
     {
         var rows = new Godot.Collections.Array();
-        foreach (var ship in World.Ships)
+        foreach (var ship in GameWorld.Ships)
         {
             ship.CaptureGameplaySyncState(_gameplayCapture);
             var row = GameplaySnapshotCodec.Encode(ship.EntityId, _gameplayCapture);
@@ -121,17 +121,17 @@ public partial class NetworkManager
             copy[0] = entity;
             decodedRows.Add(copy);
         }
-        if (!GameplaySnapshotCodec.TryDecode(decodedRows, Abilities.Definitions, out var entries)) return false;
+        if (!GameplaySnapshotCodec.TryDecode(decodedRows, AbilityRuntime.GameplayCatalogues, out var entries)) return false;
         if (requireComplete)
         {
-            if (entries.Length != World.Entities.Count) return false;
+            if (entries.Length != GameWorld.Entities.Count) return false;
             foreach (var entry in entries)
-                if (!World.Entities.ContainsKey(entry.Entity)) return false;
+                if (!GameWorld.Entities.ContainsKey(entry.Entity)) return false;
         }
         foreach (var entry in entries)
-            if (World.Entities.TryGetValue(entry.Entity, out var candidate) && !candidate.ValidateGameplaySyncState(entry)) return false;
+            if (GameWorld.Entities.TryGetValue(entry.Entity, out var candidate) && !candidate.ValidateGameplaySyncState(entry)) return false;
         foreach (var entry in entries)
-            if (World.Entities.TryGetValue(entry.Entity, out var ship))
+            if (GameWorld.Entities.TryGetValue(entry.Entity, out var ship))
                 ship.ApplyGameplaySyncState(entry);
         SeedGameplayDeltas(entries);
         return true;
@@ -140,7 +140,7 @@ public partial class NetworkManager
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void ReceiveGameplay(string session, Godot.Collections.Array rows)
     {
-        if (IsHostMessage() && _clientJoin.HasWorld && session == Synchronization!.SessionWireIdentity &&
+        if (IsHostMessage() && _clientJoin.HasWorld && session == SynchronizationCoordinator!.SessionWireIdentity &&
             !ApplyGameplay(rows, _clientJoin.Phase != ClientJoinPhase.Ready))
             FailSession("Invalid gameplay snapshot.");
     }
@@ -148,18 +148,18 @@ public partial class NetworkManager
     {
         if (peer == 1)
         {
-            if (request == _nextRequest && World.LocalPlayer?.Participant?.ControlledShip?.EntityId == _pendingCaster &&
-                World.LocalPlayer.Participant.ControlGeneration == _pendingGeneration) AbilityFeedback?.Invoke(result);
+            if (request == _nextRequest && GameWorld.LocalPlayer?.PlayerSession?.ControlledShip?.EntityId == _pendingCaster &&
+                GameWorld.LocalPlayer.PlayerSession.ControlGeneration == _pendingGeneration) AbilityFeedback?.Invoke(result);
         }
-        else RpcId(peer, nameof(AbilityResult), Synchronization!.SessionWireIdentity, request, (int)result);
+        else RpcId(peer, nameof(AbilityResult), SynchronizationCoordinator!.SessionWireIdentity, request, (int)result);
     }
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void AbilityResult(string session, long request, int result)
     {
-        if (IsHostMessage() && session == Synchronization!.SessionWireIdentity && request == _nextRequest &&
+        if (IsHostMessage() && session == SynchronizationCoordinator!.SessionWireIdentity && request == _nextRequest &&
             Enum.IsDefined((AbilityActivationResult)result) &&
-            World.LocalPlayer?.Participant?.ControlledShip?.EntityId == _pendingCaster &&
-            World.LocalPlayer.Participant.ControlGeneration == _pendingGeneration)
+            GameWorld.LocalPlayer?.PlayerSession?.ControlledShip?.EntityId == _pendingCaster &&
+            GameWorld.LocalPlayer.PlayerSession.ControlGeneration == _pendingGeneration)
             AbilityFeedback?.Invoke((AbilityActivationResult)result);
     }
     private void ClearGameplay()
@@ -167,6 +167,6 @@ public partial class NetworkManager
         _pendingAbilitySelection = null;
         _simulation?.Dispose(); _abilityResults.Clear(); AbilityFeedback = null;
         ClearGameplayDeltas();
-        Abilities?.Dispose();
+        AbilityRuntime?.Dispose();
     }
 }

@@ -31,7 +31,7 @@ public sealed class AbilityCooldownReplicationTests
         Assert.That(replica.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId,
             entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable,
             entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision,
-            entry.AfterburnerActive, entry.HealthCurrent, entry.Configuration, entry.Cooldowns), Is.True);
+            entry.AfterburnerActive, entry.HealthCurrent, entry.InstalledShipConfiguration, entry.Cooldowns), Is.True);
         Assert.That(replica.IsAbilityOnCooldown("heal", 179), Is.True);
         host.AdvanceResources(180);
         var expired = publisher.Encode(1, host.CaptureForSync())!;
@@ -82,8 +82,8 @@ public sealed class AbilityCooldownReplicationTests
             string? Resolve(int index) => index == 1 ? ship.EntityId : null;
             using var deadRows = new Godot.Collections.Array { publisher.Encode(1, host.CaptureForSync())! };
             Assert.That(receiver.Apply(deadRows, world, definitions, Resolve), Is.True);
-            Assert.That(ship.Runtime.IsAlive, Is.False);
-            caster.Grants.SetSource("fixture", new[] { "revive" });
+            Assert.That(ship.ShipRuntime.IsAlive, Is.False);
+            caster.AbilityGrants.SetSource("fixture", new[] { "revive" });
             Assert.That(abilities.Activate("revive", new(caster, host, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
             using var revivedRow = publisher.Encode(1, host.CaptureForSync())!.Duplicate(true);
             using var resourcesOnly = revivedRow.Duplicate(true);
@@ -91,11 +91,11 @@ public sealed class AbilityCooldownReplicationTests
             resourcesOnly[4] = empty;
             using var invalidRows = new Godot.Collections.Array { resourcesOnly };
             Assert.That(receiver.Apply(invalidRows, world, definitions, Resolve), Is.False);
-            Assert.That(ship.Runtime.IsAlive, Is.False);
+            Assert.That(ship.ShipRuntime.IsAlive, Is.False);
             using var revivedRows = new Godot.Collections.Array { revivedRow };
             Assert.That(receiver.Apply(revivedRows, world, definitions, Resolve), Is.True);
-            Assert.That(ship.Runtime.IsAlive, Is.True);
-            Assert.That(ship.Runtime.Health.Current, Is.EqualTo(50));
+            Assert.That(ship.ShipRuntime.IsAlive, Is.True);
+            Assert.That(ship.ShipRuntime.Health.Current, Is.EqualTo(50));
         }
         finally { world.Clear(); world.Free(); }
     }

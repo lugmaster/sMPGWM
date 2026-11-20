@@ -13,24 +13,24 @@ public sealed class AbilitySet
     public bool Contains(string abilityId) => TryGetSource(abilityId, out _);
 
     public bool IsAvailable(AbilityDefinition definition, AbilitySource source) =>
-        source.IsAvailable(definition, _ship.Runtime, _ship.Equipment, _ship.Inventory);
+        source.IsAvailable(definition, _ship.ShipRuntime, _ship.EquipmentController, _ship.InventoryController);
 
     public bool TryGetSource(string abilityId, out AbilitySource source)
     {
         source = default;
-        return GameplayDefinitions.Current.Abilities.TryGetById(abilityId, out var definition) &&
+        return GameplayDefinitions.Current.AbilityDefinitions.TryGetById(abilityId, out var definition) &&
                TryGetSource(definition, out source);
     }
 
     public bool TryGetSource(AbilityDefinition definition, out AbilitySource source)
     {
         source = default;
-        var equipment = _ship.Equipment;
-        var slots = equipment.Snapshot.Slots;
+        var equipment = _ship.EquipmentController;
+        var slots = equipment.EquipmentSnapshot.Slots;
         for (var slot = 0; slot < slots.Count; slot++)
         {
             if (slots[slot] is not { } item) continue;
-            var ids = item.Definition.AbilityIds;
+            var ids = item.ItemDefinition.AbilityIds;
             for (var index = 0; index < ids.Count; index++)
             {
                 if (ids[index] != definition.Id) continue;
@@ -38,12 +38,12 @@ public sealed class AbilitySet
                 return true;
             }
         }
-        var inventory = _ship.Inventory.Snapshot.Slots;
+        var inventory = _ship.InventoryController.InventorySnapshot.Slots;
         for (var slot = 0; slot < inventory.Count; slot++)
         {
             var item = inventory[slot];
-            if (item == null || !ItemSystem.Hotbar.ItemHotbarPolicy.IsConsumable(item.Definition.CategoryName)) continue;
-            var ids = item.Definition.AbilityIds;
+            if (item == null || !ItemSystem.Hotbar.ItemHotbarPolicy.IsConsumable(item.ItemDefinition.CategoryName)) continue;
+            var ids = item.ItemDefinition.AbilityIds;
             for (var index = 0; index < ids.Count; index++)
             {
                 if (ids[index] != definition.Id) continue;
@@ -51,7 +51,7 @@ public sealed class AbilitySet
                 return true;
             }
         }
-        if (_ship.Runtime.Grants.TryGetNamedSource(definition.Id, out var name))
+        if (_ship.ShipRuntime.AbilityGrants.TryGetNamedSource(definition.Id, out var name))
         {
             source = AbilitySource.Grant(name);
             return true;

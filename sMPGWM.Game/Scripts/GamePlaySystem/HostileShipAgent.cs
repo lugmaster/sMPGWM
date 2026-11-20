@@ -15,6 +15,7 @@ public sealed class HostileShipAgent : IDisposable
     private bool _disposed;
     public ShipController? ControlledShip { get; private set; }
     public int SquadId { get; private set; }
+    internal event Action<HostileShipAgent>? BindingChanged;
 
     public HostileShipAgent(Vector2 origin)
         : this(new HostileShipAgentState(origin, origin + new Vector2(240, 0), 0)) { }
@@ -43,9 +44,12 @@ public sealed class HostileShipAgent : IDisposable
         }
         ControlledShip = ship;
         _abilities = ship == null ? null : new AgentAbilityController(ship);
-        if (ship == null) return;
-        ship.SetLocalControl(false);
-        ship.Agent = this;
+        if (ship != null)
+        {
+            ship.SetLocalControl(false);
+            ship.Agent = this;
+        }
+        BindingChanged?.Invoke(this);
     }
 
     internal void Recycle(Vector2 origin, int squadId)
@@ -57,6 +61,7 @@ public sealed class HostileShipAgent : IDisposable
         SquadId = squadId;
         if (ControlledShip is { } ship)
             _abilities = new AgentAbilityController(ship);
+        BindingChanged?.Invoke(this);
     }
 
     public void Dispose()
@@ -64,6 +69,7 @@ public sealed class HostileShipAgent : IDisposable
         if (_disposed) return;
         AssignShip(null);
         _disposed = true;
+        BindingChanged = null;
     }
 
     // TEST-SUPPORT: HOSTILE-AGENT-MOVEMENT-STEP-1
@@ -80,13 +86,13 @@ public sealed class HostileShipAgent : IDisposable
 
     private void StepInput(GameWorld world, bool supporting)
     {
-        if (_disposed || !world.AuthoritativeItems || ControlledShip is not { } ship || !ship.Runtime.IsAlive) return;
+        if (_disposed || !world.AuthoritativeItems || ControlledShip is not { } ship || !ship.ShipRuntime.IsAlive) return;
         ShipController? target = null;
         var nearest = 700f * 700f;
         foreach (var player in world.Participants)
         {
             var candidate = player.ControlledShip;
-            if (candidate == null || !candidate.Runtime.IsAlive || candidate.Runtime.FactionId == ship.Runtime.FactionId ||
+            if (candidate == null || !candidate.ShipRuntime.IsAlive || candidate.ShipRuntime.FactionId == ship.ShipRuntime.FactionId ||
                 candidate.GlobalPosition.DistanceSquaredTo(_origin) > 1000f * 1000f) continue;
             var distance = candidate.GlobalPosition.DistanceSquaredTo(ship.GlobalPosition);
             if (distance >= nearest) continue;
@@ -111,6 +117,6 @@ public sealed class HostileShipAgent : IDisposable
         var direction = steered.Rotated(-ship.GlobalRotation);
         var aligned = Mathf.Abs(Mathf.Wrap(aim - ship.GlobalRotation, -Mathf.Pi, Mathf.Pi)) < .12f;
         ship.SetInput(new(direction, aim, true, false, brake, true,
-            (byte)(!supporting && target != null && aligned ? 1 : 0), ship.Equipment.Revision));
+            (byte)(!supporting && target != null && aligned ? 1 : 0), ship.EquipmentController.Revision));
     }
 }

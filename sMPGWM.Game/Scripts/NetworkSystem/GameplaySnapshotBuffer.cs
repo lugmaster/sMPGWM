@@ -10,10 +10,10 @@ internal sealed class GameplaySnapshotBuffer : ShipGameplaySyncState
     public string Entity = "";
 
     public GameplaySnapshotEntry ToEntry() => new(Entity, Revision, Current, Behaviours.ToArray(),
-        FactionId, Conditions.ToArray(), Stats, EnergyCurrent, EnergyDepleted, ShieldProtectionAvailable,
+        FactionId, Conditions.ToArray(), ResolvedShipStats, EnergyCurrent, EnergyDepleted, ShieldProtectionAvailable,
         ShieldDowntimeDeadline, AuthoritativeTick, ConfigurationRevision)
     {
-        AfterburnerActive = AfterburnerActive, Configuration = Configuration,
+        AfterburnerActive = AfterburnerActive, InstalledShipConfiguration = InstalledShipConfiguration,
         HealthCurrent = HealthCurrent, Cooldowns = Cooldowns.ToArray()
     };
 }

@@ -15,7 +15,7 @@ namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 
 public partial class InventoryMenu : GameOverlayMenu
 {
-    internal NetworkManager? WeaponGroupRequests;
+    internal NetworkManager? NetworkManager;
     protected override string ScreenTitle => "Ship Management";
     private readonly HashSet<ClickableIcon> _cells = new();
     private IInventoryView? _inventory;
@@ -75,7 +75,7 @@ public partial class InventoryMenu : GameOverlayMenu
             {
                 if (source.Address < 0 && target.VisualSlot is { } slot && _viewState.CanArrange)
                 {
-                    _viewState.Reconcile(_inventory!.Snapshot);
+                    _viewState.Reconcile(_inventory!.InventorySnapshot);
                     _viewState.Place(source.Entity!.Id, slot);
                     RefreshView();
                 }
@@ -87,7 +87,7 @@ public partial class InventoryMenu : GameOverlayMenu
     {
         if (source.Address < 0 || target.Address < 0) return null;
         if (!_viewState.CanArrange || target.VisualSlot == null) return TransferResult.IncompatiblePlacement;
-        if (target.Entity != null && source.Entity!.DefinitionId == target.Entity.DefinitionId && source.Entity.Definition.CanStack)
+        if (target.Entity != null && source.Entity!.DefinitionId == target.Entity.DefinitionId && source.Entity.ItemDefinition.CanStack)
             return null;
         if (commit)
         {
@@ -97,11 +97,11 @@ public partial class InventoryMenu : GameOverlayMenu
         return TransferResult.Success;
     }
 
-    internal void Bind(IInventoryView inventoryImpl, IEquipmentView equipmentImpl, InventoryViewState state)
+    internal void Bind(IInventoryView inventory, IEquipmentView equipment, InventoryViewState state)
     {
         Unbind();
-        _inventory = inventoryImpl;
-        _equipment = equipmentImpl;
+        _inventory = inventory;
+        _equipment = equipment;
         _visuals = new ItemVisuals();
         _viewState = state;
         if (IsNodeReady()) BindViews();
@@ -127,16 +127,16 @@ public partial class InventoryMenu : GameOverlayMenu
         _inventoryView.ViewChanged += RefreshView;
         _inventory!.Changed += RefreshInventory;
         _equipment!.Changed += RefreshEquipment;
-        if (WeaponGroupRequests != null) WeaponGroupRequests.WeaponGroupRequestFinished += RefreshGroups;
-        RefreshInventory(_inventory.Snapshot);
-        RefreshEquipment(_equipment.Snapshot);
+        if (NetworkManager != null) NetworkManager.WeaponGroupRequestFinished += RefreshGroups;
+        RefreshInventory(_inventory.InventorySnapshot);
+        RefreshEquipment(_equipment.EquipmentSnapshot);
     }
 
-    private void RefreshGroups() { if (_equipment != null) RefreshEquipment(_equipment.Snapshot); }
+    private void RefreshGroups() { if (_equipment != null) RefreshEquipment(_equipment.EquipmentSnapshot); }
 
     internal void Unbind()
     {
-        if (WeaponGroupRequests != null) WeaponGroupRequests.WeaponGroupRequestFinished -= RefreshGroups;
+        if (NetworkManager != null) NetworkManager.WeaponGroupRequestFinished -= RefreshGroups;
         DismissTooltips();
         SetInteraction(null, 0UL);
         if (_hotbar != null) _hotbar.Changed -= OnViewChanging;
@@ -186,15 +186,15 @@ public partial class InventoryMenu : GameOverlayMenu
 
     public override void _ExitTree() { Unbind(); base._ExitTree(); }
     private void RefreshInventory(InventorySnapshot snapshot) { OnViewChanging(); _inventoryView.Render(snapshot, _visuals); }
-    private void RefreshEquipment(EquipmentSnapshot snapshot) { OnViewChanging(); _equipmentView.Render(_equipment!.Definitions, snapshot, _visuals); _equipmentView.RenderGroups(_equipment.Definitions, snapshot, WeaponGroupRequests); }
-    private void RefreshView() => RefreshInventory(_inventory!.Snapshot);
+    private void RefreshEquipment(EquipmentSnapshot snapshot) { OnViewChanging(); _equipmentView.Render(_equipment!.Definitions, snapshot, _visuals); _equipmentView.RenderGroups(_equipment.Definitions, snapshot, NetworkManager); }
+    private void RefreshView() => RefreshInventory(_inventory!.InventorySnapshot);
     private void OnViewChanging() { _mappingVersion++; CancelInteraction(); }
 
     private Variant BeginNativeDrag(ClickableIcon icon)
     {
         if (_interaction == null || _inventory == null || _equipment == null || icon != _pressedIcon ||
             _pressedVersion != _mappingVersion || icon.Binding is not ItemCellBinding binding || binding != _pressedBinding) return default;
-        var token = _interaction.BeginDrag(binding, _inventory.Snapshot.Revision, _equipment.Snapshot.Revision, _mappingVersion);
+        var token = _interaction.BeginDrag(binding, _inventory.InventorySnapshot.Revision, _equipment.EquipmentSnapshot.Revision, _mappingVersion);
         if (token == 0UL) return default;
         _nativeDrag = true;
         _pressedIcon = null;
@@ -299,7 +299,7 @@ public partial class InventoryMenu : GameOverlayMenu
         }
         _pressedIcon = null;
         DismissTooltips();
-        _interaction.Click(binding, _inventory.Snapshot.Revision, _equipment.Snapshot.Revision, _mappingVersion);
+        _interaction.Click(binding, _inventory.InventorySnapshot.Revision, _equipment.EquipmentSnapshot.Revision, _mappingVersion);
         if (_interaction.Source == binding) _sourceIcon = icon;
         if (!IsCarrying) CancelInteraction();
         else UpdateFeedback(icon);

@@ -31,12 +31,12 @@ public partial class NetworkManager
 
     public TransferResult RequestItemTransfer(TransferRequest request)
     {
-        if (_stopped || Synchronization == null || World.LocalPlayer?.Participant is not { } player ||
+        if (_stopped || SynchronizationCoordinator == null || GameWorld.LocalPlayer?.PlayerSession is not { } player ||
             (IsHost() ? !MovementReady(player.ControllingPeerId) : _clientJoin.Phase != ClientJoinPhase.Ready || !_hasItemBaseline))
             return TransferResult.InvalidSession;
         if (IsHost())
         {
-            return Simulation.QueueTransfer(player.ControllingPeerId, player.ControlledShip?.EntityId ?? "",
+            return GameplaySimulation.QueueTransfer(player.ControllingPeerId, player.ControlledShip?.EntityId ?? "",
                 player.ControlGeneration, request, result =>
                 {
                     if (result is not (TransferResult.Success or TransferResult.NoChange))
@@ -47,7 +47,7 @@ public partial class NetworkManager
         var entityIndex = player.ControlledShip is { } controlled ? GetWeaponEntityIndex(controlled.EntityId) : 0;
         if (player.ControlledShip != null && entityIndex == 0) return TransferResult.InvalidSession;
         _pendingItemRequest = ++_nextItemRequest;
-        var result = RpcId(1, nameof(TransferItems), Synchronization.SessionWireIdentity, _pendingItemRequest,
+        var result = RpcId(1, nameof(TransferItems), SynchronizationCoordinator.SessionWireIdentity, _pendingItemRequest,
             entityIndex, player.ControlGeneration,
             request.Source.InventoryAddress ?? -1, request.Source.EquipmentSlotKey ?? "", checked((long)request.SourceEntity.Value),
             request.Destination.InventoryAddress ?? -1, request.Destination.EquipmentSlotKey ?? "",
@@ -63,8 +63,8 @@ public partial class NetworkManager
         int targetIndex, string targetSlot, long targetId, long inventoryRevision, long equipmentRevision)
     {
         var peer = Multiplayer.GetRemoteSenderId();
-        if (!IsHost() || !MovementReady(peer) || Synchronization == null || session != Synchronization.SessionWireIdentity ||
-            request <= 0 || generation < 0 || entity < 0 || !World.Players.TryGetValue(peer, out var owner)) return;
+        if (!IsHost() || !MovementReady(peer) || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
+            request <= 0 || generation < 0 || entity < 0 || !GameWorld.Players.TryGetValue(peer, out var owner)) return;
         var entityName = entity == 0 ? "" : ResolveNetworkEntity(entity);
         if (entityName == null || (owner.ControlledShip?.EntityId ?? "") != entityName || owner.ControlGeneration != generation) return;
         if (!AllowRequest(_itemRequestTimes, peer, 30))
@@ -82,7 +82,7 @@ public partial class NetworkManager
             {
                 var transfer = new TransferRequest(0, Cell(sourceIndex, sourceSlot), ItemEntityId.FromNetwork(sourceId),
                     Cell(targetIndex, targetSlot), targetId == 0 ? null : ItemEntityId.FromNetwork(targetId), inventoryRevision, equipmentRevision);
-                if (Simulation.QueueTransfer(peer, entityName, generation, transfer,
+                if (GameplaySimulation.QueueTransfer(peer, entityName, generation, transfer,
                     outcome => ReplyItemTransfer(peer, request, outcome, entity, generation))) return;
                 result = TransferResult.PublicationInProgress;
             }
@@ -92,12 +92,12 @@ public partial class NetworkManager
 
     public TransferResult RequestWeaponGroups(int slot, long identity, long revision, bool primary, bool secondary)
     {
-        if (_stopped || !ItemBaselineReady || World.LocalPlayer?.Participant is not { } player || player.ControlledShip is not { } ship)
+        if (_stopped || !ItemBaselineReady || GameWorld.LocalPlayer?.PlayerSession is not { } player || player.ControlledShip is not { } ship)
             return TransferResult.InvalidSession;
         if (IsHost()) return ship.RequestWeaponGroups(slot, ItemEntityId.FromNetwork(identity), revision, primary, secondary);
         if (_pendingItemRequest != 0) return TransferResult.Pending;
         _pendingItemRequest = ++_nextItemRequest;
-        if (RpcId(1, nameof(ChangeWeaponGroups), Synchronization!.SessionWireIdentity, _pendingItemRequest,
+        if (RpcId(1, nameof(ChangeWeaponGroups), SynchronizationCoordinator!.SessionWireIdentity, _pendingItemRequest,
                 player.ControlGeneration, slot, identity, revision, primary, secondary) == Error.Ok) return TransferResult.Pending;
         _pendingItemRequest = 0;
         return TransferResult.InvalidSession;
@@ -107,8 +107,8 @@ public partial class NetworkManager
     private void ChangeWeaponGroups(string session, long request, long generation, int slot, long identity, long revision, bool primary, bool secondary)
     {
         var peer = Multiplayer.GetRemoteSenderId();
-        if (!IsHost() || !MovementReady(peer) || Synchronization == null || session != Synchronization.SessionWireIdentity ||
-            !World.Players.TryGetValue(peer, out var player) || player.ControlledShip is not { } ship || request <= 0) return;
+        if (!IsHost() || !MovementReady(peer) || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
+            !GameWorld.Players.TryGetValue(peer, out var player) || player.ControlledShip is not { } ship || request <= 0) return;
         if (_groupOutcomes.TryGetValue(peer, out var cached) && cached.Request == request)
         {
             ReplyItemTransfer(peer, request, cached.Result, GetWeaponEntityIndex(ship.EntityId), player.ControlGeneration);
@@ -132,11 +132,11 @@ public partial class NetworkManager
 
     private bool SendItems(int peer)
     {
-        var player = World.Players[peer];
+        var player = GameWorld.Players[peer];
         PrepareWeaponReplication(player);
         using var payload = ItemSnapshotCodec.Encode(player);
         payload[2] = player.ControlledShip is { } ship ? GetWeaponEntityIndex(ship.EntityId) : 0;
-        if (RpcId(peer, nameof(ReceiveItems), Synchronization!.SessionWireIdentity, payload) != Error.Ok)
+        if (RpcId(peer, nameof(ReceiveItems), SynchronizationCoordinator!.SessionWireIdentity, payload) != Error.Ok)
         {
             FailSession("Inventory snapshot send failed.");
             return false;
@@ -147,7 +147,7 @@ public partial class NetworkManager
 
     private void PublishItemChanges()
     {
-        foreach (var participant in World.Participants)
+        foreach (var participant in GameWorld.Participants)
         {
             if (participant.ControlledShip is not { } ship) continue;
             var owner = participant.ControllingPeerId;
@@ -156,7 +156,7 @@ public partial class NetworkManager
             Variant slotsValue = default, groupsValue = default;
             try
             {
-                foreach (var recipientPlayer in World.Participants)
+                foreach (var recipientPlayer in GameWorld.Participants)
                 {
                     var recipient = recipientPlayer.ControllingPeerId;
                     if (recipient == 1 || recipient == owner ||
@@ -172,7 +172,7 @@ public partial class NetworkManager
                         groupsValue = groups;
                     }
                     if (RpcId(recipient, nameof(ReceiveRemoteEquipment), (ReadOnlySpan<Variant>)[
-                            Synchronization!.SessionWireIdentity, owner, participant.ControlGeneration,
+                            SynchronizationCoordinator!.SessionWireIdentity, owner, participant.ControlGeneration,
                             ship.EquipmentSyncRevision, slotsValue, groupsValue]) != Error.Ok)
                     { FailSession("Equipment snapshot send failed."); return; }
                     _groupPublished[key] = version;
@@ -185,7 +185,7 @@ public partial class NetworkManager
             }
         }
 
-        foreach (var player in World.Participants)
+        foreach (var player in GameWorld.Participants)
         {
             var peer = player.ControllingPeerId;
             if (peer == 1 || !(_joins.Is(peer, PeerJoinPhase.Spawning) || _joins.Is(peer, PeerJoinPhase.Ready))) continue;
@@ -199,8 +199,8 @@ public partial class NetworkManager
     private void ReceiveRemoteEquipment(string session, int owner, long generation, long revision, Godot.Collections.Array rows,
         Godot.Collections.Array groupRows)
     {
-        if (!IsHostMessage() || Synchronization == null || session != Synchronization.SessionWireIdentity || !_clientJoin.HasWorld ||
-            !World.Players.TryGetValue(owner, out var player) || generation != player.ControlGeneration || player.ControlledShip is not { } ship ||
+        if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity || !_clientJoin.HasWorld ||
+            !GameWorld.Players.TryGetValue(owner, out var player) || generation != player.ControlGeneration || player.ControlledShip is not { } ship ||
             rows.Count != ship.EquipmentSyncSlotCount || revision < ship.EquipmentSyncRevision || revision == long.MaxValue) return;
         if (!ItemSnapshotCodec.DecodeSlots(rows, new HashSet<long>(), out var slots) ||
             !WeaponGroupSnapshotCodec.TryDecode(groupRows, out var groups))
@@ -214,18 +214,18 @@ public partial class NetworkManager
 
     private void ReplyItemTransfer(int peer, long request, TransferResult result, int entity, long generation)
     {
-        if (!World.Players.ContainsKey(peer) || _stopped) return;
+        if (!GameWorld.Players.ContainsKey(peer) || _stopped) return;
         PublishWorldTopology();
         // The reliable owner snapshot precedes the acknowledgement, including stale-request recovery.
-        if (SendItems(peer) && RpcId(peer, nameof(ItemTransferResult), Synchronization!.SessionWireIdentity,
+        if (SendItems(peer) && RpcId(peer, nameof(ItemTransferResult), SynchronizationCoordinator!.SessionWireIdentity,
                 request, (int)result, entity, generation) != Error.Ok) FailSession("Item transfer acknowledgement failed.");
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void ReceiveItems(string session, Godot.Collections.Array rows)
     {
-        if (!IsHostMessage() || Synchronization == null || session != Synchronization.SessionWireIdentity || !_clientJoin.HasWorld) return;
-        if (World.LocalPlayer?.Participant is not { } owner) return;
+        if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity || !_clientJoin.HasWorld) return;
+        if (GameWorld.LocalPlayer?.PlayerSession is not { } owner) return;
         if (ItemSnapshotCodec.IsOldBinding(rows, owner)) return;
         if (rows.Count != 10 || rows[2].VariantType != Variant.Type.Int || rows[2].AsInt64() is < 0 or > int.MaxValue)
         { FailSession("Invalid inventory binding."); return; }
@@ -250,9 +250,9 @@ public partial class NetworkManager
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void ItemTransferResult(string session, long request, int result, int entity, long generation)
     {
-        if (!IsHostMessage() || Synchronization == null || session != Synchronization.SessionWireIdentity ||
+        if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
             !_hasItemBaseline || !Enum.IsDefined((TransferResult)result)) return;
-        if (request != _pendingItemRequest || request == 0 || World.LocalPlayer?.Participant is not { } player ||
+        if (request != _pendingItemRequest || request == 0 || GameWorld.LocalPlayer?.PlayerSession is not { } player ||
             player.ControlGeneration != generation || entity < 0 ||
             (player.ControlledShip?.EntityId ?? "") != (entity == 0 ? "" : ResolveNetworkEntity(entity))) return;
         _pendingItemRequest = 0;

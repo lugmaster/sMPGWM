@@ -21,19 +21,19 @@ public sealed class HealthSnapshotTests
         Assert.That(entry.HealthCurrent, Is.EqualTo(87));
         Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
             entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Configuration), Is.True);
+            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.InstalledShipConfiguration), Is.True);
         Assert.That(client.Health, Is.EqualTo(host.Health));
         host.SetHealthCurrent(0);
         Assert.That(GameplaySnapshotCodec.TryDecode(new() { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) }, definitions, out entries), Is.True);
         var depleted = entries[0];
         Assert.That(client.Confirm(depleted.Revision, depleted.Current, depleted.Behaviours, depleted.FactionId, depleted.Conditions,
             depleted.Stats, depleted.EnergyCurrent, depleted.EnergyDepleted, depleted.ShieldProtectionAvailable, depleted.ShieldDowntimeDeadline,
-            depleted.AuthoritativeTick, depleted.ConfigurationRevision, depleted.AfterburnerActive, depleted.HealthCurrent, depleted.Configuration), Is.True);
+            depleted.AuthoritativeTick, depleted.ConfigurationRevision, depleted.AfterburnerActive, depleted.HealthCurrent, depleted.InstalledShipConfiguration), Is.True);
         Assert.That(client.Health.Current, Is.Zero);
         Assert.That(client.Health.Capacity, Is.EqualTo(150));
         Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
             entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.Configuration), Is.False);
+            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.InstalledShipConfiguration), Is.False);
         Assert.That(client.Health.Current, Is.Zero);
     }
 

@@ -16,8 +16,8 @@ public partial class GamePlayManager : AbstractSingleton<GamePlayManager>
     private GameSession? _session;
     private SessionCoordinator? _coordinator;
     private MainGameState _gameState = MainGameState.Inactive;
-    public PlayerController LocalPlayer => _session?.Player!;
-    public MessageController MessageController => _session?.Messages!;
+    public PlayerController LocalPlayer => _session?.PlayerController!;
+    public MessageController MessageController => _session?.MessageController!;
     public MainGameState GameState => _gameState;
 
     public RestoredWorldState CaptureState()
@@ -30,7 +30,7 @@ public partial class GamePlayManager : AbstractSingleton<GamePlayManager>
     protected override void OnReady()
     {
         var flow = GameFlowManager.Instance;
-        _coordinator = flow.Session;
+        _coordinator = flow.SessionCoordinator;
         if (_coordinator == null)
         {
             flow.QuitToStartMenuBlocking("No session startup was supplied.");
@@ -56,7 +56,7 @@ public partial class GamePlayManager : AbstractSingleton<GamePlayManager>
 
     private void StartNetwork()
     {
-        if (_coordinator?.State == SessionState.Starting) _session?.Network.CreateNetwork();
+        if (_coordinator?.State == SessionState.Starting) _session?.NetworkManager.CreateNetwork();
     }
 
     protected override void OnExitTree() => _coordinator?.Stop();
@@ -70,8 +70,8 @@ public partial class GamePlayManager : AbstractSingleton<GamePlayManager>
             throw new ArgumentOutOfRangeException(nameof(newGameState), newGameState, null);
         if (newGameState == _gameState) return;
         _gameState = newGameState;
-        if (_session != null && GodotObject.IsInstanceValid(_session.Player) && _session.Player.IsInsideTree())
-            _session.Player.SetSessionActive(newGameState == MainGameState.Active);
-        _session?.Messages.SetActive(newGameState == MainGameState.Active);
+        if (_session != null && GodotObject.IsInstanceValid(_session.PlayerController) && _session.PlayerController.IsInsideTree())
+            _session.PlayerController.SetSessionActive(newGameState == MainGameState.Active);
+        _session?.MessageController.SetActive(newGameState == MainGameState.Active);
     }
 }

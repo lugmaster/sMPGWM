@@ -10,7 +10,7 @@ public partial class UiIcon : Control
 
     private Texture2D? _iconTexture;
 
-    public IconSize Size { get; set; } = IconSize.Medium;
+    public IconSize IconSize { get; set; } = IconSize.Medium;
 
     public override void _EnterTree()
     {
@@ -37,7 +37,7 @@ public partial class UiIcon : Control
 
     protected void ApplySize()
     {
-        var size = Size.Vector();
+        var size = IconSize.Vector();
         CustomMinimumSize = size;
     }
     

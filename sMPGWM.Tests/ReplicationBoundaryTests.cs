@@ -25,7 +25,7 @@ public sealed class ReplicationBoundaryTests
         var rows = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) };
         Assert.That(GameplaySnapshotCodec.TryDecode(rows, data, out var entries), Is.True);
         var entry = entries[0];
-        Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Configuration), Is.True);
+        Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.InstalledShipConfiguration), Is.True);
         Assert.That(client.Shield.Current, Is.EqualTo(17));
         Assert.That(client.IsAlive, Is.False);
         Assert.That(client.FactionId, Is.EqualTo(2));
@@ -33,9 +33,9 @@ public sealed class ReplicationBoundaryTests
         var latest = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) };
         Assert.That(GameplaySnapshotCodec.TryDecode(latest, data, out var updated), Is.True);
         var next = updated[0];
-        Assert.That(client.Confirm(next.Revision, next.Current, next.Behaviours, next.FactionId, next.Conditions, next.Stats, next.EnergyCurrent, next.EnergyDepleted, next.ShieldProtectionAvailable, next.ShieldDowntimeDeadline, next.AuthoritativeTick, next.ConfigurationRevision, next.AfterburnerActive, 0, next.Configuration), Is.True);
+        Assert.That(client.Confirm(next.Revision, next.Current, next.Behaviours, next.FactionId, next.Conditions, next.Stats, next.EnergyCurrent, next.EnergyDepleted, next.ShieldProtectionAvailable, next.ShieldDowntimeDeadline, next.AuthoritativeTick, next.ConfigurationRevision, next.AfterburnerActive, 0, next.InstalledShipConfiguration), Is.True);
         Assert.That(client.IsAlive, Is.True);
-        Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Configuration), Is.False);
+        Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.InstalledShipConfiguration), Is.False);
         foreach (var mode in new[] { "unknown", "duplicate", "faction", "tooMany" })
         {
             var malformed = rows.Duplicate(true);
@@ -55,36 +55,36 @@ public sealed class ReplicationBoundaryTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        var store = host.Store;
+        var store = host.ItemStore;
         Assert.Throws<ArgumentOutOfRangeException>(() => store.CreateContainer(ItemContainer.MaxCapacity + 1));
-        Assert.That(store.CreateItems(host.Inventory.Container, "ion_thruster", ItemContainer.MaxCapacity), Is.EqualTo(InventoryResult.Success));
-        var snapshot = host.Inventory.Snapshot;
-        var revision = host.Inventory.Revision;
+        Assert.That(store.CreateItems(host.InventoryController.ItemContainer, "ion_thruster", ItemContainer.MaxCapacity), Is.EqualTo(InventoryResult.Success));
+        var snapshot = host.InventoryController.InventorySnapshot;
+        var revision = host.InventoryController.Revision;
         Assert.That(snapshot.Capacity, Is.EqualTo(ItemSnapshotCodec.MaxInventorySlots));
-        Assert.That(store.CreateItems(host.Inventory.Container, "ion_thruster", 1), Is.EqualTo(InventoryResult.CapacityExceeded));
-        Assert.That(host.Inventory.Revision, Is.EqualTo(revision));
-        Assert.That(host.Inventory.Snapshot, Is.SameAs(snapshot));
-        Assert.That(ItemSnapshotCodec.Apply(ItemSnapshotCodec.Encode(host.Player), client.Player), Is.True);
-        Assert.That(client.Inventory.Capacity, Is.EqualTo(ItemContainer.MaxCapacity));
-        Assert.That(client.Inventory.Snapshot.Slots[ItemContainer.MaxCapacity - 1]!.Id, Is.EqualTo(snapshot.Slots[ItemContainer.MaxCapacity - 1]!.Id));
+        Assert.That(store.CreateItems(host.InventoryController.ItemContainer, "ion_thruster", 1), Is.EqualTo(InventoryResult.CapacityExceeded));
+        Assert.That(host.InventoryController.Revision, Is.EqualTo(revision));
+        Assert.That(host.InventoryController.InventorySnapshot, Is.SameAs(snapshot));
+        Assert.That(ItemSnapshotCodec.Apply(ItemSnapshotCodec.Encode(host.PlayerSession), client.PlayerSession), Is.True);
+        Assert.That(client.InventoryController.Capacity, Is.EqualTo(ItemContainer.MaxCapacity));
+        Assert.That(client.InventoryController.InventorySnapshot.Slots[ItemContainer.MaxCapacity - 1]!.Id, Is.EqualTo(snapshot.Slots[ItemContainer.MaxCapacity - 1]!.Id));
     }
 
     [Test]
     public void EquipmentSourcesRequireCurrentIdentity()
     {
         using var items = new ShipItemTestContext();
-        var ability = GameplayTestData.Load().Abilities.GetById("shieldCapacityBoost");
+        var ability = GameplayTestData.Load().AbilityDefinitions.GetById("shieldCapacityBoost");
         var state = ShipRuntimeFixture.WithShield(100, 40);
-        items.Store.CreateItems(items.Inventory.Container, "electromagnetic_deflector", 2);
-        var first = items.Inventory.Snapshot.Slots[0]!;
-        var second = items.Inventory.Snapshot.Slots[1]!;
+        items.ItemStore.CreateItems(items.InventoryController.ItemContainer, "electromagnetic_deflector", 2);
+        var first = items.InventoryController.InventorySnapshot.Slots[0]!;
+        var second = items.InventoryController.InventorySnapshot.Slots[1]!;
         Assert.That(items.Transfer(new(0, ItemCellAddress.Inventory(0), first.Id, ItemCellAddress.Equipment("shield_generator"), null,
-            items.Inventory.Revision, items.Equipment.Revision)), Is.EqualTo(TransferResult.Success));
+            items.InventoryController.Revision, items.EquipmentController.Revision)), Is.EqualTo(TransferResult.Success));
         var source = AbilitySource.Equipment("shield_generator", (long)first.Id.Value);
-        Assert.That(source.IsAvailable(ability, state, items.Equipment), Is.True);
+        Assert.That(source.IsAvailable(ability, state, items.EquipmentController), Is.True);
         Assert.That(items.Transfer(new(0, ItemCellAddress.Inventory(1), second.Id, ItemCellAddress.Equipment("shield_generator"), first.Id,
-            items.Inventory.Revision, items.Equipment.Revision)), Is.EqualTo(TransferResult.Success));
-        Assert.That(source.IsAvailable(ability, state, items.Equipment), Is.False);
-        Assert.That(AbilitySource.Equipment("shield_generator", (long)second.Id.Value).IsAvailable(ability, state, items.Equipment), Is.True);
+            items.InventoryController.Revision, items.EquipmentController.Revision)), Is.EqualTo(TransferResult.Success));
+        Assert.That(source.IsAvailable(ability, state, items.EquipmentController), Is.False);
+        Assert.That(AbilitySource.Equipment("shield_generator", (long)second.Id.Value).IsAvailable(ability, state, items.EquipmentController), Is.True);
     }
 }

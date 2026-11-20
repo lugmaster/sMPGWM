@@ -27,9 +27,9 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     private HostJoinProtocol _joins = null!;
     private ClientJoinProtocol _clientJoin = null!;
     private HeartbeatMonitor? _heartbeat;
-    public SynchronizationCoordinator? Synchronization { get; set; }
-    public GameWorld World { get; init; } = null!;
-    public NetworkStartupData Startup { get; init; } = null!;
+    public SynchronizationCoordinator? SynchronizationCoordinator { get; set; }
+    public GameWorld GameWorld { get; init; } = null!;
+    public NetworkStartupData NetworkStartupData { get; init; } = null!;
     public event Action<string>? Failed;
     public event Action? SessionReady;
     public event Action<int, bool, string>? MembershipChanged;
@@ -37,11 +37,11 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
 
     protected override void OnReady()
     {
-        _startup = Startup;
-        _joins = new HostJoinProtocol(Startup.ConnectionTimeoutMs);
-        _clientJoin = new ClientJoinProtocol(Startup.ConnectionTimeoutMs);
-        World.EntitySpawned += PrepareGameplayReplication;
-        foreach (var ship in World.Ships) PrepareGameplayReplication(ship);
+        _startup = NetworkStartupData;
+        _joins = new HostJoinProtocol(NetworkStartupData.ConnectionTimeoutMs);
+        _clientJoin = new ClientJoinProtocol(NetworkStartupData.ConnectionTimeoutMs);
+        GameWorld.EntitySpawned += PrepareGameplayReplication;
+        foreach (var ship in GameWorld.Ships) PrepareGameplayReplication(ship);
         // The composition root explicitly starts networking after gameplay initialization.
     }
 
@@ -70,8 +70,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             api.PeerDisconnected += PeerLeft;
             api.PeerConnected += PeerJoined;
             _activeNetwork = _startup.Type == NetworkType.Lan
-                ? new EnetNetwork { Startup = _startup }
-                : new SteamNetwork { Startup = _startup };
+                ? new EnetNetwork { NetworkStartupData = _startup }
+                : new SteamNetwork { NetworkStartupData = _startup };
             _activeNetwork.TransportReady += OnNetworkConnected;
             _activeNetwork.Failed += FailSession;
             AddChild(_activeNetwork);
@@ -131,8 +131,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             Logger.Info("Network Host: Listening");
             try
             {
-                if (World.Players.TryGetValue(1, out var restoredHost)) World.LocalPlayer?.BindParticipant(restoredHost);
-                else World.ApproveSpawn(1, _startup.Player);
+                if (GameWorld.Players.TryGetValue(1, out var restoredHost)) GameWorld.LocalPlayer?.BindParticipant(restoredHost);
+                else GameWorld.ApproveSpawn(1, _startup.PlayerStartupData);
                 SessionReady?.Invoke();
             }
             catch (Exception error) { FailSession($"Host spawning failed: {error.Message}"); }
@@ -165,8 +165,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     {
         if (!IsHostMessage() || !_clientJoin.AcceptHello(token, Time.GetTicksMsec())) return;
         Logger.Info("Network Client: host round trip complete");
-        Logger.Info($"NET spawn_request message='{_startup!.Player.ShipId}'");
-        if (RpcId(1, nameof(RequestSpawn), _startup.Player.ToVariant()) != Error.Ok)
+        Logger.Info($"NET spawn_request message='{_startup!.PlayerStartupData.ShipId}'");
+        if (RpcId(1, nameof(RequestSpawn), _startup.PlayerStartupData.ToVariant()) != Error.Ok)
             FailSession("Spawn request failed.");
     }
 
@@ -187,11 +187,11 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         }
         try
         {
-            World.ApproveSpawn(peer, data);
-            using var snapshot = WorldTopologyCodec.Encode(World.CaptureTopology(), GetWeaponEntityIndex);
-            if (RpcId(peer, nameof(ReceiveWeaponEntityMap), Synchronization!.SessionWireIdentity, WeaponEntityMap()) != Error.Ok)
+            GameWorld.ApproveSpawn(peer, data);
+            using var snapshot = WorldTopologyCodec.Encode(GameWorld.CaptureTopology(), GetWeaponEntityIndex);
+            if (RpcId(peer, nameof(ReceiveWeaponEntityMap), SynchronizationCoordinator!.SessionWireIdentity, WeaponEntityMap()) != Error.Ok)
             { RejectJoin(peer, "Entity topology send failed."); return; }
-            if (RpcId(peer, nameof(ReceiveInitialSpawns), snapshot, Synchronization!.Baseline(), GameplaySnapshot()) != Error.Ok)
+            if (RpcId(peer, nameof(ReceiveInitialSpawns), snapshot, SynchronizationCoordinator!.Baseline(), GameplaySnapshot()) != Error.Ok)
             {
                 RejectJoin(peer, "Initial spawn send failed.");
                 return;
@@ -205,7 +205,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             PublishWeaponEntityMap();
             foreach (var other in _joins.Snapshot())
                 if (other.Key != peer && other.Value.ReceivesWorld)
-                    if (RpcId(other.Key, nameof(ReceiveWorldTopology), Synchronization!.SessionWireIdentity, snapshot) != Error.Ok)
+                    if (RpcId(other.Key, nameof(ReceiveWorldTopology), SynchronizationCoordinator!.SessionWireIdentity, snapshot) != Error.Ok)
                         RejectJoin(other.Key, "Spawn announcement failed.");
         }
         catch (Exception e) { FailSession($"Spawning failed: {e.Message}"); }
@@ -223,12 +223,12 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             if (!WorldTopologyCodec.TryRead(snapshot, ResolveNetworkEntity, out var topology) || !topology.Participants.Any(p => p.Peer == 1))
                 throw new InvalidOperationException("Invalid initial world topology.");
             var own = topology.Participants.SingleOrDefault(p => p.Peer == Multiplayer.GetUniqueId());
-            if (own == null || !topology.Entities.Any(e => e.EntityId == own.Entity && e.ShipId == _startup!.Player.ShipId))
+            if (own == null || !topology.Entities.Any(e => e.EntityId == own.Entity && e.ShipId == _startup!.PlayerStartupData.ShipId))
                 throw new InvalidOperationException("Missing local ship.");
-            World.ApplyTopology(topology);
-            if (World.LocalPlayer?.Participant?.ControlledShip == null)
+            GameWorld.ApplyTopology(topology);
+            if (GameWorld.LocalPlayer?.PlayerSession?.ControlledShip == null)
                 throw new InvalidOperationException("Local controls were not bound.");
-            if (Synchronization == null || !Synchronization.Receive(movement, true))
+            if (SynchronizationCoordinator == null || !SynchronizationCoordinator.Receive(movement, true))
                 throw new InvalidOperationException("Invalid initial movement baseline.");
             if (!ApplyGameplay(gameplay, true)) throw new InvalidOperationException("Invalid or incomplete gameplay baseline.");
             if (!_clientJoin.ApplySnapshot(Time.GetTicksMsec()))
@@ -241,8 +241,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     private void ConfirmSpawnReady(string session, int entity, long generation)
     {
         var peer = Multiplayer.GetRemoteSenderId();
-        if (!IsHost() || !_joins.Is(peer, PeerJoinPhase.Spawning) || Synchronization == null ||
-            session != Synchronization.SessionWireIdentity || !World.Players.TryGetValue(peer, out var owner) ||
+        if (!IsHost() || !_joins.Is(peer, PeerJoinPhase.Spawning) || SynchronizationCoordinator == null ||
+            session != SynchronizationCoordinator.SessionWireIdentity || !GameWorld.Players.TryGetValue(peer, out var owner) ||
             owner.ControlledShip is not { } ship || entity <= 0 || ResolveNetworkEntity(entity) != ship.EntityId || generation != owner.ControlGeneration) return;
         var now = Time.GetTicksMsec();
         if (_joins.Expired(peer, now))
@@ -251,7 +251,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             return;
         }
         // A joining client may have received topology changes since its initial snapshot.
-        using var topology = WorldTopologyCodec.Encode(World.CaptureTopology(), GetWeaponEntityIndex);
+        using var topology = WorldTopologyCodec.Encode(GameWorld.CaptureTopology(), GetWeaponEntityIndex);
         if (RpcId(peer, nameof(ReceiveWeaponEntityMap), session, WeaponEntityMap()) != Error.Ok ||
             RpcId(peer, nameof(ReceiveWorldTopology), session, topology) != Error.Ok ||
             RpcId(peer, nameof(ReceiveGameplay), session, GameplaySnapshot()) != Error.Ok)
@@ -279,8 +279,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void JoinComplete(string gameName, string session, int entity, long generation)
     {
-        if (!IsHostMessage() || Synchronization == null || session != Synchronization.SessionWireIdentity ||
-            World.LocalPlayer?.Participant is not { } owner || owner.ControlledShip is not { } ship ||
+        if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
+            GameWorld.LocalPlayer?.PlayerSession is not { } owner || owner.ControlledShip is not { } ship ||
             entity <= 0 || ResolveNetworkEntity(entity) != ship.EntityId ||
             generation != owner.ControlGeneration || !_hasItemBaseline || !_hasWeaponMap || !_clientJoin.Complete(Time.GetTicksMsec())) return;
         _heartbeat!.ActivateClient();
@@ -313,6 +313,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     {
         if (_stopped) return;
         FlushAbilitySelection();
+        MaintainScanner();
         var now = Time.GetTicksMsec();
         if (_clientJoin.Expired(now))
             FailSession(_clientJoin.Phase == ClientJoinPhase.AwaitingHello ? "Host reply timed out." : "Player spawning timed out.");
@@ -340,12 +341,11 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (Array.IndexOf(Multiplayer.GetPeers(), peer) >= 0)
             ((SceneMultiplayer)Multiplayer).DisconnectPeer(peer);
         _abilityResults.Remove(peer);
-        _scanSubscriptions.Remove(peer);
-        _scanRequestTimes.Remove(peer);
+        _hostScans.Remove(peer);
         _simulation?.RemovePeer(peer);
         _baselineRequests.Remove(peer); _timingRequests.Remove(peer);
         RemovePlayerItems(peer);
-        World.Despawn(peer);
+        GameWorld.Despawn(peer);
         PublishWorldTopology();
         if (!wasReady) return;
         MembershipChanged?.Invoke(peer, false, reason);
@@ -370,8 +370,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     public void PublishWorldTopology()
     {
         if (!IsHost()) return;
-        if (_publishedTopology != null && World.HasSameTopology(_publishedTopology)) return;
-        var topology = World.CaptureTopology();
+        if (_publishedTopology != null && GameWorld.HasSameTopology(_publishedTopology)) return;
+        var topology = GameWorld.CaptureTopology();
         _publishedTopology = topology;
         PruneGameplayDeltas();
         _gameplayDirty = true;
@@ -380,16 +380,16 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         using Variant payloadValue = payload;
         foreach (var (peer, join) in _joins.Snapshot())
             if (join.ReceivesWorld && CanSendToPeer(peer))
-                RpcId(peer, MethodName.ReceiveWorldTopology, (ReadOnlySpan<Variant>)[Synchronization!.SessionWireIdentity, payloadValue]);
+                RpcId(peer, MethodName.ReceiveWorldTopology, (ReadOnlySpan<Variant>)[SynchronizationCoordinator!.SessionWireIdentity, payloadValue]);
     }
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void ReceiveWorldTopology(string session, Godot.Collections.Array payload)
     {
-        if (!IsHostMessage() || !_clientJoin.HasWorld || session != Synchronization!.SessionWireIdentity) return;
+        if (!IsHostMessage() || !_clientJoin.HasWorld || session != SynchronizationCoordinator!.SessionWireIdentity) return;
         try
         {
             if (!WorldTopologyCodec.TryRead(payload, ResolveNetworkEntity, out var topology)) throw new InvalidOperationException("Invalid world topology.");
-            if (_clientJoin.Phase != ClientJoinPhase.Ready && World.LocalPlayer?.Participant is { } owner)
+            if (_clientJoin.Phase != ClientJoinPhase.Ready && GameWorld.LocalPlayer?.PlayerSession is { } owner)
             {
                 var unchanged = false;
                 foreach (var binding in topology.Participants)
@@ -397,7 +397,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
                         binding.Entity == owner.ControlledShip?.EntityId) unchanged = true;
                 if (!unchanged) throw new InvalidOperationException("Local control changed during initialization. Please rejoin.");
             }
-            foreach (int peer in World.ApplyTopology(topology)) Synchronization.BindingChanged(peer);
+            foreach (int peer in GameWorld.ApplyTopology(topology)) SynchronizationCoordinator.BindingChanged(peer);
             PruneGameplayDeltas();
         }
         catch (Exception error) { FailSession($"Applying world topology failed: {error.Message}"); }
@@ -431,19 +431,19 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     {
         if (!_stopped) RpcId(1, MethodName.TimingProbe, (ReadOnlySpan<Variant>)[token]);
     }
-    public void RequestMovementBaseline(long request) => RpcId(1, nameof(RequestBaseline), Synchronization!.SessionWireIdentity, request);
+    public void RequestMovementBaseline(long request) => RpcId(1, nameof(RequestBaseline), SynchronizationCoordinator!.SessionWireIdentity, request);
     private readonly Dictionary<int, ulong> _baselineRequests = new();
     private readonly Dictionary<int, ulong> _timingRequests = new();
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable)]
     private void ReceiveCommands(byte[] payload)
     {
-        if (IsHost()) Synchronization?.AcceptCommands(Multiplayer.GetRemoteSenderId(), payload);
+        if (IsHost()) SynchronizationCoordinator?.AcceptCommands(Multiplayer.GetRemoteSenderId(), payload);
     }
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable)]
     private void ReceiveMovement(byte[] payload)
     {
-        if (IsHostMessage() && _clientJoin.HasWorld) Synchronization?.Receive(payload);
+        if (IsHostMessage() && _clientJoin.HasWorld) SynchronizationCoordinator?.Receive(payload);
     }
     private bool AllowRequest(Dictionary<int, ulong> requests, int peer, ulong interval)
     {
@@ -456,31 +456,31 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     {
         int peer = Multiplayer.GetRemoteSenderId();
         if (IsHost() && MovementReady(peer) && AllowRequest(_timingRequests, peer, 500))
-            RpcId(peer, MethodName.TimingResponse, (ReadOnlySpan<Variant>)[token, Synchronization!.CompletedTick]);
+            RpcId(peer, MethodName.TimingResponse, (ReadOnlySpan<Variant>)[token, SynchronizationCoordinator!.CompletedTick]);
     }
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable)]
     private void TimingResponse(long token, long tick)
     {
-        if (IsHostMessage()) Synchronization?.TimingReply(token, tick);
+        if (IsHostMessage()) SynchronizationCoordinator?.TimingReply(token, tick);
     }
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void RequestBaseline(string session, long request)
     {
         int peer = Multiplayer.GetRemoteSenderId();
-        if (IsHost() && session == Synchronization!.SessionWireIdentity && MovementReady(peer) && request > 0 && AllowRequest(_baselineRequests, peer, 500))
+        if (IsHost() && session == SynchronizationCoordinator!.SessionWireIdentity && MovementReady(peer) && request > 0 && AllowRequest(_baselineRequests, peer, 500))
         {
             PublishWorldTopology();
-            Synchronization!.ResetCommandsForRecovery(peer);
+            SynchronizationCoordinator!.ResetCommandsForRecovery(peer);
             if (!SendItems(peer)) return;
-            RpcId(peer, nameof(ReceiveWeaponEntityMap), Synchronization.SessionWireIdentity, WeaponEntityMap());
-            RpcId(peer, nameof(ReceiveBaseline), request, Synchronization.Baseline());
+            RpcId(peer, nameof(ReceiveWeaponEntityMap), SynchronizationCoordinator.SessionWireIdentity, WeaponEntityMap());
+            RpcId(peer, nameof(ReceiveBaseline), request, SynchronizationCoordinator.Baseline());
         }
     }
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void ReceiveBaseline(long request, byte[] payload)
     {
         if (IsHostMessage() && _clientJoin.Phase == ClientJoinPhase.Ready)
-            Synchronization?.Receive(payload, true, request);
+            SynchronizationCoordinator?.Receive(payload, true, request);
     }
     public void FailSession(string reason)
     {
@@ -492,13 +492,13 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     {
         if (_stopped) return;
         _stopped = true;
-        if (World != null) World.EntitySpawned -= PrepareGameplayReplication;
+        if (GameWorld != null) GameWorld.EntitySpawned -= PrepareGameplayReplication;
         ClearReloads();
         ClearScanner();
         ClearGameplay();
         ClearWeapons();
         ClearItems();
-        Synchronization?.Stop();
+        SynchronizationCoordinator?.Stop();
         _baselineRequests.Clear(); _timingRequests.Clear();
         if (_heartbeat != null)
         {

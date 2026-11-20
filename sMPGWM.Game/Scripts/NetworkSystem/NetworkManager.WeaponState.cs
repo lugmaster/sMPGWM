@@ -40,7 +40,7 @@ public partial class NetworkManager
 
     private void PublishWeaponStates(long tick)
     {
-        foreach (var player in World.Participants)
+        foreach (var player in GameWorld.Participants)
         {
             var peer = player.ControllingPeerId;
             if (peer == 1 || !_joins.Is(peer, PeerJoinPhase.Ready) || !CanSendToPeer(peer) || player.ControlledShip is not { } ship) continue;
@@ -61,7 +61,7 @@ public partial class NetworkManager
                 row[6] = state.ReloadStartTick; row[7] = state.ReloadDeadlineTick;
                 _weaponStatePayload.Add(row);
             }
-            if (RpcId(peer, MethodName.ReceiveWeaponStates, (ReadOnlySpan<Variant>)[Synchronization!.SessionWireIdentity,
+            if (RpcId(peer, MethodName.ReceiveWeaponStates, (ReadOnlySpan<Variant>)[SynchronizationCoordinator!.SessionWireIdentity,
                 shipIndex, player.ControlGeneration, ship.EquipmentSyncRevision, tick, _weaponStatePayload]) != Error.Ok) continue;
             published.Ship = shipIndex; published.Generation = player.ControlGeneration;
             published.EquipmentRevision = ship.EquipmentSyncRevision; published.Count = count;
@@ -76,8 +76,8 @@ public partial class NetworkManager
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void ReceiveWeaponStates(string session, int shipIndex, long generation, long revision, long tick, Godot.Collections.Array rows)
     {
-        if (!IsHostMessage() || Synchronization == null || session != Synchronization.SessionWireIdentity || !ItemBaselineReady ||
-            World.LocalPlayer?.Participant is not { } player || player.ControlGeneration != generation ||
+        if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity || !ItemBaselineReady ||
+            GameWorld.LocalPlayer?.PlayerSession is not { } player || player.ControlGeneration != generation ||
             player.ControlledShip is not { } ship || ship.EquipmentSyncRevision != revision || rows.Count > 9 ||
             !_weaponEntityNames.TryGetValue(shipIndex, out var entity) || entity != ship.EntityId ||
             tick < 0 || tick > SnapshotEnvelope.MaxTick) return;

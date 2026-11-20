@@ -18,15 +18,15 @@ public sealed class ShipTransferServiceTests
             world.ApproveSpawn(1, new("fighter"));
             var player = world.Players[1];
             var original = player.ControlledShip!;
-            var next = world.Spawning.Spawn("alien_fighter", Vector2.Zero, 0, 2);
+            var next = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
             var agent = next.Agent;
             var generation = player.ControlGeneration;
-            var originalInventory = original.Inventory.Snapshot;
-            var nextInventory = next.Inventory.Snapshot;
-            var originalEquipment = original.Equipment.Snapshot;
-            var nextEquipment = next.Equipment.Snapshot;
-            var originalAbilities = original.Abilities;
-            var nextAbilities = next.Abilities;
+            var originalInventory = original.InventoryController.InventorySnapshot;
+            var nextInventory = next.InventoryController.InventorySnapshot;
+            var originalEquipment = original.EquipmentController.EquipmentSnapshot;
+            var nextEquipment = next.EquipmentController.EquipmentSnapshot;
+            var originalAbilities = original.AbilitySet;
+            var nextAbilities = next.AbilitySet;
             Assert.That(originalAbilities.Contains("shieldCapacityBoost"), Is.True);
             Assert.That(nextAbilities.Contains("shieldCapacityBoost"), Is.True);
 
@@ -38,12 +38,12 @@ public sealed class ShipTransferServiceTests
             Assert.That(original.ControllingPlayer, Is.SameAs(player));
             Assert.That(next.Agent, Is.SameAs(agent));
             Assert.That(agent!.ControlledShip, Is.SameAs(next));
-            Assert.That(original.Inventory.Snapshot, Is.SameAs(originalInventory));
-            Assert.That(next.Inventory.Snapshot, Is.SameAs(nextInventory));
-            Assert.That(original.Equipment.Snapshot, Is.SameAs(originalEquipment));
-            Assert.That(next.Equipment.Snapshot, Is.SameAs(nextEquipment));
-            Assert.That(original.Abilities, Is.SameAs(originalAbilities));
-            Assert.That(next.Abilities, Is.SameAs(nextAbilities));
+            Assert.That(original.InventoryController.InventorySnapshot, Is.SameAs(originalInventory));
+            Assert.That(next.InventoryController.InventorySnapshot, Is.SameAs(nextInventory));
+            Assert.That(original.EquipmentController.EquipmentSnapshot, Is.SameAs(originalEquipment));
+            Assert.That(next.EquipmentController.EquipmentSnapshot, Is.SameAs(nextEquipment));
+            Assert.That(original.AbilitySet, Is.SameAs(originalAbilities));
+            Assert.That(next.AbilitySet, Is.SameAs(nextAbilities));
             Assert.That(originalAbilities.Contains("shieldCapacityBoost"), Is.True);
             Assert.That(nextAbilities.Contains("shieldCapacityBoost"), Is.True);
         }

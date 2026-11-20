@@ -20,7 +20,7 @@ internal sealed record GameplaySnapshotEntry(
     long AuthoritativeTick,
     long ConfigurationRevision)
 {
-    public InstalledShipConfiguration Configuration { get; init; }
+    public InstalledShipConfiguration InstalledShipConfiguration { get; init; }
     public bool AfterburnerActive { get; init; }
     public double HealthCurrent { get; init; }
     public AbilityCooldownState[] Cooldowns { get; init; } = System.Array.Empty<AbilityCooldownState>();

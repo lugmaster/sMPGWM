@@ -26,7 +26,7 @@ public readonly record struct InstalledShipConfiguration(
         for (var i = 0; i < slots.Count; i++)
         {
             if (slots[i] is not { } item) continue;
-            configuration = item.Definition switch
+            configuration = item.ItemDefinition switch
             {
                 EngineItemDefinition => configuration with { HasEngine = true },
                 HullItemDefinition => configuration with { HasHull = true },

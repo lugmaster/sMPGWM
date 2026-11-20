@@ -39,12 +39,12 @@ public sealed class GameplayBoundaryTests
         using var runtime = new AbilityRuntime(GameplayTestData.Load());
         var caster = ShipRuntimeFixture.WithShield(100, 40);
         var target = ShipRuntimeFixture.WithShield(100, 40);
-        caster.Grants.SetSource("skill", new[] { "shieldCapacityBoost" });
+        caster.AbilityGrants.SetSource("skill", new[] { "shieldCapacityBoost" });
         caster.SetFaction(1);
         target.SetFaction(1);
         var context = new AbilityActivationContext(caster, target, 0);
-        var dead = runtime.Definitions.Conditions.GetById("dead");
-        var silenced = runtime.Definitions.Conditions.GetById("silenced");
+        var dead = runtime.GameplayCatalogues.Conditions.GetById("dead");
+        var silenced = runtime.GameplayCatalogues.Conditions.GetById("silenced");
         caster.SetCondition(dead, true);
         Assert.That(runtime.Activate("shieldCapacityBoost", context, 0), Is.EqualTo(AbilityActivationResult.CasterIsDead));
         caster.SetCondition(dead, false);
@@ -69,7 +69,7 @@ public sealed class GameplayBoundaryTests
     {
         using var runtime = new AbilityRuntime(GameplayTestData.Load());
         var state = ShipRuntimeFixture.WithShield(100, 40);
-        state.Grants.SetSource("skill", new[] { "shieldCapacityBoost" });
+        state.AbilityGrants.SetSource("skill", new[] { "shieldCapacityBoost" });
         var context = new AbilityActivationContext(state, state, 0);
         var failure = new InvalidOperationException("Observer failed");
         var revision = state.Revision;
@@ -93,7 +93,7 @@ public sealed class GameplayBoundaryTests
                 GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "shieldCapacityBoost")["Availability"] = "AllShips";
         });
         using var runtime = new AbilityRuntime(data);
-        var ability = data.Abilities.GetById("shieldCapacityBoost");
+        var ability = data.AbilityDefinitions.GetById("shieldCapacityBoost");
         var state = ShipRuntimeFixture.WithShield(100, 40);
         Assert.That(AbilitySource.AllShips.IsAvailable(ability, state, null), Is.True);
         Assert.That(runtime.Activate(ability.Id, new(state, state, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
@@ -101,11 +101,11 @@ public sealed class GameplayBoundaryTests
         Assert.That(AbilitySource.AllShips.IsAvailable(restricted, state, null), Is.False);
         var source = AbilitySource.Grant("skill:pilot");
         Assert.That(source.IsAvailable(restricted, state, null), Is.False);
-        state.Grants.SetSource("skill:pilot", new[] { ability.Id });
+        state.AbilityGrants.SetSource("skill:pilot", new[] { ability.Id });
         Assert.That(source.IsAvailable(restricted, state, null), Is.True);
-        state.Grants.RemoveSource("skill:pilot");
+        state.AbilityGrants.RemoveSource("skill:pilot");
         Assert.That(source.IsAvailable(restricted, state, null), Is.False);
-        state.Grants.SetSource("item:123", new[] { ability.Id });
+        state.AbilityGrants.SetSource("item:123", new[] { ability.Id });
         Assert.That(AbilitySource.Grant("item:123").IsAvailable(restricted, state, null), Is.False);
         Assert.That(new AbilitySource((AbilitySourceKind)99, "", 0).IsValid, Is.False);
         Assert.That(AbilitySource.Equipment("shield_generator", 0).IsValid, Is.False);
@@ -121,7 +121,7 @@ public sealed class GameplayBoundaryTests
             AbilityIds = new[] { "delayedExplosion" },
             BehaviourGrants = new[] { new ItemBehaviourGrant("infection", BehaviourGrantWhile.Carried, BehaviourGrantLifetime.WhileSourceActive) }
         };
-        var diagnostics = catalogue.Abilities.GetSupportDiagnostics(new[] { item });
+        var diagnostics = catalogue.AbilityDefinitions.GetSupportDiagnostics(new[] { item });
         var passiveFound = false;
         var abilityFound = false;
         foreach (var diagnostic in diagnostics)
@@ -131,6 +131,6 @@ public sealed class GameplayBoundaryTests
         }
         Assert.That(passiveFound, Is.True);
         Assert.That(abilityFound, Is.True);
-        Assert.That(catalogue.Abilities.IsSupported("shieldCapacityBoost", out _), Is.True);
+        Assert.That(catalogue.AbilityDefinitions.IsSupported("shieldCapacityBoost", out _), Is.True);
     }
 }

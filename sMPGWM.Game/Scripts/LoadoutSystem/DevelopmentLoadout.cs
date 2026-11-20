@@ -54,13 +54,13 @@ public sealed class DevelopmentLoadout() : LoadoutBase("Development")
 
     public override void Equip(ShipController ship, InventoryController inventory)
     {
-        var store = ship.Equipment.Items;
-        var equipment = ship.Equipment;
-        if (!ReferenceEquals(store, inventory.Items)) throw new ArgumentException("Development inventory belongs to a different store.");
+        var store = ship.EquipmentController.ItemStore;
+        var equipment = ship.EquipmentController;
+        if (!ReferenceEquals(store, inventory.ItemStore)) throw new ArgumentException("Development inventory belongs to a different store.");
         ValidateDefinitions(GameplayDefinitions.Current.Items);
         foreach (var (id, quantity) in InventoryExamples)
         {
-            var result = store.CreateItems(inventory.Container, id, quantity);
+            var result = store.CreateItems(inventory.ItemContainer, id, quantity);
             if (result != InventoryResult.Success)
                 throw new InvalidOperationException($"Could not create development item '{id}': {result}.");
         }
@@ -69,19 +69,19 @@ public sealed class DevelopmentLoadout() : LoadoutBase("Development")
             for (var index = 0; index < equipment.Definitions.Count; index++)
             {
                 var slot = equipment.Definitions[index];
-                if (slot.IsWeaponSlot != (pass == 1) || equipment.Container.Entities[index] != null) continue;
+                if (slot.IsWeaponSlot != (pass == 1) || equipment.ItemContainer.Entities[index] != null) continue;
                 var definition = GetEquipmentItem(slot);
                 if (definition == null) continue;
-                var sourceIndex = Find(inventory.Container, definition);
+                var sourceIndex = Find(inventory.ItemContainer, definition);
                 if (sourceIndex < 0)
                 {
-                    if (store.CreateItems(inventory.Container, definition, 1) != InventoryResult.Success)
+                    if (store.CreateItems(inventory.ItemContainer, definition, 1) != InventoryResult.Success)
                         throw new InvalidOperationException("Could not create development equipment: " + definition);
-                    sourceIndex = Find(inventory.Container, definition);
+                    sourceIndex = Find(inventory.ItemContainer, definition);
                 }
-                var item = inventory.Container.Entities[sourceIndex]!;
-                if (store.TransferItem(item.Id, new(inventory.Container.Id, sourceIndex), new(equipment.Container.Id, index),
-                        inventory.Container.Revision, equipment.Container.Revision) != TransferResult.Success)
+                var item = inventory.ItemContainer.Entities[sourceIndex]!;
+                if (store.TransferItem(item.Id, new(inventory.ItemContainer.Id, sourceIndex), new(equipment.ItemContainer.Id, index),
+                        inventory.ItemContainer.Revision, equipment.ItemContainer.Revision) != TransferResult.Success)
                     throw new InvalidOperationException("Could not equip development item: " + definition);
             }
         }

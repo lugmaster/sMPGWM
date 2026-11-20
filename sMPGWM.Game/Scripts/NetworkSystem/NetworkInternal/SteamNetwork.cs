@@ -13,7 +13,7 @@ public partial class SteamNetwork : BaseNetwork
     private SteamMultiplayerPeer _steamPeer = null!;
     private ulong _lobbyId;
     private long _hostId;
-    private bool Hosting => Startup.Role == NetworkRole.Host;
+    private bool Hosting => NetworkStartupData.Role == NetworkRole.Host;
 
     protected override void StartTransport()
     {
@@ -27,10 +27,10 @@ public partial class SteamNetwork : BaseNetwork
         Subscribe(() => Multiplayer.ServerDisconnected += Disconnected, () => Multiplayer.ServerDisconnected -= Disconnected);
         Subscribe(() => SteamworksHelper.Api.LobbyChatUpdateSignal += OnLobbyChatUpdate, () => SteamworksHelper.Api.LobbyChatUpdateSignal -= OnLobbyChatUpdate);
         Subscribe(() => SteamworksHelper.Api.LobbyDataUpdateSignal += OnLobbyDataUpdate, () => SteamworksHelper.Api.LobbyDataUpdateSignal -= OnLobbyDataUpdate);
-        if (!Hosting && Startup.LobbyId == 0) { FailTransport("Invalid Steam lobby target."); return; }
+        if (!Hosting && NetworkStartupData.LobbyId == 0) { FailTransport("Invalid Steam lobby target."); return; }
         var submitted = Hosting
-            ? SteamworksHelper.Instance.CreateSessionLobby(Startup.MaxPlayers, LobbyResult)
-            : SteamworksHelper.Instance.JoinSessionLobby(Startup.LobbyId, LobbyResult);
+            ? SteamworksHelper.Instance.CreateSessionLobby(NetworkStartupData.MaxPlayers, LobbyResult)
+            : SteamworksHelper.Instance.JoinSessionLobby(NetworkStartupData.LobbyId, LobbyResult);
         if (!submitted) FailTransport("Previous Steam lobby operation is still draining. Try again shortly.");
     }
 
@@ -38,7 +38,7 @@ public partial class SteamNetwork : BaseNetwork
 
     private void LobbyResult(long result, ulong lobby)
     {
-        if (!Starting || (!Hosting && lobby != Startup.LobbyId)) return;
+        if (!Starting || (!Hosting && lobby != NetworkStartupData.LobbyId)) return;
         if (result != 1) { FailTransport($"Steam lobby operation failed: {result}"); return; }
         _lobbyId = lobby;
         try

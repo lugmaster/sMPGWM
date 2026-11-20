@@ -11,26 +11,26 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
     internal Func<ItemEntity?[], Action?>? PrepareShipChange { get; set; }
 
     public IReadOnlyList<EquipmentSlotDefinition> Definitions { get; }
-    public ItemStore Items { get; }
-    public ItemContainer Container { get; }
+    public ItemStore ItemStore { get; }
+    public ItemContainer ItemContainer { get; }
     private EquipmentSnapshot? _snapshot;
     private ItemEntity?[]? _snapshotEntities;
-    public EquipmentSnapshot Snapshot => _snapshot is { } snapshot && snapshot.Revision == Container.Revision && ReferenceEquals(snapshot.WeaponGroups, _weaponGroups) &&
-        (_disposed || ReferenceEquals(_snapshotEntities, Container.Entities))
-        ? snapshot : _snapshot = new EquipmentSnapshot(Container.Revision, _snapshotEntities = Container.Entities, _weaponGroups);
-    public long Revision => _disposed ? Snapshot.Revision : Container.Revision;
+    public EquipmentSnapshot EquipmentSnapshot => _snapshot is { } snapshot && snapshot.Revision == ItemContainer.Revision && ReferenceEquals(snapshot.WeaponGroupConfiguration, _weaponGroups) &&
+        (_disposed || ReferenceEquals(_snapshotEntities, ItemContainer.Entities))
+        ? snapshot : _snapshot = new EquipmentSnapshot(ItemContainer.Revision, _snapshotEntities = ItemContainer.Entities, _weaponGroups);
+    public long Revision => _disposed ? EquipmentSnapshot.Revision : ItemContainer.Revision;
     public event Action<EquipmentSnapshot>? Changed;
     internal TransferResult Availability => _disposed ? TransferResult.Disposed :
-        Items.Publishing ? TransferResult.PublicationInProgress : TransferResult.Success;
+        ItemStore.Publishing ? TransferResult.PublicationInProgress : TransferResult.Success;
 
     public EquipmentController()
         : this(new ItemStore()) { }
 
-    public EquipmentController(ItemStore itemRequestService) : this(itemRequestService, EquipmentSlotDefinition.Defaults) { }
+    public EquipmentController(ItemStore itemStore) : this(itemStore, EquipmentSlotDefinition.Defaults) { }
 
-    public EquipmentController(ItemStore itemRequestService, IReadOnlyList<EquipmentSlotDefinition> definitions)
+    public EquipmentController(ItemStore itemStore, IReadOnlyList<EquipmentSlotDefinition> definitions)
     {
-        Items = itemRequestService;
+        ItemStore = itemStore;
         ArgumentNullException.ThrowIfNull(definitions);
         if (definitions.Count == 0 || definitions.Count > ItemContainer.MaxCapacity)
             throw new ArgumentException("Invalid equipment layout.", nameof(definitions));
@@ -58,12 +58,12 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             }
             Definitions = Array.AsReadOnly(copy);
         }
-        Container = itemRequestService.CreateContainer(Definitions.Count, accepts: (index, definition, count) =>
+        ItemContainer = itemStore.CreateContainer(Definitions.Count, accepts: (index, definition, count) =>
             index >= 0 && index < Definitions.Count && count == 1 && Definitions[index].Accepts(definition.CategoryId));
-        Container.PrepareChange = PrepareEquipmentChange;
-        Container.ValidateState = slots => WeaponSlotPolicy.Used(slots) <= WeaponSlotPolicy.Capacity(slots);
-        Container.PrepareTransfer = PrepareTransfer;
-        Container.Subscribe(NotifyObservers);
+        ItemContainer.PrepareChange = PrepareEquipmentChange;
+        ItemContainer.ValidateState = slots => WeaponSlotPolicy.Used(slots) <= WeaponSlotPolicy.Capacity(slots);
+        ItemContainer.PrepareTransfer = PrepareTransfer;
+        ItemContainer.Subscribe(NotifyObservers);
     }
 
     private Action PrepareEquipmentChange(ItemEntity?[] slots)
@@ -90,14 +90,14 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             groups = count == 0 ? WeaponGroupConfiguration.Empty : new WeaponGroupConfiguration(bindings);
         }
         var installShipChange = PrepareShipChange?.Invoke(slots);
-        var previousSlots = Container.Entities;
+        var previousSlots = ItemContainer.Entities;
         for (var i = 0; i < previousSlots.Length; i++)
-            if (previousSlots[i]?.WeaponState is { IsReloading: true } state && previousSlots[i]?.Id != slots[i]?.Id &&
+            if (previousSlots[i]?.WeaponRuntimeState is { IsReloading: true } state && previousSlots[i]?.Id != slots[i]?.Id &&
                 state.Revision >= long.MaxValue - 1) throw new OverflowException("Cannot cancel outgoing reload.");
         return () =>
         {
             for (var i = 0; i < previousSlots.Length; i++)
-                if (previousSlots[i]?.Id != slots[i]?.Id) previousSlots[i]?.WeaponState?.CancelReload();
+                if (previousSlots[i]?.Id != slots[i]?.Id) previousSlots[i]?.WeaponRuntimeState?.CancelReload();
             _weaponGroups = groups;
             installShipChange?.Invoke();
         };
@@ -139,10 +139,10 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
 
     private bool ConfirmGroups(WeaponGroupConfiguration groups)
     {
-        var slots = Container.Entities;
+        var slots = ItemContainer.Entities;
         var revision = Revision + 1;
         var install = PrepareWeaponGroupConfirmation(slots, revision, groups);
-        return Items.Confirm(new[] { new ItemContainerConfirmation(Container, slots, revision) }, install);
+        return ItemStore.Confirm(new[] { new ItemContainerConfirmation(ItemContainer, slots, revision) }, install);
     }
 
     public TransferResult SetWeaponGroups(int slot, ItemEntityId identity, long revision, bool primary, bool secondary)
@@ -150,7 +150,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
         if (Availability != TransferResult.Success) return Availability;
         if (revision != Revision || revision == long.MaxValue) return TransferResult.StaleRevision;
         if (slot < 0 || slot >= Definitions.Count || !Definitions[slot].IsWeaponSlot) return TransferResult.InvalidLocation;
-        if (Container.Entities[slot] is not { } item || item.Id != identity) return TransferResult.StaleEntity;
+        if (ItemContainer.Entities[slot] is not { } item || item.Id != identity) return TransferResult.StaleEntity;
         if (!_weaponGroups.TryGetBinding(slot, identity, out var previous)) return TransferResult.StaleEntity;
         if (previous.Primary == primary && previous.Secondary == secondary) return TransferResult.NoChange;
         var bindings = new WeaponGroupBinding[_weaponGroups.Bindings.Count];
@@ -177,12 +177,12 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
 
     private void PrepareTransfer(Dictionary<ItemContainer, ItemEntity?[]> changes, ItemContainer storage)
     {
-        var slots = changes[Container];
+        var slots = changes[ItemContainer];
         var capacity = WeaponSlotPolicy.Capacity(slots);
-        if (capacity >= WeaponSlotPolicy.Capacity(Container.Entities)) return;
+        if (capacity >= WeaponSlotPolicy.Capacity(ItemContainer.Entities)) return;
         var used = WeaponSlotPolicy.Used(slots);
         if (used <= capacity) return;
-        if (ReferenceEquals(storage, Container) || storage.Disposed || storage.Revision == long.MaxValue)
+        if (ReferenceEquals(storage, ItemContainer) || storage.Disposed || storage.Revision == long.MaxValue)
             throw new InvalidOperationException("Cannot return weapons to inventory.");
         var inventory = changes[storage];
         for (var index = slots.Length - 1; index >= 0 && used > capacity; index--)
@@ -190,32 +190,32 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             if (slots[index] is not { } item || !Definitions[index].IsWeaponSlot) continue;
             var destination = -1;
             for (var i = 0; i < inventory.Length; i++)
-                if (inventory[i] == null && storage.Accepts(i, item.Definition, item.Count)) { destination = i; break; }
+                if (inventory[i] == null && storage.Accepts(i, item.ItemDefinition, item.Count)) { destination = i; break; }
             if (destination < 0)
             {
                 if (storage.GrowthChunk == 0 || inventory.Length > ItemContainer.MaxCapacity - storage.GrowthChunk)
                     throw new InvalidOperationException("Inventory cannot hold unequipped weapons.");
                 destination = inventory.Length;
                 Array.Resize(ref inventory, inventory.Length + storage.GrowthChunk);
-                if (!storage.Accepts(destination, item.Definition, item.Count))
+                if (!storage.Accepts(destination, item.ItemDefinition, item.Count))
                     throw new InvalidOperationException("Inventory cannot accept unequipped weapons.");
                 changes[storage] = inventory;
             }
             inventory[destination] = item;
             slots[index] = null;
-            used -= WeaponSlotPolicy.GetCost(item.Definition.CategoryId);
+            used -= WeaponSlotPolicy.GetCost(item.ItemDefinition.CategoryId);
         }
     }
 
     // Subscriber failures are programming errors: propagate them immediately.
-    internal void NotifyObservers() => Changed?.Invoke(Snapshot);
+    internal void NotifyObservers() => Changed?.Invoke(EquipmentSnapshot);
 
     public void Dispose()
     {
         if (_disposed) return;
-        _ = Snapshot;
-        Items.DestroyContainer(Container);
-        Container.Unsubscribe(NotifyObservers);
+        _ = EquipmentSnapshot;
+        ItemStore.DestroyContainer(ItemContainer);
+        ItemContainer.Unsubscribe(NotifyObservers);
         _disposed = true;
         PrepareShipChange = null;
         Changed = null;

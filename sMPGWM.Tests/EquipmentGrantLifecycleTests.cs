@@ -31,40 +31,40 @@ public sealed class EquipmentGrantLifecycleTests
             var replacement = other.ControlledShip!;
             var client = clientWorld.Players[1];
             var clientShip = client.ControlledShip!;
-            ship.Runtime.Grants.SetSource("skill:pilot", new[] { "shieldCapacityBoost" });
-            Assert.That(world.Items.CreateItems(owner.ControlledShip!.Inventory.Container, "electromagnetic_deflector", 1), Is.EqualTo(InventoryResult.Success));
-            var generator = owner.ControlledShip!.Inventory.Snapshot.Slots[0]!;
+            ship.ShipRuntime.AbilityGrants.SetSource("skill:pilot", new[] { "shieldCapacityBoost" });
+            Assert.That(world.ItemStore.CreateItems(owner.ControlledShip!.InventoryController.ItemContainer, "electromagnetic_deflector", 1), Is.EqualTo(InventoryResult.Success));
+            var generator = owner.ControlledShip!.InventoryController.InventorySnapshot.Slots[0]!;
             var slot = ItemCellAddress.Equipment("shield_generator");
             Assert.That(owner.Transfer(new(0, ItemCellAddress.Inventory(0), generator.Id, slot, null,
-                owner.ControlledShip!.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(TransferResult.Success));
-            ship.Runtime.InitializeResources();
-            ship.Runtime.SetShieldCurrent(17);
+                owner.ControlledShip!.InventoryController.Revision, ship.EquipmentController.Revision)), Is.EqualTo(TransferResult.Success));
+            ship.ShipRuntime.InitializeResources();
+            ship.ShipRuntime.SetShieldCurrent(17);
             Assert.That(ItemSnapshotCodec.Apply(ItemSnapshotCodec.Encode(owner), client), Is.True);
             var source = "item:" + generator.Id;
             var grants = (Dictionary<StatContributionSource, string[]>)typeof(AbilityGrants)
-                .GetField("_ownedSources", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(clientShip.Runtime.Grants)!;
+                .GetField("_ownedSources", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(clientShip.ShipRuntime.AbilityGrants)!;
             var typedSource = new StatContributionSource(StatContributionKind.Equipment, (long)generator.Id.Value);
             var original = grants[typedSource];
-            world.Items.CreateItems(owner.ControlledShip!.Inventory.Container, "mock_standard_consumable", 7);
+            world.ItemStore.CreateItems(owner.ControlledShip!.InventoryController.ItemContainer, "mock_standard_consumable", 7);
             Assert.That(ItemSnapshotCodec.Apply(ItemSnapshotCodec.Encode(owner), client), Is.True);
             Assert.That(grants[typedSource], Is.SameAs(original));
-            clientShip.Equipment.NotifyObservers();
+            clientShip.EquipmentController.NotifyObservers();
             var allocated = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < 120; i++) clientShip.Equipment.NotifyObservers();
+            for (var i = 0; i < 120; i++) clientShip.EquipmentController.NotifyObservers();
             Assert.That(GC.GetAllocatedBytesForCurrentThread() - allocated, Is.Zero);
-            var stats = ship.Stats;
-            Assert.That(ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("shield_generator")]!.Id, Is.EqualTo(generator.Id));
-            Assert.That(ship.Runtime.Grants.ContainsSource(source, "shieldCapacityBoost"), Is.True);
-            Assert.That(ship.Runtime.Grants.ContainsSource("skill:pilot", "shieldCapacityBoost"), Is.True);
-            Assert.That(replacement.Runtime.Grants.ContainsSource(source, "shieldCapacityBoost"), Is.False);
-            Assert.That(ship.Stats, Is.EqualTo(stats));
-            Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(17));
+            var stats = ship.ResolvedShipStats;
+            Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("shield_generator")]!.Id, Is.EqualTo(generator.Id));
+            Assert.That(ship.ShipRuntime.AbilityGrants.ContainsSource(source, "shieldCapacityBoost"), Is.True);
+            Assert.That(ship.ShipRuntime.AbilityGrants.ContainsSource("skill:pilot", "shieldCapacityBoost"), Is.True);
+            Assert.That(replacement.ShipRuntime.AbilityGrants.ContainsSource(source, "shieldCapacityBoost"), Is.False);
+            Assert.That(ship.ResolvedShipStats, Is.EqualTo(stats));
+            Assert.That(ship.ShipRuntime.Shield.Current, Is.EqualTo(17));
             owner.Dispose();
-            Assert.That(ship.Runtime.Grants.ContainsSource(source, "shieldCapacityBoost"), Is.True);
+            Assert.That(ship.ShipRuntime.AbilityGrants.ContainsSource(source, "shieldCapacityBoost"), Is.True);
             ship.ReleaseEquipment();
-            Assert.That(ship.Runtime.Grants.ContainsSource(source, "shieldCapacityBoost"), Is.False);
-            Assert.That(ship.Runtime.Grants.ContainsSource("skill:pilot", "shieldCapacityBoost"), Is.True);
-            Assert.Throws<KeyNotFoundException>(() => world.Items.GetItem(generator.Id));
+            Assert.That(ship.ShipRuntime.AbilityGrants.ContainsSource(source, "shieldCapacityBoost"), Is.False);
+            Assert.That(ship.ShipRuntime.AbilityGrants.ContainsSource("skill:pilot", "shieldCapacityBoost"), Is.True);
+            Assert.Throws<KeyNotFoundException>(() => world.ItemStore.GetItem(generator.Id));
         }
         finally
         {

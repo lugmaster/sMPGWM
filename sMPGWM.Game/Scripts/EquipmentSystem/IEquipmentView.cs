@@ -6,6 +6,6 @@ namespace sMPGWM.Scripts.EquipmentSystem;
 public interface IEquipmentView
 {
     IReadOnlyList<EquipmentSlotDefinition> Definitions { get; }
-    EquipmentSnapshot Snapshot { get; }
+    EquipmentSnapshot EquipmentSnapshot { get; }
     event Action<EquipmentSnapshot>? Changed;
 }

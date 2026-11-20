@@ -18,7 +18,7 @@ public class ShipFactoryTests
         var ship = new ShipController { Definition = GameplayDefinitions.Current.Ships.GetById("fighter") };
         var store = new ItemStore();
         var notifications = 0;
-        ship.Runtime.Changed += () =>
+        ship.ShipRuntime.Changed += () =>
         {
             if (++notifications == 1) throw new InvalidOperationException("Reject first publication.");
         };
@@ -28,7 +28,7 @@ public class ShipFactoryTests
             Assert.That(store.IsEmpty, Is.True);
             ship.ConfigureEquipment(store, true);
             Assert.That(notifications, Is.EqualTo(2));
-            Assert.That(ship.Equipment.Items, Is.SameAs(store));
+            Assert.That(ship.EquipmentController.ItemStore, Is.SameAs(store));
         }
         finally { ship.Free(); }
         Assert.That(store.IsEmpty, Is.True);
@@ -44,8 +44,8 @@ public class ShipFactoryTests
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(ship);
         try
         {
-            Assert.That(ship.Runtime.WeaponFixturePoints, Is.SameAs(data.WeaponFixturePoints));
-            Assert.That(ship.Runtime.WeaponFixturePoints, Is.EqualTo(new[] { new Vector2(1, -15), new Vector2(1, 15) }));
+            Assert.That(ship.ShipRuntime.WeaponFixturePoints, Is.SameAs(data.WeaponFixturePoints));
+            Assert.That(ship.ShipRuntime.WeaponFixturePoints, Is.EqualTo(new[] { new Vector2(1, -15), new Vector2(1, 15) }));
         }
         finally { ship.Free(); }
         Assert.That(store.IsEmpty, Is.True);
@@ -59,14 +59,14 @@ public class ShipFactoryTests
         var store = new ItemStore();
         try
         {
-            Assert.Throws<InvalidOperationException>(() => _ = ship.Runtime);
-            Assert.Throws<InvalidOperationException>(() => _ = ship.Inventory);
-            Assert.Throws<InvalidOperationException>(() => _ = ship.Equipment);
+            Assert.Throws<InvalidOperationException>(() => _ = ship.ShipRuntime);
+            Assert.Throws<InvalidOperationException>(() => _ = ship.InventoryController);
+            Assert.Throws<InvalidOperationException>(() => _ = ship.EquipmentController);
             ship.ConfigureEquipment(store, false);
-            var equipment = ship.Equipment;
-            Assert.That(equipment.Items, Is.SameAs(store));
+            var equipment = ship.EquipmentController;
+            Assert.That(equipment.ItemStore, Is.SameAs(store));
             ship.ConfigureEquipment(store, false);
-            Assert.That(ship.Equipment, Is.SameAs(equipment));
+            Assert.That(ship.EquipmentController, Is.SameAs(equipment));
             Assert.Throws<InvalidOperationException>(() => ship.ConfigureEquipment(new ItemStore(), false));
         }
         finally { ship.Free(); }
@@ -84,7 +84,7 @@ public class ShipFactoryTests
         inventory.Changed += _ => failure = Assert.Throws<InvalidOperationException>(() =>
             ShipFactory.Create(data, "failed-before-loadout", Vector2.Zero, 0, Vector2.Zero, store, false, null));
         var orphanCount = Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount);
-        Assert.That(store.CreateItems(inventory.Container, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
+        Assert.That(store.CreateItems(inventory.ItemContainer, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
         Assert.That(failure, Is.Not.Null);
         Assert.That(failure!.InnerException, Is.TypeOf<InvalidOperationException>());
         Assert.That(failure.InnerException!.Message, Is.EqualTo("Cannot create storage during publication."));
@@ -108,7 +108,7 @@ public class ShipFactoryTests
         Assert.That(Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount), Is.EqualTo(orphanCount));
         var ship = ShipFactory.Create(data, "retry", Vector2.Zero, 0, Vector2.Zero, store, false, null);
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(ship);
-        try { Assert.That(ship.Equipment.Items, Is.SameAs(store)); }
+        try { Assert.That(ship.EquipmentController.ItemStore, Is.SameAs(store)); }
         finally { ship.Free(); }
         Assert.That(store.IsEmpty, Is.True);
     }
@@ -120,8 +120,8 @@ public class ShipFactoryTests
         using var owner = new PlayerSession { ControllingPeerId = 1 };
         var ship = ShipFactory.Create(definition, "complete", Vector2.Zero, 0, Vector2.Zero, store, true, assembled =>
         {
-            new StartLoadout().Equip(assembled, assembled.Inventory);
-            assembled.Runtime.SetFaction(1);
+            new StartLoadout().Equip(assembled, assembled.InventoryController);
+            assembled.ShipRuntime.SetFaction(1);
             owner.AssignShip(assembled);
         });
         var replica = ShipFactory.Create(definition, "replica", Vector2.One, 0, Vector2.Zero, store, false);
@@ -131,13 +131,13 @@ public class ShipFactoryTests
             Assert.That(replica.Definition, Is.SameAs(definition));
             Assert.Throws<InvalidOperationException>(() => ship.Definition = definition);
             Assert.That(owner.ControlledShip, Is.SameAs(ship));
-            Assert.That(ship.Inventory.Items, Is.SameAs(store));
-            Assert.That(ship.Equipment.Items, Is.SameAs(store));
-            Assert.That(ship.Runtime.CaptureState().Initialized, Is.True);
-            Assert.That(ship.Runtime.Health.Current, Is.EqualTo(ship.Runtime.Health.Capacity));
-            Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(ship.Runtime.Shield.Capacity));
-            Assert.That(ship.Weapons.Count, Is.GreaterThan(0));
-            Assert.That(ship.MovementConfigurationRevision, Is.EqualTo(ship.Runtime.ConfigurationRevision));
+            Assert.That(ship.InventoryController.ItemStore, Is.SameAs(store));
+            Assert.That(ship.EquipmentController.ItemStore, Is.SameAs(store));
+            Assert.That(ship.ShipRuntime.CaptureState().Initialized, Is.True);
+            Assert.That(ship.ShipRuntime.Health.Current, Is.EqualTo(ship.ShipRuntime.Health.Capacity));
+            Assert.That(ship.ShipRuntime.Shield.Current, Is.EqualTo(ship.ShipRuntime.Shield.Capacity));
+            Assert.That(ship.ShipWeaponController.Count, Is.GreaterThan(0));
+            Assert.That(ship.MovementConfigurationRevision, Is.EqualTo(ship.ShipRuntime.ConfigurationRevision));
         }
         finally { replica.Free(); ship.Free(); }
         Assert.That(owner.ControlledShip, Is.Null);
@@ -154,7 +154,7 @@ public class ShipFactoryTests
             ShipFactory.Create(definition, "rollback", Vector2.Zero, 0, Vector2.Zero, store, true, assembled =>
             {
                 owner.AssignShip(assembled);
-                new StartLoadout().Equip(assembled, assembled.Inventory);
+                new StartLoadout().Equip(assembled, assembled.InventoryController);
                 throw new ArgumentException("initializer failed");
             }));
         Assert.That(error!.InnerException, Is.TypeOf<ArgumentException>());

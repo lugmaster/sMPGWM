@@ -49,7 +49,7 @@ public sealed class AbilityGrants
             for (var i = 0; i < ids.Length; i++)
             {
                 var id = grant.AbilityIds[i];
-                if (string.IsNullOrWhiteSpace(id) || !definitions.Abilities.TryGetById(id, out _))
+                if (string.IsNullOrWhiteSpace(id) || !definitions.AbilityDefinitions.TryGetById(id, out _))
                     throw new ArgumentException("Unknown restored ability grant: " + id);
                 ids[i] = id;
             }

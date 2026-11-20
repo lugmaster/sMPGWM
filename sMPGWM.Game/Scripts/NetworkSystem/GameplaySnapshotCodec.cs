@@ -43,14 +43,14 @@ internal static class GameplaySnapshotCodec
             using var row = new Godot.Collections.Array { cooldown.AbilityId, cooldown.Deadline };
             cooldowns.Add(row);
         }
-        var s = state.Stats;
+        var s = state.ResolvedShipStats;
         var values = new double[StatCount];
         WriteStats(s, values);
-        var systems = SystemFlags(state.Configuration);
+        var systems = SystemFlags(state.InstalledShipConfiguration);
         return new() { entity, state.Revision, state.Current, behaviours,
             state.FactionId, conditions, values, systems, state.EnergyCurrent, state.ConfigurationRevision,
             state.AuthoritativeTick, state.ShieldDowntimeDeadline, state.EnergyDepleted, state.ShieldProtectionAvailable, state.AfterburnerActive,
-            checked((long)state.Configuration.BatteryIdentity), state.HealthCurrent, cooldowns };
+            checked((long)state.InstalledShipConfiguration.BatteryIdentity), state.HealthCurrent, cooldowns };
     }
 
     internal static bool TryDecode(Godot.Collections.Array rows, GameplayCatalogues definitions, out GameplaySnapshotEntry[] entries)
@@ -152,11 +152,11 @@ internal static class GameplaySnapshotCodec
             behaviours.Add(new(id, instance, deadline));
         }
         decoded.Entity = entity; decoded.Revision = revision; decoded.Current = current;
-        decoded.FactionId = (int)faction; decoded.Stats = stats; decoded.EnergyCurrent = energy;
+        decoded.FactionId = (int)faction; decoded.ResolvedShipStats = stats; decoded.EnergyCurrent = energy;
         decoded.EnergyDepleted = depleted; decoded.ShieldProtectionAvailable = protection;
         decoded.ShieldDowntimeDeadline = shieldDeadline; decoded.AuthoritativeTick = tick;
         decoded.ConfigurationRevision = configurationRevision; decoded.AfterburnerActive = afterburnerActive;
-        decoded.Configuration = configuration; decoded.HealthCurrent = healthCurrent;
+        decoded.InstalledShipConfiguration = configuration; decoded.HealthCurrent = healthCurrent;
         using var cooldownRows = row[17].AsGodotArray();
         if (cooldownRows.Count > ShipRuntime.MaxAbilityCooldowns) return false;
         decoded.Cooldowns.Clear();
@@ -169,7 +169,7 @@ internal static class GameplaySnapshotCodec
                 cooldown[1].VariantType != Variant.Type.Int) return false;
             var ability = cooldown[0].AsString();
             var deadline = cooldown[1].AsInt64();
-            if (!definitions.Abilities.TryGetById(ability, out _) || deadline <= 0) return false;
+            if (!definitions.AbilityDefinitions.TryGetById(ability, out _) || deadline <= 0) return false;
             for (var j = 0; j < decoded.Cooldowns.Count; j++)
                 if (decoded.Cooldowns[j].AbilityId == ability) return false;
             decoded.Cooldowns.Add(new(ability, deadline));

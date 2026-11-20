@@ -10,13 +10,13 @@ namespace sMPGWM.Scripts.PlayerControllerSystem;
 
 public partial class PlayerController : Node
 {
-    public PlayerInputPolicy InputPolicy { get; } = new();
-    public PlayerSession? Participant { get; private set; }
+    public PlayerInputPolicy PlayerInputPolicy { get; } = new();
+    public PlayerSession? PlayerSession { get; private set; }
     public event Action<PlayerSession?>? ParticipantChanged;
     public event Action? ReloadRequested;
-    public SensorSystem.ShipSensorController? Sensors { get; set; }
+    public SensorSystem.ShipSensorController? ShipSensorController { get; set; }
     private int _sensorStep;
-    public InputController Input { get; } = new() { Name = "InputController" };
+    public InputController InputController { get; } = new() { Name = "InputController" };
     private UiCanvas _canvas = null!;
     private InventoryEquipmentTransferService _transfer = null!;
     private PlayerActionController _actions = null!;
@@ -56,42 +56,42 @@ public partial class PlayerController : Node
     public void Initialize(UiCanvas canvas, InventoryEquipmentTransferService transfer, Action<int> activate, Node world)
     {
         _canvas = canvas; _transfer = transfer; _world = world;
-        AddChild(Input);
-        Input.SetPointerInputFilter(() => !InputPolicy.CanUseFlightPointerActions(canvas.IsPointerOverInteractiveUi()));
-        _actions = new(InputPolicy, activate, () => Input.IsGameplayInputAvailable);
+        AddChild(InputController);
+        InputController.SetPointerInputFilter(() => !PlayerInputPolicy.CanUseFlightPointerActions(canvas.IsPointerOverInteractiveUi()));
+        _actions = new(PlayerInputPolicy, activate, () => InputController.IsGameplayInputAvailable);
         canvas.OnRequestHotbarAction += _actions.RequestHotbarActivation;
-        canvas.BlockingChanged += InputPolicy.SetHasBlockingWindow;
+        canvas.BlockingChanged += PlayerInputPolicy.SetHasBlockingWindow;
         canvas.InventoryEditAvailabilityChanged += SetInventoryEditing;
-        InputPolicy.CanControlPlayerChanged += ApplyAvailability;
+        PlayerInputPolicy.CanControlPlayerChanged += ApplyAvailability;
         _camera = new Camera2D { Name = "LocalCamera", PositionSmoothingEnabled = true,
             PositionSmoothingSpeed = 5f };
         world.AddChild(_camera);
-        InputPolicy.SetHasBlockingWindow(canvas.HasBlockingWindow);
+        PlayerInputPolicy.SetHasBlockingWindow(canvas.HasBlockingWindow);
         ApplyAvailability(false);
     }
     public void BindParticipant(PlayerSession participant)
     {
-        if (Participant == participant) return;
+        if (PlayerSession == participant) return;
         if (participant.ControllingPeerId != Multiplayer.GetUniqueId())
             throw new InvalidOperationException("Cannot bind a remote participant.");
         UnbindParticipant();
         SetMultiplayerAuthority(participant.ControllingPeerId);
         _camera.SetMultiplayerAuthority(participant.ControllingPeerId);
         _authorityReady = true;
-        Participant = participant;
+        PlayerSession = participant;
         ParticipantChanged?.Invoke(participant);
         participant.ControlledShipChanged += ShipChanged;
         ShipChanged(null, participant.ControlledShip);
-        ApplyAvailability(InputPolicy.CanControlPlayer);
+        ApplyAvailability(PlayerInputPolicy.CanControlPlayer);
     }
     public void UnbindParticipant()
     {
         if (_shutdown) return;
-        if (Participant != null) Participant.ControlledShipChanged -= ShipChanged;
+        if (PlayerSession != null) PlayerSession.ControlledShipChanged -= ShipChanged;
         ShipChanged(_ship, null);
-        Participant = null;
+        PlayerSession = null;
         ParticipantChanged?.Invoke(null);
-        Input.SetGameplayInputEnabled(false);
+        InputController.SetGameplayInputEnabled(false);
         _authorityReady = false;
     }
     private void ShipChanged(ShipController? previous, ShipController? next)
@@ -100,8 +100,8 @@ public partial class PlayerController : Node
         if (_ship != null)
         {
             _ship.Teleported -= SnapCamera;
-            _ship.Presentation.Presented -= PresentCamera;
-            _ship.Presentation.Snapped -= SnapCamera;
+            _ship.ShipPresentation.Presented -= PresentCamera;
+            _ship.ShipPresentation.Snapped -= SnapCamera;
             _ship.TreeExiting -= TargetExiting;
             _ship.SetLocalControl(false);
         }
@@ -113,7 +113,7 @@ public partial class PlayerController : Node
             _camera.ResetSmoothing();
         }
         _ship = next;
-        Input.SetGameplayInputEnabled(false);
+        InputController.SetGameplayInputEnabled(false);
         if (next != null)
         {
             _camera.Reparent(next);
@@ -121,12 +121,12 @@ public partial class PlayerController : Node
             _camera.Rotation = 0;
             next.SetLocalControl(true);
             next.Teleported += SnapCamera;
-            next.Presentation.Presented += PresentCamera;
-            next.Presentation.Snapped += SnapCamera;
+            next.ShipPresentation.Presented += PresentCamera;
+            next.ShipPresentation.Snapped += SnapCamera;
             next.TreeExiting += TargetExiting;
             SnapCamera();
         }
-        ApplyAvailability(InputPolicy.CanControlPlayer);
+        ApplyAvailability(PlayerInputPolicy.CanControlPlayer);
     }
     private void TargetExiting() => ShipChanged(_ship, null);
     private void PresentCamera(Vector2 position) => _camera.GlobalPosition = position;
@@ -139,19 +139,19 @@ public partial class PlayerController : Node
     public void SampleMovementInput()
     {
         if (_shutdown) return;
-        Input.SampleInput();
+        InputController.SampleInput();
         if (_ship == null || !_authorityReady || !IsMultiplayerAuthority()) return;
-        if (Input.IsGameplayInputAvailable && InputPolicy.IsContextAvailable(InputContext.Flight))
+        if (InputController.IsGameplayInputAvailable && PlayerInputPolicy.IsContextAvailable(InputContext.Flight))
         {
-            if (Input.TargetNearestEnemySwitchJustReleased) Sensors?.HandleSelection(false, true);
-            else if (Input.TargetEnemySwitchJustReleased) Sensors?.HandleSelection(false, false);
-            if (Input.TargetNearestUnhostileSwitchJustReleased) Sensors?.HandleSelection(true, true);
-            else if (Input.TargetUnhostileSwitchJustReleased) Sensors?.HandleSelection(true, false);
-            if (Input.ReloadWeaponsJustPressed) ReloadRequested?.Invoke();
+            if (InputController.TargetNearestEnemySwitchJustReleased) ShipSensorController?.HandleSelection(false, true);
+            else if (InputController.TargetEnemySwitchJustReleased) ShipSensorController?.HandleSelection(false, false);
+            if (InputController.TargetNearestUnhostileSwitchJustReleased) ShipSensorController?.HandleSelection(true, true);
+            else if (InputController.TargetUnhostileSwitchJustReleased) ShipSensorController?.HandleSelection(true, false);
+            if (InputController.ReloadWeaponsJustPressed) ReloadRequested?.Invoke();
             var aim = _ship.GetGlobalMousePosition() - _ship.GlobalPosition;
-            _ship.SetInput(new(Input.Direction, aim.Angle(), Input.RotateShipButtonPressed && aim.LengthSquared() > 0,
-                Input.AfterBurnerPressed, Input.BreakPressed, Input.AutoBreakingEnabled,
-                (byte)((Input.PrimaryFirePressed ? 1 : 0) | (Input.SecondaryFirePressed ? 2 : 0)), _ship.Equipment.Revision));
+            _ship.SetInput(new(InputController.Direction, aim.Angle(), InputController.RotateShipButtonPressed && aim.LengthSquared() > 0,
+                InputController.AfterBurnerPressed, InputController.BreakPressed, InputController.AutoBreakingEnabled,
+                (byte)((InputController.PrimaryFirePressed ? 1 : 0) | (InputController.SecondaryFirePressed ? 2 : 0)), _ship.EquipmentController.Revision));
         }
         else
         {
@@ -163,31 +163,31 @@ public partial class PlayerController : Node
     public void UsePredictionCamera(bool enabled) => _camera.PositionSmoothingEnabled = !enabled;
     public override void _PhysicsProcess(double delta)
     {
-        if (!_shutdown && (++_sensorStep & 1) == 0) Sensors?.Refresh();
+        if (!_shutdown && (++_sensorStep & 1) == 0) ShipSensorController?.Refresh();
     }
     public void ResetFireInput()
     {
-        Input.SetGameplayInputEnabled(false);
+        InputController.SetGameplayInputEnabled(false);
         _ship?.ClearInput();
-        ApplyAvailability(InputPolicy.CanControlPlayer);
+        ApplyAvailability(PlayerInputPolicy.CanControlPlayer);
     }
     public void SetSessionActive(bool active)
     {
         _active = active;
         if (!active) SetInventoryEditing(false);
-        InputPolicy.SetSessionActive(active);
+        PlayerInputPolicy.SetSessionActive(active);
         _canvas.SetNavigationEnabled(active);
     }
     private void SetInventoryEditing(bool available)
     {
-        InputPolicy.SetInventoryInteractionAvailable(available && _active);
+        PlayerInputPolicy.SetInventoryInteractionAvailable(available && _active);
         _transfer.RevokeEditSession();
-        _canvas.SetInventoryEditSession(InputPolicy.IsContextAvailable(InputContext.InventoryInteraction) ? _transfer.OpenEditSession() : 0UL);
+        _canvas.SetInventoryEditSession(PlayerInputPolicy.IsContextAvailable(InputContext.InventoryInteraction) ? _transfer.OpenEditSession() : 0UL);
     }
     private void ApplyAvailability(bool enabled)
     {
         if (_shutdown) return;
-        Input.SetGameplayInputEnabled(enabled && _authorityReady);
+        InputController.SetGameplayInputEnabled(enabled && _authorityReady);
         _canvas.SetGameplayInputEnabled(enabled && _authorityReady);
         if (!enabled) _ship?.ClearInput();
     }
@@ -198,15 +198,15 @@ public partial class PlayerController : Node
         UnbindParticipant();
         _shutdown = true;
         ReloadRequested = null;
-        InputPolicy.CanControlPlayerChanged -= ApplyAvailability;
+        PlayerInputPolicy.CanControlPlayerChanged -= ApplyAvailability;
         if (_canvas != null)
         {
-            _canvas.BlockingChanged -= InputPolicy.SetHasBlockingWindow;
+            _canvas.BlockingChanged -= PlayerInputPolicy.SetHasBlockingWindow;
             _canvas.InventoryEditAvailabilityChanged -= SetInventoryEditing;
             if (_actions != null) _canvas.OnRequestHotbarAction -= _actions.RequestHotbarActivation;
         }
         _transfer?.RevokeEditSession();
-        if (Input.GetParent() == null) Input.Free();
+        if (InputController.GetParent() == null) InputController.Free();
         if (GodotObject.IsInstanceValid(_camera)) _camera.QueueFree();
     }
     public override void _ExitTree() => Shutdown();

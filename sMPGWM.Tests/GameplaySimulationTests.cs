@@ -26,7 +26,7 @@ public sealed class GameplaySimulationTests
             world.ApproveSpawn(1, new("fighter"));
             var owner = world.Players[1];
             var ship = owner.ControlledShip!;
-            ship.Runtime.InitializeResources();
+            ship.ShipRuntime.InitializeResources();
             ship.Restore(new Vector2(5000, 5000), 0, new Vector2(60, 0), new(Vector2.Right, 0, false, false, false, false));
             EquipmentTransitions.Remove(ship, "reactor");
             EquipmentTransitions.Remove(ship, "battery");
@@ -37,7 +37,7 @@ public sealed class GameplaySimulationTests
             owner.AssignShip(ship);
             simulation.Step(1, _ => true, (_, _, _) => { });
             Assert.That(result, Is.EqualTo(TransferResult.InvalidSession));
-            Assert.That(ship.Runtime.Energy.Current, Is.Zero);
+            Assert.That(ship.ShipRuntime.Energy.Current, Is.Zero);
             Assert.That(ship.MovementEnabled, Is.False);
             Assert.That(ship.Velocity, Is.EqualTo(new Vector2(60, 0)));
             Assert.That(ship.GlobalPosition.X, Is.EqualTo(5001).Within(.001));
@@ -46,7 +46,7 @@ public sealed class GameplaySimulationTests
             owner.AssignShip(null);
             simulation.Step(2, _ => true, (_, _, _) => { });
             Assert.That(ship.GlobalPosition, Is.EqualTo(position));
-            Assert.That(ship.Runtime.AuthoritativeTick, Is.EqualTo(2));
+            Assert.That(ship.ShipRuntime.AuthoritativeTick, Is.EqualTo(2));
         }
         finally { world.Free(); }
     }

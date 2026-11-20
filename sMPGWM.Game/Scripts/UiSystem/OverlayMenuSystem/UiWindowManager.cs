@@ -201,7 +201,7 @@ public partial class UiWindowManager : Control
 
     private InputRestriction InputRestrictions =>
         (_requiredMessage ? InputRestriction.RequiredAcknowledgement : InputRestriction.None) |
-        (SettingsOpen && ((SettingsOverlayMenu)_windows[UiWindowId.MainMenu]).Bindings.IsCapturingInput
+        (SettingsOpen && ((SettingsOverlayMenu)_windows[UiWindowId.MainMenu]).KeyBindingMenuController.IsCapturingInput
             ? InputRestriction.BindingCapture : InputRestriction.None) |
         (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit ? InputRestriction.TextEntry : InputRestriction.None);
 

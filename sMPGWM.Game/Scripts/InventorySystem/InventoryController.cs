@@ -10,38 +10,38 @@ public sealed class InventoryController : IDisposable, IInventoryView
 
     private bool _disposed;
 
-    public ItemStore Items { get; }
-    public ItemContainer Container { get; }
+    public ItemStore ItemStore { get; }
+    public ItemContainer ItemContainer { get; }
     private InventorySnapshot? _snapshot;
     private ItemEntity?[]? _snapshotEntities;
-    public InventorySnapshot Snapshot => _snapshot is { } snapshot && snapshot.Revision == Container.Revision &&
-        (_disposed || ReferenceEquals(_snapshotEntities, Container.Entities))
-        ? snapshot : _snapshot = new InventorySnapshot(Container.Revision, _snapshotEntities = Container.Entities);
-    public int Capacity => _disposed ? Snapshot.Capacity : Container.Capacity;
-    public long Revision => _disposed ? Snapshot.Revision : Container.Revision;
+    public InventorySnapshot InventorySnapshot => _snapshot is { } snapshot && snapshot.Revision == ItemContainer.Revision &&
+        (_disposed || ReferenceEquals(_snapshotEntities, ItemContainer.Entities))
+        ? snapshot : _snapshot = new InventorySnapshot(ItemContainer.Revision, _snapshotEntities = ItemContainer.Entities);
+    public int Capacity => _disposed ? InventorySnapshot.Capacity : ItemContainer.Capacity;
+    public long Revision => _disposed ? InventorySnapshot.Revision : ItemContainer.Revision;
     public event Action<InventorySnapshot>? Changed;
     internal InventoryResult Availability => _disposed ? InventoryResult.Disposed :
-        Items.Publishing ? InventoryResult.PublicationInProgress : InventoryResult.Success;
+        ItemStore.Publishing ? InventoryResult.PublicationInProgress : InventoryResult.Success;
 
     public InventoryController()
         : this(new ItemStore()) { }
 
-    public InventoryController(ItemStore itemRequestService)
+    public InventoryController(ItemStore itemStore)
     {
-        Items = itemRequestService;
-        Container = itemRequestService.CreateContainer(InitialCapacity, GrowthChunk);
-        Container.Subscribe(NotifyObservers);
+        ItemStore = itemStore;
+        ItemContainer = itemStore.CreateContainer(InitialCapacity, GrowthChunk);
+        ItemContainer.Subscribe(NotifyObservers);
     }
 
     // Subscriber failures are programming errors: propagate them immediately.
-    internal void NotifyObservers() => Changed?.Invoke(Snapshot);
+    internal void NotifyObservers() => Changed?.Invoke(InventorySnapshot);
 
     public void Dispose()
     {
         if (_disposed) return;
-        _ = Snapshot;
-        Items.DestroyContainer(Container);
-        Container.Unsubscribe(NotifyObservers);
+        _ = InventorySnapshot;
+        ItemStore.DestroyContainer(ItemContainer);
+        ItemContainer.Unsubscribe(NotifyObservers);
         _disposed = true;
         Changed = null;
     }

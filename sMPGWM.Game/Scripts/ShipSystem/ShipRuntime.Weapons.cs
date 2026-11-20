@@ -12,14 +12,14 @@ public sealed partial class ShipRuntime
     private void CoordinateWeapons()
     {
         if (!_initialized || WeaponsAvailable || _coordinatedEquipment == null) return;
-        var slots = _coordinatedEquipment.Snapshot.Slots;
-        for (var i = 0; i < slots.Count; i++) slots[i]?.WeaponState?.CancelReload();
+        var slots = _coordinatedEquipment.EquipmentSnapshot.Slots;
+        for (var i = 0; i < slots.Count; i++) slots[i]?.WeaponRuntimeState?.CancelReload();
     }
 
     internal bool PrepareShotAdmission(ShipWeaponController.Binding binding, long tick, bool requested, out PreparedShotAdmission admission)
     {
         admission = default;
-        var state = binding.Item.WeaponState!;
+        var state = binding.Item.WeaponRuntimeState!;
         var values = binding.Values;
         var eligible = values.AttackSpeed > 0 && requested && WeaponsAvailable && WeaponFixturePoints.Count != 0;
         if (eligible && binding.Definition.Supply is AmmunitionSupplyDefinition && state.Rounds == 0)
@@ -44,7 +44,7 @@ public sealed partial class ShipRuntime
     internal bool CommitShotAdmission(PreparedShotAdmission admission)
     {
         var binding = admission.Binding;
-        var state = binding.Item.WeaponState!;
+        var state = binding.Item.WeaponRuntimeState!;
         var tick = admission.Tick;
         if (!WeaponsAvailable || !state.CanAccept(tick, binding.Values.AttackSpeed) || Energy.Current < admission.EnergyCost) return false;
         var revision = Revision;
@@ -67,9 +67,9 @@ public sealed partial class ShipRuntime
     private void ValidateReloadCancellation()
     {
         if (_coordinatedEquipment == null) return;
-        var slots = _coordinatedEquipment.Snapshot.Slots;
+        var slots = _coordinatedEquipment.EquipmentSnapshot.Slots;
         for (var i = 0; i < slots.Count; i++)
-            if (slots[i]?.WeaponState is { IsReloading: true, Revision: >= long.MaxValue - 1 })
+            if (slots[i]?.WeaponRuntimeState is { IsReloading: true, Revision: >= long.MaxValue - 1 })
                 throw new OverflowException("Cannot cancel reload after a power change.");
     }
 
@@ -77,7 +77,7 @@ public sealed partial class ShipRuntime
     {
         CoordinateWeapons();
         if (!WeaponsAvailable || _coordinatedEquipment == null) return;
-        var slots = _coordinatedEquipment.Snapshot.Slots;
-        for (var i = 0; i < slots.Count; i++) slots[i]?.WeaponState?.CompleteReload(tick);
+        var slots = _coordinatedEquipment.EquipmentSnapshot.Slots;
+        for (var i = 0; i < slots.Count; i++) slots[i]?.WeaponRuntimeState?.CompleteReload(tick);
     }
 }

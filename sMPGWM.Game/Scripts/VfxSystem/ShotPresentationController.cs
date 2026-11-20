@@ -130,10 +130,10 @@ public partial class ShotPresentationController : Node2D
         if (muzzle != null && GodotObject.IsInstanceValid(pending.Shooter))
         {
             var shooter = pending.Shooter!;
-            if (shot.Muzzle < shooter.Runtime.WeaponFixturePoints.Count)
+            if (shot.Muzzle < shooter.ShipRuntime.WeaponFixturePoints.Count)
             {
                 muzzle.Owner = shooter.GetNodeOrNull<Node2D>(_shipVisualPath);
-                muzzle.Offset = shooter.Runtime.WeaponFixturePoints[shot.Muzzle];
+                muzzle.Offset = shooter.ShipRuntime.WeaponFixturePoints[shot.Muzzle];
                 UpdateEffect(_pools[shot.Profile * 3], muzzle, now);
             }
         }

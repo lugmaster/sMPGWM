@@ -13,9 +13,9 @@ public partial class MessageSmokeFixture : RefCounted
     private GamePlayManager _game = null!;
     private MessageController? _empty;
     public void Bind(GamePlayManager game) => _game = game;
-    public int Count() => _game.MessageController.Snapshot.Messages.Count;
-    public int Unread() => _game.MessageController.Snapshot.UnreadCount;
-    public bool Read(string id) => _game.MessageController.Snapshot.Find(id)?.IsRead == true;
+    public int Count() => _game.MessageController.MessageSnapshot.Messages.Count;
+    public int Unread() => _game.MessageController.MessageSnapshot.UnreadCount;
+    public bool Read(string id) => _game.MessageController.MessageSnapshot.Find(id)?.IsRead == true;
     public string Selected() => _game.GetNode<UiCanvas>("UiCanvas").GetNodeOrNull<MessageMenu>(
         "Root/MenuLayer/UiContainer/MenuHost/WindowScroll/WindowRow/MessageMenu")?.GetNode<Label>("%MessageEntry/Heading").Text ?? "";
     public bool Receive(string id, bool blocking = false)
@@ -40,7 +40,7 @@ public partial class MessageSmokeFixture : RefCounted
     }
     public void PrepareReadHistory()
     {
-        var snapshot = _game.MessageController.Snapshot;
+        var snapshot = _game.MessageController.MessageSnapshot;
         foreach (var message in snapshot.Messages) _game.MessageController.MarkRead(message.Id);
     }
 

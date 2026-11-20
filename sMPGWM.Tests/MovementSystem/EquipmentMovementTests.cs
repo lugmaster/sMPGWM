@@ -75,19 +75,19 @@ public class EquipmentMovementTests
             world.ApproveSpawn(1, new("fighter"));
             var ship = world.Players[1].ControlledShip!;
             var speed = ship.MovementConfiguration.Speed;
-            var equipment = ship.Equipment.Snapshot;
+            var equipment = ship.EquipmentController.EquipmentSnapshot;
             var revision = ship.MovementConfigurationRevision;
             var source = new StatContributionSource(StatContributionKind.Player, 1);
-            Assert.That(ship.Runtime.SetStatModifiers(source,
+            Assert.That(ship.ShipRuntime.SetStatModifiers(source,
                 [new StatModifier(ShipStat.Speed, StatModifierOperation.Increased, .25)]), Is.True);
-            Assert.That(ship.MovementConfiguration.Speed, Is.EqualTo(ship.Runtime.Stats.Speed));
+            Assert.That(ship.MovementConfiguration.Speed, Is.EqualTo(ship.ShipRuntime.ResolvedShipStats.Speed));
             Assert.That(ship.MovementConfiguration.Speed, Is.EqualTo(speed * 1.25f));
             Assert.That(ship.MovementConfigurationRevision, Is.GreaterThan(revision));
-            Assert.That(ship.MovementConfigurationRevision, Is.EqualTo(ship.Runtime.ConfigurationRevision));
-            Assert.That(ship.Equipment.Snapshot, Is.SameAs(equipment));
-            Assert.That(ship.Runtime.RemoveStatModifiers(source), Is.True);
+            Assert.That(ship.MovementConfigurationRevision, Is.EqualTo(ship.ShipRuntime.ConfigurationRevision));
+            Assert.That(ship.EquipmentController.EquipmentSnapshot, Is.SameAs(equipment));
+            Assert.That(ship.ShipRuntime.RemoveStatModifiers(source), Is.True);
             Assert.That(ship.MovementConfiguration.Speed, Is.EqualTo(speed));
-            Assert.That(ship.MovementConfigurationRevision, Is.EqualTo(ship.Runtime.ConfigurationRevision));
+            Assert.That(ship.MovementConfigurationRevision, Is.EqualTo(ship.ShipRuntime.ConfigurationRevision));
         }
         finally { world.Free(); }
     }
@@ -160,9 +160,9 @@ public class EquipmentMovementTests
             Assert.That(prediction.CopyRecentCommands(new MovementCommand[MovementWire.MaxCommands]), Is.Zero);
             Assert.That(ship.GlobalPosition, Is.EqualTo(authoritative.Position));
             Assert.That(ship.MovementEnabled, Is.False);
-            var energy = ship.Runtime.Energy.Current;
+            var energy = ship.ShipRuntime.Energy.Current;
             prediction.Step(1, owner);
-            Assert.That(ship.Runtime.Energy.Current, Is.EqualTo(energy));
+            Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(energy));
             Assert.That(prediction.Reconcile(1, owner, 3, authoritative with { ConfigurationRevision = 1 }), Is.True);
             Assert.That(ship.MovementConfigurationRevision, Is.EqualTo(2));
         }

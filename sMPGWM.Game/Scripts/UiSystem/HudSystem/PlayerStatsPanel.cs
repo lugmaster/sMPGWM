@@ -74,8 +74,8 @@ public partial class PlayerStatsPanel : PanelContainer
     private void Refresh()
     {
         if (_shield == null) return;
-        var ship = _network?.World.LocalPlayer?.Participant?.ControlledShip;
-        var state = ship?.Runtime;
+        var ship = _network?.GameWorld.LocalPlayer?.PlayerSession?.ControlledShip;
+        var state = ship?.ShipRuntime;
         UpdateBar(_health, state?.Health.Current ?? 0, state?.Health.Capacity ?? 0,
             ref _healthCurrent, ref _healthCapacity);
         UpdateBar(_shield, state?.Shield.Current ?? 0, state?.Shield.Capacity ?? 0,
@@ -83,9 +83,9 @@ public partial class PlayerStatsPanel : PanelContainer
         UpdateBar(_energy, state?.Energy.Current ?? 0, state?.Energy.Capacity ?? 0,
             ref _energyCurrent, ref _energyCapacity);
         SetValue(0, ship?.Velocity.Length() ?? 0);
-        SetValue(1, ship?.Stats.Armor ?? 0);
-        SetValue(2, state == null ? 0 : state.Stats.EnergyProduction - state.EnergyConsumption);
-        SetValue(3, ship?.Stats.Mass ?? 0);
+        SetValue(1, ship?.ResolvedShipStats.Armor ?? 0);
+        SetValue(2, state == null ? 0 : state.ResolvedShipStats.EnergyProduction - state.EnergyConsumption);
+        SetValue(3, ship?.ResolvedShipStats.Mass ?? 0);
         _shield.Modulate = state?.ShieldProtectionAvailable == true ? Colors.White : new Color(0.65f, 0.65f, 0.65f);
     }
 

@@ -52,19 +52,19 @@ public partial class UiCanvas : CanvasLayer
     private string? _requiredMessageId;
     internal event Action? MessageAcknowledged;
 
-    internal void BindMessages(MessageController store)
+    internal void BindMessages(MessageController messages)
     {
         if (_requiredMessageId != null)
         {
-            if (ReferenceEquals(_messages, store)) return;
+            if (ReferenceEquals(_messages, messages)) return;
             throw new InvalidOperationException("Cannot replace messages while acknowledgement is required.");
         }
         UnbindMessages();
-        _messages = store;
+        _messages = messages;
         _messageViewState = new MessageViewState();
-        store.Changed += RefreshMessages;
-        _messageMenu?.Bind(store, _messageViewState);
-        RefreshMessages(store.Snapshot);
+        messages.Changed += RefreshMessages;
+        _messageMenu?.Bind(messages, _messageViewState);
+        RefreshMessages(messages.MessageSnapshot);
     }
 
     internal void UnbindMessages()
@@ -175,22 +175,22 @@ public partial class UiCanvas : CanvasLayer
         _hotbar?.SetEditSession(0);
         _hotbar = null;
         _inventoryMenu?.UnbindHotbar();
-        _playerHud.Hotbar.Unbind();
+        _playerHud.HotbarControl.Unbind();
         InventoryEditAvailabilityChanged?.Invoke(false);
     }
 
     internal void SetInventoryEditSession(ulong session)
     {
         _hotbar?.SetEditSession(session);
-        _playerHud.Hotbar.SetEditing(session != 0UL);
+        _playerHud.HotbarControl.SetEditing(session != 0UL);
         _inventoryMenu?.SetInteraction(_transfers, session);
-        _inventoryMenu?.BindHotbar(_hotbar, _playerHud.Hotbar);
+        _inventoryMenu?.BindHotbar(_hotbar, _playerHud.HotbarControl);
     }
 
-    private NetworkManager? _weaponGroupRequests;
+    private NetworkManager? _network;
     internal void BindGameplay(NetworkManager? network)
     {
-        _weaponGroupRequests = network;
+        _network = network;
         if (network == null && _gameplayFeedback != null) _gameplayFeedback.Text = "";
         var panels = FindChildren("*", "", true, false);
         foreach (var panel in panels)
@@ -202,7 +202,7 @@ public partial class UiCanvas : CanvasLayer
         UnbindHotbar();
         if (!controller.IsBound) return;
         _hotbar = controller;
-        _playerHud.Hotbar.Bind(controller, actions);
+        _playerHud.HotbarControl.Bind(controller, actions);
         InventoryEditAvailabilityChanged?.Invoke(_inventoryMenu != null && _inventory != null && _equipment != null && _hasApplicationFocus);
     }
 
@@ -211,7 +211,7 @@ public partial class UiCanvas : CanvasLayer
         UnbindHotbar();
         if (!controller.IsBound) return;
         _hotbar = controller;
-        _playerHud.Hotbar.Bind(controller, actions);
+        _playerHud.HotbarControl.Bind(controller, actions);
         InventoryEditAvailabilityChanged?.Invoke(_inventoryMenu != null && _inventory != null && _equipment != null && _hasApplicationFocus);
     }
 
@@ -231,7 +231,7 @@ public partial class UiCanvas : CanvasLayer
         if (id != UiWindowId.InventoryMenu) return;
         _inventoryMenu = (InventoryMenu)window;
         _inventoryMenu.SetPointerOverlay(_itemPointerOverlay);
-        _inventoryMenu.WeaponGroupRequests = _weaponGroupRequests;
+        _inventoryMenu.NetworkManager = _network;
         if (_inventory != null && _equipment != null)
         {
             _inventoryMenu.Bind(_inventory, _equipment, _inventoryViewState);

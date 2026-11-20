@@ -161,8 +161,8 @@ public sealed class ItemHotbarController : IDisposable
         {
             for (var slot = 0; slot < _equipment.Definitions.Count; slot++)
             {
-                if (_equipment.Snapshot.Slots[slot] is not { } item) continue;
-                foreach (var ability in item.Definition.AbilityIds)
+                if (_equipment.EquipmentSnapshot.Slots[slot] is not { } item) continue;
+                foreach (var ability in item.ItemDefinition.AbilityIds)
                 {
                     if (SupportsAbility?.Invoke(ability) == false) continue;
                     if (position == ItemHotbarState.PositionCount) return;
@@ -220,7 +220,7 @@ public sealed class ItemHotbarController : IDisposable
                 if (!found) throw new ArgumentException("Unknown restored hotbar equipment slot: " + slotKey);
             }
             if (binding is EquipmentAbilityHotbarBinding equipmentAbility &&
-                !GameplayDefinitions.Current.Abilities.TryGetById(equipmentAbility.AbilityId, out _))
+                !GameplayDefinitions.Current.AbilityDefinitions.TryGetById(equipmentAbility.AbilityId, out _))
                 throw new ArgumentException("Unknown restored hotbar ability: " + equipmentAbility.AbilityId);
         }
         _state.RestoreState(snapshot);
@@ -281,7 +281,7 @@ public sealed class ItemHotbarController : IDisposable
         if (key == null) return false;
         var index = FindEquipmentSlot(key);
         if (index < 0) return binding is WeaponHotbarBinding;
-        return _equipment.Definitions[index].IsWeaponSlot && _equipment.Snapshot.Slots[index] == null;
+        return _equipment.Definitions[index].IsWeaponSlot && _equipment.EquipmentSnapshot.Slots[index] == null;
     }
     private void NotifyChanged()
     {
@@ -343,9 +343,9 @@ public sealed class ItemHotbarController : IDisposable
             // A validated transfer to the source itself can only be NoChange or a validation error.
             _ => throw new InvalidOperationException($"Unexpected source validation result: {validation}")
         };
-        var sourceEntity = source.InventoryAddress.HasValue ? _inventory!.Snapshot.Slots[source.InventoryAddress.Value] :
-            _equipment!.Snapshot.Slots[FindEquipmentSlot(source.EquipmentSlotKey!)];
-        var definition = sourceEntity!.Definition;
+        var sourceEntity = source.InventoryAddress.HasValue ? _inventory!.InventorySnapshot.Slots[source.InventoryAddress.Value] :
+            _equipment!.EquipmentSnapshot.Slots[FindEquipmentSlot(source.EquipmentSlotKey!)];
+        var definition = sourceEntity!.ItemDefinition;
         var current = _state.Entries[position];
         if (ItemHotbarPolicy.IsConsumable(definition.CategoryName))
         {
@@ -384,8 +384,8 @@ public sealed class ItemHotbarController : IDisposable
         RefreshAbilityAvailability();
         if (position is < 0 or >= ItemHotbarState.PositionCount) return InvalidPosition;
         if (_inventory == null || _equipment == null) return UnboundPosition;
-        var inventorySnapshot = _inventory.Snapshot;
-        var equipmentSnapshot = _equipment.Snapshot;
+        var inventorySnapshot = _inventory.InventorySnapshot;
+        var equipmentSnapshot = _equipment.EquipmentSnapshot;
         var equipmentAvailable = EquipmentAbilitiesAvailable?.Invoke() ?? true;
         // Resolve can be called without subscribers, so events alone cannot invalidate this cache.
         if (_cachedEquipmentAvailability != equipmentAvailable || _cachedHotbarRevision != _state.Revision || _cachedInventoryRevision != inventorySnapshot.Revision ||
@@ -415,9 +415,9 @@ public sealed class ItemHotbarController : IDisposable
                 var source = slot < 0 ? null : equipmentSnapshot.Slots[slot];
                 var available = false;
                 if (source != null)
-                    foreach (var id in source.Definition.AbilityIds)
+                    foreach (var id in source.ItemDefinition.AbilityIds)
                         if (id == ability.AbilityId) { available = true; break; }
-                var definition = GameplayDefinitions.Current.Abilities.GetById(ability.AbilityId);
+                var definition = GameplayDefinitions.Current.AbilityDefinitions.GetById(ability.AbilityId);
                 return new(source?.DefinitionId, null, definition.DisplayName, available && _cachedEquipmentAvailability &&
                     SupportsAbility?.Invoke(ability.AbilityId) != false && AbilityAvailable?.Invoke(ability.AbilityId) != false);
             case ConsumableHotbarBinding consumable:

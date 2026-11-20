@@ -29,29 +29,29 @@ public sealed class WeaponGroupRestorationTests
             root.AddChild(source);
             root.AddChild(target);
             source.ApproveSpawn(1, PlayerStartupData.Create());
-            var equipment = source.Players[1].ControlledShip!.Equipment;
-            var bindings = equipment.Snapshot.WeaponGroups.Bindings;
+            var equipment = source.Players[1].ControlledShip!.EquipmentController;
+            var bindings = equipment.EquipmentSnapshot.WeaponGroupConfiguration.Bindings;
             Assert.That(bindings.Count, Is.EqualTo(3));
             foreach (var binding in bindings)
                 Assert.That(equipment.SetWeaponGroups(binding.Slot, binding.Item, equipment.Revision, primary, secondary),
                     Is.AnyOf(TransferResult.Success, TransferResult.NoChange));
             var saved = source.CaptureState(0, 0);
             var savedShip = saved.Ships[0];
-            Assert.That(savedShip.WeaponGroups.Bindings, Is.EqualTo(equipment.Snapshot.WeaponGroups.Bindings));
+            Assert.That(savedShip.WeaponGroupConfiguration.Bindings, Is.EqualTo(equipment.EquipmentSnapshot.WeaponGroupConfiguration.Bindings));
             var published = 0;
             target.EntitySpawned += ship =>
             {
-                Assert.That(ship.Equipment.Snapshot.WeaponGroups.Bindings, Is.EqualTo(savedShip.WeaponGroups.Bindings));
-                Assert.That(ship.Equipment.Revision, Is.EqualTo(savedShip.Equipment.Revision));
+                Assert.That(ship.EquipmentController.EquipmentSnapshot.WeaponGroupConfiguration.Bindings, Is.EqualTo(savedShip.WeaponGroupConfiguration.Bindings));
+                Assert.That(ship.EquipmentController.Revision, Is.EqualTo(savedShip.Equipment.Revision));
                 published++;
             };
             target.RestoreState(saved);
             target.ApproveSpawn(1, new("fighter"));
             Assert.That(published, Is.EqualTo(1));
-            var restored = target.Players[1].ControlledShip!.Equipment;
-            Assert.That(restored.Snapshot.WeaponGroups.Bindings, Is.EqualTo(savedShip.WeaponGroups.Bindings));
+            var restored = target.Players[1].ControlledShip!.EquipmentController;
+            Assert.That(restored.EquipmentSnapshot.WeaponGroupConfiguration.Bindings, Is.EqualTo(savedShip.WeaponGroupConfiguration.Bindings));
             var recaptured = target.CaptureState(0, 0);
-            Assert.That(recaptured.Ships[0].WeaponGroups.Bindings, Is.EqualTo(savedShip.WeaponGroups.Bindings));
+            Assert.That(recaptured.Ships[0].WeaponGroupConfiguration.Bindings, Is.EqualTo(savedShip.WeaponGroupConfiguration.Bindings));
             Assert.That(recaptured.Ships[0].Equipment.Revision, Is.EqualTo(savedShip.Equipment.Revision));
         }
         finally

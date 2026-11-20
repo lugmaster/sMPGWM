@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://cd8864igysqap" path="res://Scripts/UiSystem/HudSystem/ScannerControl.cs" id="1_l7wqd"]
 
 [node name="ScannerControl" type="Control" unique_id=1057477566]
+process_priority = 100
 custom_minimum_size = Vector2(160, 160)
 layout_mode = 3
 anchors_preset = 15
@@ -11,3 +12,51 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_l7wqd")
+
+[node name="ScannerViewport" type="SubViewport" parent="."]
+disable_3d = true
+gui_disable_input = true
+audio_listener_enable_2d = false
+audio_listener_enable_3d = false
+size = Vector2i(256, 152)
+render_target_update_mode = 0
+
+[node name="ScannerCamera" type="Camera2D" parent="ScannerViewport"]
+ignore_rotation = true
+position_smoothing_enabled = false
+
+[node name="ScannerImage" type="TextureRect" parent="."]
+visible = false
+layout_mode = 0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Stats" type="Label" parent="."]
+visible = false
+layout_mode = 0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 13
+
+[node name="Unavailable" type="Label" parent="."]
+layout_mode = 0
+mouse_filter = 2
+text = "Scanner unavailable"
+horizontal_alignment = 1
+
+[node name="DetailsPanel" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 0
+mouse_filter = 0
+
+[node name="Scroll" type="ScrollContainer" parent="DetailsPanel"]
+custom_minimum_size = Vector2(320, 200)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="Details" type="Label" parent="DetailsPanel/Scroll"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_font_sizes/font_size = 13
+autowrap_mode = 3

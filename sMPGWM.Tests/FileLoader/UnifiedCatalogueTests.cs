@@ -37,7 +37,7 @@ public sealed class UnifiedCatalogueTests
         Assert.That(data.Items.All, Is.Not.Empty);
         Assert.That(data.ItemCategories.All, Is.Not.Empty);
         Assert.That(data.Ships.All, Is.Not.Empty);
-        Assert.That(data.Abilities.TryGetPlan("shieldCapacityBoost", out _), Is.True);
+        Assert.That(data.AbilityDefinitions.TryGetPlan("shieldCapacityBoost", out _), Is.True);
         Assert.That(data.SupportDiagnostics, Is.Not.Empty);
     }
 

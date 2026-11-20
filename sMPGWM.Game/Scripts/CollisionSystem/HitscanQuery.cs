@@ -29,7 +29,7 @@ public sealed class HitscanQuery : IDisposable
         _excluded.Add(shooter.GetRid());
         _ray.AddExceptionRid(shooter.GetRid());
         foreach (var other in world.Ships)
-            if (other != shooter && other.Runtime.IsAlive && shooter.Runtime.IsAllyOf(other.Runtime))
+            if (other != shooter && other.ShipRuntime.IsAlive && shooter.ShipRuntime.IsAllyOf(other.ShipRuntime))
             {
                 _excluded.Add(other.GetRid());
                 _ray.AddExceptionRid(other.GetRid());

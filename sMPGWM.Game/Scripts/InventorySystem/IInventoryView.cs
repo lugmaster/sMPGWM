@@ -6,6 +6,6 @@ namespace sMPGWM.Scripts.InventorySystem;
 
 public interface IInventoryView
 {
-    InventorySnapshot Snapshot { get; }
+    InventorySnapshot InventorySnapshot { get; }
     event Action<InventorySnapshot>? Changed;
 }

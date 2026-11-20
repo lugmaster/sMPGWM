@@ -25,7 +25,7 @@ public class ShipInventoryTests
         try
         {
             AssertEmptyInventory(ship, store);
-            var inventory = ship.Inventory;
+            var inventory = ship.InventoryController;
             Assert.That(ship.CreateInventory(), Is.SameAs(inventory));
             Assert.That(ship.CreateInventory(), Is.SameAs(inventory));
         }
@@ -53,25 +53,25 @@ public class ShipInventoryTests
                 source.Spawn(new ShipSpawnRecord(1, entity, definition, Vector2.Zero, 0, Vector2.Zero));
             else
                 source.SpawnEntity(new EntitySpawnRecord(entity, definition, Vector2.Zero, 0, Vector2.Zero));
-            AssertEmptyInventory(source.Entities[entity], source.Items);
+            AssertEmptyInventory(source.Entities[entity], source.ItemStore);
             if (playerOwned)
-                Assert.That(source.Entities[entity].Inventory, Is.SameAs(source.Players[1].Inventory));
+                Assert.That(source.Entities[entity].InventoryController, Is.SameAs(source.Players[1].InventoryController));
 
             var topology = source.CaptureTopology();
             replica.ApplyTopology(topology);
-            AssertEmptyInventory(replica.Entities[entity], replica.Items);
-            var replicaInventory = replica.Entities[entity].Inventory;
+            AssertEmptyInventory(replica.Entities[entity], replica.ItemStore);
+            var replicaInventory = replica.Entities[entity].InventoryController;
             replica.ApplyTopology(topology);
-            Assert.That(replica.Entities[entity].Inventory, Is.SameAs(replicaInventory));
+            Assert.That(replica.Entities[entity].InventoryController, Is.SameAs(replicaInventory));
 
             restored.RestoreState(source.CaptureState(0, 0));
-            AssertEmptyInventory(restored.Entities[entity], restored.Items);
+            AssertEmptyInventory(restored.Entities[entity], restored.ItemStore);
             source.Clear();
             replica.Clear();
             restored.Clear();
-            Assert.That(source.Items.IsEmpty, Is.True);
-            Assert.That(replica.Items.IsEmpty, Is.True);
-            Assert.That(restored.Items.IsEmpty, Is.True);
+            Assert.That(source.ItemStore.IsEmpty, Is.True);
+            Assert.That(replica.ItemStore.IsEmpty, Is.True);
+            Assert.That(restored.ItemStore.IsEmpty, Is.True);
         }
         finally
         {
@@ -104,12 +104,12 @@ public class ShipInventoryTests
             var saved = new RestoredWorldState(0, 0, 0, [ship with { Equipment = equipment }], []);
 
             Assert.DoesNotThrow(() => restored.RestoreState(saved));
-            Assert.That(restored.Entities[entity].Equipment.Container.Id, Is.EqualTo(savedId));
-            Assert.That(restored.Entities[entity].Inventory.Container.Id, Is.EqualTo(ship.Inventory.Id));
-            AssertEmptyInventory(restored.Entities[entity], restored.Items);
+            Assert.That(restored.Entities[entity].EquipmentController.ItemContainer.Id, Is.EqualTo(savedId));
+            Assert.That(restored.Entities[entity].InventoryController.ItemContainer.Id, Is.EqualTo(ship.Inventory.Id));
+            AssertEmptyInventory(restored.Entities[entity], restored.ItemStore);
             restored.Clear();
-            Assert.That(source.Items.IsEmpty, Is.True);
-            Assert.That(restored.Items.IsEmpty, Is.True);
+            Assert.That(source.ItemStore.IsEmpty, Is.True);
+            Assert.That(restored.ItemStore.IsEmpty, Is.True);
         }
         finally
         {
@@ -129,24 +129,24 @@ public class ShipInventoryTests
         var second = ShipFactory.Create(definition, "second", Vector2.One, 0, Vector2.Zero, store, true);
         try
         {
-            Assert.That(player.Inventory, Is.Null);
-            Assert.That(store.CreateItems(first.Inventory.Container, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
-            Assert.That(store.CreateItems(second.Inventory.Container, "mock_standard_consumable", 2), Is.EqualTo(InventoryResult.Success));
-            var firstItem = first.Inventory.Snapshot.Slots[0]!;
-            var secondItem = second.Inventory.Snapshot.Slots[0]!;
+            Assert.That(player.InventoryController, Is.Null);
+            Assert.That(store.CreateItems(first.InventoryController.ItemContainer, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
+            Assert.That(store.CreateItems(second.InventoryController.ItemContainer, "mock_standard_consumable", 2), Is.EqualTo(InventoryResult.Success));
+            var firstItem = first.InventoryController.InventorySnapshot.Slots[0]!;
+            var secondItem = second.InventoryController.InventorySnapshot.Slots[0]!;
             player.AssignShip(first);
-            Assert.That(player.Inventory, Is.SameAs(first.Inventory));
+            Assert.That(player.InventoryController, Is.SameAs(first.InventoryController));
             agent.AssignShip(second);
-            Assert.That(store.GetLocation(firstItem.Id).ContainerId, Is.EqualTo(first.Inventory.Container.Id));
-            Assert.That(store.GetLocation(secondItem.Id).ContainerId, Is.EqualTo(second.Inventory.Container.Id));
+            Assert.That(store.GetLocation(firstItem.Id).ContainerId, Is.EqualTo(first.InventoryController.ItemContainer.Id));
+            Assert.That(store.GetLocation(secondItem.Id).ContainerId, Is.EqualTo(second.InventoryController.ItemContainer.Id));
             Assert.That(player.ControlledShip, Is.SameAs(first));
             Assert.That(agent.ControlledShip, Is.SameAs(second));
             Assert.That(second.ControllingPlayer, Is.Null);
             player.Dispose();
-            Assert.That(player.Inventory, Is.Null);
-            Assert.That(first.Inventory.Snapshot.Slots[0]!.Id, Is.EqualTo(firstItem.Id));
+            Assert.That(player.InventoryController, Is.Null);
+            Assert.That(first.InventoryController.InventorySnapshot.Slots[0]!.Id, Is.EqualTo(firstItem.Id));
             Assert.That(first.ControllingPlayer, Is.Null);
-            Assert.That(second.Inventory.Snapshot.Slots[0]!.Id, Is.EqualTo(secondItem.Id));
+            Assert.That(second.InventoryController.InventorySnapshot.Slots[0]!.Id, Is.EqualTo(secondItem.Id));
             Assert.That(second.Agent, Is.SameAs(agent));
         }
         finally { first.Free(); second.Free(); }
@@ -155,8 +155,8 @@ public class ShipInventoryTests
 
     private static void AssertEmptyInventory(ShipController ship, ItemStore store)
     {
-        Assert.That(ship.Inventory, Is.Not.Null);
-        Assert.That(ship.Inventory.Items, Is.SameAs(store));
-        Assert.That(ship.Inventory.Container.Entities, Is.All.Null);
+        Assert.That(ship.InventoryController, Is.Not.Null);
+        Assert.That(ship.InventoryController.ItemStore, Is.SameAs(store));
+        Assert.That(ship.InventoryController.ItemContainer.Entities, Is.All.Null);
     }
 }

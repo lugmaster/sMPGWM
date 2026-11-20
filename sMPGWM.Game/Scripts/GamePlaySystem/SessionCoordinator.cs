@@ -9,27 +9,27 @@ internal sealed class SessionCoordinator
     private readonly Action _ready;
     private readonly Action<string> _failed;
     public SessionState State { get; private set; }
-    public SessionInitialization Initialization { get; }
+    public SessionInitialization SessionInitialization { get; }
 
     public SessionCoordinator(Action ready, Action<string> failed, Action<Exception> cleanupError)
     {
         _ready = ready;
         _failed = failed;
         _scope = new SessionScope(cleanupError);
-        Initialization = new SessionInitialization(CompleteLoading, Fail);
+        SessionInitialization = new SessionInitialization(CompleteLoading, Fail);
     }
 
     public void Start(Action<SessionScope> initialize)
     {
         if (State != SessionState.Created) return;
         State = SessionState.Starting;
-        try { Initialization.Construct(() => initialize(_scope)); }
+        try { SessionInitialization.Construct(() => initialize(_scope)); }
         catch (Exception error) { Fail($"Session initialization failed: {error.Message}"); }
     }
 
     public void CompleteLoading()
     {
-        if (State != SessionState.Starting || Initialization.Stage != SessionInitializationStage.Ready) return;
+        if (State != SessionState.Starting || SessionInitialization.Stage != SessionInitializationStage.Ready) return;
         State = SessionState.Active;
         _ready();
     }
@@ -46,7 +46,7 @@ internal sealed class SessionCoordinator
         if (State == SessionState.Stopped) return;
         // Close the gate before cleanup can trigger disconnect callbacks.
         State = SessionState.Stopped;
-        Initialization.Stop();
+        SessionInitialization.Stop();
         _scope.Dispose();
     }
 }

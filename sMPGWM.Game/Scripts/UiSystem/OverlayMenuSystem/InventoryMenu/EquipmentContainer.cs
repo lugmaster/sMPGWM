@@ -55,12 +55,12 @@ public partial class EquipmentContainer : TabContainer
         for (var i = 0; i < definitions.Count; i++)
         {
             if (!definitions[i].IsWeaponSlot || snapshot.Slots[i] is not { } item) continue;
-            if (!snapshot.WeaponGroups.TryGetBinding(i, item.Id, out var membership)) continue;
+            if (!snapshot.WeaponGroupConfiguration.TryGetBinding(i, item.Id, out var membership)) continue;
             var slot = i;
             var row = scene.Instantiate<HBoxContainer>();
             container.AddChild(row);
             _weaponGroupRows.Add(row);
-            row.GetNode<Label>("Label").Text = item.Definition.DisplayName;
+            row.GetNode<Label>("Label").Text = item.ItemDefinition.DisplayName;
             var first = row.GetNode<CheckButton>("FirstButton");
             var second = row.GetNode<CheckButton>("SecondButton");
             first.SetPressedNoSignal(membership.Primary);

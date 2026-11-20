@@ -44,21 +44,21 @@ public partial class ShipController : CharacterBody2D
     }
     public string EntityId { get; internal set; } = "";
     private InventoryController? _entityInventory;
-    public InventoryController Inventory => _entityInventory ?? throw new InvalidOperationException("Ship inventory has not been configured.");
+    public InventoryController InventoryController => _entityInventory ?? throw new InvalidOperationException("Ship inventory has not been configured.");
     private ShipRuntime? _runtime;
-    public ShipRuntime Runtime => _runtime ?? throw new InvalidOperationException("Ship runtime has not been configured.");
+    public ShipRuntime ShipRuntime => _runtime ?? throw new InvalidOperationException("Ship runtime has not been configured.");
     private AbilitySystem.AbilitySet? _abilities;
-    public AbilitySystem.AbilitySet Abilities => _abilities ??= new(this);
+    public AbilitySystem.AbilitySet AbilitySet => _abilities ??= new(this);
     private AbilitySystem.AbilitySelection? _abilitySelection;
     public AbilitySystem.AbilitySelection AbilitySelection => _abilitySelection ??= new(this);
     private ShipDefinition _data = null!;
     private float _inverseRotationInertia;
     private float _friction;
-    public ResolvedShipStats Stats => Runtime.Stats;
+    public ResolvedShipStats ResolvedShipStats => ShipRuntime.ResolvedShipStats;
     private WeaponSystem.ShipWeaponController? _weapons;
-    public WeaponSystem.ShipWeaponController Weapons => _weapons ??= new(this);
+    public WeaponSystem.ShipWeaponController ShipWeaponController => _weapons ??= new(this);
 
-    internal InventoryController CreateInventory() => _entityInventory ??= new InventoryController(Equipment.Items);
+    internal InventoryController CreateInventory() => _entityInventory ??= new InventoryController(EquipmentController.ItemStore);
 
     public override void _ExitTree() => ReleaseResources();
 
@@ -111,7 +111,7 @@ public partial class ShipController : CharacterBody2D
 
     public void RefreshMovementConfiguration()
     {
-        InstallMovementConfiguration(Runtime.ConfigurationRevision, MovementSystem.MovementConfiguration.FromStats(Runtime.Stats, Runtime.Configuration.HasEngine, Runtime.MovementAvailable));
+        InstallMovementConfiguration(ShipRuntime.ConfigurationRevision, MovementSystem.MovementConfiguration.FromStats(ShipRuntime.ResolvedShipStats, ShipRuntime.InstalledShipConfiguration.HasEngine, ShipRuntime.MovementAvailable));
     }
 
     internal void InstallMovementConfiguration(long revision, MovementConfiguration configuration)
@@ -125,23 +125,23 @@ public partial class ShipController : CharacterBody2D
     }
     private ShipInputState _input;
     public byte AppliedMovementFlags { get; private set; }
-    public byte PresentedMovementFlags { get => Presentation.MovementFlags; set => Presentation.MovementFlags = value; }
+    public byte PresentedMovementFlags { get => ShipPresentation.MovementFlags; set => ShipPresentation.MovementFlags = value; }
     private ShipPresentation? _presentation;
-    public ShipPresentation Presentation => _presentation ??= new(this);
+    public ShipPresentation ShipPresentation => _presentation ??= new(this);
     internal void RestoreMovementMetadata(long revision, byte flags)
     { DiscontinuityRevision = revision; AppliedMovementFlags = flags; }
-    public ShipInputState InputState => _input;
+    public ShipInputState ShipInputState => _input;
     public long DiscontinuityRevision { get; private set; }
     public ShipMovementState CaptureMovementState() => new(_input, DiscontinuityRevision,
         AppliedMovementFlags, PresentedMovementFlags, MovementConfigurationRevision, MovementConfiguration);
 
     public void RestoreMovementState(ShipMovementState state)
     {
-        var expected = MovementSystem.MovementConfiguration.FromStats(Runtime.Stats, Runtime.Configuration.HasEngine, Runtime.MovementAvailable);
-        if (!state.Configuration.IsValid || state.Configuration != expected || state.MovementEnabled != Runtime.MovementAvailable || state.ConfigurationRevision != Runtime.ConfigurationRevision ||
+        var expected = MovementSystem.MovementConfiguration.FromStats(ShipRuntime.ResolvedShipStats, ShipRuntime.InstalledShipConfiguration.HasEngine, ShipRuntime.MovementAvailable);
+        if (!state.Configuration.IsValid || state.Configuration != expected || state.MovementEnabled != ShipRuntime.MovementAvailable || state.ConfigurationRevision != ShipRuntime.ConfigurationRevision ||
             state.DiscontinuityRevision < 0 || state.DiscontinuityRevision == long.MaxValue ||
             state.AppliedFlags > 7 || state.PresentedFlags > 7 || !MovementWire.Valid(state.Input) ||
-            !Runtime.IsAlive && (state.AppliedFlags != 0 || state.PresentedFlags != 0 || state.Input.FireMask != 0 ||
+            !ShipRuntime.IsAlive && (state.AppliedFlags != 0 || state.PresentedFlags != 0 || state.Input.FireMask != 0 ||
                 state.Input.Direction != Vector2.Zero || state.Input.HasAim || state.Input.Afterburner || state.Input.Brake))
             throw new ArgumentException("Invalid restored movement state.");
         MovementConfigurationRevision = 0;
@@ -149,19 +149,19 @@ public partial class ShipController : CharacterBody2D
         DiscontinuityRevision = state.DiscontinuityRevision;
         AppliedMovementFlags = state.AppliedFlags;
         _input = state.Input;
-        Presentation.Snap();
+        ShipPresentation.Snap();
         PresentedMovementFlags = state.PresentedFlags;
     }
     public void Restore(Vector2 position, float rotation, Vector2 velocity, ShipInputState input)
     {
         GlobalPosition = position; GlobalRotation = rotation;
-        Velocity = Runtime.IsAlive ? velocity : Vector2.Zero;
-        if (Runtime.IsAlive) _input = input;
+        Velocity = ShipRuntime.IsAlive ? velocity : Vector2.Zero;
+        if (ShipRuntime.IsAlive) _input = input;
         else ClearInput();
     }
     public bool LocallyControlled { get; private set; }
     public event Action? Teleported;
-    public Vector2 DisplayedPosition => Presentation.Position;
+    public Vector2 DisplayedPosition => ShipPresentation.Position;
     public void SetLocalControl(bool enabled)
     {
         LocallyControlled = enabled;
@@ -169,18 +169,18 @@ public partial class ShipController : CharacterBody2D
     }
     public void SetInput(ShipInputState input)
     {
-        if (Runtime.IsAlive) _input = input;
+        if (ShipRuntime.IsAlive) _input = input;
         else ClearInput();
     }
     private void OnRuntimeChanged()
     {
-        if (Runtime.ConfigurationRevision > MovementConfigurationRevision) RefreshMovementConfiguration();
-        if (Runtime.IsAlive) return;
+        if (ShipRuntime.ConfigurationRevision > MovementConfigurationRevision) RefreshMovementConfiguration();
+        if (ShipRuntime.IsAlive) return;
         ClearInput();
         Velocity = Vector2.Zero;
         AppliedMovementFlags = 0;
         PresentedMovementFlags = 0;
-        Presentation.Snap();
+        ShipPresentation.Snap();
         RefreshMovementConfiguration();
     }
     public void ClearInput() => _input = new(Vector2.Zero, 0, false, false, false, _input.AutomaticBraking);
@@ -193,7 +193,7 @@ public partial class ShipController : CharacterBody2D
     public void Simulate(double delta)
     {
 
-        if (!Runtime.IsAlive)
+        if (!ShipRuntime.IsAlive)
         {
             OnRuntimeChanged();
             return;

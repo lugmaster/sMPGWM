@@ -9,9 +9,9 @@ public sealed class AbilityRuntime : IDisposable
     private bool _disposed;
     public bool IsOnCooldown(ShipRuntime caster, string abilityId, long tick) =>
         caster.IsAbilityOnCooldown(abilityId, tick);
-    public GameplayCatalogues Definitions { get; }
+    public GameplayCatalogues GameplayCatalogues { get; }
 
-    public AbilityRuntime(GameplayCatalogues definitions) { Definitions = definitions; }
+    public AbilityRuntime(GameplayCatalogues definitions) { GameplayCatalogues = definitions; }
     public long CaptureSequence() => _nextInstance;
     public void RestoreSequence(long sequence)
     {
@@ -27,9 +27,9 @@ public sealed class AbilityRuntime : IDisposable
     {
         if (_disposed) return AbilityActivationResult.SessionEnded;
         if (!context.Caster.AbilityAdmissionAvailable) return AbilityActivationResult.AbilityNotGranted;
-        if (!Definitions.Abilities.TryGetPlan(abilityId, out var plan))
-            return Definitions.Abilities.TryGetById(abilityId, out _) ? AbilityActivationResult.UnsupportedAbility : AbilityActivationResult.AbilityNotGranted;
-        if (!sourceValidated && !AbilityAdmissionSystem.Allows(plan.Definition, context.Caster.Grants))
+        if (!GameplayCatalogues.AbilityDefinitions.TryGetPlan(abilityId, out var plan))
+            return GameplayCatalogues.AbilityDefinitions.TryGetById(abilityId, out _) ? AbilityActivationResult.UnsupportedAbility : AbilityActivationResult.AbilityNotGranted;
+        if (!sourceValidated && !AbilityAdmissionSystem.Allows(plan.Definition, context.Caster.AbilityGrants))
             return AbilityActivationResult.AbilityNotGranted;
         if (AbilityEligibility.Rejection(plan.Definition, plan.Targeting, context) is { } rejection) return rejection;
         if (IsOnCooldown(context.Caster, abilityId, tick)) return AbilityActivationResult.OnCooldown;

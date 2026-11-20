@@ -15,7 +15,7 @@ public sealed class WeaponSimulation : IDisposable
     private readonly ShipController?[] _shooters = new ShipController[NetworkSystem.WorldTopology.MaxEntities];
     private readonly PendingHit[] _hits = new PendingHit[NetworkSystem.WorldTopology.MaxEntities * 9];
     private int _hitCount;
-    public ReloadCommandProcessor ReloadCommands { get; }
+    public ReloadCommandProcessor ReloadCommandProcessor { get; }
     public Func<string, int>? EntityIndex { get; set; }
     public Action<AcceptedShot>? Accepted { get; set; }
     public Func<Guid>? Session { get; set; }
@@ -24,14 +24,14 @@ public sealed class WeaponSimulation : IDisposable
     public WeaponSimulation(GameWorld world)
     {
         _world = world;
-        ReloadCommands = new(world);
+        ReloadCommandProcessor = new(world);
     }
 
     public void MaintainReloads(long tick, Func<int, bool> ready)
     {
-        foreach (var ship in _world.Ships) ship.Runtime.MaintainReloads(tick);
-        ReloadCommands.Step(tick, ready);
-        foreach (var ship in _world.Ships) ship.Runtime.MaintainReloads(tick);
+        foreach (var ship in _world.Ships) ship.ShipRuntime.MaintainReloads(tick);
+        ReloadCommandProcessor.Step(tick, ready);
+        foreach (var ship in _world.Ships) ship.ShipRuntime.MaintainReloads(tick);
     }
 
     public void Step(long tick, Func<int, bool> ready)
@@ -54,7 +54,7 @@ public sealed class WeaponSimulation : IDisposable
         for (var i = 0; i < _hitCount; i++)
         {
             var pending = _hits[i];
-            var damage = pending.Target?.Runtime.ResolveDamage(pending.Damage) ?? default;
+            var damage = pending.Target?.ShipRuntime.ResolveDamage(pending.Damage) ?? default;
             _hits[i] = pending with { Shot = pending.Shot with { ShieldContact = damage.ShieldContact } };
         }
         for (var i = 0; i < _hitCount; i++) Accepted?.Invoke(_hits[i].Shot);
@@ -64,18 +64,18 @@ public sealed class WeaponSimulation : IDisposable
 
     private void Fire(ShipController ship, long tick, Guid session)
     {
-        var weapons = ship.Weapons;
+        var weapons = ship.ShipWeaponController;
         weapons.Refresh();
-        var input = ship.InputState;
-        var enabled = input.WeaponRevision == ship.Equipment.Revision;
+        var input = ship.ShipInputState;
+        var enabled = input.WeaponRevision == ship.EquipmentController.Revision;
         var queryPrepared = false;
-        var fixtures = ship.Runtime.WeaponFixturePoints;
+        var fixtures = ship.ShipRuntime.WeaponFixturePoints;
         for (var i = 0; i < weapons.Count; i++)
         {
             var binding = weapons.GetBinding(i);
-            var state = binding.Item.WeaponState!;
+            var state = binding.Item.WeaponRuntimeState!;
             var requested = enabled && (input.FireMask & binding.Groups) != 0;
-            if (!ship.Runtime.PrepareShotAdmission(binding, tick, requested, out var admission)) continue;
+            if (!ship.ShipRuntime.PrepareShotAdmission(binding, tick, requested, out var admission)) continue;
             var sequence = checked(state.Sequence + 1);
             var muzzle = (int)((sequence - 1) % fixtures.Count);
             var origin = ship.GlobalTransform * fixtures[muzzle];
@@ -87,11 +87,11 @@ public sealed class WeaponSimulation : IDisposable
             }
             var contact = _query.Cast(ship, origin, origin + direction * (float)binding.Definition.Range);
             var target = contact.Target;
-            if (!ship.Runtime.CommitShotAdmission(admission)) continue;
+            if (!ship.ShipRuntime.CommitShotAdmission(admission)) continue;
             AcceptedCount++;
             _hits[_hitCount++] = new(new(session, tick, binding.Item.Id.Value, EntityIndex!(ship.EntityId),
                 ship.ControllingPlayer?.ControlGeneration ?? 0, sequence, binding.Profile, muzzle, origin, contact.Position, contact.Normal, contact.Hit, false),
-                target != null && !ship.Runtime.IsAllyOf(target.Runtime) ? target : null, binding.Values.Damage);
+                target != null && !ship.ShipRuntime.IsAllyOf(target.ShipRuntime) ? target : null, binding.Values.Damage);
         }
     }
 
@@ -110,7 +110,7 @@ public sealed class WeaponSimulation : IDisposable
         Accepted = null; EntityIndex = null; Session = null;
         Array.Clear(_shooters);
         Array.Clear(_hits);
-        ReloadCommands.Clear();
+        ReloadCommandProcessor.Clear();
         _query.Dispose();
     }
 

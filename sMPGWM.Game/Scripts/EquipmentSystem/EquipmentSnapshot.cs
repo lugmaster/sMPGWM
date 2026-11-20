@@ -7,7 +7,7 @@ namespace sMPGWM.Scripts.EquipmentSystem;
 public sealed class EquipmentSnapshot
 {
     public long Revision { get; }
-    public WeaponGroupConfiguration WeaponGroups { get; }
+    public WeaponGroupConfiguration WeaponGroupConfiguration { get; }
     public IReadOnlyList<ItemEntity?> Slots { get; }
     public int MaxWeaponSlots { get; }
     public int UsedWeaponSlots { get; }
@@ -17,7 +17,7 @@ public sealed class EquipmentSnapshot
 
     internal EquipmentSnapshot(long revision, ItemEntity?[] slots, WeaponGroupConfiguration weaponGroups)
     {
-        WeaponGroups = weaponGroups;
+        WeaponGroupConfiguration = weaponGroups;
         Revision = revision;
         Slots = Array.AsReadOnly((ItemEntity?[])slots.Clone());
         MaxWeaponSlots = WeaponSlotPolicy.Capacity(slots);

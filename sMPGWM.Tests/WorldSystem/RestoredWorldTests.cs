@@ -38,7 +38,7 @@ public sealed class RestoredWorldTests
                 saved.NextSpawnIndex, ships, saved.Players, saved.LocalHotbar));
             foreach (var ship in ships)
             {
-                var restored = target.Entities[ship.Entity.EntityId].Equipment.Snapshot;
+                var restored = target.Entities[ship.Entity.EntityId].EquipmentController.EquipmentSnapshot;
                 Assert.That(restored.Slots.Count, Is.EqualTo(17));
                 Assert.That(restored.Revision, Is.EqualTo(ship.Equipment.Revision));
                 for (var slot = 0; slot < 15; slot++)
@@ -69,7 +69,7 @@ public sealed class RestoredWorldTests
             {
                 Assert.That(target.Players.Count, Is.EqualTo(2));
                 Assert.That(target.Entities.Count, Is.EqualTo(3));
-                Assert.That(target.Entities[saved.Ships[1].Entity.EntityId].Runtime.Shield.Current, Is.EqualTo(saved.Ships[1].Runtime.ShieldCurrent));
+                Assert.That(target.Entities[saved.Ships[1].Entity.EntityId].ShipRuntime.Shield.Current, Is.EqualTo(saved.Ships[1].Runtime.ShieldCurrent));
                 published++;
             };
             target.RestoreState(saved);
@@ -85,15 +85,15 @@ public sealed class RestoredWorldTests
             foreach (var ship in saved.Ships)
             {
                 var restored = target.Entities[ship.Entity.EntityId];
-                Assert.That(restored.Runtime.WeaponFixturePoints, Is.SameAs(restored.Definition.WeaponFixturePoints));
-                Assert.That(restored.Runtime.WeaponFixturePoints, Is.EqualTo(source.Entities[ship.Entity.EntityId].Runtime.WeaponFixturePoints));
+                Assert.That(restored.ShipRuntime.WeaponFixturePoints, Is.SameAs(restored.Definition.WeaponFixturePoints));
+                Assert.That(restored.ShipRuntime.WeaponFixturePoints, Is.EqualTo(source.Entities[ship.Entity.EntityId].ShipRuntime.WeaponFixturePoints));
                 Assert.That(restored.GlobalPosition, Is.EqualTo(ship.Entity.Position));
                 Assert.That(restored.GlobalRotation, Is.EqualTo(ship.Entity.Rotation));
                 Assert.That(restored.Velocity, Is.EqualTo(ship.Entity.Velocity));
                 Assert.That(restored.CaptureMovementState(), Is.EqualTo(ship.Movement));
-                AssertContainer(target.Items, restored.Inventory!.Container, ship.Inventory);
-                AssertContainer(target.Items, restored.Equipment.Container, ship.Equipment);
-                var runtime = restored.Runtime.CaptureState();
+                AssertContainer(target.ItemStore, restored.InventoryController!.ItemContainer, ship.Inventory);
+                AssertContainer(target.ItemStore, restored.EquipmentController.ItemContainer, ship.Equipment);
+                var runtime = restored.ShipRuntime.CaptureState();
                 Assert.That(runtime.BaseStats, Is.EqualTo(ship.Runtime.BaseStats));
                 Assert.That(runtime.ShieldCurrent, Is.EqualTo(ship.Runtime.ShieldCurrent));
                 Assert.That(runtime.EnergyCurrent, Is.EqualTo(ship.Runtime.EnergyCurrent));
@@ -107,26 +107,26 @@ public sealed class RestoredWorldTests
                 Assert.That(runtime.Behaviours, Is.EqualTo(ship.Runtime.Behaviours));
                 Assert.That(runtime.Conditions, Is.EqualTo(ship.Runtime.Conditions));
                 Assert.That(runtime.Grants.Count, Is.EqualTo(ship.Runtime.Grants.Count));
-                restored.Runtime.InitializeResources();
-                Assert.That(restored.Runtime.Shield.Current, Is.EqualTo(ship.Runtime.ShieldCurrent));
-                Assert.That(restored.Runtime.Energy.Current, Is.EqualTo(ship.Runtime.EnergyCurrent));
+                restored.ShipRuntime.InitializeResources();
+                Assert.That(restored.ShipRuntime.Shield.Current, Is.EqualTo(ship.Runtime.ShieldCurrent));
+                Assert.That(restored.ShipRuntime.Energy.Current, Is.EqualTo(ship.Runtime.EnergyCurrent));
             }
             var activeShip = target.Players[2].ControlledShip!;
-            Assert.That(activeShip.Runtime.ActiveBehaviours.Count, Is.EqualTo(1));
-            Assert.That(activeShip.Runtime.Shield.Current, Is.EqualTo(37));
-            Assert.That(activeShip.Runtime.Energy.Current, Is.GreaterThan(0));
-            var inventorySnapshot = target.Players[2].Inventory!.Snapshot;
-            var equipmentSnapshot = activeShip.Equipment.Snapshot;
+            Assert.That(activeShip.ShipRuntime.ActiveBehaviours.Count, Is.EqualTo(1));
+            Assert.That(activeShip.ShipRuntime.Shield.Current, Is.EqualTo(37));
+            Assert.That(activeShip.ShipRuntime.Energy.Current, Is.GreaterThan(0));
+            var inventorySnapshot = target.Players[2].InventoryController!.InventorySnapshot;
+            var equipmentSnapshot = activeShip.EquipmentController.EquipmentSnapshot;
             target.RestoreState(saved);
             Assert.That(published, Is.EqualTo(3));
-            Assert.That(target.Players[2].Inventory!.Snapshot, Is.SameAs(inventorySnapshot));
-            Assert.That(activeShip.Equipment.Snapshot, Is.SameAs(equipmentSnapshot));
-            Assert.That(activeShip.Runtime.ActiveBehaviours.Count, Is.EqualTo(1));
+            Assert.That(target.Players[2].InventoryController!.InventorySnapshot, Is.SameAs(inventorySnapshot));
+            Assert.That(activeShip.EquipmentController.EquipmentSnapshot, Is.SameAs(equipmentSnapshot));
+            Assert.That(activeShip.ShipRuntime.ActiveBehaviours.Count, Is.EqualTo(1));
             var recaptured = target.CaptureState(120, saved.AbilitySequence);
             Assert.That(recaptured.NextSpawnIndex, Is.EqualTo(saved.NextSpawnIndex));
             Assert.That(recaptured.AbilitySequence, Is.EqualTo(saved.AbilitySequence));
             Assert.That(source.Entities.Count, Is.EqualTo(3));
-            Assert.That(source.Players[2].ControlledShip!.Runtime.Shield.Current, Is.EqualTo(37));
+            Assert.That(source.Players[2].ControlledShip!.ShipRuntime.Shield.Current, Is.EqualTo(37));
         }
         finally
         {
@@ -177,21 +177,21 @@ public sealed class RestoredWorldTests
             var malformed = new RestoredWorldState(valid.CompletedTick, invalid == "sequence" ? 0 : valid.AbilitySequence, valid.NextSpawnIndex, ships, players);
             var publications = 0;
             target.EntitySpawned += _ => publications++;
-            var sourceInventory = source.Players[1].Inventory!.Snapshot;
+            var sourceInventory = source.Players[1].InventoryController!.InventorySnapshot;
             Assert.Throws<ArgumentException>(() => target.RestoreState(malformed));
             Assert.That(target.Entities, Is.Empty);
             Assert.That(target.Players, Is.Empty);
-            Assert.That(target.Items.IsEmpty, Is.True);
+            Assert.That(target.ItemStore.IsEmpty, Is.True);
             Assert.That(target.GetChildCount(), Is.Zero);
             Assert.That(publications, Is.Zero);
             Assert.That(source.Entities.Count, Is.EqualTo(3));
-            Assert.That(source.Players[1].Inventory!.Snapshot, Is.SameAs(sourceInventory));
-            Assert.That(source.Players[2].ControlledShip!.Runtime.Shield.Current, Is.EqualTo(37));
+            Assert.That(source.Players[1].InventoryController!.InventorySnapshot, Is.SameAs(sourceInventory));
+            Assert.That(source.Players[2].ControlledShip!.ShipRuntime.Shield.Current, Is.EqualTo(37));
             target.RestoreState(valid);
             Assert.That(target.Entities.Count, Is.EqualTo(3));
             Assert.That(target.Players.Count, Is.EqualTo(2));
             Assert.That(publications, Is.EqualTo(3));
-            Assert.That(target.Players[2].ControlledShip!.Runtime.Shield.Current, Is.EqualTo(37));
+            Assert.That(target.Players[2].ControlledShip!.ShipRuntime.Shield.Current, Is.EqualTo(37));
         }
         finally
         {
@@ -213,12 +213,12 @@ public sealed class RestoredWorldTests
             world.ApproveSpawn(2, PlayerStartupData.Create());
             world.SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"), "fighter", new Vector2(900, 800), .25f, new Vector2(7, 3)));
             var second = world.Players[2].ControlledShip!;
-            Assert.That(world.Items.CreateItems(world.Players[1].Inventory!.Container, "ion_thruster", 2), Is.EqualTo(InventoryResult.Success));
-            Assert.That(world.Items.CreateItems(world.Players[2].Inventory!.Container, "plasma_field_deflector", 1), Is.EqualTo(InventoryResult.Success));
-            second.Runtime.SetFaction(3);
-            Assert.That(abilities.Activate("shieldCapacityBoost", new(second.Runtime, second.Runtime, 0), 100), Is.EqualTo(AbilityActivationResult.Accepted));
-            second.Runtime.AdvanceResources(120);
-            second.Runtime.SetShieldCurrent(37);
+            Assert.That(world.ItemStore.CreateItems(world.Players[1].InventoryController!.ItemContainer, "ion_thruster", 2), Is.EqualTo(InventoryResult.Success));
+            Assert.That(world.ItemStore.CreateItems(world.Players[2].InventoryController!.ItemContainer, "plasma_field_deflector", 1), Is.EqualTo(InventoryResult.Success));
+            second.ShipRuntime.SetFaction(3);
+            Assert.That(abilities.Activate("shieldCapacityBoost", new(second.ShipRuntime, second.ShipRuntime, 0), 100), Is.EqualTo(AbilityActivationResult.Accepted));
+            second.ShipRuntime.AdvanceResources(120);
+            second.ShipRuntime.SetShieldCurrent(37);
             second.Teleport(new Vector2(120, 240), .5f, new Vector2(3, 4));
             second.SetInput(new ShipInputState(Vector2.Right, .5f, true, false, false, true));
             foreach (var ship in world.Entities.Values) ship.RefreshMovementConfiguration();

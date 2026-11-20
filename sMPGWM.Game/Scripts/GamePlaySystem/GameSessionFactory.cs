@@ -20,7 +20,7 @@ internal static class GameSessionFactory
     public static GameSession Create(SessionScope scope, Node parent, UiCanvas canvas, Node world,
         NetworkStartupData startup, SessionCoordinator coordinator)
     {
-        if (startup.RestoredWorld is { } supplied)
+        if (startup.RestoredWorldState is { } supplied)
         {
             if (startup.Role != NetworkRole.Host || supplied.Players.Count > startup.MaxPlayers)
                 throw new InvalidOperationException("Restored state requires a host with sufficient player capacity.");
@@ -34,26 +34,26 @@ internal static class GameSessionFactory
             if (!hasHost) throw new InvalidOperationException("Restored startup requires the host's controlled ship.");
         }
         var abilities = scope.Own(new AbilityRuntime(GameplayDefinitions.Current));
-        var participants = new GameWorld
+        var gameWorld = new GameWorld
         {
             Name = nameof(GameWorld), AuthoritativeItems = startup.Role == NetworkRole.Host,
             Loadout = GameConfigSystem.GameConfig.UseDevLoadout ? new DevelopmentLoadout() : new StartLoadout()
         };
-        scope.Defer(() => ReleaseNode(participants));
-        scope.Defer(participants.Clear);
-        if (startup.RestoredWorld is { } restored)
+        scope.Defer(() => ReleaseNode(gameWorld));
+        scope.Defer(gameWorld.Clear);
+        if (startup.RestoredWorldState is { } restored)
         {
-            participants.RestoreState(restored);
+            gameWorld.RestoreState(restored);
             abilities.RestoreSequence(restored.AbilitySequence);
         }
         var transfers = scope.Own(new InventoryEquipmentTransferService());
         var hotbar = scope.Own(new ItemHotbarController(transfers,
-            error => Logger.Error($"Hotbar observer failed: {error}")) { SupportsAbility = id => abilities.Definitions.Abilities.IsSupported(id, out _) });
+            error => Logger.Error($"Hotbar observer failed: {error}")) { SupportsAbility = id => abilities.GameplayCatalogues.AbilityDefinitions.IsSupported(id, out _) });
         var player = new PlayerController { Name = "PlayerController" };
         scope.Defer(() => ReleaseNode(player));
         scope.Defer(player.Shutdown);
         var messages = scope.Own(new MessageController(error => Logger.Error($"Message observer failed: {error}")));
-        scope.Own(new MessagePresentationBinding(messages, canvas, player.InputPolicy));
+        scope.Own(new MessagePresentationBinding(messages, canvas, player.PlayerInputPolicy));
         scope.Defer(() =>
         {
             if (GodotObject.IsInstanceValid(canvas))
@@ -73,13 +73,13 @@ internal static class GameSessionFactory
         parent.AddChild(player);
         player.SetSessionActive(false);
 
-        participants.LocalPlayer = player;
-        participants.AddChild(new ParallaxMotion { Name = nameof(ParallaxMotion) });
-        world.AddChild(participants);
-        var network = new NetworkManager { Name = nameof(NetworkManager), Startup = startup, World = participants, Abilities = abilities, Simulation = scope.Own(new GameplaySimulation(participants, abilities)) };
-        var sensors = scope.Own(new SensorSystem.ShipSensorController(participants));
-        player.Sensors = sensors;
-        sensors.Changed += () => network.UpdateScanTarget(sensors.ScanTarget);
+        gameWorld.LocalPlayer = player;
+        gameWorld.AddChild(new ParallaxMotion { Name = nameof(ParallaxMotion) });
+        world.AddChild(gameWorld);
+        var network = new NetworkManager { Name = nameof(NetworkManager), NetworkStartupData = startup, GameWorld = gameWorld, AbilityRuntime = abilities, GameplaySimulation = scope.Own(new GameplaySimulation(gameWorld, abilities)) };
+        var sensors = scope.Own(new SensorSystem.ShipSensorController(gameWorld));
+        player.ShipSensorController = sensors;
+        sensors.SelectionChanged += () => network.UpdateScanTarget(sensors.ScanTarget);
         canvas.BindSensors(sensors, network);
         scope.Defer(() => canvas.BindSensors(null, null));
         player.ReloadRequested += network.ReloadWeapons;
@@ -92,14 +92,14 @@ internal static class GameSessionFactory
         scope.Defer(() => ReleaseNode(weaponPresentation));
         world.AddChild(weaponPresentation);
         weaponPresentation.Initialize(network, effects);
-        network.Simulation.Weapons.Session = () => network.Synchronization?.Session ?? Guid.Empty;
-        network.Simulation.Weapons.EntityIndex = network.GetWeaponEntityIndex;
-        network.Simulation.Weapons.Accepted = network.StageShot;
+        network.GameplaySimulation.WeaponSimulation.Session = () => network.SynchronizationCoordinator?.Session ?? Guid.Empty;
+        network.GameplaySimulation.WeaponSimulation.EntityIndex = network.GetWeaponEntityIndex;
+        network.GameplaySimulation.WeaponSimulation.Accepted = network.StageShot;
         scope.Defer(() => ReleaseNode(network));
         scope.Defer(network.StopSession);
         var synchronization = new SynchronizationCoordinator
         {
-            Name = nameof(SynchronizationCoordinator), Player = player, World = participants, Network = network
+            Name = nameof(SynchronizationCoordinator), PlayerController = player, GameWorld = gameWorld, NetworkManager = network
         };
         scope.Defer(() => ReleaseNode(synchronization));
         scope.Defer(synchronization.Stop);
@@ -120,25 +120,25 @@ internal static class GameSessionFactory
         network.ItemFeedback += canvas.ShowGameplayFeedback;
         canvas.BindGameplay(network);
         scope.Defer(() => canvas.BindGameplay(null));
-        network.Synchronization = synchronization;
+        network.SynchronizationCoordinator = synchronization;
         parent.AddChild(synchronization);
         var notifications = new SessionNotifications(messages);
         network.Failed += coordinator.Fail;
-        network.SessionReady += () => coordinator.Initialization.Synchronize(() =>
+        network.SessionReady += () => coordinator.SessionInitialization.Synchronize(() =>
         {
-            if (startup.Role == NetworkRole.Host && startup.RestoredWorld == null && GameConfigSystem.GameConfig.UseDevSpawningFixture)
-                participants.Spawning.Request = new HostileSpawnRequest("alien_fighter", new Vector2(640, 200), 0, 2,
+            if (startup.Role == NetworkRole.Host && startup.RestoredWorldState == null && GameConfigSystem.GameConfig.UseDevSpawningFixture)
+                gameWorld.AgentSpawner.Request = new HostileSpawnRequest("alien_fighter", new Vector2(640, 200), 0, 2,
                     new AlienFighterLoadout()) { SquadId = 1 };
             bindings.VerifyReady();
-            bindings.InitializeAbilitySelection(startup.RestoredWorld?.LocalHotbar);
-            foreach (var ship in participants.Ships) ship.Weapons.Refresh();
+            bindings.InitializeAbilitySelection(startup.RestoredWorldState?.LocalHotbar);
+            foreach (var ship in gameWorld.Ships) ship.ShipWeaponController.Refresh();
             synchronization.Activate();
         });
         scope.Own(new PlayerRespawnController(player, network));
         network.MembershipChanged += notifications.MembershipChanged;
         network.LocalJoined += notifications.LocalJoined;
         parent.AddChild(network);
-        return new GameSession(player, messages, network) { Hotbar = hotbar };
+        return new GameSession(player, messages, network) { ItemHotbarController = hotbar };
     }
 
     private static void ReleaseNode(Node node)

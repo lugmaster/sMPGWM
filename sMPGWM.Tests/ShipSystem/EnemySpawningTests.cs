@@ -21,7 +21,7 @@ public class EnemySpawningTests
         root.AddChild(world);
         try
         {
-            var spawner = world.Spawning;
+            var spawner = world.AgentSpawner;
             spawner.MaximumSpawnAmount = 1;
             spawner.SpawnInterval = 2000;
             spawner.Radius = 50;
@@ -35,14 +35,14 @@ public class EnemySpawningTests
             Assert.That(ship.GlobalPosition.DistanceTo(spawner.Request.Position), Is.LessThanOrEqualTo(50));
             spawner.Step(0.5);
             Assert.That(world.Entities.Count, Is.EqualTo(1));
-            ship.Runtime.SetHealthCurrent(0);
+            ship.ShipRuntime.SetHealthCurrent(0);
             spawner.Step(0);
             Assert.That(world.Entities, Is.Empty);
             Assert.That(ship.Visible, Is.False);
             spawner.Step(1.5);
             Assert.That(world.Entities[ship.EntityId], Is.SameAs(ship));
             Assert.That(ship.EntityId, Is.Not.EqualTo(identity));
-            Assert.That(ship.Runtime.IsAlive, Is.True);
+            Assert.That(ship.ShipRuntime.IsAlive, Is.True);
             Assert.That(ship.Visible, Is.True);
         }
         finally { world.Free(); }
@@ -62,9 +62,9 @@ public class EnemySpawningTests
         root.AddChild(restored);
         try
         {
-            var ship = world.Spawning.Spawn("alien_fighter", Vector2.Zero, 0, 2);
-            Assert.That(world.Items.CreateItems(ship.Inventory.Container, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
-            var item = ship.Inventory.Snapshot.Slots[0]!;
+            var ship = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
+            Assert.That(world.ItemStore.CreateItems(ship.InventoryController.ItemContainer, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
+            var item = ship.InventoryController.InventorySnapshot.Slots[0]!;
             ship.Position = new Vector2(240, 0);
             ship.Agent!.Step(world);
             var agentState = ship.Agent.CaptureState();
@@ -73,11 +73,11 @@ public class EnemySpawningTests
             ship.AbilitySelection.Replace(Array.Empty<AbilitySelectionEntry>());
             restored.RestoreState(world.CaptureState(0, 0));
             var replica = restored.Entities[ship.EntityId];
-            Assert.That(replica.Inventory.Snapshot.Slots[0]!.Id, Is.EqualTo(item.Id));
+            Assert.That(replica.InventoryController.InventorySnapshot.Slots[0]!.Id, Is.EqualTo(item.Id));
             Assert.That(replica.Agent!.ControlledShip, Is.SameAs(replica));
             Assert.That(replica.Agent.CaptureState(), Is.EqualTo(agentState));
             Assert.That(replica.AbilitySelection.Entries, Is.Empty);
-            Assert.That(replica.Abilities.Contains("shieldCapacityBoost"), Is.True);
+            Assert.That(replica.AbilitySet.Contains("shieldCapacityBoost"), Is.True);
         }
         finally { world.Free(); restored.Free(); }
     }
@@ -91,14 +91,14 @@ public class EnemySpawningTests
             world.ApproveSpawn(1, new("fighter"));
             var player = world.Players[1];
             var original = player.ControlledShip!;
-            var hostile = world.Spawning.Spawn("alien_fighter", Vector2.Zero, 0, 2);
+            var hostile = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
             var agent = hostile.Agent!;
-            var inventory = original.Inventory;
-            Assert.That(world.Items.CreateItems(inventory.Container, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
-            var item = inventory.Snapshot.Slots[0]!;
+            var inventory = original.InventoryController;
+            Assert.That(world.ItemStore.CreateItems(inventory.ItemContainer, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
+            var item = inventory.InventorySnapshot.Slots[0]!;
             Assert.That(player.ControlledShip, Is.SameAs(original));
-            Assert.That(player.Inventory, Is.SameAs(inventory));
-            Assert.That(inventory.Snapshot.Slots[0]!.Id, Is.EqualTo(item.Id));
+            Assert.That(player.InventoryController, Is.SameAs(inventory));
+            Assert.That(inventory.InventorySnapshot.Slots[0]!.Id, Is.EqualTo(item.Id));
             agent.AssignShip(hostile);
             Assert.That(agent.ControlledShip, Is.SameAs(hostile));
             Assert.That(hostile.ControllingPlayer, Is.Null);
@@ -107,7 +107,7 @@ public class EnemySpawningTests
             Assert.That(agent.ControlledShip, Is.Null);
             Assert.Throws<ObjectDisposedException>(() => agent.AssignShip(original));
             world.Clear();
-            Assert.That(world.Items.IsEmpty, Is.True);
+            Assert.That(world.ItemStore.IsEmpty, Is.True);
         }
         finally { world.Free(); }
     }
@@ -120,13 +120,13 @@ public class EnemySpawningTests
         var world = new GameWorld { AuthoritativeItems = true };
         try
         {
-            var ship = world.Spawning.Spawn("alien_fighter", Vector2.Zero, 0, 2);
+            var ship = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
             var agent = ship.Agent!;
             ship.Free();
             Assert.That(world.Entities, Is.Empty);
-            Assert.That(world.Items.IsEmpty, Is.True);
+            Assert.That(world.ItemStore.IsEmpty, Is.True);
             Assert.That(agent.ControlledShip, Is.Null);
-            var replacement = world.Spawning.Spawn("alien_fighter", Vector2.Zero, 0, 2);
+            var replacement = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
             Assert.Throws<ObjectDisposedException>(() => agent.AssignShip(replacement));
         }
         finally { world.Free(); }

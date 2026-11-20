@@ -15,7 +15,7 @@ public sealed class AbilityDefinitions : DefinitionSet<AbilityDefinition>
     {
         if (_prepared) throw new InvalidOperationException("Abilities already prepared.");
         _prepared = true;
-        foreach (var ability in definitions.Abilities.All)
+        foreach (var ability in definitions.AbilityDefinitions.All)
         {
             var reason = AbilityPreparer.Prepare(definitions, ability, out var plan);
             if (reason == null) _plans.Add(ability.Id, plan!);

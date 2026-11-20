@@ -7,11 +7,11 @@ using sMPGWM.Scripts.WorldSystem;
 namespace sMPGWM.Scripts.GamePlaySystem;
 
 internal sealed record GameSession(
-    PlayerController Player,
-    MessageController Messages,
-    NetworkManager Network)
+    PlayerController PlayerController,
+    MessageController MessageController,
+    NetworkManager NetworkManager)
 {
-    public ItemHotbarController Hotbar { get; init; } = null!;
+    public ItemHotbarController ItemHotbarController { get; init; } = null!;
     public RestoredWorldState CaptureState() =>
-        Network.Simulation.CaptureState(Network.Synchronization!.CompletedTick, Hotbar.CaptureState());
+        NetworkManager.GameplaySimulation.CaptureState(NetworkManager.SynchronizationCoordinator!.CompletedTick, ItemHotbarController.CaptureState());
 }

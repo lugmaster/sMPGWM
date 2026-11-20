@@ -17,7 +17,7 @@ public sealed class ShipWeaponController(ShipController ship)
     public EffectiveWeaponValues GetEffectiveValues(int slot)
     {
         Refresh();
-        if ((uint)slot >= _values.Length || ship.Equipment.Snapshot.Slots[slot]?.Definition is not WeaponItemDefinition)
+        if ((uint)slot >= _values.Length || ship.EquipmentController.EquipmentSnapshot.Slots[slot]?.ItemDefinition is not WeaponItemDefinition)
             throw new System.ArgumentOutOfRangeException(nameof(slot));
         return _values[slot];
     }
@@ -28,24 +28,24 @@ public sealed class ShipWeaponController(ShipController ship)
 
     internal void Refresh()
     {
-        var snapshot = ship.Equipment.Snapshot;
-        var modifiers = ship.Runtime.WeaponModifierRevision;
+        var snapshot = ship.EquipmentController.EquipmentSnapshot;
+        var modifiers = ship.ShipRuntime.WeaponModifierRevision;
         if (ReferenceEquals(snapshot, _snapshot) && modifiers == _modifierRevision) return;
         if (_values.Length != snapshot.Slots.Count) _values = new EffectiveWeaponValues[snapshot.Slots.Count];
         else System.Array.Clear(_values);
         for (var i = 0; i < snapshot.Slots.Count; i++)
-            if (snapshot.Slots[i]?.Definition is WeaponItemDefinition weaponDefinition)
-                _values[i] = ship.Runtime.ResolveWeaponValues(weaponDefinition);
+            if (snapshot.Slots[i]?.ItemDefinition is WeaponItemDefinition weaponDefinition)
+                _values[i] = ship.ShipRuntime.ResolveWeaponValues(weaponDefinition);
         _modifierRevision = modifiers;
         _effectiveRevision++;
         System.Array.Clear(_bindings);
         _snapshot = snapshot;
         Count = 0;
-        foreach (var group in snapshot.WeaponGroups.Bindings)
+        foreach (var group in snapshot.WeaponGroupConfiguration.Bindings)
         {
             var item = snapshot.Slots[group.Slot];
-            if (item?.Definition is not WeaponItemDefinition weapon || item.Id != group.Item ||
-                item.WeaponPlan is not { } plan || item.WeaponState == null) continue;
+            if (item?.ItemDefinition is not WeaponItemDefinition weapon || item.Id != group.Item ||
+                item.WeaponExecutionPlan is not { } plan || item.WeaponRuntimeState == null) continue;
             var profile = plan.Profile;
             if (Count == _bindings.Length) throw new System.InvalidOperationException("Weapon binding capacity exceeded.");
             _bindings[Count++] = new(item, weapon, _values[group.Slot], profile, (byte)((group.Primary ? 1 : 0) | (group.Secondary ? 2 : 0)));

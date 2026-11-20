@@ -13,7 +13,7 @@ internal static class ItemDisplayFormatter
     internal static IconDisplayData Create(ItemEntity? entity)
     {
         if (entity == null) return new IconDisplayData();
-        return Create(entity.Definition, entity.Count);
+        return Create(entity.ItemDefinition, entity.Count);
     }
 
     internal static IconDisplayData Create(string definitionId, long? quantity)

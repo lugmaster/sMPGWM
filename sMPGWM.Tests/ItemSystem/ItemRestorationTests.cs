@@ -25,9 +25,9 @@ public sealed class ItemRestorationTests
         {
             var item = restored.GetItem(destination.Slots[i]!.Value);
             Assert.That(item.Id, Is.EqualTo(snapshot.Slots[i]!.Id));
-            Assert.That(item.Definition, Is.SameAs(GameplayDefinitions.Current.Items.GetById(definitionId)));
+            Assert.That(item.ItemDefinition, Is.SameAs(GameplayDefinitions.Current.Items.GetById(definitionId)));
             Assert.That(item.Count, Is.EqualTo(1));
-            Assert.That(item.WeaponState, Is.Null);
+            Assert.That(item.WeaponRuntimeState, Is.Null);
             Assert.That(restored.GetLocation(item.Id), Is.EqualTo(new ItemLocation(destination.Id, i)));
         }
     }
@@ -138,8 +138,8 @@ public sealed class ItemRestorationTests
         var store = new ItemStore();
         using var inventory = new sMPGWM.Scripts.InventorySystem.InventoryController(store);
         using var equipment = new sMPGWM.Scripts.EquipmentSystem.EquipmentController(store);
-        var oldInventory = inventory.Snapshot;
-        var oldEquipment = equipment.Snapshot;
+        var oldInventory = inventory.InventorySnapshot;
+        var oldEquipment = equipment.EquipmentSnapshot;
         var definition = GameplayDefinitions.Current.Items.GetById("ion_thruster");
         var inventoryItem = new ItemEntity(ItemEntityId.Create(), definition, 1);
         var equippedItem = new ItemEntity(ItemEntityId.Create(), definition, 1);
@@ -151,18 +151,18 @@ public sealed class ItemRestorationTests
         var observations = 0;
         inventory.Changed += _ =>
         {
-            Assert.That(equipment.Snapshot.Slots[slot]!.Id, Is.EqualTo(equippedItem.Id));
+            Assert.That(equipment.EquipmentSnapshot.Slots[slot]!.Id, Is.EqualTo(equippedItem.Id));
             observations++;
         };
         store.Restore(new[]
         {
-            new ItemContainerRestoration(inventory.Container, new(inventory.Container.Id, 0, sMPGWM.Scripts.InventorySystem.InventoryController.GrowthChunk, inventorySlots)),
-            new ItemContainerRestoration(equipment.Container, new(equipment.Container.Id, 0, 0, equipmentSlots))
+            new ItemContainerRestoration(inventory.ItemContainer, new(inventory.ItemContainer.Id, 0, sMPGWM.Scripts.InventorySystem.InventoryController.GrowthChunk, inventorySlots)),
+            new ItemContainerRestoration(equipment.ItemContainer, new(equipment.ItemContainer.Id, 0, 0, equipmentSlots))
         });
         Assert.That(observations, Is.EqualTo(1));
-        Assert.That(inventory.Snapshot.Slots[0]!.Id, Is.EqualTo(inventoryItem.Id));
-        Assert.That(inventory.Snapshot, Is.Not.SameAs(oldInventory));
-        Assert.That(equipment.Snapshot, Is.Not.SameAs(oldEquipment));
+        Assert.That(inventory.InventorySnapshot.Slots[0]!.Id, Is.EqualTo(inventoryItem.Id));
+        Assert.That(inventory.InventorySnapshot, Is.Not.SameAs(oldInventory));
+        Assert.That(equipment.EquipmentSnapshot, Is.Not.SameAs(oldEquipment));
         Assert.That(oldInventory.Slots[0], Is.Null);
         Assert.That(oldEquipment.Slots[slot], Is.Null);
     }

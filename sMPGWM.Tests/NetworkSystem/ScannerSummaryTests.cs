@@ -6,6 +6,7 @@ using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.SensorSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 using Array = Godot.Collections.Array;
 
 namespace sMPGWM.Tests.NetworkSystem;
@@ -14,44 +15,71 @@ namespace sMPGWM.Tests.NetworkSystem;
 public sealed class ScannerSummaryTests
 {
     [Test]
-    public void SummaryCachesConfigurationAndDeduplicatesSelectedDefinitionIds()
+    public void SummaryDeduplicatesDefinitionsAndCombinesWeaponGroups()
     {
-        var world = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
-        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
-        try
-        {
-            world.ApproveSpawn(1, PlayerStartupData.Create());
-            var target = world.Players[1].ControlledShip!;
-            target.Equipment.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_1"]);
-            target.AbilitySelection.Replace([
-                new("shieldCapacityBoost", AbilitySourceKind.Equipment, "shield_generator"),
-                new("shieldCapacityBoost", AbilitySourceKind.Grant, "pilot"),
-                new("revive", AbilitySourceKind.AllShips, "")]);
-            var service = new ScannerSummaryService();
-            var summary = service.GetSummary(target);
-            Assert.That(summary.Weapons, Has.Length.EqualTo(1));
-            Assert.That(summary.Weapons[0].Groups, Is.EqualTo(3));
-            Assert.That(summary.Weapons[0].SustainedDps, Is.GreaterThan(0));
-            Assert.That(summary.AbilityDefinitionIds, Is.EqualTo(new[] { "shieldCapacityBoost", "revive" }));
-            target.Runtime.AdvanceResources(0);
-            Assert.That(service.GetSummary(target), Is.SameAs(summary));
-            using var payload = ScannerSummaryCodec.Encode(summary);
-            Assert.That(payload[2].VariantType, Is.EqualTo(Variant.Type.PackedStringArray));
-            Assert.That(ScannerSummaryCodec.TryDecode(payload, GameplayDefinitions.Current, out var decoded), Is.True);
-            Assert.That(decoded!.Weapons, Is.EqualTo(summary.Weapons));
-            Assert.That(decoded.AbilityDefinitionIds, Is.EqualTo(summary.AbilityDefinitionIds));
-            target.Equipment.ApplyWeaponGroupDefinition([], ["weapon_1"]);
-            var changed = service.GetSummary(target);
-            Assert.That(changed.Revision, Is.GreaterThan(summary.Revision));
-            Assert.That(changed.Weapons[0].Groups, Is.EqualTo(2));
-            target.AbilitySelection.Replace([]);
-            Assert.That(service.GetSummary(target).AbilityDefinitionIds, Is.Empty);
-            service.Clear();
-            Assert.That(service.GetSummary(target), Is.Not.SameAs(changed));
-        }
-        finally { world.Clear(); world.Free(); }
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        context.GameWorld.ApproveSpawn(1, PlayerStartupData.Create());
+        var target = context.GameWorld.Players[1].ControlledShip!;
+        target.EquipmentController.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_1"]);
+        target.AbilitySelection.Replace([
+            new("shieldCapacityBoost", AbilitySourceKind.Equipment, "shield_generator"),
+            new("shieldCapacityBoost", AbilitySourceKind.Grant, "pilot"),
+            new("revive", AbilitySourceKind.AllShips, "")]);
+
+        var summary = new ScannerSummaryService().GetSummary(target);
+        Assert.That(summary.Weapons.Length, Is.EqualTo(1));
+        Assert.That(summary.Weapons[0].Groups, Is.EqualTo(3));
+        Assert.That(summary.Weapons[0].SustainedDps, Is.GreaterThan(0));
+        Assert.That(summary.AbilityDefinitionIds.ToArray(), Is.EqualTo(new[] { "shieldCapacityBoost", "revive" }));
     }
 
+    [Test]
+    public void RuntimeOnlyChangesReuseConfigurationSummary()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        context.GameWorld.ApproveSpawn(1, PlayerStartupData.Create());
+        var target = context.GameWorld.Players[1].ControlledShip!;
+        var service = new ScannerSummaryService();
+        var summary = service.GetSummary(target);
+        target.ShipRuntime.SetHealthCurrent(target.ShipRuntime.Health.Current - 1);
+        Assert.That(service.GetSummary(target), Is.SameAs(summary));
+    }
+
+    [Test]
+    public void ConfigurationChangesInvalidateCacheAndClearReleasesIt()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        context.GameWorld.ApproveSpawn(1, PlayerStartupData.Create());
+        var target = context.GameWorld.Players[1].ControlledShip!;
+        target.EquipmentController.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_1"]);
+        target.AbilitySelection.Replace([new("revive", AbilitySourceKind.AllShips, "")]);
+        var service = new ScannerSummaryService();
+        var original = service.GetSummary(target);
+
+        target.EquipmentController.ApplyWeaponGroupDefinition([], ["weapon_1"]);
+        var equipmentChanged = service.GetSummary(target);
+        Assert.That(equipmentChanged.Revision, Is.GreaterThan(original.Revision));
+        Assert.That(equipmentChanged.Weapons[0].Groups, Is.EqualTo(2));
+        target.AbilitySelection.Replace([]);
+        var selectionChanged = service.GetSummary(target);
+        Assert.That(selectionChanged.Revision, Is.GreaterThan(equipmentChanged.Revision));
+        Assert.That(selectionChanged.AbilityDefinitionIds.Length, Is.Zero);
+        service.Clear();
+        Assert.That(service.GetSummary(target), Is.Not.SameAs(selectionChanged));
+    }
+
+    [Test]
+    public void CodecRoundTripPreservesSummaryUsingPackedAbilityIds()
+    {
+        var summary = new ScannerSummary(7,
+            [new ScannerWeaponSummary(6, 3, "vulcan_mk1", 10, "physical")], ["revive"]);
+        using var payload = ScannerSummaryCodec.Encode(summary);
+        Assert.That(payload[2].VariantType, Is.EqualTo(Variant.Type.PackedStringArray));
+        Assert.That(ScannerSummaryCodec.TryDecode(payload, GameplayDefinitions.Current, out var decoded), Is.True);
+        Assert.That(decoded!.Revision, Is.EqualTo(summary.Revision));
+        Assert.That(decoded.Weapons.ToArray(), Is.EqualTo(summary.Weapons.ToArray()));
+        Assert.That(decoded.AbilityDefinitionIds.ToArray(), Is.EqualTo(summary.AbilityDefinitionIds.ToArray()));
+    }
     [TestCase("nan")]
     [TestCase("negative")]
     [TestCase("slot")]

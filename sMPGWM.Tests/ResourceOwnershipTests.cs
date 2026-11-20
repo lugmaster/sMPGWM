@@ -59,10 +59,10 @@ public sealed class ResourceOwnershipTests
         runtime.InitializeResources();
         var before = runtime.ConfigurationRevision;
         runtime.ApplyConfiguration(runtime.BaseStats, new InstalledShipConfiguration(true, false, false, false, false, false));
-        Assert.That(runtime.Configuration.HasEngine, Is.True);
+        Assert.That(runtime.InstalledShipConfiguration.HasEngine, Is.True);
         Assert.That(runtime.ConfigurationRevision, Is.GreaterThan(before));
         Assert.That(runtime.MovementAvailable, Is.True);
-        Assert.That(runtime.Stats.Speed, Is.Zero);
+        Assert.That(runtime.ResolvedShipStats.Speed, Is.Zero);
     }
 
     [Test]

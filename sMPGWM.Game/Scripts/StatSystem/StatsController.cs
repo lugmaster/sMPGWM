@@ -19,13 +19,13 @@ public sealed class StatsController
     internal void SetEquipmentContributions(EquipmentStatContribution[] contributions) => _equipmentContributions = contributions;
     private bool _effectsEnabled = true;
     public long WeaponRevision { get; private set; } = 1;
-    public InstalledShipConfiguration Configuration { get; private set; }
+    public InstalledShipConfiguration InstalledShipConfiguration { get; private set; }
     public ResolvedShipStats BaseStats { get; private set; }
-    public ResolvedShipStats Effective { get; private set; }
+    public ResolvedShipStats ResolvedShipStats { get; private set; }
     private readonly record struct SourceEntry(StatContributionSource Source, StatModifier[] Modifiers);
 
     public ResolvedShipStats Preview(ResolvedShipStats inputs, bool? effectsEnabled = null) =>
-        Resolve(inputs, Configuration, effectsEnabled ?? _effectsEnabled, _sources.AsSpan(0, _count), equipment: _weaponEquipment);
+        Resolve(inputs, InstalledShipConfiguration, effectsEnabled ?? _effectsEnabled, _sources.AsSpan(0, _count), equipment: _weaponEquipment);
 
     public ResolvedShipStats Preview(ResolvedShipStats inputs, InstalledShipConfiguration configuration) =>
         Resolve(inputs, configuration, _effectsEnabled, _sources.AsSpan(0, _count), equipment: _weaponEquipment);
@@ -34,8 +34,8 @@ public sealed class StatsController
     {
         var effective = Preview(inputs, configuration);
         BaseStats = inputs;
-        Configuration = configuration;
-        Effective = effective;
+        InstalledShipConfiguration = configuration;
+        ResolvedShipStats = effective;
     }
 
     public void SetEffectsEnabled(bool enabled)
@@ -44,7 +44,7 @@ public sealed class StatsController
         var effective = Preview(BaseStats, enabled);
         if (HasWeaponModifiers()) WeaponRevision++;
         _effectsEnabled = enabled;
-        Effective = effective;
+        ResolvedShipStats = effective;
     }
 
     public ResolvedShipStats PreviewSource(StatContributionSource source, ReadOnlySpan<StatModifier> modifiers)
@@ -53,7 +53,7 @@ public sealed class StatsController
         Span<StatModifier> normalized = stackalloc StatModifier[MaximumModifiersPerSource];
         Normalize(modifiers, normalized);
         ValidateCapacity(source, modifiers.Length);
-        return Resolve(BaseStats, Configuration, _effectsEnabled, _sources.AsSpan(0, _count), source,
+        return Resolve(BaseStats, InstalledShipConfiguration, _effectsEnabled, _sources.AsSpan(0, _count), source,
             normalized[..modifiers.Length], _weaponEquipment);
     }
 
@@ -68,7 +68,7 @@ public sealed class StatsController
         var existing = index < _count && _sources[index].Source == source;
         if (existing && normalized.SequenceEqual(_sources[index].Modifiers)) return false;
         if (!existing && modifiers.IsEmpty) return false;
-        var effective = Resolve(BaseStats, Configuration, _effectsEnabled, _sources.AsSpan(0, _count), source, normalized, _weaponEquipment);
+        var effective = Resolve(BaseStats, InstalledShipConfiguration, _effectsEnabled, _sources.AsSpan(0, _count), source, normalized, _weaponEquipment);
         if (ContainsWeaponModifiers(normalized) || existing && ContainsWeaponModifiers(_sources[index].Modifiers)) WeaponRevision++;
         if (modifiers.IsEmpty)
         {
@@ -85,7 +85,7 @@ public sealed class StatsController
             }
             _sources[index] = new(source, values);
         }
-        Effective = effective;
+        ResolvedShipStats = effective;
         return true;
     }
 
@@ -128,12 +128,12 @@ public sealed class StatsController
                 throw new ArgumentException("Duplicate stat source.", nameof(sources));
             prepared[index] = new(state.Source, normalized[..state.Values.Length].ToArray());
         }
-        var effective = Resolve(BaseStats, Configuration, _effectsEnabled, prepared, equipment: _weaponEquipment);
+        var effective = Resolve(BaseStats, InstalledShipConfiguration, _effectsEnabled, prepared, equipment: _weaponEquipment);
         WeaponRevision++;
         Array.Clear(_sources);
         prepared.CopyTo(_sources, 0);
         _count = prepared.Length;
-        Effective = effective;
+        ResolvedShipStats = effective;
     }
 
     public StatBreakdown Explain(ShipStat stat)
@@ -144,7 +144,7 @@ public sealed class StatsController
             foreach (var modifier in _sources[i].Modifiers)
                 if (modifier.Stat == stat) count++;
         var entries = new StatBreakdownEntry[count];
-        var available = IsAvailable(BaseStats, Configuration, stat);
+        var available = IsAvailable(BaseStats, InstalledShipConfiguration, stat);
         var index = 0;
         for (var i = 0; i < _count; i++)
         {
@@ -163,7 +163,7 @@ public sealed class StatsController
             if (_equipmentContributions[i].Stat == stat) equipment[equipmentIndex++] = _equipmentContributions[i];
         return new(stat, GetValue(BaseStats, stat),
             stat == ShipStat.ShieldCapacity ? BaseStats.ShieldFlatModifier : 0,
-            available, Array.AsReadOnly(entries), GetValue(Effective, stat)) { EquipmentContributions = Array.AsReadOnly(equipment) };
+            available, Array.AsReadOnly(entries), GetValue(ResolvedShipStats, stat)) { EquipmentContributions = Array.AsReadOnly(equipment) };
     }
 
     internal void Confirm(ResolvedShipStats stats, InstalledShipConfiguration configuration)
@@ -171,8 +171,8 @@ public sealed class StatsController
         if (!configuration.Allows(stats) || stats.ShieldFlatModifier != 0) throw new ArgumentException("Invalid effective stats.");
         Clear();
         _equipmentContributions = Array.Empty<EquipmentStatContribution>();
-        BaseStats = Effective = stats;
-        Configuration = configuration;
+        BaseStats = ResolvedShipStats = stats;
+        InstalledShipConfiguration = configuration;
     }
 
     internal void Clear() { if (HasWeaponModifiers()) WeaponRevision++; Array.Clear(_sources); _count = 0; }
@@ -186,8 +186,8 @@ public sealed class StatsController
         _weaponEquipment = prepared._weaponEquipment;
         _effectsEnabled = prepared._effectsEnabled;
         BaseStats = prepared.BaseStats;
-        Configuration = prepared.Configuration;
-        Effective = prepared.Effective;
+        InstalledShipConfiguration = prepared.InstalledShipConfiguration;
+        ResolvedShipStats = prepared.ResolvedShipStats;
     }
 
     public double ResolveWeaponValue(ShipStat stat, double baseline)
@@ -252,7 +252,7 @@ public sealed class StatsController
         if (equipment == null) return;
         for (var i = 0; i < equipment.Count; i++)
         {
-            if (equipment[i]?.Definition is not WeaponItemDefinition weapon) continue;
+            if (equipment[i]?.ItemDefinition is not WeaponItemDefinition weapon) continue;
             var damage = ResolveWeaponValue(ShipStat.WeaponDamage, weapon.Damage, sources, effectsEnabled, replacement, modifiers);
             var rate = ResolveWeaponValue(ShipStat.WeaponAttackSpeed, weapon.AttackSpeed, sources, effectsEnabled, replacement, modifiers);
             var reload = weapon.Supply is AmmunitionSupplyDefinition ammo

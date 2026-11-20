@@ -19,19 +19,19 @@ public sealed partial class ShipRuntime
             foreach (var blocked in restore.BlockedByConditions)
                 if (_conditions.Contains(blocked)) return AbilityActivationResult.BlockedByCondition;
             var amount = restore.Amount.Kind == ResourceAmountKind.Flat ? restore.Amount.Value :
-                restore.Amount.Value * Stats.HealthCapacity;
+                restore.Amount.Value * ResolvedShipStats.HealthCapacity;
             var revision = checked(Revision + 1);
-            _healthSystem.Install(Math.Min(Stats.HealthCapacity, Health.Current + amount));
+            _healthSystem.Install(Math.Min(ResolvedShipStats.HealthCapacity, Health.Current + amount));
             Revision = revision;
             return AbilityActivationResult.Accepted;
         }
         if (plan.Effect is ReviveEffect revive)
         {
-            if (IsAlive || Stats.HealthCapacity <= 0) return AbilityActivationResult.TargetIsNotALivingAlly;
+            if (IsAlive || ResolvedShipStats.HealthCapacity <= 0) return AbilityActivationResult.TargetIsNotALivingAlly;
             var revision = checked(Revision + 1);
             var configurationRevision = checked(ConfigurationRevision + 1);
             _conditions.Remove("dead");
-            _healthSystem.Install(Math.Min(revive.Health, Stats.HealthCapacity));
+            _healthSystem.Install(Math.Min(revive.Health, ResolvedShipStats.HealthCapacity));
             AfterburnerActive = false;
             RefreshPower();
             Revision = revision;

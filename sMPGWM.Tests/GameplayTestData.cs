@@ -8,6 +8,7 @@ internal static class GameplayTestData
 {
     private static readonly object DocumentLock = new();
     private static readonly Dictionary<(string File, string Schema), JObject> Documents = new();
+    private static readonly Dictionary<(string File, string Schema, string Content), JObject> EditedDocuments = new();
 
     internal static GameplayCatalogues Load(bool variants = false, Action<string, JObject>? edit = null)
     {
@@ -45,12 +46,29 @@ internal static class GameplayTestData
             }
             edit?.Invoke(source.FileName, document);
             if (JToken.DeepEquals(document, originalDocument)) return document;
-            var schema = File.ReadAllText(Path.Combine(DirectoryPath, source.DefaultDirectory + source.SchemaName));
-            var result = YamlParser.ValidateAndReturn(document.ToString(), schema, source.FileName, source.SchemaName);
-            if (!result.IsSuccess) throw new ArgumentException(result.Error!.ToDisplayString());
-            return (JObject)result.Value!;
+            return ValidateEdited(source, document);
         }, _ => null!, _ => true);
     }
+    private static JObject ValidateEdited(CatalogueSource source, JObject document)
+    {
+        var content = document.ToString(Newtonsoft.Json.Formatting.None);
+        var file = source.DefaultDirectory + source.FileName;
+        var schema = source.DefaultDirectory + source.SchemaName;
+        lock (DocumentLock)
+        {
+            var key = (file, schema, content);
+            if (!EditedDocuments.TryGetValue(key, out var validated))
+            {
+                var result = YamlParser.ValidateAndReturn(content, File.ReadAllText(Path.Combine(DirectoryPath, schema)),
+                    source.FileName, source.SchemaName);
+                if (!result.IsSuccess) throw new ArgumentException(result.Error!.ToDisplayString());
+                validated = (JObject)result.Value!;
+                EditedDocuments.Add(key, validated);
+            }
+            return (JObject)validated.DeepClone();
+        }
+    }
+
     internal static string DirectoryPath => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(GameplayTestData).Assembly.Location)!,
         "../../../../sMPGWM.Game/assets/game_data"));
     internal static JObject Read(string file, string schema)

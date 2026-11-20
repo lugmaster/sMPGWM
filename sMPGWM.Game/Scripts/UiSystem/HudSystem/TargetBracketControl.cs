@@ -5,7 +5,7 @@ namespace sMPGWM.Scripts.UiSystem.HudSystem;
 
 public partial class TargetBracketControl : Control
 {
-    public ShipSensorController? Sensors { get; set; }
+    public ShipSensorController? ShipSensorController { get; set; }
     private readonly Vector2[] _corners = new Vector2[4];
     private ShipSystem.ShipController? _ship;
     private Sprite2D? _sprite;
@@ -13,7 +13,7 @@ public partial class TargetBracketControl : Control
     public override void _Process(double delta) => QueueRedraw();
     public override void _Draw()
     {
-        if (Sensors?.SelectedTarget is not { } ship || Sensors.Observer is not { } observer)
+        if (ShipSensorController?.SelectedTarget is not { } ship || ShipSensorController.Observer is not { } observer)
         {
             _ship = null; _sprite = null;
             return;
@@ -30,7 +30,7 @@ public partial class TargetBracketControl : Control
         _corners[1] = transform * new Vector2(rect.End.X, rect.Position.Y);
         _corners[2] = transform * rect.End;
         _corners[3] = transform * new Vector2(rect.Position.X, rect.End.Y);
-        var color = ShipRelationPalette.For(observer.Runtime.IsAllyOf(ship.Runtime));
+        var color = ShipRelationPalette.For(observer.ShipRuntime.IsAllyOf(ship.ShipRuntime));
         for (var i = 0; i < 4; i++)
         {
             var corner = _corners[i];

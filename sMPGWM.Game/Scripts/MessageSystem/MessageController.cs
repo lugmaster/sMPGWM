@@ -40,7 +40,7 @@ public sealed class MessageController : IDisposable
         _messages[message.Id] = message with { OutstandingAcknowledgement = false };
         Publish(acknowledgementChanged: true);
     }
-    public MessageSnapshot Snapshot { get; private set; } = new(Array.Empty<PlayerMessage>());
+    public MessageSnapshot MessageSnapshot { get; private set; } = new(Array.Empty<PlayerMessage>());
     public event Action<MessageSnapshot>? Changed;
 
     public MessageController(Action<Exception>? reportObserverError = null) => _reportObserverError = reportObserverError;
@@ -81,14 +81,14 @@ public sealed class MessageController : IDisposable
     {
         var messages = new PlayerMessage[_messages.Count];
         _messages.Values.CopyTo(messages, 0);
-        Snapshot = new MessageSnapshot(messages);
+        MessageSnapshot = new MessageSnapshot(messages);
         _publishing = true;
         try
         {
             if (acknowledgementChanged) AcknowledgementChanged?.Invoke();
             if (Changed == null) return;
             foreach (Action<MessageSnapshot> observer in Changed.GetInvocationList())
-                try { observer(Snapshot); }
+                try { observer(MessageSnapshot); }
                 catch (Exception exception)
                 {
                     try { _reportObserverError?.Invoke(exception); }

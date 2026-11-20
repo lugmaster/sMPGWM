@@ -16,7 +16,7 @@ public sealed class HealthResourceTests
         var source = new StatContributionSource(StatContributionKind.Player, 1);
         ship.SetStatModifiers(source, [new(ShipStat.HealthCapacity, StatModifierOperation.Flat, 50),
             new(ShipStat.HealthCapacity, StatModifierOperation.Increased, .5)]);
-        Assert.That(ship.Stats.HealthCapacity, Is.EqualTo(300));
+        Assert.That(ship.ResolvedShipStats.HealthCapacity, Is.EqualTo(300));
         Assert.That(ship.Health, Is.EqualTo(new ResourceState(150, 300, 80)));
         Assert.That(ship.ExplainStat(ShipStat.HealthCapacity).EffectiveValue, Is.EqualTo(300));
         ship.SetStatModifiers(source, [new(ShipStat.HealthCapacity, StatModifierOperation.Flat, -100)]);
@@ -56,7 +56,7 @@ public sealed class HealthResourceTests
         source.SetHealthCurrent(175);
         using var restored = new ShipRuntime(150);
         restored.RestoreState(source.CaptureState(), definitions);
-        Assert.That(restored.Stats, Is.EqualTo(source.Stats));
+        Assert.That(restored.ResolvedShipStats, Is.EqualTo(source.ResolvedShipStats));
         Assert.That(restored.Health, Is.EqualTo(new ResourceState(150, 200, 175)));
         restored.RemoveStatModifiers(new(StatContributionKind.Player, 1));
         Assert.That(restored.Health, Is.EqualTo(new ResourceState(150, 150, 150)));
@@ -133,7 +133,7 @@ public sealed class HealthResourceTests
         ship.InitializeResources();
         ship.SetHealthCurrent(74);
         var health = ship.Health;
-        ship.Grants.SetSource("player", new[] { "shieldCapacityBoost" });
+        ship.AbilityGrants.SetSource("player", new[] { "shieldCapacityBoost" });
         Assert.That(abilities.Activate("shieldCapacityBoost", new(ship, ship, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(ship.Health, Is.EqualTo(health));
         ship.ApplyTestStats(inputs with { Armor = 80, ShieldCapacity = 200, EnergyStorage = 300 }, 2);

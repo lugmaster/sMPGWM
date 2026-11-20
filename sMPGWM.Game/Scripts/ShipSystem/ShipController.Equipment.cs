@@ -11,20 +11,20 @@ public partial class ShipController
     private bool _authoritativeEquipment;
     private bool _equipmentReleased;
     private bool _publishEquipmentGameplay;
-    public EquipmentController Equipment => _equipment ?? throw new InvalidOperationException("Ship equipment has not been configured.");
+    public EquipmentController EquipmentController => _equipment ?? throw new InvalidOperationException("Ship equipment has not been configured.");
 
     public void ConfigureEquipment(ItemStore store, bool authoritative)
     {
         ObjectDisposedException.ThrowIf(_released || _equipmentReleased, this);
         if (_equipment != null)
         {
-            if (!ReferenceEquals(_equipment.Items, store)) throw new InvalidOperationException("Ship equipment already belongs to another store.");
+            if (!ReferenceEquals(_equipment.ItemStore, store)) throw new InvalidOperationException("Ship equipment already belongs to another store.");
             SetEquipmentAuthority(authoritative);
             return;
         }
         _equipment = new(store, EquipmentSlotDefinition.Defaults);
-        Equipment.PrepareShipChange = PrepareEquipmentChange;
-        Equipment.Container.PublishDomainChange = PublishEquipmentChange;
+        EquipmentController.PrepareShipChange = PrepareEquipmentChange;
+        EquipmentController.ItemContainer.PublishDomainChange = PublishEquipmentChange;
         try { SetEquipmentAuthority(authoritative); }
         catch
         {
@@ -44,7 +44,7 @@ public partial class ShipController
         _authoritativeEquipment = authoritative;
         if (!authoritative) return;
         Action install;
-        try { install = PrepareEquipmentChange(Equipment.Container.Entities); }
+        try { install = PrepareEquipmentChange(EquipmentController.ItemContainer.Entities); }
         catch { _authoritativeEquipment = previous; throw; }
         install();
         PublishEquipmentChange();
@@ -52,7 +52,7 @@ public partial class ShipController
 
     private Action PrepareEquipmentChange(ItemEntity?[] slots)
     {
-        var install = Runtime.PrepareEquipmentChange(Definition, Equipment, slots, _authoritativeEquipment);
+        var install = ShipRuntime.PrepareEquipmentChange(Definition, EquipmentController, slots, _authoritativeEquipment);
         return () =>
         {
             install();
@@ -64,20 +64,20 @@ public partial class ShipController
     {
         if (!_publishEquipmentGameplay) return;
         _publishEquipmentGameplay = false;
-        Runtime.PublishChanges();
+        ShipRuntime.PublishChanges();
     }
 
     public void EvictEquipmentReplica()
     {
         if (_authoritativeEquipment) throw new InvalidOperationException("Cannot evict authoritative equipment.");
-        Equipment.Items.EvictReplica(Equipment.Container);
+        EquipmentController.ItemStore.EvictReplica(EquipmentController.ItemContainer);
     }
 
     public bool ProvidesEquipmentAbility(string slot, long source, string ability)
     {
         if (_equipmentReleased || source <= 0) return false;
-        return GameplayDataSystem.GameplayDefinitions.Current.Abilities.TryGetById(ability, out var definition) &&
-               Abilities.IsAvailable(definition, AbilitySystem.AbilitySource.Equipment(slot, source));
+        return GameplayDataSystem.GameplayDefinitions.Current.AbilityDefinitions.TryGetById(ability, out var definition) &&
+               AbilitySet.IsAvailable(definition, AbilitySystem.AbilitySource.Equipment(slot, source));
     }
 
     internal void ReleaseEquipment()

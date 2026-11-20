@@ -18,7 +18,7 @@ public sealed class GameplayCatalogues
     public DefinitionSet<ItemDefinition> Items { get; }
     public DefinitionSet<ShipDefinition> Ships { get; }
     public IReadOnlyList<string> SupportDiagnostics { get; }
-    public AbilityDefinitions Abilities { get; }
+    public AbilityDefinitions AbilityDefinitions { get; }
     public DefinitionSet<EffectDefinition> Effects { get; }
     public DefinitionSet<BehaviourDefinition> Behaviours { get; }
     public DefinitionSet<TargetingDefinition> Targeting { get; }
@@ -34,7 +34,7 @@ public sealed class GameplayCatalogues
         DefinitionSet<ItemCategoryDefinition> itemCategories, DefinitionSet<ItemDefinition> items, DefinitionSet<ShipDefinition> ships)
     {
         ItemCategories = itemCategories; Items = items; Ships = ships;
-        Abilities = abilities; Effects = effects; Behaviours = behaviours; Targeting = targeting;
+        AbilityDefinitions = abilities; Effects = effects; Behaviours = behaviours; Targeting = targeting;
         Classifications = classifications; Stats = stats; Conditions = conditions;
         Projectiles = projectiles; DamageSources = damageSources;
         GameplayCatalogueValidator.Validate(this);
@@ -50,7 +50,7 @@ public sealed class GameplayCatalogues
             EquipmentStatCalculator.Precompile(item);
             WeaponSystem.WeaponDefinitionCompiler.Prepare(item);
         }
-        Abilities.Prepare(this);
-        SupportDiagnostics = Abilities.GetSupportDiagnostics(Items.All);
+        AbilityDefinitions.Prepare(this);
+        SupportDiagnostics = AbilityDefinitions.GetSupportDiagnostics(Items.All);
     }
 }

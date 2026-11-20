@@ -30,7 +30,7 @@ public sealed class AgentSpawner(GameWorld world)
         {
             var ship = _pool[i];
             if (!GodotObject.IsInstanceValid(ship) || ship.IsQueuedForDeletion()) { _pool.RemoveAt(i); continue; }
-            if (ship.Runtime.IsAlive) { active++; continue; }
+            if (ship.ShipRuntime.IsAlive) { active++; continue; }
             world.InactivateEntity(ship);
         }
         if (Request == null) return;
@@ -41,14 +41,14 @@ public sealed class AgentSpawner(GameWorld world)
         var request = Request with { Position = Request.Position + Vector2.FromAngle(angle) * distance };
         ShipController? recycled = null;
         foreach (var ship in _pool)
-            if (!ship.Runtime.IsAlive && ship.Definition.Name == request.DefinitionId) { recycled = ship; break; }
+            if (!ship.ShipRuntime.IsAlive && ship.Definition.Name == request.DefinitionId) { recycled = ship; break; }
         if (recycled == null) _pool.Add(Spawn(request));
         else
         {
             recycled.AbilitySelection.Replace(request.Loadout.SelectedAbilities);
             recycled.EntityId = Guid.NewGuid().ToString("N");
-            recycled.Runtime.Recycle();
-            recycled.Runtime.SetFaction(request.Faction);
+            recycled.ShipRuntime.Recycle();
+            recycled.ShipRuntime.SetFaction(request.Faction);
             recycled.Agent!.Recycle(request.Position, request.SquadId);
             recycled.Teleport(request.Position, request.Rotation, Vector2.Zero);
             recycled.Show();
@@ -85,11 +85,11 @@ public sealed class AgentSpawner(GameWorld world)
         try
         {
             ship = ShipFactory.Create(definition, Guid.NewGuid().ToString("N"), request.Position,
-                request.Rotation, Vector2.Zero, world.Items, true, created =>
+                request.Rotation, Vector2.Zero, world.ItemStore, true, created =>
                 {
-                    request.Loadout.Equip(created, created.Inventory);
+                    request.Loadout.Equip(created, created.InventoryController);
                     created.AbilitySelection.Replace(request.Loadout.SelectedAbilities);
-                    created.Runtime.SetFaction(request.Faction);
+                    created.ShipRuntime.SetFaction(request.Faction);
                     agent.AssignShip(created);
                 });
             world.PublishEntity(ship);

@@ -2,7 +2,7 @@ using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
-using sMPGWM.Scripts.UtilitySystem.Mocks;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.EquipmentSystem;
 
@@ -19,7 +19,7 @@ public class EquipmentTransferTests
     public void SetUp()
     {
         _inventoryImpl = new InventoryController();
-        _equipmentImpl = new EquipmentController(_inventoryImpl.Items);
+        _equipmentImpl = new EquipmentController(_inventoryImpl.ItemStore);
         _transfers = new InventoryEquipmentTransferService(_inventoryImpl, _equipmentImpl);
         _session = _transfers.OpenEditSession();
     }
@@ -35,14 +35,14 @@ public class EquipmentTransferTests
     private void Seed(params (int Address, string Definition, int Count)[] entries)
     {
         foreach (var entry in entries)
-            ItemFixture.Place(_inventoryImpl.Items, _inventoryImpl.Container, entry.Address, entry.Definition, entry.Count);
+            ItemFixture.Place(_inventoryImpl.ItemStore, _inventoryImpl.ItemContainer, entry.Address, entry.Definition, entry.Count);
     }
 
     private TransferRequest Request(ItemCellAddress source, ItemCellAddress destination)
     {
         ItemEntity? At(ItemCellAddress location) => location.InventoryAddress is { } address
-            ? _inventoryImpl.Snapshot.Slots[address]
-            : _equipmentImpl.Snapshot.Slots[_equipmentImpl.FindSlot(location.EquipmentSlotKey!)];
+            ? _inventoryImpl.InventorySnapshot.Slots[address]
+            : _equipmentImpl.EquipmentSnapshot.Slots[_equipmentImpl.FindSlot(location.EquipmentSlotKey!)];
         return new TransferRequest(_session, source, At(source)!.Id, destination, At(destination)?.Id,
             _inventoryImpl.Revision, _equipmentImpl.Revision);
     }
@@ -56,12 +56,19 @@ public class EquipmentTransferTests
         foreach (var slot in EquipmentSlotDefinition.Defaults)
         {
             using var inventory = new InventoryController();
-            using var equipment = new EquipmentController(inventory.Items);
+            using var equipment = new EquipmentController(inventory.ItemStore);
             using var transfers = new InventoryEquipmentTransferService(inventory, equipment);
-            var definition = GameplayDefinitions.Current.Items.All.First(d => d.CategoryName == category.DisplayName);
-            inventory.Items.CreateItems(inventory.Container, definition.Id, 1);
-            var before = inventory.Snapshot;
-            var equipmentBefore = equipment.Snapshot;
+            ItemDefinition? definition = null;
+            foreach (var candidate in GameplayDefinitions.Current.Items.All)
+            {
+                if (candidate.CategoryId != category.Id) continue;
+                definition = candidate;
+                break;
+            }
+            Assert.That(definition, Is.Not.Null, $"Missing fixture for category {category.Id}");
+            inventory.ItemStore.CreateItems(inventory.ItemContainer, definition!.Id, 1);
+            var before = inventory.InventorySnapshot;
+            var equipmentBefore = equipment.EquipmentSnapshot;
             var entity = before.Slots[0]!;
             var request = new TransferRequest(transfers.OpenEditSession(), ItemCellAddress.Inventory(0), entity.Id,
                 ItemCellAddress.Equipment(slot.Key), null, inventory.Revision, equipment.Revision);
@@ -70,13 +77,13 @@ public class EquipmentTransferTests
                 $"{category.Id} -> {slot.Key}");
             if (accepted)
             {
-                Assert.That(equipment.Snapshot.Slots[equipment.FindSlot(slot.Key)], Is.SameAs(entity));
-                Assert.That(inventory.Snapshot.Slots[0], Is.Null);
+                Assert.That(equipment.EquipmentSnapshot.Slots[equipment.FindSlot(slot.Key)], Is.SameAs(entity));
+                Assert.That(inventory.InventorySnapshot.Slots[0], Is.Null);
             }
             else
             {
-                Assert.That(inventory.Snapshot, Is.SameAs(before));
-                Assert.That(equipment.Snapshot, Is.SameAs(equipmentBefore));
+                Assert.That(inventory.InventorySnapshot, Is.SameAs(before));
+                Assert.That(equipment.EquipmentSnapshot, Is.SameAs(equipmentBefore));
             }
         }
     }
@@ -84,14 +91,16 @@ public class EquipmentTransferTests
     [Test]
     public void SlotDefinitionsAndSnapshots_AreOrderedAndReadOnly()
     {
-        Assert.That(_equipmentImpl.Definitions.Select(slot => slot.Key), Is.EqualTo(new[]
+        var keys = new string[_equipmentImpl.Definitions.Count];
+        for (var index = 0; index < keys.Length; index++) keys[index] = _equipmentImpl.Definitions[index].Key;
+        Assert.That(keys, Is.EqualTo(new[]
         {
             "engine", "hull", "shield_generator", "reactor", "battery", "weapon_fixture",
             "weapon_1", "weapon_2", "weapon_3", "weapon_4", "weapon_5", "weapon_6", "weapon_7", "weapon_8", "weapon_9", "radar", "scanner"
         }));
-        Assert.That(_equipmentImpl.Snapshot.Slots, Has.All.Null);
+        Assert.That(_equipmentImpl.EquipmentSnapshot.Slots, Has.All.Null);
         Assert.Throws<NotSupportedException>(() => ((IList<EquipmentSlotDefinition>)_equipmentImpl.Definitions).Clear());
-        Assert.Throws<NotSupportedException>(() => ((IList<ItemEntity?>)_equipmentImpl.Snapshot.Slots)[0] = null);
+        Assert.Throws<NotSupportedException>(() => ((IList<ItemEntity?>)_equipmentImpl.EquipmentSnapshot.Slots)[0] = null);
     }
 
     [TestCase("radar")]
@@ -150,35 +159,35 @@ public class EquipmentTransferTests
         var slot = _equipmentImpl.FindSlot("engine");
         Assert.That(items["custom_engine"].CategoryName, Is.EqualTo(items["custom_hull"].CategoryName));
         Assert.That(items["custom_engine"].CategoryId, Is.EqualTo("engine"));
-        Assert.That(_equipmentImpl.Container.Accepts(slot, items["custom_engine"], 1), Is.True);
-        Assert.That(_equipmentImpl.Container.Accepts(slot, items["custom_hull"], 1), Is.False);
-        Assert.That(_equipmentImpl.Container.Accepts(slot, items["custom_engine"], 2), Is.False);
+        Assert.That(_equipmentImpl.ItemContainer.Accepts(slot, items["custom_engine"], 1), Is.True);
+        Assert.That(_equipmentImpl.ItemContainer.Accepts(slot, items["custom_hull"], 1), Is.False);
+        Assert.That(_equipmentImpl.ItemContainer.Accepts(slot, items["custom_engine"], 2), Is.False);
         Assert.That(_equipmentImpl.Definitions, Is.SameAs(EquipmentSlotDefinition.Defaults));
     }
 
     [Test]
     public void EquipmentSwap_ValidatesReversePlacementAndPreservesIdentity()
     {
-        ItemFixture.Place(_inventoryImpl.Items, _equipmentImpl.Container, _equipmentImpl.FindSlot("weapon_fixture"), "basic_weapon_fixture");
+        ItemFixture.Place(_inventoryImpl.ItemStore, _equipmentImpl.ItemContainer, _equipmentImpl.FindSlot("weapon_fixture"), "basic_weapon_fixture");
         Seed((0, "vulcan_mk1", 1), (1, "vulcan_mk1", 1), (2, "mock_standard_heavy_weapon", 1), (3, "iron_hull", 1));
         Move(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("weapon_1"));
         Move(ItemCellAddress.Inventory(1), ItemCellAddress.Equipment("weapon_2"));
         Move(ItemCellAddress.Inventory(2), ItemCellAddress.Equipment("weapon_3"));
-        var before = _equipmentImpl.Snapshot;
-        var inventoryBefore = _inventoryImpl.Snapshot;
+        var before = _equipmentImpl.EquipmentSnapshot;
+        var inventoryBefore = _inventoryImpl.InventorySnapshot;
         Assert.That(Move(ItemCellAddress.Equipment("weapon_1"), ItemCellAddress.Inventory(3)),
             Is.EqualTo(TransferResult.IncompatiblePlacement));
-        Assert.That(_equipmentImpl.Snapshot, Is.SameAs(before));
-        Assert.That(_inventoryImpl.Snapshot, Is.SameAs(inventoryBefore));
+        Assert.That(_equipmentImpl.EquipmentSnapshot, Is.SameAs(before));
+        Assert.That(_inventoryImpl.InventorySnapshot, Is.SameAs(inventoryBefore));
         Assert.That(Move(ItemCellAddress.Equipment("weapon_1"), ItemCellAddress.Equipment("weapon_2")),
             Is.EqualTo(TransferResult.Success));
-        Assert.That(_equipmentImpl.Snapshot.Slots[6], Is.SameAs(before.Slots[7]));
-        Assert.That(_equipmentImpl.Snapshot.Slots[7], Is.SameAs(before.Slots[6]));
+        Assert.That(_equipmentImpl.EquipmentSnapshot.Slots[6], Is.SameAs(before.Slots[7]));
+        Assert.That(_equipmentImpl.EquipmentSnapshot.Slots[7], Is.SameAs(before.Slots[6]));
         Assert.That(_equipmentImpl.Revision, Is.EqualTo(before.Revision + 1));
-        Assert.That(_inventoryImpl.Snapshot, Is.SameAs(inventoryBefore));
+        Assert.That(_inventoryImpl.InventorySnapshot, Is.SameAs(inventoryBefore));
         Assert.That(Move(ItemCellAddress.Equipment("weapon_1"), ItemCellAddress.Inventory(0)), Is.EqualTo(TransferResult.Success));
-        Assert.That(_inventoryImpl.Snapshot.Slots[0], Is.SameAs(before.Slots[7]));
-        Assert.That(_inventoryImpl.Capacity, Is.EqualTo(128));
+        Assert.That(_inventoryImpl.InventorySnapshot.Slots[0], Is.SameAs(before.Slots[7]));
+        Assert.That(_inventoryImpl.Capacity, Is.EqualTo(InventoryController.InitialCapacity));
     }
 
     [TestCase(7, 8, 5, 10)]
@@ -187,15 +196,20 @@ public class EquipmentTransferTests
     public void Merges_ConserveCountsAndExpectedIdentities(int sourceCount, int destinationCount, int remaining, int total)
     {
         Seed((0, "mock_standard_consumable", sourceCount), (1, "mock_standard_consumable", destinationCount));
-        var before = _inventoryImpl.Snapshot;
+        var before = _inventoryImpl.InventorySnapshot;
         var result = Move(ItemCellAddress.Inventory(0), ItemCellAddress.Inventory(1));
         Assert.That(result, Is.EqualTo(destinationCount == 10 ? TransferResult.NoChange : TransferResult.Success));
-        Assert.That(_inventoryImpl.Snapshot.Slots[1]!.Count, Is.EqualTo(total));
-        Assert.That(_inventoryImpl.Snapshot.Slots[1]!.Id, Is.EqualTo(before.Slots[1]!.Id));
-        Assert.That(_inventoryImpl.Snapshot.Slots[0]?.Count ?? 0, Is.EqualTo(remaining));
-        if (remaining > 0) Assert.That(_inventoryImpl.Snapshot.Slots[0]!.Id, Is.EqualTo(before.Slots[0]!.Id));
-        else Assert.That(_inventoryImpl.Snapshot.Occupied.Any(entry => entry.Entity.Id == before.Slots[0]!.Id), Is.False);
-        Assert.That(_inventoryImpl.Snapshot.Occupied.Sum(entry => (long)entry.Entity.Count), Is.EqualTo(sourceCount + destinationCount));
+        Assert.That(_inventoryImpl.InventorySnapshot.Slots[1]!.Count, Is.EqualTo(total));
+        Assert.That(_inventoryImpl.InventorySnapshot.Slots[1]!.Id, Is.EqualTo(before.Slots[1]!.Id));
+        Assert.That(_inventoryImpl.InventorySnapshot.Slots[0]?.Count ?? 0, Is.EqualTo(remaining));
+        if (remaining > 0) Assert.That(_inventoryImpl.InventorySnapshot.Slots[0]!.Id, Is.EqualTo(before.Slots[0]!.Id));
+        var quantity = 0L;
+        foreach (var entry in _inventoryImpl.InventorySnapshot.Occupied)
+        {
+            if (remaining == 0) Assert.That(entry.Entity.Id, Is.Not.EqualTo(before.Slots[0]!.Id));
+            quantity += entry.Entity.Count;
+        }
+        Assert.That(quantity, Is.EqualTo(sourceCount + destinationCount));
         Assert.That(_inventoryImpl.Revision, Is.EqualTo(before.Revision + (destinationCount == 10 ? 0 : 1)));
     }
 
@@ -203,23 +217,24 @@ public class EquipmentTransferTests
     public void DifferentDefinitions_SwapAndEmptyDestinationsMoveWithoutGrowing()
     {
         Seed((0, "mock_standard_consumable", 7), (1, "lithium_ore", 8));
-        var before = _inventoryImpl.Snapshot;
+        var before = _inventoryImpl.InventorySnapshot;
         Assert.That(Move(ItemCellAddress.Inventory(0), ItemCellAddress.Inventory(1)), Is.EqualTo(TransferResult.Success));
-        Assert.That(_inventoryImpl.Snapshot.Slots[0], Is.SameAs(before.Slots[1]));
-        Assert.That(_inventoryImpl.Snapshot.Slots[1], Is.SameAs(before.Slots[0]));
-        Assert.That(Move(ItemCellAddress.Inventory(1), ItemCellAddress.Inventory(127)), Is.EqualTo(TransferResult.Success));
-        Assert.That(_inventoryImpl.Snapshot.Slots[127], Is.SameAs(before.Slots[0]));
-        var request = Request(ItemCellAddress.Inventory(127), ItemCellAddress.Inventory(1));
-        Assert.That(_transfers.Transfer(request with { Destination = ItemCellAddress.Inventory(128) }), Is.EqualTo(TransferResult.InvalidLocation));
-        Assert.That(_inventoryImpl.Capacity, Is.EqualTo(128));
+        Assert.That(_inventoryImpl.InventorySnapshot.Slots[0], Is.SameAs(before.Slots[1]));
+        Assert.That(_inventoryImpl.InventorySnapshot.Slots[1], Is.SameAs(before.Slots[0]));
+        var lastAddress = before.Capacity - 1;
+        Assert.That(Move(ItemCellAddress.Inventory(1), ItemCellAddress.Inventory(lastAddress)), Is.EqualTo(TransferResult.Success));
+        Assert.That(_inventoryImpl.InventorySnapshot.Slots[lastAddress], Is.SameAs(before.Slots[0]));
+        var request = Request(ItemCellAddress.Inventory(lastAddress), ItemCellAddress.Inventory(1));
+        Assert.That(_transfers.Transfer(request with { Destination = ItemCellAddress.Inventory(before.Capacity) }), Is.EqualTo(TransferResult.InvalidLocation));
+        Assert.That(_inventoryImpl.Capacity, Is.EqualTo(before.Capacity));
     }
 
     [Test]
     public void ValidationAndNoOps_DoNotPublishOrChangeSnapshots()
     {
         Seed((0, "ion_thruster", 1));
-        var inventoryBefore = _inventoryImpl.Snapshot;
-        var equipmentBefore = _equipmentImpl.Snapshot;
+        var inventoryBefore = _inventoryImpl.InventorySnapshot;
+        var equipmentBefore = _equipmentImpl.EquipmentSnapshot;
         var notifications = 0;
         _inventoryImpl.Changed += _ => notifications++;
         _equipmentImpl.Changed += _ => notifications++;
@@ -227,8 +242,8 @@ public class EquipmentTransferTests
         Assert.That(_transfers.Validate(request), Is.EqualTo(TransferResult.Success));
         Assert.That(_transfers.Validate(request), Is.EqualTo(TransferResult.Success));
         Assert.That(Move(ItemCellAddress.Inventory(0), ItemCellAddress.Inventory(0)), Is.EqualTo(TransferResult.NoChange));
-        Assert.That(_inventoryImpl.Snapshot, Is.SameAs(inventoryBefore));
-        Assert.That(_equipmentImpl.Snapshot, Is.SameAs(equipmentBefore));
+        Assert.That(_inventoryImpl.InventorySnapshot, Is.SameAs(inventoryBefore));
+        Assert.That(_equipmentImpl.EquipmentSnapshot, Is.SameAs(equipmentBefore));
         Assert.That(notifications, Is.Zero);
     }
 
@@ -248,11 +263,11 @@ public class EquipmentTransferTests
         Assert.That(_transfers.Transfer(request), Is.EqualTo(TransferResult.InvalidSession));
         request = Request(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("engine"));
         Assert.That(_transfers.Transfer(request), Is.EqualTo(TransferResult.Success));
-        var inventoryAfter = _inventoryImpl.Snapshot;
-        var equipmentAfter = _equipmentImpl.Snapshot;
+        var inventoryAfter = _inventoryImpl.InventorySnapshot;
+        var equipmentAfter = _equipmentImpl.EquipmentSnapshot;
         Assert.That(_transfers.Transfer(request), Is.EqualTo(TransferResult.StaleRevision));
-        Assert.That(_inventoryImpl.Snapshot, Is.SameAs(inventoryAfter));
-        Assert.That(_equipmentImpl.Snapshot, Is.SameAs(equipmentAfter));
+        Assert.That(_inventoryImpl.InventorySnapshot, Is.SameAs(inventoryAfter));
+        Assert.That(_equipmentImpl.EquipmentSnapshot, Is.SameAs(equipmentAfter));
     }
 
     [Test]
@@ -265,14 +280,14 @@ public class EquipmentTransferTests
         void Observe()
         {
             notifications++;
-            Assert.That(_inventoryImpl.Snapshot.Slots[0], Is.Null);
-            Assert.That(_equipmentImpl.Snapshot.Slots[0]!.Id, Is.EqualTo(request.SourceEntity));
+            Assert.That(_inventoryImpl.InventorySnapshot.Slots[0], Is.Null);
+            Assert.That(_equipmentImpl.EquipmentSnapshot.Slots[0]!.Id, Is.EqualTo(request.SourceEntity));
             Assert.That(_inventoryImpl.Revision, Is.EqualTo(inventoryRevision + 1));
             Assert.That(_equipmentImpl.Revision, Is.EqualTo(1));
-            Assert.That(_inventoryImpl.Items.CreateItems(_inventoryImpl.Container, "ion_thruster", 1), Is.EqualTo(InventoryResult.PublicationInProgress));
+            Assert.That(_inventoryImpl.ItemStore.CreateItems(_inventoryImpl.ItemContainer, "ion_thruster", 1), Is.EqualTo(InventoryResult.PublicationInProgress));
             Assert.That(_transfers.Transfer(request), Is.EqualTo(TransferResult.PublicationInProgress));
-            using var otherCoordinator = new InventoryEquipmentTransferService(_inventoryImpl, _equipmentImpl);
-            Assert.That(otherCoordinator.Transfer(request), Is.EqualTo(TransferResult.PublicationInProgress));
+            using var otherTransferService = new InventoryEquipmentTransferService(_inventoryImpl, _equipmentImpl);
+            Assert.That(otherTransferService.Transfer(request), Is.EqualTo(TransferResult.PublicationInProgress));
         }
         Action<InventorySnapshot> inventoryObserver = _ => Observe();
         _inventoryImpl.Changed += inventoryObserver;
@@ -280,7 +295,7 @@ public class EquipmentTransferTests
         Assert.That(_transfers.Transfer(request), Is.EqualTo(TransferResult.Success));
         Assert.That(notifications, Is.EqualTo(2));
         _inventoryImpl.Changed -= inventoryObserver;
-        Assert.That(_inventoryImpl.Items.CreateItems(_inventoryImpl.Container, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
+        Assert.That(_inventoryImpl.ItemStore.CreateItems(_inventoryImpl.ItemContainer, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
     }
 
     [Test]
@@ -288,18 +303,18 @@ public class EquipmentTransferTests
     {
         Seed((0, "ion_thruster", 1), (1, "ion_thruster", 1));
         Move(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("engine"));
-        var before = _equipmentImpl.Snapshot.Slots[0];
-        var replacement = _inventoryImpl.Snapshot.Slots[1];
+        var before = _equipmentImpl.EquipmentSnapshot.Slots[0];
+        var replacement = _inventoryImpl.InventorySnapshot.Slots[1];
         var stale = Request(ItemCellAddress.Inventory(1), ItemCellAddress.Inventory(0));
         Assert.That(Move(ItemCellAddress.Inventory(1), ItemCellAddress.Equipment("engine")), Is.EqualTo(TransferResult.Success));
-        Assert.That(_equipmentImpl.Snapshot.Slots[0], Is.SameAs(replacement));
-        Assert.That(_inventoryImpl.Snapshot.Slots[1], Is.SameAs(before));
-        _inventoryImpl.Items.CreateItems(_inventoryImpl.Container, "iron_hull", 1);
-        var inventoryBefore = _inventoryImpl.Snapshot;
+        Assert.That(_equipmentImpl.EquipmentSnapshot.Slots[0], Is.SameAs(replacement));
+        Assert.That(_inventoryImpl.InventorySnapshot.Slots[1], Is.SameAs(before));
+        _inventoryImpl.ItemStore.CreateItems(_inventoryImpl.ItemContainer, "iron_hull", 1);
+        var inventoryBefore = _inventoryImpl.InventorySnapshot;
         Assert.That(_transfers.Transfer(stale), Is.EqualTo(TransferResult.StaleRevision));
         Assert.That(_transfers.Transfer(stale with { InventoryRevision = _inventoryImpl.Revision, SourceEntity = before!.Id }),
             Is.EqualTo(TransferResult.StaleEntity));
-        Assert.That(_inventoryImpl.Snapshot, Is.SameAs(inventoryBefore));
+        Assert.That(_inventoryImpl.InventorySnapshot, Is.SameAs(inventoryBefore));
     }
 
     [TestCase(false, typeof(InvalidOperationException))]
@@ -319,24 +334,25 @@ public class EquipmentTransferTests
         var thrown = Assert.Throws(exceptionType, () => _transfers.Transfer(request));
         Assert.That(thrown, Is.SameAs(failure));
         Assert.That(laterCalled, Is.False);
-        Assert.That(_inventoryImpl.Snapshot.Slots[0], Is.Null);
-        Assert.That(_equipmentImpl.Snapshot.Slots[0]!.Id, Is.EqualTo(request.SourceEntity));
-        Assert.That(_inventoryImpl.Items.GetLocation(request.SourceEntity),
-            Is.EqualTo(new ItemLocation(_equipmentImpl.Container.Id, 0)));
-        Assert.That(_inventoryImpl.Items.Publishing, Is.False);
+        Assert.That(_inventoryImpl.InventorySnapshot.Slots[0], Is.Null);
+        Assert.That(_equipmentImpl.EquipmentSnapshot.Slots[0]!.Id, Is.EqualTo(request.SourceEntity));
+        Assert.That(_inventoryImpl.ItemStore.GetLocation(request.SourceEntity),
+            Is.EqualTo(new ItemLocation(_equipmentImpl.ItemContainer.Id, 0)));
+        Assert.That(_inventoryImpl.ItemStore.Publishing, Is.False);
     }
 
     [Test]
     public void FullInventory_RejectsIllegalSwapWithoutGrowingOrAutoRouting()
     {
-        _inventoryImpl.Items.CreateItems(_inventoryImpl.Container, "ion_thruster", 128);
+        _inventoryImpl.ItemStore.CreateItems(_inventoryImpl.ItemContainer, "ion_thruster", _inventoryImpl.Capacity);
         Move(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("engine"));
-        _inventoryImpl.Items.CreateItems(_inventoryImpl.Container, "iron_hull", 1);
-        var inventoryBefore = _inventoryImpl.Snapshot;
-        var equipmentBefore = _equipmentImpl.Snapshot;
+        _inventoryImpl.ItemStore.CreateItems(_inventoryImpl.ItemContainer, "iron_hull", 1);
+        var inventoryBefore = _inventoryImpl.InventorySnapshot;
+        var equipmentBefore = _equipmentImpl.EquipmentSnapshot;
+        Assert.That(inventoryBefore.EmptyAddresses, Is.Empty);
         Assert.That(Move(ItemCellAddress.Equipment("engine"), ItemCellAddress.Inventory(0)), Is.EqualTo(TransferResult.IncompatiblePlacement));
-        Assert.That(_inventoryImpl.Snapshot, Is.SameAs(inventoryBefore));
-        Assert.That(_equipmentImpl.Snapshot, Is.SameAs(equipmentBefore));
+        Assert.That(_inventoryImpl.InventorySnapshot, Is.SameAs(inventoryBefore));
+        Assert.That(_equipmentImpl.EquipmentSnapshot, Is.SameAs(equipmentBefore));
     }
 
     [TestCase("inventoryImpl")]
@@ -351,19 +367,19 @@ public class EquipmentTransferTests
         if (owner == "coordinator") _transfers.Dispose();
         Assert.That(_transfers.Transfer(request), Is.EqualTo(TransferResult.Disposed));
         using var nextInventory = new InventoryController();
-        using var nextEquipment = new EquipmentController(nextInventory.Items);
+        using var nextEquipment = new EquipmentController(nextInventory.ItemStore);
         using var nextTransfers = new InventoryEquipmentTransferService(nextInventory, nextEquipment);
         nextTransfers.OpenEditSession();
         Assert.That(nextTransfers.Transfer(request), Is.EqualTo(TransferResult.InvalidSession));
-        Assert.That(nextInventory.Snapshot.Occupied, Is.Empty);
-        Assert.That(nextEquipment.Snapshot.Slots, Has.All.Null);
+        Assert.That(nextInventory.InventorySnapshot.Occupied, Is.Empty);
+        Assert.That(nextEquipment.EquipmentSnapshot.Slots, Has.All.Null);
     }
     [Test]
     public void HoverValidation_DoesNotAllocateOrPublishEvenForPartialMerges()
     {
         Seed((0, "mock_standard_consumable", 7), (1, "mock_standard_consumable", 8));
         var request = Request(ItemCellAddress.Inventory(0), ItemCellAddress.Inventory(1));
-        var before = _inventoryImpl.Snapshot;
+        var before = _inventoryImpl.InventorySnapshot;
         var notifications = 0;
         _inventoryImpl.Changed += _ => notifications++;
         for (var index = 0; index < 32; index++) _transfers.Validate(request);
@@ -373,7 +389,7 @@ public class EquipmentTransferTests
         allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
         Assert.That(result, Is.EqualTo(TransferResult.Success));
         Assert.That(allocated, Is.Zero);
-        Assert.That(_inventoryImpl.Snapshot, Is.SameAs(before));
+        Assert.That(_inventoryImpl.InventorySnapshot, Is.SameAs(before));
         Assert.That(notifications, Is.Zero);
         Assert.That(_transfers.Transfer(request), Is.EqualTo(TransferResult.Success));
         Assert.That(notifications, Is.EqualTo(1));

@@ -26,7 +26,7 @@ public sealed class EquipmentStatAllocationTests
         Assert.That(allocated, Is.Zero);
         Assert.That(stats.Speed, Is.EqualTo(250));
         Assert.That(stats.Mass, Is.EqualTo(12));
-        Assert.That(items[0]!.Definition, Is.SameAs(engine));
+        Assert.That(items[0]!.ItemDefinition, Is.SameAs(engine));
     }
 }
 

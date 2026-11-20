@@ -12,9 +12,9 @@ internal static class MessageMock
             MessageType.Blocking);
     }
 
-    public static void PopulateWelcomeMessage(MessageController store)
+    public static void PopulateWelcomeMessage(MessageController messages)
     {
-        store.RegisterSender(new MessageSender("system", "System"));
-        store.Receive("welcome", "system", "Welcome", "Welcome, this is test message", MessageType.NonBlocking);
+        messages.RegisterSender(new MessageSender("system", "System"));
+        messages.Receive("welcome", "system", "Welcome", "Welcome, this is test message", MessageType.NonBlocking);
     }
 }

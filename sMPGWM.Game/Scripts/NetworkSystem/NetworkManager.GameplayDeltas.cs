@@ -18,7 +18,7 @@ public partial class NetworkManager
 
     private void PrepareGameplayReplication(sMPGWM.Scripts.ShipSystem.ShipController ship)
     {
-        if (Startup.Role != NetworkRole.Host) return;
+        if (NetworkStartupData.Role != NetworkRole.Host) return;
         if (!_gameplayPublishers.ContainsKey(ship.EntityId)) _gameplayPublishers.Add(ship.EntityId, new());
     }
 
@@ -26,19 +26,19 @@ public partial class NetworkManager
     {
         var count = 0;
         foreach (var entity in _gameplayPublishers.Keys)
-            if (!World.Entities.ContainsKey(entity)) _removedGameplayEntities[count++] = entity;
+            if (!GameWorld.Entities.ContainsKey(entity)) _removedGameplayEntities[count++] = entity;
         for (var i = 0; i < count; i++)
         {
             var entity = _removedGameplayEntities[i]!;
             _gameplayPublishers[entity].Dispose(); _gameplayPublishers.Remove(entity); _removedGameplayEntities[i] = null;
         }
-        _gameplayReceiver.Prune(World);
+        _gameplayReceiver.Prune(GameWorld);
     }
 
     private void PublishGameplayDeltas()
     {
         _gameplayDeltaRows.Clear();
-        foreach (var ship in World.Ships)
+        foreach (var ship in GameWorld.Ships)
         {
             var publisher = _gameplayPublishers[ship.EntityId];
             ship.CaptureGameplaySyncState(_gameplayCapture);
@@ -50,8 +50,8 @@ public partial class NetworkManager
         {
             if (!join.ReceivesWorld || !CanSendToPeer(peer)) continue;
             var result = join.Phase == PeerJoinPhase.Ready
-                ? RpcId(peer, MethodName.ReceiveGameplayDeltas, (ReadOnlySpan<Variant>)[Synchronization!.SessionWireIdentity, _gameplayDeltaRowsValue])
-                : RpcId(peer, MethodName.ReceiveGameplay, (ReadOnlySpan<Variant>)[Synchronization!.SessionWireIdentity, baseline ??= GameplaySnapshot()]);
+                ? RpcId(peer, MethodName.ReceiveGameplayDeltas, (ReadOnlySpan<Variant>)[SynchronizationCoordinator!.SessionWireIdentity, _gameplayDeltaRowsValue])
+                : RpcId(peer, MethodName.ReceiveGameplay, (ReadOnlySpan<Variant>)[SynchronizationCoordinator!.SessionWireIdentity, baseline ??= GameplaySnapshot()]);
             if (result != Error.Ok) { FailSession("Gameplay update send failed."); break; }
         }
         baseline?.Dispose();
@@ -61,14 +61,14 @@ public partial class NetworkManager
     private void SeedGameplayDeltas(GameplaySnapshotEntry[] entries)
     {
         foreach (var entry in entries)
-            if (World.Entities.TryGetValue(entry.Entity, out var ship)) _gameplayReceiver.Seed(entry.Entity, ship);
+            if (GameWorld.Entities.TryGetValue(entry.Entity, out var ship)) _gameplayReceiver.Seed(entry.Entity, ship);
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void ReceiveGameplayDeltas(string session, Array rows)
     {
-        if (!IsHostMessage() || _clientJoin.Phase != ClientJoinPhase.Ready || session != Synchronization!.SessionWireIdentity) return;
-        if (!_gameplayReceiver.Apply(rows, World, Abilities.Definitions, _resolveGameplayEntity ??= ResolveNetworkEntity))
+        if (!IsHostMessage() || _clientJoin.Phase != ClientJoinPhase.Ready || session != SynchronizationCoordinator!.SessionWireIdentity) return;
+        if (!_gameplayReceiver.Apply(rows, GameWorld, AbilityRuntime.GameplayCatalogues, _resolveGameplayEntity ??= ResolveNetworkEntity))
         {
             if (_gameplayReceiver.LastApplyResult == ShipSystem.ShipSyncApplyResult.MissingBaseline) RequestFreshGameplayBaseline();
             else FailSession("Invalid gameplay update.");
@@ -82,14 +82,14 @@ public partial class NetworkManager
         var now = Time.GetTicksMsec();
         if (_lastGameplayBaselineRequest != 0 && now - _lastGameplayBaselineRequest < 1000) return;
         _lastGameplayBaselineRequest = now;
-        RpcId(1, nameof(RequestGameplayBaseline), Synchronization!.SessionWireIdentity);
+        RpcId(1, nameof(RequestGameplayBaseline), SynchronizationCoordinator!.SessionWireIdentity);
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void RequestGameplayBaseline(string session)
     {
         var peer = Multiplayer.GetRemoteSenderId();
-        if (!IsHost() || Synchronization == null || session != Synchronization.SessionWireIdentity || !MovementReady(peer)) return;
+        if (!IsHost() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity || !MovementReady(peer)) return;
         using var baseline = GameplaySnapshot();
         RpcId(peer, nameof(ReceiveGameplay), session, baseline);
     }

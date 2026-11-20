@@ -30,28 +30,28 @@ public sealed class LocalBindingIntegrationTests
         GameSession? session = null;
         try
         {
-            coordinator.Initialization.PrepareDefinitions(GameConfigSystem.GameConfig.EnsureCompatibilityData);
+            coordinator.SessionInitialization.PrepareDefinitions(GameConfigSystem.GameConfig.EnsureCompatibilityData);
             coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
                 new(NetworkRole.Client, NetworkType.Lan, 10, 1000), coordinator));
-            Assert.That(session!.Network.World.Items.IsEmpty, Is.True);
-            Assert.That(session.Hotbar.IsBound, Is.False);
-            session.Network.World.ApproveSpawn(1, new("fighter"));
-            var ship = session.Player.Participant!.ControlledShip!;
-            new StartLoadout().Equip(ship, ship.Inventory);
-            Assert.That(ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_1")], Is.Not.Null);
-            Assert.That(session.Network.ItemBaselineReady, Is.False);
-            Assert.That(session.Hotbar.IsBound, Is.False);
+            Assert.That(session!.NetworkManager.GameWorld.ItemStore.IsEmpty, Is.True);
+            Assert.That(session.ItemHotbarController.IsBound, Is.False);
+            session.NetworkManager.GameWorld.ApproveSpawn(1, new("fighter"));
+            var ship = session.PlayerController.PlayerSession!.ControlledShip!;
+            new StartLoadout().Equip(ship, ship.InventoryController);
+            Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_1")], Is.Not.Null);
+            Assert.That(session.NetworkManager.ItemBaselineReady, Is.False);
+            Assert.That(session.ItemHotbarController.IsBound, Is.False);
             Assert.That(CanvasBinding(canvas, "_inventory"), Is.Null);
             Assert.That(CanvasBinding(canvas, "_equipment"), Is.Null);
             Assert.That(CanvasBinding(canvas, "_hotbar"), Is.Null);
             Assert.That(CanvasBinding(canvas, "_transfers"), Is.Null);
             var transfers = (InventoryEquipmentTransferService)typeof(sMPGWM.Scripts.PlayerControllerSystem.PlayerController)
-                .GetField("_transfer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(session.Player)!;
+                .GetField("_transfer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(session.PlayerController)!;
             Assert.That(transfers.Ready, Is.False);
             Assert.That(transfers.OpenEditSession(), Is.Zero);
-            session.Hotbar.SetEditSession(42);
-            Assert.That(session.Hotbar.Clear(42, session.Hotbar.Revision, 0), Is.EqualTo(HotbarResult.InvalidSession));
-            Assert.That(session.Hotbar.Activate(0, _ => Assert.Fail("Unbound action activated."),
+            session.ItemHotbarController.SetEditSession(42);
+            Assert.That(session.ItemHotbarController.Clear(42, session.ItemHotbarController.Revision, 0), Is.EqualTo(HotbarResult.InvalidSession));
+            Assert.That(session.ItemHotbarController.Activate(0, _ => Assert.Fail("Unbound action activated."),
                 _ => Assert.Fail("Unbound item activated.")), Is.EqualTo(HotbarResult.Unavailable));
             Assert.That(errors, Is.Empty);
         }
@@ -79,40 +79,40 @@ public sealed class LocalBindingIntegrationTests
         GameSession? session = null;
         try
         {
-            coordinator.Initialization.PrepareDefinitions(GameConfigSystem.GameConfig.EnsureCompatibilityData);
+            coordinator.SessionInitialization.PrepareDefinitions(GameConfigSystem.GameConfig.EnsureCompatibilityData);
             coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
                 new(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port), coordinator));
-            session!.Network.CreateNetwork();
+            session!.NetworkManager.CreateNetwork();
             Assert.That(errors, Is.Empty);
-            session.Player.SetSessionActive(true);
+            session.PlayerController.SetSessionActive(true);
             typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!.SetValue(null, true);
-            var owner = session.Player.Participant!;
+            var owner = session.PlayerController.PlayerSession!;
             var ship = owner.ControlledShip!;
-            var originalInventory = ship.Inventory.Snapshot;
+            var originalInventory = ship.InventoryController.InventorySnapshot;
             var hotbar = (ItemHotbarController)typeof(UiCanvas).GetField("_hotbar", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(canvas)!;
             var transfers = (InventoryEquipmentTransferService)typeof(UiCanvas).GetField("_transfers", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(canvas)!;
             var targeting = world.GetNode<AbilityTargetingController>("AbilityTargeting");
             var slot = ItemCellAddress.Equipment("shield_generator");
-            var generator = ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("shield_generator")]!;
+            var generator = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("shield_generator")]!;
             var edit = transfers.OpenEditSession();
             hotbar.SetEditSession(edit);
-            Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, slot, generator.Id, owner.Inventory!.Revision, ship.Equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+            Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, slot, generator.Id, owner.InventoryController!.Revision, ship.EquipmentController.Revision)), Is.EqualTo(HotbarResult.Success));
             var selection = ship.AbilitySelection.Entries;
             Assert.That(selection, Has.Count.EqualTo(1));
             var binding = (EquipmentAbilityHotbarBinding)hotbar.Entries[0]!;
             targeting.Begin(binding);
             Assert.That(targeting.IsTargeting, Is.True);
-            Assert.That(session.Player.InputPolicy.IsContextAvailable(InputContext.AbilityTargeting), Is.True);
-            Assert.That(session.Player.InputPolicy.IsContextAvailable(InputContext.Flight), Is.True);
-            Assert.That(session.Player.InputPolicy.CanUseFlightPointerActions(false), Is.False);
-            var equipmentBeforeDeath = ship.Equipment.Snapshot;
-            Assert.That(ship.Runtime.SetHealthCurrent(0), Is.True);
+            Assert.That(session.PlayerController.PlayerInputPolicy.IsContextAvailable(InputContext.AbilityTargeting), Is.True);
+            Assert.That(session.PlayerController.PlayerInputPolicy.IsContextAvailable(InputContext.Flight), Is.True);
+            Assert.That(session.PlayerController.PlayerInputPolicy.CanUseFlightPointerActions(false), Is.False);
+            var equipmentBeforeDeath = ship.EquipmentController.EquipmentSnapshot;
+            Assert.That(ship.ShipRuntime.SetHealthCurrent(0), Is.True);
             Assert.That(owner.ControlledShip, Is.SameAs(ship));
-            Assert.That(ship.Inventory.Snapshot, Is.SameAs(originalInventory));
-            Assert.That(ship.Equipment.Snapshot, Is.SameAs(equipmentBeforeDeath));
+            Assert.That(ship.InventoryController.InventorySnapshot, Is.SameAs(originalInventory));
+            Assert.That(ship.EquipmentController.EquipmentSnapshot, Is.SameAs(equipmentBeforeDeath));
             Assert.That(ship.AbilitySelection.Entries, Is.SameAs(selection));
-            Assert.That(CanvasBinding(canvas, "_inventory"), Is.SameAs(ship.Inventory));
-            Assert.That(CanvasBinding(canvas, "_equipment"), Is.SameAs(ship.Equipment));
+            Assert.That(CanvasBinding(canvas, "_inventory"), Is.SameAs(ship.InventoryController));
+            Assert.That(CanvasBinding(canvas, "_equipment"), Is.SameAs(ship.EquipmentController));
             Assert.That(hotbar.IsBound, Is.True);
             Assert.That(hotbar.Resolve(0).Available, Is.False);
             Assert.That(hotbar.Activate(0, _ => Assert.Fail("Dead ship action activated."), _ => Assert.Fail("Dead ship ability activated.")), Is.EqualTo(HotbarResult.Unavailable));
@@ -127,18 +127,18 @@ public sealed class LocalBindingIntegrationTests
             Assert.That(transfers.Ready, Is.False);
             Assert.That(transfers.OpenEditSession(), Is.Zero);
             Assert.That(transfers.Transfer(new(edit, slot, generator.Id, ItemCellAddress.Inventory(0), null,
-                ship.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(TransferResult.InvalidSession));
+                ship.InventoryController.Revision, ship.EquipmentController.Revision)), Is.EqualTo(TransferResult.InvalidSession));
             var staleNotifications = 0;
             void OnHotbarChanged() => staleNotifications++;
             hotbar.Changed += OnHotbarChanged;
-            Assert.That(ship.Inventory.Items.CreateItems(ship.Inventory.Container, "lithium_ore", 1), Is.EqualTo(InventoryResult.Success));
+            Assert.That(ship.InventoryController.ItemStore.CreateItems(ship.InventoryController.ItemContainer, "lithium_ore", 1), Is.EqualTo(InventoryResult.Success));
             ship.ReleaseEquipment();
             Assert.That(staleNotifications, Is.Zero, "Detached containers must not notify the local hotbar.");
             hotbar.Changed -= OnHotbarChanged;
             Assert.That(errors, Is.Empty);
             coordinator.Stop();
             coordinator.Stop();
-            Assert.That(session.Hotbar.IsBound, Is.False);
+            Assert.That(session.ItemHotbarController.IsBound, Is.False);
             Assert.That(CanvasBinding(canvas, "_hotbar"), Is.Null);
         }
         finally

@@ -24,14 +24,14 @@ public sealed class ReloadCommandProcessor(GameWorld world)
     {
         if (command.Request <= 0 || command.Request == long.MaxValue || command.Items == null || command.Items.Length is < 1 or > 9 ||
             !world.Players.TryGetValue(command.Peer, out var owner) || owner.ControlGeneration != command.Generation ||
-            owner.ControlledShip is not { } ship || ship.EntityId != command.Entity || ship.Equipment.Revision != command.EquipmentRevision)
+            owner.ControlledShip is not { } ship || ship.EntityId != command.Entity || ship.EquipmentController.Revision != command.EquipmentRevision)
             return false;
         var at = 0;
-        foreach (var item in ship.Equipment.Snapshot.Slots)
+        foreach (var item in ship.EquipmentController.EquipmentSnapshot.Slots)
         {
             if (at == command.Items.Length) break;
             if (item?.Id.Value != command.Items[at]) continue;
-            if (item.WeaponPlan == null || item.WeaponState == null) return false;
+            if (item.WeaponExecutionPlan == null || item.WeaponRuntimeState == null) return false;
             at++;
         }
         return at == command.Items.Length;
@@ -47,15 +47,15 @@ public sealed class ReloadCommandProcessor(GameWorld world)
             {
                 var ship = world.Players[command.Peer].ControlledShip!;
                 result = ReloadResult.Unavailable;
-                if (ship.Runtime.IsAlive && ship.Runtime.PoweredSystemsAvailable &&
-                    ship.Runtime.Configuration.HasWeaponFixture && CanStartBatch(ship, command.Items, tick))
+                if (ship.ShipRuntime.IsAlive && ship.ShipRuntime.PoweredSystemsAvailable &&
+                    ship.ShipRuntime.InstalledShipConfiguration.HasWeaponFixture && CanStartBatch(ship, command.Items, tick))
                 {
                     var at = 0;
-                    foreach (var item in ship.Equipment.Snapshot.Slots)
+                    foreach (var item in ship.EquipmentController.EquipmentSnapshot.Slots)
                     {
                         if (at == command.Items.Length) break;
                         if (item?.Id.Value != command.Items[at]) continue;
-                        item.WeaponState!.TryStartReload(tick, ship.Runtime.ResolveWeaponValues((WeaponItemDefinition)item.Definition).ReloadDurationTicks);
+                        item.WeaponRuntimeState!.TryStartReload(tick, ship.ShipRuntime.ResolveWeaponValues((WeaponItemDefinition)item.ItemDefinition).ReloadDurationTicks);
                         at++;
                     }
                     result = ReloadResult.Applied;
@@ -68,14 +68,14 @@ public sealed class ReloadCommandProcessor(GameWorld world)
     private static bool CanStartBatch(ShipController ship, ulong[] items, long tick)
     {
         var at = 0;
-        foreach (var item in ship.Equipment.Snapshot.Slots)
+        foreach (var item in ship.EquipmentController.EquipmentSnapshot.Slots)
         {
             if (at == items.Length) break;
             if (item?.Id.Value != items[at]) continue;
-            var state = item.WeaponState!;
+            var state = item.WeaponRuntimeState!;
             at++;
             if (state.Capacity == 0 || state.Rounds == state.Capacity || state.IsReloading) continue;
-            if (tick < 0 || tick > SnapshotEnvelope.MaxTick - ship.Runtime.ResolveWeaponValues((WeaponItemDefinition)item.Definition).ReloadDurationTicks || state.Revision >= long.MaxValue - 1)
+            if (tick < 0 || tick > SnapshotEnvelope.MaxTick - ship.ShipRuntime.ResolveWeaponValues((WeaponItemDefinition)item.ItemDefinition).ReloadDurationTicks || state.Revision >= long.MaxValue - 1)
                 return false;
         }
         return true;

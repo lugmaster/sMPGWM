@@ -103,7 +103,7 @@ public sealed class WeaponSustainedDpsTests
     public void BehaviourApplicationRefreshAndExpiryInvalidateEffectiveValues()
     {
         var definitions = GameplayTestData.Load();
-        var ability = definitions.Abilities.GetById("shieldCapacityBoost");
+        var ability = definitions.AbilityDefinitions.GetById("shieldCapacityBoost");
         Assert.That(AbilityPreparer.Prepare(definitions, ability, out var plan), Is.Null);
         var behaviour = plan!.Behaviour! with
         {
@@ -165,10 +165,10 @@ public sealed class WeaponSustainedDpsTests
         Assert.That(runtime.PrepareShotAdmission(binding, 2, true, out _), Is.False);
         Assert.That(runtime.PrepareShotAdmission(binding, 4, true, out admission), Is.True);
         Assert.That(runtime.CommitShotAdmission(admission), Is.True);
-        Assert.That(item.WeaponState!.NextEligibleTick, Is.EqualTo(6));
-        Assert.That(item.WeaponState.ReloadDeadlineTick, Is.EqualTo(49));
+        Assert.That(item.WeaponRuntimeState!.NextEligibleTick, Is.EqualTo(6));
+        Assert.That(item.WeaponRuntimeState.ReloadDeadlineTick, Is.EqualTo(49));
         runtime.RemoveStatModifiers(source);
-        Assert.That(item.WeaponState.ReloadDeadlineTick, Is.EqualTo(49));
+        Assert.That(item.WeaponRuntimeState.ReloadDeadlineTick, Is.EqualTo(49));
     }
 
     private static WeaponItemDefinition Weapon() => new("test", "Test", "light_weapon", "", false, 1, null!)

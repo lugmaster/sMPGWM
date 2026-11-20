@@ -21,19 +21,19 @@ public sealed class WeaponSimulationTests
         try
         {
             var ship = world.Players[1].ControlledShip!;
-            ship.Equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
-            var item = ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_2")]!;
-            var sequence = item.WeaponState!.Sequence;
-            var energy = ship.Runtime.Energy.Current;
+            ship.EquipmentController.ApplyWeaponGroupDefinition(["weapon_2"], []);
+            var item = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_2")]!;
+            var sequence = item.WeaponRuntimeState!.Sequence;
+            var energy = ship.ShipRuntime.Energy.Current;
             var publications = 0;
-            ship.Runtime.Changed += () =>
+            ship.ShipRuntime.Changed += () =>
             {
                 publications++;
-                Assert.That(item.WeaponState.Sequence, Is.EqualTo(sequence + 1));
-                Assert.That(ship.Runtime.Energy.Current, Is.LessThan(energy));
+                Assert.That(item.WeaponRuntimeState.Sequence, Is.EqualTo(sequence + 1));
+                Assert.That(ship.ShipRuntime.Energy.Current, Is.LessThan(energy));
             };
             Configure(weapons, _ => { });
-            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, ship.Equipment.Revision));
+            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, ship.EquipmentController.Revision));
             weapons.Step(1, _ => true);
             Assert.That(publications, Is.EqualTo(1));
             Assert.That(weapons.AcceptedCount, Is.EqualTo(1));
@@ -52,7 +52,7 @@ public sealed class WeaponSimulationTests
         try
         {
             Configure(weapons, _ => { });
-            Configure(simulation.Weapons, _ => { });
+            Configure(simulation.WeaponSimulation, _ => { });
             Func<int, bool> ready = _ => true;
             Action<int, long, sMPGWM.Scripts.AbilitySystem.AbilityActivationResult> completed = (_, _, _) => { };
             for (var tick = 0; tick < 1000; tick++)
@@ -78,16 +78,16 @@ public sealed class WeaponSimulationTests
         {
             var ship = world.Players[1].ControlledShip!;
             ship.GlobalPosition = new(10000, 10000);
-            ship.Equipment.ApplyWeaponGroupDefinition(["weapon_3"], []);
-            var item = ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_3")]!;
+            ship.EquipmentController.ApplyWeaponGroupDefinition(["weapon_3"], []);
+            var item = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_3")]!;
             var shots = new List<AcceptedShot>();
             Configure(weapons, shots.Add);
-            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, ship.Equipment.Revision));
+            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, ship.EquipmentController.Revision));
             weapons.Step(0, _ => true);
             Assert.That(shots.Count, Is.EqualTo(1));
             Assert.That(shots[0].Item, Is.EqualTo(item.Id.Value));
-            Assert.That(item.WeaponPlan, Is.SameAs(WeaponDefinitionCompiler.Prepare(item.Definition)));
-            var invalid = (WeaponItemDefinition)item.Definition with { PresentationId = "missing" };
+            Assert.That(item.WeaponExecutionPlan, Is.SameAs(WeaponDefinitionCompiler.Prepare(item.ItemDefinition)));
+            var invalid = (WeaponItemDefinition)item.ItemDefinition with { PresentationId = "missing" };
             Assert.Throws<ArgumentException>(() => WeaponDefinitionCompiler.Prepare(invalid));
         }
         finally { world.Clear(); world.Free(); }
@@ -117,7 +117,7 @@ public sealed class WeaponSimulationTests
             var ship = world.Players[1].ControlledShip!;
             var target = world.Players[2].ControlledShip!;
             ship.GlobalPosition = new(10000, 10000);
-            target.Runtime.SetFaction(2);
+            target.ShipRuntime.SetFaction(2);
             target.GlobalPosition = ship.GlobalPosition + Vector2.Right * 200;
             target.ForceUpdateTransform();
             PhysicsServer2D.ShapeSetData(shape, 10f);
@@ -169,7 +169,7 @@ public sealed class WeaponSimulationTests
                 Assert.That(actual.Hit, Is.EqualTo(expected.Count != 0));
                 if (actual.Hit) Assert.That(actual.Position, Is.EqualTo(expected["position"].AsVector2()));
             }
-            target.Runtime.SetFaction(ship.Runtime.FactionId);
+            target.ShipRuntime.SetFaction(ship.ShipRuntime.FactionId);
             query.Prepare(world, ship);
             Assert.That(query.Cast(ship, origin, endpoint).Hit, Is.False, "Updated alliances must refresh exclusions.");
         }
@@ -204,20 +204,20 @@ public sealed class WeaponSimulationTests
             ship.GlobalPosition = new(10000, 10000);
             var shots = new List<AcceptedShot>();
             Configure(weapons, shots.Add);
-            var energy = ship.Runtime.Energy.Current;
-            var health = ship.Runtime.Health.Current;
-            var shield = ship.Runtime.Shield.Current;
-            var smgItem = ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_1")]!;
-            var laserItem = ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_2")]!;
-            var smgDefinition = (WeaponItemDefinition)smgItem.Definition;
-            var laserDefinition = (WeaponItemDefinition)laserItem.Definition;
+            var energy = ship.ShipRuntime.Energy.Current;
+            var health = ship.ShipRuntime.Health.Current;
+            var shield = ship.ShipRuntime.Shield.Current;
+            var smgItem = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_1")]!;
+            var laserItem = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_2")]!;
+            var smgDefinition = (WeaponItemDefinition)smgItem.ItemDefinition;
+            var laserDefinition = (WeaponItemDefinition)laserItem.ItemDefinition;
             const int finalTick = 40;
             var smgCount = (mask & 1) == 0 ? 0 : 1 + (int)(finalTick * smgDefinition.AttackSpeed / SimulationTiming.StepsPerSecond);
             var laserCount = (mask & 2) == 0 ? 0 : 1 + (int)(finalTick * laserDefinition.AttackSpeed / SimulationTiming.StepsPerSecond);
             var energyPerShot = ((EnergySupplyDefinition)laserDefinition.Supply).EnergyPerShot;
-            Assert.That(smgItem.WeaponState!.Rounds, Is.GreaterThanOrEqualTo(smgCount));
+            Assert.That(smgItem.WeaponRuntimeState!.Rounds, Is.GreaterThanOrEqualTo(smgCount));
             Assert.That(energy, Is.GreaterThanOrEqualTo(laserCount * energyPerShot));
-            ship.SetInput(new(Vector2.Zero, 2, true, false, false, false, mask, ship.Equipment.Revision));
+            ship.SetInput(new(Vector2.Zero, 2, true, false, false, false, mask, ship.EquipmentController.Revision));
             for (var tick = 0; tick <= finalTick; tick++) weapons.Step(tick, _ => true);
             var smg = 0;
             var laser = 0;
@@ -231,10 +231,10 @@ public sealed class WeaponSimulationTests
             }
             Assert.That(smg, Is.EqualTo(smgCount));
             Assert.That(laser, Is.EqualTo(laserCount));
-            Assert.That(ship.Runtime.Energy.Current, Is.EqualTo(energy - laserCount * energyPerShot));
-            Assert.That(smgItem.WeaponState.Rounds, Is.EqualTo(((AmmunitionSupplyDefinition)smgDefinition.Supply).AmmoCapacity - smgCount));
-            Assert.That(ship.Runtime.Health.Current, Is.EqualTo(health));
-            Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(shield));
+            Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(energy - laserCount * energyPerShot));
+            Assert.That(smgItem.WeaponRuntimeState.Rounds, Is.EqualTo(((AmmunitionSupplyDefinition)smgDefinition.Supply).AmmoCapacity - smgCount));
+            Assert.That(ship.ShipRuntime.Health.Current, Is.EqualTo(health));
+            Assert.That(ship.ShipRuntime.Shield.Current, Is.EqualTo(shield));
         }
         finally { world.Clear(); world.Free(); }
     }
@@ -247,9 +247,9 @@ public sealed class WeaponSimulationTests
         try
         {
             var ship = world.Players[1].ControlledShip!;
-            var equipment = ship.Equipment;
+            var equipment = ship.EquipmentController;
             var slot = equipment.FindSlot("weapon_2");
-            var laser = equipment.Snapshot.Slots[slot]!;
+            var laser = equipment.EquipmentSnapshot.Slots[slot]!;
             equipment.ApplyWeaponGroupDefinition(["weapon_2"], ["weapon_2"]);
             var shots = new List<AcceptedShot>();
             Configure(weapons, shots.Add);
@@ -258,7 +258,7 @@ public sealed class WeaponSimulationTests
             ship.SetInput(new(Vector2.Zero, -1, true, false, false, false, 3, equipment.Revision));
             weapons.Step(0, _ => true);
             weapons.Step(0, _ => true);
-            var nextShotTick = (int)Math.Ceiling(SimulationTiming.StepsPerSecond / ((WeaponItemDefinition)laser.Definition).AttackSpeed);
+            var nextShotTick = (int)Math.Ceiling(SimulationTiming.StepsPerSecond / ((WeaponItemDefinition)laser.ItemDefinition).AttackSpeed);
             for (var tick = 1; tick <= nextShotTick; tick++) weapons.Step(tick, _ => true);
             Assert.That(shots.Count, Is.EqualTo(2));
             for (var i = 0; i < shots.Count; i++)
@@ -266,11 +266,11 @@ public sealed class WeaponSimulationTests
                 var shot = shots[i];
                 Assert.That(shot.Item, Is.EqualTo(laser.Id.Value));
                 Assert.That(shot.Sequence, Is.EqualTo(i + 1));
-                Assert.That(shot.Muzzle, Is.EqualTo(i % ship.Runtime.WeaponFixturePoints.Count));
-                var origin = ship.GlobalTransform * ship.Runtime.WeaponFixturePoints[shot.Muzzle];
+                Assert.That(shot.Muzzle, Is.EqualTo(i % ship.ShipRuntime.WeaponFixturePoints.Count));
+                var origin = ship.GlobalTransform * ship.ShipRuntime.WeaponFixturePoints[shot.Muzzle];
                 Assert.That(shot.Origin.DistanceTo(origin), Is.LessThan(.001f));
                 Assert.That((shot.Endpoint - origin).Normalized().Dot(ship.GlobalTransform.X.Normalized()), Is.GreaterThan(.999f));
-                Assert.That(shot.Endpoint.DistanceTo(origin), Is.EqualTo(((WeaponItemDefinition)laser.Definition).Range).Within(.01));
+                Assert.That(shot.Endpoint.DistanceTo(origin), Is.EqualTo(((WeaponItemDefinition)laser.ItemDefinition).Range).Within(.01));
             }
         }
         finally { world.Clear(); world.Free(); }
@@ -285,14 +285,14 @@ public sealed class WeaponSimulationTests
         {
             var ship = world.Players[1].ControlledShip!;
             Configure(weapons, _ => Assert.Fail("Rejected input fired."));
-            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 3, ship.Equipment.Revision - 1));
+            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 3, ship.EquipmentController.Revision - 1));
             weapons.Step(0, _ => true);
-            ship.SetInput(ship.InputState with { WeaponRevision = ship.Equipment.Revision });
+            ship.SetInput(ship.ShipInputState with { WeaponRevision = ship.EquipmentController.Revision });
             weapons.Step(1, _ => false);
             EquipmentTransitions.Remove(ship, "reactor");
             EquipmentTransitions.Remove(ship, "battery");
-            ship.SetInput(ship.InputState with { WeaponRevision = ship.Equipment.Revision });
-            ship.Runtime.CommitConfiguration(2);
+            ship.SetInput(ship.ShipInputState with { WeaponRevision = ship.EquipmentController.Revision });
+            ship.ShipRuntime.CommitConfiguration(2);
             weapons.Step(2, _ => true);
             Assert.That(weapons.AcceptedCount, Is.Zero);
         }
@@ -312,20 +312,20 @@ public sealed class WeaponSimulationTests
             var ship = world.Players[1].ControlledShip!;
             ship.GlobalPosition = new(10000, 10000);
             ship.ForceUpdateTransform();
-            ship.Equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
+            ship.EquipmentController.ApplyWeaponGroupDefinition(["weapon_2"], []);
             var shots = new List<AcceptedShot>();
             Configure(weapons, shots.Add);
-            var origin = ship.GlobalTransform * ship.Runtime.WeaponFixturePoints[0];
+            var origin = ship.GlobalTransform * ship.ShipRuntime.WeaponFixturePoints[0];
             PhysicsServer2D.ShapeSetData(shape, 10f);
             AddBlocker(near, shape, ship, origin + Vector2.Right * 100);
             AddBlocker(far, shape, ship, origin + Vector2.Right * 200);
-            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, ship.Equipment.Revision));
+            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, ship.EquipmentController.Revision));
             weapons.Step(0, _ => true);
             Assert.That(shots.Count, Is.EqualTo(1));
             Assert.That(shots[0].Hit, Is.True);
             Assert.That(shots[0].ShieldContact, Is.False);
             Assert.That(shots[0].Endpoint.DistanceTo(origin + Vector2.Right * 90), Is.LessThan(.01));
-            var nextOrigin = ship.GlobalTransform * ship.Runtime.WeaponFixturePoints[1 % ship.Runtime.WeaponFixturePoints.Count];
+            var nextOrigin = ship.GlobalTransform * ship.ShipRuntime.WeaponFixturePoints[1 % ship.ShipRuntime.WeaponFixturePoints.Count];
             PhysicsServer2D.BodySetState(near, PhysicsServer2D.BodyState.Transform, new Transform2D(0, nextOrigin));
             weapons.Step(20, _ => true);
             Assert.That(shots[1].Hit, Is.True);
@@ -356,38 +356,38 @@ public sealed class WeaponSimulationTests
             world.ApproveSpawn(2, PlayerStartupData.Create());
             var shooter = world.Players[1].ControlledShip!;
             var target = world.Players[2].ControlledShip!;
-            target.Runtime.SetFaction(2);
-            target.Runtime.SetShieldCurrent(charged ? target.Runtime.Shield.Capacity : 0);
+            target.ShipRuntime.SetFaction(2);
+            target.ShipRuntime.SetShieldCurrent(charged ? target.ShipRuntime.Shield.Capacity : 0);
             if (!powered)
             {
                 EquipmentTransitions.Remove(target, "reactor");
                 EquipmentTransitions.Remove(target, "battery");
-                target.Runtime.CommitConfiguration(0);
+                target.ShipRuntime.CommitConfiguration(0);
             }
             shooter.GlobalPosition = new(10000, 10000);
-            shooter.Equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
-            var laser = (WeaponItemDefinition)shooter.Equipment.Snapshot.Slots[shooter.Equipment.FindSlot("weapon_2")]!.Definition;
-            if (boosted) shooter.Runtime.SetStatModifiers(new(sMPGWM.Scripts.StatSystem.StatContributionKind.Player, 1),
+            shooter.EquipmentController.ApplyWeaponGroupDefinition(["weapon_2"], []);
+            var laser = (WeaponItemDefinition)shooter.EquipmentController.EquipmentSnapshot.Slots[shooter.EquipmentController.FindSlot("weapon_2")]!.ItemDefinition;
+            if (boosted) shooter.ShipRuntime.SetStatModifiers(new(sMPGWM.Scripts.StatSystem.StatContributionKind.Player, 1),
                 [new(sMPGWM.Scripts.StatSystem.ShipStat.WeaponDamage, sMPGWM.Scripts.StatSystem.StatModifierOperation.Increased, 1)]);
-            var damage = shooter.Weapons.GetEffectiveValues(shooter.Equipment.FindSlot("weapon_2")).Damage;
+            var damage = shooter.ShipWeaponController.GetEffectiveValues(shooter.EquipmentController.FindSlot("weapon_2")).Damage;
             Assert.That(damage, Is.EqualTo(laser.Damage * (boosted ? 2 : 1)));
-            var origin = shooter.GlobalTransform * shooter.Runtime.WeaponFixturePoints[0];
+            var origin = shooter.GlobalTransform * shooter.ShipRuntime.WeaponFixturePoints[0];
             PhysicsServer2D.ShapeSetData(shape, 10f);
             AddBlocker(body, shape, shooter, origin + Vector2.Right * 100);
             PhysicsServer2D.BodyAttachObjectInstanceId(body, target.GetInstanceId());
             var shots = new List<AcceptedShot>();
             Configure(weapons, shots.Add);
-            var shield = target.Runtime.Shield.Current;
-            var health = target.Runtime.Health.Current;
-            var downtime = target.Runtime.ShieldDowntimeDeadline;
-            shooter.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, shooter.Equipment.Revision));
+            var shield = target.ShipRuntime.Shield.Current;
+            var health = target.ShipRuntime.Health.Current;
+            var downtime = target.ShipRuntime.ShieldDowntimeDeadline;
+            shooter.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, shooter.EquipmentController.Revision));
             weapons.Step(0, _ => true);
             Assert.That(shots.Count, Is.EqualTo(1));
             Assert.That(shots[0].Hit, Is.True);
             Assert.That(shots[0].ShieldContact, Is.EqualTo(charged && powered));
-            Assert.That(target.Runtime.Shield.Current, Is.EqualTo(charged && powered ? shield - damage : shield));
-            Assert.That(target.Runtime.Health.Current, Is.EqualTo(charged && powered ? health : health - damage * 100 / (100 + target.Runtime.Stats.Armor)).Within(1e-9));
-            Assert.That(target.Runtime.ShieldDowntimeDeadline, Is.EqualTo(downtime));
+            Assert.That(target.ShipRuntime.Shield.Current, Is.EqualTo(charged && powered ? shield - damage : shield));
+            Assert.That(target.ShipRuntime.Health.Current, Is.EqualTo(charged && powered ? health : health - damage * 100 / (100 + target.ShipRuntime.ResolvedShipStats.Armor)).Within(1e-9));
+            Assert.That(target.ShipRuntime.ShieldDowntimeDeadline, Is.EqualTo(downtime));
         }
         finally
         {
@@ -416,8 +416,8 @@ public sealed class WeaponSimulationTests
             var shooter = world.Players[1].ControlledShip!;
             var ally = world.Players[2].ControlledShip!;
             shooter.GlobalPosition = new(10000, 10000);
-            shooter.Equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
-            var origin = shooter.GlobalTransform * shooter.Runtime.WeaponFixturePoints[0];
+            shooter.EquipmentController.ApplyWeaponGroupDefinition(["weapon_2"], []);
+            var origin = shooter.GlobalTransform * shooter.ShipRuntime.WeaponFixturePoints[0];
             PhysicsServer2D.ShapeSetData(shape, 50f);
             PhysicsServer2D.BodySetMode(ally.GetRid(), PhysicsServer2D.BodyMode.Static);
             PhysicsServer2D.BodyAddShape(ally.GetRid(), shape);
@@ -426,10 +426,10 @@ public sealed class WeaponSimulationTests
             PhysicsServer2D.BodySetState(ally.GetRid(), PhysicsServer2D.BodyState.Transform, new Transform2D(0, origin + Vector2.Right * 100));
             var shots = new List<AcceptedShot>();
             Configure(weapons, shots.Add);
-            shooter.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, shooter.Equipment.Revision));
+            shooter.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, shooter.EquipmentController.Revision));
             weapons.Step(0, _ => true);
             Assert.That(shots[0].Hit, Is.False);
-            ally.Runtime.SetCondition(GameplayDefinitions.Current.Conditions.GetById("dead"), true);
+            ally.ShipRuntime.SetCondition(GameplayDefinitions.Current.Conditions.GetById("dead"), true);
             weapons.Step(20, _ => true);
             Assert.That(shots[1].Hit, Is.True);
         }
@@ -448,32 +448,32 @@ public sealed class WeaponSimulationTests
         {
             var owner = source.Players[1];
             var ship = owner.ControlledShip!;
-            ship.Equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
+            ship.EquipmentController.ApplyWeaponGroupDefinition(["weapon_2"], []);
             Configure(weapons, _ => { });
-            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, ship.Equipment.Revision));
+            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, ship.EquipmentController.Revision));
             weapons.Step(0, _ => true);
-            var slot = ship.Equipment.FindSlot("weapon_2");
-            var item = ship.Equipment.Snapshot.Slots[slot]!;
-            var nextEligibleTick = SimulationTiming.StepsPerSecond / ((WeaponItemDefinition)item.Definition).AttackSpeed;
+            var slot = ship.EquipmentController.FindSlot("weapon_2");
+            var item = ship.EquipmentController.EquipmentSnapshot.Slots[slot]!;
+            var nextEligibleTick = SimulationTiming.StepsPerSecond / ((WeaponItemDefinition)item.ItemDefinition).AttackSpeed;
             var nextShotTick = (long)Math.Ceiling(nextEligibleTick);
             var empty = -1;
-            for (var i = 0; i < owner.ControlledShip!.Inventory.Capacity; i++)
-                if (owner.ControlledShip!.Inventory.Snapshot.Slots[i] == null) { empty = i; break; }
+            for (var i = 0; i < owner.ControlledShip!.InventoryController.Capacity; i++)
+                if (owner.ControlledShip!.InventoryController.InventorySnapshot.Slots[i] == null) { empty = i; break; }
             Assert.That(empty, Is.GreaterThanOrEqualTo(0));
-            Assert.That(source.Items.TransferItem(item.Id, new(ship.Equipment.Container.Id, slot),
-                new(owner.ControlledShip!.Inventory.Container.Id, empty), ship.Equipment.Revision, owner.ControlledShip!.Inventory.Revision), Is.EqualTo(TransferResult.Success));
+            Assert.That(source.ItemStore.TransferItem(item.Id, new(ship.EquipmentController.ItemContainer.Id, slot),
+                new(owner.ControlledShip!.InventoryController.ItemContainer.Id, empty), ship.EquipmentController.Revision, owner.ControlledShip!.InventoryController.Revision), Is.EqualTo(TransferResult.Success));
             restored.RestoreState(source.CaptureState(0, 0));
             var restoredOwner = restored.Players[1];
             var restoredShip = restoredOwner.ControlledShip!;
-            var restoredItem = restoredOwner.ControlledShip!.Inventory.Snapshot.Slots[empty]!;
-            Assert.That(restoredItem.WeaponState!.Sequence, Is.EqualTo(1));
-            Assert.That(restoredItem.WeaponState.NextEligibleTick, Is.EqualTo(nextEligibleTick));
-            Assert.That(restored.Items.TransferItem(restoredItem.Id, new(restoredOwner.ControlledShip!.Inventory.Container.Id, empty),
-                new(restoredShip.Equipment.Container.Id, slot), restoredOwner.ControlledShip!.Inventory.Revision, restoredShip.Equipment.Revision), Is.EqualTo(TransferResult.Success));
-            restoredShip.Equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
+            var restoredItem = restoredOwner.ControlledShip!.InventoryController.InventorySnapshot.Slots[empty]!;
+            Assert.That(restoredItem.WeaponRuntimeState!.Sequence, Is.EqualTo(1));
+            Assert.That(restoredItem.WeaponRuntimeState.NextEligibleTick, Is.EqualTo(nextEligibleTick));
+            Assert.That(restored.ItemStore.TransferItem(restoredItem.Id, new(restoredOwner.ControlledShip!.InventoryController.ItemContainer.Id, empty),
+                new(restoredShip.EquipmentController.ItemContainer.Id, slot), restoredOwner.ControlledShip!.InventoryController.Revision, restoredShip.EquipmentController.Revision), Is.EqualTo(TransferResult.Success));
+            restoredShip.EquipmentController.ApplyWeaponGroupDefinition(["weapon_2"], []);
             var shots = new List<AcceptedShot>();
             Configure(restoredWeapons, shots.Add);
-            restoredShip.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, restoredShip.Equipment.Revision));
+            restoredShip.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, restoredShip.EquipmentController.Revision));
             for (var tick = 1; tick < nextShotTick; tick++) restoredWeapons.Step(tick, _ => true);
             Assert.That(shots, Is.Empty, "Unequipping and restoration must not shorten the cooldown.");
             restoredWeapons.Step(nextShotTick, _ => true);
@@ -494,13 +494,13 @@ public sealed class WeaponSimulationTests
         {
             var ship = world.Players[1].ControlledShip!;
             Configure(weapons, _ => { });
-            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 3, ship.Equipment.Revision));
+            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 3, ship.EquipmentController.Revision));
             weapons.Step(0, _ => true);
-            var captured = ship.Equipment.Items.Capture(ship.Equipment.Container);
+            var captured = ship.EquipmentController.ItemStore.Capture(ship.EquipmentController.ItemContainer);
             for (var tick = 1; tick <= 40; tick++) weapons.Step(tick, _ => true);
-            var slot = ship.Equipment.FindSlot("weapon_1");
-            Assert.That(captured.Slots[slot]!.WeaponState!.Sequence, Is.EqualTo(1));
-            Assert.That(ship.Equipment.Snapshot.Slots[slot]!.WeaponState!.Sequence, Is.EqualTo(11));
+            var slot = ship.EquipmentController.FindSlot("weapon_1");
+            Assert.That(captured.Slots[slot]!.WeaponRuntimeState!.Sequence, Is.EqualTo(1));
+            Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[slot]!.WeaponRuntimeState!.Sequence, Is.EqualTo(11));
         }
         finally { world.Clear(); world.Free(); }
     }
@@ -510,17 +510,17 @@ public sealed class WeaponSimulationTests
         var world = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
         world.ApproveSpawn(1, PlayerStartupData.Create());
-        world.Players[1].ControlledShip!.Equipment.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_2"]);
+        world.Players[1].ControlledShip!.EquipmentController.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_2"]);
         Charge(world.Players[1].ControlledShip!);
         return world;
     }
 
     private static void Charge(ShipController ship)
     {
-        var stats = ship.Runtime.BaseStats;
-        ship.Runtime.ApplyConfiguration(stats with { EnergyProduction = 1200 + stats.EnergyConsumption }, ship.Runtime.Configuration);
-        ship.Runtime.AdvanceResources(0);
-        ship.Runtime.ApplyConfiguration(stats, ship.Runtime.Configuration);
+        var stats = ship.ShipRuntime.BaseStats;
+        ship.ShipRuntime.ApplyConfiguration(stats with { EnergyProduction = 1200 + stats.EnergyConsumption }, ship.ShipRuntime.InstalledShipConfiguration);
+        ship.ShipRuntime.AdvanceResources(0);
+        ship.ShipRuntime.ApplyConfiguration(stats, ship.ShipRuntime.InstalledShipConfiguration);
     }
 
     [Test]
@@ -534,13 +534,13 @@ public sealed class WeaponSimulationTests
             var ship = world.Players[1].ControlledShip!;
             ship.GlobalPosition = new(10000, 10000);
             var shots = new List<AcceptedShot>();
-            Configure(simulation.Weapons, shots.Add);
-            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, ship.Equipment.Revision));
+            Configure(simulation.WeaponSimulation, shots.Add);
+            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, ship.EquipmentController.Revision));
             for (var tick = 0; tick <= 326; tick++) simulation.Step(tick, _ => true, (_, _, _) => { });
             Assert.That(shots.Count, Is.EqualTo(61));
             Assert.That(shots[59].Tick, Is.EqualTo(236));
             Assert.That(shots[60].Tick, Is.EqualTo(326));
-            var state = ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_1")]!.WeaponState!;
+            var state = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_1")]!.WeaponRuntimeState!;
             Assert.That(state.Rounds, Is.EqualTo(59));
             Assert.That(state.IsReloading, Is.False);
         }
@@ -561,27 +561,27 @@ public sealed class WeaponSimulationTests
             var first = world.Players[1].ControlledShip!;
             var second = world.Players[2].ControlledShip!;
             Charge(second);
-            second.Runtime.SetFaction(2);
+            second.ShipRuntime.SetFaction(2);
             first.GlobalPosition = new(10000, 10000);
             second.GlobalPosition = new(10000, 20000);
             PhysicsServer2D.ShapeSetData(shape, 20f);
             foreach (var ship in new[] { first, second })
             {
-                ship.Runtime.SetShieldCurrent(0);
-                ship.Runtime.SetHealthCurrent(1);
-                ship.Equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
-                ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, ship.Equipment.Revision));
+                ship.ShipRuntime.SetShieldCurrent(0);
+                ship.ShipRuntime.SetHealthCurrent(1);
+                ship.EquipmentController.ApplyWeaponGroupDefinition(["weapon_2"], []);
+                ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, ship.EquipmentController.Revision));
             }
-            AddBlocker(firstBody, shape, first, first.GlobalTransform * first.Runtime.WeaponFixturePoints[0] + Vector2.Right * 100);
+            AddBlocker(firstBody, shape, first, first.GlobalTransform * first.ShipRuntime.WeaponFixturePoints[0] + Vector2.Right * 100);
             PhysicsServer2D.BodyAttachObjectInstanceId(firstBody, second.GetInstanceId());
-            AddBlocker(secondBody, shape, second, second.GlobalTransform * second.Runtime.WeaponFixturePoints[0] + Vector2.Right * 100);
+            AddBlocker(secondBody, shape, second, second.GlobalTransform * second.ShipRuntime.WeaponFixturePoints[0] + Vector2.Right * 100);
             PhysicsServer2D.BodyAttachObjectInstanceId(secondBody, first.GetInstanceId());
             Configure(weapons, _ => { });
             weapons.Accepted = null;
             weapons.Step(0, _ => true);
             Assert.That(weapons.AcceptedCount, Is.EqualTo(2));
-            Assert.That(first.Runtime.IsAlive, Is.False);
-            Assert.That(second.Runtime.IsAlive, Is.False);
+            Assert.That(first.ShipRuntime.IsAlive, Is.False);
+            Assert.That(second.ShipRuntime.IsAlive, Is.False);
             Assert.That(first.Velocity, Is.EqualTo(Vector2.Zero));
             Assert.That(second.Velocity, Is.EqualTo(Vector2.Zero));
         }
@@ -604,27 +604,27 @@ public sealed class WeaponSimulationTests
             world.ApproveSpawn(2, PlayerStartupData.Create());
             var shooter = world.Players[1].ControlledShip!;
             var target = world.Players[2].ControlledShip!;
-            target.Runtime.SetFaction(2);
-            var firstWeapon = shooter.Equipment.Snapshot.Slots[shooter.Equipment.FindSlot("weapon_1")]!;
-            var secondWeapon = shooter.Equipment.Snapshot.Slots[shooter.Equipment.FindSlot("weapon_2")]!;
-            target.Runtime.SetShieldCurrent(((WeaponItemDefinition)firstWeapon.Definition).Damage);
-            var secondDamage = ((WeaponItemDefinition)secondWeapon.Definition).Damage;
+            target.ShipRuntime.SetFaction(2);
+            var firstWeapon = shooter.EquipmentController.EquipmentSnapshot.Slots[shooter.EquipmentController.FindSlot("weapon_1")]!;
+            var secondWeapon = shooter.EquipmentController.EquipmentSnapshot.Slots[shooter.EquipmentController.FindSlot("weapon_2")]!;
+            target.ShipRuntime.SetShieldCurrent(((WeaponItemDefinition)firstWeapon.ItemDefinition).Damage);
+            var secondDamage = ((WeaponItemDefinition)secondWeapon.ItemDefinition).Damage;
             shooter.GlobalPosition = new(10000, 10000);
             PhysicsServer2D.ShapeSetData(shape, 50f);
-            AddBlocker(body, shape, shooter, shooter.GlobalTransform * shooter.Runtime.WeaponFixturePoints[0] + Vector2.Right * 100);
+            AddBlocker(body, shape, shooter, shooter.GlobalTransform * shooter.ShipRuntime.WeaponFixturePoints[0] + Vector2.Right * 100);
             PhysicsServer2D.BodyAttachObjectInstanceId(body, target.GetInstanceId());
             var shots = new List<AcceptedShot>();
             Configure(weapons, shots.Add);
-            var health = target.Runtime.Health.Current;
-            shooter.SetInput(new(Vector2.Zero, 0, false, false, false, false, 3, shooter.Equipment.Revision));
+            var health = target.ShipRuntime.Health.Current;
+            shooter.SetInput(new(Vector2.Zero, 0, false, false, false, false, 3, shooter.EquipmentController.Revision));
             weapons.Step(0, _ => true);
             Assert.That(shots.Count, Is.EqualTo(2));
             Assert.That(shots[0].Item, Is.EqualTo(firstWeapon.Id.Value));
             Assert.That(shots[0].ShieldContact, Is.True);
             Assert.That(shots[1].ShieldContact, Is.False);
             Assert.That(shots[1].Item, Is.EqualTo(secondWeapon.Id.Value));
-            Assert.That(target.Runtime.Shield.Current, Is.Zero);
-            Assert.That(target.Runtime.Health.Current, Is.EqualTo(health - secondDamage * 100 / (100 + target.Runtime.Stats.Armor)).Within(1e-9));
+            Assert.That(target.ShipRuntime.Shield.Current, Is.Zero);
+            Assert.That(target.ShipRuntime.Health.Current, Is.EqualTo(health - secondDamage * 100 / (100 + target.ShipRuntime.ResolvedShipStats.Armor)).Within(1e-9));
         }
         finally
         {

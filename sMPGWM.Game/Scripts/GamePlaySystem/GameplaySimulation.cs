@@ -23,14 +23,14 @@ public sealed class GameplaySimulation : IDisposable
     private int _completedAbilities;
     private bool _disposed;
     private bool _stepping;
-    public AbilityCommandProcessor AbilityCommands { get; } = new();
+    public AbilityCommandProcessor AbilityCommandProcessor { get; } = new();
     public long CompletedTick { get; private set; } = -1;
-    public WeaponSystem.WeaponSimulation Weapons { get; }
+    public WeaponSystem.WeaponSimulation WeaponSimulation { get; }
 
     public GameplaySimulation(GameWorld world, AbilityRuntime abilities)
     {
         _world = world;
-        Weapons = new(world);
+        WeaponSimulation = new(world);
         _abilities = abilities;
         _recordAbility = RecordAbility;
         if (world.IsRestored) CompletedTick = world.InitialCompletedTick;
@@ -62,7 +62,7 @@ public sealed class GameplaySimulation : IDisposable
         _stepping = true;
         try
         {
-            _world.Spawning.Step(step.DeltaSeconds);
+            _world.AgentSpawner.Step(step.DeltaSeconds);
             var count = _transfers.Count;
             for (var i = 0; i < count; i++)
             {
@@ -80,18 +80,18 @@ public sealed class GameplaySimulation : IDisposable
                 ship.CommitConfiguration(step);
             }
             _completedAbilities = 0;
-            AbilityCommands.Step(tick, _world, _abilities, ready, _recordAbility);
+            AbilityCommandProcessor.Step(tick, _world, _abilities, ready, _recordAbility);
             foreach (var ship in _world.Ships)
             {
                 ship.AdvanceResources(step);
             }
             foreach (var ship in _world.Ships)
                 if (_world.AuthoritativeItems && ship.ControllingPlayer == null) ship.Agent?.Step(_world, _abilities, tick);
-            Weapons.MaintainReloads(tick, ready);
+            WeaponSimulation.MaintainReloads(tick, ready);
             foreach (var player in _world.Participants) player.ControlledShip?.Simulate(step);
             foreach (var ship in _world.Ships)
                 if (_world.AuthoritativeItems && ship.ControllingPlayer == null && ship.Agent != null) ship.Simulate(step);
-            Weapons.Step(tick, ready);
+            WeaponSimulation.Step(tick, ready);
             _world.StepPlayerRespawns(tick, ready);
             CompletedTick = tick;
             for (var i = 0; i < count; i++)
@@ -114,8 +114,8 @@ public sealed class GameplaySimulation : IDisposable
 
     public void RemovePeer(int peer)
     {
-        AbilityCommands.RemovePeer(peer);
-        Weapons.ReloadCommands.RemovePeer(peer);
+        AbilityCommandProcessor.RemovePeer(peer);
+        WeaponSimulation.ReloadCommandProcessor.RemovePeer(peer);
         var count = _transfers.Count;
         for (var i = 0; i < count; i++)
         {
@@ -130,8 +130,8 @@ public sealed class GameplaySimulation : IDisposable
         _disposed = true;
         _transfers.Clear();
         Array.Clear(_completedTransfers);
-        AbilityCommands.Clear();
-        Weapons.Dispose();
+        AbilityCommandProcessor.Clear();
+        WeaponSimulation.Dispose();
     }
 
     private readonly record struct PendingTransfer(int Peer, string Entity, long Generation,

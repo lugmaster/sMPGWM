@@ -1,7 +1,6 @@
 using sMPGWM.Scripts.GameplayDataSystem;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Godot;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
@@ -15,11 +14,11 @@ namespace sMPGWM.Scripts.WorldSystem;
 
 public partial class GameWorld : Node
 {
-    public ItemStore Items { get; private set; } = new();
+    public ItemStore ItemStore { get; private set; } = new();
     public bool AuthoritativeItems { get; set; }
     public ILoadout? Loadout { get; set; }
 
-    private Dictionary<int, PlayerSession> _controllers = new();
+    private Dictionary<int, PlayerSession> _players = new();
     private Dictionary<int, ShipSpawnRecord> _records = new();
     private int _spawnIndex;
     private Dictionary<string, ShipController> _entities = new();
@@ -33,17 +32,17 @@ public partial class GameWorld : Node
     }
     private PlayerSession EnsureParticipant(int peer)
     {
-        if (_controllers.TryGetValue(peer, out var existing)) return existing;
+        if (_players.TryGetValue(peer, out var existing)) return existing;
         var participant = new PlayerSession() { ControllingPeerId = peer };
         participant.ControlledShipChanged += TrackBinding;
-        _controllers.Add(peer, participant);
+        _players.Add(peer, participant);
         if (IsInsideTree() && peer == Multiplayer.GetUniqueId()) LocalPlayer?.BindParticipant(participant);
         return participant;
     }
 
     public PlayerController? LocalPlayer { get; set; }
-    public IReadOnlyDictionary<int, PlayerSession> Players => _controllers;
-    internal Dictionary<int, PlayerSession>.ValueCollection Participants => _controllers.Values;
+    public IReadOnlyDictionary<int, PlayerSession> Players => _players;
+    internal Dictionary<int, PlayerSession>.ValueCollection Participants => _players.Values;
 
     public ShipSpawnRecord ApproveSpawn(int peerId, PlayerStartupData data)
     {
@@ -76,15 +75,15 @@ public partial class GameWorld : Node
                 SpawnOrigin = record.Position, SpawnRotation = record.Rotation };
             ship = SpawnEntity(EntitySpawnRecord.From(record), announce: false, initialize: created =>
             {
-                created.Runtime.SetFaction(1);
+                created.ShipRuntime.SetFaction(1);
                 if (AuthoritativeItems)
                 {
-                    Loadout?.Equip(created, created.Inventory);
+                    Loadout?.Equip(created, created.InventoryController);
                 }
                 participant.AssignShip(created);
             });
             participant.ControlledShipChanged += TrackBinding;
-            _controllers.Add(record.PeerId, participant);
+            _players.Add(record.PeerId, participant);
             _records.Add(record.PeerId, record);
             EntitySpawned?.Invoke(ship);
             if (IsInsideTree() && record.PeerId == Multiplayer.GetUniqueId()) LocalPlayer?.BindParticipant(participant);
@@ -92,7 +91,7 @@ public partial class GameWorld : Node
         }
         catch
         {
-            _controllers.Remove(record.PeerId); _records.Remove(record.PeerId);
+            _players.Remove(record.PeerId); _records.Remove(record.PeerId);
             if (participant != null)
             {
                 participant.AssignShip(null);
@@ -106,9 +105,9 @@ public partial class GameWorld : Node
 
     public void Despawn(int peerId)
     {
-        if (_controllers.Remove(peerId, out var controller))
+        if (_players.Remove(peerId, out var controller))
         {
-            if (LocalPlayer?.Participant == controller) LocalPlayer.UnbindParticipant();
+            if (LocalPlayer?.PlayerSession == controller) LocalPlayer.UnbindParticipant();
             var ship = controller.ControlledShip;
             controller.AssignShip(null);
             if (ship != null) DestroyEntity(ship.EntityId);
@@ -120,7 +119,7 @@ public partial class GameWorld : Node
 
     internal ShipSpawnRecord CaptureConstructionRecord(int peer)
     {
-        var ship = _controllers[peer].ControlledShip!;
+        var ship = _players[peer].ControlledShip!;
         var state = ship.CaptureSpawnSyncState();
         var record = new ShipSpawnRecord(peer, state.EntityId, state.ShipId, state.Position, state.Rotation, state.Velocity);
         _records[peer] = record;
@@ -130,7 +129,7 @@ public partial class GameWorld : Node
 
     internal void RefreshConstructionRecords()
     {
-        foreach (var (peer, owner) in _controllers)
+        foreach (var (peer, owner) in _players)
         {
             if (owner.ControlledShip == null) _records.Remove(peer);
             else if (!_records.TryGetValue(peer, out var record) || record.EntityId != owner.ControlledShip.EntityId)
@@ -146,7 +145,7 @@ public partial class GameWorld : Node
         if (_entities.ContainsKey(record.EntityId)) throw new InvalidOperationException("Duplicate entity ID.");
         if (_entities.Count >= WorldTopology.MaxEntities) throw new InvalidOperationException("World entity capacity reached.");
         var ship = ShipFactory.Create(GameplayDefinitions.Current.Ships.GetById(record.ShipId), record.EntityId,
-            record.Position, record.Rotation, record.Velocity, Items, AuthoritativeItems, initialize);
+            record.Position, record.Rotation, record.Velocity, ItemStore, AuthoritativeItems, initialize);
         try
         {
             PublishEntity(ship, announce);
@@ -174,12 +173,12 @@ public partial class GameWorld : Node
     }
 
     public ShipController SpawnHostileShip(string definition, Vector2 position, float rotation, int faction) =>
-        Spawning.Spawn(definition, position, rotation, faction);
+        AgentSpawner.Spawn(definition, position, rotation, faction);
 
     public void DestroyEntity(string entity)
     {
         if (!_entities.TryGetValue(entity, out var ship)) return;
-        foreach (var owner in _controllers.Values)
+        foreach (var owner in _players.Values)
             if (owner.ControlledShip == ship) { owner.AssignShip(null); _records.Remove(owner.ControllingPeerId); }
         _entities.Remove(entity);
         ReleaseAgent(ship.Agent);
@@ -188,9 +187,9 @@ public partial class GameWorld : Node
 
     internal bool HasSameTopology(WorldTopology topology)
     {
-        if (topology.Participants.Length != _controllers.Count || topology.Entities.Length != _entities.Count) return false;
+        if (topology.Participants.Length != _players.Count || topology.Entities.Length != _entities.Count) return false;
         foreach (var binding in topology.Participants)
-            if (!_controllers.TryGetValue(binding.Peer, out var owner) || owner.ControlGeneration != binding.Generation ||
+            if (!_players.TryGetValue(binding.Peer, out var owner) || owner.ControlGeneration != binding.Generation ||
                 (owner.ControlledShip?.EntityId ?? "") != binding.Entity) return false;
         foreach (var record in topology.Entities)
             if (!_entities.TryGetValue(record.EntityId, out var ship) ||
@@ -200,11 +199,15 @@ public partial class GameWorld : Node
 
     public WorldTopology CaptureTopology()
     {
-        foreach (var id in _entities.Keys.ToArray())
+        var entityIds = new string[_entities.Count];
+        _entities.Keys.CopyTo(entityIds, 0);
+        foreach (var id in entityIds)
             if (!GodotObject.IsInstanceValid(_entities[id]) || _entities[id].IsQueuedForDeletion()) _entities.Remove(id);
         RefreshConstructionRecords();
-        var participants = _controllers.Select(p => new ParticipantBinding(p.Key, p.Value.ControlGeneration,
-            p.Value.ControlledShip?.EntityId ?? "")).ToArray();
+        var participants = new ParticipantBinding[_players.Count];
+        var participantIndex = 0;
+        foreach (var (peer, participant) in _players)
+            participants[participantIndex++] = new(peer, participant.ControlGeneration, participant.ControlledShip?.EntityId ?? "");
         var entities = new EntitySpawnRecord[_entities.Count];
         var entityIndex = 0;
         foreach (var ship in _entities.Values) entities[entityIndex++] = ship.CaptureSpawnSyncState();
@@ -223,7 +226,7 @@ public partial class GameWorld : Node
         foreach (var p in topology.Participants)
         {
             peers.Add(p.Peer);
-            _controllers.TryGetValue(p.Peer, out var owner);
+            _players.TryGetValue(p.Peer, out var owner);
             if (owner != null)
             {
                 var current = owner.ControlledShip?.EntityId ?? "";
@@ -235,7 +238,7 @@ public partial class GameWorld : Node
             if (owner == null || owner.ControlGeneration != p.Generation || (owner.ControlledShip?.EntityId ?? "") != p.Entity)
                 changed.Add(p.Peer);
         }
-        foreach (var peer in _controllers.Keys)
+        foreach (var peer in _players.Keys)
             if (!peers.Contains(peer)) changed.Add(peer);
         foreach (var record in topology.Entities)
         {
@@ -255,13 +258,17 @@ public partial class GameWorld : Node
                 var ship = _entities[record.EntityId];
                 ship.ApplySpawnSyncState(record);
             }
-        foreach (var peer in _controllers.Keys.ToArray())
+        var currentPeers = new int[_players.Count];
+        _players.Keys.CopyTo(currentPeers, 0);
+        foreach (var peer in currentPeers)
             if (!peers.Contains(peer))
             {
-                _controllers[peer].AssignShip(null);
+                _players[peer].AssignShip(null);
                 Despawn(peer);
             }
-        foreach (var entity in _entities.Keys.ToArray())
+        var currentEntities = new string[_entities.Count];
+        _entities.Keys.CopyTo(currentEntities, 0);
+        foreach (var entity in currentEntities)
             if (!entities.Contains(entity)) DestroyEntity(entity);
         _records.Clear();
         foreach (var p in topology.Participants)
@@ -272,8 +279,12 @@ public partial class GameWorld : Node
     public void Clear()
     {
         _spawning?.Clear();
-        foreach (var peerId in new List<int>(_controllers.Keys)) Despawn(peerId);
-        foreach (var entity in _entities.Keys.ToArray()) DestroyEntity(entity);
+        var peers = new int[_players.Count];
+        _players.Keys.CopyTo(peers, 0);
+        foreach (var peerId in peers) Despawn(peerId);
+        var entities = new string[_entities.Count];
+        _entities.Keys.CopyTo(entities, 0);
+        foreach (var entity in entities) DestroyEntity(entity);
         foreach (var agent in _agents) agent.Dispose();
         _agents.Clear();
     }

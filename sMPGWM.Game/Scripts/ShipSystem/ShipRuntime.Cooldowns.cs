@@ -73,7 +73,7 @@ public sealed partial class ShipRuntime
         {
             var cooldown = cooldowns[i];
             if (string.IsNullOrWhiteSpace(cooldown.AbilityId) || cooldown.AbilityId.Length > 64 || cooldown.Deadline <= 0 ||
-                definitions != null && !definitions.Abilities.TryGetById(cooldown.AbilityId, out _))
+                definitions != null && !definitions.AbilityDefinitions.TryGetById(cooldown.AbilityId, out _))
                 throw new ArgumentException("Invalid ability cooldown.");
             for (var j = 0; j < i; j++)
                 if (cooldowns[j].AbilityId == cooldown.AbilityId) throw new ArgumentException("Duplicate ability cooldown.");

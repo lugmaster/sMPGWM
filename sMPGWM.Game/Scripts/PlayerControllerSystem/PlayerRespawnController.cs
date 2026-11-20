@@ -26,7 +26,7 @@ internal sealed class PlayerRespawnController : IDisposable
         player.ParticipantChanged += Bind;
         network.ItemBindingChanged += Refresh;
         network.SessionReady += Activate;
-        Bind(player.Participant);
+        Bind(player.PlayerSession);
     }
 
     private void Activate() { _active = true; Refresh(); }
@@ -50,9 +50,9 @@ internal sealed class PlayerRespawnController : IDisposable
     private void ShipChanged(ShipController? previous, ShipController? next)
     {
         if (previous != null && next != null && _deadGeneration >= 0) BeginRespawn();
-        if (_ship != null) _ship.Runtime.Changed -= Refresh;
+        if (_ship != null) _ship.ShipRuntime.Changed -= Refresh;
         _ship = next;
-        if (_ship != null) _ship.Runtime.Changed += Refresh;
+        if (_ship != null) _ship.ShipRuntime.Changed += Refresh;
         else DismissAlert();
         Refresh();
     }
@@ -60,9 +60,9 @@ internal sealed class PlayerRespawnController : IDisposable
     private void Refresh()
     {
         if (!_active || _ship == null || _owner == null || _ship != _owner.ControlledShip) return;
-        if (!_ship.Runtime.IsAlive)
+        if (!_ship.ShipRuntime.IsAlive)
         {
-            _player.InputPolicy.SetShipActive(false);
+            _player.PlayerInputPolicy.SetShipActive(false);
             if (_deadGeneration < 0) _deadGeneration = _owner.ControlGeneration;
             if (!_pending && _alert == null)
                 _alert = ModalController.Instance.ShowActionAlert(null!, "Ship destroyed",
@@ -71,13 +71,13 @@ internal sealed class PlayerRespawnController : IDisposable
             return;
         }
         if (_deadGeneration < 0 && !_pending) return;
-        if (!_network.ItemBaselineReady || !_ship.Runtime.IsInitialized ||
+        if (!_network.ItemBaselineReady || !_ship.ShipRuntime.IsInitialized ||
             _pending && _owner.ControlGeneration <= _deadGeneration) return;
         DismissAlert();
         _deadGeneration = -1;
         _pending = false;
         _player.ResumeRespawnView();
-        _player.InputPolicy.SetShipActive(true);
+        _player.PlayerInputPolicy.SetShipActive(true);
         _player.ResetFireInput();
     }
 

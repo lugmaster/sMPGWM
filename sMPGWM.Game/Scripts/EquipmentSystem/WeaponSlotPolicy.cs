@@ -26,7 +26,7 @@ public static class WeaponSlotPolicy
     public static int Capacity(IReadOnlyList<ItemEntity?> slots)
     {
         foreach (var item in slots)
-            if (item?.Definition.CategoryId == "weapon_fixture") return GetCapacity(item.Definition);
+            if (item?.ItemDefinition.CategoryId == "weapon_fixture") return GetCapacity(item.ItemDefinition);
         return 0;
     }
 
@@ -34,7 +34,7 @@ public static class WeaponSlotPolicy
     {
         var used = 0;
         foreach (var item in slots)
-            if (item != null) used += GetCost(item.Definition.CategoryId);
+            if (item != null) used += GetCost(item.ItemDefinition.CategoryId);
         return used;
     }
 }

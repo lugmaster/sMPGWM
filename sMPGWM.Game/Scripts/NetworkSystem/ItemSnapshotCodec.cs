@@ -36,9 +36,9 @@ internal static class ItemSnapshotCodec
         foreach (var item in slots)
         {
             using var row = item == null ? new Array() : new Array { checked((long)item.Id.Value), item.DefinitionId, item.Count,
-                item.WeaponState?.NextEligibleTick ?? 0, item.WeaponState?.Sequence ?? 0, item.WeaponState?.LastAcceptedTick ?? -1,
-                item.WeaponState?.Revision ?? 0, item.WeaponState?.Rounds ?? 0,
-                item.WeaponState?.ReloadStartTick ?? -1, item.WeaponState?.ReloadDeadlineTick ?? -1 };
+                item.WeaponRuntimeState?.NextEligibleTick ?? 0, item.WeaponRuntimeState?.Sequence ?? 0, item.WeaponRuntimeState?.LastAcceptedTick ?? -1,
+                item.WeaponRuntimeState?.Revision ?? 0, item.WeaponRuntimeState?.Rounds ?? 0,
+                item.WeaponRuntimeState?.ReloadStartTick ?? -1, item.WeaponRuntimeState?.ReloadDeadlineTick ?? -1 };
             rows.Add(row);
         }
         return rows;
@@ -110,7 +110,7 @@ internal static class ItemSnapshotCodec
             var next = row[3].AsDouble(); var sequence = row[4].AsInt64(); var last = row[5].AsInt64();
             if (!double.IsFinite(next) || next < 0 || next > SnapshotEnvelope.MaxTick || sequence < 0 || sequence == long.MaxValue ||
                 last < -1 || last > SnapshotEnvelope.MaxTick || (sequence == 0 ? last != -1 : last < 0 || next <= last)) return false;
-            if (slots[i]!.WeaponState is { } state)
+            if (slots[i]!.WeaponRuntimeState is { } state)
             {
                 if (row[7].AsInt64() < 0 || row[7].AsInt64() > int.MaxValue) return false;
                 try { state.Restore(row[6].AsInt64(), next, sequence, last, row[7].AsInt32(), row[8].AsInt64(), row[9].AsInt64()); }

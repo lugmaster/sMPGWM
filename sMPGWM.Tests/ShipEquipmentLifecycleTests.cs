@@ -52,7 +52,7 @@ public sealed class ShipEquipmentLifecycleTests
         using var ship = new ShipRuntime();
         ship.ApplyConfiguration(EquipmentStatCalculator.Calculate(new(), 10, equipment, slots),
             InstalledShipConfiguration.FromEquipment(equipment));
-        var installed = ship.Configuration;
+        var installed = ship.InstalledShipConfiguration;
         Assert.That(installed.HasEngine, Is.EqualTo(category == "engine"));
         Assert.That(installed.HasHull, Is.EqualTo(category == "hull"));
         Assert.That(installed.HasShieldGenerator, Is.EqualTo(category == "shield_generator"));
@@ -63,8 +63,8 @@ public sealed class ShipEquipmentLifecycleTests
         equipment[0] = null;
         ship.ApplyConfiguration(EquipmentStatCalculator.Calculate(new(), 10, equipment, slots),
             InstalledShipConfiguration.FromEquipment(equipment));
-        Assert.That(ship.Configuration, Is.EqualTo(default(InstalledShipConfiguration)));
-        Assert.That(ship.Stats.Mass, Is.EqualTo(10));
+        Assert.That(ship.InstalledShipConfiguration, Is.EqualTo(default(InstalledShipConfiguration)));
+        Assert.That(ship.ResolvedShipStats.Mass, Is.EqualTo(10));
         Assert.That(ship.PoweredSystemsAvailable, Is.True);
         Assert.That(ship.MovementAvailable, Is.False);
         Assert.That(ship.WeaponsAvailable, Is.False);
@@ -76,14 +76,14 @@ public sealed class ShipEquipmentLifecycleTests
         using var ship = new ShipRuntime();
         Install(ship, [Engine(), null]);
         ship.InitializeResources();
-        Assert.That(ship.Configuration.HasEngine, Is.True);
-        Assert.That(ship.Stats.Speed, Is.Zero);
+        Assert.That(ship.InstalledShipConfiguration.HasEngine, Is.True);
+        Assert.That(ship.ResolvedShipStats.Speed, Is.Zero);
         Assert.That(ship.EnergyDepleted, Is.True);
         Assert.That(ship.MovementAvailable, Is.False);
         ship.SetAfterburner(true);
         Assert.That(ship.AfterburnerActive, Is.True);
         Install(ship, [null, null]);
-        Assert.That(ship.Configuration.HasEngine, Is.False);
+        Assert.That(ship.InstalledShipConfiguration.HasEngine, Is.False);
         Assert.That(ship.AfterburnerActive, Is.False);
     }
 
@@ -96,9 +96,9 @@ public sealed class ShipEquipmentLifecycleTests
         ship.SetShieldCurrent(0);
         var deadline = ship.ShieldDowntimeDeadline;
         Install(ship, [null, null]);
-        Assert.That(ship.Configuration.HasShieldGenerator, Is.False);
+        Assert.That(ship.InstalledShipConfiguration.HasShieldGenerator, Is.False);
         Install(ship, [null, Generator()]);
-        Assert.That(ship.Configuration.HasShieldGenerator, Is.True);
+        Assert.That(ship.InstalledShipConfiguration.HasShieldGenerator, Is.True);
         Assert.That(ship.Shield.Current, Is.Zero);
         Assert.That(ship.ShieldDowntimeDeadline, Is.EqualTo(deadline));
         ship.AdvanceResources(deadline - 1);
@@ -114,7 +114,7 @@ public sealed class ShipEquipmentLifecycleTests
         using var ship = new ShipRuntime();
         Install(ship, [null, Generator()]);
         ship.InitializeResources();
-        ship.Grants.SetSource("player", new[] { "shieldCapacityBoost" });
+        ship.AbilityGrants.SetSource("player", new[] { "shieldCapacityBoost" });
         Assert.That(abilities.Activate("shieldCapacityBoost", new(ship, ship, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
         var deadline = ship.ActiveBehaviours[0].Deadline;
         Install(ship, [null, null]);
@@ -126,7 +126,7 @@ public sealed class ShipEquipmentLifecycleTests
         ship.CommitConfiguration(deadline);
         Assert.That(ship.ActiveBehaviours, Is.Empty);
         Assert.That(ship.Shield.Capacity, Is.EqualTo(100));
-        Assert.That(ship.Grants.Contains("shieldCapacityBoost"), Is.True);
+        Assert.That(ship.AbilityGrants.Contains("shieldCapacityBoost"), Is.True);
     }
 
     [Test]

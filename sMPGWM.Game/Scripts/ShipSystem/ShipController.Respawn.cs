@@ -7,13 +7,13 @@ public partial class ShipController
     internal void ResetForRespawn(Vector2 origin, float rotation)
     {
         ClearInput();
-        foreach (var item in Equipment.Container.Entities) item?.WeaponState?.ResetForRespawn();
-        foreach (var item in Inventory.Container.Entities) item?.WeaponState?.ResetForRespawn();
-        Runtime.ResetForRespawn();
+        foreach (var item in EquipmentController.ItemContainer.Entities) item?.WeaponRuntimeState?.ResetForRespawn();
+        foreach (var item in InventoryController.ItemContainer.Entities) item?.WeaponRuntimeState?.ResetForRespawn();
+        ShipRuntime.ResetForRespawn();
         Teleport(origin, rotation, Vector2.Zero);
         AppliedMovementFlags = 0;
         PresentedMovementFlags = 0;
-        Presentation.Snap();
+        ShipPresentation.Snap();
         Show();
     }
 }

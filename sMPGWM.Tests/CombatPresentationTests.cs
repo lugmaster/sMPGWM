@@ -168,10 +168,10 @@ public sealed class CombatPresentationTests
             var ship = world.Entities[spawn.EntityId];
             effects.Enqueue(Shot(session, 1), ship);
             effects.Advance(10);
-            ship.Presentation.Present(new Vector2(200, 300), .7f);
+            ship.ShipPresentation.Present(new Vector2(200, 300), .7f);
             effects.Advance(11);
             var visual = ship.GetNode<Node2D>("ShipVisuals");
-            Assert.That(FindVisible(effects, 3)!.GlobalPosition.IsEqualApprox(visual.GlobalTransform * ship.Runtime.WeaponFixturePoints[0]), Is.True);
+            Assert.That(FindVisible(effects, 3)!.GlobalPosition.IsEqualApprox(visual.GlobalTransform * ship.ShipRuntime.WeaponFixturePoints[0]), Is.True);
             Assert.That(FindVisible(effects, 3)!.GlobalRotation, Is.EqualTo(.7f).Within(.00001));
             Assert.That(FindVisible(effects, 5)!.GlobalPosition, Is.EqualTo(new Vector2(100, 0)));
             Assert.That(FindVisible(effects, 6)!.GlobalPosition, Is.EqualTo(new Vector2(100, 0)));

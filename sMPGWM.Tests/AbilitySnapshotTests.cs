@@ -15,7 +15,7 @@ public sealed class AbilitySnapshotTests
         var data = GameplayTestData.Load(variants: true);
         using var runtime = new AbilityRuntime(data);
         var host = ShipRuntimeFixture.WithShield(100, 40);
-        host.Grants.SetSource("fixture", new[] { "shieldCapacityBoost", "shieldVariant" });
+        host.AbilityGrants.SetSource("fixture", new[] { "shieldCapacityBoost", "shieldVariant" });
         var context = new AbilityActivationContext(host, host, 0);
         runtime.Activate("shieldCapacityBoost", context, 0);
         runtime.Activate("shieldVariant", context, 0);
@@ -24,7 +24,7 @@ public sealed class AbilitySnapshotTests
         Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out var entries), Is.True);
         var late = ShipRuntimeFixture.WithShield(100, 40);
         var entry = entries[0];
-        Assert.That(late.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Configuration), Is.True);
+        Assert.That(late.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.InstalledShipConfiguration), Is.True);
         Assert.That(late.ActiveBehaviours, Is.EqualTo(host.ActiveBehaviours));
         Assert.That(late.Shield.Capacity, Is.EqualTo(175));
         Assert.That(late.Shield.Current, Is.EqualTo(40));
@@ -32,8 +32,8 @@ public sealed class AbilitySnapshotTests
         host.Expire(600);
         var update = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) };
         Assert.That(GameplaySnapshotCodec.TryDecode(update, data, out var updated), Is.True);
-        Assert.That(late.Confirm(updated[0].Revision, updated[0].Current, updated[0].Behaviours, updated[0].FactionId, updated[0].Conditions, updated[0].Stats, updated[0].EnergyCurrent, updated[0].EnergyDepleted, updated[0].ShieldProtectionAvailable, updated[0].ShieldDowntimeDeadline, updated[0].AuthoritativeTick, updated[0].ConfigurationRevision, updated[0].AfterburnerActive, 0, updated[0].Configuration), Is.True);
-        Assert.That(late.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Configuration), Is.False);
+        Assert.That(late.Confirm(updated[0].Revision, updated[0].Current, updated[0].Behaviours, updated[0].FactionId, updated[0].Conditions, updated[0].Stats, updated[0].EnergyCurrent, updated[0].EnergyDepleted, updated[0].ShieldProtectionAvailable, updated[0].ShieldDowntimeDeadline, updated[0].AuthoritativeTick, updated[0].ConfigurationRevision, updated[0].AfterburnerActive, 0, updated[0].InstalledShipConfiguration), Is.True);
+        Assert.That(late.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.InstalledShipConfiguration), Is.False);
         Assert.That(late.ActiveBehaviours.Count, Is.EqualTo(1));
         Assert.That(late.Shield.Capacity, Is.EqualTo(150));
 
@@ -57,7 +57,7 @@ public sealed class AbilitySnapshotTests
         for (var i = 0; i < 10; i++)
         {
             var state = ShipRuntimeFixture.WithShield(100, 40);
-            state.Grants.SetSource("fixture", new[] { "shieldCapacityBoost", "shieldVariant" });
+            state.AbilityGrants.SetSource("fixture", new[] { "shieldCapacityBoost", "shieldVariant" });
             runtime.Activate("shieldCapacityBoost", new(state, state, 0), 0);
             runtime.Activate("shieldVariant", new(state, state, 0), 0);
             tenShips.Add(GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), state.CaptureForSync()));

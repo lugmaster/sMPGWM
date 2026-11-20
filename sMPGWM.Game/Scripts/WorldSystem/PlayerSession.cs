@@ -10,7 +10,7 @@ namespace sMPGWM.Scripts.WorldSystem;
 /// <summary>A connection's control binding. The world owns the ship's lifetime.</summary>
 public sealed class PlayerSession : IDisposable
 {
-    public InventoryController? Inventory => ControlledShip?.Inventory;
+    public InventoryController? InventoryController => ControlledShip?.InventoryController;
     private bool _disposed;
     internal long ReplicaInventoryIdentity { get; set; }
     internal long ReplicaEquipmentIdentity { get; set; }

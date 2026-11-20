@@ -12,7 +12,7 @@ namespace sMPGWM.Scripts.UiSystem.MessageStackSystem;
 public partial class MessageMenu : GameOverlayMenu
 {
     protected override string ScreenTitle => "Messages";
-    private MessageController? _store;
+    private MessageController? _messages;
     private MessageViewState _state = new();
     private string? _requiredId;
     private VBoxContainer _senders = null!;
@@ -34,20 +34,20 @@ public partial class MessageMenu : GameOverlayMenu
     private string? _revealId;
     internal event Action? Acknowledged;
 
-    internal void Bind(MessageController? store, MessageViewState state)
+    internal void Bind(MessageController? messages, MessageViewState state)
     {
         Unbind();
         _state = state;
-        _store = store;
-        if (store != null) store.Changed += OnChanged;
+        _messages = messages;
+        if (messages != null) messages.Changed += OnChanged;
         if (IsNodeReady()) SelectFirstUnread();
     }
 
     internal void Unbind()
     {
-        if (_store != null) _store.Changed -= OnChanged;
+        if (_messages != null) _messages.Changed -= OnChanged;
         if (IsNodeReady()) SaveScroll();
-        _store = null;
+        _messages = null;
         _bindingVersion++;
         _refreshQueued = false;
         _deferredQueued = false;
@@ -88,7 +88,7 @@ public partial class MessageMenu : GameOverlayMenu
     {
         if (!IsNodeReady()) { _selectOnReady = true; return; }
         if (_requiredId != null) { Select(_requiredId, true); return; }
-        var snapshot = _store?.Snapshot;
+        var snapshot = _messages?.MessageSnapshot;
         PlayerMessage? selected = null;
         if (snapshot != null)
         {
@@ -144,7 +144,7 @@ public partial class MessageMenu : GameOverlayMenu
         SaveScroll();
         if (_state.SelectedId != id) _state.BodyScroll = 0;
         _state.SelectedId = id;
-        var message = _store?.Snapshot.Find(id);
+        var message = _messages?.MessageSnapshot.Find(id);
         if (reveal && message != null) _state.CollapsedSenders.Remove(message.Sender.Id);
         _revealId = reveal ? id : null;
         Refresh();
@@ -162,7 +162,7 @@ public partial class MessageMenu : GameOverlayMenu
         if (_senders == null) return;
         _refreshQueued = false;
         if (_displayedId == _state.SelectedId) SaveScroll();
-        var snapshot = _store?.Snapshot;
+        var snapshot = _messages?.MessageSnapshot;
         VBoxContainer? list = null;
         string? senderId = null;
         var groupIndex = 0;
@@ -255,7 +255,7 @@ public partial class MessageMenu : GameOverlayMenu
             if (_revealId != null && _revealId == _state.SelectedId && _rows.TryGetValue(_revealId, out var row))
                 _senderScroll.EnsureControlVisible(row);
             _revealId = null;
-            if (_state.SelectedId != null) _store?.MarkRead(_state.SelectedId);
+            if (_state.SelectedId != null) _messages?.MarkRead(_state.SelectedId);
         }).CallDeferred();
     }
 

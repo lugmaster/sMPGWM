@@ -20,7 +20,7 @@ public sealed class WeaponReloadRestorationTests
         {
             var original = source.Players[1].ControlledShip!;
             var state = Magazine(original);
-            Assert.That(original.Runtime.WeaponsAvailable, Is.True);
+            Assert.That(original.ShipRuntime.WeaponsAvailable, Is.True);
             Assert.That(state.TryAccept(0, 15, true), Is.True);
             Assert.That(state.TryStartReload(10), Is.True);
             var saved = source.CaptureState(50, 0);
@@ -59,13 +59,13 @@ public sealed class WeaponReloadRestorationTests
             using var simulation = new WeaponSimulation(world);
             var removed = EquipmentTransitions.Remove(ship, component);
             var battery = component == "reactor" ? EquipmentTransitions.Remove(ship, "battery") : -1;
-            ship.Runtime.CommitConfiguration(91);
+            ship.ShipRuntime.CommitConfiguration(91);
             simulation.MaintainReloads(91, _ => false);
             Assert.That(state.IsReloading, Is.False);
             Assert.That(state.Rounds, Is.EqualTo(59));
             EquipmentTransitions.Install(ship, component, removed);
             if (battery >= 0) EquipmentTransitions.Install(ship, "battery", battery);
-            ship.Runtime.CommitConfiguration(92);
+            ship.ShipRuntime.CommitConfiguration(92);
             simulation.MaintainReloads(92, _ => true);
             Assert.That(state.Rounds, Is.EqualTo(59));
             Assert.That(state.IsReloading, Is.False);
@@ -85,14 +85,14 @@ public sealed class WeaponReloadRestorationTests
         try
         {
             var ship = world.Players[1].ControlledShip!;
-            var runtime = ship.Runtime;
+            var runtime = ship.ShipRuntime;
             var weapon = Magazine(ship);
             weapon.TryAccept(0, 15, true);
             weapon.TryStartReload(1);
             weapon.Restore(long.MaxValue - 1, weapon.NextEligibleTick, weapon.Sequence, weapon.LastAcceptedTick,
                 weapon.Rounds, weapon.ReloadStartTick, weapon.ReloadDeadlineTick);
             var before = runtime.CaptureState();
-            var stats = runtime.Stats;
+            var stats = runtime.ResolvedShipStats;
             var notifications = 0;
             runtime.Changed += () => notifications++;
             Assert.Throws<OverflowException>(() =>
@@ -117,7 +117,7 @@ public sealed class WeaponReloadRestorationTests
             Assert.That(after.EnergyCurrent, Is.EqualTo(before.EnergyCurrent));
             Assert.That(after.ShieldCurrent, Is.EqualTo(before.ShieldCurrent));
             Assert.That(after.AfterburnerActive, Is.EqualTo(before.AfterburnerActive));
-            Assert.That(runtime.Stats, Is.EqualTo(stats));
+            Assert.That(runtime.ResolvedShipStats, Is.EqualTo(stats));
             Assert.That(runtime.Conditions, Does.Not.Contain("dead"));
             Assert.That(weapon.IsReloading, Is.True);
             Assert.That(weapon.Revision, Is.EqualTo(long.MaxValue - 1));
@@ -136,11 +136,11 @@ public sealed class WeaponReloadRestorationTests
         try
         {
             var player = source.Players[1];
-            Assert.That(source.Items.CreateItems(player.Inventory!.Container, "vulcan_mk1", 1), Is.EqualTo(InventoryResult.Success));
+            Assert.That(source.ItemStore.CreateItems(player.InventoryController!.ItemContainer, "vulcan_mk1", 1), Is.EqualTo(InventoryResult.Success));
             var saved = source.CaptureState(50, 0);
             WeaponRuntimeState? invalid = null;
             foreach (var item in saved.Ships[0].Inventory!.Slots)
-                if (item?.DefinitionId == "vulcan_mk1") { invalid = item.WeaponState; break; }
+                if (item?.DefinitionId == "vulcan_mk1") { invalid = item.WeaponRuntimeState; break; }
             Assert.That(invalid, Is.Not.Null);
             invalid!.TryAccept(0, 15, true);
             invalid.TryStartReload(10);
@@ -151,7 +151,7 @@ public sealed class WeaponReloadRestorationTests
     }
 
     private static WeaponRuntimeState Magazine(ShipController ship) =>
-        ship.Equipment.Snapshot.Slots[ship.Equipment.FindSlot("weapon_1")]!.WeaponState!;
+        ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_1")]!.WeaponRuntimeState!;
 
     private static GameWorld CreateWorld(bool spawn)
     {

@@ -18,7 +18,7 @@ public static class GameplayCatalogueValidator
             bool ValidateItem()
             {
                 var owner = $"item '{item.Id}'";
-                foreach (var id in item.AbilityIds) Reference(data.Abilities, id, owner, "AbilityIds");
+                foreach (var id in item.AbilityIds) Reference(data.AbilityDefinitions, id, owner, "AbilityIds");
                 foreach (var grant in item.BehaviourGrants) Reference(data.Behaviours, grant.BehaviourId, owner, "BehaviourGrants");
                 if (item is WeaponItemDefinition weapon)
                     Reference(data.DamageSources, weapon.DamageSource, owner, nameof(weapon.DamageSource));
@@ -51,7 +51,7 @@ public static class GameplayCatalogueValidator
             if (modifier.ValueKind == ModifierValueKind.Maximum && !stat.IsResource)
                 throw new ArgumentException($"{owner}, Modifiers.ValueKind: Maximum requires a resource pool ('{stat.Id}').");
         }
-        foreach (var ability in data.Abilities.All)
+        foreach (var ability in data.AbilityDefinitions.All)
         {
             CatalogueParser.WithSource(new CatalogueSource("AbilityDefinitions.yml", "AbilitySchema.yml", "AbilityDefinitions"), () =>
             {

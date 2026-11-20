@@ -20,7 +20,7 @@ public sealed class SensorEquipmentTests
         Assert.That(migrated.GrowthChunk, Is.Zero);
         Assert.That(migrated.Slots.Count, Is.EqualTo(17));
         Assert.That(migrated.Slots[0]!.Id, Is.EqualTo(slots[0]!.Id));
-        Assert.That(migrated.Slots[0]!.Definition, Is.SameAs(engine));
+        Assert.That(migrated.Slots[0]!.ItemDefinition, Is.SameAs(engine));
         for (var i = 1; i < migrated.Slots.Count; i++) Assert.That(migrated.Slots[i], Is.Null);
         Assert.That(old.Slots.Count, Is.EqualTo(15));
     }

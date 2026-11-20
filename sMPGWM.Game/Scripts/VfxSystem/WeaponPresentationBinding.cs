@@ -23,11 +23,11 @@ public partial class WeaponPresentationBinding : Node
         _effects.Enqueue(shot, ship, _network.IsHost() || ship?.LocallyControlled == true);
     }
 
-    private void Clear(long cutoff) => _effects.Clear(cutoff, _network.Synchronization?.Session ?? default);
+    private void Clear(long cutoff) => _effects.Clear(cutoff, _network.SynchronizationCoordinator?.Session ?? default);
 
     private void Advance()
     {
-        if (_network.Synchronization is not { } synchronization) return;
+        if (_network.SynchronizationCoordinator is not { } synchronization) return;
         var fraction = _network.IsHost() ? Engine.GetPhysicsInterpolationFraction() : 0;
         _effects.Advance(synchronization.WeaponLocalPresentationTick + fraction, synchronization.PresentationTick + fraction);
     }

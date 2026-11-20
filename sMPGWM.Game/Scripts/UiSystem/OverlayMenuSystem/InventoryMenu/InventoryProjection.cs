@@ -14,7 +14,7 @@ internal static class InventoryProjection
         var matches = new List<InventoryEntry>();
         foreach (var entry in snapshot.Occupied)
         {
-            var definition = entry.Entity.Definition;
+            var definition = entry.Entity.ItemDefinition;
             if ((category == null || (category == "light_weapon"
                     ? (definition.CategoryId == "light_weapon" && state.WeaponFilter is 0 or 1) ||
                       (definition.CategoryId == "medium_weapon" && state.WeaponFilter is 0 or 2) ||
@@ -43,7 +43,7 @@ internal static class InventoryProjection
         {
             if (category == "light_weapon")
             {
-                var categoryOrder = WeaponOrder(left.Entity.Definition.CategoryId).CompareTo(WeaponOrder(right.Entity.Definition.CategoryId));
+                var categoryOrder = WeaponOrder(left.Entity.ItemDefinition.CategoryId).CompareTo(WeaponOrder(right.Entity.ItemDefinition.CategoryId));
                 if (categoryOrder != 0) return categoryOrder;
             }
             return Compare(left, right, state.CategorySort);
@@ -57,7 +57,7 @@ internal static class InventoryProjection
 
     internal static int Compare(InventoryEntry left, InventoryEntry right, int sort)
     {
-        var order = StringComparer.OrdinalIgnoreCase.Compare(left.Entity.Definition.DisplayName, right.Entity.Definition.DisplayName);
+        var order = StringComparer.OrdinalIgnoreCase.Compare(left.Entity.ItemDefinition.DisplayName, right.Entity.ItemDefinition.DisplayName);
         if (order != 0) return sort == 1 ? -order : order;
         order = StringComparer.Ordinal.Compare(left.Entity.DefinitionId, right.Entity.DefinitionId);
         return order != 0 ? order : left.Entity.Id.Value.CompareTo(right.Entity.Id.Value);

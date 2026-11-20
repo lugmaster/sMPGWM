@@ -36,40 +36,40 @@ public class RestoredSessionTests
                 port = ((System.Net.IPEndPoint)reservation.Client.LocalEndPoint!).Port;
             try
             {
-                coordinator.Initialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
+                coordinator.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
                 coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
-                    new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port) { RestoredWorld = saved },
+                    new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port) { RestoredWorldState = saved },
                     coordinator));
-                session!.Network.CreateNetwork();
+                session!.NetworkManager.CreateNetwork();
                 Assert.That(errors, Is.Empty);
                 Assert.That(coordinator.State, Is.EqualTo(SessionState.Active));
-                var synchronization = session.Network.Synchronization!;
-                var owner = session.Player.Participant!;
+                var synchronization = session.NetworkManager.SynchronizationCoordinator!;
+                var owner = session.PlayerController.PlayerSession!;
                 var ship = owner.ControlledShip!;
                 if (attempt == 0)
                 {
-                    Assert.That(session.Hotbar.CaptureAbilitySelection(), Is.Empty);
+                    Assert.That(session.ItemHotbarController.CaptureAbilitySelection(), Is.Empty);
                     Assert.That(ship.AbilitySelection.Entries, Is.Empty);
                     var bindings = new HotbarBinding?[10];
                     bindings[0] = new EquipmentAbilityHotbarBinding("shield_generator", "shieldCapacityBoost");
                     bindings[1] = bindings[0];
-                    session.Hotbar.RestoreState(new ItemHotbarSnapshot(0, bindings));
+                    session.ItemHotbarController.RestoreState(new ItemHotbarSnapshot(0, bindings));
                     Assert.That(ship.AbilitySelection.Entries, Is.EqualTo(new[]
                     {
                         new AbilitySelectionEntry("shieldCapacityBoost", AbilitySourceKind.Equipment, "shield_generator")
                     }));
-                    session.Hotbar.SetEditSession(123);
-                    Assert.That(session.Hotbar.Clear(123, session.Hotbar.Revision, 0), Is.EqualTo(HotbarResult.Success));
+                    session.ItemHotbarController.SetEditSession(123);
+                    Assert.That(session.ItemHotbarController.Clear(123, session.ItemHotbarController.Revision, 0), Is.EqualTo(HotbarResult.Success));
                     Assert.That(ship.AbilitySelection.Entries, Has.Count.EqualTo(1));
-                    Assert.That(session.Hotbar.Move(123, session.Hotbar.Revision, 1, 4), Is.EqualTo(HotbarResult.Success));
+                    Assert.That(session.ItemHotbarController.Move(123, session.ItemHotbarController.Revision, 1, 4), Is.EqualTo(HotbarResult.Success));
                     Assert.That(ship.AbilitySelection.Entries, Has.Count.EqualTo(1));
                     if (emptyHotbar)
                     {
-                        Assert.That(session.Hotbar.Clear(123, session.Hotbar.Revision, 4), Is.EqualTo(HotbarResult.Success));
+                        Assert.That(session.ItemHotbarController.Clear(123, session.ItemHotbarController.Revision, 4), Is.EqualTo(HotbarResult.Success));
                         Assert.That(ship.AbilitySelection.Entries, Is.Empty);
                     }
                     for (var tick = 0; tick < 60; tick++) synchronization._PhysicsProcess(1.0 / 60);
-                    ship.Runtime.SetShieldCurrent(17);
+                    ship.ShipRuntime.SetShieldCurrent(17);
                     saved = session.CaptureState();
                     if (withoutHotbar)
                         saved = new RestoredWorldState(saved.CompletedTick, saved.AbilitySequence, saved.NextSpawnIndex,
@@ -80,33 +80,33 @@ public class RestoredSessionTests
                 {
                     Assert.That(synchronization.Session, Is.Not.EqualTo(oldSession));
                     Assert.That(synchronization.CompletedTick, Is.EqualTo(60));
-                    Assert.That(session.Network.Simulation.CompletedTick, Is.EqualTo(60));
+                    Assert.That(session.NetworkManager.GameplaySimulation.CompletedTick, Is.EqualTo(60));
                     Assert.That(ship.EntityId, Is.EqualTo(saved!.Ships[0].Entity.EntityId));
                     Assert.That(owner.ControlGeneration, Is.EqualTo(saved.Players[0].Binding.Generation));
-                    Assert.That(owner.Inventory!.Container.Id, Is.EqualTo(saved.Ships[0].Inventory!.Id));
-                    Assert.That(ship.Equipment.Container.Id, Is.EqualTo(saved.Ships[0].Equipment.Id));
-                    Assert.That(ship.Equipment.Revision, Is.EqualTo(saved.Ships[0].Equipment.Revision));
-                    Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(17));
-                    Assert.That(ship.Runtime.Energy.Current, Is.EqualTo(saved.Ships[0].Runtime.EnergyCurrent));
+                    Assert.That(owner.InventoryController!.ItemContainer.Id, Is.EqualTo(saved.Ships[0].Inventory!.Id));
+                    Assert.That(ship.EquipmentController.ItemContainer.Id, Is.EqualTo(saved.Ships[0].Equipment.Id));
+                    Assert.That(ship.EquipmentController.Revision, Is.EqualTo(saved.Ships[0].Equipment.Revision));
+                    Assert.That(ship.ShipRuntime.Shield.Current, Is.EqualTo(17));
+                    Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(saved.Ships[0].Runtime.EnergyCurrent));
                     if (withoutHotbar)
                     {
-                        Assert.That(session.Hotbar.Revision, Is.Zero);
-                        Assert.That(session.Hotbar.Entries[0], Is.EqualTo(
+                        Assert.That(session.ItemHotbarController.Revision, Is.Zero);
+                        Assert.That(session.ItemHotbarController.Entries[0], Is.EqualTo(
                             new EquipmentAbilityHotbarBinding("shield_generator", "shieldCapacityBoost")));
                     }
                     else
                     {
-                        Assert.That(session.Hotbar.Revision, Is.EqualTo(saved.LocalHotbar!.Revision));
-                        Assert.That(session.Hotbar.Entries, Is.EqualTo(saved.LocalHotbar.Entries));
+                        Assert.That(session.ItemHotbarController.Revision, Is.EqualTo(saved.LocalHotbar!.Revision));
+                        Assert.That(session.ItemHotbarController.Entries, Is.EqualTo(saved.LocalHotbar.Entries));
                     }
                     Assert.That(ship.AbilitySelection.Entries.Count, Is.EqualTo(emptyHotbar ? 0 : 1));
-                    var restoredBindings = session.Hotbar.Entries;
-                    session.Hotbar.InitializeEquipmentAbilities();
-                    Assert.That(session.Hotbar.Entries, Is.SameAs(restoredBindings));
+                    var restoredBindings = session.ItemHotbarController.Entries;
+                    session.ItemHotbarController.InitializeEquipmentAbilities();
+                    Assert.That(session.ItemHotbarController.Entries, Is.SameAs(restoredBindings));
                     synchronization._PhysicsProcess(1.0 / 60);
                     Assert.That(synchronization.CompletedTick, Is.EqualTo(61));
-                    Assert.That(ship.Runtime.AuthoritativeTick, Is.EqualTo(61));
-                    Assert.That(session.Network.World.Entities.Count, Is.EqualTo(saved.Ships.Count));
+                    Assert.That(ship.ShipRuntime.AuthoritativeTick, Is.EqualTo(61));
+                    Assert.That(session.NetworkManager.GameWorld.Entities.Count, Is.EqualTo(saved.Ships.Count));
                 }
             }
             finally
@@ -125,9 +125,9 @@ public class RestoredSessionTests
         var coordinator = new SessionCoordinator(() => Assert.Fail("Invalid restore activated"), failures.Add, _ => Assert.Fail());
         var saved = new RestoredWorldState(0, 0, 0, Array.Empty<RestoredShipState>(),
             new[] { new RestoredPlayerState(new ParticipantBinding(2, 0, "")) });
-        coordinator.Initialization.PrepareDefinitions(() => { });
+        coordinator.SessionInitialization.PrepareDefinitions(() => { });
         coordinator.Start(scope => GameSessionFactory.Create(scope, null!, null!, null!,
-            new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000) { RestoredWorld = saved },
+            new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000) { RestoredWorldState = saved },
             coordinator));
         Assert.That(coordinator.State, Is.EqualTo(SessionState.Stopped));
         Assert.That(failures, Has.Count.EqualTo(1));

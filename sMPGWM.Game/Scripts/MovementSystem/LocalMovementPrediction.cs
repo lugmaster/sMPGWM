@@ -20,13 +20,13 @@ public sealed class LocalMovementPrediction
     public void ApplyBaseline(long tick, MovementSample state, ShipController ship)
     {
         Reset(tick); _identity = state;
-        MovementStateAdapter.Restore(ship, state); ship.Presentation.Snap();
+        MovementStateAdapter.Restore(ship, state); ship.ShipPresentation.Snap();
     }
     public void Step(int peer, PlayerSession owner)
     {
         if (AtCapacity) throw new InvalidOperationException("Prediction history capacity exceeded.");
         var ship = owner.ControlledShip!;
-        var command = new MovementCommand(++Tick, ship.InputState);
+        var command = new MovementCommand(++Tick, ship.ShipInputState);
         ship.Simulate(new SimulationStep(Tick));
         _history[(int)(Tick % Capacity)] = (command, MovementStateAdapter.Capture(peer, owner, Tick));
         if (_count++ == 0) _oldest = Tick;
@@ -61,8 +61,8 @@ public sealed class LocalMovementPrediction
         if (differs)
         {
             var ship = owner.ControlledShip!;
-            var displayed = ship.Presentation.Position;
-            float angle = ship.Presentation.Rotation;
+            var displayed = ship.ShipPresentation.Position;
+            float angle = ship.ShipPresentation.Rotation;
             MovementStateAdapter.Restore(ship, authoritative);
             for (long t = tick + 1; t <= Tick; t++)
             {
@@ -70,7 +70,7 @@ public sealed class LocalMovementPrediction
                 ship.SetInput(saved.Command.Input); ship.Simulate(new SimulationStep(t));
                 _history[(int)(t % Capacity)] = (saved.Command, MovementStateAdapter.Capture(peer, owner, t));
             }
-            ship.Presentation.CorrectFrom(displayed, angle);
+            ship.ShipPresentation.CorrectFrom(displayed, angle);
         }
         for (var acknowledged = _oldest; acknowledged <= tick; acknowledged++)
             _history[(int)(acknowledged % Capacity)] = default;

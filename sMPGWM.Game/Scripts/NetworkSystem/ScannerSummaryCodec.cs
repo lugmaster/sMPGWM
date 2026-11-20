@@ -19,7 +19,7 @@ internal static class ScannerSummaryCodec
             using var row = new Array { weapon.Slot, weapon.Groups, weapon.DefinitionId, weapon.SustainedDps, weapon.DamageSource };
             weapons.Add(row);
         }
-        return new Array { summary.Revision, weapons, summary.AbilityDefinitionIds };
+        return new Array { summary.Revision, weapons, summary.AbilityDefinitionIds.ToArray() };
     }
 
     internal static bool TryDecode(Array payload, GameplayCatalogues definitions, out ScannerSummary? summary)
@@ -29,7 +29,7 @@ internal static class ScannerSummaryCodec
             payload[1].VariantType != Variant.Type.Array || payload[2].VariantType != Variant.Type.PackedStringArray) return false;
         using var rows = payload[1].AsGodotArray();
         var abilities = payload[2].AsStringArray();
-        if (rows.Count > ScannerSummaryService.MaximumWeapons || abilities.Length > definitions.Abilities.All.Count) return false;
+        if (rows.Count > ScannerSummaryService.MaximumWeapons || abilities.Length > definitions.AbilityDefinitions.All.Count) return false;
         var weapons = new ScannerWeaponSummary[rows.Count];
         var previousSlot = -1;
         for (var i = 0; i < rows.Count; i++)
@@ -54,10 +54,10 @@ internal static class ScannerSummaryCodec
         }
         for (var i = 0; i < abilities.Length; i++)
         {
-            if (abilities[i].Length is < 1 or > 64 || !definitions.Abilities.TryGetById(abilities[i], out _)) return false;
+            if (abilities[i].Length is < 1 or > 64 || !definitions.AbilityDefinitions.TryGetById(abilities[i], out _)) return false;
             for (var j = 0; j < i; j++) if (abilities[j] == abilities[i]) return false;
         }
-        summary = new(payload[0].AsInt64(), weapons, abilities);
+        summary = ScannerSummary.TakeOwnership(payload[0].AsInt64(), weapons, abilities);
         return true;
     }
 }

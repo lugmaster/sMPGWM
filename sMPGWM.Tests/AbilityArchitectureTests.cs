@@ -17,7 +17,7 @@ public sealed class AbilityArchitectureTests
         {
             if (file == "AbilityDefinitions.yml") original = document;
         });
-        var ability = data.Abilities.GetById("shieldCapacityBoost");
+        var ability = data.AbilityDefinitions.GetById("shieldCapacityBoost");
         Assert.That(data.Effects.GetById(ability.EffectId), Is.TypeOf<ApplyBehaviourEffect>());
         Assert.That(data.Effects.GetById("infectionProjectile"), Is.TypeOf<LaunchProjectileEffect>());
         Assert.That(data.Effects.GetById("removeDisrupted"), Is.TypeOf<SequenceEffect>());
@@ -29,7 +29,7 @@ public sealed class AbilityArchitectureTests
         Assert.That(data.Classifications.GetById("infection").Id, Is.EqualTo("infection"));
         Assert.That(data.Stats.GetById("shield").IsResource, Is.True);
         Assert.That(data.Stats.GetById("speed").IsResource, Is.False);
-        Assert.That(data.Abilities.TryGetById("missing", out _), Is.False);
+        Assert.That(data.AbilityDefinitions.TryGetById("missing", out _), Is.False);
         GameplayTestData.Find((JArray)original!["AbilityDefinitions"]!, ability.Id)["DisplayName"] = "changed";
         Assert.That(ability.DisplayName, Is.EqualTo("Shield Capacity Boost"));
         Assert.Throws<NotSupportedException>(() => ((IList<string>)ability.BlockedByConditions).Add("dead"));
@@ -93,8 +93,8 @@ public sealed class AbilityArchitectureTests
         var data = GameplayTestData.Load(variants: true);
         using var runtime = new AbilityRuntime(data);
         var state = ShipRuntimeFixture.WithShield(100, 40);
-        state.Grants.SetSource("skill", new[] { "shieldCapacityBoost", "shieldAlias" });
-        state.Grants.SetSource("item:1", new[] { "shieldVariant" });
+        state.AbilityGrants.SetSource("skill", new[] { "shieldCapacityBoost", "shieldAlias" });
+        state.AbilityGrants.SetSource("item:1", new[] { "shieldVariant" });
         var context = new AbilityActivationContext(state, state, 0);
         Assert.That(runtime.Activate("shieldCapacityBoost", context, 100), Is.EqualTo(AbilityActivationResult.Accepted));
         var first = state.ActiveBehaviours[0];
@@ -108,7 +108,7 @@ public sealed class AbilityArchitectureTests
         Assert.That(state.ActiveBehaviours[0].RuntimeId, Is.EqualTo(first.RuntimeId));
         Assert.That(state.ActiveBehaviours[0].Deadline, Is.EqualTo(2100));
         Assert.That(state.ActiveBehaviours[1], Is.EqualTo(second));
-        state.Grants.RemoveSource("item:1");
+        state.AbilityGrants.RemoveSource("item:1");
         Assert.That(runtime.Activate("shieldVariant", context, 400), Is.EqualTo(AbilityActivationResult.AbilityNotGranted));
         Assert.That(state.ActiveBehaviours[1], Is.EqualTo(second));
         Assert.That(state.Expire(799), Is.False);
@@ -128,10 +128,10 @@ public sealed class AbilityArchitectureTests
         Assert.That(ally.ActiveBehaviours[0].Deadline, Is.EqualTo(4000));
         Assert.That(state.ActiveBehaviours[0].Deadline, Is.EqualTo(3900));
         Assert.That(data.Behaviours.GetById("shieldCapacityBoost").Lifetime.DurationMs, Is.EqualTo(30000));
-        state.Grants.SetSource("secondSkill", new[] { "shieldCapacityBoost" });
-        state.Grants.RemoveSource("skill");
+        state.AbilityGrants.SetSource("secondSkill", new[] { "shieldCapacityBoost" });
+        state.AbilityGrants.RemoveSource("skill");
         Assert.That(runtime.Activate("shieldCapacityBoost", context, 2300), Is.EqualTo(AbilityActivationResult.Accepted));
-        state.Grants.RemoveSource("secondSkill");
+        state.AbilityGrants.RemoveSource("secondSkill");
         Assert.That(runtime.Activate("shieldCapacityBoost", context, 2400), Is.EqualTo(AbilityActivationResult.AbilityNotGranted));
         runtime.Dispose();
         Assert.That(runtime.Activate("shieldCapacityBoost", context, 2500), Is.EqualTo(AbilityActivationResult.SessionEnded));
@@ -148,13 +148,13 @@ public sealed class AbilityArchitectureTests
         var revision = state.Revision;
         var context = new AbilityActivationContext(state, state, 0);
         Assert.That(runtime.Activate("shieldCapacityBoost", context, 0), Is.EqualTo(AbilityActivationResult.AbilityNotGranted));
-        Assert.That(runtime.Definitions.Abilities.IsSupported("delayedExplosion", out var reason), Is.False);
+        Assert.That(runtime.GameplayCatalogues.AbilityDefinitions.IsSupported("delayedExplosion", out var reason), Is.False);
         Assert.That(reason, Does.Contain("delayedExplosion"));
-        state.Grants.SetSource("fixture", new[] { "shieldCapacityBoost", "delayedExplosion" });
+        state.AbilityGrants.SetSource("fixture", new[] { "shieldCapacityBoost", "delayedExplosion" });
         Assert.That(runtime.Activate("delayedExplosion", context, 0), Is.EqualTo(AbilityActivationResult.UnsupportedAbility));
         var silenced = ShipRuntimeFixture.WithShield(100, 40);
-        silenced.Grants.SetSource("fixture", new[] { "shieldCapacityBoost" });
-        silenced.SetCondition(runtime.Definitions.Conditions.GetById("silenced"), true);
+        silenced.AbilityGrants.SetSource("fixture", new[] { "shieldCapacityBoost" });
+        silenced.SetCondition(runtime.GameplayCatalogues.Conditions.GetById("silenced"), true);
         Assert.That(runtime.Activate("shieldCapacityBoost", context with { Caster = silenced }, 0), Is.EqualTo(AbilityActivationResult.BlockedByCondition));
         Assert.That(runtime.Activate("shieldCapacityBoost", context with { Target = ShipRuntimeFixture.WithShield(100, 40) }, 0), Is.EqualTo(AbilityActivationResult.TargetIsNotALivingAlly));
         Assert.That(runtime.Activate("shieldCapacityBoost", context with { DistanceSquared = 360001 }, 0), Is.EqualTo(AbilityActivationResult.OutOfRange));
@@ -169,7 +169,7 @@ public sealed class AbilityArchitectureTests
                 if (field == "Costs") ability[field] = new JArray(new JObject { ["StatId"] = "energy_storage", ["Amount"] = 1 });
                 else ability[field] = "hostileMechanical";
             }));
-            Assert.That(unsupported.Definitions.Abilities.IsSupported("shieldCapacityBoost", out _), Is.False, field);
+            Assert.That(unsupported.GameplayCatalogues.AbilityDefinitions.IsSupported("shieldCapacityBoost", out _), Is.False, field);
             Assert.That(unsupported.Activate("shieldCapacityBoost", context, 1), Is.EqualTo(AbilityActivationResult.UnsupportedAbility));
         }
         Assert.That(state.Shield.Capacity, Is.EqualTo(100));

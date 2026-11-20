@@ -49,7 +49,7 @@ public sealed class EquipmentResourceTests
         {
             state.AdvanceResources(tick);
             Assert.That(state.EnergyDepleted, Is.True);
-            Assert.That(state.Stats.EnergyConsumption, Is.EqualTo(60));
+            Assert.That(state.ResolvedShipStats.EnergyConsumption, Is.EqualTo(60));
         }
         state.ApplyTestStats(stats, 0);
         Assert.That(state.PoweredSystemsAvailable, Is.True);
@@ -84,21 +84,21 @@ public sealed class EquipmentResourceTests
     [Test]
     public void OwnedModifiersSurviveMissingSystemAndUseAllFlatValues()
     {
-        var pool = new StatsController();
-        pool.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 200, 5000, 0, 0, 0, 0), RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 200, 5000, 0, 0, 0, 0)));
-        pool.SetSource(new(StatContributionKind.Effect, 1), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 50), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, .2)]);
-        Assert.That(pool.Effective.ShieldCapacity, Is.EqualTo(300));
-        pool.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) { ShieldFlatModifier = 0 }, RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) { ShieldFlatModifier = 0 }));
-        Assert.That(pool.Effective.ShieldCapacity, Is.Zero);
-        pool.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0) { ShieldFlatModifier = 0 }, RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0) { ShieldFlatModifier = 0 }));
-        Assert.That(pool.Effective.ShieldCapacity, Is.EqualTo(180));
-        Assert.That(pool.BaseStats.ShieldCapacity, Is.EqualTo(100));
-        pool.RemoveSource(new(StatContributionKind.Effect, 1));
-        Assert.That(pool.Effective.ShieldCapacity, Is.EqualTo(100));
-        pool.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0) { ShieldFlatModifier = -150 }, RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0) { ShieldFlatModifier = -150 }));
-        Assert.That(pool.Effective.ShieldCapacity, Is.Zero);
-        pool.SetSource(new(StatContributionKind.Effect, 2), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 100), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, 0)]);
-        Assert.That(pool.Effective.ShieldCapacity, Is.EqualTo(50));
+        var statsController = new StatsController();
+        statsController.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 200, 5000, 0, 0, 0, 0), RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 200, 5000, 0, 0, 0, 0)));
+        statsController.SetSource(new(StatContributionKind.Effect, 1), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 50), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, .2)]);
+        Assert.That(statsController.ResolvedShipStats.ShieldCapacity, Is.EqualTo(300));
+        statsController.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) { ShieldFlatModifier = 0 }, RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) { ShieldFlatModifier = 0 }));
+        Assert.That(statsController.ResolvedShipStats.ShieldCapacity, Is.Zero);
+        statsController.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0) { ShieldFlatModifier = 0 }, RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0) { ShieldFlatModifier = 0 }));
+        Assert.That(statsController.ResolvedShipStats.ShieldCapacity, Is.EqualTo(180));
+        Assert.That(statsController.BaseStats.ShieldCapacity, Is.EqualTo(100));
+        statsController.RemoveSource(new(StatContributionKind.Effect, 1));
+        Assert.That(statsController.ResolvedShipStats.ShieldCapacity, Is.EqualTo(100));
+        statsController.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0) { ShieldFlatModifier = -150 }, RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0) { ShieldFlatModifier = -150 }));
+        Assert.That(statsController.ResolvedShipStats.ShieldCapacity, Is.Zero);
+        statsController.SetSource(new(StatContributionKind.Effect, 2), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 100), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, 0)]);
+        Assert.That(statsController.ResolvedShipStats.ShieldCapacity, Is.EqualTo(50));
     }
 
     [TestCase(5)]

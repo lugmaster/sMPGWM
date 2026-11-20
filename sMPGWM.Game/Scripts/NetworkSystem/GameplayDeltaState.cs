@@ -59,7 +59,7 @@ internal sealed class GameplayDeltaState : IDisposable
     public Array? Encode(int entity, ShipGameplaySyncState state)
     {
         if (_revision == state.Revision) return null;
-        var configurationChanged = _revision == 0 || _stats != state.Stats || _installed != state.Configuration ||
+        var configurationChanged = _revision == 0 || _stats != state.ResolvedShipStats || _installed != state.InstalledShipConfiguration ||
             _faction != state.FactionId;
         var effectsChanged = _behaviourCount != state.Behaviours.Count || _conditionCount != state.Conditions.Count ||
             _cooldownCount != state.Cooldowns.Count;
@@ -71,14 +71,14 @@ internal sealed class GameplayDeltaState : IDisposable
         }
         if (configurationChanged)
         {
-            var s = state.Stats;
+            var s = state.ResolvedShipStats;
             GameplaySnapshotCodec.WriteStats(s, _statValues);
             _configuration[0] = state.FactionId;
             _configuration[1] = _statValues;
-            _configuration[2] = GameplaySnapshotCodec.SystemFlags(state.Configuration);
-            _configuration[3] = checked((long)state.Configuration.BatteryIdentity);
+            _configuration[2] = GameplaySnapshotCodec.SystemFlags(state.InstalledShipConfiguration);
+            _configuration[3] = checked((long)state.InstalledShipConfiguration.BatteryIdentity);
             _configurationEpoch = state.Revision;
-            _stats = state.Stats; _installed = state.Configuration;
+            _stats = state.ResolvedShipStats; _installed = state.InstalledShipConfiguration;
             _faction = state.FactionId;
         }
         if (effectsChanged)

@@ -21,28 +21,28 @@ public sealed class HotbarIconTests
     {
         using var context = new ShipItemTestContext();
         using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
-        using var transfers = new InventoryEquipmentTransferService(context.Inventory, context.Equipment);
-        var ship = context.Player.ControlledShip!;
-        ship.Runtime.InitializeResources();
-        ship.Runtime.SetHealthCurrent(10);
-        using var controller = new ItemHotbarController(context.Inventory, context.Equipment, transfers)
-        { AbilityAvailable = id => !ship.Runtime.IsAbilityOnCooldown(id, ship.Runtime.AuthoritativeTick) };
-        ship.Runtime.Changed += controller.RefreshAbilityAvailability;
-        context.Store.CreateItems(context.Inventory.Container, "heal-mock-item", 2);
-        var item = context.Inventory.Snapshot.Slots[0]!;
+        using var transfers = new InventoryEquipmentTransferService(context.InventoryController, context.EquipmentController);
+        var ship = context.PlayerSession.ControlledShip!;
+        ship.ShipRuntime.InitializeResources();
+        ship.ShipRuntime.SetHealthCurrent(10);
+        using var controller = new ItemHotbarController(context.InventoryController, context.EquipmentController, transfers)
+        { AbilityAvailable = id => !ship.ShipRuntime.IsAbilityOnCooldown(id, ship.ShipRuntime.AuthoritativeTick) };
+        ship.ShipRuntime.Changed += controller.RefreshAbilityAvailability;
+        context.ItemStore.CreateItems(context.InventoryController.ItemContainer, "heal-mock-item", 2);
+        var item = context.InventoryController.InventorySnapshot.Slots[0]!;
         var session = transfers.OpenEditSession();
         controller.SetEditSession(session);
         Assert.That(controller.Assign(new(session, controller.Revision, 0, ItemCellAddress.Inventory(0), item.Id,
-            context.Inventory.Revision, context.Equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+            context.InventoryController.Revision, context.EquipmentController.Revision)), Is.EqualTo(HotbarResult.Success));
         ship.AbilitySelection.Replace(controller.CaptureAbilitySelection());
         var canvas = GD.Load<PackedScene>("res://scenes/game/ui_canvas.tscn").Instantiate<UiCanvas>();
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(canvas);
         try
         {
-            canvas.BindInventory(context.Inventory, context.Equipment, transfers);
+            canvas.BindInventory(context.InventoryController, context.EquipmentController, transfers);
             canvas.BindHotbar(controller, Array.Empty<IconDefinition>());
             canvas.SetGameplayInputEnabled(true);
-            var icon = canvas.GetNode<PlayerHud>("%PlayerHud").Hotbar.Icons[0];
+            var icon = canvas.GetNode<PlayerHud>("%PlayerHud").HotbarControl.Icons[0];
             Assert.That(icon.Disabled, Is.False);
             Assert.That(ship.RequestAbility(abilities, "heal", AbilitySource.Consumable(item.DefinitionId, (long)item.Id.Value), ship, 100),
                 Is.EqualTo(AbilityActivationResult.Accepted));
@@ -56,13 +56,13 @@ public sealed class HotbarIconTests
             canvas.CloseMenu(UiWindowId.InventoryMenu);
             canvas.SetGameplayInputEnabled(true);
             Assert.That(icon.Disabled, Is.True);
-            ship.Runtime.AdvanceResources(280);
+            ship.ShipRuntime.AdvanceResources(280);
             Assert.That(icon.Disabled, Is.False);
             Assert.That(controller.Entries[0], Is.EqualTo(new ConsumableHotbarBinding("heal-mock-item")));
         }
         finally
         {
-            ship.Runtime.Changed -= controller.RefreshAbilityAvailability;
+            ship.ShipRuntime.Changed -= controller.RefreshAbilityAvailability;
             canvas.Free();
         }
     }
@@ -71,7 +71,7 @@ public sealed class HotbarIconTests
     public void CanvasUnbindClearsHotbarDisplayAndEditorWithoutErasingAssignments()
     {
         using var inventory = new InventoryController();
-        using var equipment = new EquipmentController(inventory.Items);
+        using var equipment = new EquipmentController(inventory.ItemStore);
         using var transfers = new InventoryEquipmentTransferService(inventory, equipment);
         using var controller = new ItemHotbarController(inventory, equipment, transfers);
         controller.BindAction(0, "0");
@@ -87,7 +87,7 @@ public sealed class HotbarIconTests
             var session = transfers.OpenEditSession();
             canvas.SetInventoryEditSession(session);
             canvas.SetGameplayInputEnabled(true);
-            var view = canvas.GetNode<PlayerHud>("%PlayerHud").Hotbar;
+            var view = canvas.GetNode<PlayerHud>("%PlayerHud").HotbarControl;
             var previous = view.Icons[0];
             var assignment = controller.Entries[0];
             var revision = controller.Revision;
@@ -130,7 +130,7 @@ public sealed class HotbarIconTests
     public void ActionTexturesSurviveRefreshMoveAndRebind(bool namedActions)
     {
         using var inventory = new InventoryController();
-        using var equipment = new EquipmentController(inventory.Items);
+        using var equipment = new EquipmentController(inventory.ItemStore);
         using var transfers = new InventoryEquipmentTransferService(inventory, equipment);
         using var controller = new ItemHotbarController(inventory, equipment, transfers);
         var firstKey = namedActions ? "ability:shieldCapacityBoost" : "0";

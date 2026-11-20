@@ -8,22 +8,22 @@ namespace sMPGWM.Scripts.EquipmentSystem;
 /// <summary>Adapts inventory UI edit sessions and cell addresses to the shared item system.</summary>
 public sealed class InventoryEquipmentTransferService : IDisposable, IItemTransfers
 {
-    private InventoryController? _inventoryImpl;
-    private EquipmentController? _equipmentImpl;
+    private InventoryController? _inventory;
+    private EquipmentController? _equipment;
     private ulong _session;
     private bool _disposed;
     private Func<TransferRequest, TransferResult>? _authority;
 
     public void SetAuthority(Func<TransferRequest, TransferResult> authority) => _authority = authority;
 
-    public InventoryEquipmentTransferService(InventoryController inventoryImpl, EquipmentController equipmentImpl)
+    public InventoryEquipmentTransferService(InventoryController inventory, EquipmentController equipment)
     {
-        ArgumentNullException.ThrowIfNull(inventoryImpl);
-        ArgumentNullException.ThrowIfNull(equipmentImpl);
-        if (!ReferenceEquals(inventoryImpl.Items, equipmentImpl.Items))
+        ArgumentNullException.ThrowIfNull(inventory);
+        ArgumentNullException.ThrowIfNull(equipment);
+        if (!ReferenceEquals(inventory.ItemStore, equipment.ItemStore))
             throw new ArgumentException("Inventory and equipment must use the same ItemSystem.");
-        _inventoryImpl = inventoryImpl;
-        _equipmentImpl = equipmentImpl;
+        _inventory = inventory;
+        _equipment = equipment;
     }
 
     public InventoryEquipmentTransferService() { Ready = false; }
@@ -32,8 +32,8 @@ public sealed class InventoryEquipmentTransferService : IDisposable, IItemTransf
     {
         RevokeEditSession();
         Ready = false;
-        _inventoryImpl = null;
-        _equipmentImpl = null;
+        _inventory = null;
+        _equipment = null;
     }
 
     public bool Ready { get; set; } = true;
@@ -41,16 +41,16 @@ public sealed class InventoryEquipmentTransferService : IDisposable, IItemTransf
     public void Rebind(InventoryController inventory, EquipmentController equipment)
     {
         RevokeEditSession();
-        if (!ReferenceEquals(inventory.Items, equipment.Items))
+        if (!ReferenceEquals(inventory.ItemStore, equipment.ItemStore))
             throw new ArgumentException("Containers must share an item authority.");
-        _inventoryImpl = inventory;
-        _equipmentImpl = equipment;
+        _inventory = inventory;
+        _equipment = equipment;
     }
 
     public ulong OpenEditSession()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_inventoryImpl?.Items.Publishing == true) throw new InvalidOperationException("Cannot open an edit session during publication.");
+        if (_inventory?.ItemStore.Publishing == true) throw new InvalidOperationException("Cannot open an edit session during publication.");
         return _session = Ready ? RuntimeIds.Next() : 0UL;
     }
 
@@ -67,17 +67,17 @@ public sealed class InventoryEquipmentTransferService : IDisposable, IItemTransf
     {
         ArgumentNullException.ThrowIfNull(request);
         if (_disposed) return TransferResult.Disposed;
-        if (_inventoryImpl == null || _equipmentImpl == null) return TransferResult.InvalidSession;
-        if (_inventoryImpl.Availability == InventoryResult.Disposed ||
-            _equipmentImpl.Availability == TransferResult.Disposed) return TransferResult.Disposed;
-        if (_inventoryImpl.Availability == InventoryResult.PublicationInProgress ||
-            _equipmentImpl.Availability == TransferResult.PublicationInProgress) return TransferResult.PublicationInProgress;
+        if (_inventory == null || _equipment == null) return TransferResult.InvalidSession;
+        if (_inventory.Availability == InventoryResult.Disposed ||
+            _equipment.Availability == TransferResult.Disposed) return TransferResult.Disposed;
+        if (_inventory.Availability == InventoryResult.PublicationInProgress ||
+            _equipment.Availability == TransferResult.PublicationInProgress) return TransferResult.PublicationInProgress;
         if (!Ready || _session == 0UL || request.EditSession != _session) return TransferResult.InvalidSession;
-        if (!ItemCellResolver.TryResolve(request.Source, _inventoryImpl, _equipmentImpl, out var source) || !ItemCellResolver.TryResolve(request.Destination, _inventoryImpl, _equipmentImpl, out var destination))
+        if (!ItemCellResolver.TryResolve(request.Source, _inventory, _equipment, out var source) || !ItemCellResolver.TryResolve(request.Destination, _inventory, _equipment, out var destination))
             return TransferResult.InvalidLocation;
         var sourceRevision = request.Source.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision;
         var destinationRevision = request.Destination.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision;
-        return _inventoryImpl.Items.TransferItem(request.SourceEntity, source, destination,
+        return _inventory.ItemStore.TransferItem(request.SourceEntity, source, destination,
             sourceRevision, destinationRevision, request.DestinationEntity, commit);
     }
 

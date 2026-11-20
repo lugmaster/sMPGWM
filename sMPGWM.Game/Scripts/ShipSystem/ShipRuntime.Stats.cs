@@ -15,7 +15,7 @@ public sealed partial class ShipRuntime
         ValidateReloadCancellation();
         var revision = checked(Revision + 1);
         _ = checked(ConfigurationRevision + 1);
-        var previous = Stats;
+        var previous = ResolvedShipStats;
         var movementAvailable = MovementAvailable;
         if (!_stats.SetSource(source, modifiers)) return false;
         ApplyStatConsequences(previous, movementAvailable);
@@ -28,7 +28,7 @@ public sealed partial class ShipRuntime
 
     private void ApplyStatConsequences(ResolvedShipStats previous, bool movementAvailable)
     {
-        var current = Stats;
+        var current = ResolvedShipStats;
         ClampResources();
         RefreshPower();
         if (previous.Speed != current.Speed || previous.AfterBurnerSpeed != current.AfterBurnerSpeed ||
@@ -40,8 +40,8 @@ public sealed partial class ShipRuntime
 
     private void ClampResources()
     {
-        _healthSystem.Reconcile(Stats.HealthCapacity);
-        _shieldSystem.Reconcile(Stats.ShieldCapacity);
-        _energySystem.Reconcile(Stats.EnergyStorage, _energySystem.BatteryIdentity);
+        _healthSystem.Reconcile(ResolvedShipStats.HealthCapacity);
+        _shieldSystem.Reconcile(ResolvedShipStats.ShieldCapacity);
+        _energySystem.Reconcile(ResolvedShipStats.EnergyStorage, _energySystem.BatteryIdentity);
     }
 }

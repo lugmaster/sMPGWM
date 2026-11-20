@@ -21,7 +21,7 @@ public sealed class AbilitySelection
         foreach (var entry in entries)
         {
             if (entry == null || string.IsNullOrWhiteSpace(entry.AbilityId) ||
-                !GameplayDefinitions.Current.Abilities.TryGetById(entry.AbilityId, out var definition) ||
+                !GameplayDefinitions.Current.AbilityDefinitions.TryGetById(entry.AbilityId, out var definition) ||
                 !ValidSelector(entry) || entry.Kind == AbilitySourceKind.AllShips && definition.Availability != AbilityAvailability.AllShips)
                 throw new ArgumentException("Invalid ability selection entry.", nameof(entries));
             var duplicate = false;
@@ -44,7 +44,7 @@ public sealed class AbilitySelection
 
     private bool ValidSelector(AbilitySelectionEntry entry) => entry.Kind switch
     {
-        AbilitySourceKind.Equipment => entry.Key is { Length: > 0 and <= 64 } && _ship.Equipment.FindSlot(entry.Key) >= 0,
+        AbilitySourceKind.Equipment => entry.Key is { Length: > 0 and <= 64 } && _ship.EquipmentController.FindSlot(entry.Key) >= 0,
         AbilitySourceKind.Grant => AbilitySource.Grant(entry.Key).IsValid,
         AbilitySourceKind.Consumable => GameplayDefinitions.Current.Items.TryGetById(entry.Key, out var item) &&
             ItemSystem.Hotbar.ItemHotbarPolicy.IsConsumable(item.CategoryName) && Provides(item.AbilityIds, entry.AbilityId),
@@ -90,20 +90,20 @@ public sealed class AbilitySelection
         switch (entry.Kind)
         {
             case AbilitySourceKind.Consumable:
-                var inventory = _ship.Inventory.Snapshot.Slots;
+                var inventory = _ship.InventoryController.InventorySnapshot.Slots;
                 for (var index = 0; index < inventory.Count; index++)
                 {
                     var consumable = inventory[index];
                     if (consumable == null || consumable.DefinitionId != entry.Key ||
-                        !Provides(consumable.Definition.AbilityIds, entry.AbilityId)) continue;
+                        !Provides(consumable.ItemDefinition.AbilityIds, entry.AbilityId)) continue;
                     source = AbilitySource.Consumable(entry.Key, checked((long)consumable.Id.Value));
                     return true;
                 }
                 return false;
             case AbilitySourceKind.Equipment:
-                var slot = _ship.Equipment.FindSlot(entry.Key);
-                if (slot < 0 || _ship.Equipment.Snapshot.Slots[slot] is not { } item) return false;
-                var ids = item.Definition.AbilityIds;
+                var slot = _ship.EquipmentController.FindSlot(entry.Key);
+                if (slot < 0 || _ship.EquipmentController.EquipmentSnapshot.Slots[slot] is not { } item) return false;
+                var ids = item.ItemDefinition.AbilityIds;
                 for (var i = 0; i < ids.Count; i++)
                 {
                     if (ids[i] != entry.AbilityId) continue;
@@ -112,7 +112,7 @@ public sealed class AbilitySelection
                 }
                 return false;
             case AbilitySourceKind.Grant:
-                if (!_ship.Runtime.Grants.ContainsSource(entry.Key, entry.AbilityId)) return false;
+                if (!_ship.ShipRuntime.AbilityGrants.ContainsSource(entry.Key, entry.AbilityId)) return false;
                 source = AbilitySource.Grant(entry.Key);
                 return true;
             case AbilitySourceKind.AllShips:

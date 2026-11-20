@@ -13,7 +13,7 @@ public partial class NetworkManager
 
     public void RequestAbilitySelection(IReadOnlyList<AbilitySelectionEntry> entries)
     {
-        if (_stopped || World.LocalPlayer?.Participant is not { ControlledShip: { } ship } owner) return;
+        if (_stopped || GameWorld.LocalPlayer?.PlayerSession is not { ControlledShip: { } ship } owner) return;
         if (IsHost())
         {
             ship.AbilitySelection.Replace(entries);
@@ -30,7 +30,7 @@ public partial class NetworkManager
     private bool FlushAbilitySelection()
     {
         if (_pendingAbilitySelection == null) return true;
-        if (_stopped || Synchronization == null || World.LocalPlayer?.Participant is not { ControlledShip: { } ship } owner)
+        if (_stopped || SynchronizationCoordinator == null || GameWorld.LocalPlayer?.PlayerSession is not { ControlledShip: { } ship } owner)
             return false;
         if (ship.EntityId != _selectionEntity || owner.ControlGeneration != _selectionGeneration)
         {
@@ -41,7 +41,7 @@ public partial class NetworkManager
         var entity = GetWeaponEntityIndex(ship.EntityId);
         if (entity <= 0) return false;
         using var rows = AbilitySelectionCodec.Encode(_pendingAbilitySelection);
-        if (RpcId(1, nameof(SelectAbilities), Synchronization.SessionWireIdentity, entity,
+        if (RpcId(1, nameof(SelectAbilities), SynchronizationCoordinator.SessionWireIdentity, entity,
                 owner.ControlGeneration, rows) != Error.Ok)
         {
             FailSession("Ability selection send failed.");
@@ -55,9 +55,9 @@ public partial class NetworkManager
     private void SelectAbilities(string session, int entity, long generation, Godot.Collections.Array rows)
     {
         var peer = Multiplayer.GetRemoteSenderId();
-        if (!IsHost() || Synchronization == null || session != Synchronization.SessionWireIdentity ||
+        if (!IsHost() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
             !MovementReady(peer) || entity <= 0 || ResolveNetworkEntity(entity) is not { } name ||
-            !World.Players.TryGetValue(peer, out var owner) || owner.ControlGeneration != generation ||
+            !GameWorld.Players.TryGetValue(peer, out var owner) || owner.ControlGeneration != generation ||
             owner.ControlledShip is not { } ship || ship.EntityId != name ||
             !AbilitySelectionCodec.TryDecode(rows, out var entries)) return;
         try { ship.AbilitySelection.Replace(entries); }

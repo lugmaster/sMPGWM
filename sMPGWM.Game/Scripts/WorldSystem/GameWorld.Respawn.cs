@@ -8,9 +8,9 @@ public partial class GameWorld
 {
     internal bool RequestRespawn(int peer, string entity, long generation)
     {
-        if (!AuthoritativeItems || !_controllers.TryGetValue(peer, out var owner) ||
+        if (!AuthoritativeItems || !_players.TryGetValue(peer, out var owner) ||
             owner.ControlGeneration != generation || owner.ControlledShip is not { } ship ||
-            ship.EntityId != entity || ship.Runtime.IsAlive) return false;
+            ship.EntityId != entity || ship.ShipRuntime.IsAlive) return false;
         owner.RespawnRequested = true;
         return true;
     }
@@ -18,10 +18,10 @@ public partial class GameWorld
     internal void StepPlayerRespawns(long tick, Func<int, bool> ready)
     {
         if (!AuthoritativeItems) return;
-        foreach (var owner in _controllers.Values)
+        foreach (var owner in _players.Values)
         {
             if (owner.ControlledShip is not { } ship) continue;
-            if (ship.Runtime.IsAlive)
+            if (ship.ShipRuntime.IsAlive)
             {
                 owner.RespawnDeadlineTick = -1;
                 owner.RespawnRequested = false;

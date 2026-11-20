@@ -14,11 +14,11 @@ public sealed class InventoryWeaponFilterTests
     public void WeaponDropdownCombinesTypeAndSortAndRetainsSelection(int sort)
     {
         using var inventory = new InventoryController();
-        inventory.Items.CreateItems(inventory.Container, "mock_standard_medium_weapon", 1);
-        inventory.Items.CreateItems(inventory.Container, "mock_advanced_medium_weapon", 1);
-        inventory.Items.CreateItems(inventory.Container, "vulcan_mk1", 1);
-        inventory.Items.CreateItems(inventory.Container, "mock_standard_heavy_weapon", 1);
-        var before = inventory.Snapshot;
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_standard_medium_weapon", 1);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_advanced_medium_weapon", 1);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "vulcan_mk1", 1);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_standard_heavy_weapon", 1);
+        var before = inventory.InventorySnapshot;
         var state = new InventoryViewState { SelectedTab = 1 };
         while (state.SelectedCategoryId != "light_weapon") state.SelectedTab++;
         var weaponTab = state.SelectedTab;
@@ -48,7 +48,7 @@ public sealed class InventoryWeaponFilterTests
             var first = (ItemCellBinding)view.Cells[0].Binding!;
             var second = (ItemCellBinding)view.Cells[1].Binding!;
             Assert.That(first.Entity!.DefinitionId, Is.EqualTo(sort == 0 ? "mock_advanced_medium_weapon" : "mock_standard_medium_weapon"));
-            Assert.That(second.Entity!.Definition.CategoryId, Is.EqualTo("medium_weapon"));
+            Assert.That(second.Entity!.ItemDefinition.CategoryId, Is.EqualTo("medium_weapon"));
             var tabs = view.GetNode<TabBar>("%CategoryTabs");
             tabs.CurrentTab = 0;
             view.Render(before, new ItemVisuals());
@@ -67,7 +67,7 @@ public sealed class InventoryWeaponFilterTests
             view.ViewChanged += () => notifications++;
             popup.EmitSignal(PopupMenu.SignalName.IdPressed, 1L);
             Assert.That(notifications, Is.EqualTo(1));
-            Assert.That(inventory.Snapshot, Is.SameAs(before));
+            Assert.That(inventory.InventorySnapshot, Is.SameAs(before));
         }
         finally
         {
@@ -79,10 +79,10 @@ public sealed class InventoryWeaponFilterTests
     public void SearchKeepsWeaponTypesAvailableAndOtherTabsKeepNormalSort()
     {
         using var inventory = new InventoryController();
-        inventory.Items.CreateItems(inventory.Container, "mock_standard_heavy_weapon", 1);
-        inventory.Items.CreateItems(inventory.Container, "mock_advanced_heavy_weapon", 1);
-        inventory.Items.CreateItems(inventory.Container, "vulcan_mk1", 1);
-        var before = inventory.Snapshot;
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_standard_heavy_weapon", 1);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_advanced_heavy_weapon", 1);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "vulcan_mk1", 1);
+        var before = inventory.InventorySnapshot;
         var state = new InventoryViewState { SelectedTab = 1 };
         while (state.SelectedCategoryId != "light_weapon") state.SelectedTab++;
         var view = GD.Load<PackedScene>("res://scenes/ui/base/inventory_container.tscn").Instantiate<InventoryContainer>();
@@ -124,7 +124,7 @@ public sealed class InventoryWeaponFilterTests
             Assert.That(VisibleDropdownCount(view), Is.EqualTo(1));
             sort.EmitSignal(OptionButton.SignalName.ItemSelected, 1L);
             Assert.That(state.CategorySort, Is.EqualTo(1));
-            Assert.That(inventory.Snapshot, Is.SameAs(before));
+            Assert.That(inventory.InventorySnapshot, Is.SameAs(before));
         }
         finally
         {

@@ -1,12 +1,12 @@
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.UtilitySystem;
-using sMPGWM.Scripts.UtilitySystem.Mocks;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
 using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.UiSystem;
 
@@ -23,7 +23,7 @@ public class ItemInteractionControllerTests
     public void SetUp()
     {
         _inventory = new InventoryController();
-        _equipment = new EquipmentController(_inventory.Items);
+        _equipment = new EquipmentController(_inventory.ItemStore);
         _transfers = new InventoryEquipmentTransferService(_inventory, _equipment);
         _controller = new ItemInteractionController(_transfers);
         _controller.SetSession(_transfers.OpenEditSession());
@@ -40,13 +40,13 @@ public class ItemInteractionControllerTests
     private void Seed(params (string Definition, int Count)[] entries)
     {
         for (var index = 0; index < entries.Length; index++)
-            ItemFixture.Place(_inventory.Items, _inventory.Container, index, entries[index].Definition, entries[index].Count);
+            ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, index, entries[index].Definition, entries[index].Count);
     }
 
     private ItemCellBinding Bag(int address) => new(ItemCellAddress.Inventory(address),
-        _inventory.Snapshot.Slots[address], _inventory.Revision);
+        _inventory.InventorySnapshot.Slots[address], _inventory.Revision);
     private ItemCellBinding Slot(string key) => new(ItemCellAddress.Equipment(key),
-        _equipment.Snapshot.Slots[_equipment.FindSlot(key)], _equipment.Revision);
+        _equipment.EquipmentSnapshot.Slots[_equipment.FindSlot(key)], _equipment.Revision);
     private void Click(ItemCellBinding target, long mapping = 0) =>
         _controller.Click(target, _inventory.Revision, _equipment.Revision, mapping);
 
@@ -54,7 +54,7 @@ public class ItemInteractionControllerTests
     public void NativeDrag_HoverIsReadOnlyAndTokenCommitsOnlyOnce()
     {
         Seed(("ion_thruster", 1));
-        var before = _inventory.Snapshot;
+        var before = _inventory.InventorySnapshot;
         var token = _controller.BeginDrag(Bag(0), _inventory.Revision, _equipment.Revision, 0);
         Assert.That(token, Is.Not.EqualTo(0UL));
         for (var index = 0; index < 3; index++)
@@ -62,7 +62,7 @@ public class ItemInteractionControllerTests
             Assert.That(_controller.ValidateDrag(token, Slot("hull")), Is.EqualTo(TransferResult.IncompatiblePlacement));
             Assert.That(_controller.ValidateDrag(token, Slot("engine")), Is.EqualTo(TransferResult.Success));
         }
-        Assert.That(_inventory.Snapshot, Is.SameAs(before));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(before));
         Assert.That(_controller.Drop(token, Slot("engine")), Is.EqualTo(TransferResult.Success));
         Assert.That(_controller.Drop(token, Bag(1)), Is.Null);
         Assert.That(_inventory.Revision, Is.EqualTo(before.Revision + 1));
@@ -77,7 +77,7 @@ public class ItemInteractionControllerTests
         var token = _controller.BeginDrag(Bag(0), _inventory.Revision, _equipment.Revision, 0);
         Assert.That(_controller.Drop(token, Slot(slot)), Is.EqualTo(expected));
         Assert.That(_controller.IsCarrying, Is.False);
-        Assert.That(_inventory.Snapshot.Slots[0] != null, Is.EqualTo(expected != TransferResult.Success));
+        Assert.That(_inventory.InventorySnapshot.Slots[0] != null, Is.EqualTo(expected != TransferResult.Success));
     }
 
     [TestCase("cancel")]
@@ -93,11 +93,11 @@ public class ItemInteractionControllerTests
             case "cancel": _controller.Cancel(); break;
             case "session": _controller.SetSession(_transfers.OpenEditSession()); break;
             case "mapping": _controller.Refresh(_inventory.Revision, _equipment.Revision, 1); break;
-            case "revision": _inventory.Items.CreateItems(_inventory.Container, "ion_thruster", 1); break;
+            case "revision": _inventory.ItemStore.CreateItems(_inventory.ItemContainer, "ion_thruster", 1); break;
         }
-        var before = _inventory.Snapshot;
+        var before = _inventory.InventorySnapshot;
         Assert.That(_controller.Drop(token, Slot("engine")), Is.Not.EqualTo(TransferResult.Success));
-        Assert.That(_inventory.Snapshot, Is.SameAs(before));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(before));
     }
 
     [Test]
@@ -108,8 +108,8 @@ public class ItemInteractionControllerTests
         Assert.That(_controller.ValidateDrag(RuntimeIds.Next(), Bag(1)), Is.Null);
         Assert.That(_controller.Drop(RuntimeIds.Next(), Bag(1)), Is.Null);
         Assert.That(_controller.Drop(token, Bag(1)), Is.EqualTo(TransferResult.Success));
-        Assert.That(_inventory.Snapshot.Slots[0]!.Count, Is.EqualTo(5));
-        Assert.That(_inventory.Snapshot.Slots[1]!.Count, Is.EqualTo(10));
+        Assert.That(_inventory.InventorySnapshot.Slots[0]!.Count, Is.EqualTo(5));
+        Assert.That(_inventory.InventorySnapshot.Slots[1]!.Count, Is.EqualTo(10));
         token = _controller.BeginDrag(Bag(0), _inventory.Revision, _equipment.Revision, 0);
         Assert.That(_controller.Drop(token, Bag(2) with { Revision = -1 }), Is.EqualTo(TransferResult.StaleRevision));
         token = _controller.BeginDrag(Bag(0), _inventory.Revision, _equipment.Revision, 0);
@@ -125,18 +125,18 @@ public class ItemInteractionControllerTests
     {
         Seed(("ion_thruster", 1));
         var source = Bag(0);
-        var before = _inventory.Snapshot;
+        var before = _inventory.InventorySnapshot;
         Click(source);
         for (var index = 0; index < 3; index++)
             Assert.That(_controller.Validate(Slot("engine")), Is.EqualTo(TransferResult.Success));
-        Assert.That(_inventory.Snapshot, Is.SameAs(before));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(before));
         Click(Slot("engine"));
         Assert.That(_controller.IsCarrying, Is.False);
-        Assert.That(_equipment.Snapshot.Slots[0], Is.SameAs(source.Entity));
-        Assert.That(_inventory.Snapshot.Slots[0], Is.Null);
+        Assert.That(_equipment.EquipmentSnapshot.Slots[0], Is.SameAs(source.Entity));
+        Assert.That(_inventory.InventorySnapshot.Slots[0], Is.Null);
         Click(Slot("engine"));
         Click(Bag(10));
-        Assert.That(_inventory.Snapshot.Slots[10], Is.SameAs(source.Entity));
+        Assert.That(_inventory.InventorySnapshot.Slots[10], Is.SameAs(source.Entity));
     }
 
     [Test]
@@ -145,26 +145,26 @@ public class ItemInteractionControllerTests
         Click(Bag(0));
         Assert.That(_controller.IsCarrying, Is.False);
         Seed(("ion_thruster", 1));
-        var before = _inventory.Snapshot;
+        var before = _inventory.InventorySnapshot;
         Click(Bag(0));
         Click(Bag(0));
         Assert.That(_controller.IsCarrying, Is.False);
         Click(Bag(0));
         _controller.Cancel();
         Assert.That(_controller.IsCarrying, Is.False);
-        Assert.That(_inventory.Snapshot, Is.SameAs(before));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(before));
     }
 
     [Test]
     public void InvalidTargetRetainsCarrying_AndNextValidTargetWorks()
     {
         Seed(("ion_thruster", 1));
-        var before = _inventory.Snapshot;
+        var before = _inventory.InventorySnapshot;
         Click(Bag(0));
         Click(Slot("hull"));
         Assert.That(_controller.Feedback, Is.EqualTo(TransferResult.IncompatiblePlacement));
         Assert.That(_controller.IsCarrying, Is.True);
-        Assert.That(_inventory.Snapshot, Is.SameAs(before));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(before));
         Click(Slot("engine"));
         Assert.That(_controller.IsCarrying, Is.False);
     }
@@ -180,9 +180,9 @@ public class ItemInteractionControllerTests
         Click(Bag(0));
         Click(Bag(1));
         Assert.That(_controller.IsCarrying, Is.EqualTo(carrying));
-        Assert.That(_inventory.Snapshot.Slots[0]?.Count ?? 0, Is.EqualTo(remaining));
-        Assert.That(_inventory.Snapshot.Slots[1]!.Id, Is.EqualTo(destination.Id));
-        if (remaining > 0) Assert.That(_inventory.Snapshot.Slots[0]!.Id, Is.EqualTo(source.Id));
+        Assert.That(_inventory.InventorySnapshot.Slots[0]?.Count ?? 0, Is.EqualTo(remaining));
+        Assert.That(_inventory.InventorySnapshot.Slots[1]!.Id, Is.EqualTo(destination.Id));
+        if (remaining > 0) Assert.That(_inventory.InventorySnapshot.Slots[0]!.Id, Is.EqualTo(source.Id));
     }
 
     [TestCase(true)]
@@ -191,11 +191,11 @@ public class ItemInteractionControllerTests
     {
         Seed(("ion_thruster", 1), ("ion_thruster", 1));
         Click(Bag(0));
-        if (revision) _inventory.Items.CreateItems(_inventory.Container, "ion_thruster", 1);
-        var before = _inventory.Snapshot;
+        if (revision) _inventory.ItemStore.CreateItems(_inventory.ItemContainer, "ion_thruster", 1);
+        var before = _inventory.InventorySnapshot;
         Click(Bag(1), revision ? 0 : 1);
         Assert.That(_controller.IsCarrying, Is.False);
-        Assert.That(_inventory.Snapshot, Is.SameAs(before));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(before));
     }
 
     [Test]
@@ -211,7 +211,7 @@ public class ItemInteractionControllerTests
         var stale = Bag(2) with { Revision = -1 };
         Click(stale);
         Assert.That(_controller.IsCarrying, Is.False);
-        Assert.That(_inventory.Snapshot.Slots[0], Is.Not.Null);
+        Assert.That(_inventory.InventorySnapshot.Slots[0], Is.Not.Null);
     }
 
     [Test]
@@ -244,7 +244,7 @@ public class ItemInteractionControllerTests
     {
         Seed(("mock_standard_consumable", 7));
         using var hotbar = ConfigureHotbar();
-        var before = _inventory.Snapshot;
+        var before = _inventory.InventorySnapshot;
         var target = ItemCellBinding.Hotbar(1, hotbar.Revision);
         if (drag)
         {
@@ -255,7 +255,7 @@ public class ItemInteractionControllerTests
         }
         else { Click(Bag(0)); Click(target); }
         Assert.That(hotbar.Entries[1], Is.EqualTo(new ConsumableHotbarBinding(new("mock_standard_consumable"))));
-        Assert.That(_inventory.Snapshot, Is.SameAs(before));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(before));
         Assert.That(_controller.Mode, Is.EqualTo(ItemInteractionController.PlacementMode.Idle));
     }
 
@@ -310,10 +310,10 @@ public class ItemInteractionControllerTests
     {
         Seed(("mock_standard_consumable", 3));
         var token = _controller.BeginDrag(Bag(0), _inventory.Revision, _equipment.Revision, 0);
-        _inventory.Items.CreateItems(_inventory.Container, new("mock_standard_consumable"), 1);
-        var before = _inventory.Snapshot;
+        _inventory.ItemStore.CreateItems(_inventory.ItemContainer, new("mock_standard_consumable"), 1);
+        var before = _inventory.InventorySnapshot;
         Assert.That(_controller.Drop(token, Bag(1)), Is.EqualTo(TransferResult.StaleRevision));
-        Assert.That(_inventory.Snapshot, Is.SameAs(before));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(before));
     }
 
     [TestCase("disposed", TransferResult.Disposed, false)]
@@ -333,13 +333,13 @@ public class ItemInteractionControllerTests
             {
                 case "disposed": _transfers.Dispose(); break;
                 case "session": _transfers.RevokeEditSession(); break;
-                case "revision": _inventory.Items.CreateItems(_inventory.Container, new("mock_standard_consumable"), 1); break;
+                case "revision": _inventory.ItemStore.CreateItems(_inventory.ItemContainer, new("mock_standard_consumable"), 1); break;
             }
         }
         Click(source);
         Invalidate();
-        var inventory = _inventory.Snapshot;
-        var equipment = _equipment.Snapshot;
+        var inventory = _inventory.InventorySnapshot;
+        var equipment = _equipment.EquipmentSnapshot;
         var entries = hotbar.Entries;
         var revision = hotbar.Revision;
         var notifications = 0;
@@ -361,8 +361,8 @@ public class ItemInteractionControllerTests
         var token = _controller.BeginDrag(source, source.Revision, _equipment.Revision, 0);
         Assert.That(_controller.Drop(token, target), Is.EqualTo(expected));
         Assert.That(_controller.IsCarrying, Is.False);
-        Assert.That(_inventory.Snapshot, Is.SameAs(inventory));
-        Assert.That(_equipment.Snapshot, Is.SameAs(equipment));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(inventory));
+        Assert.That(_equipment.EquipmentSnapshot, Is.SameAs(equipment));
         Assert.That(hotbar.Entries, Is.SameAs(entries));
         Assert.That(hotbar.Revision, Is.EqualTo(revision));
         Assert.That(notifications, Is.Zero);
@@ -378,7 +378,7 @@ public class ItemInteractionControllerTests
         using var hotbar = ConfigureHotbar();
         if (weapon)
         {
-            ItemFixture.Place(_equipment.Items, _equipment.Container, _equipment.FindSlot("weapon_fixture"), "basic_weapon_fixture");
+            ItemFixture.Place(_equipment.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("weapon_fixture"), "basic_weapon_fixture");
             Click(Bag(2));
             Click(Slot("weapon_1"));
         }
@@ -389,8 +389,8 @@ public class ItemInteractionControllerTests
         Click(ItemCellBinding.Hotbar(2, hotbar.Revision));
         var source = move ? ItemCellBinding.Hotbar(1, hotbar.Revision) : weapon ? itemSource : Bag(1);
         var target = ItemCellBinding.Hotbar(2, hotbar.Revision);
-        var inventory = _inventory.Snapshot;
-        var equipment = _equipment.Snapshot;
+        var inventory = _inventory.InventorySnapshot;
+        var equipment = _equipment.EquipmentSnapshot;
         var entries = hotbar.Entries;
         var revision = hotbar.Revision;
         var notifications = 0;
@@ -409,8 +409,8 @@ public class ItemInteractionControllerTests
         Assert.That(_controller.ValidateDrag(token, target), Is.EqualTo(TransferResult.NoChange));
         Assert.That(_controller.Drop(token, target), Is.EqualTo(TransferResult.NoChange));
         Assert.That(_controller.IsCarrying, Is.False);
-        Assert.That(_inventory.Snapshot, Is.SameAs(inventory));
-        Assert.That(_equipment.Snapshot, Is.SameAs(equipment));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(inventory));
+        Assert.That(_equipment.EquipmentSnapshot, Is.SameAs(equipment));
         Assert.That(hotbar.Entries, Is.SameAs(entries));
         Assert.That(hotbar.Revision, Is.EqualTo(revision));
         Assert.That(notifications, Is.Zero);

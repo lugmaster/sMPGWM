@@ -36,76 +36,76 @@ public sealed class ShieldGameplayIntegrationTests
         socket.Close();
         try
         {
-            coordinator.Initialization.PrepareDefinitions(sMPGWM.Scripts.GameConfigSystem.GameConfig.EnsureCompatibilityData);
+            coordinator.SessionInitialization.PrepareDefinitions(sMPGWM.Scripts.GameConfigSystem.GameConfig.EnsureCompatibilityData);
             coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
                 new(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port), coordinator));
-            session!.Network.CreateNetwork();
+            session!.NetworkManager.CreateNetwork();
             Assert.That(errors, Is.Empty);
-            session.Player.SetSessionActive(true);
+            session.PlayerController.SetSessionActive(true);
             typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!.SetValue(null, true);
-            var network = session.Network;
-            var sync = network.Synchronization!;
-            var ship = session.Player.Participant!.ControlledShip!;
-            var items = session.Player.Participant!;
-            ship.Inventory.Items.CreateItems(ship.Inventory.Container, "electromagnetic_deflector", 1);
+            var network = session.NetworkManager;
+            var sync = network.SynchronizationCoordinator!;
+            var ship = session.PlayerController.PlayerSession!.ControlledShip!;
+            var items = session.PlayerController.PlayerSession!;
+            ship.InventoryController.ItemStore.CreateItems(ship.InventoryController.ItemContainer, "electromagnetic_deflector", 1);
             var generatorIndex = -1;
-            for (var i = 0; i < ship.Inventory.Capacity; i++)
-                if (ship.Inventory.Snapshot.Slots[i]?.DefinitionId == "electromagnetic_deflector") { generatorIndex = i; break; }
+            for (var i = 0; i < ship.InventoryController.Capacity; i++)
+                if (ship.InventoryController.InventorySnapshot.Slots[i]?.DefinitionId == "electromagnetic_deflector") { generatorIndex = i; break; }
             Assert.That(generatorIndex, Is.GreaterThanOrEqualTo(0));
-            var generator = ship.Inventory.Snapshot.Slots[generatorIndex]!;
-            var starterIndex = ship.Equipment.FindSlot("shield_generator");
-            var starter = ship.Equipment.Snapshot.Slots[starterIndex]!;
+            var generator = ship.InventoryController.InventorySnapshot.Slots[generatorIndex]!;
+            var starterIndex = ship.EquipmentController.FindSlot("shield_generator");
+            var starter = ship.EquipmentController.EquipmentSnapshot.Slots[starterIndex]!;
             var emptyIndex = 0;
-            while (ship.Inventory.Snapshot.Slots[emptyIndex] != null) emptyIndex++;
-            Assert.That(ship.Inventory.Items.TransferItem(starter.Id, new(ship.Equipment.Container.Id, starterIndex),
-                new(ship.Inventory.Container.Id, emptyIndex), ship.Equipment.Revision, ship.Inventory.Revision), Is.EqualTo(TransferResult.Success));
-            Assert.That(ship.Runtime.Grants.Contains("shieldCapacityBoost"), Is.False);
-            using var transfers = new InventoryEquipmentTransferService(ship.Inventory, ship.Equipment);
+            while (ship.InventoryController.InventorySnapshot.Slots[emptyIndex] != null) emptyIndex++;
+            Assert.That(ship.InventoryController.ItemStore.TransferItem(starter.Id, new(ship.EquipmentController.ItemContainer.Id, starterIndex),
+                new(ship.InventoryController.ItemContainer.Id, emptyIndex), ship.EquipmentController.Revision, ship.InventoryController.Revision), Is.EqualTo(TransferResult.Success));
+            Assert.That(ship.ShipRuntime.AbilityGrants.Contains("shieldCapacityBoost"), Is.False);
+            using var transfers = new InventoryEquipmentTransferService(ship.InventoryController, ship.EquipmentController);
             transfers.SetAuthority(network.RequestItemTransfer);
             var edit = transfers.OpenEditSession();
             var slot = ItemCellAddress.Equipment("shield_generator");
             Assert.That(transfers.Transfer(new(edit, ItemCellAddress.Inventory(generatorIndex), generator.Id, slot, null,
-                ship.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(TransferResult.Pending));
+                ship.InventoryController.Revision, ship.EquipmentController.Revision)), Is.EqualTo(TransferResult.Pending));
             sync._PhysicsProcess(1d / 60);
-            Assert.That(ship.Runtime.Grants.Contains("shieldCapacityBoost"), Is.True);
-            Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(100d / 300).Within(.000001), "Reinstallation only permits one tick of regeneration.");
-            ship.Runtime.SetShieldCurrent(40);
-            using var hotbar = new ItemHotbarController(ship.Inventory, ship.Equipment, transfers);
+            Assert.That(ship.ShipRuntime.AbilityGrants.Contains("shieldCapacityBoost"), Is.True);
+            Assert.That(ship.ShipRuntime.Shield.Current, Is.EqualTo(100d / 300).Within(.000001), "Reinstallation only permits one tick of regeneration.");
+            ship.ShipRuntime.SetShieldCurrent(40);
+            using var hotbar = new ItemHotbarController(ship.InventoryController, ship.EquipmentController, transfers);
             hotbar.SetEditSession(edit);
-            Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, slot, generator.Id, ship.Inventory.Revision,
-                ship.Equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+            Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, slot, generator.Id, ship.InventoryController.Revision,
+                ship.EquipmentController.Revision)), Is.EqualTo(HotbarResult.Success));
             network.RequestAbilitySelection(hotbar.CaptureAbilitySelection());
             canvas.BindHotbar(hotbar, System.Array.Empty<IconDefinition>());
             var view = canvas.GetNode<HotbarControl>("%PlayerHud/HotbarAnchor/HotbarControl");
-            Assert.That(view.Icons[0].Icon, Is.SameAs(GameplayDefinitions.Current.Abilities.GetById("shieldCapacityBoost").Icon!.IconTexture));
+            Assert.That(view.Icons[0].Icon, Is.SameAs(GameplayDefinitions.Current.AbilityDefinitions.GetById("shieldCapacityBoost").Icon!.IconTexture));
             var targeting = world.GetNode<AbilityTargetingController>("AbilityTargeting");
             hotbar.Activate(0, _ => Assert.Fail("Unexpected action"), request => targeting.Begin((EquipmentAbilityHotbarBinding)request.Binding));
             Assert.That(targeting.IsTargeting, Is.True);
-            Assert.That(ShipTargetPicker.Pick(network.World, ship.DisplayedPosition), Is.SameAs(ship));
+            Assert.That(ShipTargetPicker.Pick(network.GameWorld, ship.DisplayedPosition), Is.SameAs(ship));
             targeting._UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true,
                 Position = ship.GetCanvasTransform() * ship.DisplayedPosition });
             Assert.That(targeting.IsTargeting, Is.False);
             sync._PhysicsProcess(1d / 60);
-            Assert.That(ship.Runtime.Shield.Capacity, Is.EqualTo(150));
-            Assert.That(ship.Runtime.Shield.Current, Is.EqualTo(40.5).Within(.000001));
-            var deadline = ship.Runtime.ActiveBehaviours[0].Deadline;
-            var instance = ship.Runtime.ActiveBehaviours[0].RuntimeId;
+            Assert.That(ship.ShipRuntime.Shield.Capacity, Is.EqualTo(150));
+            Assert.That(ship.ShipRuntime.Shield.Current, Is.EqualTo(40.5).Within(.000001));
+            var deadline = ship.ShipRuntime.ActiveBehaviours[0].Deadline;
+            var instance = ship.ShipRuntime.ActiveBehaviours[0].RuntimeId;
             var receive = typeof(NetworkManager).GetMethod("QueueAbility", BindingFlags.NonPublic | BindingFlags.Instance)!;
             var shipIndex = network.GetWeaponEntityIndex(ship.EntityId);
             receive.Invoke(network, new object[] { 1, sync.SessionWireIdentity, 1L, shipIndex,
-                session.Player.Participant.ControlGeneration, shipIndex, "shieldCapacityBoost", "shield_generator", (long)generator.Id.Value, (int)AbilitySourceKind.Equipment });
+                session.PlayerController.PlayerSession.ControlGeneration, shipIndex, "shieldCapacityBoost", "shield_generator", (long)generator.Id.Value, (int)AbilitySourceKind.Equipment });
             sync._PhysicsProcess(1d / 60);
-            Assert.That(ship.Runtime.ActiveBehaviours[0].Deadline, Is.EqualTo(deadline));
+            Assert.That(ship.ShipRuntime.ActiveBehaviours[0].Deadline, Is.EqualTo(deadline));
             for (var step = 0; step < 6; step++) sync._PhysicsProcess(1d / 60);
             network.ActivateAbility("shieldCapacityBoost", ship.EntityId, "shield_generator", (long)generator.Id.Value);
             sync._PhysicsProcess(1d / 60);
-            Assert.That(ship.Runtime.ActiveBehaviours[0].RuntimeId, Is.EqualTo(instance));
-            Assert.That(ship.Runtime.ActiveBehaviours[0].Deadline, Is.GreaterThan(deadline));
-            var allySpawn = network.World.ApproveSpawn(2, network.Startup.Player);
-            var ally = network.World.Entities[allySpawn.EntityId];
-            var allyBaseShield = ally.Runtime.Shield.Capacity;
+            Assert.That(ship.ShipRuntime.ActiveBehaviours[0].RuntimeId, Is.EqualTo(instance));
+            Assert.That(ship.ShipRuntime.ActiveBehaviours[0].Deadline, Is.GreaterThan(deadline));
+            var allySpawn = network.GameWorld.ApproveSpawn(2, network.NetworkStartupData.PlayerStartupData);
+            var ally = network.GameWorld.Entities[allySpawn.EntityId];
+            var allyBaseShield = ally.ShipRuntime.Shield.Capacity;
             var allyIndex = network.GetWeaponEntityIndex(ally.EntityId);
-            var generation = session.Player.Participant.ControlGeneration;
+            var generation = session.PlayerController.PlayerSession.ControlGeneration;
             foreach (var invalid in new[]
                      {
                          (Caster: 0, Target: shipIndex, Generation: generation, Session: sync.SessionWireIdentity),
@@ -119,20 +119,20 @@ public sealed class ShieldGameplayIntegrationTests
             {
                 receive.Invoke(network, new object[] { 1, invalid.Session, 1000L, invalid.Caster,
                     invalid.Generation, invalid.Target, "shieldCapacityBoost", "shield_generator", (long)generator.Id.Value, (int)AbilitySourceKind.Equipment });
-                Assert.That(network.Simulation.AbilityCommands.Count, Is.Zero, "Invalid numeric references must be rejected before command admission.");
+                Assert.That(network.GameplaySimulation.AbilityCommandProcessor.Count, Is.Zero, "Invalid numeric references must be rejected before command admission.");
             }
             ally.Teleport(ship.Position + new Vector2(100, 0), 0, Vector2.Zero);
-            ally.Presentation.Snap();
+            ally.ShipPresentation.Snap();
             var binding = (EquipmentAbilityHotbarBinding)hotbar.Entries[0]!;
             for (var step = 0; step < 6; step++) sync._PhysicsProcess(1d / 60);
             targeting.Begin(binding);
             targeting._UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true,
                 Position = ship.GetCanvasTransform() * ally.DisplayedPosition });
             sync._PhysicsProcess(1d / 60);
-            Assert.That(ally.Runtime.Shield.Capacity, Is.EqualTo(allyBaseShield + 50));
-            var allyDeadline = ally.Runtime.ActiveBehaviours[0].Deadline;
+            Assert.That(ally.ShipRuntime.Shield.Capacity, Is.EqualTo(allyBaseShield + 50));
+            var allyDeadline = ally.ShipRuntime.ActiveBehaviours[0].Deadline;
             ally.Teleport(ship.Position + new Vector2(1000, 0), 0, Vector2.Zero);
-            ally.Presentation.Snap();
+            ally.ShipPresentation.Snap();
             for (var step = 0; step < 6; step++) sync._PhysicsProcess(1d / 60);
             targeting.Begin(binding);
             targeting._UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true,
@@ -143,58 +143,58 @@ public sealed class ShieldGameplayIntegrationTests
             for (var step = 0; step < 6; step++) sync._PhysicsProcess(1d / 60);
             network.ActivateAbility("shieldCapacityBoost", ally.EntityId, "shield_generator", (long)generator.Id.Value);
             sync._PhysicsProcess(1d / 60);
-            Assert.That(ally.Runtime.ActiveBehaviours[0].Deadline, Is.EqualTo(allyDeadline));
+            Assert.That(ally.ShipRuntime.ActiveBehaviours[0].Deadline, Is.EqualTo(allyDeadline));
             for (var step = 0; step < 6; step++) sync._PhysicsProcess(1d / 60);
             targeting.Begin(binding);
-            session.Player.InputPolicy.SetHasBlockingWindow(true);
+            session.PlayerController.PlayerInputPolicy.SetHasBlockingWindow(true);
             Assert.That(targeting.IsTargeting, Is.False);
-            session.Player.InputPolicy.SetHasBlockingWindow(false);
+            session.PlayerController.PlayerInputPolicy.SetHasBlockingWindow(false);
             for (var step = 0; step < 6; step++) sync._PhysicsProcess(1d / 60);
             targeting.Begin(binding);
             for (var step = 0; step < 6; step++) sync._PhysicsProcess(1d / 60);
             network.ActivateAbility("shieldCapacityBoost", ship.EntityId, "shield_generator", (long)generator.Id.Value);
             Assert.That(transfers.Transfer(new(edit, slot, generator.Id, ItemCellAddress.Inventory(generatorIndex), null,
-                ship.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(TransferResult.Pending));
+                ship.InventoryController.Revision, ship.EquipmentController.Revision)), Is.EqualTo(TransferResult.Pending));
             sync._PhysicsProcess(1d / 60);
             Assert.That(targeting.IsTargeting, Is.False);
             Assert.That(hotbar.Resolve(0).Available, Is.False);
-            var before = ship.Runtime.ActiveBehaviours[0].Deadline;
+            var before = ship.ShipRuntime.ActiveBehaviours[0].Deadline;
             sync._PhysicsProcess(1d / 60);
-            Assert.That(ship.Runtime.ActiveBehaviours[0].Deadline, Is.EqualTo(before));
-            ship.Runtime.Grants.SetSource("skill:pilot", new[] { "shieldCapacityBoost" });
+            Assert.That(ship.ShipRuntime.ActiveBehaviours[0].Deadline, Is.EqualTo(before));
+            ship.ShipRuntime.AbilityGrants.SetSource("skill:pilot", new[] { "shieldCapacityBoost" });
             network.RequestAbilitySelection([new("shieldCapacityBoost", AbilitySourceKind.Grant, "skill:pilot")]);
             for (var step = 0; step < 6; step++) sync._PhysicsProcess(1d / 60);
             network.ActivateAbility("shieldCapacityBoost", ship.EntityId, AbilitySource.Grant("skill:pilot"));
             sync._PhysicsProcess(1d / 60);
-            Assert.That(ship.Runtime.ActiveBehaviours[0].Deadline, Is.GreaterThan(before));
-            before = ship.Runtime.ActiveBehaviours[0].Deadline;
+            Assert.That(ship.ShipRuntime.ActiveBehaviours[0].Deadline, Is.GreaterThan(before));
+            before = ship.ShipRuntime.ActiveBehaviours[0].Deadline;
             for (var step = 0; step < 6; step++) sync._PhysicsProcess(1d / 60);
             network.ActivateAbility("shieldCapacityBoost", ship.EntityId, AbilitySource.Grant("skill:pilot"));
-            ship.Runtime.Grants.RemoveSource("skill:pilot");
+            ship.ShipRuntime.AbilityGrants.RemoveSource("skill:pilot");
             sync._PhysicsProcess(1d / 60);
-            Assert.That(ship.Runtime.ActiveBehaviours[0].Deadline, Is.EqualTo(before));
+            Assert.That(ship.ShipRuntime.ActiveBehaviours[0].Deadline, Is.EqualTo(before));
             for (var step = 0; step < 6; step++) sync._PhysicsProcess(1d / 60);
             network.ActivateAbility("shieldCapacityBoost", ship.EntityId, AbilitySource.AllShips);
             sync._PhysicsProcess(1d / 60);
-            Assert.That(ship.Runtime.ActiveBehaviours[0].Deadline, Is.EqualTo(before));
-            Assert.That(ship.Runtime.Grants.Contains("shieldCapacityBoost"), Is.False);
-            Assert.That(ship.Runtime.Shield.Capacity, Is.Zero);
+            Assert.That(ship.ShipRuntime.ActiveBehaviours[0].Deadline, Is.EqualTo(before));
+            Assert.That(ship.ShipRuntime.AbilityGrants.Contains("shieldCapacityBoost"), Is.False);
+            Assert.That(ship.ShipRuntime.Shield.Capacity, Is.Zero);
             Assert.That(transfers.Transfer(new(edit, ItemCellAddress.Inventory(generatorIndex), generator.Id, slot, null,
-                ship.Inventory.Revision, ship.Equipment.Revision)), Is.EqualTo(TransferResult.Pending));
+                ship.InventoryController.Revision, ship.EquipmentController.Revision)), Is.EqualTo(TransferResult.Pending));
             sync._PhysicsProcess(1d / 60);
-            Assert.That(ship.Runtime.Shield.Capacity, Is.EqualTo(150), "Live boost resumes when the generator is reinstalled.");
+            Assert.That(ship.ShipRuntime.Shield.Capacity, Is.EqualTo(150), "Live boost resumes when the generator is reinstalled.");
             for (var i = 0; i < 1801; i++) sync._PhysicsProcess(1d / 60);
-            Assert.That(ship.Runtime.Shield.Capacity, Is.EqualTo(100));
-            Assert.That(ally.Runtime.Shield.Capacity, Is.EqualTo(allyBaseShield));
-            var removedSpawn = network.World.ApproveSpawn(3, network.Startup.Player);
+            Assert.That(ship.ShipRuntime.Shield.Capacity, Is.EqualTo(100));
+            Assert.That(ally.ShipRuntime.Shield.Capacity, Is.EqualTo(allyBaseShield));
+            var removedSpawn = network.GameWorld.ApproveSpawn(3, network.NetworkStartupData.PlayerStartupData);
             var removedIndex = network.GetWeaponEntityIndex(removedSpawn.EntityId);
-            network.World.Despawn(3);
+            network.GameWorld.Despawn(3);
             var feedback = new List<AbilityActivationResult>();
             network.AbilityFeedback += feedback.Add;
             network.ActivateAbility("shieldCapacityBoost", removedSpawn.EntityId, "shield_generator", (long)generator.Id.Value);
             Assert.That(feedback, Is.EqualTo(new[] { AbilityActivationResult.Pending, AbilityActivationResult.TargetIsNotALivingAlly }),
                 "A target removed before host admission must complete the pending ability.");
-            Assert.That(network.Simulation.AbilityCommands.Count, Is.Zero);
+            Assert.That(network.GameplaySimulation.AbilityCommandProcessor.Count, Is.Zero);
             var requestField = typeof(NetworkManager).GetField("_nextRequest", BindingFlags.NonPublic | BindingFlags.Instance)!;
             var rejectedRequest = (long)requestField.GetValue(network)!;
             receive.Invoke(network, new object[] { 1, sync.SessionWireIdentity, rejectedRequest, shipIndex,
@@ -209,7 +209,7 @@ public sealed class ShieldGameplayIntegrationTests
                 generation, int.MaxValue, "shieldCapacityBoost", "shield_generator", (long)generator.Id.Value, (int)AbilitySourceKind.Equipment });
             Assert.That(feedback, Is.EqualTo(new[] { AbilityActivationResult.TargetIsNotALivingAlly }),
                 "An index removed from the host map must also receive terminal feedback.");
-            Assert.That(network.Simulation.AbilityCommands.Count, Is.Zero);
+            Assert.That(network.GameplaySimulation.AbilityCommandProcessor.Count, Is.Zero);
             network.AbilityFeedback -= feedback.Add;
             Assert.That(errors, Is.Empty);
             canvas.UnbindInventory();

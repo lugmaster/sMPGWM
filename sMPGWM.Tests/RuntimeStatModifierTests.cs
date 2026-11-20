@@ -29,7 +29,7 @@ public sealed class RuntimeStatModifierTests
             new(ShipStat.EnergyStorage, StatModifierOperation.Flat, -80)
         });
 
-        Assert.That(ship.Stats.Speed, Is.EqualTo(250));
+        Assert.That(ship.ResolvedShipStats.Speed, Is.EqualTo(250));
         Assert.That(ship.Shield, Is.EqualTo(new ResourceState(100, 40, 40)));
         Assert.That(ship.Energy, Is.EqualTo(new ResourceState(100, 20, 20)));
         Assert.That(ship.Revision, Is.EqualTo(revision + 1));
@@ -41,11 +41,11 @@ public sealed class RuntimeStatModifierTests
             new(ShipStat.Speed, StatModifierOperation.Increased, .5)
         });
 
-        Assert.That(ship.Stats.Speed, Is.EqualTo(300));
+        Assert.That(ship.ResolvedShipStats.Speed, Is.EqualTo(300));
         Assert.That(ship.Shield, Is.EqualTo(new ResourceState(100, 100, 40)));
         Assert.That(ship.Energy, Is.EqualTo(new ResourceState(100, 100, 20)));
         Assert.That(ship.RemoveStatModifiers(source), Is.True);
-        Assert.That(ship.Stats, Is.EqualTo(Equipment));
+        Assert.That(ship.ResolvedShipStats, Is.EqualTo(Equipment));
         Assert.That(ship.Shield.Current, Is.EqualTo(40));
         Assert.That(ship.Energy.Current, Is.EqualTo(20));
         var removedRevision = ship.Revision;
@@ -93,7 +93,7 @@ public sealed class RuntimeStatModifierTests
         {
             new(ShipStat.Speed, StatModifierOperation.Flat, 20)
         });
-        var stats = ship.Stats;
+        var stats = ship.ResolvedShipStats;
         var shield = ship.Shield;
         var energy = ship.Energy;
         var revision = ship.Revision;
@@ -113,14 +113,14 @@ public sealed class RuntimeStatModifierTests
             new(ShipStat.Speed, StatModifierOperation.Increased, value)
         }));
 
-        Assert.That(ship.Stats, Is.EqualTo(stats));
+        Assert.That(ship.ResolvedShipStats, Is.EqualTo(stats));
         Assert.That(ship.Shield, Is.EqualTo(shield));
         Assert.That(ship.Energy, Is.EqualTo(energy));
         Assert.That(ship.Revision, Is.EqualTo(revision));
         Assert.That(ship.ConfigurationRevision, Is.EqualTo(configurationRevision));
         Assert.That(notifications, Is.Zero);
         ship.RemoveStatModifiers(source);
-        Assert.That(ship.Stats, Is.EqualTo(Equipment));
+        Assert.That(ship.ResolvedShipStats, Is.EqualTo(Equipment));
     }
 
     [Test]
@@ -137,7 +137,7 @@ public sealed class RuntimeStatModifierTests
             new(ShipStat.Speed, StatModifierOperation.Increased, .2),
             new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 25)
         });
-        original.Grants.SetSource("player", new[] { "shieldCapacityBoost" });
+        original.AbilityGrants.SetSource("player", new[] { "shieldCapacityBoost" });
         Assert.That(abilities.Activate("shieldCapacityBoost", new(original, original, 0), 0),
             Is.EqualTo(AbilityActivationResult.Accepted));
         var saved = original.CaptureState();
@@ -145,16 +145,16 @@ public sealed class RuntimeStatModifierTests
         restored.ApplyTestStats(Equipment, 1);
         restored.RestoreState(saved, definitions);
 
-        Assert.That(restored.Stats, Is.EqualTo(original.Stats));
+        Assert.That(restored.ResolvedShipStats, Is.EqualTo(original.ResolvedShipStats));
         Assert.That(restored.Shield, Is.EqualTo(original.Shield));
         Assert.That(restored.Energy, Is.EqualTo(original.Energy));
         Assert.That(restored.ActiveBehaviours, Is.EqualTo(original.ActiveBehaviours));
         restored.Expire(restored.ActiveBehaviours[0].Deadline);
-        Assert.That(restored.Stats.Speed, Is.EqualTo(240));
-        Assert.That(restored.Stats.ShieldCapacity, Is.EqualTo(125));
+        Assert.That(restored.ResolvedShipStats.Speed, Is.EqualTo(240));
+        Assert.That(restored.ResolvedShipStats.ShieldCapacity, Is.EqualTo(125));
         Assert.That(restored.RemoveStatModifiers(source), Is.True);
-        Assert.That(restored.Stats, Is.EqualTo(Equipment));
-        Assert.That(original.Stats.Speed, Is.EqualTo(240));
+        Assert.That(restored.ResolvedShipStats, Is.EqualTo(Equipment));
+        Assert.That(original.ResolvedShipStats.Speed, Is.EqualTo(240));
         Assert.That(original.ActiveBehaviours, Has.Count.EqualTo(1));
     }
 
@@ -177,14 +177,14 @@ public sealed class RuntimeStatModifierTests
         });
 
         Assert.That(replica.Confirm(host.Revision, host.Shield.Current,
-            host.ActiveBehaviours, host.FactionId, host.Conditions, host.Stats, host.Energy.Current,
+            host.ActiveBehaviours, host.FactionId, host.Conditions, host.ResolvedShipStats, host.Energy.Current,
             host.EnergyDepleted, host.ShieldProtectionAvailable, host.ShieldDowntimeDeadline,
-            host.AuthoritativeTick, host.ConfigurationRevision, host.AfterburnerActive, host.Health.Current, host.Configuration), Is.True);
+            host.AuthoritativeTick, host.ConfigurationRevision, host.AfterburnerActive, host.Health.Current, host.InstalledShipConfiguration), Is.True);
 
-        Assert.That(replica.Stats, Is.EqualTo(host.Stats));
+        Assert.That(replica.ResolvedShipStats, Is.EqualTo(host.ResolvedShipStats));
         Assert.That(replica.Shield.Capacity, Is.EqualTo(120));
         Assert.That(replica.RemoveStatModifiers(source), Is.False);
-        Assert.That(replica.Stats, Is.EqualTo(host.Stats));
+        Assert.That(replica.ResolvedShipStats, Is.EqualTo(host.ResolvedShipStats));
     }
 
     [Test]
@@ -203,17 +203,17 @@ public sealed class RuntimeStatModifierTests
         {
             new(ShipStat.Speed, StatModifierOperation.More, .1)
         });
-        Assert.That(ship.Stats.Speed, Is.EqualTo(275).Within(.001));
+        Assert.That(ship.ResolvedShipStats.Speed, Is.EqualTo(275).Within(.001));
 
         ship.ApplyTestStats(Equipment with { Speed = 320 }, 1);
         Assert.That(ship.BaseStats.Speed, Is.EqualTo(320));
-        Assert.That(ship.Stats.Speed, Is.EqualTo(440).Within(.001));
+        Assert.That(ship.ResolvedShipStats.Speed, Is.EqualTo(440).Within(.001));
         ship.ApplyTestStats(Equipment, 1);
-        Assert.That(ship.Stats.Speed, Is.EqualTo(275).Within(.001));
+        Assert.That(ship.ResolvedShipStats.Speed, Is.EqualTo(275).Within(.001));
         ship.RemoveStatModifiers(component);
-        Assert.That(ship.Stats.Speed, Is.EqualTo(250));
+        Assert.That(ship.ResolvedShipStats.Speed, Is.EqualTo(250));
         ship.RemoveStatModifiers(pilot);
-        Assert.That(ship.Stats, Is.EqualTo(Equipment));
+        Assert.That(ship.ResolvedShipStats, Is.EqualTo(Equipment));
     }
 
     [Test]
@@ -239,7 +239,7 @@ public sealed class RuntimeStatModifierTests
             new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 20)
         });
 
-        Assert.That(ship.Stats.Speed, Is.EqualTo(250));
+        Assert.That(ship.ResolvedShipStats.Speed, Is.EqualTo(250));
         Assert.That(ship.Shield.Capacity, Is.EqualTo(120));
         Assert.That(ship.Revision, Is.EqualTo(revision));
         Assert.That(ship.ConfigurationRevision, Is.EqualTo(configurationRevision));
@@ -259,7 +259,7 @@ public sealed class RuntimeStatModifierTests
         {
             new(ShipStat.Speed, StatModifierOperation.Flat, 30)
         });
-        original.Grants.SetSource("player", new[] { "shieldCapacityBoost" });
+        original.AbilityGrants.SetSource("player", new[] { "shieldCapacityBoost" });
         Assert.That(abilities.Activate("shieldCapacityBoost", new(original, original, 0), 0),
             Is.EqualTo(AbilityActivationResult.Accepted));
         var valid = original.CaptureState();
@@ -282,7 +282,7 @@ public sealed class RuntimeStatModifierTests
             new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 10)
         });
         target.SetShieldCurrent(17);
-        var stats = target.Stats;
+        var stats = target.ResolvedShipStats;
         var shield = target.Shield;
         var revision = target.Revision;
         var configurationRevision = target.ConfigurationRevision;
@@ -291,15 +291,15 @@ public sealed class RuntimeStatModifierTests
 
         Assert.Catch<ArgumentException>(() => target.RestoreState(rejected, definitions));
 
-        Assert.That(target.Stats, Is.EqualTo(stats));
+        Assert.That(target.ResolvedShipStats, Is.EqualTo(stats));
         Assert.That(target.Shield, Is.EqualTo(shield));
         Assert.That(target.Revision, Is.EqualTo(revision));
         Assert.That(target.ConfigurationRevision, Is.EqualTo(configurationRevision));
         Assert.That(target.ActiveBehaviours, Is.Empty);
-        Assert.That(target.Grants.Contains("shieldCapacityBoost"), Is.False);
+        Assert.That(target.AbilityGrants.Contains("shieldCapacityBoost"), Is.False);
         Assert.That(notifications, Is.Zero);
         target.RestoreState(valid, definitions);
-        Assert.That(target.Stats, Is.EqualTo(original.Stats));
+        Assert.That(target.ResolvedShipStats, Is.EqualTo(original.ResolvedShipStats));
         Assert.That(target.ActiveBehaviours, Is.EqualTo(original.ActiveBehaviours));
     }
 }

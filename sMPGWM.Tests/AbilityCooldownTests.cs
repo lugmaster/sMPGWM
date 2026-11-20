@@ -16,7 +16,7 @@ public sealed class AbilityCooldownTests
         using var runtime = new AbilityRuntime(data);
         using var caster = ShipRuntimeFixture.WithShield(100, 40);
         using var target = ShipRuntimeFixture.WithShield(100, 40);
-        caster.Grants.SetSource("skill", new[] { "shieldCapacityBoost" });
+        caster.AbilityGrants.SetSource("skill", new[] { "shieldCapacityBoost" });
         var context = new AbilityActivationContext(caster, target, 0);
         Assert.That(runtime.Activate("shieldCapacityBoost", context, 100), Is.EqualTo(AbilityActivationResult.TargetIsNotALivingAlly));
         Assert.That(runtime.IsOnCooldown(caster, "shieldCapacityBoost", 100), Is.False);
@@ -40,8 +40,8 @@ public sealed class AbilityCooldownTests
         using var runtime = new AbilityRuntime(data);
         using var first = ShipRuntimeFixture.WithShield(100, 40);
         using var second = ShipRuntimeFixture.WithShield(100, 40);
-        first.Grants.SetSource("skill", new[] { "shieldCapacityBoost" });
-        second.Grants.SetSource("skill", new[] { "shieldCapacityBoost" });
+        first.AbilityGrants.SetSource("skill", new[] { "shieldCapacityBoost" });
+        second.AbilityGrants.SetSource("skill", new[] { "shieldCapacityBoost" });
         var context = new AbilityActivationContext(first, first, 0);
         Assert.That(runtime.Activate("shieldCapacityBoost", context, 100), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(runtime.Activate("shieldCapacityBoost", context, 159), Is.EqualTo(AbilityActivationResult.OnCooldown));

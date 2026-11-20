@@ -16,7 +16,7 @@ public sealed class AfterburnerResourceTests
         for (var tick = 1; tick <= 60; tick++) state.AdvanceResources(tick);
         Assert.That(state.Energy.Current, Is.EqualTo(1).Within(1e-10));
         state.SetAfterburner(true);
-        Assert.That(state.Stats, Is.EqualTo(stats));
+        Assert.That(state.ResolvedShipStats, Is.EqualTo(stats));
         Assert.That(state.EnergyConsumption, Is.EqualTo(10));
         Assert.That(state.Energy.Current, Is.EqualTo(1).Within(1e-10));
         for (var tick = 61; tick <= 90; tick++) state.AdvanceResources(tick);
@@ -38,7 +38,7 @@ public sealed class AfterburnerResourceTests
         Assert.That(state.MovementAvailable, Is.True);
         for (var tick = 241; tick <= 300; tick++) state.AdvanceResources(tick);
         Assert.That(state.Energy.Current, Is.EqualTo(1).Within(1e-10));
-        Assert.That(state.Stats, Is.EqualTo(stats));
+        Assert.That(state.ResolvedShipStats, Is.EqualTo(stats));
     }
 
     [Test]
@@ -93,6 +93,6 @@ public sealed class AfterburnerResourceTests
         state.SetAfterburner(false);
         Assert.That(state.Revision, Is.EqualTo(revision + 2));
         Assert.That(state.ConfigurationRevision, Is.EqualTo(configurationRevision));
-        Assert.That(state.Stats, Is.EqualTo(stats));
+        Assert.That(state.ResolvedShipStats, Is.EqualTo(stats));
     }
 }

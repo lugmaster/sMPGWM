@@ -17,7 +17,7 @@ public partial class NetworkManager
 
     public void ReloadWeapons()
     {
-        if (_stopped || Synchronization == null || World.LocalPlayer?.Participant is not { } owner ||
+        if (_stopped || SynchronizationCoordinator == null || GameWorld.LocalPlayer?.PlayerSession is not { } owner ||
             owner.ControlledShip is not { } ship ||
             (!IsHost() && (_clientJoin.Phase != ClientJoinPhase.Ready || !ItemBaselineReady))) return;
         var items = new Godot.Collections.Array();
@@ -31,7 +31,7 @@ public partial class NetworkManager
         _pendingReloadEntity = entity;
         _pendingReloadGeneration = owner.ControlGeneration;
         _pendingReloadEquipment = ship.EquipmentSyncRevision;
-        var payload = new Godot.Collections.Array { Synchronization.SessionWireIdentity, entity,
+        var payload = new Godot.Collections.Array { SynchronizationCoordinator.SessionWireIdentity, entity,
             owner.ControlGeneration, request, ship.EquipmentSyncRevision, items };
         ReloadFeedback?.Invoke(ReloadResult.Pending);
         if (IsHost()) QueueReload(1, payload);
@@ -43,8 +43,8 @@ public partial class NetworkManager
 
     private void QueueReload(int peer, Godot.Collections.Array payload)
     {
-        if (!IsHost() || !MovementReady(peer) || Synchronization == null || payload.Count != 6 ||
-            payload[0].VariantType != Variant.Type.String || payload[0].AsString() != Synchronization.SessionWireIdentity ||
+        if (!IsHost() || !MovementReady(peer) || SynchronizationCoordinator == null || payload.Count != 6 ||
+            payload[0].VariantType != Variant.Type.String || payload[0].AsString() != SynchronizationCoordinator.SessionWireIdentity ||
             payload[1].VariantType != Variant.Type.Int || payload[1].AsInt64() is <= 0 or > int.MaxValue ||
             payload[2].VariantType != Variant.Type.Int || payload[2].AsInt64() <= 0 ||
             payload[3].VariantType != Variant.Type.Int || payload[3].AsInt64() is <= 0 or long.MaxValue ||
@@ -65,13 +65,13 @@ public partial class NetworkManager
             if (_reloadResults.Count == 64) return;
             _reloadResults.Add(peer, history = new());
         }
-        if (!history.Admit(request, Math.Max(0, Synchronization.CompletedTick), out var result))
+        if (!history.Admit(request, Math.Max(0, SynchronizationCoordinator.CompletedTick), out var result))
         { ReplyReload(peer, request, result); return; }
         result = ReloadResult.InvalidBinding;
         if (_weaponEntityNames.TryGetValue(payload[1].AsInt32(), out var entity))
         {
             var command = new PendingReload(peer, request, entity, payload[2].AsInt64(), payload[4].AsInt64(), items);
-            var commands = Simulation.Weapons.ReloadCommands;
+            var commands = GameplaySimulation.WeaponSimulation.ReloadCommandProcessor;
             commands.Completed = CompleteReload;
             if (commands.ValidBinding(command))
             {
@@ -91,30 +91,30 @@ public partial class NetworkManager
     private void ReplyReload(int peer, long request, ReloadResult result)
     {
         if (peer == 1) ApplyReloadResult(request, result);
-        else if (Synchronization != null && CanSendToPeer(peer))
-            RpcId(peer, nameof(ReceiveReloadResult), Synchronization.SessionWireIdentity, request, (int)result);
+        else if (SynchronizationCoordinator != null && CanSendToPeer(peer))
+            RpcId(peer, nameof(ReceiveReloadResult), SynchronizationCoordinator.SessionWireIdentity, request, (int)result);
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void ReceiveReloadResult(string session, long request, int result)
     {
-        if (IsHostMessage() && Synchronization != null && session == Synchronization.SessionWireIdentity &&
+        if (IsHostMessage() && SynchronizationCoordinator != null && session == SynchronizationCoordinator.SessionWireIdentity &&
             Enum.IsDefined((ReloadResult)result)) ApplyReloadResult(request, (ReloadResult)result);
     }
 
     private void ApplyReloadResult(long request, ReloadResult result)
     {
-        if (request == _nextReloadRequest && World.LocalPlayer?.Participant is { } owner &&
+        if (request == _nextReloadRequest && GameWorld.LocalPlayer?.PlayerSession is { } owner &&
             owner.ControlledShip is { } ship && GetWeaponEntityIndex(ship.EntityId) == _pendingReloadEntity &&
             owner.ControlGeneration == _pendingReloadGeneration && ship.EquipmentSyncRevision == _pendingReloadEquipment)
             ReloadFeedback?.Invoke(result);
     }
 
-    public void CancelPendingReloads(int peer) => _simulation?.Weapons.ReloadCommands.RemovePeer(peer);
+    public void CancelPendingReloads(int peer) => _simulation?.WeaponSimulation.ReloadCommandProcessor.RemovePeer(peer);
 
     private void ClearReloads()
     {
-        _simulation?.Weapons.ReloadCommands.Clear();
+        _simulation?.WeaponSimulation.ReloadCommandProcessor.Clear();
         _reloadResults.Clear();
         ReloadFeedback = null;
     }

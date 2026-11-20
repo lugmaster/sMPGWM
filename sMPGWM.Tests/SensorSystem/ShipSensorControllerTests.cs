@@ -5,40 +5,59 @@ using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.SensorSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.SensorSystem;
 
 [Category("Godot")]
 public sealed class ShipSensorControllerTests
 {
+    private TestWorldContext _context = null!;
     private GameWorld _world = null!;
     private ShipController _observer = null!;
     private ShipSensorController _sensors = null!;
     [SetUp]
     public void SetUp()
     {
-        _world = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
-        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(_world);
-        _world.ApproveSpawn(1, PlayerStartupData.Create());
-        _observer = _world.Players[1].ControlledShip!;
-        _observer.GlobalPosition = Vector2.Zero;
-        Remove(2);
-        Equip("basic_radar", 15);
-        Equip("basic_scanner", 16);
-        Assert.That(_observer.Runtime.PoweredSystemsAvailable, Is.True);
-        _sensors = new(_world);
-        _sensors.Bind(_observer);
+        _context = new TestWorldContext(new DevelopmentLoadout());
+        _world = _context.GameWorld;
+        try
+        {
+            _world.ApproveSpawn(1, PlayerStartupData.Create());
+            _observer = _world.Players[1].ControlledShip!;
+            _observer.GlobalPosition = Vector2.Zero;
+            Remove(_observer.EquipmentController.FindSlot("shield_generator"));
+            Equip("basic_radar", RadarSlot);
+            Equip("basic_scanner", ScannerSlot);
+            Assert.That(_observer.ShipRuntime.PoweredSystemsAvailable, Is.True);
+            _sensors = new(_world);
+            _sensors.Bind(_observer);
+        }
+        catch
+        {
+            _sensors?.Dispose();
+            _context.Dispose();
+            throw;
+        }
     }
+
     [TearDown]
-    public void TearDown() { _sensors.Dispose(); _world.Clear(); _world.Free(); _world.Dispose(); }
+    public void TearDown()
+    {
+        try { _sensors.Dispose(); }
+        finally { _context.Dispose(); }
+    }
+
+    private int RadarSlot => _observer.EquipmentController.FindSlot("radar");
+    private int ScannerSlot => _observer.EquipmentController.FindSlot("scanner");
     private void Equip(string id, int slot)
     {
-        var inventory = _observer.Inventory.Container;
+        var inventory = _observer.InventoryController.ItemContainer;
         for (var i = 0; i < inventory.Entities.Length; i++)
         {
             if (inventory.Entities[i] is not { } item || item.DefinitionId != id) continue;
-            Assert.That(_world.Items.TransferItem(item.Id, new(inventory.Id, i), new(_observer.Equipment.Container.Id, slot),
-                inventory.Revision, _observer.Equipment.Revision, _observer.Equipment.Snapshot.Slots[slot]?.Id), Is.EqualTo(TransferResult.Success));
+            Assert.That(_world.ItemStore.TransferItem(item.Id, new(inventory.Id, i), new(_observer.EquipmentController.ItemContainer.Id, slot),
+                inventory.Revision, _observer.EquipmentController.Revision, _observer.EquipmentController.EquipmentSnapshot.Slots[slot]?.Id), Is.EqualTo(TransferResult.Success));
             return;
         }
         Assert.Fail("Missing fixture item " + id);
@@ -46,9 +65,35 @@ public sealed class ShipSensorControllerTests
     private ShipController Spawn(int id, float distance, bool allied = false)
     {
         var ship = _world.SpawnEntity(new EntitySpawnRecord(id.ToString("D32"), "fighter", new(distance, 0), 0, Vector2.Zero));
-        ship.Runtime.SetFaction(allied ? 1 : 2);
+        ship.ShipRuntime.SetFaction(allied ? 1 : 2);
         return ship;
     }
+    [Test]
+    public void UnchangedRefreshDoesNotNotifyAndRangeTransitionNotifiesSelection()
+    {
+        var target = Spawn(2, 1000);
+        var changes = 0;
+        var selections = 0;
+        _sensors.Changed += () => changes++;
+        _sensors.SelectionChanged += () => selections++;
+        _sensors.Refresh();
+        Assert.That(changes, Is.EqualTo(1));
+        Assert.That(selections, Is.Zero);
+        _sensors.Refresh();
+        Assert.That(changes, Is.EqualTo(1));
+        _sensors.HandleSelection(false, true);
+        Assert.That(selections, Is.EqualTo(1));
+        Assert.That(changes, Is.EqualTo(2));
+        target.GlobalPosition = new(1000.25f, 0);
+        _sensors.Refresh();
+        Assert.That(_sensors.SelectedTarget, Is.SameAs(target));
+        Assert.That(_sensors.ScanTarget, Is.Null);
+        Assert.That(selections, Is.EqualTo(2));
+        Assert.That(changes, Is.EqualTo(3));
+        _sensors.Refresh();
+        Assert.That(changes, Is.EqualTo(3));
+    }
+
     [Test]
     public void RadarReadoutExplainsMissingEquipmentAndUnavailablePower()
     {
@@ -58,19 +103,19 @@ public sealed class ShipSensorControllerTests
         {
             radar.Bind(_sensors);
             var readout = radar.GetNode<Label>("TargetReadout");
-            Remove(15);
+            Remove(RadarSlot);
             radar._Process(.1);
             Assert.That(readout.Text, Is.EqualTo("No radar equipped"));
-            Equip("basic_radar", 15);
+            Equip("basic_radar", RadarSlot);
             radar._Process(.1);
             Assert.That(readout.Text, Is.Empty);
             var disrupted = new Scripts.ConditionSystem.ConditionDefinition("disrupted", "Disrupted", "");
-            _observer.Runtime.SetCondition(disrupted, true);
+            _observer.ShipRuntime.SetCondition(disrupted, true);
             radar._Process(.1);
             Assert.That(readout.Text, Is.EqualTo("Radar offline: disrupted"));
-            _observer.Runtime.SetCondition(disrupted, false);
-            Remove(3);
-            Assert.That(_observer.Runtime.EnergyDepleted, Is.True);
+            _observer.ShipRuntime.SetCondition(disrupted, false);
+            Remove(_observer.EquipmentController.FindSlot("reactor"));
+            Assert.That(_observer.ShipRuntime.EnergyDepleted, Is.True);
             radar._Process(.1);
             Assert.That(readout.Text, Is.EqualTo("Radar offline: no power"));
         }
@@ -126,7 +171,7 @@ public sealed class ShipSensorControllerTests
         Assert.That(_sensors.SelectedTarget, Is.SameAs(middle));
         _sensors.HandleSelection(false, true);
         Assert.That(_sensors.SelectedTarget, Is.SameAs(middle));
-        middle.Runtime.SetFaction(1);
+        middle.ShipRuntime.SetFaction(1);
         _sensors.HandleSelection(true, false);
         Assert.That(_sensors.SelectedTarget, Is.SameAs(middle));
         _sensors.HandleSelection(false, false);
@@ -137,7 +182,7 @@ public sealed class ShipSensorControllerTests
     {
         var target = Spawn(2, 20);
         _sensors.HandleSelection(false, true);
-        target.Runtime.SetHealthCurrent(0);
+        target.ShipRuntime.SetHealthCurrent(0);
         Assert.That(_sensors.SelectedTarget, Is.Null);
         Assert.That(_sensors.ScanTarget, Is.Null);
         _world.DestroyEntity(target.EntityId);
@@ -154,13 +199,13 @@ public sealed class ShipSensorControllerTests
     {
         var target = Spawn(2, 20);
         _sensors.HandleSelection(false, true);
-        Remove(16);
+        Remove(ScannerSlot);
         Assert.That(_sensors.SelectedTarget, Is.SameAs(target));
         Assert.That(_sensors.ScanTarget, Is.Null);
         Assert.That(ShipSensorController.CanScan(_observer, target), Is.False);
-        Equip("basic_scanner", 16);
+        Equip("basic_scanner", ScannerSlot);
         Assert.That(_sensors.ScanTarget, Is.SameAs(target));
-        _observer.Runtime.SetHealthCurrent(0);
+        _observer.ShipRuntime.SetHealthCurrent(0);
         Assert.That(_sensors.SelectedTarget, Is.Null);
         Assert.That(_sensors.ContactCount, Is.Zero);
     }
@@ -168,11 +213,11 @@ public sealed class ShipSensorControllerTests
     public void ScannerWithoutRadarCannotDetectAndUnbindClearsEverything()
     {
         Spawn(2, 20);
-        Remove(15);
+        Remove(RadarSlot);
         _sensors.HandleSelection(false, true);
         Assert.That(_sensors.ContactCount, Is.Zero);
         Assert.That(_sensors.ScanTarget, Is.Null);
-        Equip("basic_radar", 15);
+        Equip("basic_radar", RadarSlot);
         _sensors.HandleSelection(false, true);
         Assert.That(_sensors.ScanTarget, Is.Not.Null);
         _sensors.Bind(null);
@@ -182,12 +227,12 @@ public sealed class ShipSensorControllerTests
     }
     private void Remove(int slot)
     {
-        var equipment = _observer.Equipment.Container;
-        var inventory = _observer.Inventory.Container;
+        var equipment = _observer.EquipmentController.ItemContainer;
+        var inventory = _observer.InventoryController.ItemContainer;
         var destination = -1;
         for (var i = 0; i < inventory.Entities.Length; i++) if (inventory.Entities[i] == null) { destination = i; break; }
         Assert.That(destination, Is.GreaterThanOrEqualTo(0));
-        Assert.That(_world.Items.TransferItem(equipment.Entities[slot]!.Id, new(equipment.Id, slot), new(inventory.Id, destination),
+        Assert.That(_world.ItemStore.TransferItem(equipment.Entities[slot]!.Id, new(equipment.Id, slot), new(inventory.Id, destination),
             equipment.Revision, inventory.Revision), Is.EqualTo(TransferResult.Success));
     }
 
@@ -197,11 +242,11 @@ public sealed class ShipSensorControllerTests
         var target = Spawn(2, 20);
         _sensors.HandleSelection(false, true);
         var disrupted = new Scripts.ConditionSystem.ConditionDefinition("disrupted", "Disrupted", "");
-        _observer.Runtime.SetCondition(disrupted, true);
+        _observer.ShipRuntime.SetCondition(disrupted, true);
         Assert.That(_sensors.ContactCount, Is.Zero);
         Assert.That(_sensors.SelectedTarget, Is.Null);
         Assert.That(_sensors.ScanTarget, Is.Null);
-        _observer.Runtime.SetCondition(disrupted, false);
+        _observer.ShipRuntime.SetCondition(disrupted, false);
         Assert.That(_sensors.ContactCount, Is.EqualTo(1));
         Assert.That(_sensors.SelectedTarget, Is.Null);
         _sensors.HandleSelection(false, true);
@@ -213,12 +258,12 @@ public sealed class ShipSensorControllerTests
     {
         var target = Spawn(2, 1800);
         Assert.That(_sensors.ContactCount, Is.Zero);
-        Equip("advanced_radar", 15);
+        Equip("advanced_radar", RadarSlot);
         Assert.That(_sensors.ContactCount, Is.EqualTo(1));
         _sensors.HandleSelection(false, true);
         Assert.That(_sensors.SelectedTarget, Is.SameAs(target));
         Assert.That(_sensors.ScanTarget, Is.Null);
-        Equip("basic_radar", 15);
+        Equip("basic_radar", RadarSlot);
         Assert.That(_sensors.SelectedTarget, Is.Null);
         Assert.That(_sensors.ContactCount, Is.Zero);
     }

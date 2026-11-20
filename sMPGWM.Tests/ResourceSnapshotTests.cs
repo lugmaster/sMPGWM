@@ -27,7 +27,7 @@ public sealed class ResourceSnapshotTests
         var client = ShipRuntimeFixture.WithShield(0, 0);
         Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
             entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Configuration), Is.True);
+            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.InstalledShipConfiguration), Is.True);
         Assert.That(client.Shield, Is.EqualTo(host.Shield));
         Assert.That(client.Energy, Is.EqualTo(host.Energy));
         Assert.That(client.MovementAvailable, Is.False);
@@ -74,14 +74,14 @@ public sealed class ResourceSnapshotTests
         var client = new ShipRuntime();
         Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
             entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Configuration), Is.True);
+            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.InstalledShipConfiguration), Is.True);
         Assert.That(client.AfterburnerActive, Is.True);
         Assert.That(client.EnergyConsumption, Is.EqualTo(9));
         Assert.That(client.EnergyDepleted, Is.True);
-        Assert.That(client.Stats, Is.EqualTo(stats));
+        Assert.That(client.ResolvedShipStats, Is.EqualTo(stats));
         Assert.Throws<ArgumentException>(() => new ShipRuntime().Confirm(entry.Revision, entry.Current,
             entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted,
-            entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, false, 0, entry.Configuration));
+            entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, false, 0, entry.InstalledShipConfiguration));
         foreach (var mode in new[] { "flagType", "flagDemand", "demand", "negative", "nonfinite", "noEngine", "overflow", "statsLength", "rowLength" })
         {
             var row = GameplaySnapshotCodec.Encode(entity, host.CaptureForSync());
@@ -105,10 +105,10 @@ public sealed class ResourceSnapshotTests
         entry = decoded[0];
         Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions,
             entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.Configuration), Is.True);
+            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.InstalledShipConfiguration), Is.True);
         Assert.That(client.AfterburnerActive, Is.False);
         Assert.That(client.EnergyConsumption, Is.EqualTo(8));
         Assert.That(client.EnergyDepleted, Is.False);
-        Assert.That(client.Stats, Is.EqualTo(stats));
+        Assert.That(client.ResolvedShipStats, Is.EqualTo(stats));
     }
 }

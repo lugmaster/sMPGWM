@@ -10,8 +10,8 @@ internal class ShipGameplaySyncState
     public double Current, EnergyCurrent, HealthCurrent;
     public int FactionId;
     public bool EnergyDepleted, ShieldProtectionAvailable, AfterburnerActive;
-    public InstalledShipConfiguration Configuration;
-    public ResolvedShipStats Stats;
+    public InstalledShipConfiguration InstalledShipConfiguration;
+    public ResolvedShipStats ResolvedShipStats;
     public readonly List<BehaviourInstance> Behaviours = new(ShipRuntime.MaxBehaviours);
     public readonly List<string> Conditions = new(ShipRuntime.MaxConditions);
     public readonly List<AbilityCooldownState> Cooldowns = new(ShipRuntime.MaxAbilityCooldowns);

@@ -2,6 +2,7 @@ using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests;
 [Category("Godot")]
@@ -13,11 +14,11 @@ public sealed class LocalBindingTests
         var store = new ItemStore();
         using var inventory = new InventoryController(store);
         using var first = new EquipmentController(store);
-        sMPGWM.Scripts.UtilitySystem.Mocks.ItemFixture.Place(store, first.Container, first.FindSlot("weapon_fixture"), "basic_weapon_fixture");
-        store.CreateItems(inventory.Container, "vulcan_mk1", 1);
-        var a = inventory.Snapshot.Slots[0]!;
+        ItemFixture.Place(store, first.ItemContainer, first.FindSlot("weapon_fixture"), "basic_weapon_fixture");
+        store.CreateItems(inventory.ItemContainer, "vulcan_mk1", 1);
+        var a = inventory.InventorySnapshot.Slots[0]!;
         var slot = first.FindSlot("weapon_1");
-        Assert.That(store.TransferItem(a.Id, store.GetLocation(a.Id), new(first.Container.Id, slot), inventory.Revision, first.Revision), Is.EqualTo(TransferResult.Success));
+        Assert.That(store.TransferItem(a.Id, store.GetLocation(a.Id), new(first.ItemContainer.Id, slot), inventory.Revision, first.Revision), Is.EqualTo(TransferResult.Success));
         using var transfers = new InventoryEquipmentTransferService(inventory, first);
         using var hotbar = new ItemHotbarController(inventory, first, transfers);
         var token = transfers.OpenEditSession();

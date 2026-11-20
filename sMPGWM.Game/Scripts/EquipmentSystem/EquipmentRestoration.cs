@@ -19,7 +19,7 @@ internal static class EquipmentRestoration
         for (var i = 0; i < legacyDefaultCount; i++)
         {
             var item = state.Slots[i];
-            if (item != null && (item.Count != 1 || !defaults[i].Accepts(item.Definition.CategoryId)))
+            if (item != null && (item.Count != 1 || !defaults[i].Accepts(item.ItemDefinition.CategoryId)))
                 throw new ArgumentException("Restored equipment does not match the legacy default layout.");
             slots[i] = item;
         }

@@ -8,7 +8,7 @@ public abstract partial class BaseNetwork : Node
 {
     public event Action? TransportReady;
     public event Action<string>? Failed;
-    public NetworkStartupData Startup { get; init; } = null!;
+    public NetworkStartupData NetworkStartupData { get; init; } = null!;
     protected MultiplayerPeer? Peer;
     protected bool Stopped { get; private set; }
     protected bool Starting => !Stopped && _deadline != 0;
@@ -26,8 +26,8 @@ public abstract partial class BaseNetwork : Node
     {
         if (_started || Stopped) return;
         _started = true;
-        _deadline = Time.GetTicksMsec() + (ulong)Math.Max(1, Startup.ConnectionTimeoutMs);
-        if (Startup.MaxPlayers is < 1 or > 10)
+        _deadline = Time.GetTicksMsec() + (ulong)Math.Max(1, NetworkStartupData.ConnectionTimeoutMs);
+        if (NetworkStartupData.MaxPlayers is < 1 or > 10)
         {
             FailTransport("Hosting requires 1-10 player capacity.");
             return;

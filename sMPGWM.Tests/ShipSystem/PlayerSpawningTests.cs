@@ -42,29 +42,29 @@ public class PlayerSpawningTests
     [Test]
     public void ThreeConfiguredShipsHaveIndependentStateAndIdempotentSpawns()
     {
-        var manager = new GameWorld();
+        var gameWorld = new GameWorld();
         try
         {
             var records = Enumerable.Range(1, 3).Select(peer => new ShipSpawnRecord(peer,
                 Guid.NewGuid().ToString("N"), "fighter", new Vector2(peer * 140, 300), 0, Vector2.Zero)).ToArray();
-            foreach (var record in records) manager.Spawn(record);
-            var ship = manager.Players[2].ControlledShip!;
+            foreach (var record in records) gameWorld.Spawn(record);
+            var ship = gameWorld.Players[2].ControlledShip!;
             ship.Position = new Vector2(900, 600);
-            manager.Spawn(records[1]);
-            Assert.That(manager.Players, Has.Count.EqualTo(3));
+            gameWorld.Spawn(records[1]);
+            Assert.That(gameWorld.Players, Has.Count.EqualTo(3));
             Assert.That(ship.Position, Is.EqualTo(new Vector2(900, 600)));
-            Assert.That(ship.Definition, Is.SameAs(manager.Players[1].ControlledShip!.Definition));
-            Assert.That(manager.Players[1].ControlledShip!.Position, Is.EqualTo(records[0].Position));
+            Assert.That(ship.Definition, Is.SameAs(gameWorld.Players[1].ControlledShip!.Definition));
+            Assert.That(gameWorld.Players[1].ControlledShip!.Position, Is.EqualTo(records[0].Position));
             Assert.That(ship.GetNode<CollisionPolygon2D>("CollisionPolygon2D").Polygon, Has.Length.EqualTo(20));
             Assert.That(ship.GetNode<Sprite2D>("ShipVisuals/Sprite2D").Texture, Is.Not.Null);
             Assert.That(ship.LocallyControlled, Is.False);
-            Assert.Throws<InvalidOperationException>(() => manager.Spawn(records[1] with { EntityId = Guid.NewGuid().ToString("N") }));
-            manager.Despawn(2); manager.Despawn(2);
-            Assert.That(manager.Players, Has.Count.EqualTo(2));
-            manager.Clear(); manager.Clear();
-            Assert.That(manager.Players, Is.Empty);
+            Assert.Throws<InvalidOperationException>(() => gameWorld.Spawn(records[1] with { EntityId = Guid.NewGuid().ToString("N") }));
+            gameWorld.Despawn(2); gameWorld.Despawn(2);
+            Assert.That(gameWorld.Players, Has.Count.EqualTo(2));
+            gameWorld.Clear(); gameWorld.Clear();
+            Assert.That(gameWorld.Players, Is.Empty);
         }
-        finally { manager.Free(); }
+        finally { gameWorld.Free(); }
     }
     [Test]
     public void ShipSimulationIsExplicitAndIndependentOfLocalInputOwnership()
@@ -130,13 +130,13 @@ public class PlayerSpawningTests
     {
         var world = new Node2D { Position = new Vector2(300, 400), Rotation = .7f };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
-        var manager = new GameWorld();
-        world.AddChild(manager);
+        var gameWorld = new GameWorld();
+        world.AddChild(gameWorld);
         try
         {
             var record = new ShipSpawnRecord(1, Guid.NewGuid().ToString("N"), "fighter", new Vector2(50, 60), .2f, Vector2.One);
-            manager.Spawn(record);
-            var ship = manager.Players[1].ControlledShip!;
+            gameWorld.Spawn(record);
+            var ship = gameWorld.Players[1].ControlledShip!;
             Assert.That(ship.GlobalPosition.DistanceTo(record.Position), Is.LessThan(.001));
             ship.Restore(new Vector2(90, 100), .3f, Vector2.Zero, default);
             Assert.That(ship.GlobalPosition.DistanceTo(new Vector2(90, 100)), Is.LessThan(.001));

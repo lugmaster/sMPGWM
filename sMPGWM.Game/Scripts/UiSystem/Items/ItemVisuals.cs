@@ -20,7 +20,7 @@ internal sealed class ItemVisuals
             return;
         }
 
-        var definition = entity.Definition;
+        var definition = entity.ItemDefinition;
         icon.SetDisplay(ItemIconResolver.Item(definition), ItemDisplayFormatter.Create(entity));
     }
 

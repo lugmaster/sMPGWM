@@ -17,7 +17,7 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
     private GameFlowState _gameFlowState = GameFlowState.StartMenu;
     private NetworkStartupData? _pendingStartupData;
     private long _navigationGeneration;
-    internal SessionCoordinator? Session { get; private set; }
+    internal SessionCoordinator? SessionCoordinator { get; private set; }
 
     public NetworkStartupData? ConsumeNetworkStartup()
     {
@@ -29,7 +29,7 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
     public void StartNetworkGame(NetworkStartupData startupData)
     {
         if (_gameFlowState != GameFlowState.StartMenu) return;
-        Session = new SessionCoordinator(CompleteLoading, PresentSessionFailure,
+        SessionCoordinator = new SessionCoordinator(CompleteLoading, PresentSessionFailure,
             error => Logger.Error($"Session cleanup failed: {error}"));
         _pendingStartupData = startupData;
         BeginSessionLoading();
@@ -38,7 +38,7 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
     private async void BeginSessionLoading()
     {
         var generation = ++_navigationGeneration;
-        var session = Session!;
+        var session = SessionCoordinator!;
         SetState(GameFlowState.Loading);
         // Headless servers have no rendered frames to await.
         if (DisplayServer.GetName() == "headless")
@@ -46,7 +46,7 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
         else
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         if (!IsInsideTree() || generation != _navigationGeneration || session.State == SessionState.Stopped) return;
-        session.Initialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
+        session.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
         if (session.State == SessionState.Stopped) return;
         try { ChangeScene(GameFlowSceneProvider.MainGameScene, GameFlowState.Loading); }
         catch (Exception error) { session.Fail($"Cannot load game: {error.Message}"); }
@@ -60,7 +60,7 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
         _gameFlowState = state;
         if (state == GameFlowState.Loading)
             ModalController.Instance.ShowLoadingScreen(() =>
-                Session?.Initialization.Progress ?? (0, "Loading session..."));
+                SessionCoordinator?.SessionInitialization.Progress ?? (0, "Loading session..."));
         else
             ModalController.Instance.HideLoadingScreen();
         Logger.Info($"Game flow: {state}");
@@ -69,7 +69,7 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
 
     private void CompleteLoading()
     {
-        if (_gameFlowState == GameFlowState.Loading && Session?.State == SessionState.Active)
+        if (_gameFlowState == GameFlowState.Loading && SessionCoordinator?.State == SessionState.Active)
             SetState(GameFlowState.InGame);
     }
     
@@ -82,7 +82,7 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
 
     protected override void OnExitTree()
     {
-        Session?.Stop();
+        SessionCoordinator?.Stop();
         ++_navigationGeneration;
         _pendingStartupData = null;
         GetTree().SceneChanged -= OnSceneChanged;
@@ -93,7 +93,7 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
     {
         _pendingStartupData = null;
         SetState(GameFlowState.Disconnecting);
-        Session?.Stop();
+        SessionCoordinator?.Stop();
         
         if (!string.IsNullOrEmpty(reason))
         {
@@ -108,7 +108,7 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
     {
         _pendingStartupData = null;
         SetState(GameFlowState.Disconnecting);
-        Session?.Stop();
+        SessionCoordinator?.Stop();
         PresentSessionResult(reason, showAsError);
     }
 
@@ -150,7 +150,7 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
     {
         Logger.Debug($"{nameof(GameFlowManager)}.{nameof(QuitGame)} requested with {nameof(reason)}={reason}.");
         SetState(GameFlowState.Disconnecting);
-        Session?.Stop();
+        SessionCoordinator?.Stop();
         if (SteamworksHelper.Instance != null) SteamworksHelper.ShutdownSteam();
         Logger.Debug($"{nameof(GameFlowManager)}.{nameof(QuitGame)} completed Steam shutdown.");
         Instance.CallDeferred(nameof(QuitGameInternal));
@@ -206,7 +206,7 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
             Logger.Error(
                 $"{nameof(GameFlowManager)} scene change failed with {nameof(error)}={error}."
             );
-            if (targetState == GameFlowState.Loading) Session?.Fail($"Cannot load game: {error}");
+            if (targetState == GameFlowState.Loading) SessionCoordinator?.Fail($"Cannot load game: {error}");
             return;
         }
     }

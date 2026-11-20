@@ -58,7 +58,7 @@ public sealed class WeaponDamageTests
     {
         using var ship = Create(5);
         var powered = ship.BaseStats;
-        ship.ApplyConfiguration(powered with { EnergyProduction = 0, EnergyConsumption = 1 }, ship.Configuration with { HasReactor = false });
+        ship.ApplyConfiguration(powered with { EnergyProduction = 0, EnergyConsumption = 1 }, ship.InstalledShipConfiguration with { HasReactor = false });
         ship.CommitConfiguration(0);
         Assert.That(ship.ApplyDamage(20), Is.False);
         Assert.That(ship.Shield.Current, Is.EqualTo(5));

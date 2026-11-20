@@ -58,10 +58,10 @@ public sealed class ItemStore
                     !GameplayDefinitions.Current.Items.TryGetById(item.DefinitionId, out var definition))
                     throw new ArgumentException("Invalid, duplicate, or unknown restored item identity/definition.", nameof(batch));
                 slots[slot] = new ItemEntity(item.Id, definition, item.Count);
-                if ((item.WeaponState == null) != (slots[slot]!.WeaponState == null))
+                if ((item.WeaponRuntimeState == null) != (slots[slot]!.WeaponRuntimeState == null))
                     throw new ArgumentException("Restored weapon state does not match its definition.", nameof(batch));
-                if (item.WeaponState is { } weapon)
-                    slots[slot]!.WeaponState!.Restore(weapon.Revision, weapon.NextEligibleTick, weapon.Sequence, weapon.LastAcceptedTick,
+                if (item.WeaponRuntimeState is { } weapon)
+                    slots[slot]!.WeaponRuntimeState!.Restore(weapon.Revision, weapon.NextEligibleTick, weapon.Sequence, weapon.LastAcceptedTick,
                         weapon.Rounds, weapon.ReloadStartTick, weapon.ReloadDeadlineTick);
                 maximumId = Math.Max(maximumId, item.Id.Value);
             }
@@ -192,17 +192,17 @@ public sealed class ItemStore
         var nextTarget = source;
         var sourceCount = target?.Count ?? 0;
         var targetCount = source.Count;
-        if (target is not null && target.DefinitionId == source.DefinitionId && source.Definition.CanStack)
+        if (target is not null && target.DefinitionId == source.DefinitionId && source.ItemDefinition.CanStack)
         {
-            var moved = Math.Min(source.Count, target.Definition.StackLimit - target.Count);
+            var moved = Math.Min(source.Count, target.ItemDefinition.StackLimit - target.Count);
             if (moved == 0) return TransferResult.NoChange;
             sourceCount = source.Count - moved;
             targetCount = target.Count + moved;
             nextSource = sourceCount == 0 ? null : source;
             nextTarget = target;
         }
-        if (nextSource is not null && !sourceContainer.Accepts(expectedSource.SlotIndex, nextSource.Definition, sourceCount) ||
-            !targetContainer.Accepts(destination.SlotIndex, nextTarget.Definition, targetCount)) return TransferResult.IncompatiblePlacement;
+        if (nextSource is not null && !sourceContainer.Accepts(expectedSource.SlotIndex, nextSource.ItemDefinition, sourceCount) ||
+            !targetContainer.Accepts(destination.SlotIndex, nextTarget.ItemDefinition, targetCount)) return TransferResult.IncompatiblePlacement;
         if (sourceContainer.Revision == long.MaxValue || targetContainer.Revision == long.MaxValue)
             return TransferResult.CapacityExceeded;
         if (!commit && sourceContainer.PrepareChange == null && targetContainer.PrepareChange == null &&
@@ -214,9 +214,9 @@ public sealed class ItemStore
         try
         {
             if (nextSource is not null && nextSource.Count != sourceCount)
-                nextSource = new ItemEntity(nextSource.Id, nextSource.Definition, sourceCount);
+                nextSource = new ItemEntity(nextSource.Id, nextSource.ItemDefinition, sourceCount);
             if (nextTarget.Count != targetCount)
-                nextTarget = new ItemEntity(nextTarget.Id, nextTarget.Definition, targetCount);
+                nextTarget = new ItemEntity(nextTarget.Id, nextTarget.ItemDefinition, targetCount);
             var sourceSlots = (ItemEntity?[])sourceContainer.Entities.Clone();
             var targetSlots = ReferenceEquals(sourceContainer, targetContainer) ? sourceSlots : (ItemEntity?[])targetContainer.Entities.Clone();
             sourceSlots[expectedSource.SlotIndex] = nextSource;
@@ -241,9 +241,9 @@ public sealed class ItemStore
         if (Publishing || !Owns(container) || container.Disposed || container.Revision == long.MaxValue ||
             !_locations.TryGetValue(id, out var location) || location.ContainerId != container.Id) return false;
         var item = container.Entities[location.SlotIndex]!;
-        if (!Hotbar.ItemHotbarPolicy.IsConsumable(item.Definition.CategoryName)) return false;
+        if (!Hotbar.ItemHotbarPolicy.IsConsumable(item.ItemDefinition.CategoryName)) return false;
         var slots = (ItemEntity?[])container.Entities.Clone();
-        slots[location.SlotIndex] = item.Count == 1 ? null : new ItemEntity(item.Id, item.Definition, item.Count - 1);
+        slots[location.SlotIndex] = item.Count == 1 ? null : new ItemEntity(item.Id, item.ItemDefinition, item.Count - 1);
         var changes = new Dictionary<ItemContainer, ItemEntity?[]> { [container] = slots };
         var transaction = Prepare(changes);
         var committed = false;
@@ -286,12 +286,12 @@ public sealed class ItemStore
             if (entry.Revision == container.Revision && !SameItems(container.Entities, entry.Slots)) return false;
             foreach (var incoming in entry.Slots)
             {
-                if (incoming?.WeaponState is not { } next || !_items.TryGetValue(incoming.Id, out var known) || known.WeaponState is not { } current) continue;
+                if (incoming?.WeaponRuntimeState is not { } next || !_items.TryGetValue(incoming.Id, out var known) || known.WeaponRuntimeState is not { } current) continue;
                 if (incoming.DefinitionId != known.DefinitionId) return false;
                 if (next.Revision == current.Revision && !next.SameAs(current)) return false;
                 if (next.Revision > current.Revision && (next.Sequence < current.Sequence ||
                     next.LastAcceptedTick < current.LastAcceptedTick || next.NextEligibleTick < current.NextEligibleTick)) return false;
-                if (next.Revision <= current.Revision) incoming.WeaponState = current;
+                if (next.Revision <= current.Revision) incoming.WeaponRuntimeState = current;
             }
         }
         PreparedTransaction transaction;
@@ -333,7 +333,7 @@ public sealed class ItemStore
         if (slots.Length > ItemContainer.MaxCapacity || container.GrowthChunk == 0 && slots.Length != container.Capacity) return false;
         for (var index = 0; index < slots.Length; index++)
             if (slots[index] is { } item && (item.Id == default || item.Count <= 0 ||
-                item.Count > item.Definition.StackLimit || !container.Accepts(index, item.Definition, item.Count))) return false;
+                item.Count > item.ItemDefinition.StackLimit || !container.Accepts(index, item.ItemDefinition, item.Count))) return false;
         return container.ValidateState?.Invoke(slots) ?? true;
     }
 
