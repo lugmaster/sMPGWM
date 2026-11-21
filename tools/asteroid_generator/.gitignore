@@ -1,0 +1,6 @@
+upstream/
+python_deps/
+extra_mesh_objects/
+*.zip
+*.blend*
+generated_asteroids/
