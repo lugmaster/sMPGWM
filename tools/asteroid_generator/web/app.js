@@ -6,8 +6,8 @@ const cancelButton = document.querySelector("#cancel-button");
 const historySelect = document.querySelector("#job-history");
 const atlasImage = document.querySelector("#atlas-image");
 const viewport = document.querySelector("#atlas-viewport");
-const activeStates = new Set(["queued", "running", "assembling"]);
-const seedNames = new Set(["style_seed", "shape_seed", "spin_seed"]);
+const activeStates = new Set(["queued", "running", "assembling", "compounding"]);
+const seedNames = new Set(["style_seed", "shape_seed", "spin_seed", "compound_seed"]);
 const textNames = new Set(["variants", "template", "rotation", "material_preset_id"]);
 let defaults = null;
 let limits = { max_atlas_dimension: 8192, max_atlas_pixels: 16777216, max_frames: 4096 };
@@ -19,6 +19,28 @@ let pollTimer = null;
 let recentJobs = [];
 let zoom = "fit";
 let shownAtlasUrl = null;
+let outputTab = "normal";
+const outputZoom = {normal: "fit", compound: "fit"};
+for (const tab of document.querySelectorAll('[data-output]')) {
+  tab.addEventListener('click', () => {
+    outputZoom[outputTab] = zoom;
+    outputTab = tab.dataset.output;
+    zoom = outputZoom[outputTab];
+    for (const other of document.querySelectorAll('[data-output]')) {
+      other.setAttribute('aria-selected', String(other === tab));
+      other.tabIndex = other === tab ? 0 : -1;
+    }
+    viewport.setAttribute('aria-labelledby', tab.id);
+    const job = recentJobs.find(item => item.id === selectedJobId);
+    if (job) showAtlas(job);
+  });
+  tab.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const target = document.querySelector(`[data-output="${event.key === 'Home' ? 'normal' : event.key === 'End' ? 'compound' : outputTab === 'normal' ? 'compound' : 'normal'}"]`);
+    target.click(); target.focus();
+  });
+}
 const materialSelector = document.querySelector("#material-preset-selector");
 const materialDialog = document.querySelector("#material-preset-dialog");
 const materialForm = document.querySelector("#material-editor-form");
@@ -384,14 +406,18 @@ function readSettings() {
   for (const [name, value] of new FormData(form)) {
     settings[name] = textNames.has(name) || (name === "resolution" && value.includes("x")) ? value : (seedNames.has(name) && value.trim() === "" ? null : Number(value));
   }
+  settings.generate_compounds = form.elements.generate_compounds.checked;
+  settings.compound_overlap /= 100;
   return settings;
 }
 
 function setSettings(settings, presetSnapshot = null) {
+  settings = {...defaults, ...settings, generate_compounds: settings.generate_compounds ?? false};
+  form.elements.generate_compounds.checked = settings.generate_compounds;
   if (presetSnapshot) rememberMaterialPreset(presetSnapshot);
   for (const [name, value] of Object.entries(settings)) {
     const input = form.elements.namedItem(name);
-    if (input) input.value = value === null ? "" : String(value);
+    if (input && input.type !== "checkbox") input.value = value === null ? "" : String(name === "compound_overlap" ? value * 100 : value);
   }
   selectMaterialPreset(settings.material_preset_id || "default", settings.material_preset_revision || 0);
   updateEstimate();
@@ -414,7 +440,8 @@ function updateEstimate() {
   const width = columns * frameWidth;
   const height = rows * frameHeight;
   let error = "";
-  if (settings.prop_count_min > settings.prop_count_max) error = "Minimum attachments must not exceed maximum attachments.";
+  if (settings.generate_compounds && settings.frame_count < 3) error = "Compounds require at least three frames per asteroid.";
+  else if (settings.prop_count_min > settings.prop_count_max) error = "Minimum attachments must not exceed maximum attachments.";
   else if (settings.prop_scale_min > settings.prop_scale_max) error = "Minimum prop scale must not exceed maximum prop scale.";
   else if (settings.margin * 2 >= Math.min(frameWidth, frameHeight)) error = "Margins must leave room for the sprite.";
   else if (frames > limits.max_frames) error = `This batch exceeds ${limits.max_frames.toLocaleString()} frames. Reduce asteroid or frame count.`;
@@ -455,7 +482,7 @@ function rememberJob(job) {
 }
 
 function displayStatus(job) {
-  const titles = { queued: "Preparing your batch", running: "Rendering asteroids", assembling: "Assembling the atlas", completed: "Your atlas is ready", failed: "Batch could not finish", cancelled: "Batch cancelled" };
+  const titles = { queued: "Preparing your batch", running: "Rendering asteroids", assembling: "Assembling the atlas", compounding: "Composing compounds", completed: "Your atlas is ready", failed: "Batch could not finish", cancelled: "Batch cancelled" };
   document.querySelector("#status-title").textContent = titles[job.status] || job.status;
   const badge = document.querySelector("#status-badge");
   badge.textContent = job.status;
@@ -498,19 +525,33 @@ function resizeAtlas() {
 }
 
 function showAtlas(job) {
-  if (job.status !== "completed" || !job.result) return;
-  const result = job.result;
-  const frameWidth = result.frame_width ?? result.frame_size;
-  const frameHeight = result.frame_height ?? result.frame_size;
+  const result = outputTab === "compound" ? job.compound_result : job.result;
+  if (!result) {
+    shownAtlasUrl = null;
+    atlasImage.onload = null; atlasImage.onerror = null;
+    atlasImage.removeAttribute('src'); atlasImage.hidden = true;
+    document.querySelector('#downloads').hidden = true;
+    document.querySelector('#empty-preview').hidden = false;
+    document.querySelector('#atlas-description').textContent = outputTab === 'compound'
+      ? job.status === 'compounding' ? 'Composing compounds' : job.error && job.result ? `Compounds: ${job.error}` : job.config?.generate_compounds ? `Compounds: ${job.status}` : 'Compounds not generated'
+      : 'Normal atlas pending';
+    document.querySelector('#atlas-metadata').textContent = '';
+    return;
+  }
+  const frameWidth = result.gridcell_width ?? result.frame_width ?? result.frame_size;
+  const frameHeight = result.gridcell_height ?? result.frame_height ?? result.frame_size;
   const atlasUrl = localFileUrl(result.atlas_url);
   document.querySelector("#download-atlas").href = atlasUrl;
   document.querySelector("#download-metadata").href = localFileUrl(result.metadata_url);
   document.querySelector("#downloads").hidden = false;
   document.querySelector("#atlas-description").textContent = `${result.width.toLocaleString()} × ${result.height.toLocaleString()} px · ${result.frame_count.toLocaleString()} frames`;
   document.querySelector("#atlas-metadata").textContent = `${result.variant_count} variants · ${frameWidth} × ${frameHeight} cells · ${result.columns} columns × ${result.rows} rows`;
+  if (outputTab === 'compound') document.querySelector('#atlas-description').textContent = `${result.group_count * 3} doubles / ${result.group_count * 2} triples, static images; mixed footprints`;
   if (shownAtlasUrl !== atlasUrl) {
     shownAtlasUrl = atlasUrl;
+    atlasImage.hidden = true;
     atlasImage.onload = () => {
+      if (shownAtlasUrl !== atlasUrl || selectedJobId !== job.id) return;
       document.querySelector("#empty-preview").hidden = true;
       atlasImage.hidden = false;
       resizeAtlas();
@@ -533,6 +574,7 @@ async function pollJob() {
     if (id !== activeJobId) return;
     rememberJob(job);
     displayStatus(job);
+    if (selectedJobId === job.id) showAtlas(job);
     if (!activeStates.has(job.status)) {
       activeJobId = null;
       if (selectedJobId === job.id) showAtlas(job);
@@ -582,6 +624,7 @@ cancelButton.addEventListener("click", async () => {
     const job = await request(`/api/jobs/${encodeURIComponent(activeJobId)}/cancel`, { method: "POST", body: "{}" });
     rememberJob(job);
     displayStatus(job);
+    if (selectedJobId === job.id) showAtlas(job);
     if (!activeStates.has(job.status)) activeJobId = null;
     schedulePoll();
   } catch (error) { showError(error.message); cancelButton.disabled = false; }
@@ -635,7 +678,8 @@ async function initialize() {
     const completed = recentJobs.find(job => job.status === "completed" && job.result);
     selectedJobId = active ? active.id : completed ? completed.id : recentJobs[0]?.id;
     updateHistory();
-    if (completed) showAtlas(completed);
+    const selected = recentJobs.find(job => job.id === selectedJobId);
+    if (selected) showAtlas(selected);
     if (active) { activeJobId = active.id; displayStatus(active); schedulePoll(); }
     else if (recentJobs.length) displayStatus(recentJobs.find(job => job.id === selectedJobId) || recentJobs[0]);
     updateEstimate();

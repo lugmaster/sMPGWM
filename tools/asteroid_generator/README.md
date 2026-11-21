@@ -179,38 +179,78 @@ python tools/asteroid_generator/compound_atlas.py tools/asteroid_generator/batch
 
 The input may be a batch directory, its `atlas.json`, or its `atlas.png` with the
 matching JSON beside it. Each source rotation frame is treated as a separate
-asteroid image. Each variant needs at least three distinct source frames; these
-can come from one asteroid's rotation or from several asteroids. Selection is
-without replacement, so an individual double or triple never repeats a source
-frame. A variant with fewer than three frames is rejected.
+asteroid image. Each asteroid index and material identity needs at least three
+distinct rotation frames. Selection is without replacement, so an individual
+double or triple never repeats a source frame or combines different asteroid
+indices. A group with fewer than three frames is rejected.
 
-For each variant, the script randomly selects three source frames and makes
+For each asteroid index and material identity, the script selects three source
+frames deterministically from the seed and makes
 **three doubles** (one for each pair, including horizontal and vertical layouts)
 and **two triples** with different L-shaped orientations. It combines only images
-of the same variant and produces **five static compound images per variant**.
+of the same variant and produces **five static compound images per asteroid index and material identity**.
 Components move together until their opaque silhouettes overlap. The joining
 contours are softened locally; outer silhouettes stay crisp.
 
 The source frame dimensions define one grid cell. With 64 x 64 source frames,
 a horizontal double is **128 x 64**, a vertical double is **64 x 128**, and a
 triple has a **128 x 128** bounding rectangle with **three occupied cells**. Its
-fourth cell is transparent and reserved in the atlas so extracting the rectangle
-cannot include another sprite. Rectangular source cells are supported using the
-same two-cell and three-cell layouts, without resizing or stretching the sources.
+fourth cell contains no pixels belonging to that triple. Packing can place a
+neighbor in that corner to reduce unused space. Finished triples are rotated
+losslessly by 0, 90, 180, or 270 degrees for square cells, and by 0 or 180 degrees
+for rectangular cells. Source images are never resized or stretched.
+
+Packing tries triples first, grouped double orientations, and the original order,
+plus nearby widths when
+columns are automatic. It retains the previous rectangular layout as a fallback
+and chooses the smallest valid atlas, with deterministic tie-breaking. Explicit
+columns remain fixed. Two complementary triples can occupy six cells instead of
+the eight reserved by two separate rectangles.
 
 Output defaults to `<batch-directory>/compounds/seed-42/atlas.png` and
 `atlas.json` for seed 42. The JSON records each compound's source asteroid and
 frame indices, component offsets, orientation, occupied grid cells, and image
-rectangle. The input batch stays unchanged. Existing output files are not
-overwritten; choose another output directory or seed for a new run.
+rectangle. New compound exports use schema 3 and
+`packing_version: rotated-occupied-cells-v1`. Compound `shape` and `source_offsets`
+still describe construction before packing. Each frame records clockwise
+`rotation_degrees`, rotated `local_occupied_cells`, and absolute atlas
+`occupied_cells`.
+
+Bounding rectangles may overlap, but occupied cells never do. **Extract only a
+frame's owned cells:** cropping its entire rectangle can include a neighboring
+sprite. The helper restores transparent corners and can undo the packing rotation:
+
+```python
+import json
+from pathlib import Path
+from PIL import Image
+from compound_atlas import extract_compound_frame
+
+output = Path("path/to/compound/output")
+metadata = json.loads((output / "atlas.json").read_text(encoding="utf-8"))
+with Image.open(output / "atlas.png") as atlas:
+    sprite = extract_compound_frame(
+        atlas, metadata["frames"][0],
+        metadata["gridcell_width"], metadata["gridcell_height"],
+        restore_orientation=True,
+    )
+    sprite.save("compound.png")
+    sprite.close()
+```
+
+Run this Python example with `tools/asteroid_generator` on the module search path.
+Omit `restore_orientation=True` to keep the packed orientation. The helper also
+supports legacy rectangle-only frames. The input batch stays unchanged. Existing
+output files are not overwritten; choose another output directory or seed for a
+new run.
 
 | Option | Purpose |
 | --- | --- |
 | `--output <directory>` | Choose the output directory. |
 | `--seed <integer>` | Reproduce source selection and layouts; default `0`. |
 | `--columns <integer>` | Atlas width in source grid cells; default `0` chooses automatically. |
-| `--seam-blur <pixels>` | Joining-contour blur radius, from `0` to `8`; default `1.5`. |
-| `--overlap <fraction>` | Minimum overlapping opaque area relative to the smaller source; default `0.12`, maximum `0.5`. |
+| `--seam-blur <pixels>` | Joining-contour blur radius, from `0` to `8`; default `3.0` reference pixels at a 64-pixel cell. |
+| `--overlap <fraction>` | Minimum overlapping opaque area relative to the smaller source; default `0.25`, maximum `0.5`. |
 
 ## Standalone Blender workflow
 
@@ -351,3 +391,16 @@ python tools/asteroid_generator/tests/verify_rectangular_frames.py
 
 This is a standalone asset-authoring tool. It does not add asteroid recipes to
 Universe Workshop or modify its collection, selection, or export contracts.
+
+New web batches enable compounds by default. Disable **Generate compounds** for
+normal-only output or batches with fewer than three rotation frames. Overlap,
+seam blur, seam half-width, packing columns and an optional compound seed are
+frozen at submission. Normal output remains downloadable while compounds run
+and after a compound error. The output tabs select normal or static compound
+atlases; selecting historical output does not generate compounds.
+
+Implementation verification (2026-11-21): backend integration and output controls
+have been added. Exact compound packing admission before Blender, comprehensive
+stage/route regression tests, real browser checks and real-render visual
+comparisons remain outstanding. Do not treat these changes as full acceptance
+of IMPLEMENTATION_PLAN.md yet.

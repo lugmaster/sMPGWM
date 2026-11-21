@@ -9,6 +9,12 @@
   "frame_size": 64,
   "variant_count": 16,
   "settings": {
+    "generate_compounds": true,
+    "compound_overlap": 0.2,
+    "compound_seam_blur": 1,
+    "compound_seam_width": 1,
+    "compound_seed": 525050564,
+    "compound_columns": 0,
     "asteroid_count": 2,
     "frame_count": 8,
     "resolution": 64,

@@ -29,7 +29,9 @@ from atlas import assemble_atlas
 from batch_config import DEFAULTS, atlas_layout, resolve_seeds, validate_config, variants_per_asteroid
 from material_presets import MaterialPresetStore
 
-ACTIVE = {'queued', 'running', 'assembling'}
+from compound_atlas import build_compound_atlas
+
+ACTIVE = {'queued', 'running', 'assembling', 'compounding'}
 JOB_ID = re.compile(r'^[a-f0-9]{32}$')
 MAX_REQUEST = 32 * 1024
 
@@ -80,6 +82,8 @@ class BatchServer(ThreadingHTTPServer):
                         or job.get('status') not in ACTIVE | {'completed', 'failed', 'cancelled'}):
                     continue
                 if job['status'] in ACTIVE:
+                    if job['status'] == 'compounding':
+                        job.update(compound_status='failed', compound_error='The server stopped during compounding.')
                     job.update(status='failed', error='The server stopped before this batch finished.')
                     write_json(path, job)
                 self.jobs[job['id']] = job
@@ -192,13 +196,27 @@ class BatchServer(ThreadingHTTPServer):
             result = assemble_atlas(directory / 'rendered' / 'render_manifest.json', directory,
                                     self.snapshot(job_id)['effective_config'])
             result.update(atlas_url=f'/files/{job_id}/atlas.png', metadata_url=f'/files/{job_id}/atlas.json')
-            with self.lock:
-                if self.cancel_event.is_set():
-                    self.update(job_id, status='cancelled')
-                else:
-                    self.update(job_id, status='completed', result=result,
-                                progress={**progress, 'completed': progress['total'], 'message': 'Atlas ready'})
+            self.update(job_id, result=result)
+            config = self.snapshot(job_id)['effective_config']
+            if config.get('generate_compounds'):
+                self.update(job_id, status='compounding', compound_status='running',
+                            progress={'completed': 0, 'total': 0, 'message': 'Composing compounds'})
+                def progress(completed, total):
+                    self.update(job_id, progress={'completed': completed, 'total': total,
+                                                 'message': f'Composing compounds {completed} / {total}'})
+                compounds = build_compound_atlas(
+                    directory / 'atlas.json', seed=config['compound_seed'],
+                    columns=config['compound_columns'], overlap=config['compound_overlap'],
+                    seam_blur=config['compound_seam_blur'], seam_width=config['compound_seam_width'],
+                    cancel=self.cancel_event.is_set, progress=progress)
+                compounds.update(atlas_url=f'/files/{job_id}/compounds/atlas.png',
+                                 metadata_url=f'/files/{job_id}/compounds/atlas.json')
+                self.update(job_id, compound_result=compounds, compound_status='completed')
+            self.update(job_id, status='cancelled' if self.cancel_event.is_set() else 'completed')
         except Exception as error:
+            if self.snapshot(job_id).get('status') == 'compounding':
+                self.update(job_id, compound_status='cancelled' if self.cancel_event.is_set() else 'failed',
+                            compound_error=str(error))
             self.update(job_id, status='cancelled' if self.cancel_event.is_set() else 'failed', error=str(error))
         finally:
             if timer:
@@ -290,11 +308,24 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, self.server.snapshot(path.rsplit('/', 1)[1]))
             except KeyError:
                 self.send(404, {'error': 'Batch not found.'})
+        elif re.fullmatch(r'/files/[a-f0-9]{32}/compounds/atlas\.(png|json)', path):
+            _, _, job_id, _, name = path.split('/')
+            try:
+                job = self.server.snapshot(job_id)
+                if not job.get('compound_result'):
+                    raise KeyError()
+                seed = job['effective_config']['compound_seed']
+                if type(seed) is not int or seed < 0:
+                    raise KeyError()
+                file = self.server.batch_dir / job_id / 'compounds' / f'seed-{seed}' / name
+                self.send(200, file.read_bytes(), 'image/png' if name.endswith('.png') else 'application/json; charset=utf-8')
+            except (KeyError, OSError):
+                self.send(404, {'error': 'Compound atlas not found.'})
         elif re.fullmatch(r'/files/[a-f0-9]{32}/atlas\.(png|json)', path):
             _, _, job_id, name = path.split('/')
             try:
                 job = self.server.snapshot(job_id)
-                if job['status'] != 'completed':
+                if not job.get('result'):
                     raise KeyError()
                 file = self.server.batch_dir / job_id / name
                 content_type = 'image/png' if name.endswith('.png') else 'application/json; charset=utf-8'

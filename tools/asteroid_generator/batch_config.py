@@ -7,6 +7,12 @@ import re
 
 
 DEFAULTS = {
+    "generate_compounds": True,
+    "compound_overlap": 0.25,
+    "compound_seam_blur": 3.0,
+    "compound_seam_width": 4.0,
+    "compound_seed": None,
+    "compound_columns": 0,
     "asteroid_count": 1,
     "frame_count": 8,
     "resolution": 64,
@@ -92,6 +98,15 @@ def validate_config(payload, material_count=None):
     if unknown:
         raise ValueError("Unknown settings: " + ", ".join(sorted(str(key) for key in unknown)))
     config = {**DEFAULTS, **payload}
+    if type(config['generate_compounds']) is not bool:
+        raise ValueError('generate_compounds must be boolean.')
+    for name, low, high in (('compound_overlap', .01, .5), ('compound_seam_blur', 0, 8), ('compound_seam_width', 1, 8)):
+        value = config[name]
+        if type(value) not in (int, float) or not math.isfinite(value) or not low <= value <= high:
+            raise ValueError(f'{name} must be finite and between {low} and {high}.')
+    _integer(config['compound_columns'], 'compound_columns', 0, 128)
+    if config['compound_seed'] is not None:
+        _integer(config['compound_seed'], 'compound_seed', 0, MAX_SEED)
     preset_id = config['material_preset_id']
     if type(preset_id) is not str or not re.fullmatch(r'default|[a-f0-9]{32}', preset_id):
         raise ValueError('Invalid material preset ID.')
@@ -102,6 +117,8 @@ def validate_config(payload, material_count=None):
         ("atlas_columns", 0, 128),
     ):
         _integer(config[name], name, minimum, maximum)
+    if config['generate_compounds'] and config['frame_count'] < 3:
+        raise ValueError('Compounds require at least three frames per asteroid; disable compounds for fewer frames.')
     frame_width, frame_height = frame_dimensions(config)
     if config["margin"] * 2 >= min(frame_width, frame_height):
         raise ValueError("margin must leave room inside the frame.")
@@ -133,6 +150,8 @@ def validate_config(payload, material_count=None):
 def resolve_seeds(config, material_count=None):
     """Resolve blanks once; vary shapes while preserving style and spin across a batch."""
     effective = validate_config(config, material_count)
+    if effective['compound_seed'] is None:
+        effective['compound_seed'] = secrets.randbelow(MAX_SEED + 1)
     seeds = {}
     for kind in ("style", "shape", "spin"):
         name = kind + "_seed"

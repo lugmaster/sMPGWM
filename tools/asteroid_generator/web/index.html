@@ -38,6 +38,16 @@
           <label>Spin seed<input name="spin_seed" type="number" min="0" max="2147483647" step="1" value="34567" placeholder="Random"></label>
         </div>
         <p class="field-help">A batch keeps its style and spin. Additional asteroids get distinct, repeatable shape seeds.</p>
+        <h3>Compounds</h3>
+        <label><input name="generate_compounds" type="checkbox" checked> Generate compounds</label>
+        <label>Overlap (%)<input name="compound_overlap" type="number" min="1" max="50" step="1" value="25" required></label>
+        <p class="field-help">Requires three distinct frames per asteroid. Overlap is a percentage of the smaller opaque area.</p>
+        <details class="advanced"><summary>Compound options</summary>
+          <label>Seam blur (reference pixels)<input name="compound_seam_blur" type="number" min="0" max="8" step="0.5" value="3" required></label>
+          <label>Seam half-width (reference pixels)<input name="compound_seam_width" type="number" min="1" max="8" step="0.5" value="4" required></label>
+          <label>Compound seed<input name="compound_seed" type="number" min="0" max="2147483647" placeholder="Random"></label>
+          <label>Compound columns<input name="compound_columns" type="number" min="0" max="128" value="0" required></label>
+        </details>
         <details class="advanced"><summary>Attachments &amp; atlas layout</summary>
           <div class="field-grid">
             <label>Min. attachments<input name="prop_count_min" type="number" min="1" max="64" step="1" value="8" required></label>
@@ -66,8 +76,12 @@
         <details class="run-log" id="log-details" hidden><summary>Render log</summary><pre id="render-log" tabindex="0"></pre></details>
       </section>
       <div class="atlas-heading"><div><span class="eyebrow">OUTPUT</span><h2>Sprite atlas</h2></div><label class="history-label">Recent batch<select id="job-history" aria-label="Recent batch"><option value="">No batches yet</option></select></label></div>
+      <div role="tablist" aria-label="Atlas output">
+        <button type="button" role="tab" id="normal-tab" aria-controls="atlas-viewport" aria-selected="true" data-output="normal">Normal atlas</button>
+        <button type="button" role="tab" id="compound-tab" aria-controls="atlas-viewport" aria-selected="false" tabindex="-1" data-output="compound">Compounds</button>
+      </div>
       <div class="atlas-toolbar"><span id="atlas-description">All frames, one transparent PNG</span><div class="zoom-controls" role="group" aria-label="Atlas zoom"><button type="button" data-zoom="fit" class="active" aria-pressed="true">Fit</button><button type="button" data-zoom="1" aria-pressed="false">1×</button><button type="button" data-zoom="2" aria-pressed="false">2×</button></div></div>
-      <div id="atlas-viewport" class="atlas-viewport" tabindex="0" aria-label="Atlas image preview">
+      <div id="atlas-viewport" role="tabpanel" aria-labelledby="normal-tab" class="atlas-viewport" tabindex="0" aria-label="Atlas image preview">
         <div id="empty-preview" class="empty-preview"><svg viewBox="0 0 88 88" aria-hidden="true"><path d="M18 12h52v64H18zM18 33h52M18 55h52M35 12v64M53 12v64"/><path d="m23 19 6-2 2 8-7 3zm17 20 7-2 2 10-7 2zm18 22 7-1 2 8-8 2z"/></svg><h3>Your atlas will appear here</h3><p>Plain rocks, ore, and crystals.<br>Ready to bring into your game.</p></div>
         <img id="atlas-image" alt="Generated asteroid sprite atlas" hidden>
       </div>

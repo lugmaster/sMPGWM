@@ -16,6 +16,7 @@ except ImportError:
     from PIL import Image
 
 from compound_geometry import compose_frames
+from compound_packing import pack_compounds as _pack
 
 
 MAX_PIXELS = 16_777_216
@@ -121,74 +122,65 @@ def _make_compounds(groups, seed, frame_count):
 
     for identity in sorted(groups, key=group_order):
         group = groups[identity]
-        candidates = sorted((asteroid, frame) for asteroid, sequence in group['asteroids'].items()
-                            for frame in sequence)
-        rng = random.Random(f'{seed}:{identity}')
-        if len(candidates) < 3:
-            raise ValueError(f'{group["variant"]}: need at least 3 distinct source frames; found {len(candidates)}. '
-                             'Generate more frames first; duplicate selections are not allowed.')
-        pool = rng.sample(candidates, 3)
-        orientations = ['horizontal', 'vertical', rng.choice(('horizontal', 'vertical'))]
-        rng.shuffle(orientations)
-        shapes = [*orientations, *rng.sample(list(SHAPE_CELLS)[2:], 2)]
-        members = ([pool[0], pool[1]], [pool[0], pool[2]], [pool[1], pool[2]], pool, pool)
-        for shape, indices in zip(shapes, members):
-            compounds.append({
-                'id': len(compounds), 'kind': 'double' if len(indices) == 2 else 'triple',
-                'shape': shape, 'variant': group['variant'], 'material_id': identity,
-                'source_family': group['source_family'],
-                'source_frames': [{'asteroid_index': asteroid, 'frame_index': frame} for asteroid, frame in indices],
-                'occupied_cells': SHAPE_CELLS[shape], 'frame_count': frame_count,
-            })
+        for asteroid in sorted(group['asteroids']):
+            candidates = [(asteroid, frame) for frame in sorted(group['asteroids'][asteroid])]
+            rng = random.Random(f'{seed}:{identity}:{asteroid}')
+            if len(candidates) < 3:
+                raise ValueError(f'{group["variant"]} asteroid {asteroid}: need at least 3 distinct source frames; found {len(candidates)}. '
+                                 'Generate more frames first; duplicate selections are not allowed.')
+            pool = rng.sample(candidates, 3)
+            orientations = ['horizontal', 'vertical', rng.choice(('horizontal', 'vertical'))]
+            rng.shuffle(orientations)
+            shapes = [*orientations, *rng.sample(list(SHAPE_CELLS)[2:], 2)]
+            members = ([pool[0], pool[1]], [pool[0], pool[2]], [pool[1], pool[2]], pool, pool)
+            for shape, indices in zip(shapes, members):
+                compounds.append({
+                    'id': len(compounds), 'kind': 'double' if len(indices) == 2 else 'triple',
+                    'shape': shape, 'variant': group['variant'], 'material_id': identity,
+                    'source_family': group['source_family'], 'source_asteroid_index': asteroid,
+                    'source_frames': [{'asteroid_index': asteroid, 'frame_index': frame} for asteroid, frame in indices],
+                    'occupied_cells': SHAPE_CELLS[shape], 'frame_count': frame_count,
+                })
     return compounds
 
 
-def _pack(compounds, cell_width, cell_height, frame_count, columns):
-    if len(compounds) * frame_count > MAX_FRAMES:
-        raise ValueError('Compound output exceeds 4096 images.')
-    reserved = sum((2 if item['kind'] == 'double' else 4) * frame_count for item in compounds)
-    columns = columns or max(2, math.ceil(math.sqrt(reserved * cell_height / cell_width)))
-    if columns < 2 or columns * cell_width > MAX_DIMENSION:
-        raise ValueError('Atlas columns must allow at least two cells and stay within 8192 pixels.')
-    max_rows = min(MAX_DIMENSION // cell_height, MAX_PIXELS // (columns * cell_width * cell_height))
-    rows = []
-    frames = []
-    for compound in compounds:
-        cells = compound['occupied_cells']
-        w = max(cell[0] for cell in cells) + 1
-        h = max(cell[1] for cell in cells) + 1
-        mask = (1 << w) - 1
-        for index in range(frame_count):
-            position = None
-            for y in range(min(len(rows) + 1, max_rows - h + 1)):
-                for x in range(columns - w + 1):
-                    shifted = mask << x
-                    if all(row >= len(rows) or not rows[row] & shifted for row in range(y, y + h)):
-                        position = x, y
-                        break
-                if position is not None:
-                    break
-            if position is None:
-                raise ValueError('Compound atlas exceeds 8192 pixels per side or 16 megapixels; reduce the source batch.')
-            x, y = position
-            while len(rows) < y + h:
-                rows.append(0)
-            for row in range(y, y + h):
-                rows[row] |= mask << x
-            frames.append({
-                'compound_id': compound['id'], 'frame_index': index,
-                'x': x * cell_width, 'y': y * cell_height,
-                'width': w * cell_width, 'height': h * cell_height,
-                'occupied_cells': [[x + cx, y + cy] for cx, cy in cells],
-            })
-    return columns, len(rows), frames
+def _rotate_clockwise(image, degrees):
+    method = {90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180,
+              270: Image.Transpose.ROTATE_90}.get(degrees)
+    return image.transpose(method) if method is not None else image.copy()
 
 
-def build_compound_atlas(source, output_dir=None, seed=0, columns=0, seam_blur=1.5,
-                         overlap=0.12):
+def extract_compound_frame(atlas, frame, cell_width, cell_height, restore_orientation=False):
+    """Extract owned cells; optionally undo the clockwise packing rotation.
+
+    Schema 3 rectangles can include another sprite inside an L's empty corner.
+    Legacy frames without a cell mask retain their ordinary rectangle extraction.
+    """
+    x, y = frame['x'], frame['y']
+    if 'local_occupied_cells' not in frame:
+        result = atlas.crop((x, y, x + frame['width'], y + frame['height']))
+    else:
+        result = Image.new('RGBA', (frame['width'], frame['height']))
+        for cx, cy in frame['local_occupied_cells']:
+            left, top = cx * cell_width, cy * cell_height
+            with atlas.crop((x + left, y + top, x + left + cell_width, y + top + cell_height)) as cell:
+                result.paste(cell, (left, top))
+    if restore_orientation and frame.get('rotation_degrees', 0):
+        restored = _rotate_clockwise(result, (360 - frame['rotation_degrees']) % 360)
+        result.close()
+        return restored
+    return result
+
+
+def build_compound_atlas(source, output_dir=None, seed=0, columns=0, seam_blur=3.0,
+                         overlap=0.25, seam_width=4.0, cancel=None, progress=None):
+    def check_cancel():
+        if cancel and cancel():
+            raise InterruptedError('Compound generation cancelled.')
+    check_cancel()
     _integer(seed, 'seed', 0, 2**63 - 1)
     _integer(columns, 'columns', 0, MAX_DIMENSION)
-    for value, name, low, high in ((seam_blur, 'seam_blur', 0, 8), (overlap, 'overlap', 0, 0.5)):
+    for value, name, low, high in ((seam_blur, 'seam_blur', 0, 8), (overlap, 'overlap', 0.01, 0.5), (seam_width, 'seam_width', 1, 8)):
         if type(value) not in (int, float) or not math.isfinite(value) or not low <= value <= high:
             raise ValueError(f'{name} must be a finite number from {low} to {high}.')
     if overlap == 0:
@@ -200,11 +192,16 @@ def build_compound_atlas(source, output_dir=None, seed=0, columns=0, seam_blur=1
         if output.exists():
             raise FileExistsError(f'Output already exists: {output}. Choose a new --output directory or seed.')
         compounds = _make_compounds(groups, seed, frame_count)
-        columns, rows, frames = _pack(compounds, cell_width, cell_height, frame_count, columns)
+        columns, rows, frames = _pack(compounds, cell_width, cell_height, frame_count, columns, check_cancel)
         metadata = {
-            'schema_version': 1, 'kind': 'compound_asteroid_atlas', 'image': 'atlas.png',
+            'schema_version': 3, 'packing_version': 'rotated-occupied-cells-v1',
+            'extraction': 'occupied-cells', 'grouping_version': 'material-index-v1', 'kind': 'compound_asteroid_atlas', 'image': 'atlas.png',
             'source_atlas': str(source_path), 'seed': seed, 'seam_blur': seam_blur,
-            'overlap': overlap,
+            'overlap': overlap, 'seam_width': seam_width, 'seam_strength': 1.0,
+            'seam_algorithm': 'internal-band-v2',
+            'effective_seam_blur': seam_blur * min(cell_width, cell_height) / 64,
+            'effective_seam_width': seam_width * min(cell_width, cell_height) / 64,
+            'group_count': len(compounds) // 5,
             'gridcell_width': cell_width, 'gridcell_height': cell_height,
             'columns': columns, 'rows': rows, 'width': columns * cell_width, 'height': rows * cell_height,
             'frame_count': len(frames), 'animated': False,
@@ -213,25 +210,42 @@ def build_compound_atlas(source, output_dir=None, seed=0, columns=0, seam_blur=1
         }
         with Image.new('RGBA', (metadata['width'], metadata['height'])) as atlas:
             for compound in compounds:
+                check_cancel()
                 sequences = []
                 for source_frame in compound['source_frames']:
                     sequence = groups[compound['material_id']]['asteroids'][source_frame['asteroid_index']]
                     sequences.append([source_image.crop(sequence[source_frame['frame_index']])])
                 try:
-                    images, offsets = compose_frames(sequences, compound['shape'], seam_blur, overlap)
+                    images, offsets = compose_frames(sequences, compound['shape'],
+                                                     metadata['effective_seam_blur'], overlap,
+                                                     metadata['effective_seam_width'], check_cancel)
                     compound['source_offsets'] = offsets
                     for index, image in enumerate(images):
                         frame = frames[compound['id'] * frame_count + index]
-                        if image.size != (frame['width'], frame['height']):
-                            raise ValueError('Composite dimensions do not match its occupied cells.')
-                        atlas.paste(image, (frame['x'], frame['y']))
-                        image.close()
+                        try:
+                            with _rotate_clockwise(image, frame['rotation_degrees']) as packed:
+                                if packed.size != (frame['width'], frame['height']):
+                                    raise ValueError('Composite dimensions do not match its occupied cells.')
+                                owned = {tuple(cell) for cell in frame['local_occupied_cells']}
+                                for cy in range(packed.height // cell_height):
+                                    for cx in range(packed.width // cell_width):
+                                        left, top = cx * cell_width, cy * cell_height
+                                        with packed.crop((left, top, left + cell_width, top + cell_height)) as cell:
+                                            if (cx, cy) in owned:
+                                                atlas.paste(cell, (frame['x'] + left, frame['y'] + top))
+                                            elif cell.getchannel('A').getbbox() is not None:
+                                                raise ValueError('Compound pixels extend outside its occupied cells.')
+                        finally:
+                            image.close()
                 except ValueError as error:
-                    raise ValueError(f'{compound["variant"]} {compound["kind"]} {compound["id"]}: {error}') from error
+                    raise ValueError(f'{compound["material_id"]} asteroid {compound["source_asteroid_index"]} {compound["shape"]}: {error}') from error
                 finally:
                     for sequence in sequences:
                         for image in sequence:
                             image.close()
+                if progress:
+                    progress(compound['id'] + 1, len(compounds))
+            check_cancel()
             output.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(prefix='.compound-', dir=output.parent) as temporary:
                 staging = Path(temporary)
@@ -239,6 +253,7 @@ def build_compound_atlas(source, output_dir=None, seed=0, columns=0, seam_blur=1
                 (staging / 'atlas.json').write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
                 if output.exists():
                     raise FileExistsError(f'Output already exists: {output}')
+                check_cancel()
                 staging.rename(output)
         return metadata
     finally:
@@ -251,12 +266,13 @@ def main():
     parser.add_argument('--output', type=Path, help='New output directory; existing directories are never overwritten.')
     parser.add_argument('--seed', type=int, default=0)
     parser.add_argument('--columns', type=int, default=0, help='Atlas grid columns; 0 chooses automatically.')
-    parser.add_argument('--seam-blur', type=float, default=1.5, help='Internal seam blur radius in pixels (0 to 8).')
-    parser.add_argument('--overlap', type=float, default=0.12, help='Minimum shared opaque area as a fraction (0 to 0.5).')
+    parser.add_argument('--seam-blur', type=float, default=3.0, help='Internal seam blur radius in pixels (0 to 8).')
+    parser.add_argument('--overlap', type=float, default=0.25, help='Minimum shared opaque area as a fraction (0 to 0.5).')
+    parser.add_argument('--seam-width', type=float, default=4.0, help='Internal seam half-width at a 64-pixel cell (1 to 8).')
     args = parser.parse_args()
     try:
         result = build_compound_atlas(args.source, args.output, args.seed, args.columns,
-                                      args.seam_blur, args.overlap)
+                                      args.seam_blur, args.overlap, args.seam_width)
     except (ValueError, OSError) as error:
         parser.exit(1, f'Error: {error}\n')
     source_path, _ = _source_paths(args.source)

@@ -64,7 +64,7 @@ def _aligned_offsets(bounds, cells, directions, width, height):
     return offsets
 
 
-def _find_offsets(masks, counts, bounds, initial_offsets, cells, directions, overlap, canvas_size):
+def _find_offsets(masks, counts, bounds, initial_offsets, cells, directions, overlap, canvas_size, check_cancel=None):
     width, height = masks[0][0].size
     frame_count = len(masks[0])
     offsets = [offset[:] for offset in initial_offsets]
@@ -76,6 +76,8 @@ def _find_offsets(masks, counts, bounds, initial_offsets, cells, directions, ove
         thresholds = [max(1, math.ceil(min(counts[0][frame], counts[index][frame]) * overlap))
                       for frame in range(frame_count)]
         for distance in range(1, travel):
+            if check_cancel:
+                check_cancel()
             candidate = [initial[0] + direction[0] * distance, initial[1] + direction[1] * distance]
             bound = bounds[index]
             if (candidate[0] + bound[0] < 0 or candidate[1] + bound[1] < 0
@@ -96,7 +98,7 @@ def _find_offsets(masks, counts, bounds, initial_offsets, cells, directions, ove
     return offsets
 
 
-def _soften_seams(composite, masks, radius):
+def _soften_seams(composite, masks, radius, seam_width=4):
     if radius == 0:
         return composite
     seam = Image.new('L', composite.size)
@@ -112,22 +114,24 @@ def _soften_seams(composite, masks, radius):
         return composite
     alpha = composite.getchannel('A')
     interior = alpha.point(lambda value: 255 if value == 255 else 0)
-    interior = interior.filter(ImageFilter.MinFilter(2 * math.ceil(radius * 2) + 1))
-    seam = ImageChops.multiply(seam.filter(ImageFilter.GaussianBlur(radius)), interior)
+    interior = interior.filter(ImageFilter.MinFilter(3))
+    seam = ImageChops.multiply(seam.filter(ImageFilter.MaxFilter(2 * math.ceil(seam_width) + 1)).filter(ImageFilter.GaussianBlur(0.5)), interior)
     blurred = composite.convert('RGBa').filter(ImageFilter.GaussianBlur(radius)).convert('RGBA')
     result = Image.composite(blurred, composite, seam)
     result.putalpha(alpha)
     return result
 
 
-def compose_frames(sequences, shape, seam_blur=1.5, overlap=0.12):
+def compose_frames(sequences, shape, seam_blur=3.0, overlap=0.25, seam_width=4.0, check_cancel=None):
     """Return joined frames and fixed source offsets, preserving the source images.
 
     The first sequence is the fixed corner/pivot. Every other sequence is moved
     inward until its opaque pixels overlap the pivot in every animation frame.
     """
-    if type(seam_blur) not in (int, float) or not 0 <= seam_blur <= 8 or not math.isfinite(seam_blur):
-        raise ValueError('Seam blur must be a finite number from 0 to 8.')
+    if type(seam_width) not in (int, float) or not math.isfinite(seam_width) or not 0 < seam_width <= 32:
+        raise ValueError('Seam width must be finite, positive, and at most 32.')
+    if type(seam_blur) not in (int, float) or not 0 <= seam_blur <= 32 or not math.isfinite(seam_blur):
+        raise ValueError('Seam blur must be a finite number from 0 to 32.')
     if type(overlap) not in (int, float) or not 0 < overlap <= 0.5 or not math.isfinite(overlap):
         raise ValueError('Overlap must be a finite fraction greater than 0 and at most 0.5.')
     expected = 2 if shape in ('horizontal', 'vertical') else 3
@@ -169,11 +173,11 @@ def compose_frames(sequences, shape, seam_blur=1.5, overlap=0.12):
         bounds.append((min(box[0] for box in boxes), min(box[1] for box in boxes),
                        max(box[2] for box in boxes), max(box[3] for box in boxes)))
 
-    offsets = _find_offsets(masks, counts, bounds, cells, cells, directions, overlap, canvas_size)
+    offsets = _find_offsets(masks, counts, bounds, cells, cells, directions, overlap, canvas_size, check_cancel)
     if offsets is None:
         # Underfilled frames need their visible bounds aligned near the joining cell edges.
         aligned = _aligned_offsets(bounds, cells, directions, width, height)
-        offsets = _find_offsets(masks, counts, bounds, aligned, cells, directions, overlap, canvas_size)
+        offsets = _find_offsets(masks, counts, bounds, aligned, cells, directions, overlap, canvas_size, check_cancel)
     if offsets is None:
         raise ValueError(f'Cannot join source asteroids in {shape} across every frame '
                          'while keeping their grid cells occupied. Try different sources or less overlap.')
@@ -187,5 +191,5 @@ def compose_frames(sequences, shape, seam_blur=1.5, overlap=0.12):
             mask = Image.new('L', canvas_size)
             mask.paste(masks[index][frame], tuple(offset))
             placed_masks.append(mask)
-        results.append(_soften_seams(composite, placed_masks, seam_blur))
+        results.append(_soften_seams(composite, placed_masks, seam_blur, seam_width))
     return results, offsets

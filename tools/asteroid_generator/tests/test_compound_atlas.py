@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from compound_atlas import build_compound_atlas
+from compound_atlas import build_compound_atlas, extract_compound_frame
 
 
 class CompoundAtlasTests(unittest.TestCase):
@@ -20,7 +20,7 @@ class CompoundAtlasTests(unittest.TestCase):
         self.source.mkdir()
         self.write_source()
 
-    def write_source(self, width=32, height=32, asteroid_count=3, legacy=False, same_names=False, animation_count=2):
+    def write_source(self, width=32, height=32, asteroid_count=3, legacy=False, same_names=False, animation_count=3):
         frames = []
         columns = 4
         total = asteroid_count * 2 * animation_count
@@ -67,12 +67,12 @@ class CompoundAtlasTests(unittest.TestCase):
         original_png = (self.source / 'atlas.png').read_bytes()
         output = self.root / 'output'
         result = build_compound_atlas(self.source, output, seed=42, columns=6, seam_blur=0)
-        self.assertEqual(len(result['compounds']), 10)
-        self.assertEqual(len(result['frames']), 10)
+        self.assertEqual(len(result['compounds']), 30)
+        self.assertEqual(len(result['frames']), 30)
         self.assertEqual(json.loads((output / 'atlas.json').read_text()), result)
         compounds = {compound['id']: compound for compound in result['compounds']}
-        for material in ('plain', 'Ore1'):
-            selected = [compound for compound in result['compounds'] if compound['material_id'] == material]
+        for material, asteroid in ((m, a) for m in ('plain', 'Ore1') for a in range(3)):
+            selected = [compound for compound in result['compounds'] if compound['material_id'] == material and compound['source_asteroid_index'] == asteroid]
             self.assertEqual(sum(c['kind'] == 'double' for c in selected), 3)
             self.assertEqual(sum(c['kind'] == 'triple' for c in selected), 2)
             self.assertEqual(len({c['shape'] for c in selected if c['kind'] == 'triple'}), 2)
@@ -96,7 +96,7 @@ class CompoundAtlasTests(unittest.TestCase):
             source_image = source.convert('RGBA')
         source_frames = {(f.get('material_id', f['variant']), f['asteroid_index'], f['frame_index']): f
                          for f in self.metadata['frames']}
-        rectangles = []
+        occupied_atlas_cells = set()
         with Image.open(output / 'atlas.png') as opened:
             atlas = opened.convert('RGBA')
         for frame in result['frames']:
@@ -105,12 +105,12 @@ class CompoundAtlasTests(unittest.TestCase):
             self.assertEqual(x % 32, 0)
             self.assertEqual(y % 32, 0)
             self.assertIn((width, height), ((64, 32), (32, 64), (64, 64)))
-            rect = (x, y, x + width, y + height)
-            for previous in rectangles:
-                self.assertFalse(rect[0] < previous[2] and previous[0] < rect[2]
-                                 and rect[1] < previous[3] and previous[1] < rect[3])
-            rectangles.append(rect)
-            tile = atlas.crop(rect)
+            packed_cells = {tuple(cell) for cell in frame['occupied_cells']}
+            self.assertFalse(occupied_atlas_cells & packed_cells)
+            occupied_atlas_cells.update(packed_cells)
+            self.assertEqual(packed_cells, {(x // 32 + cx, y // 32 + cy)
+                                           for cx, cy in frame['local_occupied_cells']})
+            tile = extract_compound_frame(atlas, frame, 32, 32, restore_orientation=True)
             self.assertTrue(tile.getchannel('A').getbbox())
             expected = Image.new('RGBA', tile.size)
             for selected, offset in zip(compound['source_frames'], compound['source_offsets']):
@@ -143,7 +143,7 @@ class CompoundAtlasTests(unittest.TestCase):
         self.assertEqual({c['material_id'] for c in legacy['compounds']}, {'plain', 'Ore1'})
         self.write_source(same_names=True)
         result = build_compound_atlas(self.source, self.root / 'same_names')
-        self.assertEqual(len(result['compounds']), 10)
+        self.assertEqual(len(result['compounds']), 30)
         self.assertEqual({c['material_id'] for c in result['compounds']}, {'plain', 'Ore1'})
 
     def test_rectangular_source_cells_preserve_both_dimensions(self):
@@ -152,9 +152,10 @@ class CompoundAtlasTests(unittest.TestCase):
         self.assertEqual((result['gridcell_width'], result['gridcell_height']), (64, 128))
         for frame in result['frames']:
             self.assertIn((frame['width'], frame['height']), ((128, 128), (64, 256), (128, 256)))
+            self.assertIn(frame['rotation_degrees'], (0, 180))
 
     def test_fewer_than_three_source_frames_is_rejected(self):
-        self.write_source(asteroid_count=1)
+        self.write_source(asteroid_count=3, animation_count=2)
         with self.assertRaises(ValueError):
             build_compound_atlas(self.source, self.root / 'invalid')
         self.assertFalse((self.root / 'invalid').exists())
@@ -181,6 +182,23 @@ class CompoundAtlasTests(unittest.TestCase):
                 self.write_metadata()
                 with self.assertRaises(ValueError):
                     build_compound_atlas(self.source, self.root / mutation)
+
+    def test_cancellation_never_publishes_output(self):
+        output = self.root / 'cancelled'
+        with self.assertRaises(InterruptedError):
+            build_compound_atlas(self.source, output, cancel=lambda: True)
+        self.assertFalse(output.exists())
+
+    def test_group_selection_is_independent_of_other_groups(self):
+        from compound_atlas import _make_compounds
+        group = {'variant': 'plain', 'source_family': 'plain', 'asteroids': {0: {i: () for i in range(8)}}}
+        first = _make_compounds({'plain': group}, 42, 1)
+        group['asteroids'][1] = {i: () for i in range(8)}
+        second = _make_compounds({'plain': group}, 42, 1)
+        self.assertEqual(first, second[:5])
+        for compound in second:
+            self.assertEqual({f['asteroid_index'] for f in compound['source_frames']},
+                             {compound['source_asteroid_index']})
 
     def test_cannot_overwrite_source_atlas(self):
         original = (self.source / 'atlas.png').read_bytes()

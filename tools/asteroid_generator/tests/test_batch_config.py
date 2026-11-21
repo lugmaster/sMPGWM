@@ -84,8 +84,19 @@ class BatchConfigTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate_config({'asteroid_count': 4, 'frame_count': 32, 'resolution': resolution})
 
+    def test_compounds_require_three_frames_and_validate_settings(self):
+        for frames in (1, 2):
+            with self.assertRaises(ValueError):
+                validate_config({'frame_count': frames})
+            self.assertFalse(validate_config({'frame_count': frames, 'generate_compounds': False})['generate_compounds'])
+        for key, value in (('compound_overlap', float('nan')), ('compound_overlap', .51),
+                           ('compound_seam_width', 0), ('compound_seam_blur', 9),
+                           ('compound_seed', -1), ('generate_compounds', 1)):
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                validate_config({key: value})
+
     def test_fixed_batch_seeds_are_reproducible_with_distinct_shapes(self):
-        config = validate_config({"asteroid_count": 5})
+        config = validate_config({"asteroid_count": 5, "compound_seed": 77})
         effective, seeds = resolve_seeds(config)
         self.assertEqual((effective, seeds), resolve_seeds(config))
         self.assertEqual(seeds["shape"][0], 23456)
@@ -97,7 +108,7 @@ class BatchConfigTests(unittest.TestCase):
 
     def test_blank_seeds_resolve_once_and_can_be_replayed(self):
         config = validate_config({"style_seed": None, "shape_seed": None, "spin_seed": None})
-        with patch("batch_config.secrets.randbelow", side_effect=[12, 34, 56]):
+        with patch("batch_config.secrets.randbelow", side_effect=[78, 12, 34, 56]):
             effective, seeds = resolve_seeds(config)
         self.assertEqual(seeds, {"style": [12], "shape": [34], "spin": [56]})
         self.assertIsNone(config["style_seed"])

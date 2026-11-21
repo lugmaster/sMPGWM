@@ -1,6 +1,14 @@
 # Asteroid Workshop: automatic compound generation handoff
 
-Status: planned, not implemented by this handoff. Written 2026-11-21 against the current working tree.
+Original handoff: written 2026-11-21 before implementation. The initial compound
+integration is now present; this document retains the broader acceptance targets.
+It does not claim that every original acceptance criterion has been verified.
+
+**Packing update:** the user's subsequent request to rotate finished triplets to
+reduce empty atlas space supersedes the earlier requirement to reserve each L's
+fourth cell and keep bounding rectangles separate. New exports pack occupied
+cells with lossless rotation, and require masked extraction as described below.
+Existing exports are not rewritten.
 
 ## 1. Scope and confirmed requirements
 
@@ -20,7 +28,7 @@ Earlier requirements remain in force:
 - Select three distinct source frame indices without replacement. Never repeat a source within one compound or fall back to duplicate selections.
 - Use all three unique pairs for the three doubles. Make the two triples from the same three selected frames, using different L-shaped orientations.
 - Keep at least one horizontal and one vertical double per group.
-- For 64 x 64 source cells, doubles occupy 128 x 64 or 64 x 128. Triples occupy three cells of a 128 x 128 bounding rectangle; the fourth cell stays transparent and reserved in the atlas.
+- For 64 x 64 source cells, doubles occupy 128 x 64 or 64 x 128. Triples occupy three cells of a 128 x 128 bounding rectangle; the fourth cell contains no pixels of that triple and may hold another compound in the packed atlas.
 - Support existing square and rectangular source atlases without stretching components.
 - Preserve normal generator behavior, original roughness handling, preset counts, attachment sizes, source shapes, names, colors, and normal atlas ordering.
 
@@ -28,13 +36,13 @@ This is an asset-authoring change. Do not alter Godot gameplay code or the separ
 
 Preserve all existing batches, saved preset revisions, generated assets, and unrelated uncommitted work. Much of the current implementation is still uncommitted; do not reset files to HEAD as a starting point.
 
-## 2. Current implementation and gaps
+## 2. Original baseline and implementation map
 
 | Location | Current behavior | Required change |
 | --- | --- | --- |
 | `compound_atlas.py::_make_compounds` | Pools frames across asteroid indices for each material ID; emits five compounds per material | Iterate individual asteroid indices within each material; emit five per group |
 | `compound_atlas.py::build_compound_atlas` | Standalone, synchronous, atomic output publication; no cancellation/progress hooks | Reuse from the batch worker with cooperative cancellation, progress, and a frozen settings snapshot |
-| `compound_atlas.py::_pack` | Reserves rectangular bounds, including the blank fourth L cell | Reuse its packing rules for compound admission limits and estimates |
+| `compound_packing.py::pack_compounds` | Packs occupied cells and rotates finished triples; retains the former rectangle layout as a fallback | Reuse this pure planner for compound admission limits and estimates |
 | `compound_geometry.py::compose_frames` | Translates sources until opaque area overlap reaches the threshold; supports underfilled rectangular frames | Retain translation and visible-bounds fallback; increase default overlap through settings |
 | `compound_geometry.py::_soften_seams` | Narrow edge mask; radius 1.5; exterior protection grows with radius | Separate seam width, blur radius, and blend strength; prevent stronger settings from erasing the seam mask |
 | `serve.py::run_batch` | Marks the job completed immediately after normal atlas assembly | Publish normal readiness, then run compounds before marking the whole job completed |
@@ -42,7 +50,7 @@ Preserve all existing batches, saved preset revisions, generated assets, and unr
 | `web/app.js` | One atlas image, URL cache, zoom state, and completion-gated preview | Introduce two output tabs and independent preview state |
 | `batch_config.py` | No compound settings or compound preflight | Validate and freeze compound settings; predict group counts and packing limits |
 
-The current standalone overlap default is `0.12`, and the seam blur radius is `1.5` pixels. Source identity already prefers `material_id` over the display `variant`; retain that distinction.
+The original standalone overlap default was `0.12`, and the seam blur radius was `1.5` pixels; the integrated defaults are `0.25` and `3.0`. Source identity already prefers `material_id` over the display `variant`; retain that distinction.
 
 ## 3. Source grouping, selection, and output counts
 
@@ -64,7 +72,8 @@ Let `G` be the number of source `(asteroid_index, material_id)` groups. Output c
 | Triples | `2 * G` |
 | Static compound images | `5 * G` |
 | Occupied cells | `12 * G` |
-| Reserved cells before packing gaps | `14 * G` |
+| Minimum occupied area before packing gaps | `12 * G` cells |
+| Former rectangle reservation (comparison only) | `14 * G` cells |
 
 Do not multiply compound counts by the source rotation-frame count. Those frames are selection candidates, not an output animation.
 
@@ -101,7 +110,7 @@ Retain the existing area-based definition:
 
 Opaque pixels use the current alpha threshold of 128. Each arm must meet this threshold against the pivot. This is a percentage of the smaller component's opaque area, **not** a percentage of movement distance or cell width.
 
-Translate components until the requested overlap is reached. Preserve source scale, keep each designated cell occupied, and keep the missing L cell empty. Retain the visible-bounds alignment fallback for padded rectangular sources.
+Translate components until the requested overlap is reached. Preserve source scale, keep each designated cell occupied, and keep the missing L cell empty in the individual composite. Packing may later reuse that cell for a different compound. Retain the visible-bounds alignment fallback for padded rectangular sources.
 
 If a requested overlap cannot be achieved for the selected sources while preserving the footprint, fail the compound stage with the exact group/layout identified. Do not silently reduce the overlap, reuse a source, or substitute another asteroid index. Explain that the user can lower overlap or choose another compound seed for a new batch.
 
@@ -175,8 +184,25 @@ Version the new compound metadata contract separately from normal atlas schema 1
 - `kind: compound_asteroid_atlas`, `animated: false`, image dimensions, grid-cell dimensions, packing metadata, seed, and all effective compound settings.
 - `variant_count` as the number of distinct material identities; add `group_count` for `(asteroid_index, material_id)` groups.
 - Each compound's `source_asteroid_index`, stable material identity, display variant, source family, shape, source frame references, source offsets, and occupied local cells.
-- Each packed image's compound ID, rectangle, and occupied atlas cells.
+- Each packed image's compound ID, rectangle, clockwise `rotation_degrees`, rotated `local_occupied_cells`, and absolute `occupied_cells` in the atlas. Compound construction shape and source offsets remain unchanged by packing.
 - A grouping/algorithm version so new results are distinguishable from older compounds that mixed asteroid indices.
+
+New packed compound exports use `schema_version: 3`,
+`packing_version: rotated-occupied-cells-v1`, and `extraction: occupied-cells`.
+Try deterministic packing in triple-first, grouped-double, and original order, testing nearby
+widths for automatic columns. Keep explicit columns fixed and retain the former
+rectangle layout as a fallback so a previously fitting layout remains available.
+Choose the smallest valid area; use deterministic tie-breaking. Rotate finished
+square-cell triples by quarter turns and rectangular-cell triples by half turns,
+without resampling pixels. Doubles retain their construction orientation.
+
+Occupied cells never overlap. Bounding rectangles may overlap, so copy only each
+frame's owned cells into the atlas; pasting a full rectangle would erase neighbors
+through an L's transparent corner. Extraction must similarly mask unused cells.
+`extract_compound_frame(atlas, frame, cell_width, cell_height,
+restore_orientation=False)` performs this extraction; setting
+`restore_orientation=True` also undoes the recorded packing rotation. See the
+README for a runnable Python example. Legacy frames retain rectangle extraction.
 
 Retain provenance even though all source references now share one asteroid index. Use `source_asteroid_index` rather than implying that every compound is itself an original asteroid.
 
@@ -201,7 +227,7 @@ Preserve the existing per-atlas limits: 8192 pixels per side, 16,777,216 pixels,
 
 Compute `G` from effective asteroid count and the selected preset/export mode, including empty-preset and plain-only behavior. Compound output now grows with asteroid count; the previous five-per-variant estimate is no longer valid.
 
-Before launching Blender, run the pure compound layout planner using the resolved seed and intended group shapes. Validate actual row/column packing, not just `14 * G` cell area. Account for packing gaps and the reserved fourth cell of each triple. Normal and compound atlas limits must both pass when compound generation is enabled.
+Before launching Blender, run the pure compound layout planner using the resolved seed and intended group shapes. Validate actual row/column packing, not just the `12 * G` occupied-cell lower bound. Account for packing gaps, selected rotations, and explicit column counts. Normal and compound atlas limits must both pass when compound generation is enabled.
 
 Frontend estimates must show normal frames and compound image counts separately. If the compound seed is still blank, atlas dimensions are an estimate; use a conservative estimate and label it accordingly. Server preflight is authoritative after seed resolution. Never silently truncate groups to satisfy a budget.
 
@@ -226,7 +252,10 @@ Frontend estimates must show normal frames and compound image counts separately.
 - Exactly `5 * G` static images, with `3 * G` doubles and `2 * G` triples.
 - One or two frames per index fails preflight with compounds enabled, even if pooling indices would provide three frames. Explicit normal-only generation remains possible.
 - Same seed/settings/source produce identical selections, offsets, images, and metadata. Adding a different group does not change existing groups' selections.
-- L holes remain transparent and reserved; packed bounding rectangles do not overlap. Test square, portrait, landscape, and underfilled source frames.
+- L holes remain transparent after masked extraction; packed bounding rectangles may overlap but owned cells never do. Test square, portrait, landscape, and underfilled source frames.
+- Test every pair of L orientations and prove a compact pair uses six cells instead of eight when the grid permits it. Verify deterministic placement and frame ordering.
+- Extract owned cells and undo packing rotation; the resulting pixels must exactly match the original composite. Source selections, construction shapes, offsets, and source files remain unchanged.
+- Verify explicit columns, cancellation during packing, atlas limits, and that the selected atlas area is no greater than the retained rectangle-layout fallback.
 
 ### Overlap and seams
 
@@ -255,6 +284,17 @@ python tools/asteroid_generator/tests/verify_default_rendering.py
 python tools/asteroid_generator/tests/verify_rectangular_frames.py
 ```
 
-The last recorded backend run before this plan passed 58 tests. This handoff adds no implementation and does not claim that the new acceptance criteria already pass.
+The last recorded backend run before the original handoff passed 58 tests. That baseline does not establish completion of the updated acceptance criteria; record fresh results for each implementation change.
 
 Completion evidence should include the test results, two example batches with multiple asteroid indices, screenshots of both tabs, and before/after seam crops showing the increased overlap and wider blur. Record any visually adjusted defaults in this plan and the README.
+
+
+Packing verification (2026-11-21): 69 asteroid backend tests passed, including
+all L-orientation pairs on square, portrait and landscape grids, collision-free
+cell ownership, exact extraction/inverse rotation, cancellation and atlas limits.
+Repacking the two latest completed 40-compound batches into isolated temporary
+outputs reduced 704 x 768 to 640 x 640 (24.24% less area) and 704 x 704 to
+704 x 576 (18.18% less area). All 80 extracted compounds matched their original
+RGBA bytes after undoing packing rotation. A 4,000-image planning check finished
+in 6.44 seconds. These checks cover packing; they do not establish completion of
+the original handoff's outstanding admission or browser-verification targets.

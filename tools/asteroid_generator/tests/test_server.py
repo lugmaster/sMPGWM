@@ -38,7 +38,7 @@ class ServerBoundaryTests(unittest.TestCase):
 
     def test_rectangular_size_survives_http_submission_and_snapshot(self):
         with patch.object(self.server, 'dependency_errors', return_value=[]), patch.object(self.server, 'run_batch'):
-            status, job = self.request('POST', '/api/jobs', {'resolution': '64x128', 'frame_count': 2})
+            status, job = self.request('POST', '/api/jobs', {'resolution': '64x128', 'frame_count': 2, 'generate_compounds': False})
             self.assertEqual(status, 202)
             self.server.worker.join(timeout=5)
         self.assertEqual(job['effective_config']['resolution'], '64x128')
