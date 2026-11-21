@@ -1,0 +1,104 @@
+{
+  "id": "47c4c0a224f24c1791b79bb3af50c173",
+  "revision": 1,
+  "name": "Copper & cobalt",
+  "read_only": false,
+  "materials": {
+    "Ore1": {
+      "use_original": true,
+      "color": "#938b74",
+      "brightness": 1.0,
+      "roughness": 0.6
+    },
+    "Ore2": {
+      "use_original": true,
+      "color": "#b7b2a1",
+      "brightness": 1.0,
+      "roughness": 0.6
+    },
+    "Ore3": {
+      "use_original": true,
+      "color": "#b4784d",
+      "brightness": 1.0,
+      "roughness": 0.6
+    },
+    "Ore4": {
+      "use_original": true,
+      "color": "#b9a374",
+      "brightness": 1.0,
+      "roughness": 0.6
+    },
+    "Ore5": {
+      "use_original": false,
+      "color": "#ff8833",
+      "brightness": 1.2,
+      "roughness": 0.4
+    },
+    "Ore6": {
+      "use_original": true,
+      "color": "#6f7861",
+      "brightness": 1.0,
+      "roughness": 0.6
+    },
+    "Ore7": {
+      "use_original": true,
+      "color": "#826a5e",
+      "brightness": 1.0,
+      "roughness": 0.6
+    },
+    "Ore8": {
+      "use_original": true,
+      "color": "#b6aaa0",
+      "brightness": 1.0,
+      "roughness": 0.6
+    },
+    "BlackCrystal": {
+      "use_original": true,
+      "color": "#45463e",
+      "brightness": 1.0,
+      "roughness": 0.25
+    },
+    "BlueCrystal": {
+      "use_original": false,
+      "color": "#6633ff",
+      "brightness": 1.0,
+      "roughness": 0.2
+    },
+    "GreenCrystal": {
+      "use_original": true,
+      "color": "#2be700",
+      "brightness": 1.0,
+      "roughness": 0.25
+    },
+    "OrangeCrystal": {
+      "use_original": true,
+      "color": "#b5793e",
+      "brightness": 1.0,
+      "roughness": 0.25
+    },
+    "PurpleCrystal": {
+      "use_original": true,
+      "color": "#cf71e7",
+      "brightness": 1.0,
+      "roughness": 0.25
+    },
+    "RedCrystal": {
+      "use_original": true,
+      "color": "#e7616b",
+      "brightness": 1.0,
+      "roughness": 0.25
+    },
+    "WhiteCrystal": {
+      "use_original": true,
+      "color": "#e7d9cc",
+      "brightness": 1.0,
+      "roughness": 0.25
+    },
+    "YellowCrystal": {
+      "use_original": true,
+      "color": "#e7d322",
+      "brightness": 1.0,
+      "roughness": 0.25
+    }
+  }
+}

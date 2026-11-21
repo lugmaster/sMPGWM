@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Asteroid Workshop</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M13 4 28 6 36 17 31 31 16 36 5 27 4 15Z"/><path d="m13 4 3 13-11 10m11-10 15 14M16 17 28 6m-12 11 20 0m-20 0 0 19"/></svg><div><h1>Asteroid Workshop</h1><p>Procedural sprites. One atlas.</p></div></div>
+    <div class="environment"><span class="local-label">LOCAL WORKSPACE</span><span id="dependency-status">Checking Blender…</span></div>
+  </header>
+  <main class="workspace">
+    <aside class="settings-panel">
+      <form id="batch-form">
+        <div class="panel-heading"><h2>Batch settings</h2><button type="button" id="reset-settings" class="text-button" disabled>Reset</button></div>
+        <div class="field-grid">
+          <label>Asteroids<input name="asteroid_count" type="number" min="1" max="16" step="1" value="1" required></label>
+          <label>Frames per rotation<input name="frame_count" type="number" min="1" max="64" step="1" value="8" required></label>
+          <label>Frame size<select name="resolution"><option value="32">32 × 32</option><option value="64" selected>64 × 64</option><option value="128">128 × 128</option><option value="256">256 × 256</option></select></label>
+          <label>Rotation<select name="rotation"><option value="free">3D tumble</option><option value="z">Z axis only</option></select></label>
+        </div>
+        <label>Variants<select name="variants"><option value="all">Plain + every ore &amp; crystal</option><option value="pair">Plain + one decorated version</option><option value="plain">Plain only</option></select></label>
+        <p class="field-help">Variants of each asteroid share its shape, rotation, and framing.</p>
+        <label>Material preset<select id="material-preset-selector" aria-describedby="material-preset-summary" disabled><option>Loading presets...</option></select></label>
+        <input type="hidden" name="material_preset_id" value="default">
+        <input type="hidden" name="material_preset_revision" value="1">
+        <div class="material-preset-actions"><button type="button" id="edit-material-preset" class="secondary-button" disabled>Edit / create preset</button></div>
+        <p id="material-preset-summary" class="field-help material-summary">Choose saved colors for the ores and crystals.</p>
+        <label>Appearance<select name="template"><option value="realistic">Original materials</option><option value="pixel-art-dusty-space">Pixel art · Dusty Space</option><option value="pixel-art-2bit-demichrome-32x">Pixel art · 2-bit Demichrome</option><option value="pixel-art-steam-lords-32x">Pixel art · Steam Lords</option><option value="pixel-art-sweetie-16-32x">Pixel art · Sweetie 16</option></select></label>
+        <div class="section-heading"><h3>Seeds</h3><span>Blank = random</span></div>
+        <label>Shape seed<input name="shape_seed" type="number" min="0" max="2147483647" step="1" value="23456" placeholder="Random"></label>
+        <div class="field-grid">
+          <label>Style seed<input name="style_seed" type="number" min="0" max="2147483647" step="1" value="12346" placeholder="Random"></label>
+          <label>Spin seed<input name="spin_seed" type="number" min="0" max="2147483647" step="1" value="34567" placeholder="Random"></label>
+        </div>
+        <p class="field-help">A batch keeps its style and spin. Additional asteroids get distinct, repeatable shape seeds.</p>
+        <details class="advanced"><summary>Attachments &amp; atlas layout</summary>
+          <div class="field-grid">
+            <label>Min. attachments<input name="prop_count_min" type="number" min="1" max="64" step="1" value="8" required></label>
+            <label>Max. attachments<input name="prop_count_max" type="number" min="1" max="64" step="1" value="16" required></label>
+            <label>Min. prop scale<input name="prop_scale_min" type="number" min="0.1" max="3" step="0.1" value="0.8" required></label>
+            <label>Max. prop scale<input name="prop_scale_max" type="number" min="0.1" max="3" step="0.1" value="1.2" required></label>
+            <label>Frame margin (px)<input name="margin" type="number" min="0" max="8" step="1" value="2" required></label>
+            <label>Atlas columns<input name="atlas_columns" type="number" min="0" max="128" step="1" value="0" required></label>
+          </div>
+          <p class="field-help">Use 0 columns for automatic layout. Every animation frame is packed into the atlas.</p>
+        </details>
+        <div class="batch-estimate" aria-live="polite"><span id="estimate-main">17 variants · 136 frames</span><span id="estimate-detail">64 × 64 pixels per frame</span></div>
+        <p id="validation-error" class="error-text" hidden></p>
+        <button type="submit" id="run-button" class="primary-button" disabled>Run batch</button>
+        <p class="run-help">Renders locally in Blender. Your saved Blender project stays unchanged.</p>
+      </form>
+    </aside>
+    <section class="output-panel" aria-label="Batch output">
+      <div id="error-banner" class="error-banner" role="alert" hidden></div>
+      <section class="run-status" aria-label="Run status">
+        <div class="status-heading"><div><span class="eyebrow">BATCH ACTIVITY</span><h2 id="status-title">Ready when you are</h2></div><span id="status-badge" class="badge">Idle</span></div>
+        <p id="status-message" aria-live="polite">Choose your settings and run a batch to build an atlas.</p>
+        <div class="progress-row" id="progress-row" hidden><progress id="progress-bar" max="100" value="0" aria-label="Batch progress"></progress><span id="progress-label">0%</span><button type="button" id="cancel-button" class="secondary-button">Cancel</button></div>
+        <p id="effective-seeds" class="seed-summary" hidden></p>
+        <p id="applied-material-preset" class="seed-summary" hidden></p>
+        <details class="run-log" id="log-details" hidden><summary>Render log</summary><pre id="render-log" tabindex="0"></pre></details>
+      </section>
+      <div class="atlas-heading"><div><span class="eyebrow">OUTPUT</span><h2>Sprite atlas</h2></div><label class="history-label">Recent batch<select id="job-history" aria-label="Recent batch"><option value="">No batches yet</option></select></label></div>
+      <div class="atlas-toolbar"><span id="atlas-description">All frames, one transparent PNG</span><div class="zoom-controls" role="group" aria-label="Atlas zoom"><button type="button" data-zoom="fit" class="active" aria-pressed="true">Fit</button><button type="button" data-zoom="1" aria-pressed="false">1×</button><button type="button" data-zoom="2" aria-pressed="false">2×</button></div></div>
+      <div id="atlas-viewport" class="atlas-viewport" tabindex="0" aria-label="Atlas image preview">
+        <div id="empty-preview" class="empty-preview"><svg viewBox="0 0 88 88" aria-hidden="true"><path d="M18 12h52v64H18zM18 33h52M18 55h52M35 12v64M53 12v64"/><path d="m23 19 6-2 2 8-7 3zm17 20 7-2 2 10-7 2zm18 22 7-1 2 8-8 2z"/></svg><h3>Your atlas will appear here</h3><p>Plain rocks, ore, and crystals.<br>Ready to bring into your game.</p></div>
+        <img id="atlas-image" alt="Generated asteroid sprite atlas" hidden>
+      </div>
+      <div class="atlas-footer"><p id="atlas-metadata">Transparent background · Uniform frame cells</p><div class="downloads" id="downloads" hidden><a id="download-atlas" class="primary-button" download="atlas.png">Download PNG</a><a id="download-metadata" class="secondary-button" download="atlas.json">Frame map JSON</a></div></div>
+    </section>
+  </main>
+  <dialog id="material-preset-dialog" aria-labelledby="material-editor-title">
+    <form id="material-editor-form">
+      <div class="material-dialog-heading"><div><span class="eyebrow">ORE &amp; CRYSTAL MATERIALS</span><h2 id="material-editor-title">Material preset</h2></div><button type="button" id="close-material-editor" class="text-button">Close</button></div>
+      <p class="material-editor-intro">Set colors for each ore and crystal family. Ore recoloring keeps its surface detail. The asteroid's rock material stays unchanged.</p>
+      <label>Preset name<input id="material-preset-name" type="text" maxlength="64" required placeholder="For example: Copper and ice"></label>
+      <p id="material-editor-origin" class="field-help"></p>
+      <div class="material-tabs" role="tablist" aria-label="Material families"><button type="button" id="ore-material-tab" role="tab" aria-selected="true" aria-controls="ore-material-panel" data-material-tab="ore">Ores</button><button type="button" id="crystal-material-tab" role="tab" aria-selected="false" aria-controls="crystal-material-panel" data-material-tab="crystal" tabindex="-1">Crystals</button></div>
+      <div id="ore-material-panel" class="material-rows" role="tabpanel" aria-labelledby="ore-material-tab"></div>
+      <div id="crystal-material-panel" class="material-rows" role="tabpanel" aria-labelledby="crystal-material-tab" hidden></div>
+      <p class="material-editor-help">Turn off Original to apply a color, brightness, and roughness. Lower roughness gives more shine. Pixel-art appearances can remap these colors to their palette.</p>
+      <p id="material-editor-error" class="error-text" role="alert" hidden></p>
+      <div class="material-dialog-footer"><p id="material-editor-state" aria-live="polite">Only saved presets are applied to batches.</p><div class="material-save-actions"><button type="button" id="save-material-as-new" class="secondary-button">Save as new</button><button type="submit" id="save-material-preset" class="primary-button">Save preset</button></div></div>
+    </form>
+  </dialog>
+</body>
+</html>

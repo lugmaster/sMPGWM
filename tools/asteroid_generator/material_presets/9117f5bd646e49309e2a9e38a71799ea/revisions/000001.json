@@ -1,0 +1,104 @@
+{
+  "id": "9117f5bd646e49309e2a9e38a71799ea",
+  "revision": 1,
+  "name": "UV_1.0",
+  "read_only": false,
+  "materials": {
+    "Ore1": {
+      "use_original": true,
+      "color": "#938b74",
+      "brightness": 1.0,
+      "roughness": 0.6
+    },
+    "Ore2": {
+      "use_original": true,
+      "color": "#b7b2a1",
+      "brightness": 1.0,
+      "roughness": 0.6
+    },
+    "Ore3": {
+      "use_original": true,
+      "color": "#b4784d",
+      "brightness": 1.0,
+      "roughness": 0.6
+    },
+    "Ore4": {
+      "use_original": true,
+      "color": "#b9a374",
+      "brightness": 1.0,
+      "roughness": 0.6
+    },
+    "Ore5": {
+      "use_original": true,
+      "color": "#87977b",
+      "brightness": 1.0,
+      "roughness": 0.6
+    },
+    "Ore6": {
+      "use_original": true,
+      "color": "#6f7861",
+      "brightness": 1.0,
+      "roughness": 0.6
+    },
+    "Ore7": {
+      "use_original": true,
+      "color": "#826a5e",
+      "brightness": 1.0,
+      "roughness": 0.6
+    },
+    "Ore8": {
+      "use_original": true,
+      "color": "#b6aaa0",
+      "brightness": 1.0,
+      "roughness": 0.6
+    },
+    "BlackCrystal": {
+      "use_original": false,
+      "color": "#6c2f17",
+      "brightness": 1.0,
+      "roughness": 0.25
+    },
+    "BlueCrystal": {
+      "use_original": false,
+      "color": "#bac4c7",
+      "brightness": 1.0,
+      "roughness": 0.25
+    },
+    "GreenCrystal": {
+      "use_original": false,
+      "color": "#2be700",
+      "brightness": 1.0,
+      "roughness": 0.25
+    },
+    "OrangeCrystal": {
+      "use_original": false,
+      "color": "#8148aa",
+      "brightness": 1.0,
+      "roughness": 0.25
+    },
+    "PurpleCrystal": {
+      "use_original": false,
+      "color": "#7edaac",
+      "brightness": 1.0,
+      "roughness": 0.25
+    },
+    "RedCrystal": {
+      "use_original": false,
+      "color": "#e7616b",
+      "brightness": 1.0,
+      "roughness": 0.25
+    },
+    "WhiteCrystal": {
+      "use_original": false,
+      "color": "#e7d9cc",
+      "brightness": 1.0,
+      "roughness": 0.25
+    },
+    "YellowCrystal": {
+      "use_original": false,
+      "color": "#e7d322",
+      "brightness": 1.0,
+      "roughness": 0.25
+    }
+  }
+}

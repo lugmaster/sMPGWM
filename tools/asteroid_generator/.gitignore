@@ -4,3 +4,5 @@ extra_mesh_objects/
 *.zip
 *.blend*
 generated_asteroids/
+batches/
+__pycache__/
