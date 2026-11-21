@@ -1,5 +1,6 @@
 import copy
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
 import threading
@@ -10,6 +11,7 @@ from PIL import Image
 
 from collection_renderer import capture
 from layout import iter_bodies
+from orb_model import SELECTION_POLICY, TUPLE_SELECTION_POLICY
 from preset_store import digest, encode
 from recipe_generate import generate_recipe_universe
 from recipe_renderer import prepare_source, resolve_recipe, source_identity, ensure_sources_available, local_path
@@ -55,6 +57,9 @@ class RecipePipelineTests(unittest.TestCase):
             _, _, collection, revision = self.fixture(root)
             with patch('recipe_generate.ensure_sources_available'), patch('recipe_generate.prepare_source', side_effect=self.fake_source) as renderer, patch('recipe_generate.render_map', side_effect=self.fake_map):
                 result = generate_recipe_universe(root, DEFAULT_COLLECTION_ID, collection['revision'], TEST_UNIVERSE_ID, revision, 21)
+                completed_at = datetime.fromisoformat(result['manifest']['completed_at'])
+                self.assertEqual(completed_at.utcoffset(), timezone.utc.utcoffset(completed_at))
+                self.assertNotIn('completed_at', result['manifest']['inputs'])
                 export = root / result['export_relative_path']
                 layout = json.loads((export / 'layouts/layout_01/layout.json').read_bytes())
                 sources = set()
@@ -85,6 +90,71 @@ class RecipePipelineTests(unittest.TestCase):
                 with self.assertRaises(InterruptedError):
                     generate_recipe_universe(root, DEFAULT_COLLECTION_ID, collection['revision'], TEST_UNIVERSE_ID, revision, 22)
             self.assertEqual(list((root / 'exports').iterdir()), [])
+
+    def test_generation_exhausts_system_and_moon_pools_and_records_policy(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, service, original, revision = self.fixture(root)
+            members = {'orb_presets': [], 'colors': {}}
+            for index in range(2):
+                orb = copy.deepcopy(original['content']['orb_presets'][1])
+                orb['orb_preset_id'] = f'{index + 100:032x}'
+                orb['body_roles'] = ['suns', 'planets', 'moons']
+                orb['tuples'] = orb['tuples'][:1] if index == 0 else orb['tuples']
+                saved_orb = service.save_orb(f'Pool member {index}', {
+                    'orb_presets': [orb], 'colors': original['content']['colors']})
+                members = service.add_collection_member(members, saved_orb['id'], saved_orb['revision'])
+            collection = service.save_collection('Exhaustion collection', members)
+            identities = {orb['orb_preset_id'] for orb in collection['content']['orb_presets']}
+
+            def assert_cycles(bodies):
+                selected = [body['orb_preset_id'] for body in bodies]
+                for start in range(0, len(selected), 2):
+                    cycle = selected[start:start + 2]
+                    self.assertEqual(len(set(cycle)), len(cycle))
+                    self.assertTrue(set(cycle).issubset(identities))
+
+            with patch('recipe_generate.ensure_sources_available'), patch('recipe_generate.prepare_source', side_effect=self.fake_source), patch('recipe_generate.render_map', side_effect=self.fake_map):
+                first = generate_recipe_universe(root, collection['id'], collection['revision'], TEST_UNIVERSE_ID, revision, 21)
+                export = root / first['export_relative_path']
+                inputs = json.loads((export / 'inputs.json').read_bytes())
+                self.assertEqual(inputs['selection_policy'], SELECTION_POLICY)
+                self.assertEqual(first['manifest']['selection_policy'], SELECTION_POLICY)
+                self.assertEqual(inputs['tuple_selection_policy'], TUPLE_SELECTION_POLICY)
+                self.assertEqual(first['manifest']['tuple_selection_policy'], TUPLE_SELECTION_POLICY)
+                layout = json.loads((export / 'layouts/layout_01/layout.json').read_bytes())
+                moon_groups = 0
+                for system in layout['systems']:
+                    planets = sorted(system['planets'], key=lambda body: body['id'])
+                    assert_cycles([system['sun'], *planets])
+                    for planet in planets:
+                        assert_cycles(sorted(planet['moons'], key=lambda body: body['id']))
+                        moon_groups += len(planet['moons']) >= 2
+                self.assertGreater(moon_groups, 0)
+
+                universe = service.load_universe(TEST_UNIVERSE_ID, revision)
+                universe['content']['layout_count'] = 2
+                expanded_revision = service.universes.save(TEST_UNIVERSE_ID, 'Expanded test world', universe['content'])
+                expanded = generate_recipe_universe(root, collection['id'], collection['revision'], TEST_UNIVERSE_ID, expanded_revision, 21)
+                expanded_layout = json.loads((root / expanded['export_relative_path'] / 'layouts/layout_01/layout.json').read_bytes())
+                self.assertEqual(expanded_layout, layout)
+                tuple_sequences = {identity: [] for identity in identities}
+                for index in range(2):
+                    generated = json.loads((root / expanded['export_relative_path'] / f'layouts/layout_{index + 1:02d}/layout.json').read_bytes())
+                    for system in sorted(generated['systems'], key=lambda item: item['id']):
+                        bodies = [system['sun']]
+                        for planet in sorted(system['planets'], key=lambda item: item['id']):
+                            bodies.append(planet)
+                            bodies.extend(sorted(planet['moons'], key=lambda item: item['id']))
+                        for body in bodies:
+                            tuple_sequences[body['orb_preset_id']].append((body['frame_index'], body['color_preset_id']))
+                for orb in collection['content']['orb_presets']:
+                    sequence = tuple_sequences[orb['orb_preset_id']]
+                    count = len(orb['tuples'])
+                    self.assertGreater(len(sequence), count)
+                    for start in range(0, len(sequence), count):
+                        cycle = sequence[start:start + count]
+                        self.assertEqual(len(set(cycle)), len(cycle))
 
     def test_generation_uses_authored_roles_instead_of_scene_role_masks(self):
         with tempfile.TemporaryDirectory() as temporary:

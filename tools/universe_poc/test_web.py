@@ -2,6 +2,8 @@
 import http.client
 import hashlib
 import json
+import os
+from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
 import threading
@@ -80,7 +82,7 @@ class UniverseWebTests(unittest.TestCase):
     def test_stale_defaults_and_geometry_rejected_without_mutating_draft(self):
         _, draft = self.request("/api/drafts", {})
         settings = draft["settings"]
-        settings["size_sets"]["large"]["count"] = 2
+        settings["size_sets"]["large"]["count"] = 4
         self.assertEqual(self.request("/api/settings", {"draft_id": draft["id"], "settings": settings})[0], 400)
         _, saved = self.request("/api/drafts/" + draft["id"])
         self.assertEqual(saved["settings"]["size_sets"]["large"]["count"], 3)
@@ -121,6 +123,36 @@ class UniverseWebTests(unittest.TestCase):
         self.assertEqual(listing["exports"][0]["images"], ["overview.png"])
         (folder / "overview.png").write_bytes(b"changed")
         self.assertEqual(self.request("/exports/" + relative + "/overview.png")[0], 400)
+
+    def test_exports_use_completion_times_and_list_newest_first(self):
+        paths = []
+        cases = (
+            ('a' * 16, 'complete', '2026-11-21T12:00:00+02:00', 8),
+            ('b' * 16, 'complete', None, 11),
+            ('c' * 16, 'complete', 'invalid', 9),
+            ('d' * 16, 'running', None, 12),
+        )
+        for identity, status, completed_at, hour in cases:
+            folder = self.root / 'exports' / identity
+            folder.mkdir(parents=True)
+            manifest = {'status': status, 'outputs': {}}
+            if completed_at is not None:
+                manifest['completed_at'] = completed_at
+            path = folder / 'manifest.json'
+            path.write_text(json.dumps(manifest))
+            modified = datetime(2026, 11, 21, hour, tzinfo=timezone.utc).timestamp()
+            os.utime(path, (modified, modified))
+            paths.append((path, path.read_bytes()))
+
+        status, listing = self.request('/api/exports')
+        self.assertEqual(status, 200)
+        entries = listing['exports']
+        self.assertEqual([entry['id'] for entry in entries], ['b' * 16, 'a' * 16, 'c' * 16])
+        for entry, hour in zip(entries, (11, 10, 9)):
+            actual = datetime.fromisoformat(entry['completed_at'])
+            self.assertEqual(actual, datetime(2026, 11, 21, hour, tzinfo=timezone.utc))
+        for path, original in paths:
+            self.assertEqual(path.read_bytes(), original)
 
     def test_deleted_preset_and_invalid_save_as(self):
         self.assertEqual(self.request("/api/drafts", {"preset_id": "d" * 32})[0], 404)

@@ -2,7 +2,25 @@
 
 Measurements below were taken locally on Windows on 2026-11-20. They are development observations, not cross-machine guarantees. Wall-clock values depend on other activity on the workstation.
 
+## Collection member UI verification (2026-11-21)
+
+`python verify_browser.py` passed in an isolated store using headless Microsoft Edge at 1440 x 1000 and 390 x 844. Checks cover the grouped table without empty spacer rows, read-only eligibility flags, adding an exact saved revision independently of a dirty editor draft, updating to an externally published current revision, failed-update preservation, keyboard focus after Update, duplicate prevention, and Delete preserving both the orb library and previously saved collection pins. Screenshots and evidence are under ignored `diagnostics/browser/`.
+
+`python -m unittest test_member_pins test_recipe_web -v` passed all 23 tests in 10.356 seconds. These checks cover member snapshot portability, explicit revision replacement, validation, and HTTP save boundaries. No new GPU capture or universe export was run for this UI change.
+
+## Preset and texture distribution verification (2026-11-21)
+
+`python -m unittest test_orb_model test_recipe_pipeline -v` passed all 37 tests in 7.173 seconds. New checks exercise repeated exhaustion cycles by semantic preset ID, role/size eligibility, shared sun/planet counts within each system, independent moon groups, and global per-preset frame/color tuple balancing across systems, layouts, roles and mixed small/large sizes. They also preserve surface seeds and selection independence from preset names/order.
+
+The generated-export integration uses fixture source images and map rendering. It checks both policy fields in export metadata, actual preset/tuple distribution, and an identical first layout after increasing the requested layout count. No real GPU capture was run for this selection change.
+
 ## Cluster placement
+
+### Configurable anchors and default_small (2026-11-21)
+
+The saved `default_small` preset passed 303/303 geometry layouts: world seeds 0–99 and 20261120, each with layout indices 0–2. Validation covered the actual 96000 x 54000 world, 0/1/2/3 system counts, original body dimensions and planet/moon populations, and the preset's saved spacing settings. Total geometry time was 0.420 seconds, with at most three arrangement restarts. No GPU rendering was included.
+
+All 16 layout tests passed. Default layouts for seeds 0, 123 and 20261120 matched hashes recorded before the anchor-count change. Existing collision, orbital-clearance, bounds, exact-population and connectivity validation remains in force. A further 17 HTTP/pipeline tests passed, and real Edge browser checks verified editable anchor counts and saving a zero-ultra-large, one-large universe preset at desktop/mobile widths. The checks below describe the earlier full-size Default benchmark.
 
 The benchmark generated seeds 0 through 599 with the current default configuration: a 192,000 by 108,000 world, 22 systems (1 ultra-large, 3 large, 6 medium, 12 small), unchanged body dimensions, a 3,500-unit internal envelope gap, an 8,000-unit inter-cluster gap, a 65,000-unit maximum anchor-relative spread, and a 9,500-unit local neighbor gap. Each generated layout ran the geometry validator, including orbital clearance, map bounds, exact populations, quadrant anchors, and cluster connectivity.
 

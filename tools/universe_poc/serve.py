@@ -15,6 +15,7 @@ import sys
 import threading
 import uuid
 from copy import deepcopy
+from datetime import datetime, timezone
 from urllib.parse import unquote, urlsplit
 import webbrowser
 
@@ -120,9 +121,17 @@ class UniverseServer(ThreadingHTTPServer):
                     image = (path.parent / name).resolve()
                     if image.suffix == ".png" and image.is_relative_to(path.parent) and image.is_file():
                         images.append(name)
-                result.append({"id": relative, "manifest": manifest, "images": images})
+                try:
+                    completed = datetime.fromisoformat(manifest.get("completed_at"))
+                    if completed.tzinfo is None:
+                        completed = completed.replace(tzinfo=timezone.utc)
+                except (TypeError, ValueError):
+                    completed = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
+                result.append({"id": relative, "manifest": manifest, "images": images,
+                               "completed_at": completed.astimezone(timezone.utc).isoformat(timespec="microseconds")})
             except (OSError, ValueError, KeyError, TypeError):
                 continue
+        result.sort(key=lambda entry: (entry["completed_at"], entry["id"]), reverse=True)
         return result
 
     def export_file(self, relative):

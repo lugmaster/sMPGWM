@@ -2,6 +2,7 @@
 
 import argparse
 import copy
+from datetime import datetime, timezone
 import json
 import math
 import os
@@ -17,7 +18,7 @@ from collection_metrics import peak_memory_bytes
 from generate import contact_sheet, derived_seed, image_dependencies, overview, texture_pixels, validate_config
 from layout import generate_layout, iter_bodies
 from map_render import render_map
-from orb_model import coverage, select, SEED_POLICY, validate_collection
+from orb_model import coverage, select_system, SEED_POLICY, SELECTION_POLICY, TUPLE_SELECTION_POLICY, validate_collection
 from preset_store import digest, encode
 from recipe_renderer import (check_cancel, prepare_derivative, prepare_source, source_identity,
                              ensure_sources_available, local_path, RESIZE_VERSION)
@@ -93,6 +94,8 @@ def generate_recipe_universe(root, collection_id, collection_revision, universe_
               'collection_name': collection['name'], 'universe_id': universe_id,
               'universe_revision': universe_revision, 'universe_name': universe['name'],
               'seed': seed, 'layout_count': config['layout_count'], 'seed_policy': SEED_POLICY,
+              'selection_policy': SELECTION_POLICY,
+              'tuple_selection_policy': TUPLE_SELECTION_POLICY,
               'generator_version': implementation_version(), 'dependencies': image_dependencies(),
               'resize_version': RESIZE_VERSION,
               'rendering_method': defaults.get('generation', {}).get('rendering_method', 'gl_compatibility'),
@@ -113,15 +116,15 @@ def generate_recipe_universe(root, collection_id, collection_revision, universe_
     try:
         (staging / 'inputs.json').write_bytes(encode(inputs))
         layouts, sources, chosen = [], {}, {}
+        tuple_usage = {}
         stage = time.monotonic()
         for index in range(config['layout_count']):
             check_cancel(cancel)
             report(f'Layout and selection: {index + 1}/{config["layout_count"]}')
             layout = generate_layout(config, derived_seed(seed, 'layout', index))
             timings['placement_restarts'].append(layout['placement_restarts'])
-            for system in layout['systems']:
-                for body in iter_bodies(system):
-                    orb, item, resolved_seed = select(content['orb_presets'], body['kind'] + 's', body['size_set'], seed, index, body['id'])
+            for system in sorted(layout['systems'], key=lambda item: item['id']):
+                for body, orb, item, resolved_seed in select_system(content['orb_presets'], system, seed, index, tuple_usage):
                     color = content['colors'][item['color_preset_id']]
                     source_id, _ = source_identity(orb, color, seed, item['frame_index'], defaults)
                     sources[source_id] = (orb, color, item['frame_index'])
@@ -207,6 +210,7 @@ def generate_recipe_universe(root, collection_id, collection_revision, universe_
         overview(screens, staging / 'overview.png', config)
         check_cancel(cancel)
         manifest = {**inputs, 'inputs': inputs, 'run_sha256': full_hash, 'status': 'complete',
+                    'completed_at': datetime.now(timezone.utc).isoformat(),
                     'layout_seeds': [layout['seed'] for layout in layouts],
                     'outputs': {path.relative_to(staging).as_posix(): digest(path.read_bytes())
                                 for path in sorted(staging.rglob('*')) if path.is_file()}}

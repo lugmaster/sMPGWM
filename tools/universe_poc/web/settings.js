@@ -55,8 +55,8 @@ const explanations = {
     "No parser cap; envelopes must still fit",
   ],
   count: [
-    "Systems of this size. Anchors require exactly one ultra-large and three large systems.",
-    "0 (anchors fixed)",
+    "Systems of this size. Ultra-large and large systems anchor clusters; their combined count must be between one and four.",
+    "0 (at least one anchor overall)",
     "Limited by world space",
   ],
   system_radius_world: [
@@ -185,18 +185,20 @@ export function settingsForm(container, settings, defaults) {
       input.step = key === "cluster_shape_variation" ? "any" : "1";
       input.value = value;
       input.checked = Boolean(value);
-      if (key === "count" && ["ultra_large", "large"].includes(path[1]))
-        input.readOnly = true;
+      if (key === "count" && ["ultra_large", "large"].includes(path[1])) {
+        input.min = "0";
+        input.max = "4";
+      }
       const defaultValue = path.reduce((o, k) => o?.[k], defaults);
       let [description, min, max] = explanations[key] || [
         "Saved universe setting.",
         "0",
         "No parser cap",
       ];
-      if (key === "count" && path[1] === "ultra_large")
-        min = max = "1 (fixed anchor count)";
-      if (key === "count" && path[1] === "large")
-        min = max = "3 (fixed anchor count)";
+      if (key === "count" && ["ultra_large", "large"].includes(path[1])) {
+        min = "0";
+        max = "4 (one to four anchors combined)";
+      }
       let units = "integer count";
       if (key.endsWith("_world")) units = "integer world units";
       else if (typeof value === "boolean") units = "toggle";

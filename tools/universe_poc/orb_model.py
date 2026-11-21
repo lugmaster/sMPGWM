@@ -7,6 +7,8 @@ from collection_catalogue import BODY_ROLES, SCENES, SIZES
 from preset_store import digest, encode
 
 SEED_POLICY = "shared-preset-sha256-v1"
+SELECTION_POLICY = "scoped-exhaustion-sha256-v1"
+TUPLE_SELECTION_POLICY = "global-tuple-exhaustion-sha256-v1"
 
 
 def color_identity(color):
@@ -189,9 +191,41 @@ def surface_seed(world_seed, orb):
     return int(digest(encode([SEED_POLICY, world_seed, orb['orb_preset_id'], orb['seed_salt']])), 16) % (2**31 - 1) + 1
 
 
-def select(orbs, role, size, world_seed, layout_index, body_id):
+def select(orbs, role, size, world_seed, layout_index, body_id, usage=None, tuple_usage=None):
     pool = eligible(orbs, role, size)
-    orb = pool[bounded_choice(len(pool), 'preset', world_seed, layout_index, body_id)]
+    if usage is None:
+        choice_key = ('preset', world_seed, layout_index, body_id)
+    else:
+        if not pool:
+            raise ValueError('Cannot choose from an empty pool')
+        least_used = min(usage.get(orb['orb_preset_id'], 0) for orb in pool)
+        pool = [orb for orb in pool if usage.get(orb['orb_preset_id'], 0) == least_used]
+        choice_key = (SELECTION_POLICY, 'preset', world_seed, layout_index, body_id)
+    orb = pool[bounded_choice(len(pool), *choice_key)]
+    identity = orb['orb_preset_id']
     tuples = sorted(orb['tuples'], key=lambda item: (item['frame_index'], item['color_preset_id']))
-    item = tuples[bounded_choice(len(tuples), 'tuple', world_seed, layout_index, body_id, orb['orb_preset_id'])]
+    if tuple_usage is None:
+        tuple_key = ('tuple', world_seed, layout_index, body_id, identity)
+    else:
+        counts = [tuple_usage.get((identity, item['frame_index'], item['color_preset_id']), 0) for item in tuples]
+        least_used = min(counts)
+        tuples = [item for item, count in zip(tuples, counts) if count == least_used]
+        tuple_key = (TUPLE_SELECTION_POLICY, 'tuple', world_seed, layout_index, body_id, identity)
+    item = tuples[bounded_choice(len(tuples), *tuple_key)]
+    if usage is not None:
+        usage[identity] = usage.get(identity, 0) + 1
+    if tuple_usage is not None:
+        tuple_identity = (identity, item['frame_index'], item['color_preset_id'])
+        tuple_usage[tuple_identity] = tuple_usage.get(tuple_identity, 0) + 1
     return orb, item, surface_seed(world_seed, orb)
+
+
+def select_system(orbs, system, world_seed, layout_index, tuple_usage=None):
+    system_usage = {}
+    sun = system['sun']
+    yield (sun, *select(orbs, 'suns', sun['size_set'], world_seed, layout_index, sun['id'], system_usage, tuple_usage))
+    for planet in sorted(system['planets'], key=lambda body: body['id']):
+        yield (planet, *select(orbs, 'planets', planet['size_set'], world_seed, layout_index, planet['id'], system_usage, tuple_usage))
+        moon_usage = {}
+        for moon in sorted(planet['moons'], key=lambda body: body['id']):
+            yield (moon, *select(orbs, 'moons', moon['size_set'], world_seed, layout_index, moon['id'], moon_usage, tuple_usage))

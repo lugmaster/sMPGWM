@@ -25,13 +25,14 @@
   "load-orb": "Choose an individual saved orb and revision. Selecting a row does not discard your draft; confirm Load to restore it.",
   "save-orb": "Publish only this orb. Requires a name, roles, sizes, valid construction and at least one accepted frame/color tuple. Collection pins do not change.",
   "copy-orb": "Publish a separate orb under a new semantic identity. Its procedural surface may change; inherited samples are hidden.",
-  "add-member": "Pin the last loaded or saved orb revision to this collection draft. Unsaved orb edits are excluded. Replacing an existing pin requires an explicit decision.",
-  "remove-orb": "Remove only this collection membership. The individual library and saved revisions remain intact.",
+  "add-member": "Add the orb and saved revision chosen above to this collection draft. Unsaved orb edits are excluded. Replacing an existing pin requires an explicit decision.",
+  "collection-orb": "Choose a saved orb from the reusable library to add to this collection. This does not change the orb editor draft.",
+  "collection-orb-revision": "Choose the exact saved revision to add. Current marks the library's latest saved revision.",
   "save-collection": "Publish only reviewed member pins in an immutable collection revision. The active orb draft is excluded. All 12 role/size cells must be covered to generate, even if a universe setting disables some populations.",
   "copy-collection": "Create an independent collection copy under a new name while preserving semantic orb IDs. Default is read-only; use this action to customize it.",
   "copy-universe": "Create an independent universe preset under a new name. Default is read-only; use this action to customize it.",
   "save-universe": "Publish only universe settings. Changing diameters prepares new derivatives during generation without changing orb recipes.",
-  "generate": "Pin both explicitly selected saved revisions. Select an eligible preset uniformly, then one of its unique tuples uniformly, with replacement.",
+  "generate": "Pin both selected saved revisions. Use every matching preset before repeating across a system's sun and planets, with a separate pool for each planet's moons. Then choose that preset's least-used frame/color tuples across the whole run. Ties are resolved uniformly from the world seed.",
 };
 
 export function initBuilderHelp() {

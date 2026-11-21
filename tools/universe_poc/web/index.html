@@ -26,7 +26,16 @@
           <button id="save-collection" class="primary">Save collection</button><button id="copy-collection">Save as new collection</button>
         </div>
         <p id="collection-status" class="hint" role="status"></p>
-        <div class="toolbar"><select id="member-select" aria-label="Collection member"></select><button id="edit-member">Edit member snapshot</button><button id="extract-member">Extract saved member to orb library</button><button id="add-member">Add saved orb / replace pin</button><button id="remove-orb">Remove member</button></div><p id="member-status" class="hint" role="status"></p><div id="coverage" class="coverage-scroll"></div>
+        <div class="toolbar">
+          <label class="field">Orb preset<select id="collection-orb"></select></label>
+          <label class="field">Revision<select id="collection-orb-revision"></select></label>
+          <button id="add-member">Add to collection</button>
+        </div>
+        <div id="collection-members" class="coverage-scroll" role="region" aria-label="Collection members" tabindex="0"></div>
+        <p id="member-action-status" class="hint" role="status"></p>
+        <div class="toolbar"><select id="member-select" aria-label="Collection member"></select><button id="edit-member">Edit member snapshot</button><button id="extract-member">Extract saved member to orb library</button></div>
+        <p id="member-status" class="hint" role="status"></p>
+        <details><summary>Collection coverage</summary><div id="coverage" class="coverage-scroll"></div></details>
         <p id="coverage-status" class="hint" role="status">Every role and size pair needs a valid, nonempty orb preset.</p>
       </section>
       <div class="workshop">
@@ -68,7 +77,7 @@
             <div class="toolbar"><button id="select-all">Select all</button><button id="clear-selection">Clear selection</button><button id="accept" disabled>Add selected tuples</button></div>
             <div id="frames" class="frame-grid"></div>
           </section>
-          <section class="panel editor"><h2>Frame / color tuples</h2><p class="hint">First choose an eligible preset uniformly, then one of its unique tuples uniformly. Adding tuples does not increase the preset's selection weight.</p><p id="tuple-status" class="hint" role="status"></p><div id="tuples" class="tuple-list"></div></section>
+          <section class="panel editor"><h2>Frame / color tuples</h2><p class="hint">Generation chooses the preset's least-used frame/color tuples across the whole run, using every tuple before repeats. Adding tuples does not increase the preset's selection weight.</p><p id="tuple-status" class="hint" role="status"></p><div id="tuples" class="tuple-list"></div></section>
         </div>
       </div>
     </section>
@@ -95,6 +104,8 @@
           <button id="refresh-libraries">Refresh libraries</button><button id="generate" class="primary" disabled>Generate universe</button><button id="cancel-generation" disabled>Cancel generation</button>
         </div>
         <p class="hint">The world seed drives surfaces and selection. Generation uses the two saved revisions shown above. Unsaved editor changes do not affect a run.</p>
+        <p class="hint">Matching orb presets are used before repeats: once across each system's sun and planets, and separately for each planet's moons. If repeats are necessary, the least-used matching presets are chosen first.</p>
+        <p class="hint">Each preset's frame/color tuples are balanced across the whole run, including every system and layout. Least-used tuples are chosen first, with random ties.</p>
         <p id="run-readiness" class="hint" role="status"></p><div id="run-coverage" class="coverage-scroll"></div>
         <details><summary>Selected saved settings</summary><pre id="saved-settings"></pre></details>
         <p id="generation-status" role="status"></p><pre id="log"></pre>

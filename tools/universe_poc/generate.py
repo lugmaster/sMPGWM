@@ -179,7 +179,9 @@ def overview(images: list[Path], destination: Path, config: dict) -> None:
     rows = max(1, math.ceil(len(images) / columns))
     canvas = Image.new("RGB", (columns * cell_width, rows * cell_height + 50), "#0c1421")
     draw, font = ImageDraw.Draw(canvas), ImageFont.load_default(size=20)
-    draw.text((20, 14), f"Curated universe / seed {config['seed']} / four quadrant clusters", font=font, fill="#edf3ff")
+    anchors = sum(config['size_sets'][size]['count'] for size in ('ultra_large', 'large'))
+    cluster_label = "four quadrant clusters" if anchors == 4 else f"{anchors} quadrant cluster{'s' if anchors != 1 else ''}"
+    draw.text((20, 14), f"Curated universe / seed {config['seed']} / {cluster_label}", font=font, fill="#edf3ff")
     for index, path in enumerate(images):
         x, y = index % columns * cell_width, 50 + index // columns * cell_height
         with Image.open(path) as source:

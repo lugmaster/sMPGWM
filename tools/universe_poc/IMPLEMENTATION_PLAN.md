@@ -8,6 +8,8 @@ This is the authoritative consolidated target specification. It replaces the ear
 
 **Implementation status (2026-11-20):** the scene/layer transition, 260-pixel editor, explicit individual orb library, strict publication validation, version-three owned collection pins, extraction, and verified individual previews are implemented. The specification below remains the target contract. Current verification evidence is recorded in `PERFORMANCE.md`; older measurements there describe earlier baselines.
 
+**Collection-view update (2026-11-21):** independent saved-orb/revision controls, the grouped member table, and per-member Delete/Update actions described in section 7 are implemented. Real Edge browser checks passed at desktop and mobile widths, including update/delete save boundaries and Update keyboard focus; 23 focused member-pin and recipe HTTP tests passed. See `PERFORMANCE.md` for verification scope.
+
 The baseline already provides recipe collections, independent universe settings, two-stage deterministic selection, world-seeded rendering, verified caches/exports, arbitrary nonempty role/size combinations, and protected Default entries. Preserve these features and their regression coverage.
 
 The user confirmed that **Load orb preset / Save orb preset use a reusable individual preset library**, so a saved orb can be used in different collections. The target has three authored libraries, but generation still takes exactly two saved inputs: an orb collection revision and a universe generation preset revision, plus the world seed.
@@ -19,6 +21,8 @@ Latest required changes:
 3. Remove the persistent **Selected preset** label/dropdown. Replace its workflow with explicit **Load orb preset** and **Save orb preset** actions.
 4. An individual orb may be saved only with **at least one valid frame/color tuple**, in addition to all other validation requirements.
 5. Keep every supported scene eligible for any nonempty role subset and any nonempty size subset. Keep both existing Default entries read-only.
+6. Adapt the **Orb preset collection** view with saved-orb and revision dropdowns for adding members and a grouped member table. Show each preset's name/revision and Delete/Update actions followed directly by its assigned body-role rows and read-only size flags, without an empty spacer row.
+7. Avoid repeating an orb preset within a solar system until matching presets are exhausted. The sun and planets share usage counts per system; each planet's moons use independent counts. Repeat only among the least-used eligible presets. Within each chosen preset, select its least-used frame/color tuples across the whole generation run. Implemented and verified by 37 focused model/pipeline tests, including mixed-size texture distribution and generated-export checks with fixture rendering; see `PERFORMANCE.md`.
 
 Scope is `tools/universe_poc`. Preserve uncommitted work, saved histories, exports, Godot/C# game code, upstream scenes/shaders, licensing, geometry and localhost protections. No legacy `runs/` cleanup, gameplay changes or network-payload changes are requested.
 
@@ -83,18 +87,31 @@ Eligibility applies once to the entire orb and all its tuples. Roles `{planets, 
 
 Generation readiness requires every cell of the **3-role by 4-size matrix** to have a valid nonempty member, even when universe settings disable populations. Individual orbs need not cover all cells. Malformed recipes, unknown colors, unsupported scenes and invalid layers cannot count toward coverage or be silently skipped.
 
-For each body:
+Track preset usage by semantic orb ID. The sun and planets share one counter map per system; each planet's moons have a separate map, independent of the parent planet, other planets' moons and other systems. Reset these preset maps for each new scope and layout.
+
+Track tuple usage separately for the entire generation run, across every system, body role, size and layout. Each semantic orb ID owns independent counts keyed by its unique `(frame_index, color_preset_id)` pairs. Do not reset tuple counts between systems or planets. After selecting an orb, choose uniformly among its least-used tuples and increment that tuple's global count. Every tuple of that orb is used before any repeats; subsequent cycles remain balanced. A tuple belonging to another orb has an independent count even if the frame/color pair is identical.
+
+Process layouts in ascending index and systems in stable system-ID order. Within a system, process the sun first, then planets in stable body-ID order and each planet's moons in stable body-ID order. This traversal keeps selection deterministic and preserves the earlier layouts when more layouts are requested.
+
+For each body, using only the pinned collection's presets:
 
 ```text
 eligible = saved collection members containing requested role AND requested size
 sort eligible by stable orb_preset_id
-orb = uniform seeded choice(eligible)
-tuple = uniform seeded choice(sorted unique tuples of orb)
+minimum_usage = minimum usage count among eligible presets
+available = eligible presets whose usage count equals minimum_usage
+orb = uniform seeded choice(available)
+tuples = unique tuples of orb sorted by frame index and color identity
+minimum_tuple_usage = minimum global usage among these tuples for this orb
+available_tuples = tuples whose global usage equals minimum_tuple_usage
+tuple = uniform seeded choice(available_tuples)
+increment usage count for orb in this scope
+increment global usage count for this orb's chosen tuple
 ```
 
-Choose with replacement. Do not flatten tuples across orbs, select a scene first, or weight by tuple/role/size counts or duplicate memberships. A collection cannot contain duplicate semantic IDs, including two revisions of the same orb. Three eligible orbs with 1, 2 and 9 tuples each receive first-stage probability 1/3.
+Duplicates mean the same semantic orb ID, even with another frame or color. Choose every matching preset before allowing a second use, and favor the least-used matching presets on later cycles. A single eligible preset may repeat immediately; an empty eligible pool remains an error. An orb with one tuple may repeat that tuple immediately. Do not flatten tuples across orbs, select a scene first, or weight by tuple/role/size counts or duplicate memberships. A collection cannot contain duplicate semantic IDs, including two revisions of the same orb. Three equally used eligible orbs with 1, 2 and 9 tuples each receive first-stage probability 1/3.
 
-Use separate versioned deterministic streams for orb and tuple selection, keyed by world seed, stable layout index and stable body ID; tuple selection also includes orb ID. Names, editor/directory order, timestamps, Python `hash()`, cache state and full run-manifest hashes must not seed these choices.
+Use `selection_policy: scoped-exhaustion-sha256-v1` for preset draws and `tuple_selection_policy: global-tuple-exhaustion-sha256-v1` for tuple draws, recording both in run inputs and manifests. Keep separate deterministic streams for orb and tuple selection, keyed by world seed, stable layout index and stable body ID; tuple selection also includes orb ID. Names, editor/directory order, timestamps, Python `hash()`, cache state and full run-manifest hashes must not seed these choices. The surface-seed policy remains unchanged. Existing exports stay intact; new generations use the new selection policies and run identity.
 
 ## 5. Immediate scene/layer synchronization
 
@@ -142,12 +159,46 @@ Replacing a dirty draft requires an explicit discard decision or recoverable pre
 
 ## 7. Connecting saved orbs to collections
 
+### Confirmed collection view layout (2026-11-21)
+
+Above the member table, provide **Orb preset dropdown → Revision dropdown → Add to collection**. These dropdowns choose a saved individual orb revision independently of the active orb editor draft. Choosing a dropdown value alone does not add a member or load/discard the editor draft; the explicit Add action adds the selected saved revision.
+
+List collection members in one table with these columns, in order: **Name, Revision, Body role, Ultra Large, Large, Medium, Small, Actions**.
+
+- Sort preset groups and the existing-member selector A–Z by the displayed pinned snapshot name, ignoring case and using natural numeric ordering (for example, Orb 2 before Orb 10). Keep each preset's subordinate role rows together. Sorting changes presentation only; do not mutate saved membership order.
+- Each preset starts with a group row containing its name, pinned revision and **Delete** / **Update** buttons in Actions; its body-role and size cells are empty.
+- Immediately below it, show one subordinate row per assigned body role, ordered Sun, Planet, Moon. Leave Name, Revision and Actions empty on these rows and omit unassigned roles.
+- Do not insert a fully empty spacer row between the preset row and its role rows or between preset groups. Use styling to distinguish groups.
+- Size cells on role rows are read-only checked/unchecked flags from the pinned member snapshot. Sizes apply to the whole preset, so every role row within a preset has identical flags. This view does not introduce per-role size overrides.
+- Display the pinned individual-library revision, optionally shortened with the full value available on hover/focus. Do not substitute the library's latest revision or the orb recipe hash.
+
+Illustrative layout (sample revisions and eligibility, not bundled-default data):
+
+| Name | Revision | Body role | Ultra Large | Large | Medium | Small | Actions |
+| --- | --- | --- | :---: | :---: | :---: | :---: | --- |
+| **Default Sun** | `a12b34cd` | | | | | | Delete · Update |
+| | | Sun | ☑ | ☑ | ☑ | ☑ | |
+| **Desert** | `e56f78ab` | | | | | | Delete · Update |
+| | | Planet | ☐ | ☑ | ☑ | ☑ | |
+| | | Moon | ☐ | ☑ | ☑ | ☑ | |
+| **Gas Like 3** | `91931fef` | | | | | | Delete · Update |
+| | | Sun | ☑ | ☑ | ☐ | ☐ | |
+| | | Planet | ☑ | ☑ | ☐ | ☐ | |
+| | | Moon | ☑ | ☑ | ☐ | ☐ | |
+
+Retain collection-wide coverage/readiness feedback separately from member eligibility. Keep existing collection load/save and member edit, extraction, explicit revision replacement and removal actions available.
+
+### Member actions and save boundaries
+
 Provide explicit member actions outside the compact orb editor:
 
 - Add a saved individual orb revision to the collection draft.
 - Load/edit a member's pinned snapshot, including when a portable collection's original library entry is unavailable.
 - Replace a member with an explicitly chosen saved revision of the same semantic ID.
-- Remove a member from the draft; this does not delete the reusable orb.
+- **Delete** on a member's group row removes that member and its role rows from the collection draft. It does not delete the reusable orb or alter saved collection history.
+- **Update** on a member's group row resolves the same semantic orb ID's current saved library revision and replaces that member's pin and owned snapshot. Refresh its displayed name/revision, role rows, size flags and collection coverage. Unsaved orb editor changes are excluded.
+
+Delete and Update modify the collection draft; **Save collection** publishes the changes as a new revision. Keep Update clickable and resolve the current revision when invoked, so a stale library listing cannot select an older revision. If already current, leave the member unchanged and report that status. If the library entry or current revision is unavailable or invalid, preserve the existing member snapshot and explain the failure. Preserve protected Default behavior: its customized draft requires Save As under another name. Never create duplicate membership during an update.
 
 Saving an orb does not add it to a collection, update pins, publish a collection or change universe settings. A newer revision may be indicated, but adopting it is explicit. Adding an existing ID/revision cannot duplicate membership; a different revision of an existing ID requires explicit replacement.
 
@@ -226,15 +277,21 @@ Source cache identity includes resolved scene/settings/layers/colors, phase, sur
 
 Missing renders require compatible local dependencies; validate all required missing sources before unavailable capture work. Verified exact caches can be used without the renderer. Serialize GPU work, reuse cleared viewport behavior, process sources with bounded memory and retain bounded map sprite caches. Cancel the actual renderer process; never publish partial worlds as complete.
 
-Record both input IDs/revisions/names, seed policy, generator version, renderer/engine/upstream fingerprints, actual GPU/driver provenance, image/resize/font dependencies, selected recipes/seeds and output checksums. Bit-identical GPU rerenders require a verified compatible environment. Completed exports own actual images and remain viewable without Godot. Use short run hashes with full-hash collision checks and atomic completion publication.
+Record both input IDs/revisions/names, seed, preset-selection and tuple-selection policies, generator version, renderer/engine/upstream fingerprints, actual GPU/driver provenance, image/resize/font dependencies, selected recipes/seeds and output checksums. Bit-identical GPU rerenders require a verified compatible environment. Completed exports own actual images and remain viewable without Godot. Use short run hashes with full-hash collision checks and atomic completion publication.
 
 Progress distinguishes validation, layout/selection, sources, derivatives and maps. Diagnostics separate captures, cache hits, preparation/layout/map times, retries and process/renderer memory.
+
+The Exports **Completed world** dropdown shows each run hash together with its completion date and time in the browser's local timezone, newest first. New exports record UTC `completed_at` in the completed manifest, outside deterministic inputs and run identity. Historical exports without a valid completion timestamp use the manifest file's modification time; listing does not rewrite them. Refresh retains the selected run when it still exists.
 
 ## 10. Universe settings and run workflow to preserve
 
 Universe settings retain dimensions, populations, body diameters, orbits, placement budgets, layout count and export controls, without recipes or collection membership.
 
-Default geometry remains 192,000 x 108,000 world units, 1 ultra-large, 3 large, 6 medium and 12 small systems, 3,500 internal gap and 8,000 inter-cluster gap, plus existing orbital/body dimensions and tested budgets. Keep one shuffled big-star anchor per quadrant, real-envelope clearance, boundaries, exact populations and local connectivity. No center-anchored ultra-large system, factions or mandatory travel lanes.
+Default geometry remains 192,000 x 108,000 world units, 1 ultra-large, 3 large, 6 medium and 12 small systems, 3,500 internal gap and 8,000 inter-cluster gap, plus existing orbital/body dimensions and tested budgets. Its four anchors retain one shuffled big-star anchor per quadrant and the established seeded layout behavior. Keep real-envelope clearance, boundaries, exact populations and local connectivity. No center-anchored ultra-large system, factions or mandatory travel lanes.
+
+Custom universe presets permit nonnegative Ultra Large/Large counts totaling 1–4 anchors. Each anchor defines one cluster in a distinct quadrant; when fewer than four are requested, choose the occupied quadrants from a seeded shuffled subset. Cluster allocation and validation use the actual anchor count. The rule applies through settings, with no special case based on the preset name. Protected Default settings remain unchanged.
+
+The separate saved [default_small](universe_presets/5665468499a34c1f951b77cb51628715/preset.json) preset uses a 96,000 x 54,000 world: half the width and height, one quarter of Default's area. Its system counts are 0 ultra-large, 1 large, 2 medium and 3 small (6 total). Default's planet/moon count ranges, body sizes, orbital spacing, padding, radius ceilings and three layouts are retained. Universe settings use a 1,750 internal gap, 4,000 edge margin, 4,000 inter-cluster gap, 4,750 local-neighbor gap and the original 65,000 maximum cluster spread. Revision `75efe22c15c49e39d8916287bd115c72cd997460255db1d20b35cdefd58d0adb` passed 303 geometry layouts without changing clearance, bounds or connectivity rules; see `PERFORMANCE.md`.
 
 The run form keeps exactly two named selectors: **Orb preset collection** and **Universe generation preset**, initially resolving protected Default identities, plus **World seed**. The individual library adds no third run selector.
 
@@ -243,6 +300,8 @@ Show exact revisions, coverage and dependency readiness. Enable generation only 
 Retain keyboard access, responsive layouts, lazy thumbnails, progress/cancellation and hover/focus help with units/defaults/limits. Help must not shift controls during clicks. Preserve localhost host/origin checks, bounded JSON requests, safe paths and manifest-owned verified image serving. Serve any new browser modules through explicit static routes.
 
 ## 11. Implementation map and sequence for the next agent
+
+The collection-view update in section 7 covers saved-orb/revision add controls and the grouped member table with Delete/Update actions in `web/app.js`, `web/index.html` and `web/styles.css`. Verify the collection-view criteria below before recording it as verified. Earlier baseline work listed here is subject to the implementation status in section 1.
 
 | Area | Remaining work for this handover |
 | --- | --- |
@@ -286,11 +345,28 @@ Suggested order:
 - Both protected Defaults remain unchanged through save/rename/copy-over/extraction/preview paths. Reserved-name aliases fail; independent named copies remain editable.
 - Import preserves semantic IDs/salts and historical collection bytes. Conflicting extracted revisions require explicit selection; zero-tuple history remains recoverable only as drafts.
 
+### Collection member table
+
+- Select a saved orb and revision through the collection dropdowns and add it explicitly, independently of the active editor draft. Selection alone changes neither membership nor the draft.
+- Verify A–Z ordering of preset groups and the existing-member selector with mixed-case names and numeric suffixes. Role rows stay attached to their preset, and saved membership order remains unchanged.
+- Verify exact column order, one name/pinned-revision row with Delete/Update buttons per member, then one subordinate row per assigned body role. Actions appear only on the group row. Include single-role, two-role and three-role examples; no fully empty spacer rows appear.
+- Size flags are read-only and match the pinned snapshot for every role row. A newer library revision or unsaved editor change does not alter displayed member eligibility or revision.
+- Existing-member additions do not duplicate membership; adopting another revision requires explicit replacement. Member edit, extraction, removal and collection coverage/readiness remain available.
+- Delete removes only the selected member from the draft and refreshes coverage; the library entry and historical collection revisions remain unchanged. Saving publishes a new collection revision.
+- Update adopts the same orb ID's current saved revision at click time and refreshes the pin, snapshot and displayed eligibility. Verify changed roles/sizes, an already-current member, missing/invalid library revisions and a library current revision changed since the table was loaded. Failed updates preserve the existing member. Unsaved editor changes and other collection members remain unchanged.
+- Delete/Update respect protected Defaults, and successful changes remain draft-only until Save collection.
+- Verify keyboard access, readable flags and grouping, desktop layout and 390 px mobile behavior.
+
 ### Preserved behavior
+
+- Custom presets with 1–4 total Ultra Large/Large anchors produce that many clusters with distinct valid quadrants and exact requested system counts. Reject zero or more than four anchors, negative counts and malformed cluster metadata. Verify saved Default bytes and seeded four-anchor layouts remain unchanged; validate default_small across multiple seeds and layout indices before publication.
+- Completed-world options include both timestamp and hash and are ordered newest first. Verify stored completion times take precedence over file modification times, older exports remain listed via the fallback, incomplete runs are excluded, and verified export reuse retains its original completion time.
 
 - All 10 supported scenes accept all 7 role subsets and all 15 size subsets. Include sun-only/all-sizes, planet/moon, planet-only, moon-only and sun/planet, plus empty/unknown/duplicate rejection.
 - Full 12-cell collection coverage stays independent of population settings. Malformed members cannot count or be silently skipped.
-- Two-stage uniform choices, order/rename invariance, shared per-orb surfaces, changed seeds and stability of earlier layouts remain tested.
+- Exhaustion applies to matching semantic IDs: no second use before all eligible presets have been used, and subsequent uses stay balanced. Cover insufficient pools, a single eligible preset, overlapping sun/planet eligibility, and separate moon pools for different planets.
+- Selection is uniform among equally used eligible presets, followed by uniform choice among that orb's globally least-used tuples. Verify tuple exhaustion and balanced reuse across systems, planets, moons, suns and layouts, with independent counts per orb and no first-stage tuple-count weighting.
+- Preserve order/rename invariance, shared per-orb surfaces, changed seeds and stability of earlier layouts; record both new selection policies in exports.
 - Cold runs capture selected distinct sources only; warm runs verify/reuse them; different diameters reuse originals; new seeds change surface inputs. Preserve cancellation, corrupt-cache rejection, portability and provenance.
 - Quadrant/orbit/population/gap/connectivity/boundary/locality/attribution regressions pass. No upstream shader or game-code changes.
 

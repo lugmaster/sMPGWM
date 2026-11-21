@@ -748,6 +748,14 @@ footer {
 .coverage-scroll th, .coverage-scroll td { padding: 9px; border: 1px solid var(--line); text-align: left; }
 .covered { color: var(--accent); }
 .missing { color: #f2cc89; }
+#collection-members table { min-width: 820px; }
+#collection-members .member-heading { background: #1a2939; }
+#collection-members .member-heading > th { min-width: 140px; max-width: 260px; overflow-wrap: anywhere; }
+#collection-members tbody + tbody { border-top: 3px solid var(--line); }
+#collection-members .member-size { text-align: center; font-size: 1.2rem; }
+.member-actions { display: flex; gap: 8px; }
+.member-actions button { padding: 6px 10px; font-size: .85rem; }
+.member-ineligible { color: var(--muted); }
 .tuple-list { display: grid; gap: 8px; }
 .tuple-row { display: flex; align-items: center; gap: 12px; padding: 8px; background: #0b131f; border-radius: 6px; }
 .tuple-row span { flex: 1; overflow-wrap: anywhere; }

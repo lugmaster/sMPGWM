@@ -13,6 +13,7 @@ let collectionDirty = false, universeDirty = false, running = false, selectingRu
 let orbDirty = false, savedOrb = null, undoScene = null, generation = 0;
 let draftColors = {}, draftSamples = [], draftSampleOrb = null, requestingPreview = false;
 let paletteBaseline = [];
+let changingMember = false;
 const selectedFrames = new Set();
 
 async function api(path, payload) {
@@ -118,10 +119,10 @@ function availability() {
   $("accept").disabled = !fresh || selectedFrames.size === 0 || Boolean(activeJob);
   $("capture").disabled = !orb || Boolean(activeJob) || requestingPreview || running;
   $("cancel").disabled = !activeJob;
-  $("remove-orb").disabled = !$("member-select").value;
   $("edit-member").disabled = !$("member-select").value;
   $("extract-member").disabled = !collection?.revision || !$("member-select").value;
-  $("add-member").disabled = !savedOrb;
+  $("add-member").disabled = changingMember || !collection || !$("collection-orb").value || !$("collection-orb-revision").value;
+  for (const button of $("collection-members").querySelectorAll("button")) button.disabled = changingMember;
   $("undo-scene").disabled = !undoScene;
   const reason = orbSaveError();
   $("save-orb").disabled = Boolean(reason); $("copy-orb").disabled = Boolean(reason);
@@ -176,9 +177,108 @@ function markCollection() {
 }
 function refreshOrbOptions() {
   const previous = $("member-select").value;
-  $("member-select").replaceChildren(...collection.content.orb_presets.map((item) => option(item.orb_preset_id, item.name)));
+  const members = [...collection.content.orb_presets].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, {sensitivity: "base", numeric: true}) || a.orb_preset_id.localeCompare(b.orb_preset_id));
+  $("member-select").replaceChildren(...members.map((item) => option(item.orb_preset_id, item.name)));
   if (collection.content.orb_presets.some(item => item.orb_preset_id === previous)) $("member-select").value = previous;
+  drawMembers(members);
 }
+function drawMembers(members) {
+  const table = document.createElement("table"), head = table.createTHead().insertRow();
+  table.setAttribute("aria-label", "Orb presets in this collection");
+  for (const label of ["Name", "Revision", "Body role", "Ultra Large", "Large", "Medium", "Small", "Actions"]) {
+    const cell = document.createElement("th"); cell.scope = "col"; cell.textContent = label; head.append(cell);
+  }
+  for (const member of members) {
+    const group = table.createTBody(), heading = group.insertRow();
+    group.dataset.orbId = member.orb_preset_id; heading.className = "member-heading";
+    const name = document.createElement("th"); name.scope = "rowgroup"; name.textContent = member.name; heading.append(name);
+    const pin = collection.content.member_pins?.find(item => item.orb_preset_id === member.orb_preset_id);
+    const revision = heading.insertCell();
+    revision.textContent = pin ? pin.revision.slice(0, 16) : "Historical snapshot";
+    revision.title = pin ? pin.revision : "No individual library revision pinned; this collection owns the saved snapshot.";
+    revision.setAttribute("aria-label", revision.title);
+    revision.tabIndex = 0;
+    for (let index = 0; index < 5; index++) heading.insertCell();
+    const actions = heading.insertCell(), controls = document.createElement("div"); controls.className = "member-actions";
+    for (const kind of ["update", "delete"]) {
+      const button = document.createElement("button"); button.type = "button";
+      button.textContent = kind === "update" ? "Update" : "Delete"; button.dataset.memberAction = kind;
+      button.setAttribute("aria-label", `${button.textContent} ${member.name}`);
+      button.title = kind === "update" ? "Use this orb's current saved revision in the collection draft." : "Remove this orb from the collection draft. Keep it in the orb library.";
+      button.disabled = changingMember; controls.append(button);
+    }
+    actions.append(controls);
+    for (const role of ROLES) {
+      if (!member.body_roles.includes(role)) continue;
+      const row = group.insertRow(); row.className = "member-role"; row.insertCell(); row.insertCell();
+      const label = document.createElement("th"); label.scope = "row";
+      label.textContent = {suns: "Sun", planets: "Planet", moons: "Moon"}[role]; row.append(label);
+      for (const size of SIZES) {
+        const cell = row.insertCell(), flag = document.createElement("span"), eligible = member.size_types.includes(size);
+        cell.className = "member-size"; flag.className = eligible ? "covered" : "member-ineligible";
+        flag.textContent = eligible ? "☑" : "☐"; flag.setAttribute("role", "img");
+        flag.setAttribute("aria-label", `${title(size)} ${eligible ? "eligible" : "not eligible"}`);
+        flag.title = flag.getAttribute("aria-label"); cell.append(flag);
+      }
+      row.insertCell();
+    }
+  }
+  if (!collection.content.orb_presets.length) {
+    const cell = table.createTBody().insertRow().insertCell(); cell.colSpan = 8;
+    cell.textContent = "No orb presets in this collection. Choose a saved orb above to add one.";
+  }
+  $("collection-members").replaceChildren(table);
+}
+async function installMember(id, revision, replace, token) {
+  const content = await api("/api/recipes/collection/member", {content: collection.content, orb_id: id, revision, replace});
+  if (token !== collectionGeneration) throw new Error("Collection changed while selecting the member; try again.");
+  collection.content = content;
+  // Previews belong to the old snapshot and must not be shown for its replacement.
+  collection.previews = (collection.previews || []).filter(item => item.orb_preset_id !== id);
+  markCollection();
+}
+async function changeMember(callback) {
+  if (changingMember) return;
+  changingMember = true; $("error").hidden = true; $("member-action-status").textContent = ""; availability();
+  try { await callback(); } catch (error) { report(error); }
+  finally { changingMember = false; availability(); }
+}
+$("collection-members").addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-member-action]");
+  if (!button) return;
+  const id = button.closest("tbody").dataset.orbId, kind = button.dataset.memberAction;
+  let updated = false;
+  await changeMember(async () => {
+    const member = collection.content.orb_presets.find(item => item.orb_preset_id === id);
+    if (!member) return;
+    if (kind === "delete") {
+      collection.content.orb_presets = collection.content.orb_presets.filter(item => item.orb_preset_id !== id);
+      if (collection.content.member_pins) collection.content.member_pins = collection.content.member_pins.filter(item => item.orb_preset_id !== id);
+      collection.previews = (collection.previews || []).filter(item => item.orb_preset_id !== id);
+      markCollection();
+      $("member-action-status").textContent = `${member.name} removed from the collection draft. Save the collection to publish this change.`;
+      $("collection-orb").focus();
+      return;
+    }
+    const token = collectionGeneration;
+    const latest = await api("/api/recipes/orb/load", {id});
+    if (token !== collectionGeneration) throw new Error("Collection changed while checking the current orb revision; try again.");
+    const pin = collection.content.member_pins?.find(item => item.orb_preset_id === id);
+    if (pin?.revision === latest.revision) {
+      $("member-action-status").textContent = `${member.name} already uses the current saved revision.`;
+      return;
+    }
+    await installMember(id, latest.revision, true, token);
+    updated = true;
+    $("member-action-status").textContent = `${member.name} updated to the current saved revision. Save the collection to publish this change.`;
+  });
+  if (updated) {
+    for (const group of $("collection-members").querySelectorAll("tbody[data-orb-id]")) {
+      if (group.dataset.orbId === id) group.querySelector('[data-member-action="update"]').focus();
+    }
+  }
+});
 function allowReplaceOrb() { return !orbDirty || confirm("Discard unsaved orb edits?"); }
 function invalidatePreview() {
   generation++; preview = null; selectedFrames.clear(); $("frames").replaceChildren();
@@ -357,6 +457,7 @@ function showCollection(value) {
   collectionGeneration++; collection = clone(value); collection.previewOrbs = clone(collection.content.orb_presets); collectionDirty = false;
   $("collection-name").value = collection.name;
   $("collection-status").textContent = libraryStatus(collection, "collection", false);
+  $("member-action-status").textContent = "";
   if (!orb) showOrb(collection.content.orb_presets[0], collection.content.colors, collection.previews || []);
   refreshOrbOptions(); drawCoverage(); availability();
 }
@@ -389,6 +490,7 @@ async function refreshLibraries(initial = false) {
   const defaultUniverse = bootstrap.default_universe_id;
   for (const prefix of ["edit-collection", "run-collection"]) { fillLibrary(prefix, collections, initial ? defaultCollection : undefined); fillRevisions(prefix, collections); }
   for (const prefix of ["edit-universe", "run-universe"]) { fillLibrary(prefix, universes, initial ? defaultUniverse : undefined); fillRevisions(prefix, universes); }
+  fillLibrary("collection-orb", bootstrap.orbs); fillRevisions("collection-orb", bootstrap.orbs);
   await loadRunPair();
 }
 async function loadLibrary(kind, prefix) {
@@ -450,7 +552,14 @@ function drawFrames() {
 async function refreshExports() {
   const previous = $("export-select").value;
   exports = (await api("/api/exports")).exports;
-  $("export-select").replaceChildren(...exports.map((entry) => option(entry.id, entry.id)));
+  $("export-select").replaceChildren(...exports.map((entry) => {
+    const timestamp = new Date(entry.completed_at);
+    const label = Number.isNaN(timestamp.getTime()) ? "Unknown time" : timestamp.toLocaleString(undefined, {
+      year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+    });
+    const node = option(entry.id, `${label} · ${entry.id}`); node.title = entry.completed_at || "";
+    return node;
+  }));
   if (exports.some((entry) => entry.id === previous)) $("export-select").value = previous;
   drawExport();
 }
@@ -507,12 +616,6 @@ action("new-orb", () => {
   if (!allowReplaceOrb()) return;
   showOrb(next); markOrb();
 });
-action("remove-orb", () => {
-  const removed = $("member-select").value;
-  collection.content.orb_presets = collection.content.orb_presets.filter(item => item.orb_preset_id !== removed);
-  if (collection.content.member_pins) collection.content.member_pins = collection.content.member_pins.filter(item => item.orb_preset_id !== removed);
-  markCollection();
-});
 $("type").onchange = () => {
   if (!orb || $("type").value === orb.scene_type) return;
   syncOrb(); const prior = {orb: clone(orb), colors: clone(draftColors), palette: colorFromForm(), samples: clone(draftSamples), saved: savedOrb};
@@ -559,15 +662,18 @@ action("extract-member", async () => {
     ? "Imported this exact historical revision. The library current revision is unchanged; choose revisions explicitly in Load orb preset."
     : "Imported the saved member into the reusable orb library. The source collection is unchanged.";
 });
-action("add-member", async () => {
-  if (!savedOrb) throw new Error("Save or load an individual orb revision first.");
-  const exists = collection.content.orb_presets.some(item => item.orb_preset_id === savedOrb.id);
+action("add-member", () => changeMember(async () => {
+  const id = $("collection-orb").value, revision = $("collection-orb-revision").value;
+  if (!id || !revision) throw new Error("Choose a saved orb and revision first.");
+  const pin = collection.content.member_pins?.find(item => item.orb_preset_id === id);
+  if (pin?.revision === revision) { $("member-action-status").textContent = "This saved revision is already in the collection."; return; }
+  const exists = collection.content.orb_presets.some(item => item.orb_preset_id === id);
   if (exists && !confirm("Replace the existing member with this saved revision? Unsaved orb edits are excluded.")) return;
-  const token = collectionGeneration;
-  const content = await api("/api/recipes/collection/member", {content: collection.content, orb_id: savedOrb.id, revision: savedOrb.revision, replace: exists});
-  if (token !== collectionGeneration) throw new Error("Collection changed while selecting the member; add the saved revision again.");
-  collection.content = content; markCollection();
-});
+  await installMember(id, revision, exists, collectionGeneration);
+  $("member-action-status").textContent = "Saved orb revision added to the collection draft. Save the collection to publish this change.";
+}));
+$("collection-orb").onchange = () => { fillRevisions("collection-orb", bootstrap.orbs); availability(); };
+$("collection-orb-revision").onchange = () => { $("collection-orb-revision").title = $("collection-orb-revision").value; availability(); };
 action("save-color", saveColor);
 action("reset-hsv", () => {
   for (const channel of ["hue", "saturation", "value"]) $(`palette-${channel}`).value = "0";

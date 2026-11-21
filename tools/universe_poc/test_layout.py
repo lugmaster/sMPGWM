@@ -87,11 +87,64 @@ class UniverseLayoutTests(unittest.TestCase):
         self.assertEqual(first, generate_layout(config, 123))
         self.assertNotEqual(first, generate_layout(config, 124))
 
-    def test_configuration_rejects_wrong_anchor_counts(self):
+    def test_configurable_anchor_counts_preserve_population_and_cluster_constraints(self):
+        for ultra_count, large_count in ((0, 1), (1, 0), (0, 2), (1, 1), (2, 1), (0, 3), (0, 4), (2, 2), (4, 0)):
+            config = sample_config()
+            for settings in config["size_sets"].values():
+                settings["planet_count"] = [1, 2]
+                settings["moon_count"] = [0, 1]
+            config["size_sets"]["ultra_large"]["count"] = ultra_count
+            config["size_sets"]["large"]["count"] = large_count
+            config["size_sets"]["medium"]["count"] = 2
+            config["size_sets"]["small"]["count"] = 3
+            for seed in range(5):
+                with self.subTest(ultra=ultra_count, large=large_count, seed=seed):
+                    layout = generate_layout(config, seed)
+                    self.assertEqual(layout["system_count"], ultra_count + large_count + 5)
+                    self.assertEqual(len(layout["clusters"]), ultra_count + large_count)
+                    self.assertEqual(len({cluster["quadrant"] for cluster in layout["clusters"]}), ultra_count + large_count)
+                    assigned = [identity for cluster in layout["clusters"] for identity in cluster["member_ids"]]
+                    self.assertCountEqual(assigned, [system["id"] for system in layout["systems"]])
+                    for cluster in layout["clusters"]:
+                        anchors = [system for system in layout["systems"]
+                                   if system["cluster_index"] == cluster["index"] and system["size_set"] in ("ultra_large", "large")]
+                        self.assertEqual([anchor["id"] for anchor in anchors], [cluster["anchor_id"]])
+                    validate_layout(layout, config)
+                    self.assertEqual(layout, generate_layout(config, seed))
+
+    def test_configuration_rejects_invalid_anchor_counts(self):
+        for ultra_count, large_count in ((0, 0), (2, 3), (-1, 2), (1.5, 1), (True, 2)):
+            with self.subTest(ultra=ultra_count, large=large_count):
+                config = sample_config()
+                config["size_sets"]["ultra_large"]["count"] = ultra_count
+                config["size_sets"]["large"]["count"] = large_count
+                with self.assertRaisesRegex(ValueError, "anchors|count"):
+                    generate_layout(config, 123)
+
+    def test_single_anchor_quadrant_varies_and_metadata_is_validated(self):
         config = sample_config()
-        config["size_sets"]["large"]["count"] = 2
-        with self.assertRaisesRegex(ValueError, "anchors"):
-            generate_layout(config, 123)
+        config["size_sets"]["ultra_large"]["count"] = 0
+        config["size_sets"]["large"]["count"] = 1
+        config["size_sets"]["medium"]["count"] = 0
+        config["size_sets"]["small"]["count"] = 0
+        quadrants = set()
+        for seed in range(20):
+            original = generate_layout(config, seed)
+            quadrants.add(original["clusters"][0]["quadrant"])
+        self.assertEqual(quadrants, {"northwest", "northeast", "southwest", "southeast"})
+        for defect in ("extra_cluster", "unknown_quadrant", "wrong_index", "wrong_anchor"):
+            with self.subTest(defect=defect):
+                changed = copy.deepcopy(original)
+                if defect == "extra_cluster":
+                    changed["clusters"].append(copy.deepcopy(changed["clusters"][0]))
+                elif defect == "unknown_quadrant":
+                    changed["clusters"][0]["quadrant"] = "center"
+                elif defect == "wrong_index":
+                    changed["systems"][0]["cluster_index"] = 1
+                else:
+                    changed["clusters"][0]["anchor_id"] = "missing"
+                with self.assertRaises(ValueError):
+                    validate_layout(changed, config)
 
     def test_validator_rejects_wrong_anchor_quadrant(self):
         config = sample_config()

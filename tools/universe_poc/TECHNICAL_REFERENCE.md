@@ -133,6 +133,8 @@ The name Default is reserved ignoring case and outer whitespace. Startup install
 
 [web/app.js](web/app.js) tracks separate orb, collection and universe dirty state. An orb working draft owns its editable colors and samples. Collection membership uses saved snapshots; an edited member must be saved individually and explicitly repinned.
 
+The collection's orb/revision dropdowns select saved library entries independently of the editor draft. Its table groups a name/pinned-revision/action row with one subordinate row per assigned role; size flags are read-only and repeat the preset-wide eligibility. Delete removes only draft membership. Update resolves the same orb ID's current saved revision at click time and explicitly replaces its owned pin/snapshot, refreshing eligibility and coverage. A current pin is a no-op; failed updates retain the old snapshot. Both actions require collection save to publish changes. Collection generation guards reject late member responses after other collection edits or loads. Historical snapshots without library pins remain visible and usable; Update requires the original library entry.
+
 Changing PixelPlanets type is one transition: preserve ID/name/salt/eligibility and generic controls; replace scene path, layer keys/defaults and palette schema; clear incompatible tuples and candidate selection; invalidate previews; retain the prior draft and palette for Undo. Selecting the same type is a no-op. Loading restores exact saved layers/settings rather than applying scene defaults.
 
 Preview, save and tuple-acceptance work use generation/state guards so late asynchronous responses cannot replace a different draft. Scene/new/load transitions invalidate earlier tokens, including A-to-B-to-A. Backend acceptance also compares construction, palette, world seed and provenance with the completed job. Cancellation signals the actual renderer process through the capture layer.
@@ -158,11 +160,15 @@ Bundled universe defaults:
 
 Dimensions are world units. Diameter is the full rendered canvas footprint, including rings; visible disc size can vary with transparent margins in different scenes.
 
-`planet_count` is `[minimum, maximum]`, sampled inclusively per system. `moon_count` is sampled inclusively per planet. Equal endpoints give fixed counts; `[0, 0]` disables that population. Medium/Small system counts can vary; Ultra Large/Large counts are fixed anchors.
+`planet_count` is `[minimum, maximum]`, sampled inclusively per system. `moon_count` is sampled inclusively per planet. Equal endpoints give fixed counts; `[0, 0]` disables that population. All system counts are configurable nonnegative integers. Ultra Large/Large systems are anchors, with a combined count of 1–4; Medium/Small systems are assigned to those clusters.
 
 Actual system radius follows the outermost planetary orbit plus its moon envelope and system padding. With no planets, it follows the sun radius plus padding. The configured `system_radius_world` is an upper bound, not a fixed occupied envelope. Reducing planet count generally shrinks the system's occupied area; body diameters and world dimensions do not change.
 
 Default world dimensions are 192000 by 108000, with 3500 internal system gap and 8000 inter-cluster gap. The one ultra-large and three large anchors are shuffled among four quadrants. Placement uses real envelopes, bounds, local connectivity and bounded retries. There is no forced central ultra-large system, faction model or mandatory travel-lane graph.
+
+Custom presets may have fewer anchors, each defining one cluster in a distinct quadrant. For 1–3 anchors, a shuffled subset selects the occupied quadrants; four-anchor settings retain the established assignment behavior. Cluster count and validation follow the configured anchor total. These rules depend on settings, not the preset name; Default remains protected and unchanged.
+
+The separate saved [default_small](universe_presets/5665468499a34c1f951b77cb51628715/preset.json) preset has a 96000 x 54000 world and system counts 0/1/2/3 for Ultra Large/Large/Medium/Small. It retains Default's body diameters, planet/moon count ranges, orbital spacing, padding, radius ceilings and three layouts. Universe gaps are 1750 within a cluster and 4000 between clusters, with a 4000 edge margin, 4750 local-neighbor gap and the original 65000 maximum cluster spread. It is an editable authored preset, not another protected Default identity.
 
 Universe content holds only `layout_count`, `preview`, `universe` and `size_sets`. In this schema `preview` means map/export settings; it is distinct from an orb's Preview world seed. Engine paths, timeouts and service configuration stay in `config.json`; world seed is a run input.
 
@@ -181,10 +187,16 @@ One resolved surface seed is shared by a semantic orb throughout the world acros
 
 For each body, [orb_model.py](orb_model.py) selects:
 
-1. Eligible orbs matching role AND size, sorted by semantic ID; uniform choice using world seed, layout index and body ID.
-2. That orb's unique tuples sorted by frame index and color identity; uniform choice using the same keys plus orb ID.
+1. Eligible orbs matching role AND size in the pinned collection, sorted by semantic ID; restrict to those with the lowest usage count in this scope, then choose uniformly using world seed, layout index and body ID.
+2. That orb's unique tuples sorted by frame index and color identity; restrict to those with the lowest global usage count for this orb, then choose uniformly using the same keys plus orb ID.
 
-Choices are with replacement. Bounded draws use the `choice-sha256-v1` counter stream with rejection sampling. Three eligible orbs with 1, 2 and 9 tuples each receive first-stage probability 1/3. Do not flatten tuples, choose scene first, or weight by membership/tuple count. More layouts preserve the earlier layouts' seeds and selections. A changed world seed need not change every discrete choice.
+Preset usage counts belong to the solar system for its sun and planets, and to each parent planet separately for its moons. The moon counts are independent of sun/planet choices and other planets' moons. Count semantic orb IDs, regardless of frame/color. Each matching preset must be used before repeats; choosing among the least-used candidates keeps later cycles balanced. A singleton pool can repeat immediately. Empty pools remain errors.
+
+Tuple usage is global to one generation run, across every system, role, size and layout. Counts are independent per semantic orb ID and keyed by each unique `(frame_index, color_preset_id)` pair. Select uniformly among the chosen orb's least-used tuples, then increment that tuple's count. This exhausts all tuples before repeats and balances later cycles. Identical tuples in different orbs have separate counts; tuple counts never affect preset selection.
+
+Process layouts in ascending index, systems by stable system ID, then each system's sun followed by planets by stable body ID and each planet's moons by stable body ID. Extending the layout count preserves earlier layouts' seeds and assignments, including the global tuple counts accumulated through that prefix.
+
+Preset selection uses `selection_policy: scoped-exhaustion-sha256-v1`; tuple selection uses `tuple_selection_policy: global-tuple-exhaustion-sha256-v1`. Both fields are recorded in run inputs and manifests. The surface policy remains `shared-preset-sha256-v1`. Bounded draws retain the `choice-sha256-v1` counter stream with rejection sampling. Three equally used eligible orbs with 1, 2 and 9 tuples each receive first-stage probability 1/3. Do not flatten tuples, choose scene first, or weight by membership/tuple count. A changed world seed need not change every discrete choice. The new selection policies change new run identities and may change assignments; completed historical exports are preserved.
 
 ### Cache and texture reuse
 
@@ -206,6 +218,8 @@ The export pipeline already reuses prepared images across bodies/layouts. A futu
 Generation admission pins the saved input pair. Omitted CLI revisions resolve once from current headers. Explicit missing revisions fail; they are not replaced with another selection. UI/API seeds use the JavaScript-safe nonnegative integer range; the Python configuration validator allows a larger nonnegative 64-bit signed range for CLI input. Prefer UI-safe seeds for browser interoperability.
 
 Completed run IDs use the first 16 hex characters of the full input hash with full-input collision checking. A staging directory is renamed into the completed destination only after outputs and checksums are ready. Cancelled/failed worlds are not published as complete. Implementation fingerprints can change run IDs after source-code edits even when selections would be identical.
+
+New completed manifests record UTC `completed_at` outside the deterministic inputs. Verified export reuse preserves that timestamp. `/api/exports` normalizes completion times to UTC and lists newest first; historical or invalid timestamps fall back to the manifest file's modification time without rewriting it. The Completed world dropdown displays local date/time alongside the run hash and retains an existing selection on refresh.
 
 Exports own `inputs.json`, `recipes.json`, source PNGs/metadata, derivative PNGs, `layouts/layout_XX/{layout.json,map.png,screen.png}`, `overview.png`, `orb_catalogue.png`, attribution and `manifest.json`. Selected recipes include owned member pins where available. Bodies retain orb identity/name/revisions, tuple/frame/color references, resolved surface seed, source ID/checksum and derivative ID/checksum. Existing completed exports are checksum-verified before reuse and can be viewed without Godot or the authoring libraries.
 
@@ -284,7 +298,7 @@ python verify_recipe_pipeline.py
 
 Unit/integration tests cover geometry, sampling invariance, all eligibility subsets, invalid publication, member pins, history, extraction, portability, caches, cancellation, protected defaults and HTTP boundaries. Browser verification requires Playwright and Microsoft Edge; renderer checks require the configured Godot/PixelPlanets installation. `--demo` checks authoring through export. The pipeline verifier checks cold/warm paths, alternate diameters and changed seeds.
 
-Recorded implementation validation: 105 tests passed, real browser/GPU workflow passed, and the focused nine-test member suite passed after the historical-empty-member admission adjustment. Size-fieldset regrouping was separately checked for identical unedited round trip, isolated endpoint edits, readonly anchors and 390-pixel layout. These are dated observations, not a promise that future changes pass automatically.
+Recorded implementation validation: 105 tests passed, real browser/GPU workflow passed, and the focused nine-test member suite passed after the historical-empty-member admission adjustment. Size-fieldset regrouping was separately checked for identical unedited round trip, isolated endpoint edits, the then-readonly anchor counts and 390-pixel layout. Those historical checks predate configurable anchors and do not verify that change. These are dated observations, not a promise that future changes pass automatically.
 
 Real verification captures used 4096-square sources and one-layout maps at scale divisor 50. They do not establish full default three-layout/divisor-10 performance. See [PERFORMANCE.md](PERFORMANCE.md) for timings and evidence locations; ignored diagnostics are local artifacts and may not exist in another checkout.
 

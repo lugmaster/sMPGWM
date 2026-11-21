@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from collection_catalogue import SIZES
-from orb_model import bounded_choice, select, surface_seed, coverage, color_identity, orb_revision, validate_collection, validate_orb, eligible
+from orb_model import bounded_choice, select, select_system, surface_seed, coverage, color_identity, orb_revision, validate_collection, validate_orb, eligible
 from recipe_store import RecipeStore
 from recipe_service import RecipeService, DEFAULT_COLLECTION_ID, DEFAULT_UNIVERSE_ID
 
@@ -50,6 +50,124 @@ class OrbSelectionTests(unittest.TestCase):
             copied = store.copy_revision(identity, revision, destination, 'Copy')
             self.assertEqual(store.load(destination, copied)['content']['orb_presets'], self.orbs)
             self.assertEqual(store.load(identity, revision)['name'], 'First')
+
+    def test_scoped_selection_exhausts_matching_identities_before_each_repeat(self):
+        excluded = copy.deepcopy(self.orbs[:2])
+        excluded[0].update(orb_preset_id='e' * 32, body_roles=['planets'])
+        excluded[1].update(orb_preset_id='f' * 32, size_types=['small'])
+        identities = {orb['orb_preset_id'] for orb in self.orbs}
+        for world_seed in range(10):
+            usage = {}
+            chosen = []
+            for body in range(18):
+                orb, item, resolved = select(self.orbs + excluded, 'suns', 'large', world_seed, 0, body, usage)
+                chosen.append(orb['orb_preset_id'])
+                self.assertIn(item, orb['tuples'])
+                self.assertEqual(resolved, surface_seed(world_seed, orb))
+            for start in range(0, len(chosen), 3):
+                self.assertEqual(set(chosen[start:start + 3]), identities)
+            self.assertEqual(usage, {identity: 6 for identity in identities})
+
+    def test_single_matching_preset_repeats_and_empty_pool_preserves_usage(self):
+        usage = {}
+        for body in range(5):
+            orb, _, _ = select(self.orbs[:1], 'suns', 'large', 12, 0, body, usage)
+            self.assertEqual(orb['orb_preset_id'], self.orbs[0]['orb_preset_id'])
+        before = usage.copy()
+        with self.assertRaisesRegex(ValueError, 'empty pool'):
+            select(self.orbs, 'moons', 'large', 12, 0, 'missing', usage)
+        self.assertEqual(usage, before)
+
+    @staticmethod
+    def system_fixture(identity='system', planet_count=5, moon_count=5):
+        sun = {'id': identity + '/sun', 'kind': 'sun', 'size_set': 'large'}
+        planets = []
+        for index in range(planet_count):
+            planet_id = f'{identity}/planet_{index:02d}'
+            moons = [{'id': f'{planet_id}/moon_{number:02d}', 'kind': 'moon', 'size_set': 'large'}
+                     for number in range(moon_count)]
+            planets.append({'id': planet_id, 'kind': 'planet', 'size_set': 'large', 'moons': moons})
+        return {'id': identity, 'sun': sun, 'planets': planets}
+
+    def test_system_and_parent_moon_pools_are_independent(self):
+        for orb in self.orbs:
+            orb['body_roles'] = ['planets', 'moons']
+        self.orbs[0]['body_roles'].append('suns')
+        system = self.system_fixture()
+        selections = list(select_system(self.orbs, system, 19, 0))
+        identities = {orb['orb_preset_id'] for orb in self.orbs}
+        primary = [orb['orb_preset_id'] for body, orb, _, _ in selections if body['kind'] != 'moon']
+        self.assertEqual(primary[0], self.orbs[0]['orb_preset_id'])
+        for start in range(0, len(primary), 3):
+            self.assertEqual(set(primary[start:start + 3]), identities)
+        for planet in system['planets']:
+            moons = [orb['orb_preset_id'] for body, orb, _, _ in selections
+                     if body['id'].startswith(planet['id'] + '/moon_')]
+            self.assertEqual(set(moons[:3]), identities)
+            self.assertEqual(len(set(moons[3:])), 2)
+
+        def choices(value):
+            return {body['id']: (orb['orb_preset_id'], item, seed)
+                    for body, orb, item, seed in select_system(self.orbs, value, 19, 0)}
+
+        expected = choices(system)
+        changed = copy.deepcopy(system)
+        changed['planets'][0]['moons'] = []
+        for body_id, selection in choices(changed).items():
+            self.assertEqual(selection, expected[body_id])
+        list(select_system(self.orbs, self.system_fixture('unrelated', 9, 7), 19, 0))
+        self.assertEqual(choices(system), expected)
+        isolated = copy.deepcopy(system)
+        isolated['planets'] = isolated['planets'][1:2]
+        for body_id, selection in choices(isolated).items():
+            if '/moon_' in body_id:
+                self.assertEqual(selection, expected[body_id])
+
+    def test_scoped_selection_ignores_names_and_container_order(self):
+        for orb in self.orbs:
+            orb['body_roles'] = ['suns', 'planets', 'moons']
+        system = self.system_fixture()
+        changed_system = copy.deepcopy(system)
+        changed_system['planets'].reverse()
+        for planet in changed_system['planets']:
+            planet['moons'].reverse()
+        changed_orbs = copy.deepcopy(self.orbs[::-1])
+        for orb in changed_orbs:
+            orb['name'] = 'Renamed'
+            orb['tuples'].reverse()
+        first = [(body['id'], orb['orb_preset_id'], item, seed)
+                 for body, orb, item, seed in select_system(self.orbs, system, 31, 0)]
+        second = [(body['id'], orb['orb_preset_id'], item, seed)
+                  for body, orb, item, seed in select_system(changed_orbs, changed_system, 31, 0)]
+        self.assertEqual(first, second)
+
+    def test_tuple_exhaustion_is_global_across_systems_and_layouts_per_orb(self):
+        orbs = copy.deepcopy(self.orbs[1:])
+        for orb in orbs:
+            orb['body_roles'] = ['suns', 'planets', 'moons']
+            orb['size_types'] = ['large', 'small']
+        tuple_usage = {}
+        sequences = {orb['orb_preset_id']: [] for orb in orbs}
+        observed_roles = set()
+        for layout_index in range(2):
+            for identity in ('first', 'second', 'third'):
+                system = self.system_fixture(identity, 3, 2)
+                for number, planet in enumerate(system['planets']):
+                    planet['size_set'] = 'small' if number % 2 else 'large'
+                    planet['moons'][0]['size_set'] = 'small'
+                for body, orb, item, seed in select_system(orbs, system, 27, layout_index, tuple_usage):
+                    sequences[orb['orb_preset_id']].append((item['frame_index'], item['color_preset_id']))
+                    observed_roles.add(body['kind'])
+                    self.assertEqual(seed, surface_seed(27, orb))
+        self.assertEqual(observed_roles, {'sun', 'planet', 'moon'})
+        for orb in orbs:
+            sequence = sequences[orb['orb_preset_id']]
+            count = len(orb['tuples'])
+            self.assertGreater(len(sequence), count * 2)
+            for start in range(0, len(sequence), count):
+                cycle = sequence[start:start + count]
+                self.assertEqual(len(set(cycle)), len(cycle))
+        self.assertEqual(sum(tuple_usage.values()), sum(len(items) for items in sequences.values()))
 
 
 class RecipeLibraryTests(unittest.TestCase):

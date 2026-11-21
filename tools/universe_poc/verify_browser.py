@@ -4,6 +4,7 @@
 """
 
 import argparse
+from copy import deepcopy
 from pathlib import Path
 import shutil
 import tempfile
@@ -12,6 +13,82 @@ import threading
 from playwright.sync_api import expect, sync_playwright
 
 from serve import UniverseServer
+
+
+def recipe_request(page, action, payload):
+    result = page.evaluate('''async ({action, payload}) => {
+        const response = await fetch(`/api/recipes/${action}`, {
+            method: 'POST', headers: {'Content-Type': 'application/json', 'X-Universe-Request': '1'},
+            body: JSON.stringify(payload)
+        });
+        return {ok: response.ok, body: await response.json()};
+    }''', {'action': action, 'payload': payload})
+    assert result['ok'], result['body']
+    return result['body']
+
+
+def verify_member_actions(page, saved_orb, saved_collection):
+    identity = saved_orb['id']
+    group = page.locator(f'#collection-members tbody[data-orb-id="{identity}"]')
+    expect(group.locator('tr')).to_have_count(2)
+    expect(group.locator('.member-role')).to_have_count(1)
+    expect(group.locator('.member-heading')).to_contain_text(saved_orb['revision'][:16])
+    expect(group.locator('.member-role input, .member-role button')).to_have_count(0)
+
+    newer_content = deepcopy(saved_orb['content'])
+    newer_content['orb_presets'][0]['body_roles'] = ['suns', 'planets', 'moons']
+    newer_content['orb_presets'][0]['size_types'] = ['large', 'small']
+    newer = recipe_request(page, 'orb/save', {
+        'id': identity, 'name': 'Updated browser sun', 'content': newer_content,
+    })
+    assert newer['revision'] != saved_orb['revision']
+    expect(group.locator('.member-heading')).to_contain_text(saved_orb['revision'][:16])
+    expect(group.locator('.member-role')).to_have_count(1)
+
+    # A failed current-revision lookup leaves the owned member snapshot intact.
+    page.route('**/api/recipes/orb/load', lambda route: route.fulfill(
+        status=404, json={'error': 'Saved orb unavailable for update'}))
+    group.locator('[data-member-action="update"]').click()
+    expect(page.locator('#error')).to_contain_text('Saved orb unavailable for update')
+    expect(group.locator('.member-heading')).to_contain_text(saved_orb['revision'][:16])
+    page.unroute('**/api/recipes/orb/load')
+
+    group.locator('[data-member-action="update"]').click()
+    expect(group.locator('.member-heading')).to_contain_text(newer['revision'][:16])
+    expect(group.locator('.member-heading')).to_contain_text('Updated browser sun')
+    expect(group.locator('[data-member-action="update"]')).to_be_focused()
+    expect(group.locator('tr')).to_have_count(4)
+    expect(group.locator('.member-role')).to_have_count(3)
+    for size in ('Large', 'Small'):
+        expect(group.locator(f'[role="img"][aria-label="{size} eligible"]')).to_have_count(3)
+    for size in ('Ultra Large', 'Medium'):
+        expect(group.locator(f'[role="img"][aria-label="{size} not eligible"]')).to_have_count(3)
+    expect(page.locator('#coverage td.covered')).to_have_count(6)
+    expect(page.locator('#orb-name')).to_have_value('Browser dry terran')
+    expect(page.locator('#collection-status')).to_contain_text('Unsaved')
+    if group.locator('[data-member-action="update"]').is_enabled():
+        group.locator('[data-member-action="update"]').click()
+        expect(group.locator('.member-heading')).to_contain_text(newer['revision'][:16])
+    expect(page.locator('#member-select option')).to_have_count(1)
+
+    group.locator('[data-member-action="delete"]').click()
+    expect(page.locator('#collection-members tbody[data-orb-id]')).to_have_count(0)
+    expect(page.locator('#member-select option')).to_have_count(0)
+    retained_orb = recipe_request(page, 'orb/load', {'id': identity})
+    assert retained_orb['revision'] == newer['revision']
+    retained_collection = recipe_request(page, 'collection/load', {'id': saved_collection['id']})
+    assert retained_collection['revision'] == saved_collection['revision']
+    assert retained_collection['content']['member_pins'][0]['revision'] == saved_orb['revision']
+
+    # Restore the original selection for the subsequent authoring/export checks.
+    page.locator('#collection-orb').select_option(identity)
+    page.locator('#collection-orb-revision').select_option(saved_orb['revision'])
+    page.locator('#add-member').click()
+    expect(group.locator('.member-role')).to_have_count(1)
+    expect(page.locator('#orb-name')).to_have_value('Browser dry terran')
+    if page.locator('#add-member').is_enabled():
+        page.locator('#add-member').click()
+    expect(page.locator('#member-select option')).to_have_count(1)
 
 
 def verify(url, output, demo=False, server=None):
@@ -32,6 +109,12 @@ def verify(url, output, demo=False, server=None):
         expect(page.locator("#orb-select")).to_have_count(0)
         expect(page.locator("#apply-scene")).to_have_count(0)
         expect(page.locator("#tuples img")).to_have_count(3)
+        expect(page.locator('#collection-members thead th')).to_have_text([
+            'Name', 'Revision', 'Body role', 'Ultra Large', 'Large', 'Medium', 'Small', 'Actions'])
+        expect(page.locator('#collection-members .member-heading')).to_have_count(2)
+        expect(page.locator('#collection-members .member-role')).to_have_count(3)
+        expect(page.locator('#collection-members tbody tr')).to_have_count(5)
+        expect(page.locator('#collection-members .member-role button')).to_have_count(0)
         width = page.locator('#orb-editor').bounding_box()['width']
         assert 240 <= width <= 260, width
         evidence['editor_width'] = width
@@ -46,10 +129,13 @@ def verify(url, output, demo=False, server=None):
         assert response.value.ok, saved_sun
         page.locator('#new-collection').click()
         page.locator('#collection-name').fill('Browser collection')
-        page.locator('#add-member').click()
-        expect(page.locator('#member-select option')).to_have_count(1)
         page.locator('#new-orb').click()
         page.locator('#orb-name').fill('Browser dry terran')
+        page.locator('#collection-orb').select_option(saved_sun['id'])
+        page.locator('#collection-orb-revision').select_option(saved_sun['revision'])
+        expect(page.locator('#member-select option')).to_have_count(0)
+        expect(page.locator('#orb-name')).to_have_value('Browser dry terran')
+        page.locator('#add-member').click()
         expect(page.locator('#save-orb')).to_be_disabled()
         expect(page.locator('#copy-orb')).to_be_disabled()
         expect(page.locator('#member-select option')).to_have_count(1)
@@ -60,6 +146,8 @@ def verify(url, output, demo=False, server=None):
         assert len(saved_collection['content']['orb_presets']) == 1
         expect(page.locator('#orb-name')).to_have_value('Browser dry terran')
         expect(page.locator('#collection-status')).to_contain_text('Active orb draft is not included')
+        verify_member_actions(page, saved_sun, saved_collection)
+        evidence['collection_member_actions'] = 'dropdown add, current update, failed update, delete, immutable saved pins'
         salt = page.locator('#seed-salt').input_value()
         page.locator('#rotation').fill('0.25')
         page.locator('#light-x').fill('0.2')
@@ -144,6 +232,8 @@ def verify(url, output, demo=False, server=None):
             expect(page.locator('#palette input[type=number]').first).to_have_value('191')
             expect(page.locator('#tuples .tuple-row')).to_have_count(3)
             expect(page.locator('#tuples img')).to_have_count(3)
+            page.locator('#collection-orb').select_option(saved_orb['id'])
+            page.locator('#collection-orb-revision').select_option(saved_orb['revision'])
             page.locator('#add-member').click()
             expect(page.locator('#member-select option')).to_have_count(2)
             expect(page.locator('#coverage td.covered')).to_have_count(12)
@@ -163,6 +253,12 @@ def verify(url, output, demo=False, server=None):
         page.locator('#settings-tab').click()
         expect(page.locator('#save-universe')).to_be_disabled()
         page.locator('#universe-name').fill('Browser universe')
+        page.locator('#config-fields summary').filter(has_text='Size Sets').click()
+        for size, count in (('Ultra Large', '0'), ('Large', '1')):
+            section = page.locator('#config-fields .size-settings').filter(has=page.get_by_text(size, exact=True))
+            field = section.get_by_text('Count', exact=True).locator('..').locator('input')
+            expect(field).to_be_editable()
+            field.fill(count)
         page.locator('#config-fields summary').filter(has_text='Layout Count').click()
         page.locator('#config-fields details').filter(has=page.locator('summary', has_text='Layout Count')).locator('input').fill('1')
         page.locator('#config-fields details').filter(has=page.locator('summary', has_text='Preview')).locator('summary').click()
@@ -171,6 +267,8 @@ def verify(url, output, demo=False, server=None):
             page.locator('#copy-universe').click()
         saved_universe = response.value.json()
         assert response.value.ok, saved_universe
+        assert saved_universe['content']['size_sets']['ultra_large']['count'] == 0
+        assert saved_universe['content']['size_sets']['large']['count'] == 1
         if demo:
             page.locator('#generator-tab').click()
             page.locator('#run-collection').select_option(saved_collection['id'])

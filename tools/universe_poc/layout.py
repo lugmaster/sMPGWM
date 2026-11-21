@@ -54,8 +54,6 @@ def validate_config(config: dict) -> None:
     variation = universe["cluster_shape_variation"]
     if isinstance(variation, bool) or not isinstance(variation, (int, float)) or not 0 <= variation <= 1:
         raise ValueError("Cluster shape variation must be between zero and one.")
-    if config["size_sets"]["ultra_large"]["count"] != 1 or config["size_sets"]["large"]["count"] != 3:
-        raise ValueError("Four clusters require one ultra-large and three large anchors.")
     for name in ("scale_divisor", "chunk_size_world"):
         value = config["preview"][name]
         if type(value) is not int or value <= 0:
@@ -78,6 +76,9 @@ def validate_config(config: dict) -> None:
             raise ValueError(f"{size}: planets must be smaller than the sun.")
         if settings["moon_diameter_world"] >= settings["planet_diameter_world"]:
             raise ValueError(f"{size}: moons must be smaller than planets.")
+    anchor_count = config["size_sets"]["ultra_large"]["count"] + config["size_sets"]["large"]["count"]
+    if not 1 <= anchor_count <= 4:
+        raise ValueError("Choose between one and four total ultra-large and large anchors.")
 
 
 def _body(body_id: str, kind: str, size: str, diameter: int,
@@ -227,11 +228,13 @@ def validate_layout(layout: dict, config: dict) -> None:
             identities.add(body["id"])
     if layout["system_count"] != len(systems) or layout["body_count"] != len(identities):
         raise ValueError("Incorrect layout population metadata.")
-    if any(type(system["cluster_index"]) is not int or system["cluster_index"] not in range(4) for system in systems):
-        raise ValueError("Cluster indices must be integers between zero and three.")
+    anchor_count = config["size_sets"]["ultra_large"]["count"] + config["size_sets"]["large"]["count"]
+    if any(type(system["cluster_index"]) is not int or system["cluster_index"] not in range(anchor_count) for system in systems):
+        raise ValueError("Cluster indices must identify a configured anchor.")
     clusters = layout["clusters"]
-    if len(clusters) != 4 or {cluster["quadrant"] for cluster in clusters} != set(QUADRANTS):
-        raise ValueError("Expected one cluster in each quadrant.")
+    quadrants = {cluster["quadrant"] for cluster in clusters}
+    if len(clusters) != anchor_count or len(quadrants) != anchor_count or not quadrants.issubset(QUADRANTS):
+        raise ValueError("Expected one distinct quadrant per configured anchor.")
     for index, cluster in enumerate(clusters):
         members = [system for system in systems if system["cluster_index"] == index]
         if cluster["index"] != index or len(cluster["member_ids"]) != len(members) or {system["id"] for system in members} != set(cluster["member_ids"]):
@@ -276,23 +279,27 @@ def generate_layout(config: dict, seed: int) -> dict:
             _populate(system, config["size_sets"][size], config, _rng(seed, f"contents:{system['id']}"))
             systems.append(system)
     assignment_rng = _rng(seed, "cluster_assignment")
-    anchors = systems[:4].copy()
+    anchors = [system for system in systems if system["size_set"] in ("ultra_large", "large")]
     assignment_rng.shuffle(anchors)
+    anchor_count = len(anchors)
+    quadrants = list(QUADRANTS)
+    if anchor_count < len(quadrants):
+        assignment_rng.shuffle(quadrants)
     clusters = []
-    for index, (quadrant, anchor) in enumerate(zip(QUADRANTS, anchors)):
+    for index, (quadrant, anchor) in enumerate(zip(quadrants, anchors)):
         anchor.update(cluster_index=index, quadrant=quadrant, anchor_id=anchor["id"])
         clusters.append({"index": index, "quadrant": quadrant, "anchor_id": anchor["id"], "member_ids": [anchor["id"]]})
-    allocation = list(range(4))
+    allocation = list(range(anchor_count))
     assignment_rng.shuffle(allocation)
     mediums = [system for system in systems if system["size_set"] == "medium"]
     smalls = [system for system in systems if system["size_set"] == "small"]
     for number, system in enumerate(mediums):
-        index = allocation[number % 4]
+        index = allocation[number % anchor_count]
         system.update(cluster_index=index, quadrant=clusters[index]["quadrant"], anchor_id=anchors[index]["id"])
         clusters[index]["member_ids"].append(system["id"])
     # Small populations vary between clusters; assignment is independent of anchor size.
     for system in smalls:
-        index = assignment_rng.randrange(4)
+        index = assignment_rng.randrange(anchor_count)
         system.update(cluster_index=index, quadrant=clusters[index]["quadrant"], anchor_id=anchors[index]["id"])
         clusters[index]["member_ids"].append(system["id"])
     margin = universe["edge_margin_world"]
@@ -329,11 +336,11 @@ def generate_layout(config: dict, seed: int) -> dict:
                     break
             else:
                 break
-        if len(placed) != 4:
+        if len(placed) != anchor_count:
             continue
         anchor_positions = {system["id"]: system for system in placed}
         failed = False
-        cluster_order = list(range(4))
+        cluster_order = list(range(anchor_count))
         rng.shuffle(cluster_order)
         for stage in (mediums, smalls):
             for index in cluster_order:
