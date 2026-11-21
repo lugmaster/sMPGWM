@@ -1,0 +1,52 @@
+Version: 3.0.0
+Tabs:
+  - Id: engine
+    DisplayName: Engines
+    Icon: IconsOne.Travel.CarVeichleEngine
+    Description: Show only engines.
+  - Id: hull
+    DisplayName: Hulls
+    Icon: IconsOne.Travel.SpaceshipJetShooter
+    Description: Show only Hulls.
+  - Id: shield_generator
+    DisplayName: Shield Generators
+    Icon: IconsOne.RPG.ItemStatShieldDefenseArmor
+    Description: Show only Shield Generators.
+  - Id: reactor
+    DisplayName: Reactors
+    Icon: IconsOne.Weather.AtomicEnergyNuclearPowerPlant
+    Description: Show only Reactors.
+  - Id: battery
+    DisplayName: Battery
+    Icon: IconsOne.Software.BatteryPowerLevelCharging
+    Description: Show only Batteries.
+  - Id: radar
+    DisplayName: Radar
+    Icon: IconsTwo.Lorc.RadarDish
+    Description: Show only Radars.
+  - Id: scanner
+    DisplayName: Scanner
+    Icon: IconsOne.MapMarkers.SatelliteDish
+    Description: Show only Scanners.
+  - Id: mounting_fixtures
+    DisplayName: Mounting Fixtures
+    Icon: IconsTwo.Lorc.Tinker
+    Description: Show only Fixtures.
+  - Id: weapons
+    DisplayName: Weapons
+    Icon: IconsOne.Warfare.WeaponSniperRifleGun
+    Description: Show only Weapons.
+  - Id: tools
+    DisplayName: Tools
+    Icon: IconsTwo.Lorc.BubblingBeam
+    Description: Show only tools.
+  - Id: consumable
+    CanStack: true
+    DisplayName: Consumables
+    Icon: IconsOne.Alchemy.PotionVialBottleHeartHealthLifeFull
+    Description: Show only Consumables.
+  - Id: resource
+    CanStack: true
+    DisplayName: Resources
+    Icon: IconsOne.Alchemy.Arsenic
+    Description: Show only Resources.

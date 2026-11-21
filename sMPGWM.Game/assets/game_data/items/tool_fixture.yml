@@ -1,0 +1,14 @@
+Version: 3.0.0
+Items:
+- Id: basic_tool_fixture
+  DisplayName: Basic Tool Fixture
+  Description: The most standard an simplest tool fixture
+  CategoryId: tool_fixture
+  ToolSlots: 3
+  Mass: 15
+- Id: advanced_tool_fixture
+  DisplayName: Advanced Tool Fixture
+  Description: A more advanced tool fixture that offers more slots than the basic. 
+  CategoryId: tool_fixture
+  ToolSlots: 9
+  Mass: 20

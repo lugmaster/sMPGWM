@@ -32,10 +32,22 @@ Categories:
   DisplayName: Weapon Fixture
   Icon: IconsTwo.Lorc.TeslaTurret
   Description: Provides shared weapon capacity. Light weapons use 1 slot, medium weapons 2, and heavy weapons 3.
+- Id: tool_fixture
+  DisplayName: Tool Fixture
+  Icon: IconsTwo.Delapouite.Lockpicks
+  Description: Provides shared tool capacity. Light tools use 1 slot, medium tools 2, and heavy tools 3.
 - Id: light_weapon
   DisplayName: Light Weapons
   Icon: IconsOne.Warfare.WeaponSniperRifleGun
   Description: A weapon that uses 1 weapon slot.
+- Id: mining_lasers
+  DisplayName: Mining Lasers
+  Icon: IconsTwo.Lorc.BubblingBeam
+  Description: A mining laser that uses tool slots. Can be used to harvest asteroids.
+- Id: repairing_lasers
+  DisplayName: Repairing Lasers
+  Icon: IconsTwo.Lorc.AutoRepair
+  Description: A repairing laser that uses tool slots. Can be used to repair damaged ships.
 - Id: medium_weapon
   DisplayName: Medium Weapons
   Icon: IconsOne.Warfare.WeaponSniperRifleGun
@@ -48,7 +60,7 @@ Categories:
   CanStack: true
   DisplayName: Consumables
   Icon: IconsOne.Alchemy.PotionVialBottleHeartHealthLifeFull
-  Description: An item that can be consumed to trigger an effect
+  Description: An item that can be consumed to trigger an effect.
 - Id: resource
   CanStack: true
   DisplayName: Resources
