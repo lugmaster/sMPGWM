@@ -17,6 +17,8 @@ _PRESET_ID = re.compile(r'^[a-f0-9]{32}$')
 _COLOR = re.compile(r'^#[0-9a-fA-F]{6}$')
 _DEFAULT_NAME = 'Original materials'
 _MAX_REVISION = 2_147_483_647
+MAX_MATERIALS = 64
+_ENTRY_ID = re.compile(r'^(Ore|Crystal)[1-9][0-9]*$')
 _COLORS = (
     '#938b74', '#b7b2a1', '#b4784d', '#b9a374', '#87977b', '#6f7861', '#826a5e', '#b6aaa0',
     '#45463e', '#4983e7', '#2be700', '#b5793e', '#cf71e7', '#e7616b', '#e7d9cc', '#e7d322',
@@ -55,14 +57,35 @@ def _validate_name(value):
     return value
 
 
+def material_source(entry_id, settings):
+    return settings.get('source_family', entry_id)
+
+
+def ordered_materials(materials):
+    def order(entry_id):
+        source = material_source(entry_id, materials[entry_id])
+        match = re.fullmatch(r'(.*?)([0-9]+)', entry_id)
+        prefix, number = (match[1], int(match[2])) if match else (entry_id, 0)
+        return not source.startswith('Ore'), prefix, number
+
+    return sorted(materials, key=order)
+
+
 def validate_materials(value):
-    if type(value) is not dict or set(value) != set(FAMILY_NAMES):
-        raise ValueError('Materials must contain exactly the eight ore and eight crystal families.')
+    if type(value) is not dict or len(value) > MAX_MATERIALS:
+        raise ValueError(f'Materials must be an object with at most {MAX_MATERIALS} entries.')
     result = {}
-    for family in FAMILY_NAMES:
-        material = value[family]
-        if type(material) is not dict or set(material) != {'use_original', 'color', 'brightness', 'roughness'}:
+    for family, material in value.items():
+        if (type(family) is not str or len(family) > 64
+                or (family not in FAMILY_NAMES and not _ENTRY_ID.fullmatch(family))):
+            raise ValueError('Invalid material entry ID.')
+        if type(material) is not dict or set(material) - {'name', 'source_family', 'use_original_roughness'} != {'use_original', 'color', 'brightness', 'roughness'}:
             raise ValueError(f'{family}: expected original-material toggle, color, brightness, and roughness.')
+        source = material_source(family, material)
+        if type(source) is not str or source not in FAMILY_NAMES:
+            raise ValueError(f'{family}: source_family must identify an existing ore or crystal family.')
+        if family.startswith('Ore') != source.startswith('Ore'):
+            raise ValueError(f'{family}: source_family must have the same ore or crystal type.')
         if type(material['use_original']) is not bool:
             raise ValueError(f'{family}: use_original must be true or false.')
         color = material['color']
@@ -74,8 +97,19 @@ def validate_materials(value):
             if type(number) not in (int, float) or not minimum <= number <= maximum or not math.isfinite(number):
                 raise ValueError(f'{family}: {name} must be a finite number from {minimum} to {maximum}.')
             normalized[name] = float(number)
+        if 'name' in material:
+            name = material['name']
+            if type(name) is not str or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}', name):
+                raise ValueError(f'{family}: name must be 1 to 64 letters, digits, underscores or hyphens.')
+            normalized['name'] = name
+        if 'use_original_roughness' in material:
+            if type(material['use_original_roughness']) is not bool:
+                raise ValueError(f'{family}: use_original_roughness must be true or false.')
+            normalized['use_original_roughness'] = material['use_original_roughness']
+        if 'source_family' in material:
+            normalized['source_family'] = source
         result[family] = normalized
-    return result
+    return {family: result[family] for family in ordered_materials(result)}
 
 
 def validate_snapshot(value):

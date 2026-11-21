@@ -6,15 +6,8 @@ import uuid
 
 from PIL import Image
 
-from batch_config import MAX_SEED, VARIANT_COUNTS, atlas_layout, validate_config
-from material_presets import validate_snapshot
-
-
-ALL_VARIANTS = {
-    "plain", "Ore1", "Ore2", "Ore3", "Ore4", "Ore5", "Ore6", "Ore7", "Ore8",
-    "BlackCrystal", "BlueCrystal", "GreenCrystal", "OrangeCrystal",
-    "PurpleCrystal", "RedCrystal", "WhiteCrystal", "YellowCrystal",
-}
+from batch_config import MAX_SEED, atlas_layout, frame_dimensions, validate_config, variants_per_asteroid
+from material_presets import FAMILY_NAMES, material_source, ordered_materials, validate_snapshot
 
 
 def _source_path(root, value):
@@ -36,7 +29,7 @@ def assemble_atlas(manifest_path, output_dir, config):
     manifest_path = Path(manifest_path).resolve()
     root = manifest_path.parent
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if type(manifest) is not dict or type(manifest.get("schema_version")) is not int or manifest["schema_version"] != 1:
+    if type(manifest) is not dict or type(manifest.get("schema_version")) is not int or manifest["schema_version"] not in (1, 2):
         raise ValueError("Unsupported render manifest.")
     preset = manifest.get('material_preset')
     if preset is not None:
@@ -46,15 +39,25 @@ def assemble_atlas(manifest_path, output_dir, config):
             raise ValueError('Material preset snapshot does not match the batch settings.')
     elif config['material_preset_id'] != 'default':
         raise ValueError('Material preset snapshot is missing from the render manifest.')
-    for key, expected in (("frame_size", config["resolution"]), ("frame_count", config["frame_count"])):
+    frame_width, frame_height = frame_dimensions(config)
+    if manifest['schema_version'] == 1:
+        if frame_width != frame_height:
+            raise ValueError('Rectangular frames require render manifest schema 2.')
+        dimensions = {'frame_size': frame_width}
+    else:
+        dimensions = {'frame_width': frame_width, 'frame_height': frame_height}
+    for key, expected in (*dimensions.items(), ("frame_count", config["frame_count"])):
         if type(manifest.get(key)) is not int or manifest[key] != expected:
             raise ValueError(f"Render manifest {key} does not match the batch settings.")
     items = manifest.get("items")
-    count = config["asteroid_count"] * VARIANT_COUNTS[config["variants"]]
+    materials = preset['materials'] if preset is not None else {family: {} for family in FAMILY_NAMES}
+    config = validate_config(config, len(materials))
+    count = config["asteroid_count"] * variants_per_asteroid(config, len(materials))
     if type(items) is not list or len(items) != count:
         raise ValueError(f"Expected {count} generated sequences.")
     expected_variants = {
-        "all": ALL_VARIANTS, "pair": {"with_props", "without_props"}, "plain": {"plain"},
+        "all": {"plain", *materials},
+        "pair": {"with_props", "without_props"} if materials else {"plain"}, "plain": {"plain"},
     }[config["variants"]]
     observed = set()
     sources = []
@@ -82,8 +85,17 @@ def assemble_atlas(manifest_path, output_dir, config):
             raise ValueError("Variants of one asteroid must share seeds.")
         asteroid_seeds[index] = seeds
         sources.append(_source_path(root, item.get("spritesheet")))
+    order = {entry: index for index, entry in enumerate(("plain", *ordered_materials(materials)))}
+
+    def sequence_order(pair):
+        item = pair[0]
+        variant = item['variant']
+        return order[variant], item['asteroid_index']
+
+    sequences = sorted(zip(items, sources), key=sequence_order) if config['variants'] == 'all' else zip(items, sources)
     layout = atlas_layout(config, len(items))
-    size = config["resolution"]
+    frame_fields = ({'frame_size': frame_width} if frame_width == frame_height else
+                    {'frame_width': frame_width, 'frame_height': frame_height})
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     temporary_id = uuid.uuid4().hex
@@ -92,26 +104,29 @@ def assemble_atlas(manifest_path, output_dir, config):
     atlas = Image.new("RGBA", (layout["width"], layout["height"]), (0, 0, 0, 0))
     frames = []
     try:
-        for item, source in zip(items, sources):
+        for item, source in sequences:
             with Image.open(source) as sheet:
-                if sheet.size != (size * config["frame_count"], size) or getattr(sheet, "n_frames", 1) != 1:
+                if sheet.size != (frame_width * config["frame_count"], frame_height) or getattr(sheet, "n_frames", 1) != 1:
                     raise ValueError(f"Unexpected spritesheet dimensions or animation: {source.name}")
                 sheet = sheet.convert("RGBA")
                 for frame_index in range(config["frame_count"]):
                     slot = len(frames)
-                    x = (slot % layout["columns"]) * size
-                    y = (slot // layout["columns"]) * size
-                    tile = sheet.crop((frame_index * size, 0, (frame_index + 1) * size, size))
+                    x = (slot % layout["columns"]) * frame_width
+                    y = (slot // layout["columns"]) * frame_height
+                    tile = sheet.crop((frame_index * frame_width, 0, (frame_index + 1) * frame_width, frame_height))
                     atlas.paste(tile, (x, y))
                     frames.append({
-                        "asteroid_index": item["asteroid_index"], "variant": item["variant"],
-                        "frame_index": frame_index, "x": x, "y": y, "width": size, "height": size,
+                        "asteroid_index": item["asteroid_index"], "variant": (preset["materials"].get(item["variant"], {}).get("name", item["variant"])
+                                    if preset else item["variant"]),
+                        "material_id": item["variant"],
+                        "source_family": material_source(item["variant"], materials.get(item["variant"], {})),
+                        "frame_index": frame_index, "x": x, "y": y, "width": frame_width, "height": frame_height,
                         "style_seed": item["style_seed"], "shape_seed": item["shape_seed"],
                         "spin_seed": item["spin_seed"],
                     })
         metadata = {
-            "schema_version": 1, "image": "atlas.png", **layout,
-            "frame_size": size, "variant_count": len(items), "settings": config, "frames": frames,
+            "schema_version": 1 if frame_width == frame_height else 2, "image": "atlas.png", **layout,
+            **frame_fields, "variant_count": len(items), "settings": config, "frames": frames,
         }
         if preset is not None:
             metadata['material_preset'] = preset
@@ -123,4 +138,4 @@ def assemble_atlas(manifest_path, output_dir, config):
         atlas.close()
         png_temp.unlink(missing_ok=True)
         json_temp.unlink(missing_ok=True)
-    return {**layout, "frame_size": size, "variant_count": len(items)}
+    return {**layout, **frame_fields, "variant_count": len(items)}

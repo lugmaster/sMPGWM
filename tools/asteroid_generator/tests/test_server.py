@@ -36,6 +36,16 @@ class ServerBoundaryTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_rectangular_size_survives_http_submission_and_snapshot(self):
+        with patch.object(self.server, 'dependency_errors', return_value=[]), patch.object(self.server, 'run_batch'):
+            status, job = self.request('POST', '/api/jobs', {'resolution': '64x128', 'frame_count': 2})
+            self.assertEqual(status, 202)
+            self.server.worker.join(timeout=5)
+        self.assertEqual(job['effective_config']['resolution'], '64x128')
+        self.assertEqual(job['progress']['total'], 34)
+        saved = json.loads((self.server.batch_dir / job['id'] / 'request.json').read_text())
+        self.assertEqual(saved['config']['resolution'], '64x128')
+
     def test_missing_dependencies_explained(self):
         status, data = self.request('GET', '/api/config')
         self.assertEqual(status, 200)
@@ -53,7 +63,7 @@ class ServerBoundaryTests(unittest.TestCase):
         self.assertEqual(self.request('POST', '/api/jobs', {}, {'Content-Type': 'text/plain'})[0], 415)
         self.assertEqual(self.request('POST', '/api/jobs', {'OUTPUT_PATH': '../escape'})[0], 400)
         self.assertEqual(self.request('POST', '/api/jobs', {'asteroid_count': True})[0], 400)
-        self.assertEqual(self.request('POST', '/api/jobs', {'padding': 'x' * 17000})[0], 413)
+        self.assertEqual(self.request('POST', '/api/jobs', {'padding': 'x' * 33000})[0], 413)
         self.assertFalse(self.server.jobs)
 
     def test_paths_not_served_and_unknown_cancel_rejected(self):
@@ -100,6 +110,57 @@ class ServerBoundaryTests(unittest.TestCase):
         self.assertEqual(request['material_preset']['revision'], 1)
         self.assertTrue(request['material_preset']['materials']['Ore5']['use_original'])
         self.assertEqual(self.server.snapshot(job['id'])['material_preset'], request['material_preset'])
+
+    def test_small_preset_admission_uses_actual_variant_budget_and_pins_members(self):
+        original = self.server.material_presets.get('default')['materials']
+        names = ('Ore1', 'Ore2', 'BlackCrystal', 'BlueCrystal', 'GreenCrystal')
+        status, preset = self.request('POST', '/api/material-presets', {
+            'id': None, 'base_revision': 0, 'name': 'Two ores three crystals',
+            'materials': {name: original[name] for name in names},
+        })
+        self.assertEqual(status, 200)
+        with patch.object(self.server, 'dependency_errors', return_value=[]), patch.object(self.server, 'run_batch'):
+            status, job = self.request('POST', '/api/jobs', {
+                'material_preset_id': preset['id'], 'asteroid_count': 16,
+                'frame_count': 32, 'resolution': 32,
+            })
+            self.assertEqual(status, 202, job)
+            self.server.worker.join(timeout=5)
+        self.assertEqual(job['progress']['total'], 3072)
+        self.server.material_presets.save({
+            'id': preset['id'], 'base_revision': 1, 'name': preset['name'], 'materials': {},
+        })
+        request = json.loads((self.server.batch_dir / job['id'] / 'request.json').read_text())
+        self.assertEqual(set(request['material_preset']['materials']), set(names))
+        self.assertEqual(request['material_preset']['revision'], 1)
+        self.assertEqual(self.server.snapshot(job['id'])['progress']['total'], 3072)
+
+    def test_large_preset_is_rejected_before_starting_renderer(self):
+        original = self.server.material_presets.get('default')['materials']['Ore1']
+        preset = self.server.material_presets.save({
+            'id': None, 'base_revision': 0, 'name': 'Many ores',
+            'materials': {f'Ore{index}': dict(original, source_family='Ore1') for index in range(1, 65)},
+        })
+        with patch.object(self.server, 'dependency_errors', return_value=[]), patch.object(self.server, 'run_batch') as render:
+            status, _ = self.request('POST', '/api/jobs', {
+                'material_preset_id': preset['id'], 'frame_count': 64, 'resolution': 32,
+            })
+            self.assertEqual(status, 400)
+            render.assert_not_called()
+        self.assertFalse(self.server.jobs)
+        self.assertFalse(list(self.server.batch_dir.iterdir()))
+
+    def test_empty_preset_pair_progress_counts_only_plain(self):
+        preset = self.server.material_presets.save({
+            'id': None, 'base_revision': 0, 'name': 'Rock only', 'materials': {},
+        })
+        with patch.object(self.server, 'dependency_errors', return_value=[]), patch.object(self.server, 'run_batch'):
+            status, job = self.request('POST', '/api/jobs', {
+                'material_preset_id': preset['id'], 'variants': 'pair',
+            })
+            self.assertEqual(status, 202)
+            self.server.worker.join(timeout=5)
+        self.assertEqual(job['progress']['total'], 8)
 
 
 if __name__ == '__main__':

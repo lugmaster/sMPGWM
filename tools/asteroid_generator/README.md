@@ -14,17 +14,31 @@ log, then displays the assembled atlas. You can cancel an active batch, select a
 recent batch, and download its atlas PNG and frame-index JSON. Only one batch runs
 at a time; Blender has a 30-minute render timeout.
 
+**Frame size** offers square 32 x 32, 64 x 64, 128 x 128, and 256 x 256 cells,
+plus **64 x 128** (portrait) and **128 x 64** (landscape). Sizes are width x height.
+Rectangular frames preserve the asteroid's proportions and fit the complete
+rotation inside both dimensions; they do not stretch the rendered image. Stills,
+animated PNGs, horizontal spritesheets, and the atlas all use the chosen cell size.
+
 The default browser batch contains one rock with all 17 variants, each with eight
 64 x 64 frames: **136 frames in one 768 x 768 atlas**. Automatic packing uses a
 12 x 12 grid, leaving unused cells transparent. Choose an explicit column count
 to control the atlas layout. Each rotation sequence is packed consecutively in
-row-major order and may continue onto the next row.
+row-major order and may continue onto the next row. All-variant atlases group
+plain rocks first, then ores, then crystals, with families sorted within each group.
 
 The atlas includes every animation frame for every asteroid variant, rather than
 only their first-frame previews. `atlas.json` records each frame's asteroid index,
-variant, zero-based animation frame index, `x`, `y`, `width`, `height`, and seeds.
+variant, stable `material_id`, `source_family`, zero-based animation frame index,
+`x`, `y`, `width`, `height`, and seeds.
 Coordinates are in pixels from the atlas's top-left corner. The JSON also records
-the atlas dimensions, cell size, layout, and effective batch settings.
+the atlas dimensions, cell size, layout, and effective batch settings. Existing
+square exports retain schema version 1 and `frame_size`. Rectangular render
+manifests and atlas JSON use schema version 2 with separate `frame_width` and
+`frame_height` fields instead of `frame_size`. Frame rectangles always contain
+explicit `width` and `height`. Existing square batches remain readable.
+Pixel-art stills and spritesheets now explicitly write PNG transparency metadata,
+so their backgrounds stay transparent when reloaded and assembled into the atlas.
 
 Fixed seeds reproduce a batch with the same settings and assets. A blank seed is
 randomized once at submission and saved as an effective seed for replay. Within a
@@ -33,15 +47,29 @@ receives a deterministically derived shape seed. This creates different rocks
 without changing the selected visual style. This behavior differs from running
 the standalone Blender script with fixed seeds, which repeats the same rock.
 
+The original generator's style random sequence and framing are restored. With
+Original materials, rendering matches the original generator for the same settings.
+Custom presets still support variable entries, source shapes, names, and colors.
+As in the original algorithm, changing the available attachment set can change the
+later texture choice, and framing fits the selected attachments. Matching seeds
+alone do not guarantee identical pixels across different preset contents.
+
 ### Ore and crystal material presets
 
 Use the batch's **Material preset** selector to choose a saved palette, or click
-**Edit / create preset** to create one. Each preset contains settings for the
-eight existing ore families and eight existing crystal families. The editor has
-separate **Ores** and **Crystals** tabs.
+**Edit / create preset** to create one. The editor has separate **Ores** and
+**Crystals** tabs, with **Add ore**, **Add crystal**, and per-entry **Remove**
+buttons. A preset can contain zero to 64 entries in any mix. The protected
+default still contains the original eight ores and eight crystals.
 
-1. Turn off **Original** for a family you want to recolor.
-2. Choose its color, brightness, and roughness. Lower roughness gives more shine.
+1. Add or remove entries to choose the ores and crystals in the preset. Each
+   entry uses one of the existing source shapes; multiple entries can reuse a
+   shape with different names and colors. Turn off **Original** to recolor it.
+2. Set its **Export name** to name the generated files and atlas variants (letters,
+   digits, underscores and hyphens). Internal source families remain stable.
+   Choose its color and brightness. **Original roughness** stays enabled by default,
+   preserving the source material's roughness value or texture connections while
+   recoloring. Disable it to set roughness explicitly; lower values give more shine.
    Ore recoloring retains the source texture's surface detail; crystal colors
    replace the material's base color.
 3. Enter a preset name and click **Save as new**. The saved preset is selected for
@@ -50,14 +78,18 @@ separate **Ores** and **Crystals** tabs.
 
 **Original materials** is a protected preset that preserves all source materials.
 Create a named copy to customize it. Each family can independently keep its
-original material. These controls affect attachments, leaving the plain rock
-unchanged. Pixel-art appearances can remap the selected colors to their limited
+original material. Material overrides affect attachments, leaving the base rock
+material unchanged. Pixel-art appearances can remap the selected colors to their limited
 palette; use the original-material appearance when inspecting custom colors.
 
 Unsaved editor changes are a draft and are not applied to batches. Saving an
 existing preset creates a new immutable revision. The batch selector identifies
 the saved revision, and each batch freezes its selected preset when submitted.
 Editing the library afterward cannot change a queued batch or an existing atlas.
+Existing saved roughness numbers are retained. Presets without the new roughness
+choice use source roughness when rendered again; existing exported images are
+unchanged. Disable Original roughness and save a new revision to apply a stored
+numeric roughness value.
 
 Custom presets are stored in the tracked `material_presets/<id>/` directory:
 `preset.json` points to the current revision, while `revisions/000001.json` and
@@ -66,8 +98,13 @@ part of the batch settings. A complete snapshot is also copied into `job.json`,
 `request.json`, `rendered/render_manifest.json`, and `atlas.json`; the renderer
 uses that snapshot rather than reading the live library.
 
-This editor customizes the existing eight ore and eight crystal families. Adding
-ten or another arbitrary number of resource families is not implemented yet.
+In the all-variants mode, a preset with **2 ores and 3 crystals** exports
+**6 variants per asteroid**: plain, two ores, and three crystals. Batch estimates,
+progress, and size limits use the saved preset's actual entry count. Pair mode
+chooses one entry from the preset; an empty preset exports only the plain rock
+in both all-variants and pair modes. Plain-only mode always exports one variant.
+Adding or removing entries creates a new saved revision and leaves old revisions
+and batches unchanged. Existing presets continue to load without migration.
 
 Completed and failed batch records are kept in the ignored `batches/<id>/` folder:
 
@@ -113,14 +150,67 @@ The local JSON API is:
 | `GET /files/<id>/atlas.png` | Download a completed atlas. |
 | `GET /files/<id>/atlas.json` | Download its frame index. |
 
-POST requests require `Content-Type: application/json`.
+POST requests require `Content-Type: application/json`. Batch `resolution` remains
+an integer (`32`, `64`, `128`, or `256`) for square frames, or the string
+`"64x128"` / `"128x64"` for rectangular frames.
 
 A material-preset save contains `id` (`null` for a new preset), `base_revision`
 (`0` for new, otherwise the loaded revision), `name`, and a `materials` object.
-Each of the sixteen family entries contains `use_original`, a `#RRGGBB` `color`,
-`brightness` from 0.1 to 2, and `roughness` from 0 to 1. A stale base revision is
-rejected so concurrent edits cannot silently overwrite one another. Batch
+The materials object contains up to 64 entries keyed by stable IDs. Existing
+family names remain valid IDs; additional entries use `OreN` or `CrystalN` IDs
+with a positive integer suffix and a `source_family` from the original sixteen
+families. Every entry contains `use_original`, a `#RRGGBB` `color`, `brightness`
+from 0.1 to 2, and `roughness` from 0 to 1; `name` sets its export name. An omitted
+`source_family` defaults to the entry ID for existing families. Optional
+`use_original_roughness` defaults to `true`; set it to `false` to apply the numeric
+roughness when recoloring. A stale base
+revision is rejected so concurrent edits cannot overwrite one another. Batch
 requests select a preset with `material_preset_id` and `material_preset_revision`.
+
+## Compound asteroids from an existing atlas
+
+`compound_atlas.py` reads an existing batch's atlas PNG and JSON frame map and
+creates a separate compound atlas. It uses Python and Pillow; Blender is not
+needed. Run it from the repository root:
+
+```powershell
+python tools/asteroid_generator/compound_atlas.py tools/asteroid_generator/batches/<batch-id> --seed 42
+```
+
+The input may be a batch directory, its `atlas.json`, or its `atlas.png` with the
+matching JSON beside it. Each source rotation frame is treated as a separate
+asteroid image. Each variant needs at least three distinct source frames; these
+can come from one asteroid's rotation or from several asteroids. Selection is
+without replacement, so an individual double or triple never repeats a source
+frame. A variant with fewer than three frames is rejected.
+
+For each variant, the script randomly selects three source frames and makes
+**three doubles** (one for each pair, including horizontal and vertical layouts)
+and **two triples** with different L-shaped orientations. It combines only images
+of the same variant and produces **five static compound images per variant**.
+Components move together until their opaque silhouettes overlap. The joining
+contours are softened locally; outer silhouettes stay crisp.
+
+The source frame dimensions define one grid cell. With 64 x 64 source frames,
+a horizontal double is **128 x 64**, a vertical double is **64 x 128**, and a
+triple has a **128 x 128** bounding rectangle with **three occupied cells**. Its
+fourth cell is transparent and reserved in the atlas so extracting the rectangle
+cannot include another sprite. Rectangular source cells are supported using the
+same two-cell and three-cell layouts, without resizing or stretching the sources.
+
+Output defaults to `<batch-directory>/compounds/seed-42/atlas.png` and
+`atlas.json` for seed 42. The JSON records each compound's source asteroid and
+frame indices, component offsets, orientation, occupied grid cells, and image
+rectangle. The input batch stays unchanged. Existing output files are not
+overwritten; choose another output directory or seed for a new run.
+
+| Option | Purpose |
+| --- | --- |
+| `--output <directory>` | Choose the output directory. |
+| `--seed <integer>` | Reproduce source selection and layouts; default `0`. |
+| `--columns <integer>` | Atlas width in source grid cells; default `0` chooses automatically. |
+| `--seam-blur <pixels>` | Joining-contour blur radius, from `0` to `8`; default `1.5`. |
+| `--overlap <fraction>` | Minimum overlapping opaque area relative to the smaller source; default `0.12`, maximum `0.5`. |
 
 ## Standalone Blender workflow
 
@@ -226,6 +316,38 @@ confirmed every other variant, including plain, stayed identical to the original
 materials render. Saving revision two during the run left revision one in the batch
 and atlas metadata. The source Blender file's checksum stayed unchanged. The saved
 `Copper & cobalt` preset is available as an editable example.
+
+Variable preset verification: 37 backend tests passed, including reduced and
+expanded presets, empty presets, exact atlas pixels/order, admission limits, and
+revision snapshots. Headless Edge checks at desktop and 390 px widths covered
+add/remove, saving two ores plus three crystals, adding beyond eight ores, and
+reopening saved revisions. A real Blender render of two ores plus three crystals
+produced six variants and 12 frames; entries sharing the same source shape kept
+their distinct colors and custom export names.
+
+Restoration verification: 39 backend tests passed. Real Blender comparisons
+matched the original generator from commit `6cc9e1e` pixel-for-pixel in all-variant,
+pair, and plain-only modes. Custom presets retained counts, names, colors, and
+attachment sizing. Blender material-node checks verified original roughness
+preservation and explicit overrides; Edge desktop/mobile checks covered the
+roughness control's default state, toggling, and save/reload behavior.
+The opt-in regression script repeats the render and material checks.
+Run it from the repository root with:
+
+```powershell
+python tools/asteroid_generator/tests/verify_default_rendering.py
+```
+
+Rectangular frame verification: 45 backend tests passed. Four real Blender runs
+covered both orientations with realistic and pixel-art appearances, verifying
+still/APNG/spritesheet/atlas dimensions and visible pixels, frame order, names,
+unclipped borders, and consistent proportions. The square-render regression also
+passed against the original commit in all, pair, and plain modes. Repeat the
+rectangular checks with:
+
+```powershell
+python tools/asteroid_generator/tests/verify_rectangular_frames.py
+```
 
 This is a standalone asset-authoring tool. It does not add asteroid recipes to
 Universe Workshop or modify its collection, selection, or export contracts.

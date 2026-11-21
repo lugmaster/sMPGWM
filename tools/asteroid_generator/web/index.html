@@ -20,10 +20,10 @@
         <div class="field-grid">
           <label>Asteroids<input name="asteroid_count" type="number" min="1" max="16" step="1" value="1" required></label>
           <label>Frames per rotation<input name="frame_count" type="number" min="1" max="64" step="1" value="8" required></label>
-          <label>Frame size<select name="resolution"><option value="32">32 × 32</option><option value="64" selected>64 × 64</option><option value="128">128 × 128</option><option value="256">256 × 256</option></select></label>
+          <label>Frame size<select name="resolution"><option value="32">32 × 32</option><option value="64" selected>64 × 64</option><option value="64x128">64 &times; 128</option><option value="128x64">128 &times; 64</option><option value="128">128 × 128</option><option value="256">256 × 256</option></select></label>
           <label>Rotation<select name="rotation"><option value="free">3D tumble</option><option value="z">Z axis only</option></select></label>
         </div>
-        <label>Variants<select name="variants"><option value="all">Plain + every ore &amp; crystal</option><option value="pair">Plain + one decorated version</option><option value="plain">Plain only</option></select></label>
+        <label>Variants<select name="variants"><option value="all">Plain + preset ores &amp; crystals</option><option value="pair">Plain + one decorated version</option><option value="plain">Plain only</option></select></label>
         <p class="field-help">Variants of each asteroid share its shape, rotation, and framing.</p>
         <label>Material preset<select id="material-preset-selector" aria-describedby="material-preset-summary" disabled><option>Loading presets...</option></select></label>
         <input type="hidden" name="material_preset_id" value="default">
@@ -77,13 +77,13 @@
   <dialog id="material-preset-dialog" aria-labelledby="material-editor-title">
     <form id="material-editor-form">
       <div class="material-dialog-heading"><div><span class="eyebrow">ORE &amp; CRYSTAL MATERIALS</span><h2 id="material-editor-title">Material preset</h2></div><button type="button" id="close-material-editor" class="text-button">Close</button></div>
-      <p class="material-editor-intro">Set colors for each ore and crystal family. Ore recoloring keeps its surface detail. The asteroid's rock material stays unchanged.</p>
+      <p class="material-editor-intro">Add or remove ores and crystals to choose the variants in this preset. Set their names, base shapes, and colors. The plain asteroid is always included. Up to 64 entries per preset.</p>
       <label>Preset name<input id="material-preset-name" type="text" maxlength="64" required placeholder="For example: Copper and ice"></label>
       <p id="material-editor-origin" class="field-help"></p>
       <div class="material-tabs" role="tablist" aria-label="Material families"><button type="button" id="ore-material-tab" role="tab" aria-selected="true" aria-controls="ore-material-panel" data-material-tab="ore">Ores</button><button type="button" id="crystal-material-tab" role="tab" aria-selected="false" aria-controls="crystal-material-panel" data-material-tab="crystal" tabindex="-1">Crystals</button></div>
-      <div id="ore-material-panel" class="material-rows" role="tabpanel" aria-labelledby="ore-material-tab"></div>
-      <div id="crystal-material-panel" class="material-rows" role="tabpanel" aria-labelledby="crystal-material-tab" hidden></div>
-      <p class="material-editor-help">Turn off Original to apply a color, brightness, and roughness. Lower roughness gives more shine. Pixel-art appearances can remap these colors to their palette.</p>
+      <div id="ore-material-panel" role="tabpanel" aria-labelledby="ore-material-tab"><div class="material-entry-actions"><button type="button" class="secondary-button" data-add-material="ore">Add ore</button></div><p id="ore-material-empty" class="material-empty" hidden>No ores in this preset. Add an ore to include it in the batch.</p><div id="ore-material-rows" class="material-rows"></div></div>
+      <div id="crystal-material-panel" role="tabpanel" aria-labelledby="crystal-material-tab" hidden><div class="material-entry-actions"><button type="button" class="secondary-button" data-add-material="crystal">Add crystal</button></div><p id="crystal-material-empty" class="material-empty" hidden>No crystals in this preset. Add a crystal to include it in the batch.</p><div id="crystal-material-rows" class="material-rows"></div></div>
+      <p class="material-editor-help">Turn off Original to apply color and brightness. Original roughness keeps the source surface shading; turn it off to set roughness explicitly. Lower roughness gives more shine. Pixel-art appearances can remap these colors to their palette.</p>
       <p id="material-editor-error" class="error-text" role="alert" hidden></p>
       <div class="material-dialog-footer"><p id="material-editor-state" aria-live="polite">Only saved presets are applied to batches.</p><div class="material-save-actions"><button type="button" id="save-material-as-new" class="secondary-button">Save as new</button><button type="submit" id="save-material-preset" class="primary-button">Save preset</button></div></div>
     </form>

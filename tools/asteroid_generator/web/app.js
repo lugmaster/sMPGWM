@@ -26,6 +26,7 @@ const materialPresets = new Map();
 let editorSource = null;
 let editorBaseline = "";
 let savingMaterial = false;
+const maxMaterials = 64;
 
 function showError(message) {
   const banner = document.querySelector("#error-banner");
@@ -88,14 +89,25 @@ function selectMaterialPreset(id, revision = 0) {
   updateMaterialSummary();
 }
 
+function materialKind(family, values) {
+  return (values.source_family || family).startsWith("Ore") ? "ore" : "crystal";
+}
+
+function materialCounts(materials) {
+  const counts = { ore: 0, crystal: 0 };
+  for (const [family, values] of Object.entries(materials)) counts[materialKind(family, values)]++;
+  return counts;
+}
+
 function updateMaterialSummary(variants = form.elements.variants.value) {
   const preset = selectedMaterialPreset();
+  const counts = preset ? materialCounts(preset.materials) : null;
   document.querySelector("#edit-material-preset").disabled = !preset;
   document.querySelector("#material-preset-summary").textContent = !preset
     ? "This saved preset could not be loaded. Select an available preset."
     : variants === "plain"
       ? "Plain-only batches have no ore or crystal materials to change."
-      : `Saved revision ${preset.revision} will be applied. Edit a copy or save your changes before running.`;
+      : `Saved revision ${preset.revision}: ${counts.ore} ores and ${counts.crystal} crystals. ${counts.ore + counts.crystal ? "Only these entries will be generated." : "This preset generates plain asteroids only."}`;
 }
 
 materialSelector.addEventListener("change", () => {
@@ -130,10 +142,13 @@ function materialDraft() {
   const materials = {};
   for (const row of materialForm.querySelectorAll("[data-material-family]")) {
     materials[row.dataset.materialFamily] = {
+      source_family: row.querySelector('[data-field="source_family"]').value,
+      name: row.querySelector('[data-field="name"]').value.trim(),
       use_original: row.querySelector('[data-field="use_original"]').checked,
       color: row.querySelector('[data-field="color"]').value,
       brightness: Number(row.querySelector('[data-field="brightness"]').value),
       roughness: Number(row.querySelector('[data-field="roughness"]').value),
+      use_original_roughness: row.querySelector('[data-field="use_original_roughness"]').checked,
     };
   }
   return { name: document.querySelector("#material-preset-name").value.trim(), materials };
@@ -144,6 +159,13 @@ function materialDirty() { return editorSource && JSON.stringify(materialDraft()
 function updateEditorState() {
   const dirty = materialDirty();
   const readonly = !editorSource || editorSource.read_only;
+  const counts = materialCounts(materialDraft().materials);
+  for (const kind of ["ore", "crystal"]) {
+    document.querySelector(`#${kind}-material-tab`).textContent = `${kind === "ore" ? "Ores" : "Crystals"} (${counts[kind]})`;
+    document.querySelector(`[data-add-material="${kind}"]`).disabled = savingMaterial || counts.ore + counts.crystal >= maxMaterials;
+    document.querySelector(`#${kind}-material-empty`).hidden = counts[kind] !== 0;
+  }
+  for (const button of materialForm.querySelectorAll("[data-remove-material]")) button.disabled = savingMaterial;
   document.querySelector("#save-material-preset").disabled = savingMaterial || readonly || !dirty;
   document.querySelector("#save-material-as-new").disabled = savingMaterial;
   document.querySelector("#close-material-editor").disabled = savingMaterial;
@@ -154,8 +176,127 @@ function updateEditorState() {
 
 function syncMaterialRow(row) {
   const original = row.querySelector('[data-field="use_original"]').checked;
-  for (const input of row.querySelectorAll('[data-field]:not([data-field="use_original"])')) input.disabled = original || savingMaterial;
+  const originalRoughness = row.querySelector('[data-field="use_original_roughness"]').checked;
+  for (const input of row.querySelectorAll('[data-field]:not([data-field="use_original"])')) {
+    input.disabled = savingMaterial || (original && !["name", "source_family"].includes(input.dataset.field))
+      || (input.dataset.field === "roughness" && originalRoughness);
+  }
   row.classList.toggle("material-original", original);
+}
+
+function appendMaterialRow(family, values) {
+  const kind = materialKind(family, values);
+  const row = document.createElement("div");
+  row.className = "material-row";
+  row.dataset.materialFamily = family;
+  const title = document.createElement("h3");
+  title.textContent = kind === "ore" ? "Ore" : "Crystal";
+  const heading = document.createElement("div");
+  heading.className = "material-row-heading";
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "text-button material-remove";
+  remove.dataset.removeMaterial = family;
+  remove.textContent = "Remove";
+  remove.setAttribute("aria-label", `Remove ${values.name || family}`);
+  remove.addEventListener("click", () => {
+    if (savingMaterial) return;
+    row.remove();
+    updateEditorState();
+    document.querySelector(`[data-add-material="${kind}"]`).focus();
+  });
+  heading.append(title, remove);
+  row.append(heading);
+  const sourceLabel = document.createElement("label");
+  sourceLabel.textContent = "Base shape / material";
+  const source = document.createElement("select");
+  source.dataset.field = "source_family";
+  for (const [sourceFamily, settings] of Object.entries(materialPresets.get(materialKey("default", 1)).materials)) {
+    if (materialKind(sourceFamily, settings) === kind) source.add(new Option(sourceFamily.replace(/(Crystal|\d+)/, " $1"), sourceFamily));
+  }
+  source.value = values.source_family || family;
+  sourceLabel.append(source);
+  row.append(sourceLabel);
+  const nameLabel = document.createElement("label");
+  nameLabel.textContent = "Export name";
+  const nameInput = document.createElement("input");
+  nameInput.dataset.field = "name";
+  nameInput.value = values.name || family;
+  nameInput.required = true;
+  nameInput.maxLength = 64;
+  nameInput.pattern = "[A-Za-z0-9][A-Za-z0-9_\\-]{0,63}";
+  nameInput.addEventListener("input", () => remove.setAttribute("aria-label", `Remove ${nameInput.value || family}`));
+  nameLabel.append(nameInput);
+  row.append(nameLabel);
+  const originalLabel = document.createElement("label");
+  originalLabel.className = "material-original-toggle";
+  const original = document.createElement("input");
+  original.type = "checkbox";
+  original.dataset.field = "use_original";
+  original.checked = values.use_original;
+  original.setAttribute("aria-label", `${family} use original material`);
+  originalLabel.append(original, document.createTextNode("Original"));
+  row.append(originalLabel);
+  for (const [field, labelText] of [["color", "Color"], ["brightness", "Brightness"], ["roughness", "Roughness"]]) {
+    const label = document.createElement("label");
+    label.textContent = labelText;
+    const input = document.createElement("input");
+    input.dataset.field = field;
+    input.type = field === "color" ? "color" : "number";
+    input.value = values[field];
+    input.setAttribute("aria-label", `${family} ${labelText.toLowerCase()}`);
+    if (field !== "color") {
+      input.min = field === "brightness" ? "0.1" : "0";
+      input.max = field === "brightness" ? "2" : "1";
+      input.step = "0.01";
+      input.required = true;
+    }
+    label.append(input);
+    if (field === "roughness") {
+      const controls = document.createElement("div");
+      controls.className = "material-roughness-controls";
+      const originalRoughnessLabel = document.createElement("label");
+      originalRoughnessLabel.className = "material-original-toggle";
+      const originalRoughness = document.createElement("input");
+      originalRoughness.type = "checkbox";
+      originalRoughness.dataset.field = "use_original_roughness";
+      originalRoughness.checked = values.use_original_roughness !== false;
+      originalRoughness.setAttribute("aria-label", `${family} original roughness`);
+      originalRoughnessLabel.append(originalRoughness, document.createTextNode("Original roughness"));
+      controls.append(label, originalRoughnessLabel);
+      row.append(controls);
+    } else {
+      row.append(label);
+    }
+  }
+  document.querySelector(`#${kind}-material-rows`).append(row);
+  syncMaterialRow(row);
+  return row;
+}
+
+function addMaterial(kind) {
+  if (savingMaterial || !editorSource) return;
+  const materials = materialDraft().materials;
+  if (Object.keys(materials).length >= maxMaterials) return;
+  const originals = materialPresets.get(materialKey("default", 1)).materials;
+  const sources = Object.keys(originals).filter(family => materialKind(family, originals[family]) === kind);
+  const usedSources = new Set(Object.entries(materials).map(([family, values]) => values.source_family || family));
+  const source = sources.find(family => !usedSources.has(family)) || sources[0];
+  const prefix = kind === "ore" ? "Ore" : "Crystal";
+  let index = 1;
+  while (Object.hasOwn(materials, `${prefix}${index}`)) index++;
+  const family = `${prefix}${index}`;
+  const names = new Set(Object.entries(materials).map(([key, values]) => (values.name || key).toLowerCase()));
+  let name = source;
+  for (let suffix = 2; names.has(name.toLowerCase()); suffix++) name = `${source}_${suffix}`;
+  const row = appendMaterialRow(family, { ...originals[source], source_family: source, name });
+  chooseMaterialTab(kind);
+  updateEditorState();
+  row.querySelector('[data-field="name"]').focus();
+}
+
+for (const button of document.querySelectorAll("[data-add-material]")) {
+  button.addEventListener("click", () => addMaterial(button.dataset.addMaterial));
 }
 
 function renderMaterialEditor(preset) {
@@ -164,44 +305,8 @@ function renderMaterialEditor(preset) {
   document.querySelector("#material-editor-origin").textContent = preset.read_only
     ? `${preset.name} is protected. Give your edited copy a name and choose Save as new.`
     : `Editing ${preset.name}, revision ${preset.revision}. Save creates a new revision; existing batches keep their saved materials.`;
-  for (const kind of ["ore", "crystal"]) document.querySelector(`#${kind}-material-panel`).replaceChildren();
-  for (const [family, values] of Object.entries(preset.materials)) {
-    const kind = family.startsWith("Ore") ? "ore" : "crystal";
-    const row = document.createElement("div");
-    row.className = "material-row";
-    row.dataset.materialFamily = family;
-    const title = document.createElement("h3");
-    title.textContent = family.replace(/(Crystal|\d+)/, " $1");
-    row.append(title);
-    const originalLabel = document.createElement("label");
-    originalLabel.className = "material-original-toggle";
-    const original = document.createElement("input");
-    original.type = "checkbox";
-    original.dataset.field = "use_original";
-    original.checked = values.use_original;
-    original.setAttribute("aria-label", `${family} use original material`);
-    originalLabel.append(original, document.createTextNode("Original"));
-    row.append(originalLabel);
-    for (const [field, labelText] of [["color", "Color"], ["brightness", "Brightness"], ["roughness", "Roughness"]]) {
-      const label = document.createElement("label");
-      label.textContent = labelText;
-      const input = document.createElement("input");
-      input.dataset.field = field;
-      input.type = field === "color" ? "color" : "number";
-      input.value = values[field];
-      input.setAttribute("aria-label", `${family} ${labelText.toLowerCase()}`);
-      if (field !== "color") {
-        input.min = field === "brightness" ? "0.1" : "0";
-        input.max = field === "brightness" ? "2" : "1";
-        input.step = "0.01";
-        input.required = true;
-      }
-      label.append(input);
-      row.append(label);
-    }
-    document.querySelector(`#${kind}-material-panel`).append(row);
-    syncMaterialRow(row);
-  }
+  for (const kind of ["ore", "crystal"]) document.querySelector(`#${kind}-material-rows`).replaceChildren();
+  for (const [family, values] of Object.entries(preset.materials)) appendMaterialRow(family, values);
   document.querySelector("#material-editor-error").hidden = true;
   chooseMaterialTab("ore");
   editorBaseline = JSON.stringify(materialDraft());
@@ -245,7 +350,7 @@ async function saveMaterialPreset(asNew) {
   updateEditorState();
   for (const row of materialForm.querySelectorAll("[data-material-family]")) syncMaterialRow(row);
   const draft = materialDraft();
-  for (const input of materialForm.querySelectorAll("input")) input.disabled = true;
+  for (const input of materialForm.querySelectorAll("input, select")) input.disabled = true;
   try {
     const saved = await request("/api/material-presets", { method: "POST", body: JSON.stringify({
       id: asNew ? null : editorSource.id,
@@ -262,7 +367,7 @@ async function saveMaterialPreset(asNew) {
     errorText.hidden = false;
   } finally {
     savingMaterial = false;
-    for (const input of materialForm.querySelectorAll("input")) input.disabled = false;
+    for (const input of materialForm.querySelectorAll("input, select")) input.disabled = false;
     if (editorSource) {
       for (const row of materialForm.querySelectorAll("[data-material-family]")) syncMaterialRow(row);
       updateEditorState();
@@ -277,7 +382,7 @@ document.querySelector("#save-material-as-new").addEventListener("click", () => 
 function readSettings() {
   const settings = {};
   for (const [name, value] of new FormData(form)) {
-    settings[name] = textNames.has(name) ? value : (seedNames.has(name) && value.trim() === "" ? null : Number(value));
+    settings[name] = textNames.has(name) || (name === "resolution" && value.includes("x")) ? value : (seedNames.has(name) && value.trim() === "" ? null : Number(value));
   }
   return settings;
 }
@@ -292,23 +397,30 @@ function setSettings(settings, presetSnapshot = null) {
   updateEstimate();
 }
 
+function frameDimensions(resolution) {
+  return typeof resolution === "string" && resolution.includes("x")
+    ? resolution.split("x").map(Number) : [Number(resolution), Number(resolution)];
+}
+
 function updateEstimate() {
   const settings = readSettings();
-  const variantsPerRock = settings.variants === "all" ? 17 : settings.variants === "pair" ? 2 : 1;
+  const materialCount = Object.keys(selectedMaterialPreset()?.materials || {}).length;
+  const variantsPerRock = settings.variants === "all" ? 1 + materialCount : settings.variants === "pair" && materialCount ? 2 : 1;
   const variants = settings.asteroid_count * variantsPerRock;
   const frames = variants * settings.frame_count;
   const columns = Math.min(settings.atlas_columns || Math.ceil(Math.sqrt(frames)), frames);
   const rows = Math.ceil(frames / columns);
-  const width = columns * settings.resolution;
-  const height = rows * settings.resolution;
+  const [frameWidth, frameHeight] = frameDimensions(settings.resolution);
+  const width = columns * frameWidth;
+  const height = rows * frameHeight;
   let error = "";
   if (settings.prop_count_min > settings.prop_count_max) error = "Minimum attachments must not exceed maximum attachments.";
   else if (settings.prop_scale_min > settings.prop_scale_max) error = "Minimum prop scale must not exceed maximum prop scale.";
-  else if (settings.margin * 2 >= settings.resolution) error = "Margins must leave room for the sprite.";
+  else if (settings.margin * 2 >= Math.min(frameWidth, frameHeight)) error = "Margins must leave room for the sprite.";
   else if (frames > limits.max_frames) error = `This batch exceeds ${limits.max_frames.toLocaleString()} frames. Reduce asteroid or frame count.`;
   else if (width > limits.max_atlas_dimension || height > limits.max_atlas_dimension || width * height > limits.max_atlas_pixels) error = "This atlas is too large. Reduce the batch or frame size, or use automatic columns.";
   document.querySelector("#estimate-main").textContent = `${Number.isFinite(variants) ? variants : 0} variants · ${Number.isFinite(frames) ? frames.toLocaleString() : 0} frames`;
-  document.querySelector("#estimate-detail").textContent = `${settings.resolution} × ${settings.resolution} cells · estimated ${width} × ${height} atlas`;
+  document.querySelector("#estimate-detail").textContent = `${frameWidth} × ${frameHeight} cells · estimated ${width} × ${height} atlas`;
   const errorText = document.querySelector("#validation-error");
   errorText.textContent = error;
   errorText.hidden = !error;
@@ -388,12 +500,14 @@ function resizeAtlas() {
 function showAtlas(job) {
   if (job.status !== "completed" || !job.result) return;
   const result = job.result;
+  const frameWidth = result.frame_width ?? result.frame_size;
+  const frameHeight = result.frame_height ?? result.frame_size;
   const atlasUrl = localFileUrl(result.atlas_url);
   document.querySelector("#download-atlas").href = atlasUrl;
   document.querySelector("#download-metadata").href = localFileUrl(result.metadata_url);
   document.querySelector("#downloads").hidden = false;
   document.querySelector("#atlas-description").textContent = `${result.width.toLocaleString()} × ${result.height.toLocaleString()} px · ${result.frame_count.toLocaleString()} frames`;
-  document.querySelector("#atlas-metadata").textContent = `${result.variant_count} variants · ${result.frame_size} × ${result.frame_size} cells · ${result.columns} columns × ${result.rows} rows`;
+  document.querySelector("#atlas-metadata").textContent = `${result.variant_count} variants · ${frameWidth} × ${frameHeight} cells · ${result.columns} columns × ${result.rows} rows`;
   if (shownAtlasUrl !== atlasUrl) {
     shownAtlasUrl = atlasUrl;
     atlasImage.onload = () => {

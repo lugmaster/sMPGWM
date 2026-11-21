@@ -26,12 +26,12 @@ except ImportError:
     import PIL
 
 from atlas import assemble_atlas
-from batch_config import DEFAULTS, atlas_layout, resolve_seeds, validate_config
+from batch_config import DEFAULTS, atlas_layout, resolve_seeds, validate_config, variants_per_asteroid
 from material_presets import MaterialPresetStore
 
 ACTIVE = {'queued', 'running', 'assembling'}
 JOB_ID = re.compile(r'^[a-f0-9]{32}$')
-MAX_REQUEST = 16 * 1024
+MAX_REQUEST = 32 * 1024
 
 
 def now():
@@ -105,12 +105,13 @@ class BatchServer(ThreadingHTTPServer):
 
     def submit(self, payload):
         config = validate_config(payload)
-        effective, seeds = resolve_seeds(config)
-        layout = atlas_layout(effective)
         with self.lock:
             if self.active_id is not None:
                 raise RuntimeError('A batch is already running. Wait for it or cancel it first.')
             preset = self.material_presets.get(config['material_preset_id'], config['material_preset_revision'])
+            material_count = len(preset['materials'])
+            effective, seeds = resolve_seeds(config, material_count)
+            layout = atlas_layout(effective, effective['asteroid_count'] * variants_per_asteroid(effective, material_count))
             effective['material_preset_revision'] = preset['revision']
             errors = self.dependency_errors()
             if errors:

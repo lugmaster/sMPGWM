@@ -8,7 +8,7 @@ import sys
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from batch_config import validate_config
+from batch_config import frame_dimensions, validate_config
 from material_presets import validate_snapshot
 
 
@@ -27,6 +27,8 @@ def main():
             raise ValueError('Material preset snapshot does not match the pinned settings.')
     elif config['material_preset_id'] != 'default':
         raise ValueError('The batch is missing its material preset snapshot.')
+    material_count = len(preset['materials']) if preset is not None else 16
+    config = validate_config(config, material_count)
     seeds = request['seeds']
     if type(seeds) is not dict or set(seeds) != {'style', 'shape', 'spin'}:
         raise ValueError('Expected style, shape and spin seed lists.')
@@ -37,16 +39,19 @@ def main():
             raise ValueError('Invalid resolved seed.')
     output = request_path.parent / 'rendered'
     output.mkdir(exist_ok=True)
+    frame_width, frame_height = frame_dimensions(config)
     overrides = {
         'OUTPUT_PATH': str(output),
         'ASTEROID_COUNT': config['asteroid_count'],
         'FRAME_COUNT': config['frame_count'],
-        'RESOLUTION_MAX': config['resolution'],
+        'RESOLUTION_MAX': max(frame_width, frame_height),
+        'FRAME_WIDTH': frame_width,
+        'FRAME_HEIGHT': frame_height,
         'MARGIN_PIXELS': config['margin'],
         'SCALE_TO_FIT': True,
         'CREATE_ASTEROIDS_ONLY': False,
         'EXPORT_ALL_PROP_TYPES': config['variants'] == 'all',
-        'EXPORT_PROP_PAIR': config['variants'] == 'pair',
+        'EXPORT_PROP_PAIR': config['variants'] == 'pair' and material_count > 0,
         'PROP_CHANCE': 0.0 if config['variants'] == 'plain' else 1.0,
         'PROP_COUNT_MIN': config['prop_count_min'],
         'PROP_COUNT_MAX': config['prop_count_max'],

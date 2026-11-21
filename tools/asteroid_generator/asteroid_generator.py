@@ -251,16 +251,18 @@ _batch_allowed = {
     'FRAME_COUNT', 'ASTEROID_COUNT', 'MARGIN_PIXELS', 'EXPORT_ALL_PROP_TYPES',
     'EXPORT_PROP_PAIR', 'PROP_CHANCE', 'PROP_COUNT_MIN', 'PROP_COUNT_MAX',
     'PROP_SCALE_MIN', 'PROP_SCALE_MAX', 'ONLY_Z_ROTATION', 'SCALE_TO_FIT',
-    'CREATE_ASTEROIDS_ONLY', 'TEMPLATE',
+    'CREATE_ASTEROIDS_ONLY', 'TEMPLATE', 'FRAME_WIDTH', 'FRAME_HEIGHT',
 }
 if set(_batch_config) - _batch_allowed:
     raise ValueError('Unsupported batch settings.')
 globals().update(_batch_config)
+render_width = _batch_config.get('FRAME_WIDTH', RESOLUTION_MAX)
+render_height = _batch_config.get('FRAME_HEIGHT', RESOLUTION_MAX)
 _batch_seeds = globals().get('_BATCH_SEEDS')
 _material_preset = globals().get('_MATERIAL_PRESET')
 _material_cache = {}
 if _material_preset is not None:
-    from material_presets import validate_snapshot
+    from material_presets import material_source, ordered_materials, validate_snapshot
     from material_renderer import material_for_preset
     _material_preset = validate_snapshot(_material_preset)
 
@@ -318,6 +320,7 @@ def index_image(image_rgba, return_rgba=False):
     # Set the palette with transparency index
     indexed.putpalette(palette_rgb_with_transparency)
     indexed.im.putpalettealpha(transparency_index, 0)
+    indexed.info['transparency'] = transparency_index
 
     if not return_rgba:
         return indexed
@@ -414,6 +417,15 @@ for type_collection in sorted(props_collection.children, key=lambda collection: 
             'height': height
         })
 
+source_types = prop_types
+if _material_preset is not None:
+    prop_types = {}
+    for entry in ordered_materials(_material_preset['materials']):
+        source_family = material_source(entry, _material_preset['materials'][entry])
+        if source_family not in source_types or not source_types[source_family]:
+            raise ValueError(f'Material {entry!r} has no source objects in {source_family!r}.')
+        prop_types[entry] = source_types[source_family]
+
 # List textures
 
 textures = {}
@@ -428,7 +440,7 @@ for file in os.listdir(TEXTURE_PATH):
 
 all_prop_types = EXPORT_ALL_PROP_TYPES and not CREATE_ASTEROIDS_ONLY
 if all_prop_types:
-    if not prop_types:
+    if not prop_types and _material_preset is None:
         raise ValueError('All-types export requires at least one Props family.')
     for family, templates in prop_types.items():
         if not templates:
@@ -472,7 +484,7 @@ for asteroid_index in range(ASTEROID_COUNT):
     )
 
     prop_chance = 1.0 if (EXPORT_PROP_PAIR or all_prop_types) and not CREATE_ASTEROIDS_ONLY else PROP_CHANCE
-    prop_name = random.choice(sorted(prop_types)) if random.random() < prop_chance else ''
+    prop_name = random.choice(sorted(prop_types)) if random.random() < prop_chance and prop_types else ''
     prop_scale = random.uniform(PROP_SCALE_MIN, PROP_SCALE_MAX)
     prop_match_material = random.random() < PROP_MATCH_ASTEROID_MATERIAL_CHANCE
 
@@ -570,11 +582,15 @@ for asteroid_index in range(ASTEROID_COUNT):
 
     props_by_type = {}
     placement_state = random.getstate()
-    selected_families = sorted(prop_types) if all_prop_types else [prop_name]
+    if all_prop_types:
+        selected_families = (ordered_materials(_material_preset['materials']) if _material_preset is not None
+                             else sorted(prop_types, key=lambda family: (not family.startswith('Ore'), family)))
+    else:
+        selected_families = [prop_name]
     for prop_name in selected_families:
         random.setstate(placement_state)
         props_by_type[prop_name] = []
-        prop_count = 0 if not prop_name in prop_types else random.randint(PROP_COUNT_MIN, PROP_COUNT_MAX)
+        prop_count = random.randint(PROP_COUNT_MIN, PROP_COUNT_MAX) if prop_name in prop_types else 0
 
         if prop_count > 0:
             # Create a graph for raycasting
@@ -685,10 +701,14 @@ for asteroid_index in range(ASTEROID_COUNT):
             for prop in props:
                 hidden = prop not in visible_props if all_prop_types and variant != 'fit_all' else variant == 'without_props'
                 prop.hide_render = hidden or prop_visibility[prop]
-            variant_slug = re.sub(r'[^A-Za-z0-9_-]+', '_', variant)
+            export_name = (_material_preset['materials'].get(variant, {}).get('name', variant)
+                           if _material_preset else variant)
+            variant_slug = re.sub(r'[^A-Za-z0-9_-]+', '_', export_name)
             output_id = f'{asteroid_index:03d}_{variant_index:02d}_{variant_slug}_style_{style_seed}_shape_{shape_seed}_spin_{spin_seed}'
             print(f'Rendering {variant}: texture={material_name}, visible attachments={sum(not p.hide_render for p in props)}')
-            target_size = RESOLUTION_MAX - MARGIN_PIXELS * 2
+            target_size = min(render_width, render_height) - MARGIN_PIXELS * 2
+            fit_x = target_size / (render_width - MARGIN_PIXELS * 2)
+            fit_y = target_size / (render_height - MARGIN_PIXELS * 2)
             size_test = SCALE_TO_FIT and shared_sprite_size is None
             asteroid_scale = asteroid.scale.x
             attempts = 0
@@ -701,9 +721,12 @@ for asteroid_index in range(ASTEROID_COUNT):
                 # Render the animation
                 scene = bpy.context.scene
                 scene.render.image_settings.file_format = 'PNG'
-                scene.render.resolution_x = RESOLUTION_MAX
-                scene.render.resolution_y = RESOLUTION_MAX
+                scene.render.resolution_x = render_width
+                scene.render.resolution_y = render_height
                 scene.render.resolution_percentage = 100
+                if render_width != render_height:
+                    scene.render.pixel_aspect_x = 1
+                    scene.render.pixel_aspect_y = 1
                 scene.render.film_transparent = True
                 scene.frame_start = 0
                 scene.frame_end = FRAME_COUNT - 1
@@ -745,7 +768,8 @@ for asteroid_index in range(ASTEROID_COUNT):
                     for y in range(height):
                         for x in range(width):
                             if data[y, x][3] > 0:
-                                max_side = max(max_side, abs(x - RESOLUTION_MAX / 2), abs(y - RESOLUTION_MAX / 2))
+                                max_side = max(max_side, abs(x - render_width / 2) * fit_x,
+                                               abs(y - render_height / 2) * fit_y)
 
                     frames.append(image)
 
@@ -772,21 +796,23 @@ for asteroid_index in range(ASTEROID_COUNT):
                 continue
 
             # Create placeholder spritesheet
-            spritesheet = Image.new('RGBA', (sprite_size * FRAME_COUNT, sprite_size), (0, 0, 0, 0))
+            sprite_width = render_width if SCALE_TO_FIT else sprite_size
+            sprite_height = render_height if SCALE_TO_FIT else sprite_size
+            spritesheet = Image.new('RGBA', (sprite_width * FRAME_COUNT, sprite_height), (0, 0, 0, 0))
 
             # Crop frames and populate spritesheet
 
             cropped_frames = []
 
-            x_offset = (sprite_size - RESOLUTION_MAX) // 2
-            y_offset = (sprite_size - RESOLUTION_MAX) // 2
+            x_offset = (sprite_width - render_width) // 2
+            y_offset = (sprite_height - render_height) // 2
 
             for i, image in enumerate(frames):
-                cropped_frame = Image.new('RGBA', (sprite_size, sprite_size), (0, 0, 0, 0))
+                cropped_frame = Image.new('RGBA', (sprite_width, sprite_height), (0, 0, 0, 0))
                 cropped_frame.paste(image, (x_offset, y_offset), image)
                 cropped_frame = postprocess_image(cropped_frame)
                 cropped_frames.append(cropped_frame)
-                spritesheet.paste(cropped_frame, (i * sprite_size, 0), cropped_frame)
+                spritesheet.paste(cropped_frame, (i * sprite_width, 0), cropped_frame)
 
             index_image(cropped_frames[0]).save(os.path.join(OUTPUT_PATH, f'output_{timestamp}/sprite_{output_id}.png'))
 
@@ -799,14 +825,14 @@ for asteroid_index in range(ASTEROID_COUNT):
             # Save animated APNG image
             apng_path = f'output_{timestamp}/animation_{output_id}.png'
             apng_paths.append(apng_path)
-            preview_labels.append(f'Asteroid {asteroid_index + 1}: {variant}')
+            preview_labels.append(f'Asteroid {asteroid_index + 1}: {export_name}')
             apng_abs_path = os.path.join(OUTPUT_PATH, apng_path)
 
             indexed_frames = [index_image(frame, True) for frame in cropped_frames]
             indexed_frames[0].save(apng_abs_path, save_all=True, append_images=indexed_frames[1:],
                 duration=1000 // FRAMES_PER_SECOND, loop=0, disposal=1)
             render_items.append({
-                'asteroid_index': asteroid_index, 'variant': variant,
+                'asteroid_index': asteroid_index, 'variant': variant, 'export_name': export_name,
                 'style_seed': style_seed, 'shape_seed': shape_seed, 'spin_seed': spin_seed,
                 'spritesheet': f'output_{timestamp}/spritesheet_{output_id}.png',
                 'sprite': f'output_{timestamp}/sprite_{output_id}.png', 'animation': apng_path,
@@ -828,6 +854,9 @@ if not CREATE_ASTEROIDS_ONLY:
     with open(os.path.join(OUTPUT_PATH, 'render_manifest.json'), 'w', encoding='utf-8') as manifest_file:
         render_manifest = {'schema_version': 1, 'frame_size': RESOLUTION_MAX,
                            'frame_count': FRAME_COUNT, 'items': render_items}
+        if render_width != render_height:
+            render_manifest.pop('frame_size')
+            render_manifest.update(schema_version=2, frame_width=render_width, frame_height=render_height)
         if _material_preset is not None:
             render_manifest['material_preset'] = _material_preset
         json.dump(render_manifest, manifest_file, indent=2)

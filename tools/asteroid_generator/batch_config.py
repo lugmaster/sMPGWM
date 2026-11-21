@@ -45,6 +45,22 @@ def _integer(value, name, minimum, maximum):
         raise ValueError(f"{name} must be an integer from {minimum} to {maximum}.")
 
 
+def frame_dimensions(config):
+    resolution = config['resolution']
+    if type(resolution) is int and resolution in (32, 64, 128, 256):
+        return resolution, resolution
+    if type(resolution) is str and resolution in ('64x128', '128x64'):
+        width, height = resolution.split('x')
+        return int(width), int(height)
+    raise ValueError('resolution must be 32, 64, 128, 256, 64x128, or 128x64.')
+
+
+def variants_per_asteroid(config, material_count=16):
+    if config['variants'] == 'all':
+        return 1 + material_count
+    return 2 if config['variants'] == 'pair' and material_count else 1
+
+
 def atlas_layout(config, variant_count=None):
     """Return dimensions; variant_count is the total number of exported sequences."""
     if variant_count is None:
@@ -56,8 +72,9 @@ def atlas_layout(config, variant_count=None):
     columns = config["atlas_columns"] or math.ceil(math.sqrt(total))
     columns = min(columns, total)
     rows = (total + columns - 1) // columns
-    width = columns * config["resolution"]
-    height = rows * config["resolution"]
+    frame_width, frame_height = frame_dimensions(config)
+    width = columns * frame_width
+    height = rows * frame_height
     if max(width, height) > MAX_ATLAS_DIMENSION:
         raise ValueError(f"Atlas exceeds {MAX_ATLAS_DIMENSION} pixels on one side; adjust columns or batch size.")
     if width * height > MAX_ATLAS_PIXELS:
@@ -68,7 +85,7 @@ def atlas_layout(config, variant_count=None):
     }
 
 
-def validate_config(payload):
+def validate_config(payload, material_count=None):
     if type(payload) is not dict:
         raise ValueError("Settings must be a JSON object.")
     unknown = set(payload) - set(DEFAULTS)
@@ -80,14 +97,13 @@ def validate_config(payload):
         raise ValueError('Invalid material preset ID.')
     _integer(config['material_preset_revision'], 'material_preset_revision', 0, 1_000_000)
     for name, minimum, maximum in (
-        ("asteroid_count", 1, 16), ("frame_count", 1, 64), ("resolution", 32, 256),
+        ("asteroid_count", 1, 16), ("frame_count", 1, 64),
         ("margin", 0, 8), ("prop_count_min", 1, 64), ("prop_count_max", 1, 64),
         ("atlas_columns", 0, 128),
     ):
         _integer(config[name], name, minimum, maximum)
-    if config["resolution"] not in (32, 64, 128, 256):
-        raise ValueError("resolution must be 32, 64, 128, or 256.")
-    if config["margin"] * 2 >= config["resolution"]:
+    frame_width, frame_height = frame_dimensions(config)
+    if config["margin"] * 2 >= min(frame_width, frame_height):
         raise ValueError("margin must leave room inside the frame.")
     for name in ("style_seed", "shape_seed", "spin_seed"):
         if config[name] is not None:
@@ -106,13 +122,17 @@ def validate_config(payload):
         raise ValueError("Minimum attachment count cannot exceed maximum attachment count.")
     if config["prop_scale_min"] > config["prop_scale_max"]:
         raise ValueError("Minimum attachment scale cannot exceed maximum attachment scale.")
-    atlas_layout(config)
+    if material_count is None:
+        # Custom preset budgets are finalized once the saved snapshot is loaded.
+        material_count = 16 if preset_id == 'default' else 0
+    _integer(material_count, 'material_count', 0, 64)
+    atlas_layout(config, config['asteroid_count'] * variants_per_asteroid(config, material_count))
     return config
 
 
-def resolve_seeds(config):
+def resolve_seeds(config, material_count=None):
     """Resolve blanks once; vary shapes while preserving style and spin across a batch."""
-    effective = validate_config(config)
+    effective = validate_config(config, material_count)
     seeds = {}
     for kind in ("style", "shape", "spin"):
         name = kind + "_seed"

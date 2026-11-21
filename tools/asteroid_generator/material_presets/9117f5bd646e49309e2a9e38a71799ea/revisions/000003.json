@@ -1,0 +1,128 @@
+{
+  "id": "9117f5bd646e49309e2a9e38a71799ea",
+  "revision": 3,
+  "name": "UV_1.0",
+  "read_only": false,
+  "materials": {
+    "Ore1": {
+      "use_original": false,
+      "color": "#e6711a",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "Ore_iron",
+      "source_family": "Ore1"
+    },
+    "Ore2": {
+      "use_original": false,
+      "color": "#1f1f1f",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "Ore_coal",
+      "source_family": "Ore2"
+    },
+    "Ore3": {
+      "use_original": false,
+      "color": "#8ee9f9",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "Ore_titanium",
+      "source_family": "Ore3"
+    },
+    "Ore4": {
+      "use_original": false,
+      "color": "#808000",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "Ore_organic",
+      "source_family": "Ore4"
+    },
+    "Ore5": {
+      "use_original": true,
+      "color": "#87977b",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "Ore5",
+      "source_family": "Ore5"
+    },
+    "Ore6": {
+      "use_original": true,
+      "color": "#6f7861",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "Ore6",
+      "source_family": "Ore6"
+    },
+    "Ore7": {
+      "use_original": true,
+      "color": "#826a5e",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "Ore7",
+      "source_family": "Ore7"
+    },
+    "BlackCrystal": {
+      "use_original": false,
+      "color": "#6c2f17",
+      "brightness": 1.0,
+      "roughness": 0.25,
+      "name": "BlackCrystal",
+      "source_family": "BlackCrystal"
+    },
+    "BlueCrystal": {
+      "use_original": false,
+      "color": "#bac4c7",
+      "brightness": 1.0,
+      "roughness": 0.25,
+      "name": "BlueCrystal",
+      "source_family": "BlueCrystal"
+    },
+    "GreenCrystal": {
+      "use_original": false,
+      "color": "#bd2b53",
+      "brightness": 1.0,
+      "roughness": 0.25,
+      "name": "GreenCrystal",
+      "source_family": "GreenCrystal"
+    },
+    "OrangeCrystal": {
+      "use_original": false,
+      "color": "#8148aa",
+      "brightness": 1.0,
+      "roughness": 0.25,
+      "name": "OrangeCrystal",
+      "source_family": "OrangeCrystal"
+    },
+    "PurpleCrystal": {
+      "use_original": false,
+      "color": "#7edaac",
+      "brightness": 1.0,
+      "roughness": 0.25,
+      "name": "PurpleCrystal",
+      "source_family": "PurpleCrystal"
+    },
+    "RedCrystal": {
+      "use_original": false,
+      "color": "#e7616b",
+      "brightness": 1.0,
+      "roughness": 0.25,
+      "name": "RedCrystal",
+      "source_family": "RedCrystal"
+    },
+    "WhiteCrystal": {
+      "use_original": true,
+      "color": "#e7d9cc",
+      "brightness": 1.0,
+      "roughness": 0.25,
+      "name": "WhiteCrystal",
+      "source_family": "WhiteCrystal"
+    },
+    "YellowCrystal": {
+      "use_original": false,
+      "color": "#e7d322",
+      "brightness": 1.0,
+      "roughness": 0.25,
+      "name": "YellowCrystal",
+      "source_family": "YellowCrystal"
+    }
+  }
+}

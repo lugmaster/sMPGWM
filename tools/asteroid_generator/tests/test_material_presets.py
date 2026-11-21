@@ -4,9 +4,15 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from material_presets import FAMILY_NAMES, MaterialPresetStore, validate_materials, validate_snapshot
+from material_renderer import material_for_preset
+from material_presets import (
+    FAMILY_NAMES, MAX_MATERIALS, MaterialPresetStore, material_source, ordered_materials,
+    validate_materials, validate_snapshot,
+)
 
 
 class MaterialPresetTests(unittest.TestCase):
@@ -74,17 +80,119 @@ class MaterialPresetTests(unittest.TestCase):
                 payload['materials']['Ore1'][key] = value
                 with self.assertRaises(ValueError):
                     self.store.save(payload)
-        for mutation in ('missing_family', 'extra_family', 'missing_setting'):
+        for mutation in ('extra_family_without_source', 'missing_setting'):
             payload = self.payload()
-            if mutation == 'missing_family':
-                del payload['materials']['Ore1']
-            elif mutation == 'extra_family':
+            if mutation == 'extra_family_without_source':
                 payload['materials']['Ore9'] = payload['materials']['Ore1']
             else:
                 del payload['materials']['Ore1']['brightness']
             with self.assertRaises(ValueError):
                 self.store.save(payload)
         self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_subset_add_remove_and_empty_revision_preserve_history(self):
+        payload = self.payload()
+        selected = ('Ore2', 'Ore1', 'RedCrystal', 'GreenCrystal', 'BlueCrystal')
+        payload['materials'] = {family: payload['materials'][family] for family in selected}
+        first = self.store.save(payload)
+        self.assertEqual(list(first['materials']), ['Ore1', 'Ore2', 'BlueCrystal', 'GreenCrystal', 'RedCrystal'])
+        second_payload = {'id': first['id'], 'base_revision': 1, 'name': first['name'],
+                          'materials': deepcopy(first['materials'])}
+        del second_payload['materials']['Ore2']
+        second_payload['materials']['Crystal1'] = dict(
+            second_payload['materials']['BlueCrystal'], source_family='BlueCrystal', name='IceCrystal')
+        second = self.store.save(second_payload)
+        self.assertEqual(material_source('Crystal1', second['materials']['Crystal1']), 'BlueCrystal')
+        self.assertNotIn('Ore2', second['materials'])
+        third = self.store.save({'id': first['id'], 'base_revision': 2, 'name': first['name'], 'materials': {}})
+        self.assertEqual(third['materials'], {})
+        self.assertEqual(self.store.get(first['id'], 1), first)
+        self.assertEqual(self.store.get(first['id'], 2), second)
+        self.assertEqual(self.store.get(first['id']), third)
+
+    def test_more_than_eight_entries_per_type_and_count_limit(self):
+        defaults = self.payload()['materials']
+        materials = {}
+        for number in range(1, 11):
+            materials[f'Ore{number}'] = dict(defaults['Ore1'], source_family='Ore1')
+            materials[f'Crystal{number}'] = dict(defaults['BlueCrystal'], source_family='BlueCrystal')
+        normalized = validate_materials(materials)
+        expected = [f'Ore{number}' for number in range(1, 11)]
+        expected += [f'Crystal{number}' for number in range(1, 11)]
+        self.assertEqual(ordered_materials(normalized), expected)
+        materials = {f'Ore{number}': dict(defaults['Ore1'], source_family='Ore1')
+                     for number in range(1, MAX_MATERIALS + 1)}
+        self.assertEqual(len(validate_materials(materials)), MAX_MATERIALS)
+        materials[f'Ore{MAX_MATERIALS + 1}'] = dict(defaults['Ore1'], source_family='Ore1')
+        with self.assertRaises(ValueError):
+            validate_materials(materials)
+
+    def test_entry_identity_source_and_names_are_validated(self):
+        original = self.payload()['materials']['Ore1']
+        for entry_id, source in (
+            ('Ore9', None), ('Ore9', 'Missing'), ('Ore9', 'BlueCrystal'),
+            ('Crystal1', 'Ore1'), ('Ore1', 'BlueCrystal'), ('Ore0', 'Ore1'),
+            ('Ore01', 'Ore1'), ('../Ore9', 'Ore1'), (True, 'Ore1'),
+            ('Ore' + '1' * 62, 'Ore1'), ('Ore9', []),
+        ):
+            material = dict(original, source_family=source)
+            with self.subTest(entry_id=entry_id, source=source), self.assertRaises(ValueError):
+                validate_materials({entry_id: material})
+        for name in ('', '../Ore1', 'two words', 'x' * 65, 123):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                validate_materials({'Ore1': dict(original, name=name)})
+        self.assertEqual(validate_materials({}), {})
+        for value in (None, [], 'materials'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_materials(value)
+
+    def test_original_entries_and_old_snapshots_keep_their_schema(self):
+        original = self.store.get('default')
+        self.assertEqual(validate_snapshot(original), original)
+        self.assertNotIn('source_family', validate_materials(original['materials'])['Ore1'])
+        modified = deepcopy(original)
+        del modified['materials']['Ore1']
+        with self.assertRaises(ValueError):
+            validate_snapshot(modified)
+
+    def test_roughness_override_is_optional_and_round_trips_without_changing_old_snapshots(self):
+        payload = self.payload()
+        self.assertNotIn('use_original_roughness', validate_materials(payload['materials'])['Ore1'])
+        for value in (True, False):
+            payload['materials']['Ore1']['use_original_roughness'] = value
+            saved = self.store.save(dict(payload, name=f'Roughness {value}'))
+            self.assertIs(self.store.get(saved['id'])['materials']['Ore1']['use_original_roughness'], value)
+        for value in (None, 0, 1, 'false', []):
+            payload['materials']['Ore1']['use_original_roughness'] = value
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_materials(payload['materials'])
+
+    def test_recolor_preserves_source_roughness_unless_explicitly_overridden(self):
+        settings = dict(self.payload()['materials']['BlueCrystal'], use_original=False, color='#ff2200')
+        for option in (None, True, False):
+            with self.subTest(use_original_roughness=option):
+                base = SimpleNamespace(links=[], is_linked=False, default_value=(0.2, 0.3, 0.4, 1.0))
+                roughness = SimpleNamespace(links=['source roughness texture'], default_value=0.83)
+                shader = SimpleNamespace(type='BSDF_PRINCIPLED', inputs={'Base Color': base, 'Roughness': roughness})
+                links = Mock()
+                material = SimpleNamespace(name='copied', node_tree=SimpleNamespace(nodes=[shader], links=links))
+                source = Mock(name='source', use_nodes=True)
+                source.name = 'Crystal source'
+                source.copy.return_value = material
+                source.as_pointer.return_value = 123
+                values = dict(settings)
+                if option is not None:
+                    values['use_original_roughness'] = option
+                result = material_for_preset(source, 'BlueCrystal', values, {})
+                self.assertIs(result, material)
+                self.assertNotEqual(base.default_value, (0.2, 0.3, 0.4, 1.0))
+                if option is False:
+                    links.remove.assert_called_once_with('source roughness texture')
+                    self.assertEqual(roughness.default_value, settings['roughness'])
+                else:
+                    links.remove.assert_not_called()
+                    self.assertEqual(roughness.default_value, 0.83)
+                    self.assertEqual(roughness.links, ['source roughness texture'])
 
     def test_conflict_and_duplicate_names_do_not_write(self):
         first = self.store.save(self.payload())

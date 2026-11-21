@@ -29,10 +29,11 @@ def material_for_preset(source, family, settings, cache):
     color = linear_color(settings['color'], settings['brightness'])
     for shader in shaders:
         base = shader.inputs['Base Color']
-        roughness = shader.inputs['Roughness']
-        for link in list(roughness.links):
-            links.remove(link)
-        roughness.default_value = settings['roughness']
+        if not settings.get('use_original_roughness', True):
+            roughness = shader.inputs['Roughness']
+            for link in list(roughness.links):
+                links.remove(link)
+            roughness.default_value = settings['roughness']
         if family.startswith('Ore') and base.is_linked:
             source_socket = base.links[0].from_socket
             for link in list(base.links):

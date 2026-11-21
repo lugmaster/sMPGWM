@@ -1,0 +1,106 @@
+{
+  "config": {
+    "asteroid_count": 2,
+    "frame_count": 8,
+    "resolution": 64,
+    "margin": 2,
+    "style_seed": 1243,
+    "shape_seed": 23457,
+    "spin_seed": 34567,
+    "variants": "all",
+    "template": "realistic",
+    "prop_count_min": 8,
+    "prop_count_max": 16,
+    "prop_scale_min": 0.8,
+    "prop_scale_max": 1.2,
+    "rotation": "free",
+    "atlas_columns": 0,
+    "material_preset_id": "9117f5bd646e49309e2a9e38a71799ea",
+    "material_preset_revision": 6
+  },
+  "seeds": {
+    "style": [
+      1243,
+      1243
+    ],
+    "shape": [
+      23457,
+      47102958
+    ],
+    "spin": [
+      34567,
+      34567
+    ]
+  },
+  "material_preset": {
+    "id": "9117f5bd646e49309e2a9e38a71799ea",
+    "revision": 6,
+    "name": "UV_1.0",
+    "read_only": false,
+    "materials": {
+      "Ore1": {
+        "use_original": false,
+        "color": "#e6711a",
+        "brightness": 1.0,
+        "roughness": 0.6,
+        "name": "Ore_iron",
+        "use_original_roughness": true,
+        "source_family": "Ore1"
+      },
+      "Ore2": {
+        "use_original": false,
+        "color": "#1f1f1f",
+        "brightness": 1.0,
+        "roughness": 0.6,
+        "name": "Ore_coal",
+        "use_original_roughness": true,
+        "source_family": "Ore2"
+      },
+      "Ore3": {
+        "use_original": false,
+        "color": "#8ee9f9",
+        "brightness": 1.0,
+        "roughness": 0.6,
+        "name": "Ore_titanium",
+        "use_original_roughness": true,
+        "source_family": "Ore3"
+      },
+      "Ore4": {
+        "use_original": false,
+        "color": "#808000",
+        "brightness": 1.0,
+        "roughness": 0.6,
+        "name": "Ore_organic",
+        "use_original_roughness": true,
+        "source_family": "Ore4"
+      },
+      "BlueCrystal": {
+        "use_original": false,
+        "color": "#c6f48c",
+        "brightness": 1.0,
+        "roughness": 0.25,
+        "name": "Crystal_uranium",
+        "use_original_roughness": true,
+        "source_family": "BlueCrystal"
+      },
+      "GreenCrystal": {
+        "use_original": false,
+        "color": "#9c2344",
+        "brightness": 1.0,
+        "roughness": 0.25,
+        "name": "Crystal_red",
+        "use_original_roughness": true,
+        "source_family": "GreenCrystal"
+      },
+      "OrangeCrystal": {
+        "use_original": false,
+        "color": "#8148aa",
+        "brightness": 1.0,
+        "roughness": 0.25,
+        "name": "Crystal_purple",
+        "use_original_roughness": true,
+        "source_family": "OrangeCrystal"
+      }
+    }
+  }
+}
