@@ -1,5 +1,7 @@
 # Automated asteroid collider preparation during game initialization
 
+Superseded by [Asteroid fields initialization and runtime plan](asteroid-fields-initialization.md). This document is retained as historical collider-design context; use the consolidated plan for current definitions, scope and implementation decisions.
+
 Status: implementation plan only. Written 2026-11-21. No game implementation or collider acceptance testing is claimed by this document.
 
 ## 1. Outcome and scope

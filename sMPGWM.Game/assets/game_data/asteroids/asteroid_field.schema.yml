@@ -17,7 +17,7 @@ properties:
     items:
       type: object
       additionalProperties: false
-      required: [id, atlas_id, archetype_id, families]
+      required: [id, atlas_id, archetype_id, asteroid_count, appearance_selection, placement, families]
       properties:
         id:
           $ref: '#/definitions/identifier'
@@ -25,6 +25,43 @@ properties:
           $ref: '#/definitions/identifier'
         archetype_id:
           $ref: '#/definitions/identifier'
+        asteroid_count:
+          description: >-
+            Inclusive instance-count range, sampled once independently per field
+            by the host. Singles, doubles and triples each count as one instance.
+            At least two instances are needed for plain and resource membership.
+          type: object
+          additionalProperties: false
+          required: [min, max]
+          properties:
+            min:
+              type: integer
+              minimum: 2
+            max:
+              type: integer
+              minimum: 2
+        appearance_selection:
+          description: Equal probability for every appearance within the selected family.
+          const: uniform
+        placement:
+          type: object
+          additionalProperties: false
+          required: [radius, max_pair_overlap_ratio, max_total_overlap_ratio]
+          properties:
+            radius:
+              description: Field radius in world units; the complete rotated footprint must fit inside.
+              type: number
+              exclusiveMinimum: 0
+            max_pair_overlap_ratio:
+              description: Pair intersection area divided by the smaller rotated footprint area.
+              type: number
+              minimum: 0
+              exclusiveMaximum: 1
+            max_total_overlap_ratio:
+              description: Sum of pair intersection areas divided by this asteroid's footprint area.
+              type: number
+              minimum: 0
+              exclusiveMaximum: 1
         families:
           description: >-
             Unique type IDs within the chosen atlas/archetype, including plain and
@@ -55,4 +92,5 @@ definitions:
     type: string
     pattern: '^[a-z][a-z0-9_]*(?![\s\S])'
 # Loader validation must also check unique preset IDs, unique type IDs,
-# finite weights and family references. Placement and mining settings are pending.
+# finite weights/placement values, family references, ordered count bounds,
+# max_pair_overlap_ratio <= max_total_overlap_ratio and the session population cap.
