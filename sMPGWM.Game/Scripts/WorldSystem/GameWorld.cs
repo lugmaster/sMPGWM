@@ -283,6 +283,7 @@ public partial class GameWorld : Node
 
     public void Clear()
     {
+        ClearLoot();
         ClearAsteroids();
         ClearPopulation();
         var peers = new int[_players.Count];

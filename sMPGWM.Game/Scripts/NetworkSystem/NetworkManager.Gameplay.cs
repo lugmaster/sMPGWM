@@ -80,6 +80,7 @@ public partial class NetworkManager
     public void PublishGameplay(long tick)
     {
         if (!IsHost() || tick % 2 != 0) return;
+        PublishWorldResources();
         PublishWorldTopology();
         PublishItemChanges();
         PublishWeaponStates(tick);

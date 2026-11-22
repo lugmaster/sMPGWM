@@ -132,6 +132,7 @@ public partial class NetworkManager
 
     private bool SendItems(int peer)
     {
+        PublishWorldResources();
         var player = GameWorld.Players[peer];
         PrepareWeaponReplication(player);
         using var payload = ItemSnapshotCodec.Encode(player);

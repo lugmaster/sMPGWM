@@ -46,6 +46,18 @@ public sealed class AsteroidPoolTests
             Assert.That(shape.Shape, Is.SameAs(assets.Appearances[0].Shapes[0]));
             Assert.That(texture, Is.SameAs(assets.Appearances[0].Texture));
             Assert.That(PhysicsServer2D.BodyGetSpace(body.GetRid()).IsValid, Is.True);
+            body.ForceUpdateTransform();
+            PhysicsServer2D.BodySetState(body.GetRid(), PhysicsServer2D.BodyState.Transform, body.GlobalTransform);
+            var ray = new RayCast2D { Position = record.Position + Vector2.Up * 20, TargetPosition = Vector2.Down * 20,
+                CollisionMask = CollisionLayers.Asteroid, CollideWithAreas = false };
+            parent.AddChild(ray);
+            ray.ForceRaycastUpdate();
+            Assert.That(ray.IsColliding(), Is.True);
+            pool.Suppress(record.InstanceId);
+            ray.ForceRaycastUpdate();
+            Assert.That(ray.IsColliding(), Is.False, "Suppression must stop the next miner's ray before deferred pool release.");
+            Assert.That(shape.Disabled, Is.False, "Suppression must avoid mutating shapes during a physics callback.");
+            ray.Free();
             pool.Release(1);
             Assert.That(pool.ActiveCount, Is.Zero);
             Assert.That(body.Visible, Is.False);

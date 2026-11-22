@@ -42,7 +42,7 @@ public partial class NetworkManager
             RejectJoin(peer, "Asteroid baseline chunk send failed.");
             return false;
         }
-        return true;
+        return SendWorldResourceBaseline(peer);
     }
 
     private bool CanReceiveAsteroidBaseline() => IsHostMessage() && SynchronizationCoordinator != null &&
@@ -100,7 +100,7 @@ public partial class NetworkManager
 
     private void QueueAsteroidInstallation()
     {
-        if (_hasAsteroidBaseline || _asteroidCollector?.Completed is not { } baseline) return;
+        if (_hasAsteroidBaseline || !_hasResourceBaseline || _asteroidCollector?.Completed is not { } baseline) return;
         _pendingAsteroidInstall = baseline;
         if (_asteroidInstallQueued) return;
         _asteroidInstallQueued = true;
@@ -146,7 +146,7 @@ public partial class NetworkManager
 
     private void TryConfirmSpawnReady()
     {
-        if (_stopped || _spawnReadySent || !_hasAsteroidBaseline || !_hasItemBaseline || !_hasWeaponMap ||
+        if (_stopped || _spawnReadySent || !_hasAsteroidBaseline || !_hasResourceBaseline || !_hasItemBaseline || !_hasWeaponMap ||
             _clientJoin.Phase != ClientJoinPhase.AwaitingCompletion || _clientJoin.Expired(Time.GetTicksMsec()) ||
             GameWorld.LocalPlayer?.PlayerSession is not { } owner) return;
         _spawnReadySent = true;
@@ -163,6 +163,7 @@ public partial class NetworkManager
 
     private void ClearAsteroids()
     {
+        ClearWorldResources();
         _asteroidCollector?.Reset();
         _asteroidCollector = null;
         _pendingAsteroidInstall = null;

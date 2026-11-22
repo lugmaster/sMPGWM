@@ -66,7 +66,7 @@ public partial class GameWorld
                 RespawnDeadlineTick = owner.RespawnDeadlineTick
             };
         return new RestoredWorldState(completedTick, abilitySequence, _spawnIndex, ships, players, localHotbar,
-            Asteroids == null ? null : new RestoredAsteroidState(_asteroidAssets!.Checksum, Asteroids));
+            Asteroids == null ? null : new RestoredAsteroidState(_asteroidAssets!.Checksum, Asteroids, CaptureAsteroidMining()), _loot?.Capture());
     }
 
     public void RestoreState(RestoredWorldState state)
@@ -90,7 +90,7 @@ public partial class GameWorld
                 var polygon = new Vector2[definition.ColliderPoints.Count];
                 var transform = new Transform2D(saved.Entity.Rotation, saved.Entity.Position);
                 for (var i = 0; i < polygon.Length; i++) polygon[i] = transform * definition.ColliderPoints[i];
-                ValidateAsteroidClearance(polygon, saved.Entity.EntityId, asteroidAssets, asteroids.Layout);
+                ValidateAsteroidClearance(polygon, saved.Entity.EntityId, asteroidAssets, asteroids.Layout, asteroids.MiningById);
             }
         }
         var entities = new EntitySpawnRecord[state.Ships.Count];
@@ -135,9 +135,12 @@ public partial class GameWorld
             maximumItemIdentity = Math.Max(maximumItemIdentity, MaximumItemIdentity(ship.Equipment));
             maximumItemIdentity = Math.Max(maximumItemIdentity, MaximumItemIdentity(ship.Inventory));
         }
+        foreach (var row in state.Loot)
+            maximumItemIdentity = Math.Max(maximumItemIdentity, Math.Max((ulong)row.Id, MaximumItemIdentity(row.Items)));
         RuntimeIds.ReserveThrough(maximumItemIdentity);
 
         var store = new ItemStore();
+        var loot = new WorldLootStore(store);
         var ships = new Dictionary<string, ShipController>(entities.Length, StringComparer.Ordinal);
         var players = new Dictionary<int, PlayerSession>(bindings.Length);
         var records = new Dictionary<int, ShipSpawnRecord>(bindings.Length);
@@ -183,11 +186,22 @@ public partial class GameWorld
                 var ship = ships[saved.Entity.EntityId];
                 ship.ApplyRestorationState(saved);
             }
+            loot.Restore(state.Loot);
             foreach (var ship in ships.Values) AddChild(ship);
-            if (state.Asteroids != null) InstallAsteroids(asteroidAssets!, state.Asteroids.Layout);
+            if (state.Asteroids != null)
+            {
+                if (state.Asteroids.Mining.Count > 0)
+                {
+                    var mining = new AsteroidMiningSnapshot[state.Asteroids.Mining.Count];
+                    for (var i = 0; i < mining.Length; i++) mining[i] = state.Asteroids.Mining[i];
+                    if (!ApplyAsteroidMiningStates(mining, true)) throw new ArgumentException("Invalid restored mining state.");
+                }
+                InstallAsteroids(asteroidAssets!, state.Asteroids.Layout);
+            }
         }
         catch
         {
+            loot.Dispose();
             foreach (var agent in agents) agent.Dispose();
             foreach (var owner in players.Values) owner.Dispose();
             foreach (var ship in ships.Values)
@@ -195,6 +209,7 @@ public partial class GameWorld
             throw;
         }
 
+        _loot = loot;
         ItemStore = store;
         _entities = ships;
         foreach (var ship in ships.Values) WireEntityLifetime(ship);

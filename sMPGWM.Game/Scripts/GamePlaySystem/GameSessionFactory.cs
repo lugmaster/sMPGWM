@@ -102,10 +102,20 @@ internal static class GameSessionFactory
         scope.Defer(() => ReleaseNode(weaponPresentation));
         world.AddChild(weaponPresentation);
         weaponPresentation.Initialize(network, effects);
+        var toolEffects = new VfxSystem.ToolPresentationController { Name = "ToolEffects" };
+        scope.Defer(() => ReleaseNode(toolEffects));
+        world.AddChild(toolEffects);
+        toolEffects.Initialize();
+        scope.Defer(() => toolEffects.Clear(long.MaxValue, Guid.Empty));
+        var toolPresentation = new VfxSystem.ToolPresentationBinding { Name = "ToolPresentation" };
+        scope.Defer(() => ReleaseNode(toolPresentation));
+        world.AddChild(toolPresentation);
+        toolPresentation.Initialize(network, toolEffects);
         network.GameplaySimulation.WeaponSimulation.Session = () => network.SynchronizationCoordinator?.Session ?? Guid.Empty;
         network.GameplaySimulation.WeaponSimulation.EntityIndex = network.GetWeaponEntityIndex;
         network.GameplaySimulation.WeaponSimulation.Accepted = network.StageShot;
         network.GameplaySimulation.ToolSimulation.MiningHit = network.StageMiningHit;
+        network.GameplaySimulation.ToolSimulation.Accepted = network.StageToolPulse;
         scope.Defer(() => ReleaseNode(network));
         scope.Defer(network.StopSession);
         var synchronization = new SynchronizationCoordinator

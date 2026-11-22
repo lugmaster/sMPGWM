@@ -96,6 +96,8 @@ public sealed class GameplaySimulation : IDisposable
                 if (_world.AuthoritativeItems && ship.ControllingPlayer == null && ship.Agent != null) ship.Simulate(step);
             WeaponSimulation.Step(tick, ready);
             ToolSimulation.Step(tick, ready);
+            _world.StepAsteroids(tick);
+            _world.StepLoot(step.DeltaSeconds, ready);
             _world.StepPlayerRespawns(tick, ready);
             CompletedTick = tick;
             for (var i = 0; i < count; i++)

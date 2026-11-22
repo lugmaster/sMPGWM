@@ -37,8 +37,13 @@ public sealed class ToolSimulationTests
             SetFixture(ship, FixtureKind.Tools);
             tools.PrepareEnergy(_ => true);
             Assert.That(ship.ShipRuntime.ToolEnergyConsumption, Is.EqualTo(2));
+            var pulses = new List<ToolPulse>();
+            tools.Accepted = pulses.Add;
             tools.Step(1, _ => true);
             Assert.That(target.ShipRuntime.Health.Current, Is.EqualTo(50));
+            Assert.That(pulses.Count, Is.EqualTo(1));
+            Assert.That(pulses[0].Kind, Is.EqualTo(ToolKind.Repairing));
+            Assert.That(pulses[0].DurationTicks, Is.EqualTo(30));
             target.ShipRuntime.SetShieldCurrent(0);
             tools.Step(31, _ => true);
             Assert.That(target.ShipRuntime.Health.Current, Is.EqualTo(53));
@@ -92,10 +97,15 @@ public sealed class ToolSimulationTests
             SetFixture(ship, FixtureKind.Tools);
             var hits = new List<MiningHit>();
             tools.MiningHit = hits.Add;
+            var pulses = new List<ToolPulse>();
+            tools.Accepted = pulses.Add;
             var health = target.ShipRuntime.Health.Current;
             var shield = target.ShipRuntime.Shield.Current;
             tools.Step(1, _ => true);
             Assert.That(hits, Is.Empty);
+            Assert.That(pulses.Count, Is.EqualTo(1));
+            Assert.That(pulses[0].Kind, Is.EqualTo(ToolKind.Mining));
+            Assert.That(pulses[0].Endpoint.X, Is.EqualTo(ship.GlobalPosition.X + 90).Within(.01));
             Assert.That(target.ShipRuntime.Health.Current, Is.EqualTo(health));
             Assert.That(target.ShipRuntime.Shield.Current, Is.EqualTo(shield));
             PhysicsServer2D.BodySetCollisionLayer(blocker, 0);
@@ -104,6 +114,11 @@ public sealed class ToolSimulationTests
             Assert.That(hits[0].Asteroid, Is.EqualTo(27));
             Assert.That(hits[0].Sequence, Is.EqualTo(2));
             Assert.That(hits[0].Shooter, Is.EqualTo(ship.EntityId));
+            Assert.That(pulses[1].Endpoint.X, Is.EqualTo(ship.GlobalPosition.X + 190).Within(.01));
+            PhysicsServer2D.BodySetCollisionLayer(body, 0);
+            tools.Step(61, _ => true);
+            Assert.That(pulses.Count, Is.EqualTo(3));
+            Assert.That(pulses[2].Endpoint.X, Is.GreaterThan(ship.GlobalPosition.X + 200));
         }
         finally
         {

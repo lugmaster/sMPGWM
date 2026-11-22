@@ -11,6 +11,7 @@ public sealed class ToolSimulation(GameWorld world) : IDisposable
 {
     private readonly HitscanQuery _query = new();
     public Action<MiningHit>? MiningHit { get; set; }
+    public Action<ToolPulse>? Accepted { get; set; }
 
     public void PrepareEnergy(Func<int, bool> ready)
     {
@@ -55,8 +56,16 @@ public sealed class ToolSimulation(GameWorld world) : IDisposable
                 var origin = ship.GlobalTransform * ship.ShipRuntime.ToolFixturePoint;
                 var endpoint = origin + ship.GlobalTransform.X.Normalized() * (float)tool.Range;
                 var hit = _query.Cast(ship, origin, endpoint);
-                if (tool is MiningLaserItemDefinition && hit.AsteroidInstanceId > 0)
+                var durationTicks = checked((int)(state.NextPulseTick - tick));
+                Accepted?.Invoke(new(tick, ship.EntityId, item.Id.Value, state.Sequence,
+                    tool is MiningLaserItemDefinition ? ToolKind.Mining : ToolKind.Repairing,
+                    durationTicks, origin, hit.Position));
+                if (tool is MiningLaserItemDefinition mining && hit.AsteroidInstanceId > 0)
+                {
+                    world.MineAsteroid(hit.AsteroidInstanceId, mining,
+                        durationTicks / (double)GamePlaySystem.SimulationTiming.StepsPerSecond, hit.Position, tick);
                     MiningHit?.Invoke(new(tick, ship.EntityId, item.Id.Value, state.Sequence, hit.AsteroidInstanceId));
+                }
                 else if (tool is RepairingLaserItemDefinition repair && hit.Target is { } target)
                     target.ShipRuntime.Repair(repair.Repaired * ((state.NextPulseTick - tick) / (double)GamePlaySystem.SimulationTiming.StepsPerSecond));
             }

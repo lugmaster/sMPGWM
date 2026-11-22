@@ -35,13 +35,24 @@ public partial class GameWorld
             throw new InvalidOperationException("A different asteroid population is already installed in this world.");
         }
         ValidateAsteroidLayout(assets, layout);
-        foreach (var ship in _entities.Values) ValidateAsteroidClearance(ship, assets, layout);
+        if (_pendingAsteroidMining != null)
+        {
+            if (_pendingAsteroidMining.Count != layout.Instances.Count) throw new ArgumentException("Incomplete asteroid mining baseline.");
+            foreach (var record in layout.Instances)
+                if (!_pendingAsteroidMining.ContainsKey(record.InstanceId)) throw new ArgumentException("Unknown asteroid mining identity.");
+        }
+        foreach (var ship in _entities.Values) ValidateAsteroidClearance(ship, assets, layout, _pendingAsteroidMining);
         var pool = new AsteroidPool(this, assets, layout.Instances);
-        try { foreach (var instance in layout.Instances) pool.Activate(instance); }
+        try
+        {
+            foreach (var instance in layout.Instances)
+                if (_pendingAsteroidMining == null || _pendingAsteroidMining[instance.InstanceId].Snapshot.Active) pool.Activate(instance);
+        }
         catch { pool.Dispose(); throw; }
         _asteroidPool = pool;
         _asteroidAssets = assets;
         Asteroids = layout;
+        InitializeAsteroidMining();
     }
 
     public void ClearAsteroids()
@@ -50,29 +61,38 @@ public partial class GameWorld
         _asteroidPool = null;
         _asteroidAssets = null;
         Asteroids = null;
+        _asteroidMining.Clear();
+        _asteroidRecords.Clear();
+        _asteroidPolygons.Clear();
+        _physicalAsteroids.Clear();
+        _asteroidReconcileQueued = false;
+        _pendingAsteroidMining = null;
+        _asteroidTick = -1;
+        _nextAsteroidCheck = long.MaxValue;
     }
 
     internal void ValidateAsteroidClearance(ShipController ship)
     {
-        if (Asteroids != null) ValidateAsteroidClearance(ship, _asteroidAssets!, Asteroids);
+        if (Asteroids != null) ValidateAsteroidClearance(ship, _asteroidAssets!, Asteroids, _asteroidMining);
     }
 
-    private static void ValidateAsteroidClearance(ShipController ship, PreparedAsteroidCatalogue assets, AsteroidFieldLayout layout)
+    private static void ValidateAsteroidClearance(ShipController ship, PreparedAsteroidCatalogue assets, AsteroidFieldLayout layout, System.Collections.Generic.IReadOnlyDictionary<long, AsteroidMiningState>? mining = null)
     {
         var collider = ship.GetNode<CollisionPolygon2D>("CollisionPolygon2D");
         var polygon = collider.Polygon;
         var transform = ship.Transform * collider.Transform;
         for (var i = 0; i < polygon.Length; i++) polygon[i] = transform * polygon[i];
-        ValidateAsteroidClearance(polygon, ship.EntityId, assets, layout);
+        ValidateAsteroidClearance(polygon, ship.EntityId, assets, layout, mining);
     }
 
-    private static void ValidateAsteroidClearance(Vector2[] ship, string identity, PreparedAsteroidCatalogue assets, AsteroidFieldLayout layout)
+    private static void ValidateAsteroidClearance(Vector2[] ship, string identity, PreparedAsteroidCatalogue assets, AsteroidFieldLayout layout, System.Collections.Generic.IReadOnlyDictionary<long, AsteroidMiningState>? mining = null)
     {
         if (layout.Instances.Count == 0) return;
         var shipPieces = Geometry2D.DecomposePolygonInConvex(ship);
         if (shipPieces.Count == 0) throw new ArgumentException($"Ship '{identity}' has invalid collision geometry.");
         foreach (var instance in layout.Instances)
         {
+            if (mining != null && mining.TryGetValue(instance.InstanceId, out var state) && !state.Snapshot.Active) continue;
             var transform = new Transform2D(instance.Rotation, instance.Position);
             foreach (var shape in assets.Appearances[instance.AppearanceIndex].Shapes)
             {

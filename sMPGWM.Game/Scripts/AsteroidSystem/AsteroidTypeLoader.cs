@@ -2,11 +2,18 @@ using System;
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.FileLoadingSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
 
 namespace sMPGWM.Scripts.AsteroidSystem;
 
 public static class AsteroidTypeLoader
 {
+    public static void ValidateResourceItems(DefinitionSet<AsteroidTypeDefinition> types, DefinitionSet<ItemDefinition> items)
+    {
+        foreach (var type in types.All)
+            if (type.ResourceItemId != null && (!items.TryGetById(type.ResourceItemId, out var item) || item is not ResourceItemDefinition))
+                throw new ArgumentException($"Asteroid type '{type.Id}' references invalid resource_item_id '{type.ResourceItemId}'.");
+    }
     public static CatalogueSource Source { get; } = new("asteroid_types.yml", "asteroid_types.schema.yml",
         "types", IdentityField: "id", DefaultDirectory: "asteroids/", UserDirectory: "asteroids/");
 
@@ -36,7 +43,12 @@ public static class AsteroidTypeLoader
         var resources = Range(row, "resource_amount");
         if (id == "plain" && resources.Max != 0)
             throw new ArgumentException("plain must have resource_amount 0..0.");
-        return new AsteroidTypeDefinition(id, name, resources, Range(row, "hardness"));
+        var resourceItem = (string?)row["resource_item_id"];
+        if (id == "plain" ? resourceItem != null : string.IsNullOrWhiteSpace(resourceItem))
+            throw new ArgumentException("resource_item_id must be null for plain and a resource item ID for other types.");
+        var hardness = Range(row, "hardness");
+        if (hardness.Min == 0) throw new ArgumentException("hardness must be positive.");
+        return new AsteroidTypeDefinition(id, name, resources, hardness, resourceItem);
     }
 
     private static AsteroidIntegerRange Range(JToken row, string key)

@@ -137,6 +137,17 @@ public sealed class AsteroidPool : IDisposable
         throw new InvalidOperationException("Asteroid instance is not active.");
     }
 
+    public void Suppress(long instanceId)
+    {
+        for (var i = 0; i < ActiveCount; i++)
+            if (_active[i].InstanceId == instanceId)
+            {
+                _active[i].Body.CollisionLayer = 0;
+                _active[i].Body.Visible = false;
+                return;
+            }
+    }
+
     public void ReleaseAll()
     {
         RequireAvailable();

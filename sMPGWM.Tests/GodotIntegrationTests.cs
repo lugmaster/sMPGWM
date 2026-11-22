@@ -29,6 +29,7 @@ public class GodotIntegrationTests
             CopyTree(Path.Combine(game, "assets/world"), Path.Combine(staging, "assets/world"));
             CopyTree(Path.Combine(game, "scenes/vfx"), Path.Combine(staging, "scenes/vfx"));
             CopyTree(Path.Combine(game, "assets/vfx"), Path.Combine(staging, "assets/vfx"));
+            CopyTree(Path.Combine(game, "assets/shaders"), Path.Combine(staging, "assets/shaders"));
             CopyTree(Path.Combine(game, "assets/audio/sound_effects"), Path.Combine(staging, "assets/audio/sound_effects"));
             CopyTree(Path.Combine(game, ".godot/imported"), Path.Combine(staging, ".godot/imported"));
             CopyTree(Path.Combine(game, "assets/mocks"), Path.Combine(staging, "assets/mocks"));

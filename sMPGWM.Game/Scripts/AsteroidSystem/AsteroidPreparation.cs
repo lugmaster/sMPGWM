@@ -64,6 +64,7 @@ public static class AsteroidPreparation
             inputs.Add(source.DefaultPath, AsteroidContentNormalization.Checksum(document));
             return document;
         }, AsteroidSourceReader.ReadImageSize);
+        AsteroidTypeLoader.ValidateResourceItems(definitions.Types, GameplayDataSystem.GameplayDefinitions.Current.Items);
         var definitionMilliseconds = timer.Elapsed.TotalMilliseconds;
         var groups = new SortedDictionary<string, List<int>>(StringComparer.Ordinal);
         long textureBytes = 0;

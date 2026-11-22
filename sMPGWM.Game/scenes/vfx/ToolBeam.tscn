@@ -1,0 +1,17 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://Scripts/VfxSystem/ToolBeamEffect.cs" id="1"]
+[ext_resource type="Shader" path="res://assets/shaders/tool_beam.gdshader" id="2"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_beam"]
+resource_local_to_scene = true
+shader = ExtResource("2")
+
+[node name="ToolBeam" type="Node2D"]
+script = ExtResource("1")
+z_index = 10
+
+[node name="Beam" type="Polygon2D" parent="."]
+material = SubResource("ShaderMaterial_beam")
+polygon = PackedVector2Array(0, -6, 1, -6, 1, 6, 0, 6)
+uv = PackedVector2Array(0, 0, 1, 0, 1, 1, 0, 1)

@@ -9,6 +9,75 @@ namespace sMPGWM.Tests.WorldSystem;
 public sealed class AsteroidRestorationTests
 {
     [Test]
+    public void DepletedAsteroidAllowsSpawnAndRestoresDeadlineUntilRespawnVolumeIsClear()
+    {
+        var assets = AsteroidPreparation.Current!;
+        var layout = Layout(assets);
+        var source = new GameWorld { AuthoritativeItems = true };
+        var restored = new GameWorld { AuthoritativeItems = true };
+        var tool = (sMPGWM.Scripts.ItemSystem.MiningLaserItemDefinition)sMPGWM.Scripts.GameplayDataSystem.GameplayDefinitions.Current.Items.GetById("mining_laser_mk1");
+        try
+        {
+            source.InstallAsteroids(assets, layout);
+            var asteroid = layout.Instances[0];
+            Assert.That(source.MineAsteroid(asteroid.InstanceId, tool with { Impact = 10000 }, 0.5, asteroid.Position, 40), Is.True);
+            var destroyed = source.AsteroidMiningStates[asteroid.InstanceId].Snapshot;
+            Assert.That(destroyed.Active, Is.False);
+            Assert.That(destroyed.RespawnTick, Is.EqualTo(10840));
+            var ship = source.SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"), "fighter", asteroid.Position, 0, Vector2.Zero));
+            var saved = source.CaptureState(40, 0);
+            restored.RestoreState(saved);
+            Assert.That(restored.AsteroidMiningStates[asteroid.InstanceId].Snapshot, Is.EqualTo(destroyed));
+            restored.StepAsteroids(10839);
+            Assert.That(restored.AsteroidMiningStates[asteroid.InstanceId].Snapshot.Active, Is.False);
+            restored.StepAsteroids(10840);
+            Assert.That(restored.AsteroidMiningStates[asteroid.InstanceId].Snapshot.Active, Is.False);
+            restored.Entities[ship.EntityId].Position = new(1000, 1000);
+            restored.StepAsteroids(10870);
+            var respawned = restored.AsteroidMiningStates[asteroid.InstanceId].Snapshot;
+            Assert.That(respawned.Active, Is.True);
+            Assert.That(respawned.Generation, Is.EqualTo(destroyed.Generation + 1));
+            Assert.That(respawned.CurrentHardness, Is.EqualTo(destroyed.InitialHardness));
+            Assert.That(restored.ApplyAsteroidMining(destroyed with { Revision = 999 }), Is.False);
+        }
+        finally { source.Clear(); source.Free(); restored.Clear(); restored.Free(); }
+    }
+
+    [Test]
+    public void MiningRemovesRayCollisionBeforeNextMiner()
+    {
+        var assets = AsteroidPreparation.Current!;
+        var layout = Layout(assets);
+        var world = new GameWorld { AuthoritativeItems = true };
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
+        using var query = new sMPGWM.Scripts.CollisionSystem.HitscanQuery();
+        var tool = (sMPGWM.Scripts.ItemSystem.MiningLaserItemDefinition)sMPGWM.Scripts.GameplayDataSystem.GameplayDefinitions.Current.Items.GetById("mining_laser_mk1");
+        try
+        {
+            world.InstallAsteroids(assets, layout);
+            foreach (StaticBody2D body in world.GetNode<Node2D>("AsteroidPool").GetChildren())
+            {
+                body.ForceUpdateTransform();
+                PhysicsServer2D.BodySetState(body.GetRid(), PhysicsServer2D.BodyState.Transform, body.GlobalTransform);
+            }
+            var record = layout.Instances[0];
+            var ship = world.SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"), "fighter", new(-1000, -1000), 0, Vector2.Zero));
+            var polygon = assets.Appearances[record.AppearanceIndex].Shapes[0].Points;
+            var center = Vector2.Zero;
+            foreach (var point in polygon) center += point;
+            center = new Transform2D(record.Rotation, record.Position) * (center / polygon.Length);
+            query.PrepareTool(world, ship);
+            var hit = query.Cast(ship, center + Vector2.Left * 500, center);
+            Assert.That(hit.AsteroidInstanceId, Is.EqualTo(record.InstanceId));
+            Assert.That(world.MineAsteroid(record.InstanceId, tool with { Impact = 10000 }, 0.5, hit.Position, 1), Is.True);
+            var after = query.Cast(ship, center + Vector2.Left * 500, center);
+            Assert.That(after.AsteroidInstanceId, Is.Zero);
+            Assert.That(world.MineAsteroid(record.InstanceId, tool, 0.5, center, 1), Is.False);
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
+    [Test]
     public void SolverToleratedContactCanBeInstalledAndRestored()
     {
         var assets = AsteroidPreparation.Current!;

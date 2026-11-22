@@ -251,6 +251,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             return;
         }
         // A joining client may have received topology changes since its initial snapshot.
+        PublishWorldResources();
         using var topology = WorldTopologyCodec.Encode(GameWorld.CaptureTopology(), GetWeaponEntityIndex);
         if (RpcId(peer, nameof(ReceiveWeaponEntityMap), session, WeaponEntityMap()) != Error.Ok ||
             RpcId(peer, nameof(ReceiveWorldTopology), session, topology) != Error.Ok ||
@@ -259,7 +260,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             RejectJoin(peer, "Join completion state send failed.");
             return;
         }
-        if (!SendItems(peer)) return;
+        if (!SendWorldResourceBaseline(peer) || !SendItems(peer)) return;
         if (RpcId(peer, nameof(JoinComplete), GameConfig.LobbyName, session, entity, generation) != Error.Ok)
         {
             RejectJoin(peer, "Join completion send failed.");
@@ -282,7 +283,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
             GameWorld.LocalPlayer?.PlayerSession is not { } owner || owner.ControlledShip is not { } ship ||
             entity <= 0 || ResolveNetworkEntity(entity) != ship.EntityId ||
-            generation != owner.ControlGeneration || !_hasItemBaseline || !_hasWeaponMap || !_hasAsteroidBaseline || !_clientJoin.Complete(Time.GetTicksMsec())) return;
+            generation != owner.ControlGeneration || !_hasItemBaseline || !_hasWeaponMap || !_hasAsteroidBaseline || !_hasResourceBaseline || !_clientJoin.Complete(Time.GetTicksMsec())) return;
         _heartbeat!.ActivateClient();
         Logger.Info("NET local spawn complete; entering game");
         SessionReady?.Invoke();
@@ -373,6 +374,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     {
         if (!IsHost()) return;
         if (_publishedTopology != null && GameWorld.HasSameTopology(_publishedTopology)) return;
+        PublishWorldResources();
         var topology = GameWorld.CaptureTopology();
         _publishedTopology = topology;
         PruneGameplayDeltas();

@@ -181,5 +181,6 @@ public partial class NetworkManager
         ClearShotPresentation(Guid.Empty, -1);
         ClearWeaponStates();
         ShotReceived = null; ShotPresentationCleared = null;
+        ToolPulseReceived = null;
     }
 }

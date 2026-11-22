@@ -26,7 +26,7 @@ properties:
     items:
       type: object
       additionalProperties: false
-      required: [id, display_name, resource_amount, hardness]
+      required: [id, display_name, resource_item_id, resource_amount, hardness]
       properties:
         id:
           type: string
@@ -34,10 +34,17 @@ properties:
         display_name:
           type: string
           pattern: '\S'
+        resource_item_id:
+          type: [string, "null"]
+          pattern: '^[a-z][a-z0-9_]*$'
         resource_amount:
           $ref: '#/definitions/nonnegative_integer_range'
         hardness:
-          $ref: '#/definitions/nonnegative_integer_range'
+          allOf:
+            - $ref: '#/definitions/nonnegative_integer_range'
+            - properties:
+                min: {minimum: 1}
+                max: {minimum: 1}
       if:
         properties:
           id:
@@ -45,8 +52,15 @@ properties:
         required: [id]
       then:
         properties:
+          resource_item_id:
+            type: "null"
           resource_amount:
             const: {min: 0, max: 0}
+      else:
+        properties:
+          resource_item_id:
+            type: string
+            minLength: 1
 definitions:
   nonnegative_integer_range:
     type: object

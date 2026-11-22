@@ -175,6 +175,64 @@ public sealed class ItemStore
         return InventoryResult.Success;
     }
 
+    /// <summary>Moves as much of a stack as fits, committing both containers together.</summary>
+    public int CollectItem(ItemEntityId id, ItemContainer destination)
+    {
+        if (Publishing || !Owns(destination) || destination.Disposed ||
+            !_locations.TryGetValue(id, out var location)) return 0;
+        var source = _containers[location.ContainerId];
+        if (source == destination || source.Disposed || source.Revision == long.MaxValue || destination.Revision == long.MaxValue) return 0;
+        var item = _items[id];
+        var remaining = item.Count;
+        var capacity = destination.Capacity;
+        var room = 0L;
+        for (var i = 0; i < capacity; i++)
+        {
+            var existing = destination.Entities[i];
+            if (existing == null && destination.Accepts(i, item.ItemDefinition, remaining)) room += item.ItemDefinition.StackLimit;
+            else if (existing?.DefinitionId == item.DefinitionId && destination.Accepts(i, item.ItemDefinition, existing.Count + Math.Min(remaining, item.ItemDefinition.StackLimit - existing.Count)))
+                room += item.ItemDefinition.StackLimit - existing.Count;
+        }
+        while (room < remaining && destination.GrowthChunk > 0 && capacity <= ItemContainer.MaxCapacity - destination.GrowthChunk)
+        {
+            room += (long)destination.GrowthChunk * item.ItemDefinition.StackLimit;
+            capacity += destination.GrowthChunk;
+        }
+        if (room == 0) return 0;
+        Dictionary<ItemContainer, ItemEntity?[]> changes;
+        PreparedTransaction transaction;
+        try
+        {
+            var slots = new ItemEntity?[capacity];
+            Array.Copy(destination.Entities, slots, destination.Capacity);
+            for (var i = 0; i < slots.Length && remaining > 0; i++)
+            {
+                if (slots[i] is not { } existing || existing.DefinitionId != item.DefinitionId) continue;
+                var moved = Math.Min(remaining, item.ItemDefinition.StackLimit - existing.Count);
+                if (moved == 0 || !destination.Accepts(i, item.ItemDefinition, existing.Count + moved)) continue;
+                slots[i] = new ItemEntity(existing.Id, item.ItemDefinition, existing.Count + moved);
+                remaining -= moved;
+            }
+            for (var i = 0; i < slots.Length && remaining > 0; i++)
+            {
+                if (slots[i] != null || !destination.Accepts(i, item.ItemDefinition, remaining)) continue;
+                slots[i] = new ItemEntity(id, item.ItemDefinition, remaining);
+                remaining = 0;
+            }
+            if (remaining == item.Count) return 0;
+            var sourceSlots = (ItemEntity?[])source.Entities.Clone();
+            sourceSlots[location.SlotIndex] = remaining == 0 ? null : new ItemEntity(id, item.ItemDefinition, remaining);
+            changes = new Dictionary<ItemContainer, ItemEntity?[]> { [source] = sourceSlots, [destination] = slots };
+            transaction = Prepare(changes);
+        }
+        catch (ArgumentException) { return 0; }
+        catch (InvalidOperationException) { return 0; }
+        catch (OverflowException) { return 0; }
+        transaction.Commit();
+        Publish(changes.Keys);
+        return item.Count - remaining;
+    }
+
     public TransferResult TransferItem(ItemEntityId itemId, ItemLocation expectedSource, ItemLocation destination,
         long sourceRevision, long destinationRevision, ItemEntityId? expectedDestination = null, bool commit = true)
     {
@@ -328,6 +386,53 @@ public sealed class ItemStore
             if (a?.Id != b?.Id || a?.DefinitionId != b?.DefinitionId || a?.Count != b?.Count) return false;
         }
         return true;
+    }
+
+    internal ItemContainer[] ReplaceWorldContainers(IReadOnlyList<ItemContainer> previous, IReadOnlyList<ItemContainerState> incoming)
+    {
+        if (Publishing) throw new InvalidOperationException("Cannot replace storage during publication.");
+        var owned = new Dictionary<ItemContainerId, ItemContainer>();
+        var changes = new Dictionary<ItemContainer, ItemEntity?[]>();
+        foreach (var container in previous)
+        {
+            if (!Owns(container) || container.Disposed) throw new ArgumentException("Invalid world storage.");
+            owned.Add(container.Id, container);
+            changes.Add(container, new ItemEntity?[container.Capacity]);
+        }
+        var result = new ItemContainer[incoming.Count];
+        var identities = new HashSet<ulong>();
+        ulong maximum = 0;
+        for (var i = 0; i < incoming.Count; i++)
+        {
+            var state = incoming[i];
+            if (state.Id.Value == 0 || state.Id.Value >= long.MaxValue || !identities.Add(state.Id.Value) || state.Revision < 1 || state.GrowthChunk != 0 || state.Slots.Count != 1)
+                throw new ArgumentException("Invalid world container snapshot.");
+            if (!owned.TryGetValue(state.Id, out var container))
+            {
+                if (_containers.ContainsKey(state.Id) || _items.ContainsKey(ItemEntityId.FromNetwork(checked((long)state.Id.Value)))) throw new ArgumentException("Identity already owned.");
+                container = new ItemContainer(1, 0, null) { Id = state.Id };
+            }
+            else if (state.Revision < container.Revision) throw new ArgumentException("Stale world container snapshot.");
+            var slots = new ItemEntity?[1];
+            var item = state.Slots[0] ?? throw new ArgumentException("Empty world drop.");
+            if (item.Id.Value == 0 || item.Id.Value >= long.MaxValue || !identities.Add(item.Id.Value))
+                throw new ArgumentException("Invalid world item identity.");
+            slots[0] = new ItemEntity(item.Id, item.ItemDefinition, item.Count);
+            if (owned.ContainsKey(state.Id) && state.Revision == container.Revision && !SameItems(container.Entities, slots))
+                throw new ArgumentException("Conflicting world container revision.");
+            changes[container] = slots;
+            result[i] = container;
+            maximum = Math.Max(maximum, Math.Max(state.Id.Value, item.Id.Value));
+        }
+        var transaction = Prepare(changes);
+        _containers.EnsureCapacity(_containers.Count + incoming.Count);
+        RuntimeIds.ReserveThrough(maximum);
+        for (var i = 0; i < result.Length; i++) _containers.TryAdd(result[i].Id, result[i]);
+        transaction.Commit();
+        for (var i = 0; i < result.Length; i++) result[i].Revision = incoming[i].Revision;
+        foreach (var container in previous)
+            if (container.Slots[0] == null) { _containers.Remove(container.Id); container.Destroy(); }
+        return result;
     }
 
     public void EvictReplica(ItemContainer container)
