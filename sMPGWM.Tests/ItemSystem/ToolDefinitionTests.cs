@@ -1,0 +1,131 @@
+using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.EquipmentSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.StatSystem;
+
+namespace sMPGWM.Tests.ItemSystem;
+
+public sealed class ToolDefinitionTests
+{
+    [Test]
+    public void PackagedToolsRetainTheirIndependentCapacityAndEnergyValues()
+    {
+        var data = GameplayTestData.Load();
+        var mining = (MiningLaserItemDefinition)data.Items.GetById("mining_laser_mk1");
+        var repair = (RepairingLaserItemDefinition)data.Items.GetById("repairing_laser_mk1");
+        Assert.Multiple(() =>
+        {
+            Assert.That(mining.ToolSlots, Is.EqualTo(2));
+            Assert.That(repair.ToolSlots, Is.EqualTo(3));
+            Assert.That(mining.Impact, Is.EqualTo(6));
+            Assert.That(mining.EfficiencyPercent, Is.EqualTo(65));
+            Assert.That(repair.Repaired * repair.PulseInterval, Is.EqualTo(3));
+            Assert.That(mining.EnergyConsumption, Is.EqualTo(5));
+            Assert.That(mining.EnergyPerSec, Is.EqualTo(2));
+            Assert.That(((ToolFixtureItemDefinition)data.Items.GetById("advanced_tool_fixture")).ToolSlots, Is.EqualTo(9));
+            foreach (var ship in data.Ships.All)
+                Assert.That(ship.ToolFixturePoint, Is.EqualTo(new Godot.Vector2(15, 0)));
+        });
+    }
+
+    [Test]
+    public void InventoryTabsCombineOnlyWeaponsAndTools()
+    {
+        var data = GameplayTestData.Load();
+        foreach (var category in data.ItemCategories.All)
+        {
+            var expected = category.Id switch
+            {
+                "light_weapon" or "medium_weapon" or "heavy_weapon" => "weapons",
+                "mining_lasers" or "repairing_lasers" => "tools",
+                _ => category.Id
+            };
+            Assert.That(category.TabCategoryId, Is.EqualTo(expected));
+            Assert.That(data.ItemTabs.TryGetById(expected, out _), Is.True);
+        }
+        Assert.That(data.ItemTabs.TryGetById("mounting_fixtures", out _), Is.False);
+    }
+
+    [Test]
+    public void UnknownTabReferenceNamesTheCategorySource()
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "ItemCategoryDefinitions.yml") document["Categories"]![0]!["TabCategoryId"] = "missing";
+        }));
+        Assert.That(error!.CatalogueSource, Is.EqualTo(ItemCatalogueLoader.CategorySource));
+        Assert.That(error.Message, Does.Contain("TabCategoryId").And.Contain("missing"));
+    }
+
+    [TestCase("ToolSlots", "0")]
+    [TestCase("ToolSlots", "10")]
+    [TestCase("ToolSlots", "2.5")]
+    [TestCase("PulseInterval", "0")]
+    [TestCase("PulseInterval", "0.001")]
+    [TestCase("EfficiencyPercent", "101")]
+    [TestCase("EnergyPerSec", "-1")]
+    [TestCase("DeliveryType", "\"Projectile\"")]
+    public void InvalidMiningConfigurationIsRejected(string field, string value)
+    {
+        var document = GameplayTestData.Read("items/mining_laser.yml", "items/mining_laser.schema.yml");
+        document["Items"]![0]![field] = JToken.Parse(value);
+        var categories = ItemCatalogueLoader.LoadCategories(Read, _ => null!);
+        Assert.Throws<ArgumentException>(() => ItemDefinitionParser.ParseItem(document["Items"]![0]!, categories.GetById, _ => null!));
+    }
+
+    [Test]
+    public void ToolPresentationDoesNotRequireAWeaponPresentationProfile()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "mining_laser.yml") document["Items"]![0]!["PresentationId"] = "future_tool_visual";
+        });
+        var item = new ItemEntity(default, data.Items.GetById("mining_laser_mk1"), 1);
+        Assert.That(item.WeaponExecutionPlan, Is.Null);
+        Assert.That(item.ToolRuntimeState, Is.Not.Null);
+    }
+
+    [Test]
+    public void EquippedToolsContributeIdleDemandButNotFiringDemandToEquipmentStats()
+    {
+        var data = GameplayTestData.Load();
+        var slots = EquipmentSlotDefinition.Defaults;
+        var entities = new ItemEntity?[slots.Count];
+        for (var index = 0; index < slots.Count; index++)
+            if (slots[index].AcceptedCategory == "tool")
+            {
+                entities[index] = new ItemEntity(default, data.Items.GetById("mining_laser_mk1"), 1);
+                break;
+            }
+        var ship = data.Ships.GetById("fighter");
+        var stats = EquipmentStatCalculator.Calculate(ship.StatModifiers, ship.Mass, entities, slots);
+        Assert.That(stats.EnergyConsumption, Is.EqualTo(5));
+        Assert.That(stats.Mass, Is.EqualTo(ship.Mass + 3));
+    }
+
+    [Test]
+    public void ToolCapacityConstrainsCombinedMassAndHeldEnergyBounds()
+    {
+        var data = GameplayTestData.Load();
+        var items = new ItemDefinition[data.Items.All.Count];
+        for (var index = 0; index < items.Length; index++)
+            items[index] = data.Items.All[index] is MiningLaserItemDefinition mining
+                ? mining with { Mass = (double)float.MaxValue / 6 }
+                : data.Items.All[index];
+        Assert.Catch<ArgumentException>(() => EquipmentDefinitionValidator.Validate(data.Ships.All, items));
+        for (var index = 0; index < items.Length; index++)
+            if (items[index] is ToolFixtureItemDefinition fixture) items[index] = fixture with { ToolSlots = 1 };
+        Assert.DoesNotThrow(() => EquipmentDefinitionValidator.Validate(data.Ships.All, items));
+
+        for (var index = 0; index < items.Length; index++)
+            items[index] = data.Items.All[index] is MiningLaserItemDefinition mining
+                ? mining with { EnergyPerSec = double.MaxValue / 3 }
+                : data.Items.All[index];
+        var error = Assert.Catch<ArgumentException>(() => EquipmentDefinitionValidator.Validate(data.Ships.All, items));
+        Assert.That(error!.Message, Does.Contain("combined energy demand"));
+    }
+
+    private static JObject Read(CatalogueSource source) =>
+        GameplayTestData.Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
+}

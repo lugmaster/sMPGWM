@@ -10,7 +10,8 @@ public static class ItemDefinitionParser
 {
     private static readonly string[] CommonFields =
         ["Id", "DisplayName", "CategoryId", "Description", "Icon", "CanStack", "StackLimit", "Mass", "AbilityIds", "BehaviourGrants"];
-    private static readonly string[] CategoryFields = ["Id", "DisplayName", "Description", "Icon", "CanStack", "StackLimit"];
+    private static readonly string[] CategoryFields = ["Id", "DisplayName", "Description", "Icon", "CanStack", "StackLimit", "TabCategoryId"];
+    private static readonly string[] TabFields = ["Id", "DisplayName", "Description", "Icon"];
     private static readonly string[] EngineFields = ["Speed", "AfterBurnerSpeed", "RotationSpeed", "Acceleration", "AfterBurnerAcceleration", "EnergyConsumption"];
     private static readonly string[] HullFields = ["Armor"];
     private static readonly string[] ShieldFields = ["ShieldCapacity", "RechargeTime", "DownTime", "EnergyConsumption"];
@@ -19,6 +20,9 @@ public static class ItemDefinitionParser
     private static readonly string[] RadarFields = ["Radius", "EnergyConsumption"];
     private static readonly string[] ScannerFields = ["Radius", "EnergyConsumption"];
     private static readonly string[] FixtureFields = ["WeaponSlots"];
+    private static readonly string[] ToolFixtureFields = ["ToolSlots"];
+    private static readonly string[] MiningFields = ["Archetype", "DeliveryType", "PresentationId", "Impact", "EfficiencyPercent", "Range", "EnergyConsumption", "EnergyPerSec", "ToolSlots", "PulseInterval"];
+    private static readonly string[] RepairingFields = ["Archetype", "DeliveryType", "PresentationId", "Repaired", "Range", "EnergyConsumption", "EnergyPerSec", "ToolSlots", "PulseInterval"];
     private static readonly string[] WeaponFields = ["Archetype", "DeliveryType", "PresentationId", "DamageSource", "Damage", "AttackSpeed", "Range", "SpreadDegrees", "EnergyConsumption", "Supply"];
     private static readonly string[] AmmunitionFields = ["Mode", "AmmoCapacity", "ReloadDuration"];
     private static readonly string[] EnergyFields = ["Mode", "EnergyPerShot"];
@@ -33,9 +37,17 @@ public static class ItemDefinitionParser
             resolveIcon(row["Icon"] is null ? "IconsOne.Software.WarningSignCircleQuestionMarkHelp" : IconKey(row)))
         {
             Description = RequiredString(row, "Description"),
+            TabCategoryId = RequiredString(row, "TabCategoryId"),
             CanStack = canStack,
             StackLimit = limit
         };
+    }
+
+    internal static ItemTabDefinition ParseTab(JToken row, Func<string, IconDefinition> resolveIcon)
+    {
+        CheckFields((JObject)row, TabFields);
+        return new ItemTabDefinition(RequiredString(row, "Id"), RequiredString(row, "DisplayName"),
+            RequiredString(row, "Description"), resolveIcon(IconKey(row)));
     }
 
     internal static ItemDefinition ParseItem(JToken row,
@@ -96,6 +108,24 @@ public static class ItemDefinitionParser
             {
                 Mass = mass, WeaponSlots = Integer(row, "WeaponSlots", 0, 9)
             },
+            "tool_fixture" => new ToolFixtureItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
+            {
+                Mass = mass, ToolSlots = Integer(row, "ToolSlots", 0, 9)
+            },
+            "mining_lasers" => new MiningLaserItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
+            {
+                Mass = mass, Range = Number(row, "Range", positive: true),
+                ToolSlots = Integer(row, "ToolSlots", 1, 9), EnergyConsumption = Number(row, "EnergyConsumption"),
+                EnergyPerSec = Number(row, "EnergyPerSec"), PulseInterval = ReadPulseInterval(row, "MiningLaser"),
+                Impact = Number(row, "Impact"), EfficiencyPercent = BoundedNumber(row, "EfficiencyPercent", 100)
+            },
+            "repairing_lasers" => new RepairingLaserItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
+            {
+                Mass = mass, Range = Number(row, "Range", positive: true),
+                ToolSlots = Integer(row, "ToolSlots", 1, 9), EnergyConsumption = Number(row, "EnergyConsumption"),
+                EnergyPerSec = Number(row, "EnergyPerSec"), PulseInterval = ReadPulseInterval(row, "RepairingLaser"),
+                Repaired = Number(row, "Repaired")
+            },
             "light_weapon" or "medium_weapon" or "heavy_weapon" => new WeaponItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
                 Mass = mass, Archetype = RequiredString(row, "Archetype"), DeliveryType = ReadDelivery(row),
@@ -108,6 +138,10 @@ public static class ItemDefinitionParser
             "resource" => new ResourceItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
             _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
         };
+        if (item is ToolItemDefinition tool &&
+            (!double.IsFinite(tool.EnergyConsumption + tool.EnergyPerSec) || tool.Range > float.MaxValue / 4 ||
+             tool is RepairingLaserItemDefinition repair && !double.IsFinite(repair.Repaired * tool.PulseInterval)))
+            throw new ArgumentException("Tool values exceed runtime numeric bounds.");
         return item with { CategoryId = category.Id, AbilityIds = abilities, BehaviourGrants = grants };
     }
 
@@ -121,10 +155,23 @@ public static class ItemDefinitionParser
         "radar" => RadarFields,
         "scanner" => ScannerFields,
         "weapon_fixture" => FixtureFields,
+        "tool_fixture" => ToolFixtureFields,
+        "mining_lasers" => MiningFields,
+        "repairing_lasers" => RepairingFields,
         "light_weapon" or "medium_weapon" or "heavy_weapon" => WeaponFields,
         "consumable" or "resource" => Array.Empty<string>(),
         _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
     };
+
+    private static double ReadPulseInterval(JToken row, string archetype)
+    {
+        if (RequiredString(row, "Archetype") != archetype || ReadDelivery(row) != WeaponDeliveryType.HitScan)
+            throw new ArgumentException("Tool Archetype or DeliveryType is unsupported.");
+        var interval = Number(row, "PulseInterval", positive: true);
+        if (interval < 1d / 60 || interval > long.MaxValue / 60d / 2)
+            throw new ArgumentException("PulseInterval exceeds the supported simulation range.");
+        return interval;
+    }
 
     private static void CheckFields(JObject row, string[] allowed, string[]? additional = null, string prefix = "")
     {

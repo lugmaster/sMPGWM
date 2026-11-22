@@ -16,6 +16,7 @@ properties:
       additionalProperties: false
       required:
       - Id
+      - TabCategoryId
       - DisplayName
       - Description
       not:
@@ -24,6 +25,9 @@ properties:
         - StackLimit
       properties:
         Id:
+          type: string
+          pattern: \S
+        TabCategoryId:
           type: string
           pattern: \S
         DisplayName:

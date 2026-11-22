@@ -41,7 +41,7 @@ internal static class ShipDefinitionParser
         }
         foreach (var property in ((JObject)row).Properties())
             Require(property.Name is "name" or "description" or "texture_path" or "collider_points" or
-                "weapon_fixture_points" or "mass" or "health" or "stat_modifiers", property.Name);
+                "weapon_fixture_points" or "tool_fixture_point" or "mass" or "health" or "stat_modifiers", property.Name);
         name = Text("name");
         var description = Text("description");
         var texturePath = Text("texture_path");
@@ -49,6 +49,9 @@ internal static class ShipDefinitionParser
         var colliderPoints = Points("collider_points", 3);
         Require(IsUsablePolygon(colliderPoints), "collider_points (duplicate, degenerate or intersecting polygon)");
         var weaponFixturePoints = Points("weapon_fixture_points", 1);
+        Require(row["tool_fixture_point"] is JArray { Count: 2 }, "tool_fixture_point");
+        var toolFixturePoint = new Vector2((float)Number(row["tool_fixture_point"]![0], "tool_fixture_point"),
+            (float)Number(row["tool_fixture_point"]![1], "tool_fixture_point"));
         var mass = Number(row["mass"], "mass");
         Require(mass >= 0 && mass <= float.MaxValue / 2, "mass");
         var health = Number(row["health"], "health", false);
@@ -68,7 +71,8 @@ internal static class ShipDefinitionParser
             Armor = Modifier("Armor"), RechargeTime = Modifier("RechargeTime"), DownTime = Modifier("DownTime"),
             EnergyProduction = Modifier("EnergyProduction"), EnergyStorage = Modifier("EnergyStorage")
         };
-        return new ShipDefinition(name, description, texturePath, colliderPoints, weaponFixturePoints, stats, mass, health);
+        return new ShipDefinition(name, description, texturePath, colliderPoints, weaponFixturePoints, stats, mass, health)
+        { ToolFixturePoint = toolFixturePoint };
     }
 
     internal static bool IsUsablePolygon(Vector2[] points)

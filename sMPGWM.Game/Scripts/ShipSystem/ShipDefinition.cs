@@ -11,6 +11,7 @@ public sealed record ShipDefinition : GameplayDefinition
     public string TexturePath { get; }
     public IReadOnlyList<Vector2> ColliderPoints { get; }
     public IReadOnlyList<Vector2> WeaponFixturePoints { get; }
+    public Vector2 ToolFixturePoint { get; init; } = new(15, 0);
     public ShipStatModifiersDefinition StatModifiers { get; }
     public double Mass { get; }
     public double Health { get; }

@@ -27,11 +27,12 @@ public sealed class UnifiedCatalogueTests
             return GameplayTestData.Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
         }, _ => null!, _ => true);
 
-        Assert.That(sources.Count, Is.EqualTo(26));
-        Assert.That(sources[0], Is.EqualTo(ItemCatalogueLoader.CategorySource));
+        Assert.That(sources.Count, Is.EqualTo(30));
+        Assert.That(sources[0], Is.EqualTo(ItemCatalogueLoader.TabSource));
+        Assert.That(sources[1], Is.EqualTo(ItemCatalogueLoader.CategorySource));
         for (var i = 0; i < ItemCatalogueLoader.ItemSources.Count; i++)
-            Assert.That(sources[i + 1], Is.EqualTo(ItemCatalogueLoader.ItemSources[i]));
-        Assert.That(sources[ItemCatalogueLoader.ItemSources.Count + 1], Is.EqualTo(GameplayCatalogueLoader.ShipSource));
+            Assert.That(sources[i + 2], Is.EqualTo(ItemCatalogueLoader.ItemSources[i]));
+        Assert.That(sources[ItemCatalogueLoader.ItemSources.Count + 2], Is.EqualTo(GameplayCatalogueLoader.ShipSource));
         var paths = new HashSet<string>(StringComparer.Ordinal);
         foreach (var source in sources) Assert.That(paths.Add(source.UserPath), Is.True, source.UserPath);
         Assert.That(data.Items.All, Is.Not.Empty);

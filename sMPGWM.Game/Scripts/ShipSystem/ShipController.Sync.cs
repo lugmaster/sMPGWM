@@ -17,12 +17,12 @@ public partial class ShipController
     internal bool ApplyGameplaySyncState(GameplaySnapshotEntry entry) => ShipRuntime.Confirm(entry.Revision,
         entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent,
         entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.InstalledShipConfiguration, entry.Cooldowns);
+        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption);
 
     internal bool ApplyGameplaySyncState(ShipGameplaySyncState entry) => ShipRuntime.Confirm(entry.Revision,
         entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.ResolvedShipStats, entry.EnergyCurrent,
         entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.InstalledShipConfiguration, entry.Cooldowns);
+        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption);
 
     private readonly ShipGameplaySyncState _incomingGameplayState = new();
 
@@ -43,6 +43,7 @@ public partial class ShipController
         state.AuthoritativeTick = entry.AuthoritativeTick; state.ShieldDowntimeDeadline = entry.ShieldDowntimeDeadline;
         state.EnergyDepleted = entry.EnergyDepleted; state.ShieldProtectionAvailable = entry.ShieldProtectionAvailable;
         state.AfterburnerActive = entry.AfterburnerActive;
+        state.ToolEnergyConsumption = entry.ToolEnergyConsumption;
         state.Behaviours.Clear(); state.Conditions.Clear(); state.Cooldowns.Clear();
         state.Behaviours.AddRange(entry.Behaviours); state.Conditions.AddRange(entry.Conditions); state.Cooldowns.AddRange(entry.Cooldowns);
         try { ShipRuntime.ValidateSyncState(state); return true; }
@@ -96,6 +97,8 @@ public partial class ShipController
             if (item.WeaponRuntimeState is { } weapon && copy.WeaponRuntimeState is { } target)
                 target.Restore(weapon.Revision, weapon.NextEligibleTick, weapon.Sequence, weapon.LastAcceptedTick,
                     weapon.Rounds, weapon.ReloadStartTick, weapon.ReloadDeadlineTick);
+            if (item.ToolRuntimeState is { } tool && copy.ToolRuntimeState is { } toolTarget)
+                toolTarget.Restore(tool.NextPulseTick, tool.Sequence);
             result[i] = copy;
         }
         return result;

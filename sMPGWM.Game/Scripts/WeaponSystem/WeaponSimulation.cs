@@ -67,7 +67,7 @@ public sealed class WeaponSimulation : IDisposable
         var weapons = ship.ShipWeaponController;
         weapons.Refresh();
         var input = ship.ShipInputState;
-        var enabled = input.WeaponRevision == ship.EquipmentController.Revision;
+        var enabled = input.ActiveFixture == EquipmentSystem.FixtureKind.Weapons && input.WeaponRevision == ship.EquipmentController.Revision;
         var queryPrepared = false;
         var fixtures = ship.ShipRuntime.WeaponFixturePoints;
         for (var i = 0; i < weapons.Count; i++)

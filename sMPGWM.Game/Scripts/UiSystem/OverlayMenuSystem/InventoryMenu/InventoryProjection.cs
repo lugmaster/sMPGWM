@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
 
 namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 
@@ -15,11 +16,11 @@ internal static class InventoryProjection
         foreach (var entry in snapshot.Occupied)
         {
             var definition = entry.Entity.ItemDefinition;
-            if ((category == null || (category == "light_weapon"
+            if ((category == null || (category == "weapons"
                     ? (definition.CategoryId == "light_weapon" && state.WeaponFilter is 0 or 1) ||
                       (definition.CategoryId == "medium_weapon" && state.WeaponFilter is 0 or 2) ||
                       (definition.CategoryId == "heavy_weapon" && state.WeaponFilter is 0 or 3)
-                    : definition.CategoryId == category)) &&
+                    : GameplayDefinitions.Current.ItemCategories.GetById(definition.CategoryId).TabCategoryId == category)) &&
                 definition.DisplayName.Contains(search, StringComparison.OrdinalIgnoreCase)) matches.Add(entry);
         }
         state.Reconcile(snapshot);
@@ -41,7 +42,7 @@ internal static class InventoryProjection
         }
         matches.Sort((left, right) =>
         {
-            if (category == "light_weapon")
+            if (category == "weapons")
             {
                 var categoryOrder = WeaponOrder(left.Entity.ItemDefinition.CategoryId).CompareTo(WeaponOrder(right.Entity.ItemDefinition.CategoryId));
                 if (categoryOrder != 0) return categoryOrder;

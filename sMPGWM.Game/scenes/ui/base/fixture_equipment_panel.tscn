@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/UiSystem/OverlayMenuSystem/InventoryMenu/FixtureEquipmentPanel.cs" id="1_panel"]
+[ext_resource type="PackedScene" uid="uid://c0hl3kglrv4nb" path="res://scenes/ui/base/icon_with_label.tscn" id="2_capacity"]
+[ext_resource type="PackedScene" uid="uid://j88ps3ai1b35" path="res://scenes/ui/base/item_grid.tscn" id="3_slots"]
+
+[node name="FixtureEquipmentPanel" type="VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+script = ExtResource("1_panel")
+
+[node name="Capacity" parent="." instance=ExtResource("2_capacity")]
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="Value" parent="Capacity" index="1"]
+custom_minimum_size = Vector2(0, 0)
+size_flags_horizontal = 0
+clip_text = false
+
+[node name="Slots" parent="." instance=ExtResource("3_slots")]
+layout_mode = 2
+size_flags_vertical = 0
+vertical_scroll_mode = 0
+
+[node name="SlotGrid" parent="Slots" index="0"]
+columns = 3
+
+[node name="HSeparator" type="HSeparator" parent="."]
+layout_mode = 2
+
+[node name="Groups" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Header" type="HBoxContainer" parent="Groups"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ItemLabel" type="Label" parent="Groups/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Item"
+
+[node name="PrimaryLabel" type="Label" parent="Groups/Header"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+text = "Primary"
+horizontal_alignment = 1
+
+[node name="SecondaryLabel" type="Label" parent="Groups/Header"]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+text = "Secondary"
+horizontal_alignment = 1
+
+[editable path="Capacity"]
+[editable path="Slots"]

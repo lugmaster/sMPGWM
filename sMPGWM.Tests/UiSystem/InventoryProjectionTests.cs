@@ -13,6 +13,25 @@ public class InventoryProjectionTests
     private const int InitialCapacity = InventoryController.InitialCapacity;
     private const int GrowthChunk = InventoryController.GrowthChunk;
 
+    [TestCase("tools", "mining_laser_mk1,repairing_laser_mk1")]
+    [TestCase("tool_fixture", "basic_tool_fixture")]
+    [TestCase("weapon_fixture", "basic_weapon_fixture")]
+    public void ToolAndFixtureTabsUseAuthoredCategoryMapping(string tabId, string expectedIds)
+    {
+        using var inventory = new InventoryController();
+        foreach (var id in new[] { "mining_laser_mk1", "repairing_laser_mk1", "basic_tool_fixture", "basic_weapon_fixture", "vulcan_mk1" })
+            Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, id, 1), Is.EqualTo(InventoryResult.Success));
+        var state = new InventoryViewState();
+        var tabs = GameplayDefinitions.Current.ItemTabs.All;
+        for (var index = 0; index < tabs.Count; index++)
+            if (tabs[index].Id == tabId) { state.SelectedTab = index + 1; break; }
+        Assert.That(state.SelectedCategoryId, Is.EqualTo(tabId));
+        var actual = new List<string>();
+        foreach (var cell in InventoryProjection.Create(inventory.InventorySnapshot, state))
+            if (cell.Entity is { } item) actual.Add(item.DefinitionId);
+        Assert.That(actual, Is.EquivalentTo(expectedIds.Split(',')));
+    }
+
     [Test]
     public void Tabs_FollowLoadedCategoryOrderAndIncludeEmptyCategories()
     {
@@ -135,7 +154,7 @@ public class InventoryProjectionTests
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "ion_thruster", 1);
         var before = inventory.InventorySnapshot;
         var state = new InventoryViewState { WeaponFilter = filter, SelectedTab = 1 };
-        while (state.SelectedCategoryId != "light_weapon") state.SelectedTab++;
+        while (state.SelectedCategoryId != "weapons") state.SelectedTab++;
         var expected = expectedCategories.Split(',');
         for (var sort = 0; sort < 2; sort++)
         {

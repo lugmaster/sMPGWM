@@ -12,7 +12,7 @@ internal sealed class GameplayDeltaState : IDisposable
 {
     internal static readonly int[] ConfigurationFields = [4, 6, 7, 15];
     internal static readonly int[] EffectFields = [3, 5, 17];
-    internal static readonly int[] ResourceFields = [1, 2, 8, 9, 10, 11, 12, 13, 14, 16];
+    internal static readonly int[] ResourceFields = [1, 2, 8, 9, 10, 11, 12, 13, 14, 16, 18];
     private readonly BehaviourInstance[] _behaviours = new BehaviourInstance[ShipRuntime.MaxBehaviours];
     private readonly string?[] _conditions = new string?[ShipRuntime.MaxConditions];
     private readonly AbilityCooldownState[] _cooldowns = new AbilityCooldownState[ShipRuntime.MaxAbilityCooldowns];
@@ -112,6 +112,7 @@ internal sealed class GameplayDeltaState : IDisposable
         _resources[3] = state.ConfigurationRevision; _resources[4] = state.AuthoritativeTick;
         _resources[5] = state.ShieldDowntimeDeadline; _resources[6] = state.EnergyDepleted;
         _resources[7] = state.ShieldProtectionAvailable; _resources[8] = state.AfterburnerActive; _resources[9] = state.HealthCurrent;
+        _resources[10] = state.ToolEnergyConsumption;
         _row[0] = entity; _row[1] = _configurationEpoch; _row[2] = _effectEpoch;
         _row[3] = configurationChanged ? _configurationVariant : _emptyVariant;
         _row[4] = effectsChanged ? _effectsVariant : _emptyVariant; _row[5] = _resourcesVariant;
@@ -121,14 +122,15 @@ internal sealed class GameplayDeltaState : IDisposable
     internal static bool TryReadResources(Array values, out ShipResourceUpdate update)
     {
         update = default;
-        if (values.Count != 10) return false;
-        for (var i = 0; i < 10; i++)
+        if (values.Count != ResourceFields.Length) return false;
+        for (var i = 0; i < ResourceFields.Length; i++)
         {
-            var type = i is 1 or 2 or 9 ? Variant.Type.Float : i is 6 or 7 or 8 ? Variant.Type.Bool : Variant.Type.Int;
+            var type = i is 1 or 2 or 9 or 10 ? Variant.Type.Float : i is 6 or 7 or 8 ? Variant.Type.Bool : Variant.Type.Int;
             if (values[i].VariantType != type) return false;
         }
         update = new(values[0].AsInt64(), values[1].AsDouble(), values[2].AsDouble(), values[3].AsInt64(),
-            values[4].AsInt64(), values[5].AsInt64(), values[6].AsBool(), values[7].AsBool(), values[8].AsBool(), values[9].AsDouble());
+            values[4].AsInt64(), values[5].AsInt64(), values[6].AsBool(), values[7].AsBool(), values[8].AsBool(), values[9].AsDouble())
+            { ToolEnergyConsumption = values[10].AsDouble() };
         return true;
     }
 

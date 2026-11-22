@@ -165,6 +165,7 @@ public partial class SynchronizationCoordinator : Node
             {
                 NetworkManager.PublishMovement(Baseline());
                 NetworkManager.PublishShots();
+                NetworkManager.PublishMiningHits();
             }
             return;
         }

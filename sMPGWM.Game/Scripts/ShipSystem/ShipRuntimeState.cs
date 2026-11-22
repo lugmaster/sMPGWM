@@ -23,6 +23,7 @@ public sealed record ShipRuntimeState(
     IReadOnlyList<AbilityGrantState> Grants)
 {
     public double HealthCurrent { get; init; }
+    public double ToolEnergyConsumption { get; init; }
     public IReadOnlyList<AbilityCooldownState> Cooldowns { get; init; } = Array.Empty<AbilityCooldownState>();
     public IReadOnlyList<StatModifierSourceState> StatSources { get; init; } = Array.Empty<StatModifierSourceState>();
 }

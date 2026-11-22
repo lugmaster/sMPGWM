@@ -63,6 +63,23 @@ internal static class ItemDisplayFormatter
             case WeaponFixtureItemDefinition fixture:
                 AppendNumber(tooltip, nameof(fixture.WeaponSlots), fixture.WeaponSlots);
                 break;
+            case ToolFixtureItemDefinition toolFixture:
+                AppendNumber(tooltip, nameof(toolFixture.ToolSlots), toolFixture.ToolSlots);
+                break;
+            case ToolItemDefinition tool:
+                AppendNumber(tooltip, nameof(tool.ToolSlots), tool.ToolSlots);
+                AppendNumber(tooltip, nameof(tool.Range), tool.Range);
+                AppendNumber(tooltip, nameof(tool.PulseInterval), tool.PulseInterval, " s");
+                AppendNumber(tooltip, "Equipped energy", tool.EnergyConsumption, " /s");
+                AppendNumber(tooltip, "Additional firing energy", tool.EnergyPerSec, " /s");
+                if (tool is RepairingLaserItemDefinition repairing)
+                    AppendNumber(tooltip, "Repair", repairing.Repaired, " health/s");
+                if (tool is MiningLaserItemDefinition mining)
+                {
+                    AppendNumber(tooltip, nameof(mining.Impact), mining.Impact);
+                    AppendNumber(tooltip, "Efficiency", mining.EfficiencyPercent, "%");
+                }
+                break;
             case WeaponItemDefinition weapon:
                 AppendText(tooltip, nameof(weapon.Archetype), weapon.Archetype);
                 AppendText(tooltip, nameof(weapon.DeliveryType), weapon.DeliveryType.ToString());

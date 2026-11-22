@@ -15,6 +15,7 @@ public sealed class GameplayCatalogues
     public DefinitionSet<LoadoutDefinition> Loadouts { get; internal init; } = null!;
     public DefinitionSet<StartingInventoryDefinition> StartingInventories { get; internal init; } = null!;
     public DefinitionSet<ItemCategoryDefinition> ItemCategories { get; }
+    public DefinitionSet<ItemTabDefinition> ItemTabs { get; internal init; } = null!;
     public DefinitionSet<ItemDefinition> Items { get; }
     public DefinitionSet<ShipDefinition> Ships { get; }
     public IReadOnlyList<string> SupportDiagnostics { get; }

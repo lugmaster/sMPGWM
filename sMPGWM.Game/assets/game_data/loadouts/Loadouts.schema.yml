@@ -29,6 +29,8 @@ properties:
               ItemId: {$ref: '#/definitions/id'}
         PrimaryWeapons: {$ref: '#/definitions/weapons'}
         SecondaryWeapons: {$ref: '#/definitions/weapons'}
+        PrimaryTools: {$ref: '#/definitions/weapons'}
+        SecondaryTools: {$ref: '#/definitions/weapons'}
         SelectedAbilities:
           type: array
           maxItems: 10

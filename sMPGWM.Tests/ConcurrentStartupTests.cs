@@ -67,6 +67,7 @@ public sealed class ConcurrentStartupTests
             var expectedFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             AddExpected(GameplayCatalogueLoader.ShipSource);
             AddExpected(ItemCatalogueLoader.CategorySource);
+            AddExpected(ItemCatalogueLoader.TabSource);
             foreach (var source in GameplayCatalogueLoader.Sources) AddExpected(source);
             foreach (var source in ItemCatalogueLoader.ItemSources) AddExpected(source);
             var userFiles = Directory.GetFiles(Path.Combine(staging, "userdata"), "*.yml", SearchOption.AllDirectories);

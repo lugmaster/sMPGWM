@@ -1,5 +1,6 @@
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InventorySystem;
@@ -14,8 +15,9 @@ namespace sMPGWM.Tests.WorldSystem;
 [Category("Godot")]
 public sealed class RestoredWorldTests
 {
-    [Test]
-    public void LegacyEquipmentLayoutsRestoreWithEmptySensorSlots()
+    [TestCase(15)]
+    [TestCase(17)]
+    public void LegacyEquipmentLayoutsRestoreWithEmptySensorSlots(int legacyCount)
     {
         var source = CreateSource(out var abilities);
         var target = new GameWorld { AuthoritativeItems = true };
@@ -27,7 +29,7 @@ public sealed class RestoredWorldTests
             for (var i = 0; i < ships.Length; i++)
             {
                 var equipment = saved.Ships[i].Equipment;
-                var legacySlots = new ItemEntity?[15];
+                var legacySlots = new ItemEntity?[legacyCount];
                 for (var slot = 0; slot < legacySlots.Length; slot++) legacySlots[slot] = equipment.Slots[slot];
                 ships[i] = saved.Ships[i] with
                 {
@@ -39,12 +41,12 @@ public sealed class RestoredWorldTests
             foreach (var ship in ships)
             {
                 var restored = target.Entities[ship.Entity.EntityId].EquipmentController.EquipmentSnapshot;
-                Assert.That(restored.Slots.Count, Is.EqualTo(17));
+                Assert.That(restored.Slots.Count, Is.EqualTo(EquipmentSlotDefinition.Defaults.Count));
                 Assert.That(restored.Revision, Is.EqualTo(ship.Equipment.Revision));
-                for (var slot = 0; slot < 15; slot++)
+                for (var slot = 0; slot < legacyCount; slot++)
                     Assert.That(restored.Slots[slot]?.Id, Is.EqualTo(ship.Equipment.Slots[slot]?.Id));
-                Assert.That(restored.Slots[15], Is.Null);
-                Assert.That(restored.Slots[16], Is.Null);
+                for (var slot = legacyCount; slot < restored.Slots.Count; slot++)
+                    Assert.That(restored.Slots[slot], Is.Null);
             }
         }
         finally

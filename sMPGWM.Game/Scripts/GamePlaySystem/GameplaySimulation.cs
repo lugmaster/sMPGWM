@@ -26,11 +26,13 @@ public sealed class GameplaySimulation : IDisposable
     public AbilityCommandProcessor AbilityCommandProcessor { get; } = new();
     public long CompletedTick { get; private set; } = -1;
     public WeaponSystem.WeaponSimulation WeaponSimulation { get; }
+    public ToolSystem.ToolSimulation ToolSimulation { get; }
 
     public GameplaySimulation(GameWorld world, AbilityRuntime abilities)
     {
         _world = world;
         WeaponSimulation = new(world);
+        ToolSimulation = new(world);
         _abilities = abilities;
         _recordAbility = RecordAbility;
         if (world.IsRestored) CompletedTick = world.InitialCompletedTick;
@@ -81,6 +83,7 @@ public sealed class GameplaySimulation : IDisposable
             }
             _completedAbilities = 0;
             AbilityCommandProcessor.Step(tick, _world, _abilities, ready, _recordAbility);
+            ToolSimulation.PrepareEnergy(ready);
             foreach (var ship in _world.Ships)
             {
                 ship.AdvanceResources(step);
@@ -92,6 +95,7 @@ public sealed class GameplaySimulation : IDisposable
             foreach (var ship in _world.Ships)
                 if (_world.AuthoritativeItems && ship.ControllingPlayer == null && ship.Agent != null) ship.Simulate(step);
             WeaponSimulation.Step(tick, ready);
+            ToolSimulation.Step(tick, ready);
             _world.StepPlayerRespawns(tick, ready);
             CompletedTick = tick;
             for (var i = 0; i < count; i++)
@@ -132,6 +136,7 @@ public sealed class GameplaySimulation : IDisposable
         Array.Clear(_completedTransfers);
         AbilityCommandProcessor.Clear();
         WeaponSimulation.Dispose();
+        ToolSimulation.Dispose();
     }
 
     private readonly record struct PendingTransfer(int Peer, string Entity, long Generation,

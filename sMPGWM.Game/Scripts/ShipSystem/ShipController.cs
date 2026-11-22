@@ -183,7 +183,7 @@ public partial class ShipController : CharacterBody2D
         ShipPresentation.Snap();
         RefreshMovementConfiguration();
     }
-    public void ClearInput() => _input = new(Vector2.Zero, 0, false, false, false, _input.AutomaticBraking);
+    public void ClearInput() => _input = new(Vector2.Zero, 0, false, false, false, _input.AutomaticBraking) { ActiveFixture = _input.ActiveFixture };
     public void Teleport(Vector2 position, float rotation, Vector2 velocity)
     {
         GlobalPosition = position; GlobalRotation = rotation; Velocity = velocity;

@@ -88,7 +88,7 @@ public sealed class InitialPlayerStateTests
 
     private static void AssertDevelopmentInventory(InventorySnapshot snapshot)
     {
-        Assert.That(snapshot.Occupied.Count, Is.EqualTo(94));
+        Assert.That(snapshot.Occupied.Count, Is.EqualTo(98));
         AssertStacks(snapshot, "ion_thruster", 1, 1);
         AssertStacks(snapshot, "impuls_thruster", 1);
         AssertStacks(snapshot, "iron_hull", 1, 1);
@@ -101,6 +101,10 @@ public sealed class InitialPlayerStateTests
         AssertStacks(snapshot, "advanced_radar", 1, 1);
         AssertStacks(snapshot, "basic_scanner", 1);
         AssertStacks(snapshot, "basic_weapon_fixture", 1, 1);
+        AssertStacks(snapshot, "basic_tool_fixture", 1);
+        AssertStacks(snapshot, "advanced_tool_fixture", 1);
+        AssertStacks(snapshot, "mining_laser_mk1", 1);
+        AssertStacks(snapshot, "repairing_laser_mk1", 1);
         AssertStacks(snapshot, "advanced_weapon_fixture");
         AssertStacks(snapshot, "vulcan_mk1", 1);
         AssertStacks(snapshot, "laser_mk1", 1);
@@ -159,7 +163,7 @@ public sealed class InitialPlayerStateTests
             for (var weapon = 2; weapon <= 9; weapon++)
                 Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_" + weapon)], Is.Null);
             for (var index = 0; index < ship.EquipmentController.Definitions.Count; index++)
-                if (ship.EquipmentController.Definitions[index].AcceptedCategory is "radar" or "scanner")
+                if (ship.EquipmentController.Definitions[index].AcceptedCategory is "radar" or "scanner" or "tool_fixture" or "tool")
                     Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[index], Is.Null);
                 else if (!ship.EquipmentController.Definitions[index].IsWeaponSlot)
                     Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[index], Is.Not.Null);

@@ -55,7 +55,7 @@ public class DefinitionLoadout : ILoadout
                 {
                     var index = equipment.FindSlot(entry.Slot);
                     if (index < 0) throw new ArgumentException($"Loadout '{LoadoutId}' requires slot '{entry.Slot}'.");
-                    if (equipment.Definitions[index].IsWeaponSlot != (pass == 1) || equipment.ItemContainer.Entities[index] != null) continue;
+                    if (equipment.Definitions[index].IsFixtureSlot != (pass == 1) || equipment.ItemContainer.Entities[index] != null) continue;
                     if (store.CreateItems(staging, entry.ItemId, 1) != InventoryResult.Success)
                         throw new InvalidOperationException($"Could not create loadout equipment '{entry.ItemId}'.");
                     var item = staging.Entities[0]!;
@@ -66,7 +66,11 @@ public class DefinitionLoadout : ILoadout
                 }
         }
         finally { store.DestroyContainer(staging); }
-        if (equippedAny) equipment.ApplyWeaponGroupDefinition(Copy(definition.PrimaryWeapons), Copy(definition.SecondaryWeapons));
+        if (equippedAny)
+        {
+            equipment.ApplyWeaponGroupDefinition(Copy(definition.PrimaryWeapons), Copy(definition.SecondaryWeapons));
+            equipment.ApplyToolGroupDefinition(Copy(definition.PrimaryTools), Copy(definition.SecondaryTools));
+        }
         foreach (var entry in Inventory.Items)
         {
             var result = store.CreateItems(inventory.ItemContainer, entry.ItemId, entry.Quantity);

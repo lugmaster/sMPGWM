@@ -63,6 +63,10 @@ public sealed class ItemStore
                 if (item.WeaponRuntimeState is { } weapon)
                     slots[slot]!.WeaponRuntimeState!.Restore(weapon.Revision, weapon.NextEligibleTick, weapon.Sequence, weapon.LastAcceptedTick,
                         weapon.Rounds, weapon.ReloadStartTick, weapon.ReloadDeadlineTick);
+                if ((item.ToolRuntimeState == null) != (slots[slot]!.ToolRuntimeState == null))
+                    throw new ArgumentException("Restored tool state does not match its definition.", nameof(batch));
+                if (item.ToolRuntimeState is { } tool)
+                    slots[slot]!.ToolRuntimeState!.Restore(tool.NextPulseTick, tool.Sequence);
                 maximumId = Math.Max(maximumId, item.Id.Value);
             }
             if (!Valid(container, slots) || !changes.TryAdd(container, slots))
@@ -286,6 +290,14 @@ public sealed class ItemStore
             if (entry.Revision == container.Revision && !SameItems(container.Entities, entry.Slots)) return false;
             foreach (var incoming in entry.Slots)
             {
+                if (incoming?.ToolRuntimeState is { } nextTool && _items.TryGetValue(incoming.Id, out var knownTool) &&
+                    knownTool.ToolRuntimeState is { } currentTool)
+                {
+                    if (incoming.DefinitionId != knownTool.DefinitionId ||
+                        nextTool.Sequence == currentTool.Sequence && nextTool.NextPulseTick != currentTool.NextPulseTick ||
+                        nextTool.Sequence > currentTool.Sequence && nextTool.NextPulseTick <= currentTool.NextPulseTick) return false;
+                    if (nextTool.Sequence <= currentTool.Sequence) incoming.ToolRuntimeState = currentTool;
+                }
                 if (incoming?.WeaponRuntimeState is not { } next || !_items.TryGetValue(incoming.Id, out var known) || known.WeaponRuntimeState is not { } current) continue;
                 if (incoming.DefinitionId != known.DefinitionId) return false;
                 if (next.Revision == current.Revision && !next.SameAs(current)) return false;

@@ -80,7 +80,15 @@ public static class GameplayCatalogueLoader
     internal static GameplayCatalogues Load(Func<CatalogueSource, JObject> read,
         Func<string, IconDefinition> resolveIcon, Func<string, bool> textureAvailable)
     {
+        var tabs = ItemCatalogueLoader.LoadTabs(read, resolveIcon);
         var categories = ItemCatalogueLoader.LoadCategories(read, resolveIcon);
+        CatalogueParser.WithSource(ItemCatalogueLoader.CategorySource, () =>
+        {
+            foreach (var category in categories.All)
+                if (!tabs.TryGetById(category.TabCategoryId, out _))
+                    throw new ArgumentException($"Category '{category.Id}' references unknown TabCategoryId '{category.TabCategoryId}'.");
+            return true;
+        });
         var items = ItemCatalogueLoader.LoadItems(read, categories, resolveIcon);
         var ships = GameplayCatalogueLoader.LoadShips(read, textureAvailable);
         var loadouts = LoadoutCatalogueLoader.LoadLoadouts(read);
@@ -96,6 +104,7 @@ public static class GameplayCatalogueLoader
             new DefinitionSet<ProjectileDefinition>(CatalogueParser.Load(Projectiles, read), Projectiles.Source),
             new DefinitionSet<DamageSourceDefinition>(CatalogueParser.Load(DamageSources, read), DamageSources.Source), categories, items, ships)
         {
+            ItemTabs = tabs,
             Loadouts = loadouts,
             StartingInventories = inventories
         };

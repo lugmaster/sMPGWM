@@ -10,6 +10,7 @@ public class ShipRegistryTests
         ["name"] = name, ["description"] = "A test ship.", ["texture_path"] = "texture",
         ["collider_points"] = JArray.Parse("[[0,0],[10,0],[10,10],[5,5],[0,10]]"),
         ["weapon_fixture_points"] = JArray.Parse("[[1,-15],[1,15]]"),
+        ["tool_fixture_point"] = JArray.Parse("[15,0]"),
         ["health"] = 150, ["mass"] = 1, ["stat_modifiers"] = new JObject()
     };
     [Test]

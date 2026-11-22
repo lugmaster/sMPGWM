@@ -1,9 +1,7 @@
 [gd_scene format=3 uid="uid://02s031l46k2w"]
 
 [ext_resource type="Script" uid="uid://cuerqmlisy4it" path="res://Scripts/UiSystem/OverlayMenuSystem/InventoryMenu/EquipmentContainer.cs" id="1_equipment"]
-[ext_resource type="PackedScene" uid="uid://c0hl3kglrv4nb" path="res://scenes/ui/base/icon_with_label.tscn" id="2_capacity"]
-[ext_resource type="PackedScene" uid="uid://j88ps3ai1b35" path="res://scenes/ui/base/item_grid.tscn" id="3_weapons"]
-[ext_resource type="PackedScene" uid="uid://cnhoxy2cyjk0v" path="res://scenes/ui/base/labeled_button_pair.tscn" id="4_xj6e7"]
+[ext_resource type="PackedScene" path="res://scenes/ui/base/fixture_equipment_panel.tscn" id="2_fixture"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_content"]
 content_margin_top = 4.0
@@ -25,64 +23,16 @@ theme_override_constants/v_separation = 8
 columns = 2
 metadata/_tab_index = 0
 
-[node name="Weapons" type="VBoxContainer" parent="." unique_id=354661036]
+[node name="Weapons" parent="." instance=ExtResource("2_fixture")]
 layout_mode = 2
-theme_override_constants/separation = 8
 metadata/_tab_index = 1
 
-[node name="Capacity" parent="Weapons" unique_id=1234522109 instance=ExtResource("2_capacity")]
-layout_mode = 2
-size_flags_horizontal = 4
-
-[node name="Value" parent="Weapons/Capacity" index="1" unique_id=1919213793]
-custom_minimum_size = Vector2(0, 0)
-size_flags_horizontal = 0
-clip_text = false
-
-[node name="Slots" parent="Weapons" unique_id=1411065698 instance=ExtResource("3_weapons")]
-layout_mode = 2
-size_flags_vertical = 0
-vertical_scroll_mode = 0
-
-[node name="SlotGrid" parent="Weapons/Slots" index="0" unique_id=69379893]
-columns = 3
-
-[node name="HSeparator" type="HSeparator" parent="Weapons" unique_id=1350710175]
-layout_mode = 2
-
-[node name="WeaponsGroupsContainer" type="VBoxContainer" parent="Weapons" unique_id=165397724]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 4
-
-[node name="Header" type="HBoxContainer" parent="Weapons/WeaponsGroupsContainer" unique_id=1491550040]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="WeaponLabel" type="Label" parent="Weapons/WeaponsGroupsContainer/Header" unique_id=408557501]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "Weapon"
-
-[node name="PrimaryLabel" type="Label" parent="Weapons/WeaponsGroupsContainer/Header" unique_id=1498456849]
-custom_minimum_size = Vector2(64, 0)
-layout_mode = 2
-text = "Primary"
-horizontal_alignment = 1
-
-[node name="SecondaryLabel" type="Label" parent="Weapons/WeaponsGroupsContainer/Header" unique_id=69590260]
-custom_minimum_size = Vector2(80, 0)
-layout_mode = 2
-text = "Secondary"
-horizontal_alignment = 1
-
-[node name="WeaponEntryLabeledButtonPair" parent="Weapons/WeaponsGroupsContainer" unique_id=232406362 instance=ExtResource("4_xj6e7")]
-layout_mode = 2
-
-[node name="Crew" type="Control" parent="." unique_id=1853209317]
+[node name="Tools" parent="." instance=ExtResource("2_fixture")]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 2
 
-[editable path="Weapons/Capacity"]
-[editable path="Weapons/Slots"]
+[node name="Crew" type="Control" parent="." unique_id=1853209317]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 3

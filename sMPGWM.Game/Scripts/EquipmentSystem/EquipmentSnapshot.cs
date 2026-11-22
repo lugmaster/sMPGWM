@@ -12,6 +12,9 @@ public sealed class EquipmentSnapshot
     public int MaxWeaponSlots { get; }
     public int UsedWeaponSlots { get; }
     public int FreeWeaponSlots => MaxWeaponSlots - UsedWeaponSlots;
+    public int MaxToolSlots { get; }
+    public int UsedToolSlots { get; }
+    public int FreeToolSlots => MaxToolSlots - UsedToolSlots;
 
     internal EquipmentSnapshot(long revision, ItemEntity?[] slots) : this(revision, slots, WeaponGroupConfiguration.Empty) { }
 
@@ -22,5 +25,7 @@ public sealed class EquipmentSnapshot
         Slots = Array.AsReadOnly((ItemEntity?[])slots.Clone());
         MaxWeaponSlots = WeaponSlotPolicy.Capacity(slots);
         UsedWeaponSlots = WeaponSlotPolicy.Used(slots);
+        MaxToolSlots = ToolSlotPolicy.Capacity(slots);
+        UsedToolSlots = ToolSlotPolicy.Used(slots);
     }
 }

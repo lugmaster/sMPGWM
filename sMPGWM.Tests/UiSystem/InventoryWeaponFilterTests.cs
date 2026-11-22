@@ -20,7 +20,7 @@ public sealed class InventoryWeaponFilterTests
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_standard_heavy_weapon", 1);
         var before = inventory.InventorySnapshot;
         var state = new InventoryViewState { SelectedTab = 1 };
-        while (state.SelectedCategoryId != "light_weapon") state.SelectedTab++;
+        while (state.SelectedCategoryId != "weapons") state.SelectedTab++;
         var weaponTab = state.SelectedTab;
         var view = GD.Load<PackedScene>("res://scenes/ui/base/inventory_container.tscn").Instantiate<InventoryContainer>();
         var root = ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests");
@@ -84,7 +84,7 @@ public sealed class InventoryWeaponFilterTests
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "vulcan_mk1", 1);
         var before = inventory.InventorySnapshot;
         var state = new InventoryViewState { SelectedTab = 1 };
-        while (state.SelectedCategoryId != "light_weapon") state.SelectedTab++;
+        while (state.SelectedCategoryId != "weapons") state.SelectedTab++;
         var view = GD.Load<PackedScene>("res://scenes/ui/base/inventory_container.tscn").Instantiate<InventoryContainer>();
         var root = ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests");
         root.AddChild(view);

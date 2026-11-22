@@ -34,6 +34,7 @@ public class ShipDefinitionTests
             Assert.That(ship.ColliderPoints, Has.Count.EqualTo(20));
             Assert.That(ship.ColliderPoints[0], Is.EqualTo(new Godot.Vector2(27, -1)));
             Assert.That(ship.WeaponFixturePoints, Is.EqualTo(new[] { new Godot.Vector2(1, -15), new Godot.Vector2(1, 15) }));
+            Assert.That(ship.ToolFixturePoint, Is.EqualTo(new Godot.Vector2(15, 0)));
             Assert.That(ship.StatModifiers.Speed, Is.EqualTo(50));
             Assert.That(ship.StatModifiers.AfterBurnerSpeed, Is.EqualTo(50));
             Assert.That(ship.StatModifiers.RotationSpeed, Is.EqualTo(2));

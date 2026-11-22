@@ -4,7 +4,7 @@ using sMPGWM.Scripts.ItemSystem;
 
 namespace sMPGWM.Scripts.EquipmentSystem;
 
-/// <summary>Immutable membership for occupied weapon bindings, in equipment-slot order.</summary>
+/// <summary>Immutable fire-group membership for weapons and tools, in equipment-slot order.</summary>
 public sealed class WeaponGroupConfiguration
 {
     public static WeaponGroupConfiguration Empty { get; } = new(Array.Empty<WeaponGroupBinding>());

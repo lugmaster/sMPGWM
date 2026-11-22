@@ -18,7 +18,7 @@ public sealed class SensorEquipmentTests
         Assert.That(migrated.Id, Is.EqualTo(old.Id));
         Assert.That(migrated.Revision, Is.EqualTo(old.Revision));
         Assert.That(migrated.GrowthChunk, Is.Zero);
-        Assert.That(migrated.Slots.Count, Is.EqualTo(17));
+        Assert.That(migrated.Slots.Count, Is.EqualTo(EquipmentSlotDefinition.Defaults.Count));
         Assert.That(migrated.Slots[0]!.Id, Is.EqualTo(slots[0]!.Id));
         Assert.That(migrated.Slots[0]!.ItemDefinition, Is.SameAs(engine));
         for (var i = 1; i < migrated.Slots.Count; i++) Assert.That(migrated.Slots[i], Is.Null);
@@ -27,7 +27,6 @@ public sealed class SensorEquipmentTests
 
     [TestCase(14)]
     [TestCase(16)]
-    [TestCase(17)]
     [TestCase(18)]
     public void OtherLayoutsAreNotSilentlyResized(int count)
     {

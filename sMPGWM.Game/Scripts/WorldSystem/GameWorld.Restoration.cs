@@ -27,6 +27,12 @@ public partial class GameWorld
         foreach (var item in container.Slots)
         {
             if (item == null) continue;
+            if ((item.ItemDefinition is ToolItemDefinition) != (item.ToolRuntimeState != null))
+                throw new ArgumentException("Restored tool state does not match its item.");
+            if (item.ItemDefinition is ToolItemDefinition tool && item.ToolRuntimeState is { } pulse &&
+                pulse.NextPulseTick > completedTick && pulse.NextPulseTick - completedTick >
+                Math.Max(1, GamePlaySystem.SimulationTiming.MillisecondsToTicks(tool.PulseInterval * 1000)))
+                throw new ArgumentException("Restored tool cadence is ahead of the completed world tick.");
             if ((item.ItemDefinition is WeaponItemDefinition) != (item.WeaponRuntimeState != null) ||
                 item.WeaponRuntimeState is { } cadence && cadence.LastAcceptedTick > completedTick)
                 throw new ArgumentException("Restored weapon state does not match its item or completed tick.");

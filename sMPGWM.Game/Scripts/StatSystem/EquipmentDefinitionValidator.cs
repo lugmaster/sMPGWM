@@ -16,15 +16,18 @@ internal static class EquipmentDefinitionValidator
         var masses = new double[slots.Count];
         var demands = new double[slots.Count];
         var weaponTotals = new double[WeaponSlotPolicy.MaxSlots + 1];
+        var toolTotals = new double[10];
         var capacity = 0;
+        var toolCapacity = 0;
 
         foreach (var item in items)
         {
             if (item is WeaponFixtureItemDefinition fixture) capacity = Math.Max(capacity, fixture.WeaponSlots);
+            if (item is ToolFixtureItemDefinition toolFixture) toolCapacity = Math.Max(toolCapacity, toolFixture.ToolSlots);
             for (var index = 0; index < slots.Count; index++)
             {
                 if (!slots[index].Accepts(item.CategoryId)) continue;
-                if (!slots[index].IsWeaponSlot)
+                if (!slots[index].IsWeaponSlot && slots[index].AcceptedCategory != "tool")
                 {
                     masses[index] = Math.Max(masses[index], item.Mass);
                     demands[index] = Math.Max(demands[index], Demand(item));
@@ -51,21 +54,51 @@ internal static class EquipmentDefinitionValidator
             var engineDemand = 0d;
             for (var index = 0; index < slots.Count; index++)
             {
-                if (slots[index].AcceptedCategory != "weapon_fixture") mass += masses[index];
+                if (slots[index].AcceptedCategory is not ("weapon_fixture" or "tool_fixture")) mass += masses[index];
                 demand += demands[index];
                 if (slots[index].AcceptedCategory == "engine") engineDemand = demands[index];
             }
             demand = MaximumWeaponTotal(items, weaponTotals, capacity, demand, false) + engineDemand * 0.25;
+            demand = MaximumToolTotal(items, toolTotals, toolCapacity, demand, false);
             Require(double.IsFinite(demand), ship, "combined energy demand with afterburner");
             Require(double.IsFinite(mass) && mass <= float.MaxValue / 2, ship, "combined equipment mass");
+            var toolMass = MaximumToolFixtureMass(items, toolTotals, mass);
+            Require(double.IsFinite(toolMass) && toolMass <= float.MaxValue / 2, ship, "combined equipment mass with tool fixture");
             foreach (var item in items)
             {
                 if (item is not WeaponFixtureItemDefinition fixture) continue;
                 var total = MaximumWeaponTotal(items, weaponTotals, fixture.WeaponSlots, mass + fixture.Mass, true);
+                total = MaximumToolFixtureMass(items, toolTotals, total);
                 Require(double.IsFinite(total) && total <= float.MaxValue / 2, ship,
                     $"combined equipment mass with fixture '{fixture.Id}'");
             }
         }
+    }
+
+    private static double MaximumToolFixtureMass(IReadOnlyList<ItemDefinition> items, double[] totals, double initial)
+    {
+        var maximum = initial;
+        foreach (var item in items)
+            if (item is ToolFixtureItemDefinition fixture)
+                maximum = Math.Max(maximum, MaximumToolTotal(items, totals, fixture.ToolSlots, initial + fixture.Mass, true));
+        return maximum;
+    }
+
+    private static double MaximumToolTotal(IReadOnlyList<ItemDefinition> items, double[] totals, int capacity,
+        double initial, bool mass)
+    {
+        totals[0] = initial;
+        for (var budget = 1; budget <= capacity; budget++)
+        {
+            totals[budget] = totals[budget - 1];
+            foreach (var item in items)
+            {
+                if (item is not ToolItemDefinition tool || tool.ToolSlots <= 0 || tool.ToolSlots > budget) continue;
+                totals[budget] = Math.Max(totals[budget], totals[budget - tool.ToolSlots] +
+                    (mass ? tool.Mass : tool.EnergyConsumption + tool.EnergyPerSec));
+            }
+        }
+        return totals[capacity];
     }
 
     private static double MaximumWeaponTotal(IReadOnlyList<ItemDefinition> items, double[] totals, int capacity,

@@ -14,6 +14,8 @@ internal static class LoadoutDefinitionValidator
         var slots = new HashSet<string>(StringComparer.Ordinal);
         var capacity = 0;
         var used = 0;
+        var toolCapacity = 0;
+        var usedTools = 0;
         foreach (var entry in loadout.Equipment)
         {
             if (!slots.Add(entry.Slot)) throw new ArgumentException($"{loadout.DisplayName} loadout: duplicate slot '{entry.Slot}'.");
@@ -28,10 +30,15 @@ internal static class LoadoutDefinitionValidator
             }
             if (entry.Slot == "weapon_fixture") capacity = WeaponSlotPolicy.GetCapacity(item);
             used += WeaponSlotPolicy.GetCost(item.CategoryId);
+            if (entry.Slot == "tool_fixture") toolCapacity = ToolSlotPolicy.GetCapacity(item);
+            usedTools += ToolSlotPolicy.GetCost(item);
         }
         if (used > capacity) throw new ArgumentException($"{loadout.DisplayName} loadout: weapon capacity {capacity} is insufficient for cost {used}.");
         ValidateWeapons(loadout, loadout.PrimaryWeapons);
         ValidateWeapons(loadout, loadout.SecondaryWeapons);
+        if (usedTools > toolCapacity) throw new ArgumentException($"{loadout.DisplayName} loadout: tool capacity {toolCapacity} is insufficient for cost {usedTools}.");
+        ValidateTools(loadout, loadout.PrimaryTools);
+        ValidateTools(loadout, loadout.SecondaryTools);
     }
 
     internal static void Validate(StartingInventoryDefinition inventory, DefinitionSet<ItemDefinition> items)
@@ -101,5 +108,18 @@ internal static class LoadoutDefinitionValidator
     {
         foreach (var slot in EquipmentSlotDefinition.Defaults) if (slot.Key == key) return slot;
         return null;
+    }
+
+    private static void ValidateTools(LoadoutDefinition loadout, IReadOnlyList<string> tools)
+    {
+        var unique = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var key in tools)
+        {
+            var found = false;
+            foreach (var entry in loadout.Equipment)
+                if (entry.Slot == key && FindSlot(key)?.IsToolSlot == true) { found = true; break; }
+            if (!found || !unique.Add(key))
+                throw new ArgumentException($"{loadout.DisplayName} loadout: tool group references missing or duplicate tool '{key}'.");
+        }
     }
 }

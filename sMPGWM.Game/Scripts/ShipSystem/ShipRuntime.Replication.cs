@@ -13,7 +13,8 @@ public sealed partial class ShipRuntime
             HealthSystem.HealthSystem.IsValid(update.Health, ResolvedShipStats.HealthCapacity) &&
             (ResolvedShipStats.HealthCapacity == 0 || dead == (update.Health == 0)) &&
             (!update.Afterburner || !dead && InstalledShipConfiguration.HasEngine) &&
-            update.Depleted == EnergySystem.EnergySystem.IsDepleted(update.Energy, ResolvedShipStats.EnergyProduction, ResolvedShipStats.GetEnergyConsumption(update.Afterburner)) &&
+            double.IsFinite(update.ToolEnergyConsumption) && update.ToolEnergyConsumption >= 0 && (!dead || update.ToolEnergyConsumption == 0) &&
+            update.Depleted == EnergySystem.EnergySystem.IsDepleted(update.Energy, ResolvedShipStats.EnergyProduction, ResolvedShipStats.GetEnergyConsumption(update.Afterburner) + update.ToolEnergyConsumption) &&
             _conditions.Contains("energyDepleted") == update.Depleted &&
             update.Protected == ShieldSystem.ShieldSystem.ProtectionAvailable(InstalledShipConfiguration.HasShieldGenerator, !dead && !update.Depleted && !_conditions.Contains("disrupted"), update.Shield, update.Tick, update.ShieldDeadline);
     }
@@ -29,6 +30,7 @@ public sealed partial class ShipRuntime
         ConfigurationRevision = update.ConfigurationRevision;
         AuthoritativeTick = update.Tick;
         AfterburnerActive = update.Afterburner;
+        ToolEnergyConsumption = update.ToolEnergyConsumption;
         Revision = update.Revision;
         PublishInstalledState();
         return true;

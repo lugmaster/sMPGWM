@@ -9,9 +9,9 @@ internal static class EquipmentRestoration
     internal static ItemContainerState MigrateLegacyDefaultLayout(ItemContainerState state,
         IReadOnlyList<EquipmentSlotDefinition> definitions)
     {
-        const int legacyDefaultCount = 15;
+        var legacyDefaultCount = state.Slots.Count;
         var defaults = EquipmentSlotDefinition.Defaults;
-        if (state.Slots.Count != legacyDefaultCount || definitions.Count != defaults.Count) return state;
+        if (legacyDefaultCount is not (15 or 17) || definitions.Count != defaults.Count) return state;
         for (var i = 0; i < definitions.Count; i++)
             if (definitions[i] != defaults[i]) return state;
         if (state.GrowthChunk != 0) throw new ArgumentException("Restored default equipment cannot grow.");

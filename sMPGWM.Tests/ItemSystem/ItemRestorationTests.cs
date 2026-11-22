@@ -7,6 +7,28 @@ namespace sMPGWM.Tests.ItemSystem;
 [Category("Godot")]
 public sealed class ItemRestorationTests
 {
+    [Test]
+    public void ToolRestorationKeepsPulseCooldownAndDoesNotShareMutableState()
+    {
+        var store = new ItemStore();
+        var container = store.CreateContainer(1);
+        Assert.That(store.CreateItems(container, "mining_laser_mk1", 1), Is.EqualTo(InventoryResult.Success));
+        var item = store.GetItem(container.Slots[0]!.Value);
+        Assert.That(item.ToolRuntimeState!.TryPulse(10, 0.5), Is.True);
+        var saved = store.Capture(container);
+        Assert.That(item.ToolRuntimeState.TryPulse(40, 0.5), Is.True);
+        Assert.That(saved.Slots[0]!.ToolRuntimeState!.Sequence, Is.EqualTo(1));
+        var restored = new ItemStore();
+        var destination = restored.CreateContainer(1);
+        restored.Restore([new(destination, saved)]);
+        var tool = restored.GetItem(destination.Slots[0]!.Value).ToolRuntimeState!;
+        Assert.That(tool.Sequence, Is.EqualTo(1));
+        Assert.That(tool.NextPulseTick, Is.EqualTo(40));
+        Assert.That(tool.TryPulse(39, 0.5), Is.False);
+        Assert.That(tool.TryPulse(40, 0.5), Is.True);
+        Assert.That(saved.Slots[0]!.ToolRuntimeState!.Sequence, Is.EqualTo(1));
+    }
+
     [TestCase("basic_radar")]
     [TestCase("advanced_radar")]
     [TestCase("basic_scanner")]

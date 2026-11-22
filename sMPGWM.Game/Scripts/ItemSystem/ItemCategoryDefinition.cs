@@ -6,6 +6,7 @@ namespace sMPGWM.Scripts.ItemSystem;
 public sealed record ItemCategoryDefinition(string id, string displayName, IconDefinition icon)
     : GameplayDefinition(id, displayName, "", icon)
 {
+    public string TabCategoryId { get; init; } = id;
     public bool CanStack { get; init; }
     public int StackLimit { get; init; } = 1;
 }

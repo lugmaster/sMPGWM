@@ -28,10 +28,14 @@ Tabs:
     DisplayName: Scanner
     Icon: IconsOne.MapMarkers.SatelliteDish
     Description: Show only Scanners.
-  - Id: mounting_fixtures
-    DisplayName: Mounting Fixtures
-    Icon: IconsTwo.Lorc.Tinker
-    Description: Show only Fixtures.
+  - Id: weapon_fixture
+    DisplayName: Weapon Fixtures
+    Icon: IconsTwo.Lorc.TeslaTurret
+    Description: Show only weapon fixtures.
+  - Id: tool_fixture
+    DisplayName: Tool Fixtures
+    Icon: IconsTwo.Delapouite.Lockpicks
+    Description: Show only tool fixtures.
   - Id: weapons
     DisplayName: Weapons
     Icon: IconsOne.Warfare.WeaponSniperRifleGun
@@ -41,12 +45,10 @@ Tabs:
     Icon: IconsTwo.Lorc.BubblingBeam
     Description: Show only tools.
   - Id: consumable
-    CanStack: true
     DisplayName: Consumables
     Icon: IconsOne.Alchemy.PotionVialBottleHeartHealthLifeFull
     Description: Show only Consumables.
   - Id: resource
-    CanStack: true
     DisplayName: Resources
     Icon: IconsOne.Alchemy.Arsenic
     Description: Show only Resources.

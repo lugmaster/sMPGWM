@@ -1,67 +1,83 @@
 Version: 3.0.0
 Categories:
 - Id: engine
+  TabCategoryId: engine
   DisplayName: Engines
   Icon: IconsOne.Travel.CarVeichleEngine
   Description: Engines move ships. Afterburner thrust increases engine energy consumption by 25%.
 - Id: hull
+  TabCategoryId: hull
   DisplayName: Hulls
   Icon: IconsOne.Travel.SpaceshipJetShooter
   Description: Provide protection against attacks. The better the hull, the better the protection
 - Id: shield_generator
+  TabCategoryId: shield_generator
   DisplayName: Shield Generators
   Icon: IconsOne.RPG.ItemStatShieldDefenseArmor
   Description: Provide protection against attacks. Shields consume Energy
 - Id: reactor
+  TabCategoryId: reactor
   DisplayName: Reactors
   Icon: IconsOne.Weather.AtomicEnergyNuclearPowerPlant
   Description: Delivers the ships energy. Without energy no weapons, no shield, no moving
 - Id: battery
+  TabCategoryId: battery
   DisplayName: Battery
   Icon: IconsOne.Software.BatteryPowerLevelCharging
   Description: A Battery can store overgenerated energy from a ships reactors
 - Id: radar
+  TabCategoryId: radar
   DisplayName: Radar
   Icon: IconsTwo.Lorc.RadarDish
   Description: A Radar that can detect ships in a radius
 - Id: scanner
+  TabCategoryId: scanner
   DisplayName: Scanner
   Icon: IconsOne.MapMarkers.SatelliteDish
   Description: A Scanner that reveals information about a target Ship
 - Id: weapon_fixture
+  TabCategoryId: weapon_fixture
   DisplayName: Weapon Fixture
   Icon: IconsTwo.Lorc.TeslaTurret
   Description: Provides shared weapon capacity. Light weapons use 1 slot, medium weapons 2, and heavy weapons 3.
 - Id: tool_fixture
+  TabCategoryId: tool_fixture
   DisplayName: Tool Fixture
   Icon: IconsTwo.Delapouite.Lockpicks
-  Description: Provides shared tool capacity. Light tools use 1 slot, medium tools 2, and heavy tools 3.
+  Description: Provides shared tool capacity. Each tool defines its own slot cost.
 - Id: light_weapon
+  TabCategoryId: weapons
   DisplayName: Light Weapons
   Icon: IconsOne.Warfare.WeaponSniperRifleGun
   Description: A weapon that uses 1 weapon slot.
 - Id: mining_lasers
+  TabCategoryId: tools
   DisplayName: Mining Lasers
   Icon: IconsTwo.Lorc.BubblingBeam
   Description: A mining laser that uses tool slots. Can be used to harvest asteroids.
 - Id: repairing_lasers
+  TabCategoryId: tools
   DisplayName: Repairing Lasers
   Icon: IconsTwo.Lorc.AutoRepair
   Description: A repairing laser that uses tool slots. Can be used to repair damaged ships.
 - Id: medium_weapon
+  TabCategoryId: weapons
   DisplayName: Medium Weapons
   Icon: IconsOne.Warfare.WeaponSniperRifleGun
   Description: A weapon that uses 2 weapon slots.
 - Id: heavy_weapon
+  TabCategoryId: weapons
   DisplayName: Heavy Weapons
   Icon: IconsOne.Warfare.AmmoRocketMissileRPG
   Description: A weapon that uses 3 weapon slots.
 - Id: consumable
+  TabCategoryId: consumable
   CanStack: true
   DisplayName: Consumables
   Icon: IconsOne.Alchemy.PotionVialBottleHeartHealthLifeFull
   Description: An item that can be consumed to trigger an effect.
 - Id: resource
+  TabCategoryId: resource
   CanStack: true
   DisplayName: Resources
   Icon: IconsOne.Alchemy.Arsenic

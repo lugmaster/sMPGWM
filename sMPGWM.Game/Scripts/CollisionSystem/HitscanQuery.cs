@@ -23,17 +23,22 @@ public sealed class HitscanQuery : IDisposable
 
     public void Prepare(GameWorld world, ShipController shooter)
     {
-        if (_ray.GetParent() == null) world.AddChild(_ray);
-        _ray.ClearExceptions();
-        _excluded.Clear();
-        _excluded.Add(shooter.GetRid());
-        _ray.AddExceptionRid(shooter.GetRid());
+        PrepareTool(world, shooter);
         foreach (var other in world.Ships)
             if (other != shooter && other.ShipRuntime.IsAlive && shooter.ShipRuntime.IsAllyOf(other.ShipRuntime))
             {
                 _excluded.Add(other.GetRid());
                 _ray.AddExceptionRid(other.GetRid());
             }
+    }
+
+    public void PrepareTool(GameWorld world, ShipController shooter)
+    {
+        if (_ray.GetParent() == null) world.AddChild(_ray);
+        _ray.ClearExceptions();
+        _excluded.Clear();
+        _excluded.Add(shooter.GetRid());
+        _ray.AddExceptionRid(shooter.GetRid());
     }
 
     public HitscanContact Cast(ShipController shooter, Vector2 origin, Vector2 endpoint)
@@ -47,7 +52,9 @@ public sealed class HitscanQuery : IDisposable
         if (!_ray.IsColliding()) return new(false, endpoint, Vector2.Zero, null);
         var normal = _ray.GetCollisionNormal();
         if (normal.IsZeroApprox()) normal = (origin - endpoint).Normalized();
-        return new(true, _ray.GetCollisionPoint(), normal, _ray.GetCollider() as ShipController);
+        var collider = _ray.GetCollider();
+        return new(true, _ray.GetCollisionPoint(), normal, collider as ShipController)
+        { AsteroidInstanceId = (collider as AsteroidSystem.AsteroidBody)?.AsteroidInstanceId ?? 0 };
     }
 
     private HitscanContact CastPoint(ShipController shooter, Vector2 origin)
@@ -55,8 +62,10 @@ public sealed class HitscanQuery : IDisposable
         _query.From = _query.To = origin;
         _query.Exclude = _excluded;
         using var hit = shooter.GetWorld2D().DirectSpaceState.IntersectRay(_query);
-        return hit.Count == 0 ? new(false, origin, Vector2.Zero, null) :
-            new(true, hit["position"].AsVector2(), hit["normal"].AsVector2(), hit["collider"].AsGodotObject() as ShipController);
+        if (hit.Count == 0) return new(false, origin, Vector2.Zero, null);
+        var collider = hit["collider"].AsGodotObject();
+        return new(true, hit["position"].AsVector2(), hit["normal"].AsVector2(), collider as ShipController)
+        { AsteroidInstanceId = (collider as AsteroidSystem.AsteroidBody)?.AsteroidInstanceId ?? 0 };
     }
 
     public void Dispose()

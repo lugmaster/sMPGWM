@@ -9,7 +9,7 @@ public sealed class AsteroidPool : IDisposable
 {
     private sealed class Entry
     {
-        internal readonly StaticBody2D Body;
+        internal readonly AsteroidBody Body;
         internal readonly CollisionShape2D[] Shapes;
         internal readonly int Appearance;
         internal long InstanceId;
@@ -17,7 +17,7 @@ public sealed class AsteroidPool : IDisposable
         internal Entry(int appearance, PreparedAsteroidAppearance asset)
         {
             Appearance = appearance;
-            Body = new StaticBody2D
+            Body = new AsteroidBody
             {
                 Name = "Asteroid", Visible = false, CollisionLayer = 0, CollisionMask = 0,
                 ProcessMode = Node.ProcessModeEnum.Disabled, DisableMode = CollisionObject2D.DisableModeEnum.Remove
@@ -44,6 +44,7 @@ public sealed class AsteroidPool : IDisposable
             Body.ProcessMode = Node.ProcessModeEnum.Disabled;
             Body.Transform = Transform2D.Identity;
             InstanceId = 0;
+            Body.AsteroidInstanceId = 0;
         }
     }
 
@@ -109,6 +110,7 @@ public sealed class AsteroidPool : IDisposable
         var entry = bucket.Free[--bucket.Count];
         bucket.Free[bucket.Count] = null!;
         entry.InstanceId = record.InstanceId;
+        entry.Body.AsteroidInstanceId = record.InstanceId;
         entry.Body.Transform = new Transform2D(record.Rotation, record.Position);
         entry.Body.ProcessMode = Node.ProcessModeEnum.Inherit;
         entry.Body.CollisionLayer = CollisionLayers.Asteroid;

@@ -96,7 +96,8 @@ public class EquipmentTransferTests
         Assert.That(keys, Is.EqualTo(new[]
         {
             "engine", "hull", "shield_generator", "reactor", "battery", "weapon_fixture",
-            "weapon_1", "weapon_2", "weapon_3", "weapon_4", "weapon_5", "weapon_6", "weapon_7", "weapon_8", "weapon_9", "radar", "scanner"
+            "weapon_1", "weapon_2", "weapon_3", "weapon_4", "weapon_5", "weapon_6", "weapon_7", "weapon_8", "weapon_9", "radar", "scanner",
+            "tool_fixture", "tool_1", "tool_2", "tool_3", "tool_4", "tool_5", "tool_6", "tool_7", "tool_8", "tool_9"
         }));
         Assert.That(_equipmentImpl.EquipmentSnapshot.Slots, Has.All.Null);
         Assert.Throws<NotSupportedException>(() => ((IList<EquipmentSlotDefinition>)_equipmentImpl.Definitions).Clear());
@@ -122,8 +123,8 @@ public class EquipmentTransferTests
                 {
                   "Version": "3.0.0",
                   "Categories": [
-                    { "Id": "engine", "DisplayName": "Component", "Description": "Engine category" },
-                    { "Id": "hull", "DisplayName": "Component", "Description": "Hull category" }
+                    { "Id": "engine", "DisplayName": "Component", "Description": "Engine category", "TabCategoryId": "engine" },
+                    { "Id": "hull", "DisplayName": "Component", "Description": "Hull category", "TabCategoryId": "hull" }
                   ]
                 }
                 """), _ => null!);

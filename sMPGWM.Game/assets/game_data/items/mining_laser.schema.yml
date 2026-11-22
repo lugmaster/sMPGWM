@@ -1,0 +1,123 @@
+$schema: http://json-schema.org/draft-07/schema#
+type: object
+additionalProperties: false
+required:
+- Version
+- Items
+properties:
+  Version:
+    type: string
+    const: 3.0.0
+  Items:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - Id
+      - DisplayName
+      - Description
+      - CategoryId
+      - ToolSlots
+      - Archetype
+      - DeliveryType
+      - Range
+      - EnergyConsumption
+      - EnergyPerSec
+      - PulseInterval
+      - Impact
+      - EfficiencyPercent
+      - Mass
+      not:
+        required:
+        - CanStack
+        - StackLimit
+      properties:
+        Id:
+          type: string
+          pattern: \S
+        DisplayName:
+          type: string
+          pattern: \S
+        CategoryId:
+          const: mining_lasers
+        Description:
+          type: string
+          pattern: \S
+        CanStack:
+          type: boolean
+        Icon:
+          type:
+          - string
+          - 'null'
+          pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+        StackLimit:
+          type: integer
+          minimum: 2
+          maximum: 2147483646
+        AbilityIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+            maxLength: 64
+          minItems: 1
+        BehaviourGrants:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - BehaviourId
+            - While
+            - Lifetime
+            properties:
+              BehaviourId:
+                type: string
+                pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+                maxLength: 64
+              While:
+                type: string
+                enum:
+                - Carried
+                - Equipped
+              Lifetime:
+                type: string
+                enum:
+                - WhileSourceActive
+          minItems: 1
+        ToolSlots:
+          type: integer
+          minimum: 1
+          maximum: 9
+        Mass:
+          type: number
+          minimum: 0
+          maximum: 1.7014117331926443e+38
+        Archetype:
+          const: MiningLaser
+        DeliveryType:
+          const: HitScan
+        PresentationId:
+          type: string
+        Range:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 8.5070586659632215e+37
+        EnergyConsumption:
+          type: number
+          minimum: 0
+        EnergyPerSec:
+          type: number
+          minimum: 0
+        PulseInterval:
+          type: number
+          minimum: 0.016666666666666666
+          maximum: 76861433640456464
+        Impact:
+          type: number
+          minimum: 0
+        EfficiencyPercent:
+          type: number
+          minimum: 0
+          maximum: 100

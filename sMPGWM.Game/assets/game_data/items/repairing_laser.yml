@@ -2,7 +2,7 @@ Version: 3.0.0
 Items:
   - Id: repairing_laser_mk1
     DisplayName: Repairing Laser Mk1
-    CategoryId: light_tool
+    CategoryId: repairing_lasers
     Description: Precise laser firing continuously repairing damaged ships. Only works when shield is off.
     Mass: 3
     Archetype: RepairingLaser
@@ -12,4 +12,5 @@ Items:
     Range: 300
     EnergyConsumption: 5
     EnergyPerSec: 2
+    PulseInterval: 0.5
     ToolSlots: 3

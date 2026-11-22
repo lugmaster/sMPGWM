@@ -17,6 +17,7 @@ public sealed partial class ShipRuntime
         state.EnergyDepleted = EnergyDepleted;
         state.ShieldProtectionAvailable = ShieldProtectionAvailable;
         state.AfterburnerActive = AfterburnerActive;
+        state.ToolEnergyConsumption = ToolEnergyConsumption;
         state.Behaviours.Clear();
         state.Conditions.Clear();
         state.Cooldowns.Clear();

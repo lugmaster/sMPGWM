@@ -66,6 +66,7 @@ public sealed class AbilitySnapshotTests
         Assert.That(entries.Length, Is.EqualTo(10));
         var bytes = GD.VarToBytes(tenShips).Length;
         TestContext.Out.WriteLine($"Gameplay snapshot: ten ships, two behaviours each, {bytes} bytes.");
-        Assert.That(bytes, Is.LessThan(4096));
+        // Each ship now includes the additional held-tool energy demand scalar.
+        Assert.That(bytes, Is.LessThan(4096 + 10 * 12));
     }
 }

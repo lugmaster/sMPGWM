@@ -47,6 +47,9 @@ public static class EquipmentStatCalculator
                 case WeaponItemDefinition weapon:
                     EnergyConsumption = weapon.EnergyConsumption;
                     break;
+                case ToolItemDefinition tool:
+                    EnergyConsumption = tool.EnergyConsumption;
+                    break;
                 case RadarItemDefinition radar:
                     EnergyConsumption = radar.EnergyConsumption;
                     break;

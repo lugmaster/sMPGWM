@@ -36,8 +36,9 @@ internal static class ItemSnapshotCodec
         foreach (var item in slots)
         {
             using var row = item == null ? new Array() : new Array { checked((long)item.Id.Value), item.DefinitionId, item.Count,
-                item.WeaponRuntimeState?.NextEligibleTick ?? 0, item.WeaponRuntimeState?.Sequence ?? 0, item.WeaponRuntimeState?.LastAcceptedTick ?? -1,
-                item.WeaponRuntimeState?.Revision ?? 0, item.WeaponRuntimeState?.Rounds ?? 0,
+                item.WeaponRuntimeState?.NextEligibleTick ?? (double)(item.ToolRuntimeState?.NextPulseTick ?? 0),
+                item.WeaponRuntimeState?.Sequence ?? item.ToolRuntimeState?.Sequence ?? 0, item.WeaponRuntimeState?.LastAcceptedTick ?? -1,
+                item.WeaponRuntimeState?.Revision ?? item.ToolRuntimeState?.Sequence ?? 0, item.WeaponRuntimeState?.Rounds ?? 0,
                 item.WeaponRuntimeState?.ReloadStartTick ?? -1, item.WeaponRuntimeState?.ReloadDeadlineTick ?? -1 };
             rows.Add(row);
         }
@@ -109,11 +110,19 @@ internal static class ItemSnapshotCodec
             slots[i] = new(ItemEntityId.FromNetwork(id), definition, (int)count);
             var next = row[3].AsDouble(); var sequence = row[4].AsInt64(); var last = row[5].AsInt64();
             if (!double.IsFinite(next) || next < 0 || next > SnapshotEnvelope.MaxTick || sequence < 0 || sequence == long.MaxValue ||
-                last < -1 || last > SnapshotEnvelope.MaxTick || (sequence == 0 ? last != -1 : last < 0 || next <= last)) return false;
+                last < -1 || last > SnapshotEnvelope.MaxTick) return false;
             if (slots[i]!.WeaponRuntimeState is { } state)
             {
+                if (sequence == 0 ? last != -1 : last < 0 || next <= last) return false;
                 if (row[7].AsInt64() < 0 || row[7].AsInt64() > int.MaxValue) return false;
                 try { state.Restore(row[6].AsInt64(), next, sequence, last, row[7].AsInt32(), row[8].AsInt64(), row[9].AsInt64()); }
+                catch (System.ArgumentException) { return false; }
+            }
+            else if (slots[i]!.ToolRuntimeState is { } tool)
+            {
+                if (next != (long)next || last != -1 || row[6].AsInt64() != sequence || row[7].AsInt64() != 0 ||
+                    row[8].AsInt64() != -1 || row[9].AsInt64() != -1 || sequence > 0 && next == 0) return false;
+                try { tool.Restore((long)next, sequence); }
                 catch (System.ArgumentException) { return false; }
             }
             else if (next != 0 || sequence != 0 || last != -1 || row[6].AsInt64() != 0 || row[7].AsInt64() != 0 ||

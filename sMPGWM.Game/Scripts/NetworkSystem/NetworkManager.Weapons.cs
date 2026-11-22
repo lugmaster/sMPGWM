@@ -167,6 +167,7 @@ public partial class NetworkManager
 
     public void ClearShotPresentation(Guid session, long cutoff)
     {
+        ClearMiningHits(_shotSession != session);
         if (_shotSession != session) { _weaponEntities.Clear(); _weaponEntityNames.Clear(); _nextWeaponEntity = 0; _hasWeaponMap = false; }
         _shotSession = session; WeaponBaselineCutoff = cutoff;
         _pendingShotCount = 0; _stagedShotCount = 0;

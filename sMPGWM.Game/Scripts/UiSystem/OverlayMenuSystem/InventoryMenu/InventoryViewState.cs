@@ -16,9 +16,8 @@ internal sealed class InventoryViewState
         get
         {
             var index = 1;
-            foreach (var category in GameplayDefinitions.Current.ItemCategories.All)
+            foreach (var category in GameplayDefinitions.Current.ItemTabs.All)
             {
-                if (category.Id is "medium_weapon" or "heavy_weapon") continue;
                 if (index++ == SelectedTab) return category.Id;
             }
             return null;

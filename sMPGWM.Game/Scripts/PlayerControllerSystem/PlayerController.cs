@@ -24,6 +24,7 @@ public partial class PlayerController : Node
     private bool _authorityReady;
     private bool _shutdown;
     private ShipController? _ship;
+    private FixtureKind _activeFixture;
     private Camera2D _camera = null!;
     private Node _world = null!;
     private bool _respawnViewSuspended;
@@ -113,6 +114,7 @@ public partial class PlayerController : Node
             _camera.ResetSmoothing();
         }
         _ship = next;
+        _activeFixture = next?.ShipInputState.ActiveFixture ?? FixtureKind.Weapons;
         InputController.SetGameplayInputEnabled(false);
         if (next != null)
         {
@@ -148,10 +150,13 @@ public partial class PlayerController : Node
             if (InputController.TargetNearestUnhostileSwitchJustReleased) ShipSensorController?.HandleSelection(true, true);
             else if (InputController.TargetUnhostileSwitchJustReleased) ShipSensorController?.HandleSelection(true, false);
             if (InputController.ReloadWeaponsJustPressed) ReloadRequested?.Invoke();
+            if (InputController.SwitchFixtureJustPressed)
+                _activeFixture = _activeFixture == FixtureKind.Weapons ? FixtureKind.Tools : FixtureKind.Weapons;
             var aim = _ship.GetGlobalMousePosition() - _ship.GlobalPosition;
             _ship.SetInput(new(InputController.Direction, aim.Angle(), InputController.RotateShipButtonPressed && aim.LengthSquared() > 0,
                 InputController.AfterBurnerPressed, InputController.BreakPressed, InputController.AutoBreakingEnabled,
-                (byte)((InputController.PrimaryFirePressed ? 1 : 0) | (InputController.SecondaryFirePressed ? 2 : 0)), _ship.EquipmentController.Revision));
+                (byte)((InputController.PrimaryFirePressed ? 1 : 0) | (InputController.SecondaryFirePressed ? 2 : 0)), _ship.EquipmentController.Revision)
+                { ActiveFixture = _activeFixture });
         }
         else
         {

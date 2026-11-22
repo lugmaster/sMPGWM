@@ -22,6 +22,10 @@ StartingInventories:
       - {ItemId: advanced_radar, Quantity: 2}
       - {ItemId: basic_scanner, Quantity: 1}
       - {ItemId: basic_weapon_fixture, Quantity: 2}
+      - {ItemId: basic_tool_fixture, Quantity: 1}
+      - {ItemId: advanced_tool_fixture, Quantity: 1}
+      - {ItemId: mining_laser_mk1, Quantity: 1}
+      - {ItemId: repairing_laser_mk1, Quantity: 1}
       - {ItemId: vulcan_mk1, Quantity: 1}
       - {ItemId: laser_mk1, Quantity: 1}
       - {ItemId: mock_standard_medium_weapon, Quantity: 2}

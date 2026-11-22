@@ -30,7 +30,7 @@ public sealed class WeaponEquipmentViewTests
             Assert.That(grid.Columns, Is.EqualTo(3));
             Assert.That(grid.GetChildCount(), Is.EqualTo(9));
             Assert.That(VisibleCount(grid), Is.Zero);
-            Assert.That(view.GetNode("Ship").GetChildCount(), Is.EqualTo(8));
+            Assert.That(view.GetNode("Ship").GetChildCount(), Is.EqualTo(9));
             Assert.That(((ItemCellBinding)view.Cells[equipment.FindSlot("radar")].Binding!).Location.EquipmentSlotKey, Is.EqualTo("radar"));
             Assert.That(((ItemCellBinding)view.Cells[equipment.FindSlot("scanner")].Binding!).Location.EquipmentSlotKey, Is.EqualTo("scanner"));
             Assert.That(counter.Text, Is.EqualTo("0/0"));

@@ -29,7 +29,11 @@ internal static class LoadoutCatalogueLoader
             Enum.Parse<AbilitySourceKind>((string)rows[i]["Kind"]!), (string)rows[i]["Key"]!);
         return new((string)row["Id"]!, (string)row["DisplayName"]!, equipment,
             Strings((JArray)row["PrimaryWeapons"]!), Strings((JArray)row["SecondaryWeapons"]!), abilities)
-            { Description = (string)row["Description"]!, StartingInventoryId = (string)row["StartingInventoryId"]! };
+            {
+                Description = (string)row["Description"]!, StartingInventoryId = (string)row["StartingInventoryId"]!,
+                PrimaryTools = row["PrimaryTools"] is JArray primaryTools ? Array.AsReadOnly(Strings(primaryTools)) : Array.Empty<string>(),
+                SecondaryTools = row["SecondaryTools"] is JArray secondaryTools ? Array.AsReadOnly(Strings(secondaryTools)) : Array.Empty<string>()
+            };
     }
 
     private static StartingInventoryDefinition ParseInventory(JToken row)

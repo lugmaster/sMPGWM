@@ -26,6 +26,9 @@ properties:
       - $ref: '#/definitions/radar'
       - $ref: '#/definitions/scanner'
       - $ref: '#/definitions/weapon_fixture'
+      - $ref: '#/definitions/tool_fixture'
+      - $ref: '#/definitions/mining_laser'
+      - $ref: '#/definitions/repairing_laser'
 definitions:
   engine:
     type: object
@@ -1271,3 +1274,296 @@ definitions:
         type: number
         minimum: 0
         maximum: 1.7014117331926443e+38
+  tool_fixture:
+    type: object
+    additionalProperties: false
+    required:
+    - Id
+    - DisplayName
+    - Description
+    - CategoryId
+    - ToolSlots
+    - Mass
+    not:
+      required:
+      - CanStack
+      - StackLimit
+    properties:
+      Id:
+        type: string
+        pattern: \S
+      DisplayName:
+        type: string
+        pattern: \S
+      CategoryId:
+        const: tool_fixture
+      Description:
+        type: string
+        pattern: \S
+      CanStack:
+        type: boolean
+      Icon:
+        type:
+        - string
+        - 'null'
+        pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+      StackLimit:
+        type: integer
+        minimum: 2
+        maximum: 2147483646
+      AbilityIds:
+        type: array
+        items:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+          maxLength: 64
+        minItems: 1
+      BehaviourGrants:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required:
+          - BehaviourId
+          - While
+          - Lifetime
+          properties:
+            BehaviourId:
+              type: string
+              pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+              maxLength: 64
+            While:
+              type: string
+              enum:
+              - Carried
+              - Equipped
+            Lifetime:
+              type: string
+              enum:
+              - WhileSourceActive
+        minItems: 1
+      ToolSlots:
+        type: integer
+        minimum: 0
+        maximum: 9
+      Mass:
+        type: number
+        minimum: 0
+        maximum: 1.7014117331926443e+38
+  mining_laser:
+    type: object
+    additionalProperties: false
+    required:
+    - Id
+    - DisplayName
+    - Description
+    - CategoryId
+    - ToolSlots
+    - Archetype
+    - DeliveryType
+    - Range
+    - EnergyConsumption
+    - EnergyPerSec
+    - PulseInterval
+    - Impact
+    - EfficiencyPercent
+    - Mass
+    not:
+      required:
+      - CanStack
+      - StackLimit
+    properties:
+      Id:
+        type: string
+        pattern: \S
+      DisplayName:
+        type: string
+        pattern: \S
+      CategoryId:
+        const: mining_lasers
+      Description:
+        type: string
+        pattern: \S
+      CanStack:
+        type: boolean
+      Icon:
+        type:
+        - string
+        - 'null'
+        pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+      StackLimit:
+        type: integer
+        minimum: 2
+        maximum: 2147483646
+      AbilityIds:
+        type: array
+        items:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+          maxLength: 64
+        minItems: 1
+      BehaviourGrants:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required:
+          - BehaviourId
+          - While
+          - Lifetime
+          properties:
+            BehaviourId:
+              type: string
+              pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+              maxLength: 64
+            While:
+              type: string
+              enum:
+              - Carried
+              - Equipped
+            Lifetime:
+              type: string
+              enum:
+              - WhileSourceActive
+        minItems: 1
+      ToolSlots:
+        type: integer
+        minimum: 1
+        maximum: 9
+      Mass:
+        type: number
+        minimum: 0
+        maximum: 1.7014117331926443e+38
+      Archetype:
+        const: MiningLaser
+      DeliveryType:
+        const: HitScan
+      PresentationId:
+        type: string
+      Range:
+        type: number
+        exclusiveMinimum: 0
+        maximum: 8.5070586659632215e+37
+      EnergyConsumption:
+        type: number
+        minimum: 0
+      EnergyPerSec:
+        type: number
+        minimum: 0
+      PulseInterval:
+        type: number
+        minimum: 0.016666666666666666
+        maximum: 76861433640456464
+      Impact:
+        type: number
+        minimum: 0
+      EfficiencyPercent:
+        type: number
+        minimum: 0
+        maximum: 100
+  repairing_laser:
+    type: object
+    additionalProperties: false
+    required:
+    - Id
+    - DisplayName
+    - Description
+    - CategoryId
+    - ToolSlots
+    - Archetype
+    - DeliveryType
+    - Range
+    - EnergyConsumption
+    - EnergyPerSec
+    - PulseInterval
+    - Repaired
+    - Mass
+    not:
+      required:
+      - CanStack
+      - StackLimit
+    properties:
+      Id:
+        type: string
+        pattern: \S
+      DisplayName:
+        type: string
+        pattern: \S
+      CategoryId:
+        const: repairing_lasers
+      Description:
+        type: string
+        pattern: \S
+      CanStack:
+        type: boolean
+      Icon:
+        type:
+        - string
+        - 'null'
+        pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+      StackLimit:
+        type: integer
+        minimum: 2
+        maximum: 2147483646
+      AbilityIds:
+        type: array
+        items:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+          maxLength: 64
+        minItems: 1
+      BehaviourGrants:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required:
+          - BehaviourId
+          - While
+          - Lifetime
+          properties:
+            BehaviourId:
+              type: string
+              pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+              maxLength: 64
+            While:
+              type: string
+              enum:
+              - Carried
+              - Equipped
+            Lifetime:
+              type: string
+              enum:
+              - WhileSourceActive
+        minItems: 1
+      ToolSlots:
+        type: integer
+        minimum: 1
+        maximum: 9
+      Mass:
+        type: number
+        minimum: 0
+        maximum: 1.7014117331926443e+38
+      Archetype:
+        const: RepairingLaser
+      DeliveryType:
+        const: HitScan
+      PresentationId:
+        type: string
+      Range:
+        type: number
+        exclusiveMinimum: 0
+        maximum: 8.5070586659632215e+37
+      EnergyConsumption:
+        type: number
+        minimum: 0
+      EnergyPerSec:
+        type: number
+        minimum: 0
+      PulseInterval:
+        type: number
+        minimum: 0.016666666666666666
+        maximum: 76861433640456464
+      Repaired:
+        type: number
+        minimum: 0

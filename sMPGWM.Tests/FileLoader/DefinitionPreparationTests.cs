@@ -26,10 +26,10 @@ public class DefinitionPreparationTests
         Assert.That(GameplayDefinitions.Current.Loadouts.All, Is.Not.Empty);
         Assert.That(GameplayDefinitions.Current.StartingInventories.All, Is.Not.Empty);
         var inputs = GetInputs();
-        Assert.That(inputs, Has.Count.EqualTo(53));
+        Assert.That(inputs, Has.Count.EqualTo(61));
         foreach (var file in new[] { "Loadouts.yml", "Loadouts.schema.yml", "StartingInventories.yml", "StartingInventories.schema.yml" })
             Assert.That(inputs.ContainsKey(file), Is.True, file);
-        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("9:installed-ship-configuration"));
+        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("10:tool-fixtures-and-pulses"));
         Assert.That(inputs.ContainsKey("ItemSchema.yml"), Is.False);
         Assert.That(inputs.ContainsKey("ItemDefinitions.yml"), Is.False);
         Assert.That(GameConfig.GameDataChecksum, Is.EqualTo(ChecksumGenerator.Compute(inputs)));

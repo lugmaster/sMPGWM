@@ -1,0 +1,110 @@
+using System;
+using Godot;
+using sMPGWM.Scripts.EquipmentSystem;
+using sMPGWM.Scripts.GameFlowSystem;
+using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.ToolSystem;
+
+namespace sMPGWM.Scripts.Verification;
+
+// TEST-SUPPORT-CLASS: TOOL-NETWORK-PROBE-001
+// Tests: tools/run_tool_network_slice.py
+public partial class ToolNetworkVerification : Node
+{
+    private bool _host, _ready, _damaged;
+    private int _stage;
+    private double _elapsed, _stageTime;
+    private ShipController? _target;
+    private ulong _item;
+
+    public override void _Ready() => CallDeferred(nameof(Start));
+
+    private void Start()
+    {
+        foreach (var arg in OS.GetCmdlineUserArgs()) if (arg == "--tool-host") _host = true;
+        GameFlowManager.Instance.StartGame(_host ? NetworkRole.Host : NetworkRole.Client, NetworkType.Lan);
+    }
+
+    public override void _Process(double delta)
+    {
+        _elapsed += delta;
+        try
+        {
+            if (_elapsed > 60) throw new InvalidOperationException("Tool network smoke timed out.");
+            if (GameFlowManager.Instance.GameFlowState != GameFlowState.InGame) return;
+            var network = NetworkManager.Instance;
+            if (!_ready) { GD.Print("TOOL_NETWORK READY"); _ready = true; }
+            if (!_host)
+            {
+                var local = network.GameWorld.LocalPlayer?.PlayerSession?.ControlledShip;
+                if (local == null) return;
+                if (local.ShipRuntime.Health.Current == 50) _damaged = true;
+                if (_damaged && local.ShipRuntime.Health.Current == 53 && _stage == 0)
+                {
+                    _stage = 1;
+                    GD.Print("TOOL_NETWORK REPAIR_REPLICATED");
+                }
+                return;
+            }
+            if (network.GameWorld.Players.Count != 2) return;
+            if (_stage == 0) { _stage = 1; _stageTime = _elapsed; return; }
+            if (_elapsed - _stageTime < 2) return;
+            var shooter = network.GameWorld.Players[1].ControlledShip!;
+            var sync = network.SynchronizationCoordinator!;
+            if (_stage == 1)
+            {
+                foreach (var player in network.GameWorld.Participants)
+                    if (player.ControllingPeerId != 1) _target = player.ControlledShip;
+                if (_target == null) throw new InvalidOperationException("Missing client ship.");
+                foreach (var item in shooter.InventoryController.InventorySnapshot.Slots)
+                    if (item?.DefinitionId == "mining_laser_mk1") { _item = item.Id.Value; break; }
+                if (_item == 0) throw new InvalidOperationException("Missing mining tool fixture item.");
+                RemoveShield(_target);
+                _target.ShipRuntime.SetHealthCurrent(50);
+                var tick = sync.CompletedTick;
+                network.StageMiningHit(new(tick, shooter.EntityId, _item, 1, 987));
+                network.PublishMiningHits();
+                var hit = new MiningHitEvent(tick, network.GetWeaponEntityIndex(shooter.EntityId), _item, 1, 987);
+                var bytes = new byte[MiningHitCodec.HeaderBytes + MiningHitCodec.EventBytes];
+                MiningHitCodec.EncodeInto(sync.Session, 1, [hit], bytes);
+                network.RpcId(_target.ControllingPlayer!.ControllingPeerId, "ReceiveMiningHits", bytes);
+                MiningHitCodec.EncodeInto(Guid.NewGuid(), 100, [hit with { Asteroid = 999 }], bytes);
+                network.RpcId(_target.ControllingPlayer.ControllingPeerId, "ReceiveMiningHits", bytes);
+                _stage = 2;
+                _stageTime = _elapsed;
+            }
+            else if (_stage == 2)
+            {
+                if (_target!.ShipRuntime.Repair(3) != 3) throw new InvalidOperationException("Host repair was rejected.");
+                network.StageMiningHit(new(sync.CompletedTick, shooter.EntityId, _item, 2, 988));
+                network.PublishMiningHits();
+                GD.Print("TOOL_NETWORK SENT_AND_REPAIRED");
+                _stage = 3;
+            }
+        }
+        catch (Exception error)
+        {
+            GD.PrintErr("TOOL_NETWORK FAIL " + error);
+            GetTree().Quit(1);
+            SetProcess(false);
+        }
+    }
+
+    private static void RemoveShield(ShipController ship)
+    {
+        var slot = ship.EquipmentController.FindSlot("shield_generator");
+        var shield = ship.EquipmentController.EquipmentSnapshot.Slots[slot]!;
+        var inventory = ship.InventoryController;
+        for (var i = 0; i < inventory.Capacity; i++)
+        {
+            if (inventory.InventorySnapshot.Slots[i] != null) continue;
+            var result = ship.ControllingPlayer!.Transfer(new(0, ItemCellAddress.Equipment("shield_generator"), shield.Id,
+                ItemCellAddress.Inventory(i), null, inventory.Revision, ship.EquipmentController.Revision));
+            if (result != TransferResult.Success) throw new InvalidOperationException("Shield removal failed: " + result);
+            return;
+        }
+        throw new InvalidOperationException("No free inventory slot for shield.");
+    }
+}

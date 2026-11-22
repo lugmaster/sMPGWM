@@ -41,13 +41,12 @@ public partial class InventoryContainer : VBoxContainer
         _grid.CellCreated += OnCellCreated;
         _tabs.ClearTabs();
         _tabs.AddTab("All");
-        foreach (var category in GameplayDefinitions.Current.ItemCategories.All)
+        foreach (var category in GameplayDefinitions.Current.ItemTabs.All)
         {
-            if (category.Id is "medium_weapon" or "heavy_weapon") continue;
-            _tabs.AddTab("", ItemIconResolver.Category(category));
+            _tabs.AddTab("", category.Icon!.IconTexture);
             var index = _tabs.TabCount - 1;
             _tabs.SetTabMetadata(index, category.Id);
-            _tabs.SetTabTooltip(index, category.Id == "light_weapon" ? "Weapons" : category.DisplayName);
+            _tabs.SetTabTooltip(index, category.DisplayName);
             _tabs.SetTabIconMaxWidth(index, 14);
         }
         state.SelectedTab = Math.Clamp(state.SelectedTab, 0, _tabs.TabCount - 1);
@@ -103,7 +102,7 @@ public partial class InventoryContainer : VBoxContainer
 
     private void RefreshFilterControls()
     {
-        var weapons = _viewState.SelectedCategoryId == "light_weapon";
+        var weapons = _viewState.SelectedCategoryId == "weapons";
         var searching = !string.IsNullOrWhiteSpace(_viewState.SearchText);
         _sort.Visible = !weapons;
         _sort.SetItemDisabled(2, _viewState.SelectedTab != 0);

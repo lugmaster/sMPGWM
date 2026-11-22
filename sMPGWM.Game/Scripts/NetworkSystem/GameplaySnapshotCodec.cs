@@ -11,7 +11,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class GameplaySnapshotCodec
 {
-    internal const int FieldCount = 18;
+    internal const int FieldCount = 19;
     internal const int StatCount = 15;
 
     internal static void WriteStats(ResolvedShipStats s, Span<double> values)
@@ -50,7 +50,7 @@ internal static class GameplaySnapshotCodec
         return new() { entity, state.Revision, state.Current, behaviours,
             state.FactionId, conditions, values, systems, state.EnergyCurrent, state.ConfigurationRevision,
             state.AuthoritativeTick, state.ShieldDowntimeDeadline, state.EnergyDepleted, state.ShieldProtectionAvailable, state.AfterburnerActive,
-            checked((long)state.InstalledShipConfiguration.BatteryIdentity), state.HealthCurrent, cooldowns };
+            checked((long)state.InstalledShipConfiguration.BatteryIdentity), state.HealthCurrent, cooldowns, state.ToolEnergyConsumption };
     }
 
     internal static bool TryDecode(Godot.Collections.Array rows, GameplayCatalogues definitions, out GameplaySnapshotEntry[] entries)
@@ -90,7 +90,8 @@ internal static class GameplaySnapshotCodec
             row[9].VariantType != Variant.Type.Int || row[10].VariantType != Variant.Type.Int ||
             row[11].VariantType != Variant.Type.Int || row[12].VariantType != Variant.Type.Bool ||
             row[13].VariantType != Variant.Type.Bool || row[14].VariantType != Variant.Type.Bool || row[15].VariantType != Variant.Type.Int ||
-            row[16].VariantType != Variant.Type.Float || row[17].VariantType != Variant.Type.Array) return false;
+            row[16].VariantType != Variant.Type.Float || row[17].VariantType != Variant.Type.Array ||
+            row[18].VariantType != Variant.Type.Float) return false;
         var entity = entityValue.AsString();
         var revision = row[1].AsInt64();
         var current = row[2].AsDouble();
@@ -157,6 +158,7 @@ internal static class GameplaySnapshotCodec
         decoded.ShieldDowntimeDeadline = shieldDeadline; decoded.AuthoritativeTick = tick;
         decoded.ConfigurationRevision = configurationRevision; decoded.AfterburnerActive = afterburnerActive;
         decoded.InstalledShipConfiguration = configuration; decoded.HealthCurrent = healthCurrent;
+        decoded.ToolEnergyConsumption = row[18].AsDouble();
         using var cooldownRows = row[17].AsGodotArray();
         if (cooldownRows.Count > ShipRuntime.MaxAbilityCooldowns) return false;
         decoded.Cooldowns.Clear();

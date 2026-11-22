@@ -105,6 +105,7 @@ internal static class GameSessionFactory
         network.GameplaySimulation.WeaponSimulation.Session = () => network.SynchronizationCoordinator?.Session ?? Guid.Empty;
         network.GameplaySimulation.WeaponSimulation.EntityIndex = network.GetWeaponEntityIndex;
         network.GameplaySimulation.WeaponSimulation.Accepted = network.StageShot;
+        network.GameplaySimulation.ToolSimulation.MiningHit = network.StageMiningHit;
         scope.Defer(() => ReleaseNode(network));
         scope.Defer(network.StopSession);
         var synchronization = new SynchronizationCoordinator

@@ -49,7 +49,7 @@ public sealed class CommandQueue
             if (tick - _applied > 6)
             {
                 _fireArmed = false;
-                _last = new(Vector2.Zero, 0, false, false, false, _last.AutomaticBraking);
+                _last = new(Vector2.Zero, 0, false, false, false, _last.AutomaticBraking) { ActiveFixture = _last.ActiveFixture };
             }
         }
         return _last;

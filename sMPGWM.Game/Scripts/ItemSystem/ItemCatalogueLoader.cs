@@ -10,16 +10,31 @@ internal static class ItemCatalogueLoader
 {
     internal static readonly CatalogueSource CategorySource =
         new("ItemCategoryDefinitions.yml", "ItemCategorySchema.yml", "Categories", UserDirectory: "items/", DefaultDirectory: "items/");
+    internal static readonly CatalogueSource TabSource =
+        new("tab_category_definition.yml", "tab_category.schema.yml", "Tabs", UserDirectory: "items/", DefaultDirectory: "items/");
 
     internal static IReadOnlyList<CatalogueSource> ItemSources { get; } = Array.AsReadOnly(new CatalogueSource[]
     {
         Source("engine"), Source("hull"), Source("shield_generator"), Source("reactor"),
         Source("light_weapon"), Source("medium_weapon"), Source("heavy_weapon"), Source("consumable"),
-        Source("resource"), Source("battery"), Source("weapon_fixture"), Source("radar"), Source("scanner")
+        Source("resource"), Source("battery"), Source("weapon_fixture"), Source("radar"), Source("scanner"),
+        Source("tool_fixture"), Source("mining_laser"), Source("repairing_laser")
     });
 
     private static CatalogueSource Source(string category) =>
         new(category + ".yml", category + ".schema.yml", "Items", UserDirectory: "items/", DefaultDirectory: "items/");
+
+    internal static DefinitionSet<ItemTabDefinition> LoadTabs(Func<CatalogueSource, JObject> read,
+        Func<string, IconDefinition> resolveIcon)
+    {
+        var catalogue = new Catalogue<ItemTabDefinition>(TabSource, row => ItemDefinitionParser.ParseTab(row, resolveIcon));
+        return new DefinitionSet<ItemTabDefinition>(CatalogueParser.Load(catalogue, source =>
+        {
+            var document = read(source);
+            RequireVersion(document);
+            return document;
+        }), TabSource);
+    }
 
     internal static DefinitionSet<ItemCategoryDefinition> LoadCategories(Func<CatalogueSource, JObject> read,
         Func<string, IconDefinition> resolveIcon)
