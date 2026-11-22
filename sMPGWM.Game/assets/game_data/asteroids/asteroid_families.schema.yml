@@ -1,0 +1,134 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Asteroid atlas families
+description: >-
+  One atlas per document. Family identity is (atlas_id, archetype_id, type_id);
+  appearance identity adds appearance_index. IDs must be unique within their
+  parent scope; atlas IDs must be unique across registered documents.
+  Each family references a shared gameplay type in asteroid_types.yml;
+  gameplay properties are not duplicated in visual families.
+type: object
+additionalProperties: false
+required: [format, schema_version, atlas_id, cell_size, images, archetypes]
+properties:
+  format:
+    const: smpgwm_asteroid_atlas
+  schema_version:
+    const: 1
+  atlas_id:
+    $ref: '#/definitions/identifier'
+  cell_size:
+    const: 64
+  images:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, path]
+      properties:
+        id:
+          $ref: '#/definitions/identifier'
+        path:
+          description: Godot resource path; definitions live separately from image assets.
+          type: string
+          pattern: '^res://.+\.png(?![\s\S])'
+  archetypes:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      additionalProperties: false
+      required: [archetype_id, families]
+      properties:
+        archetype_id:
+          $ref: '#/definitions/archetype_identifier'
+        families:
+          type: array
+          minItems: 2
+          contains:
+            type: object
+            required: [type_id]
+            properties:
+              type_id:
+                const: plain
+          items:
+            type: object
+            additionalProperties: false
+            required: [type_id, appearances]
+            properties:
+              type_id:
+                $ref: '#/definitions/identifier'
+              appearances:
+                type: array
+                minItems: 1
+                items:
+                  $ref: '#/definitions/appearance'
+definitions:
+  archetype_identifier:
+    description: Atlas-local visual identity; different archetypes must not be mixed in a field.
+    type: string
+    pattern: '^[a-z][a-z0-9_]*(?![\s\S])'
+  identifier:
+    type: string
+    pattern: '^[a-z][a-z0-9_]*(?![\s\S])'
+  grid_offset:
+    type: integer
+    minimum: 0
+    multipleOf: 64
+  grid_extent:
+    type: integer
+    enum: [64, 128]
+  appearance:
+    type: object
+    additionalProperties: false
+    required: [appearance_index, image, rect, footprint_cells, packing_rotation_degrees]
+    properties:
+      appearance_index:
+        description: >-
+          Stable one-based member ID, independent of array order and packing.
+          The initial export assigns singles 1-8 and compounds 9-13;
+          these counts are not a general requirement.
+        type: integer
+        minimum: 1
+      image:
+        description: References an ID in this document's images array.
+        $ref: '#/definitions/identifier'
+      rect:
+        description: >-
+          Packed pixel rectangle [x, y, width, height], with X right and Y down.
+          Must fit the referenced image and match the rotated footprint bounds.
+        type: array
+        minItems: 4
+        maxItems: 4
+        items:
+          - $ref: '#/definitions/grid_offset'
+          - $ref: '#/definitions/grid_offset'
+          - $ref: '#/definitions/grid_extent'
+          - $ref: '#/definitions/grid_extent'
+        additionalItems: false
+      footprint_cells:
+        description: >-
+          Canonical cells before packing rotation, normalized to minimum X/Y zero.
+          One cell is a single; two edge-adjacent cells form a double;
+          three cells form an L in a 2x2 box. Rotate cells clockwise to find
+          owned atlas pixels, copy only those cells, then undo the rotation.
+          The restored canvas center is the common sprite/collider origin.
+        type: array
+        minItems: 1
+        maxItems: 3
+        uniqueItems: true
+        items:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: integer
+            minimum: 0
+            maximum: 1
+      packing_rotation_degrees:
+        description: Clockwise quarter-turns applied during packing, not world rotation.
+        type: integer
+        enum: [0, 90, 180, 270]
+# Loader validation must also check scoped ID uniqueness, shared type references,
+# image references, footprint normalization/connectivity, rotated bounds
+# and packed-cell ownership.

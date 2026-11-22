@@ -1,0 +1,58 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Asteroid field presets
+description: >-
+  Each preset selects families from exactly one atlas and named archetype.
+  Family references must resolve against the registered asteroid definitions.
+type: object
+additionalProperties: false
+required: [format, schema_version, fields]
+properties:
+  format:
+    const: smpgwm_asteroid_field
+  schema_version:
+    const: 1
+  fields:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, atlas_id, archetype_id, families]
+      properties:
+        id:
+          $ref: '#/definitions/identifier'
+        atlas_id:
+          $ref: '#/definitions/identifier'
+        archetype_id:
+          $ref: '#/definitions/identifier'
+        families:
+          description: >-
+            Unique type IDs within the chosen atlas/archetype, including plain and
+            at least one resource type. Each type must have a visual family there.
+            Weights are relative per-instance
+            selection weights, not area, resource yield or guaranteed quotas.
+            Omit a family to exclude it from selection.
+          type: array
+          minItems: 2
+          contains:
+            type: object
+            required: [type_id]
+            properties:
+              type_id:
+                const: plain
+          items:
+            type: object
+            additionalProperties: false
+            required: [type_id, weight]
+            properties:
+              type_id:
+                $ref: '#/definitions/identifier'
+              weight:
+                type: number
+                exclusiveMinimum: 0
+definitions:
+  identifier:
+    type: string
+    pattern: '^[a-z][a-z0-9_]*(?![\s\S])'
+# Loader validation must also check unique preset IDs, unique type IDs,
+# finite weights and family references. Placement and mining settings are pending.

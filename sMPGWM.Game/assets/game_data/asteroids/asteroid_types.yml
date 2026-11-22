@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=./asteroid_types.schema.yml
+# Mock inclusive ranges per asteroid instance; mining behavior is not implemented.
+format: smpgwm_asteroid_types
+schema_version: 1
+types:
+  - id: plain
+    display_name: Plain Asteroid
+    resource_amount: {min: 0, max: 0}
+    hardness: {min: 200, max: 300}
+  - id: ore_iron
+    display_name: Iron Asteroid
+    resource_amount: {min: 50, max: 150}
+    hardness: {min: 200, max: 300}
+  - id: ore_coal
+    display_name: Coal Asteroid
+    resource_amount: {min: 50, max: 150}
+    hardness: {min: 200, max: 300}
+  - id: ore_titanium
+    display_name: Titanium Asteroid
+    resource_amount: {min: 50, max: 150}
+    hardness: {min: 200, max: 300}
+  - id: ore_organic
+    display_name: Organic Asteroid
+    resource_amount: {min: 50, max: 150}
+    hardness: {min: 200, max: 300}
+  - id: crystal_uranium
+    display_name: Uranium Crystal Asteroid
+    resource_amount: {min: 50, max: 150}
+    hardness: {min: 200, max: 300}
+  - id: crystal_red
+    display_name: Red Crystal Asteroid
+    resource_amount: {min: 50, max: 150}
+    hardness: {min: 200, max: 300}
+  - id: crystal_purple
+    display_name: Purple Crystal Asteroid
+    resource_amount: {min: 50, max: 150}
+    hardness: {min: 200, max: 300}

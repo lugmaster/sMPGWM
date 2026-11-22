@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./asteroid_field.schema.yml
+# Draft preset for the development resource fixture; weights are mock values.
+# Weights apply per asteroid instance, irrespective of its footprint size.
+format: smpgwm_asteroid_field
+schema_version: 1
+fields:
+  - id: development_resources
+    atlas_id: asteroid_atlas_01
+    archetype_id: green_a
+    families:
+      - type_id: plain
+        weight: 60
+      - type_id: ore_iron
+        weight: 15
+      - type_id: ore_coal
+        weight: 8
+      - type_id: ore_titanium
+        weight: 5
+      - type_id: ore_organic
+        weight: 4
+      - type_id: crystal_uranium
+        weight: 3
+      - type_id: crystal_red
+        weight: 3
+      - type_id: crystal_purple
+        weight: 2

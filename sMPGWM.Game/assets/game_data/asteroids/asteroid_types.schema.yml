@@ -1,0 +1,62 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Shared asteroid gameplay types
+description: >-
+  Types are shared across all atlases, archetypes and appearances. Inclusive
+  integer ranges define hardness and starting resource units per asteroid instance.
+  Remaining resources belong to runtime instances, not this catalogue.
+  All appearances use the same type defaults; footprint size does not implicitly
+  scale resource amounts.
+type: object
+additionalProperties: false
+required: [format, schema_version, types]
+properties:
+  format:
+    const: smpgwm_asteroid_types
+  schema_version:
+    const: 1
+  types:
+    type: array
+    minItems: 2
+    contains:
+      type: object
+      required: [id]
+      properties:
+        id:
+          const: plain
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, display_name, resource_amount, hardness]
+      properties:
+        id:
+          type: string
+          pattern: '^[a-z][a-z0-9_]*(?![\s\S])'
+        display_name:
+          type: string
+          pattern: '\S'
+        resource_amount:
+          $ref: '#/definitions/nonnegative_integer_range'
+        hardness:
+          $ref: '#/definitions/nonnegative_integer_range'
+      if:
+        properties:
+          id:
+            const: plain
+        required: [id]
+      then:
+        properties:
+          resource_amount:
+            const: {min: 0, max: 0}
+definitions:
+  nonnegative_integer_range:
+    type: object
+    additionalProperties: false
+    required: [min, max]
+    properties:
+      min:
+        type: integer
+        minimum: 0
+      max:
+        type: integer
+        minimum: 0
+# Loader validation must also enforce globally unique type IDs and min <= max.
