@@ -4,10 +4,12 @@ from copy import deepcopy
 import hashlib
 import json
 import unittest
+from unittest.mock import patch
 
 import test_web
 from recipe_renderer import resolve_recipe
 from recipe_service import DEFAULT_COLLECTION_ID, DEFAULT_UNIVERSE_ID
+from universe_settings import GENERATOR_VERSION
 
 
 class RecipeWebTests(unittest.TestCase):
@@ -165,7 +167,7 @@ class RecipeWebTests(unittest.TestCase):
         self.assertTrue(loaded['readiness']['ready'])
         _, settings = self.request('/api/recipes/universe/load', {'id': universe['id']})
         changed = deepcopy(settings['content'])
-        changed['layout_count'] = 1
+        changed['placement'] = 'isolated'
         status, saved = self.request('/api/recipes/universe/save', {
             'id': settings['id'], 'name': 'Independent geometry', 'content': changed, 'save_as': True})
         self.assertEqual(status, 200)
@@ -177,6 +179,42 @@ class RecipeWebTests(unittest.TestCase):
             'id': settings['id'], 'revision': settings['revision']})
         self.assertEqual(status, 200)
         self.assertEqual(original['content'], settings['content'])
+
+    def test_generation_settings_reject_unknown_choices_versions_and_internal_controls(self):
+        _, bootstrap = self.request('/api/recipes/bootstrap')
+        settings = bootstrap['settings']
+        self.assertEqual(settings['generator_version'], GENERATOR_VERSION)
+        self.assertEqual(set(settings), {'generator_version', 'universe_size', 'planets', 'moons', 'small_systems', 'placement'})
+        for field, value in (('universe_size', 'extra_large'), ('planets', 'lots'), ('moons', 2),
+                             ('small_systems', None), ('placement', 'random'),
+                             ('generator_version', 'future-version'), ('generator_version', 'universe-v1'),
+                             ('generator_version', 'universe-v2'), ('layout_count', 3),
+                             ('seed', 42), ('width_world', 192000)):
+            with self.subTest(field=field):
+                status, _ = self.request('/api/recipes/universe/save', {
+                    'name': 'Invalid settings', 'content': {**settings, field: value}})
+                self.assertEqual(status, 400)
+
+    def test_batch_admission_pins_inputs_and_checks_count_and_overflow(self):
+        _, bootstrap = self.request('/api/recipes/bootstrap')
+        payload = {'collection_id': DEFAULT_COLLECTION_ID, 'universe_id': DEFAULT_UNIVERSE_ID,
+                   'seed': 100, 'output_count': 3}
+        with patch('recipe_generate.generate_recipe_batch', return_value={'outputs': []}) as generate:
+            for seed, count in ((0, 0), (0, 21), (0, True), (0, 1.5), (2**53 - 1, 2)):
+                with self.subTest(seed=seed, count=count):
+                    self.assertEqual(self.request('/api/recipes/generate', {
+                        **payload, 'seed': seed, 'output_count': count})[0], 400)
+            generate.assert_not_called()
+            status, admitted = self.request('/api/recipes/generate', payload)
+            self.assertEqual(status, 200, admitted)
+            self.server.worker.join(timeout=10)
+            self.assertFalse(self.server.worker.is_alive())
+            generate.assert_called_once()
+            kwargs = generate.call_args.kwargs
+            self.assertEqual(kwargs['output_count'], 3)
+            self.assertEqual(kwargs['seed'], 100)
+            self.assertEqual(kwargs['collection_revision'], bootstrap['collections'][0]['current_revision'])
+            self.assertEqual(kwargs['universe_revision'], bootstrap['universes'][0]['current_revision'])
 
     def test_default_writes_and_reserved_names_are_rejected_without_mutation(self):
         _, bootstrap = self.request('/api/recipes/bootstrap')
@@ -192,7 +230,7 @@ class RecipeWebTests(unittest.TestCase):
             if kind == 'collection':
                 content['orb_presets'][0]['name'] = 'Overridden'
             else:
-                content['layout_count'] = 1
+                content['placement'] = 'isolated'
             for payload in (
                 {'id': identity, 'name': 'Default', 'content': content},
                 {'id': identity, 'name': 'Renamed', 'content': content},
@@ -226,7 +264,7 @@ class RecipeWebTests(unittest.TestCase):
                     'content': content, 'orb_id': orb['id'], 'revision': orb['revision'], 'replace': True})
                 self.assertEqual(status, 200, content)
             else:
-                content['layout_count'] = 1
+                content['placement'] = 'isolated'
             status, edited = self.request('/api/recipes/' + kind + '/save', {
                 'id': saved['id'], 'name': 'My edited copy', 'content': content})
             self.assertEqual(status, 200)

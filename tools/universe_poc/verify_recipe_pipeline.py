@@ -18,8 +18,7 @@ def main():
     service = RecipeService(root, config)
     collection = service.load_collection(DEFAULT_COLLECTION_ID)
     universe = service.load_universe(DEFAULT_UNIVERSE_ID)
-    universe['content']['layout_count'] = 1
-    universe['content']['preview']['scale_divisor'] = 50
+    universe['content'].update(universe_size='small', planets='few', moons='few', small_systems='few')
     saved = service.save_universe('Verification', universe['content'], DEFAULT_UNIVERSE_ID, save_as=True)
     revision = saved['revision']
     print('Verification directory: ' + str(root), flush=True)
@@ -29,8 +28,8 @@ def main():
                                         progress=lambda message: print(message, flush=True))
     first = run(20261120, revision)
     assert run(20261120, revision) == first
-    universe['content']['size_sets']['small']['moon_diameter_world'] += 10
-    other_revision = service.universes.save(saved['id'], 'Verification alternate sizes', universe['content'])
+    universe['content']['placement'] = 'isolated'
+    other_revision = service.universes.save(saved['id'], 'Verification isolated placement', universe['content'])
     alternate = run(20261120, other_revision)
     records = [json.loads(path.read_bytes()) for path in (root / 'diagnostics/universe_jobs').glob('*/timings.json')]
     assert any(record['gpu_captures'] > 0 for record in records)
@@ -39,7 +38,7 @@ def main():
     first_sources = {name: sha for name, sha in first['manifest']['outputs'].items() if name.endswith('-source.png')}
     changed_sources = {name: sha for name, sha in changed_seed['manifest']['outputs'].items() if name.endswith('-source.png')}
     assert set(first_sources.values()) != set(changed_sources.values())
-    summary = {'root': str(root), 'cold': first['export_relative_path'], 'alternate_sizes': alternate['export_relative_path'],
+    summary = {'root': str(root), 'cold': first['export_relative_path'], 'alternate_placement': alternate['export_relative_path'],
                'changed_seed': changed_seed['export_relative_path']}
     (root / 'verification.json').write_bytes(encode(summary))
     print(json.dumps(summary), flush=True)

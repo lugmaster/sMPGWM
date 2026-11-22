@@ -181,6 +181,8 @@ def overview(images: list[Path], destination: Path, config: dict) -> None:
     draw, font = ImageDraw.Draw(canvas), ImageFont.load_default(size=20)
     anchors = sum(config['size_sets'][size]['count'] for size in ('ultra_large', 'large'))
     cluster_label = "four quadrant clusters" if anchors == 4 else f"{anchors} quadrant cluster{'s' if anchors != 1 else ''}"
+    if config.get('generation_settings'):
+        cluster_label = config['generation_settings']['placement'].capitalize()
     draw.text((20, 14), f"Curated universe / seed {config['seed']} / {cluster_label}", font=font, fill="#edf3ff")
     for index, path in enumerate(images):
         x, y = index % columns * cell_width, 50 + index // columns * cell_height
@@ -301,17 +303,23 @@ def main() -> int:
     parser.add_argument("--universe", help="Universe generation preset ID")
     parser.add_argument("--universe-revision")
     parser.add_argument("--seed", type=int, required=True, help="Universe seed")
+    parser.add_argument("--output-count", type=int, default=1, help="Independent consecutive-seed outputs (1..20)")
     args = parser.parse_args()
     if bool(args.preset) == bool(args.collection) or (args.collection and not args.universe):
         parser.error("Choose --collection with --universe, or --preset for a legacy export")
+    if args.preset and args.output_count != 1:
+        parser.error("Batch output count is supported by collection/universe generation only")
     try:
         if args.collection:
-            from recipe_generate import generate_recipe_universe
-            result = generate_recipe_universe(ROOT, args.collection, args.collection_revision,
-                                              args.universe, args.universe_revision, args.seed, progress=print)
+            from recipe_generate import generate_recipe_batch
+            result = generate_recipe_batch(ROOT, args.collection, args.collection_revision,
+                                           args.universe, args.universe_revision, args.seed,
+                                           args.output_count, progress=print)
+            for output in result['outputs']:
+                print(ROOT / output['export_relative_path'] / 'overview.png')
         else:
             result = generate_universe(ROOT, args.preset, args.revision, args.seed, print)
-        print(ROOT / result["export_relative_path"] / "overview.png")
+            print(ROOT / result["export_relative_path"] / "overview.png")
         return 0
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"Generation failed: {error}", file=sys.stderr)

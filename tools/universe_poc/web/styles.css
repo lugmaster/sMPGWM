@@ -107,6 +107,17 @@ button {
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 12px;
 }
+.generation-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 24px;
+  margin: 24px 0;
+}
+.generation-note {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
 .settings-fields > .size-settings {
   grid-column: 1 / -1;
   margin: 8px 0;

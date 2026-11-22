@@ -2,6 +2,38 @@
 
 Measurements below were taken locally on Windows on 2026-11-20. They are development observations, not cross-machine guarantees. Wall-clock values depend on other activity on the workstation.
 
+## Current-only spacing and small-system attraction (2026-11-22)
+
+Current recipe generation uses a single `universe_layout.py` and `universe_settings.py`. Historical v1/v2 implementations, replay tests, old Default snapshots and UI upgrade flows were removed at the user's request. Older generation settings are rejected and omitted from selectors; authored orb presets and collections remain unchanged. Earlier version-compatibility measurements below are historical and no longer describe supported behavior.
+
+`python -m unittest discover -v` passed all 132 tests in 57.055 seconds. Current geometry coverage includes all 384 settings combinations, 14,000-unit medium/large and 36,000-unit large/large border clearances (including ultra-large), direct medium-first attraction, nearest-parent selection, large-system fallback, actual occupied borders, fixed orbital lanes and deterministic vectors. Browser verification passed without revision-upgrade UI; fresh-process standalone and batch universe data still match.
+
+A 1,536-layout stress run over 128 seeds passed in 22.0 seconds with no minimum-count violations. Three layouts reduced optional small-system targets, always staying at or above the selected minimum. There were 871 retries in total, with a maximum of 198 across successive target attempts. Small attachments prefer a 3,500-7,500-unit gap; after close medium slots are exhausted, bounded overflow up to 24,000 is allowed before falling back to large systems. This resolves crowded cases where a narrow ring cannot accommodate the mandatory population. Small systems never act as attraction parents.
+
+Large-universe seeded maps 42 and 43 were rendered using verified Godot source caches and inspected. Final artifacts are under ignored `workspace/clusters_v2_f71d7ccef5/exports/1e6d17169e8affb3/` and `70aac467e8d35fa9/`, respectively; the workspace directory name is historical, while these two exports use current rules. Each contains portable universe data and `layouts/layout_01/screen.png`.
+
+## Occupied borders and restored cluster variation (2026-11-22)
+
+The corrected rules are `universe-v2`; frozen v1 modules preserve old triplet outputs. System borders now use the last occupied planetary orbit, actual moon envelope and tier padding. The earlier organic cluster strategy is restored using integer deterministic choices: shuffled anchor quadrants, random anchor positions, uneven small-system assignment, variable neighbor gaps and asymmetric connected groups.
+
+Full discovery passed 143 tests in 69.936 seconds. The final eight-test v2 geometry suite also passed after adding golden vectors, covering all 384 setting combinations, exact occupied borders, fixed body/orbit dimensions, shuffled quadrants, uneven populations, variable gaps, connectivity, bounds and required minimums. A separate 1,536-layout stress run across 128 seeds passed in 18.03 seconds, with no failures or population reductions and only four total retries (maximum one per layout).
+
+Sixty focused pipeline/library/HTTP regressions passed, including the original v1 portable universe hash, old revision replay after saving a v2 revision, protected historical Default access and v2 batch/standalone equality in a fresh process. Browser verification passed the explicit old-preset upgrade workflow while preserving the original revision and run selection. Actual orb/collection library bytes and the user's `UV_1.0` preset bytes remain unchanged.
+
+Real Godot large-universe renders were generated and visually inspected for seeds 42 and 43 with Random planets/moons and Average small systems. They show tight occupied borders and differently shaped, separated compounds. Evidence is under ignored `workspace/clusters_v2_f71d7ccef5/exports/337f4954a2eccbb0/` (seed 42) and `9d00542879a1e7a7/` (seed 43), each containing `layouts/layout_01/screen.png` and portable universe data. The installed new Default uses v2; loading an older preset in tab 2 and explicitly saving creates a current-rules revision without changing its old revision.
+
+## Simplified generation and triplet determinism (2026-11-22)
+
+`python -m unittest discover -v` passed 134 tests in 62.182 seconds. Coverage includes all 384 combinations of universe size, abundance and placement; required population minimums; fixed body dimensions and orbital radii; versioned geometry/hash vectors; and independent batch outputs. A batch output was regenerated in a fresh process with a different Python hash seed, empty caches and changed obsolete local geometry configuration: portable universe bytes, universe hash and fixture export checksums matched. Two targeted library tests also passed after the final legacy-preset filtering adjustment.
+
+A separate placement stress check passed 1,536 layouts in 12.326 seconds: three sizes, two strategies, two population profiles (Few/Few/Many and Random/Random/Random), and seeds 0-127. There were no failures, minimum violations or small-system reductions; 21 retries occurred in total, with a maximum of five for one layout. This is finite-seed evidence, not a proof for every possible seed.
+
+Headless Edge `python verify_browser.py` passed with desktop/mobile screenshots. It verifies the unchanged orb/collection workflow, simplified saved settings, output counts and overflow rejection, and gallery refresh after successful, cancelled and failed batches, including consecutive fast completions.
+
+Real Godot `python verify_recipe_pipeline.py` passed with Small/Few/Few/Few settings. It generated clustered and isolated maps, reused a verified completed export, reused six cached sources for the placement change, and generated six new sources for a different seed. Final evidence is in ignored `workspace/recipe_verification/bc6fd3ec8813/`: cold export `04fd1a968996ed44`, isolated `ac8d4fe7759766ce`, changed seed `edfbd44cce6342a2`. Cold/changed-seed runs took approximately 12 seconds each; the placement-only run took 0.50 seconds. Maps use 3840 x 2160 output with 1920-wide previews; sources remain 4096-square. The final clustered preview was visually inspected after footprint calibration.
+
+The installed workshop bootstrap loads 14 individual orbs and five collections. Authored orb, collection and legacy preset files were preserved. Historical generated exports were moved to `workspace/legacy_exports_before_universe_v1/`; historical detailed universe presets remain on disk and are omitted from current generation choices.
+
 ## Collection member UI verification (2026-11-21)
 
 `python verify_browser.py` passed in an isolated store using headless Microsoft Edge at 1440 x 1000 and 390 x 844. Checks cover the grouped table without empty spacer rows, read-only eligibility flags, adding an exact saved revision independently of a dirty editor draft, updating to an externally published current revision, failed-update preservation, keyboard focus after Update, duplicate prevention, and Delete preserving both the orb library and previously saved collection pins. Screenshots and evidence are under ignored `diagnostics/browser/`.

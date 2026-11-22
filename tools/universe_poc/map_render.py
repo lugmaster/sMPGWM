@@ -40,7 +40,7 @@ def render_map(layout: dict, sprite_requests: list[dict], sprites_dir: Path,
     draw = ImageDraw.Draw(image)
 
     def position(body):
-        return round((body["x"] + layout["width_world"] / 2) / divisor), round((body["y"] + layout["height_world"] / 2) / divisor)
+        return round((body["x"] - layout["left_world"]) / divisor), round((body["y"] - layout["top_world"]) / divisor)
 
     background_rng = random.Random(layout["seed"] ^ 0x51A7F13D)
     for _ in range(max(250, width * map_height // 18000)):
@@ -127,10 +127,10 @@ def render_map(layout: dict, sprite_requests: list[dict], sprites_dir: Path,
     if preview.get("draw_grid", True):
         grid = ImageDraw.Draw(image, "RGBA")
         chunk = preview["chunk_size_world"]
-        min_x = -layout["width_world"] / 2
-        max_x = layout["width_world"] / 2
-        min_y = -layout["height_world"] / 2
-        max_y = layout["height_world"] / 2
+        min_x = layout["left_world"]
+        max_x = min_x + layout["width_world"]
+        min_y = layout["top_world"]
+        max_y = min_y + layout["height_world"]
         for index in range(math.ceil(min_x / chunk), math.floor(max_x / chunk) + 1):
             x = round((index * chunk - min_x) / divisor)
             color = (109, 132, 165, 32 if screen else 65) if index else (144, 165, 192, 90 if screen else 110)
@@ -145,7 +145,8 @@ def render_map(layout: dict, sprite_requests: list[dict], sprites_dir: Path,
     for system in layout["systems"]:
         x, y = position(system)
         system_radius = system["system_radius_world"] / divisor
-        label = f"C{system['cluster_index'] + 1} / {system['id']} / {len(system['planets'])} planets"
+        prefix = f"C{system['cluster_index'] + 1} / " if preview.get('draw_clusters', True) else ''
+        label = f"{prefix}{system['id']} / {len(system['planets'])} planets"
         if preview.get("draw_clusters", True) and system["id"] == system["anchor_id"]:
             cluster = layout["clusters"][system["cluster_index"]]
             label += f" / {cluster['quadrant']} / {len(cluster['member_ids'])} systems"
@@ -167,7 +168,8 @@ def render_map(layout: dict, sprite_requests: list[dict], sprites_dir: Path,
     legend_entries = []
     legend_width = 0
     for size in SIZE_ORDER:
-        text = f"{config['size_sets'][size]['count']} {size.replace('_', ' ').upper()}"
+        count = sum(system['size_set'] == size for system in layout['systems'])
+        text = f"{count} {size.replace('_', ' ').upper()}"
         entry_width = math.ceil(draw.textlength(text, font=legend_font)) + 50
         legend_entries.append((size, text, entry_width))
         legend_width += entry_width

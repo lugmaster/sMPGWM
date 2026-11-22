@@ -1,7 +1,7 @@
 ﻿const HELP = {
   "builder-tab": "Author named orb presets and unique frame/color tuples. Save the collection independently of universe settings.",
-  "settings-tab": "Save world geometry, populations, body diameters, orbits and export settings in an independent named universe preset.",
-  "generator-tab": "Choose two saved revisions and a world seed. Unsaved editor changes do not affect generation.",
+  "settings-tab": "Save universe size, population choices and placement strategy in an independent named generation preset.",
+  "generator-tab": "Choose two saved revisions, a starting seed and an output count. Each output is an independent world with its own seed.",
   "orb-name": "Required semantic display name, 1 to 120 characters. Renaming does not reseed the orb or change its stable ID.",
   "collection-name": "Required collection display name, 1 to 120 characters. Default is reserved. Customize Default by choosing a new name and Save As. Incomplete collections may be saved for later editing.",
   "universe-name": "Required universe settings name, 1 to 120 characters. Default is reserved. Customize Default by choosing a new name and Save As. This library contains no orb recipes.",
@@ -11,7 +11,7 @@
   "light-y": "Vertical lighting origin. Default: 0.5. Any finite coordinate is accepted.",
   "dither": "Enable shader dithering. Default: off. Changing this invalidates preview images.",
   "preview-seed": "Example world seed for these nine phases. Default: 1. Integer range: 0 through 9007199254740991. Saved tuples remain construction instructions for every world seed.",
-  "world-seed": "Drives both surface construction and selection. Integer range: 0 through 9007199254740991. The same preset shares one resolved surface seed throughout all layouts in this run.",
+  "world-seed": "Drives populations, placement, orb selection and surfaces. Integer range: 0 through 9007199254740991. Multiple outputs use consecutive seeds starting here.",
   "palette-name": "Required color preset display name, 1 to 120 characters. Identical palettes under different names share one content identity.",
   "palette-hue": "Shift every palette color by -180 to 180 degrees from the starting colors. Alpha is unchanged. Only resulting RGBA colors are saved; loading resets this slider.",
   "palette-saturation": "Add or subtract up to 100 percentage points of HSV saturation for every color, clamped to 0-100%. Manual RGB edits start a new adjustment baseline.",
@@ -31,8 +31,8 @@
   "save-collection": "Publish only reviewed member pins in an immutable collection revision. The active orb draft is excluded. All 12 role/size cells must be covered to generate, even if a universe setting disables some populations.",
   "copy-collection": "Create an independent collection copy under a new name while preserving semantic orb IDs. Default is read-only; use this action to customize it.",
   "copy-universe": "Create an independent universe preset under a new name. Default is read-only; use this action to customize it.",
-  "save-universe": "Publish only universe settings. Changing diameters prepares new derivatives during generation without changing orb recipes.",
-  "generate": "Pin both selected saved revisions. Use every matching preset before repeating across a system's sun and planets, with a separate pool for each planet's moons. Then choose that preset's least-used frame/color tuples across the whole run. Ties are resolved uniformly from the world seed.",
+  "save-universe": "Publish the selected universe size, population choices and placement strategy with the current spacing and clustering rules. Orb recipes are unchanged.",
+  "generate": "Pin both selected saved revisions and generate independent worlds using consecutive seeds. Matching orbs are used before repeats within each system, with a separate pool for each planet's moons. Frame/color tuples are balanced within each world, with seeded ties.",
 };
 
 export function initBuilderHelp() {

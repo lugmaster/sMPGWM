@@ -13,6 +13,7 @@ import threading
 from playwright.sync_api import expect, sync_playwright
 
 from serve import UniverseServer
+from universe_settings import GENERATOR_VERSION
 
 
 def recipe_request(page, action, payload):
@@ -253,22 +254,80 @@ def verify(url, output, demo=False, server=None):
         page.locator('#settings-tab').click()
         expect(page.locator('#save-universe')).to_be_disabled()
         page.locator('#universe-name').fill('Browser universe')
-        page.locator('#config-fields summary').filter(has_text='Size Sets').click()
-        for size, count in (('Ultra Large', '0'), ('Large', '1')):
-            section = page.locator('#config-fields .size-settings').filter(has=page.get_by_text(size, exact=True))
-            field = section.get_by_text('Count', exact=True).locator('..').locator('input')
-            expect(field).to_be_editable()
-            field.fill(count)
-        page.locator('#config-fields summary').filter(has_text='Layout Count').click()
-        page.locator('#config-fields details').filter(has=page.locator('summary', has_text='Layout Count')).locator('input').fill('1')
-        page.locator('#config-fields details').filter(has=page.locator('summary', has_text='Preview')).locator('summary').click()
-        page.get_by_text('Preview / Scale Divisor', exact=True).locator('..').locator('input').fill('50')
+        expect(page.locator('#config-fields select')).to_have_count(5)
+        expect(page.locator('#config-fields input')).to_have_count(0)
+        expect(page.locator('#setting-universe_size option')).to_have_text(['Small', 'Medium', 'Large'])
+        page.locator('#setting-universe_size').select_option('large')
+        expect(page.locator('#setting-universe_size-help')).to_contain_text('1 ultra-large, 3 large and 5 medium')
+        expect(page.locator('#setting-small_systems-help')).to_contain_text('Many: 15–20')
+        page.locator('#setting-universe_size').select_option('small')
+        expect(page.locator('#setting-small_systems-help')).to_contain_text('Few: 2–3')
+        for key, value in [('planets', 'few'), ('moons', 'few'), ('small_systems', 'average'), ('placement', 'isolated')]:
+            page.locator(f'#setting-{key}').select_option(value)
+        expect(page.locator('#setting-placement-help')).to_contain_text('avoid clusters')
         with page.expect_response(lambda response: response.url.endswith('/api/recipes/universe/save')) as response:
             page.locator('#copy-universe').click()
         saved_universe = response.value.json()
         assert response.value.ok, saved_universe
-        assert saved_universe['content']['size_sets']['ultra_large']['count'] == 0
-        assert saved_universe['content']['size_sets']['large']['count'] == 1
+        assert saved_universe['content'] == {
+            'generator_version': GENERATOR_VERSION, 'universe_size': 'small', 'planets': 'few',
+            'moons': 'few', 'small_systems': 'average', 'placement': 'isolated',
+        }
+        expect(page.locator('#edit-universe')).to_have_value(saved_universe['id'])
+        page.screenshot(path=str(output / 'generation-settings.png'), full_page=True)
+        page.locator('#generator-tab').click()
+        page.locator('#run-universe').select_option(saved_universe['id'])
+        expect(page.locator('#generate')).to_be_enabled()
+        requests = []
+        simulated_state = {'status': 'idle', 'log': '', 'error': None}
+        simulated_exports = {'exports': []}
+        terminal_status = 'cancelled'
+
+        def capture_generation(route):
+            requests.append(route.request.post_data_json)
+            simulated_state['status'] = terminal_status
+            simulated_exports['exports'] = [{
+                'id': f'browser-partial-{len(requests)}', 'completed_at': '2026-11-22T12:00:00+00:00',
+                'manifest': {}, 'images': [],
+            }]
+            route.fulfill(json={'status': 'running'})
+
+        page.route('**/api/recipes/generate', capture_generation)
+        page.route('**/api/status', lambda route: route.fulfill(json=simulated_state))
+        page.route('**/api/exports', lambda route: route.fulfill(json=simulated_exports))
+        page.locator('#world-seed').fill('9007199254740991')
+        page.locator('#output-count').fill('2')
+        page.locator('#generate').click()
+        expect(page.locator('#error')).to_contain_text('last output seed exceeds')
+        assert not requests
+        page.locator('#world-seed').fill('42')
+        page.locator('#output-count').fill('0')
+        page.locator('#generate').click()
+        expect(page.locator('#error')).to_contain_text('between 1 and 20')
+        assert not requests
+        page.locator('#output-count').fill('3')
+        expect(page.locator('#batch-seeds')).to_contain_text('42 through 44')
+        with page.expect_response(lambda response: response.url.endswith('/api/recipes/generate')):
+            page.locator('#generate').click()
+        assert len(requests) == 1 and requests[0]['seed'] == 42 and requests[0]['output_count'] == 3
+        assert requests[0]['universe_revision'] == saved_universe['revision']
+        expect(page.locator('#error')).to_be_hidden()
+        expect(page.locator('#generation-status')).to_have_text('cancelled', timeout=10000)
+        expect(page.locator('#export-select')).to_have_value('browser-partial-1')
+        for terminal_status in ('failed', 'complete', 'complete'):
+            expect(page.locator('#generate')).to_be_enabled(timeout=10000)
+            with page.expect_response(lambda response: response.url.endswith('/api/recipes/generate')):
+                page.locator('#generate').click()
+            expect(page.locator('#generation-status')).to_have_text(terminal_status, timeout=10000)
+            expect(page.locator('#export-select')).to_have_value(f'browser-partial-{len(requests)}')
+        expect(page.locator('#generate')).to_be_enabled(timeout=10000)
+        page.unroute('**/api/recipes/generate')
+        page.unroute('**/api/status')
+        page.unroute('**/api/exports')
+        page.reload()
+        expect(page.locator('#type option')).to_have_count(10, timeout=30000)
+        page.locator('#generator-tab').click()
+        page.locator('#output-count').fill('1')
         if demo:
             page.locator('#generator-tab').click()
             page.locator('#run-collection').select_option(saved_collection['id'])
@@ -280,12 +339,13 @@ def verify(url, output, demo=False, server=None):
             page.locator('#generate').click()
             expect(page.locator('#generation-status')).to_have_text('complete', timeout=600000)
             evidence['export_seconds'] = round(time.monotonic() - export_start, 3)
-            evidence['export_scale_divisor'] = 50
+            evidence['export_settings'] = saved_universe['content']
             expect(page.locator('#export-gallery img').first).to_be_visible()
             page.screenshot(path=str(output / 'recipe-universe.png'), full_page=True)
         for panel in ('builder', 'settings', 'generator'):
             page.locator(f'#{panel}-tab').click()
             page.set_viewport_size({'width': 390, 'height': 844})
+            page.keyboard.press('Escape')
             page.wait_for_function('() => document.documentElement.scrollWidth <= innerWidth')
             page.screenshot(path=str(output / f'recipe-{panel}-mobile.png'), full_page=True)
         if server:

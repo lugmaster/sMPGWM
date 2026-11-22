@@ -348,14 +348,16 @@ class UniverseServer(ThreadingHTTPServer):
             raise ValueError("World seed must be an integer in 0..9007199254740991")
 
     def start_recipe_generation(self, payload):
-        from recipe_generate import generate_recipe_universe
-        self.validate_world_seed(payload["seed"])
+        from recipe_generate import generate_recipe_batch, validate_batch
+        output_count = payload.get('output_count', 1)
+        validate_batch(payload['seed'], output_count)
         collection = self.recipes.load_collection(payload["collection_id"], payload.get("collection_revision"))
         universe = self.recipes.load_universe(payload["universe_id"], payload.get("universe_revision"))
         if not collection["readiness"]["ready"]:
             raise ValueError("Collection is incomplete or invalid: " + str(collection["readiness"]))
         pinned = {"collection_id": collection["id"], "collection_revision": collection["revision"],
-                  "universe_id": universe["id"], "universe_revision": universe["revision"], "seed": payload["seed"]}
+                  "universe_id": universe["id"], "universe_revision": universe["revision"], "seed": payload["seed"],
+                  "output_count": output_count}
         with self.lock:
             if self.state["status"] == "running":
                 raise RuntimeError("A universe generation is already running")
@@ -366,7 +368,7 @@ class UniverseServer(ThreadingHTTPServer):
                 self.state["log"] = (self.state["log"] + str(message) + "\n")[-MAX_LOG:]
         def run():
             try:
-                result = generate_recipe_universe(self.root, **pinned, progress=progress, cancel=self.generation_cancel)
+                result = generate_recipe_batch(self.root, **pinned, progress=progress, cancel=self.generation_cancel)
                 with self.lock:
                     self.state.update(status="complete", result=result)
             except Exception as error:

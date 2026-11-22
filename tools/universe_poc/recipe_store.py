@@ -4,10 +4,11 @@ import json
 import re
 
 from preset_store import PresetStore, digest, encode
+from universe_settings import GENERATOR_VERSION
 
 DEFAULT_IDS = {
     'orb_collection': '398829fe02475f66ba9c01b3a00d8c91',
-    'universe_preset': '1cfcc6e222805623a42e25f9c33a1263',
+    'universe_preset': '482b4b9e123f5a6a84134657b2dc06d8',
 }
 
 
@@ -166,6 +167,13 @@ class RecipeStore(PresetStore):
             identity = path.parent.name
             header = self._header(identity)
             header['read_only'] = self.is_read_only(identity)
+            if self.kind == 'universe_preset':
+                raw = self.path(identity, f"revisions/{header['current_revision']}.json").read_bytes()
+                content = json.loads(raw).get('content', {})
+                if isinstance(content, dict) and content.get('generator_version') != GENERATOR_VERSION:
+                    continue
+                if digest(raw) != header['current_revision']:
+                    raise ValueError('Altered revision manifest')
             self.load(identity, header['current_revision'])
             header['revisions'] = [item.stem for item in sorted(path.parent.joinpath('revisions').glob('*.json'))
                                    if re.fullmatch(r'[a-f0-9]{64}', item.stem)]

@@ -11,7 +11,7 @@
   <noscript>Enable JavaScript and open this page through start_web.cmd.</noscript>
   <nav class="stage-nav" aria-label="Workflow">
     <button id="builder-tab" aria-pressed="true">1 / Orb presets</button>
-    <button id="settings-tab" aria-pressed="false">2 / Universe settings</button>
+    <button id="settings-tab" aria-pressed="false">2 / Generation settings</button>
     <button id="generator-tab" aria-pressed="false">3 / Generate universe</button>
   </nav>
   <main>
@@ -77,12 +77,12 @@
             <div class="toolbar"><button id="select-all">Select all</button><button id="clear-selection">Clear selection</button><button id="accept" disabled>Add selected tuples</button></div>
             <div id="frames" class="frame-grid"></div>
           </section>
-          <section class="panel editor"><h2>Frame / color tuples</h2><p class="hint">Generation chooses the preset's least-used frame/color tuples across the whole run, using every tuple before repeats. Adding tuples does not increase the preset's selection weight.</p><p id="tuple-status" class="hint" role="status"></p><div id="tuples" class="tuple-list"></div></section>
+          <section class="panel editor"><h2>Frame / color tuples</h2><p class="hint">Generation chooses the preset's least-used frame/color tuples within each world, using every tuple before repeats. Adding tuples does not increase the preset's selection weight.</p><p id="tuple-status" class="hint" role="status"></p><div id="tuples" class="tuple-list"></div></section>
         </div>
       </div>
     </section>
     <section id="settings" hidden class="panel editor">
-      <h2>Universe generation presets</h2><p class="hint">Geometry, population, diameters, orbits and export settings are saved independently of orb recipes.</p>
+      <h2>Universe generation presets</h2><p class="hint">Choose universe size, populations and placement. Save these settings independently of your orb collections.</p>
       <div class="toolbar">
         <label class="field">Saved universe preset<select id="edit-universe"></select></label>
         <label class="field">Revision<select id="edit-universe-revision"></select></label>
@@ -101,11 +101,13 @@
           <label class="field">Universe generation preset<select id="run-universe"></select></label>
           <label class="field">Universe revision<select id="run-universe-revision"></select></label>
           <label class="field">World seed<input id="world-seed" type="number" min="0" max="9007199254740991" step="1" value="20261120"></label>
+          <label class="field">Number of outputs<input id="output-count" type="number" min="1" max="20" step="1" value="1" aria-describedby="batch-seeds"></label>
           <button id="refresh-libraries">Refresh libraries</button><button id="generate" class="primary" disabled>Generate universe</button><button id="cancel-generation" disabled>Cancel generation</button>
         </div>
-        <p class="hint">The world seed drives surfaces and selection. Generation uses the two saved revisions shown above. Unsaved editor changes do not affect a run.</p>
+        <p class="hint">The same saved orb collection, generation settings and seed reproduce the same universe. Generation uses the two saved revisions shown above. Unsaved editor changes do not affect a run.</p>
+        <p id="batch-seeds" class="hint" role="status"></p>
         <p class="hint">Matching orb presets are used before repeats: once across each system's sun and planets, and separately for each planet's moons. If repeats are necessary, the least-used matching presets are chosen first.</p>
-        <p class="hint">Each preset's frame/color tuples are balanced across the whole run, including every system and layout. Least-used tuples are chosen first, with random ties.</p>
+        <p class="hint">Each preset's frame/color tuples are balanced within each world. Least-used tuples are chosen first, with seeded ties. Every output can also be generated on its own using its seed.</p>
         <p id="run-readiness" class="hint" role="status"></p><div id="run-coverage" class="coverage-scroll"></div>
         <details><summary>Selected saved settings</summary><pre id="saved-settings"></pre></details>
         <p id="generation-status" role="status"></p><pre id="log"></pre>

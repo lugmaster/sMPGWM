@@ -313,12 +313,44 @@ class RecipeLibraryTests(unittest.TestCase):
     def test_universe_changes_do_not_dirty_collection(self):
         universe = self.service.load_universe(DEFAULT_UNIVERSE_ID)
         settings = copy.deepcopy(universe['content'])
-        settings['size_sets']['small']['moon_diameter_world'] = 120
-        self.service.save_universe('Different diameters', settings)
+        settings['moons'] = 'many'
+        self.service.save_universe('More moons', settings)
         self.assertEqual(self.service.load_collection(DEFAULT_COLLECTION_ID), self.saved)
         settings['godot_executable'] = 'not portable'
-        with self.assertRaisesRegex(ValueError, 'only layout_count'):
+        with self.assertRaises(ValueError):
             self.service.save_universe('Invalid', settings)
+
+    def test_legacy_universe_settings_are_hidden_without_touching_authored_libraries(self):
+        old_store = RecipeStore(self.service.root / 'universe_presets', 'universe_preset', lambda content: None)
+        legacy = {key: copy.deepcopy(self.config[key]) for key in ('layout_count', 'preview', 'universe', 'size_sets')}
+        identity = 'b' * 32
+        revision = old_store.save(identity, 'Historical geometry', legacy)
+        historical = old_store.path(identity, f'revisions/{revision}.json')
+        historical.write_bytes(historical.read_bytes() + b'\n')
+        before = {path.relative_to(self.service.root): path.read_bytes()
+                  for folder in ('orb_presets', 'orb_collections', 'universe_presets')
+                  for path in (self.service.root / folder).rglob('*') if path.is_file()}
+        again = RecipeService(self.service.root, self.config)
+        listing = again.bootstrap()['universes']
+        self.assertNotIn(identity, [item['id'] for item in listing])
+        self.assertIn(DEFAULT_UNIVERSE_ID, [item['id'] for item in listing])
+        after = {path.relative_to(self.service.root): path.read_bytes()
+                 for folder in ('orb_presets', 'orb_collections', 'universe_presets')
+                 for path in (self.service.root / folder).rglob('*') if path.is_file()}
+        self.assertEqual(before, after)
+
+    def test_stale_generation_presets_are_excluded_and_cannot_load(self):
+        store = RecipeStore(self.service.root / 'universe_presets', 'universe_preset', lambda content: None)
+        settings = self.service.load_universe(DEFAULT_UNIVERSE_ID)['content']
+        for index, version in enumerate(('universe-v1', 'universe-v2')):
+            with self.subTest(version=version):
+                identity = f'{index + 300:032x}'
+                revision = store.save(identity, 'Stale settings', {**settings, 'generator_version': version})
+                with self.assertRaisesRegex(ValueError, 'Unsupported'):
+                    self.service.load_universe(identity, revision)
+                listed_ids = {entry['id'] for entry in self.service.bootstrap()['universes']}
+                self.assertNotIn(identity, listed_ids)
+                self.assertIn(DEFAULT_UNIVERSE_ID, listed_ids)
 
     def test_default_is_never_overwritten(self):
         before = self.default_files()

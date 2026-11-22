@@ -1,10 +1,8 @@
 """Generate worlds from two independent, pinned recipe-library revisions."""
 
 import argparse
-import copy
 from datetime import datetime, timezone
 import json
-import math
 import os
 from pathlib import Path
 import shutil
@@ -15,21 +13,24 @@ import uuid
 
 from collection_catalogue import read_types
 from collection_metrics import peak_memory_bytes
-from generate import contact_sheet, derived_seed, image_dependencies, overview, texture_pixels, validate_config
-from layout import generate_layout, iter_bodies
+from generate import contact_sheet, image_dependencies, overview, texture_pixels
+from layout import iter_bodies
 from map_render import render_map
-from orb_model import coverage, select_system, SEED_POLICY, SELECTION_POLICY, TUPLE_SELECTION_POLICY, validate_collection
+from orb_model import coverage, SEED_POLICY, SELECTION_POLICY, TUPLE_SELECTION_POLICY, validate_collection
 from preset_store import digest, encode
 from recipe_renderer import (check_cancel, prepare_derivative, prepare_source, source_identity,
                              ensure_sources_available, local_path, RESIZE_VERSION)
 from recipe_store import RecipeStore
+from universe_generation import build_universe
+from universe_settings import resolve_config, validate_settings
 
 ROOT = Path(__file__).resolve().parent
 
 
 def implementation_version():
     files = ('recipe_generate.py', 'recipe_renderer.py', 'orb_model.py', 'layout.py', 'map_render.py',
-             'generate.py', 'collection_catalogue.py', 'collection_renderer.py')
+             'generate.py', 'collection_catalogue.py', 'collection_renderer.py',
+             'universe_generation.py', 'universe_layout.py', 'universe_settings.py')
     return 'recipes-2-' + digest(encode({name: digest((ROOT / name).read_bytes()) for name in files}))[:16]
 
 
@@ -47,7 +48,7 @@ def verify_export(destination, inputs):
         path = (destination / relative).resolve()
         if not path.is_relative_to(destination.resolve()) or digest(path.read_bytes()) != checksum:
             raise ValueError('Altered completed export: ' + relative)
-    required = {'inputs.json', 'recipes.json', 'overview.png', 'orb_catalogue.png', 'LICENSE.PixelPlanets'}
+    required = {'inputs.json', 'universe.json', 'recipes.json', 'overview.png', 'orb_catalogue.png', 'LICENSE.PixelPlanets'}
     for index in range(inputs['layout_count']):
         for name in ('layout.json', 'map.png', 'screen.png'):
             required.add(f'layouts/layout_{index + 1:02d}/{name}')
@@ -68,15 +69,11 @@ def generate_recipe_universe(root, collection_id, collection_revision, universe_
     collection_revision, collection = load_pinned(collections, collection_id, collection_revision)
     universe_revision, universe = load_pinned(universes, universe_id, universe_revision)
     defaults = json.loads((root / 'config.json').read_text(encoding='utf-8-sig'))
-    config = copy.deepcopy(defaults)
-    allowed = {'layout_count', 'preview', 'universe', 'size_sets'}
-    if set(universe['content']) != allowed:
-        raise ValueError('Universe presets contain only layout_count, preview, universe and size_sets')
-    config.update(copy.deepcopy(universe['content']))
-    config['seed'] = seed
-    validate_config(config)
+    validate_batch(seed, 1)
+    validate_settings(universe['content'])
+    config = resolve_config(universe['content'], seed)
+    config['generation_settings'] = universe['content']
     content = collection['content']
-    member_revisions = {pin['orb_preset_id']: pin['revision'] for pin in content.get('member_pins', [])}
     # The bundled schema remains available when only exact image caches are installed.
     catalogue_file = ROOT / 'collection_types.json'
     if (Path(defaults.get('source_project', '')) / 'Planets/Planet.gd').is_file():
@@ -90,12 +87,13 @@ def generate_recipe_universe(root, collection_id, collection_revision, universe_
     readiness = coverage(content, catalogue)
     if not readiness['ready']:
         raise ValueError('Orb collection is not ready: ' + json.dumps(readiness))
-    inputs = {'format_version': 2, 'collection_id': collection_id, 'collection_revision': collection_revision,
+    inputs = {'format_version': 3, 'collection_id': collection_id, 'collection_revision': collection_revision,
               'collection_name': collection['name'], 'universe_id': universe_id,
               'universe_revision': universe_revision, 'universe_name': universe['name'],
               'seed': seed, 'layout_count': config['layout_count'], 'seed_policy': SEED_POLICY,
               'selection_policy': SELECTION_POLICY,
               'tuple_selection_policy': TUPLE_SELECTION_POLICY,
+              'generation_rules': universe['content']['generator_version'],
               'generator_version': implementation_version(), 'dependencies': image_dependencies(),
               'resize_version': RESIZE_VERSION,
               'rendering_method': defaults.get('generation', {}).get('rendering_method', 'gl_compatibility'),
@@ -116,31 +114,23 @@ def generate_recipe_universe(root, collection_id, collection_revision, universe_
     try:
         (staging / 'inputs.json').write_bytes(encode(inputs))
         layouts, sources, chosen = [], {}, {}
-        tuple_usage = {}
         stage = time.monotonic()
-        for index in range(config['layout_count']):
-            check_cancel(cancel)
-            report(f'Layout and selection: {index + 1}/{config["layout_count"]}')
-            layout = generate_layout(config, derived_seed(seed, 'layout', index))
-            timings['placement_restarts'].append(layout['placement_restarts'])
-            for system in sorted(layout['systems'], key=lambda item: item['id']):
-                for body, orb, item, resolved_seed in select_system(content['orb_presets'], system, seed, index, tuple_usage):
-                    color = content['colors'][item['color_preset_id']]
-                    source_id, _ = source_identity(orb, color, seed, item['frame_index'], defaults)
-                    sources[source_id] = (orb, color, item['frame_index'])
-                    chosen[orb['orb_preset_id']] = orb
-                    body.update(orb_preset_id=orb['orb_preset_id'], orb_preset_revision=orb.get('revision', digest(encode(orb))),
-                                orb_library_revision=member_revisions.get(orb['orb_preset_id']),
-                                orb_preset_name=orb['name'], color_preset_id=item['color_preset_id'],
-                                tuple_id=digest(encode([item['frame_index'], item['color_preset_id']])),
-                                frame_index=item['frame_index'], frame_number=item['frame_index'] + 1,
-                                phase=item['frame_index'] / 9, resolved_surface_seed=resolved_seed,
-                                source_id=source_id, type=orb['scene_type'], sprite_name=orb['name'])
-                    if body['kind'] != 'sun':
-                        light = orb['construction']['light_origin']
-                        captured_angle = math.degrees(math.atan2(light[1] - 0.5, light[0] - 0.5))
-                        body['rotation_degrees'] = round((body['rotation_degrees'] - captured_angle) % 360, 6)
-            layouts.append(layout)
+        report('Layout and selection: generating reproducible universe data')
+        world = build_universe(content, universe['content'], seed)
+        (staging / 'universe.json').write_bytes(encode(world))
+        layout = world['layout']
+        timings['placement_restarts'].append(layout['placement_restarts'])
+        orb_by_id = {orb['orb_preset_id']: orb for orb in content['orb_presets']}
+        for system in layout['systems']:
+            for body in iter_bodies(system):
+                orb = orb_by_id[body['orb_preset_id']]
+                color = content['colors'][body['color_preset_id']]
+                frame = body['frame_index']
+                source_id, _ = source_identity(orb, color, seed, frame, defaults)
+                sources[source_id] = (orb, color, frame)
+                chosen[orb['orb_preset_id']] = orb
+                body['source_id'] = source_id
+        layouts.append(layout)
         timings['layout_seconds'] = time.monotonic() - stage
         report('Validation: checking selected source caches and renderer dependencies')
         ensure_sources_available(root, defaults, sources.values(), seed, cancel)
@@ -210,6 +200,7 @@ def generate_recipe_universe(root, collection_id, collection_revision, universe_
         overview(screens, staging / 'overview.png', config)
         check_cancel(cancel)
         manifest = {**inputs, 'inputs': inputs, 'run_sha256': full_hash, 'status': 'complete',
+                    'universe_sha256': digest((staging / 'universe.json').read_bytes()),
                     'completed_at': datetime.now(timezone.utc).isoformat(),
                     'layout_seeds': [layout['seed'] for layout in layouts],
                     'outputs': {path.relative_to(staging).as_posix(): digest(path.read_bytes())
@@ -235,6 +226,33 @@ def generate_recipe_universe(root, collection_id, collection_revision, universe_
             shutil.rmtree(staging)
 
 
+def validate_batch(seed, output_count):
+    if type(output_count) is not int or not 1 <= output_count <= 20:
+        raise ValueError('Output count must be an integer in 1..20')
+    if type(seed) is not int or not 0 <= seed <= 2**53 - output_count:
+        raise ValueError('All output seeds must be integers in 0..9007199254740991')
+
+
+def generate_recipe_batch(root, collection_id, collection_revision, universe_id, universe_revision,
+                          seed, output_count=1, progress=None, cancel=None):
+    validate_batch(seed, output_count)
+    root = Path(root).resolve()
+    collections = RecipeStore(root / 'orb_collections', 'orb_collection', lambda content: None)
+    universes = RecipeStore(root / 'universe_presets', 'universe_preset', validate_settings)
+    collection_revision, _ = load_pinned(collections, collection_id, collection_revision)
+    universe_revision, _ = load_pinned(universes, universe_id, universe_revision)
+    report = progress or (lambda message: None)
+    cancel = cancel or threading.Event()
+    outputs = []
+    for index in range(output_count):
+        check_cancel(cancel)
+        report(f'Universe {index + 1}/{output_count}: seed {seed + index}')
+        outputs.append(generate_recipe_universe(
+            root, collection_id, collection_revision, universe_id, universe_revision,
+            seed + index, progress=report, cancel=cancel))
+    return {**outputs[-1], 'outputs': outputs}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--collection', required=True)
@@ -242,10 +260,12 @@ def main():
     parser.add_argument('--universe', required=True)
     parser.add_argument('--universe-revision')
     parser.add_argument('--seed', type=int, required=True)
+    parser.add_argument('--output-count', type=int, default=1)
     args = parser.parse_args()
-    result = generate_recipe_universe(ROOT, args.collection, args.collection_revision, args.universe,
-                                     args.universe_revision, args.seed, progress=print)
-    print(result['export_relative_path'])
+    result = generate_recipe_batch(ROOT, args.collection, args.collection_revision, args.universe,
+                                  args.universe_revision, args.seed, args.output_count, progress=print)
+    for output in result['outputs']:
+        print(output['export_relative_path'])
 
 
 if __name__ == '__main__':

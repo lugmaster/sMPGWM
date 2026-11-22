@@ -75,6 +75,20 @@ function seed(id) {
   if (!Number.isSafeInteger(value) || value < 0 || $(id).value === "") throw new Error("World seeds must be integers from 0 to 9007199254740991.");
   return value;
 }
+function batchInputs() {
+  const worldSeed = seed("world-seed"), outputCount = Number($("output-count").value);
+  if (!Number.isInteger(outputCount) || outputCount < 1 || outputCount > 20) throw new Error("Choose between 1 and 20 outputs.");
+  if (worldSeed > Number.MAX_SAFE_INTEGER - (outputCount - 1)) throw new Error("The last output seed exceeds 9007199254740991. Lower the starting seed or output count.");
+  return { seed: worldSeed, output_count: outputCount };
+}
+function updateBatchSeeds() {
+  try {
+    const batch = batchInputs();
+    $("batch-seeds").textContent = batch.output_count === 1
+      ? `One world using seed ${batch.seed}.`
+      : `${batch.output_count} independent worlds using consecutive seeds ${batch.seed} through ${batch.seed + batch.output_count - 1}. Increasing the count preserves earlier worlds.`;
+  } catch (error) { $("batch-seeds").textContent = error.message; }
+}
 function checked(id) { return [...$(id).querySelectorAll("input:checked")].map((input) => input.value); }
 function checkboxes(id, values, saved) {
   $(id).replaceChildren();
@@ -464,7 +478,7 @@ function showCollection(value) {
 function showUniverse(value) {
   universe = clone(value); universeDirty = false;
   $("universe-name").value = universe.name;
-  readSettings = settingsForm($("config-fields"), universe.content, bootstrap.settings);
+  readSettings = settingsForm($("config-fields"), universe.content);
   $("universe-status").textContent = libraryStatus(universe, "universe", false);
   availability();
 }
@@ -510,7 +524,13 @@ async function loadRunPair() {
     if (first) {
       first.readiness ||= localCoverage(first.content); coverageTable($("run-coverage"), first.readiness);
     } else $("run-coverage").replaceChildren();
-    $("saved-settings").textContent = second ? JSON.stringify(second.content, null, 2) : "";
+    $("saved-settings").textContent = second ? [
+      `Universe size: ${title(second.content.universe_size)}`,
+      `Planets per solar system: ${title(second.content.planets)}`,
+      `Moons per planet: ${title(second.content.moons)}`,
+      `Small systems: ${title(second.content.small_systems)}`,
+      `Placement: ${second.content.placement === "clustered" ? "Clustered centres" : "Isolated"}`,
+    ].join("\n") : "";
     $("run-readiness").textContent = !first || !second ? "Select both saved inputs."
       : !first.readiness.ready ? `Collection is incomplete or invalid: ${[...(first.readiness.errors || []), ...(first.readiness.missing || [])].join(", ")}`
       : `${first.name} / ${first.revision} + ${second.name} / ${second.revision}. ${bootstrap.renderer?.ready ? "Local renderer available; exact dependencies checked before rendering." : `Renderer unavailable: ${bootstrap.renderer?.error || "not configured"}. Generation requires verified cached sources.`}`;
@@ -595,11 +615,13 @@ async function poll() {
         if (job.status === "complete" && current.generation === generation) { preview = { ...current, frames: job.frames }; drawFrames(); }
       }
     }
-    const state = await api("/api/status"); running = state.status === "running";
+    const state = await api("/api/status");
+    const finished = running && ["complete", "cancelled", "failed"].includes(state.status);
+    running = state.status === "running";
     $("generation-status").textContent = state.status + (state.error ? `: ${state.error}` : "");
     $("log").textContent = state.log || "";
-    if (state.status === "complete" && poll.previous !== "complete") await refreshExports();
-    poll.previous = state.status; availability();
+    if (finished) await refreshExports();
+    availability();
   } catch (error) { report(error); }
   finally { setTimeout(poll, 1500); }
 }
@@ -708,9 +730,10 @@ action("accept", async () => {
 action("close-inspection", () => $("inspection").close());
 action("refresh-libraries", () => refreshLibraries());
 action("generate", async () => {
+  const batch = batchInputs();
   await api("/api/recipes/generate", { collection_id: runCollection.id, collection_revision: runCollection.revision,
-    universe_id: runUniverse.id, universe_revision: runUniverse.revision, seed: seed("world-seed") });
-  running = true; $("generation-status").textContent = "Starting generation from the selected saved revisions.";
+    universe_id: runUniverse.id, universe_revision: runUniverse.revision, ...batch });
+  running = true; $("generation-status").textContent = `Starting ${batch.output_count} output${batch.output_count === 1 ? "" : "s"} from the selected saved revisions.`;
 });
 action("cancel-generation", () => api("/api/recipes/cancel", {}));
 
@@ -731,6 +754,7 @@ $("palette").addEventListener("input", (event) => {
 });
 $("palette-name").addEventListener("input", markOrb);
 $("preview-seed").addEventListener("input", availability);
+for (const id of ["world-seed", "output-count"]) $(id).addEventListener("input", updateBatchSeeds);
 $("member-select").addEventListener("change", availability);
 $("collection-name").oninput = markCollection;
 for (const id of ["universe-name", "config-fields"]) $(id).addEventListener("input", () => { universeDirty = true; $("universe-status").textContent = libraryStatus(universe, "universe", true); availability(); });
@@ -741,6 +765,7 @@ async function start() {
   await refreshLibraries(true);
   $("type").replaceChildren(...bootstrap.types.map((type) => option(type.id, type.name)));
   $("world-seed").value = bootstrap.suggested_seed ?? 20261120;
+  updateBatchSeeds();
   showCollection(runCollection || { name: "New collection", content: { orb_presets: [], colors: {} } });
   showUniverse(runUniverse || { name: "New universe", content: clone(bootstrap.settings) });
   initBuilderHelp();

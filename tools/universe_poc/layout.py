@@ -155,6 +155,24 @@ def _check_orbit(body: dict, parent: dict) -> float:
     return actual
 
 
+def trim_layout(layout):
+    systems = layout["systems"]
+    left = min(system["x"] - system["system_radius_world"] for system in systems)
+    top = min(system["y"] - system["system_radius_world"] for system in systems)
+    right = max(system["x"] + system["system_radius_world"] for system in systems)
+    bottom = max(system["y"] + system["system_radius_world"] for system in systems)
+    layout.update(left_world=left, top_world=top,
+                  width_world=right - left, height_world=bottom - top)
+
+
+def validate_trim(layout):
+    expected = dict(layout)
+    trim_layout(expected)
+    for name in ("left_world", "top_world", "width_world", "height_world"):
+        if layout[name] != expected[name]:
+            raise ValueError("World bounds must tightly contain all system footprints.")
+
+
 def validate_layout(layout: dict, config: dict) -> None:
     """Validate orbital lanes, cluster connectivity, envelopes, and map bounds."""
     systems = layout["systems"]
@@ -162,8 +180,7 @@ def validate_layout(layout: dict, config: dict) -> None:
     if len(systems) != expected:
         raise ValueError(f"Expected {expected} systems, got {len(systems)}.")
     universe = config["universe"]
-    if layout["width_world"] != universe["width_world"] or layout["height_world"] != universe["height_world"]:
-        raise ValueError("Layout dimensions differ from the saved settings.")
+    validate_trim(layout)
     gap = universe["minimum_system_gap_world"]
     margin = universe.get("edge_margin_world", 0)
     for size in SIZE_ORDER:
@@ -176,7 +193,7 @@ def validate_layout(layout: dict, config: dict) -> None:
         radius = system["system_radius_world"]
         if radius > settings["system_radius_world"]:
             raise ValueError(f"{system['id']} exceeds its maximum system envelope.")
-        if abs(system["x"]) + radius + margin > layout["width_world"] / 2 or abs(system["y"]) + radius + margin > layout["height_world"] / 2:
+        if abs(system["x"]) + radius + margin > universe["width_world"] / 2 or abs(system["y"]) + radius + margin > universe["height_world"] / 2:
             raise ValueError(f"{system['id']} is outside the map bounds.")
         for other in systems[:index]:
             required_gap = gap if system["cluster_index"] == other["cluster_index"] else universe["cluster_gap_world"]
@@ -404,5 +421,6 @@ def generate_layout(config: dict, seed: int) -> dict:
               "diameter_convention": "Full sprite footprint including rings and flares.",
               "placement_restarts": restart, "system_count": len(systems),
               "body_count": sum(1 for system in systems for _ in iter_bodies(system))}
+    trim_layout(layout)
     validate_layout(layout, config)
     return layout

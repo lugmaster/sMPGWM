@@ -24,7 +24,7 @@ Latest required changes:
 6. Adapt the **Orb preset collection** view with saved-orb and revision dropdowns for adding members and a grouped member table. Show each preset's name/revision and Delete/Update actions followed directly by its assigned body-role rows and read-only size flags, without an empty spacer row.
 7. Avoid repeating an orb preset within a solar system until matching presets are exhausted. The sun and planets share usage counts per system; each planet's moons use independent counts. Repeat only among the least-used eligible presets. Within each chosen preset, select its least-used frame/color tuples across the whole generation run. Implemented and verified by 37 focused model/pipeline tests, including mixed-size texture distribution and generated-export checks with fixture rendering; see `PERFORMANCE.md`.
 
-Scope is `tools/universe_poc`. Preserve uncommitted work, saved histories, exports, Godot/C# game code, upstream scenes/shaders, licensing, geometry and localhost protections. No legacy `runs/` cleanup, gameplay changes or network-payload changes are requested.
+Scope is `tools/universe_poc`. Preserve uncommitted work, authored orb/collection histories and assets, Godot/C# game code, upstream scenes/shaders, licensing and localhost protections. The 2026-11-22 generation redesign in section 10 supersedes earlier geometry/layout requirements. Stale generated universe outputs may be removed; gameplay and network-payload changes remain outside scope.
 
 ## 2. Domain model and save boundaries
 
@@ -39,7 +39,7 @@ Scope is `tools/universe_poc`. Preserve uncommitted work, saved histories, expor
 | Orb preset library | Independent list/load/save/revision/Save As storage for individual orbs. |
 | Orb collection draft | Editable membership of pinned saved orb revisions. Editing an orb does not mutate a member snapshot in place. |
 | Saved orb collection | Named immutable membership revision with owned snapshots. May lack coverage, but every newly published member must be valid and nonempty. |
-| Universe generation preset | Named immutable geometry/population/diameter/orbit/placement/export settings. Contains no recipes or memberships. |
+| Universe generation preset | Named immutable simplified generation choices and generator version. Contains no recipes or memberships. |
 | Generation request | Exact saved collection and universe IDs/revisions, world seed and versioned policies. |
 
 ### Incomplete collection versus incomplete orb
@@ -91,7 +91,7 @@ Track preset usage by semantic orb ID. The sun and planets share one counter map
 
 Track tuple usage separately for the entire generation run, across every system, body role, size and layout. Each semantic orb ID owns independent counts keyed by its unique `(frame_index, color_preset_id)` pairs. Do not reset tuple counts between systems or planets. After selecting an orb, choose uniformly among its least-used tuples and increment that tuple's global count. Every tuple of that orb is used before any repeats; subsequent cycles remain balanced. A tuple belonging to another orb has an independent count even if the frame/color pair is identical.
 
-Process layouts in ascending index and systems in stable system-ID order. Within a system, process the sun first, then planets in stable body-ID order and each planet's moons in stable body-ID order. This traversal keeps selection deterministic and preserves the earlier layouts when more layouts are requested.
+Process each universe independently, with fresh usage counts and systems in stable system-ID order. Within a system, process the sun first, then planets in stable body-ID order and each planet's moons in stable body-ID order. Additional batch outputs never change earlier worlds.
 
 For each body, using only the pinned collection's presets:
 
@@ -111,7 +111,7 @@ increment global usage count for this orb's chosen tuple
 
 Duplicates mean the same semantic orb ID, even with another frame or color. Choose every matching preset before allowing a second use, and favor the least-used matching presets on later cycles. A single eligible preset may repeat immediately; an empty eligible pool remains an error. An orb with one tuple may repeat that tuple immediately. Do not flatten tuples across orbs, select a scene first, or weight by tuple/role/size counts or duplicate memberships. A collection cannot contain duplicate semantic IDs, including two revisions of the same orb. Three equally used eligible orbs with 1, 2 and 9 tuples each receive first-stage probability 1/3.
 
-Use `selection_policy: scoped-exhaustion-sha256-v1` for preset draws and `tuple_selection_policy: global-tuple-exhaustion-sha256-v1` for tuple draws, recording both in run inputs and manifests. Keep separate deterministic streams for orb and tuple selection, keyed by world seed, stable layout index and stable body ID; tuple selection also includes orb ID. Names, editor/directory order, timestamps, Python `hash()`, cache state and full run-manifest hashes must not seed these choices. The surface-seed policy remains unchanged. Existing exports stay intact; new generations use the new selection policies and run identity.
+Use `selection_policy: scoped-exhaustion-sha256-v1` for preset draws and `tuple_selection_policy: global-tuple-exhaustion-sha256-v1` for tuple draws, recording both in run inputs and manifests. Keep separate deterministic streams for orb and tuple selection, keyed by world seed, a constant zero selection-stream index and stable body ID; tuple selection also includes orb ID. Names, editor/directory order, timestamps, Python `hash()`, cache state and full run-manifest hashes must not seed these choices. The surface-seed policy remains unchanged. Existing exports stay intact; new generations use the new selection policies and run identity.
 
 ## 5. Immediate scene/layer synchronization
 
@@ -253,15 +253,15 @@ Migration requirements:
 4. Keep explicit format-one conversion. Group compatible constructions conservatively, convert frame numbers to indices, canonicalize colors/tuples and require reviewed names/salts when old seeds differ. Do not silently union eligibility or promise preservation of old pixels.
 5. Extraction is not required to view exports or generate from a valid self-contained collection.
 
-Engine/PixelPlanets paths, timeouts and service settings remain local application configuration. Universe presets hold geometry/export settings only. World seed is a run input.
+Engine/PixelPlanets paths, timeouts and service settings remain local application configuration. Universe presets hold simplified generation choices and a generator version. World seed is a run input.
 
 ## 9. Deterministic rendering and export contract to preserve
 
-World seed affects both procedural surfaces and selection. One surface seed is shared by each semantic orb throughout a world, across its frames/colors, roles/sizes and layouts. There is no additional per-body surface-variation draw.
+World seed affects both procedural surfaces and selection. One surface seed is shared by each semantic orb throughout a world, across its frames/colors and roles/sizes. There is no additional per-body surface-variation draw.
 
 Preserve `orb_model.py`'s versioned contract: canonical JSON arrays encoded as UTF-8 (sorted object keys, compact separators, nonfinite values rejected), SHA-256, `shared-preset-sha256-v1`, and surface mapping `digest % (2**31 - 1) + 1`. The surface digest inputs are the policy version, world seed, semantic orb ID and salt. Bounded choices use a versioned SHA-256 counter stream with rejection sampling. Algorithm changes require a new version.
 
-Names, eligibility ordering and tuple ordering do not reseed surfaces or independent geometry. More layouts preserve earlier layout seeds, body IDs and selections. A new world seed changes inputs; it need not change every choice/pixel for every possible pair of seeds.
+Names, eligibility ordering and tuple ordering do not reseed surfaces or independent geometry. More batch outputs preserve earlier worlds because each output uses its own independent seed. A new world seed changes inputs; it need not change every choice/pixel for every possible pair of seeds.
 
 Preview and runtime share the same resolver. Preview shows nine phases for a named color and explicit Preview world seed. Tuples remain recipes, not frozen images. Accept only current construction/color/seed/provenance frames. Retain actual sample checksums/seeds through save/load/copy when available; hide stale thumbnails rather than representing them as current.
 
@@ -283,21 +283,17 @@ Progress distinguishes validation, layout/selection, sources, derivatives and ma
 
 The Exports **Completed world** dropdown shows each run hash together with its completion date and time in the browser's local timezone, newest first. New exports record UTC `completed_at` in the completed manifest, outside deterministic inputs and run identity. Historical exports without a valid completion timestamp use the manifest file's modification time; listing does not rewrite them. Refresh retains the selected run when it still exists.
 
-## 10. Universe settings and run workflow to preserve
+## 10. Universe generation redesign (2026-11-22)
 
-Universe settings retain dimensions, populations, body diameters, orbits, placement budgets, layout count and export controls, without recipes or collection membership.
+The three-tab workflow stays: orb presets/collections, saved generation settings, then collection/settings/seed selection and generation. Orb authoring and collection publication are unchanged.
 
-Default geometry remains 192,000 x 108,000 world units, 1 ultra-large, 3 large, 6 medium and 12 small systems, 3,500 internal gap and 8,000 inter-cluster gap, plus existing orbital/body dimensions and tested budgets. Its four anchors retain one shuffled big-star anchor per quadrant and the established seeded layout behavior. Keep real-envelope clearance, boundaries, exact populations and local connectivity. No center-anchored ultra-large system, factions or mandatory travel lanes.
+Generation uses Small, Medium, Large universes; abundance choices Random/Few/Average/Many for planets, moons and small systems; and Clustered/Isolated placement. [README.md](README.md#configure-the-universe) records the accepted count tables. [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md#geometry-and-size-semantics) records fixed dimensions, orbital lanes and placement rules.
 
-Custom universe presets permit nonnegative Ultra Large/Large counts totaling 1–4 anchors. Each anchor defines one cluster in a distinct quadrant; when fewer than four are requested, choose the occupied quadrants from a seeded shuffled subset. Cluster allocation and validation use the actual anchor count. The rule applies through settings, with no special case based on the preset name. Protected Default settings remain unchanged.
+Every system tier has fixed body sizes and orbital distances. Each actual system border ends just after its last occupied planet orbit, actual moon envelope and small clearance; reserve no empty lanes in the actual border. Clustered placement restores randomized anchor quadrants/positions, uneven small populations, varied neighboring gaps and organic separated groups. Place biggest systems first. Preserve mandatory larger-system populations and small-system range minimums; reduce only optional small systems if the space budget requires it. Random abundance is independent per system for planets, per planet for moons, and once per universe for small-system count.
 
-The separate saved [default_small](universe_presets/5665468499a34c1f951b77cb51628715/preset.json) preset uses a 96,000 x 54,000 world: half the width and height, one quarter of Default's area. Its system counts are 0 ultra-large, 1 large, 2 medium and 3 small (6 total). Default's planet/moon count ranges, body sizes, orbital spacing, padding, radius ceilings and three layouts are retained. Universe settings use a 1,750 internal gap, 4,000 edge margin, 4,000 inter-cluster gap, 4,750 local-neighbor gap and the original 65,000 maximum cluster spread. Revision `75efe22c15c49e39d8916287bd115c72cd997460255db1d20b35cdefd58d0adb` passed 303 geometry layouts without changing clearance, bounds or connectivity rules; see `PERFORMANCE.md`.
+One exact collection snapshot, one versioned settings snapshot and one seed determine one universe. Current rules use occupied borders, increased medium/large and large/large spacing, and direct small-system attraction to medium systems with large fallback. Only the current generator is supported; remove historical implementations and upgrade/replay flows. Older settings must be recreated using the current Default. Output count is a batch convenience: independent consecutive seeds, no output-index dependency or shared selection state. Verify cold standalone and batch universes byte-for-byte, including separate processes and altered local configuration. Save portable universe data and its content hash independently of presentation/rendering metadata.
 
-The run form keeps exactly two named selectors: **Orb preset collection** and **Universe generation preset**, initially resolving protected Default identities, plus **World seed**. The individual library adds no third run selector.
-
-Show exact revisions, coverage and dependency readiness. Enable generation only for a saved valid pair and revalidate on the backend. Pin submitted revisions at admission. If the CLI permits omitted revisions, resolve once and return that pair before work. Missing/deleted selections require refresh/reselection, never substitution. Later saves and unsaved edits cannot affect jobs.
-
-Retain keyboard access, responsive layouts, lazy thumbnails, progress/cancellation and hover/focus help with units/defaults/limits. Help must not shift controls during clicks. Preserve localhost host/origin checks, bounded JSON requests, safe paths and manifest-owned verified image serving. Serve any new browser modules through explicit static routes.
+Old generated universe data may be removed. Orb presets, orb collections, histories, palettes, source assets and previews must remain intact. Legacy detailed generation presets may stay on disk but are excluded from current generation choices.
 
 ## 11. Implementation map and sequence for the next agent
 
@@ -311,7 +307,7 @@ The collection-view update in section 7 covers saved-orb/revision add controls a
 | `recipe_store.py`, `recipe_service.py` | Individual manifest kind and palette ownership; list/load/save/copy revisions; pin/copy members; preserve defaults, previews and atomic writes. |
 | `serve.py` | Individual list/load/save APIs, explicit saved-member add/replace paths, owned orb preview routes. Suggested new route family: `/api/recipes/orb/*`. Preserve security/error boundaries. |
 | `recipe_renderer.py`, `collection_renderer.py` | Preserve shared resolution/caches; prevent obsolete jobs crossing scene/load transitions. |
-| `recipe_generate.py` | Consume collection-owned pins/snapshots without live-library lookup; adapt only for changed schema. Preserve geometry and sampling. |
+| `recipe_generate.py` | Consume collection-owned pins/snapshots without live-library lookup; adapt only for changed schema. Use the versioned geometry path and preserve orb sampling rules. |
 | `convert_legacy.py` | Explicit extraction into the library without rewriting history; retain conservative format-one conversion. |
 | Tests/docs | Replace Apply/Selected-preset browser assumptions; test individual publication and save boundaries; distinguish verification evidence from targets. |
 
@@ -359,14 +355,14 @@ Suggested order:
 
 ### Preserved behavior
 
-- Custom presets with 1–4 total Ultra Large/Large anchors produce that many clusters with distinct valid quadrants and exact requested system counts. Reject zero or more than four anchors, negative counts and malformed cluster metadata. Verify saved Default bytes and seeded four-anchor layouts remain unchanged; validate default_small across multiple seeds and layout indices before publication.
+- Verify all simplified settings combinations, both placement strategies and seed boundaries. Preserve fixed body dimensions and orbit distances. Required larger systems and small-system minimums are mandatory; reject unsupported generator versions and settings fields.
 - Completed-world options include both timestamp and hash and are ordered newest first. Verify stored completion times take precedence over file modification times, older exports remain listed via the fallback, incomplete runs are excluded, and verified export reuse retains its original completion time.
 
 - All 10 supported scenes accept all 7 role subsets and all 15 size subsets. Include sun-only/all-sizes, planet/moon, planet-only, moon-only and sun/planet, plus empty/unknown/duplicate rejection.
 - Full 12-cell collection coverage stays independent of population settings. Malformed members cannot count or be silently skipped.
 - Exhaustion applies to matching semantic IDs: no second use before all eligible presets have been used, and subsequent uses stay balanced. Cover insufficient pools, a single eligible preset, overlapping sun/planet eligibility, and separate moon pools for different planets.
-- Selection is uniform among equally used eligible presets, followed by uniform choice among that orb's globally least-used tuples. Verify tuple exhaustion and balanced reuse across systems, planets, moons, suns and layouts, with independent counts per orb and no first-stage tuple-count weighting.
-- Preserve order/rename invariance, shared per-orb surfaces, changed seeds and stability of earlier layouts; record both new selection policies in exports.
+- Selection is uniform among equally used eligible presets, followed by uniform choice among that orb's globally least-used tuples. Verify tuple exhaustion and balanced reuse across systems, planets, moons, suns, with independent counts per orb and fresh counts per universe and no first-stage tuple-count weighting.
+- Preserve order/rename invariance, shared per-orb surfaces, changed seeds and standalone/batch identity and stability of earlier outputs; record both new selection policies in exports.
 - Cold runs capture selected distinct sources only; warm runs verify/reuse them; different diameters reuse originals; new seeds change surface inputs. Preserve cancellation, corrupt-cache rejection, portability and provenance.
 - Quadrant/orbit/population/gap/connectivity/boundary/locality/attribution regressions pass. No upstream shader or game-code changes.
 

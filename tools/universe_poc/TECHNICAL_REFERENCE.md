@@ -1,6 +1,6 @@
 # Universe Workshop technical reference
 
-Implementation reference for `tools/universe_poc`, reviewed 2026-11-20. Use this booklet when continuing development or starting a future conversation about the universe tool. [README.md](README.md) covers normal usage; [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) preserves the design requirements; [PERFORMANCE.md](PERFORMANCE.md) records verification workloads and measurements.
+Implementation reference for `tools/universe_poc`, reviewed 2026-11-22. Use this booklet when continuing development or starting a future conversation about the universe tool. [README.md](README.md) covers normal usage; [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) preserves the design requirements; [PERFORMANCE.md](PERFORMANCE.md) records verification workloads and measurements.
 
 ## Contents
 
@@ -147,30 +147,17 @@ Palette-wide HSV sliders are browser working state only. Hue adds -180 to 180 de
 
 ## Geometry and size semantics
 
-Each system has a size category inherited by its sun, planets and moons. Every body of the same role and size has the same configured diameter within a universe preset, regardless of orb recipe. There is no random per-body diameter variation.
+Generation presets contain exactly `generator_version`, `universe_size`, `planets`, `moons`, `small_systems`, and `placement`. Only the current version (`universe-v3`) is accepted. Recipe generation has one settings module and one layout implementation, without historical replay or version-upgrade paths. Seed and batch output count are run inputs. Older presets are excluded from the selector without modifying authored files; create new settings from Default. The current protected Default uses ID `482b4b9e123f5a6a84134657b2dc06d8`.
 
-Bundled universe defaults:
+[README.md](README.md#configure-the-universe) lists the agreed compositions and abundance ranges. `universe_settings.py` owns those tables and fixed physical dimensions. Tier dimensions (sun / planet / moon) remain 10000/1800/360, 5000/1400/280, 3500/900/180, and 2000/550/110 for ultra-large through small. Each tier defines nine fixed planet lanes and four fixed moon lanes. Lane spacing includes the full possible moon envelope. Each planet's envelope includes only its actual moons (or its own radius if moonless). The system radius equals the last occupied planet's fixed orbital radius plus its actual envelope and existing tier padding. Empty lanes do not contribute. The settings-derived maximum radius is a capacity ceiling used for the map budget, never the system's actual border.
 
-| Size | Systems | Sun diameter | Planet diameter | Moon diameter | Planets per system | Moons per planet | Maximum system radius |
-| --- | ---: | ---: | ---: | ---: | --- | --- | ---: |
-| Ultra large | 1 | 10000 | 1800 | 360 | 6-7 | 1 | 31000 |
-| Large | 3 | 5000 | 1400 | 280 | 4-6 | 0-2 | 26000 |
-| Medium | 6 | 3500 | 900 | 180 | 3-5 | 0-2 | 16000 |
-| Small | 12 | 2000 | 550 | 110 | 2-4 | 0-2 | 9000 |
+Map dimensions derive from versioned footprint/capacity budgets, independently of local `config.json`. The small-system abundance range provides a mandatory minimum and a sampled target. Systems are placed in descending tier order. Deterministic retries attempt that target before reducing only small-system count; they never cross its minimum or modify larger-system counts, body dimensions, orbits or clearance.
 
-Dimensions are world units. Diameter is the full rendered canvas footprint, including rings; visible disc size can vary with transparent margins in different scenes.
+Clustered placement uses a single connected compound for Small/Medium universes and four separated compounds for Large. The current implementation restores the pre-rework strategy with integer/hash arithmetic: shuffled anchor quadrants and random positions, balanced shuffled medium assignment, independently random small assignment, variable neighbor gaps, directional shape variation, compact-pocket preference and a seeded choice among top candidate positions. Only anchors have quadrant restrictions; members may grow across axes. Inter-cluster clearance and within-cluster connectivity remain mandatory. Tier pair clearances are enforced: medium/large 14,000 and large/large 36,000 world units, treating ultra-large as large and taking the maximum with the base intra/inter-cluster gap. Medium/large neighbor candidates allow gaps up to 24,000. Small systems attach directly to a feasible medium in their own cluster, preferring the nearest by envelope clearance, with large/ultra-large fallback only when medium placement fails. They prefer a 3,500-7,500 border gap, allowing bounded overflow up to 24,000 when close slots are blocked, and record `attraction_parent_id`; no small-to-small attraction is allowed. Isolated placement enforces pair clearances without attraction. Isolated placement chooses the candidate with greatest minimum envelope clearance from already placed systems. Integer arithmetic, squared-distance comparisons, fixed candidate order and fixed attempt counts determine placement.
 
-`planet_count` is `[minimum, maximum]`, sampled inclusively per system. `moon_count` is sampled inclusively per planet. Equal endpoints give fixed counts; `[0, 0]` disables that population. All system counts are configurable nonnegative integers. Ultra Large/Large systems are anchors, with a combined count of 1–4; Medium/Small systems are assigned to those clusters.
+`universe_layout.py` uses a literal rational direction table with denominator 65; all orbit radii are multiples of 65. Thus every body has integer coordinates exactly on its circular orbital lane, with no runtime trigonometry. Orientation uses literal millidegree angles and nearest-direction dot products. Sampling hashes UTF-8 `{generator_version}\n{seed}\n{label}\n{counter}`, takes the first eight digest bytes as an unsigned big-endian integer, and uses rejection sampling. A game port must preserve these tables, labels, ordering and arithmetic. Golden universe-hash tests protect current deterministic behavior; historical versions are unsupported.
 
-Actual system radius follows the outermost planetary orbit plus its moon envelope and system padding. With no planets, it follows the sun radius plus padding. The configured `system_radius_world` is an upper bound, not a fixed occupied envelope. Reducing planet count generally shrinks the system's occupied area; body diameters and world dimensions do not change.
-
-Default world dimensions are 192000 by 108000, with 3500 internal system gap and 8000 inter-cluster gap. The one ultra-large and three large anchors are shuffled among four quadrants. Placement uses real envelopes, bounds, local connectivity and bounded retries. There is no forced central ultra-large system, faction model or mandatory travel-lane graph.
-
-Custom presets may have fewer anchors, each defining one cluster in a distinct quadrant. For 1–3 anchors, a shuffled subset selects the occupied quadrants; four-anchor settings retain the established assignment behavior. Cluster count and validation follow the configured anchor total. These rules depend on settings, not the preset name; Default remains protected and unchanged.
-
-The separate saved [default_small](universe_presets/5665468499a34c1f951b77cb51628715/preset.json) preset has a 96000 x 54000 world and system counts 0/1/2/3 for Ultra Large/Large/Medium/Small. It retains Default's body diameters, planet/moon count ranges, orbital spacing, padding, radius ceilings and three layouts. Universe gaps are 1750 within a cluster and 4000 between clusters, with a 4000 edge margin, 4750 local-neighbor gap and the original 65000 maximum cluster spread. It is an editable authored preset, not another protected Default identity.
-
-Universe content holds only `layout_count`, `preview`, `universe` and `size_sets`. In this schema `preview` means map/export settings; it is distinct from an orb's Preview world seed. Engine paths, timeouts and service configuration stay in `config.json`; world seed is a run input.
+The legacy `layout.py` and `generate.py` entry points retain historical geometry for old tooling/tests. New recipe generation uses `universe_generation.build_universe`, `universe_layout`, and `universe_settings` exclusively for universe data.
 
 ## Deterministic selection and rendering
 
@@ -183,18 +170,18 @@ digest = SHA256(canonical_json([policy, world_seed, orb_preset_id, seed_salt]))
 surface_seed = integer(digest) % (2**31 - 1) + 1
 ```
 
-One resolved surface seed is shared by a semantic orb throughout the world across frames, colors, roles, sizes and layouts. There is no extra per-body surface variation draw.
+One resolved surface seed is shared by a semantic orb throughout one world across frames, colors, roles and sizes. There is no extra per-body surface variation draw.
 
 For each body, [orb_model.py](orb_model.py) selects:
 
-1. Eligible orbs matching role AND size in the pinned collection, sorted by semantic ID; restrict to those with the lowest usage count in this scope, then choose uniformly using world seed, layout index and body ID.
+1. Eligible orbs matching role AND size in the pinned collection, sorted by semantic ID; restrict to those with the lowest usage count in this scope, then choose uniformly using world seed, a constant zero selection-stream index, and body ID.
 2. That orb's unique tuples sorted by frame index and color identity; restrict to those with the lowest global usage count for this orb, then choose uniformly using the same keys plus orb ID.
 
 Preset usage counts belong to the solar system for its sun and planets, and to each parent planet separately for its moons. The moon counts are independent of sun/planet choices and other planets' moons. Count semantic orb IDs, regardless of frame/color. Each matching preset must be used before repeats; choosing among the least-used candidates keeps later cycles balanced. A singleton pool can repeat immediately. Empty pools remain errors.
 
 Tuple usage is global to one generation run, across every system, role, size and layout. Counts are independent per semantic orb ID and keyed by each unique `(frame_index, color_preset_id)` pair. Select uniformly among the chosen orb's least-used tuples, then increment that tuple's count. This exhausts all tuples before repeats and balances later cycles. Identical tuples in different orbs have separate counts; tuple counts never affect preset selection.
 
-Process layouts in ascending index, systems by stable system ID, then each system's sun followed by planets by stable body ID and each planet's moons by stable body ID. Extending the layout count preserves earlier layouts' seeds and assignments, including the global tuple counts accumulated through that prefix.
+Within each independent universe, process systems by stable system ID, then each system's sun followed by planets by stable body ID and each planet's moons by stable body ID. Tuple counts reset for each universe. Batch generation runs seeds S through S+N-1 with the same pinned pair, so an output matches a standalone generation from its own triplet. Output index and batch history are never extra universe inputs.
 
 Preset selection uses `selection_policy: scoped-exhaustion-sha256-v1`; tuple selection uses `tuple_selection_policy: global-tuple-exhaustion-sha256-v1`. Both fields are recorded in run inputs and manifests. The surface policy remains `shared-preset-sha256-v1`. Bounded draws retain the `choice-sha256-v1` counter stream with rejection sampling. Three equally used eligible orbs with 1, 2 and 9 tuples each receive first-stage probability 1/3. Do not flatten tuples, choose scene first, or weight by membership/tuple count. A changed world seed need not change every discrete choice. The new selection policies change new run identities and may change assignments; completed historical exports are preserved.
 
@@ -211,17 +198,17 @@ derivative_id = SHA256([source_id, source_checksum, output_pixels, resize_versio
 
 The resize version includes Pillow and the RGBA Lanczos implementation tag. Changing body diameters can create new derivatives without recapturing unchanged originals. Equal source/pixel combinations share a derivative even across roles or sizes. The reuse unit is therefore selected frame/color tuple and resolved source plus output pixel dimension, not simply orb name plus size label.
 
-The export pipeline already reuses prepared images across bodies/layouts. A future game loader can share the exported texture resources, but a C# runtime texture cache is not implemented by this prototype.
+The export pipeline already reuses prepared images across bodies. A future game loader can share the exported texture resources, but a C# runtime texture cache is not implemented by this prototype.
 
 ## Export and provenance
 
-Generation admission pins the saved input pair. Omitted CLI revisions resolve once from current headers. Explicit missing revisions fail; they are not replaced with another selection. UI/API seeds use the JavaScript-safe nonnegative integer range; the Python configuration validator allows a larger nonnegative 64-bit signed range for CLI input. Prefer UI-safe seeds for browser interoperability.
+Generation admission pins the saved input pair. Omitted CLI revisions resolve once from current headers. Explicit missing revisions fail; they are not replaced with another selection. UI/API seeds use the JavaScript-safe nonnegative integer range; the recipe CLI uses the same range. Output counts are 1-20, and the entire seed range is checked before any output is generated.
 
 Completed run IDs use the first 16 hex characters of the full input hash with full-input collision checking. A staging directory is renamed into the completed destination only after outputs and checksums are ready. Cancelled/failed worlds are not published as complete. Implementation fingerprints can change run IDs after source-code edits even when selections would be identical.
 
 New completed manifests record UTC `completed_at` outside the deterministic inputs. Verified export reuse preserves that timestamp. `/api/exports` normalizes completion times to UTC and lists newest first; historical or invalid timestamps fall back to the manifest file's modification time without rewriting it. The Completed world dropdown displays local date/time alongside the run hash and retains an existing selection on refresh.
 
-Exports own `inputs.json`, `recipes.json`, source PNGs/metadata, derivative PNGs, `layouts/layout_XX/{layout.json,map.png,screen.png}`, `overview.png`, `orb_catalogue.png`, attribution and `manifest.json`. Selected recipes include owned member pins where available. Bodies retain orb identity/name/revisions, tuple/frame/color references, resolved surface seed, source ID/checksum and derivative ID/checksum. Existing completed exports are checksum-verified before reuse and can be viewed without Godot or the authoring libraries.
+Exports own portable `universe.json`, `inputs.json`, `recipes.json`, source PNGs/metadata, derivative PNGs, `layouts/layout_01/{layout.json,map.png,screen.png}`, `overview.png`, `orb_catalogue.png`, attribution and `manifest.json`. Selected recipes include owned member pins where available. Bodies retain orb identity/name/revisions, tuple/frame/color references, resolved surface seed, source ID/checksum and derivative ID/checksum. Existing completed exports are checksum-verified before reuse and can be viewed without Godot or the authoring libraries. `universe.json` embeds the full collection snapshot, simplified settings and world seed plus geometry/appearance selections before raster IDs/checksums are attached. Its `universe_sha256` is independent of local renderer caches, timestamps and image-library versions; image export identities still track rendering dependencies. The future game consumes this portable contract, not machine-dependent map pixels.
 
 ## Modules and API map
 
@@ -236,6 +223,7 @@ Exports own `inputs.json`, `recipes.json`, source PNGs/metadata, derivative PNGs
 | `recipe_previews.py` | Optional owned sample matching, copying, checksums and serving. |
 | `recipe_renderer.py` | World recipe resolution, source/derivative caches and preview rendering. |
 | `collection_renderer.py`, `godot_adapter/` | Isolated renderer setup, Godot capture, diagnostics and process cancellation. |
+| `universe_settings.py`, `universe_layout.py`, `universe_generation.py` | Versioned choices, fixed integer geometry and portable triplet-only universe assembly. |
 | `recipe_generate.py` | Pinned recipe-world generation, selected assets and export completion. |
 | `layout.py`, `map_render.py` | Geometry/validation and map composition. |
 | `generate.py` | CLI dispatcher, shared image/export helpers and retained format-one generation. |
@@ -255,7 +243,7 @@ Current recipe endpoints:
 | POST `/api/recipes/preview` | `{orb, color, seed}`; queues nine candidate frames. |
 | GET `/api/recipes/jobs/<id>` | Preview progress/results. |
 | POST `/api/recipes/tuples/add` | `{job_id, orb, color, seed, frames}`; validates current recipe and returns updated tuples. |
-| POST `/api/recipes/generate` | Collection/universe IDs and revisions plus `seed`; returns admitted pair. |
+| POST `/api/recipes/generate` | Collection/universe IDs and revisions plus `seed` and optional `output_count`; validates the batch range and returns admitted pair/count. |
 | POST `/api/recipes/cancel` | `{job_id}` cancels preview; `{}` cancels universe generation. |
 | GET `/api/status`, `/api/exports` | Generation state/log and completed export gallery. |
 
@@ -296,7 +284,7 @@ python verify_browser.py --demo
 python verify_recipe_pipeline.py
 ```
 
-Unit/integration tests cover geometry, sampling invariance, all eligibility subsets, invalid publication, member pins, history, extraction, portability, caches, cancellation, protected defaults and HTTP boundaries. Browser verification requires Playwright and Microsoft Edge; renderer checks require the configured Godot/PixelPlanets installation. `--demo` checks authoring through export. The pipeline verifier checks cold/warm paths, alternate diameters and changed seeds.
+Unit/integration tests cover geometry, sampling invariance, all eligibility subsets, invalid publication, member pins, history, extraction, portability, caches, cancellation, protected defaults and HTTP boundaries. Browser verification requires Playwright and Microsoft Edge; renderer checks require the configured Godot/PixelPlanets installation. `--demo` checks authoring through export. The pipeline verifier checks cold/warm paths, alternate placement and changed seeds.
 
 Recorded implementation validation: 105 tests passed, real browser/GPU workflow passed, and the focused nine-test member suite passed after the historical-empty-member admission adjustment. Size-fieldset regrouping was separately checked for identical unedited round trip, isolated endpoint edits, the then-readonly anchor counts and 390-pixel layout. Those historical checks predate configurable anchors and do not verify that change. These are dated observations, not a promise that future changes pass automatically.
 

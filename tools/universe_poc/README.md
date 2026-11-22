@@ -35,36 +35,46 @@ The bundled **Default** collection and **Default** universe preset are read-only
 
 ## Configure the universe
 
-Save geometry, populations, diameters, orbital spacing and export options independently in **Universe settings**. Size settings are visually grouped into **Ultra Large**, **Large**, **Medium** and **Small**; this grouping does not change stored data.
+The three tabs retain their workflow: author orb presets and collections, save generation settings, then select a collection/settings pair and generate. Orb authoring, collection membership and revision pins are unchanged.
 
-| Setting | Meaning |
+Generation settings contain five choices, plus a stored generator version:
+
+| Setting | Choices |
 | --- | --- |
-| Count | Number of systems in this size category. Ultra-large and large systems are cluster anchors; their combined count must be 1–4. Default retains one ultra-large and three large anchors. |
-| Planet Count / Minimum and Maximum | Inclusive random number of planets per system. Equal bounds give a fixed count. |
-| Moon Count / Minimum and Maximum | Inclusive random number of moons per planet. Set both to zero for no moons. |
-| Sun, Planet and Moon Diameter World | One fixed diameter per role and size category, with no per-body random size variation. |
-| System Radius World | Maximum allowed system envelope, not a fixed occupied radius. Actual extent follows the generated orbits, moon envelopes and padding. |
+| Universe size | Small, Medium, Large |
+| Planets per solar system | Random, Few (2-3), Average (4-6), Many (7-9) |
+| Moons per planet | Random, Few (0-1), Average (1-2), Many (2-4) |
+| Small-system abundance | Random, Few, Average, Many; ranges below |
+| Placement | Clustered centres or Isolated |
 
-Reducing planet count generally reduces the occupied system footprint without changing body diameters. World dimensions remain unchanged. Default medium planets have diameter 900 world units, with 3-5 planets per medium system and 0-2 moons per planet. Saved universe revisions determine the values used in a run.
+| Universe | Required larger systems | Few small | Average small | Many small |
+| --- | --- | --- | --- | --- |
+| Small | 1 medium | 2-3 | 4-5 | 6-8 |
+| Medium | 1 large, 2 medium | 4-6 | 7-9 | 10-12 |
+| Large | 1 ultra-large, 3 large, 5 medium | 6-9 | 10-14 | 15-20 |
 
-Custom presets can use fewer anchors: each anchor gets one cluster in a distinct quadrant, chosen from a shuffled subset when fewer than four are needed. Placement still enforces orbital clearance, world bounds, system gaps and cluster connectivity.
+Random independently chooses an equally likely abundance level per solar system for planets and per planet for moons. Small-system abundance is chosen once per universe. Counts are then sampled inclusively within that level's range.
 
-The saved [default_small](universe_presets/5665468499a34c1f951b77cb51628715/preset.json) universe preset uses **96,000 x 54,000** world units, one quarter of Default's area, with **6 systems**: no ultra-large, 1 large, 2 medium and 3 small. It retains Default's body sizes, planet/moon counts and three layouts while using smaller world gaps and margins. Select it under **Universe generation preset** after refreshing the page.
+Each system tier has fixed sun/planet/moon diameters and fixed orbital lanes. Its actual border follows the last occupied planet orbit, including that planet's actual moon envelope and a small clearance. Empty orbital lanes do not enlarge the system. The settings-derived maximum footprint is only a placement budget. The internal versioned configuration determines the map budget and spacing; these are not editable controls. Systems are placed biggest first. Small-system targets may be reduced to fit, but the selected range's minimum is mandatory. Invalid layouts are never published.
+
+Clustered placement restores the earlier organic compounds: anchors occupy seeded random positions in shuffled quadrants, small-system populations vary between clusters, and neighbors use variable spacing and asymmetric shapes. Members can cross quadrant boundaries while larger inter-cluster gaps keep compounds separate. Small and Medium universes use one compound; Large uses four anchored by its ultra-large and large systems. Isolated placement maximizes minimum separation over deterministic candidate positions without cluster membership constraints. Medium/large pairs require at least 14,000 world units between borders; large/large pairs require 36,000 (ultra-large counts as large). In Clustered mode, each small system attaches near the nearest feasible medium in its assigned cluster, preferring a 3,500-7,500-unit border gap. Crowded placements can use a bounded gap up to 24,000; large/ultra-large systems are the fallback when medium placements are blocked. Nearest is measured by border clearance; small systems never attract other small systems. Isolated mode keeps its separation strategy while applying the larger pair clearances.
+
+Only the current generation rules are supported. Older generation presets are omitted from the selector and cannot be replayed or upgraded. Create new generation settings from Default. Orb presets, collections and their assets are preserved. The same current collection/settings/seed triplet reproduces the same universe independently of batch history or cache state.
 
 ## Generate and reuse
 
-In **Generate universe**, choose exactly two saved inputs: **Orb preset collection** and **Universe generation preset**, with their revisions, plus **World seed**. The backend pins the pair when the job starts. Progress and cancellation are available in the UI.
+In **Generate universe**, choose exactly two saved inputs: **Orb preset collection** and **Universe generation preset**, with their revisions, plus **World seed** and **Number of outputs** (1-20). The backend pins the pair when the job starts. Each output is an independent universe using seed S, S+1, and so on; the same triplet reproduces it on its own. Output count never changes earlier worlds. Progress and cancellation are available in the UI.
 
 Generation uses every matching orb preset before allowing repeats. The sun and planets share usage counts within each solar system; each planet's moons have their own counts. When repeats are necessary, generation chooses uniformly among the least-used presets matching the body's role and size. Different frames or colors still count as the same preset. A single matching preset may repeat immediately.
 
-Within the chosen preset, generation picks a least-used frame/color tuple across the entire run, including all systems, suns, planets, moons and layouts. Each preset tracks its own tuple counts: every tuple is used before repeats, and later uses stay balanced. Ties are resolved uniformly from the world seed.
+Within the chosen preset, generation picks a least-used frame/color tuple across one universe, including all systems, suns, planets and moons. Every batch output starts with fresh usage counts. Each preset tracks its own tuple counts: every tuple is used before repeats, and later uses stay balanced. Ties are resolved uniformly from the world seed.
 
-Each semantic orb shares one surface seed throughout a world. Only selected distinct tuples are rendered at 4096 square; each required output diameter is resized from that original and reused across matching bodies and layouts. Three selected frame/color tuples can require three textures at a given diameter. Existing exports remain unchanged; new generations record both exhaustion selection policies. The technical reference explains the cache keys and gameplay-integration boundary.
+Each semantic orb shares one surface seed throughout a world. Only selected distinct tuples are rendered at 4096 square; each required output diameter is resized from that original and reused across matching bodies. Three selected frame/color tuples can require three textures at a given diameter. Existing exports remain unchanged; new generations record both exhaustion selection policies. The technical reference explains the cache keys and gameplay-integration boundary.
 
-Completed exports contain originals, derivatives, recipes, selected identities, seed/provenance metadata, layouts, maps, an overview, a catalogue and attribution. View them in the export gallery or under `exports/<run-id>/`. The **Completed world** dropdown shows the completion date/time in your local timezone alongside each hash, newest first. Older exports use the manifest file's modification time when no completion timestamp is recorded.
+Completed exports contain portable `universe.json`, originals, derivatives, recipes, selected identities, seed/provenance metadata, one layout, maps, an overview, a catalogue and attribution. `universe.json` owns the exact collection and generation settings plus deterministic world data; its SHA-256 is recorded as `universe_sha256`. Raster checksums, timestamps and local renderer dependencies are kept outside this portable data. View them in the export gallery or under `exports/<run-id>/`. The **Completed world** dropdown shows the completion date/time in your local timezone alongside each hash, newest first. Older exports use the manifest file's modification time when no completion timestamp is recorded.
 
 ```powershell
-python tools/universe_poc/generate.py --collection COLLECTION_ID --collection-revision REVISION --universe UNIVERSE_ID --universe-revision REVISION --seed 20261120
+python tools/universe_poc/generate.py --collection COLLECTION_ID --collection-revision REVISION --universe UNIVERSE_ID --universe-revision REVISION --seed 20261120 --output-count 3
 ```
 
 ## Verify and maintain
@@ -83,6 +93,6 @@ python verify_browser.py --demo
 python verify_recipe_pipeline.py
 ```
 
-`--demo` exercises real nine-frame authoring, saved layers/colors, collection pins and an export. The pipeline verifier checks cold captures, warm reuse, changed diameters and changed seeds. Both renderer checks use 4096-square sources with reduced-resolution, one-layout map exports; they are not full default-workload benchmarks. See [PERFORMANCE.md](PERFORMANCE.md) for recorded evidence.
+`--demo` exercises real nine-frame authoring, saved layers/colors, collection pins and an export. The pipeline verifier checks cold captures, warm reuse, changed placement and changed seeds. Both renderer checks use 4096-square sources with bounded-resolution, single-world map exports; they are not full default-workload benchmarks. See [PERFORMANCE.md](PERFORMANCE.md) for recorded evidence.
 
 Keep `orb_presets/`, `orb_collections/` and `universe_presets/` when preserving authored work. `defaults/` holds bundled definitions and attribution. `workspace/`, `cache/` and `diagnostics/` hold working files and verification artifacts; `exports/` holds completed outputs. Legacy conversion and historical extraction are explicit operations documented in the [technical reference](TECHNICAL_REFERENCE.md#historical-data-and-extraction).

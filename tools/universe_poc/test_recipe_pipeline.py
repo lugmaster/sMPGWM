@@ -1,8 +1,11 @@
 import copy
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
+import subprocess
+import sys
 import threading
 import unittest
 from unittest.mock import patch
@@ -13,9 +16,10 @@ from collection_renderer import capture
 from layout import iter_bodies
 from orb_model import SELECTION_POLICY, TUPLE_SELECTION_POLICY
 from preset_store import digest, encode
-from recipe_generate import generate_recipe_universe
+from recipe_generate import generate_recipe_batch, generate_recipe_universe
 from recipe_renderer import prepare_source, resolve_recipe, source_identity, ensure_sources_available, local_path
 from recipe_service import RecipeService, DEFAULT_COLLECTION_ID, DEFAULT_UNIVERSE_ID
+from universe_settings import GENERATOR_VERSION
 
 ROOT = Path(__file__).parent
 TEST_UNIVERSE_ID = 'a' * 32
@@ -29,8 +33,7 @@ class RecipePipelineTests(unittest.TestCase):
         (root / 'config.json').write_bytes(encode(config))
         service = RecipeService(root, config)
         universe = service.load_universe(DEFAULT_UNIVERSE_ID)
-        universe['content']['layout_count'] = 1
-        universe['content']['preview']['scale_divisor'] = 50
+        universe['content'].update(universe_size='small', planets='few', moons='many', small_systems='few')
         revision = service.universes.save(TEST_UNIVERSE_ID, 'Test world', universe['content'])
         collection = service.load_collection(DEFAULT_COLLECTION_ID)
         return config, service, collection, revision
@@ -91,6 +94,80 @@ class RecipePipelineTests(unittest.TestCase):
                     generate_recipe_universe(root, DEFAULT_COLLECTION_ID, collection['revision'], TEST_UNIVERSE_ID, revision, 22)
             self.assertEqual(list((root / 'exports').iterdir()), [])
 
+    def test_batch_outputs_reproduce_standalone_in_fresh_process_and_empty_cache(self):
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            batch_root, standalone_root = Path(first), Path(second)
+            _, _, collection, revision = self.fixture(batch_root)
+            _, _, other_collection, other_revision = self.fixture(standalone_root)
+            self.assertEqual(collection['revision'], other_collection['revision'])
+            self.assertEqual(revision, other_revision)
+            local_config = json.loads((standalone_root / 'config.json').read_bytes())
+            local_config['universe']['width_world'] = 123
+            local_config['size_sets']['small']['sun_diameter_world'] = 1
+            local_config['seed'] = 999
+            (standalone_root / 'config.json').write_bytes(encode(local_config))
+            with patch('recipe_generate.ensure_sources_available'), patch('recipe_generate.prepare_source', side_effect=self.fake_source), patch('recipe_generate.render_map', side_effect=self.fake_map), patch('recipe_generate.texture_pixels', return_value=32):
+                batch = generate_recipe_batch(batch_root, DEFAULT_COLLECTION_ID, collection['revision'], TEST_UNIVERSE_ID, revision, 21, output_count=2)
+                expanded = generate_recipe_batch(batch_root, DEFAULT_COLLECTION_ID, collection['revision'], TEST_UNIVERSE_ID, revision, 21, output_count=3)
+            self.assertEqual(batch['outputs'], expanded['outputs'][:2])
+            self.assertEqual([item['manifest']['seed'] for item in batch['outputs']], [21, 22])
+            self.assertTrue(all(item['manifest']['generation_rules'] == GENERATOR_VERSION for item in batch['outputs']))
+            self.assertTrue(all(item['manifest']['layout_count'] == 1 for item in expanded['outputs']))
+            child = '''
+import json, sys
+from pathlib import Path
+from unittest.mock import patch
+from test_recipe_pipeline import RecipePipelineTests, TEST_UNIVERSE_ID
+from recipe_service import DEFAULT_COLLECTION_ID
+from recipe_generate import generate_recipe_universe
+root, collection_revision, universe_revision = sys.argv[1:]
+with patch('recipe_generate.ensure_sources_available'), patch('recipe_generate.prepare_source', side_effect=RecipePipelineTests.fake_source), patch('recipe_generate.render_map', side_effect=RecipePipelineTests.fake_map), patch('recipe_generate.texture_pixels', return_value=32):
+    result = generate_recipe_universe(Path(root), DEFAULT_COLLECTION_ID, collection_revision, TEST_UNIVERSE_ID, universe_revision, 22)
+print(json.dumps(result))
+'''
+            standalone = json.loads(subprocess.check_output(
+                [sys.executable, '-c', child, str(standalone_root), collection['revision'], revision],
+                cwd=ROOT, env={**os.environ, 'PYTHONHASHSEED': '713'}, text=True, timeout=120))
+            second_output = batch['outputs'][1]
+            self.assertEqual(second_output['manifest']['inputs'], standalone['manifest']['inputs'])
+            self.assertEqual(second_output['manifest']['outputs'], standalone['manifest']['outputs'])
+            self.assertEqual(second_output['manifest']['universe_sha256'], standalone['manifest']['universe_sha256'])
+            self.assertEqual(second_output['export_relative_path'], standalone['export_relative_path'])
+            relative = Path(second_output['export_relative_path']) / 'layouts/layout_01/layout.json'
+            self.assertEqual((batch_root / relative).read_bytes(), (standalone_root / relative).read_bytes())
+            universe_relative = Path(second_output['export_relative_path']) / 'universe.json'
+            universe_bytes = (batch_root / universe_relative).read_bytes()
+            self.assertEqual(universe_bytes, (standalone_root / universe_relative).read_bytes())
+            self.assertEqual(digest(universe_bytes), standalone['manifest']['universe_sha256'])
+
+    def test_invalid_batch_count_and_seed_range_fail_before_any_generation(self):
+        for seed, count in ((0, 0), (0, 21), (0, True), (0, 1.5), (-1, 1),
+                            (True, 1), (2**53, 1), (2**53 - 1, 2)):
+            with self.subTest(seed=seed, count=count), patch('recipe_generate.generate_recipe_universe') as generate:
+                with self.assertRaises(ValueError):
+                    generate_recipe_batch(ROOT, 'unused', None, 'unused', None, seed, output_count=count)
+                generate.assert_not_called()
+
+    def test_batch_pins_revisions_once_even_if_library_headers_change(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, service, original, revision = self.fixture(root)
+            collection = service.save_collection('Batch collection', original['content'])
+            calls = []
+
+            def generate(root, collection_id, collection_revision, universe_id, universe_revision,
+                         seed, progress=None, cancel=None):
+                calls.append((collection_revision, universe_revision, seed))
+                content = service.load_universe(TEST_UNIVERSE_ID)['content']
+                content['placement'] = 'isolated'
+                service.save_universe('Changed while batching', content, TEST_UNIVERSE_ID)
+                service.collections.save(collection['id'], 'Renamed while batching', collection['content'])
+                return {'export_relative_path': f'exports/{seed}', 'manifest': {'seed': seed}}
+
+            with patch('recipe_generate.generate_recipe_universe', side_effect=generate):
+                generate_recipe_batch(root, collection['id'], None, TEST_UNIVERSE_ID, None, 10, output_count=2)
+            self.assertEqual(calls, [(collection['revision'], revision, 10), (collection['revision'], revision, 11)])
+
     def test_generation_exhausts_system_and_moon_pools_and_records_policy(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -132,15 +209,12 @@ class RecipePipelineTests(unittest.TestCase):
                         moon_groups += len(planet['moons']) >= 2
                 self.assertGreater(moon_groups, 0)
 
-                universe = service.load_universe(TEST_UNIVERSE_ID, revision)
-                universe['content']['layout_count'] = 2
-                expanded_revision = service.universes.save(TEST_UNIVERSE_ID, 'Expanded test world', universe['content'])
-                expanded = generate_recipe_universe(root, collection['id'], collection['revision'], TEST_UNIVERSE_ID, expanded_revision, 21)
-                expanded_layout = json.loads((root / expanded['export_relative_path'] / 'layouts/layout_01/layout.json').read_bytes())
+                expanded = generate_recipe_batch(root, collection['id'], collection['revision'], TEST_UNIVERSE_ID, revision, 21, output_count=2)
+                expanded_layout = json.loads((root / expanded['outputs'][0]['export_relative_path'] / 'layouts/layout_01/layout.json').read_bytes())
                 self.assertEqual(expanded_layout, layout)
-                tuple_sequences = {identity: [] for identity in identities}
-                for index in range(2):
-                    generated = json.loads((root / expanded['export_relative_path'] / f'layouts/layout_{index + 1:02d}/layout.json').read_bytes())
+                for output in expanded['outputs']:
+                    tuple_sequences = {identity: [] for identity in identities}
+                    generated = json.loads((root / output['export_relative_path'] / 'layouts/layout_01/layout.json').read_bytes())
                     for system in sorted(generated['systems'], key=lambda item: item['id']):
                         bodies = [system['sun']]
                         for planet in sorted(system['planets'], key=lambda item: item['id']):
@@ -148,13 +222,13 @@ class RecipePipelineTests(unittest.TestCase):
                             bodies.extend(sorted(planet['moons'], key=lambda item: item['id']))
                         for body in bodies:
                             tuple_sequences[body['orb_preset_id']].append((body['frame_index'], body['color_preset_id']))
-                for orb in collection['content']['orb_presets']:
-                    sequence = tuple_sequences[orb['orb_preset_id']]
-                    count = len(orb['tuples'])
-                    self.assertGreater(len(sequence), count)
-                    for start in range(0, len(sequence), count):
-                        cycle = sequence[start:start + count]
-                        self.assertEqual(len(set(cycle)), len(cycle))
+                    for orb in collection['content']['orb_presets']:
+                        sequence = tuple_sequences[orb['orb_preset_id']]
+                        count = len(orb['tuples'])
+                        self.assertGreater(len(sequence), count)
+                        for start in range(0, len(sequence), count):
+                            cycle = sequence[start:start + count]
+                            self.assertEqual(len(set(cycle)), len(cycle))
 
     def test_generation_uses_authored_roles_instead_of_scene_role_masks(self):
         with tempfile.TemporaryDirectory() as temporary:

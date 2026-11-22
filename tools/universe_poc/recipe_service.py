@@ -11,15 +11,16 @@ from collection_renderer import source_fingerprint, subprocess_options
 from orb_model import SEED_POLICY, color_identity, coverage, orb_revision, validate_collection, validate_orb
 from preset_store import digest, encode
 from recipe_store import DEFAULT_IDS, RecipeStore
+from universe_settings import DEFAULT_SETTINGS, validate_settings
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_COLLECTION_ID = DEFAULT_IDS['orb_collection']
 DEFAULT_UNIVERSE_ID = DEFAULT_IDS['universe_preset']
-UNIVERSE_FIELDS = ('layout_count', 'preview', 'universe', 'size_sets')
+UNIVERSE_FIELDS = tuple(DEFAULT_SETTINGS)
 
 
 def portable_settings(config):
-    return {key: deepcopy(config[key]) for key in UNIVERSE_FIELDS}
+    return deepcopy(DEFAULT_SETTINGS)
 
 
 def renderer_provenance(defaults):
@@ -57,24 +58,7 @@ class RecipeService:
         validate_collection(content, self.catalogue)
 
     def validate_universe(self, content):
-        from generate import validate_config
-        if not isinstance(content, dict) or set(content) != set(UNIVERSE_FIELDS):
-            raise ValueError('Universe presets contain only layout_count, preview, universe and size_sets')
-        def check(value, template):
-            if isinstance(template, dict):
-                if not isinstance(value, dict) or value.keys() != template.keys():
-                    raise ValueError('Universe settings fields do not match the supported schema')
-                for key in template:
-                    check(value[key], template[key])
-            elif isinstance(template, list):
-                if not isinstance(value, list) or len(value) != len(template):
-                    raise ValueError('Universe settings array length mismatch')
-                for item, example in zip(value, template):
-                    check(item, example)
-            elif type(value) is not type(template) and not (type(template) is float and type(value) is int):
-                raise ValueError('Universe settings scalar type mismatch')
-        check(content, portable_settings(self.defaults))
-        validate_config({**deepcopy(self.defaults), **deepcopy(content), 'seed': 0})
+        validate_settings(content)
 
     def install_defaults(self):
         for store, identity, filename in ((self.collections, DEFAULT_COLLECTION_ID, 'orb_collection.json'),
