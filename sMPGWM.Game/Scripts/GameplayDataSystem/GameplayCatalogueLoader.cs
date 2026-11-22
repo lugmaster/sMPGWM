@@ -9,6 +9,7 @@ using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
 using static sMPGWM.Scripts.GameplayDataSystem.GameplayDefinitionParser;
@@ -71,7 +72,8 @@ public static class GameplayCatalogueLoader
     public static IReadOnlyList<CatalogueSource> Sources { get; } = Array.AsReadOnly(new[]
     {
         Abilities.Source, Effects.Source, Behaviours.Source, Targeting.Source, Classifications.Source,
-        Stats.Source, Conditions.Source, Projectiles.Source, DamageSources.Source
+        Stats.Source, Conditions.Source, Projectiles.Source, DamageSources.Source,
+        LoadoutCatalogueLoader.LoadoutSource, LoadoutCatalogueLoader.InventorySource
     });
 
     // The reader validates each document against its schema before returning it.
@@ -81,7 +83,9 @@ public static class GameplayCatalogueLoader
         var categories = ItemCatalogueLoader.LoadCategories(read, resolveIcon);
         var items = ItemCatalogueLoader.LoadItems(read, categories, resolveIcon);
         var ships = GameplayCatalogueLoader.LoadShips(read, textureAvailable);
-        return new GameplayCatalogues(
+        var loadouts = LoadoutCatalogueLoader.LoadLoadouts(read);
+        var inventories = LoadoutCatalogueLoader.LoadInventories(read);
+        var catalogues = new GameplayCatalogues(
             new AbilityDefinitions(CatalogueParser.Load(Abilities, read), Abilities.Source),
             new DefinitionSet<EffectDefinition>(CatalogueParser.Load(Effects, read), Effects.Source),
             new DefinitionSet<BehaviourDefinition>(CatalogueParser.Load(Behaviours, read), Behaviours.Source),
@@ -90,7 +94,13 @@ public static class GameplayCatalogueLoader
             new DefinitionSet<StatDefinition>(CatalogueParser.Load(Stats, read), Stats.Source),
             new DefinitionSet<ConditionDefinition>(CatalogueParser.Load(Conditions, read), Conditions.Source),
             new DefinitionSet<ProjectileDefinition>(CatalogueParser.Load(Projectiles, read), Projectiles.Source),
-            new DefinitionSet<DamageSourceDefinition>(CatalogueParser.Load(DamageSources, read), DamageSources.Source), categories, items, ships);
+            new DefinitionSet<DamageSourceDefinition>(CatalogueParser.Load(DamageSources, read), DamageSources.Source), categories, items, ships)
+        {
+            Loadouts = loadouts,
+            StartingInventories = inventories
+        };
+        catalogues.ValidateLoadouts();
+        return catalogues;
     }
 
 }

@@ -5,7 +5,6 @@ using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
-using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.MessageSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ParallaxSystem;
@@ -37,8 +36,7 @@ internal static class GameSessionFactory
         var abilities = scope.Own(new AbilityRuntime(GameplayDefinitions.Current));
         var gameWorld = new GameWorld
         {
-            Name = nameof(GameWorld), AuthoritativeItems = startup.Role == NetworkRole.Host,
-            Loadout = GameConfigSystem.GameConfig.UseDevLoadout ? new DevelopmentLoadout() : new StartLoadout()
+            Name = nameof(GameWorld), AuthoritativeItems = startup.Role == NetworkRole.Host
         };
         scope.Defer(() => ReleaseNode(gameWorld));
         scope.Defer(gameWorld.Clear);
@@ -48,6 +46,10 @@ internal static class GameSessionFactory
             abilities.RestoreSequence(restored.AbilitySequence);
         }
         var asteroidAssets = AsteroidPreparation.Current ?? throw new InvalidOperationException("Asteroid assets are not ready.");
+        if (startup.Role == NetworkRole.Host)
+            gameWorld.InstallPopulation(startup.Population ?? DevelopmentWorldFixture.Create(
+                GameConfigSystem.GameConfig.UseDevLoadout, GameConfigSystem.GameConfig.UseDevSpawningFixture,
+                false, asteroidAssets.Definitions, GameplayDefinitions.Current.Ships.All, 0));
         if (startup.Role == NetworkRole.Host && gameWorld.Asteroids == null)
             gameWorld.InstallAsteroids(asteroidAssets, startup.AsteroidLayout ??
                 new AsteroidFieldLayout(0, 1, Array.Empty<AsteroidFieldRecord>(), Array.Empty<AsteroidInstanceRecord>()));
@@ -134,9 +136,8 @@ internal static class GameSessionFactory
         network.Failed += coordinator.Fail;
         network.SessionReady += () => coordinator.SessionInitialization.Synchronize(() =>
         {
-            if (startup.Role == NetworkRole.Host && startup.RestoredWorldState == null && GameConfigSystem.GameConfig.UseDevSpawningFixture)
-                gameWorld.AgentSpawner.Request = new HostileSpawnRequest("alien_fighter", new Vector2(640, 200), 0, 2,
-                    new AlienFighterLoadout()) { SquadId = 1 };
+            if (startup.Role == NetworkRole.Host && startup.RestoredWorldState == null)
+                gameWorld.Population!.ActivateAgentSpawners();
             bindings.VerifyReady();
             bindings.InitializeAbilitySelection(startup.RestoredWorldState?.LocalHotbar);
             foreach (var ship in gameWorld.Ships) ship.ShipWeaponController.Refresh();

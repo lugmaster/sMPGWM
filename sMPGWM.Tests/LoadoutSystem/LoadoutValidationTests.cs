@@ -77,13 +77,19 @@ public sealed class LoadoutValidationTests
         Assert.That(error!.Message, Does.Contain("Development inventory").And.Contain("heal-mock-item"));
     }
 
-    private static ILoadout CreateLoadout(string name) => name switch
+    private static ILoadout CreateLoadout(string name)
     {
-        "Starter" => new StartLoadout(),
-        "Alien" => new AlienFighterLoadout(),
-        "Development" => new DevelopmentLoadout(),
-        _ => throw new ArgumentException("Unknown loadout: " + name)
-    };
+        var catalogues = GameplayTestData.Load();
+        var id = name switch
+        {
+            "Starter" => "starter",
+            "Alien" => "alien_fighter",
+            "Development" => "development",
+            _ => throw new ArgumentException("Unknown loadout: " + name)
+        };
+        var definition = catalogues.Loadouts.GetById(id);
+        return new DefinitionLoadout(definition, catalogues.StartingInventories.GetById(definition.StartingInventoryId));
+    }
 
     private static DefinitionSet<ItemDefinition> Without(DefinitionSet<ItemDefinition> items, string excluded)
     {

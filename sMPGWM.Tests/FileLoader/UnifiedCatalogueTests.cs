@@ -27,7 +27,7 @@ public sealed class UnifiedCatalogueTests
             return GameplayTestData.Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
         }, _ => null!, _ => true);
 
-        Assert.That(sources.Count, Is.EqualTo(24));
+        Assert.That(sources.Count, Is.EqualTo(26));
         Assert.That(sources[0], Is.EqualTo(ItemCatalogueLoader.CategorySource));
         for (var i = 0; i < ItemCatalogueLoader.ItemSources.Count; i++)
             Assert.That(sources[i + 1], Is.EqualTo(ItemCatalogueLoader.ItemSources[i]));

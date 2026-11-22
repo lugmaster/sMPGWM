@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=./Loadouts.schema.yml
+Version: "1.0.0"
+Loadouts:
+  - Id: starter
+    StartingInventoryId: empty
+    DisplayName: Starter
+    Description: Standard player starting equipment.
+    Equipment:
+      - {Slot: engine, ItemId: ion_thruster}
+      - {Slot: hull, ItemId: iron_hull}
+      - {Slot: shield_generator, ItemId: electromagnetic_deflector}
+      - {Slot: reactor, ItemId: neutron_reactor}
+      - {Slot: battery, ItemId: lithium_graphite_battery}
+      - {Slot: weapon_fixture, ItemId: basic_weapon_fixture}
+      - {Slot: weapon_1, ItemId: vulcan_mk1}
+    PrimaryWeapons: [weapon_1]
+    SecondaryWeapons: []
+    SelectedAbilities: []
+  - Id: alien_fighter
+    StartingInventoryId: empty
+    DisplayName: Alien
+    Description: Standard hostile fighter equipment.
+    Equipment:
+      - {Slot: engine, ItemId: ion_thruster}
+      - {Slot: hull, ItemId: iron_hull}
+      - {Slot: shield_generator, ItemId: electromagnetic_deflector}
+      - {Slot: reactor, ItemId: neutron_reactor}
+      - {Slot: battery, ItemId: lithium_graphite_battery}
+      - {Slot: weapon_fixture, ItemId: basic_weapon_fixture}
+      - {Slot: weapon_1, ItemId: vulcan_mk1}
+    PrimaryWeapons: [weapon_1]
+    SecondaryWeapons: []
+    SelectedAbilities:
+      - {AbilityId: shieldCapacityBoost, Kind: Equipment, Key: shield_generator}
+  - Id: development
+    StartingInventoryId: development
+    DisplayName: Development
+    Description: Development sandbox preset.
+    Equipment:
+      - {Slot: engine, ItemId: impuls_thruster}
+      - {Slot: hull, ItemId: steel_hull}
+      - {Slot: shield_generator, ItemId: plasma_field_deflector}
+      - {Slot: reactor, ItemId: fusion_reactor}
+      - {Slot: battery, ItemId: lithium_graphite_battery}
+      - {Slot: radar, ItemId: basic_radar}
+      - {Slot: scanner, ItemId: basic_scanner}
+      - {Slot: weapon_fixture, ItemId: advanced_weapon_fixture}
+      - {Slot: weapon_1, ItemId: vulcan_mk1}
+      - {Slot: weapon_2, ItemId: laser_mk1}
+      - {Slot: weapon_3, ItemId: mock_standard_heavy_weapon}
+    PrimaryWeapons: [weapon_1, weapon_3]
+    SecondaryWeapons: [weapon_2]
+    SelectedAbilities: []

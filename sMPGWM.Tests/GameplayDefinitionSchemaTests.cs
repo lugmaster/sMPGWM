@@ -11,14 +11,14 @@ public sealed class GameplayDefinitionSchemaTests
     {
         foreach (var source in GameplayCatalogueLoader.Sources)
         {
-            var document = GameplayTestData.Read(source.FileName, source.SchemaName);
+            var document = GameplayTestData.Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
             var shapes = new HashSet<string>();
             foreach (JObject row in (JArray)document[source.RootKey]!)
             {
                 if (!shapes.Add((string?)row["Kind"] ?? "")) continue;
                 var original = (string)row["Id"]!;
                 row["Id"] = original + "\n";
-                AssertSchema(document, source.SchemaName, false);
+                AssertSchema(document, source.DefaultDirectory + source.SchemaName, false);
                 row["Id"] = original;
             }
         }
@@ -31,9 +31,9 @@ public sealed class GameplayDefinitionSchemaTests
     {
         foreach (var source in GameplayCatalogueLoader.Sources)
         {
-            var document = GameplayTestData.Read(source.FileName, source.SchemaName);
+            var document = GameplayTestData.Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
             document["Version"] = version;
-            AssertSchema(document, source.SchemaName, false);
+            AssertSchema(document, source.DefaultDirectory + source.SchemaName, false);
         }
     }
 
@@ -76,17 +76,17 @@ public sealed class GameplayDefinitionSchemaTests
     {
         foreach (var source in GameplayCatalogueLoader.Sources)
         {
-            var document = GameplayTestData.Read(source.FileName, source.SchemaName);
+            var document = GameplayTestData.Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
             var shapes = new HashSet<string>();
             foreach (JObject row in (JArray)document[source.RootKey]!)
             {
                 if (!shapes.Add((string?)row["Kind"] ?? "")) continue;
                 var original = row[field]!.DeepClone();
                 row[field] = " \t\r\n";
-                AssertSchema(document, source.SchemaName, false);
+                AssertSchema(document, source.DefaultDirectory + source.SchemaName, false);
                 row[field] = original;
             }
-            AssertSchema(document, source.SchemaName, true);
+            AssertSchema(document, source.DefaultDirectory + source.SchemaName, true);
         }
     }
 

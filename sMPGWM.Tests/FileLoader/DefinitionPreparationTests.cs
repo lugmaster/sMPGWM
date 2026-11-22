@@ -23,8 +23,12 @@ public class DefinitionPreparationTests
         Assert.That(GameplayDefinitions.Current.Items.All, Is.Not.Empty);
         Assert.That(GameplayDefinitions.Current.ItemCategories.All, Is.Not.Empty);
         Assert.That(GameplayDefinitions.Current.Ships.All, Is.Not.Empty);
+        Assert.That(GameplayDefinitions.Current.Loadouts.All, Is.Not.Empty);
+        Assert.That(GameplayDefinitions.Current.StartingInventories.All, Is.Not.Empty);
         var inputs = GetInputs();
-        Assert.That(inputs, Has.Count.EqualTo(49));
+        Assert.That(inputs, Has.Count.EqualTo(53));
+        foreach (var file in new[] { "Loadouts.yml", "Loadouts.schema.yml", "StartingInventories.yml", "StartingInventories.schema.yml" })
+            Assert.That(inputs.ContainsKey(file), Is.True, file);
         Assert.That(inputs["GameplayProtocol"], Is.EqualTo("9:installed-ship-configuration"));
         Assert.That(inputs.ContainsKey("ItemSchema.yml"), Is.False);
         Assert.That(inputs.ContainsKey("ItemDefinitions.yml"), Is.False);
@@ -139,6 +143,8 @@ public class DefinitionPreparationTests
         Assert.Throws<InvalidOperationException>(() => _ = GameplayDefinitions.Current.Items.All);
         Assert.Throws<InvalidOperationException>(() => _ = GameplayDefinitions.Current.ItemCategories.All);
         Assert.Throws<InvalidOperationException>(() => _ = GameplayDefinitions.Current.Ships.All);
+        Assert.Throws<InvalidOperationException>(() => _ = GameplayDefinitions.Current.Loadouts.All);
+        Assert.Throws<InvalidOperationException>(() => _ = GameplayDefinitions.Current.StartingInventories.All);
         Assert.Throws<InvalidOperationException>(GameConfig.EnsureCompatibilityData);
     }
 }

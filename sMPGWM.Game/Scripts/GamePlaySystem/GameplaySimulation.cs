@@ -62,7 +62,7 @@ public sealed class GameplaySimulation : IDisposable
         _stepping = true;
         try
         {
-            _world.AgentSpawner.Step(step.DeltaSeconds);
+            _world.StepAgentSpawners(step.DeltaSeconds);
             var count = _transfers.Count;
             for (var i = 0; i < count; i++)
             {

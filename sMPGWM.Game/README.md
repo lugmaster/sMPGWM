@@ -58,6 +58,38 @@ These phases describe each participant's **local session lifecycle**, not a shar
 
 
 
+## World population and starting content
+
+`DevelopmentWorldFixture` describes player spawn grids, recurring agent spawners, and asteroid-field spawners using existing ship and field definitions. It produces a `WorldPopulationDefinition`; `WorldPopulation` resolves those descriptions through the existing ship, item, agent, and asteroid systems. A future seeded generator can supply the same descriptions. Chunk activation and inactive-chunk simulation are not implemented by this layer.
+
+New-world population runs on the host. Asteroid layouts are prepared during loading, player spawners remain available for later joins, and agent spawners start when the session becomes ready. Multiple player spawners are selected round-robin, with a separate grid index for each. Agent spawners have independent population limits, intervals, and radii. Client synchronization and saved-state restoration apply existing state without repeating initial population or granting starting items again. Existing player respawn behavior retains the ship's equipment and cargo.
+
+In-memory world capture retains live world state and the next player spawn index, but does not store population descriptions or recurring spawner timers. When restoring a custom scenario, supply its description again through `NetworkStartupData.Population` so later joins use the same player spawners. Otherwise, the session uses the configured development player setup. Restored sessions do not restart recurring fixture agent spawners.
+
+The existing configuration switches select the development setup: `use_dev_loadout`, `use_dev_spawning_fixture`, and `use_dev_resource_fixture`. Asteroid fixture generation additionally requires `development`; `dev_resource_fixture_seed` accepts an unsigned 64-bit decimal string, or an empty string for a new seed.
+
+Loadouts select their starting cargo through two YAML catalogues:
+
+| Packaged default | User override | Contents |
+| --- | --- | --- |
+| `assets/game_data/loadouts/Loadouts.yml` | `user://config/loadouts/Loadouts.yml` | Equipment slots, weapon groups, selected abilities, starting inventory reference |
+| `assets/game_data/loadouts/StartingInventories.yml` | `user://config/loadouts/StartingInventories.yml` | Cargo item IDs and quantities |
+
+Set `config.reload_config_on_start` to `false` before modifying user overrides; when enabled, startup replaces them with packaged defaults. Missing files are copied from the packaged defaults. The adjacent schema files document the supported fields. Both catalogues participate in normal gameplay compatibility checks, so multiplayer peers need matching content.
+
+Spawner descriptions select a loadout ID. Each loadout's required `StartingInventoryId` selects an inventory definition from `StartingInventories.yml`, so equipment and starting cargo can be configured together without changing C#. The supplied loadouts are `starter`, `alien_fighter`, and `development`; the first two reference `empty`, and the development loadout references the `development` inventory. To give starter ships development cargo, change the starter loadout's `StartingInventoryId: empty` to `StartingInventoryId: development`. The same association applies to player and agent ships.
+
+An equipment entry uses `Slot` and `ItemId`, weapon groups list slot keys, and a selected ability specifies `AbilityId`, `Kind`, and `Key`. Starting inventory entries use `ItemId` and `Quantity`. Several loadouts can reference the same inventory definition. Missing or unknown inventory references fail during definition loading.
+
+Example fields within the existing starter loadout entry:
+
+```yaml
+Id: starter
+StartingInventoryId: development
+```
+
+Cargo quantities describe the inventory after equipping: equipping one weapon does not subtract from the configured cargo quantity. The shared C# applicator validates and equips the definitions through existing item-transfer rules. Modifying a starting definition affects newly created ships; it does not rewrite existing or restored ships.
+
 ## Current Features
 
 ### AbilitySystem

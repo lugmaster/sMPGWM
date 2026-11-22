@@ -52,13 +52,16 @@ public partial class GameWorld : Node
             if (existing.ShipId != data.ShipId) throw new InvalidOperationException("Conflicting ship request.");
             return existing;
         }
-        var record = NewWorldState.CreatePlayer(peerId, data, _spawnIndex);
-        Spawn(record);
+        var record = Population?.CreatePlayer(peerId, data, _spawnIndex) ?? NewWorldState.CreatePlayer(peerId, data, _spawnIndex);
+        Spawn(record, Population?.PlayerLoadout(_spawnIndex) ?? Loadout);
         _spawnIndex++;
         return record;
     }
 
     public void Spawn(ShipSpawnRecord record)
+        => Spawn(record, Loadout);
+
+    private void Spawn(ShipSpawnRecord record, ILoadout? loadout)
     {
         if (_records.TryGetValue(record.PeerId, out var existing))
         {
@@ -78,7 +81,8 @@ public partial class GameWorld : Node
                 created.ShipRuntime.SetFaction(1);
                 if (AuthoritativeItems)
                 {
-                    Loadout?.Equip(created, created.InventoryController);
+                    loadout?.Equip(created, created.InventoryController);
+                    if (loadout != null) created.AbilitySelection.Replace(loadout.SelectedAbilities);
                 }
                 participant.AssignShip(created);
             });
@@ -280,7 +284,7 @@ public partial class GameWorld : Node
     public void Clear()
     {
         ClearAsteroids();
-        _spawning?.Clear();
+        ClearPopulation();
         var peers = new int[_players.Count];
         _players.Keys.CopyTo(peers, 0);
         foreach (var peerId in peers) Despawn(peerId);

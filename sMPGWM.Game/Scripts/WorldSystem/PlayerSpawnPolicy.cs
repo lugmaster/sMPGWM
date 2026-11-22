@@ -5,15 +5,14 @@ namespace sMPGWM.Scripts.WorldSystem;
 
 public static class PlayerSpawnPolicy
 {
-    private const int Columns = 4;
-    private const int Spacing = 140;
-    public const int MinColumnX = 640;
-    public const int MaxColumnX = MinColumnX + (Columns - 1) * Spacing;
-    public static Vector2 InitialPosition => new(MinColumnX, 360);
+    public static float MinColumnX => DevelopmentWorldFixture.DefaultPlayerSpawner.Origin.X;
+    public static float MaxColumnX => DevelopmentWorldFixture.DefaultPlayerSpawner.Position(
+        DevelopmentWorldFixture.DefaultPlayerSpawner.Columns - 1).X;
+    public static Vector2 InitialPosition => DevelopmentWorldFixture.DefaultPlayerSpawner.Origin;
 
     public static Vector2 Position(int spawnIndex)
     {
         if (spawnIndex < 0) throw new ArgumentOutOfRangeException(nameof(spawnIndex));
-        return InitialPosition + new Vector2(spawnIndex % Columns * Spacing, (float)(spawnIndex / Columns) * Spacing);
+        return DevelopmentWorldFixture.DefaultPlayerSpawner.Position(spawnIndex);
     }
 }

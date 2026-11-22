@@ -12,8 +12,8 @@ namespace sMPGWM.Scripts.GameplayDataSystem;
 
 public sealed class GameplayCatalogues
 {
-    private static readonly ILoadout[] RequiredLoadouts = [new StartLoadout(), new AlienFighterLoadout()];
-
+    public DefinitionSet<LoadoutDefinition> Loadouts { get; internal init; } = null!;
+    public DefinitionSet<StartingInventoryDefinition> StartingInventories { get; internal init; } = null!;
     public DefinitionSet<ItemCategoryDefinition> ItemCategories { get; }
     public DefinitionSet<ItemDefinition> Items { get; }
     public DefinitionSet<ShipDefinition> Ships { get; }
@@ -44,7 +44,6 @@ public sealed class GameplayCatalogues
             EquipmentDefinitionValidator.Validate(Ships.All, Items.All);
             return true;
         });
-        foreach (var loadout in RequiredLoadouts) loadout.ValidateDefinitions(Items);
         foreach (var item in Items.All)
         {
             EquipmentStatCalculator.Precompile(item);
@@ -52,5 +51,25 @@ public sealed class GameplayCatalogues
         }
         AbilityDefinitions.Prepare(this);
         SupportDiagnostics = AbilityDefinitions.GetSupportDiagnostics(Items.All);
+    }
+
+    internal void ValidateLoadouts()
+    {
+        CatalogueParser.WithSource(LoadoutCatalogueLoader.LoadoutSource, () =>
+        {
+            foreach (var loadout in Loadouts.All)
+            {
+                if (!StartingInventories.TryGetById(loadout.StartingInventoryId, out _))
+                    throw new System.ArgumentException($"Loadout '{loadout.Id}' references unknown starting inventory '{loadout.StartingInventoryId}'.");
+                LoadoutDefinitionValidator.Validate(loadout, Items);
+                LoadoutDefinitionValidator.ValidateAbilities(loadout, this);
+            }
+            return true;
+        });
+        CatalogueParser.WithSource(LoadoutCatalogueLoader.InventorySource, () =>
+        {
+            foreach (var inventory in StartingInventories.All) LoadoutDefinitionValidator.Validate(inventory, Items);
+            return true;
+        });
     }
 }

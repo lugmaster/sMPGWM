@@ -14,9 +14,6 @@ namespace sMPGWM.Scripts.AsteroidSystem;
 
 public static class DevelopmentResourceFixture
 {
-    private const int CorridorMargin = 128;
-    private const int FieldGap = 128;
-
     public static bool IsEnabled(bool isHost) => isHost && GameConfig.Development && GameConfig.UseDevResourceFixture;
 
     public static ulong CreateSeed()
@@ -35,22 +32,12 @@ public static class DevelopmentResourceFixture
 
     public static Task<AsteroidFieldLayout> GenerateAsync(AsteroidCatalogue catalogue,
         IReadOnlyList<ShipDefinition> supportedShips, ulong seed, long nextInstanceId, Func<Task> yieldToFrame,
-        CancellationToken cancellation = default) => AsteroidFieldGenerator.GenerateAsync(catalogue, seed,
-            CreateRequests(catalogue, supportedShips), nextInstanceId, yieldToFrame, cancellation);
+        CancellationToken cancellation = default) => WorldPopulation.GenerateAsteroidsAsync(
+            DevelopmentWorldFixture.Create(false, false, true, catalogue, supportedShips, seed),
+            catalogue, nextInstanceId, yieldToFrame, cancellation);
 
     public static AsteroidFieldRequest[] CreateRequests(AsteroidCatalogue catalogue, IReadOnlyList<ShipDefinition> supportedShips)
-    {
-        var reach = MaximumShipReach(supportedShips);
-        var left = FindPreset(catalogue, "development_resources");
-        var right = FindPreset(catalogue, "development_resources_green_b");
-        return new[]
-        {
-            new AsteroidFieldRequest(1, left.CatalogueIndex,
-                new Vector2(MathF.BitDecrement((float)(PlayerSpawnPolicy.MinColumnX - reach - CorridorMargin - FieldGap - left.Radius)), PlayerSpawnPolicy.InitialPosition.Y)),
-            new AsteroidFieldRequest(2, right.CatalogueIndex,
-                new Vector2(MathF.BitIncrement((float)(PlayerSpawnPolicy.MaxColumnX + reach + CorridorMargin + FieldGap + right.Radius)), PlayerSpawnPolicy.InitialPosition.Y))
-        };
-    }
+        => WorldPopulation.CreateAsteroidRequests(DevelopmentWorldFixture.CreateAsteroidSpawners(catalogue, supportedShips), catalogue);
 
     public static double MaximumShipReach(IReadOnlyList<ShipDefinition> supportedShips)
     {
@@ -68,10 +55,4 @@ public static class DevelopmentResourceFixture
         return Math.Sqrt(maximumSquared);
     }
 
-    private static AsteroidFieldDefinition FindPreset(AsteroidCatalogue catalogue, string id)
-    {
-        foreach (var field in catalogue.Fields)
-            if (field.Id == id) return field;
-        throw new ArgumentException($"Required development asteroid preset '{id}' is missing.");
-    }
 }

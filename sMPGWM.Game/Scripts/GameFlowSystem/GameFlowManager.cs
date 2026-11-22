@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Godot;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Scripts.SteamSystem;
 using sMPGWM.Scripts.UtilitySystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
@@ -53,14 +54,17 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
         {
             async Task YieldFrame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var assets = await AsteroidPreparation.PrepareAsync(YieldFrame, progress, cancellation);
-            if (_pendingStartupData is { RestoredWorldState: null } startup &&
-                DevelopmentResourceFixture.IsEnabled(startup.Role == NetworkRole.Host))
+            if (_pendingStartupData is { RestoredWorldState: null, Role: NetworkRole.Host } startup)
             {
-                var layout = await DevelopmentResourceFixture.GenerateAsync(assets.Definitions,
-                    GameplayDataSystem.GameplayDefinitions.Current.Ships.All, DevelopmentResourceFixture.CreateSeed(),
+                var resources = DevelopmentResourceFixture.IsEnabled(true);
+                var population = startup.Population ?? DevelopmentWorldFixture.Create(GameConfig.UseDevLoadout,
+                    GameConfig.UseDevSpawningFixture, resources, assets.Definitions,
+                    GameplayDataSystem.GameplayDefinitions.Current.Ships.All,
+                    resources ? DevelopmentResourceFixture.CreateSeed() : 0);
+                var layout = startup.AsteroidLayout ?? await WorldPopulation.GenerateAsteroidsAsync(population, assets.Definitions,
                     1, YieldFrame, cancellation);
                 cancellation.ThrowIfCancellationRequested();
-                _pendingStartupData = startup with { AsteroidLayout = layout };
+                _pendingStartupData = startup with { Population = population, AsteroidLayout = layout };
             }
         });
         if (!IsInsideTree() || generation != _navigationGeneration || session.State == SessionState.Stopped) return;

@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=./StartingInventories.schema.yml
+# Cargo quantities are additional to equipped items.
+Version: "1.0.0"
+StartingInventories:
+  - Id: empty
+    DisplayName: Empty
+    Description: No starting cargo.
+    Items: []
+  - Id: development
+    DisplayName: Development
+    Description: Development sandbox preset.
+    Items:
+      - {ItemId: ion_thruster, Quantity: 2}
+      - {ItemId: impuls_thruster, Quantity: 1}
+      - {ItemId: iron_hull, Quantity: 2}
+      - {ItemId: steel_hull, Quantity: 1}
+      - {ItemId: electromagnetic_deflector, Quantity: 2}
+      - {ItemId: plasma_field_deflector, Quantity: 1}
+      - {ItemId: neutron_reactor, Quantity: 2}
+      - {ItemId: fusion_reactor, Quantity: 1}
+      - {ItemId: basic_radar, Quantity: 1}
+      - {ItemId: advanced_radar, Quantity: 2}
+      - {ItemId: basic_scanner, Quantity: 1}
+      - {ItemId: basic_weapon_fixture, Quantity: 2}
+      - {ItemId: vulcan_mk1, Quantity: 1}
+      - {ItemId: laser_mk1, Quantity: 1}
+      - {ItemId: mock_standard_medium_weapon, Quantity: 2}
+      - {ItemId: mock_advanced_medium_weapon, Quantity: 2}
+      - {ItemId: mock_standard_heavy_weapon, Quantity: 1}
+      - {ItemId: mock_advanced_heavy_weapon, Quantity: 2}
+      - {ItemId: mock_standard_consumable, Quantity: 27}
+      - {ItemId: mock_advanced_consumable, Quantity: 1250}
+      # TEST-SUPPORT: STARTING-INVENTORY-CONSUMABLES-001
+      # Tests: sMPGWM.Tests.ConsumableAbilityTests
+      # Tests: sMPGWM.Tests.GamePlaySystem.InitialPlayerStateTests
+      # Tests: sMPGWM.Tests.LoadoutSystem.LoadoutValidationTests
+      - {ItemId: heal-mock-item, Quantity: 20}
+      - {ItemId: disrupted-mock-item, Quantity: 20}
+      - {ItemId: revive-mock-item, Quantity: 20}
+      - {ItemId: onDeathFailSafe-mock-item, Quantity: 20}
+      - {ItemId: energyProductionSurge-mock-item, Quantity: 20}
+      - {ItemId: lithium_ore, Quantity: 27}
+      - {ItemId: iron_ore, Quantity: 1250}
+      - {ItemId: coal, Quantity: 25}
+      - {ItemId: titanium_ore, Quantity: 25}
+      - {ItemId: organic_ore, Quantity: 25}
+      - {ItemId: uranium_crystal, Quantity: 25}
+      - {ItemId: red_crystal, Quantity: 25}
+      - {ItemId: purple_crystal, Quantity: 25}

@@ -1,0 +1,142 @@
+using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.LoadoutSystem;
+
+namespace sMPGWM.Tests.LoadoutSystem;
+
+public sealed class LoadoutCatalogueTests
+{
+    [Test]
+    public void EditedEquipmentCargoAndAbilitySelectionAreLoadedFromDefinitions()
+    {
+        var catalogues = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "Loadouts.yml")
+            {
+                var starter = GameplayTestData.Find((JArray)document["Loadouts"]!, "starter");
+                starter["StartingInventoryId"] = "development";
+                starter["Equipment"]![0]!["ItemId"] = "impuls_thruster";
+                starter["SelectedAbilities"] = new JArray(new JObject
+                    { ["AbilityId"] = "shieldCapacityBoost", ["Kind"] = "Equipment", ["Key"] = "shield_generator" });
+            }
+            if (file == "StartingInventories.yml")
+                GameplayTestData.Find((JArray)document["StartingInventories"]!, "development")["Items"] =
+                    new JArray(new JObject { ["ItemId"] = "iron_ore", ["Quantity"] = 42 });
+        });
+        var definition = catalogues.Loadouts.GetById("starter");
+        var loadout = new DefinitionLoadout(definition, catalogues.StartingInventories.GetById(definition.StartingInventoryId));
+        Assert.Multiple(() =>
+        {
+            Assert.That(catalogues.Loadouts.GetById("starter").Equipment[0].ItemId, Is.EqualTo("impuls_thruster"));
+            Assert.That(loadout.InventoryId, Is.EqualTo("development"));
+            Assert.That(catalogues.StartingInventories.GetById(definition.StartingInventoryId).Items[0].Quantity, Is.EqualTo(42));
+            Assert.That(loadout.SelectedAbilities[0].AbilityId, Is.EqualTo("shieldCapacityBoost"));
+        });
+    }
+
+    [Test]
+    public void UnknownStartingInventoryReferenceFailsDuringCatalogueAssembly()
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "Loadouts.yml") document["Loadouts"]![0]!["StartingInventoryId"] = "missing_inventory";
+        }));
+        Assert.That(error!.Message, Does.Contain("starting inventory").And.Contain("missing_inventory").And.Contain("Loadouts.yml"));
+    }
+
+    [Test]
+    public void MissingStartingInventoryReferenceFailsSchemaValidation()
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "Loadouts.yml") ((JObject)document["Loadouts"]![0]!).Remove("StartingInventoryId");
+        }));
+        Assert.That(error!.Message, Does.Contain("StartingInventoryId"));
+    }
+
+    [Test]
+    public void ExplicitDefinitionsCannotOverrideTheConfiguredInventoryAssociation()
+    {
+        var catalogues = GameplayTestData.Load();
+        Assert.Throws<ArgumentException>(() => new DefinitionLoadout(catalogues.Loadouts.GetById("starter"),
+            catalogues.StartingInventories.GetById("development")));
+    }
+
+    [TestCase("unknown_slot", "ion_thruster", "unknown slot")]
+    [TestCase("engine", "missing_item", "missing_item")]
+    [TestCase("engine", "iron_hull", "does not fit")]
+    public void InvalidEquipmentFailsDuringCatalogueAssembly(string slot, string item, string message)
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "Loadouts.yml") return;
+            var entry = document["Loadouts"]![0]!["Equipment"]![0]!;
+            entry["Slot"] = slot;
+            entry["ItemId"] = item;
+        }));
+        Assert.That(error!.Message, Does.Contain(message));
+    }
+
+    [Test]
+    public void DuplicateSlotsAndExcessWeaponCapacityAreRejected()
+    {
+        foreach (var duplicate in new[] { true, false })
+        {
+            var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+            {
+                if (file != "Loadouts.yml") return;
+                var equipment = (JArray)document["Loadouts"]![0]!["Equipment"]!;
+                equipment.Add(duplicate ? equipment[0].DeepClone() : new JObject
+                    { ["Slot"] = "weapon_2", ["ItemId"] = "mock_standard_heavy_weapon" });
+            }));
+            Assert.That(error!.Message, Does.Contain(duplicate ? "duplicate slot" : "weapon capacity"));
+        }
+    }
+
+    [Test]
+    public void AbilityMustBeProvidedByItsConfiguredEquipment()
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "Loadouts.yml") return;
+            var alien = GameplayTestData.Find((JArray)document["Loadouts"]!, "alien_fighter");
+            alien["SelectedAbilities"]![0]!["Key"] = "engine";
+        }));
+        Assert.That(error!.Message, Does.Contain("shieldCapacityBoost").And.Contain("not provided"));
+    }
+
+    [TestCase("unknown_item", 1L, "unknown_item")]
+    [TestCase("ion_thruster", long.MaxValue, "capacity")]
+    public void InvalidCargoFailsBeforeWorldPopulation(string item, long quantity, string message)
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "StartingInventories.yml") return;
+            document["StartingInventories"]![0]!["Items"] = new JArray(new JObject
+                { ["ItemId"] = item, ["Quantity"] = quantity });
+        }));
+        Assert.That(error!.Message, Does.Contain(message));
+    }
+
+    [Test]
+    public void DuplicateCargoRowsAreRejected()
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "StartingInventories.yml") return;
+            var items = (JArray)document["StartingInventories"]![1]!["Items"]!;
+            items.Add(items[0].DeepClone());
+        }));
+        Assert.That(error!.Message, Does.Contain("duplicate item"));
+    }
+
+    [Test]
+    public void MissingWeaponGroupMemberIsRejected()
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "Loadouts.yml") document["Loadouts"]![0]!["PrimaryWeapons"] = new JArray("weapon_9");
+        }));
+        Assert.That(error!.Message, Does.Contain("weapon group").And.Contain("weapon_9"));
+    }
+}
