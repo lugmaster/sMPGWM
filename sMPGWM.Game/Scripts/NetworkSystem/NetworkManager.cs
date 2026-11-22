@@ -196,7 +196,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
                 RejectJoin(peer, "Initial spawn send failed.");
                 return;
             }
-            if (!SendItems(peer)) return;
+            if (!SendAsteroidBaseline(peer) || !SendItems(peer)) return;
             if (!_joins.Advance(peer, PeerJoinPhase.Verified, PeerJoinPhase.Spawning, Time.GetTicksMsec()))
             {
                 RejectJoin(peer, "Player join timed out.");
@@ -241,7 +241,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     private void ConfirmSpawnReady(string session, int entity, long generation)
     {
         var peer = Multiplayer.GetRemoteSenderId();
-        if (!IsHost() || !_joins.Is(peer, PeerJoinPhase.Spawning) || SynchronizationCoordinator == null ||
+        if (!IsHost() || !_joins.Is(peer, PeerJoinPhase.Spawning) || !_asteroidReadyPeers.Contains(peer) || SynchronizationCoordinator == null ||
             session != SynchronizationCoordinator.SessionWireIdentity || !GameWorld.Players.TryGetValue(peer, out var owner) ||
             owner.ControlledShip is not { } ship || entity <= 0 || ResolveNetworkEntity(entity) != ship.EntityId || generation != owner.ControlGeneration) return;
         var now = Time.GetTicksMsec();
@@ -282,7 +282,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
             GameWorld.LocalPlayer?.PlayerSession is not { } owner || owner.ControlledShip is not { } ship ||
             entity <= 0 || ResolveNetworkEntity(entity) != ship.EntityId ||
-            generation != owner.ControlGeneration || !_hasItemBaseline || !_hasWeaponMap || !_clientJoin.Complete(Time.GetTicksMsec())) return;
+            generation != owner.ControlGeneration || !_hasItemBaseline || !_hasWeaponMap || !_hasAsteroidBaseline || !_clientJoin.Complete(Time.GetTicksMsec())) return;
         _heartbeat!.ActivateClient();
         Logger.Info("NET local spawn complete; entering game");
         SessionReady?.Invoke();
@@ -300,6 +300,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         Logger.Warning($"NET join_rejected peer={peer}: {reason}");
         if (!_joins.Reject(peer, Time.GetTicksMsec())) return;
         _heartbeat?.Remove(peer);
+        RemovePeerAsteroids(peer);
         RpcId(peer, nameof(JoinRejected), reason);
     }
 
@@ -341,6 +342,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (Array.IndexOf(Multiplayer.GetPeers(), peer) >= 0)
             ((SceneMultiplayer)Multiplayer).DisconnectPeer(peer);
         _abilityResults.Remove(peer);
+        RemovePeerAsteroids(peer);
         _hostScans.Remove(peer);
         _simulation?.RemovePeer(peer);
         _baselineRequests.Remove(peer); _timingRequests.Remove(peer);
@@ -498,6 +500,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         ClearGameplay();
         ClearWeapons();
         ClearItems();
+        ClearAsteroids();
         SynchronizationCoordinator?.Stop();
         _baselineRequests.Clear(); _timingRequests.Clear();
         if (_heartbeat != null)

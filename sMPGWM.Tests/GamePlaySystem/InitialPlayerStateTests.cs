@@ -88,7 +88,7 @@ public sealed class InitialPlayerStateTests
 
     private static void AssertDevelopmentInventory(InventorySnapshot snapshot)
     {
-        Assert.That(snapshot.Occupied.Count, Is.EqualTo(88));
+        Assert.That(snapshot.Occupied.Count, Is.EqualTo(94));
         AssertStacks(snapshot, "ion_thruster", 1, 1);
         AssertStacks(snapshot, "impuls_thruster", 1);
         AssertStacks(snapshot, "iron_hull", 1, 1);
@@ -119,6 +119,12 @@ public sealed class InitialPlayerStateTests
         var ironStacks = new int[50];
         Array.Fill(ironStacks, 25);
         AssertStacks(snapshot, "iron_ore", ironStacks);
+        AssertStacks(snapshot, "coal", 25);
+        AssertStacks(snapshot, "titanium_ore", 25);
+        AssertStacks(snapshot, "organic_ore", 25);
+        AssertStacks(snapshot, "uranium_crystal", 25);
+        AssertStacks(snapshot, "red_crystal", 25);
+        AssertStacks(snapshot, "purple_crystal", 25);
     }
 
     private static void AssertStacks(InventorySnapshot inventory, string definition, params int[] expected)

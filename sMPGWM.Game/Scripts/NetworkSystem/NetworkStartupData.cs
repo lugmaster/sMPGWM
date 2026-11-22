@@ -8,4 +8,5 @@ public sealed record NetworkStartupData(NetworkRole Role, NetworkType Type,
 {
     public PlayerStartupData PlayerStartupData { get; init; } = PlayerStartupData.Create();
     public RestoredWorldState? RestoredWorldState { get; init; }
+    internal AsteroidSystem.AsteroidFieldLayout? AsteroidLayout { get; init; }
 }

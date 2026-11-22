@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
@@ -58,15 +59,34 @@ public partial class GameWorld
                 SpawnOrigin = owner.SpawnOrigin, SpawnRotation = owner.SpawnRotation,
                 RespawnDeadlineTick = owner.RespawnDeadlineTick
             };
-        return new RestoredWorldState(completedTick, abilitySequence, _spawnIndex, ships, players, localHotbar);
+        return new RestoredWorldState(completedTick, abilitySequence, _spawnIndex, ships, players, localHotbar,
+            Asteroids == null ? null : new RestoredAsteroidState(_asteroidAssets!.Checksum, Asteroids));
     }
 
     public void RestoreState(RestoredWorldState state)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (ReferenceEquals(state, _restoredState)) return;
-        if (!AuthoritativeItems || _restoredState != null || _players.Count != 0 || _entities.Count != 0 || !ItemStore.IsEmpty)
+        if (!AuthoritativeItems || _restoredState != null || Asteroids != null || _players.Count != 0 || _entities.Count != 0 || !ItemStore.IsEmpty)
             throw new InvalidOperationException("World restoration requires a fresh authoritative world.");
+        PreparedAsteroidCatalogue? asteroidAssets = null;
+        if (state.Asteroids is { } asteroids)
+        {
+            asteroidAssets = AsteroidPreparation.Current ?? throw new InvalidOperationException("Prepare asteroid assets before restoring asteroid state.");
+            if (asteroids.ContentChecksum != asteroidAssets.Checksum)
+                throw new ArgumentException("Restored asteroid content is incompatible with the prepared catalogue; restart with matching content.");
+            ValidateAsteroidLayout(asteroidAssets, asteroids.Layout);
+            foreach (var saved in state.Ships)
+            {
+                if (saved?.Entity == null || !saved.Entity.Position.IsFinite() || !float.IsFinite(saved.Entity.Rotation))
+                    throw new ArgumentException("Missing restored ship or invalid restored transform.");
+                var definition = GameplayDefinitions.Current.Ships.GetById(saved.Entity.ShipId);
+                var polygon = new Vector2[definition.ColliderPoints.Count];
+                var transform = new Transform2D(saved.Entity.Rotation, saved.Entity.Position);
+                for (var i = 0; i < polygon.Length; i++) polygon[i] = transform * definition.ColliderPoints[i];
+                ValidateAsteroidClearance(polygon, saved.Entity.EntityId, asteroidAssets, asteroids.Layout);
+            }
+        }
         var entities = new EntitySpawnRecord[state.Ships.Count];
         for (var i = 0; i < entities.Length; i++)
         {
@@ -158,6 +178,7 @@ public partial class GameWorld
                 ship.ApplyRestorationState(saved);
             }
             foreach (var ship in ships.Values) AddChild(ship);
+            if (state.Asteroids != null) InstallAsteroids(asteroidAssets!, state.Asteroids.Layout);
         }
         catch
         {

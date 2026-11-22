@@ -1,4 +1,5 @@
 using sMPGWM.Scripts.GameConfigSystem;
+using sMPGWM.Scripts.AsteroidSystem;
 using System;
 using System.Threading.Tasks;
 using Godot;
@@ -48,6 +49,21 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
         if (!IsInsideTree() || generation != _navigationGeneration || session.State == SessionState.Stopped) return;
         session.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
         if (session.State == SessionState.Stopped) return;
+        await session.SessionInitialization.PrepareAsteroidAssets(async (progress, cancellation) =>
+        {
+            async Task YieldFrame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            var assets = await AsteroidPreparation.PrepareAsync(YieldFrame, progress, cancellation);
+            if (_pendingStartupData is { RestoredWorldState: null } startup &&
+                DevelopmentResourceFixture.IsEnabled(startup.Role == NetworkRole.Host))
+            {
+                var layout = await DevelopmentResourceFixture.GenerateAsync(assets.Definitions,
+                    GameplayDataSystem.GameplayDefinitions.Current.Ships.All, DevelopmentResourceFixture.CreateSeed(),
+                    1, YieldFrame, cancellation);
+                cancellation.ThrowIfCancellationRequested();
+                _pendingStartupData = startup with { AsteroidLayout = layout };
+            }
+        });
+        if (!IsInsideTree() || generation != _navigationGeneration || session.State == SessionState.Stopped) return;
         try { ChangeScene(GameFlowSceneProvider.MainGameScene, GameFlowState.Loading); }
         catch (Exception error) { session.Fail($"Cannot load game: {error.Message}"); }
     }
@@ -84,6 +100,7 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
     {
         SessionCoordinator?.Stop();
         ++_navigationGeneration;
+        AsteroidPreparation.Shutdown();
         _pendingStartupData = null;
         GetTree().SceneChanged -= OnSceneChanged;
     }

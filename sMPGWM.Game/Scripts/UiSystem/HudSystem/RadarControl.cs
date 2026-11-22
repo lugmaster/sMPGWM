@@ -54,6 +54,7 @@ public partial class RadarControl : Control
         for (var i = 0; i < _sensors.ContactCount; i++)
         {
             var target = _sensors.GetContact(i);
+            if (!GodotObject.IsInstanceValid(target) || target.IsQueuedForDeletion() || !target.IsInsideTree()) continue;
             var position = target.DisplayedPosition;
             var origin = observer.DisplayedPosition;
             var x = (double)position.X - origin.X;

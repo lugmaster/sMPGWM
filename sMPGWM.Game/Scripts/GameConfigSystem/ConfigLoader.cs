@@ -136,6 +136,8 @@ public partial class ConfigLoader : AbstractSingleton<ConfigLoader>
                 if (section == KeyBindingSettings.ConfigSection) continue;
                 foreach (var key in config.GetSectionKeys(section))
                 {
+                    // The host synchronizes generated records; its seed override is a local preference.
+                    if (section == "general" && key == "dev_resource_fixture_seed") continue;
                     var value = GetValue(section, key);
                     values[$"{section.Length}:{section}{key}"] = $"{value.VariantType}:{GD.VarToStr(value)}";
                 }

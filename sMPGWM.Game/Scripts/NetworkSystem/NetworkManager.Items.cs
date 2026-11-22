@@ -243,8 +243,7 @@ public partial class NetworkManager
         _hasItemBaseline = true;
         if (!wasReady) ItemBindingChanged?.Invoke();
         if (_stopped || !_clientJoin.ApplyItems(Time.GetTicksMsec())) return;
-        if (RpcId(1, nameof(ConfirmSpawnReady), session, owner.ControlledShip is { } controlled ? GetWeaponEntityIndex(controlled.EntityId) : 0,
-                owner.ControlGeneration) != Error.Ok) FailSession("Spawn acknowledgement failed.");
+        TryConfirmSpawnReady();
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]

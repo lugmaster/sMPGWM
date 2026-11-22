@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Godot;
 using sMPGWM.Scripts.GameFlowSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
@@ -23,6 +24,8 @@ public static class GameConfig
     public static double RespawnInterval { get; private set; } = 90000;
     public static bool ReloadConfigOnStart { get; private set; }
     public static bool UseDevSpawningFixture { get; private set; }
+    public static bool UseDevResourceFixture { get; private set; }
+    public static ulong? DevResourceFixtureSeed { get; private set; }
     public static bool UseDevLoadout { get; private set; }
     public static bool Development { get; private set; }
     public static string GameDataChecksum => GameplayDefinitions.Checksum;
@@ -50,6 +53,12 @@ public static class GameConfig
             ReloadConfigOnStart = GetConfigValue("config", "reload_config_on_start").AsBool();
             UseDevLoadout = GetConfigValue("general", "use_dev_loadout").AsBool();
             UseDevSpawningFixture = GetConfigValue("general", "use_dev_spawning_fixture").AsBool();
+            UseDevResourceFixture = GetConfigValue("general", "use_dev_resource_fixture").AsBool();
+            var resourceSeed = GetConfigValue("general", "dev_resource_fixture_seed").AsString();
+            if (resourceSeed.Length == 0) DevResourceFixtureSeed = null;
+            else if (ulong.TryParse(resourceSeed, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedSeed))
+                DevResourceFixtureSeed = parsedSeed;
+            else throw new InvalidOperationException("dev_resource_fixture_seed must be empty or an unsigned 64-bit decimal integer string.");
             Development = GetConfigValue("general", "development").AsBool();
             LobbyGameId = GetConfigValue("general", "lobby_game_id").AsString();
             MaxPlayers = GetConfigValue("general", "max_players").AsInt32();

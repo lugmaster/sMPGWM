@@ -34,6 +34,7 @@ public class GameSessionFactoryTests
         try
         {
             coordinator.SessionInitialization.PrepareDefinitions(sMPGWM.Scripts.GameConfigSystem.GameConfig.EnsureCompatibilityData);
+            coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             coordinator.Start(scope =>
             {
                 session = GameSessionFactory.Create(scope, parent, canvas, world,
@@ -61,6 +62,7 @@ public class GameSessionFactoryTests
             Assert.That(world.GetChildCount(), Is.Zero);
             var fresh = new SessionCoordinator(() => { }, failures.Add, cleanupErrors.Add);
             fresh.SessionInitialization.PrepareDefinitions(sMPGWM.Scripts.GameConfigSystem.GameConfig.EnsureCompatibilityData);
+            fresh.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             fresh.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
                 new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 100), fresh));
             Assert.That(fresh.State, Is.EqualTo(SessionState.Starting));
@@ -116,6 +118,7 @@ public class GameSessionFactoryTests
                 try
                 {
                     coordinator.SessionInitialization.PrepareDefinitions(sMPGWM.Scripts.GameConfigSystem.GameConfig.EnsureCompatibilityData);
+                    coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
                     coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
                         new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port),
                         coordinator));

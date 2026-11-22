@@ -37,6 +37,7 @@ public sealed class PlayerRespawnPresentationTests
         try
         {
             coordinator.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
+            coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
                 new NetworkStartupData(NetworkRole.Client, NetworkType.Lan, 10, 1000), coordinator));
             host.ApproveSpawn(1, new("fighter"));
@@ -108,6 +109,7 @@ public sealed class PlayerRespawnPresentationTests
             using (var reservation = new System.Net.Sockets.UdpClient(0))
                 port = ((System.Net.IPEndPoint)reservation.Client.LocalEndPoint!).Port;
             coordinator.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
+            coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
                 new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port), coordinator));
             session!.NetworkManager.CreateNetwork();

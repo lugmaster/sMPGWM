@@ -31,6 +31,7 @@ public sealed class LocalBindingIntegrationTests
         try
         {
             coordinator.SessionInitialization.PrepareDefinitions(GameConfigSystem.GameConfig.EnsureCompatibilityData);
+            coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
                 new(NetworkRole.Client, NetworkType.Lan, 10, 1000), coordinator));
             Assert.That(session!.NetworkManager.GameWorld.ItemStore.IsEmpty, Is.True);
@@ -80,6 +81,7 @@ public sealed class LocalBindingIntegrationTests
         try
         {
             coordinator.SessionInitialization.PrepareDefinitions(GameConfigSystem.GameConfig.EnsureCompatibilityData);
+            coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
                 new(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port), coordinator));
             session!.NetworkManager.CreateNetwork();

@@ -15,10 +15,11 @@ public sealed class RestoredWorldState
     public IReadOnlyList<RestoredShipState> Ships { get; }
     public IReadOnlyList<RestoredPlayerState> Players { get; }
     public ItemHotbarSnapshot? LocalHotbar { get; }
+    public RestoredAsteroidState? Asteroids { get; }
 
     public RestoredWorldState(long completedTick, long abilitySequence, int nextSpawnIndex,
         IReadOnlyList<RestoredShipState> ships, IReadOnlyList<RestoredPlayerState> players,
-        ItemHotbarSnapshot? localHotbar = null)
+        ItemHotbarSnapshot? localHotbar = null, RestoredAsteroidState? asteroids = null)
     {
         if (ships.Count > WorldTopology.MaxEntities || players.Count > MovementWire.MaxPlayers ||
             completedTick < 0 || completedTick >= MovementWire.MaxTick || abilitySequence < 0 ||
@@ -34,5 +35,6 @@ public sealed class RestoredWorldState
         Ships = Array.AsReadOnly(shipCopy);
         Players = Array.AsReadOnly(playerCopy);
         LocalHotbar = localHotbar;
+        Asteroids = asteroids;
     }
 }

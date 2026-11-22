@@ -42,6 +42,10 @@ window/stretch/aspect="expand"
 
 project/assembly_name="sMPGWM"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/asteroid_export/plugin.cfg")
+
 [input]
 
 MessageMenu={

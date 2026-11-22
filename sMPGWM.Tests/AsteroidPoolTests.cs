@@ -1,0 +1,92 @@
+using Godot;
+using sMPGWM.Scripts.AsteroidSystem;
+using sMPGWM.Scripts.CollisionSystem;
+
+namespace sMPGWM.Tests;
+
+[Category("Godot")]
+public sealed class AsteroidPoolTests
+{
+    private static PreparedAsteroidCatalogue Assets()
+    {
+        var definitions = AsteroidCatalogueLoader.Load(source => GameplayTestData.Read(
+            source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName), _ => new Vector2I(4096, 4096));
+        using var image = Image.CreateEmpty(8, 8, false, Image.Format.Rgba8);
+        image.Fill(Colors.White);
+        Vector2[][] polygons = [[new(-4, -4), new(4, -4), new(4, 4), new(-4, 4)]];
+        return new PreparedAsteroidCatalogue(definitions,
+            [new PreparedAsteroidAppearance(image, polygons), new PreparedAsteroidAppearance(image, polygons)],
+            "fixture", new(0, 0, 512, 512, 0, 2, 8), 0.3f);
+    }
+
+    [Test]
+    public void ExactBucketsReuseSharedAssetsAndResetCollisionAndTransform()
+    {
+        using var assets = Assets();
+        var parent = new Node2D();
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(parent);
+        try
+        {
+            var record = new AsteroidInstanceRecord(1, 1, 0, new(24, 48), 1.25f);
+            using var pool = new AsteroidPool(parent, assets, [record]);
+            Assert.That(pool.Capacity, Is.EqualTo(1));
+            var root = parent.GetChild<Node2D>(0);
+            Assert.That(root.GetChildCount(), Is.EqualTo(1));
+            var body = root.GetChild<StaticBody2D>(0);
+            var shape = body.GetChild<CollisionShape2D>(1);
+            var texture = body.GetChild<Sprite2D>(0).Texture;
+            Assert.That(body.Visible, Is.False);
+            Assert.That(shape.Disabled, Is.True);
+            Assert.That(PhysicsServer2D.BodyGetSpace(body.GetRid()).IsValid, Is.False);
+            Assert.That(pool.Activate(record), Is.SameAs(body));
+            Assert.That(body.CollisionLayer, Is.EqualTo(CollisionLayers.Asteroid));
+            Assert.That(body.CollisionMask & CollisionLayers.Asteroid, Is.Zero);
+            Assert.That(body.Position, Is.EqualTo(record.Position));
+            Assert.That(body.Rotation, Is.EqualTo(record.Rotation).Within(0.0001));
+            Assert.That(shape.Shape, Is.SameAs(assets.Appearances[0].Shapes[0]));
+            Assert.That(texture, Is.SameAs(assets.Appearances[0].Texture));
+            Assert.That(PhysicsServer2D.BodyGetSpace(body.GetRid()).IsValid, Is.True);
+            pool.Release(1);
+            Assert.That(pool.ActiveCount, Is.Zero);
+            Assert.That(body.Visible, Is.False);
+            Assert.That(shape.Disabled, Is.True);
+            Assert.That(body.Transform, Is.EqualTo(Transform2D.Identity));
+            Assert.That(PhysicsServer2D.BodyGetSpace(body.GetRid()).IsValid, Is.False);
+            for (var i = 2; i <= 25; i++)
+            {
+                Assert.That(pool.Activate(record with { InstanceId = i, Position = new(i, -i), Rotation = i * 0.02f }), Is.SameAs(body));
+                Assert.That(shape.Shape, Is.SameAs(assets.Appearances[0].Shapes[0]));
+                Assert.That(body.GetChild<Sprite2D>(0).Texture, Is.SameAs(texture));
+                pool.Release(i);
+            }
+            Assert.That(root.GetChildCount(), Is.EqualTo(1));
+            pool.Dispose();
+            Assert.That(GodotObject.IsInstanceValid(body), Is.False);
+        }
+        finally { parent.Free(); }
+    }
+
+    [Test]
+    public void ExhaustionAndDuplicateActivationLeavePopulationIntact()
+    {
+        using var assets = Assets();
+        var parent = new Node2D();
+        try
+        {
+            var record = new AsteroidInstanceRecord(1, 1, 0, Vector2.Zero, 0);
+            using var pool = new AsteroidPool(parent, assets, [record]);
+            var body = pool.Activate(record);
+            Assert.Throws<InvalidOperationException>(() => pool.Activate(record));
+            Assert.Throws<InvalidOperationException>(() => pool.Activate(record with { InstanceId = 2 }));
+            Assert.Throws<InvalidOperationException>(() => pool.Activate(record with { InstanceId = 2, AppearanceIndex = 1 }));
+            Assert.That(pool.ActiveCount, Is.EqualTo(1));
+            Assert.That(body.Visible, Is.True);
+            Assert.That(parent.GetChild(0).GetChildCount(), Is.EqualTo(1));
+            pool.ReleaseAll();
+            Assert.That(pool.ActiveCount, Is.Zero);
+            Assert.Throws<InvalidOperationException>(() => pool.Release(1));
+            Assert.That(pool.Activate(record with { InstanceId = 100 }), Is.SameAs(body));
+        }
+        finally { parent.Free(); }
+    }
+}

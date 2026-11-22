@@ -50,6 +50,35 @@ public sealed class AtomicTextFileTests
     }
 
     [Test]
+    public void BoundedReadsCountBytesAndPreserveBomEncoding()
+    {
+        File.WriteAllText(_path, "éééé", new System.Text.UTF8Encoding(false));
+        Assert.That(AtomicTextFile.ReadAllText(_path, 8), Is.EqualTo("éééé"));
+        Assert.Throws<IOException>(() => AtomicTextFile.ReadAllText(_path, 7));
+        File.WriteAllText(_path, "Asteroid", System.Text.Encoding.Unicode);
+        var bytes = checked((int)new FileInfo(_path).Length);
+        Assert.That(AtomicTextFile.ReadAllText(_path, bytes), Is.EqualTo("Asteroid"));
+        Assert.Throws<IOException>(() => AtomicTextFile.ReadAllText(_path, bytes - 1));
+    }
+
+    [Test]
+    public void BoundedReadsNeverAcceptAnOversizedConcurrentReplacement()
+    {
+        AtomicTextFile.WriteAllText(_path, "small");
+        var writer = Task.Run(() =>
+        {
+            for (var i = 0; i < 100; i++)
+                AtomicTextFile.WriteAllText(_path, i % 2 == 0 ? new string('x', 4096) : "small");
+        });
+        for (var i = 0; i < 100; i++)
+        {
+            try { Assert.That(AtomicTextFile.ReadAllText(_path, 16), Is.EqualTo("small")); }
+            catch (IOException error) { Assert.That(error.Message, Does.Contain("exceeds 16 bytes")); }
+        }
+        writer.GetAwaiter().GetResult();
+    }
+
+    [Test]
     public void ConcurrentWritersAndReadersNeverObservePartialContents()
     {
         var versions = new[] { new string('a', 32768), new string('b', 65536), new string('c', 98304) };

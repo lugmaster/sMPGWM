@@ -44,6 +44,25 @@ internal static class AtomicTextFile
         finally { mutex.ReleaseMutex(); }
     }
 
+    public static string ReadAllText(string path, int maximumBytes)
+    {
+        if (maximumBytes <= 0) throw new ArgumentOutOfRangeException(nameof(maximumBytes));
+        using var mutex = Acquire(path);
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            var length = stream.Length;
+            if (length > maximumBytes) throw new IOException($"{path}: source exceeds {maximumBytes} bytes.");
+            var bytes = new byte[(int)length];
+            stream.ReadExactly(bytes);
+            if (stream.Length != length || stream.ReadByte() != -1)
+                throw new IOException($"{path}: source length changed while reading.");
+            using var reader = new StreamReader(new MemoryStream(bytes, false), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            return reader.ReadToEnd();
+        }
+        finally { mutex.ReleaseMutex(); }
+    }
+
     public static bool Exists(string path)
     {
         using var mutex = Acquire(path);

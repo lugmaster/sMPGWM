@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
@@ -46,6 +47,10 @@ internal static class GameSessionFactory
             gameWorld.RestoreState(restored);
             abilities.RestoreSequence(restored.AbilitySequence);
         }
+        var asteroidAssets = AsteroidPreparation.Current ?? throw new InvalidOperationException("Asteroid assets are not ready.");
+        if (startup.Role == NetworkRole.Host && gameWorld.Asteroids == null)
+            gameWorld.InstallAsteroids(asteroidAssets, startup.AsteroidLayout ??
+                new AsteroidFieldLayout(0, 1, Array.Empty<AsteroidFieldRecord>(), Array.Empty<AsteroidInstanceRecord>()));
         var transfers = scope.Own(new InventoryEquipmentTransferService());
         var hotbar = scope.Own(new ItemHotbarController(transfers,
             error => Logger.Error($"Hotbar observer failed: {error}")) { SupportsAbility = id => abilities.GameplayCatalogues.AbilityDefinitions.IsSupported(id, out _) });
@@ -77,6 +82,9 @@ internal static class GameSessionFactory
         gameWorld.AddChild(new ParallaxMotion { Name = nameof(ParallaxMotion) });
         world.AddChild(gameWorld);
         var network = new NetworkManager { Name = nameof(NetworkManager), NetworkStartupData = startup, GameWorld = gameWorld, AbilityRuntime = abilities, GameplaySimulation = scope.Own(new GameplaySimulation(gameWorld, abilities)) };
+        network.AsteroidFields = gameWorld.Asteroids?.Fields ?? Array.Empty<AsteroidFieldRecord>();
+        network.AsteroidInstances = gameWorld.Asteroids?.Instances ?? Array.Empty<AsteroidInstanceRecord>();
+        network.InstallAsteroids = baseline => gameWorld.InstallAsteroids(asteroidAssets, baseline);
         var sensors = scope.Own(new SensorSystem.ShipSensorController(gameWorld));
         player.ShipSensorController = sensors;
         sensors.SelectionChanged += () => network.UpdateScanTarget(sensors.ScanTarget);

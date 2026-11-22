@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Godot;
+using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.AsteroidSystem;
+using sMPGWM.Scripts.FileLoadingSystem;
+
+// TEST-SUPPORT-CLASS: ASTEROID-EXPORT-VERIFY-001
+// Tests: tools/verify_asteroid_export.py
+public partial class AsteroidExportVerification : Node
+{
+    public override void _Ready()
+    {
+        var images = new Dictionary<string, Image>(StringComparer.Ordinal);
+        try
+        {
+            if (OS.HasFeature("editor")) throw new InvalidOperationException("Verification requires an exported executable.");
+            var documents = 0;
+            var catalogue = AsteroidCatalogueLoader.Load(source =>
+            {
+                var document = FileAccess.GetFileAsString(source.DefaultPath);
+                var schema = FileAccess.GetFileAsString(source.SchemaPath);
+                var result = YamlParser.ValidateAndReturn(document, schema, source.DefaultPath, source.SchemaPath);
+                if (!result.IsSuccess) throw new InvalidOperationException(result.Error!.ToDisplayString());
+                documents++;
+                return (JObject)result.Value!;
+            }, AsteroidSourceReader.ReadImageSize);
+            foreach (var appearance in catalogue.Appearances)
+            {
+                if (images.ContainsKey(appearance.ImagePath)) continue;
+                if (FileAccess.FileExists(appearance.ImagePath))
+                    throw new InvalidOperationException("Raw editor PNG unexpectedly exists in export: " + appearance.ImagePath);
+                if (!FileAccess.FileExists(appearance.ImagePath + ".bytes"))
+                    throw new InvalidOperationException("Export plugin did not preserve PNG input: " + appearance.ImagePath);
+                var image = new Image();
+                images.Add(appearance.ImagePath, image);
+                if (image.LoadPngFromBuffer(AsteroidSourceReader.ReadImage(appearance.ImagePath)) != Error.Ok)
+                    throw new InvalidOperationException("Exported PNG bytes did not decode.");
+            }
+            var count = 0;
+            var pieces = 0;
+            var rows = (catalogue.Appearances.Count + 15) / 16;
+            var overlays = new StringBuilder($"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"2560\" height=\"{rows * 176}\" viewBox=\"0 0 2560 {rows * 176}\"><rect width=\"100%\" height=\"100%\" fill=\"#14212a\"/>");
+            foreach (var appearance in catalogue.Appearances)
+            {
+                using var isolated = AsteroidImageExtractor.Extract(images[appearance.ImagePath], appearance.Rect,
+                    appearance.FootprintCells, appearance.PackingRotationDegrees);
+                var polygons = AsteroidColliderBuilder.Build(isolated, appearance.Identity);
+                pieces += polygons.Length;
+                var x = count % 16 * 160;
+                var y = count / 16 * 176;
+                overlays.Append($"<g transform=\"translate({x},{y})\"><rect x=\"1\" y=\"1\" width=\"158\" height=\"174\" fill=\"none\" stroke=\"#304450\"/>");
+                overlays.Append($"<image x=\"{80 - isolated.GetWidth() / 2}\" y=\"{72 - isolated.GetHeight() / 2}\" width=\"{isolated.GetWidth()}\" height=\"{isolated.GetHeight()}\" href=\"data:image/png;base64,{Convert.ToBase64String(isolated.SavePngToBuffer())}\"/>");
+                overlays.Append("<g transform=\"translate(80,72)\" fill=\"none\" stroke=\"#ffe569\" stroke-width=\"0.6\">");
+                foreach (var polygon in polygons)
+                {
+                    overlays.Append("<polygon points=\"");
+                    foreach (var point in polygon)
+                        overlays.Append(point.X.ToString("R", CultureInfo.InvariantCulture)).Append(',').Append(point.Y.ToString("R", CultureInfo.InvariantCulture)).Append(' ');
+                    overlays.Append("\"/>");
+                }
+                overlays.Append("</g><text x=\"5\" y=\"152\" fill=\"#dce9ee\" font-family=\"sans-serif\" font-size=\"10\">")
+                    .Append(System.Security.SecurityElement.Escape(appearance.ArchetypeId + "/" + appearance.TypeId))
+                    .Append("</text><text x=\"5\" y=\"166\" fill=\"#dce9ee\" font-family=\"sans-serif\" font-size=\"10\">")
+                    .Append(appearance.AppearanceIndex).Append(" | pieces ").Append(polygons.Length).Append("</text></g>");
+                count++;
+            }
+            overlays.Append("</svg>");
+            foreach (var argument in OS.GetCmdlineUserArgs())
+                if (argument.StartsWith("--asteroid-overlays=", StringComparison.Ordinal))
+                    System.IO.File.WriteAllText(argument["--asteroid-overlays=".Length..], overlays.ToString());
+            if (documents != 3 || count != 208) throw new InvalidOperationException("Incomplete exported asteroid catalogue.");
+            GD.Print($"ASTEROID_EXPORT PASS engine={Engine.GetVersionInfo()["string"]} documents={documents} schemas={documents} images={images.Count} appearances={count} convex_pieces={pieces} raw_png_absent=true");
+            GetTree().Quit();
+        }
+        catch (Exception error)
+        {
+            GD.PrintErr("ASTEROID_EXPORT FAIL " + error);
+            GetTree().Quit(1);
+        }
+        finally { foreach (var image in images.Values) image.Dispose(); }
+    }
+}

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using sMPGWM.Scripts.GameConfigSystem;
+using sMPGWM.Scripts.AsteroidSystem;
+using sMPGWM.Scripts.GameFlowSystem;
 using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 namespace sMPGWM.Scripts.NetworkSystem;
@@ -11,18 +13,18 @@ internal static class Compatibility
     private static readonly string[] Fields = ["handshake", "protocol", "game_id", "mode", "version", "development", "config", "data", "build"];
     internal static Dictionary<string, string> Capture()
     {
-        if (string.IsNullOrEmpty(GameConfig.GameDataChecksum))
+        if (string.IsNullOrEmpty(GameConfig.GameDataChecksum) || AsteroidPreparation.Current == null)
             throw new InvalidOperationException("Session definitions and compatibility data have not been prepared.");
         return new()
         {
             ["handshake"] = "3",
-            ["protocol"] = "17",
+            ["protocol"] = "18",
             ["game_id"] = GameConfig.LobbyGameId,
             ["mode"] = GameConfig.LobbyMode,
             ["version"] = GameConfig.Version,
             ["development"] = GameConfig.Development ? "true" : "false",
             ["config"] = GameConfig.ConfigDataChecksum,
-            ["data"] = GameConfig.GameDataChecksum,
+            ["data"] = ChecksumGenerator.Hash(GameConfig.GameDataChecksum + ":" + AsteroidPreparation.Current.Checksum),
             ["build"] = typeof(Compatibility).Module.ModuleVersionId.ToString("N")
         };
     }

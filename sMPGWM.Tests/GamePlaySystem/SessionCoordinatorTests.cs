@@ -10,6 +10,7 @@ public class SessionCoordinatorTests
         var released = false;
         var coordinator = new SessionCoordinator(() => Assert.Fail(), _ => Assert.Fail(), _ => Assert.Fail());
         coordinator.SessionInitialization.PrepareDefinitions(() => { });
+        coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         coordinator.Start(scope =>
         {
             coordinator.Stop();
@@ -30,6 +31,7 @@ public class SessionCoordinatorTests
         var coordinator = new SessionCoordinator(() => Assert.Fail("Activated failed startup"), failures.Add,
             _ => Assert.Fail("Unexpected cleanup error"));
         coordinator.SessionInitialization.PrepareDefinitions(() => { });
+        coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         coordinator.Start(scope =>
         {
             for (var i = 0; i < acquired; i++)
@@ -55,6 +57,7 @@ public class SessionCoordinatorTests
         coordinator = new SessionCoordinator(() => events.Add("ready"), reason => events.Add(reason),
             error => events.Add(error.Message));
         coordinator.SessionInitialization.PrepareDefinitions(() => { });
+        coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         coordinator.Start(scope =>
         {
             scope.Defer(() => events.Add("disposed first"));
@@ -75,12 +78,14 @@ public class SessionCoordinatorTests
         var cleanups = 0;
         var old = new SessionCoordinator(() => activations++, _ => Assert.Fail("Cancellation is not failure"), _ => { });
         old.SessionInitialization.PrepareDefinitions(() => { });
+        old.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         old.Start(scope => scope.Defer(() => cleanups++));
         old.Stop();
         old.SessionInitialization.Synchronize(() => { });
         old.Start(_ => Assert.Fail("Cannot restart a disposed scope"));
         var fresh = new SessionCoordinator(() => activations++, _ => Assert.Fail(), _ => { });
         fresh.SessionInitialization.PrepareDefinitions(() => { });
+        fresh.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         fresh.Start(scope => scope.Defer(() => cleanups++));
         fresh.SessionInitialization.Synchronize(() => { });
         old.Fail("stale disconnect");

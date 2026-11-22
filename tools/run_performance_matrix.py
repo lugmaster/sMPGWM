@@ -101,6 +101,7 @@ parser.add_argument("--uninstrumented", action="store_true") # TEST-SUPPORT: PER
 parser.add_argument("--latejoin", action="store_true") # TEST-SUPPORT: PERF-RUN-015 | Tests: sMPGWM.Tests.PerformanceProcessTests
 parser.add_argument("--impairment", default="none", choices=["none","moderate","stress"]) # TEST-SUPPORT: PERF-PROXY-OPTION | Tests: sMPGWM.Tests.PerformanceProcessTests
 parser.add_argument("--render-host", action="store_true", help="Render the host at 1280x720; other peers stay headless.") # TEST-SUPPORT: PERF-RENDER-HOST-OPTION | Tests: sMPGWM.Tests.PerformanceProcessTests
+parser.add_argument("--asteroids", choices=["empty", "fixture", "stress256"], help="Stage an asteroid population comparison without editing production content.")
 args = parser.parse_args() # TEST-SUPPORT: PERF-RUN-016 | Tests: sMPGWM.Tests.PerformanceProcessTests
 output = Path(args.output).resolve() # TEST-SUPPORT: PERF-RUN-017 | Tests: sMPGWM.Tests.PerformanceProcessTests
 output.mkdir(parents=True, exist_ok=True)
@@ -118,16 +119,34 @@ settings.write_text(settings.read_text(encoding="utf-8").replace("[autoload]", '
 config = project / "config/config.cfg" # TEST-SUPPORT: PERF-RUN-028 | Tests: sMPGWM.Tests.PerformanceProcessTests
 if not args.diagnostic: # TEST-SUPPORT: PERF-RUN-029 | Tests: sMPGWM.Tests.PerformanceProcessTests
     config.write_text(config.read_text().replace('log_level_value = "Debug"', 'log_level_value = "Info"').replace("development = true","development = false")) # TEST-SUPPORT: PERF-RUN-030 | Tests: sMPGWM.Tests.PerformanceProcessTests
+if args.asteroids:
+    staged_config = config.read_text().replace("development = false", "development = true")
+    staged_config = staged_config.replace('dev_resource_fixture_seed=""', 'dev_resource_fixture_seed="42"')
+    staged_config = staged_config.replace("use_dev_resource_fixture=true", "use_dev_resource_fixture=" + ("false" if args.asteroids == "empty" else "true"))
+    config.write_text(staged_config)
 counter = 0 # TEST-SUPPORT: PERF-RUN-031 | Tests: sMPGWM.Tests.PerformanceProcessTests
 def cs(line): # TEST-SUPPORT: PERF-RUN-032 | Tests: sMPGWM.Tests.PerformanceProcessTests
     global counter # TEST-SUPPORT: PERF-RUN-033 | Tests: sMPGWM.Tests.PerformanceProcessTests
     counter += 1 # TEST-SUPPORT: PERF-RUN-034 | Tests: sMPGWM.Tests.PerformanceProcessTests
-    return line + " // TEST-SUPPORT: PERF-INJECT-" + str(counter) + " | Tests: " + TEST + "\n" # TEST-SUPPORT: PERF-RUN-035 | Tests: sMPGWM.Tests.PerformanceProcessTests
+    return line + " // TEST-SUPPORT: PERF-INJECT-" + str(counter) + " | Tests: " + TEST + " | Tests: tools/run_performance_matrix.py\n" # TEST-SUPPORT: PERF-RUN-035 | Tests: sMPGWM.Tests.PerformanceProcessTests
 def replace(path, old, new): # TEST-SUPPORT: PERF-RUN-036 | Tests: sMPGWM.Tests.PerformanceProcessTests
     source = path.read_text(encoding="utf-8") # TEST-SUPPORT: PERF-RUN-037 | Tests: sMPGWM.Tests.PerformanceProcessTests
     if source.count(old) != 1: # TEST-SUPPORT: PERF-RUN-038 | Tests: sMPGWM.Tests.PerformanceProcessTests
         raise RuntimeError("Missing/ambiguous instrumentation anchor: " + old) # TEST-SUPPORT: PERF-RUN-039 | Tests: sMPGWM.Tests.PerformanceProcessTests
     path.write_text(source.replace(old,new), encoding="utf-8") # TEST-SUPPORT: PERF-RUN-040 | Tests: sMPGWM.Tests.PerformanceProcessTests
+if args.asteroids == "stress256":
+    field_file = project / "assets/game_data/asteroids/asteroid_field.yml"
+    field_text = field_file.read_text()
+    first = field_text.index("  - id: development_resources\n")
+    second = field_text.index("  - id: development_resources_green_b\n")
+    stress_a = field_text[first:second].replace("id: development_resources\n", "id: performance_stress_green_a\n", 1)
+    stress_b = field_text[second:].replace("id: development_resources_green_b\n", "id: performance_stress_green_b\n", 1)
+    stress_a = stress_a.replace("asteroid_count: {min: 27, max: 32}", "asteroid_count: {min: 32, max: 32}")
+    stress_b = stress_b.replace("asteroid_count: {min: 27, max: 32}", "asteroid_count: {min: 32, max: 32}")
+    field_file.write_text(field_text.rstrip() + "\n" + stress_a.rstrip() + "\n" + stress_b.rstrip() + "\n")
+    shutil.copyfile(ROOT / "tools/fixtures/AsteroidPerformanceFixture.cs.txt", verification / "AsteroidPerformanceFixture.cs")
+    replace(project / "Scripts/GameFlowSystem/GameFlowManager.cs", "await DevelopmentResourceFixture.GenerateAsync(",
+        "/* TEST-SUPPORT: ASTEROID-PERFORMANCE-CALL-001 | Tests: tools/run_performance_matrix.py */ await sMPGWM.Scripts.Verification.AsteroidPerformanceFixture.GenerateAsync(")
 coordinator = project / "Scripts/NetworkSystem/SynchronizationCoordinator.cs" # TEST-SUPPORT: PERF-RUN-041 | Tests: sMPGWM.Tests.PerformanceProcessTests
 if args.weapons == 9: # TEST-SUPPORT: PERF-FIRE-LOAD-003 | Tests: sMPGWM.Tests.PerformanceProcessTests
     groups = '[' + ', '.join('"weapon_' + str(index) + '"' for index in range(1,10)) + ']' # TEST-SUPPORT: PERF-FIRE-LOAD-004 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -197,11 +216,14 @@ if not args.uninstrumented:
         ("NetworkManager.cs", "private void ReceiveMovement(byte[] payload)", 8),
         ("NetworkManager.GameplayDeltas.cs", "private void ReceiveGameplayDeltas(string session, Array rows)", 9)]:
         instrument_scope("Scripts/NetworkSystem/" + relative, signature, kind)
+    if args.asteroids:
+        replace(verification / "AllocationRecorder.cs", '"gameplay_receive_body"]', '"gameplay_receive_body", "asteroid_baseline_send"]')
+        instrument_scope("Scripts/NetworkSystem/NetworkManager.Asteroids.cs", "private bool SendAsteroidBaseline(int peer)", 10)
 for relative, anchor, label in [("Scripts/GamePlaySystem/SessionInitialization.cs", "            prepare();", "definitions"), ("Scripts/GamePlaySystem/SessionInitialization.cs", "        construct();", "construction"), ("Scripts/GamePlaySystem/SessionInitialization.cs", "            bindAndActivate();", "binding"), ("Scripts/ShipSystem/ShipFactory.cs", "            ship = GamePlayProvider.CreateShip();", "ship_resource_instance"), ("Scripts/ShipSystem/ShipFactory.cs", "            ship.ConfigureEquipment(store, authoritative);", "loadout")]: # TEST-SUPPORT: PERF-PHASE-1 | Tests: sMPGWM.Tests.PerformanceProcessTests
     replace(project / relative, anchor, cs('        sMPGWM.Scripts.Verification.PerformanceRecorder.Mark("phase_' + label + '_start");') + anchor + "\n" + cs('        sMPGWM.Scripts.Verification.PerformanceRecorder.Mark("phase_' + label + '_end");')) # TEST-SUPPORT: PERF-PHASE-2 | Tests: sMPGWM.Tests.PerformanceProcessTests
 manifest = dict(revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(), arguments=vars(args), project=str(project), engine=engine, startedUtc=time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()), placement="one rendered 1280x720 host and headless clients on one machine" if args.render_host else "all headless peers on one machine", profiler="bounded in-process raw recorder" if not args.uninstrumented else "disabled recorder") # TEST-SUPPORT: PERF-RUN-047 | Tests: sMPGWM.Tests.PerformanceProcessTests
 manifest["hashes"] = {str(p.relative_to(project)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(project.rglob("*")) if p.is_file() and (p.suffix in (".cs",".yml",".json",".cfg") and ".godot" not in p.parts)} # TEST-SUPPORT: PERF-RUN-048 | Tests: sMPGWM.Tests.PerformanceProcessTests
-manifest["environment"] = dict(os=platform.platform(), logicalProcessors=os.cpu_count(), engineVersion=subprocess.check_output([engine, "--version"], text=True).strip(), dotnetVersion=subprocess.check_output(["dotnet", "--version"], text=True).strip())
+manifest["environment"] = dict(machine=platform.node(), cpu=os.environ.get("PROCESSOR_IDENTIFIER", platform.processor()), os=platform.platform(), logicalProcessors=os.cpu_count(), engineVersion=subprocess.check_output([engine, "--version"], text=True).strip(), dotnetVersion=subprocess.check_output(["dotnet", "--version"], text=True).strip())
 manifest["sourceState"] = subprocess.check_output(["git", "status", "--short"], cwd=ROOT, text=True)
 # Retain copied executable source, including untracked files and instrumentation.
 with zipfile.ZipFile(output / "source.zip", "w", zipfile.ZIP_DEFLATED) as archive:
@@ -242,6 +264,7 @@ for players in args.players: # TEST-SUPPORT: PERF-RUN-058 | Tests: sMPGWM.Tests.
                 env = dict(os.environ,APPDATA=str(peer / "userdata"),PERF_ROLE="host" if index == 0 else "client",PERF_PORT=str(port),PERF_SECONDS=str(seconds),PERF_SCENARIO=args.scenario,PERF_OUTPUT=str(peer),PERF_OFFSET=str(delay),PERF_PLAYERS=str(players)) # TEST-SUPPORT: PERF-RUN-079 | Tests: sMPGWM.Tests.PerformanceProcessTests
                 env["PERF_RENDER_HOST"] = "1" if args.render_host and index == 0 else "0" # TEST-SUPPORT: PERF-RENDER-HOST-ENV | Tests: sMPGWM.Tests.PerformanceProcessTests
                 env["PERF_COLLECT"] = "0" if args.uninstrumented else "1" # TEST-SUPPORT: PERF-COLLECT-1 | Tests: sMPGWM.Tests.PerformanceProcessTests
+                if args.asteroids: env["PERF_ASTEROIDS"] = args.asteroids
                 if proxy is not None and index != 0: # TEST-SUPPORT: PERF-PROXY-CLIENT-1 | Tests: sMPGWM.Tests.PerformanceProcessTests
                     env["PERF_PORT"] = str(proxy.port) # TEST-SUPPORT: PERF-PROXY-CLIENT-2 | Tests: sMPGWM.Tests.PerformanceProcessTests
                 display = ["--windowed", "--resolution", "1280x720"] if args.render_host and index == 0 else ["--headless"] # TEST-SUPPORT: PERF-RENDER-HOST-DISPLAY | Tests: sMPGWM.Tests.PerformanceProcessTests

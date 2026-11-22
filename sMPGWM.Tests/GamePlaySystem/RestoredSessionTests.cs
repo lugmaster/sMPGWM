@@ -37,6 +37,7 @@ public class RestoredSessionTests
             try
             {
                 coordinator.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
+                coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
                 coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
                     new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port) { RestoredWorldState = saved },
                     coordinator));
@@ -126,6 +127,7 @@ public class RestoredSessionTests
         var saved = new RestoredWorldState(0, 0, 0, Array.Empty<RestoredShipState>(),
             new[] { new RestoredPlayerState(new ParticipantBinding(2, 0, "")) });
         coordinator.SessionInitialization.PrepareDefinitions(() => { });
+        coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         coordinator.Start(scope => GameSessionFactory.Create(scope, null!, null!, null!,
             new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000) { RestoredWorldState = saved },
             coordinator));

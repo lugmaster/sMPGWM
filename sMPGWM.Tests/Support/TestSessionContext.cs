@@ -40,6 +40,7 @@ internal sealed class TestSessionContext : IDisposable
             _parent.AddChild(UiCanvas);
             var coordinator = new SessionCoordinator(() => { }, _failures.Add, _errors.Add);
             coordinator.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
+            coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             GameSession = GameSessionFactory.Create(_scope, _parent, UiCanvas, SceneWorld,
                 new(NetworkRole.Host, NetworkType.Lan, 10, 100), coordinator);
         }

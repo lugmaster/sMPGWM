@@ -37,6 +37,7 @@ public sealed class ShieldGameplayIntegrationTests
         try
         {
             coordinator.SessionInitialization.PrepareDefinitions(sMPGWM.Scripts.GameConfigSystem.GameConfig.EnsureCompatibilityData);
+            coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
                 new(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port), coordinator));
             session!.NetworkManager.CreateNetwork();

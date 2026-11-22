@@ -96,6 +96,7 @@ public partial class NetworkManager
         }
         _shotSession = identity;
         _hasWeaponMap = true;
+        TryConfirmSpawnReady();
     }
 
     public void StageShot(AcceptedShot shot)

@@ -9,6 +9,63 @@ namespace sMPGWM.Scripts.FileLoadingSystem;
 
 public static class FileLoader
 {
+    public static JObject LoadYamlBounded(string userPath, string defaultPath, string schemaPath, int maximumBytes)
+    {
+        if (maximumBytes <= 0) throw new ArgumentOutOfRangeException(nameof(maximumBytes));
+        var reloadConfig = GameConfig.ReloadConfigOnStart;
+        if (reloadConfig || !AtomicTextFile.Exists(ProjectSettings.GlobalizePath(userPath)))
+        {
+            Logger.Info($"{(reloadConfig ? "Forced reload" : "Missing file")} — copying default from {defaultPath} to {userPath}");
+            var defaults = ReadBoundedTextFile(defaultPath, maximumBytes);
+            var directory = userPath.GetBaseDir();
+            var error = DirAccess.MakeDirRecursiveAbsolute(directory);
+            if (error is not Error.Ok and not Error.AlreadyExists)
+                throw new InvalidOperationException(new DataLoadError("Directory creation failed", $"Godot error: {error}", directory).ToDisplayString());
+            try { AtomicTextFile.WriteAllText(ProjectSettings.GlobalizePath(userPath), defaults); }
+            catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException)
+            {
+                throw new InvalidOperationException(new DataLoadError("User file could not be written",
+                    failure.Message, userPath, Exception: failure).ToDisplayString(), failure);
+            }
+            Logger.Info($"Copied default YAML file to {userPath}");
+        }
+        var document = ReadBoundedTextFile(userPath, maximumBytes);
+        var schema = ReadBoundedTextFile(schemaPath, maximumBytes);
+        var result = YamlParser.ValidateAndReturn(document, schema, userPath, schemaPath);
+        if (!result.IsSuccess) throw new InvalidOperationException(result.Error!.ToDisplayString());
+        return (JObject)result.Value!;
+    }
+
+    private static string ReadBoundedTextFile(string path, int maximumBytes)
+    {
+        try
+        {
+            string content;
+            if (!path.StartsWith("res://", StringComparison.Ordinal))
+                content = AtomicTextFile.ReadAllText(ProjectSettings.GlobalizePath(path), maximumBytes);
+            else
+            {
+                using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
+                if (file == null) throw new System.IO.IOException($"Cannot open required source ({FileAccess.GetOpenError()}).");
+                var length = file.GetLength();
+                if (length > (ulong)maximumBytes) throw new System.IO.IOException($"Source exceeds {maximumBytes} bytes.");
+                var bytes = file.GetBuffer((long)length);
+                if ((ulong)bytes.LongLength != length || file.GetLength() != length)
+                    throw new System.IO.IOException("Source length changed while reading.");
+                using var reader = new System.IO.StreamReader(new System.IO.MemoryStream(bytes, false),
+                    System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                content = reader.ReadToEnd();
+            }
+            if (string.IsNullOrWhiteSpace(content)) throw new System.IO.IOException("Required source is empty.");
+            return content;
+        }
+        catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException(new DataLoadError("YAML source could not be read", error.Message,
+                path, Exception: error).ToDisplayString(), error);
+        }
+    }
+
     public static JObject LoadYaml(string userPath, string defaultPath, string schemaPath)
     {
         return LoadYaml(userPath, defaultPath, schemaPath, null);

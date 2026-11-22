@@ -145,6 +145,7 @@ def generate_markdown(report): # TEST-SUPPORT: FPS-0105 | Tests: sMPGWM.Tests.Pe
     lines = ["# Local performance measurements", "", "Nearest-rank percentiles; milliseconds unless stated. Each steady phase excludes its first 30 seconds. Raw CSVs remain adjacent to each peer.", "", # TEST-SUPPORT: FPS-0106 | Tests: sMPGWM.Tests.PerformanceProcessTests
              "Host results:", "", "| Dataset / run | Phase | Step p50 / p95 / p99 / max | Steps >16.67 ms | Publication p99 / max | Publications/s | Intervals >40 / >50 ms | Allocation MB/s | GC 0/1/2; pause ms | CPU % of one core |", # TEST-SUPPORT: FPS-0107 | Tests: sMPGWM.Tests.PerformanceProcessTests
              "| --- | --- | --- | ---: | --- | ---: | --- | ---: | --- | ---: |"] # TEST-SUPPORT: FPS-0108 | Tests: sMPGWM.Tests.PerformanceProcessTests
+    lines[4:4] = ["Process/physics work statistics poll Godot Performance monitors, which can retain the same value for about one second. Their percentiles are monitor-sample statistics, not independent frame/physics-step durations. Step timings separately measure each synchronization callback with Stopwatch.", ""]
     for run in report["runs"]: # TEST-SUPPORT: FPS-0109 | Tests: sMPGWM.Tests.PerformanceProcessTests
         host = next((peer for peer in run["peers"] if peer["peer"] == "host"), None) # TEST-SUPPORT: FPS-0110 | Tests: sMPGWM.Tests.PerformanceProcessTests
         if not host: # TEST-SUPPORT: FPS-0111 | Tests: sMPGWM.Tests.PerformanceProcessTests

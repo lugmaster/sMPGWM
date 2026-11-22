@@ -41,7 +41,13 @@ public sealed class DevelopmentLoadout() : LoadoutBase("Development")
         ("onDeathFailSafe-mock-item", 20),
         ("energyProductionSurge-mock-item", 20),
         ("lithium_ore", 27),
-        ("iron_ore", 1250)
+        ("iron_ore", 1250),
+        ("coal", 25),
+        ("titanium_ore", 25),
+        ("organic_ore", 25),
+        ("uranium_crystal", 25),
+        ("red_crystal", 25),
+        ("purple_crystal", 25)
     ];
 
     public override void ValidateDefinitions(DefinitionSet<ItemDefinition> items)

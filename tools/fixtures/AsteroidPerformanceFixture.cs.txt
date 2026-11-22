@@ -1,0 +1,32 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Godot;
+using sMPGWM.Scripts.AsteroidSystem;
+using sMPGWM.Scripts.ShipSystem;
+
+namespace sMPGWM.Scripts.Verification;
+
+// TEST-SUPPORT-CLASS: ASTEROID-PERFORMANCE-STRESS-001
+// Tests: tools/run_performance_matrix.py
+internal static class AsteroidPerformanceFixture
+{
+    internal static Task<AsteroidFieldLayout> GenerateAsync(AsteroidCatalogue catalogue,
+        IReadOnlyList<ShipDefinition> ships, ulong seed, long nextId, Func<Task> yieldToFrame,
+        CancellationToken cancellation)
+    {
+        var initial = DevelopmentResourceFixture.CreateRequests(catalogue, ships);
+        var presets = new int[2] { -1, -1 };
+        foreach (var preset in catalogue.Fields)
+        {
+            if (preset.Id == "performance_stress_green_a") presets[0] = preset.CatalogueIndex;
+            if (preset.Id == "performance_stress_green_b") presets[1] = preset.CatalogueIndex;
+        }
+        if (presets[0] < 0 || presets[1] < 0) throw new InvalidOperationException("Missing staged stress presets.");
+        var requests = new AsteroidFieldRequest[8];
+        for (var i = 0; i < requests.Length; i++)
+            requests[i] = new AsteroidFieldRequest(i + 1, presets[i % 2], initial[i % 2].Center + new Vector2(0, i / 2 * 1024));
+        return AsteroidFieldGenerator.GenerateAsync(catalogue, seed, requests, nextId, yieldToFrame, cancellation);
+    }
+}

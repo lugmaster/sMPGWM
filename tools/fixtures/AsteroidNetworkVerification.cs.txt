@@ -1,0 +1,125 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using Godot;
+using sMPGWM.Scripts.AsteroidSystem;
+using sMPGWM.Scripts.CollisionSystem;
+using sMPGWM.Scripts.GameFlowSystem;
+using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.WorldSystem;
+
+namespace sMPGWM.Scripts.Verification;
+
+// TEST-SUPPORT-CLASS: ASTEROID-NETWORK-PROBE-001
+// Tests: sMPGWM.Tests.AsteroidNetworkProcessTests
+// Tests: tools/run_asteroid_slice.py
+public partial class AsteroidNetworkVerification : Node
+{
+    private bool _host, _empty, _ready, _quitting, _sawAll;
+    private int _expectedPlayers = 3, _lastPlayerCount;
+    private ulong _started;
+    private string _stopFile = string.Empty;
+    private Node2D? _pool;
+    private GameWorld? _world;
+
+    public override void _Ready() => CallDeferred(nameof(Start));
+
+    private void Start()
+    {
+        foreach (var argument in OS.GetCmdlineUserArgs())
+        {
+            if (argument == "--asteroid-host") _host = true;
+            if (argument == "--asteroid-empty") _empty = true;
+            if (argument.StartsWith("--asteroid-stop=", StringComparison.Ordinal)) _stopFile = argument[16..];
+            if (argument.StartsWith("--asteroid-players=", StringComparison.Ordinal)) _expectedPlayers = int.Parse(argument[19..], CultureInfo.InvariantCulture);
+        }
+        _started = Time.GetTicksMsec();
+        GameFlowManager.Instance.StartGame(_host ? NetworkRole.Host : NetworkRole.Client, NetworkType.Lan);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_started == 0) return;
+        try
+        {
+            if (Time.GetTicksMsec() - _started > 600000) throw new InvalidOperationException("Asteroid network scenario timed out.");
+            var flow = GameFlowManager.Instance;
+            if (_quitting)
+            {
+                if (flow.GameFlowState != GameFlowState.StartMenu) return;
+                if (GodotObject.IsInstanceValid(_pool)) throw new InvalidOperationException("Asteroid pool survived session teardown.");
+                GD.Print("ASTEROID_CHECK CLEAN");
+                GetTree().Quit();
+                SetProcess(false);
+                return;
+            }
+            if (flow.GameFlowState == GameFlowState.Disconnecting) throw new InvalidOperationException("Session failed before verification finished.");
+            if (!_ready && flow.GameFlowState == GameFlowState.InGame)
+            {
+                var network = NetworkManager.Instance;
+                _world = network.GameWorld;
+                if (!network.AsteroidBaselineReady || _world.Asteroids is not { } layout)
+                    throw new InvalidOperationException("Gameplay activated before the asteroid baseline.");
+                if (_empty ? layout.Fields.Count != 0 || layout.Instances.Count != 0
+                    : layout.Fields.Count != 2 || layout.Instances.Count < 54 || layout.Instances.Count > 64)
+                    throw new InvalidOperationException("Unexpected asteroid fixture population.");
+                _pool = _world.GetNode<Node2D>("AsteroidPool");
+                VerifyBodies(_pool, layout);
+                var text = new StringBuilder();
+                foreach (var field in layout.Fields)
+                    text.Append(CultureInfo.InvariantCulture, $"F:{field.FieldId},{field.PresetIndex},{field.Center.X:R},{field.Center.Y:R},{field.InstanceCount};");
+                foreach (var instance in layout.Instances)
+                    text.Append(CultureInfo.InvariantCulture, $"I:{instance.InstanceId},{instance.FieldId},{instance.AppearanceIndex},{instance.Position.X:R},{instance.Position.Y:R},{instance.Rotation:R};");
+                var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
+                GD.Print($"ASTEROID_CHECK READY count={layout.Instances.Count} digest={digest}");
+                _ready = true;
+            }
+            if (!_ready) return;
+            if (_world!.Players.Count == _expectedPlayers) _sawAll = true;
+            if (_host && _world.Players.Count != _lastPlayerCount)
+            {
+                _lastPlayerCount = _world.Players.Count;
+                GD.Print($"ASTEROID_CHECK PEERS count={_lastPlayerCount}");
+            }
+            if (!File.Exists(_stopFile) || _host && (!_sawAll || _world.Players.Count != 1)) return;
+            _quitting = true;
+            flow.QuitToStartMenu("", 0);
+        }
+        catch (Exception error)
+        {
+            GD.PrintErr("ASTEROID_CHECK FAIL " + error);
+            GetTree().Quit(1);
+            SetProcess(false);
+        }
+    }
+
+    private static void VerifyBodies(Node2D pool, AsteroidFieldLayout layout)
+    {
+        if (pool.GetChildCount() != layout.Instances.Count) throw new InvalidOperationException("Pool capacity differs from installed population.");
+        var matched = new bool[layout.Instances.Count];
+        foreach (var child in pool.GetChildren())
+        {
+            if (child is not StaticBody2D body || !body.Visible || body.CollisionLayer != CollisionLayers.Asteroid ||
+                (body.CollisionMask & CollisionLayers.Asteroid) != 0 || !body.Scale.IsEqualApprox(Vector2.One))
+                throw new InvalidOperationException("Inactive or incorrectly configured asteroid body at readiness.");
+            var found = false;
+            for (var i = 0; i < layout.Instances.Count; i++)
+            {
+                var record = layout.Instances[i];
+                if (matched[i] || !body.Position.IsEqualApprox(record.Position) ||
+                    Math.Abs(Mathf.AngleDifference(body.Rotation, record.Rotation)) > 0.0001) continue;
+                var asset = AsteroidPreparation.Current!.Appearances[record.AppearanceIndex];
+                if (body.GetChildCount() != asset.Shapes.Count + 1 || body.GetChild<Sprite2D>(0).Texture != asset.Texture)
+                    throw new InvalidOperationException("Asteroid visual differs from authoritative appearance.");
+                for (var shape = 0; shape < asset.Shapes.Count; shape++)
+                    if (body.GetChild<CollisionShape2D>(shape + 1) is not { Disabled: false } collision || collision.Shape != asset.Shapes[shape])
+                        throw new InvalidOperationException("Asteroid collider differs from authoritative appearance.");
+                matched[i] = found = true;
+                break;
+            }
+            if (!found) throw new InvalidOperationException("Asteroid body transform has no authoritative record.");
+        }
+    }
+}

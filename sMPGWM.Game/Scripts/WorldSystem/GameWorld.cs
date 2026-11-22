@@ -165,6 +165,7 @@ public partial class GameWorld : Node
     {
         if (_entities.ContainsKey(ship.EntityId)) throw new InvalidOperationException("Duplicate entity ID.");
         if (_entities.Count >= WorldTopology.MaxEntities) throw new InvalidOperationException("World entity capacity reached.");
+        ValidateAsteroidClearance(ship);
         if (ship.GetParent() == null) AddChild(ship);
         _entities.Add(ship.EntityId, ship);
         WireEntityLifetime(ship);
@@ -278,6 +279,7 @@ public partial class GameWorld : Node
 
     public void Clear()
     {
+        ClearAsteroids();
         _spawning?.Clear();
         var peers = new int[_players.Count];
         _players.Keys.CopyTo(peers, 0);

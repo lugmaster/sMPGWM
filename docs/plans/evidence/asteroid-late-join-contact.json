@@ -1,0 +1,278 @@
+{
+  "scenario": "Host plus an initial moving client and a delayed client; active performance fixture with stress256 asteroid placement. Debug build under Godot 4.7.2.",
+  "observedUtcDate": "2026-11-22",
+  "conclusion": "The previous any-intersection clearance check rejected a shallow physical contact. The sampled overlap is smaller than the engine's configured 0.3 pixel penetration allowance.",
+  "engineContactMaxAllowedPenetration": 0.3,
+  "client": {
+    "pause": {
+      "file": "Scripts/WorldSystem/GameWorld.Asteroids.cs",
+      "line": 80,
+      "method": "ValidateAsteroidClearance"
+    },
+    "stack": [
+      {
+        "method": "void GameWorld.ValidateAsteroidClearance(Vector2[] ship, string identity, PreparedAsteroidCatalogue assets, AsteroidFieldLayout layout) in sMPGWM.Scripts.WorldSystem, ",
+        "file": "Scripts/WorldSystem/GameWorld.Asteroids.cs",
+        "line": 80
+      },
+      {
+        "method": "void GameWorld.ValidateAsteroidClearance(ShipController ship, PreparedAsteroidCatalogue assets, AsteroidFieldLayout layout) in sMPGWM.Scripts.WorldSystem, ",
+        "file": "Scripts/WorldSystem/GameWorld.Asteroids.cs",
+        "line": 66
+      },
+      {
+        "method": "void GameWorld.InstallAsteroids(PreparedAsteroidCatalogue assets, AsteroidFieldLayout layout) in sMPGWM.Scripts.WorldSystem, ",
+        "file": "Scripts/WorldSystem/GameWorld.Asteroids.cs",
+        "line": 38
+      },
+      {
+        "method": "void GameWorld.InstallAsteroids(PreparedAsteroidCatalogue assets, AsteroidBaseline baseline) in sMPGWM.Scripts.WorldSystem, ",
+        "file": "Scripts/WorldSystem/GameWorld.Asteroids.cs",
+        "line": 25
+      },
+      {
+        "method": "void GameSessionFactory.Create.lambda_5(AsteroidBaseline baseline) in sMPGWM.Scripts.GamePlaySystem, ",
+        "file": "Scripts/GamePlaySystem/GameSessionFactory.cs",
+        "line": 87
+      },
+      {
+        "method": "async void NetworkManager.InstallPendingAsteroidBaseline() in sMPGWM.Scripts.NetworkSystem, ",
+        "file": "Scripts/NetworkSystem/NetworkManager.Asteroids.cs",
+        "line": 126
+      }
+    ],
+    "shipId": "9ab0fa7ddd874d44947eea5ac9766b44",
+    "peerId": 969153549,
+    "position": [
+      333.42523,
+      360
+    ],
+    "displayedPosition": [
+      333.42578,
+      360
+    ],
+    "rotation": 0,
+    "scale": [
+      1,
+      1
+    ],
+    "velocity": [
+      0,
+      0
+    ],
+    "collisionLayer": 2,
+    "collisionMask": 19,
+    "safeMargin": 0.0799999982,
+    "locallyControlled": false,
+    "inputDirection": [
+      -1,
+      0
+    ],
+    "hasAim": false,
+    "discontinuityRevision": 0,
+    "shipPolygon": [
+      [
+        360.425232,
+        359
+      ],
+      [
+        355.425232,
+        353
+      ],
+      [
+        349.425232,
+        351
+      ],
+      [
+        344.425232,
+        351
+      ],
+      [
+        339.425232,
+        354
+      ],
+      [
+        316.425232,
+        331
+      ],
+      [
+        312.425232,
+        331
+      ],
+      [
+        310.425232,
+        334
+      ],
+      [
+        310.425232,
+        338
+      ],
+      [
+        311.425232,
+        346
+      ],
+      [
+        311.425232,
+        374
+      ],
+      [
+        310.425232,
+        382
+      ],
+      [
+        310.425232,
+        386
+      ],
+      [
+        312.425232,
+        389
+      ],
+      [
+        316.425232,
+        389
+      ],
+      [
+        339.425232,
+        366
+      ],
+      [
+        344.425232,
+        369
+      ],
+      [
+        349.425232,
+        369
+      ],
+      [
+        355.425232,
+        367
+      ],
+      [
+        360.425232,
+        361
+      ]
+    ],
+    "asteroid": {
+      "instanceId": 9,
+      "fieldId": 1,
+      "appearanceIndex": 93,
+      "position": [
+        295.99826,
+        318.594299
+      ],
+      "rotation": 4.85555363,
+      "pieceLocal": [
+        [
+          -15,
+          16
+        ],
+        [
+          -6,
+          15
+        ],
+        [
+          -15,
+          17
+        ]
+      ],
+      "pieceWorld": [
+        [
+          309.694427,
+          335.723663
+        ],
+        [
+          309.988739,
+          326.673065
+        ],
+        [
+          310.684204,
+          335.866333
+        ]
+      ]
+    },
+    "intersection": [
+      [
+        310.684204,
+        335.866333
+      ],
+      [
+        310.425232,
+        335.829
+      ],
+      [
+        310.425232,
+        334
+      ],
+      [
+        310.531,
+        333.8413
+      ]
+    ],
+    "intersectionAreaFromDisplayedCoordinates": 0.35607847657,
+    "maxHorizontalPenetration": 0.258972,
+    "baselineReady": false,
+    "hasAsteroidBaseline": false,
+    "stopped": false,
+    "asteroidCount": 256,
+    "fieldCount": 8,
+    "contentChecksum": "d08e3a8d9eb9ac731258d560e673c84faa533ff0170740d4134999fa1543e4d8"
+  },
+  "host": {
+    "caveat": "Later sample of the same authoritative ship against the opposite field; the exact earlier left contact state was not captured on the host.",
+    "pause": {
+      "file": "Scripts/ShipSystem/ShipController.cs",
+      "line": 228,
+      "method": "Simulate"
+    },
+    "stack": [
+      {
+        "method": "void ShipController.Simulate(double delta) in sMPGWM.Scripts.ShipSystem, ",
+        "file": "Scripts/ShipSystem/ShipController.cs",
+        "line": 228
+      },
+      {
+        "method": "void ShipController.Simulate(SimulationStep step) in sMPGWM.Scripts.ShipSystem, ",
+        "file": "Scripts/ShipSystem/ShipController.Simulation.cs",
+        "line": 16
+      },
+      {
+        "method": "void GameplaySimulation.Step(SimulationStep step, Func<int, bool> ready, Action<int, long, AbilityActivationResult> completed) in sMPGWM.Scripts.GamePlaySystem, ",
+        "file": "Scripts/GamePlaySystem/GameplaySimulation.cs",
+        "line": 91
+      },
+      {
+        "method": "void SynchronizationCoordinator._PhysicsProcess(double delta) in sMPGWM.Scripts.NetworkSystem, ",
+        "file": "Scripts/NetworkSystem/SynchronizationCoordinator.cs",
+        "line": 163
+      }
+    ],
+    "shipId": "9ab0fa7ddd874d44947eea5ac9766b44",
+    "position": [
+      1370.4525,
+      360
+    ],
+    "rotation": 0,
+    "velocity": [
+      0,
+      0
+    ],
+    "remainingMotion": [
+      0,
+      0
+    ],
+    "slide": 1,
+    "inputDirection": [
+      1,
+      0
+    ],
+    "hasAim": false,
+    "collisionMask": 19,
+    "safeMargin": 0.0799999982,
+    "authoritativeEquipment": true
+  },
+  "limitations": [
+    "Polygon coordinates transcribed from debugger display precision.",
+    "The failure's x-axis overlap is not a full minimum translation depth measurement.",
+    "The host sample proves a stationary collision-resolved contact without rotation, but was captured later than the rejected client snapshot."
+  ]
+}
