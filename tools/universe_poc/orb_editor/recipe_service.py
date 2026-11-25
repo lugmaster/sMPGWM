@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import uuid
 
-from .collection_catalogue import BODY_ROLES, read_types
+from .collection_catalogue import BODY_ROLES, SIZES, read_types
 from .collection_renderer import source_fingerprint, subprocess_options
 from .orb_model import SEED_POLICY, color_identity, coverage, orb_revision, validate_collection, validate_orb
 from .preset_store import digest, encode
@@ -211,7 +211,7 @@ class RecipeService:
             if not isinstance(orb, dict) or not isinstance(orb.get('construction'), dict) or not isinstance(orb.get('tuples'), list):
                 raise ValueError('Invalid orb recipe')
             orb.setdefault('orb_preset_id', uuid.uuid4().hex)
-            orb.setdefault('model_version', 2)
+            orb.setdefault('model_version', 3)
             orb.setdefault('seed_policy', SEED_POLICY)
             orb.setdefault('seed_salt', uuid.uuid4().hex)
             scene = self.catalogue[orb['scene_type']]
@@ -277,9 +277,9 @@ class RecipeService:
         return self.load_orb(identity, revision)
 
     def pin_collection(self, content):
-        """Explicit conversion keeps old on-disk manifests unchanged and owns every pin."""
+        """Own each immutable orb pin and assign collection-specific size flags."""
         result = self.normalize_collection(content)
-        if result['model_version'] == 3:
+        if result['model_version'] == 4:
             return result
         pins = []
         for orb in result['orb_presets']:
@@ -291,8 +291,9 @@ class RecipeService:
             manifest = {'format_version': 2, 'kind': 'orb_preset', 'name': orb['name'], 'content': owned}
             pins.append({'orb_preset_id': orb['orb_preset_id'], 'revision': digest(encode(manifest)),
                          'manifest': manifest})
-        result['model_version'] = 3
+        result['model_version'] = 4
         result['member_pins'] = pins
+        result['member_sizes'] = {orb['orb_preset_id']: list(SIZES) for orb in result['orb_presets']}
         self.validate_collection(result)
         return result
 
@@ -308,7 +309,7 @@ class RecipeService:
         if content.get('model_version', 2) == 2:
             normalized = self.normalize_collection(content)
             if not normalized['orb_presets']:
-                return
+                return normalized
             if source is None:
                 raise ValueError('Save individual orbs and explicitly add their saved revisions before saving a collection')
             original_orbs = {orb['orb_preset_id']: orb for orb in source['orb_presets']}
@@ -320,8 +321,8 @@ class RecipeService:
                     if normalized['colors'][color_id] != source['colors'].get(color_id):
                         raise ValueError('A collection member must retain its saved color definitions')
             self.pin_collection(normalized)
-            return
-        self.validate_collection(content)
+            return normalized
+        content = deepcopy(content)
         original_pins = {}
         if source is not None:
             recoverable = deepcopy(source)
@@ -329,22 +330,35 @@ class RecipeService:
                 recoverable['orb_presets'] = [orb for orb in recoverable['orb_presets'] if orb['tuples']]
             for pin in self.pin_collection(recoverable)['member_pins']:
                 original_pins[pin['orb_preset_id']] = pin
-        for pin in content['member_pins']:
-            if original_pins.get(pin['orb_preset_id']) == pin:
-                continue
-            try:
-                manifest = self.orbs.load(pin['orb_preset_id'], pin['revision'])
-            except FileNotFoundError as error:
-                raise ValueError('Collection member must pin an existing saved individual orb revision') from error
-            if manifest != pin['manifest']:
+        trusted_orbs = {}
+        for index, pin in enumerate(content['member_pins']):
+            trusted = original_pins.get(pin['orb_preset_id'])
+            if trusted != pin:
+                try:
+                    manifest = self.orbs.load(pin['orb_preset_id'], pin['revision'])
+                except FileNotFoundError as error:
+                    raise ValueError('Collection member must pin an existing saved individual orb revision') from error
+                trusted = {'orb_preset_id': pin['orb_preset_id'], 'revision': pin['revision'], 'manifest': manifest}
+            if trusted != pin:
                 raise ValueError('Collection member differs from its saved individual orb revision')
+            # Browser JSON erases integral floats; restore the exact hashed server snapshot.
+            content['member_pins'][index] = deepcopy(trusted)
+            trusted_orbs[pin['orb_preset_id']] = trusted['manifest']['content']['orb_presets'][0]
+        for index, orb in enumerate(content['orb_presets']):
+            trusted = trusted_orbs.get(orb['orb_preset_id'])
+            if trusted != orb:
+                raise ValueError('Collection member differs from its saved individual orb revision')
+            content['orb_presets'][index] = deepcopy(trusted)
+        self.validate_collection(content)
+        return content
 
-    def add_collection_member(self, content, orb_id, revision, replace=False):
+    def add_collection_member(self, content, orb_id, revision, replace=False, collection_id=None, collection_revision=None):
         if type(replace) is not bool:
             raise ValueError('replace must be boolean')
         if revision is None:
             raise ValueError('Choose an exact saved orb revision')
         saved = self.load_orb(orb_id, revision)
+        content = self.validate_collection_submission(content, collection_id, collection_revision)
         result = self.pin_collection(content)
         index = next((index for index, orb in enumerate(result['orb_presets'])
                       if orb['orb_preset_id'] == orb_id), None)
@@ -358,6 +372,7 @@ class RecipeService:
         if index is None:
             result['orb_presets'].append(orb)
             result['member_pins'].append(pin)
+            result['member_sizes'][orb_id] = list(SIZES)
         else:
             result['orb_presets'][index] = orb
             result['member_pins'] = [pin if item['orb_preset_id'] == orb_id else item

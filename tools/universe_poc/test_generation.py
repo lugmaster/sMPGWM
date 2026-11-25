@@ -8,7 +8,7 @@ from serve import collection
 
 class GenerationTests(unittest.TestCase):
     def setUp(self):
-        self.collection = collection('4b7e407aec9c4776bb24dedb3a434118')
+        self.collection = collection('398829fe02475f66ba9c01b3a00d8c91')
         self.settings = copy.deepcopy(DEFAULTS)
 
     def assert_trimmed_system_bounds(self, result):
@@ -117,8 +117,9 @@ class GenerationTests(unittest.TestCase):
         self.settings['systems']['ultra_large'] = [1, 1]
         self.settings['planets'] = [0, 0]
         for preset in self.collection['orb_presets']:
-            if 'suns' in preset['body_roles'] and 'ultra_large' in preset['size_types']:
-                preset['size_types'].remove('ultra_large')
+            sizes = self.collection['member_sizes'][preset['orb_preset_id']]
+            if 'suns' in preset['body_roles'] and 'ultra_large' in sizes:
+                sizes.remove('ultra_large')
         with self.assertRaisesRegex(ValueError, 'ultra_large'):
             generate(self.collection, self.settings, 1)
 

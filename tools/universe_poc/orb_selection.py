@@ -27,9 +27,9 @@ def surface_seed(world_seed, orb):
     return _digest([SEED_POLICY, world_seed, orb['orb_preset_id'], orb['seed_salt']]) % (2**31 - 1) + 1
 
 
-def select(orbs, role, size, world_seed, body_id, usage, tuple_usage):
+def select(orbs, member_sizes, role, size, world_seed, body_id, usage, tuple_usage):
     eligible = sorted((orb for orb in orbs if role in orb['body_roles'] and
-                       size in orb['size_types'] and orb['tuples']), key=lambda orb: orb['orb_preset_id'])
+                       size in member_sizes[orb['orb_preset_id']] and orb['tuples']), key=lambda orb: orb['orb_preset_id'])
     if not eligible:
         raise ValueError(f'Collection has no eligible {role} recipe for {size}')
     least_used = min(usage.get(orb['orb_preset_id'], 0) for orb in eligible)

@@ -10,7 +10,7 @@
   <div id="error" class="notice error" role="alert" hidden></div>
   <noscript>Enable JavaScript and open this page through start_web.cmd.</noscript>
   <nav class="stage-nav" aria-label="Workshop navigation">
-    <a href="/">Universe generator</a><button id="refresh-libraries">Refresh libraries</button>
+    <a href="/editor/" aria-current="page">Orb preset collection</a><a href="/">Universe generator</a><button id="refresh-libraries">Refresh libraries</button>
   </nav>
   <main>
     <section id="builder">
@@ -30,6 +30,7 @@
           <button id="add-member">Add to collection</button>
         </div>
         <div id="collection-members" class="coverage-scroll" role="region" aria-label="Collection members" tabindex="0"></div>
+        <p class="hint">Size selections belong to this collection and apply to every body role of the member. Clear every size to exclude a member from generation.</p>
         <p id="member-action-status" class="hint" role="status"></p>
         <div class="toolbar"><select id="member-select" aria-label="Collection member"></select><button id="edit-member">Edit member snapshot</button><button id="extract-member">Extract saved member to orb library</button></div>
         <p id="member-status" class="hint" role="status"></p>
@@ -43,8 +44,7 @@
           <div class="toolbar"><button id="new-orb">New orb preset</button></div>
           <label class="field">Preset name<input id="orb-name" type="text" maxlength="120" required placeholder="Desert"></label>
           <fieldset><legend>Body roles</legend><div id="roles" class="check-options"></div></fieldset>
-          <fieldset><legend>Size-types</legend><div id="sizes" class="check-options"></div></fieldset>
-          <p class="hint">Eligibility applies to every tuple in this preset. Select any 1–3 body roles and any 1–4 size-types, independently of the scene.</p>
+          <p class="hint">Body roles apply to every tuple in this preset. Choose size eligibility in the collection above.</p>
           <label class="field">PixelPlanets type<select id="type"></select></label>
           <button id="undo-scene">Undo type switch</button>
           <button id="update-renderer" title="Explicitly use the installed renderer for a new revision. Review new previews before saving.">Use installed renderer for new revision</button>

@@ -6,11 +6,17 @@
 <title>Single cluster universe</title>
 <style>
 * { box-sizing: border-box; }
-body { margin: 0; background: #101521; color: #e4eafa; font: 15px system-ui; display: flex; height: 100vh; overflow: hidden; }
+body { margin: 0; background: #101521; color: #e4eafa; font: 15px system-ui; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.stage-nav { display: flex; gap: 8px; padding: 12px 24px; border-bottom: 1px solid #2d3c54; flex-shrink: 0; }
+.stage-nav a { padding: 8px 12px; border-radius: 4px; text-decoration: none; }
+.stage-nav a[aria-current=page] { background: #222d43; color: #e4eafa; }
+.stage-nav a:hover { background: #2d3c54; }
+.workspace { display: flex; flex: 1; min-height: 0; }
 aside { width: 378px; padding: 24px; overflow: auto; flex-shrink: 0; }
 label { display: block; margin: 14px 0; }
 input, select, button { background: #222d43; color: inherit; border: 1px solid #526585; padding: 7px; border-radius: 4px; }
 input[type=number] { width: 85px; }
+#collection, #collection-revision { max-width: 100%; }
 button { cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
 form button { margin: 12px 6px 0 0; }
@@ -38,11 +44,15 @@ h1 { font-size: 23px; }
 </style>
 </head>
 <body>
+<nav class="stage-nav" aria-label="Workshop navigation">
+<a href="/editor/">Orb preset collection</a><a href="/" aria-current="page">Universe generator</a>
+</nav>
+<div class="workspace">
 <aside>
 <h1>Single cluster universe</h1>
-<p><a href="/editor/">Edit orb presets and collections</a></p>
 <form id="form">
 <label>Preset collection <select id="collection"></select></label>
+<label>Revision <select id="collection-revision" required></select></label>
 <label>Seed <input id="seed" type="number" value="1" required step="1"></label>
 <label>Cluster function <select id="function"></select></label>
 <p>Solar systems by sun size</p><div id="system-ranges"></div>
@@ -70,6 +80,7 @@ h1 { font-size: 23px; }
 <div id="inspection">Generate a universe to inspect its selected planets.</div>
 <section id="gallery-panel" hidden><h2 id="gallery-title">Selected planet variants</h2><div id="gallery"></div></section>
 </main>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 const canvas = $('map');
@@ -95,10 +106,33 @@ function range(id, title, values, max) {
     return label;
 }
 
+function fillCollectionRevisions() {
+    const entry = config.collections.find(item => item.id === $('collection').value);
+    const select = $('collection-revision');
+    select.replaceChildren();
+    if (entry) {
+        const revisions = [...entry.revisions].sort((a, b) =>
+            Number(b === entry.current_revision) - Number(a === entry.current_revision) || a.localeCompare(b));
+        for (const revision of revisions) {
+            const option = new Option(revision.slice(0, 16) + (revision === entry.current_revision ? ' (current)' : ''), revision);
+            option.title = revision;
+            select.add(option);
+        }
+        select.value = entry.current_revision;
+    }
+    select.title = select.value;
+    $('generate').disabled = !select.value;
+}
+
+$('collection').onchange = fillCollectionRevisions;
+$('collection-revision').onchange = () => { $('collection-revision').title = $('collection-revision').value; };
+
 fetch('/api/config').then(async response => {
     if (!response.ok) throw Error('Could not load generation settings.');
     config = await response.json();
+    config.collections.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }) || a.id.localeCompare(b.id));
     for (const preset of config.collections) $('collection').add(new Option(preset.name, preset.id));
+    fillCollectionRevisions();
     for (const name of config.functions) $('function').add(new Option(name, name));
     for (const size of config.system_sizes) {
         const title = size[0].toUpperCase() + size.slice(1).replace('_', ' ');
@@ -116,7 +150,7 @@ fetch('/api/config').then(async response => {
         $('sizes').append(label);
         $('moons').append(range(size, size.replace('_', ' '), config.defaults.moons[size], 10));
     }
-    $('generate').disabled = false;
+    $('generate').disabled = !$('collection-revision').value;
 }).catch(error => $('status').textContent = error.message);
 
 const pair = id => [Number($(id + 'min').value), Number($(id + 'max').value)];
@@ -140,6 +174,8 @@ async function loadTextures(data) {
 $('form').onsubmit = async event => {
     event.preventDefault();
     $('generate').disabled = true;
+    $('collection').disabled = true;
+    $('collection-revision').disabled = true;
     $('download').disabled = true;
     $('status').textContent = 'Rendering preset textures... First generation may take longer.';
     $('gallery-panel').hidden = true;
@@ -159,7 +195,8 @@ $('form').onsubmit = async event => {
         };
         const response = await fetch('/api/generate', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ collection: $('collection').value, seed: Number($('seed').value), settings })
+            body: JSON.stringify({ collection: $('collection').value, collection_revision: $('collection-revision').value,
+                                   seed: Number($('seed').value), settings })
         });
         const data = await response.json();
         if (!response.ok) throw Error(data.error || 'Generation failed.');
@@ -185,7 +222,9 @@ $('form').onsubmit = async event => {
         $('status').textContent = error.message;
         $('inspection').textContent = 'Preview unavailable: ' + error.message;
     } finally {
-        $('generate').disabled = false;
+        $('collection').disabled = false;
+        $('collection-revision').disabled = false;
+        $('generate').disabled = !$('collection-revision').value;
     }
 };
 

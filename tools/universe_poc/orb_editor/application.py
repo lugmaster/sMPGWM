@@ -79,7 +79,8 @@ class EditorApplication:
     def recipe_post(self, action, payload):
         if action == "collection/member":
             return self.recipes.add_collection_member(payload["content"], payload["orb_id"],
-                payload["revision"], replace=payload.get("replace", False))
+                payload["revision"], replace=payload.get("replace", False),
+                collection_id=payload.get("collection_id"), collection_revision=payload.get("collection_revision"))
         if action == "orb/extract":
             return self.recipes.extract_orb(payload["collection_id"], payload.get("collection_revision"),
                 payload["orb_id"], select_revision=payload.get("select_revision", False))
@@ -90,7 +91,7 @@ class EditorApplication:
                 if type(payload.get("save_as", False)) is not bool:
                     raise ValueError("save_as must be true or false")
                 if kind == "collection":
-                    self.recipes.validate_collection_submission(payload["content"], payload.get("id"), payload.get("revision"))
+                    payload["content"] = self.recipes.validate_collection_submission(payload["content"], payload.get("id"), payload.get("revision"))
                 saved = getattr(self.recipes, "save_" + kind)(payload["name"], payload["content"],
                     identity=payload.get("id"), save_as=payload.get("save_as", False))
                 if kind in ("collection", "orb"):

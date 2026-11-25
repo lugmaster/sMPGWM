@@ -1,4 +1,4 @@
-"""Version-two recipe validation and portable deterministic selection."""
+"""Orb recipe validation and collection-owned size eligibility."""
 
 import math
 import re
@@ -33,17 +33,19 @@ def validate_color(color, catalogue):
 
 
 def validate_orb(orb, colors, catalogue, allow_empty=False):
-    if not isinstance(orb, dict) or orb.get('model_version') != 2:
+    if not isinstance(orb, dict) or orb.get('model_version') != 3:
         raise ValueError('Unsupported orb model version')
+    if 'size_types' in orb:
+        raise ValueError('Size types belong to collection membership, not orb presets')
     if not re.fullmatch(r'[a-f0-9]{32}', orb['orb_preset_id']):
         raise ValueError('Invalid semantic orb ID')
     if not isinstance(orb.get('name'), str) or not orb['name'].strip() or len(orb['name']) > 120:
         raise ValueError('Orb preset requires a name of 1..120 characters')
     scene = catalogue[orb['scene_type']]
-    for field, allowed in (('body_roles', BODY_ROLES), ('size_types', SIZES)):
-        values = orb[field]
-        if not isinstance(values, list) or not values or len(values) != len(set(values)) or any(v not in allowed for v in values):
-            raise ValueError('Invalid eligibility: ' + field)
+    roles = orb['body_roles']
+    if (not isinstance(roles, list) or not roles or any(role not in BODY_ROLES for role in roles)
+            or len(roles) != len(set(roles))):
+        raise ValueError('Invalid eligibility: body_roles')
     recipe = orb['construction']
     if recipe['scene'] != 'res://Planets/' + SCENES[orb['scene_type']] + '.tscn' or recipe['source_resolution'] != 4096:
         raise ValueError('Invalid scene or source resolution')
@@ -90,7 +92,6 @@ def validate_orb(orb, colors, catalogue, allow_empty=False):
 def orb_revision(orb):
     content = {key: value for key, value in orb.items() if key != 'revision'}
     content['body_roles'] = sorted(content['body_roles'])
-    content['size_types'] = sorted(content['size_types'])
     content['tuples'] = sorted(content['tuples'], key=lambda item: (item['frame_index'], item['color_preset_id']))
     return digest(encode(content))
 
@@ -100,9 +101,9 @@ def validate_collection(collection, catalogue, allow_incomplete=True):
         raise ValueError('Collection content must be an object')
     version = collection.get('model_version')
     fields = {'model_version', 'seed_policy', 'orb_presets', 'colors'}
-    if version == 3:
-        fields.add('member_pins')
-    if set(collection) != fields or version not in (2, 3):
+    if version == 4:
+        fields.update(('member_pins', 'member_sizes'))
+    if set(collection) != fields or version not in (2, 4):
         raise ValueError('Unsupported collection schema')
     if collection['seed_policy'] != SEED_POLICY:
         raise ValueError('Unsupported surface policy')
@@ -121,7 +122,8 @@ def validate_collection(collection, catalogue, allow_incomplete=True):
         seen.add(identity)
         if orb.get('revision') != orb_revision(orb):
             raise ValueError('Orb revision mismatch')
-    if version == 3:
+    if version == 4:
+        validate_member_sizes(collection['member_sizes'], seen)
         pins = collection['member_pins']
         if not isinstance(pins, list) or len(pins) != len(seen):
             raise ValueError('Every collection member requires one immutable revision pin')
@@ -166,13 +168,29 @@ def coverage(collection, catalogue):
             valid.append(orb)
         except (ValueError, KeyError, TypeError) as error:
             errors.append(str(error))
-    matrix = {role: {size: bool(eligible(valid, role, size)) for size in SIZES} for role in BODY_ROLES}
+    member_sizes = collection.get('member_sizes', {})
+    try:
+        validate_member_sizes(member_sizes, seen)
+    except ValueError as error:
+        errors.append(str(error))
+        member_sizes = {}
+    matrix = {role: {size: bool(eligible(valid, member_sizes, role, size)) for size in SIZES} for role in BODY_ROLES}
     missing = [f'{role}/{size}' for role in BODY_ROLES for size in SIZES if not matrix[role][size]]
     return {'ready': not errors and not missing, 'errors': errors, 'missing': missing, 'coverage': matrix}
 
 
-def eligible(orbs, role, size):
-    return sorted((orb for orb in orbs if role in orb['body_roles'] and size in orb['size_types']), key=lambda orb: orb['orb_preset_id'])
+def validate_member_sizes(member_sizes, identities):
+    if not isinstance(member_sizes, dict) or set(member_sizes) != set(identities):
+        raise ValueError('Every collection member requires its own size selection')
+    for sizes in member_sizes.values():
+        if (not isinstance(sizes, list) or any(size not in SIZES for size in sizes)
+                or len(sizes) != len(set(sizes))):
+            raise ValueError('Invalid collection member size types')
+
+
+def eligible(orbs, member_sizes, role, size):
+    return sorted((orb for orb in orbs if role in orb['body_roles']
+                   and size in member_sizes.get(orb['orb_preset_id'], [])), key=lambda orb: orb['orb_preset_id'])
 
 
 def surface_seed(world_seed, orb):

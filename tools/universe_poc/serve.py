@@ -12,13 +12,14 @@ from workshop_server import WorkshopServer
 ROOT = Path(__file__).resolve().parent
 
 
-def collection(identity):
-    if not re.fullmatch('[a-f0-9]{32}', identity):
+def collection(identity, revision=None):
+    if not isinstance(identity, str) or not re.fullmatch('[a-f0-9]{32}', identity):
         raise ValueError('Invalid collection ID')
     folder = ROOT / 'orb_collections' / identity
     header = json.loads((folder / 'preset.json').read_bytes())
-    revision = header['current_revision']
-    if not re.fullmatch('[a-f0-9]{64}', revision):
+    if revision is None:
+        revision = header['current_revision']
+    if not isinstance(revision, str) or not re.fullmatch('[a-f0-9]{64}', revision):
         raise ValueError('Invalid revision')
     return json.loads((folder / 'revisions' / (revision + '.json')).read_bytes())['content']
 
@@ -49,6 +50,10 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, (ROOT / 'godot_adapter' / 'LICENSE.PixelPlanets').read_bytes(), 'text/plain; charset=utf-8')
         elif self.path == '/api/config':
             entries = [json.loads(p.read_bytes()) for p in sorted((ROOT / 'orb_collections').glob('*/preset.json'))]
+            for entry in entries:
+                folder = ROOT / 'orb_collections' / entry['id'] / 'revisions'
+                entry['revisions'] = [path.stem for path in sorted(folder.glob('*.json'))
+                                      if re.fullmatch('[a-f0-9]{64}', path.stem)]
             self.reply(200, encode({'collections': entries, 'defaults': DEFAULTS, 'sizes': SIZES,
                                    'system_sizes': SYSTEM_SIZES, 'functions': FUNCTIONS}))
         elif re.fullmatch(r'/textures/[a-f0-9]{64}\.png', self.path):
@@ -72,7 +77,8 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < length <= 16384:
                 raise ValueError('Invalid request size')
             request = json.loads(self.rfile.read(length))
-            result = generate(collection(request['collection']), request['settings'], request['seed'])
+            result = generate(collection(request['collection'], request.get('collection_revision')),
+                              request['settings'], request['seed'])
             prepare_textures(ROOT, result)
             self.reply(200, encode(result))
         except (ValueError, KeyError, TypeError, OSError) as error:

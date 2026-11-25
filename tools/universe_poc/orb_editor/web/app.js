@@ -79,7 +79,7 @@ function checkboxes(id, values, saved) {
     const label = document.createElement("label"), input = document.createElement("input");
     label.className = "field checkbox-field";
     input.type = "checkbox"; input.value = value; input.checked = saved.includes(value);
-    input.title = id === "roles" ? `${title(value)} eligibility applies to every tuple. Select any combination of 1 to 3 body roles, independently of the scene and sizes.` : `${title(value)} eligibility applies to every tuple. Select any combination of 1 to 4 size-types; diameters belong to the universe generator.`;
+    input.title = `${title(value)} eligibility applies to every tuple. Select any combination of 1 to 3 body roles, independently of the scene. Size eligibility belongs to each collection.`;
     label.append(input, document.createTextNode(title(value)));
     $(id).append(label);
   }
@@ -87,7 +87,7 @@ function checkboxes(id, values, saved) {
 function syncOrb() {
   if (!orb) return;
   orb.name = $("orb-name").value;
-  orb.body_roles = checked("roles"); orb.size_types = checked("sizes");
+  orb.body_roles = checked("roles");
   orb.seed_salt = $("seed-salt").value;
   orb.construction.layers = Object.fromEntries([...$("layer-options").querySelectorAll("input")].map((input) => [input.value, input.checked]));
   orb.construction.rotation_radians = Number($("rotation").value);
@@ -118,7 +118,7 @@ function availability() {
   $("edit-member").disabled = !$("member-select").value;
   $("extract-member").disabled = !collection?.revision || !$("member-select").value;
   $("add-member").disabled = changingMember || !collection || !$("collection-orb").value || !$("collection-orb-revision").value;
-  for (const button of $("collection-members").querySelectorAll("button")) button.disabled = changingMember;
+  for (const control of $("collection-members").querySelectorAll("button, input")) control.disabled = changingMember;
   $("undo-scene").disabled = !undoScene;
   const reason = orbSaveError();
   $("save-orb").disabled = Boolean(reason); $("copy-orb").disabled = Boolean(reason);
@@ -140,10 +140,8 @@ function orbSaveError() {
   if (!orb) return "Create or load an orb preset.";
   if (!orb.name.trim() || orb.name.length > 120) return "Enter an orb name (1 to 120 characters).";
   if (orb.name.trim().toLowerCase() === "default") return "Default is reserved; choose a different name.";
-  for (const [field, allowed, label] of [["body_roles", ROLES, "body role"], ["size_types", SIZES, "size-type"]]) {
-    const values = orb[field];
-    if (!values.length || new Set(values).size !== values.length || values.some(value => !allowed.includes(value))) return `Select at least one valid ${label}.`;
-  }
+  if (!orb.body_roles.length || new Set(orb.body_roles).size !== orb.body_roles.length
+      || orb.body_roles.some(value => !ROLES.includes(value))) return "Select at least one valid body role.";
   if (!orb.tuples.length) return "Add at least one frame/color tuple before saving.";
   const type = scene(), recipe = orb.construction;
   if (!type || recipe.scene !== type.scene || recipe.source_resolution !== 4096 || canonical(recipe.palette_groups) !== canonical(type.palette_groups)
@@ -166,7 +164,7 @@ function markOrb() {
 }
 function markCollection() {
   collectionGeneration++; collectionDirty = true;
-  $("collection-status").textContent = libraryStatus(collection, "collection", true) + " Only pinned members will be saved; the active orb draft is excluded.";
+  $("collection-status").textContent = libraryStatus(collection, "collection", true) + " Member pins and size selections will be saved; the active orb draft is excluded.";
   refreshOrbOptions(); drawCoverage(); availability();
 }
 function refreshOrbOptions() {
@@ -209,11 +207,13 @@ function drawMembers(members) {
       const label = document.createElement("th"); label.scope = "row";
       label.textContent = {suns: "Sun", planets: "Planet", moons: "Moon"}[role]; row.append(label);
       for (const size of SIZES) {
-        const cell = row.insertCell(), flag = document.createElement("span"), eligible = member.size_types.includes(size);
-        cell.className = "member-size"; flag.className = eligible ? "covered" : "member-ineligible";
-        flag.textContent = eligible ? "☑" : "☐"; flag.setAttribute("role", "img");
-        flag.setAttribute("aria-label", `${title(size)} ${eligible ? "eligible" : "not eligible"}`);
-        flag.title = flag.getAttribute("aria-label"); cell.append(flag);
+        const cell = row.insertCell(), flag = document.createElement("input");
+        cell.className = "member-size"; flag.type = "checkbox";
+        flag.checked = collection.content.member_sizes[member.orb_preset_id].includes(size);
+        flag.dataset.memberSize = size; flag.dataset.role = role; flag.disabled = changingMember;
+        flag.setAttribute("aria-label", `${member.name}: ${title(size)} (${title(role)})`);
+        flag.title = `Allow ${member.name} at ${title(size)} size in this collection, for all its body roles. Save the collection to publish this selection.`;
+        cell.append(flag);
       }
       row.insertCell();
     }
@@ -225,7 +225,8 @@ function drawMembers(members) {
   $("collection-members").replaceChildren(table);
 }
 async function installMember(id, revision, replace, token) {
-  const content = await api("/api/recipes/collection/member", {content: collection.content, orb_id: id, revision, replace});
+  const content = await api("/api/recipes/collection/member", {content: collection.content, orb_id: id, revision, replace,
+    collection_id: collection.id, collection_revision: collection.revision});
   if (token !== collectionGeneration) throw new Error("Collection changed while selecting the member; try again.");
   collection.content = content;
   // Previews belong to the old snapshot and must not be shown for its replacement.
@@ -249,6 +250,7 @@ $("collection-members").addEventListener("click", async (event) => {
     if (kind === "delete") {
       collection.content.orb_presets = collection.content.orb_presets.filter(item => item.orb_preset_id !== id);
       if (collection.content.member_pins) collection.content.member_pins = collection.content.member_pins.filter(item => item.orb_preset_id !== id);
+      delete collection.content.member_sizes[id];
       collection.previews = (collection.previews || []).filter(item => item.orb_preset_id !== id);
       markCollection();
       $("member-action-status").textContent = `${member.name} removed from the collection draft. Save the collection to publish this change.`;
@@ -272,6 +274,16 @@ $("collection-members").addEventListener("click", async (event) => {
       if (group.dataset.orbId === id) group.querySelector('[data-member-action="update"]').focus();
     }
   }
+});
+$("collection-members").addEventListener("change", (event) => {
+  const input = event.target.closest("input[data-member-size]");
+  if (!input || changingMember) return;
+  const id = input.closest("tbody").dataset.orbId, size = input.dataset.memberSize, role = input.dataset.role;
+  const selected = collection.content.member_sizes[id];
+  collection.content.member_sizes[id] = SIZES.filter(value => value === size ? input.checked : selected.includes(value));
+  markCollection();
+  $("member-action-status").textContent = "Size eligibility updated for this collection. Save the collection to publish this change.";
+  $("collection-members").querySelector(`tbody[data-orb-id="${id}"] input[data-member-size="${size}"][data-role="${role}"]`).focus();
 });
 function allowReplaceOrb() { return !orbDirty || confirm("Discard unsaved orb edits?"); }
 function invalidatePreview() {
@@ -349,9 +361,9 @@ async function saveColor() {
 }
 function makeOrb(type) {
   return {
-    model_version: 2, orb_preset_id: newId(), name: "New orb", scene_type: type.id,
+    model_version: 3, orb_preset_id: newId(), name: "New orb", scene_type: type.id,
     provenance: clone(bootstrap.renderer_identity || {}),
-    body_roles: ["planets", "moons"], size_types: [...SIZES],
+    body_roles: ["planets", "moons"],
     construction: { scene: type.scene, source_resolution: 4096, palette_groups: clone(type.palette_groups),
       layers: Object.fromEntries(type.layers.map((layer) => [layer.id, layer.default_enabled])),
       rotation_radians: 0, light_origin: [1, 0.5], dither: false },
@@ -368,7 +380,7 @@ function showOrb(next, colors = {}, samples = [], saved = null) {
   if (!orb) { $("tuples").replaceChildren(); $("tuple-status").textContent = "Create an orb preset to begin."; availability(); return; }
   const type = scene();
   $("orb-name").value = orb.name; $("type").value = orb.scene_type;
-  checkboxes("roles", ROLES, orb.body_roles); checkboxes("sizes", SIZES, orb.size_types);
+  checkboxes("roles", ROLES, orb.body_roles);
   $("layer-options").replaceChildren();
   for (const layer of type.layers) {
     const label = document.createElement("label"), input = document.createElement("input");
@@ -390,15 +402,17 @@ function localCoverage(content) {
   let invalid = 0;
   for (const item of content.orb_presets) {
     const type = bootstrap.types.find((candidate) => candidate.id === item.scene_type);
+    const sizes = content.member_sizes[item.orb_preset_id];
     const tupleKeys = new Set();
-    const valid = type && item.name.trim() && item.body_roles.length && item.size_types.length && item.tuples.length
-      && item.body_roles.every((role) => ROLES.includes(role)) && item.size_types.every((size) => SIZES.includes(size)) && item.tuples.every((tuple) => {
+    const valid = type && item.name.trim() && item.body_roles.length && item.tuples.length
+      && Array.isArray(sizes) && new Set(sizes).size === sizes.length && sizes.every((size) => SIZES.includes(size))
+      && item.body_roles.every((role) => ROLES.includes(role)) && item.tuples.every((tuple) => {
         const color = content.colors[tuple.color_preset_id], key = `${tuple.frame_index}/${tuple.color_preset_id}`;
         const unique = !tupleKeys.has(key); tupleKeys.add(key);
         return unique && Number.isInteger(tuple.frame_index) && tuple.frame_index >= 0 && tuple.frame_index < 9 && color?.scene_type === item.scene_type;
       });
     if (!valid) { invalid++; continue; }
-    for (const role of item.body_roles) for (const size of item.size_types) coverage[role][size] = true;
+    for (const role of item.body_roles) for (const size of sizes) coverage[role][size] = true;
   }
   const missing = ROLES.flatMap((role) => SIZES.filter((size) => !coverage[role][size]).map((size) => `${role}/${size}`));
   return { coverage, missing, ready: !invalid && !missing.length, errors: invalid ? [`${invalid} invalid or empty orb presets`] : [] };
@@ -426,7 +440,7 @@ function drawCoverage() {
 function drawTuples() {
   $("tuples").replaceChildren();
   if (!orb) return;
-  $("tuple-status").textContent = `${orb.tuples.length} unique tuples; ${orb.body_roles.map(title).join(", ") || "no roles"}; ${orb.size_types.map(title).join(", ") || "no sizes"}.`;
+  $("tuple-status").textContent = `${orb.tuples.length} unique tuples; ${orb.body_roles.map(title).join(", ") || "no roles"}.`;
   for (const tuple of orb.tuples) {
     const row = document.createElement("div"), label = document.createElement("span"), remove = document.createElement("button"); row.className = "tuple-row";
     const sampleOrb = draftSampleOrb;
@@ -486,13 +500,12 @@ async function saveCollection(saveAs) {
   syncOrb();
   for (const item of collection.content.orb_presets) {
     if (!item.body_roles.length) throw new Error(`${item.name || "Orb preset"}: select at least one body role.`);
-    if (!item.size_types.length) throw new Error(`${item.name || "Orb preset"}: select at least one size-type.`);
   }
   const previousPreview = preview, token = collectionGeneration;
   const result = await api("/api/recipes/collection/save", { id: collection.id, revision: collection.revision, name: $("collection-name").value, content: collection.content, save_as: saveAs });
   if (token !== collectionGeneration) { await refreshLibraries(); return; }
   collection = clone(result); collectionDirty = false; drawCoverage(); refreshOrbOptions();
-  $("collection-status").textContent = `Saved revision ${result.revision}. Active orb draft is not included; only pinned members were saved.`;
+  $("collection-status").textContent = `Saved revision ${result.revision} with member pins and size selections. Active orb draft is not included.`;
   if (isPreviewFresh(previousPreview)) { preview = previousPreview; drawTuples(); }
   await refreshLibraries(); $("edit-collection").value = result.id; fillRevisions("edit-collection", collections); $("edit-collection-revision").value = result.revision;
 }
@@ -524,7 +537,10 @@ async function poll() {
   finally { setTimeout(poll, 1500); }
 }
 
-action("new-collection", () => { if (collectionDirty && !confirm("Discard unsaved collection edits?")) return; showCollection({ name: "New collection", content: { orb_presets: [], colors: {} } }); });
+function emptyCollection() {
+  return { name: "New collection", content: { model_version: 4, seed_policy: "shared-preset-sha256-v1", orb_presets: [], colors: {}, member_pins: [], member_sizes: {} } };
+}
+action("new-collection", () => { if (collectionDirty && !confirm("Discard unsaved collection edits?")) return; showCollection(emptyCollection()); });
 action("load-collection", async () => { const loaded = await loadLibrary("collection", "edit-collection"); if (collectionDirty && !confirm("Discard unsaved collection edits?")) return; showCollection(loaded); });
 action("save-collection", () => saveCollection(false)); action("copy-collection", () => saveCollection(true));
 action("new-orb", () => {
@@ -629,7 +645,7 @@ $("color-select").onchange = () => {
 };
 $("edit-collection").onchange = () => fillRevisions("edit-collection", collections);
 $("edit-collection-revision").onchange = () => { $("edit-collection-revision").title = $("edit-collection-revision").value; };
-for (const id of ["orb-name", "roles", "sizes", "seed-salt", "layer-options", "rotation", "light-x", "light-y", "dither"]) $(id).addEventListener("input", markOrb);
+for (const id of ["orb-name", "roles", "seed-salt", "layer-options", "rotation", "light-x", "light-y", "dither"]) $(id).addEventListener("input", markOrb);
 for (const channel of ["hue", "saturation", "value"]) $(`palette-${channel}`).addEventListener("input", applyPaletteAdjustments);
 $("palette").addEventListener("input", (event) => {
   if (event.target.matches("input[type=color]")) resetPaletteAdjustments();
@@ -646,7 +662,7 @@ async function start() {
   await refreshLibraries(true);
   $("type").replaceChildren(...bootstrap.types.map(type => option(type.id, type.name)));
   const loaded = $("edit-collection").value ? await loadLibrary("collection", "edit-collection") : null;
-  showCollection(loaded || { name: "New collection", content: { orb_presets: [], colors: {} } });
+  showCollection(loaded || emptyCollection());
   initBuilderHelp(); poll();
 }
 start().catch(report);

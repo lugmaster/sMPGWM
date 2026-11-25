@@ -9,7 +9,7 @@ from texture_renderer import _digest, _encode, texture_definition, texture_path
 class TextureRendererTests(unittest.TestCase):
     def setUp(self):
         root = Path(__file__).resolve().parent
-        folder = root / 'orb_collections/4b7e407aec9c4776bb24dedb3a434118'
+        folder = root / 'orb_collections/398829fe02475f66ba9c01b3a00d8c91'
         header = json.loads((folder / 'preset.json').read_bytes())
         collection = json.loads((folder / 'revisions' / (header['current_revision'] + '.json')).read_bytes())['content']
         self.orb = collection['orb_presets'][0]

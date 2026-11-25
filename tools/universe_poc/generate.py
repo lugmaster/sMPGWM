@@ -14,7 +14,7 @@ SUN_CORE_RADII = dict(zip(SIZES, (36, 52, 72, 96)))
 # PixelPlanets reserves additional texture space around star cores and ringed gas planets.
 SUN_SPRITE_EXTENTS = {'star': 2, 'gas_giant_2': 3}
 FUNCTIONS = ('disk', 'gaussian', 'spiral', 'ring')
-GENERATOR_VERSION = 'recipe-cluster-3'
+GENERATOR_VERSION = 'recipe-cluster-4'
 DEFAULTS = {'systems': {s: [1, 2] for s in SYSTEM_SIZES}, 'planets': [2, 6], 'sizes': list(SIZES),
             'moons': {s: [0, 2] for s in SIZES}, 'function': 'disk', 'margin': 0}
 
@@ -54,6 +54,13 @@ def validate(settings):
 
 def generate(collection, settings, seed):
     validate(settings)
+    member_sizes = collection.get('member_sizes')
+    if not isinstance(member_sizes, dict) or set(member_sizes) != {orb['orb_preset_id'] for orb in collection['orb_presets']}:
+        raise ValueError('Collection must define size types for every member')
+    for sizes in member_sizes.values():
+        if (not isinstance(sizes, list) or any(size not in SIZES for size in sizes)
+                or len(sizes) != len(set(sizes))):
+            raise ValueError('Invalid collection member size types')
     if type(seed) is not int or not -(2**53) < seed < 2**53:
         raise ValueError('Seed must be a safe integer')
     inputs = encode([collection, settings, seed])
@@ -64,7 +71,7 @@ def generate(collection, settings, seed):
     tuple_usage = {}
     def body(role, size, x, y, parent, system, usage):
         index = len(bodies)
-        preset, item, resolved_seed = select(presets, role, size, seed, index, usage, tuple_usage)
+        preset, item, resolved_seed = select(presets, member_sizes, role, size, seed, index, usage, tuple_usage)
         radius = RADII[size]
         if role == 'suns':
             radius = SUN_CORE_RADII[size] * SUN_SPRITE_EXTENTS.get(preset['scene_type'], 1)
