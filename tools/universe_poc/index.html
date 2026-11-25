@@ -16,11 +16,14 @@ aside { width: 378px; padding: 24px; overflow: auto; flex-shrink: 0; }
 label { display: block; margin: 14px 0; }
 input, select, button { background: #222d43; color: inherit; border: 1px solid #526585; padding: 7px; border-radius: 4px; }
 input[type=number] { width: 85px; }
-#collection, #collection-revision { max-width: 100%; }
+#collection, #collection-revision, #saved-settings, #settings-name { max-width: 100%; }
+.settings-library { border-bottom: 1px solid #2d3c54; padding-bottom: 14px; }
+.settings-library button { margin: 0 6px 8px 0; }
+#settings-status { color: #bfcfe8; font-size: 13px; }
 button { cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
 form button { margin: 12px 6px 0 0; }
-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 .toolbar { display: flex; gap: 8px; align-items: center; padding: 12px; flex-wrap: wrap; }
 .toolbar label { display: flex; gap: 5px; align-items: center; margin: 0 4px; white-space: nowrap; }
 .hint { color: #a9bad3; font-size: 12px; }
@@ -31,16 +34,25 @@ canvas:active { cursor: grabbing; }
 #status { white-space: pre-wrap; color: #bfcfe8; }
 #inspection { padding: 8px 14px; min-height: 35px; color: #bfcfe8; font-size: 13px; }
 h1 { font-size: 23px; }
-#gallery-panel { border-top: 1px solid #2d3c54; padding: 12px; }
-#gallery-title { margin: 0 0 8px; font-size: 14px; }
-#gallery { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
-.variant { width: 144px; min-width: 144px; text-align: left; padding: 8px; }
+#variant-galleries { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); height: min(42vh, 420px); flex-shrink: 0; border-top: 1px solid #2d3c54; }
+.gallery-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 12px; }
+.gallery-panel + .gallery-panel { border-left: 1px solid #2d3c54; }
+.gallery-heading { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.gallery-heading label { margin: 0; }
+.gallery-heading h2 { margin: 0; font-size: 14px; }
+.variant-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(144px, 100%), 1fr)); gap: 10px; min-height: 0; overflow-y: auto; overflow-x: hidden; align-content: start; padding: 0 6px 6px 0; scrollbar-gutter: stable; }
+.gallery-empty { grid-column: 1 / -1; margin: 0; color: #b9c8df; }
+.variant { min-width: 0; text-align: left; padding: 8px; }
 .variant img { display: block; width: 80px; height: 80px; margin: 0 auto 6px; object-fit: contain; }
 .variant strong, .variant span { display: block; overflow-wrap: anywhere; }
 .variant strong { font-size: 12px; }
 .variant span { font-size: 11px; color: #b9c8df; margin-top: 3px; }
 [hidden] { display: none !important; }
 @media (max-width: 800px) { aside { width: 280px; padding: 16px; } .toolbar .hint { display: none; } }
+@media (max-width: 1100px) {
+    #variant-galleries { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); height: max(50vh, 460px); }
+    .gallery-panel + .gallery-panel { border-left: 0; border-top: 1px solid #2d3c54; }
+}
 </style>
 </head>
 <body>
@@ -50,6 +62,14 @@ h1 { font-size: 23px; }
 <div class="workspace">
 <aside>
 <h1>Single cluster universe</h1>
+<section class="settings-library" aria-label="Saved generation settings">
+<label>Saved settings <select id="saved-settings" disabled><option value="">Choose saved settings</option></select></label>
+<button id="load-settings" type="button" disabled>Load settings</button>
+<label>Settings name <input id="settings-name" type="text" maxlength="120" placeholder="e.g. Dense spiral"></label>
+<button id="save-settings" type="button" disabled>Save settings</button>
+<div class="hint">Saves all generation controls, seed, and collection revision. Reusing a name replaces its saved settings.</div>
+<div id="settings-status" role="status" aria-live="polite"></div>
+</section>
 <form id="form">
 <label>Preset collection <select id="collection"></select></label>
 <label>Revision <select id="collection-revision" required></select></label>
@@ -74,11 +94,26 @@ h1 { font-size: 23px; }
 <button id="zoom-out" type="button" aria-label="Zoom out">-</button>
 <label><input id="draw-orbits" type="checkbox">Draw orbits</label>
 <label><input id="show-system-borders" type="checkbox">Show system borders</label>
-<span id="zoom-level">100%</span><span class="hint">Scroll to zoom, drag to pan. Select a planet below to inspect it.</span>
+<span id="zoom-level">100%</span><span class="hint">Scroll to zoom, drag to pan. Select a planet or moon below to inspect it.</span>
 </div>
 <div id="viewport"><canvas id="map" aria-label="Universe preview using selected preset textures"></canvas></div>
-<div id="inspection">Generate a universe to inspect its selected planets.</div>
-<section id="gallery-panel" hidden><h2 id="gallery-title">Selected planet presets</h2><div id="gallery"></div></section>
+<div id="inspection">Generate a universe to inspect its selected planets and moons.</div>
+<div id="variant-galleries" hidden>
+<section id="gallery-panel" class="gallery-panel" aria-labelledby="gallery-title">
+<div class="gallery-heading">
+<h2 id="gallery-title">Selected planet variants</h2>
+<label>Order by <select id="gallery-order" aria-label="Order planet variants by"><option value="type">Preset type</option><option value="usage">Usage (most first)</option></select></label>
+</div>
+<div id="gallery" class="variant-grid" role="region" aria-labelledby="gallery-title" tabindex="0"></div>
+</section>
+<section id="moon-gallery-panel" class="gallery-panel" aria-labelledby="moon-gallery-title">
+<div class="gallery-heading">
+<h2 id="moon-gallery-title">Selected moon variants</h2>
+<label>Order by <select id="moon-gallery-order" aria-label="Order moon variants by"><option value="type">Preset type</option><option value="usage">Usage (most first)</option></select></label>
+</div>
+<div id="moon-gallery" class="variant-grid" role="region" aria-labelledby="moon-gallery-title" tabindex="0"></div>
+</section>
+</div>
 </main>
 </div>
 <script>
@@ -91,6 +126,12 @@ const systemDash = [6, 4], solidDash = [];
 let bodyImages = [], displayedZoom = -1;
 let config, result, images = new Map(), presets = new Map(), drag;
 let orbitGuides = [], systemGuides = [], previewBounds;
+let savedSettings = [], settingsBusy = false, generating = false, settingsReady = false;
+const compareLabels = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true }).compare;
+const galleries = [
+    { id: 'gallery', role: 'planets', label: 'planet' },
+    { id: 'moon-gallery', role: 'moons', label: 'moon' }
+];
 
 function range(id, title, values, max) {
     const label = document.createElement('label');
@@ -155,9 +196,110 @@ fetch('/api/config').then(async response => {
         $('moons').append(range(size, size.replace('_', ' '), config.defaults.moons[size], 10));
     }
     $('generate').disabled = !$('collection-revision').value;
+    settingsReady = true;
+    updateSettingsControls();
+    try { await refreshSettings(); }
+    catch (error) { $('settings-status').textContent = error.message; }
 }).catch(error => $('status').textContent = error.message);
 
 const pair = id => [Number($(id + 'min').value), Number($(id + 'max').value)];
+
+function generationRequest() {
+    return {
+        collection: $('collection').value, collection_revision: $('collection-revision').value,
+        seed: Number($('seed').value),
+        settings: {
+            systems: Object.fromEntries(config.system_sizes.map(size => [size, pair('systems_' + size)])),
+            planets: pair('planets'),
+            sizes: [...document.querySelectorAll('[name=size]:checked')].map(input => input.value),
+            moons: Object.fromEntries(config.sizes.map(size => [size, pair(size)])),
+            function: $('function').value,
+            margin: Number($('margin').value)
+        }
+    };
+}
+
+function updateSettingsControls() {
+    const disabled = !settingsReady || settingsBusy || generating;
+    $('save-settings').disabled = disabled;
+    $('saved-settings').disabled = disabled || !savedSettings.length;
+    $('load-settings').disabled = disabled || !$('saved-settings').value;
+    $('settings-name').disabled = disabled;
+}
+
+async function refreshSettings(preferred = $('saved-settings').value) {
+    const response = await fetch('/api/generation-settings');
+    const data = await response.json();
+    if (!response.ok) throw Error(data.error || 'Could not load saved generation settings.');
+    savedSettings = data.presets.sort((a, b) => compareLabels(a.name, b.name));
+    $('saved-settings').replaceChildren(new Option('Choose saved settings', ''));
+    for (const item of savedSettings) $('saved-settings').add(new Option(item.name, item.name));
+    if (savedSettings.some(item => item.name === preferred)) $('saved-settings').value = preferred;
+    updateSettingsControls();
+}
+
+$('saved-settings').onchange = () => {
+    if ($('saved-settings').value) $('settings-name').value = $('saved-settings').value;
+    updateSettingsControls();
+};
+
+$('save-settings').onclick = async () => {
+    if (!settingsReady || settingsBusy || generating || !$('form').reportValidity()) return;
+    const name = $('settings-name').value.trim();
+    if (!name) {
+        $('settings-status').textContent = 'Enter a name for these settings.';
+        $('settings-name').focus();
+        return;
+    }
+    settingsBusy = true;
+    updateSettingsControls();
+    $('settings-status').textContent = 'Saving settings...';
+    try {
+        const response = await fetch('/api/generation-settings', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Universe-Request': '1' },
+            body: JSON.stringify({ name, ...generationRequest() })
+        });
+        const data = await response.json();
+        if (!response.ok) throw Error(data.error || 'Could not save generation settings.');
+        $('settings-name').value = data.name;
+        $('settings-status').textContent = `Saved “${data.name}”.`;
+        try { await refreshSettings(data.name); }
+        catch (error) { $('settings-status').textContent += ' ' + error.message; }
+    } catch (error) {
+        $('settings-status').textContent = error.message;
+    } finally {
+        settingsBusy = false;
+        updateSettingsControls();
+    }
+};
+
+$('load-settings').onclick = () => {
+    if (!settingsReady || settingsBusy || generating) return;
+    const saved = savedSettings.find(item => item.name === $('saved-settings').value);
+    if (!saved) return;
+    const entry = config.collections.find(item => item.id === saved.collection);
+    if (!entry || !entry.revisions.includes(saved.collection_revision)) {
+        $('settings-status').textContent = 'The saved collection revision is unavailable. Refresh the page if it was added recently.';
+        return;
+    }
+    $('collection').value = saved.collection;
+    fillCollectionRevisions();
+    $('collection-revision').value = saved.collection_revision;
+    $('collection-revision').title = saved.collection_revision;
+    $('seed').value = saved.seed;
+    $('function').value = saved.settings.function;
+    $('margin').value = saved.settings.margin;
+    function setRange(id, values) {
+        $(id + 'min').value = values[0];
+        $(id + 'max').value = values[1];
+    }
+    for (const size of config.system_sizes) setRange('systems_' + size, saved.settings.systems[size]);
+    setRange('planets', saved.settings.planets);
+    for (const size of config.sizes) setRange(size, saved.settings.moons[size]);
+    for (const input of document.querySelectorAll('[name=size]')) input.checked = saved.settings.sizes.includes(input.value);
+    $('settings-name').value = saved.name;
+    $('settings-status').textContent = `Loaded “${saved.name}”. Choose Generate to apply these settings.`;
+};
 
 async function loadTextures(data) {
     if (data.variant_count !== 9) throw Error('The generated universe has invalid appearance variants.');
@@ -181,31 +323,24 @@ async function loadTextures(data) {
 
 $('form').onsubmit = async event => {
     event.preventDefault();
+    generating = true;
+    updateSettingsControls();
     $('generate').disabled = true;
     $('collection').disabled = true;
     $('collection-revision').disabled = true;
     $('download').disabled = true;
     $('status').textContent = 'Rendering body variants... First generation may take longer.';
-    $('gallery-panel').hidden = true;
-    $('gallery').replaceChildren();
+    $('variant-galleries').hidden = true;
+    for (const gallery of galleries) $(gallery.id).replaceChildren();
     $('inspection').textContent = 'Preparing fixed body surfaces and sun-facing lighting.';
     result = undefined;
     bodyImages = [];
     images.clear();
     draw();
     try {
-        const settings = {
-            systems: Object.fromEntries(config.system_sizes.map(size => [size, pair('systems_' + size)])),
-            planets: pair('planets'),
-            sizes: [...document.querySelectorAll('[name=size]:checked')].map(input => input.value),
-            moons: Object.fromEntries(config.sizes.map(size => [size, pair(size)])),
-            function: $('function').value,
-            margin: Number($('margin').value)
-        };
         const response = await fetch('/api/generate', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ collection: $('collection').value, collection_revision: $('collection-revision').value,
-                                   seed: Number($('seed').value), settings })
+            body: JSON.stringify(generationRequest())
         });
         const data = await response.json();
         if (!response.ok) throw Error(data.error || 'Generation failed.');
@@ -222,7 +357,8 @@ $('form').onsubmit = async event => {
         }
         systemGuides = data.clusters.flatMap(cluster => cluster.systems);
         presets = new Map(data.collection.orb_presets.map(preset => [preset.orb_preset_id, preset]));
-        buildGallery();
+        for (const gallery of galleries) buildGallery(gallery);
+        $('variant-galleries').hidden = false;
         fit();
         $('download').disabled = false;
         const planetPresets = new Set(data.bodies.filter(body => body.role === 'planets').map(body => body.preset));
@@ -232,6 +368,8 @@ $('form').onsubmit = async event => {
         $('status').textContent = error.message;
         $('inspection').textContent = 'Preview unavailable: ' + error.message;
     } finally {
+        generating = false;
+        updateSettingsControls();
         $('collection').disabled = false;
         $('collection-revision').disabled = false;
         $('generate').disabled = !$('collection-revision').value;
@@ -244,16 +382,30 @@ function bodyInfo(body) {
     return { name: preset.name, color: color.name, variant: body.frame_index + 1 };
 }
 
-function buildGallery() {
+function buildGallery(gallery = galleries[0]) {
+    const grid = $(gallery.id);
+    grid.replaceChildren();
+    if (!result) return;
     const selected = new Map();
     for (const body of result.bodies) {
-        if (body.role !== 'planets') continue;
+        if (body.role !== gallery.role) continue;
         const key = body.preset + '/' + body.color_preset_id + '/' + body.frame_index;
         if (selected.has(key)) selected.get(key).count++;
         else selected.set(key, { body, count: 1 });
     }
-    $('gallery-title').textContent = `Selected planet variants (${selected.size})`;
-    for (const { body, count } of selected.values()) {
+    $(gallery.id + '-title').textContent = `Selected ${gallery.label} variants (${selected.size})`;
+    $(gallery.id + '-order').disabled = selected.size === 0;
+    const byUsage = $(gallery.id + '-order').value === 'usage';
+    const variants = [...selected.values()].sort((a, b) => {
+        const first = presets.get(a.body.preset), second = presets.get(b.body.preset);
+        return (byUsage ? b.count - a.count : 0)
+            || compareLabels(first.scene_type, second.scene_type)
+            || compareLabels(first.name, second.name)
+            || first.orb_preset_id.localeCompare(second.orb_preset_id)
+            || a.body.color_preset_id.localeCompare(b.body.color_preset_id)
+            || a.body.frame_index - b.body.frame_index;
+    });
+    for (const { body, count } of variants) {
         const info = bodyInfo(body);
         const button = document.createElement('button');
         button.type = 'button';
@@ -272,10 +424,19 @@ function buildGallery() {
             $('inspection').textContent = descriptionFor(body);
             draw();
         };
-        $('gallery').append(button);
+        grid.append(button);
     }
-    $('gallery-panel').hidden = selected.size === 0;
+    if (!selected.size) {
+        const empty = document.createElement('p');
+        empty.className = 'gallery-empty';
+        empty.textContent = `No ${gallery.role} generated.`;
+        grid.append(empty);
+    }
+    grid.scrollTop = 0;
+    grid.scrollLeft = 0;
 }
+
+for (const gallery of galleries) $(gallery.id + '-order').onchange = () => buildGallery(gallery);
 
 function fitScale() {
     return Math.max(0.000001, Math.min((canvas.clientWidth - 32) / (previewBounds.right - previewBounds.left),

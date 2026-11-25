@@ -5,6 +5,8 @@ import re
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+import generation_settings
 from generate import DEFAULTS, FUNCTIONS, SIZES, SYSTEM_SIZES, encode, generate
 from texture_renderer import prepare_textures, texture_path
 from workshop_server import WorkshopServer
@@ -56,6 +58,11 @@ class Handler(BaseHTTPRequestHandler):
                                       if re.fullmatch('[a-f0-9]{64}', path.stem)]
             self.reply(200, encode({'collections': entries, 'defaults': DEFAULTS, 'sizes': SIZES,
                                    'system_sizes': SYSTEM_SIZES, 'functions': FUNCTIONS}))
+        elif self.path == '/api/generation-settings':
+            try:
+                self.reply(200, encode({'presets': generation_settings.list_presets(ROOT)}))
+            except (ValueError, OSError) as error:
+                self.reply(500, encode({'error': str(error)}))
         elif re.fullmatch(r'/textures/[a-f0-9]{64}\.png', self.path):
             try:
                 path = texture_path(ROOT, self.path.split('/')[-1][:-4])
@@ -66,6 +73,9 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404, b'{}')
 
     def do_POST(self):
+        if self.path == '/api/generation-settings':
+            self.save_generation_settings()
+            return
         if self.path.startswith('/editor/'):
             self.editor_request(write=True)
             return
@@ -85,6 +95,28 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(400, encode({'error': str(error)}))
         except (RuntimeError, TimeoutError) as error:
             self.reply(503, encode({'error': 'Preset texture rendering failed: ' + str(error)}))
+
+    def save_generation_settings(self):
+        try:
+            if self.headers.get('X-Universe-Request') != '1':
+                self.reply(403, encode({'error': 'Use the local universe generator for this request.'}))
+                return
+            if self.headers.get_content_type() != 'application/json':
+                self.reply(415, encode({'error': 'Expected application/json.'}))
+                return
+            length = int(self.headers.get('Content-Length', '0'))
+            if not 0 < length <= generation_settings.MAX_BYTES:
+                raise ValueError('Settings requests must contain at most 16 KiB of JSON')
+            self.connection.settimeout(15)
+            preset = generation_settings.validate_preset(json.loads(self.rfile.read(length)))
+            collection(preset['collection'], preset['collection_revision'])
+            self.reply(200, encode(generation_settings.save(ROOT, preset)))
+        except FileNotFoundError:
+            self.reply(400, encode({'error': 'The selected collection revision no longer exists.'}))
+        except (ValueError, KeyError, TypeError, OverflowError) as error:
+            self.reply(400, encode({'error': str(error)}))
+        except OSError as error:
+            self.reply(500, encode({'error': str(error)}))
 
     def editor_request(self, write=False):
         try:

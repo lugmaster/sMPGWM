@@ -2,6 +2,8 @@
 
 import re
 
+from orb_selection import validate_member_weights
+
 from .collection_catalogue import BODY_ROLES, SCENES, SIZES
 from .preset_store import digest, encode
 
@@ -85,6 +87,8 @@ def validate_collection(collection, catalogue, allow_incomplete=True):
     fields = {'model_version', 'seed_policy', 'orb_presets', 'colors'}
     if version == 4:
         fields.update(('member_pins', 'member_sizes'))
+        if 'member_weights' in collection:
+            fields.add('member_weights')
     if set(collection) != fields or version not in (2, 4):
         raise ValueError('Unsupported collection schema')
     if collection['seed_policy'] != SEED_POLICY:
@@ -106,6 +110,7 @@ def validate_collection(collection, catalogue, allow_incomplete=True):
             raise ValueError('Orb revision mismatch')
     if version == 4:
         validate_member_sizes(collection['member_sizes'], seen)
+        validate_member_weights(collection.get('member_weights', {}), seen)
         pins = collection['member_pins']
         if not isinstance(pins, list) or len(pins) != len(seen):
             raise ValueError('Every collection member requires one immutable revision pin')

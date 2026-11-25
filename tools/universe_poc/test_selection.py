@@ -15,6 +15,56 @@ class SelectionTests(unittest.TestCase):
 
         self.member_sizes = {orb['orb_preset_id']: list(SIZES) for orb in self.orbs}
 
+    def test_collection_weights_control_occurrences(self):
+        weights = {orb['orb_preset_id']: weight for orb, weight in zip(self.orbs, (1, 3, 6))}
+        usage = {}
+        for body_id in range(10000):
+            select(self.orbs, self.member_sizes, 'planets', 'large', 42, body_id, usage,
+                   member_weights=weights)
+        for orb, expected in zip(self.orbs, (1000, 3000, 6000)):
+            self.assertAlmostEqual(usage[orb['orb_preset_id']], expected, delta=150)
+
+    def test_short_moon_groups_do_not_exclude_lower_weights(self):
+        weights = {orb['orb_preset_id']: weight for orb, weight in zip(self.orbs, (3, 4, 5))}
+        counts = dict.fromkeys(weights, 0)
+        for group in range(1000):
+            usage = {}
+            for offset in range(2):
+                orb, _ = select(self.orbs, self.member_sizes, 'moons', 'small', 1,
+                                group * 2 + offset, usage, member_weights=weights)
+                counts[orb['orb_preset_id']] += 1
+        for orb, expected in zip(self.orbs, (500, 2000 / 3, 2500 / 3)):
+            self.assertAlmostEqual(counts[orb['orb_preset_id']], expected, delta=80)
+
+    def test_weighted_choices_are_repeatable_and_ignore_container_order(self):
+        weights = {orb['orb_preset_id']: weight for orb, weight in zip(self.orbs, (0.5, 1.5, 3))}
+        first_usage, second_usage = {}, {}
+        for body_id in range(100):
+            first = select(self.orbs, self.member_sizes, 'moons', 'small', 42, body_id,
+                           first_usage, self.orbs[1]['orb_preset_id'], weights)
+            second = select(self.orbs[::-1], self.member_sizes, 'moons', 'small', 42, body_id,
+                            second_usage, self.orbs[1]['orb_preset_id'], weights)
+            self.assertEqual(first, second)
+            self.assertNotEqual(first[0]['orb_preset_id'], self.orbs[1]['orb_preset_id'])
+
+    def test_equal_explicit_weights_keep_existing_exhaustion(self):
+        weights = {orb['orb_preset_id']: 3 for orb in self.orbs}
+        first_usage, second_usage = {}, {}
+        for body_id in range(30):
+            first = select(self.orbs, self.member_sizes, 'planets', 'large', 42, body_id, first_usage)
+            second = select(self.orbs, self.member_sizes, 'planets', 'large', 42, body_id, second_usage,
+                            member_weights=weights)
+            self.assertEqual(first, second)
+
+    def test_invalid_weights_are_rejected(self):
+        from orb_selection import validate_member_weights
+        identity = self.orbs[0]['orb_preset_id']
+        for value in (0, -1, True, '3', float('nan'), float('inf'), 1000001):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_member_weights({identity: value}, {identity})
+        with self.assertRaises(ValueError):
+            validate_member_weights({'unknown': 1}, {identity})
+
     def test_presets_are_exhausted_before_repeat(self):
         for seed in (0, 1, -42, 2048):
             usage = {}

@@ -171,7 +171,7 @@ function refreshOrbOptions() {
 function drawMembers(members) {
   const table = document.createElement("table"), head = table.createTHead().insertRow();
   table.setAttribute("aria-label", "Orb presets in this collection");
-  for (const label of ["Name", "Revision", "Body role", "Ultra Large", "Large", "Medium", "Small", "Actions"]) {
+  for (const label of ["Name", "Revision", "Body role", "Ultra Large", "Large", "Medium", "Small", "Actions", "Weight"]) {
     const cell = document.createElement("th"); cell.scope = "col"; cell.textContent = label; head.append(cell);
   }
   for (const member of members) {
@@ -194,6 +194,23 @@ function drawMembers(members) {
       button.disabled = changingMember; controls.append(button);
     }
     actions.append(controls);
+    const weightCell = heading.insertCell(), weight = document.createElement("input");
+    weight.type = "number"; weight.min = "0.000001"; weight.max = "1000000"; weight.step = "any";
+    weight.value = collection.content.member_weights?.[member.orb_preset_id] ?? 1;
+    weight.style.width = "7em"; weight.disabled = changingMember;
+    weight.setAttribute("aria-label", `Weight for ${member.name}`);
+    weight.title = "Relative occurrence weight in this collection. Default 1; 3 targets three times as many occurrences as 1. Save the collection to apply.";
+    weight.addEventListener("change", () => {
+      if (!weight.value || !weight.checkValidity()) {
+        weight.reportValidity();
+        weight.value = collection.content.member_weights?.[member.orb_preset_id] ?? 1;
+        return;
+      }
+      collection.content.member_weights ??= {};
+      collection.content.member_weights[member.orb_preset_id] = Number(weight.value);
+      markCollection();
+    });
+    weightCell.append(weight);
     for (const role of ROLES) {
       if (!member.body_roles.includes(role)) continue;
       const row = group.insertRow(); row.className = "member-role"; row.insertCell(); row.insertCell();
@@ -208,11 +225,11 @@ function drawMembers(members) {
         flag.title = `Allow ${member.name} at ${title(size)} size in this collection, for all its body roles. Save the collection to publish this selection.`;
         cell.append(flag);
       }
-      row.insertCell();
+      row.insertCell(); row.insertCell();
     }
   }
   if (!collection.content.orb_presets.length) {
-    const cell = table.createTBody().insertRow().insertCell(); cell.colSpan = 8;
+    const cell = table.createTBody().insertRow().insertCell(); cell.colSpan = 9;
     cell.textContent = "No orb presets in this collection. Choose a saved orb above to add one.";
   }
   $("collection-members").replaceChildren(table);
@@ -241,6 +258,7 @@ $("collection-members").addEventListener("click", async (event) => {
     const member = collection.content.orb_presets.find(item => item.orb_preset_id === id);
     if (!member) return;
     if (kind === "delete") {
+      if (collection.content.member_weights) delete collection.content.member_weights[id];
       collection.content.orb_presets = collection.content.orb_presets.filter(item => item.orb_preset_id !== id);
       if (collection.content.member_pins) collection.content.member_pins = collection.content.member_pins.filter(item => item.orb_preset_id !== id);
       delete collection.content.member_sizes[id];

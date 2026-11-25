@@ -5,7 +5,7 @@ import math
 import random
 
 from cluster_layout import place_systems
-from orb_selection import VARIANT_COUNT, select, select_frame
+from orb_selection import VARIANT_COUNT, select, select_frame, validate_member_weights
 
 SIZES = ('small', 'medium', 'large', 'ultra_large')
 SYSTEM_SIZES = ('ultra_large', 'large', 'medium', 'small')
@@ -14,7 +14,7 @@ SUN_CORE_RADII = dict(zip(SIZES, (36, 52, 72, 96)))
 # PixelPlanets reserves additional texture space around star cores and ringed gas planets.
 SUN_SPRITE_EXTENTS = {'star': 2, 'gas_giant_2': 3}
 FUNCTIONS = ('disk', 'gaussian', 'spiral', 'ring')
-GENERATOR_VERSION = 'static-sun-oriented-cluster-6'
+GENERATOR_VERSION = 'weighted-static-sun-oriented-cluster-8'
 DEFAULTS = {'systems': {s: [1, 2] for s in SYSTEM_SIZES}, 'planets': [2, 6], 'sizes': list(SIZES),
             'moons': {s: [0, 2] for s in SIZES}, 'function': 'disk', 'margin': 0}
 
@@ -54,6 +54,8 @@ def validate(settings):
 
 def generate(collection, settings, seed):
     validate(settings)
+    member_weights = collection.get('member_weights', {})
+    validate_member_weights(member_weights, {orb['orb_preset_id'] for orb in collection['orb_presets']})
     member_sizes = collection.get('member_sizes')
     if not isinstance(member_sizes, dict) or set(member_sizes) != {orb['orb_preset_id'] for orb in collection['orb_presets']}:
         raise ValueError('Collection must define size types for every member')
@@ -72,7 +74,7 @@ def generate(collection, settings, seed):
     def body(role, size, x, y, parent, system, usage):
         index = len(bodies)
         avoid_preset = bodies[parent]['preset'] if role == 'moons' else None
-        preset, resolved_seed = select(presets, member_sizes, role, size, seed, index, usage, avoid_preset)
+        preset, resolved_seed = select(presets, member_sizes, role, size, seed, index, usage, avoid_preset, member_weights)
         radius = RADII[size]
         if role == 'suns':
             radius = SUN_CORE_RADII[size] * SUN_SPRITE_EXTENTS.get(preset['scene_type'], 1)
