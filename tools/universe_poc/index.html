@@ -1,0 +1,365 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Single cluster universe</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #101521; color: #e4eafa; font: 15px system-ui; display: flex; height: 100vh; overflow: hidden; }
+aside { width: 378px; padding: 24px; overflow: auto; flex-shrink: 0; }
+label { display: block; margin: 14px 0; }
+input, select, button { background: #222d43; color: inherit; border: 1px solid #526585; padding: 7px; border-radius: 4px; }
+input[type=number] { width: 85px; }
+button { cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+form button { margin: 12px 6px 0 0; }
+main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.toolbar { display: flex; gap: 8px; align-items: center; padding: 12px; flex-wrap: wrap; }
+.toolbar label { display: flex; gap: 5px; align-items: center; margin: 0 4px; white-space: nowrap; }
+.hint { color: #a9bad3; font-size: 12px; }
+a { color: #b9d7ff; }
+#viewport { flex: 1; min-height: 120px; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+#status { white-space: pre-wrap; color: #bfcfe8; }
+#inspection { padding: 8px 14px; min-height: 35px; color: #bfcfe8; font-size: 13px; }
+h1 { font-size: 23px; }
+#gallery-panel { border-top: 1px solid #2d3c54; padding: 12px; }
+#gallery-title { margin: 0 0 8px; font-size: 14px; }
+#gallery { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+.variant { width: 144px; min-width: 144px; text-align: left; padding: 8px; }
+.variant img { display: block; width: 80px; height: 80px; margin: 0 auto 6px; object-fit: contain; }
+.variant strong, .variant span { display: block; overflow-wrap: anywhere; }
+.variant strong { font-size: 12px; }
+.variant span { font-size: 11px; color: #b9c8df; margin-top: 3px; }
+[hidden] { display: none !important; }
+@media (max-width: 800px) { aside { width: 280px; padding: 16px; } .toolbar .hint { display: none; } }
+</style>
+</head>
+<body>
+<aside>
+<h1>Single cluster universe</h1>
+<p><a href="/editor/">Edit orb presets and collections</a></p>
+<form id="form">
+<label>Preset collection <select id="collection"></select></label>
+<label>Seed <input id="seed" type="number" value="1" required step="1"></label>
+<label>Cluster function <select id="function"></select></label>
+<p>Solar systems by sun size</p><div id="system-ranges"></div>
+<small>Use 0 to 0 to disable a size. At least one minimum must be 1 or more; maximum counts may total up to 100.</small>
+<div id="ranges"></div>
+<p>Allowed planet sizes per system</p><div id="sizes"></div>
+<p>Moons per planet size</p><div id="moons"></div>
+<label>Edge margin <input id="margin" type="number" min="0" max="100000" value="0" required></label>
+<small>Zero trims bounds to the complete system borders, including planet and moon orbits. Counts are inclusive; planet counts apply to each system.</small><br>
+<button id="generate" disabled>Generate</button><button type="button" id="download" disabled>Download JSON</button>
+</form>
+<p id="status" role="status" aria-live="polite"></p>
+<small>Planet textures: <a href="/LICENSE.PixelPlanets" target="_blank" rel="noopener">PixelPlanets (MIT)</a></small>
+</aside>
+<main>
+<div class="toolbar">
+<button id="fit" type="button">Fit universe</button>
+<button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+<button id="zoom-out" type="button" aria-label="Zoom out">-</button>
+<label><input id="draw-orbits" type="checkbox">Draw orbits</label>
+<label><input id="show-system-borders" type="checkbox">Show system borders</label>
+<span id="zoom-level">100%</span><span class="hint">Scroll to zoom, drag to pan. Select a planet below to inspect it.</span>
+</div>
+<div id="viewport"><canvas id="map" aria-label="Universe preview using selected preset textures"></canvas></div>
+<div id="inspection">Generate a universe to inspect its selected planets.</div>
+<section id="gallery-panel" hidden><h2 id="gallery-title">Selected planet variants</h2><div id="gallery"></div></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const canvas = $('map');
+const camera = { x: 0, y: 0, zoom: 1 };
+let config, result, images = new Map(), presets = new Map(), drag;
+let orbitGuides = [], systemGuides = [], previewBounds;
+
+function range(id, title, values, max) {
+    const label = document.createElement('label');
+    label.append(document.createTextNode(title), document.createElement('br'));
+    for (let i = 0; i < 2; i++) {
+        if (i) label.append(document.createTextNode(' to '));
+        const input = document.createElement('input');
+        input.id = id + (i ? 'max' : 'min');
+        input.setAttribute('aria-label', title + (i ? ' to' : ' from'));
+        input.type = 'number';
+        input.min = 0;
+        input.max = max;
+        input.value = values[i];
+        input.required = true;
+        label.append(input);
+    }
+    return label;
+}
+
+fetch('/api/config').then(async response => {
+    if (!response.ok) throw Error('Could not load generation settings.');
+    config = await response.json();
+    for (const preset of config.collections) $('collection').add(new Option(preset.name, preset.id));
+    for (const name of config.functions) $('function').add(new Option(name, name));
+    for (const size of config.system_sizes) {
+        const title = size[0].toUpperCase() + size.slice(1).replace('_', ' ');
+        $('system-ranges').append(range('systems_' + size, title, config.defaults.systems[size], 100));
+    }
+    $('ranges').append(range('planets', 'Planets per system', config.defaults.planets, 30));
+    for (const size of config.sizes) {
+        const label = document.createElement('label');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.name = 'size';
+        checkbox.value = size;
+        checkbox.checked = config.defaults.sizes.includes(size);
+        label.append(checkbox, document.createTextNode(size.replace('_', ' ')));
+        $('sizes').append(label);
+        $('moons').append(range(size, size.replace('_', ' '), config.defaults.moons[size], 10));
+    }
+    $('generate').disabled = false;
+}).catch(error => $('status').textContent = error.message);
+
+const pair = id => [Number($(id + 'min').value), Number($(id + 'max').value)];
+
+async function loadTextures(data) {
+    const loaded = new Map();
+    const identities = new Set(data.bodies.map(body => body.texture));
+    await Promise.all([...identities].map(identity => new Promise((resolve, reject) => {
+        if (!/^[a-f0-9]{64}$/.test(identity)) {
+            reject(Error('A generated body is missing its preset texture.'));
+            return;
+        }
+        const image = new Image();
+        image.onload = () => { loaded.set(identity, image); resolve(); };
+        image.onerror = () => reject(Error('Could not load a rendered preset texture. Regenerate to retry.'));
+        image.src = '/textures/' + identity + '.png';
+    })));
+    return loaded;
+}
+
+$('form').onsubmit = async event => {
+    event.preventDefault();
+    $('generate').disabled = true;
+    $('download').disabled = true;
+    $('status').textContent = 'Rendering preset textures... First generation may take longer.';
+    $('gallery-panel').hidden = true;
+    $('gallery').replaceChildren();
+    $('inspection').textContent = 'Preparing the selected preset recipes, palettes and frames.';
+    result = undefined;
+    images.clear();
+    draw();
+    try {
+        const settings = {
+            systems: Object.fromEntries(config.system_sizes.map(size => [size, pair('systems_' + size)])),
+            planets: pair('planets'),
+            sizes: [...document.querySelectorAll('[name=size]:checked')].map(input => input.value),
+            moons: Object.fromEntries(config.sizes.map(size => [size, pair(size)])),
+            function: $('function').value,
+            margin: Number($('margin').value)
+        };
+        const response = await fetch('/api/generate', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ collection: $('collection').value, seed: Number($('seed').value), settings })
+        });
+        const data = await response.json();
+        if (!response.ok) throw Error(data.error || 'Generation failed.');
+        $('status').textContent = 'Loading selected preset textures...';
+        const loaded = await loadTextures(data);
+        result = data;
+        images = loaded;
+        orbitGuides = [];
+        for (const body of data.bodies) {
+            if (body.parent < 0) continue;
+            const parent = data.bodies[body.parent];
+            orbitGuides.push({ x: parent.x, y: parent.y, radius: Math.hypot(body.x - parent.x, body.y - parent.y) });
+        }
+        systemGuides = data.clusters.flatMap(cluster => cluster.systems);
+        presets = new Map(data.collection.orb_presets.map(preset => [preset.orb_preset_id, preset]));
+        buildGallery();
+        fit();
+        $('download').disabled = false;
+        const planetPresets = new Set(data.bodies.filter(body => body.role === 'planets').map(body => body.preset));
+        $('status').textContent = `1 cluster | ${data.clusters[0].systems.length} systems | ${data.bodies.length} bodies\n${planetPresets.size} planet presets selected\n${data.bounds.map(Math.ceil).join(' x ')} units`;
+        $('inspection').textContent = 'Hover over a body for its preset, palette and frame. Click a variant below to zoom in.';
+    } catch (error) {
+        $('status').textContent = error.message;
+        $('inspection').textContent = 'Preview unavailable: ' + error.message;
+    } finally {
+        $('generate').disabled = false;
+    }
+};
+
+function bodyInfo(body) {
+    const preset = presets.get(body.preset);
+    const color = result.collection.colors[body.tuple.color_preset_id];
+    return { name: preset.name, color: color.name, frame: body.tuple.frame_index + 1 };
+}
+
+function buildGallery() {
+    const variants = new Map();
+    for (const body of result.bodies) {
+        if (body.role !== 'planets') continue;
+        const key = [body.preset, body.tuple.color_preset_id, body.tuple.frame_index].join('/');
+        if (variants.has(key)) variants.get(key).count++;
+        else variants.set(key, { body, count: 1 });
+    }
+    $('gallery-title').textContent = `Selected planet variants (${variants.size})`;
+    for (const { body, count } of variants.values()) {
+        const info = bodyInfo(body);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'variant';
+        const image = images.get(body.texture).cloneNode();
+        image.alt = info.name + ', ' + info.color + ', frame ' + info.frame;
+        const name = document.createElement('strong');
+        name.textContent = info.name;
+        const description = document.createElement('span');
+        description.textContent = `${info.color} | Frame ${info.frame} | ${count} used`;
+        button.append(image, name, description);
+        button.onclick = () => {
+            camera.x = body.x;
+            camera.y = body.y;
+            camera.zoom = Math.min(128, Math.max(1, 120 / (body.radius * 2 * fitScale())));
+            $('inspection').textContent = descriptionFor(body);
+            draw();
+        };
+        $('gallery').append(button);
+    }
+    $('gallery-panel').hidden = variants.size === 0;
+}
+
+function fitScale() {
+    return Math.max(0.000001, Math.min((canvas.clientWidth - 32) / (previewBounds.right - previewBounds.left),
+        (canvas.clientHeight - 32) / (previewBounds.bottom - previewBounds.top)));
+}
+
+function fit() {
+    if (!result) return;
+    previewBounds = { left: 0, top: 0, right: result.bounds[0], bottom: result.bounds[1] };
+    function include(guides) {
+        for (const circle of guides) {
+            previewBounds.left = Math.min(previewBounds.left, circle.x - circle.radius);
+            previewBounds.top = Math.min(previewBounds.top, circle.y - circle.radius);
+            previewBounds.right = Math.max(previewBounds.right, circle.x + circle.radius);
+            previewBounds.bottom = Math.max(previewBounds.bottom, circle.y + circle.radius);
+        }
+    }
+    if ($('draw-orbits').checked) include(orbitGuides);
+    if ($('show-system-borders').checked) include(systemGuides);
+    camera.x = (previewBounds.left + previewBounds.right) / 2;
+    camera.y = (previewBounds.top + previewBounds.bottom) / 2;
+    camera.zoom = 1;
+    draw();
+}
+
+function drawGuides(context, view, guides) {
+    for (const circle of guides) {
+        context.beginPath();
+        context.arc(view.x + circle.x * view.scale, view.y + circle.y * view.scale,
+            circle.radius * view.scale, 0, Math.PI * 2);
+        context.stroke();
+    }
+}
+
+function transform() {
+    const scale = fitScale() * camera.zoom;
+    return { scale, x: canvas.clientWidth / 2 - camera.x * scale, y: canvas.clientHeight / 2 - camera.y * scale };
+}
+
+function draw() {
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.round(canvas.clientWidth * ratio);
+    canvas.height = Math.round(canvas.clientHeight * ratio);
+    const context = canvas.getContext('2d');
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+    $('zoom-level').textContent = Math.round(camera.zoom * 100) + '%';
+    if (!result) return;
+    const view = transform();
+    context.strokeStyle = '#42536e';
+    context.strokeRect(view.x, view.y, result.bounds[0] * view.scale, result.bounds[1] * view.scale);
+    if ($('show-system-borders').checked) {
+        context.strokeStyle = '#7299c7';
+        context.setLineDash([6, 4]);
+        drawGuides(context, view, systemGuides);
+        context.setLineDash([]);
+    }
+    if ($('draw-orbits').checked) {
+        context.strokeStyle = 'rgba(117, 145, 180, 0.45)';
+        drawGuides(context, view, orbitGuides);
+    }
+    for (const body of result.bodies) {
+        const size = body.radius * 2 * view.scale;
+        const x = view.x + body.x * view.scale - size / 2;
+        const y = view.y + body.y * view.scale - size / 2;
+        if (x + size < 0 || y + size < 0 || x > canvas.clientWidth || y > canvas.clientHeight) continue;
+        context.drawImage(images.get(body.texture), x, y, size, size);
+    }
+}
+
+function zoom(factor, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
+    if (!result) return;
+    const before = transform();
+    const worldX = (x - before.x) / before.scale;
+    const worldY = (y - before.y) / before.scale;
+    camera.zoom = Math.min(128, Math.max(.5, camera.zoom * factor));
+    const scale = fitScale() * camera.zoom;
+    camera.x = worldX - (x - canvas.clientWidth / 2) / scale;
+    camera.y = worldY - (y - canvas.clientHeight / 2) / scale;
+    draw();
+}
+
+function descriptionFor(body) {
+    const info = bodyInfo(body);
+    return `${info.name} | ${body.size.replace('_', ' ')} ${body.role} | ${info.color} | Frame ${info.frame} | System ${body.system + 1}`;
+}
+
+canvas.addEventListener('wheel', event => {
+    event.preventDefault();
+    const bounds = canvas.getBoundingClientRect();
+    zoom(Math.exp(-event.deltaY * .001), event.clientX - bounds.left, event.clientY - bounds.top);
+}, { passive: false });
+canvas.onpointerdown = event => {
+    if (!result) return;
+    drag = { x: event.clientX, y: event.clientY };
+    canvas.setPointerCapture(event.pointerId);
+};
+canvas.onpointermove = event => {
+    if (!result) return;
+    const view = transform();
+    if (drag) {
+        camera.x -= (event.clientX - drag.x) / view.scale;
+        camera.y -= (event.clientY - drag.y) / view.scale;
+        drag = { x: event.clientX, y: event.clientY };
+        draw();
+        return;
+    }
+    const bounds = canvas.getBoundingClientRect();
+    const x = event.clientX - bounds.left, y = event.clientY - bounds.top;
+    let hit, nearest = Infinity;
+    for (const body of result.bodies) {
+        const distance = Math.hypot(view.x + body.x * view.scale - x, view.y + body.y * view.scale - y);
+        if (distance <= Math.max(6, body.radius * view.scale) && distance < nearest) { hit = body; nearest = distance; }
+    }
+    canvas.title = hit ? descriptionFor(hit) : '';
+    if (hit) $('inspection').textContent = canvas.title;
+};
+canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = () => { drag = undefined; };
+$('fit').onclick = fit;
+$('draw-orbits').onchange = fit;
+$('show-system-borders').onchange = fit;
+$('zoom-in').onclick = () => zoom(1.5);
+$('zoom-out').onclick = () => zoom(1 / 1.5);
+new ResizeObserver(draw).observe($('viewport'));
+$('download').onclick = () => {
+    if (!result) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `universe-${result.identity}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+};
+</script>
+</body>
+</html>

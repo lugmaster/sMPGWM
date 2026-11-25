@@ -40,7 +40,7 @@ func _render_requests():
 	var seen_ids = {}
 	var requests = parser.data
 	var viewport = SubViewport.new()
-	viewport.size = Vector2i(4096, 4096)
+	viewport.size = Vector2i(512, 512)
 	viewport.transparent_bg = true
 	viewport.disable_3d = true
 	viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
@@ -76,6 +76,7 @@ func _render_requests():
 		var planet = packed.instantiate()
 		planet.override_time = true
 		var holder = Node2D.new()
+		holder.scale = Vector2.ONE * (512.0 / 4096.0)
 		viewport.add_child(holder)
 		holder.add_child(planet)
 		var extent = float(planet.relative_scale)
@@ -116,7 +117,7 @@ func _render_requests():
 		if captured == null or captured.is_empty():
 			_fail("Renderer returned no pixels for " + sprite_id)
 			return
-		if render_px != 4096:
+		if render_px != 512:
 			captured.resize(render_px, render_px, Image.INTERPOLATE_LANCZOS)
 		var png_path = output_directory.path_join(sprite_id + ".png")
 		var save_result = captured.save_png(png_path)
