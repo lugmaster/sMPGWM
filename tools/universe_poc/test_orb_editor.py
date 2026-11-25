@@ -3,6 +3,9 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
+
+from PIL import Image
 
 from generate import DEFAULTS, generate
 from orb_editor.application import EditorApplication
@@ -56,7 +59,7 @@ class OrbEditorTests(unittest.TestCase):
         content = self.post('collection/member', {'content': empty, 'orb_id': saved['id'], 'revision': saved['revision']})
         published = self.post('collection/save', {'name': 'Pinned planets', 'content': content})
         revised_content = copy.deepcopy(saved['content'])
-        revised_content['orb_presets'][0]['construction']['rotation_radians'] = 0.75
+        revised_content['orb_presets'][0]['construction']['dither'] = not revised_content['orb_presets'][0]['construction']['dither']
         revised = self.post('orb/save', {'id': saved['id'], 'name': 'Shared planet', 'content': revised_content})
         self.assertNotEqual(saved['revision'], revised['revision'])
         previous = self.post('collection/load', {'id': published['id']})
@@ -73,9 +76,53 @@ class OrbEditorTests(unittest.TestCase):
         saved = self.post('orb/save', {'name': 'Member', 'content': self.orb_content, 'save_as': True})
         empty = {'model_version': 2, 'seed_policy': self.original['content']['seed_policy'], 'orb_presets': [], 'colors': {}}
         content = self.post('collection/member', {'content': empty, 'orb_id': saved['id'], 'revision': saved['revision']})
-        content['orb_presets'][0]['construction']['rotation_radians'] = 9
+        content['orb_presets'][0]['construction']['dither'] = not content['orb_presets'][0]['construction']['dither']
         with self.assertRaises(ValueError):
             self.post('collection/save', {'name': 'Invalid member', 'content': content})
+
+    def test_delete_orb_preserves_pinned_collections_and_archives_all_files(self):
+        saved = self.post('orb/save', {'name': 'Delete me', 'content': self.orb_content, 'save_as': True})
+        content = self.post('collection/member', {'content': self.original['content'], 'orb_id': saved['id'],
+                            'revision': saved['revision'], 'collection_id': self.default_id,
+                            'collection_revision': self.original['revision']})
+        published = self.post('collection/save', {'id': self.default_id, 'revision': self.original['revision'],
+                              'name': 'Keep my pins', 'content': content, 'save_as': True})
+        before = generate(published['content'], copy.deepcopy(DEFAULTS), 42)
+        latest = self.post('orb/save', {'id': saved['id'], 'name': 'Delete all revisions', 'content': saved['content']})
+        folder = self.root / 'orb_presets' / saved['id']
+        files = {path.relative_to(folder): path.read_bytes() for path in folder.rglob('*') if path.is_file()}
+        result = self.post('orb/delete', {'id': saved['id'], 'revision': latest['revision']})
+        self.assertTrue(result['deleted'])
+        self.assertFalse(folder.exists())
+        self.assertFalse(self.app.recipes.orbs.list_entries())
+        for revision in (saved['revision'], latest['revision']):
+            with self.assertRaises(FileNotFoundError):
+                self.post('orb/load', {'id': saved['id'], 'revision': revision})
+        archives = list((self.root / 'backfolder/deleted_orb_presets').iterdir())
+        self.assertEqual(len(archives), 1)
+        self.assertEqual(files, {path.relative_to(archives[0]): path.read_bytes()
+                                for path in archives[0].rglob('*') if path.is_file()})
+        loaded = self.post('collection/load', {'id': published['id'], 'revision': published['revision']})
+        self.assertEqual(loaded['content'], published['content'])
+        self.assertEqual(generate(loaded['content'], copy.deepcopy(DEFAULTS), 42), before)
+        loaded['content']['member_sizes'][saved['id']] = ['small']
+        self.post('collection/save', {'id': loaded['id'], 'revision': loaded['revision'],
+                  'name': loaded['name'], 'content': loaded['content']})
+        recovered = self.post('orb/extract', {'collection_id': published['id'],
+                              'collection_revision': published['revision'], 'orb_id': saved['id']})
+        self.assertEqual(recovered['revision'], saved['revision'])
+
+    def test_delete_orb_rejects_stale_revision_and_invalid_identity(self):
+        saved = self.post('orb/save', {'name': 'Keep me', 'content': self.orb_content, 'save_as': True})
+        current = self.post('orb/save', {'id': saved['id'], 'name': 'Updated', 'content': saved['content']})
+        for revision in (saved['revision'], None, '', 'f' * 64):
+            with self.subTest(revision=revision), self.assertRaises(ValueError):
+                self.post('orb/delete', {'id': saved['id'], 'revision': revision})
+        for identity in ('../orb_collections', '', None, 'g' * 32):
+            with self.subTest(identity=identity), self.assertRaises(ValueError):
+                self.post('orb/delete', {'id': identity, 'revision': current['revision']})
+        self.assertEqual(self.post('orb/load', {'id': saved['id']})['revision'], current['revision'])
+        self.assertFalse((self.root / 'backfolder/deleted_orb_presets').exists())
 
     def test_collection_sizes_are_independent_of_shared_orb_revision(self):
         saved = self.post('orb/save', {'name': 'Shared planet', 'content': self.orb_content, 'save_as': True})
@@ -99,7 +146,7 @@ class OrbEditorTests(unittest.TestCase):
         self.assertFalse(first['readiness']['coverage']['planets']['large'])
 
         updated_content = copy.deepcopy(saved['content'])
-        updated_content['orb_presets'][0]['construction']['rotation_radians'] = 0.75
+        updated_content['orb_presets'][0]['construction']['dither'] = not updated_content['orb_presets'][0]['construction']['dither']
         revised = self.post('orb/save', {'id': identity, 'name': saved['name'], 'content': updated_content})
         updated = self.post('collection/member', {'content': first['content'], 'orb_id': identity,
                             'revision': revised['revision'], 'replace': True})
@@ -131,20 +178,19 @@ class OrbEditorTests(unittest.TestCase):
             self.post('orb/save', {'name': 'Invalid orb size setting', 'content': content, 'save_as': True})
 
     def test_archived_generation_routes_are_not_restored(self):
-        for action in ('generate', 'universe/load', 'universe/save'):
+        for action in ('generate', 'universe/load', 'universe/save', 'tuples/add'):
             with self.subTest(action=action), self.assertRaises(FileNotFoundError):
                 self.post(action, {})
         with self.assertRaises(FileNotFoundError):
             self.app.handle_get('/../rendering.json')
 
-    def test_browser_number_roundtrip_preserves_collection_pins(self):
+    def test_browser_roundtrip_preserves_collection_pins(self):
         def browser_numbers(content):
             return json.loads(json.dumps(content), parse_float=lambda value:
                 int(float(value)) if float(value).is_integer() else float(value))
 
         content = browser_numbers(self.original['content'])
         identity = content['orb_presets'][0]['orb_preset_id']
-        self.assertNotEqual(encode(content), encode(self.original['content']))
         content['member_sizes'][identity] = ['small']
         saved = self.post('collection/save', {'id': self.default_id, 'revision': self.original['revision'],
                           'name': 'Browser collection', 'content': content, 'save_as': True})
@@ -165,11 +211,73 @@ class OrbEditorTests(unittest.TestCase):
         self.assertEqual(encode(independent['content']['member_pins']), encode(member['member_pins']))
 
         changed = browser_numbers(saved['content'])
-        changed['orb_presets'][0]['construction']['rotation_radians'] = 1.25
-        changed['member_pins'][0]['manifest']['content']['orb_presets'][0]['construction']['rotation_radians'] = 1.25
+        changed['orb_presets'][0]['construction']['dither'] = not changed['orb_presets'][0]['construction']['dither']
+        changed['member_pins'][0]['manifest']['content']['orb_presets'][0]['construction']['dither'] = changed['orb_presets'][0]['construction']['dither']
         with self.assertRaises(ValueError):
             self.post('collection/save', {'id': saved['id'], 'revision': saved['revision'],
                       'name': saved['name'], 'content': changed})
+
+    def test_single_color_recipe_saves_without_frame_selection(self):
+        saved = self.post('orb/save', {'name': 'One palette', 'content': self.orb_content, 'save_as': True})
+        orb = saved['content']['orb_presets'][0]
+        self.assertEqual(orb['model_version'], 4)
+        self.assertEqual(set(saved['content']['colors']), {orb['color_preset_id']})
+        for field in ('tuples', 'seed_salt', 'seed_policy', 'size_types'):
+            self.assertNotIn(field, orb)
+        self.assertNotIn('rotation_radians', orb['construction'])
+        self.assertNotIn('light_origin', orb['construction'])
+
+    def test_runtime_settings_cannot_be_saved_on_presets(self):
+        for field, value in (('tuples', []), ('seed_salt', 'salt'), ('seed_policy', 'anything')):
+            content = copy.deepcopy(self.orb_content)
+            content['orb_presets'][0][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                self.post('orb/save', {'name': 'Invalid preset', 'content': content, 'save_as': True})
+        for field, value in (('rotation_radians', 0), ('light_origin', [1, 0.5])):
+            content = copy.deepcopy(self.orb_content)
+            content['orb_presets'][0]['construction'][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                self.post('orb/save', {'name': 'Invalid preset', 'content': content, 'save_as': True})
+
+    def test_preview_renders_exactly_one_neutral_picture(self):
+        from orb_editor.recipe_renderer import preview, resolve_recipe
+        orb = self.orb_content['orb_presets'][0]
+        color = self.orb_content['colors'][orb['color_preset_id']]
+        source = self.root / 'source.png'
+        Image.new('RGBA', (16, 16), '#ff0000ff').save(source)
+        job = {}
+        with patch('orb_editor.recipe_renderer.prepare_source', return_value=(source, {'sha256': digest(source.read_bytes())}, True)) as render:
+            recipe, frames = preview(self.root, {}, orb, color, 1, self.root / 'preview', job, None)
+        self.assertEqual(render.call_count, 1)
+        self.assertEqual(render.call_args.args[5], 0)
+        self.assertEqual(len(frames), 1)
+        self.assertEqual(frames[0]['phase'], 0)
+        self.assertEqual(job['completed'], 1)
+        self.assertEqual(recipe['rotation_radians'], 0)
+        self.assertEqual(recipe['light_origin'], [1, 0.5])
+        self.assertEqual(recipe, resolve_recipe(orb, color, 999))
+
+    def test_preview_route_reports_one_image(self):
+        orb = self.orb_content['orb_presets'][0]
+        color = self.orb_content['colors'][orb['color_preset_id']]
+        def render(root, defaults, orb, color, seed, directory, job, cancel):
+            from orb_editor.recipe_renderer import resolve_recipe
+            self.assertEqual(seed, 1)
+            frame = directory / 'frame_01'
+            frame.mkdir()
+            for name in ('source', 'thumbnail'):
+                Image.new('RGBA', (16, 16), '#ff0000ff').save(frame / (name + '.png'))
+            return resolve_recipe(orb, color, seed), [{'frame_number': 1, 'phase': 0}]
+        with patch('orb_editor.recipe_renderer.preview', side_effect=render):
+            queued = self.post('preview', {'orb': orb, 'color': color, 'seed': 22})
+            self.app.recipe_workers[-1].join(timeout=5)
+        status, data, _ = self.app.handle_get('/api/recipes/jobs/' + queued['id'])
+        result = json.loads(data)
+        self.assertEqual(status, 200)
+        self.assertEqual(result['status'], 'complete', result)
+        self.assertEqual(result['total'], 1)
+        self.assertEqual(result['completed'], 1)
+        self.assertEqual(len(result['frames']), 1)
 
 
 if __name__ == '__main__':

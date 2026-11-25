@@ -10,69 +10,51 @@ class SelectionTests(unittest.TestCase):
         self.orbs = []
         for number in range(1, 4):
             self.orbs.append({'orb_preset_id': str(number) * 32, 'name': f'Orb {number}',
-                              'scene_type': 'terran_wet', 'seed_salt': 'salt',
-                              'body_roles': ['suns', 'planets', 'moons'],
-                              'tuples': [{'frame_index': frame, 'color_preset_id': color}
-                                         for color in ('red', 'blue') for frame in range(3)]})
+                              'scene_type': 'terran_wet', 'color_preset_id': 'red',
+                              'body_roles': ['suns', 'planets', 'moons']})
 
         self.member_sizes = {orb['orb_preset_id']: list(SIZES) for orb in self.orbs}
 
     def test_presets_are_exhausted_before_repeat(self):
         for seed in (0, 1, -42, 2048):
-            usage, tuple_usage = {}, {}
+            usage = {}
             identities = []
             for body_id in range(12):
-                orb, _, _ = select(self.orbs, self.member_sizes, 'planets', 'large', seed, body_id, usage, tuple_usage)
+                orb, _ = select(self.orbs, self.member_sizes, 'planets', 'large', seed, body_id, usage)
                 identities.append(orb['orb_preset_id'])
             for start in range(0, 12, 3):
                 self.assertEqual(len(set(identities[start:start + 3])), 3)
-
-    def test_tuple_exhaustion_spans_roles_sizes_and_scopes(self):
-        tuple_usage = {}
-        choices = []
-        orb = self.orbs[0]
-        for body_id in range(18):
-            _, item, resolved_seed = select([orb], self.member_sizes, ('suns', 'planets', 'moons')[body_id % 3],
-                                             SIZES[body_id % 4], 42, body_id, {}, tuple_usage)
-            choices.append((item['frame_index'], item['color_preset_id']))
-            self.assertEqual(resolved_seed, surface_seed(42, orb))
-        for start in range(0, 18, 6):
-            self.assertEqual(len(set(choices[start:start + 6])), 6)
 
     def test_selection_respects_eligibility_and_missing_coverage(self):
         self.orbs[0]['body_roles'] = ['moons']
         self.member_sizes[self.orbs[1]['orb_preset_id']] = ['small']
         empty = copy.deepcopy(self.orbs[2])
         empty['orb_preset_id'] = '4' * 32
-        empty['tuples'] = []
+        empty['color_preset_id'] = ''
         orbs = self.orbs + [empty]
         self.member_sizes[empty['orb_preset_id']] = list(SIZES)
-        usage, tuple_usage = {}, {}
+        usage = {}
         for body_id in range(10):
-            orb, _, _ = select(orbs, self.member_sizes, 'planets', 'large', 1, body_id, usage, tuple_usage)
+            orb, _ = select(orbs, self.member_sizes, 'planets', 'large', 1, body_id, usage)
             self.assertEqual(orb['orb_preset_id'], self.orbs[2]['orb_preset_id'])
         with self.assertRaisesRegex(ValueError, 'planets recipe for large'):
-            select(self.orbs[:2], self.member_sizes, 'planets', 'large', 1, 0, {}, {})
+            select(self.orbs[:2], self.member_sizes, 'planets', 'large', 1, 0, {})
 
     def test_container_order_and_display_names_do_not_change_choices(self):
         reordered = copy.deepcopy(self.orbs[::-1])
         for orb in reordered:
             orb['name'] = 'Renamed'
-            orb['tuples'].reverse()
-        first_usage, second_usage, first_tuples, second_tuples = {}, {}, {}, {}
+        first_usage, second_usage = {}, {}
         for body_id in range(30):
-            first = select(self.orbs, self.member_sizes, 'planets', 'small', 123, body_id, first_usage, first_tuples)
-            second = select(reordered, self.member_sizes, 'planets', 'small', 123, body_id, second_usage, second_tuples)
+            first = select(self.orbs, self.member_sizes, 'planets', 'small', 123, body_id, first_usage)
+            second = select(reordered, self.member_sizes, 'planets', 'small', 123, body_id, second_usage)
             self.assertEqual(first[0]['orb_preset_id'], second[0]['orb_preset_id'])
             self.assertEqual(first[1:], second[1:])
 
-    def test_surface_seed_matches_saved_recipe_policy(self):
-        self.assertEqual(surface_seed(42, self.orbs[0]), 706855012)
+    def test_surface_seed_is_deterministic_per_world_and_preset(self):
+        self.assertEqual(surface_seed(42, self.orbs[0]), surface_seed(42, self.orbs[0]))
         self.assertNotEqual(surface_seed(42, self.orbs[0]), surface_seed(43, self.orbs[0]))
         self.assertNotEqual(surface_seed(42, self.orbs[0]), surface_seed(42, self.orbs[1]))
-        changed = copy.deepcopy(self.orbs[0])
-        changed['seed_salt'] = 'changed'
-        self.assertNotEqual(surface_seed(42, self.orbs[0]), surface_seed(42, changed))
 
     def test_same_orbs_can_have_different_sizes_in_different_collections(self):
         original = copy.deepcopy(self.orbs)
@@ -80,8 +62,8 @@ class SelectionTests(unittest.TestCase):
         second = copy.deepcopy(first)
         first[self.orbs[0]['orb_preset_id']] = ['large']
         second[self.orbs[1]['orb_preset_id']] = ['large']
-        a, _, _ = select(self.orbs, first, 'planets', 'large', 42, 0, {}, {})
-        b, _, _ = select(self.orbs, second, 'planets', 'large', 42, 0, {}, {})
+        a, _ = select(self.orbs, first, 'planets', 'large', 42, 0, {})
+        b, _ = select(self.orbs, second, 'planets', 'large', 42, 0, {})
         self.assertEqual(a['orb_preset_id'], self.orbs[0]['orb_preset_id'])
         self.assertEqual(b['orb_preset_id'], self.orbs[1]['orb_preset_id'])
         self.assertEqual(self.orbs, original)
@@ -102,16 +84,75 @@ class SelectionTests(unittest.TestCase):
                 self.assertEqual({body['preset'] for body in primary[start:start + 3]}, expected)
             for planet in primary[1:]:
                 moons = [body for body in result['bodies'] if body['parent'] == planet['id']]
-                self.assertEqual({body['preset'] for body in moons}, expected)
-        seeds = {}
-        variants = {}
+                self.assertEqual({body['preset'] for body in moons}, expected - {planet['preset']})
+                self.assertEqual(len({body['preset'] for body in moons[:2]}), 2)
+        seeds = set()
         for body in result['bodies']:
-            identity = body['preset']
-            self.assertEqual(body['surface_seed'], seeds.setdefault(identity, body['surface_seed']))
-            variants.setdefault(identity, []).append((body['tuple']['frame_index'], body['tuple']['color_preset_id']))
-        for sequence in variants.values():
-            for start in range(0, len(sequence), 6):
-                self.assertEqual(len(set(sequence[start:start + 6])), len(sequence[start:start + 6]))
+            self.assertEqual(body['color_preset_id'], 'red')
+            self.assertNotIn('tuple', body)
+            seeds.add(body['surface_seed'])
+        self.assertEqual(len(seeds), len(self.orbs))
+
+    def test_moons_never_reuse_the_parent_planet_preset(self):
+        settings = copy.deepcopy(DEFAULTS)
+        settings.update(systems={size: [1, 1] for size in SIZES}, planets=[4, 4],
+                        moons={size: [4, 4] for size in SIZES})
+        collection = {'orb_presets': self.orbs, 'member_sizes': self.member_sizes}
+        for seed in (0, 1, -42, 2048):
+            result = generate(collection, settings, seed)
+            moons = [body for body in result['bodies'] if body['role'] == 'moons']
+            self.assertEqual(len(moons), 64)
+            for moon in moons:
+                parent = result['bodies'][moon['parent']]
+                self.assertNotEqual(moon['preset'], parent['preset'])
+                self.assertIn(moon['size'], self.member_sizes[moon['preset']])
+
+    def test_moon_alternative_preference_respects_roles_and_sizes(self):
+        parent = self.orbs[0]['orb_preset_id']
+        self.orbs[1]['body_roles'] = ['planets']
+        self.member_sizes[self.orbs[2]['orb_preset_id']] = ['large']
+        fallback, _ = select(self.orbs, self.member_sizes, 'moons', 'small', 42, 1, {}, parent)
+        self.assertEqual(fallback['orb_preset_id'], parent)
+        self.member_sizes[self.orbs[2]['orb_preset_id']] = ['small']
+        orb, _ = select(self.orbs, self.member_sizes, 'moons', 'small', 42, 1,
+                        {parent: 0, self.orbs[2]['orb_preset_id']: 9}, parent)
+        self.assertEqual(orb['orb_preset_id'], self.orbs[2]['orb_preset_id'])
+        self.member_sizes[self.orbs[2]['orb_preset_id']] = ['large']
+        self.orbs[0]['body_roles'] = ['planets']
+        with self.assertRaisesRegex(ValueError, 'moons recipe for small'):
+            select(self.orbs, self.member_sizes, 'moons', 'small', 42, 1, {}, parent)
+
+    def test_generation_falls_back_when_only_parent_preset_is_eligible_for_moons(self):
+        settings = copy.deepcopy(DEFAULTS)
+        settings.update(systems={size: [0, 0] for size in SIZES}, planets=[1, 1], sizes=['small'],
+                        moons={size: [1, 1] for size in SIZES})
+        settings['systems']['small'] = [1, 1]
+        orb = self.orbs[0]
+        collection = {'orb_presets': [orb], 'member_sizes': {orb['orb_preset_id']: list(SIZES)}}
+        result = generate(collection, settings, 42)
+        self.assertEqual(len(result['bodies']), 3)
+        moon = result['bodies'][2]
+        self.assertEqual(moon['role'], 'moons')
+        self.assertEqual(moon['preset'], result['bodies'][moon['parent']]['preset'])
+
+    def test_nine_variants_are_exhausted_across_sizes_roles_and_systems(self):
+        settings = copy.deepcopy(DEFAULTS)
+        settings.update(systems={size: [1, 1] for size in SIZES}, planets=[10, 10],
+                        moons={size: [1, 1] for size in SIZES})
+        collection = {'orb_presets': self.orbs, 'member_sizes': self.member_sizes}
+        result = generate(collection, settings, 27)
+        self.assertEqual(encode(result), encode(generate(collection, settings, 27)))
+        self.assertNotEqual([body['frame_index'] for body in result['bodies']],
+                            [body['frame_index'] for body in generate(collection, settings, 28)['bodies']])
+        for orb in self.orbs:
+            bodies = [body for body in result['bodies'] if body['preset'] == orb['orb_preset_id']]
+            self.assertGreater(len({body['size'] for body in bodies}), 1)
+            self.assertGreater(len({body['role'] for body in bodies}), 1)
+            self.assertGreater(len({body['system'] for body in bodies}), 1)
+            self.assertEqual({body['surface_seed'] for body in bodies}, {surface_seed(27, orb)})
+            for start in range(0, len(bodies), 9):
+                group = bodies[start:start + 9]
+                self.assertEqual(len({body['frame_index'] for body in group}), len(group))
 
 
 if __name__ == '__main__':

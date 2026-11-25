@@ -47,6 +47,11 @@ func _render_requests():
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	root.add_child(viewport)
+	var holder: Node2D = null
+	var planet = null
+	var active_recipe = {}
+	var body_pixels = 0.0
+	var extent = 1.0
 	for index in range(requests.size()):
 		var request = requests[index]
 		if not request is Dictionary:
@@ -69,48 +74,60 @@ func _render_requests():
 		if render_px < 8 or render_px > 4096:
 			_fail("render_px must be between 8 and 4096: " + sprite_id)
 			return
-		var packed = ResourceLoader.load(scene_path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE)
-		if packed == null:
-			_fail("Cannot load " + scene_path)
-			return
-		var planet = packed.instantiate()
-		planet.override_time = true
-		var holder = Node2D.new()
-		holder.scale = Vector2.ONE * (512.0 / 4096.0)
-		viewport.add_child(holder)
-		holder.add_child(planet)
-		var extent = float(planet.relative_scale)
-		var body_pixels = 4096.0 / extent
-		seed(int(request.seed))
-		planet.set_seed(int(request.seed))
-		planet.set_pixels(body_pixels)
-		planet.position = Vector2.ONE * body_pixels * 0.5 * (extent - 1.0)
-		planet.set_dither(request.get("dither", false))
-		var colors = PackedColorArray()
-		for color in request.colors:
-			colors.append(Color(color))
-		if request.has("palette_groups"):
-			for group in request.palette_groups:
-				var layer = planet.get_node(str(group.node))
-				layer.material.set_shader_parameter(str(group.uniform), colors.slice(int(group.offset), int(group.offset) + int(group.count)))
-		else:
-			planet.set_colors(colors)
-		planet.set_rotates(float(request.rotation_radians))
 		var light = request.get("light_origin", [1.0, 0.5])
-		planet.set_light(Vector2(float(light[0]), float(light[1])))
-		planet.set_custom_time(float(request.phase))
-		if request.has("layers"):
-			var layers = planet.get_layers()
-			if not request.layers is Dictionary or request.layers.size() != layers.size():
-				_fail("Layers must match the scene's direct child layers: " + sprite_id)
+		if request.get("full_light", false):
+			light = [0.5, 0.5]
+		var recipe = request.duplicate(true)
+		recipe.erase("id")
+		recipe.erase("phase")
+		if holder == null or recipe != active_recipe:
+			if holder != null:
+				holder.free()
+			active_recipe = recipe
+			var packed = ResourceLoader.load(scene_path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE)
+			if packed == null:
+				_fail("Cannot load " + scene_path)
 				return
-			for layer in layers:
-				var layer_name = str(layer.name)
-				if not request.layers.has(layer_name) or typeof(request.layers[layer_name]) != TYPE_BOOL:
-					_fail("Layer checkbox state must be boolean: " + layer_name)
+			planet = packed.instantiate()
+			planet.override_time = true
+			holder = Node2D.new()
+			holder.scale = Vector2.ONE * (512.0 / 4096.0)
+			viewport.add_child(holder)
+			holder.add_child(planet)
+			extent = float(planet.relative_scale)
+			body_pixels = 4096.0 / extent
+			seed(int(request.seed))
+			planet.set_seed(int(request.seed))
+			planet.set_pixels(body_pixels)
+			planet.position = Vector2.ONE * body_pixels * 0.5 * (extent - 1.0)
+			planet.set_dither(request.get("dither", false))
+			var colors = PackedColorArray()
+			for color in request.colors:
+				colors.append(Color(color))
+			if request.has("palette_groups"):
+				for group in request.palette_groups:
+					var layer = planet.get_node(str(group.node))
+					layer.material.set_shader_parameter(str(group.uniform), colors.slice(int(group.offset), int(group.offset) + int(group.count)))
+			else:
+				planet.set_colors(colors)
+			planet.set_rotates(float(request.rotation_radians))
+			planet.set_light(Vector2(float(light[0]), float(light[1])))
+			if request.has("layers"):
+				var layers = planet.get_layers()
+				if not request.layers is Dictionary or request.layers.size() != layers.size():
+					_fail("Layers must match the scene's direct child layers: " + sprite_id)
 					return
-				planet.get_node(NodePath(layer_name)).visible = request.layers[layer_name]
-		planet.set_process(false)
+				for layer in layers:
+					var layer_name = str(layer.name)
+					if not request.layers.has(layer_name) or typeof(request.layers[layer_name]) != TYPE_BOOL:
+						_fail("Layer checkbox state must be boolean: " + layer_name)
+						return
+					planet.get_node(NodePath(layer_name)).visible = request.layers[layer_name]
+			for layer in planet.get_children():
+				if layer is CanvasItem and layer.material is ShaderMaterial:
+					layer.material.set_shader_parameter("smpgwm_full_light", request.get("full_light", false))
+			planet.set_process(false)
+		planet.set_custom_time(float(request.phase))
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var captured = viewport.get_texture().get_image()
@@ -133,8 +150,8 @@ func _render_requests():
 		entry["light_origin"] = light
 		manifest.append(entry)
 		print("SPRITE %s/%s %s (%s px)" % [index + 1, requests.size(), sprite_id, render_px])
-		holder.queue_free()
-		await process_frame
+	if holder != null:
+		holder.free()
 	var manifest_path = output_directory.path_join("render_manifest.json")
 	var manifest_file = FileAccess.open(manifest_path, FileAccess.WRITE)
 	if manifest_file == null:

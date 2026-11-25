@@ -127,6 +127,31 @@ class GenerationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             generate({'orb_presets': []}, DEFAULTS, 1)
 
+    def test_orientation_and_lighting_follow_the_system_sun(self):
+        self.settings['planets'] = [2, 2]
+        self.settings['moons'] = {size: [2, 2] for size in SIZES}
+        result = generate(self.collection, self.settings, 17)
+        self.assertEqual(result['variant_count'], 9)
+        self.assertNotIn('animation', result)
+        moon_directions_differ = False
+        for body in result['bodies']:
+            if body['role'] == 'suns':
+                self.assertTrue(body['full_light'])
+                self.assertEqual(body['light_origin'], [0.5, 0.5])
+                continue
+            sun = result['bodies'][result['clusters'][0]['systems'][body['system']]['sun']]
+            dx, dy = sun['x'] - body['x'], sun['y'] - body['y']
+            distance = math.hypot(dx, dy)
+            self.assertFalse(body['full_light'])
+            self.assertAlmostEqual(body['rotation_radians'], math.atan2(dy, dx))
+            self.assertAlmostEqual(body['light_origin'][0], .5 + .5 * dx / distance)
+            self.assertAlmostEqual(body['light_origin'][1], .5 + .5 * dy / distance)
+            if body['role'] == 'moons':
+                parent = result['bodies'][body['parent']]
+                parent_angle = math.atan2(parent['y'] - body['y'], parent['x'] - body['x'])
+                moon_directions_differ |= abs(parent_angle - body['rotation_radians']) > .01
+        self.assertTrue(moon_directions_differ)
+
     def assert_connected_packing(self, systems):
         neighbors = [[] for _ in systems]
         for i, system in enumerate(systems):

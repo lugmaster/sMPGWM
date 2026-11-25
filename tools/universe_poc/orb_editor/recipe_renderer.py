@@ -31,12 +31,14 @@ def check_cancel(cancel):
 
 def resolve_recipe(orb, color, world_seed):
     construction = orb['construction']
-    recipe = {key: construction[key] for key in ('scene', 'layers', 'dither', 'rotation_radians', 'light_origin', 'palette_groups')}
-    recipe.update(colors=color['rgba'], seed=surface_seed(world_seed, orb))
+    recipe = {key: construction[key] for key in ('scene', 'layers', 'dither', 'palette_groups')}
+    recipe.update(colors=color['rgba'], seed=surface_seed(1, orb), rotation_radians=0, light_origin=[1, 0.5])
     return recipe
 
 
 def source_identity(orb, color, world_seed, frame_index, defaults):
+    if frame_index != 0:
+        raise ValueError('Preset previews contain one image')
     recipe = resolve_recipe(orb, color, world_seed)
     generation = defaults.get('generation', {})
     definition = {'recipe': recipe, 'frame_index': frame_index, 'phase': frame_index / 9,
@@ -162,7 +164,7 @@ def prepare_derivative(root, source, source_manifest, pixels, cancel):
 
 def preview(root, defaults, orb, color, world_seed, batch_directory, job, cancel):
     frames = []
-    for index in range(9):
+    for index in range(1):
         source, manifest, _ = prepare_source(root, defaults, orb, color, world_seed, index, cancel)
         destination = Path(batch_directory) / f'frame_{index + 1:02d}'
         destination.mkdir(parents=True, exist_ok=True)

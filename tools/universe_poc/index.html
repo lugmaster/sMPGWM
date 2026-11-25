@@ -78,13 +78,17 @@ h1 { font-size: 23px; }
 </div>
 <div id="viewport"><canvas id="map" aria-label="Universe preview using selected preset textures"></canvas></div>
 <div id="inspection">Generate a universe to inspect its selected planets.</div>
-<section id="gallery-panel" hidden><h2 id="gallery-title">Selected planet variants</h2><div id="gallery"></div></section>
+<section id="gallery-panel" hidden><h2 id="gallery-title">Selected planet presets</h2><div id="gallery"></div></section>
 </main>
 </div>
 <script>
 const $ = id => document.getElementById(id);
 const canvas = $('map');
 const camera = { x: 0, y: 0, zoom: 1 };
+const context = canvas.getContext('2d');
+const viewTransform = { scale: 1, x: 0, y: 0 };
+const systemDash = [6, 4], solidDash = [];
+let bodyImages = [], displayedZoom = -1;
 let config, result, images = new Map(), presets = new Map(), drag;
 let orbitGuides = [], systemGuides = [], previewBounds;
 
@@ -156,16 +160,20 @@ fetch('/api/config').then(async response => {
 const pair = id => [Number($(id + 'min').value), Number($(id + 'max').value)];
 
 async function loadTextures(data) {
-    const loaded = new Map();
-    const identities = new Set(data.bodies.map(body => body.texture));
-    await Promise.all([...identities].map(identity => new Promise((resolve, reject) => {
-        if (!/^[a-f0-9]{64}$/.test(identity)) {
-            reject(Error('A generated body is missing its preset texture.'));
-            return;
+    if (data.variant_count !== 9) throw Error('The generated universe has invalid appearance variants.');
+    const loaded = new Map(), identities = new Set();
+    for (const body of data.bodies) {
+        if (!Number.isInteger(body.frame_index) || body.frame_index < 0 || body.frame_index >= data.variant_count
+            || !Array.isArray(body.textures) || body.textures.length !== data.variant_count
+            || body.texture !== body.textures[body.frame_index] || !/^[a-f0-9]{64}$/.test(body.texture)) {
+            throw Error('A generated body is missing its selected appearance variant.');
         }
+        identities.add(body.texture);
+    }
+    await Promise.all([...identities].map(identity => new Promise((resolve, reject) => {
         const image = new Image();
         image.onload = () => { loaded.set(identity, image); resolve(); };
-        image.onerror = () => reject(Error('Could not load a rendered preset texture. Regenerate to retry.'));
+        image.onerror = () => reject(Error('Could not load a rendered appearance variant. Regenerate to retry.'));
         image.src = '/textures/' + identity + '.png';
     })));
     return loaded;
@@ -177,11 +185,12 @@ $('form').onsubmit = async event => {
     $('collection').disabled = true;
     $('collection-revision').disabled = true;
     $('download').disabled = true;
-    $('status').textContent = 'Rendering preset textures... First generation may take longer.';
+    $('status').textContent = 'Rendering body variants... First generation may take longer.';
     $('gallery-panel').hidden = true;
     $('gallery').replaceChildren();
-    $('inspection').textContent = 'Preparing the selected preset recipes, palettes and frames.';
+    $('inspection').textContent = 'Preparing fixed body surfaces and sun-facing lighting.';
     result = undefined;
+    bodyImages = [];
     images.clear();
     draw();
     try {
@@ -200,10 +209,11 @@ $('form').onsubmit = async event => {
         });
         const data = await response.json();
         if (!response.ok) throw Error(data.error || 'Generation failed.');
-        $('status').textContent = 'Loading selected preset textures...';
+        $('status').textContent = 'Loading selected body variants...';
         const loaded = await loadTextures(data);
         result = data;
         images = loaded;
+        bodyImages = data.bodies.map(body => loaded.get(body.texture));
         orbitGuides = [];
         for (const body of data.bodies) {
             if (body.parent < 0) continue;
@@ -217,7 +227,7 @@ $('form').onsubmit = async event => {
         $('download').disabled = false;
         const planetPresets = new Set(data.bodies.filter(body => body.role === 'planets').map(body => body.preset));
         $('status').textContent = `1 cluster | ${data.clusters[0].systems.length} systems | ${data.bodies.length} bodies\n${planetPresets.size} planet presets selected\n${data.bounds.map(Math.ceil).join(' x ')} units`;
-        $('inspection').textContent = 'Hover over a body for its preset, palette and frame. Click a variant below to zoom in.';
+        $('inspection').textContent = 'Hover over a body for its preset, color scheme and fixed variant. Click a variant below to inspect an example.';
     } catch (error) {
         $('status').textContent = error.message;
         $('inspection').textContent = 'Preview unavailable: ' + error.message;
@@ -230,30 +240,30 @@ $('form').onsubmit = async event => {
 
 function bodyInfo(body) {
     const preset = presets.get(body.preset);
-    const color = result.collection.colors[body.tuple.color_preset_id];
-    return { name: preset.name, color: color.name, frame: body.tuple.frame_index + 1 };
+    const color = result.collection.colors[body.color_preset_id];
+    return { name: preset.name, color: color.name, variant: body.frame_index + 1 };
 }
 
 function buildGallery() {
-    const variants = new Map();
+    const selected = new Map();
     for (const body of result.bodies) {
         if (body.role !== 'planets') continue;
-        const key = [body.preset, body.tuple.color_preset_id, body.tuple.frame_index].join('/');
-        if (variants.has(key)) variants.get(key).count++;
-        else variants.set(key, { body, count: 1 });
+        const key = body.preset + '/' + body.color_preset_id + '/' + body.frame_index;
+        if (selected.has(key)) selected.get(key).count++;
+        else selected.set(key, { body, count: 1 });
     }
-    $('gallery-title').textContent = `Selected planet variants (${variants.size})`;
-    for (const { body, count } of variants.values()) {
+    $('gallery-title').textContent = `Selected planet variants (${selected.size})`;
+    for (const { body, count } of selected.values()) {
         const info = bodyInfo(body);
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'variant';
         const image = images.get(body.texture).cloneNode();
-        image.alt = info.name + ', ' + info.color + ', frame ' + info.frame;
+        image.alt = info.name + ', ' + info.color + ', variant ' + info.variant;
         const name = document.createElement('strong');
         name.textContent = info.name;
         const description = document.createElement('span');
-        description.textContent = `${info.color} | Frame ${info.frame} | ${count} used`;
+        description.textContent = `${info.color} | Variant ${info.variant} | ${count} used`;
         button.append(image, name, description);
         button.onclick = () => {
             camera.x = body.x;
@@ -264,7 +274,7 @@ function buildGallery() {
         };
         $('gallery').append(button);
     }
-    $('gallery-panel').hidden = variants.size === 0;
+    $('gallery-panel').hidden = selected.size === 0;
 }
 
 function fitScale() {
@@ -292,7 +302,8 @@ function fit() {
 }
 
 function drawGuides(context, view, guides) {
-    for (const circle of guides) {
+    for (let index = 0; index < guides.length; index++) {
+        const circle = guides[index];
         context.beginPath();
         context.arc(view.x + circle.x * view.scale, view.y + circle.y * view.scale,
             circle.radius * view.scale, 0, Math.PI * 2);
@@ -302,37 +313,45 @@ function drawGuides(context, view, guides) {
 
 function transform() {
     const scale = fitScale() * camera.zoom;
-    return { scale, x: canvas.clientWidth / 2 - camera.x * scale, y: canvas.clientHeight / 2 - camera.y * scale };
+    viewTransform.scale = scale;
+    viewTransform.x = canvas.clientWidth / 2 - camera.x * scale;
+    viewTransform.y = canvas.clientHeight / 2 - camera.y * scale;
+    return viewTransform;
 }
 
 function draw() {
     const ratio = window.devicePixelRatio || 1;
-    canvas.width = Math.round(canvas.clientWidth * ratio);
-    canvas.height = Math.round(canvas.clientHeight * ratio);
-    const context = canvas.getContext('2d');
+    const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
-    $('zoom-level').textContent = Math.round(camera.zoom * 100) + '%';
+    const zoomPercent = Math.round(camera.zoom * 100);
+    if (displayedZoom !== zoomPercent) {
+        displayedZoom = zoomPercent;
+        $('zoom-level').textContent = zoomPercent + '%';
+    }
     if (!result) return;
     const view = transform();
     context.strokeStyle = '#42536e';
     context.strokeRect(view.x, view.y, result.bounds[0] * view.scale, result.bounds[1] * view.scale);
     if ($('show-system-borders').checked) {
         context.strokeStyle = '#7299c7';
-        context.setLineDash([6, 4]);
+        context.setLineDash(systemDash);
         drawGuides(context, view, systemGuides);
-        context.setLineDash([]);
+        context.setLineDash(solidDash);
     }
     if ($('draw-orbits').checked) {
         context.strokeStyle = 'rgba(117, 145, 180, 0.45)';
         drawGuides(context, view, orbitGuides);
     }
-    for (const body of result.bodies) {
+    for (let index = 0; index < result.bodies.length; index++) {
+        const body = result.bodies[index];
         const size = body.radius * 2 * view.scale;
         const x = view.x + body.x * view.scale - size / 2;
         const y = view.y + body.y * view.scale - size / 2;
         if (x + size < 0 || y + size < 0 || x > canvas.clientWidth || y > canvas.clientHeight) continue;
-        context.drawImage(images.get(body.texture), x, y, size, size);
+        context.drawImage(bodyImages[index], x, y, size, size);
     }
 }
 
@@ -350,7 +369,7 @@ function zoom(factor, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
 
 function descriptionFor(body) {
     const info = bodyInfo(body);
-    return `${info.name} | ${body.size.replace('_', ' ')} ${body.role} | ${info.color} | Frame ${info.frame} | System ${body.system + 1}`;
+    return `${info.name} | ${body.size.replace('_', ' ')} ${body.role} | ${info.color} | Variant ${info.variant} | System ${body.system + 1}`;
 }
 
 canvas.addEventListener('wheel', event => {

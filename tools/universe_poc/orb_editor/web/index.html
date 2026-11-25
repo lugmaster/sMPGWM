@@ -6,7 +6,7 @@
   <link rel="stylesheet" href="styles.css"><script type="module" src="app.js"></script>
 </head>
 <body>
-  <header class="masthead"><div><p class="eyebrow">sMPGWM / Local prototype</p><h1>Orb preset editor</h1><p class="subtitle">Author orb recipes, review their frames, and publish pinned preset collections.</p></div></header>
+  <header class="masthead"><div><p class="eyebrow">sMPGWM / Local prototype</p><h1>Orb preset editor</h1><p class="subtitle">Author visual orb recipes, review a preview, and publish pinned preset collections.</p></div></header>
   <div id="error" class="notice error" role="alert" hidden></div>
   <noscript>Enable JavaScript and open this page through start_web.cmd.</noscript>
   <nav class="stage-nav" aria-label="Workshop navigation">
@@ -35,7 +35,7 @@
         <div class="toolbar"><select id="member-select" aria-label="Collection member"></select><button id="edit-member">Edit member snapshot</button><button id="extract-member">Extract saved member to orb library</button></div>
         <p id="member-status" class="hint" role="status"></p>
         <details><summary>Collection coverage</summary><div id="coverage" class="coverage-scroll"></div></details>
-        <p id="coverage-status" class="hint" role="status">Every role and size pair needs a valid, nonempty orb preset.</p>
+        <p id="coverage-status" class="hint" role="status">Every requested role and size pair needs a valid orb preset.</p>
       </section>
       <div class="workshop">
         <aside class="panel editor" id="orb-editor">
@@ -44,14 +44,11 @@
           <div class="toolbar"><button id="new-orb">New orb preset</button></div>
           <label class="field">Preset name<input id="orb-name" type="text" maxlength="120" required placeholder="Desert"></label>
           <fieldset><legend>Body roles</legend><div id="roles" class="check-options"></div></fieldset>
-          <p class="hint">Body roles apply to every tuple in this preset. Choose size eligibility in the collection above.</p>
+          <p class="hint">Save the body roles, PixelPlanets type, layers and one color scheme. Choose size eligibility in the collection above.</p>
           <label class="field">PixelPlanets type<select id="type"></select></label>
           <button id="undo-scene">Undo type switch</button>
           <button id="update-renderer" title="Explicitly use the installed renderer for a new revision. Review new previews before saving.">Use installed renderer for new revision</button>
           <fieldset id="layers"><legend>Layers</legend><div id="layer-options" class="check-options"></div></fieldset>
-          <label class="field">Seed salt<input id="seed-salt" type="text" maxlength="120" title="Changing this saved salt changes this preset's surface while preserving its semantic identity."></label>
-          <label class="field">Base rotation (radians)<input id="rotation" type="number" step="any" value="0"></label>
-          <div class="range-inputs"><label class="field">Light X<input id="light-x" type="number" step="any" value="1"></label><label class="field">Light Y<input id="light-y" type="number" step="any" value="0.5"></label></div>
           <label class="field checkbox-field"><input id="dither" type="checkbox">Dither</label>
           <label class="field">Saved color preset<select id="color-select"></select></label>
           <label class="field">Color preset name<input id="palette-name" type="text" maxlength="120" required></label>
@@ -64,24 +61,22 @@
           </fieldset>
           <div id="palette" class="palette"></div>
           <div class="toolbar"><button id="save-color">Save color preset</button><button id="reset-colors">Upstream colors</button></div>
-          <p id="color-status" class="hint" role="status">Editing colors creates a new definition. Existing tuples keep their colors.</p>
-          <label class="field">Preview world seed<input id="preview-seed" type="number" min="0" max="9007199254740991" step="1" value="1"></label>
-          <div class="actions"><button id="capture" class="primary">Preview nine frames</button><button id="cancel" disabled>Cancel preview</button></div>
-          <p id="capture-status" role="status" class="hint">Previews are examples for the selected world seed.</p>
+          <p id="color-status" class="hint" role="status">The current color scheme is saved with this orb preset.</p>
+          <div class="actions"><button id="capture" class="primary">Generate preview</button><button id="cancel" disabled>Cancel preview</button></div>
+          <p id="capture-status" role="status" class="hint">A preview shows the recipe with standard lighting. World generation sets its fixed sun-facing orientation and appearance variant.</p>
         </aside>
         <div class="results">
           <section class="panel editor">
-            <h2>Candidate frames</h2><p id="recipe-status" class="hint">Preview a color preset to inspect its nine animation phases.</p>
-            <div class="toolbar"><button id="select-all">Select all</button><button id="clear-selection">Clear selection</button><button id="accept" disabled>Add selected tuples</button></div>
-            <div id="frames" class="frame-grid"></div>
+            <h2>Preset preview</h2><p id="recipe-status" class="hint">Generate a preview to review this visual recipe.</p>
+            <div id="preview-picture" class="preset-preview"></div>
+            <p class="hint">The universe generator distributes nine fixed appearance variants across occurrences of each preset and orients each body toward its system's sun.</p>
           </section>
-          <section class="panel editor"><h2>Frame / color tuples</h2><p class="hint">Generation chooses the preset's least-used frame/color tuples within each world, using every tuple before repeats. Adding tuples does not increase the preset's selection weight.</p><p id="tuple-status" class="hint" role="status"></p><div id="tuples" class="tuple-list"></div></section>
         </div>
       </div>
     </section>
   </main>
   <footer>Planet artwork: PixelPlanets by Deep-Fold / MIT / &copy; 2020 Deep-Fold</footer>
-  <dialog id="inspection"><button id="close-inspection">Close</button><img id="inspection-image" alt="Selected orb frame"></dialog>
-<dialog id="orb-library" aria-labelledby="orb-library-title"><h2 id="orb-library-title">Load orb preset</h2><p class="hint">Choose an exact saved revision. Loading does not add it to the collection.</p><label class="field">Saved orb<select id="library-orb"></select></label><label class="field">Revision<select id="library-orb-revision"></select></label><div class="toolbar"><button id="confirm-orb">Load</button><button id="cancel-orb">Cancel</button></div></dialog>
+  <dialog id="inspection"><button id="close-inspection">Close</button><img id="inspection-image" alt="Orb preset preview"></dialog>
+<dialog id="orb-library" aria-labelledby="orb-library-title"><h2 id="orb-library-title">Load orb preset</h2><p class="hint">Choose an exact saved revision to load. Delete removes the preset and all its revisions from the library; saved collections keep their pinned copies.</p><label class="field">Saved orb<select id="library-orb"></select></label><label class="field">Revision<select id="library-orb-revision"></select></label><p id="orb-library-status" class="hint" role="status" aria-live="polite"></p><div class="toolbar"><button id="confirm-orb">Load</button><button id="delete-orb" disabled>Delete preset</button><button id="cancel-orb">Cancel</button></div></dialog>
 </body>
 </html>

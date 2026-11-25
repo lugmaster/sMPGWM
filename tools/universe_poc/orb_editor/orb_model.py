@@ -1,6 +1,5 @@
 """Orb recipe validation and collection-owned size eligibility."""
 
-import math
 import re
 
 from .collection_catalogue import BODY_ROLES, SCENES, SIZES
@@ -8,7 +7,6 @@ from .preset_store import digest, encode
 
 SEED_POLICY = "shared-preset-sha256-v1"
 SELECTION_POLICY = "scoped-exhaustion-sha256-v1"
-TUPLE_SELECTION_POLICY = "global-tuple-exhaustion-sha256-v1"
 
 
 def color_identity(color):
@@ -33,10 +31,10 @@ def validate_color(color, catalogue):
 
 
 def validate_orb(orb, colors, catalogue, allow_empty=False):
-    if not isinstance(orb, dict) or orb.get('model_version') != 3:
+    if not isinstance(orb, dict) or orb.get('model_version') != 4:
         raise ValueError('Unsupported orb model version')
-    if 'size_types' in orb:
-        raise ValueError('Size types belong to collection membership, not orb presets')
+    if any(field in orb for field in ('size_types', 'tuples', 'seed_salt', 'seed_policy')):
+        raise ValueError('Orb presets cannot contain size, frame, or generation seed settings')
     if not re.fullmatch(r'[a-f0-9]{32}', orb['orb_preset_id']):
         raise ValueError('Invalid semantic orb ID')
     if not isinstance(orb.get('name'), str) or not orb['name'].strip() or len(orb['name']) > 120:
@@ -55,11 +53,8 @@ def validate_orb(orb, colors, catalogue, allow_empty=False):
         raise ValueError('Incompatible construction palette groups')
     if type(recipe.get('dither')) is not bool:
         raise ValueError('Dither must be boolean')
-    rotation, light = recipe.get('rotation_radians'), recipe.get('light_origin')
-    if type(rotation) not in (int, float) or not math.isfinite(rotation):
-        raise ValueError('Base orientation must be finite')
-    if not isinstance(light, list) or len(light) != 2 or any(type(v) not in (int, float) or not math.isfinite(v) for v in light):
-        raise ValueError('Light origin requires two finite coordinates')
+    if any(field in recipe for field in ('rotation_radians', 'light_origin')):
+        raise ValueError('Orientation and lighting belong to universe generation')
     provenance = orb.get('provenance', {})
     if not isinstance(provenance, dict):
         raise ValueError('Invalid renderer provenance')
@@ -68,31 +63,18 @@ def validate_orb(orb, colors, catalogue, allow_empty=False):
             raise ValueError('Missing renderer provenance: ' + field)
     if not isinstance(provenance.get('engine_version'), str) or not provenance['engine_version']:
         raise ValueError('Missing engine identity')
-    if orb['seed_policy'] != SEED_POLICY or not isinstance(orb['seed_salt'], str):
-        raise ValueError('Unsupported surface seed policy')
-    if not isinstance(orb['tuples'], list) or (not orb['tuples'] and not allow_empty):
-        raise ValueError('Orb preset requires at least one tuple')
-    seen = set()
-    for item in orb['tuples']:
-        if set(item) != {'frame_index', 'color_preset_id'}:
-            raise ValueError('Tuples contain only frame and color references')
-        frame, identity = item['frame_index'], item['color_preset_id']
-        if type(frame) is not int or not 0 <= frame < 9:
-            raise ValueError('Frame index must be 0..8')
-        color = colors[identity]
-        validate_color(color, catalogue)
-        if color['scene_type'] != orb['scene_type']:
-            raise ValueError('Tuple palette is incompatible with scene')
-        key = (frame, color_identity(color))
-        if key in seen:
-            raise ValueError('Duplicate frame/color tuple')
-        seen.add(key)
+    identity = orb.get('color_preset_id')
+    if not isinstance(identity, str) or identity not in colors:
+        raise ValueError('Orb preset requires one saved color scheme')
+    color = colors[identity]
+    validate_color(color, catalogue)
+    if color['scene_type'] != orb['scene_type']:
+        raise ValueError('Orb color scheme is incompatible with scene')
 
 
 def orb_revision(orb):
     content = {key: value for key, value in orb.items() if key != 'revision'}
     content['body_roles'] = sorted(content['body_roles'])
-    content['tuples'] = sorted(content['tuples'], key=lambda item: (item['frame_index'], item['color_preset_id']))
     return digest(encode(content))
 
 
@@ -148,11 +130,10 @@ def validate_collection(collection, catalogue, allow_incomplete=True):
             validate_orb(snapshot, content['colors'], catalogue)
             if snapshot != snapshots[identity] or manifest['name'] != snapshot['name']:
                 raise ValueError('Member snapshot does not match its pinned revision')
-            for item in snapshot['tuples']:
-                color_id = item['color_preset_id']
-                if ({key: value for key, value in content['colors'][color_id].items() if key != 'name'}
-                        != {key: value for key, value in collection['colors'][color_id].items() if key != 'name'}):
-                    raise ValueError('Member color does not match its pinned revision')
+            color_id = snapshot['color_preset_id']
+            if ({key: value for key, value in content['colors'][color_id].items() if key != 'name'}
+                    != {key: value for key, value in collection['colors'][color_id].items() if key != 'name'}):
+                raise ValueError('Member color does not match its pinned revision')
     if not allow_incomplete and not coverage(collection, catalogue)['ready']:
         raise ValueError('Collection must cover all twelve role/size combinations')
 
@@ -194,4 +175,4 @@ def eligible(orbs, member_sizes, role, size):
 
 
 def surface_seed(world_seed, orb):
-    return int(digest(encode([SEED_POLICY, world_seed, orb['orb_preset_id'], orb['seed_salt']])), 16) % (2**31 - 1) + 1
+    return int(digest(encode(['preset-preview-v1', world_seed, orb['orb_preset_id']])), 16) % (2**31 - 1) + 1

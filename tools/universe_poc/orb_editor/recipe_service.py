@@ -89,84 +89,17 @@ class RecipeService:
     def load_collection(self, identity, revision=None):
         result = self._load(self.collections, identity, revision)
         result['readiness'] = coverage(result['content'], self.catalogue)
-        result['previews'] = []
-        try:
-            manifest = self.collections.preview_manifest(identity)
-            if manifest is not None:
-                from .recipe_renderer import resolve_recipe
-                content = result['content']
-                orbs = {orb['orb_preset_id']: orb for orb in content['orb_presets']}
-                for sample in manifest['samples']:
-                    seed = sample.get('preview_world_seed', manifest.get('preview_world_seed'))
-                    orb = orbs.get(sample['orb_preset_id'])
-                    color = content['colors'].get(sample['color_preset_id'])
-                    frame = sample['frame_index']
-                    if orb is None or color is None or {'frame_index': frame, 'color_preset_id': color['color_preset_id']} not in orb['tuples']:
-                        continue
-                    definition = sample['resolved_construction']
-                    if (definition['recipe'] != resolve_recipe(orb, color, seed) or definition['provenance'] != orb['provenance']
-                            or definition['frame_index'] != frame or definition['phase'] != frame / 9
-                            or definition['source_resolution'] != 4096 or digest(encode(definition)) != sample['source_id']):
-                        continue
-                    result['previews'].append({**deepcopy(sample), 'preview_world_seed': seed,
-                        'thumbnail_url': f'/editor/recipe-collection-assets/{identity}/previews/{sample["file"]}'})
-        except (OSError, ValueError, KeyError, TypeError) as error:
-            result['previews'] = []
-            result['preview_error'] = str(error)
-        return result
+        from .recipe_previews import attach_previews
+        return attach_previews(self.collections, result, '/editor/recipe-collection-assets')
 
     def retain_previews(self, saved, jobs):
-        from .recipe_renderer import resolve_recipe
-        content = saved['content']
-        orbs = {orb['orb_preset_id']: orb for orb in content['orb_presets']}
-        samples = []
-        for job in jobs:
-            if job.get('status') != 'complete':
-                continue
-            orb = orbs.get(job.get('orb_preset_id'))
-            color = content['colors'].get(job.get('color_preset_id'))
-            if orb is None or color is None:
-                continue
-            seed = job['preview_world_seed']
-            if job['recipe'] != resolve_recipe(orb, color, seed) or job['provenance'] != orb['provenance']:
-                continue
-            folder = self.root / 'workspace/orb_drafts' / job['id']
-            if folder.resolve() != folder:
-                continue
-            for item in orb['tuples']:
-                if item['color_preset_id'] != color['color_preset_id']:
-                    continue
-                frame = item['frame_index']
-                relative = f'frame_{frame + 1:02d}/thumbnail.png'
-                source_relative = f'frame_{frame + 1:02d}/source.png'
-                try:
-                    path = folder / relative
-                    if path.resolve() != path:
-                        continue
-                    data = path.read_bytes()
-                    checksum = digest(data)
-                    if checksum != job['files'][relative]:
-                        continue
-                    definition = {'recipe': job['recipe'], 'frame_index': frame, 'phase': frame / 9,
-                                  'source_resolution': 4096, 'provenance': job['provenance'],
-                                  'rendering_method': job['rendering_method'], 'rendering_driver': job['rendering_driver']}
-                    source_id = digest(encode(definition))
-                    filename = digest(encode([orb['orb_preset_id'], source_id, checksum])) + '.png'
-                    sample = {'file': filename, 'sha256': checksum, 'preview_world_seed': seed,
-                              'orb_preset_id': orb['orb_preset_id'], 'orb_preset_revision': orb['revision'],
-                              'orb_preset_name': orb['name'], 'color_preset_id': color['color_preset_id'],
-                              'color_name': color['name'], 'frame_index': frame, 'resolved_construction': definition,
-                              'source_id': source_id, 'source_sha256': job['files'][source_relative]}
-                    samples.append((sample, data))
-                except (OSError, ValueError, KeyError, TypeError):
-                    continue
-        if samples:
-            try:
-                self.collections.merge_previews(saved['id'], samples)
-            except (OSError, ValueError, KeyError, TypeError) as error:
-                result = self.load_collection(saved['id'], saved['revision'])
-                result['preview_error'] = str(error)
-                return result
+        from .recipe_previews import retain_job_previews
+        try:
+            retain_job_previews(self.root, self.collections, saved, jobs)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            result = self.load_collection(saved['id'], saved['revision'])
+            result['preview_error'] = str(error)
+            return result
         return self.load_collection(saved['id'], saved['revision'])
 
     def collection_asset(self, identity, relative):
@@ -208,22 +141,18 @@ class RecipeService:
                 colors[identity] = color
         result['colors'] = colors
         for orb in result['orb_presets']:
-            if not isinstance(orb, dict) or not isinstance(orb.get('construction'), dict) or not isinstance(orb.get('tuples'), list):
+            if not isinstance(orb, dict) or not isinstance(orb.get('construction'), dict):
                 raise ValueError('Invalid orb recipe')
             orb.setdefault('orb_preset_id', uuid.uuid4().hex)
-            orb.setdefault('model_version', 3)
-            orb.setdefault('seed_policy', SEED_POLICY)
-            orb.setdefault('seed_salt', uuid.uuid4().hex)
+            orb.setdefault('model_version', 4)
             scene = self.catalogue[orb['scene_type']]
             orb['construction'].setdefault('palette_groups', deepcopy(scene['palette_groups']))
             if 'provenance' not in orb:
                 if self._provenance is None:
                     self._provenance = renderer_provenance(self.defaults)
                 orb['provenance'] = deepcopy(self._provenance)
-            for item in orb['tuples']:
-                if not isinstance(item, dict):
-                    raise ValueError('Tuple definitions must be objects')
-                item['color_preset_id'] = aliases.get(item['color_preset_id'], item['color_preset_id'])
+            color_id = orb.get('color_preset_id')
+            orb['color_preset_id'] = aliases.get(color_id, color_id)
             orb['revision'] = orb_revision(orb)
         self.validate_collection(result)
         return result
@@ -267,14 +196,33 @@ class RecipeService:
             raise ValueError('Orb identity mismatch')
         orb['orb_preset_id'] = identity
         orb['name'] = name
-        content['colors'] = {item['color_preset_id']: content['colors'][item['color_preset_id']]
-                             for item in orb['tuples']}
+        color_id = orb.get('color_preset_id')
+        if not isinstance(color_id, str) or color_id not in content['colors']:
+            raise ValueError('Orb preset requires one saved color scheme')
+        content['colors'] = {color_id: content['colors'][color_id]}
         content = self.normalize_collection(content)
         self.validate_individual(content)
         self.orbs.require_writable(identity, name)
         self.orbs.write(identity, 'attribution/LICENSE.PixelPlanets', (ROOT / 'defaults/LICENSE.PixelPlanets').read_bytes())
         revision = self.orbs.save(identity, name, content)
         return self.load_orb(identity, revision)
+
+    def delete_orb(self, identity, revision):
+        self.orbs.require_writable(identity)
+        header = self.orbs._header(identity)
+        if revision != header['current_revision']:
+            raise ValueError('Orb preset changed. Refresh the library before deleting it.')
+        source = self.orbs.path(identity, 'preset.json').parent
+        archive = self.root / 'backfolder' / 'deleted_orb_presets'
+        destination = archive / (identity + '-' + uuid.uuid4().hex)
+        for path in (source, archive, destination):
+            if path.resolve() != path or not path.is_relative_to(self.root) or path == self.root:
+                raise ValueError('Orb deletion paths must stay inside the workshop without symbolic links')
+        archive.mkdir(parents=True, exist_ok=True)
+        if destination.exists():
+            raise ValueError('Deleted preset archive already exists')
+        source.rename(destination)
+        return {'id': identity, 'name': header['name'], 'deleted': True}
 
     def pin_collection(self, content):
         """Own each immutable orb pin and assign collection-specific size flags."""
@@ -286,8 +234,7 @@ class RecipeService:
             validate_orb(orb, result['colors'], self.catalogue)
             owned = {'model_version': 2, 'seed_policy': SEED_POLICY,
                      'orb_presets': [deepcopy(orb)],
-                     'colors': {item['color_preset_id']: deepcopy(result['colors'][item['color_preset_id']])
-                                for item in orb['tuples']}}
+                     'colors': {orb['color_preset_id']: deepcopy(result['colors'][orb['color_preset_id']])}}
             manifest = {'format_version': 2, 'kind': 'orb_preset', 'name': orb['name'], 'content': owned}
             pins.append({'orb_preset_id': orb['orb_preset_id'], 'revision': digest(encode(manifest)),
                          'manifest': manifest})
@@ -316,18 +263,15 @@ class RecipeService:
             for orb in normalized['orb_presets']:
                 if original_orbs.get(orb['orb_preset_id']) != orb:
                     raise ValueError('Save individual orbs and explicitly add their saved revisions before saving a collection')
-                for item in orb['tuples']:
-                    color_id = item['color_preset_id']
-                    if normalized['colors'][color_id] != source['colors'].get(color_id):
-                        raise ValueError('A collection member must retain its saved color definitions')
+                color_id = orb['color_preset_id']
+                if normalized['colors'][color_id] != source['colors'].get(color_id):
+                    raise ValueError('A collection member must retain its saved color definitions')
             self.pin_collection(normalized)
             return normalized
         content = deepcopy(content)
         original_pins = {}
         if source is not None:
             recoverable = deepcopy(source)
-            if recoverable['model_version'] == 2:
-                recoverable['orb_presets'] = [orb for orb in recoverable['orb_presets'] if orb['tuples']]
             for pin in self.pin_collection(recoverable)['member_pins']:
                 original_pins[pin['orb_preset_id']] = pin
         trusted_orbs = {}
@@ -391,13 +335,7 @@ class RecipeService:
         if orb is None:
             raise ValueError('Orb is not a member of this collection revision')
         content = {'model_version': 2, 'seed_policy': SEED_POLICY, 'orb_presets': [deepcopy(orb)],
-                   'colors': {item['color_preset_id']: deepcopy(source['content']['colors'][item['color_preset_id']])
-                              for item in orb['tuples']}}
-        if not orb['tuples']:
-            colors = {identity: deepcopy(color) for identity, color in source['content']['colors'].items()
-                      if color['scene_type'] == orb['scene_type']}
-            return {'draft': True, 'orb': deepcopy(orb), 'colors': colors,
-                    'message': 'Recovered draft only. Add at least one frame/color tuple before saving.'}
+                   'colors': {orb['color_preset_id']: deepcopy(source['content']['colors'][orb['color_preset_id']])}}
         for pin in source['content'].get('member_pins', []):
             if pin['orb_preset_id'] == orb_id:
                 content = deepcopy(pin['manifest']['content'])

@@ -5,7 +5,7 @@ import math
 import random
 
 from cluster_layout import place_systems
-from orb_selection import select
+from orb_selection import VARIANT_COUNT, select, select_frame
 
 SIZES = ('small', 'medium', 'large', 'ultra_large')
 SYSTEM_SIZES = ('ultra_large', 'large', 'medium', 'small')
@@ -14,7 +14,7 @@ SUN_CORE_RADII = dict(zip(SIZES, (36, 52, 72, 96)))
 # PixelPlanets reserves additional texture space around star cores and ringed gas planets.
 SUN_SPRITE_EXTENTS = {'star': 2, 'gas_giant_2': 3}
 FUNCTIONS = ('disk', 'gaussian', 'spiral', 'ring')
-GENERATOR_VERSION = 'recipe-cluster-4'
+GENERATOR_VERSION = 'static-sun-oriented-cluster-6'
 DEFAULTS = {'systems': {s: [1, 2] for s in SYSTEM_SIZES}, 'planets': [2, 6], 'sizes': list(SIZES),
             'moons': {s: [0, 2] for s in SIZES}, 'function': 'disk', 'margin': 0}
 
@@ -68,17 +68,19 @@ def generate(collection, settings, seed):
     rng = random.Random(int(hashlib.sha256(inputs).hexdigest(), 16))
     bodies, systems = [], []
     presets = sorted(collection['orb_presets'], key=lambda p: p['orb_preset_id'])
-    tuple_usage = {}
+    frame_usage = {}
     def body(role, size, x, y, parent, system, usage):
         index = len(bodies)
-        preset, item, resolved_seed = select(presets, member_sizes, role, size, seed, index, usage, tuple_usage)
+        avoid_preset = bodies[parent]['preset'] if role == 'moons' else None
+        preset, resolved_seed = select(presets, member_sizes, role, size, seed, index, usage, avoid_preset)
         radius = RADII[size]
         if role == 'suns':
             radius = SUN_CORE_RADII[size] * SUN_SPRITE_EXTENTS.get(preset['scene_type'], 1)
         bodies.append({'id': index, 'parent': parent, 'system': system, 'role': role, 'size': size,
                        'x': x, 'y': y, 'radius': radius, 'preset': preset['orb_preset_id'],
                        'preset_name': preset['name'], 'scene_type': preset['scene_type'],
-                       'tuple': item, 'surface_seed': resolved_seed})
+                       'color_preset_id': preset['color_preset_id'], 'surface_seed': resolved_seed,
+                       'frame_index': select_frame(preset['orb_preset_id'], seed, index, frame_usage)})
         return index
     system_sizes = []
     for size in SYSTEM_SIZES:
@@ -134,7 +136,17 @@ def generate(collection, settings, seed):
     for item in bodies + systems:
         item['x'] -= left
         item['y'] -= top
+    for item in bodies:
+        if item['role'] == 'suns':
+            item.update(rotation_radians=0.0, light_origin=[0.5, 0.5], full_light=True)
+        else:
+            sun = bodies[systems[item['system']]['sun']]
+            dx, dy = sun['x'] - item['x'], sun['y'] - item['y']
+            distance = math.hypot(dx, dy)
+            item.update(rotation_radians=math.atan2(dy, dx),
+                        light_origin=[0.5 + 0.5 * dx / distance, 0.5 + 0.5 * dy / distance], full_light=False)
     return {'format': 'single-cluster-2', 'generator_version': GENERATOR_VERSION,
             'identity': identity, 'seed': seed, 'settings': settings,
+            'variant_count': VARIANT_COUNT,
             'collection': collection, 'bounds': [right - left, bottom - top],
             'clusters': [{'id': 0, 'systems': systems}], 'bodies': bodies}

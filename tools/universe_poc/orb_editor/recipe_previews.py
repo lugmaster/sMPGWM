@@ -10,15 +10,15 @@ from .recipe_renderer import resolve_recipe
 
 def matching_sample(sample, content, fallback_seed=None):
     seed = sample.get('preview_world_seed', fallback_seed)
-    if type(seed) is not int or not 0 <= seed < 2**53:
+    if type(seed) is not int or seed != 1:
         return None
     frame = sample['frame_index']
-    if type(frame) is not int or not 0 <= frame < 9:
+    if type(frame) is not int or frame != 0:
         return None
     orb = next((item for item in content['orb_presets']
                 if item['orb_preset_id'] == sample['orb_preset_id']), None)
     color = content['colors'].get(sample['color_preset_id'])
-    if orb is None or color is None or {'frame_index': frame, 'color_preset_id': color['color_preset_id']} not in orb['tuples']:
+    if orb is None or color is None or color['color_preset_id'] != orb['color_preset_id']:
         return None
     definition = sample['resolved_construction']
     if (definition['recipe'] != resolve_recipe(orb, color, seed)
@@ -34,12 +34,14 @@ def matching_sample(sample, content, fallback_seed=None):
 
 def attach_previews(store, saved, url_prefix):
     saved['previews'] = []
+    seen = set()
     try:
         manifest = store.preview_manifest(saved['id'])
         if manifest is not None:
             for sample in manifest['samples']:
                 matching = matching_sample(sample, saved['content'], manifest.get('preview_world_seed'))
-                if matching is not None:
+                if matching is not None and matching['orb_preset_id'] not in seen:
+                    seen.add(matching['orb_preset_id'])
                     matching['thumbnail_url'] = f'{url_prefix}/{saved["id"]}/previews/{sample["file"]}'
                     saved['previews'].append(matching)
     except (OSError, ValueError, KeyError, TypeError) as error:
@@ -58,7 +60,7 @@ def preview_asset(store, identity, relative):
 
 
 def retain_job_previews(root, store, saved, jobs):
-    """Preserve accepted samples only; stale jobs and Save As identities cannot match."""
+    """Preserve the selected recipe preview; stale jobs cannot match."""
     root = Path(root).resolve()
     content = saved['content']
     orbs = {orb['orb_preset_id']: orb for orb in content['orb_presets']}
@@ -68,11 +70,11 @@ def retain_job_previews(root, store, saved, jobs):
             continue
         orb = orbs.get(job.get('orb_preset_id'))
         color = content['colors'].get(job.get('color_preset_id'))
-        if orb is None or color is None:
+        if orb is None or color is None or color['color_preset_id'] != orb['color_preset_id']:
             continue
         try:
             seed = job['preview_world_seed']
-            if type(seed) is not int or not 0 <= seed < 2**53:
+            if type(seed) is not int or seed != 1:
                 continue
             if job['recipe'] != resolve_recipe(orb, color, seed) or job['provenance'] != orb['provenance']:
                 continue
@@ -81,30 +83,27 @@ def retain_job_previews(root, store, saved, jobs):
             folder = root / 'workspace/orb_drafts' / job['id']
             if folder.resolve() != folder:
                 continue
-            for item in orb['tuples']:
-                if item['color_preset_id'] != color['color_preset_id']:
-                    continue
-                frame = item['frame_index']
-                relative = f'frame_{frame + 1:02d}/thumbnail.png'
-                source_relative = f'frame_{frame + 1:02d}/source.png'
-                path, source = folder / relative, folder / source_relative
-                if path.resolve() != path or source.resolve() != source:
-                    continue
-                data = path.read_bytes()
-                checksum = digest(data)
-                if checksum != job['files'][relative] or digest(source.read_bytes()) != job['files'][source_relative]:
-                    continue
-                definition = {'recipe': job['recipe'], 'frame_index': frame, 'phase': frame / 9,
-                              'source_resolution': 4096, 'provenance': job['provenance'],
-                              'rendering_method': job['rendering_method'], 'rendering_driver': job['rendering_driver']}
-                source_id = digest(encode(definition))
-                filename = digest(encode([orb['orb_preset_id'], source_id, checksum])) + '.png'
-                sample = {'file': filename, 'sha256': checksum, 'preview_world_seed': seed,
-                          'orb_preset_id': orb['orb_preset_id'], 'orb_preset_revision': orb['revision'],
-                          'orb_preset_name': orb['name'], 'color_preset_id': color['color_preset_id'],
-                          'color_name': color['name'], 'frame_index': frame, 'resolved_construction': definition,
-                          'source_id': source_id, 'source_sha256': job['files'][source_relative]}
-                samples.append((sample, data))
+            frame = 0
+            relative = f'frame_{frame + 1:02d}/thumbnail.png'
+            source_relative = f'frame_{frame + 1:02d}/source.png'
+            path, source = folder / relative, folder / source_relative
+            if path.resolve() != path or source.resolve() != source:
+                continue
+            data = path.read_bytes()
+            checksum = digest(data)
+            if checksum != job['files'][relative] or digest(source.read_bytes()) != job['files'][source_relative]:
+                continue
+            definition = {'recipe': job['recipe'], 'frame_index': frame, 'phase': frame / 9,
+                          'source_resolution': 4096, 'provenance': job['provenance'],
+                          'rendering_method': job['rendering_method'], 'rendering_driver': job['rendering_driver']}
+            source_id = digest(encode(definition))
+            filename = digest(encode([orb['orb_preset_id'], source_id, checksum])) + '.png'
+            sample = {'file': filename, 'sha256': checksum, 'preview_world_seed': seed,
+                      'orb_preset_id': orb['orb_preset_id'], 'orb_preset_revision': orb['revision'],
+                      'orb_preset_name': orb['name'], 'color_preset_id': color['color_preset_id'],
+                      'color_name': color['name'], 'frame_index': frame, 'resolved_construction': definition,
+                      'source_id': source_id, 'source_sha256': job['files'][source_relative]}
+            samples.append((sample, data))
         except (OSError, ValueError, KeyError, TypeError):
             continue
     if samples:
