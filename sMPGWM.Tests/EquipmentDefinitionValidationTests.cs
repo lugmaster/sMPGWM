@@ -82,8 +82,8 @@ public sealed class EquipmentDefinitionValidationTests
         var items = Items();
         for (var i = 0; i < items.Length; i++)
         {
-            if (items[i] is RadarItemDefinition radar) items[i] = radar with { EnergyConsumption = double.MaxValue };
-            if (items[i] is ScannerItemDefinition scanner) items[i] = scanner with { EnergyConsumption = double.MaxValue };
+            if (items[i] is RadarScannerItemDefinition radar) items[i] = radar with { EnergyConsumption = double.MaxValue };
+            if (items[i] is EngineItemDefinition engine) items[i] = engine with { EnergyConsumption = double.MaxValue / 2 };
         }
         var error = Assert.Catch<ArgumentException>(() => EquipmentDefinitionValidator.Validate(Ships(), items));
         Assert.That(error!.Message, Does.Contain("combined energy demand"));

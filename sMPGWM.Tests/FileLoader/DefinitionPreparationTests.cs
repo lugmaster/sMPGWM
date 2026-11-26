@@ -26,7 +26,7 @@ public class DefinitionPreparationTests
         Assert.That(GameplayDefinitions.Current.Loadouts.All, Is.Not.Empty);
         Assert.That(GameplayDefinitions.Current.StartingInventories.All, Is.Not.Empty);
         var inputs = GetInputs();
-        Assert.That(inputs, Has.Count.EqualTo(61));
+        Assert.That(inputs, Has.Count.EqualTo(59));
         foreach (var file in new[] { "Loadouts.yml", "Loadouts.schema.yml", "StartingInventories.yml", "StartingInventories.schema.yml" })
             Assert.That(inputs.ContainsKey(file), Is.True, file);
         Assert.That(inputs["GameplayProtocol"], Is.EqualTo("10:tool-fixtures-and-pulses"));

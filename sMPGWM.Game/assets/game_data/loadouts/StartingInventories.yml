@@ -18,9 +18,8 @@ StartingInventories:
       - {ItemId: plasma_field_deflector, Quantity: 1}
       - {ItemId: neutron_reactor, Quantity: 2}
       - {ItemId: fusion_reactor, Quantity: 1}
-      - {ItemId: basic_radar, Quantity: 1}
-      - {ItemId: advanced_radar, Quantity: 2}
-      - {ItemId: basic_scanner, Quantity: 1}
+      - {ItemId: basic_radar_scanner, Quantity: 1}
+      - {ItemId: advanced_radar_scanner, Quantity: 2}
       - {ItemId: basic_weapon_fixture, Quantity: 2}
       - {ItemId: basic_tool_fixture, Quantity: 1}
       - {ItemId: advanced_tool_fixture, Quantity: 1}

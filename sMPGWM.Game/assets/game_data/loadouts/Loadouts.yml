@@ -42,8 +42,7 @@ Loadouts:
       - {Slot: shield_generator, ItemId: plasma_field_deflector}
       - {Slot: reactor, ItemId: fusion_reactor}
       - {Slot: battery, ItemId: lithium_graphite_battery}
-      - {Slot: radar, ItemId: basic_radar}
-      - {Slot: scanner, ItemId: basic_scanner}
+      - {Slot: radar_scanner, ItemId: basic_radar_scanner}
       - {Slot: weapon_fixture, ItemId: advanced_weapon_fixture}
       - {Slot: weapon_1, ItemId: vulcan_mk1}
       - {Slot: weapon_2, ItemId: laser_mk1}

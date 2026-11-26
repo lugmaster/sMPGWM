@@ -17,8 +17,7 @@ public static class ItemDefinitionParser
     private static readonly string[] ShieldFields = ["ShieldCapacity", "RechargeTime", "DownTime", "EnergyConsumption"];
     private static readonly string[] ReactorFields = ["EnergyProduction"];
     private static readonly string[] BatteryFields = ["EnergyStorage", "EnergyConsumption"];
-    private static readonly string[] RadarFields = ["Radius", "EnergyConsumption"];
-    private static readonly string[] ScannerFields = ["Radius", "EnergyConsumption"];
+    private static readonly string[] RadarScannerFields = ["Range", "EnergyConsumption"];
     private static readonly string[] FixtureFields = ["WeaponSlots"];
     private static readonly string[] ToolFixtureFields = ["ToolSlots"];
     private static readonly string[] MiningFields = ["Archetype", "DeliveryType", "PresentationId", "Impact", "EfficiencyPercent", "Range", "EnergyConsumption", "EnergyPerSec", "ToolSlots", "PulseInterval"];
@@ -96,13 +95,9 @@ public static class ItemDefinitionParser
             {
                 Mass = mass, EnergyStorage = Number(row, "EnergyStorage"), EnergyConsumption = Number(row, "EnergyConsumption")
             },
-            "radar" => new RadarItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
+            "radar_scanner" => new RadarScannerItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
-                Mass = mass, Radius = Number(row, "Radius"), EnergyConsumption = Number(row, "EnergyConsumption")
-            },
-            "scanner" => new ScannerItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
-            {
-                Mass = mass, Radius = Number(row, "Radius"), EnergyConsumption = Number(row, "EnergyConsumption")
+                Mass = mass, Range = Number(row, "Range"), EnergyConsumption = Number(row, "EnergyConsumption")
             },
             "weapon_fixture" => new WeaponFixtureItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
@@ -152,8 +147,7 @@ public static class ItemDefinitionParser
         "shield_generator" => ShieldFields,
         "reactor" => ReactorFields,
         "battery" => BatteryFields,
-        "radar" => RadarFields,
-        "scanner" => ScannerFields,
+        "radar_scanner" => RadarScannerFields,
         "weapon_fixture" => FixtureFields,
         "tool_fixture" => ToolFixtureFields,
         "mining_lasers" => MiningFields,

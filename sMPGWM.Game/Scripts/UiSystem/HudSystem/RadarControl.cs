@@ -32,10 +32,10 @@ public partial class RadarControl : Control
         var readout = "";
         if (owner != null)
         {
-            if (_sensors!.RadarRadius < 0) readout = "No radar equipped";
-            else if (!owner.ShipRuntime.IsAlive) readout = "Radar offline: ship destroyed";
-            else if (owner.ShipRuntime.EnergyDepleted) readout = "Radar offline: no power";
-            else if (!owner.ShipRuntime.PoweredSystemsAvailable) readout = "Radar offline: disrupted";
+            if (_sensors!.Range < 0) readout = "No radar scanner equipped";
+            else if (!owner.ShipRuntime.IsAlive) readout = "Radar scanner offline: ship destroyed";
+            else if (owner.ShipRuntime.EnergyDepleted) readout = "Radar scanner offline: no power";
+            else if (!owner.ShipRuntime.PoweredSystemsAvailable) readout = "Radar scanner offline: disrupted";
             else if (_sensors.SelectedTarget is { } target)
                 readout = string.Create(CultureInfo.InvariantCulture, $"Target {ShipSensorController.Distance(owner, target):F2}");
         }
@@ -50,7 +50,7 @@ public partial class RadarControl : Control
         DrawArc(center, radius, 0, Mathf.Tau, 64, new Color(.35f, .5f, .6f), 1, true);
         DrawLine(center + new Vector2(-4, 0), center + new Vector2(4, 0), Colors.White);
         DrawLine(center + new Vector2(0, -4), center + new Vector2(0, 4), Colors.White);
-        if (_sensors?.Observer is not { } observer || _sensors.RadarRadius < 0) return;
+        if (_sensors?.Observer is not { } observer || _sensors.Range < 0) return;
         for (var i = 0; i < _sensors.ContactCount; i++)
         {
             var target = _sensors.GetContact(i);
@@ -60,8 +60,8 @@ public partial class RadarControl : Control
             var x = (double)position.X - origin.X;
             var y = (double)position.Y - origin.Y;
             var length = Math.Sqrt(x * x + y * y);
-            var scale = length > 0 && _sensors.RadarRadius > 0
-                ? Math.Min(Math.Max(0, radius - 4), length / _sensors.RadarRadius * radius) / length : 0;
+            var scale = length > 0 && _sensors.Range > 0
+                ? Math.Min(Math.Max(0, radius - 4), length / _sensors.Range * radius) / length : 0;
             x *= scale; y *= scale;
             var plotted = new Vector2((float)x, (float)y);
             var color = ShipRelationPalette.For(observer.ShipRuntime.IsAllyOf(target.ShipRuntime));

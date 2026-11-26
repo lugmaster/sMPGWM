@@ -55,18 +55,17 @@ public class ItemDisplayTests
         Assert.That(energy.Tooltip, Does.Not.Contain("AmmoCapacity:").And.Not.Contain("ReloadDuration:"));
     }
 
-    [TestCase("basic_radar", "Radius: 1500")]
-    [TestCase("advanced_radar", "Radius: 2500")]
-    [TestCase("basic_scanner", "Radius: 1000")]
-    public void SensorTooltipsShowTheirTypedFields(string id, string? radius)
+    [TestCase("basic_radar_scanner", "Range: 1500")]
+    [TestCase("advanced_radar_scanner", "Range: 2500")]
+    public void SensorTooltipsShowTheirTypedFields(string id, string? range)
     {
         var definition = GameplayTestData.Load().Items.GetById(id);
         var display = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(1), definition, 1));
         var lines = display.Tooltip.Split('\n');
-        Assert.That(lines, Does.Contain("Mass: 10").And.Contain("EnergyConsumption: 25 /s"));
+        Assert.That(lines, Does.Contain("Mass: 20").And.Contain("EnergyConsumption: 50 /s"));
         Assert.That(display.Quantity, Is.Null);
-        if (radius == null) Assert.That(display.Tooltip, Does.Not.Contain("Radius:"));
-        else Assert.That(lines, Does.Contain(radius));
+        Assert.That(lines, Does.Contain(range));
+        Assert.That(display.Tooltip, Does.Not.Contain("Radius:"));
     }
 
     [TestCase("lithium_ore", 10)]

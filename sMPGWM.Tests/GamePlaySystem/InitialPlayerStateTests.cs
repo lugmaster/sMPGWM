@@ -31,10 +31,8 @@ public sealed class InitialPlayerStateTests
                 else Assert.That(snapshot.Occupied, Is.Empty);
                 var ship = owner.ControlledShip!;
                 var equipment = ship.EquipmentController.EquipmentSnapshot;
-                Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("radar")]?.DefinitionId,
-                    Is.EqualTo(development ? "basic_radar" : null));
-                Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("scanner")]?.DefinitionId,
-                    Is.EqualTo(development ? "basic_scanner" : null));
+                Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("radar_scanner")]?.DefinitionId,
+                    Is.EqualTo(development ? "basic_radar_scanner" : null));
                 Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("weapon_fixture")]!.DefinitionId,
                     Is.EqualTo(development ? "advanced_weapon_fixture" : "basic_weapon_fixture"));
                 Assert.That(equipment.MaxWeaponSlots, Is.EqualTo(development ? 9 : 3));
@@ -88,7 +86,7 @@ public sealed class InitialPlayerStateTests
 
     private static void AssertDevelopmentInventory(InventorySnapshot snapshot)
     {
-        Assert.That(snapshot.Occupied.Count, Is.EqualTo(98));
+        Assert.That(snapshot.Occupied.Count, Is.EqualTo(97));
         AssertStacks(snapshot, "ion_thruster", 1, 1);
         AssertStacks(snapshot, "impuls_thruster", 1);
         AssertStacks(snapshot, "iron_hull", 1, 1);
@@ -97,9 +95,8 @@ public sealed class InitialPlayerStateTests
         AssertStacks(snapshot, "plasma_field_deflector", 1);
         AssertStacks(snapshot, "neutron_reactor", 1, 1);
         AssertStacks(snapshot, "fusion_reactor", 1);
-        AssertStacks(snapshot, "basic_radar", 1);
-        AssertStacks(snapshot, "advanced_radar", 1, 1);
-        AssertStacks(snapshot, "basic_scanner", 1);
+        AssertStacks(snapshot, "basic_radar_scanner", 1);
+        AssertStacks(snapshot, "advanced_radar_scanner", 1, 1);
         AssertStacks(snapshot, "basic_weapon_fixture", 1, 1);
         AssertStacks(snapshot, "basic_tool_fixture", 1);
         AssertStacks(snapshot, "advanced_tool_fixture", 1);
@@ -163,7 +160,7 @@ public sealed class InitialPlayerStateTests
             for (var weapon = 2; weapon <= 9; weapon++)
                 Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_" + weapon)], Is.Null);
             for (var index = 0; index < ship.EquipmentController.Definitions.Count; index++)
-                if (ship.EquipmentController.Definitions[index].AcceptedCategory is "radar" or "scanner" or "tool_fixture" or "tool")
+                if (ship.EquipmentController.Definitions[index].AcceptedCategory is "radar_scanner" or "tool_fixture" or "tool")
                     Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[index], Is.Null);
                 else if (!ship.EquipmentController.Definitions[index].IsWeaponSlot)
                     Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[index], Is.Not.Null);

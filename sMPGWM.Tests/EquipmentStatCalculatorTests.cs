@@ -11,22 +11,18 @@ public sealed class EquipmentStatCalculatorTests
     [Test]
     public void SensorsContributeMassAndContinuousDemandWithoutAfterburnerSurcharge()
     {
-        var radar = new RadarItemDefinition("radar", "Radar", "radar", "", false, 1, null!)
-        { CategoryId = "radar", Radius = 2500, EnergyConsumption = 25, Mass = 2 };
-        var scanner = new ScannerItemDefinition("scanner", "Scanner", "scanner", "", false, 1, null!)
-        { CategoryId = "scanner", Radius = 1000, EnergyConsumption = 25, Mass = 3 };
-        var slots = new[] { new EquipmentSlotDefinition("radar", "Radar", "radar"),
-            new EquipmentSlotDefinition("scanner", "Scanner", "scanner") };
-        var equipment = new ItemEntity?[] { new(ItemEntityId.FromNetwork(1), radar, 1),
-            new(ItemEntityId.FromNetwork(2), scanner, 1) };
+        var sensor = new RadarScannerItemDefinition("sensor", "Radar Scanner", "radar_scanner", "", false, 1, null!)
+        { CategoryId = "radar_scanner", Range = 2500, EnergyConsumption = 50, Mass = 20 };
+        var slots = new[] { new EquipmentSlotDefinition("radar_scanner", "Radar Scanner", "radar_scanner") };
+        var equipment = new ItemEntity?[] { new(ItemEntityId.FromNetwork(1), sensor, 1) };
         var stats = EquipmentStatCalculator.Calculate(new(), 10, equipment, slots);
-        Assert.That(stats.Mass, Is.EqualTo(15));
+        Assert.That(stats.Mass, Is.EqualTo(30));
         Assert.That(stats.EnergyConsumption, Is.EqualTo(50));
         Assert.That(stats.GetEnergyConsumption(true), Is.EqualTo(50));
         equipment[0] = null;
         stats = EquipmentStatCalculator.Calculate(new(), 10, equipment, slots);
-        Assert.That(stats.EnergyConsumption, Is.EqualTo(25));
-        Assert.That(stats.Mass, Is.EqualTo(13));
+        Assert.That(stats.EnergyConsumption, Is.Zero);
+        Assert.That(stats.Mass, Is.EqualTo(10));
     }
 
     [Test]

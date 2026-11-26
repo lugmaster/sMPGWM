@@ -69,7 +69,10 @@ public sealed class ScannerSubscriptionTests
         Assert.That(Network.ScannerSummary, Is.Not.SameAs(initial));
         Assert.That(Network.ScannerSummary!.AbilityDefinitionIds.ToArray(), Is.EqualTo(new[] { "revive" }));
         var secondSummary = Network.ScannerSummary;
-        second.GlobalPosition = new Vector2(1001, 0);
+        second.GlobalPosition = new Vector2(1500, 0);
+        Network.UpdateScanTarget(second);
+        Assert.That(Network.ScannerSummary, Is.SameAs(secondSummary));
+        second.GlobalPosition = new Vector2(1500.25f, 0);
         Network.UpdateScanTarget(second);
         Assert.That(Network.ScannerSummary, Is.Null);
         second.GlobalPosition = new Vector2(100, 0);

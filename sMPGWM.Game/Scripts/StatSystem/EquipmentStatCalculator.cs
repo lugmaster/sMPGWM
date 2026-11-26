@@ -50,11 +50,8 @@ public static class EquipmentStatCalculator
                 case ToolItemDefinition tool:
                     EnergyConsumption = tool.EnergyConsumption;
                     break;
-                case RadarItemDefinition radar:
+                case RadarScannerItemDefinition radar:
                     EnergyConsumption = radar.EnergyConsumption;
-                    break;
-                case ScannerItemDefinition scanner:
-                    EnergyConsumption = scanner.EnergyConsumption;
                     break;
             }
         }

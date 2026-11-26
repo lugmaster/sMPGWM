@@ -29,9 +29,8 @@ public sealed class ItemRestorationTests
         Assert.That(saved.Slots[0]!.ToolRuntimeState!.Sequence, Is.EqualTo(1));
     }
 
-    [TestCase("basic_radar")]
-    [TestCase("advanced_radar")]
-    [TestCase("basic_scanner")]
+    [TestCase("basic_radar_scanner")]
+    [TestCase("advanced_radar_scanner")]
     public void SensorItemsCreateAndRestoreThroughTheRegisteredCatalogue(string definitionId)
     {
         var store = new ItemStore();

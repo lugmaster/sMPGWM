@@ -1,5 +1,4 @@
 using sMPGWM.Scripts.EquipmentSystem;
-using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.NetworkSystem;
@@ -90,19 +89,6 @@ public sealed class ToolEquipmentTests
         row[3] = 40.5;
         Assert.That(ItemSnapshotCodec.Apply(malformed, client.PlayerSession), Is.False);
         Assert.That(client.EquipmentController.EquipmentSnapshot.Slots[slot]!.ToolRuntimeState, Is.SameAs(replica.ToolRuntimeState));
-    }
-
-    [Test]
-    public void PreToolDefaultLayoutAppendsEmptyToolSlots()
-    {
-        var slots = new ItemEntity?[17];
-        slots[16] = new(ItemEntityId.Create(), GameplayDefinitions.Current.Items.GetById("basic_scanner"), 1);
-        var state = new ItemContainerState(new ItemContainerId(1), 3, 0, slots);
-        var migrated = EquipmentRestoration.MigrateLegacyDefaultLayout(state, EquipmentSlotDefinition.Defaults);
-        Assert.That(migrated.Slots.Count, Is.EqualTo(27));
-        Assert.That(migrated.Slots[16]!.Id, Is.EqualTo(slots[16]!.Id));
-        for (var i = 17; i < migrated.Slots.Count; i++) Assert.That(migrated.Slots[i], Is.Null);
-        Assert.That(migrated.Revision, Is.EqualTo(3));
     }
 
     private static ItemEntity Add(InventoryController inventory, string definition)

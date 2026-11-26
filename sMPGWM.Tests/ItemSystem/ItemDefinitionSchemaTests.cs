@@ -236,8 +236,7 @@ public sealed class ItemDefinitionSchemaTests
     [TestCase("heavy_weapon")]
     [TestCase("consumable")]
     [TestCase("resource")]
-    [TestCase("radar")]
-    [TestCase("scanner")]
+    [TestCase("radarScanner")]
     public void EveryCategoryRequiresExplicitNonnegativeMass(string category)
     {
         foreach (var mutation in new[] { "missing", "null", "negative", "string" })
@@ -268,7 +267,7 @@ public sealed class ItemDefinitionSchemaTests
         foreach (var category in new[]
         {
             "engine", "hull", "shield_generator", "reactor", "battery", "weapon_fixture",
-            "light_weapon", "medium_weapon", "heavy_weapon", "consumable", "resource", "radar", "scanner"
+            "light_weapon", "medium_weapon", "heavy_weapon", "consumable", "resource", "radarScanner"
         })
         {
             var schema = $"items/{category}.schema.yml";
@@ -351,27 +350,22 @@ public sealed class ItemDefinitionSchemaTests
     public void SensorDefinitionsRetainTheirTypedConfiguration()
     {
         var items = GameplayTestData.Load().Items;
-        var basic = (RadarItemDefinition)items.GetById("basic_radar");
-        var advanced = (RadarItemDefinition)items.GetById("advanced_radar");
-        var scanner = (ScannerItemDefinition)items.GetById("basic_scanner");
-        Assert.That(basic.Radius, Is.EqualTo(1500));
-        Assert.That(advanced.Radius, Is.EqualTo(2500));
-        Assert.That(scanner.Radius, Is.EqualTo(1000));
-        Assert.That(basic.EnergyConsumption, Is.EqualTo(25));
-        Assert.That(advanced.EnergyConsumption, Is.EqualTo(25));
-        Assert.That(scanner.EnergyConsumption, Is.EqualTo(25));
-        foreach (var item in new ItemDefinition[] { basic, advanced, scanner })
+        var basic = (RadarScannerItemDefinition)items.GetById("basic_radar_scanner");
+        var advanced = (RadarScannerItemDefinition)items.GetById("advanced_radar_scanner");
+        Assert.That(basic.Range, Is.EqualTo(1500));
+        Assert.That(advanced.Range, Is.EqualTo(2500));
+        Assert.That(basic.EnergyConsumption, Is.EqualTo(50));
+        Assert.That(advanced.EnergyConsumption, Is.EqualTo(50));
+        foreach (var item in new ItemDefinition[] { basic, advanced })
         {
-            Assert.That(item.Mass, Is.EqualTo(10));
+            Assert.That(item.Mass, Is.EqualTo(20));
             Assert.That(item.CanStack, Is.False);
             Assert.That(item.StackLimit, Is.EqualTo(1));
         }
     }
 
-    [TestCase("radar", "Radius")]
-    [TestCase("radar", "EnergyConsumption")]
-    [TestCase("scanner", "EnergyConsumption")]
-    [TestCase("scanner", "Radius")]
+    [TestCase("radarScanner", "Range")]
+    [TestCase("radarScanner", "EnergyConsumption")]
     public void SensorFieldsRequireFiniteNonnegativeNumbers(string category, string field)
     {
         foreach (var mutation in new[] { "missing", "null", "negative", "string" })
@@ -395,8 +389,8 @@ public sealed class ItemDefinitionSchemaTests
         AssertSchemaAndParser(valid, category, true);
     }
 
-    [TestCase("radar", "EnergyStorage")]
-    [TestCase("scanner", "EnergyStorage")]
+    [TestCase("radarScanner", "EnergyStorage")]
+    [TestCase("radarScanner", "Radius")]
     public void SensorDefinitionsRejectFieldsFromOtherCategories(string category, string field)
     {
         var document = GameplayTestData.Read($"items/{category}.yml", $"items/{category}.schema.yml");

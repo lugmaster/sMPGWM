@@ -1,0 +1,16 @@
+Version: 3.0.0
+Items:
+  - Id: basic_radar_scanner
+    DisplayName: Basic Radar Scanner
+    Description: Detects ships and reveals the selected ship's health, shield, energy, speed, weapons and selected abilities within range.
+    CategoryId: radar_scanner
+    Range: 1500
+    EnergyConsumption: 50
+    Mass: 20
+  - Id: advanced_radar_scanner
+    DisplayName: Advanced Radar Scanner
+    Description: Detects ships and reveals the selected ship's health, shield, energy, speed, weapons and selected abilities within range.
+    CategoryId: radar_scanner
+    Range: 2500
+    EnergyConsumption: 50
+    Mass: 20

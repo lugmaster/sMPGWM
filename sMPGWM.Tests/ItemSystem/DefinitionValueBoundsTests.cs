@@ -9,7 +9,7 @@ public sealed class DefinitionValueBoundsTests
     private static readonly string[] Categories =
     [
         "engine", "hull", "shield_generator", "reactor", "light_weapon", "medium_weapon", "heavy_weapon",
-        "consumable", "resource", "battery", "weapon_fixture", "radar", "scanner", "tool_fixture", "mining_laser", "repairing_laser"
+        "consumable", "resource", "battery", "weapon_fixture", "radarScanner", "tool_fixture", "mining_laser", "repairing_laser"
     ];
 
     [TestCase("Speed")]

@@ -81,6 +81,8 @@ Spawner descriptions select a loadout ID. Each loadout's required `StartingInven
 
 An equipment entry uses `Slot` and `ItemId`, weapon groups list slot keys, and a selected ability specifies `AbilityId`, `Kind`, and `Key`. Starting inventory entries use `ItemId` and `Quantity`. Several loadouts can reference the same inventory definition. Missing or unknown inventory references fail during definition loading.
 
+The development fixture equips `basic_radar_scanner` in the `radar_scanner` slot. Its starting cargo includes the basic and advanced combined units from `items/radarScanner.yml`. Each unit supplies one shared `Range` for radar detection and selected-target scanning: 1500 for basic and 2500 for advanced. Both tiers have mass 20 and continuous energy consumption 50. Legacy radar/scanner item IDs and separate slots must be replaced in custom loadouts and inventories.
+
 Example fields within the existing starter loadout entry:
 
 ```yaml

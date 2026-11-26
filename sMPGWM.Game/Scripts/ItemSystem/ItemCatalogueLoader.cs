@@ -17,7 +17,7 @@ internal static class ItemCatalogueLoader
     {
         Source("engine"), Source("hull"), Source("shield_generator"), Source("reactor"),
         Source("light_weapon"), Source("medium_weapon"), Source("heavy_weapon"), Source("consumable"),
-        Source("resource"), Source("battery"), Source("weapon_fixture"), Source("radar"), Source("scanner"),
+        Source("resource"), Source("battery"), Source("weapon_fixture"), Source("radarScanner"),
         Source("tool_fixture"), Source("mining_laser"), Source("repairing_laser")
     });
 

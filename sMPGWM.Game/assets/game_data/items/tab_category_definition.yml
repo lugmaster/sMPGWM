@@ -20,14 +20,10 @@ Tabs:
     DisplayName: Battery
     Icon: IconsOne.Software.BatteryPowerLevelCharging
     Description: Show only Batteries.
-  - Id: radar
-    DisplayName: Radar
+  - Id: radar_scanner
+    DisplayName: Radar Scanners
     Icon: IconsTwo.Lorc.RadarDish
-    Description: Show only Radars.
-  - Id: scanner
-    DisplayName: Scanner
-    Icon: IconsOne.MapMarkers.SatelliteDish
-    Description: Show only Scanners.
+    Description: Show only radar scanners.
   - Id: weapon_fixture
     DisplayName: Weapon Fixtures
     Icon: IconsTwo.Lorc.TeslaTurret

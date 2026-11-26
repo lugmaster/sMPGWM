@@ -13,18 +13,16 @@ public sealed class ShipSensorController : IDisposable
     private readonly ShipController?[] _contacts = new ShipController?[WorldTopology.MaxEntities];
     private bool _powered;
     private bool _disposed;
-    private SensorCapabilities _capabilities = new(-1, -1);
+    private SensorCapabilities _capabilities = new(-1);
     private ShipController? _notifiedObserver;
     private ShipController? _notifiedSelection;
-    private ShipController? _notifiedScan;
-    private double _notifiedRadarRadius = -1;
-    private double _notifiedScannerRadius = -1;
+    private double _notifiedRange = -1;
     private bool _notifiedPowered;
     public ShipController? Observer { get; private set; }
     public ShipController? SelectedTarget { get; private set; }
-    public ShipController? ScanTarget { get; private set; }
+    public ShipController? ScanTarget => SelectedTarget;
     public int ContactCount { get; private set; }
-    public double RadarRadius { get; private set; } = -1;
+    public double Range => _capabilities.Range;
     public event Action? Changed;
     public event Action? SelectionChanged;
 
@@ -68,8 +66,7 @@ public sealed class ShipSensorController : IDisposable
     private void EquipmentChanged(EquipmentSnapshot snapshot) { ReadEquipment(); Refresh(); }
     private void ReadEquipment()
     {
-        _capabilities = Observer?.SensorCapabilities ?? new(-1, -1);
-        RadarRadius = _capabilities.RadarRadius;
+        _capabilities = Observer?.SensorCapabilities ?? new(-1);
     }
     public static double Distance(ShipController observer, ShipController target) => Math.Sqrt(DistanceSquared(observer, target));
     private static double DistanceSquared(ShipController observer, ShipController target)
@@ -83,7 +80,7 @@ public sealed class ShipSensorController : IDisposable
     public static bool CanScan(ShipController observer, ShipController target)
     {
         if (ReferenceEquals(observer, target) || !observer.ShipRuntime.PoweredSystemsAvailable || !target.ShipRuntime.IsAlive) return false;
-        return observer.SensorCapabilities.Scans(DistanceSquared(observer, target));
+        return observer.SensorCapabilities.InRange(DistanceSquared(observer, target));
     }
 
     public void Refresh()
@@ -94,11 +91,11 @@ public sealed class ShipSensorController : IDisposable
         _powered = Observer?.ShipRuntime.PoweredSystemsAvailable == true;
         var selectedFound = false;
         var contactsChanged = false;
-        if (_powered && RadarRadius >= 0 && Observer is { } observer)
+        if (_powered && Range >= 0 && Observer is { } observer)
         {
             foreach (var ship in _world.Ships)
             {
-                if (ReferenceEquals(ship, observer) || !ship.ShipRuntime.IsAlive || !_capabilities.Detects(DistanceSquared(observer, ship))) continue;
+                if (ReferenceEquals(ship, observer) || !ship.ShipRuntime.IsAlive || !_capabilities.InRange(DistanceSquared(observer, ship))) continue;
                 if (ContactCount == _contacts.Length) break;
                 contactsChanged |= !ReferenceEquals(_contacts[ContactCount], ship);
                 _contacts[ContactCount++] = ship;
@@ -107,19 +104,14 @@ public sealed class ShipSensorController : IDisposable
         }
         for (var i = ContactCount; i < oldCount; i++) _contacts[i] = null;
         if (!selectedFound) Select(null);
-        ScanTarget = SelectedTarget is { } target && Observer is { } owner && _capabilities.Scans(DistanceSquared(owner, target))
-            ? target : null;
         var selectionChanged = !ReferenceEquals(_notifiedObserver, Observer) ||
-            !ReferenceEquals(_notifiedSelection, SelectedTarget) || !ReferenceEquals(_notifiedScan, ScanTarget);
+            !ReferenceEquals(_notifiedSelection, SelectedTarget);
         var changed = selectionChanged || contactsChanged || oldCount != ContactCount ||
-            _notifiedPowered != _powered || _notifiedRadarRadius != RadarRadius ||
-            _notifiedScannerRadius != _capabilities.ScannerRadius;
+            _notifiedPowered != _powered || _notifiedRange != Range;
         _notifiedObserver = Observer;
         _notifiedSelection = SelectedTarget;
-        _notifiedScan = ScanTarget;
         _notifiedPowered = _powered;
-        _notifiedRadarRadius = RadarRadius;
-        _notifiedScannerRadius = _capabilities.ScannerRadius;
+        _notifiedRange = Range;
         if (selectionChanged) SelectionChanged?.Invoke();
         if (changed) Changed?.Invoke();
     }
@@ -157,7 +149,6 @@ public sealed class ShipSensorController : IDisposable
             previous.ShipRuntime.Changed -= TargetRuntimeChanged;
         }
         SelectedTarget = target;
-        ScanTarget = null;
         if (target != null)
         {
             target.Releasing += TargetReleased;

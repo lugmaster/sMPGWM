@@ -2,6 +2,10 @@
 
 Status: gameplay implementation delivered; focused automated validation passes. Rendered multiplayer acceptance and performance profiling remain pending.
 
+## Combined equipment update (2026-11-26)
+
+The separate equipment and independent-range design below is superseded by one `radar_scanner` slot and `RadarScannerItemDefinition`. `items/radarScanner.yml` defines `basic_radar_scanner` (Range 1500) and `advanced_radar_scanner` (Range 2500), each with mass 20 and energy consumption 50. Detection and selected-target scanning share the same inclusive range, so losing range clears selection and scanner content together. The development loadout equips the basic unit, and development cargo uses the combined item IDs. The earlier implementation notes remain as historical context.
+
 ## Implementation and validation (2026-11-20)
 
 - Playtest follow-up: per user request, fresh development loadouts now equip `basic_radar` and `basic_scanner`. Normal starter loadouts, restored equipment, enemy spawning, and power values are unchanged. The current development loadout draws 227 energy/sec against 200 production; power balancing is left to the user. Radar now explicitly reports missing equipment, power loss, disruption, or ship destruction. Focused loadout and radar-readout checks pass.

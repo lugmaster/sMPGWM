@@ -230,7 +230,7 @@ public partial class ShipController
     internal Action PrepareRestorationContainers(RestoredShipState saved, out ItemContainerRestoration equipment,
         out ItemContainerRestoration inventory)
     {
-        var equipmentState = EquipmentRestoration.MigrateLegacyDefaultLayout(saved.Equipment, EquipmentController.Definitions);
+        var equipmentState = saved.Equipment;
         equipment = new(EquipmentController.ItemContainer, equipmentState);
         inventory = new(InventoryController.ItemContainer, saved.Inventory);
         var slots = new ItemEntity?[equipmentState.Slots.Count];

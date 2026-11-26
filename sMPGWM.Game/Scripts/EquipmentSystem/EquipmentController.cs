@@ -51,7 +51,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
                 if (definition == null || string.IsNullOrWhiteSpace(definition.Key) || definition.Key.Length > 64 || !keys.Add(definition.Key))
                     throw new ArgumentException("Invalid or duplicate equipment slot key.", nameof(definitions));
                 if (definition.AcceptedCategory is not ("weapon" or "tool")) GameplayDefinitions.Current.ItemCategories.GetById(definition.AcceptedCategory);
-                if (definition.AcceptedCategory is "engine" or "hull" or "shield_generator" or "reactor" or "battery" or "weapon_fixture" or "tool_fixture" or "radar" or "scanner" &&
+                if (definition.AcceptedCategory is "engine" or "hull" or "shield_generator" or "reactor" or "battery" or "weapon_fixture" or "tool_fixture" or "radar_scanner" &&
                     !singletonCategories.Add(definition.AcceptedCategory))
                     throw new ArgumentException("Duplicate singleton component category.", nameof(definitions));
                 copy[i] = definition;

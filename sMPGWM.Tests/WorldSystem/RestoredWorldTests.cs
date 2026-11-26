@@ -1,6 +1,5 @@
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
-using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InventorySystem;
@@ -15,48 +14,6 @@ namespace sMPGWM.Tests.WorldSystem;
 [Category("Godot")]
 public sealed class RestoredWorldTests
 {
-    [TestCase(15)]
-    [TestCase(17)]
-    public void LegacyEquipmentLayoutsRestoreWithEmptySensorSlots(int legacyCount)
-    {
-        var source = CreateSource(out var abilities);
-        var target = new GameWorld { AuthoritativeItems = true };
-        try
-        {
-            ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(target);
-            var saved = source.CaptureState(120, abilities.CaptureSequence());
-            var ships = new RestoredShipState[saved.Ships.Count];
-            for (var i = 0; i < ships.Length; i++)
-            {
-                var equipment = saved.Ships[i].Equipment;
-                var legacySlots = new ItemEntity?[legacyCount];
-                for (var slot = 0; slot < legacySlots.Length; slot++) legacySlots[slot] = equipment.Slots[slot];
-                ships[i] = saved.Ships[i] with
-                {
-                    Equipment = new ItemContainerState(equipment.Id, equipment.Revision, 0, legacySlots)
-                };
-            }
-            target.RestoreState(new RestoredWorldState(saved.CompletedTick, saved.AbilitySequence,
-                saved.NextSpawnIndex, ships, saved.Players, saved.LocalHotbar));
-            foreach (var ship in ships)
-            {
-                var restored = target.Entities[ship.Entity.EntityId].EquipmentController.EquipmentSnapshot;
-                Assert.That(restored.Slots.Count, Is.EqualTo(EquipmentSlotDefinition.Defaults.Count));
-                Assert.That(restored.Revision, Is.EqualTo(ship.Equipment.Revision));
-                for (var slot = 0; slot < legacyCount; slot++)
-                    Assert.That(restored.Slots[slot]?.Id, Is.EqualTo(ship.Equipment.Slots[slot]?.Id));
-                for (var slot = legacyCount; slot < restored.Slots.Count; slot++)
-                    Assert.That(restored.Slots[slot], Is.Null);
-            }
-        }
-        finally
-        {
-            abilities.Dispose();
-            target.Clear(); target.Free();
-            source.Clear(); source.Free();
-        }
-    }
-
     [Test]
     public void CapturedWorldRestoresOwnersItemsResourcesEffectsAndContinuityWithoutDefaults()
     {
