@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Godot;
 using sMPGWM.Scripts.ParallaxSystem;
+using sMPGWM.Scripts.UniverseSystem;
 
 namespace sMPGWM.Tests.ParallaxSystem;
 
@@ -92,7 +93,7 @@ public sealed class ParallaxRuntimeTests
         {
             var first = CreateBackground(viewport);
             var second = CreateBackground(viewport);
-            var layer = second.GetNode<CanvasLayer>("SpaceBackground").GetChild<Node2D>(1);
+            var layer = second.GetNode<Node2D>("DeepSpace/Tiles");
             var sprite = layer.GetChild<Sprite2D>(0);
             var material = (ShaderMaterial)sprite.Material;
             var texture = sprite.Texture;
@@ -111,6 +112,124 @@ public sealed class ParallaxRuntimeTests
         finally { viewport.Free(); }
     }
 
+    [Test]
+    public void BackgroundAndCelestialsUseTheSharedDrawingOrder()
+    {
+        var viewport = CreateViewport();
+        try
+        {
+            var background = CreateBackground(viewport);
+            var order = ParallaxTestLayers.Order;
+            var celestials = new CelestialPresenter { LayerOrder = order };
+            viewport.AddChild(celestials);
+            Assert.That(background.GetNode<CanvasLayer>("SpaceBackdrop").Layer, Is.EqualTo(SpaceLayerOrder.BaseCanvasLayer));
+            var backgroundIndex = 0;
+            foreach (var entry in order.BackToFront)
+            {
+                var canvas = entry.IsCelestial
+                    ? celestials.GetNode<CanvasLayer>("CelestialBackground")
+                    : background.GetNode<CanvasLayer>(entry.Name);
+                var expected = entry.IsCelestial ? order.CelestialCanvasLayer!.Value : order.BackgroundCanvasLayerFor(backgroundIndex++);
+                Assert.That(canvas.Layer, Is.EqualTo(expected), entry.Name);
+            }
+        }
+        finally { viewport.Free(); }
+    }
+
+    [Test]
+    public void FrozenCoverageResizesEveryBackgroundCanvasAndRecoveryResetsThem()
+    {
+        var viewport = CreateViewport();
+        try
+        {
+            var background = CreateBackground(viewport);
+            viewport.Size = new Vector2I(640, 360);
+            viewport.CanvasTransform = new Transform2D(new Vector2(0.001f, 0), new Vector2(0, 0.1f), Vector2.Zero);
+            background._Process(1.0 / 60);
+            Assert.That(background.IsCoverageReady, Is.False);
+            foreach (var child in background.GetChildren())
+                if (child is CanvasLayer canvas)
+                    Assert.That(canvas.Scale, Is.EqualTo(new Vector2(0.5f, 0.5f)), canvas.Name.ToString());
+
+            viewport.Size = new Vector2I(1280, 720);
+            viewport.CanvasTransform = Transform2D.Identity;
+            background._Process(1.0 / 60);
+            Assert.That(background.IsCoverageReady, Is.True);
+            foreach (var child in background.GetChildren())
+                if (child is CanvasLayer canvas)
+                    Assert.That(canvas.Scale, Is.EqualTo(Vector2.One), canvas.Name.ToString());
+        }
+        finally { viewport.Free(); }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void NoBakedLayersAreReadyWithoutTexturesOrRecurringAllocations(bool includeCelestials)
+    {
+        var viewport = CreateViewport();
+        try
+        {
+            var order = includeCelestials ? new SpaceLayerOrder(ParallaxTestLayers.Celestials) : new SpaceLayerOrder();
+            var background = CreateBackground(viewport, order);
+            for (var frame = 0; frame < 128; frame++) background._Process(1.0 / 60);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var frame = 0; frame < 256; frame++) background._Process(1.0 / 60);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            Assert.That(background.IsCoverageReady, Is.True);
+            Assert.That(background.ResidentTileCount, Is.Zero);
+            Assert.That(background.PendingBakeCount, Is.Zero);
+            Assert.That(background.CachedTextureBytes, Is.Zero);
+            Assert.That(allocated, Is.Zero);
+            Assert.That(background.GetChildCount(), Is.EqualTo(1), "Only the solid backdrop remains.");
+        }
+        finally { viewport.Free(); }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void OmittedCelestialsStayReadyWhenConfiguredBeforeOrAfterEnteringTheTree(bool configureBeforeReady)
+    {
+        var viewport = CreateViewport();
+        try
+        {
+            var presenter = new CelestialPresenter { LayerOrder = new SpaceLayerOrder() };
+            var manifest = UniverseGenerator.GenerateDefault();
+            if (configureBeforeReady) presenter.Configure(manifest);
+            viewport.AddChild(presenter);
+            if (!configureBeforeReady) presenter.Configure(manifest);
+            presenter._Process(1.0 / 60);
+
+            Assert.That(presenter.IsCoverageReady, Is.True);
+            Assert.That(presenter.GetChildCount(), Is.Zero);
+            Assert.That(presenter.PreparedBodyCount, Is.Zero);
+            Assert.That(presenter.PendingBakeCount, Is.Zero);
+            Assert.That(presenter.CachedTextureBytes, Is.Zero);
+        }
+        finally { viewport.Free(); }
+    }
+
+    [Test]
+    public void SoloNewStarsRenderWithoutAnyDefaultBackgroundLayers()
+    {
+        var viewport = CreateViewport();
+        try
+        {
+            var stars = ParallaxTestLayers.Stars("CustomDust", 37, 321);
+            var order = new SpaceLayerOrder(stars);
+            var background = CreateBackground(viewport, order);
+            var canvas = background.GetNode<CanvasLayer>("CustomDust");
+
+            Assert.That(background.IsCoverageReady, Is.True);
+            Assert.That(background.ResidentTileCount, Is.GreaterThan(0));
+            Assert.That(canvas.Layer, Is.EqualTo(order.BackgroundCanvasLayerFor(0)));
+            Assert.That(canvas.GetNode<Node2D>("Tiles").GetChildCount(), Is.GreaterThan(0));
+            Assert.That(background.HasNode("DeepSpace"), Is.False);
+            Assert.That(background.HasNode("ForegroundStars"), Is.False);
+        }
+        finally { viewport.Free(); }
+    }
+
     private static SubViewport CreateViewport()
     {
         var viewport = new SubViewport { Size = new Vector2I(1280, 720) };
@@ -118,16 +237,17 @@ public sealed class ParallaxRuntimeTests
         return viewport;
     }
 
-    private static ParallaxMotion CreateBackground(SubViewport viewport)
+    private static ParallaxMotion CreateBackground(SubViewport viewport, SpaceLayerOrder? order = null)
     {
         var background = new ParallaxMotion
         {
             Config = new ParallaxMotionConfig
             {
+                LayerOrder = order ?? ParallaxTestLayers.Order,
                 CoarseResolution = 16,
                 DetailResolution = 16,
                 PrefetchTiles = 0,
-                MaxResidentTiles = 64
+                MaxResidentTiles = 96
             }
         };
         viewport.AddChild(background);

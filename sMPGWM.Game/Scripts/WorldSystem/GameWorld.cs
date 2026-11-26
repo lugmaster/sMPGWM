@@ -283,6 +283,8 @@ public partial class GameWorld : Node
 
     public void Clear()
     {
+        Universe = null;
+        UniverseChunks.Update(ReadOnlySpan<Vector2>.Empty);
         ClearLoot();
         ClearAsteroids();
         ClearPopulation();

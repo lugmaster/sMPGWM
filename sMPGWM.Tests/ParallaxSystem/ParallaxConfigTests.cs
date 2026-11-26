@@ -27,6 +27,36 @@ public sealed class ParallaxConfigTests
     }
 
     [Test]
+    public void QualityAndTileSizeFollowRecipeFlagsInsteadOfNamesOrIndices()
+    {
+        var cloud = ParallaxTestLayers.Cloud("OptionalCloud", 2, 123, hideOnLow: true);
+        var stars = ParallaxTestLayers.Stars("NewStars", 70, 456);
+        var order = new SpaceLayerOrder(stars, ParallaxTestLayers.Celestials, cloud);
+        var low = new ParallaxMotionConfig { LayerOrder = order, HazeEnabled = false };
+        var normal = new ParallaxMotionConfig { LayerOrder = order };
+
+        Assert.That(low.LayerCount, Is.EqualTo(2));
+        Assert.That(low.IsLayerEnabled(0), Is.True);
+        Assert.That(low.IsLayerEnabled(1), Is.False);
+        Assert.That(normal.IsLayerEnabled(1), Is.True);
+        Assert.That(low.TileWorldSizeForLayer(0), Is.EqualTo(low.StarTileWorldSize));
+        Assert.That(low.TileWorldSizeForLayer(1), Is.EqualTo(low.TileWorldSize));
+        Assert.That(low.AppearanceFingerprint, Is.EqualTo(normal.AppearanceFingerprint));
+    }
+
+    [Test]
+    public void EmptyAndCelestialOnlyCataloguesHaveValidBackgroundConfiguration()
+    {
+        var orders = new[] { new SpaceLayerOrder(), new SpaceLayerOrder(ParallaxTestLayers.Celestials) };
+        foreach (var order in orders)
+        {
+            var config = new ParallaxMotionConfig { LayerOrder = order };
+            Assert.DoesNotThrow(config.Validate);
+            Assert.That(config.LayerCount, Is.Zero);
+        }
+    }
+
+    [Test]
     public void CacheCapacityAndBakeResolutionDoNotChangeFieldIdentity()
     {
         var normal = new ParallaxMotionConfig();

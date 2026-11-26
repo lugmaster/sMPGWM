@@ -1,0 +1,201 @@
+using System;
+using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
+using Godot;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.FileLoadingSystem;
+
+namespace sMPGWM.Scripts.UniverseSystem;
+
+public sealed class UniversePreset
+{
+    public const string DefaultPath = "res://assets/game_data/orb_preset.yml";
+    public const int FormatVersion = 1;
+    public const int MaximumBodies = 4096;
+    public long Seed { get; private init; }
+    public string LayoutSeed { get; private init; } = "";
+    public string Identity { get; private init; } = "";
+    public string Layout { get; private init; } = "";
+    public double Margin { get; private init; }
+    public float LargestSunDiameter { get; private init; }
+    public int[][] Systems { get; private init; } = Array.Empty<int[]>();
+    public int[] Planets { get; private init; } = Array.Empty<int>();
+    public int[] Sizes { get; private init; } = Array.Empty<int>();
+    public int[][] Moons { get; private init; } = Array.Empty<int[]>();
+    public UniverseOrbDefinition[] Orbs { get; private init; } = Array.Empty<UniverseOrbDefinition>();
+
+    public static UniversePreset LoadDefault() => Parse(FileAccess.GetFileAsString(DefaultPath));
+
+    public static UniversePreset Parse(string text)
+    {
+        var parsed = YamlParser.ParseToken(text, DefaultPath);
+        if (!parsed.IsSuccess || parsed.Value is not JObject document)
+            throw new ArgumentException("Invalid universe preset: " + parsed.Error);
+        RequireKeys(document, "version", "seed", "layout_seed", "largest_sun_diameter", "layout", "margin", "systems", "planets", "sizes", "moons", "orbs");
+        if (Integer(document, "version") != FormatVersion) throw new ArgumentException("Unsupported universe preset version.");
+        var seed = document["seed"];
+        if (seed?.Type != JTokenType.Integer || (long)seed <= -9007199254740992L || (long)seed >= 9007199254740992L)
+            throw new ArgumentException("Universe seed must be a safe integer.");
+        var layoutSeed = String(document, "layout_seed");
+        if (layoutSeed.Length != 64) throw new ArgumentException("Expected a 256-bit layout seed.");
+        try { _ = Convert.FromHexString(layoutSeed); }
+        catch (FormatException error) { throw new ArgumentException("Invalid layout seed.", error); }
+        var layout = String(document, "layout");
+        if (layout is not ("disk" or "gaussian" or "spiral" or "ring")) throw new ArgumentException("Unknown universe layout.");
+        var margin = Number(document, "margin", 0, 100000);
+        var diameter = Number(document, "largest_sun_diameter", 1, 65536);
+        var systems = Ranges(document["systems"], 100);
+        var minSystems = 0;
+        var maxSystems = 0;
+        foreach (var range in systems) { minSystems += range[0]; maxSystems += range[1]; }
+        if (minSystems < 1 || maxSystems > 100) throw new ArgumentException("Universe requires 1..100 systems.");
+        var planets = Range(document["planets"], 30);
+        if (planets[0] < 1) throw new ArgumentException("A universe requires planets for its spawn anchor.");
+        var sizes = SizeList(document["sizes"]);
+        var moons = Ranges(document["moons"], 10);
+        var maxMoons = 0;
+        foreach (var size in sizes) maxMoons = Math.Max(maxMoons, moons[size][1]);
+        if (maxSystems * (1 + planets[1] * (1 + maxMoons)) > MaximumBodies)
+            throw new ArgumentException("Universe count ranges exceed the supported body budget.");
+        if (document["orbs"] is not JArray rows || rows.Count == 0 || rows.Count > 256)
+            throw new ArgumentException("Expected 1..256 orb definitions.");
+        var orbs = new UniverseOrbDefinition[rows.Count];
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < orbs.Length; i++)
+        {
+            if (rows[i] is not JObject row) throw new ArgumentException("Expected an orb object.");
+            RequireKeys(row, "id", "scene_type", "scene", "dither", "source_resolution", "layers", "palette_groups", "colors", "roles", "sizes", "weight");
+            var id = String(row, "id");
+            if (id.Length != 32 || !ids.Add(id)) throw new ArgumentException("Orb identities must be unique 32-character identifiers.");
+            var scene = String(row, "scene");
+            if (!scene.StartsWith("res://assets/world/celestial/PixelPlanets/Planets/", StringComparison.Ordinal) ||
+                !scene.EndsWith(".tscn", StringComparison.Ordinal) || scene.Contains("..", StringComparison.Ordinal))
+                throw new ArgumentException("Orb scene must reference a bundled celestial scene.");
+            if (row["dither"]?.Type != JTokenType.Boolean) throw new ArgumentException("Expected boolean dither setting.");
+            var sourceResolution = Integer(row, "source_resolution");
+            if (sourceResolution is < 16 or > 8192) throw new ArgumentException("Invalid source resolution.");
+            if (row["layers"] is not JObject layerObject || layerObject.Count == 0) throw new ArgumentException("Orb layers are required.");
+            var layers = new Dictionary<string, bool>(StringComparer.Ordinal);
+            foreach (var layer in layerObject.Properties())
+            {
+                if (layer.Value.Type != JTokenType.Boolean) throw new ArgumentException("Expected a boolean layer setting.");
+                layers.Add(layer.Name, (bool)layer.Value);
+            }
+            var colors = Strings(row["colors"]);
+            foreach (var color in colors)
+            {
+                if (color.Length != 9 || color[0] != '#') throw new ArgumentException("Expected RGBA hex colors.");
+                try { _ = Convert.FromHexString(color[1..]); }
+                catch (FormatException error) { throw new ArgumentException("Invalid orb color.", error); }
+            }
+            if (row["palette_groups"] is not JArray groups) throw new ArgumentException("Orb palette groups are required.");
+            var palette = new UniversePaletteGroup[groups.Count];
+            for (var g = 0; g < palette.Length; g++)
+            {
+                if (groups[g] is not JObject group) throw new ArgumentException("Expected palette group object.");
+                RequireKeys(group, "node", "uniform", "offset", "count");
+                var offset = Integer(group, "offset");
+                var count = Integer(group, "count");
+                if (offset < 0 || count < 1 || count > colors.Length || offset > colors.Length - count)
+                    throw new ArgumentException("Palette group exceeds color bounds.");
+                palette[g] = new UniversePaletteGroup(String(group, "node"), String(group, "uniform"), offset, count);
+            }
+            var rolesText = Strings(row["roles"]);
+            var roles = new UniverseBodyRole[rolesText.Length];
+            for (var r = 0; r < roles.Length; r++) roles[r] = rolesText[r] switch
+            {
+                "suns" => UniverseBodyRole.Sun, "planets" => UniverseBodyRole.Planet, "moons" => UniverseBodyRole.Moon,
+                _ => throw new ArgumentException("Unknown orb role.")
+            };
+            orbs[i] = new UniverseOrbDefinition(id, String(row, "scene_type"), scene, (bool)row["dither"]!, sourceResolution,
+                layers, palette, colors, roles, SizeList(row["sizes"], allowEmpty: true), Number(row, "weight", double.Epsilon, 1000000));
+        }
+        Array.Sort(orbs, (a, b) => string.CompareOrdinal(a.Id, b.Id));
+        return new UniversePreset
+        {
+            Seed = (long)seed, LayoutSeed = layoutSeed, Layout = layout, Margin = margin,
+            LargestSunDiameter = (float)diameter, Systems = systems, Planets = planets, Sizes = sizes, Moons = moons, Orbs = orbs,
+            Identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Canonical(document).ToString(Formatting.None)))).ToLowerInvariant()
+        };
+    }
+
+    private static JToken Canonical(JToken token)
+    {
+        if (token is JObject obj)
+        {
+            var names = new List<string>();
+            foreach (var p in obj.Properties()) names.Add(p.Name);
+            names.Sort(StringComparer.Ordinal);
+            var result = new JObject();
+            foreach (var name in names) result.Add(name, Canonical(obj[name]!));
+            return result;
+        }
+        if (token is JArray array)
+        {
+            var result = new JArray();
+            foreach (var item in array) result.Add(Canonical(item));
+            return result;
+        }
+        return token.DeepClone();
+    }
+
+    private static void RequireKeys(JObject value, params string[] names)
+    {
+        if (value.Count != names.Length) throw new ArgumentException("Unexpected or missing universe preset fields.");
+        foreach (var name in names) if (!value.ContainsKey(name)) throw new ArgumentException("Missing universe field: " + name);
+    }
+
+    private static int[][] Ranges(JToken? value, int maximum)
+    {
+        if (value is not JObject obj) throw new ArgumentException("Expected size ranges.");
+        RequireKeys(obj, "small", "medium", "large", "ultra_large");
+        return new[] { Range(obj["small"], maximum), Range(obj["medium"], maximum), Range(obj["large"], maximum), Range(obj["ultra_large"], maximum) };
+    }
+
+    private static int[] Range(JToken? token, int maximum)
+    {
+        if (token is not JArray array || array.Count != 2 || array[0].Type != JTokenType.Integer || array[1].Type != JTokenType.Integer ||
+            (long)array[0] < 0 || (long)array[1] > maximum || (long)array[0] > (long)array[1]) throw new ArgumentException("Invalid generation count range.");
+        return new[] { (int)array[0], (int)array[1] };
+    }
+
+    private static int[] SizeList(JToken? token, bool allowEmpty = false)
+    {
+        var names = Strings(token, allowEmpty);
+        var result = new int[names.Length];
+        var used = new HashSet<int>();
+        for (var i = 0; i < names.Length; i++)
+        {
+            result[i] = names[i] switch { "small" => 0, "medium" => 1, "large" => 2, "ultra_large" => 3, _ => throw new ArgumentException("Unknown size.") };
+            if (!used.Add(result[i])) throw new ArgumentException("Duplicate size.");
+        }
+        Array.Sort(result);
+        return result;
+    }
+
+    private static string[] Strings(JToken? token, bool allowEmpty = false)
+    {
+        if (token is not JArray values || (!allowEmpty && values.Count == 0)) throw new ArgumentException("Expected a string array.");
+        var result = new string[values.Count];
+        for (var i = 0; i < result.Length; i++)
+        {
+            if (values[i].Type != JTokenType.String || string.IsNullOrWhiteSpace((string?)values[i])) throw new ArgumentException("Expected nonempty strings.");
+            result[i] = (string)values[i]!;
+        }
+        return result;
+    }
+
+    private static string String(JObject value, string key) => value[key]?.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string?)value[key])
+        ? (string)value[key]! : throw new ArgumentException("Expected string: " + key);
+    private static int Integer(JObject value, string key) => value[key]?.Type == JTokenType.Integer && (long)value[key]! >= int.MinValue && (long)value[key]! <= int.MaxValue
+        ? (int)value[key]! : throw new ArgumentException("Expected integer: " + key);
+    private static double Number(JObject value, string key, double minimum, double maximum)
+    {
+        if (value[key]?.Type is not (JTokenType.Integer or JTokenType.Float)) throw new ArgumentException("Expected number: " + key);
+        var result = (double)value[key]!;
+        if (!double.IsFinite(result) || result < minimum || result > maximum) throw new ArgumentException("Number out of range: " + key);
+        return result;
+    }
+}

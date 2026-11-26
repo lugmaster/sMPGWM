@@ -6,6 +6,7 @@ using Godot;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Scripts.UniverseSystem;
 using sMPGWM.Scripts.SteamSystem;
 using sMPGWM.Scripts.UtilitySystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
@@ -57,14 +58,16 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
             if (_pendingStartupData is { RestoredWorldState: null, Role: NetworkRole.Host } startup)
             {
                 var resources = DevelopmentResourceFixture.IsEnabled(true);
+                var universe = startup.Universe ?? UniverseGenerator.GenerateDefault();
                 var population = startup.Population ?? DevelopmentWorldFixture.Create(GameConfig.UseDevLoadout,
                     GameConfig.UseDevSpawningFixture, resources, assets.Definitions,
                     GameplayDataSystem.GameplayDefinitions.Current.Ships.All,
                     resources ? DevelopmentResourceFixture.CreateSeed() : 0);
+                if (startup.Population == null) population = UniversePopulation.AtSpawn(population, universe.SpawnPosition);
                 var layout = startup.AsteroidLayout ?? await WorldPopulation.GenerateAsteroidsAsync(population, assets.Definitions,
                     1, YieldFrame, cancellation);
                 cancellation.ThrowIfCancellationRequested();
-                _pendingStartupData = startup with { Population = population, AsteroidLayout = layout };
+                _pendingStartupData = startup with { Population = population, AsteroidLayout = layout, Universe = universe };
             }
         });
         if (!IsInsideTree() || generation != _navigationGeneration || session.State == SessionState.Stopped) return;

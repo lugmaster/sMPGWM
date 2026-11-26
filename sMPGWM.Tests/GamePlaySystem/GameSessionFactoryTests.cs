@@ -207,7 +207,8 @@ public class GameSessionFactoryTests
             aliens++;
             Assert.That(ship.ControllingPlayer, Is.Null);
             Assert.That(ship.ShipRuntime.FactionId, Is.EqualTo(2));
-            Assert.That(ship.Agent!.CaptureState().Origin.DistanceTo(new Vector2(640, 200)), Is.LessThanOrEqualTo(100));
+            var expectedOrigin = session.NetworkManager.GameWorld.Universe!.SpawnPosition + new Vector2(0, -160);
+            Assert.That(ship.Agent!.CaptureState().Origin.DistanceTo(expectedOrigin), Is.LessThanOrEqualTo(100));
             Assert.That(ship.GlobalPosition.IsFinite(), Is.True);
             Assert.That(float.IsFinite(ship.GlobalRotation), Is.True);
             Assert.That(ship.Velocity.IsFinite(), Is.True);

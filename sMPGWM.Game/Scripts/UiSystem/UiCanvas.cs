@@ -109,6 +109,7 @@ public partial class UiCanvas : CanvasLayer
     private IItemTransfers? _transfers;
     private InventoryViewState _inventoryViewState = new();
     private InventoryMenu? _inventoryMenu;
+    private MapMenu? _mapMenu;
     private bool _hasApplicationFocus = true;
     private ItemHotbarController? _hotbar;
 
@@ -139,6 +140,7 @@ public partial class UiCanvas : CanvasLayer
     {
         EndMessageSession();
         UnbindInventory();
+        _mapMenu?.Bind(null);
         _playerHud.MenuRequested -= ActivateMenu;
         _windowManager.MessagesActivated -= SelectFirstUnread;
         _windowManager.MenuActivating -= CancelItemInteraction;
@@ -191,6 +193,7 @@ public partial class UiCanvas : CanvasLayer
     internal void BindGameplay(NetworkManager? network)
     {
         _network = network;
+        _mapMenu?.Bind(network?.GameWorld);
         if (network == null && _gameplayFeedback != null) _gameplayFeedback.Text = "";
         var panels = FindChildren("*", "", true, false);
         foreach (var panel in panels)
@@ -219,6 +222,12 @@ public partial class UiCanvas : CanvasLayer
     private void OnWindowOpening(UiWindowId id, GameOverlayMenu window)
     {
         CancelItemInteraction();
+        if (id == UiWindowId.MapMenu)
+        {
+            _mapMenu = (MapMenu)window;
+            _mapMenu.Bind(_network?.GameWorld);
+            return;
+        }
         if (id == UiWindowId.MessageMenu)
         {
             _messageMenu = (MessageMenu)window;
@@ -241,6 +250,12 @@ public partial class UiCanvas : CanvasLayer
 
     private void OnWindowClosed(UiWindowId id)
     {
+        if (id == UiWindowId.MapMenu)
+        {
+            _mapMenu?.Bind(null);
+            _mapMenu = null;
+            return;
+        }
         if (id == UiWindowId.MessageMenu)
         {
             if (_messageMenu != null)

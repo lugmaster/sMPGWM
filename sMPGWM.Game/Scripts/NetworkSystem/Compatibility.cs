@@ -18,13 +18,14 @@ internal static class Compatibility
         return new()
         {
             ["handshake"] = "3",
-            ["protocol"] = "19",
+            ["protocol"] = "20",
             ["game_id"] = GameConfig.LobbyGameId,
             ["mode"] = GameConfig.LobbyMode,
             ["version"] = GameConfig.Version,
             ["development"] = GameConfig.Development ? "true" : "false",
             ["config"] = GameConfig.ConfigDataChecksum,
-            ["data"] = ChecksumGenerator.Hash(GameConfig.GameDataChecksum + ":" + AsteroidPreparation.Current.Checksum),
+            ["data"] = ChecksumGenerator.Hash(GameConfig.GameDataChecksum + ":" + AsteroidPreparation.Current.Checksum +
+                ":" + UniverseSystem.UniversePreset.LoadDefault().Identity),
             ["build"] = typeof(Compatibility).Module.ModuleVersionId.ToString("N")
         };
     }

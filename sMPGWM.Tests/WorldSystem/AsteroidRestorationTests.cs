@@ -9,6 +9,33 @@ namespace sMPGWM.Tests.WorldSystem;
 public sealed class AsteroidRestorationTests
 {
     [Test]
+    public void UniverseScaleClearanceSupportsJoinsAndRestorationWithoutLosingOverlapChecks()
+    {
+        var assets = AsteroidPreparation.Current!;
+        var original = Layout(assets);
+        var offset = new Vector2(60000, 230000);
+        var fields = new AsteroidFieldRecord[original.Fields.Count];
+        var instances = new AsteroidInstanceRecord[original.Instances.Count];
+        for (var i = 0; i < fields.Length; i++) fields[i] = original.Fields[i] with { Center = original.Fields[i].Center + offset };
+        for (var i = 0; i < instances.Length; i++) instances[i] = original.Instances[i] with { Position = original.Instances[i].Position + offset };
+        var layout = new AsteroidFieldLayout(original.Seed, original.NextInstanceId, fields, instances);
+        var source = new GameWorld { AuthoritativeItems = true };
+        var restored = new GameWorld { AuthoritativeItems = true };
+        try
+        {
+            source.InstallAsteroids(assets, layout);
+            for (var i = 0; i < 10; i++)
+                Assert.DoesNotThrow(() => source.SpawnEntity(new EntitySpawnRecord(Guid.NewGuid().ToString("N"),
+                    "fighter", offset + new Vector2(640 + i * 140, 360), i * .2f, Vector2.Zero)));
+            var blocked = new EntitySpawnRecord(Guid.NewGuid().ToString("N"), "fighter", instances[0].Position, 0, Vector2.Zero);
+            Assert.Throws<ArgumentException>(() => source.SpawnEntity(blocked));
+            Assert.DoesNotThrow(() => restored.RestoreState(source.CaptureState(0, 0)));
+            Assert.That(restored.Entities.Count, Is.EqualTo(10));
+        }
+        finally { source.Clear(); source.Free(); restored.Clear(); restored.Free(); }
+    }
+
+    [Test]
     public void DepletedAsteroidAllowsSpawnAndRestoresDeadlineUntilRespawnVolumeIsClear()
     {
         var assets = AsteroidPreparation.Current!;

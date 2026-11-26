@@ -17,6 +17,7 @@ public sealed class RestoredWorldState
     public ItemHotbarSnapshot? LocalHotbar { get; }
     public RestoredAsteroidState? Asteroids { get; }
     public IReadOnlyList<WorldLootSnapshot> Loot { get; }
+    public UniverseSystem.UniverseManifest? Universe { get; init; }
 
     public RestoredWorldState(long completedTick, long abilitySequence, int nextSpawnIndex,
         IReadOnlyList<RestoredShipState> ships, IReadOnlyList<RestoredPlayerState> players,

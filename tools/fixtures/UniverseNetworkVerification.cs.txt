@@ -1,0 +1,294 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using Godot;
+using sMPGWM.Scripts.AsteroidSystem;
+using sMPGWM.Scripts.GameFlowSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.UiSystem;
+using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
+using sMPGWM.Scripts.UniverseSystem;
+using sMPGWM.Scripts.WorldSystem;
+
+namespace sMPGWM.Scripts.Verification;
+
+// TEST-SUPPORT-CLASS: UNIVERSE-NETWORK-PROBE-001
+// Tests: sMPGWM.Tests.UniverseNetworkProcessTests
+// Tests: tools/run_universe_slice.py
+public partial class UniverseNetworkVerification : Node
+{
+    private bool _host, _ready, _verified, _quitting;
+    private bool _populationFixtures, _agentsVerified;
+    private string _directory = "", _name = "", _entity = "";
+    private ulong _started, _crossedAt;
+    private long _revision;
+    private int _travelStage;
+    private int _expectedPlayers = 3;
+    private string _capturePath = "", _captureName = "";
+    private int _captureCountdown;
+    private Vector2I _startChunk;
+    private GameWorld? _world;
+    private UniverseManifest? _manifest;
+
+    public override void _Ready() => CallDeferred(nameof(Start));
+
+    private void Start()
+    {
+        foreach (var argument in OS.GetCmdlineUserArgs())
+        {
+            if (argument == "--universe-host") _host = true;
+            if (argument == "--universe-population") _populationFixtures = true;
+            if (argument.StartsWith("--universe-directory=", StringComparison.Ordinal)) _directory = argument[21..];
+            if (argument.StartsWith("--universe-name=", StringComparison.Ordinal)) _name = argument[16..];
+            if (argument.StartsWith("--universe-players=", StringComparison.Ordinal)) _expectedPlayers = int.Parse(argument[19..], CultureInfo.InvariantCulture);
+            if (argument.StartsWith("--universe-capture=", StringComparison.Ordinal)) _capturePath = argument[19..];
+        }
+        _started = Time.GetTicksMsec();
+        GameFlowManager.Instance.StartGame(_host ? NetworkRole.Host : NetworkRole.Client, NetworkType.Lan);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_started == 0) return;
+        try
+        {
+            if (Time.GetTicksMsec() - _started > 180000) throw new InvalidOperationException("Universe network scenario timed out.");
+            var flow = GameFlowManager.Instance;
+            if (_quitting)
+            {
+                if (flow.GameFlowState != GameFlowState.StartMenu) return;
+                if (GodotObject.IsInstanceValid(_world)) throw new InvalidOperationException("World survived teardown.");
+                GD.Print("UNIVERSE_CHECK CLEAN");
+                GetTree().Quit();
+                SetProcess(false);
+                return;
+            }
+            if (flow.GameFlowState == GameFlowState.Disconnecting) throw new InvalidOperationException("Session disconnected during verification.");
+            if (!_ready && flow.GameFlowState == GameFlowState.InGame)
+            {
+                _world = NetworkManager.Instance.GameWorld;
+                _manifest = _world.Universe ?? throw new InvalidOperationException("Gameplay activated before the universe manifest.");
+                var largestSun = 0f;
+                foreach (var body in _manifest.Bodies)
+                    if (body.Role == UniverseBodyRole.Sun) largestSun = Math.Max(largestSun, body.CoreRadius * 2);
+                if (Math.Abs(largestSun - 4096) > .01) throw new InvalidOperationException("Largest sun is not 4096 units.");
+                var local = _world.LocalPlayer?.PlayerSession?.ControlledShip ?? throw new InvalidOperationException("Missing local ship.");
+                if (UniverseChunkCoordinator.ChunkAt(local.Position) != UniverseChunkCoordinator.ChunkAt(_manifest.SpawnPosition))
+                    throw new InvalidOperationException("Player did not spawn in the starting chunk.");
+                if (_populationFixtures) VerifyPopulation();
+                if (_capturePath != "")
+                {
+                    var presenter = Find<CelestialPresenter>(_world) ?? throw new InvalidOperationException("Missing celestial presenter.");
+                    if (!presenter.IsCoverageReady) throw new InvalidOperationException("Gameplay activated before initial visible celestial coverage.");
+                    ScheduleCapture("gameplay.png");
+                }
+                GD.Print($"UNIVERSE_CHECK READY bodies={_manifest.Bodies.Length} digest={Digest(_manifest)}");
+                _ready = true;
+            }
+            if (!_ready) return;
+            if (_captureCountdown > 0 && --_captureCountdown == 0) CaptureFrame();
+            if (!ReferenceEquals(_manifest, _world!.Universe)) throw new InvalidOperationException("Streaming replaced universe data.");
+            if (_host) Travel();
+            if (_host && _populationFixtures && !_agentsVerified) VerifyAgents();
+            if (!_verified && File.Exists(Path.Combine(_directory, "verify"))) VerifyMap();
+            if (!_verified || !File.Exists(Path.Combine(_directory, "finish-" + _name))) return;
+            if (_host && _world.Players.Count != 1) return;
+            _quitting = true;
+            flow.QuitToStartMenu("", 0);
+        }
+        catch (Exception error)
+        {
+            GD.PrintErr("UNIVERSE_CHECK FAIL " + error);
+            GetTree().Quit(1);
+            SetProcess(false);
+        }
+    }
+
+    private void Travel()
+    {
+        var ship = _world!.Players[1].ControlledShip!;
+        if (_travelStage == 0 && File.Exists(Path.Combine(_directory, "travel")))
+        {
+            var chunk = UniverseChunkCoordinator.ChunkAt(_manifest!.SpawnPosition);
+            var position = new Vector2((chunk.X + 4) * UniverseStreamingConfig.ChunkSize - 150,
+                (chunk.Y + .5f) * UniverseStreamingConfig.ChunkSize);
+            ship.Teleport(position, 0, new Vector2(700, 0));
+            _startChunk = UniverseChunkCoordinator.ChunkAt(position);
+            _entity = ship.EntityId;
+            _revision = ship.DiscontinuityRevision;
+            Input.ActionPress("Forwards");
+            _travelStage = 1;
+        }
+        if (_travelStage == 1 && UniverseChunkCoordinator.ChunkAt(ship.Position) != _startChunk)
+        {
+            if (ship.EntityId != _entity || ship.DiscontinuityRevision != _revision || !ship.ShipRuntime.IsAlive)
+                throw new InvalidOperationException("Chunk crossing replaced or reset the ship.");
+            Input.ActionRelease("Forwards");
+            ship.ClearInput();
+            ship.Velocity = Vector2.Zero;
+            _crossedAt = Time.GetTicksMsec();
+            _travelStage = 2;
+        }
+        if (_travelStage == 2 && Time.GetTicksMsec() - _crossedAt > 1000)
+        {
+            if (!_world.UniverseChunks.ActiveChunks.Contains(UniverseChunkCoordinator.ChunkAt(ship.Position)))
+                throw new InvalidOperationException("Host did not activate the entered chunk.");
+            File.WriteAllText(Path.Combine(_directory, "traveled"), string.Create(CultureInfo.InvariantCulture, $"{ship.Position.X:R},{ship.Position.Y:R}"));
+            GD.Print("UNIVERSE_CHECK TRAVERSED");
+            _travelStage = 3;
+        }
+    }
+
+    private void VerifyMap()
+    {
+        if (_world!.Players.Count != _expectedPlayers || !_world.Players.TryGetValue(1, out var host) || host.ControlledShip == null) return;
+        var target = File.ReadAllText(Path.Combine(_directory, "traveled")).Split(',');
+        var position = new Vector2(float.Parse(target[0], CultureInfo.InvariantCulture), float.Parse(target[1], CultureInfo.InvariantCulture));
+        if (host.ControlledShip.Position.DistanceTo(position) > 2) return;
+        var positionsPath = Path.Combine(_directory, "positions");
+        if (_host && !File.Exists(positionsPath))
+        {
+            var chunk = UniverseChunkCoordinator.ChunkAt(_manifest!.SpawnPosition);
+            var positions = new StringBuilder();
+            var slot = 1;
+            foreach (var player in _world.Participants)
+            {
+                if (player.ControlledShip == null) return;
+                if (player.ControllingPeerId != 1)
+                {
+                    var destination = new Vector2((chunk.X + slot * 4 + .5f) * UniverseStreamingConfig.ChunkSize,
+                        (chunk.Y + slot * 4 + .5f) * UniverseStreamingConfig.ChunkSize);
+                    player.ControlledShip.Teleport(destination, 0, Vector2.Zero);
+                    slot++;
+                }
+                var actual = player.ControlledShip.Position;
+                positions.Append(CultureInfo.InvariantCulture, $"{player.ControllingPeerId},{actual.X:R},{actual.Y:R}\n");
+            }
+            File.WriteAllText(positionsPath + ".tmp", positions.ToString());
+            File.Move(positionsPath + ".tmp", positionsPath);
+        }
+        if (!File.Exists(positionsPath)) return;
+        foreach (var line in File.ReadAllLines(positionsPath))
+        {
+            var fields = line.Split(',');
+            var peer = int.Parse(fields[0], CultureInfo.InvariantCulture);
+            var expected = new Vector2(float.Parse(fields[1], CultureInfo.InvariantCulture), float.Parse(fields[2], CultureInfo.InvariantCulture));
+            if (!_world.Players.TryGetValue(peer, out var player) || player.ControlledShip == null ||
+                player.ControlledShip.Position.DistanceTo(expected) > 2) return;
+        }
+        if (_host && _world.UniverseChunks.ActiveChunks.Count != _expectedPlayers) return;
+        if (_host && _populationFixtures && !_agentsVerified) return;
+        var canvas = Find<UiCanvas>(GetTree().Root) ?? throw new InvalidOperationException("Missing game UI.");
+        canvas.OpenMenu(UiWindowId.MapMenu);
+        var map = Find<UniverseMapView>(canvas) ?? throw new InvalidOperationException("Existing map menu did not create the universe view.");
+        map._Process(.2);
+        var index = 0;
+        var localLabels = 0;
+        foreach (var player in _world.Participants)
+        {
+            var ship = player.ControlledShip ?? throw new InvalidOperationException("Missing participant ship.");
+            var label = map.GetNode<Label>("Players/Player" + index);
+            var x = ((int)MathF.Round(ship.Position.X)).ToString("N0");
+            var y = ((int)MathF.Round(ship.Position.Y)).ToString("N0");
+            if (!label.Visible || !label.Text.Contains(x) || !label.Text.Contains(y))
+                throw new InvalidOperationException("Map roster disagrees with a replicated player position.");
+            if (label.Text.Contains("You")) localLabels++;
+            if (_host && !_world.UniverseChunks.ActiveChunks.Contains(UniverseChunkCoordinator.ChunkAt(ship.Position)))
+                throw new InvalidOperationException("Host is missing an occupied chunk.");
+            index++;
+        }
+        if (localLabels != 1) throw new InvalidOperationException("Map must identify exactly one local player.");
+        if (_host && _world.UniverseChunks.ActiveChunks.Count != _expectedPlayers) throw new InvalidOperationException("Separated players do not activate distinct chunks.");
+        GD.Print($"UNIVERSE_CHECK VERIFIED players={index} digest={Digest(_manifest!)}");
+        if (_capturePath != "") ScheduleCapture("map.png");
+        _verified = true;
+    }
+
+    private void VerifyPopulation()
+    {
+        var layout = _world!.Asteroids ?? throw new InvalidOperationException("Missing starting asteroid baseline.");
+        if (layout.Fields.Count != 2 || layout.Instances.Count == 0)
+            throw new InvalidOperationException("Starting asteroid fields are missing.");
+        var assets = AsteroidPreparation.Current ?? throw new InvalidOperationException("Asteroid assets are unavailable.");
+        var original = DevelopmentWorldFixture.CreateAsteroidSpawners(assets.Definitions, GameplayDefinitions.Current.Ships.All);
+        var offset = _manifest!.SpawnPosition - DevelopmentWorldFixture.DefaultPlayerSpawner.Origin;
+        for (var i = 0; i < original.Length; i++)
+        {
+            var expected = original[i].Position + offset;
+            if (layout.Fields[i].FieldId != original[i].FieldId || layout.Fields[i].Center.DistanceTo(expected) > .05f)
+                throw new InvalidOperationException("Asteroid field did not preserve its offset from the relocated player spawn.");
+            if (layout.Fields[i].Center.DistanceTo(_manifest.SpawnPosition) >= UniverseStreamingConfig.ChunkSize)
+                throw new InvalidOperationException("Asteroid field is not near the starting area.");
+        }
+        if (_host)
+        {
+            var definition = _world.Population?.Definition ?? throw new InvalidOperationException("Missing host population.");
+            if (definition.Players[0].Origin.DistanceTo(_manifest.SpawnPosition) > .05f || definition.Agents.Count != 1 ||
+                definition.Agents[0].Position.DistanceTo(_manifest.SpawnPosition + new Vector2(0, -160)) > .05f)
+                throw new InvalidOperationException("Player and agent spawners did not move together.");
+        }
+        GD.Print($"UNIVERSE_CHECK POPULATION fields={layout.Fields.Count} asteroids={layout.Instances.Count}");
+    }
+
+    private void VerifyAgents()
+    {
+        var count = 0;
+        foreach (var ship in _world!.Entities.Values)
+        {
+            if (ship.Agent == null || !ship.ShipRuntime.IsAlive) continue;
+            if (ship.Position.DistanceTo(_manifest!.SpawnPosition + new Vector2(0, -160)) > 1024)
+                throw new InvalidOperationException("Initial agent was not created near its relocated spawner.");
+            count++;
+        }
+        if (count == 0) return;
+        GD.Print($"UNIVERSE_CHECK AGENTS count={count}");
+        _agentsVerified = true;
+    }
+
+    private void ScheduleCapture(string name)
+    {
+        _captureName = name;
+        _captureCountdown = 10;
+    }
+
+    private async void CaptureFrame()
+    {
+        try
+        {
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            Directory.CreateDirectory(_capturePath);
+            using var image = GetViewport().GetTexture().GetImage();
+            if (image.IsEmpty() || image.SavePng(Path.Combine(_capturePath, _captureName)) != Error.Ok)
+                throw new InvalidOperationException("Unable to save graphical verification frame.");
+            GD.Print("UNIVERSE_CHECK CAPTURE " + _captureName);
+        }
+        catch (Exception error)
+        {
+            GD.PrintErr("UNIVERSE_CHECK FAIL " + error);
+            GetTree().Quit(1);
+        }
+    }
+
+    private static T? Find<T>(Node node) where T : Node
+    {
+        if (node is T found) return found;
+        foreach (var child in node.GetChildren())
+        {
+            var result = Find<T>(child);
+            if (result != null) return result;
+        }
+        return null;
+    }
+
+    private static string Digest(UniverseManifest universe)
+    {
+        var text = new StringBuilder(universe.Identity);
+        text.Append(CultureInfo.InvariantCulture, $";{universe.Seed};{universe.Bounds.X:R},{universe.Bounds.Y:R};{universe.SpawnPosition.X:R},{universe.SpawnPosition.Y:R};{universe.SpawnBodyId};");
+        foreach (var body in universe.Bodies)
+            text.Append(CultureInfo.InvariantCulture, $"{body.Id},{body.ParentId},{body.SystemId},{(int)body.Role},{body.Position.X:R},{body.Position.Y:R},{body.Radius:R},{body.CoreRadius:R},{body.OrbIndex},{body.SurfaceSeed},{body.FrameIndex},{body.Rotation:R},{body.LightOrigin.X:R},{body.LightOrigin.Y:R},{body.FullLight};");
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
+    }
+}

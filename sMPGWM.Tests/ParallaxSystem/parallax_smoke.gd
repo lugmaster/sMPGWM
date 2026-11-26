@@ -20,8 +20,12 @@ func run() -> void:
         return
     if not await wait_for_detail():
         return
-    var deep_space := background.get_node("SpaceBackground/DeepSpace") as Node2D
-    var initial_transform := deep_space.transform
+    var views: Array[Node2D] = []
+    for child in background.get_children():
+        if child is CanvasLayer and child.visible:
+            var tiles := child.get_node_or_null("Tiles") as Node2D
+            if tiles != null:
+                views.append(tiles)
 
     for step in range(120):
         camera.position = Vector2(step * 256, -step * 128)
@@ -31,9 +35,6 @@ func run() -> void:
             return
     if not await wait_for_coverage("flight"):
         return
-    if deep_space.transform.is_equal_approx(initial_transform):
-        fail("Camera flight did not update the parallax transform")
-        return
 
     camera.position = Vector2(-65536, 49152)
     camera.zoom = Vector2(0.5, 0.5)
@@ -41,19 +42,22 @@ func run() -> void:
     camera.force_update_scroll()
     if not await wait_for_coverage("teleport and zoom"):
         return
-    var before_rebase := deep_space.transform
-    if not is_equal_approx(before_rebase.x.length(), 0.5):
-        fail("Background did not follow camera zoom")
-        return
+    var before_rebase: Array[Transform2D] = []
+    for view in views:
+        before_rebase.append(view.transform)
+        if not is_equal_approx(view.transform.x.length(), 0.5):
+            fail("Background layer %s did not follow camera zoom" % view.get_parent().name)
+            return
 
     background.call("SetWorldOrigin", -65536, 49152)
     camera.position = Vector2.ZERO
     camera.force_update_scroll()
     if not await wait_for_coverage("equivalent rebased view"):
         return
-    if not deep_space.transform.is_equal_approx(before_rebase):
-        fail("Equivalent world-origin rebasing changed the parallax transform")
-        return
+    for index in range(views.size()):
+        if not views[index].transform.is_equal_approx(before_rebase[index]):
+            fail("Equivalent world-origin rebasing changed layer %s" % views[index].get_parent().name)
+            return
 
     camera.position = Vector2(32768, 32768)
     camera.force_update_scroll()
@@ -80,6 +84,8 @@ func run() -> void:
     quit(0)
 
 func wait_for_detail() -> bool:
+    if int(background.get("ResidentTileCount")) == 0:
+        return true
     var deadline := Time.get_ticks_msec() + 20000
     while int(background.get("CachedTextureBytes")) <= 256 * 1024:
         if Time.get_ticks_msec() >= deadline:

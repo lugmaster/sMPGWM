@@ -4,9 +4,9 @@ namespace sMPGWM.Scripts.ParallaxSystem;
 
 public sealed class ParallaxMotionConfig
 {
-    public const int LayerCount = 5;
+    public SpaceLayerOrder LayerOrder { get; init; } = SpaceLayerOrder.Default;
+    public int LayerCount => LayerOrder.BackgroundLayerCount;
     public const int ColorChannels = 4;
-    public const int StarfieldLayer = 3;
     public const int CurrentGeneratorVersion = 1;
     public const long CoordinateTileLimit = 2_000_000_000L;
     internal const int UnwantedPriority = 0;
@@ -19,7 +19,6 @@ public sealed class ParallaxMotionConfig
     internal const int MaximumGutter = 4;
     internal const int MaximumPrefetch = 4;
     internal const int MaximumSlots = 4096;
-    internal const int MaximumParallaxNumerator = 115;
     internal const ulong HashX = 0x9E3779B97F4A7C15UL;
     internal const ulong HashY = 0xD1B54A32D192ED03UL;
     internal const ulong HashMultiplierA = 0xBF58476D1CE4E5B9UL;
@@ -71,7 +70,6 @@ public sealed class ParallaxMotionConfig
     public long MaxUploadBytesPerFrame { get; init; } = 2L * 1024 * 1024;
     public int PrefetchTiles { get; init; } = 1;
     public long MaxCacheBytes { get; init; } = 128L * 1024 * 1024;
-    public int BackgroundCanvasLayer { get; init; } = -100;
     public int CameraUpdatePriority { get; init; } = 1000;
     public long MaxCoordinateTile { get; init; } = CoordinateTileLimit;
     public ulong DevelopmentSeed { get; init; } = 0x534D5047574DUL;
@@ -82,67 +80,9 @@ public sealed class ParallaxMotionConfig
     public double BaseGreen { get; init; } = 0.009;
     public double BaseBlue { get; init; } = 0.021;
 
-    private static readonly Layer[] Layers =
-    [
-        new()
-        {
-            Name = "DeepSpace", 
-            ParallaxNumerator = 5, 
-            Salt = 0x243F6A8885A308D3UL,
-            NoiseScale = 0.00012, 
-            WarpScale = 0.00008, 
-            WarpStrength = 1400,
-            DensityThreshold = 0.22, 
-            Opacity = 0.045,
-            ColdRed = 0.12, 
-            ColdGreen = 0.19, 
-            ColdBlue = 0.36,
-            WarmRed = 0.25, 
-            WarmGreen = 0.12, 
-            WarmBlue = 0.33,
-            StarCellSize = 128, 
-            StarProbability = 0.30, 
-            StarMinRadius = 0.8, 
-            StarMaxRadius = 1.8,
-            StarMinBrightness = 0.22, 
-            StarMaxBrightness = 0.50, 
-            Opaque = true
-        },
-        new()
-        {
-            Name = "DistantNebula", ParallaxNumerator = 15, Salt = 0x13198A2E03707344UL,
-            NoiseScale = 0.0004, WarpScale = 0.0002, WarpStrength = 1400,
-            DensityThreshold = 0.33, Opacity = 0.32,
-            ColdRed = 0.12, ColdGreen = 0.23, ColdBlue = 0.48,
-            WarmRed = 0.35, WarmGreen = 0.12, WarmBlue = 0.36
-        },
-        new()
-        {
-            Name = "MainNebula", ParallaxNumerator = 35, Salt = 0xA4093822299F31D0UL,
-            NoiseScale = 0.0015, WarpScale = 0.0007, WarpStrength = 450,
-            DensityThreshold = 0.38, Opacity = 0.70,
-            ColdRed = 0.13, ColdGreen = 0.37, ColdBlue = 0.56,
-            WarmRed = 0.65, WarmGreen = 0.20, WarmBlue = 0.29
-        },
-        new()
-        {
-            Name = "Starfield", ParallaxNumerator = 60, Salt = 0x082EFA98EC4E6C89UL,
-            StarCellSize = 112, StarProbability = 0.30, StarMinRadius = 1.0, StarMaxRadius = 3.0,
-            StarMinBrightness = 0.55, StarMaxBrightness = 1.0
-        },
-        new()
-        {
-            Name = "ForegroundHaze", ParallaxNumerator = 115, Salt = 0x452821E638D01377UL,
-            NoiseScale = 0.00055, WarpScale = 0.00024, WarpStrength = 950,
-            DensityThreshold = 0.46, Opacity = 0.09,
-            ColdRed = 0.24, ColdGreen = 0.37, ColdBlue = 0.44,
-            WarmRed = 0.43, WarmGreen = 0.29, WarmBlue = 0.40
-        }
-    ];
-
-    internal Layer GetLayer(int layer) => Layers[layer];
-    public bool IsLayerEnabled(int layer) => layer != LayerCount - 1 || HazeEnabled;
-    public int TileWorldSizeForLayer(int layer) => layer == StarfieldLayer ? StarTileWorldSize : TileWorldSize;
+    internal SpaceLayer GetLayer(int layer) => LayerOrder.GetBackgroundLayer(layer);
+    public bool IsLayerEnabled(int layer) => !GetLayer(layer).HideOnLowQuality || HazeEnabled;
+    public int TileWorldSizeForLayer(int layer) => GetLayer(layer).UseStarTileSize ? StarTileWorldSize : TileWorldSize;
 
     public static ParallaxMotionConfig Low() => new() { DetailResolution = 128, HazeEnabled = false };
     public static ParallaxMotionConfig Medium() => new();
@@ -153,11 +93,12 @@ public sealed class ParallaxMotionConfig
 
     public void Validate()
     {
+        ArgumentNullException.ThrowIfNull(LayerOrder);
         if (TileWorldSize <= 0 || TileWorldSize > MaximumTileWorldSize ||
             StarTileWorldSize <= 0 || StarTileWorldSize > MaximumTileWorldSize || CoarseResolution <= 0 || DetailResolution < CoarseResolution ||
             DetailResolution > MaximumResolution || GutterPixels < 1 || GutterPixels > MaximumGutter)
             throw new ArgumentOutOfRangeException(nameof(DetailResolution), "Invalid background tile dimensions.");
-        if (MaxResidentTiles < LayerCount || MaxResidentTiles > MaximumSlots ||
+        if (MaxResidentTiles < Math.Max(1, LayerCount) || MaxResidentTiles > MaximumSlots ||
             MaxConcurrentBakes < 1 || MaxConcurrentBakes > MaximumWorkers || MaxUploadsPerFrame < 1 ||
             MaxUploadsPerFrame > MaxResidentTiles || PrefetchTiles < 0 || PrefetchTiles > MaximumPrefetch)
             throw new ArgumentOutOfRangeException(nameof(MaxResidentTiles), "Invalid background work limits.");
@@ -170,6 +111,21 @@ public sealed class ParallaxMotionConfig
             throw new ArgumentOutOfRangeException(nameof(MaxCoordinateTile), "Unsupported background coordinates or generator version.");
         if (!IsUnit(BaseRed) || !IsUnit(BaseGreen) || !IsUnit(BaseBlue))
             throw new ArgumentOutOfRangeException(nameof(BaseRed), "Background colors must be finite values in [0, 1].");
+        for (var i = 0; i < LayerCount; i++)
+        {
+            var layer = GetLayer(i);
+            if (layer.ParallaxNumerator < 0 || !double.IsFinite(layer.NoiseScale) || layer.NoiseScale < 0 ||
+                !double.IsFinite(layer.WarpScale) || layer.WarpScale < 0 ||
+                !double.IsFinite(layer.WarpStrength) || layer.WarpStrength < 0 ||
+                !IsUnit(layer.DensityThreshold) || !double.IsFinite(layer.DensitySoftness) || layer.DensitySoftness <= 0 ||
+                !IsUnit(layer.Opacity) || !IsUnit(layer.ColdRed) || !IsUnit(layer.ColdGreen) || !IsUnit(layer.ColdBlue) ||
+                !IsUnit(layer.WarmRed) || !IsUnit(layer.WarmGreen) || !IsUnit(layer.WarmBlue) ||
+                !double.IsFinite(layer.StarCellSize) || layer.StarCellSize < 0 || !IsUnit(layer.StarProbability) ||
+                !double.IsFinite(layer.StarMinRadius) || layer.StarMinRadius < 0 ||
+                !double.IsFinite(layer.StarMaxRadius) || layer.StarMaxRadius < layer.StarMinRadius ||
+                !IsUnit(layer.StarMinBrightness) || !IsUnit(layer.StarMaxBrightness) || layer.StarMaxBrightness < layer.StarMinBrightness)
+                throw new ArgumentException($"Invalid background settings for '{layer.Name}'.", nameof(LayerOrder));
+        }
     }
 
     public ulong AppearanceFingerprint
@@ -182,9 +138,10 @@ public sealed class ParallaxMotionConfig
             Append(ref hash, (ulong)TileWorldSize);
             Append(ref hash, (ulong)StarTileWorldSize);
             Append(ref hash, BaseRed); Append(ref hash, BaseGreen); Append(ref hash, BaseBlue);
-            for (var i = 0; i < Layers.Length; i++)
+            for (var i = 0; i < LayerCount; i++)
             {
-                var layer = Layers[i];
+                var layer = GetLayer(i);
+                Append(ref hash, layer.UseStarTileSize ? 1UL : 0UL);
                 Append(ref hash, layer.Salt); Append(ref hash, (ulong)layer.ParallaxNumerator);
                 Append(ref hash, layer.NoiseScale); Append(ref hash, layer.WarpScale); Append(ref hash, layer.WarpStrength);
                 Append(ref hash, layer.DensityThreshold); Append(ref hash, layer.DensitySoftness); Append(ref hash, layer.Opacity);
@@ -227,31 +184,5 @@ public sealed class ParallaxMotionConfig
             hash = unchecked((hash ^ (byte)value) * FingerprintPrime);
             value >>= FingerprintByteBits;
         }
-    }
-
-    internal sealed class Layer
-    {
-        internal string Name { get; init; } = "";
-        internal int ParallaxNumerator { get; init; }
-        internal ulong Salt { get; init; }
-        internal double NoiseScale { get; init; }
-        internal double WarpScale { get; init; }
-        internal double WarpStrength { get; init; }
-        internal double DensityThreshold { get; init; }
-        internal double DensitySoftness { get; init; } = 0.3;
-        internal double Opacity { get; init; }
-        internal double ColdRed { get; init; }
-        internal double ColdGreen { get; init; }
-        internal double ColdBlue { get; init; }
-        internal double WarmRed { get; init; }
-        internal double WarmGreen { get; init; }
-        internal double WarmBlue { get; init; }
-        internal double StarCellSize { get; init; }
-        internal double StarProbability { get; init; }
-        internal double StarMinRadius { get; init; }
-        internal double StarMaxRadius { get; init; }
-        internal double StarMinBrightness { get; init; }
-        internal double StarMaxBrightness { get; init; }
-        internal bool Opaque { get; init; }
     }
 }

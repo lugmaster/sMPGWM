@@ -189,6 +189,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         {
             GameWorld.ApproveSpawn(peer, data);
             using var snapshot = WorldTopologyCodec.Encode(GameWorld.CaptureTopology(), GetWeaponEntityIndex);
+            if (!SendUniverse(peer)) { RejectJoin(peer, "Universe manifest send failed."); return; }
             if (RpcId(peer, nameof(ReceiveWeaponEntityMap), SynchronizationCoordinator!.SessionWireIdentity, WeaponEntityMap()) != Error.Ok)
             { RejectJoin(peer, "Entity topology send failed."); return; }
             if (RpcId(peer, nameof(ReceiveInitialSpawns), snapshot, SynchronizationCoordinator!.Baseline(), GameplaySnapshot()) != Error.Ok)
@@ -220,6 +221,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (!IsHostMessage() || _clientJoin.Phase != ClientJoinPhase.AwaitingSnapshot || _clientJoin.Expired(Time.GetTicksMsec())) return;
         try
         {
+            if (!_universeReceived) throw new InvalidOperationException("Universe manifest must arrive before the initial world.");
             if (!WorldTopologyCodec.TryRead(snapshot, ResolveNetworkEntity, out var topology) || !topology.Participants.Any(p => p.Peer == 1))
                 throw new InvalidOperationException("Invalid initial world topology.");
             var own = topology.Participants.SingleOrDefault(p => p.Peer == Multiplayer.GetUniqueId());

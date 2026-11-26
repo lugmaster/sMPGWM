@@ -10,4 +10,5 @@ public sealed record NetworkStartupData(NetworkRole Role, NetworkType Type,
     public RestoredWorldState? RestoredWorldState { get; init; }
     public WorldPopulationDefinition? Population { get; init; }
     internal AsteroidSystem.AsteroidFieldLayout? AsteroidLayout { get; init; }
+    internal UniverseSystem.UniverseManifest? Universe { get; init; }
 }

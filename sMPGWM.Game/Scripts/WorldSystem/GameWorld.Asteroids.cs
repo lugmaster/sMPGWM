@@ -88,12 +88,17 @@ public partial class GameWorld
     private static void ValidateAsteroidClearance(Vector2[] ship, string identity, PreparedAsteroidCatalogue assets, AsteroidFieldLayout layout, System.Collections.Generic.IReadOnlyDictionary<long, AsteroidMiningState>? mining = null)
     {
         if (layout.Instances.Count == 0) return;
-        var shipPieces = Geometry2D.DecomposePolygonInConvex(ship);
+        if (ship.Length < 3) throw new ArgumentException($"Ship '{identity}' has invalid collision geometry.");
+        // Polygon decomposition loses precision at universe-scale coordinates.
+        var origin = ship[0];
+        var localShip = new Vector2[ship.Length];
+        for (var i = 0; i < ship.Length; i++) localShip[i] = ship[i] - origin;
+        var shipPieces = Geometry2D.DecomposePolygonInConvex(localShip);
         if (shipPieces.Count == 0) throw new ArgumentException($"Ship '{identity}' has invalid collision geometry.");
         foreach (var instance in layout.Instances)
         {
             if (mining != null && mining.TryGetValue(instance.InstanceId, out var state) && !state.Snapshot.Active) continue;
-            var transform = new Transform2D(instance.Rotation, instance.Position);
+            var transform = new Transform2D(instance.Rotation, instance.Position - origin);
             foreach (var shape in assets.Appearances[instance.AppearanceIndex].Shapes)
             {
                 var asteroid = shape.Points;

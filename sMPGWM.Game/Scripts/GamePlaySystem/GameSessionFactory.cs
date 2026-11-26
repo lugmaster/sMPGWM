@@ -11,6 +11,7 @@ using sMPGWM.Scripts.ParallaxSystem;
 using sMPGWM.Scripts.PlayerControllerSystem;
 using sMPGWM.Scripts.UiSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Scripts.UniverseSystem;
 using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 namespace sMPGWM.Scripts.GamePlaySystem;
@@ -22,6 +23,8 @@ internal static class GameSessionFactory
     {
         if (startup.RestoredWorldState is { } supplied)
         {
+            if (supplied.Universe is { } savedUniverse && savedUniverse.Identity != UniversePreset.LoadDefault().Identity)
+                throw new InvalidOperationException("Restored universe requires the same orb preset as the current game.");
             if (startup.Role != NetworkRole.Host || supplied.Players.Count > startup.MaxPlayers)
                 throw new InvalidOperationException("Restored state requires a host with sufficient player capacity.");
             var hasHost = false;
@@ -40,6 +43,8 @@ internal static class GameSessionFactory
         };
         scope.Defer(() => ReleaseNode(gameWorld));
         scope.Defer(gameWorld.Clear);
+        if (startup.Role == NetworkRole.Host)
+            gameWorld.InstallUniverse(startup.RestoredWorldState?.Universe ?? startup.Universe ?? UniverseGenerator.GenerateDefault());
         if (startup.RestoredWorldState is { } restored)
         {
             gameWorld.RestoreState(restored);
@@ -47,9 +52,9 @@ internal static class GameSessionFactory
         }
         var asteroidAssets = AsteroidPreparation.Current ?? throw new InvalidOperationException("Asteroid assets are not ready.");
         if (startup.Role == NetworkRole.Host)
-            gameWorld.InstallPopulation(startup.Population ?? DevelopmentWorldFixture.Create(
+            gameWorld.InstallPopulation(startup.Population ?? UniversePopulation.AtSpawn(DevelopmentWorldFixture.Create(
                 GameConfigSystem.GameConfig.UseDevLoadout, GameConfigSystem.GameConfig.UseDevSpawningFixture,
-                false, asteroidAssets.Definitions, GameplayDefinitions.Current.Ships.All, 0));
+                false, asteroidAssets.Definitions, GameplayDefinitions.Current.Ships.All, 0), gameWorld.Universe!.SpawnPosition));
         if (startup.Role == NetworkRole.Host && gameWorld.Asteroids == null)
             gameWorld.InstallAsteroids(asteroidAssets, startup.AsteroidLayout ??
                 new AsteroidFieldLayout(0, 1, Array.Empty<AsteroidFieldRecord>(), Array.Empty<AsteroidInstanceRecord>()));
@@ -82,6 +87,12 @@ internal static class GameSessionFactory
 
         gameWorld.LocalPlayer = player;
         gameWorld.AddChild(new ParallaxMotion { Name = nameof(ParallaxMotion) });
+        var celestial = new CelestialPresenter { Name = nameof(CelestialPresenter) };
+        celestial.Failed += coordinator.Fail;
+        gameWorld.UniverseChanged += celestial.Configure;
+        scope.Defer(() => gameWorld.UniverseChanged -= celestial.Configure);
+        if (gameWorld.Universe is { } universe) celestial.Configure(universe);
+        gameWorld.AddChild(celestial);
         world.AddChild(gameWorld);
         var network = new NetworkManager { Name = nameof(NetworkManager), NetworkStartupData = startup, GameWorld = gameWorld, AbilityRuntime = abilities, GameplaySimulation = scope.Own(new GameplaySimulation(gameWorld, abilities)) };
         network.AsteroidFields = gameWorld.Asteroids?.Fields ?? Array.Empty<AsteroidFieldRecord>();
@@ -145,15 +156,45 @@ internal static class GameSessionFactory
         parent.AddChild(synchronization);
         var notifications = new SessionNotifications(messages);
         network.Failed += coordinator.Fail;
-        network.SessionReady += () => coordinator.SessionInitialization.Synchronize(() =>
+        var sessionReleased = false;
+        scope.Defer(() => sessionReleased = true);
+        network.SessionReady += async () =>
         {
-            if (startup.Role == NetworkRole.Host && startup.RestoredWorldState == null)
-                gameWorld.Population!.ActivateAgentSpawners();
-            bindings.VerifyReady();
-            bindings.InitializeAbilitySelection(startup.RestoredWorldState?.LocalHotbar);
-            foreach (var ship in gameWorld.Ships) ship.ShipWeaponController.Refresh();
-            synchronization.Activate();
-        });
+            try
+            {
+                bindings.VerifyReady();
+                bindings.InitializeAbilitySelection(startup.RestoredWorldState?.LocalHotbar);
+                foreach (var ship in gameWorld.Ships) ship.ShipWeaponController.Refresh();
+                synchronization.Activate();
+                if (DisplayServer.GetName() != "headless")
+                {
+                    var tree = parent.GetTree();
+                    // Let the newly bound camera settle before checking its visible celestial coverage.
+                    for (var frame = 0; frame < 2; frame++)
+                    {
+                        await parent.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                        if (sessionReleased) return;
+                    }
+                    var deadline = Time.GetTicksMsec() + 10000;
+                    while (!celestial.IsCoverageReady)
+                    {
+                        if (Time.GetTicksMsec() >= deadline) throw new InvalidOperationException("Initial celestial coverage timed out.");
+                        await parent.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                        if (sessionReleased) return;
+                    }
+                }
+                if (sessionReleased) return;
+                coordinator.SessionInitialization.Synchronize(() =>
+                {
+                    if (startup.Role == NetworkRole.Host && startup.RestoredWorldState == null)
+                        gameWorld.Population!.ActivateAgentSpawners();
+                });
+            }
+            catch (Exception error)
+            {
+                if (!sessionReleased) coordinator.Fail($"Session readiness failed: {error.Message}");
+            }
+        };
         scope.Own(new PlayerRespawnController(player, network));
         network.MembershipChanged += notifications.MembershipChanged;
         network.LocalJoined += notifications.LocalJoined;

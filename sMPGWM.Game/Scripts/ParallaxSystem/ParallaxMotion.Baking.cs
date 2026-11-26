@@ -9,7 +9,7 @@ public partial class ParallaxMotion
         long tileX, long tileY, int resolution, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if ((uint)layerIndex >= ParallaxMotionConfig.LayerCount || resolution <= 0 ||
+        if ((uint)layerIndex >= config.LayerCount || resolution <= 0 ||
             resolution > ParallaxMotionConfig.MaximumResolution ||
             tileX < -config.MaxCoordinateTile || tileX > config.MaxCoordinateTile ||
             tileY < -config.MaxCoordinateTile || tileY > config.MaxCoordinateTile)
@@ -43,7 +43,7 @@ public partial class ParallaxMotion
         return pixels;
     }
 
-    private static void BakeCloudPixel(ParallaxMotionConfig config, ParallaxMotionConfig.Layer layer,
+    private static void BakeCloudPixel(ParallaxMotionConfig config, SpaceLayer layer,
         ulong seed, double worldX, double worldY, byte[] pixels, int offset)
     {
         var warpX = (ValueNoise(seed ^ ParallaxMotionConfig.WarpSaltX,
@@ -78,7 +78,7 @@ public partial class ParallaxMotion
         pixels[offset + 3] = ColorByte(alpha);
     }
 
-    private static void BakeStars(ParallaxMotionConfig config, ParallaxMotionConfig.Layer layer, ulong seed,
+    private static void BakeStars(ParallaxMotionConfig config, SpaceLayer layer, ulong seed,
         double originX, double originY, int tileWorldSize, double pixelSize, int side, byte[] pixels, CancellationToken cancellationToken)
     {
         var extent = config.GutterPixels * pixelSize + layer.StarMaxRadius * ParallaxMotionConfig.StarHaloScale;

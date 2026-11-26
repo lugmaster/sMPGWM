@@ -66,12 +66,15 @@ public partial class GameWorld
                 RespawnDeadlineTick = owner.RespawnDeadlineTick
             };
         return new RestoredWorldState(completedTick, abilitySequence, _spawnIndex, ships, players, localHotbar,
-            Asteroids == null ? null : new RestoredAsteroidState(_asteroidAssets!.Checksum, Asteroids, CaptureAsteroidMining()), _loot?.Capture());
+            Asteroids == null ? null : new RestoredAsteroidState(_asteroidAssets!.Checksum, Asteroids, CaptureAsteroidMining()), _loot?.Capture())
+            { Universe = Universe };
     }
 
     public void RestoreState(RestoredWorldState state)
     {
         ArgumentNullException.ThrowIfNull(state);
+        if (Universe != null && state.Universe != null && Universe.Identity != state.Universe.Identity)
+            throw new InvalidOperationException("Restored universe does not match the running world.");
         if (ReferenceEquals(state, _restoredState)) return;
         if (!AuthoritativeItems || _restoredState != null || Asteroids != null || _players.Count != 0 || _entities.Count != 0 || !ItemStore.IsEmpty)
             throw new InvalidOperationException("World restoration requires a fresh authoritative world.");
@@ -219,6 +222,7 @@ public partial class GameWorld
         _spawnIndex = state.NextSpawnIndex;
         InitialCompletedTick = state.CompletedTick;
         _restoredState = state;
+        if (Universe == null && state.Universe != null) InstallUniverse(state.Universe);
         foreach (var owner in players.Values) owner.ControlledShipChanged += TrackBinding;
         foreach (var ship in ships.Values) EntitySpawned?.Invoke(ship);
         if (IsInsideTree() && players.TryGetValue(Multiplayer.GetUniqueId(), out var local)) LocalPlayer?.BindParticipant(local);

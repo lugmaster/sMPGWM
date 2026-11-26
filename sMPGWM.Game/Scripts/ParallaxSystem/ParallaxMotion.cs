@@ -35,8 +35,8 @@ public partial class ParallaxMotion : Node2D
     private ParallaxMotionConfig _settings = new();
     private ulong? _worldSeed;
     private Tile[] _tiles = Array.Empty<Tile>();
-    private readonly LayerView[] _views = new LayerView[ParallaxMotionConfig.LayerCount];
-    private CanvasLayer _canvas = null!;
+    private LayerView[] _views = Array.Empty<LayerView>();
+    private CanvasLayer _baseCanvas = null!;
     private ColorRect _base = null!;
     private Shader _shader = null!;
     private ShaderMaterial _coarseMaterial = null!;
@@ -63,26 +63,31 @@ public partial class ParallaxMotion : Node2D
     {
         _config = Config;
         _config.Validate();
+        _views = new LayerView[_config.LayerCount];
         ProcessPriority = _config.CameraUpdatePriority;
         _seed = WorldSeed ?? _config.DevelopmentSeed;
         _lifetime = new CancellationTokenSource();
         _viewport = GetViewport();
-        _canvas = new CanvasLayer { Name = "SpaceBackground", Layer = _config.BackgroundCanvasLayer };
-        AddChild(_canvas);
+        _baseCanvas = new CanvasLayer { Name = "SpaceBackdrop", Layer = SpaceLayerOrder.BaseCanvasLayer };
+        AddChild(_baseCanvas);
         _base = new ColorRect
         {
             Color = new Color((float)_config.BaseRed, (float)_config.BaseGreen, (float)_config.BaseBlue),
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        _canvas.AddChild(_base);
+        _baseCanvas.AddChild(_base);
         _shader = ResourceLoader.Load<Shader>("res://assets/world/parallax/baked_layer.gdshader", cacheMode: ResourceLoader.CacheMode.Ignore);
         _coarseMaterial = CreateMaterial(_config.CoarseResolution);
         _detailMaterial = CreateMaterial(_config.DetailResolution);
         for (var layer = 0; layer < _views.Length; layer++)
         {
-            var node = new Node2D { Name = _config.GetLayer(layer).Name };
-            _canvas.AddChild(node);
-            _views[layer] = new LayerView(node, _config.TileWorldSizeForLayer(layer));
+            var definition = _config.GetLayer(layer);
+            var canvas = new CanvasLayer { Name = definition.Name, Layer = _config.LayerOrder.BackgroundCanvasLayerFor(layer),
+                Visible = _config.IsLayerEnabled(layer) };
+            AddChild(canvas);
+            var node = new Node2D { Name = "Tiles" };
+            canvas.AddChild(node);
+            _views[layer] = new LayerView(canvas, node, _config.TileWorldSizeForLayer(layer));
         }
         _tiles = new Tile[_config.MaxResidentTiles];
         for (var index = 0; index < _tiles.Length; index++) _tiles[index] = new Tile();
@@ -120,6 +125,7 @@ public partial class ParallaxMotion : Node2D
     {
         var size = _viewport.GetVisibleRect().Size;
         _base.Size = size;
+        if (_views.Length == 0) return;
         var canvas = _viewport.CanvasTransform;
         if (!canvas.IsFinite() || Mathf.IsZeroApprox(canvas.Determinant()))
         {
@@ -138,6 +144,7 @@ public partial class ParallaxMotion : Node2D
         for (var layer = 0; layer < _views.Length; layer++)
         {
             var view = _views[layer];
+            if (!_config.IsLayerEnabled(layer)) continue;
             double offsetX;
             double offsetY;
             try
@@ -156,7 +163,6 @@ public partial class ParallaxMotion : Node2D
             var maxX = view.CenterX + (long)Math.Floor((offsetX + extent.X) / view.TileSize);
             var minY = view.CenterY + (long)Math.Floor((offsetY - extent.Y) / view.TileSize);
             var maxY = view.CenterY + (long)Math.Floor((offsetY + extent.Y) / view.TileSize);
-            if (!_config.IsLayerEnabled(layer)) { minX = 0; maxX = -1; minY = 0; maxY = -1; }
             if (minX < -_config.MaxCoordinateTile || maxX > _config.MaxCoordinateTile ||
                 minY < -_config.MaxCoordinateTile || maxY > _config.MaxCoordinateTile)
             {
@@ -343,10 +349,13 @@ public partial class ParallaxMotion : Node2D
             ScaleFrozenView();
             return;
         }
-        _canvas.Scale = Vector2.One;
+        _baseCanvas.Scale = Vector2.One;
         _presentedSize = _viewport.GetVisibleRect().Size;
         foreach (var view in _views)
+        {
+            view.Canvas.Scale = Vector2.One;
             if (view.Node.Transform != view.Transform) view.Node.Transform = view.Transform;
+        }
         foreach (var tile in _tiles)
         {
             tile.Displayed = tile.Wanted == ParallaxMotionConfig.VisiblePriority;
@@ -370,7 +379,10 @@ public partial class ParallaxMotion : Node2D
     private void ScaleFrozenView()
     {
         if (_presentedSize.X > 0 && _presentedSize.Y > 0)
-            _canvas.Scale = _viewport.GetVisibleRect().Size / _presentedSize;
+        {
+            _baseCanvas.Scale = _viewport.GetVisibleRect().Size / _presentedSize;
+            foreach (var view in _views) view.Canvas.Scale = _baseCanvas.Scale;
+        }
     }
 
     private void ReleaseTexture(Tile tile)
@@ -457,8 +469,9 @@ public partial class ParallaxMotion : Node2D
         internal CancellationTokenSource? Cancellation;
     }
 
-    private sealed class LayerView(Node2D node, int tileSize)
+    private sealed class LayerView(CanvasLayer canvas, Node2D node, int tileSize)
     {
+        internal readonly CanvasLayer Canvas = canvas;
         internal readonly Node2D Node = node;
         internal readonly int TileSize = tileSize;
         internal long MinX;
