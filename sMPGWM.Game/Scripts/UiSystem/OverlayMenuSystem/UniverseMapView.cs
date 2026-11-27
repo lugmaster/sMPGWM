@@ -27,17 +27,28 @@ public partial class UniverseMapView : HBoxContainer
 
     public override void _Ready()
     {
+        SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        SizeFlagsVertical = SizeFlags.ExpandFill;
         AddThemeConstantOverride("separation", 18);
         _plot = new UniverseMapPlot
         {
-            Name = "Plot", CustomMinimumSize = new Vector2(580, 420),
+            Name = "Plot", CustomMinimumSize = new Vector2(160, 120),
             SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
-            MouseFilter = MouseFilterEnum.Ignore
+            TooltipText = "Mouse wheel: zoom around the pointer. Scroll down to fit the entire universe."
         };
         AddChild(_plot);
-        var roster = new VBoxContainer { Name = "Players", CustomMinimumSize = new Vector2(200, 420) };
+        var crewScroll = new ScrollContainer
+        {
+            Name = "CrewScroll", CustomMinimumSize = new Vector2(200, 0),
+            SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+        };
+        AddChild(crewScroll);
+        var roster = new VBoxContainer
+        {
+            Name = "Players", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill
+        };
         roster.AddThemeConstantOverride("separation", 4);
-        AddChild(roster);
+        crewScroll.AddChild(roster);
         roster.AddChild(new Label { Text = "CREW POSITIONS" });
         for (var i = 0; i < _playerLabels.Length; i++)
         {
@@ -50,6 +61,7 @@ public partial class UniverseMapView : HBoxContainer
         _summary = new Label { Name = "Summary", Text = "Waiting for universe…" };
         roster.AddChild(_summary);
         roster.AddChild(new Label { Text = "Gold · Suns\nBlue · Planets\nGrey · Moons\n+ · Starting position" });
+        roster.AddChild(new Label { Text = "Mouse wheel: zoom" });
         _plot.Bind(_world);
         Refresh();
     }
@@ -69,7 +81,7 @@ public partial class UniverseMapView : HBoxContainer
         {
             _shownUniverse = _world?.Universe;
             _summary.Text = _shownUniverse == null ? "Waiting for universe…" :
-                $"Entire universe\n{_shownUniverse.Bounds.X:N0} × {_shownUniverse.Bounds.Y:N0}";
+                $"Universe bounds\n{_shownUniverse.Bounds.X:N0} × {_shownUniverse.Bounds.Y:N0}";
         }
         var count = 0;
         if (_world != null)

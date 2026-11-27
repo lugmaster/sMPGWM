@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using sMPGWM.Scripts.GameConfigSystem;
 
 namespace sMPGWM.Scripts.ParallaxSystem;
 
@@ -64,7 +65,7 @@ public sealed class SpaceLayerOrder
             ColdRed = 0.24, ColdGreen = 0.37, ColdBlue = 0.44,
             WarmRed = 0.43, WarmGreen = 0.29, WarmBlue = 0.40
         },
-        new() { Name = "Celestials", IsCelestial = true, ParallaxNumerator = 40 },
+        new() { Name = "Celestials", IsCelestial = true },
         new()
         {
             Name = "ForegroundStars", UseStarTileSize = true, ParallaxNumerator = 90, Salt = 0xBE5466CF34E90C6CUL,
@@ -74,10 +75,18 @@ public sealed class SpaceLayerOrder
     ];
 
     public const int BaseCanvasLayer = -100;
-    public const int CelestialParallaxDenominator = 100;
     public const float CelestialResidentMargin = 512;
     public const float CelestialCacheMargin = 1024;
-    public static SpaceLayerOrder Default { get; } = new(DefaultLayers);
+    private static SpaceLayerOrder? _default;
+    public static SpaceLayerOrder Default
+    {
+        get
+        {
+            if (_default == null || _default.CelestialParallaxFactor != GameConfig.CelestialParallaxFactor)
+                _default = new SpaceLayerOrder(DefaultLayers);
+            return _default;
+        }
+    }
 
     private readonly SpaceLayer[] _layers;
     private readonly SpaceLayer[] _backgrounds;
@@ -108,10 +117,8 @@ public sealed class SpaceLayerOrder
             {
                 if (CelestialCanvasLayer != null)
                     throw new ArgumentException("Only one celestial layer is supported.", nameof(layers));
-                if (layer.ParallaxNumerator <= 0)
-                    throw new ArgumentException("Celestial parallax must be positive.", nameof(layers));
                 CelestialCanvasLayer = BaseCanvasLayer + 1 + i;
-                CelestialParallaxFactor = (float)layer.ParallaxNumerator / CelestialParallaxDenominator;
+                CelestialParallaxFactor = GameConfig.CelestialParallaxFactor;
             }
             else
             {

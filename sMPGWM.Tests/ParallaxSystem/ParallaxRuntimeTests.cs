@@ -122,6 +122,8 @@ public sealed class ParallaxRuntimeTests
             var order = ParallaxTestLayers.Order;
             var celestials = new CelestialPresenter { LayerOrder = order };
             viewport.AddChild(celestials);
+            Assert.That(celestials.GetNode<Parallax2D>("CelestialBackground/Bodies").ScrollScale,
+                Is.EqualTo(Vector2.One * order.CelestialParallaxFactor));
             Assert.That(background.GetNode<CanvasLayer>("SpaceBackdrop").Layer, Is.EqualTo(SpaceLayerOrder.BaseCanvasLayer));
             var backgroundIndex = 0;
             foreach (var entry in order.BackToFront)

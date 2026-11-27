@@ -1,12 +1,15 @@
 using System.Diagnostics;
+using System.Globalization;
 
 namespace sMPGWM.Tests.UniverseSystem;
 
 public sealed class CelestialProcessTests
 {
-    [Test]
+    [TestCase(0.01f)]
+    [TestCase(0.4f)]
+    [TestCase(1f)]
     [Category("Graphics")]
-    public async Task ActualPinnedShadersRenderEveryBodyAndKeepFlightCacheBounded()
+    public async Task ActualPinnedShadersRenderEveryBodyAndKeepFlightCacheBounded(float factor)
     {
         var repository = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../.."));
         var game = Path.Combine(repository, "sMPGWM.Game");
@@ -43,7 +46,8 @@ public sealed class CelestialProcessTests
             Directory.CreateDirectory(artifacts);
             foreach (var argument in new[] { "--path", staging, "--audio-driver", "Dummy", "--rendering-method", "gl_compatibility",
                 "--rendering-driver", "opengl3", "--resolution", "1280x720", "--position", "-32000,-32000", "--disable-vsync",
-                "--script", "res://celestial_smoke.gd", "--", "--capture=" + Path.Combine(artifacts, "celestial-smoke.png") })
+                "--script", "res://celestial_smoke.gd", "--", "--celestial-factor=" + factor.ToString(CultureInfo.InvariantCulture),
+                "--capture=" + Path.Combine(artifacts, "celestial-smoke-" + factor.ToString(CultureInfo.InvariantCulture) + ".png") })
                 start.ArgumentList.Add(argument);
             start.Environment["APPDATA"] = Path.Combine(staging, "userdata");
             start.Environment["XDG_DATA_HOME"] = Path.Combine(staging, "userdata");

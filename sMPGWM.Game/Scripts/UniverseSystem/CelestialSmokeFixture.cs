@@ -1,4 +1,7 @@
+using System;
+using System.Globalization;
 using Godot;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.ParallaxSystem;
 
 namespace sMPGWM.Scripts.UniverseSystem;
@@ -12,6 +15,13 @@ public partial class CelestialSmokeFixture : Node
 
     public override void _Ready()
     {
+        const string factorArgument = "--celestial-factor=";
+        foreach (var argument in OS.GetCmdlineUserArgs())
+        {
+            if (!argument.StartsWith(factorArgument, StringComparison.Ordinal)) continue;
+            var factor = GameConfig.ParseCelestialParallaxPercent(double.Parse(argument[factorArgument.Length..], CultureInfo.InvariantCulture) * 100);
+            typeof(GameConfig).GetProperty(nameof(GameConfig.CelestialParallaxFactor))!.SetValue(null, factor);
+        }
         _manifest = UniverseGenerator.GenerateDefault();
         var presenter = new CelestialPresenter
         {

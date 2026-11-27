@@ -32,13 +32,13 @@ public sealed class ProjectedCelestialIndexTests
     }
 
     [Test]
-    public void DistantRealChunksAreVisibleAndSpriteRadiiAreUnchanged()
+    public void DistantRealChunksUseProjectedRadiiWithoutChangingCanonicalBodies()
     {
         var body = Body(0, new Vector2(100_000, 0), 1000);
         var index = new ProjectedCelestialIndex([body], 0.03f);
         Span<int> result = stackalloc int[1];
-        Assert.That(index.Query(new Rect2(2000, -1, 1, 2), result), Is.EqualTo(1), "The original 1000-unit radius reaches projected x=2000.");
-        Assert.That(index.Query(new Rect2(1998, -1, 1, 2), result), Is.Zero);
+        Assert.That(index.Query(new Rect2(2970, -1, 1, 2), result), Is.EqualTo(1), "The 1000-unit radius projects to 30 units around x=3000.");
+        Assert.That(index.Query(new Rect2(2968, -1, 1, 2), result), Is.Zero);
         Assert.That(body.Position, Is.EqualTo(new Vector2(100_000, 0)));
         Assert.That(body.Radius, Is.EqualTo(1000));
     }
@@ -51,6 +51,25 @@ public sealed class ProjectedCelestialIndexTests
         Assert.That(index.Query(new Rect2(-4096, -4096, 8192, 8192), result), Is.EqualTo(1));
         Assert.That(result[0], Is.Zero);
         Assert.That(index.Query(new Rect2(6001, 0, 1, 1), result), Is.Zero);
+    }
+
+    [TestCase(0.01f)]
+    [TestCase(0.4f)]
+    [TestCase(1f)]
+    public void UniformProjectionKeepsThePlanetMoonGapClear(float factor)
+    {
+        var planet = Body(0, new Vector2(100_000, 0), 1024);
+        var moon = Body(1, new Vector2(103_260, 0), 279);
+        var index = new ProjectedCelestialIndex([planet, moon], factor);
+        Span<int> result = stackalloc int[2];
+        var sampleSize = Vector2.One * factor;
+        Assert.That(index.Query(new Rect2(planet.Position * factor, sampleSize), result), Is.EqualTo(1));
+        Assert.That(result[0], Is.Zero);
+        Assert.That(index.Query(new Rect2(moon.Position * factor, sampleSize), result), Is.EqualTo(1));
+        Assert.That(result[0], Is.EqualTo(1));
+        var gapCenter = new Vector2((planet.Position.X + planet.Radius + moon.Position.X - moon.Radius) / 2, 0);
+        Assert.That(index.Query(new Rect2(gapCenter * factor, sampleSize), result), Is.Zero,
+            "Projected radii must shrink with projected separation, leaving the canonical gap clear.");
     }
 
     [Test]

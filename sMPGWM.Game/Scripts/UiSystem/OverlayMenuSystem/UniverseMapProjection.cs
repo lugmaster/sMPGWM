@@ -23,4 +23,20 @@ internal readonly struct UniverseMapProjection
     }
 
     public Vector2 Project(Vector2 position) => _offset + (position - _origin) * Scale;
+
+    public Vector2 Unproject(Vector2 position) => _origin + (position - _offset) / Scale;
+
+    public UniverseMapProjection Zoomed(float zoom, Vector2 worldCenter, Vector2 viewCenter)
+    {
+        if (!float.IsFinite(zoom) || zoom < 1 || !worldCenter.IsFinite() || !viewCenter.IsFinite())
+            throw new ArgumentOutOfRangeException(nameof(zoom));
+        return new UniverseMapProjection(Scale * zoom, worldCenter, viewCenter);
+    }
+
+    private UniverseMapProjection(float scale, Vector2 origin, Vector2 offset)
+    {
+        Scale = scale;
+        _origin = origin;
+        _offset = offset;
+    }
 }

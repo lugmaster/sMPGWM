@@ -12,8 +12,9 @@ namespace sMPGWM.Scripts.UniverseSystem;
 public sealed class UniversePreset
 {
     public const string DefaultPath = "res://assets/game_data/orb_preset.yml";
-    public const int FormatVersion = 1;
+    public const int FormatVersion = 2;
     public const int MaximumBodies = 4096;
+    public string Name { get; private init; } = "";
     public long Seed { get; private init; }
     public string LayoutSeed { get; private init; } = "";
     public string Identity { get; private init; } = "";
@@ -24,6 +25,7 @@ public sealed class UniversePreset
     public int[] Sizes { get; private init; } = Array.Empty<int>();
     public int[][] Moons { get; private init; } = Array.Empty<int[]>();
     public UniverseOrbDefinition[] Orbs { get; private init; } = Array.Empty<UniverseOrbDefinition>();
+    public int[] RequiredPlanetOrbs { get; private init; } = Array.Empty<int>();
 
     public static UniversePreset LoadDefault() => Parse(FileAccess.GetFileAsString(DefaultPath));
 
@@ -32,15 +34,12 @@ public sealed class UniversePreset
         var parsed = YamlParser.ParseToken(text, DefaultPath);
         if (!parsed.IsSuccess || parsed.Value is not JObject document)
             throw new ArgumentException("Invalid universe preset: " + parsed.Error);
-        RequireKeys(document, "version", "seed", "layout_seed", "layout", "margin", "systems", "planets", "sizes", "moons", "orbs");
+        RequireKeys(document, "version", "name", "seed", "layout", "margin", "systems", "planets", "sizes", "moons", "orbs", "required_planets");
         if (Integer(document, "version") != FormatVersion) throw new ArgumentException("Unsupported universe preset version.");
+        var name = String(document, "name");
         var seed = document["seed"];
         if (seed?.Type != JTokenType.Integer || (long)seed <= -9007199254740992L || (long)seed >= 9007199254740992L)
             throw new ArgumentException("Universe seed must be a safe integer.");
-        var layoutSeed = String(document, "layout_seed");
-        if (layoutSeed.Length != 64) throw new ArgumentException("Expected a 256-bit layout seed.");
-        try { _ = Convert.FromHexString(layoutSeed); }
-        catch (FormatException error) { throw new ArgumentException("Invalid layout seed.", error); }
         var layout = String(document, "layout");
         if (layout is not ("disk" or "gaussian" or "spiral" or "ring")) throw new ArgumentException("Unknown universe layout.");
         var margin = Number(document, "margin", 0, 100000);
@@ -120,11 +119,40 @@ public sealed class UniversePreset
                 layers, palette, colors, roles, SizeList(row["sizes"], allowEmpty: true), Number(row, "weight", double.Epsilon, 1000000));
         }
         Array.Sort(orbs, (a, b) => string.CompareOrdinal(a.Id, b.Id));
+        var requiredPlanets = new[] { -1, -1, -1 };
+        if (document["required_planets"] is not JObject requirements)
+            throw new ArgumentException("Expected required planets by system size.");
+        foreach (var requirement in requirements.Properties())
+        {
+            var systemSize = requirement.Name switch
+            {
+                "small" => 0, "medium" => 1, "large" => 2,
+                _ => throw new ArgumentException("Unknown required planet system size.")
+            };
+            if (systems[systemSize][0] == 0)
+                throw new ArgumentException("A required planet needs a guaranteed system of its size.");
+            var id = String(requirements, requirement.Name);
+            var orbIndex = -1;
+            for (var i = 0; i < orbs.Length; i++)
+                if (orbs[i].Id == id) { orbIndex = i; break; }
+            if (orbIndex < 0 || Array.IndexOf(orbs[orbIndex].Roles, UniverseBodyRole.Planet) < 0)
+                throw new ArgumentException("Required planet must reference a planet orb.");
+            var eligible = false;
+            foreach (var size in sizes)
+                if (size <= systemSize && Array.IndexOf(orbs[orbIndex].Sizes, size) >= 0) { eligible = true; break; }
+            if (!eligible)
+                throw new ArgumentException("Required planet needs an allowed size no larger than its system's sun.");
+            requiredPlanets[systemSize] = orbIndex;
+        }
+        var canonical = Canonical(document);
+        var layoutSeed = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToString(Formatting.None)))).ToLowerInvariant();
+        var identity = new JArray("universe-generator-v3", canonical);
         return new UniversePreset
         {
-            Seed = (long)seed, LayoutSeed = layoutSeed, Layout = layout, Margin = margin,
+            Name = name, Seed = (long)seed, LayoutSeed = layoutSeed, Layout = layout, Margin = margin,
+            RequiredPlanetOrbs = requiredPlanets,
             Systems = systems, Planets = planets, Sizes = sizes, Moons = moons, Orbs = orbs,
-            Identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Canonical(document).ToString(Formatting.None)))).ToLowerInvariant()
+            Identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity.ToString(Formatting.None)))).ToLowerInvariant()
         };
     }
 

@@ -1,3 +1,5 @@
+using System.Reflection;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.ParallaxSystem;
 
 namespace sMPGWM.Tests.ParallaxSystem;
@@ -21,20 +23,53 @@ public sealed class SpaceLayerOrderTests
 
         Assert.That(order.BackgroundLayerCount, Is.Zero);
         Assert.That(order.CelestialCanvasLayer, Is.GreaterThan(SpaceLayerOrder.BaseCanvasLayer).And.LessThan(0));
-        Assert.That(order.CelestialParallaxFactor, Is.EqualTo(0.03f));
+        Assert.That(order.CelestialParallaxFactor, Is.EqualTo(GameConfig.CelestialParallaxFactor));
     }
 
-    [TestCase(0)]
-    [TestCase(-1)]
-    public void CelestialProjectionRequiresPositiveFactor(int numerator)
-        => Assert.Throws<ArgumentException>(() => new SpaceLayerOrder(
-            new SpaceLayer { Name = "Celestials", IsCelestial = true, ParallaxNumerator = numerator }));
-
     [Test]
-    public void CelestialProjectionUsesItsConfiguredNumerator()
+    public void CelestialProjectionUsesSharedGameConfiguration()
     {
         var order = new SpaceLayerOrder(new SpaceLayer { Name = "Celestials", IsCelestial = true, ParallaxNumerator = 17 });
-        Assert.That(order.CelestialParallaxFactor, Is.EqualTo(0.17f));
+        Assert.That(order.CelestialParallaxFactor, Is.EqualTo(GameConfig.CelestialParallaxFactor));
+    }
+
+    [TestCase(double.NaN)]
+    [TestCase(double.PositiveInfinity)]
+    [TestCase(double.NegativeInfinity)]
+    [TestCase(-1)]
+    [TestCase(0)]
+    [TestCase(0.40)]
+    [TestCase(0.99)]
+    [TestCase(100.001)]
+    public void CelestialConfigurationRejectsUnsupportedFactors(double value)
+        => Assert.Throws<InvalidOperationException>(() => GameConfig.ParseCelestialParallaxPercent(value));
+
+    [TestCase(1)]
+    [TestCase(40)]
+    [TestCase(100)]
+    public void CelestialConfigurationAcceptsSupportedFactors(double value)
+        => Assert.That(GameConfig.ParseCelestialParallaxPercent(value), Is.EqualTo((float)(value / 100)));
+
+    [Test]
+    [NonParallelizable]
+    public void DefaultOrderRefreshesAfterConfigurationChangesWithoutMutatingExistingOrders()
+    {
+        var property = typeof(GameConfig).GetProperty(nameof(GameConfig.CelestialParallaxFactor), BindingFlags.Public | BindingFlags.Static)!;
+        var previous = GameConfig.CelestialParallaxFactor;
+        try
+        {
+            property.SetValue(null, 0.25f);
+            var first = SpaceLayerOrder.Default;
+            Assert.That(first.CelestialParallaxFactor, Is.EqualTo(0.25f));
+            Assert.That(SpaceLayerOrder.Default, Is.SameAs(first));
+
+            property.SetValue(null, 0.75f);
+            var second = SpaceLayerOrder.Default;
+            Assert.That(second.CelestialParallaxFactor, Is.EqualTo(0.75f));
+            Assert.That(second, Is.Not.SameAs(first));
+            Assert.That(first.CelestialParallaxFactor, Is.EqualTo(0.25f));
+        }
+        finally { property.SetValue(null, previous); }
     }
 
     [TestCase(0)]

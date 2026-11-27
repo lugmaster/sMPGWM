@@ -22,6 +22,8 @@ public static class GameConfig
     public static int ConnectionTimeout { get; private set; }
     /// <summary>Automatic player respawn delay, in milliseconds.</summary>
     public static double RespawnInterval { get; private set; } = 90000;
+    /// <summary>Normalized rendering ratio; config.cfg supplies a percentage (40 becomes 0.40).</summary>
+    public static float CelestialParallaxFactor { get; private set; } = 0.40f;
     public static bool ReloadConfigOnStart { get; private set; }
     public static bool UseDevSpawningFixture { get; private set; }
     public static bool UseDevResourceFixture { get; private set; }
@@ -48,6 +50,7 @@ public static class GameConfig
             RespawnInterval = GetConfigValue("general", "respawn_interval").AsDouble();
             if (!double.IsFinite(RespawnInterval) || RespawnInterval <= 0 || RespawnInterval > 86400000)
                 throw new InvalidOperationException("respawn_interval must be greater than 0 and at most 86400000 milliseconds.");
+            CelestialParallaxFactor = ParseCelestialParallaxPercent(GetConfigValue("universe", "celestial_parallax_factor").AsDouble());
             RunSteamEx = GetConfigValue("general", "run_steam_ex").AsBool();
             ServerIpAddress = GetConfigValue("general", "server_ip_address").AsString();
             ReloadConfigOnStart = GetConfigValue("config", "reload_config_on_start").AsBool();
@@ -92,6 +95,13 @@ public static class GameConfig
             KeyBindingSettings.ConfigKey, KeyBindingSettings.Serialize(bindings));
         if (error == Error.Ok) KeyBindingSettings.Apply(bindings);
         return error;
+    }
+
+    internal static float ParseCelestialParallaxPercent(double value)
+    {
+        if (!double.IsFinite(value) || value < 1 || value > 100)
+            throw new InvalidOperationException("celestial_parallax_factor must be between 1 and 100 percent (100 disables parallax).");
+        return (float)(value / 100);
     }
 
     private static Variant GetConfigValue(string section, string key)

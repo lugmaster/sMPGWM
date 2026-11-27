@@ -1,12 +1,14 @@
-version: 1
+version: 2
+name: "small_1.1"
 seed: 1
-layout_seed: "423cc64bd1cef7c3929ad9a703514868d967540c77ed5f0775c703a5fb7c491e"
 layout: "disk"
 margin: 500
 systems:
   large: [0,0]
   medium: [1,1]
-  small: [3,3]
+  small: [4,4]
+required_planets:
+  medium: "0a65487d957c46faa00988692cac4e52"
 planets: [5,7]
 sizes: ["small","medium"]
 moons:

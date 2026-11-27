@@ -38,4 +38,16 @@ public sealed class UniverseMapProjectionTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new UniverseMapProjection(new Rect2(), new Vector2(580, 420), 18));
     }
+
+    [Test]
+    public void ZoomedProjectionKeepsItsWorldCenterAndRoundTripsCoordinates()
+    {
+        var overview = new UniverseMapProjection(new Rect2(-3000, -1000, 10000, 20000), new Vector2(900, 600), 18);
+        var center = new Vector2(2000, 3000);
+        var projection = overview.Zoomed(4, center, new Vector2(450, 300));
+        Assert.That(projection.Scale, Is.EqualTo(overview.Scale * 4));
+        Assert.That(projection.Project(center), Is.EqualTo(new Vector2(450, 300)));
+        var point = new Vector2(-1234, 5678);
+        Assert.That(projection.Unproject(projection.Project(point)).DistanceTo(point), Is.LessThan(.01));
+    }
 }

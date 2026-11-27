@@ -6,6 +6,7 @@ public sealed class SpaceLayer
     public bool IsCelestial { get; init; }
     public bool UseStarTileSize { get; init; }
     public bool HideOnLowQuality { get; init; }
+    // Background layers only; celestial projection uses GameConfig.CelestialParallaxFactor.
     public int ParallaxNumerator { get; init; }
     public ulong Salt { get; init; }
     public double NoiseScale { get; init; }

@@ -190,7 +190,7 @@ public partial class UniverseNetworkVerification : Node
         foreach (var player in _world.Participants)
         {
             var ship = player.ControlledShip ?? throw new InvalidOperationException("Missing participant ship.");
-            var label = map.GetNode<Label>("Players/Player" + index);
+            var label = map.GetNode<Label>("CrewScroll/Players/Player" + index);
             var x = ((int)MathF.Round(ship.Position.X)).ToString("N0");
             var y = ((int)MathF.Round(ship.Position.Y)).ToString("N0");
             if (!label.Visible || !label.Text.Contains(x) || !label.Text.Contains(y))
