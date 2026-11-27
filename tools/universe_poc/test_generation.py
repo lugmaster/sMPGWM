@@ -2,7 +2,7 @@ import copy
 import math
 import unittest
 from cluster_layout import SYSTEM_GAP, place_systems
-from generate import DEFAULTS, FUNCTIONS, SIZES, encode, generate
+from generate import DEFAULTS, FUNCTIONS, SIZES, SUN_CORE_RADII, encode, generate
 from serve import collection
 
 
@@ -62,6 +62,34 @@ class GenerationTests(unittest.TestCase):
                     self.assertEqual(sun['role'], 'suns')
                     self.assertEqual(sun['size'], system['size'])
                     self.assertEqual(sun['system'], system['id'])
+
+    def test_moon_size_and_radius_follow_each_parent_category(self):
+        self.settings['planets'] = [2, 2]
+        self.settings['moons'] = {size: [2, 2] for size in SIZES}
+        planet_radii, moon_radii = {}, {}
+        for size in SIZES:
+            with self.subTest(size=size):
+                self.settings['systems'] = {tier: [0, 0] for tier in SIZES}
+                self.settings['systems'][size] = [1, 1]
+                self.settings['sizes'] = [size]
+                result = generate(self.collection, self.settings, 17)
+                moons = [body for body in result['bodies'] if body['role'] == 'moons']
+                self.assertEqual(len(moons), 4)
+                for moon in moons:
+                    parent = result['bodies'][moon['parent']]
+                    sun = result['bodies'][parent['parent']]
+                    self.assertEqual(sun['role'], 'suns')
+                    self.assertEqual(sun['size'], size)
+                    self.assertEqual(parent['role'], 'planets')
+                    self.assertEqual(parent['size'], size)
+                    self.assertEqual(moon['size'], parent['size'])
+                    self.assertGreater(SUN_CORE_RADII[sun['size']], parent['radius'])
+                    self.assertGreater(parent['radius'], moon['radius'])
+                    self.assertAlmostEqual(moon['radius'] / parent['radius'], 0.27)
+                    self.assertIn(size, self.collection['member_sizes'][moon['preset']])
+                    planet_radii[size] = parent['radius']
+                    moon_radii[size] = moon['radius']
+        self.assertGreater(moon_radii['ultra_large'], planet_radii['small'])
 
     def test_system_ranges_across_seeds(self):
         self.settings['systems'] = {'ultra_large': [0, 2], 'large': [1, 3],

@@ -1,5 +1,6 @@
 using Godot;
 using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.ParallaxSystem;
 using sMPGWM.Scripts.UniverseSystem;
 
 namespace sMPGWM.Tests.UniverseSystem;
@@ -79,6 +80,59 @@ public sealed class UniverseGenerationTests
         Assert.That(first.Bodies, Is.EqualTo(second.Bodies));
         Assert.That(first.Systems, Is.EqualTo(second.Systems));
         Assert.That(first.Bodies, Has.Length.EqualTo(74));
+    }
+
+    [TestCase(0, 36, 8)]
+    [TestCase(1, 52, 14)]
+    [TestCase(2, 72, 22)]
+    [TestCase(3, 96, 32)]
+    public void EverySizeHasSunLargerThanPlanetAndParentScaledMoons(int size, int sunRadius, int planetRadius)
+    {
+        var preset = UniversePreset.Parse(PresetText());
+        foreach (var range in preset.Systems) Array.Clear(range);
+        Array.Fill(preset.Systems[size], 1);
+        Array.Fill(preset.Sizes, size);
+        Array.Fill(preset.Planets, 3);
+        Array.Fill(preset.Moons[size], 3);
+        foreach (var orb in preset.Orbs)
+            if (Array.IndexOf(orb.Roles, UniverseBodyRole.Moon) >= 0) Array.Fill(orb.Sizes, size);
+
+        var manifest = UniverseGenerator.Generate(preset);
+        var moonCount = 0;
+        foreach (var body in manifest.Bodies)
+        {
+            if (body.Role == UniverseBodyRole.Sun) continue;
+            var parent = manifest.Bodies[body.ParentId];
+            Assert.That(parent.CoreRadius, Is.GreaterThan(body.CoreRadius), $"body {body.Id} must be smaller than its parent");
+            if (body.Role == UniverseBodyRole.Planet)
+            {
+                Assert.That(body.CoreRadius / parent.CoreRadius, Is.EqualTo((double)planetRadius / sunRadius).Within(1e-6));
+                continue;
+            }
+            moonCount++;
+            Assert.That(parent.Role, Is.EqualTo(UniverseBodyRole.Planet));
+            Assert.That(body.CoreRadius / parent.CoreRadius, Is.EqualTo(0.27).Within(1e-6));
+            Assert.That(body.Radius, Is.EqualTo(body.CoreRadius));
+            Assert.That(manifest.Orbs[body.OrbIndex].Sizes, Does.Contain(size));
+        }
+        Assert.That(moonCount, Is.EqualTo(9));
+    }
+
+    [Test]
+    public void DefaultPresetBodiesDoNotOverlapAtDefaultCelestialParallax()
+    {
+        var manifest = Generate();
+        var factor = SpaceLayerOrder.Default.CelestialParallaxFactor;
+        for (var i = 0; i < manifest.Bodies.Length; i++)
+        {
+            var first = manifest.Bodies[i];
+            for (var j = 0; j < i; j++)
+            {
+                var second = manifest.Bodies[j];
+                Assert.That(first.Position.DistanceTo(second.Position) * factor,
+                    Is.GreaterThan(first.Radius + second.Radius), $"bodies {first.Id} and {second.Id} overlap");
+            }
+        }
     }
 
     [Test]

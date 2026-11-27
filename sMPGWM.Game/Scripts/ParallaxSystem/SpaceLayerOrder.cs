@@ -64,7 +64,7 @@ public sealed class SpaceLayerOrder
             ColdRed = 0.24, ColdGreen = 0.37, ColdBlue = 0.44,
             WarmRed = 0.43, WarmGreen = 0.29, WarmBlue = 0.40
         },
-        new() { Name = "Celestials", IsCelestial = true, ParallaxNumerator = 50 },
+        new() { Name = "Celestials", IsCelestial = true, ParallaxNumerator = 30 },
         new()
         {
             Name = "ForegroundStars", UseStarTileSize = true, ParallaxNumerator = 90, Salt = 0xBE5466CF34E90C6CUL,

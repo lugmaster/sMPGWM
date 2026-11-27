@@ -13,6 +13,7 @@ public static class UniverseGenerator
     public const int VariantCount = 9;
     private static readonly int[] Radii = { 8, 14, 22, 32 };
     private static readonly int[] SunRadii = { 36, 52, 72, 96 };
+    private const double MoonToPlanetRadiusRatio = 0.27;
     private const double SystemGap = 16;
 
     public static UniverseManifest GenerateDefault() => Generate(UniversePreset.LoadDefault());
@@ -56,7 +57,7 @@ public static class UniverseGenerator
                 {
                     var a = random.NextDouble() * Math.Tau;
                     var r = Radii[size] + 28 + 22 * m;
-                    var moon = AddBody(UniverseBodyRole.Moon, 0, x + r * Math.Cos(a), y + r * Math.Sin(a), planet, i, moonUsage);
+                    var moon = AddBody(UniverseBodyRole.Moon, size, x + r * Math.Cos(a), y + r * Math.Sin(a), planet, i, moonUsage);
                     radius = Math.Max(radius, orbit + r + bodies[moon].Radius);
                 }
                 orbit += extent;
@@ -118,7 +119,12 @@ public static class UniverseGenerator
             var avoid = role == UniverseBodyRole.Moon ? bodies[parent].Orb : -1;
             var orb = SelectOrb(preset, role, size, id, usage, avoid);
             var definition = preset.Orbs[orb];
-            var coreRadius = role == UniverseBodyRole.Sun ? SunRadii[size] : Radii[size];
+            var coreRadius = role switch
+            {
+                UniverseBodyRole.Sun => SunRadii[size],
+                UniverseBodyRole.Moon => bodies[parent].CoreRadius * MoonToPlanetRadiusRatio,
+                _ => Radii[size]
+            };
             var multiplier = role != UniverseBodyRole.Sun ? 1 : definition.SceneType switch { "star" => 2, "gas_giant_2" => 3, _ => 1 };
             var counts = frameUsage[orb];
             var least = int.MaxValue;

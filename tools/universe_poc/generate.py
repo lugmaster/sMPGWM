@@ -10,11 +10,12 @@ from orb_selection import VARIANT_COUNT, select, select_frame, validate_member_w
 SIZES = ('small', 'medium', 'large', 'ultra_large')
 SYSTEM_SIZES = ('ultra_large', 'large', 'medium', 'small')
 RADII = dict(zip(SIZES, (8, 14, 22, 32)))
+MOON_TO_PLANET_RADIUS_RATIO = 0.27
 SUN_CORE_RADII = dict(zip(SIZES, (36, 52, 72, 96)))
 # PixelPlanets reserves additional texture space around star cores and ringed gas planets.
 SUN_SPRITE_EXTENTS = {'star': 2, 'gas_giant_2': 3}
 FUNCTIONS = ('disk', 'gaussian', 'spiral', 'ring')
-GENERATOR_VERSION = 'weighted-static-sun-oriented-cluster-8'
+GENERATOR_VERSION = 'weighted-static-sun-oriented-cluster-9'
 DEFAULTS = {'systems': {s: [1, 2] for s in SYSTEM_SIZES}, 'planets': [2, 6], 'sizes': list(SIZES),
             'moons': {s: [0, 2] for s in SIZES}, 'function': 'disk', 'margin': 0}
 
@@ -78,6 +79,8 @@ def generate(collection, settings, seed):
         radius = RADII[size]
         if role == 'suns':
             radius = SUN_CORE_RADII[size] * SUN_SPRITE_EXTENTS.get(preset['scene_type'], 1)
+        elif role == 'moons':
+            radius = bodies[parent]['radius'] * MOON_TO_PLANET_RADIUS_RATIO
         bodies.append({'id': index, 'parent': parent, 'system': system, 'role': role, 'size': size,
                        'x': x, 'y': y, 'radius': radius, 'preset': preset['orb_preset_id'],
                        'preset_name': preset['name'], 'scene_type': preset['scene_type'],
@@ -106,7 +109,7 @@ def generate(collection, settings, seed):
             for m in range(moons):
                 a = rng.random() * math.tau
                 r = RADII[size] + 28 + 22 * m
-                moon = body('moons', 'small', x + r * math.cos(a), y + r * math.sin(a), planet, i, moon_usage)
+                moon = body('moons', size, x + r * math.cos(a), y + r * math.sin(a), planet, i, moon_usage)
                 radius = max(radius, orbit + r + bodies[moon]['radius'])
             orbit += extent
         systems.append({'id': i, 'size': system_size, 'sun': sun, 'radius': radius})

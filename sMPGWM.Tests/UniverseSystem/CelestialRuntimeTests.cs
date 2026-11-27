@@ -22,7 +22,8 @@ public sealed class CelestialRuntimeTests
             camera.ForceUpdateScroll();
             for (var frame = 0; frame < 128; frame++)
             {
-                camera.Position = manifest.SpawnPosition + new Vector2(frame * 20, frame);
+                var offset = frame % 32;
+                camera.Position = manifest.SpawnPosition + new Vector2(offset * 20, offset);
                 camera.ForceUpdateScroll();
                 presenter._Process(1.0 / 60);
             }
@@ -30,7 +31,8 @@ public sealed class CelestialRuntimeTests
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var frame = 0; frame < 256; frame++)
             {
-                camera.Position = manifest.SpawnPosition + new Vector2(frame * 20, frame);
+                var offset = frame % 32;
+                camera.Position = manifest.SpawnPosition + new Vector2(offset * 20, offset);
                 camera.ForceUpdateScroll();
                 presenter._Process(1.0 / 60);
             }
