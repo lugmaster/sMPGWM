@@ -83,9 +83,17 @@ public partial class ParallaxMotion : Node2D
         {
             var definition = _config.GetLayer(layer);
             var canvas = new CanvasLayer { Name = definition.Name, Layer = _config.LayerOrder.BackgroundCanvasLayerFor(layer),
-                Visible = _config.IsLayerEnabled(layer) };
+                Visible = _config.IsLayerEnabled(layer), FollowViewportEnabled = true, FollowViewportScale = 1 };
             AddChild(canvas);
-            var node = new Node2D { Name = "Tiles" };
+            var node = new Parallax2D
+            {
+                Name = "Tiles",
+                ScrollScale = Vector2.One * ((float)definition.ParallaxNumerator / _config.ParallaxDenominator),
+                RepeatSize = Vector2.Zero,
+                FollowViewport = true,
+                LimitBegin = Vector2.One * -float.MaxValue / 4,
+                LimitEnd = Vector2.One * float.MaxValue / 4
+            };
             canvas.AddChild(node);
             _views[layer] = new LayerView(canvas, node, _config.TileWorldSizeForLayer(layer));
         }
@@ -147,18 +155,27 @@ public partial class ParallaxMotion : Node2D
             if (!_config.IsLayerEnabled(layer)) continue;
             double offsetX;
             double offsetY;
+            long originTileX;
+            long originTileY;
+            double originOffsetX;
+            double originOffsetY;
             try
             {
                 SplitLayerCoordinate(_config, _originX, center.X, layer, out view.CenterX, out offsetX);
                 SplitLayerCoordinate(_config, _originY, center.Y, layer, out view.CenterY, out offsetY);
+                SplitLayerCoordinate(_config, _originX, 0, layer, out originTileX, out originOffsetX);
+                SplitLayerCoordinate(_config, _originY, 0, layer, out originTileY, out originOffsetY);
             }
             catch (ArgumentOutOfRangeException)
             {
                 RejectCoverage();
                 return;
             }
-            view.Transform = new Transform2D(canvas.X, canvas.Y,
-                size / 2 - canvas.BasisXform(new Vector2((float)offsetX, (float)offsetY)));
+            // Rebase tile coordinates before conversion to float; native parallax supplies ordinary scrolling.
+            var tileOrigin = new Vector2((float)((view.CenterX - originTileX) * view.TileSize - originOffsetX),
+                (float)((view.CenterY - originTileY) * view.TileSize - originOffsetY));
+            view.ScrollOffset = tileOrigin + size / 2 * (Vector2.One - view.Node.ScrollScale);
+            view.CameraOffset = center - size / 2;
             var minX = view.CenterX + (long)Math.Floor((offsetX - extent.X) / view.TileSize);
             var maxX = view.CenterX + (long)Math.Floor((offsetX + extent.X) / view.TileSize);
             var minY = view.CenterY + (long)Math.Floor((offsetY - extent.Y) / view.TileSize);
@@ -350,11 +367,23 @@ public partial class ParallaxMotion : Node2D
             return;
         }
         _baseCanvas.Scale = Vector2.One;
+        var firstPresentation = _presentedSize == Vector2.Zero;
         _presentedSize = _viewport.GetVisibleRect().Size;
         foreach (var view in _views)
         {
             view.Canvas.Scale = Vector2.One;
-            if (view.Node.Transform != view.Transform) view.Node.Transform = view.Transform;
+            if (!view.Canvas.FollowViewportEnabled)
+            {
+                view.Node.Transform = Transform2D.Identity;
+                view.Canvas.FollowViewportEnabled = true;
+                view.Node.IgnoreCameraScroll = false;
+                view.Node.ScreenOffset = Vector2.Zero;
+                view.Node.ScrollOffset = Vector2.Zero;
+                view.Node.ScreenOffset = view.CameraOffset;
+            }
+            view.Node.ScrollOffset = view.ScrollOffset;
+            if (firstPresentation || _viewport.GetCamera2D() == null) view.Node.ScreenOffset = view.CameraOffset;
+            view.FrozenTransform = view.Node.GetGlobalTransformWithCanvas();
         }
         foreach (var tile in _tiles)
         {
@@ -378,6 +407,13 @@ public partial class ParallaxMotion : Node2D
 
     private void ScaleFrozenView()
     {
+        foreach (var view in _views)
+        {
+            if (!view.Canvas.FollowViewportEnabled) continue;
+            view.Node.IgnoreCameraScroll = true;
+            view.Canvas.FollowViewportEnabled = false;
+            view.Node.Transform = view.FrozenTransform;
+        }
         if (_presentedSize.X > 0 && _presentedSize.Y > 0)
         {
             _baseCanvas.Scale = _viewport.GetVisibleRect().Size / _presentedSize;
@@ -469,10 +505,10 @@ public partial class ParallaxMotion : Node2D
         internal CancellationTokenSource? Cancellation;
     }
 
-    private sealed class LayerView(CanvasLayer canvas, Node2D node, int tileSize)
+    private sealed class LayerView(CanvasLayer canvas, Parallax2D node, int tileSize)
     {
         internal readonly CanvasLayer Canvas = canvas;
-        internal readonly Node2D Node = node;
+        internal readonly Parallax2D Node = node;
         internal readonly int TileSize = tileSize;
         internal long MinX;
         internal long MaxX = -1;
@@ -480,7 +516,9 @@ public partial class ParallaxMotion : Node2D
         internal long MaxY = -1;
         internal long CenterX;
         internal long CenterY;
-        internal Transform2D Transform;
+        internal Transform2D FrozenTransform;
+        internal Vector2 ScrollOffset;
+        internal Vector2 CameraOffset;
         internal bool DetailReady;
     }
 }

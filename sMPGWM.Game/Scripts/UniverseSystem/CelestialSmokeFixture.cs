@@ -16,7 +16,7 @@ public partial class CelestialSmokeFixture : Node
         var presenter = new CelestialPresenter
         {
             Name = "Presenter",
-            LayerOrder = new SpaceLayerOrder(new SpaceLayer { Name = "Celestials", IsCelestial = true })
+            LayerOrder = SpaceLayerOrder.Default
         };
         presenter.Configure(_manifest);
         AddChild(presenter);
@@ -24,4 +24,8 @@ public partial class CelestialSmokeFixture : Node
 
     public int BodyCount() => _manifest.Bodies.Length;
     public Vector2 BodyPosition(int index) => _manifest.Bodies[index].Position;
+    public float BodyRadius(int index) => _manifest.Bodies[index].Radius;
+    public int BodyResolution(int index) => CelestialTextureFactory.Resolution(_manifest.Bodies[index]);
+    public Vector2 SpawnPosition() => _manifest.SpawnPosition;
+    public int SpawnBodyId() => _manifest.SpawnBodyId;
 }

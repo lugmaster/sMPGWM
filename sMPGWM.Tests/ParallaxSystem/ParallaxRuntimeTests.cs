@@ -162,6 +162,112 @@ public sealed class ParallaxRuntimeTests
         finally { viewport.Free(); }
     }
 
+    [Test]
+    public void NativeScrollingPreservesLayerRatesAndFreezesTheLastCompleteScreen()
+    {
+        var viewport = CreateViewport();
+        try
+        {
+            var camera = new Camera2D { Position = new Vector2(777, 333), IgnoreRotation = false, Rotation = 0.3f };
+            viewport.AddChild(camera);
+            camera.MakeCurrent();
+            camera.ForceUpdateScroll();
+            var background = CreateBackground(viewport);
+            Assert.That(background.IsCoverageReady, Is.True);
+            var snapshots = new Transform2D[ParallaxTestLayers.Order.BackgroundLayerCount];
+            var views = new Parallax2D[snapshots.Length];
+            for (var index = 0; index < views.Length; index++)
+            {
+                var entry = ParallaxTestLayers.Order.GetBackgroundLayer(index);
+                views[index] = background.GetNode<Parallax2D>(entry.Name + "/Tiles");
+                Assert.That(views[index].RepeatSize, Is.EqualTo(Vector2.Zero));
+                Assert.That(views[index].ScrollScale, Is.EqualTo(Vector2.One * (entry.ParallaxNumerator / 100f)));
+                snapshots[index] = views[index].GetGlobalTransformWithCanvas();
+            }
+            var delta = new Vector2(0.25f, -0.125f);
+            camera.Position += delta;
+            camera.ForceUpdateScroll();
+            background._Process(1.0 / 60);
+            Assert.That(background.IsCoverageReady, Is.True);
+            for (var index = 0; index < views.Length; index++)
+            {
+                var transform = views[index].GetGlobalTransformWithCanvas();
+                var expected = viewport.CanvasTransform.BasisXform(-delta * views[index].ScrollScale);
+                Assert.That((transform.Origin - snapshots[index].Origin).DistanceTo(expected), Is.LessThan(0.002f));
+                snapshots[index] = transform;
+            }
+
+            camera.Position = new Vector2(1_000_000, -1_000_000);
+            camera.Zoom = new Vector2(0.001f, 0.001f);
+            camera.ForceUpdateScroll();
+            background._Process(1.0 / 60);
+            Assert.That(background.IsCoverageReady, Is.False);
+            for (var index = 0; index < views.Length; index++)
+            {
+                Assert.That(views[index].IgnoreCameraScroll, Is.True);
+                Assert.That(views[index].GetGlobalTransformWithCanvas(), Is.EqualTo(snapshots[index]));
+            }
+            viewport.Size = new Vector2I(640, 360);
+            camera.ForceUpdateScroll();
+            background._Process(1.0 / 60);
+            for (var index = 0; index < views.Length; index++)
+                Assert.That(views[index].GetGlobalTransformWithCanvas().Origin.DistanceTo(snapshots[index].Origin / 2), Is.LessThan(0.002f));
+            viewport.Size = new Vector2I(1280, 720);
+            camera.Position = new Vector2(777, 333) + delta;
+            camera.Zoom = Vector2.One;
+            camera.ForceUpdateScroll();
+            background._Process(1.0 / 60);
+            Assert.That(background.IsCoverageReady, Is.True);
+            for (var index = 0; index < views.Length; index++)
+            {
+                Assert.That(views[index].IgnoreCameraScroll, Is.False);
+                Assert.That(views[index].GetGlobalTransformWithCanvas().Origin.DistanceTo(snapshots[index].Origin), Is.LessThan(0.002f));
+            }
+        }
+        finally { viewport.Free(); }
+    }
+
+    [TestCase(1_000_000_000_000L)]
+    [TestCase(-1_000_000_000_000L)]
+    public void NativeScrollingRetainsSmallMovementAndEquivalentRebasesAtLargeOrigins(long origin)
+    {
+        var viewport = CreateViewport();
+        try
+        {
+            var camera = new Camera2D { Position = new Vector2(1234, 5678) };
+            viewport.AddChild(camera);
+            camera.MakeCurrent();
+            camera.ForceUpdateScroll();
+            var background = new ParallaxMotion
+            {
+                Config = new ParallaxMotionConfig
+                {
+                    LayerOrder = new SpaceLayerOrder(ParallaxTestLayers.Stars("PrecisionStars", 3, 321)),
+                    CoarseResolution = 16, DetailResolution = 16, PrefetchTiles = 0, MaxResidentTiles = 96
+                }
+            };
+            background.SetWorldOrigin(origin, -origin);
+            viewport.AddChild(background);
+            var view = background.GetNode<Parallax2D>("PrecisionStars/Tiles");
+            var before = view.GetGlobalTransformWithCanvas();
+            camera.Position += new Vector2(0.125f, -0.125f);
+            camera.ForceUpdateScroll();
+            background._Process(1.0 / 60);
+            Assert.That(background.IsCoverageReady, Is.True);
+            var moved = view.GetGlobalTransformWithCanvas();
+            Assert.That((moved.Origin - before.Origin).DistanceTo(new Vector2(-0.00375f, 0.00375f)), Is.LessThan(0.001f));
+            var textures = background.ResidentTileCount;
+            background.SetWorldOrigin(origin + 1000, -origin + 2000);
+            camera.Position -= new Vector2(1000, 2000);
+            camera.ForceUpdateScroll();
+            background._Process(1.0 / 60);
+            Assert.That(background.IsCoverageReady, Is.True);
+            Assert.That(background.ResidentTileCount, Is.EqualTo(textures));
+            Assert.That(view.GetGlobalTransformWithCanvas().Origin.DistanceTo(moved.Origin), Is.LessThan(0.001f));
+        }
+        finally { viewport.Free(); }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void NoBakedLayersAreReadyWithoutTexturesOrRecurringAllocations(bool includeCelestials)

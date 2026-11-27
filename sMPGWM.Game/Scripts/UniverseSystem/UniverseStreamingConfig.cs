@@ -8,8 +8,4 @@ public static class UniverseStreamingConfig
     public const int MaximumPlayers = 10;
     public const long TextureBudgetBytes = 64 * 1024 * 1024;
     public const double RetentionSeconds = 3;
-    public const int NearParallaxNumerator = 3;
-    public const int ParallaxDenominator = 100;
-    public const float NearParallax = (float)NearParallaxNumerator / ParallaxDenominator;
-    public const float ParallaxTransitionDistance = 5120;
 }

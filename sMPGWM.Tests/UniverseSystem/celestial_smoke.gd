@@ -3,6 +3,8 @@ extends SceneTree
 var fixture: Node
 var presenter: Node
 var camera: Camera2D
+var parallax: Parallax2D
+var checked_bodies := 0
 
 func _initialize() -> void:
     run.call_deferred()
@@ -10,16 +12,38 @@ func _initialize() -> void:
 func run() -> void:
     root.size = Vector2i(1280, 720)
     camera = Camera2D.new()
+    camera.ignore_rotation = false
     root.add_child(camera)
     camera.make_current()
     fixture = load("res://Scripts/UniverseSystem/CelestialSmokeFixture.cs").new()
     root.add_child(fixture)
     presenter = fixture.get_node("Presenter")
+    parallax = presenter.get_node("CelestialBackground/Bodies")
+    if parallax.repeat_size != Vector2.ZERO:
+        fail("Unique celestial objects must not repeat")
+        return
     var bodies: int = fixture.call("BodyCount")
+    camera.position = fixture.call("SpawnPosition")
+    camera.force_update_scroll()
+    if not await wait_for_coverage():
+        return
+    if not check_body(fixture.call("SpawnBodyId")):
+        return
+    if not await check_spawn_pixels():
+        return
+    for argument in OS.get_cmdline_user_args():
+        if argument.begins_with("--capture="):
+            var spawn_capture := argument.trim_prefix("--capture=").get_basename() + "-spawn.png"
+            if root.get_texture().get_image().save_png(spawn_capture) != OK:
+                fail("Spawn screenshot save failed")
+                return
+    print("CELESTIAL_SPAWN visible at generated gameplay spawn: %s" % camera.position)
     for index in range(bodies):
         camera.position = fixture.call("BodyPosition", index)
         camera.force_update_scroll()
         if not await wait_for_coverage():
+            return
+        if not check_body(index, true):
             return
         var sprite: Sprite2D = null
         var deadline := Time.get_ticks_msec() + 30000
@@ -41,6 +65,49 @@ func run() -> void:
                 break
         if not found_pixels:
             fail("No rendered celestial pixels at body %d" % index)
+            return
+
+    # Exercise the real camera and unchanged celestial positions through every presentation basis.
+    var spawn_id: int = fixture.call("SpawnBodyId")
+    var coordinate: Vector2 = fixture.call("BodyPosition", spawn_id)
+    for viewport_size in [Vector2i(1280, 720), Vector2i(960, 640)]:
+        root.size = viewport_size
+        for zoom in [Vector2.ONE, Vector2(0.5, 0.5), Vector2(1.5, 0.8)]:
+            for angle in [0.0, 0.7]:
+                camera.position = coordinate
+                camera.zoom = zoom
+                camera.rotation = angle
+                camera.force_update_scroll()
+                if not await wait_for_coverage() or not check_body(spawn_id, true):
+                    return
+                var before := body_sprite(spawn_id).get_global_transform_with_canvas().origin
+                var basis := root.canvas_transform
+                var delta := Vector2(1024, -512)
+                camera.position += delta
+                camera.force_update_scroll()
+                if not await wait_for_coverage() or not check_body(spawn_id):
+                    return
+                var actual := body_sprite(spawn_id).get_global_transform_with_canvas().origin - before
+                var expected := basis.basis_xform(-parallax.scroll_scale * delta)
+                if actual.distance_to(expected) > 0.3:
+                    fail("Celestial displacement differs from -k * real camera delta: %s versus %s" % [actual, expected])
+                    return
+
+    root.size = Vector2i(1280, 720)
+    camera.zoom = Vector2.ONE
+    camera.rotation = 0
+    var radius: float = fixture.call("BodyRadius", spawn_id)
+    for edge_offset in [-4.0, 4.0, -4.0]:
+        camera.position = coordinate + Vector2((640.0 + radius + edge_offset) / parallax.scroll_scale.x, 0)
+        camera.force_update_scroll()
+        if not await wait_for_coverage():
+            return
+        var edge_sprite := body_sprite(spawn_id)
+        if edge_offset < 0:
+            if not check_body(spawn_id):
+                return
+        elif edge_sprite != null and edge_sprite.visible:
+            fail("Body remains visible beyond its projected sprite boundary")
             return
 
     camera.position = fixture.call("BodyPosition", 1)
@@ -69,7 +136,7 @@ func run() -> void:
 
     fixture.queue_free()
     await process_frame
-    print("CELESTIAL_SMOKE passed: %d bodies rendered, bounded cache, flight, release" % bodies)
+    print("CELESTIAL_SMOKE passed: %d bodies rendered, %d geometry checks, generated spawn, zoom, rotation, resize, bounded cache, flight, release" % [bodies, checked_bodies])
     quit(0)
 
 func wait_for_coverage() -> bool:
@@ -90,6 +157,66 @@ func check_limits() -> bool:
     if presenter.get("CachedTextureBytes") > 64 * 1024 * 1024 or presenter.get("PendingBakeCount") > 1:
         fail("Celestial cache exceeded its budget")
         return false
+    return true
+
+func body_sprite(index: int) -> Sprite2D:
+    return parallax.get_node_or_null("Body%d" % index)
+
+func check_spawn_pixels() -> bool:
+    var spawn := body_sprite(fixture.call("SpawnBodyId"))
+    var displayed := root.get_texture().get_image()
+    presenter.set_process(false)
+    spawn.visible = false
+    await process_frame
+    await RenderingServer.frame_post_draw
+    var without_spawn := root.get_texture().get_image()
+    spawn.visible = true
+    presenter.set_process(true)
+    await process_frame
+    await RenderingServer.frame_post_draw
+    var visible_samples := 0
+    for y in range(0, displayed.get_height(), 8):
+        for x in range(0, displayed.get_width(), 8):
+            var before := displayed.get_pixel(x, y)
+            var after := without_spawn.get_pixel(x, y)
+            if absf(before.r - after.r) + absf(before.g - after.g) + absf(before.b - after.b) > 0.01:
+                visible_samples += 1
+    if visible_samples == 0:
+        fail("Generated spawn planet contributes no visible framebuffer pixels")
+        return false
+    print("CELESTIAL_SPAWN framebuffer contribution: %d sampled pixels" % visible_samples)
+    return true
+
+func check_body(index: int, centered := false) -> bool:
+    var sprite := body_sprite(index)
+    if sprite == null or not sprite.visible:
+        fail("Celestial is not visible: %d" % index)
+        return false
+    var real_position: Vector2 = fixture.call("BodyPosition", index)
+    var radius: float = fixture.call("BodyRadius", index)
+    var resolution: int = fixture.call("BodyResolution", index)
+    var screen_center := Vector2(root.size) * 0.5
+    var canvas := root.canvas_transform
+    var real_camera_center := canvas.affine_inverse() * screen_center
+    var expected := screen_center + canvas.basis_xform(parallax.scroll_scale * (real_position - real_camera_center))
+    var actual := sprite.get_global_transform_with_canvas()
+    if actual.origin.distance_to(expected) > 0.3 or (centered and actual.origin.distance_to(screen_center) > 0.3):
+        fail("Body %d screen position %s differs from projection %s" % [index, actual.origin, expected])
+        return false
+    if sprite.position.distance_to(real_position * parallax.scroll_scale) > 0.01:
+        fail("Body %d was repositioned away from its projected original coordinate" % index)
+        return false
+    if sprite.texture.get_size() != Vector2(resolution, resolution) or resolution > 4096:
+        fail("Body %d texture resolution changed" % index)
+        return false
+    var expected_scale := 2.0 * radius / resolution
+    if sprite.scale.distance_to(Vector2.ONE * expected_scale) > 0.0001:
+        fail("Body %d sprite dimensions changed" % index)
+        return false
+    if actual.x.distance_to(canvas.x * expected_scale) > 0.001 or actual.y.distance_to(canvas.y * expected_scale) > 0.001:
+        fail("Body %d sprite basis differs from the camera zoom/rotation" % index)
+        return false
+    checked_bodies += 1
     return true
 
 func fail(message: String) -> void:

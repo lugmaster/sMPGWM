@@ -64,8 +64,7 @@ public sealed class SpaceLayerOrder
             ColdRed = 0.24, ColdGreen = 0.37, ColdBlue = 0.44,
             WarmRed = 0.43, WarmGreen = 0.29, WarmBlue = 0.40
         },
-        // Celestial motion uses the distance-dependent settings in UniverseStreamingConfig.
-        new() { Name = "Celestials", IsCelestial = true },
+        new() { Name = "Celestials", IsCelestial = true, ParallaxNumerator = 50 },
         new()
         {
             Name = "ForegroundStars", UseStarTileSize = true, ParallaxNumerator = 90, Salt = 0xBE5466CF34E90C6CUL,
@@ -75,6 +74,9 @@ public sealed class SpaceLayerOrder
     ];
 
     public const int BaseCanvasLayer = -100;
+    public const int CelestialParallaxDenominator = 100;
+    public const float CelestialResidentMargin = 512;
+    public const float CelestialCacheMargin = 1024;
     public static SpaceLayerOrder Default { get; } = new(DefaultLayers);
 
     private readonly SpaceLayer[] _layers;
@@ -84,6 +86,7 @@ public sealed class SpaceLayerOrder
     public ReadOnlySpan<SpaceLayer> BackToFront => _layers;
     public int BackgroundLayerCount => _backgrounds.Length;
     public int? CelestialCanvasLayer { get; }
+    public float CelestialParallaxFactor { get; }
     public SpaceLayer GetBackgroundLayer(int index) => _backgrounds[index];
     public int BackgroundCanvasLayerFor(int index) => _backgroundCanvasLayers[index];
 
@@ -105,7 +108,10 @@ public sealed class SpaceLayerOrder
             {
                 if (CelestialCanvasLayer != null)
                     throw new ArgumentException("Only one celestial layer is supported.", nameof(layers));
+                if (layer.ParallaxNumerator <= 0)
+                    throw new ArgumentException("Celestial parallax must be positive.", nameof(layers));
                 CelestialCanvasLayer = BaseCanvasLayer + 1 + i;
+                CelestialParallaxFactor = (float)layer.ParallaxNumerator / CelestialParallaxDenominator;
             }
             else
             {

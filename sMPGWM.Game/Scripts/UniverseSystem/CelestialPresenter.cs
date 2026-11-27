@@ -15,9 +15,9 @@ public partial class CelestialPresenter : Node
     public event Action<string>? Failed;
 
     private UniverseManifest? _manifest;
-    private UniverseSpatialIndex? _index;
+    private ProjectedCelestialIndex? _index;
     private CanvasLayer? _canvas;
-    private Node2D? _view;
+    private Parallax2D? _view;
     private Viewport? _viewport;
     private Sprite2D?[] _sprites = Array.Empty<Sprite2D?>();
     private SubViewport?[] _textures = Array.Empty<SubViewport?>();
@@ -26,7 +26,7 @@ public partial class CelestialPresenter : Node
     private bool[] _resident = Array.Empty<bool>();
     private bool[] _visible = Array.Empty<bool>();
     private int[] _candidates = Array.Empty<int>();
-    private Vector2I _chunk;
+    private Rect2 _coverageBounds;
     private bool _coverageDirty = true;
     private bool _headless;
     private bool _failed;
@@ -44,7 +44,7 @@ public partial class CelestialPresenter : Node
             IsCoverageReady = true;
             return;
         }
-        _index = new UniverseSpatialIndex(manifest.Bodies);
+        _index = new ProjectedCelestialIndex(manifest.Bodies, LayerOrder.CelestialParallaxFactor);
         _sprites = new Sprite2D?[manifest.Bodies.Length];
         _textures = new SubViewport?[manifest.Bodies.Length];
         _lastWanted = new double[manifest.Bodies.Length];
@@ -68,8 +68,15 @@ public partial class CelestialPresenter : Node
         _viewport = GetViewport();
         _headless = DisplayServer.GetName() == "headless";
         ProcessPriority = 1001;
-        _canvas = new CanvasLayer { Name = "CelestialBackground", Layer = layer };
-        _view = new Node2D { Name = "Bodies", TextureFilter = CanvasItem.TextureFilterEnum.Linear };
+        _canvas = new CanvasLayer { Name = "CelestialBackground", Layer = layer,
+            FollowViewportEnabled = true, FollowViewportScale = 1 };
+        _view = new Parallax2D
+        {
+            Name = "Bodies", TextureFilter = CanvasItem.TextureFilterEnum.Linear,
+            ScrollScale = Vector2.One * LayerOrder.CelestialParallaxFactor,
+            FollowViewport = true, RepeatSize = Vector2.Zero,
+            LimitBegin = Vector2.One * -1e30f, LimitEnd = Vector2.One * 1e30f
+        };
         AddChild(_canvas);
         _canvas.AddChild(_view);
     }
@@ -83,15 +90,21 @@ public partial class CelestialPresenter : Node
         if (!transform.IsFinite() || Mathf.IsZeroApprox(transform.Determinant())) return;
         var inverse = transform.AffineInverse();
         var center = inverse * (size / 2);
-        var chunk = UniverseChunkCoordinator.ChunkAt(center);
-        if (_coverageDirty || chunk != _chunk)
+        var factor = LayerOrder.CelestialParallaxFactor;
+        var projectedCenter = center * factor;
+        var viewExtent = (inverse.X.Abs() * size.X + inverse.Y.Abs() * size.Y) / 2;
+        var bounds = new Rect2(projectedCenter - viewExtent, viewExtent * 2);
+        if (!bounds.IsFinite() || !bounds.End.IsFinite()) return;
+        // Camera2D supplies an offset from the viewport origin; the projection uses its center.
+        _view.ScrollOffset = size / 2 * (1 - factor);
+        if (_coverageDirty || bounds != _coverageBounds)
         {
-            _chunk = chunk;
+            _coverageBounds = bounds;
             Array.Clear(_wanted);
             Array.Clear(_resident);
-            var count = _index.QueryNeighborhood(chunk, UniverseStreamingConfig.CacheRadius, _candidates);
+            var count = _index.Query(bounds.Grow(SpaceLayerOrder.CelestialCacheMargin), _candidates);
             for (var i = 0; i < count; i++) _wanted[_candidates[i]] = true;
-            count = _index.QueryNeighborhood(chunk, UniverseStreamingConfig.ResidentRadius, _candidates);
+            count = _index.Query(bounds.Grow(SpaceLayerOrder.CelestialResidentMargin), _candidates);
             for (var i = 0; i < count; i++) _resident[_candidates[i]] = true;
             ResidentBodyCount = count;
             _coverageDirty = false;
@@ -107,8 +120,7 @@ public partial class CelestialPresenter : Node
             if (_wanted[i]) _lastWanted[i] = _clock;
             else if (_textures[i] != null && _clock - _lastWanted[i] > UniverseStreamingConfig.RetentionSeconds) Release(i);
             var body = _manifest.Bodies[i];
-            var anchor = body.Role == UniverseBodyRole.Moon ? _manifest.Bodies[body.ParentId].Position : body.Position;
-            var relative = CelestialProjection.RelativePosition(body.Position, anchor, center);
+            var relative = body.Position * factor - projectedCenter;
             var screen = size / 2 + transform.BasisXform(relative);
             var extent = (transform.X.Abs() + transform.Y.Abs()) * body.Radius;
             var visible = _resident[i] && viewportBounds.Intersects(new Rect2(screen - extent, extent * 2), true);
@@ -117,7 +129,6 @@ public partial class CelestialPresenter : Node
             if (sprite != null)
             {
                 sprite.Visible = visible;
-                sprite.Transform = new Transform2D(transform.X, transform.Y, screen).ScaledLocal(Vector2.One * (body.Radius * 2 / CelestialTextureFactory.Resolution(body)));
             }
             if (!_wanted[i] || _textures[i] != null) continue;
             if (visible) IsCoverageReady = false;
@@ -144,7 +155,14 @@ public partial class CelestialPresenter : Node
         try { texture = CelestialTextureFactory.Create(this, selected, _manifest.Orbs[selected.OrbIndex]); }
         catch (Exception error) { ReportFailure("Celestial texture construction failed: " + error.Message); return; }
         _textures[next] = texture;
-        var created = new Sprite2D { Name = "Body" + selected.Id, Texture = texture.GetTexture(), Visible = false };
+        var created = new Sprite2D
+        {
+            Name = "Body" + selected.Id, Texture = texture.GetTexture(), Visible = false,
+            Position = selected.Position * factor,
+            Scale = Vector2.One * (selected.Radius * 2 / resolution),
+            TextureRepeat = CanvasItem.TextureRepeatEnum.Disabled,
+            ZIndex = selected.Id
+        };
         _view.AddChild(created);
         _sprites[next] = created;
         CachedTextureBytes += bytes;

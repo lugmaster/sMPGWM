@@ -12,6 +12,8 @@ func run() -> void:
     world = Node2D.new()
     root.add_child(world)
     camera = Camera2D.new()
+    camera.ignore_rotation = false
+    camera.rotation = 0.4
     world.add_child(camera)
     camera.make_current()
     background = load("res://Scripts/ParallaxSystem/ParallaxMotion.cs").new()
@@ -25,6 +27,9 @@ func run() -> void:
         if child is CanvasLayer and child.visible:
             var tiles := child.get_node_or_null("Tiles") as Node2D
             if tiles != null:
+                if not tiles is Parallax2D or tiles.repeat_size != Vector2.ZERO:
+                    fail("Background tiles must use native parallax without repetition")
+                    return
                 views.append(tiles)
 
     for step in range(120):
@@ -38,14 +43,15 @@ func run() -> void:
 
     camera.position = Vector2(-65536, 49152)
     camera.zoom = Vector2(0.5, 0.5)
+    camera.rotation = 0
     root.size = Vector2i(1920, 1080)
     camera.force_update_scroll()
     if not await wait_for_coverage("teleport and zoom"):
         return
     var before_rebase: Array[Transform2D] = []
     for view in views:
-        before_rebase.append(view.transform)
-        if not is_equal_approx(view.transform.x.length(), 0.5):
+        before_rebase.append(view.get_global_transform_with_canvas())
+        if not is_equal_approx(view.get_global_transform_with_canvas().x.length(), 0.5):
             fail("Background layer %s did not follow camera zoom" % view.get_parent().name)
             return
 
@@ -55,7 +61,8 @@ func run() -> void:
     if not await wait_for_coverage("equivalent rebased view"):
         return
     for index in range(views.size()):
-        if not views[index].transform.is_equal_approx(before_rebase[index]):
+        var after_rebase := views[index].get_global_transform_with_canvas()
+        if after_rebase.origin.distance_to(before_rebase[index].origin) > 0.02 or not after_rebase.x.is_equal_approx(before_rebase[index].x) or not after_rebase.y.is_equal_approx(before_rebase[index].y):
             fail("Equivalent world-origin rebasing changed layer %s" % views[index].get_parent().name)
             return
 
@@ -78,7 +85,7 @@ func run() -> void:
                 fail("Screenshot save failed: %d" % result)
                 return
 
-    print("PARALLAX_SMOKE passed: flight, zoom, teleport, rebasing, bounded cache, and session replacement")
+    print("PARALLAX_SMOKE passed: native scrolling, flight, zoom, rotation, teleport, rebasing, bounded cache, and session replacement")
     background.queue_free()
     await process_frame
     quit(0)

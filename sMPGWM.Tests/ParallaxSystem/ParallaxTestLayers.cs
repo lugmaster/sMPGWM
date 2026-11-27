@@ -4,7 +4,7 @@ namespace sMPGWM.Tests.ParallaxSystem;
 
 internal static class ParallaxTestLayers
 {
-    internal static readonly SpaceLayer Celestials = new() { Name = "Celestials", IsCelestial = true };
+    internal static readonly SpaceLayer Celestials = new() { Name = "Celestials", IsCelestial = true, ParallaxNumerator = 3 };
     internal static readonly SpaceLayerOrder Order = new(
         Cloud("DeepSpace", 1, 11, opaque: true),
         Cloud("DistantCloud", 2, 22),

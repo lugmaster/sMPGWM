@@ -21,6 +21,20 @@ public sealed class SpaceLayerOrderTests
 
         Assert.That(order.BackgroundLayerCount, Is.Zero);
         Assert.That(order.CelestialCanvasLayer, Is.GreaterThan(SpaceLayerOrder.BaseCanvasLayer).And.LessThan(0));
+        Assert.That(order.CelestialParallaxFactor, Is.EqualTo(0.03f));
+    }
+
+    [TestCase(0)]
+    [TestCase(-1)]
+    public void CelestialProjectionRequiresPositiveFactor(int numerator)
+        => Assert.Throws<ArgumentException>(() => new SpaceLayerOrder(
+            new SpaceLayer { Name = "Celestials", IsCelestial = true, ParallaxNumerator = numerator }));
+
+    [Test]
+    public void CelestialProjectionUsesItsConfiguredNumerator()
+    {
+        var order = new SpaceLayerOrder(new SpaceLayer { Name = "Celestials", IsCelestial = true, ParallaxNumerator = 17 });
+        Assert.That(order.CelestialParallaxFactor, Is.EqualTo(0.17f));
     }
 
     [TestCase(0)]
