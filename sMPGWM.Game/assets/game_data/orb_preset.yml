@@ -1,21 +1,18 @@
 version: 1
 seed: 1
-layout_seed: "a7e89954356f6ccdb4a9b873abe94e01848e34b85d6f377470b934ed2a55c1a7"
-largest_sun_diameter: 4096
+layout_seed: "423cc64bd1cef7c3929ad9a703514868d967540c77ed5f0775c703a5fb7c491e"
 layout: "disk"
 margin: 500
 systems:
   large: [0,0]
   medium: [1,1]
   small: [3,3]
-  ultra_large: [0,0]
 planets: [5,7]
 sizes: ["small","medium"]
 moons:
   large: [0,0]
   medium: [2,3]
   small: [1,2]
-  ultra_large: [0,0]
 orbs:
   - id: "0a65487d957c46faa00988692cac4e52"
     scene_type: "lava"
@@ -41,7 +38,7 @@ orbs:
         uniform: "colors"
     colors: ["#42248fff","#1e1b52ff","#171f3dff","#1e1b52ff","#334488ff","#da00ffff","#7400e6ff","#2d00adff"]
     roles: ["planets"]
-    sizes: ["ultra_large","large","medium","small"]
+    sizes: ["large","medium","small"]
     weight: 3
   - id: "0ab98c11ba984dea9273803cf4b52663"
     scene_type: "ice"
@@ -67,7 +64,7 @@ orbs:
         uniform: "colors"
     colors: ["#faffffff","#c7d4e1ff","#928fb8ff","#4fa4b8ff","#4c6885ff","#3a3f5eff","#e1f2ffff","#c0e3ffff","#5e70a5ff","#404973ff"]
     roles: ["planets","moons"]
-    sizes: ["ultra_large","large","medium","small"]
+    sizes: ["large","medium","small"]
     weight: 5
   - id: "61bbec9d640643c2af9389d4a7ff7dad"
     scene_type: "star"
@@ -93,7 +90,7 @@ orbs:
         uniform: "colors"
     colors: ["#ffffffff","#ffffffff","#cbf2ffff","#68a2ffff","#4567ffff","#cbf2ffff","#ffffffff"]
     roles: ["suns"]
-    sizes: ["ultra_large","large","medium","small"]
+    sizes: ["large","medium","small"]
     weight: 1
   - id: "66d17d9741d9419a89b0f5dcb680be04"
     scene_type: "terran_dry"
@@ -109,7 +106,7 @@ orbs:
         uniform: "colors"
     colors: ["#804040ff","#9b8735ff","#ede4abff","#ffff00ff","#f3933aff"]
     roles: ["planets","moons"]
-    sizes: ["ultra_large","large","medium","small"]
+    sizes: ["large","medium","small"]
     weight: 5
   - id: "989a31609703483798b804c7ba947633"
     scene_type: "terran_wet"
@@ -130,7 +127,7 @@ orbs:
         uniform: "colors"
     colors: ["#dbcc57ff","#81ad57ff","#4d8754ff","#4a7064ff","#6be89eff","#60a1a3ff","#fffaf0ff","#fdffffff","#8fc5c9ff","#60a1a3ff"]
     roles: ["planets"]
-    sizes: ["ultra_large","large","medium","small"]
+    sizes: ["large","medium","small"]
     weight: 3
   - id: "999410eadc75447b8bde404eee2dded3"
     scene_type: "islands"
@@ -156,7 +153,7 @@ orbs:
         uniform: "colors"
     colors: ["#92e8c0ff","#4fa4b8ff","#2c354dff","#c8d45dff","#63ab3fff","#2f5753ff","#283540ff","#dfe0e8ff","#a3a7c2ff","#686f99ff","#404973ff"]
     roles: ["planets"]
-    sizes: ["ultra_large","large","medium","small"]
+    sizes: ["large","medium","small"]
     weight: 3
   - id: "a56d8c85cbb441e8a97612321c7cd3fa"
     scene_type: "star"
@@ -182,7 +179,7 @@ orbs:
         uniform: "colors"
     colors: ["#ffffe4ff","#ff8040ff","#ffff00ff","#8000ffff","#ff0000ff","#77d6c1ff","#ffffe4ff"]
     roles: ["suns"]
-    sizes: ["ultra_large","large","medium","small"]
+    sizes: ["large","medium","small"]
     weight: 1
   - id: "b678939220d1411db037beffe212301b"
     scene_type: "gas_giant_1"
@@ -203,7 +200,7 @@ orbs:
         uniform: "colors"
     colors: ["#5f5c46ff","#5f5c46ff","#242424ff","#454440ff","#8fff78ff","#9af363ff","#a0cf63ff","#92a162ff"]
     roles: ["planets","moons"]
-    sizes: ["ultra_large","large","medium","small"]
+    sizes: ["large","medium","small"]
     weight: 5
   - id: "b71d415b821a1cf2f36f414f2b689313"
     scene_type: "islands"
@@ -229,7 +226,7 @@ orbs:
         uniform: "colors"
     colors: ["#92e8c0ff","#4fa4b8ff","#1162dbff","#c8d45dff","#63ab3fff","#2f5753ff","#383838ff","#dfe0e8ff","#a3a7c2ff","#686f99ff","#404973ff"]
     roles: ["planets","moons"]
-    sizes: ["ultra_large","large","medium","small"]
+    sizes: ["large","medium","small"]
     weight: 3
   - id: "bb659770ef1c436686545dfaa12fe37f"
     scene_type: "no_atmosphere"
@@ -250,7 +247,7 @@ orbs:
         uniform: "colors"
     colors: ["#ddd8e8ff","#7176abff","#685e84ff","#7176abff","#685e84ff"]
     roles: ["moons"]
-    sizes: ["ultra_large","large","medium","small"]
+    sizes: ["large","medium","small"]
     weight: 4
   - id: "e29e3aff367a47e1a7977fce71fb7265"
     scene_type: "terran_dry"
@@ -266,5 +263,5 @@ orbs:
         uniform: "colors"
     colors: ["#ff8100ff","#f02500ff","#b70011ff","#5c001cff","#470028ff"]
     roles: ["planets"]
-    sizes: ["ultra_large","large","medium","small"]
+    sizes: ["large","medium","small"]
     weight: 5

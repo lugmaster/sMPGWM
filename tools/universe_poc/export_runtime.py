@@ -3,11 +3,11 @@ import hashlib
 import json
 from pathlib import Path
 
-from generate import encode, generate, SUN_CORE_RADII
+from generate import encode, generate
 
 
 COLLECTION = '0003e5cdfffa464595036ca94d2ef995'
-REVISION = '61b0baa4cd7ca8fc87afe91a0be718eab26e98760dc11ccc02b62d54507b679f'
+REVISION = '10776c2d59412d71da81db2efe6d7cb665b73adb97a66a5d3b0e42e27496ff77'
 SETTINGS = '8b74ec63dedfc29f352ce08b5a7d1abaf50eee555327c29c763bfae1d2dbe37c'
 
 
@@ -49,19 +49,17 @@ def export(root):
     exported = {
         'version': 1, 'seed': seed,
         'layout_seed': hashlib.sha256(encode([collection, settings, seed])).hexdigest(),
-        'largest_sun_diameter': 4096,
         'layout': settings['function'], 'margin': settings['margin'], 'systems': settings['systems'],
         'planets': settings['planets'], 'sizes': settings['sizes'], 'moons': settings['moons'], 'orbs': orbs,
     }
     destination = root / 'sMPGWM.Game/assets/game_data/orb_preset.yml'
     destination.write_text('\n'.join(yaml_lines(exported)) + '\n', encoding='utf-8')
     world = generate(collection, settings, seed)
-    scale = 4096 / max(2 * SUN_CORE_RADII[b['size']] for b in world['bodies'] if b['role'] == 'suns')
-    fixture = {'bounds': [x * scale for x in world['bounds']], 'bodies': []}
+    fixture = {'bounds': world['bounds'], 'bodies': []}
     for b in world['bodies']:
         fixture['bodies'].append({
             'id': b['id'], 'parent': b['parent'], 'system': b['system'], 'role': b['role'],
-            'x': b['x'] * scale, 'y': b['y'] * scale, 'radius': b['radius'] * scale,
+            'x': b['x'], 'y': b['y'], 'radius': b['radius'],
             'preset': b['preset'], 'surface_seed': b['surface_seed'], 'frame_index': b['frame_index'],
             'rotation': b['rotation_radians'], 'light_origin': b['light_origin'],
         })

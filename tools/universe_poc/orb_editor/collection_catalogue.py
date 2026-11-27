@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 
-SIZES = ("ultra_large", "large", "medium", "small")
+SIZES = ("large", "medium", "small")
 BODY_ROLES = ("suns", "planets", "moons")
 SCENES = {"terran_wet": "Rivers/Rivers", "terran_dry": "DryTerran/DryTerran",
           "islands": "LandMasses/LandMasses", "no_atmosphere": "NoAtmosphere/NoAtmosphere",

@@ -11,9 +11,11 @@ namespace sMPGWM.Scripts.UniverseSystem;
 public static class UniverseGenerator
 {
     public const int VariantCount = 9;
-    private static readonly int[] Radii = { 8, 14, 22, 32 };
-    private static readonly int[] SunRadii = { 36, 52, 72, 96 };
-    private const double MoonToPlanetRadiusRatio = 0.27;
+    private static readonly double[] Radii = { 1024, 1211.5, 1373.5 };
+    private static readonly double[] SunRadii = { 1448, 1773.5, 2048 };
+    private const double MoonToPlanetRadiusRatio = 1737.4 / 6371;
+    private const double LayoutParallaxFactor = 0.30;
+    private const double MinimumProjectedGap = 1;
     private const double SystemGap = 16;
 
     public static UniverseManifest GenerateDefault() => Generate(UniversePreset.LoadDefault());
@@ -27,40 +29,50 @@ public static class UniverseGenerator
         var frameUsage = new int[preset.Orbs.Length][];
         for (var i = 0; i < frameUsage.Length; i++) frameUsage[i] = new int[VariantCount];
         var sizes = new List<int>();
-        for (var size = 3; size >= 0; size--)
+        for (var size = SunRadii.Length - 1; size >= 0; size--)
         {
             var count = random.Range(preset.Systems[size]);
             for (var i = 0; i < count; i++) sizes.Add(size);
         }
-        var largestCore = 0d;
         for (var i = 0; i < sizes.Count; i++)
         {
             var usage = new int[preset.Orbs.Length];
             var sun = AddBody(UniverseBodyRole.Sun, sizes[i], 0, 0, -1, i, usage);
-            largestCore = Math.Max(largestCore, bodies[sun].CoreRadius);
-            var radius = bodies[sun].Radius;
-            var orbit = radius + 24;
+            var radius = bodies[sun].CoreRadius / LayoutParallaxFactor;
+            var orbit = 0d;
+            var previousExtent = bodies[sun].CoreRadius;
             var count = random.Range(preset.Planets);
+            var normalSizeCount = 0;
+            foreach (var allowedSize in preset.Sizes)
+                if (allowedSize <= sizes[i]) normalSizeCount++;
+            if (normalSizeCount == 0)
+                throw new ArgumentException("Each system requires an allowed planet size no larger than its sun.");
+            var largerRemaining = Array.IndexOf(preset.Sizes, sizes[i] + 1) >= 0 ? count * 3 / 10 : 0;
             for (var n = 0; n < count; n++)
             {
-                var size = preset.Sizes[random.Next(preset.Sizes.Length)];
+                var larger = largerRemaining > 0 && random.Next(count - n) < largerRemaining;
+                var size = larger ? sizes[i] + 1 : preset.Sizes[random.Next(normalSizeCount)];
+                if (larger) largerRemaining--;
                 var moonCount = random.Range(preset.Moons[size]);
-                var extent = Radii[size] + (moonCount > 0 ? 36 + 22 * moonCount : 0);
-                orbit += extent + 30;
+                var moonRadius = Math.Round(Radii[size] * 2 * MoonToPlanetRadiusRatio) / 2;
+                var firstMoonOrbit = Math.Ceiling((Radii[size] + moonRadius + MinimumProjectedGap) / LayoutParallaxFactor);
+                var moonOrbitStep = Math.Ceiling((2 * moonRadius + MinimumProjectedGap) / LayoutParallaxFactor);
+                var extent = moonCount == 0 ? Radii[size]
+                    : LayoutParallaxFactor * (firstMoonOrbit + (moonCount - 1) * moonOrbitStep) + moonRadius;
+                orbit += Math.Ceiling((previousExtent + extent + MinimumProjectedGap) / LayoutParallaxFactor);
                 var angle = random.NextDouble() * Math.Tau;
                 var x = orbit * Math.Cos(angle);
                 var y = orbit * Math.Sin(angle);
                 var planet = AddBody(UniverseBodyRole.Planet, size, x, y, sun, i, usage);
-                radius = Math.Max(radius, orbit + bodies[planet].Radius);
+                radius = Math.Max(radius, orbit + extent / LayoutParallaxFactor);
                 var moonUsage = new int[preset.Orbs.Length];
                 for (var m = 0; m < moonCount; m++)
                 {
                     var a = random.NextDouble() * Math.Tau;
-                    var r = Radii[size] + 28 + 22 * m;
-                    var moon = AddBody(UniverseBodyRole.Moon, size, x + r * Math.Cos(a), y + r * Math.Sin(a), planet, i, moonUsage);
-                    radius = Math.Max(radius, orbit + r + bodies[moon].Radius);
+                    var r = firstMoonOrbit + moonOrbitStep * m;
+                    AddBody(UniverseBodyRole.Moon, size, x + r * Math.Cos(a), y + r * Math.Sin(a), planet, i, moonUsage);
                 }
-                orbit += extent;
+                previousExtent = extent;
             }
             systems.Add(new SystemData { Id = i, Sun = sun, Radius = radius });
         }
@@ -76,8 +88,7 @@ public static class UniverseGenerator
             right = Math.Max(right, system.X + system.Radius + preset.Margin);
             bottom = Math.Max(bottom, system.Y + system.Radius + preset.Margin);
         }
-        var scale = preset.LargestSunDiameter / (largestCore * 2);
-        var bounds = new Vector2((float)((right - left) * scale), (float)((bottom - top) * scale));
+        var bounds = new Vector2((float)(right - left), (float)(bottom - top));
         var result = new UniverseBody[bodies.Count];
         var spawnBody = -1;
         var spawnDistance = double.PositiveInfinity;
@@ -85,8 +96,8 @@ public static class UniverseGenerator
         {
             var body = bodies[i];
             var system = systems[body.System];
-            var x = (body.X + system.X - left) * scale;
-            var y = (body.Y + system.Y - top) * scale;
+            var x = body.X + system.X - left;
+            var y = body.Y + system.Y - top;
             var rotation = 0d;
             var light = new Vector2(0.5f, 0.5f);
             if (body.Role != UniverseBodyRole.Sun)
@@ -99,7 +110,7 @@ public static class UniverseGenerator
                 light = new Vector2((float)(0.5 + 0.5 * dx / length), (float)(0.5 + 0.5 * dy / length));
             }
             result[i] = new UniverseBody(i, body.Parent, body.System, body.Role, new Vector2((float)x, (float)y),
-                (float)(body.Radius * scale), (float)(body.CoreRadius * scale), body.Orb, body.SurfaceSeed, body.Frame,
+                (float)body.Radius, (float)body.CoreRadius, body.Orb, body.SurfaceSeed, body.Frame,
                 (float)rotation, light, body.Role == UniverseBodyRole.Sun);
             var distance = x * x + (bounds.Y - y) * (bounds.Y - y);
             if (body.Role == UniverseBodyRole.Planet && distance < spawnDistance) { spawnDistance = distance; spawnBody = i; }
@@ -109,7 +120,7 @@ public static class UniverseGenerator
         for (var i = 0; i < systemResult.Length; i++)
         {
             var s = systems[i];
-            systemResult[i] = new UniverseSystemDefinition(i, s.Sun, new Vector2((float)((s.X - left) * scale), (float)((s.Y - top) * scale)), (float)(s.Radius * scale));
+            systemResult[i] = new UniverseSystemDefinition(i, s.Sun, new Vector2((float)(s.X - left), (float)(s.Y - top)), (float)s.Radius);
         }
         return new UniverseManifest(preset.Seed, preset.Identity, bounds, result[spawnBody].Position, spawnBody, result, systemResult, preset.Orbs);
 
@@ -122,7 +133,7 @@ public static class UniverseGenerator
             var coreRadius = role switch
             {
                 UniverseBodyRole.Sun => SunRadii[size],
-                UniverseBodyRole.Moon => bodies[parent].CoreRadius * MoonToPlanetRadiusRatio,
+                UniverseBodyRole.Moon => Math.Round(bodies[parent].CoreRadius * 2 * MoonToPlanetRadiusRatio) / 2,
                 _ => Radii[size]
             };
             var multiplier = role != UniverseBodyRole.Sun ? 1 : definition.SceneType switch { "star" => 2, "gas_giant_2" => 3, _ => 1 };

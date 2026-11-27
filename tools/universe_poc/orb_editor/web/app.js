@@ -4,7 +4,7 @@ import { initBuilderHelp } from "./builder_help.js";
 
 const $ = (id) => document.getElementById(id);
 const ROLES = ["suns", "planets", "moons"];
-const SIZES = ["ultra_large", "large", "medium", "small"];
+const SIZES = ["large", "medium", "small"];
 const clone = (value) => structuredClone(value);
 let bootstrap, collection, orb, activeJob, preview;
 let collections = [];

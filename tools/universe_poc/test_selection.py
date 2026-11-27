@@ -151,7 +151,7 @@ class SelectionTests(unittest.TestCase):
         for seed in (0, 1, -42, 2048):
             result = generate(collection, settings, seed)
             moons = [body for body in result['bodies'] if body['role'] == 'moons']
-            self.assertEqual(len(moons), 64)
+            self.assertEqual(len(moons), 48)
             for moon in moons:
                 parent = result['bodies'][moon['parent']]
                 self.assertNotEqual(moon['preset'], parent['preset'])

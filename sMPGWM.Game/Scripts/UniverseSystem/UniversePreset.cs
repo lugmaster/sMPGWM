@@ -19,7 +19,6 @@ public sealed class UniversePreset
     public string Identity { get; private init; } = "";
     public string Layout { get; private init; } = "";
     public double Margin { get; private init; }
-    public float LargestSunDiameter { get; private init; }
     public int[][] Systems { get; private init; } = Array.Empty<int[]>();
     public int[] Planets { get; private init; } = Array.Empty<int>();
     public int[] Sizes { get; private init; } = Array.Empty<int>();
@@ -33,7 +32,7 @@ public sealed class UniversePreset
         var parsed = YamlParser.ParseToken(text, DefaultPath);
         if (!parsed.IsSuccess || parsed.Value is not JObject document)
             throw new ArgumentException("Invalid universe preset: " + parsed.Error);
-        RequireKeys(document, "version", "seed", "layout_seed", "largest_sun_diameter", "layout", "margin", "systems", "planets", "sizes", "moons", "orbs");
+        RequireKeys(document, "version", "seed", "layout_seed", "layout", "margin", "systems", "planets", "sizes", "moons", "orbs");
         if (Integer(document, "version") != FormatVersion) throw new ArgumentException("Unsupported universe preset version.");
         var seed = document["seed"];
         if (seed?.Type != JTokenType.Integer || (long)seed <= -9007199254740992L || (long)seed >= 9007199254740992L)
@@ -45,7 +44,6 @@ public sealed class UniversePreset
         var layout = String(document, "layout");
         if (layout is not ("disk" or "gaussian" or "spiral" or "ring")) throw new ArgumentException("Unknown universe layout.");
         var margin = Number(document, "margin", 0, 100000);
-        var diameter = Number(document, "largest_sun_diameter", 1, 65536);
         var systems = Ranges(document["systems"], 100);
         var minSystems = 0;
         var maxSystems = 0;
@@ -54,6 +52,15 @@ public sealed class UniversePreset
         var planets = Range(document["planets"], 30);
         if (planets[0] < 1) throw new ArgumentException("A universe requires planets for its spawn anchor.");
         var sizes = SizeList(document["sizes"]);
+        for (var systemSize = 0; systemSize < systems.Length; systemSize++)
+        {
+            if (systems[systemSize][1] == 0) continue;
+            var hasNormalSize = false;
+            foreach (var size in sizes)
+                if (size <= systemSize) { hasNormalSize = true; break; }
+            if (!hasNormalSize)
+                throw new ArgumentException("Each system requires an allowed planet size no larger than its sun.");
+        }
         var moons = Ranges(document["moons"], 10);
         var maxMoons = 0;
         foreach (var size in sizes) maxMoons = Math.Max(maxMoons, moons[size][1]);
@@ -116,7 +123,7 @@ public sealed class UniversePreset
         return new UniversePreset
         {
             Seed = (long)seed, LayoutSeed = layoutSeed, Layout = layout, Margin = margin,
-            LargestSunDiameter = (float)diameter, Systems = systems, Planets = planets, Sizes = sizes, Moons = moons, Orbs = orbs,
+            Systems = systems, Planets = planets, Sizes = sizes, Moons = moons, Orbs = orbs,
             Identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Canonical(document).ToString(Formatting.None)))).ToLowerInvariant()
         };
     }
@@ -150,8 +157,8 @@ public sealed class UniversePreset
     private static int[][] Ranges(JToken? value, int maximum)
     {
         if (value is not JObject obj) throw new ArgumentException("Expected size ranges.");
-        RequireKeys(obj, "small", "medium", "large", "ultra_large");
-        return new[] { Range(obj["small"], maximum), Range(obj["medium"], maximum), Range(obj["large"], maximum), Range(obj["ultra_large"], maximum) };
+        RequireKeys(obj, "small", "medium", "large");
+        return new[] { Range(obj["small"], maximum), Range(obj["medium"], maximum), Range(obj["large"], maximum) };
     }
 
     private static int[] Range(JToken? token, int maximum)
@@ -168,7 +175,7 @@ public sealed class UniversePreset
         var used = new HashSet<int>();
         for (var i = 0; i < names.Length; i++)
         {
-            result[i] = names[i] switch { "small" => 0, "medium" => 1, "large" => 2, "ultra_large" => 3, _ => throw new ArgumentException("Unknown size.") };
+            result[i] = names[i] switch { "small" => 0, "medium" => 1, "large" => 2, _ => throw new ArgumentException("Unknown size.") };
             if (!used.Add(result[i])) throw new ArgumentException("Duplicate size.");
         }
         Array.Sort(result);

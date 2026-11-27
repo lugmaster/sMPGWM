@@ -135,9 +135,9 @@ class OrbEditorTests(unittest.TestCase):
         small['member_sizes'][identity] = ['small']
         first = self.post('collection/save', {'name': 'Small planets', 'content': small})
         large = copy.deepcopy(member)
-        large['member_sizes'][identity] = ['large', 'ultra_large']
+        large['member_sizes'][identity] = ['medium', 'large']
         second = self.post('collection/save', {'name': 'Large planets', 'content': large})
-        for collection, sizes in ((first, ['small']), (second, ['large', 'ultra_large'])):
+        for collection, sizes in ((first, ['small']), (second, ['medium', 'large'])):
             loaded = self.post('collection/load', {'id': collection['id'], 'revision': collection['revision']})
             self.assertEqual(loaded['content']['member_sizes'][identity], sizes)
             self.assertEqual(loaded['content']['member_pins'][0]['revision'], saved['revision'])
@@ -165,7 +165,7 @@ class OrbEditorTests(unittest.TestCase):
         self.assertEqual(self.post('collection/load', {'id': self.default_id})['content'], self.original['content'])
 
     def test_invalid_collection_sizes_and_orb_size_settings_are_rejected(self):
-        for sizes in (['unknown'], ['small', 'small'], 'small', None):
+        for sizes in (['unknown'], ['ultra_large'], ['small', 'small'], 'small', None):
             content = copy.deepcopy(self.original['content'])
             identity = content['orb_presets'][0]['orb_preset_id']
             content['member_sizes'][identity] = sizes

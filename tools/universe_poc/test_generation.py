@@ -2,7 +2,7 @@ import copy
 import math
 import unittest
 from cluster_layout import SYSTEM_GAP, place_systems
-from generate import DEFAULTS, FUNCTIONS, SIZES, SUN_CORE_RADII, encode, generate
+from generate import DEFAULTS, FUNCTIONS, PARALLAX_FACTOR, SIZES, SUN_CORE_RADII, encode, generate
 from serve import collection
 
 
@@ -26,7 +26,7 @@ class GenerationTests(unittest.TestCase):
             self.assertEqual(a['format'], 'single-cluster-2')
             self.assertEqual(len(a['clusters']), 1)
             systems = a['clusters'][0]['systems']
-            self.assertTrue(4 <= len(systems) <= 8)
+            self.assertTrue(3 <= len(systems) <= 6)
             for system in systems:
                 self.assertEqual(a['bodies'][system['sun']]['size'], system['size'])
                 planets = [b for b in a['bodies'] if b['system'] == system['id'] and b['role'] == 'planets']
@@ -37,7 +37,7 @@ class GenerationTests(unittest.TestCase):
 
     def test_exact_counts_and_sizes(self):
         counts = {size: [0, 0] for size in SIZES}
-        counts['medium'] = [1, 1]
+        counts['large'] = [1, 1]
         self.settings.update(systems=counts, planets=[3, 3], sizes=['large'], margin=50)
         self.settings['moons']['large'] = [2, 2]
         a = generate(self.collection, self.settings, -8)
@@ -47,7 +47,7 @@ class GenerationTests(unittest.TestCase):
         self.assert_trimmed_system_bounds(a)
 
     def test_exact_mixed_system_counts(self):
-        expected = {'ultra_large': 2, 'large': 0, 'medium': 3, 'small': 1}
+        expected = {'large': 2, 'medium': 3, 'small': 1}
         self.settings['systems'] = {size: [count, count] for size, count in expected.items()}
         for function in FUNCTIONS:
             with self.subTest(function=function):
@@ -66,7 +66,7 @@ class GenerationTests(unittest.TestCase):
     def test_moon_size_and_radius_follow_each_parent_category(self):
         self.settings['planets'] = [2, 2]
         self.settings['moons'] = {size: [2, 2] for size in SIZES}
-        planet_radii, moon_radii = {}, {}
+        diameters = {'small': (2896, 2048, 558), 'medium': (3547, 2423, 661), 'large': (4096, 2747, 749)}
         for size in SIZES:
             with self.subTest(size=size):
                 self.settings['systems'] = {tier: [0, 0] for tier in SIZES}
@@ -85,14 +85,68 @@ class GenerationTests(unittest.TestCase):
                     self.assertEqual(moon['size'], parent['size'])
                     self.assertGreater(SUN_CORE_RADII[sun['size']], parent['radius'])
                     self.assertGreater(parent['radius'], moon['radius'])
-                    self.assertAlmostEqual(moon['radius'] / parent['radius'], 0.27)
+                    sun_diameter, planet_diameter, moon_diameter = diameters[size]
+                    self.assertEqual(2 * SUN_CORE_RADII[sun['size']], sun_diameter)
+                    self.assertEqual(2 * parent['radius'], planet_diameter)
+                    self.assertEqual(2 * moon['radius'], moon_diameter)
+                    self.assertLessEqual(abs(moon_diameter - planet_diameter * 1737.4 / 6371), 0.5)
                     self.assertIn(size, self.collection['member_sizes'][moon['preset']])
-                    planet_radii[size] = parent['radius']
-                    moon_radii[size] = moon['radius']
-        self.assertGreater(moon_radii['ultra_large'], planet_radii['small'])
+        self.assertGreater(min(row[0] for row in diameters.values()), max(row[1] for row in diameters.values()))
+
+    def test_larger_planets_are_one_tier_up_and_capped_per_system(self):
+        self.settings['moons'] = {size: [0, 0] for size in SIZES}
+        for tier, size in enumerate(SIZES):
+            self.settings['systems'] = {s: [0, 0] for s in SIZES}
+            self.settings['systems'][size] = [1, 1]
+            for count in (1, 2, 3, 4, 5, 6, 7, 10, 30):
+                self.settings['planets'] = [count, count]
+                with self.subTest(size=size, count=count):
+                    result = generate(self.collection, self.settings, 23)
+                    planets = [body for body in result['bodies'] if body['role'] == 'planets']
+                    bigger = 0
+                    self.assertEqual(len(planets), count)
+                    for planet in planets:
+                        planet_tier = SIZES.index(planet['size'])
+                        self.assertLessEqual(planet_tier, tier + 1)
+                        bigger += planet_tier > tier
+                    self.assertLessEqual(bigger * 10, count * 3)
+                    self.assertEqual(bigger, count * 3 // 10 if size != 'large' else 0)
+
+    def test_oversize_only_configuration_is_rejected(self):
+        self.settings['systems'] = {'small': [1, 1], 'medium': [0, 0], 'large': [0, 0]}
+        self.settings['sizes'] = ['medium', 'large']
+        with self.assertRaisesRegex(ValueError, 'no larger than their sun'):
+            generate(self.collection, self.settings, 1)
+
+    def test_orbital_bands_keep_visible_discs_clear_at_every_angle(self):
+        self.settings['systems'] = {size: [1, 1] for size in SIZES}
+        self.settings['planets'] = [7, 7]
+        self.settings['moons'] = {size: [3, 3] for size in SIZES}
+        for seed in (1, 17, 2048):
+            with self.subTest(seed=seed):
+                result = generate(self.collection, self.settings, seed)
+                bodies = result['bodies']
+                for system in result['clusters'][0]['systems']:
+                    sun = bodies[system['sun']]
+                    planets = [body for body in bodies if body['system'] == system['id'] and body['role'] == 'planets']
+                    previous_orbit, previous_extent = 0, SUN_CORE_RADII[sun['size']]
+                    for planet in planets:
+                        orbit = math.hypot(planet['x'] - sun['x'], planet['y'] - sun['y']) * PARALLAX_FACTOR
+                        moons = [body for body in bodies if body['parent'] == planet['id']]
+                        previous_moon_orbit, previous_moon_radius = 0, planet['radius']
+                        extent = planet['radius']
+                        for moon in moons:
+                            moon_orbit = math.hypot(moon['x'] - planet['x'], moon['y'] - planet['y']) * PARALLAX_FACTOR
+                            self.assertGreaterEqual(moon_orbit - previous_moon_orbit,
+                                                    previous_moon_radius + moon['radius'] + 1 - 1e-7)
+                            previous_moon_orbit, previous_moon_radius = moon_orbit, moon['radius']
+                            extent = max(extent, moon_orbit + moon['radius'])
+                        self.assertGreaterEqual(orbit - previous_orbit, previous_extent + extent + 1 - 1e-7)
+                        self.assertLessEqual(orbit + extent, system['radius'] * PARALLAX_FACTOR + 1e-7)
+                        previous_orbit, previous_extent = orbit, extent
 
     def test_system_ranges_across_seeds(self):
-        self.settings['systems'] = {'ultra_large': [0, 2], 'large': [1, 3],
+        self.settings['systems'] = {'large': [1, 3],
                                     'medium': [2, 4], 'small': [0, 0]}
         for function in FUNCTIONS:
             self.settings['function'] = function
@@ -118,12 +172,12 @@ class GenerationTests(unittest.TestCase):
                 self.assertEqual(len(result['bodies']), 1)
                 self.assertEqual(result['bodies'][0]['size'], size)
                 self.assert_trimmed_system_bounds(result)
-                self.assertEqual(result['bounds'], [2 * result['bodies'][0]['radius']] * 2)
+                self.assertEqual(result['bounds'], [2 * SUN_CORE_RADII[size] / PARALLAX_FACTOR] * 2)
 
     def test_invalid_system_counts(self):
         invalid = [[4, 8], {}, {size: [0, 0] for size in SIZES},
                    {size: [0, 1] for size in SIZES},
-                   {size: [1, 26] for size in SIZES}]
+                   {size: [1, 34] for size in SIZES}]
         missing = copy.deepcopy(DEFAULTS['systems'])
         del missing['small']
         invalid.append(missing)
@@ -142,13 +196,13 @@ class GenerationTests(unittest.TestCase):
 
     def test_missing_sun_size_coverage(self):
         self.settings['systems'] = {size: [0, 0] for size in SIZES}
-        self.settings['systems']['ultra_large'] = [1, 1]
+        self.settings['systems']['large'] = [1, 1]
         self.settings['planets'] = [0, 0]
         for preset in self.collection['orb_presets']:
             sizes = self.collection['member_sizes'][preset['orb_preset_id']]
-            if 'suns' in preset['body_roles'] and 'ultra_large' in sizes:
-                sizes.remove('ultra_large')
-        with self.assertRaisesRegex(ValueError, 'ultra_large'):
+            if 'suns' in preset['body_roles'] and 'large' in sizes:
+                sizes.remove('large')
+        with self.assertRaisesRegex(ValueError, 'large'):
             generate(self.collection, self.settings, 1)
 
     def test_missing_collection_coverage(self):
@@ -202,7 +256,7 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(len(visited), len(systems), 'System envelopes must form one compact connected group')
 
     def test_six_system_cluster_compactness(self):
-        counts = {'ultra_large': 0, 'large': 1, 'medium': 2, 'small': 3}
+        counts = {'large': 1, 'medium': 2, 'small': 3}
         self.settings['systems'] = {size: [count, count] for size, count in counts.items()}
         for function in FUNCTIONS:
             self.settings['function'] = function
@@ -222,7 +276,7 @@ class GenerationTests(unittest.TestCase):
                     self.assert_trimmed_system_bounds(result)
 
     def test_orbital_sweeps_fit_systems_and_trimmed_universe(self):
-        self.settings['systems'] = {'ultra_large': [0, 0], 'large': [1, 1],
+        self.settings['systems'] = {'large': [1, 1],
                                     'medium': [2, 2], 'small': [3, 3]}
         self.settings['planets'] = [2, 2]
         self.settings['moons'] = {size: [2, 2] for size in SIZES}
@@ -267,7 +321,7 @@ class GenerationTests(unittest.TestCase):
         result = generate(self.collection, self.settings, 17)
         self.assert_trimmed_system_bounds(result)
         sun = result['bodies'][0]
-        self.assertEqual(result['bounds'], [2 * (sun['radius'] + 37)] * 2)
+        self.assertEqual(result['bounds'], [2 * (SUN_CORE_RADII[sun['size']] / PARALLAX_FACTOR + 37)] * 2)
 
     def test_degenerate_cluster_points(self):
         cases = (
