@@ -88,6 +88,7 @@ internal static class GameSessionFactory
         gameWorld.LocalPlayer = player;
         gameWorld.AddChild(new ParallaxMotion { Name = nameof(ParallaxMotion) });
         var celestial = new CelestialPresenter { Name = nameof(CelestialPresenter) };
+        gameWorld.CelestialPresentation = celestial;
         celestial.Failed += coordinator.Fail;
         gameWorld.UniverseChanged += celestial.Configure;
         scope.Defer(() => gameWorld.UniverseChanged -= celestial.Configure);

@@ -14,6 +14,9 @@ public partial class CelestialPresenter : Node
     public bool IsCoverageReady { get; private set; }
     public event Action<string>? Failed;
 
+    public Texture2D?[] MapTextures { get; private set; } = Array.Empty<Texture2D?>();
+    private SubViewport[] _mapViews = Array.Empty<SubViewport>();
+
     private UniverseManifest? _manifest;
     private ProjectedCelestialIndex? _index;
     private CanvasLayer? _canvas;
@@ -38,7 +41,23 @@ public partial class CelestialPresenter : Node
         ArgumentNullException.ThrowIfNull(manifest);
         if (ReferenceEquals(_manifest, manifest)) return;
         ReleaseTextures();
+        foreach (var view in _mapViews) view.Free();
         _manifest = manifest;
+        MapTextures = new Texture2D?[manifest.Bodies.Length];
+        _mapViews = new SubViewport[manifest.Bodies.Length];
+        if (DisplayServer.GetName() != "headless")
+        {
+            for (var i = 0; i < manifest.Bodies.Length; i++)
+            {
+                var body = manifest.Bodies[i];
+                var view = CelestialTextureFactory.Create(this, body, manifest.Orbs[body.OrbIndex]);
+                view.Size = new Vector2I(64, 64);
+                view.GetChild<Node2D>(0).Scale *= 64f / CelestialTextureFactory.Resolution(body);
+                _mapViews[i] = view;
+                MapTextures[i] = view.GetTexture();
+            }
+        }
+        else _mapViews = Array.Empty<SubViewport>();
         if (LayerOrder.CelestialCanvasLayer == null)
         {
             IsCoverageReady = true;
@@ -84,6 +103,7 @@ public partial class CelestialPresenter : Node
     public override void _Process(double delta)
     {
         if (_failed || _manifest == null || _index == null || _viewport == null || _view == null) return;
+        if (GetParent() is WorldSystem.GameWorld world) world.UpdateCelestialDiscovery();
         _clock += Math.Max(0, delta);
         var size = _viewport.GetVisibleRect().Size;
         var transform = _viewport.CanvasTransform;
@@ -218,6 +238,8 @@ public partial class CelestialPresenter : Node
     public override void _ExitTree()
     {
         ReleaseTextures();
+        foreach (var view in _mapViews) view.Free();
+        _mapViews = Array.Empty<SubViewport>();
         _viewport = null;
         _view = null;
     }

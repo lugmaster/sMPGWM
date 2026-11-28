@@ -16,6 +16,24 @@ public partial class UniverseMapPlot : Control
     private Rect2 _overviewBounds;
     private Vector2 _center;
     private float _zoom = 1;
+    private bool _dragging;
+    private bool _panned;
+    public bool ShowOrbits { get; set; } = true;
+
+    public override string _GetTooltip(Vector2 atPosition)
+    {
+        if (!TryGetProjection(out var projection)) return "";
+        var universe = _world!.Universe!;
+        for (var i = universe.Bodies.Length - 1; i >= 0; i--)
+        {
+            var body = universe.Bodies[i];
+            if (!_world.DiscoveredCelestials[i]) continue;
+            var radius = Math.Max(8, body.Radius * projection.Scale / GameConfigSystem.GameConfig.CelestialParallaxFactor);
+            if (atPosition.DistanceSquaredTo(projection.Project(body.Position)) <= radius * radius)
+                return $"{universe.Orbs[body.OrbIndex].SceneType} ({body.Role})\nSize: {body.CoreRadius * 2:N0}";
+        }
+        return "";
+    }
 
     internal void Bind(GameWorld? world)
     {
@@ -33,6 +51,24 @@ public partial class UniverseMapPlot : Control
 
     public override void _GuiInput(InputEvent @event)
     {
+        if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
+        {
+            _dragging = button.Pressed;
+            AcceptEvent();
+            return;
+        }
+        if (@event is InputEventMouseMotion motion && _dragging)
+        {
+            if ((motion.ButtonMask & MouseButtonMask.Left) == 0) { _dragging = false; return; }
+            if (TryGetProjection(out var dragProjection))
+            {
+                _center = dragProjection.Unproject(Size * .5f) - motion.Relative / dragProjection.Scale;
+                _panned = true;
+                QueueRedraw();
+            }
+            AcceptEvent();
+            return;
+        }
         if (@event is not InputEventMouseButton { Pressed: true } wheel ||
             wheel.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown)) return;
         AcceptEvent();
@@ -44,6 +80,7 @@ public partial class UniverseMapPlot : Control
         var anchor = projection.Unproject(wheel.Position);
         _center = anchor + (Size * .5f - wheel.Position) / (projection.Scale * (zoom / _zoom));
         _zoom = zoom;
+        _panned = zoom > 1;
         QueueRedraw();
     }
 
@@ -55,8 +92,9 @@ public partial class UniverseMapPlot : Control
         {
             _shownUniverse = universe;
             _zoom = 1;
+            _panned = false;
         }
-        if (_zoom == 1)
+        if (_zoom == 1 && !_panned)
         {
             _overviewBounds = new Rect2(Vector2.Zero, universe.Bounds);
             foreach (var player in _world.Participants)
@@ -66,7 +104,7 @@ public partial class UniverseMapPlot : Control
             }
         }
         projection = new UniverseMapProjection(_overviewBounds, Size, 18);
-        if (_zoom > 1) projection = projection.Zoomed(_zoom, _center, Size * .5f);
+        if (_zoom > 1 || _panned) projection = projection.Zoomed(_zoom, _center, Size * .5f);
         return true;
     }
 
@@ -84,8 +122,27 @@ public partial class UniverseMapPlot : Control
         var universe = _world!.Universe!;
         var topLeft = projection.Project(Vector2.Zero);
         DrawRect(new Rect2(topLeft, universe.Bounds * projection.Scale), new Color(.15f, .2f, .3f), false);
-        foreach (var body in universe.Bodies)
+        if (ShowOrbits)
+            foreach (var body in universe.Bodies)
+            {
+                if (body.ParentId < 0) continue;
+                foreach (var parent in universe.Bodies)
+                    if (parent.Id == body.ParentId)
+                    {
+                        DrawArc(projection.Project(parent.Position), body.Position.DistanceTo(parent.Position) * projection.Scale,
+                            0, Mathf.Tau, 128, new Color(.25f, .35f, .5f, .45f), 1, true);
+                        break;
+                    }
+            }
+        for (var i = 0; i < universe.Bodies.Length; i++)
         {
+            var body = universe.Bodies[i];
+            if (_world.DiscoveredCelestials[i] && _world.CelestialPresentation?.MapTextures[i] is { } texture)
+            {
+                var radius = Math.Max(8, body.Radius * projection.Scale / GameConfigSystem.GameConfig.CelestialParallaxFactor);
+                DrawTextureRect(texture, new Rect2(projection.Project(body.Position) - Vector2.One * radius, Vector2.One * radius * 2), false);
+                continue;
+            }
             var color = body.Role switch
             {
                 UniverseBodyRole.Sun => SunColor,
