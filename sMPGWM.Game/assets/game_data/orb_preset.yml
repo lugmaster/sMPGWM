@@ -1,20 +1,4 @@
-version: 2
-name: "small_1.1"
-seed: 1
-layout: "disk"
-margin: 500
-systems:
-  large: [0,0]
-  medium: [1,1]
-  small: [4,4]
-required_planets:
-  medium: "0a65487d957c46faa00988692cac4e52"
-planets: [5,7]
-sizes: ["small","medium"]
-moons:
-  large: [0,0]
-  medium: [2,3]
-  small: [1,2]
+version: 1
 orbs:
   - id: "0a65487d957c46faa00988692cac4e52"
     scene_type: "lava"

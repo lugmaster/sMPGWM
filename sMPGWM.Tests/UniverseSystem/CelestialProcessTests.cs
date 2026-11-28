@@ -7,6 +7,10 @@ public sealed class CelestialProcessTests
 {
     [TestCase(0.01f)]
     [TestCase(0.4f)]
+    [TestCase(0.6f)]
+    // TEMPORARY-TEST: CELESTIAL-FACTOR-EXPLORATION-001
+    // Remove this extra factor case once universe size and parallax settings are stable.
+    [TestCase(0.41f)]
     [TestCase(1f)]
     [Category("Graphics")]
     public async Task ActualPinnedShadersRenderEveryBodyAndKeepFlightCacheBounded(float factor)
@@ -22,6 +26,12 @@ public sealed class CelestialProcessTests
                 CopyTree(Path.Combine(game, directory), Path.Combine(staging, directory));
             Directory.CreateDirectory(Path.Combine(staging, "assets/game_data"));
             File.Copy(Path.Combine(game, "assets/game_data/orb_preset.yml"), Path.Combine(staging, "assets/game_data/orb_preset.yml"));
+            File.Copy(Path.Combine(game, "assets/game_data/universe.yml"), Path.Combine(staging, "assets/game_data/universe.yml"));
+            // TEMPORARY-TEST: CELESTIAL-PRESET-EXPLORATION-001
+            // Remove the staged preset override once universe size and parallax settings are stable.
+            var explorationPreset = Environment.GetEnvironmentVariable("CELESTIAL_EXPLORATION_PRESET");
+            if (!string.IsNullOrWhiteSpace(explorationPreset))
+                File.Copy(explorationPreset, Path.Combine(staging, "assets/game_data/exploration-preset.json"));
             File.Copy(Path.Combine(repository, "sMPGWM.Tests/UniverseSystem/celestial_smoke.gd"), Path.Combine(staging, "celestial_smoke.gd"));
             File.WriteAllText(Path.Combine(staging, "project.godot"), """
                 config_version=5
@@ -43,12 +53,32 @@ public sealed class CelestialProcessTests
                 CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden, WorkingDirectory = staging
             };
             var artifacts = Path.Combine(repository, "artifacts/universe");
+            var universeSize = Environment.GetEnvironmentVariable("CELESTIAL_UNIVERSE_SIZE");
+            if (!string.IsNullOrWhiteSpace(universeSize))
+            {
+                universeSize = sMPGWM.Scripts.GameConfigSystem.GameConfig.ParseUniverseSize(universeSize);
+                artifacts = Path.Combine(artifacts, "configured-sizes", universeSize);
+            }
+            if (!string.IsNullOrWhiteSpace(explorationPreset))
+                artifacts = Path.Combine(artifacts, "exploration-graphics", Path.GetFileNameWithoutExtension(explorationPreset));
             Directory.CreateDirectory(artifacts);
             foreach (var argument in new[] { "--path", staging, "--audio-driver", "Dummy", "--rendering-method", "gl_compatibility",
                 "--rendering-driver", "opengl3", "--resolution", "1280x720", "--position", "-32000,-32000", "--disable-vsync",
                 "--script", "res://celestial_smoke.gd", "--", "--celestial-factor=" + factor.ToString(CultureInfo.InvariantCulture),
                 "--capture=" + Path.Combine(artifacts, "celestial-smoke-" + factor.ToString(CultureInfo.InvariantCulture) + ".png") })
                 start.ArgumentList.Add(argument);
+            if (!string.IsNullOrWhiteSpace(universeSize)) start.ArgumentList.Add("--universe-size=" + universeSize);
+            if (!string.IsNullOrWhiteSpace(explorationPreset))
+                start.ArgumentList.Add("--celestial-preset=res://assets/game_data/exploration-preset.json");
+            // TEMPORARY-TEST: CELESTIAL-TEXTURE-EXPORT-001
+            // Remove the optional export once universe size and parallax settings are stable.
+            var overlapTextures = Environment.GetEnvironmentVariable("CELESTIAL_OVERLAP_TEXTURES");
+            if (!string.IsNullOrWhiteSpace(overlapTextures))
+            {
+                var export = Path.Combine(overlapTextures, factor.ToString(CultureInfo.InvariantCulture));
+                Directory.CreateDirectory(export);
+                start.ArgumentList.Add("--overlap-textures=" + export);
+            }
             start.Environment["APPDATA"] = Path.Combine(staging, "userdata");
             start.Environment["XDG_DATA_HOME"] = Path.Combine(staging, "userdata");
             using var process = Process.Start(start)!;

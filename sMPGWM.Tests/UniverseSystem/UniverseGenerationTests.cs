@@ -257,16 +257,26 @@ public sealed class UniverseGenerationTests
     [TestCase("\npreview: {}\n")]
     public void RuntimePresetRejectsUnconsumedMetadata(string extra)
     {
-        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(PresetText() + extra));
+        var source = PresetDocument();
+        var parsedExtra = YamlParser.ParseToken(extra, "unconsumed-universe-metadata");
+        Assert.That(parsedExtra.IsSuccess, Is.True);
+        foreach (var property in ((JObject)parsedExtra.Value!).Properties())
+            source.Add(property.Name, property.Value.DeepClone());
+        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(source.ToString()));
     }
 
     [Test]
     public void InvalidRangesAndVersionAreRejectedBeforeGeneration()
     {
-        var source = PresetText();
-        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(source.Replace("version: 2", "version: 3")));
-        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(source.Replace("planets: [5,7]", "planets: [7,5]")));
-        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(source + "\nlargest_sun_diameter: 4096\n"));
+        var source = PresetDocument();
+        source["version"] = 3;
+        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(source.ToString()));
+        source = PresetDocument();
+        source["planets"] = new JArray(7, 5);
+        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(source.ToString()));
+        source = PresetDocument();
+        source["largest_sun_diameter"] = 4096;
+        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(source.ToString()));
     }
 
     [Test]
@@ -288,8 +298,10 @@ public sealed class UniverseGenerationTests
     [Test]
     public void CountRangesCannotExceedTheNetworkBodyBudget()
     {
-        var oversized = PresetText().Replace("small: [4,4]", "small: [99,99]").Replace("planets: [5,7]", "planets: [30,30]");
-        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(oversized));
+        var oversized = PresetDocument();
+        oversized["systems"]!["small"] = new JArray(99, 99);
+        oversized["planets"] = new JArray(30, 30);
+        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(oversized.ToString()));
     }
 
     [TestCase("disk")]
@@ -496,7 +508,9 @@ public sealed class UniverseGenerationTests
     }
 
     private static UniverseManifest Generate() => UniverseGenerator.Generate(UniversePreset.Parse(PresetText()));
-    private static string PresetText() => File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/orb_preset.yml"));
+    private static string PresetText() => UniverseSizeCatalog.ComposePresetDocument(
+        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/universe.yml")),
+        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/orb_preset.yml")), "small");
     private static string RepositoryFile(string relative)
     {
         var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);

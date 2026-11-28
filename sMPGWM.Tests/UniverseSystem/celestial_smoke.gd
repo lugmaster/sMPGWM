@@ -10,6 +10,21 @@ func _initialize() -> void:
     run.call_deferred()
 
 func run() -> void:
+    # TEMPORARY-TEST: CELESTIAL-TEXTURE-EXPORT-002
+    # Remove overlap_directory/overlap_metadata and their export blocks once universe settings are stable.
+    var overlap_directory := ""
+    var overlap_metadata: FileAccess = null
+    for argument in OS.get_cmdline_user_args():
+        if argument.begins_with("--overlap-textures="):
+            overlap_directory = argument.trim_prefix("--overlap-textures=")
+            if not overlap_directory.is_absolute_path() or not DirAccess.dir_exists_absolute(overlap_directory):
+                fail("Overlap texture export directory must be an existing absolute path")
+                return
+            overlap_metadata = FileAccess.open(overlap_directory.path_join("bodies.csv"), FileAccess.WRITE)
+            if overlap_metadata == null:
+                fail("Overlap metadata file could not be opened")
+                return
+            overlap_metadata.store_csv_line(PackedStringArray(["id", "x", "y", "radius", "resolution"]))
     root.size = Vector2i(1280, 720)
     camera = Camera2D.new()
     camera.ignore_rotation = false
@@ -56,6 +71,17 @@ func run() -> void:
         await RenderingServer.frame_post_draw
         var found_pixels := false
         var image: Image = sprite.texture.get_image()
+        if overlap_metadata != null:
+            if image.save_png(overlap_directory.path_join("body-%d.png" % index)) != OK:
+                fail("Overlap texture export failed for body %d" % index)
+                return
+            var body_position: Vector2 = fixture.call("BodyPosition", index)
+            var body_radius: float = fixture.call("BodyRadius", index)
+            overlap_metadata.store_csv_line(PackedStringArray([str(index), String.num(body_position.x, 9),
+                String.num(body_position.y, 9), String.num(body_radius, 9), str(image.get_width())]))
+            if overlap_metadata.get_error() != OK:
+                fail("Overlap metadata write failed for body %d" % index)
+                return
         for y in range(0, image.get_height(), 16):
             for x in range(0, image.get_width(), 16):
                 if image.get_pixel(x, y).a > 0.01:
@@ -66,6 +92,13 @@ func run() -> void:
         if not found_pixels:
             fail("No rendered celestial pixels at body %d" % index)
             return
+
+    if overlap_metadata != null:
+        overlap_metadata.flush()
+        if overlap_metadata.get_error() != OK:
+            fail("Overlap metadata flush failed")
+            return
+        overlap_metadata.close()
 
     # Exercise the real camera and unchanged celestial positions through every presentation basis.
     var spawn_id: int = fixture.call("SpawnBodyId")

@@ -24,7 +24,7 @@ internal static class GameSessionFactory
         if (startup.RestoredWorldState is { } supplied)
         {
             if (supplied.Universe is { } savedUniverse && savedUniverse.Identity != UniversePreset.LoadDefault().Identity)
-                throw new InvalidOperationException("Restored universe requires the same orb preset as the current game.");
+                throw new InvalidOperationException("Restored universe requires the same selected universe definition and orb presets as the current game.");
             if (startup.Role != NetworkRole.Host || supplied.Players.Count > startup.MaxPlayers)
                 throw new InvalidOperationException("Restored state requires a host with sufficient player capacity.");
             var hasHost = false;

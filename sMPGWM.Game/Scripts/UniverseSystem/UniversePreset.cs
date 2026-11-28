@@ -6,6 +6,7 @@ using Godot;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.FileLoadingSystem;
+using sMPGWM.Scripts.GameConfigSystem;
 
 namespace sMPGWM.Scripts.UniverseSystem;
 
@@ -27,7 +28,8 @@ public sealed class UniversePreset
     public UniverseOrbDefinition[] Orbs { get; private init; } = Array.Empty<UniverseOrbDefinition>();
     public int[] RequiredPlanetOrbs { get; private init; } = Array.Empty<int>();
 
-    public static UniversePreset LoadDefault() => Parse(FileAccess.GetFileAsString(DefaultPath));
+    public static UniversePreset LoadDefault() => UniverseSizeCatalog.Parse(
+        FileAccess.GetFileAsString(UniverseSizeCatalog.DefaultPath), FileAccess.GetFileAsString(DefaultPath), GameConfig.UniverseSize);
 
     public static UniversePreset Parse(string text)
     {

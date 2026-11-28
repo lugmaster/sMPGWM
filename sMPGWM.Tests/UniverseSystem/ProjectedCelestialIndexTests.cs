@@ -15,11 +15,7 @@ public sealed class ProjectedCelestialIndexTests
     [Test]
     public void EveryGeneratedBodyIsFoundAtItsOriginalCameraCoordinate()
     {
-        var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "sMPGWM.Game/assets/game_data/orb_preset.yml")))
-            directory = directory.Parent;
-        Assert.That(directory, Is.Not.Null);
-        var preset = UniversePreset.Parse(File.ReadAllText(Path.Combine(directory!.FullName, "sMPGWM.Game/assets/game_data/orb_preset.yml")));
+        var preset = UniversePreset.Parse(UniverseTestData.ReadPreset());
         var manifest = UniverseGenerator.Generate(preset);
         var index = new ProjectedCelestialIndex(manifest.Bodies, 0.03f);
         var result = new int[manifest.Bodies.Length];

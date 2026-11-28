@@ -23,7 +23,8 @@ public static class GameConfig
     /// <summary>Automatic player respawn delay, in milliseconds.</summary>
     public static double RespawnInterval { get; private set; } = 90000;
     /// <summary>Normalized rendering ratio; config.cfg supplies a percentage (40 becomes 0.40).</summary>
-    public static float CelestialParallaxFactor { get; private set; } = 0.40f;
+    public static float CelestialParallaxFactor { get; private set; } = 0.60f;
+    public static string UniverseSize { get; private set; } = "small";
     public static bool ReloadConfigOnStart { get; private set; }
     public static bool UseDevSpawningFixture { get; private set; }
     public static bool UseDevResourceFixture { get; private set; }
@@ -51,6 +52,7 @@ public static class GameConfig
             if (!double.IsFinite(RespawnInterval) || RespawnInterval <= 0 || RespawnInterval > 86400000)
                 throw new InvalidOperationException("respawn_interval must be greater than 0 and at most 86400000 milliseconds.");
             CelestialParallaxFactor = ParseCelestialParallaxPercent(GetConfigValue("universe", "celestial_parallax_factor").AsDouble());
+            UniverseSize = ParseUniverseSize(GetConfigValue("universe", "size").AsString());
             RunSteamEx = GetConfigValue("general", "run_steam_ex").AsBool();
             ServerIpAddress = GetConfigValue("general", "server_ip_address").AsString();
             ReloadConfigOnStart = GetConfigValue("config", "reload_config_on_start").AsBool();
@@ -102,6 +104,13 @@ public static class GameConfig
         if (!double.IsFinite(value) || value < 1 || value > 100)
             throw new InvalidOperationException("celestial_parallax_factor must be between 1 and 100 percent (100 disables parallax).");
         return (float)(value / 100);
+    }
+
+    internal static string ParseUniverseSize(string value)
+    {
+        if (value is not ("small" or "medium" or "large"))
+            throw new InvalidOperationException("[universe] size must be small, medium, or large.");
+        return value;
     }
 
     private static Variant GetConfigValue(string section, string key)
