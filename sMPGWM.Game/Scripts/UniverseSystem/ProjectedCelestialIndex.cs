@@ -26,7 +26,7 @@ public sealed class ProjectedCelestialIndex
         {
             var body = bodies[i];
             var center = body.Position * factor;
-            var radius = Vector2.One * (body.Radius * factor);
+            var radius = Vector2.One * body.Radius;
             var bounds = new Rect2(center - radius, radius * 2);
             if (!center.IsFinite() || !float.IsFinite(body.Radius) || body.Radius < 0 || !bounds.IsFinite() || !bounds.End.IsFinite())
                 throw new ArgumentException("Celestial bounds must be finite and nonnegative.", nameof(bodies));

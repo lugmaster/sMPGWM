@@ -122,7 +122,7 @@ public partial class CelestialPresenter : Node
             var body = _manifest.Bodies[i];
             var relative = body.Position * factor - projectedCenter;
             var screen = size / 2 + transform.BasisXform(relative);
-            var extent = (transform.X.Abs() + transform.Y.Abs()) * (body.Radius * factor);
+            var extent = (transform.X.Abs() + transform.Y.Abs()) * body.Radius;
             var visible = _resident[i] && viewportBounds.Intersects(new Rect2(screen - extent, extent * 2), true);
             _visible[i] = visible;
             var sprite = _sprites[i];
@@ -159,7 +159,7 @@ public partial class CelestialPresenter : Node
         {
             Name = "Body" + selected.Id, Texture = texture.GetTexture(), Visible = false,
             Position = selected.Position * factor,
-            Scale = Vector2.One * (selected.Radius * 2 * factor / resolution),
+            Scale = Vector2.One * (selected.Radius * 2 / resolution),
             TextureRepeat = CanvasItem.TextureRepeatEnum.Disabled,
             ZIndex = selected.Id
         };

@@ -98,7 +98,7 @@ func run() -> void:
     camera.rotation = 0
     var radius: float = fixture.call("BodyRadius", spawn_id)
     for edge_offset in [-4.0, 4.0, -4.0]:
-        camera.position = coordinate + Vector2((640.0 + radius * parallax.scroll_scale.x + edge_offset) / parallax.scroll_scale.x, 0)
+        camera.position = coordinate + Vector2((640.0 + radius + edge_offset) / parallax.scroll_scale.x, 0)
         camera.force_update_scroll()
         if not await wait_for_coverage():
             return
@@ -209,9 +209,9 @@ func check_body(index: int, centered := false) -> bool:
     if sprite.texture.get_size() != Vector2(resolution, resolution) or resolution > 4096:
         fail("Body %d texture resolution changed" % index)
         return false
-    var expected_scale := 2.0 * radius * parallax.scroll_scale.x / resolution
+    var expected_scale := 2.0 * radius / resolution
     if sprite.scale.distance_to(Vector2.ONE * expected_scale) > 0.0001:
-        fail("Body %d sprite dimensions differ from the uniform universe projection" % index)
+        fail("Body %d sprite dimensions differ from the generated diameter" % index)
         return false
     if actual.x.distance_to(canvas.x * expected_scale) > 0.001 or actual.y.distance_to(canvas.y * expected_scale) > 0.001:
         fail("Body %d sprite basis differs from the camera zoom/rotation" % index)
