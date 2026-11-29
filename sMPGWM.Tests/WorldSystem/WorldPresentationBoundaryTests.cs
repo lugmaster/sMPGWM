@@ -46,7 +46,7 @@ public sealed class WorldPresentationBoundaryTests
             world.DiscoveredCelestials[0] = false;
             world.ApproveSpawn(1, new("fighter"));
             var ship = world.Players[1].ControlledShip!;
-            var radius = body.CoreRadius * 1.1f / sMPGWM.Scripts.GameConfigSystem.GameConfig.CelestialParallaxFactor;
+            var radius = body.Radius * 1.1f / sMPGWM.Scripts.GameConfigSystem.GameConfig.CelestialParallaxFactor;
             ship.Position = body.Position + Vector2.One * radius * .9f;
             updater._PhysicsProcess(.1);
             Assert.That(world.DiscoveredCelestials[0], Is.False, "Outside circle but inside broadphase rectangle.");

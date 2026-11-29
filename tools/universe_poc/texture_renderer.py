@@ -1,5 +1,6 @@
 """Render the selected PixelPlanets recipes as cached transparent previews."""
 
+from orb_editor.canonical_star import source_files, copy_sources
 import hashlib
 import json
 import math
@@ -52,8 +53,7 @@ def _prepare(root):
     engine = Path(settings['godot_executable']).resolve()
     if not engine.is_file() or not (source / 'Planets/Planet.gd').is_file():
         raise ValueError('Set valid PixelPlanets and Godot paths in rendering.json')
-    sources = {path.relative_to(source).as_posix(): _digest(path.read_bytes())
-               for path in sorted((source / 'Planets').rglob('*')) if path.is_file()}
+    sources = {name: _digest(content) for name, content in source_files(source)}
     sources['LICENSE'] = _digest((source / 'LICENSE').read_bytes())
     upstream = _digest(_encode(sources))
     adapter_files = ('project.godot', 'render_sprites.gd')
@@ -71,7 +71,7 @@ def _prepare(root):
     destination = root / 'workspace/texture_renderer' / fingerprint
     if not (destination / 'ready.json').is_file():
         destination.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(source / 'Planets', destination / 'Planets', dirs_exist_ok=True)
+        copy_sources(source, destination)
         for shader in (destination / 'Planets').rglob('*.gdshader'):
             shader.write_text(_patch_shader_lighting(shader.read_text(encoding='utf-8')), encoding='utf-8')
         shutil.copy2(source / 'LICENSE', destination / 'LICENSE.PixelPlanets')

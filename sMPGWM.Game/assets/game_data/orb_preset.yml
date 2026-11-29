@@ -61,23 +61,13 @@ orbs:
     dither: false
     source_resolution: 4096
     layers:
-      Blobs: false
       Star: true
-      StarFlares: false
     palette_groups:
-      - count: 1
-        node: "Blobs"
-        offset: 0
-        uniform: "colors"
       - count: 4
         node: "Star"
-        offset: 1
+        offset: 0
         uniform: "colors"
-      - count: 2
-        node: "StarFlares"
-        offset: 5
-        uniform: "colors"
-    colors: ["#ffffffff","#ffffffff","#cbf2ffff","#68a2ffff","#4567ffff","#cbf2ffff","#ffffffff"]
+    colors: ["#ffffffff","#cbf2ffff","#68a2ffff","#4567ffff"]
     roles: ["suns"]
     sizes: ["large","medium","small"]
     weight: 1
@@ -154,23 +144,13 @@ orbs:
     dither: false
     source_resolution: 4096
     layers:
-      Blobs: false
       Star: true
-      StarFlares: false
     palette_groups:
-      - count: 1
-        node: "Blobs"
-        offset: 0
-        uniform: "colors"
       - count: 4
         node: "Star"
-        offset: 1
+        offset: 0
         uniform: "colors"
-      - count: 2
-        node: "StarFlares"
-        offset: 5
-        uniform: "colors"
-    colors: ["#ffffe4ff","#ff8040ff","#ffff00ff","#8000ffff","#ff0000ff","#77d6c1ff","#ffffe4ff"]
+    colors: ["#ff8040ff","#ffff00ff","#8000ffff","#ff0000ff"]
     roles: ["suns"]
     sizes: ["large","medium","small"]
     weight: 1

@@ -29,7 +29,7 @@ public partial class GameWorld
         {
             var bounds = new UniverseBody[Universe.Bodies.Length];
             for (var i = 0; i < bounds.Length; i++)
-                bounds[i] = Universe.Bodies[i] with { Radius = Universe.Bodies[i].CoreRadius * 1.1f };
+                bounds[i] = Universe.Bodies[i] with { Radius = Universe.Bodies[i].Radius * 1.1f };
             _discoveryIndex = new ProjectedCelestialIndex(bounds, factor);
             _discoveryCandidates = new int[bounds.Length];
             _discoveryFactor = factor;
@@ -44,7 +44,7 @@ public partial class GameWorld
                 var i = _discoveryCandidates[candidate];
                 if (DiscoveredCelestials[i]) continue;
                 var body = Universe.Bodies[i];
-                var radius = body.CoreRadius * 1.1f / factor;
+                var radius = body.Radius * 1.1f / factor;
                 if (position.DistanceSquaredTo(body.Position) <= radius * radius) DiscoveredCelestials[i] = true;
             }
         }

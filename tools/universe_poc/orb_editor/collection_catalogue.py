@@ -1,5 +1,6 @@
 """PixelPlanets type catalogue and palette slots read from upstream scenes."""
 
+from .canonical_star import STAR
 from pathlib import Path
 import re
 
@@ -18,7 +19,8 @@ NAMES = {"terran_wet": "Terran Wet", "terran_dry": "Terran Dry", "islands": "Isl
 def read_types(source):
     result = []
     for identity, scene in SCENES.items():
-        text = (Path(source) / "Planets" / (scene + ".tscn")).read_text(encoding="utf-8")
+        path = STAR / "Star.tscn" if identity == "star" else Path(source) / "Planets" / (scene + ".tscn")
+        text = path.read_text(encoding="utf-8")
         materials = {}
         for material, body in re.findall(r'\[sub_resource type="ShaderMaterial" id="([^"]+)"\]([^\[]*)', text):
             fields = []

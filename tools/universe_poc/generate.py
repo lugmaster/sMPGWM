@@ -15,7 +15,6 @@ SUN_CORE_RADII = dict(zip(SIZES, (1448, 1773.5, 2048)))
 PARALLAX_FACTOR = 0.30
 PROJECTED_GAP = 1
 # PixelPlanets reserves additional texture space around star cores and ringed gas planets.
-SUN_SPRITE_EXTENTS = {'star': 2, 'gas_giant_2': 3}
 FUNCTIONS = ('disk', 'gaussian', 'spiral', 'ring')
 GENERATOR_VERSION = 'weighted-static-sun-oriented-cluster-10'
 DEFAULTS = {'systems': {s: [1, 2] for s in SYSTEM_SIZES}, 'planets': [2, 6], 'sizes': list(SIZES),
@@ -84,7 +83,7 @@ def generate(collection, settings, seed):
         preset, resolved_seed = select(presets, member_sizes, role, size, seed, index, usage, avoid_preset, member_weights)
         radius = RADII[size]
         if role == 'suns':
-            radius = SUN_CORE_RADII[size] * SUN_SPRITE_EXTENTS.get(preset['scene_type'], 1)
+            radius = SUN_CORE_RADII[size]
         elif role == 'moons':
             radius = MOON_RADII[size]
         bodies.append({'id': index, 'parent': parent, 'system': system, 'role': role, 'size': size,

@@ -5,7 +5,6 @@ var surface_rng = RandomNumberGenerator.new()
 var time = 1000.0
 var override_time = false
 var original_colors
-@export var relative_scale : float = 1.0
 @export var gui_zoom : float = 1.0
 
 func _ready():

@@ -38,9 +38,9 @@ public static class UniverseGenerator
         {
             var usage = new int[preset.Orbs.Length];
             var sun = AddBody(UniverseBodyRole.Sun, sizes[i], 0, 0, -1, i, usage);
-            var radius = bodies[sun].CoreRadius * OrbitalSpacingMultiplier;
+            var radius = bodies[sun].Radius * OrbitalSpacingMultiplier;
             var orbit = 0d;
-            var previousExtent = bodies[sun].CoreRadius * OrbitalSpacingMultiplier;
+            var previousExtent = bodies[sun].Radius * OrbitalSpacingMultiplier;
             var count = random.Range(preset.Planets);
             var normalSizeCount = 0;
             foreach (var allowedSize in preset.Sizes)
@@ -118,7 +118,7 @@ public static class UniverseGenerator
                 light = new Vector2((float)(0.5 + 0.5 * dx / length), (float)(0.5 + 0.5 * dy / length));
             }
             result[i] = new UniverseBody(i, body.Parent, body.System, body.Role, new Vector2((float)x, (float)y),
-                (float)body.Radius, (float)body.CoreRadius, body.Orb, body.SurfaceSeed, body.Frame,
+                (float)body.Radius, body.Orb, body.SurfaceSeed, body.Frame,
                 (float)rotation, light, body.Role == UniverseBodyRole.Sun);
             var distance = x * x + (bounds.Y - y) * (bounds.Y - y);
             if (body.Role == UniverseBodyRole.Planet && distance < spawnDistance) { spawnDistance = distance; spawnBody = i; }
@@ -146,10 +146,9 @@ public static class UniverseGenerator
             var coreRadius = role switch
             {
                 UniverseBodyRole.Sun => SunRadii[size],
-                UniverseBodyRole.Moon => Math.Round(bodies[parent].CoreRadius * 2 * MoonToPlanetRadiusRatio) / 2,
+                UniverseBodyRole.Moon => Math.Round(bodies[parent].Radius * 2 * MoonToPlanetRadiusRatio) / 2,
                 _ => Radii[size]
             };
-            var multiplier = role != UniverseBodyRole.Sun ? 1 : definition.SceneType switch { "star" => 2, "gas_giant_2" => 3, _ => 1 };
             var counts = frameUsage[orb];
             var least = int.MaxValue;
             foreach (var count in counts) least = Math.Min(least, count);
@@ -158,8 +157,8 @@ public static class UniverseGenerator
             var frame = frames[(int)Choice(frames.Count, "static-variant-v1", preset.Seed, definition.Id, id)];
             counts[frame]++;
             var surfaceSeed = (int)(Digest(new object[] { "world-preset-sha256-v3", preset.Seed, definition.Id }) % int.MaxValue) + 1;
-            bodies.Add(new Body { Parent = parent, System = system, Role = role, X = x, Y = y, Radius = coreRadius * multiplier,
-                CoreRadius = coreRadius, Orb = orb, SurfaceSeed = surfaceSeed, Frame = frame });
+            bodies.Add(new Body { Parent = parent, System = system, Role = role, X = x, Y = y, Radius = coreRadius,
+                Orb = orb, SurfaceSeed = surfaceSeed, Frame = frame });
             return id;
         }
     }
@@ -325,7 +324,7 @@ public static class UniverseGenerator
     {
         public int Parent, System, Orb, SurfaceSeed, Frame;
         public UniverseBodyRole Role;
-        public double X, Y, Radius, CoreRadius;
+        public double X, Y, Radius;
     }
 
     private sealed class SystemData

@@ -1,5 +1,6 @@
 """Serialized PixelPlanets capture support for previews and selected world tuples."""
 
+from .canonical_star import source_files, copy_sources
 import os
 import json
 from pathlib import Path
@@ -16,9 +17,8 @@ ROOT = Path(__file__).resolve().parent
 
 def source_fingerprint(source):
     values = {}
-    for path in sorted((source / "Planets").rglob("*")):
-        if path.is_file():
-            values[path.relative_to(source).as_posix()] = digest(path.read_bytes())
+    for name, content in source_files(source):
+        values[name] = digest(content)
     values["LICENSE"] = digest((source / "LICENSE").read_bytes())
     return digest(encode(values))
 
@@ -52,7 +52,7 @@ def prepare(root, defaults):
     destination = root / "workspace/renderer" / fingerprint
     if not (destination / "ready.json").is_file():
         destination.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(source / "Planets", destination / "Planets", dirs_exist_ok=True)
+        copy_sources(source, destination)
         shutil.copy2(source / "LICENSE", destination / "LICENSE.PixelPlanets")
         for name in ("render_sprites.gd", "project.godot"):
             shutil.copy2(ROOT / "godot_adapter" / name, destination / name)

@@ -49,7 +49,7 @@ public partial class ArtBoardExporter : Node
                 var fullLight = role == UniverseBodyRole.Sun;
                 if (!lighting.Add(fullLight)) continue;
                 // Fixed preview inputs isolate the saved art recipe from world layout randomness.
-                var body = new UniverseBody(index, -1, 0, role, Vector2.Zero, 256, 256,
+                var body = new UniverseBody(index, -1, 0, role, Vector2.Zero, 256,
                     index, 1, 0, 0, new Vector2(1, 0.5f), fullLight);
                 baker.Begin(body);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);

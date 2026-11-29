@@ -26,8 +26,8 @@ public sealed class UniverseGenerationTests
         foreach (var system in manifest.Systems)
         {
             var sun = manifest.Bodies[system.SunId];
-            if (sun.CoreRadius * 2 == 2896) small++;
-            else if (sun.CoreRadius * 2 == 3547) medium++;
+            if (sun.Radius * 2 == 2896) small++;
+            else if (sun.Radius * 2 == 3547) medium++;
             else Assert.Fail("small_1.1 must contain only small and medium systems.");
         }
         Assert.That(small, Is.EqualTo(4));
@@ -45,7 +45,7 @@ public sealed class UniverseGenerationTests
         var distance = double.PositiveInfinity;
         foreach (var body in manifest.Bodies)
         {
-            if (body.Role == UniverseBodyRole.Sun) largestSun = Math.Max(largestSun, 2 * body.CoreRadius);
+            if (body.Role == UniverseBodyRole.Sun) largestSun = Math.Max(largestSun, 2 * body.Radius);
             if (body.Role != UniverseBodyRole.Planet) continue;
             var dx = (double)body.Position.X - corner.X;
             var dy = (double)body.Position.Y - corner.Y;
@@ -94,22 +94,21 @@ public sealed class UniverseGenerationTests
         {
             if (body.Role == UniverseBodyRole.Sun)
             {
-                Assert.That(body.CoreRadius * 2, Is.EqualTo(sunDiameter));
-                Assert.That(body.CoreRadius * 2, Is.GreaterThan(2747), "Every sun must exceed the largest planet.");
+                Assert.That(body.Radius * 2, Is.EqualTo(sunDiameter));
+                Assert.That(body.Radius * 2, Is.GreaterThan(2747), "Every sun must exceed the largest planet.");
                 continue;
             }
             var parent = manifest.Bodies[body.ParentId];
-            Assert.That(parent.CoreRadius, Is.GreaterThan(body.CoreRadius), $"body {body.Id} must be smaller than its parent");
+            Assert.That(parent.Radius, Is.GreaterThan(body.Radius), $"body {body.Id} must be smaller than its parent");
             if (body.Role == UniverseBodyRole.Planet)
             {
-                Assert.That(body.CoreRadius * 2, Is.EqualTo(planetDiameter));
+                Assert.That(body.Radius * 2, Is.EqualTo(planetDiameter));
                 continue;
             }
             moonCount++;
             Assert.That(parent.Role, Is.EqualTo(UniverseBodyRole.Planet));
-            Assert.That(body.CoreRadius * 2, Is.EqualTo(moonDiameter));
-            Assert.That(body.CoreRadius * 2, Is.EqualTo(Math.Round(parent.CoreRadius * 2 * 1737.4 / 6371)));
-            Assert.That(body.Radius, Is.EqualTo(body.CoreRadius));
+            Assert.That(body.Radius * 2, Is.EqualTo(moonDiameter));
+            Assert.That(body.Radius * 2, Is.EqualTo(Math.Round(parent.Radius * 2 * 1737.4 / 6371)));
             Assert.That(manifest.Orbs[body.OrbIndex].Sizes, Does.Contain(size));
         }
         Assert.That(moonCount, Is.EqualTo(9));
@@ -127,7 +126,7 @@ public sealed class UniverseGenerationTests
                 var second = manifest.Bodies[j];
                 if (first.SystemId != second.SystemId) continue;
                 Assert.That(first.Position.DistanceTo(second.Position),
-                    Is.GreaterThan(first.CoreRadius + second.CoreRadius), $"bodies {first.Id} and {second.Id} overlap");
+                    Is.GreaterThan(first.Radius + second.Radius), $"bodies {first.Id} and {second.Id} overlap");
             }
         }
     }
@@ -157,9 +156,9 @@ public sealed class UniverseGenerationTests
         {
             if (body.Role != UniverseBodyRole.Planet) continue;
             planets++;
-            var size = Array.IndexOf(PlanetDiameters, (int)(body.CoreRadius * 2));
+            var size = Array.IndexOf(PlanetDiameters, (int)(body.Radius * 2));
             Assert.That(size, Is.InRange(0, sunSize + 1));
-            Assert.That(body.CoreRadius, Is.LessThan(manifest.Bodies[body.ParentId].CoreRadius));
+            Assert.That(body.Radius, Is.LessThan(manifest.Bodies[body.ParentId].Radius));
             if (size > sunSize) larger++;
         }
         Assert.That(planets, Is.EqualTo(count));
@@ -177,7 +176,7 @@ public sealed class UniverseGenerationTests
         Assert.That(moon.Role, Is.EqualTo(UniverseBodyRole.Moon));
         Assert.That(moon.ParentId, Is.EqualTo(planet.Id));
         Assert.That(Distance(planet.Position, moon.Position), Is.EqualTo(orbit).Within(.01));
-        Assert.That(orbit - planet.CoreRadius - moon.CoreRadius, Is.GreaterThan(1000));
+        Assert.That(orbit - planet.Radius - moon.Radius, Is.GreaterThan(1000));
     }
 
     [TestCase(0, 0)]
@@ -469,7 +468,7 @@ public sealed class UniverseGenerationTests
     {
         foreach (var system in manifest.Systems)
         {
-            if (manifest.Bodies[system.SunId].CoreRadius * 2 != 3547) continue;
+            if (manifest.Bodies[system.SunId].Radius * 2 != 3547) continue;
             var count = 0;
             foreach (var body in manifest.Bodies)
                 if (body.SystemId == system.Id && body.Role == UniverseBodyRole.Planet &&
@@ -486,7 +485,7 @@ public sealed class UniverseGenerationTests
             var first = manifest.Bodies[i];
             var second = manifest.Bodies[j];
             Assert.That(Distance(first.Position, second.Position),
-                Is.GreaterThan(first.CoreRadius + second.CoreRadius), $"Bodies {i} and {j} overlap.");
+                Is.GreaterThan(first.Radius + second.Radius), $"Bodies {i} and {j} overlap.");
         }
         for (var i = 0; i < manifest.Systems.Length; i++)
         for (var j = 0; j < i; j++)
@@ -526,16 +525,16 @@ public sealed class UniverseGenerationTests
         var minimum = double.PositiveInfinity;
         foreach (var body in manifest.Bodies)
         {
-            if (body.Role == UniverseBodyRole.Planet) familyRadii[body.Id] = body.CoreRadius;
+            if (body.Role == UniverseBodyRole.Planet) familyRadii[body.Id] = body.Radius;
             if (body.Role != UniverseBodyRole.Moon) continue;
             var planet = manifest.Bodies[body.ParentId];
             var orbit = Distance(body.Position, planet.Position);
-            minimum = Math.Min(minimum, orbit - planet.CoreRadius - body.CoreRadius);
+            minimum = Math.Min(minimum, orbit - planet.Radius - body.Radius);
             if (previousMoonOrbits[planet.Id] > 0)
-                minimum = Math.Min(minimum, orbit - previousMoonOrbits[planet.Id] - previousMoonRadii[planet.Id] - body.CoreRadius);
+                minimum = Math.Min(minimum, orbit - previousMoonOrbits[planet.Id] - previousMoonRadii[planet.Id] - body.Radius);
             previousMoonOrbits[planet.Id] = orbit;
-            previousMoonRadii[planet.Id] = body.CoreRadius;
-            familyRadii[planet.Id] = Math.Max(familyRadii[planet.Id], orbit + body.CoreRadius);
+            previousMoonRadii[planet.Id] = body.Radius;
+            familyRadii[planet.Id] = Math.Max(familyRadii[planet.Id], orbit + body.Radius);
         }
         var previousPlanetOrbits = new double[manifest.Systems.Length];
         var previousFamilyRadii = new double[manifest.Systems.Length];
@@ -545,7 +544,7 @@ public sealed class UniverseGenerationTests
             var sun = manifest.Bodies[body.ParentId];
             var orbit = Distance(body.Position, sun.Position);
             var family = familyRadii[body.Id];
-            minimum = Math.Min(minimum, orbit - family - sun.CoreRadius);
+            minimum = Math.Min(minimum, orbit - family - sun.Radius);
             if (previousPlanetOrbits[body.SystemId] > 0)
                 minimum = Math.Min(minimum, orbit - previousPlanetOrbits[body.SystemId] - family - previousFamilyRadii[body.SystemId]);
             previousPlanetOrbits[body.SystemId] = orbit;

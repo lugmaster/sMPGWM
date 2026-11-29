@@ -94,7 +94,7 @@ func _render_requests():
 			holder.scale = Vector2.ONE * (512.0 / 4096.0)
 			viewport.add_child(holder)
 			holder.add_child(planet)
-			extent = float(planet.relative_scale)
+			extent = 1.0
 			body_pixels = 4096.0 / extent
 			seed(int(request.seed))
 			planet.set_seed(int(request.seed))

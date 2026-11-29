@@ -25,7 +25,7 @@ public partial class UniverseMapPlot : Control
             for (var i = 0; i < universe.Bodies.Length; i++)
             {
                 var body = universe.Bodies[i];
-                var radius = body.CoreRadius * 1.1f / GameConfigSystem.GameConfig.CelestialParallaxFactor;
+                var radius = body.Radius * 1.1f / GameConfigSystem.GameConfig.CelestialParallaxFactor;
                 _previewDiscovered[i] = reveal || universe.SpawnPosition.DistanceSquaredTo(body.Position) <= radius * radius;
             }
         }
@@ -78,9 +78,9 @@ public partial class UniverseMapPlot : Control
         {
             var body = universe.Bodies[i];
             if (!IsDiscovered(i)) continue;
-            var radius = body.CoreRadius * projection.Scale / GameConfigSystem.GameConfig.CelestialParallaxFactor;
+            var radius = body.Radius * projection.Scale / GameConfigSystem.GameConfig.CelestialParallaxFactor;
             if (atPosition.DistanceSquaredTo(projection.Project(body.Position)) <= radius * radius)
-                return $"{universe.Orbs[body.OrbIndex].Name} ({body.Role})\nSize: {body.CoreRadius * 2:N0}";
+                return $"{universe.Orbs[body.OrbIndex].Name} ({body.Role})\nSize: {body.Radius * 2:N0}";
         }
         return "";
     }
@@ -211,7 +211,7 @@ public partial class UniverseMapPlot : Control
                 UniverseBodyRole.Planet => PlanetColor,
                 _ => MoonColor
             };
-            DrawCircle(projection.Project(body.Position), body.CoreRadius * bodyScale, color);
+            DrawCircle(projection.Project(body.Position), body.Radius * bodyScale, color);
         }
         var spawn = projection.Project(universe.SpawnPosition);
         var spawnColor = new Color(.8f, .8f, .85f, .7f);

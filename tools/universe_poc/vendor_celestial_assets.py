@@ -8,13 +8,15 @@ def main():
     root = Path(__file__).resolve().parent
     settings = json.loads((root / 'rendering.json').read_text())
     source = Path(settings['source_project'])
-    revision = '61b0baa4cd7ca8fc87afe91a0be718eab26e98760dc11ccc02b62d54507b679f'
+    revision = json.loads((root / 'orb_collections/0003e5cdfffa464595036ca94d2ef995/preset.json').read_text())['current_revision']
     collection = json.loads((root / 'orb_collections/0003e5cdfffa464595036ca94d2ef995/revisions' / (revision + '.json')).read_text())['content']
     target = root.parents[1] / 'sMPGWM.Game/assets/world/celestial/PixelPlanets'
     pending = [orb['construction']['scene'][6:] for orb in collection['orb_presets']]
     seen = set()
     while pending:
         relative = pending.pop()
+        if relative.startswith("Planets/Star/"):
+            continue
         if relative in seen:
             continue
         if not relative.startswith('Planets/') or '..' in relative:

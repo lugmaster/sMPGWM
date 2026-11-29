@@ -5,49 +5,31 @@
     "model_version": 4,
     "seed_policy": "shared-preset-sha256-v1",
     "colors": {
-      "caeae43fbad4f19326d35b07627fa0c43de3dc4a27df0643ba7d15d25a4b916d": {
+      "09bfa6dc9c56cbe4ef32586079f5f8aa69c1d822398858b7251ca61b8be7d974": {
         "format_version": 1,
         "name": "Upstream star",
         "scene_type": "star",
         "slots": [
-          "Blobs colors 1",
           "Star colors 1",
           "Star colors 2",
           "Star colors 3",
-          "Star colors 4",
-          "StarFlares colors 1",
-          "StarFlares colors 2"
+          "Star colors 4"
         ],
         "rgba": [
-          "#ffffe4ff",
           "#f5ffe8ff",
           "#77d6c1ff",
           "#1c92a7ff",
-          "#033e5eff",
-          "#77d6c1ff",
-          "#ffffe4ff"
+          "#033e5eff"
         ],
         "palette_groups": [
           {
-            "node": "Blobs",
-            "uniform": "colors",
-            "offset": 0,
-            "count": 1
-          },
-          {
             "node": "Star",
             "uniform": "colors",
-            "offset": 1,
+            "offset": 0,
             "count": 4
-          },
-          {
-            "node": "StarFlares",
-            "uniform": "colors",
-            "offset": 5,
-            "count": 2
           }
         ],
-        "color_preset_id": "caeae43fbad4f19326d35b07627fa0c43de3dc4a27df0643ba7d15d25a4b916d"
+        "color_preset_id": "09bfa6dc9c56cbe4ef32586079f5f8aa69c1d822398858b7251ca61b8be7d974"
       },
       "52630349875b94ae1a2ebab4f8992d2dc491780729cefd0b6fb7d535cd781295": {
         "format_version": 1,
@@ -89,42 +71,28 @@
         ],
         "provenance": {
           "engine_version": "4.7.2.stable.mono.official.ed1daf0bf",
-          "upstream_fingerprint": "d748f71b8fabc6dfd416f7ee3a848eb17a24f600a8db9c1230394c8a1b3470a3",
-          "adapter_fingerprint": "48f54dda20c265dba6b69b39ec7f6a23d625c310eede901e41fb610b2af83449",
-          "renderer_fingerprint": "e1864c811eb9e97b92ad29e4ed000ca0112b30e64be2860a4b7f4685a447d644"
+          "upstream_fingerprint": "4e35c6868a0ebbfc062fbb41adb45e4f579b566c2aba1b7d652614a14b85eb55",
+          "adapter_fingerprint": "a28ad55ca121d3d5f80d48e11bb6ce725f3cd65c16f2874654534a4dd0014b22",
+          "renderer_fingerprint": "ad99742497e2f32d276128f979b9e3fe9257bf98531f82adebd0e85f903e4297"
         },
         "construction": {
           "scene": "res://Planets/Star/Star.tscn",
           "source_resolution": 4096,
           "layers": {
-            "Blobs": true,
-            "Star": true,
-            "StarFlares": true
+            "Star": true
           },
           "palette_groups": [
             {
-              "node": "Blobs",
-              "uniform": "colors",
-              "offset": 0,
-              "count": 1
-            },
-            {
               "node": "Star",
               "uniform": "colors",
-              "offset": 1,
+              "offset": 0,
               "count": 4
-            },
-            {
-              "node": "StarFlares",
-              "uniform": "colors",
-              "offset": 5,
-              "count": 2
             }
           ],
           "dither": false
         },
-        "revision": "25c4378fd858dc91ec11842e325241bf355985259f2b50e23da7094bf28a7513",
-        "color_preset_id": "caeae43fbad4f19326d35b07627fa0c43de3dc4a27df0643ba7d15d25a4b916d"
+        "revision": "2aa0dcbea46dc1708fd0918362fcef5d98ea30053e40374d8705af1c943158de",
+        "color_preset_id": "09bfa6dc9c56cbe4ef32586079f5f8aa69c1d822398858b7251ca61b8be7d974"
       },
       {
         "model_version": 4,
@@ -137,9 +105,9 @@
         ],
         "provenance": {
           "engine_version": "4.7.2.stable.mono.official.ed1daf0bf",
-          "upstream_fingerprint": "d748f71b8fabc6dfd416f7ee3a848eb17a24f600a8db9c1230394c8a1b3470a3",
-          "adapter_fingerprint": "48f54dda20c265dba6b69b39ec7f6a23d625c310eede901e41fb610b2af83449",
-          "renderer_fingerprint": "e1864c811eb9e97b92ad29e4ed000ca0112b30e64be2860a4b7f4685a447d644"
+          "upstream_fingerprint": "4e35c6868a0ebbfc062fbb41adb45e4f579b566c2aba1b7d652614a14b85eb55",
+          "adapter_fingerprint": "a28ad55ca121d3d5f80d48e11bb6ce725f3cd65c16f2874654534a4dd0014b22",
+          "renderer_fingerprint": "ad99742497e2f32d276128f979b9e3fe9257bf98531f82adebd0e85f903e4297"
         },
         "construction": {
           "scene": "res://Planets/DryTerran/DryTerran.tscn",
@@ -157,7 +125,7 @@
           ],
           "dither": false
         },
-        "revision": "4dd7754a93e62d2b87f33014bee5704f61276db9634ce8f0d6195dd3007c5912",
+        "revision": "f0e4b7490862c2a40ffe97f8a1b6ea79e77719265e963ba220820cbafdd0cada",
         "color_preset_id": "52630349875b94ae1a2ebab4f8992d2dc491780729cefd0b6fb7d535cd781295"
       }
     ],
@@ -176,7 +144,7 @@
     "member_pins": [
       {
         "orb_preset_id": "65d18228318c54e1841571f289dfb178",
-        "revision": "79ef90d64a3b66107ecc7b63790bc5cea85c03f5e658d395c20dd796b9c6e4a2",
+        "revision": "b1ec284156031b8eb7728f22691580959be1a048a06682edce6c67060cb5c123",
         "manifest": {
           "format_version": 2,
           "kind": "orb_preset",
@@ -195,88 +163,56 @@
                 ],
                 "provenance": {
                   "engine_version": "4.7.2.stable.mono.official.ed1daf0bf",
-                  "upstream_fingerprint": "d748f71b8fabc6dfd416f7ee3a848eb17a24f600a8db9c1230394c8a1b3470a3",
-                  "adapter_fingerprint": "48f54dda20c265dba6b69b39ec7f6a23d625c310eede901e41fb610b2af83449",
-                  "renderer_fingerprint": "e1864c811eb9e97b92ad29e4ed000ca0112b30e64be2860a4b7f4685a447d644"
+                  "upstream_fingerprint": "4e35c6868a0ebbfc062fbb41adb45e4f579b566c2aba1b7d652614a14b85eb55",
+                  "adapter_fingerprint": "a28ad55ca121d3d5f80d48e11bb6ce725f3cd65c16f2874654534a4dd0014b22",
+                  "renderer_fingerprint": "ad99742497e2f32d276128f979b9e3fe9257bf98531f82adebd0e85f903e4297"
                 },
                 "construction": {
                   "scene": "res://Planets/Star/Star.tscn",
                   "source_resolution": 4096,
                   "layers": {
-                    "Blobs": true,
-                    "Star": true,
-                    "StarFlares": true
+                    "Star": true
                   },
                   "palette_groups": [
                     {
-                      "node": "Blobs",
-                      "uniform": "colors",
-                      "offset": 0,
-                      "count": 1
-                    },
-                    {
                       "node": "Star",
                       "uniform": "colors",
-                      "offset": 1,
+                      "offset": 0,
                       "count": 4
-                    },
-                    {
-                      "node": "StarFlares",
-                      "uniform": "colors",
-                      "offset": 5,
-                      "count": 2
                     }
                   ],
                   "dither": false
                 },
-                "revision": "25c4378fd858dc91ec11842e325241bf355985259f2b50e23da7094bf28a7513",
-                "color_preset_id": "caeae43fbad4f19326d35b07627fa0c43de3dc4a27df0643ba7d15d25a4b916d"
+                "revision": "2aa0dcbea46dc1708fd0918362fcef5d98ea30053e40374d8705af1c943158de",
+                "color_preset_id": "09bfa6dc9c56cbe4ef32586079f5f8aa69c1d822398858b7251ca61b8be7d974"
               }
             ],
             "colors": {
-              "caeae43fbad4f19326d35b07627fa0c43de3dc4a27df0643ba7d15d25a4b916d": {
+              "09bfa6dc9c56cbe4ef32586079f5f8aa69c1d822398858b7251ca61b8be7d974": {
                 "format_version": 1,
                 "name": "Upstream star",
                 "scene_type": "star",
                 "slots": [
-                  "Blobs colors 1",
                   "Star colors 1",
                   "Star colors 2",
                   "Star colors 3",
-                  "Star colors 4",
-                  "StarFlares colors 1",
-                  "StarFlares colors 2"
+                  "Star colors 4"
                 ],
                 "rgba": [
-                  "#ffffe4ff",
                   "#f5ffe8ff",
                   "#77d6c1ff",
                   "#1c92a7ff",
-                  "#033e5eff",
-                  "#77d6c1ff",
-                  "#ffffe4ff"
+                  "#033e5eff"
                 ],
                 "palette_groups": [
                   {
-                    "node": "Blobs",
-                    "uniform": "colors",
-                    "offset": 0,
-                    "count": 1
-                  },
-                  {
                     "node": "Star",
                     "uniform": "colors",
-                    "offset": 1,
+                    "offset": 0,
                     "count": 4
-                  },
-                  {
-                    "node": "StarFlares",
-                    "uniform": "colors",
-                    "offset": 5,
-                    "count": 2
                   }
                 ],
-                "color_preset_id": "caeae43fbad4f19326d35b07627fa0c43de3dc4a27df0643ba7d15d25a4b916d"
+                "color_preset_id": "09bfa6dc9c56cbe4ef32586079f5f8aa69c1d822398858b7251ca61b8be7d974"
               }
             }
           }
@@ -284,7 +220,7 @@
       },
       {
         "orb_preset_id": "8b085b9c0c67533397196d494bec4ee2",
-        "revision": "ee5bdbe989a81f80b41ed689145db2663b0446a8efe7fce0293613cdc763cc9b",
+        "revision": "276b6ab2310d3f18f2ce0e35c696fec08f8c5102d78c50b2673030f097f38a5e",
         "manifest": {
           "format_version": 2,
           "kind": "orb_preset",
@@ -304,9 +240,9 @@
                 ],
                 "provenance": {
                   "engine_version": "4.7.2.stable.mono.official.ed1daf0bf",
-                  "upstream_fingerprint": "d748f71b8fabc6dfd416f7ee3a848eb17a24f600a8db9c1230394c8a1b3470a3",
-                  "adapter_fingerprint": "48f54dda20c265dba6b69b39ec7f6a23d625c310eede901e41fb610b2af83449",
-                  "renderer_fingerprint": "e1864c811eb9e97b92ad29e4ed000ca0112b30e64be2860a4b7f4685a447d644"
+                  "upstream_fingerprint": "4e35c6868a0ebbfc062fbb41adb45e4f579b566c2aba1b7d652614a14b85eb55",
+                  "adapter_fingerprint": "a28ad55ca121d3d5f80d48e11bb6ce725f3cd65c16f2874654534a4dd0014b22",
+                  "renderer_fingerprint": "ad99742497e2f32d276128f979b9e3fe9257bf98531f82adebd0e85f903e4297"
                 },
                 "construction": {
                   "scene": "res://Planets/DryTerran/DryTerran.tscn",
@@ -324,7 +260,7 @@
                   ],
                   "dither": false
                 },
-                "revision": "4dd7754a93e62d2b87f33014bee5704f61276db9634ce8f0d6195dd3007c5912",
+                "revision": "f0e4b7490862c2a40ffe97f8a1b6ea79e77719265e963ba220820cbafdd0cada",
                 "color_preset_id": "52630349875b94ae1a2ebab4f8992d2dc491780729cefd0b6fb7d535cd781295"
               }
             ],

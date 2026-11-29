@@ -4,6 +4,7 @@
     "name": "Terran Wet",
     "scene": "res://Planets/Rivers/Rivers.tscn",
     "roles": [
+      "suns",
       "planets",
       "moons"
     ],
@@ -63,6 +64,7 @@
     "name": "Terran Dry",
     "scene": "res://Planets/DryTerran/DryTerran.tscn",
     "roles": [
+      "suns",
       "planets",
       "moons"
     ],
@@ -101,6 +103,7 @@
     "name": "Islands",
     "scene": "res://Planets/LandMasses/LandMasses.tscn",
     "roles": [
+      "suns",
       "planets",
       "moons"
     ],
@@ -173,6 +176,7 @@
     "name": "No Atmosphere",
     "scene": "res://Planets/NoAtmosphere/NoAtmosphere.tscn",
     "roles": [
+      "suns",
       "planets",
       "moons"
     ],
@@ -278,6 +282,7 @@
     "name": "Gas Giant 2",
     "scene": "res://Planets/GasPlanetLayers/GasPlanetLayers.tscn",
     "roles": [
+      "suns",
       "planets",
       "moons"
     ],
@@ -353,6 +358,7 @@
     "name": "Ice",
     "scene": "res://Planets/IceWorld/IceWorld.tscn",
     "roles": [
+      "suns",
       "planets",
       "moons"
     ],
@@ -423,6 +429,7 @@
     "name": "Lava",
     "scene": "res://Planets/LavaWorld/LavaWorld.tscn",
     "roles": [
+      "suns",
       "planets",
       "moons"
     ],
@@ -489,60 +496,34 @@
     "name": "Star",
     "scene": "res://Planets/Star/Star.tscn",
     "roles": [
-      "suns"
+      "suns",
+      "planets",
+      "moons"
     ],
     "colors": [
-      "#ffffe4ff",
       "#f5ffe8ff",
       "#77d6c1ff",
       "#1c92a7ff",
-      "#033e5eff",
-      "#77d6c1ff",
-      "#ffffe4ff"
+      "#033e5eff"
     ],
     "slots": [
-      "Blobs colors 1",
       "Star colors 1",
       "Star colors 2",
       "Star colors 3",
-      "Star colors 4",
-      "StarFlares colors 1",
-      "StarFlares colors 2"
+      "Star colors 4"
     ],
     "palette_groups": [
       {
-        "node": "Blobs",
-        "uniform": "colors",
-        "offset": 0,
-        "count": 1
-      },
-      {
         "node": "Star",
         "uniform": "colors",
-        "offset": 1,
+        "offset": 0,
         "count": 4
-      },
-      {
-        "node": "StarFlares",
-        "uniform": "colors",
-        "offset": 5,
-        "count": 2
       }
     ],
     "layers": [
       {
-        "id": "Blobs",
-        "label": "Blobs",
-        "default_enabled": true
-      },
-      {
         "id": "Star",
         "label": "Star",
-        "default_enabled": true
-      },
-      {
-        "id": "StarFlares",
-        "label": "StarFlares",
         "default_enabled": true
       }
     ]
@@ -552,6 +533,8 @@
     "name": "Asteroid",
     "scene": "res://Planets/Asteroids/Asteroid.tscn",
     "roles": [
+      "suns",
+      "planets",
       "moons"
     ],
     "colors": [

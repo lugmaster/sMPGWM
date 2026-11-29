@@ -141,7 +141,7 @@ public sealed class UniverseScaleExplorationTests
                             UniverseBodyRole.Planet => 1373.5f,
                             _ => 374.5f
                         };
-                        Assert.That(body.CoreRadius, Is.EqualTo(expected));
+                        Assert.That(body.Radius, Is.EqualTo(expected));
                     }
                     var camera = body.Position + new Vector2(1024.25f, -512.25f);
                     for (var f = 0; f < factors.Length; f++)
@@ -165,7 +165,7 @@ public sealed class UniverseScaleExplorationTests
                     var dx = (double)bodies[i].Position.X - bodies[j].Position.X;
                     var dy = (double)bodies[i].Position.Y - bodies[j].Position.Y;
                     var distance = Math.Sqrt(dx * dx + dy * dy);
-                    var radius = (double)bodies[i].CoreRadius + bodies[j].CoreRadius;
+                    var radius = (double)bodies[i].Radius + bodies[j].Radius;
                     var currentThreshold = radius / distance;
                     if (currentThreshold > threshold)
                     {

@@ -111,6 +111,11 @@ public sealed class UniversePreset
                     throw new ArgumentException("Palette group exceeds color bounds.");
                 palette[g] = new UniversePaletteGroup(String(group, "node"), String(group, "uniform"), offset, count);
             }
+            if (String(row, "scene_type") == "star" &&
+                (layers.Count != 1 || !layers.TryGetValue("Star", out var visible) || !visible ||
+                 colors.Length != 4 || palette.Length != 1 || palette[0].Node != "Star" ||
+                 palette[0].Offset != 0 || palette[0].Count != 4 || palette[0].Uniform != "colors"))
+                throw new ArgumentException("Stars require one visible surface and four surface colors.");
             var rolesText = Strings(row["roles"]);
             var roles = new UniverseBodyRole[rolesText.Length];
             for (var r = 0; r < roles.Length; r++) roles[r] = rolesText[r] switch
@@ -153,7 +158,7 @@ public sealed class UniversePreset
         // Authored names affect compatibility, but not placement or visual variation.
         foreach (JObject orb in (JArray)layoutDefinition["orbs"]!) orb.Remove("name");
         var layoutSeed = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(layoutDefinition.ToString(Formatting.None)))).ToLowerInvariant();
-        var identity = new JArray("universe-generator-v3", canonical);
+        var identity = new JArray("universe-generator-v4", canonical);
         return new UniversePreset
         {
             Name = name, Seed = (long)seed, LayoutSeed = layoutSeed, Layout = layout, Margin = margin,

@@ -26,7 +26,7 @@ public sealed class CelestialOverlapTests
             var dy = Math.Abs((double)bodies[i].Position.Y - bodies[j].Position.Y);
             var distance = Math.Sqrt(dx * dx + dy * dy);
             Assert.That(distance, Is.GreaterThan(0));
-            var core = (double)bodies[i].CoreRadius + bodies[j].CoreRadius;
+            var core = (double)bodies[i].Radius + bodies[j].Radius;
             var radius = (double)bodies[i].Radius + bodies[j].Radius;
             pairs[next++] = (i, j, distance, core / distance, radius / distance, radius / Math.Max(dx, dy));
         }
@@ -51,7 +51,7 @@ public sealed class CelestialOverlapTests
                 var first = bodies[pair.First];
                 var second = bodies[pair.Second];
                 var projectedDistance = factor * pair.Distance;
-                var currentCoreGap = projectedDistance - first.CoreRadius - second.CoreRadius;
+                var currentCoreGap = projectedDistance - first.Radius - second.Radius;
                 var currentRadiusGap = projectedDistance - first.Radius - second.Radius;
                 if (currentCoreGap < 0) coreCount++;
                 if (currentRadiusGap < 0) radiusCount++;

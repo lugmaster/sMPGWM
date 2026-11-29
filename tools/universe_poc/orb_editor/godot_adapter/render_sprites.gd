@@ -78,7 +78,7 @@ func _render_requests():
 		var holder = Node2D.new()
 		viewport.add_child(holder)
 		holder.add_child(planet)
-		var extent = float(planet.relative_scale)
+		var extent = 1.0
 		var body_pixels = 4096.0 / extent
 		seed(int(request.seed))
 		planet.set_seed(int(request.seed))

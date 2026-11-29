@@ -100,5 +100,5 @@ public sealed class ProjectedCelestialIndexTests
     }
 
     private static UniverseBody Body(int id, Vector2 position, float radius)
-        => new(id, -1, 0, UniverseBodyRole.Planet, position, radius, radius, 0, 1, 0, 0, Vector2.Zero, false);
+        => new(id, -1, 0, UniverseBodyRole.Planet, position, radius, 0, 1, 0, 0, Vector2.Zero, false);
 }

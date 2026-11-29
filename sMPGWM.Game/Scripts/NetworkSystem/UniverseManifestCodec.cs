@@ -7,7 +7,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class UniverseManifestCodec
 {
-    private const int Version = 2;
+    private const int Version = 3;
     private const int MaximumBodies = UniversePreset.MaximumBodies;
     private const float MaximumCoordinate = 100_000_000;
 
@@ -19,7 +19,7 @@ internal static class UniverseManifestCodec
         var bodies = new Array();
         foreach (var body in manifest.Bodies)
             bodies.Add(new Array { body.Id, body.ParentId, body.SystemId, (int)body.Role,
-                body.Position.X, body.Position.Y, body.Radius, body.CoreRadius, body.OrbIndex,
+                body.Position.X, body.Position.Y, body.Radius, body.OrbIndex,
                 body.SurfaceSeed, body.FrameIndex, body.Rotation, body.LightOrigin.X, body.LightOrigin.Y, body.FullLight });
         return new Array { Version, manifest.Identity, manifest.Seed, manifest.Bounds.X, manifest.Bounds.Y,
             manifest.SpawnBodyId, manifest.SpawnPosition.X, manifest.SpawnPosition.Y, systems, bodies, manifest.Size, manifest.Layout };
@@ -77,28 +77,28 @@ internal static class UniverseManifestCodec
         {
             if (bodyRows[i].VariantType != Variant.Type.Array) return false;
             var row = bodyRows[i].AsGodotArray();
-            if (row.Count != 15 || !Integer(row[0], i, i, out _) ||
+            if (row.Count != 14 || !Integer(row[0], i, i, out _) ||
                 !Integer(row[1], -1, i - 1, out var parent) || !Integer(row[2], 0, systems.Length - 1, out var system) ||
                 !Integer(row[3], 0, 2, out var role) || !Number(row[4], out var x) || !Number(row[5], out var y) ||
-                !Number(row[6], out var radius) || radius <= 0 || !Number(row[7], out var core) || core <= 0 || core > radius ||
-                !Integer(row[8], 0, local.Orbs.Length - 1, out var orb) || !Integer(row[9], 0, int.MaxValue, out var seed) ||
-                !Integer(row[10], 0, 8, out var frame) || !Number(row[11], out var rotation) ||
-                !Number(row[12], out var lightX) || !Number(row[13], out var lightY) ||
-                lightX is < 0 or > 1 || lightY is < 0 or > 1 || row[14].VariantType != Variant.Type.Bool ||
+                !Number(row[6], out var radius) || radius <= 0 ||
+                !Integer(row[7], 0, local.Orbs.Length - 1, out var orb) || !Integer(row[8], 0, int.MaxValue, out var seed) ||
+                !Integer(row[9], 0, 8, out var frame) || !Number(row[10], out var rotation) ||
+                !Number(row[11], out var lightX) || !Number(row[12], out var lightY) ||
+                lightX is < 0 or > 1 || lightY is < 0 or > 1 || row[13].VariantType != Variant.Type.Bool ||
                 !Inside(new Vector2(x, y), bounds)) return false;
             var bodyRole = (UniverseBodyRole)role;
             if (bodyRole == UniverseBodyRole.Sun)
             {
-                if (parent != -1 || systems[system].SunId != i || !row[14].AsBool()) return false;
+                if (parent != -1 || systems[system].SunId != i || !row[13].AsBool()) return false;
             }
-            else if (parent < 0 || bodies[parent].SystemId != system || row[14].AsBool() ||
+            else if (parent < 0 || bodies[parent].SystemId != system || row[13].AsBool() ||
                 bodies[parent].Role != (bodyRole == UniverseBodyRole.Planet ? UniverseBodyRole.Sun : UniverseBodyRole.Planet)) return false;
             var expected = local.Bodies[i];
             if (bodyRole != expected.Role || parent != expected.ParentId || system != expected.SystemId || orb != expected.OrbIndex ||
-                radius != expected.Radius || core != expected.CoreRadius)
+                radius != expected.Radius)
                 return false;
-            bodies[i] = new UniverseBody(i, parent, system, bodyRole, new Vector2(x, y), radius, core, orb,
-                seed, frame, rotation, new Vector2(lightX, lightY), row[14].AsBool());
+            bodies[i] = new UniverseBody(i, parent, system, bodyRole, new Vector2(x, y), radius, orb,
+                seed, frame, rotation, new Vector2(lightX, lightY), row[13].AsBool());
         }
         if (spawnId != local.SpawnBodyId || bodies[spawnId].Role != UniverseBodyRole.Planet ||
             spawn != bodies[spawnId].Position) return false;

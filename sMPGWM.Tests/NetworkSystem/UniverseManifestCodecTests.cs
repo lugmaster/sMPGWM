@@ -9,6 +9,21 @@ namespace sMPGWM.Tests.NetworkSystem;
 public sealed class UniverseManifestCodecTests
 {
     [Test]
+    public void RetiredVersionAndPaddedBodyRowsAreRejected()
+    {
+        var source = UniverseGenerator.GenerateDefault();
+        using var wire = UniverseManifestCodec.Encode(source);
+        Assert.That(wire[0].AsInt32(), Is.EqualTo(3));
+        var row = wire[9].AsGodotArray()[0].AsGodotArray();
+        Assert.That(row.Count, Is.EqualTo(14));
+        wire[0] = 2;
+        Assert.That(UniverseManifestCodec.TryRead(wire, source, out _), Is.False);
+        wire[0] = 3;
+        row.Insert(7, source.Bodies[0].Radius);
+        Assert.That(UniverseManifestCodec.TryRead(wire, source, out _), Is.False);
+    }
+
+    [Test]
     public void HostManifestRoundTripsWithScalarArrayPayload()
     {
         var source = UniverseGenerator.GenerateDefault();
@@ -104,7 +119,7 @@ public sealed class UniverseManifestCodecTests
             }
         }
         Assert.That(sharedSceneBody, Is.GreaterThanOrEqualTo(0), "Fixture must exercise repeated scene types.");
-        wire[9].AsGodotArray()[sharedSceneBody].AsGodotArray()[8] = alternateOrb;
+        wire[9].AsGodotArray()[sharedSceneBody].AsGodotArray()[7] = alternateOrb;
         Assert.That(UniverseManifestCodec.TryReadSelection(wire, out _), Is.False,
             "Another preset using the same scene type cannot replace the selected orb index.");
     }

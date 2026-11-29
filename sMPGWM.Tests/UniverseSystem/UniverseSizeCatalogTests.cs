@@ -26,7 +26,7 @@ public sealed class UniverseSizeCatalogTests
         {
             if (body.Role == UniverseBodyRole.Sun)
             {
-                var category = Array.IndexOf(new[] { 1448f, 1773.5f, 2048f }, body.CoreRadius);
+                var category = Array.IndexOf(new[] { 1448f, 1773.5f, 2048f }, body.Radius);
                 Assert.That(category, Is.InRange(0, 2));
                 systemCounts[category]++;
             }
@@ -42,12 +42,12 @@ public sealed class UniverseSizeCatalogTests
         foreach (var body in manifest.Bodies)
         {
             if (body.Role != UniverseBodyRole.Planet) continue;
-            var category = Array.IndexOf(new[] { 1024f, 1211.5f, 1373.5f }, body.CoreRadius);
+            var category = Array.IndexOf(new[] { 1024f, 1211.5f, 1373.5f }, body.Radius);
             Assert.That(category, Is.InRange(0, 2));
             Assert.That(moonCounts[body.Id], Is.InRange(preset.Moons[category][0], preset.Moons[category][1]));
         }
         foreach (var system in manifest.Systems)
-            if (manifest.Bodies[system.SunId].CoreRadius == 1773.5f)
+            if (manifest.Bodies[system.SunId].Radius == 1773.5f)
                 Assert.That(requiredPlanets[system.Id], Is.True, "Every medium system retains its required planet.");
     }
 
@@ -56,7 +56,7 @@ public sealed class UniverseSizeCatalogTests
     {
         var preset = Read("small");
         Assert.That(preset.Name, Is.EqualTo("small_1.1"));
-        Assert.That(preset.Identity, Is.EqualTo("2bac71d18315bdd3644ca71817ef7159cdb3664d80a4e56a948ea6d265aad941"));
+        Assert.That(preset.Identity, Is.EqualTo("8a545990e9173c8b0bba29b267f9edf319c23f05bda7363c341353dc376701dd"));
     }
 
     [Test]

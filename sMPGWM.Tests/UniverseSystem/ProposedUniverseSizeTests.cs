@@ -56,7 +56,7 @@ public sealed class ProposedUniverseSizeTests
                 cameraClearance = Math.Min(cameraClearance, Math.Min(9_999_360d - body.Position.X, 9_999_640d - body.Position.Y));
                 if (body.Role == UniverseBodyRole.Sun)
                 {
-                    var size = Array.IndexOf(new[] { 1448f, 1773.5f, 2048f }, body.CoreRadius);
+                    var size = Array.IndexOf(new[] { 1448f, 1773.5f, 2048f }, body.Radius);
                     Assert.That(size, Is.InRange(0, 2), context);
                     systemCounts[size]++;
                 }
@@ -70,7 +70,7 @@ public sealed class ProposedUniverseSizeTests
             Assert.That(systemCounts, Is.EqualTo(new[] { small, medium, large }), context);
             foreach (var count in planetCounts) Assert.That(count, Is.InRange(5, 7), context);
             foreach (var system in manifest.Systems)
-                if (manifest.Bodies[system.SunId].CoreRadius == 1773.5f)
+                if (manifest.Bodies[system.SunId].Radius == 1773.5f)
                     Assert.That(requiredPlanets[system.Id], Is.True, "Every medium system retains its required planet: " + context);
             Assert.That(manifest.SpawnBodyId, Is.InRange(0, manifest.Bodies.Length - 1), context);
             Assert.That(manifest.Bodies[manifest.SpawnBodyId].Role, Is.EqualTo(UniverseBodyRole.Planet), context);
@@ -78,11 +78,11 @@ public sealed class ProposedUniverseSizeTests
             foreach (var body in manifest.Bodies)
             {
                 if (body.Role != UniverseBodyRole.Planet) continue;
-                if (body.CoreRadius == 1024) Assert.That(moonCounts[body.Id], Is.InRange(1, 2), context);
-                else if (body.CoreRadius == 1211.5f) Assert.That(moonCounts[body.Id], Is.InRange(2, 3), context);
+                if (body.Radius == 1024) Assert.That(moonCounts[body.Id], Is.InRange(1, 2), context);
+                else if (body.Radius == 1211.5f) Assert.That(moonCounts[body.Id], Is.InRange(2, 3), context);
                 else
                 {
-                    Assert.That(body.CoreRadius, Is.EqualTo(1373.5f), context);
+                    Assert.That(body.Radius, Is.EqualTo(1373.5f), context);
                     Assert.That(allowLarge, Is.EqualTo(1), context);
                     Assert.That(moonCounts[body.Id], Is.InRange(1, 3), context);
                     largePlanetCount++;
@@ -96,7 +96,7 @@ public sealed class ProposedUniverseSizeTests
                 var second = manifest.Bodies[j];
                 var dx = (double)first.Position.X - second.Position.X;
                 var dy = (double)first.Position.Y - second.Position.Y;
-                minimumGap = Math.Min(minimumGap, 0.41 * Math.Sqrt(dx * dx + dy * dy) - first.CoreRadius - second.CoreRadius);
+                minimumGap = Math.Min(minimumGap, 0.41 * Math.Sqrt(dx * dx + dy * dy) - first.Radius - second.Radius);
             }
             Assert.That(manifest.Bounds.IsFinite(), Is.True, context);
             Assert.That(manifest.Bounds.X, Is.LessThan(10_000_000), context);

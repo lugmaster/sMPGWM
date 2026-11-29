@@ -13,7 +13,7 @@ public sealed class CelestialTextureFactoryTests
     [TestCase(UniverseBodyRole.Moon, 374.5f, 749)]
     public void PlanetAndMoonTexturesMatchTheirFinalDiameter(UniverseBodyRole role, float radius, int expected)
     {
-        var body = new UniverseBody(0, -1, 0, role, Vector2.Zero, radius, radius,
+        var body = new UniverseBody(0, -1, 0, role, Vector2.Zero, radius,
             0, 1, 0, 0, Vector2.One * .5f, false);
 
         var resolution = CelestialTextureFactory.Resolution(body, Orb(4096));
@@ -22,14 +22,14 @@ public sealed class CelestialTextureFactoryTests
         Assert.That(body.Radius * 2 / resolution, Is.EqualTo(1));
     }
 
-    [TestCase(2896, 4096, 4096)]
-    [TestCase(3547, 4096, 4096)]
-    [TestCase(4096, 4096, 4096)]
+    [TestCase(1448, 4096, 2896)]
+    [TestCase(1773.5f, 4096, 3547)]
+    [TestCase(2048, 4096, 4096)]
     [TestCase(1448, 8192, 2896)]
-    public void PaddedSunsRetainTheFullSourceWhenTheirDiameterExceedsIt(float radius, int sourceResolution,
+    public void SunsUseVisibleDiameterCappedBySourceResolution(float radius, int sourceResolution,
         int expected)
     {
-        var body = new UniverseBody(0, -1, 0, UniverseBodyRole.Sun, Vector2.Zero, radius, radius / 2,
+        var body = new UniverseBody(0, -1, 0, UniverseBodyRole.Sun, Vector2.Zero, radius,
             0, 1, 0, 0, Vector2.One * .5f, true);
 
         Assert.That(CelestialTextureFactory.Resolution(body, Orb(sourceResolution)), Is.EqualTo(expected));
@@ -38,7 +38,7 @@ public sealed class CelestialTextureFactoryTests
     [Test]
     public void FractionalDiameterRoundsUpToAvoidUpscalingTheBakedTexture()
     {
-        var body = new UniverseBody(0, -1, 0, UniverseBodyRole.Planet, Vector2.Zero, 1024.25f, 1024.25f,
+        var body = new UniverseBody(0, -1, 0, UniverseBodyRole.Planet, Vector2.Zero, 1024.25f,
             0, 1, 0, 0, Vector2.One * .5f, false);
 
         var resolution = CelestialTextureFactory.Resolution(body, Orb(4096));

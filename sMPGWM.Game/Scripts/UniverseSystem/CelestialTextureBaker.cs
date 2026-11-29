@@ -48,10 +48,8 @@ internal sealed class CelestialTextureBaker : IDisposable
                 }
                 _materials[index] = materials.ToArray();
                 planet.Set("override_time", true);
-                var extent = (float)planet.Get("relative_scale").AsDouble();
-                var bodyPixels = orb.SourceResolution / extent;
-                planet.Call("set_pixels", bodyPixels);
-                planet.Position = Vector2.One * bodyPixels * 0.5f * (extent - 1);
+                planet.Call("set_pixels", orb.SourceResolution);
+                planet.Position = Vector2.Zero;
                 planet.Call("set_dither", orb.Dither);
                 foreach (var group in orb.PaletteGroups)
                 {
