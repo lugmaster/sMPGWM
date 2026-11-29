@@ -259,6 +259,9 @@ public static class YamlParser
         }
     }
 
+    // Decision (2026-11-28): Keep Newtonsoft.Json.Schema for now. Its local 1,000-validations/hour
+    // quota has only affected a large test run so far, not observed game sessions.
+    // Revisit licensing before shipping; consider custom validators once definitions stabilize.
     private static LoadResult<JToken> Validate(
         JToken token,
         JSchema schema,
