@@ -11,17 +11,18 @@ public partial class NetworkManager : IScannerSummarySource
     private readonly HostScanSubscriptions _hostScans = new();
     private readonly ClientScanSubscription _clientScan = new();
     private int _scannerStep;
+    public Func<ShipController?>? LocalScanTarget { get; set; }
     public ScannerSummary? ScannerSummary => _clientScan.ScannerSummary;
 
     private void MaintainScanner()
     {
-        if ((++_scannerStep & 1) == 0) UpdateScanTarget(GameWorld.LocalPlayer?.ShipSensorController?.ScanTarget);
+        if ((++_scannerStep & 1) == 0) UpdateScanTarget(LocalScanTarget?.Invoke());
     }
 
     public void UpdateScanTarget(ShipController? target)
     {
         if (_stopped) return;
-        var owner = GameWorld.LocalPlayer?.PlayerSession;
+        var owner = GameWorld.LocalParticipant;
         var observer = owner?.ControlledShip;
         if (observer == null || target != null && !ValidScanPair(observer, target)) target = null;
         _clientScan.Update(observer, target, owner?.ControlGeneration ?? 0);
@@ -104,7 +105,7 @@ public partial class NetworkManager : IScannerSummarySource
     {
         if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
             _clientJoin.Phase != ClientJoinPhase.Ready || !_clientScan.Matches(generation, identity) ||
-            _clientScan.Observer == null || _clientScan.Target == null || GameWorld.LocalPlayer?.PlayerSession is not { } owner ||
+            _clientScan.Observer == null || _clientScan.Target == null || GameWorld.LocalParticipant is not { } owner ||
             owner.ControlGeneration != generation || !ReferenceEquals(owner.ControlledShip, _clientScan.Observer) ||
             ResolveNetworkEntity(observerIndex) != _clientScan.Observer.EntityId || ResolveNetworkEntity(targetIndex) != _clientScan.Target.EntityId ||
             !ValidScanPair(_clientScan.Observer, _clientScan.Target)) return;

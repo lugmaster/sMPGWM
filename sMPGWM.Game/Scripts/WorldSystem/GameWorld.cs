@@ -6,7 +6,6 @@ using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.NetworkSystem;
-using sMPGWM.Scripts.PlayerControllerSystem;
 using sMPGWM.Scripts.ShipSystem;
 using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
@@ -36,11 +35,26 @@ public partial class GameWorld : Node
         var participant = new PlayerSession() { ControllingPeerId = peer };
         participant.ControlledShipChanged += TrackBinding;
         _players.Add(peer, participant);
-        if (IsInsideTree() && peer == Multiplayer.GetUniqueId()) LocalPlayer?.BindParticipant(participant);
+        if (peer == _localPeer) SetLocalParticipant(participant);
         return participant;
     }
 
-    public PlayerController? LocalPlayer { get; set; }
+    private int _localPeer;
+    public PlayerSession? LocalParticipant { get; private set; }
+    public event Action<PlayerSession?>? LocalParticipantChanged;
+
+    public void BindLocalPeer(int peer)
+    {
+        _localPeer = peer;
+        SetLocalParticipant(_players.GetValueOrDefault(peer));
+    }
+
+    private void SetLocalParticipant(PlayerSession? participant)
+    {
+        if (ReferenceEquals(LocalParticipant, participant)) return;
+        LocalParticipant = participant;
+        LocalParticipantChanged?.Invoke(participant);
+    }
     public IReadOnlyDictionary<int, PlayerSession> Players => _players;
     internal Dictionary<int, PlayerSession>.ValueCollection Participants => _players.Values;
 
@@ -90,7 +104,7 @@ public partial class GameWorld : Node
             _players.Add(record.PeerId, participant);
             _records.Add(record.PeerId, record);
             EntitySpawned?.Invoke(ship);
-            if (IsInsideTree() && record.PeerId == Multiplayer.GetUniqueId()) LocalPlayer?.BindParticipant(participant);
+            if (record.PeerId == _localPeer) SetLocalParticipant(participant);
             Logger.Info($"NET spawn peer={record.PeerId} ship={record.ShipId} entity={record.EntityId}");
         }
         catch
@@ -111,7 +125,7 @@ public partial class GameWorld : Node
     {
         if (_players.Remove(peerId, out var controller))
         {
-            if (LocalPlayer?.PlayerSession == controller) LocalPlayer.UnbindParticipant();
+            if (LocalParticipant == controller) SetLocalParticipant(null);
             var ship = controller.ControlledShip;
             controller.AssignShip(null);
             if (ship != null) DestroyEntity(ship.EntityId);
@@ -284,6 +298,9 @@ public partial class GameWorld : Node
     public void Clear()
     {
         Universe = null;
+        _discoveryIndex = null;
+        _discoveryCandidates = Array.Empty<int>();
+        ShipNeighbours.Clear();
         UniverseChunks.Update(ReadOnlySpan<Vector2>.Empty);
         ClearLoot();
         ClearAsteroids();

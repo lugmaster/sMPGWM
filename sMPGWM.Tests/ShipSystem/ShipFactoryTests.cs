@@ -13,6 +13,23 @@ namespace sMPGWM.Tests.ShipSystem;
 public class ShipFactoryTests
 {
     [Test]
+    public void PreparedVisualsAreSharedWhileNodeCollisionChangesStayLocal()
+    {
+        var definition = GameplayDefinitions.Current.Ships.GetById("fighter");
+        ShipPreparation.Prepare(GameplayDefinitions.Current.Ships.All);
+        var first = ShipFactory.Create(definition, "first-prepared", Vector2.Zero, 0, Vector2.Zero);
+        var second = ShipFactory.Create(definition, "second-prepared", Vector2.Zero, 0, Vector2.Zero);
+        try
+        {
+            var firstTexture = first.GetNode<Sprite2D>("ShipVisuals/Sprite2D").Texture;
+            Assert.That(second.GetNode<Sprite2D>("ShipVisuals/Sprite2D").Texture, Is.SameAs(firstTexture));
+            first.GetNode<CollisionPolygon2D>("CollisionPolygon2D").Polygon = [Vector2.Zero, Vector2.One, Vector2.Left];
+            Assert.That(second.GetNode<CollisionPolygon2D>("CollisionPolygon2D").Polygon, Is.EqualTo(definition.ColliderPoints));
+        }
+        finally { first.Free(); second.Free(); }
+    }
+
+    [Test]
     public void EquipmentConfigurationCanRetryAfterPublicationFailure()
     {
         var ship = new ShipController { Definition = GameplayDefinitions.Current.Ships.GetById("fighter") };
@@ -94,7 +111,7 @@ public class ShipFactoryTests
     }
 
     [Test]
-    public void FailureAfterLoadoutReleasesStoreAndAllowsRetry()
+    public void UnpreparedDefinitionIsRejectedWithoutChangingStore()
     {
         GamePlayProvider.CreateShip().Free();
         var data = GameplayDefinitions.Current.Ships.GetById("fighter");
@@ -103,7 +120,8 @@ public class ShipFactoryTests
         var store = new ItemStore();
         var orphanCount = Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount);
         var failure = Assert.Throws<InvalidOperationException>(() => ShipFactory.Create(invalid, "failed-after-loadout", Vector2.Zero, 0, Vector2.Zero, store, false, null));
-        Assert.That(failure!.InnerException, Is.TypeOf<InvalidCastException>());
+        Assert.That(failure!.InnerException, Is.TypeOf<InvalidOperationException>());
+        Assert.That(failure.InnerException!.Message, Does.Contain("have not been prepared"));
         Assert.That(store.IsEmpty, Is.True);
         Assert.That(Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount), Is.EqualTo(orphanCount));
         var ship = ShipFactory.Create(data, "retry", Vector2.Zero, 0, Vector2.Zero, store, false, null);

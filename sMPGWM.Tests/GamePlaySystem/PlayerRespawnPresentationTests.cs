@@ -43,6 +43,7 @@ public sealed class PlayerRespawnPresentationTests
             host.ApproveSpawn(1, new("fighter"));
             var owner = host.Players[1];
             var client = session!.NetworkManager.GameWorld;
+            client.BindLocalPeer(1);
             client.ApplyTopology(host.CaptureTopology());
             using (var items = ItemSnapshotCodec.Encode(owner))
                 Assert.That(ItemSnapshotCodec.Apply(items, client.Players[1]), Is.True);

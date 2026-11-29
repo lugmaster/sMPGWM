@@ -17,7 +17,7 @@ public partial class NetworkManager
 
     public void ReloadWeapons()
     {
-        if (_stopped || SynchronizationCoordinator == null || GameWorld.LocalPlayer?.PlayerSession is not { } owner ||
+        if (_stopped || SynchronizationCoordinator == null || GameWorld.LocalParticipant is not { } owner ||
             owner.ControlledShip is not { } ship ||
             (!IsHost() && (_clientJoin.Phase != ClientJoinPhase.Ready || !ItemBaselineReady))) return;
         var items = new Godot.Collections.Array();
@@ -104,7 +104,7 @@ public partial class NetworkManager
 
     private void ApplyReloadResult(long request, ReloadResult result)
     {
-        if (request == _nextReloadRequest && GameWorld.LocalPlayer?.PlayerSession is { } owner &&
+        if (request == _nextReloadRequest && GameWorld.LocalParticipant is { } owner &&
             owner.ControlledShip is { } ship && GetWeaponEntityIndex(ship.EntityId) == _pendingReloadEntity &&
             owner.ControlGeneration == _pendingReloadGeneration && ship.EquipmentSyncRevision == _pendingReloadEquipment)
             ReloadFeedback?.Invoke(result);

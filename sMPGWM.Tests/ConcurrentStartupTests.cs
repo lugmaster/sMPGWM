@@ -18,7 +18,7 @@ public sealed class ConcurrentStartupTests
         try
         {
             foreach (var directory in new[] { ".godot/mono/temp/bin/" + configuration, "Scripts", "assets/game_data",
-                         "assets/ui/cursors", "assets/ui/icons/atlases", "assets/mocks", ".godot/imported" })
+                         "assets/ui/cursors", "assets/ui/icons/atlases", "assets/mocks", "scenes/game/game_objects", ".godot/imported" })
                 CopyTree(Path.Combine(game, directory), Path.Combine(staging, directory));
             Directory.CreateDirectory(Path.Combine(staging, "config"));
             var config = File.ReadAllText(Path.Combine(game, "config/config.cfg"));

@@ -75,7 +75,7 @@ public partial class UniverseNetworkVerification : Node
                 foreach (var body in _manifest.Bodies)
                     if (body.Role == UniverseBodyRole.Sun) largestSun = Math.Max(largestSun, body.CoreRadius * 2);
                 if (Math.Abs(largestSun - 4096) > .01) throw new InvalidOperationException("Largest sun is not 4096 units.");
-                var local = _world.LocalPlayer?.PlayerSession?.ControlledShip ?? throw new InvalidOperationException("Missing local ship.");
+                var local = _world.LocalParticipant?.ControlledShip ?? throw new InvalidOperationException("Missing local ship.");
                 if (UniverseChunkCoordinator.ChunkAt(local.Position) != UniverseChunkCoordinator.ChunkAt(_manifest.SpawnPosition))
                     throw new InvalidOperationException("Player did not spawn in the starting chunk.");
                 if (_populationFixtures) VerifyPopulation();

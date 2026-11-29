@@ -126,13 +126,14 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     private void OnNetworkConnected()
     {
         if (_stopped) return;
+        try { GameWorld.BindLocalPeer(Multiplayer.GetUniqueId()); }
+        catch (Exception error) { FailSession($"Local participant binding failed: {error.Message}"); return; }
         if (_startup!.Role == NetworkRole.Host)
         {
             Logger.Info("Network Host: Listening");
             try
             {
-                if (GameWorld.Players.TryGetValue(1, out var restoredHost)) GameWorld.LocalPlayer?.BindParticipant(restoredHost);
-                else GameWorld.ApproveSpawn(1, _startup.PlayerStartupData);
+                if (!GameWorld.Players.ContainsKey(1)) GameWorld.ApproveSpawn(1, _startup.PlayerStartupData);
                 SessionReady?.Invoke();
             }
             catch (Exception error) { FailSession($"Host spawning failed: {error.Message}"); }
@@ -228,7 +229,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             if (own == null || !topology.Entities.Any(e => e.EntityId == own.Entity && e.ShipId == _startup!.PlayerStartupData.ShipId))
                 throw new InvalidOperationException("Missing local ship.");
             GameWorld.ApplyTopology(topology);
-            if (GameWorld.LocalPlayer?.PlayerSession?.ControlledShip == null)
+            if (GameWorld.LocalParticipant?.ControlledShip == null)
                 throw new InvalidOperationException("Local controls were not bound.");
             if (SynchronizationCoordinator == null || !SynchronizationCoordinator.Receive(movement, true))
                 throw new InvalidOperationException("Invalid initial movement baseline.");
@@ -283,7 +284,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     private void JoinComplete(string gameName, string session, int entity, long generation)
     {
         if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
-            GameWorld.LocalPlayer?.PlayerSession is not { } owner || owner.ControlledShip is not { } ship ||
+            GameWorld.LocalParticipant is not { } owner || owner.ControlledShip is not { } ship ||
             entity <= 0 || ResolveNetworkEntity(entity) != ship.EntityId ||
             generation != owner.ControlGeneration || !_hasItemBaseline || !_hasWeaponMap || !_hasAsteroidBaseline || !_hasResourceBaseline || !_clientJoin.Complete(Time.GetTicksMsec())) return;
         _heartbeat!.ActivateClient();
@@ -395,7 +396,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         try
         {
             if (!WorldTopologyCodec.TryRead(payload, ResolveNetworkEntity, out var topology)) throw new InvalidOperationException("Invalid world topology.");
-            if (_clientJoin.Phase != ClientJoinPhase.Ready && GameWorld.LocalPlayer?.PlayerSession is { } owner)
+            if (_clientJoin.Phase != ClientJoinPhase.Ready && GameWorld.LocalParticipant is { } owner)
             {
                 var unchanged = false;
                 foreach (var binding in topology.Participants)

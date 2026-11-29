@@ -10,9 +10,13 @@ public static class GamePlayProvider
     private const string ShipScenePath = "res://scenes/game/game_objects/ship.tscn";
     private const string BackgroundStarsTexturePath = "res://assets/world/backgrounds/pixel_stars.png";
     private const string BackgroundNebulaTexturePath = "res://assets/world/backgrounds/Blue_Nebula_1_1024x1024.png";
+    private static PackedScene? _shipScene;
+
+    internal static void PrepareShips() => _shipScene ??= SceneLoader.LoadScene(ShipScenePath);
 
     public static ShipController CreateShip() =>
-        SceneLoader.LoadAndInstantiate<ShipController>(ShipScenePath);
+        SceneLoader.Instantiate<ShipController>(_shipScene ??
+            throw new InvalidOperationException("Ship scene has not been prepared."));
 
     public static Texture2D CreateSpaceBackgroundStars()
     {

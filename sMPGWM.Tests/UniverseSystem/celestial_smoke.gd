@@ -187,8 +187,25 @@ func wait_for_coverage() -> bool:
     return check_limits()
 
 func check_limits() -> bool:
-    if presenter.get("CachedTextureBytes") > 64 * 1024 * 1024 or presenter.get("PendingBakeCount") > 1:
+    var maps_ready: bool = presenter.get("AreMapTexturesReady")
+    var maximum_pending := 1 if maps_ready else 5
+    if presenter.get("CachedTextureBytes") > fixture.call("TextureBudgetBytes") or presenter.get("PendingBakeCount") > maximum_pending:
         fail("Celestial cache exceeded its budget")
+        return false
+    if maps_ready:
+        var thumbnail_resolution := 64 if fixture.call("BodyCount") <= 1024 else 32
+        var expected_map_bytes: int = fixture.call("BodyCount") * thumbnail_resolution * thumbnail_resolution * 4
+        if presenter.get("MapTextureBytes") != expected_map_bytes:
+            fail("Completed map thumbnails are missing from memory accounting")
+            return false
+        if presenter.get_child_count() != 3:
+            fail("Only two shared bake viewports and the celestial canvas may survive loading")
+            return false
+        if presenter.get("BakeTextureBytes") != (512 * 512 + 1024 * 1024) * 4:
+            fail("Shared bake targets are missing from memory accounting")
+            return false
+    if presenter.get("IsCoverageReady") and not maps_ready:
+        fail("Gameplay became ready before thumbnails finished baking")
         return false
     return true
 

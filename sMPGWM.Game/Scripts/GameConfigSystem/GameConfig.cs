@@ -30,6 +30,7 @@ public static class GameConfig
     public static bool UseDevResourceFixture { get; private set; }
     public static ulong? DevResourceFixtureSeed { get; private set; }
     public static bool UseDevLoadout { get; private set; }
+    public static bool UseDevMapReveal { get; private set; }
     public static bool Development { get; private set; }
     public static string GameDataChecksum => GameplayDefinitions.Checksum;
     public static string ConfigDataChecksum { get; private set; } = string.Empty;
@@ -57,6 +58,7 @@ public static class GameConfig
             ServerIpAddress = GetConfigValue("general", "server_ip_address").AsString();
             ReloadConfigOnStart = GetConfigValue("config", "reload_config_on_start").AsBool();
             UseDevLoadout = GetConfigValue("general", "use_dev_loadout").AsBool();
+            UseDevMapReveal = GetConfigValue("general", "use_dev_map_reveal").AsBool();
             UseDevSpawningFixture = GetConfigValue("general", "use_dev_spawning_fixture").AsBool();
             UseDevResourceFixture = GetConfigValue("general", "use_dev_resource_fixture").AsBool();
             var resourceSeed = GetConfigValue("general", "dev_resource_fixture_seed").AsString();

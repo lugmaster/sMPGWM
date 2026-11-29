@@ -110,7 +110,7 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
         if (flow.GameFlowState == GameFlowState.InGame) // TEST-SUPPORT: PERF-WORKLOAD-0078 | Tests: sMPGWM.Tests.PerformanceProcessTests
         { // TEST-SUPPORT: PERF-WORKLOAD-0079 | Tests: sMPGWM.Tests.PerformanceProcessTests
             var network = NetworkManager.Instance; // TEST-SUPPORT: PERF-WORKLOAD-0080 | Tests: sMPGWM.Tests.PerformanceProcessTests
-            var owner = network.GameWorld.LocalPlayer!.PlayerSession!; // TEST-SUPPORT: PERF-WORKLOAD-0081 | Tests: sMPGWM.Tests.PerformanceProcessTests
+            var owner = network.GameWorld.LocalParticipant!; // TEST-SUPPORT: PERF-WORKLOAD-0081 | Tests: sMPGWM.Tests.PerformanceProcessTests
             var ship = owner.ControlledShip!; // TEST-SUPPORT: PERF-WORKLOAD-0082 | Tests: sMPGWM.Tests.PerformanceProcessTests
             if (!ReferenceEquals(network, _boundNetwork)) // TEST-SUPPORT: PERF-WORKLOAD-0083 | Tests: sMPGWM.Tests.PerformanceProcessTests
             { // TEST-SUPPORT: PERF-WORKLOAD-0084 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -254,7 +254,7 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
 
     private void Transfer(NetworkManager network, double elapsed) // TEST-SUPPORT: PERF-WORKLOAD-0175 | Tests: sMPGWM.Tests.PerformanceProcessTests
     { // TEST-SUPPORT: PERF-WORKLOAD-0176 | Tests: sMPGWM.Tests.PerformanceProcessTests
-        var owner = network.GameWorld.LocalPlayer!.PlayerSession!; // TEST-SUPPORT: PERF-WORKLOAD-0177 | Tests: sMPGWM.Tests.PerformanceProcessTests
+        var owner = network.GameWorld.LocalParticipant!; // TEST-SUPPORT: PERF-WORKLOAD-0177 | Tests: sMPGWM.Tests.PerformanceProcessTests
         var equipment = owner.ControlledShip!.EquipmentController; // TEST-SUPPORT: PERF-WORKLOAD-0178 | Tests: sMPGWM.Tests.PerformanceProcessTests
         var inventory = owner.InventoryController!; // TEST-SUPPORT: PERF-WORKLOAD-0179 | Tests: sMPGWM.Tests.PerformanceProcessTests
         var equipped = equipment.EquipmentSnapshot.Slots[equipment.FindSlot("shield_generator")]; // TEST-SUPPORT: PERF-WORKLOAD-0180 | Tests: sMPGWM.Tests.PerformanceProcessTests

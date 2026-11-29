@@ -31,7 +31,7 @@ public partial class NetworkManager
 
     public TransferResult RequestItemTransfer(TransferRequest request)
     {
-        if (_stopped || SynchronizationCoordinator == null || GameWorld.LocalPlayer?.PlayerSession is not { } player ||
+        if (_stopped || SynchronizationCoordinator == null || GameWorld.LocalParticipant is not { } player ||
             (IsHost() ? !MovementReady(player.ControllingPeerId) : _clientJoin.Phase != ClientJoinPhase.Ready || !_hasItemBaseline))
             return TransferResult.InvalidSession;
         if (IsHost())
@@ -92,7 +92,7 @@ public partial class NetworkManager
 
     public TransferResult RequestWeaponGroups(int slot, long identity, long revision, bool primary, bool secondary)
     {
-        if (_stopped || !ItemBaselineReady || GameWorld.LocalPlayer?.PlayerSession is not { } player || player.ControlledShip is not { } ship)
+        if (_stopped || !ItemBaselineReady || GameWorld.LocalParticipant is not { } player || player.ControlledShip is not { } ship)
             return TransferResult.InvalidSession;
         if (IsHost()) return ship.RequestWeaponGroups(slot, ItemEntityId.FromNetwork(identity), revision, primary, secondary);
         if (_pendingItemRequest != 0) return TransferResult.Pending;
@@ -226,7 +226,7 @@ public partial class NetworkManager
     private void ReceiveItems(string session, Godot.Collections.Array rows)
     {
         if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity || !_clientJoin.HasWorld) return;
-        if (GameWorld.LocalPlayer?.PlayerSession is not { } owner) return;
+        if (GameWorld.LocalParticipant is not { } owner) return;
         if (ItemSnapshotCodec.IsOldBinding(rows, owner)) return;
         if (rows.Count != 10 || rows[2].VariantType != Variant.Type.Int || rows[2].AsInt64() is < 0 or > int.MaxValue)
         { FailSession("Invalid inventory binding."); return; }
@@ -252,7 +252,7 @@ public partial class NetworkManager
     {
         if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
             !_hasItemBaseline || !Enum.IsDefined((TransferResult)result)) return;
-        if (request != _pendingItemRequest || request == 0 || GameWorld.LocalPlayer?.PlayerSession is not { } player ||
+        if (request != _pendingItemRequest || request == 0 || GameWorld.LocalParticipant is not { } player ||
             player.ControlGeneration != generation || entity < 0 ||
             (player.ControlledShip?.EntityId ?? "") != (entity == 0 ? "" : ResolveNetworkEntity(entity))) return;
         _pendingItemRequest = 0;

@@ -45,3 +45,12 @@ sMPGWM is a **2D top-down coop multiplayer space shooter** developed in **Godot 
 - **Authority model:** Host-authoritative multiplayer.
 - **Session scale:** Co-op, typically 5 players and at most 10.
 - **Performance:** Keep the 30 Hz network cadence stable at this scale. Avoid unnecessary recurring allocations
+
+## Still in Development
+
+The project is in active development and has no released version. Breaking changes are expected.
+
+- Do not add backward compatibility layers, legacy fallbacks, deprecated aliases, or support for old data formats.
+- Do not add migration paths or automatic upgrades for existing saves, configuration, game data, or network protocols.
+- Update the implementation and all affected callers, tests, and bundled data directly to the current design. Remove obsolete code and formats instead of preserving them for compatibility.
+- Development data may be regenerated for the current format; do not build migration tooling to preserve it.

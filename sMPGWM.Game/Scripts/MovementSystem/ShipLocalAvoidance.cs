@@ -15,11 +15,16 @@ public static class ShipLocalAvoidance
         var separation = Vector2.Zero;
         var position = ship.GlobalPosition;
         var velocity = ship.Velocity;
-        foreach (var neighbour in world.Ships)
+        var index = world.ShipNeighbours;
+        var radius = SeparationDistance + (velocity.Length() + index.MaximumSpeed) * LookAheadSeconds;
+        foreach (var entry in index.Query(position, radius))
         {
+            var neighbour = entry.Ship;
             if (ReferenceEquals(ship, neighbour) || !neighbour.ShipRuntime.IsAlive) continue;
-            separation += Repulsion(neighbour.GlobalPosition - position,
-                neighbour.Velocity - velocity,
+            var offset = entry.Position - position;
+            if (Mathf.Abs(offset.X) > radius || Mathf.Abs(offset.Y) > radius) continue;
+            separation += Repulsion(offset,
+                entry.Velocity - velocity,
                 string.CompareOrdinal(ship.EntityId, neighbour.EntityId) < 0);
         }
         return (desiredDirection + separation.LimitLength() * 2).LimitLength();

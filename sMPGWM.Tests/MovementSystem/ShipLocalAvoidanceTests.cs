@@ -9,6 +9,62 @@ namespace sMPGWM.Tests.MovementSystem;
 public sealed class ShipLocalAvoidanceTests
 {
     [Test, Category("Godot")]
+    public void WarmedNeighbourIndexAndSteeringDoNotAllocate()
+    {
+        var world = new GameWorld { AuthoritativeItems = true };
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
+        try
+        {
+            var observer = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
+            for (var i = 1; i <= 24; i++)
+                world.AgentSpawner.Spawn("alien_fighter", new(i * 300, i % 3 * 400), 0, 2);
+            var result = Vector2.Zero;
+            for (var i = 0; i < 64; i++)
+            {
+                world.ShipNeighbours.Rebuild(world);
+                result += ShipLocalAvoidance.Steer(world, observer, Vector2.Right);
+            }
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 128; i++)
+            {
+                world.ShipNeighbours.Rebuild(world);
+                result += ShipLocalAvoidance.Steer(world, observer, Vector2.Right);
+            }
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.That(result.X, Is.GreaterThan(0));
+            Assert.That(allocated, Is.Zero);
+        }
+        finally { world.Free(); }
+    }
+
+    [Test, Category("Godot")]
+    public void BroadphasePreservesFastApproachingNeighboursAndExcludesDistantRows()
+    {
+        var world = new GameWorld { AuthoritativeItems = true };
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
+        try
+        {
+            var observer = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
+            var approaching = world.AgentSpawner.Spawn("alien_fighter", new(350, 0), 0, 2);
+            approaching.Velocity = new(-1000, 0);
+            for (var i = 1; i <= 12; i++)
+                world.AgentSpawner.Spawn("alien_fighter", new(0, i * 2000), 0, 2);
+            world.ShipNeighbours.Rebuild(world);
+            var expected = ShipLocalAvoidance.Repulsion(approaching.GlobalPosition, approaching.Velocity,
+                string.CompareOrdinal(observer.EntityId, approaching.EntityId) < 0).LimitLength() * 2;
+            Assert.That(ShipLocalAvoidance.Steer(world, observer, Vector2.Zero), Is.EqualTo(expected.LimitLength()));
+            Assert.That(world.ShipNeighbours.Query(Vector2.Zero, 446).Length, Is.EqualTo(2));
+
+            world.DestroyEntity(approaching.EntityId);
+            world.ShipNeighbours.Rebuild(world);
+            Assert.That(ShipLocalAvoidance.Steer(world, observer, Vector2.Zero), Is.EqualTo(Vector2.Zero));
+            world.ShipNeighbours.Clear();
+            Assert.That(world.ShipNeighbours.Query(Vector2.Zero, 100000).Length, Is.Zero);
+        }
+        finally { world.Free(); }
+    }
+
+    [Test, Category("Godot")]
     public void CrowdedAgentsSeparateWhileKeepingCombatAim()
     {
         var world = new GameWorld { AuthoritativeItems = true };
@@ -20,6 +76,7 @@ public sealed class ShipLocalAvoidanceTests
             world.Players[1].ControlledShip!.GlobalPosition = new(200, 0);
             var first = world.AgentSpawner.Spawn("alien_fighter", new(0, -20), 0, 2);
             var second = world.AgentSpawner.Spawn("alien_fighter", new(0, 20), 0, 2);
+            world.ShipNeighbours.Rebuild(world);
             first.Agent!.Step(world, abilities, 1);
             second.Agent!.Step(world, abilities, 1);
             Assert.That(first.ShipInputState.Direction.Y, Is.LessThan(0));

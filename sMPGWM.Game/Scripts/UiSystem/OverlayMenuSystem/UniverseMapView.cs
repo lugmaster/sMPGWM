@@ -14,6 +14,12 @@ public partial class UniverseMapView : HBoxContainer
     private UniverseMapPlot _plot = null!;
     private Label _summary = null!;
     private GameWorld? _world;
+    private UniverseSystem.CelestialPresenter? _celestialPresentation;
+    internal UniverseSystem.CelestialPresenter? CelestialPresentation
+    {
+        get => _celestialPresentation;
+        set { _celestialPresentation = value; if (_plot != null) _plot.CelestialPresentation = value; }
+    }
     private UniverseSystem.UniverseManifest? _shownUniverse;
     private double _elapsed;
 
@@ -65,6 +71,7 @@ public partial class UniverseMapView : HBoxContainer
         orbits.Toggled += enabled => { _plot.ShowOrbits = enabled; _plot.QueueRedraw(); };
         roster.AddChild(orbits);
         roster.AddChild(new Label { Text = "Mouse wheel: zoom\nLeft drag: pan" });
+        _plot.CelestialPresentation = _celestialPresentation;
         _plot.Bind(_world);
         Refresh();
     }
@@ -97,7 +104,7 @@ public partial class UniverseMapView : HBoxContainer
                 var alive = ship != null && GodotObject.IsInstanceValid(ship);
                 var position = alive ? ship!.Position : player.SpawnOrigin;
                 var rounded = new Vector2I((int)MathF.Round(position.X), (int)MathF.Round(position.Y));
-                var local = ReferenceEquals(player, _world.LocalPlayer?.PlayerSession);
+                var local = ReferenceEquals(player, _world.LocalParticipant);
                 if (!label.Visible || _shownPeers[count] != player.ControllingPeerId ||
                     _shownPositions[count] != rounded || _shownAlive[count] != alive || _shownLocal[count] != local)
                 {

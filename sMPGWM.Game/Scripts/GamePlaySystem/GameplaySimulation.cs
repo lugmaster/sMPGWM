@@ -88,6 +88,7 @@ public sealed class GameplaySimulation : IDisposable
             {
                 ship.AdvanceResources(step);
             }
+            _world.ShipNeighbours.Rebuild(_world);
             foreach (var ship in _world.Ships)
                 if (_world.AuthoritativeItems && ship.ControllingPlayer == null) ship.Agent?.Step(_world, _abilities, tick);
             WeaponSimulation.MaintainReloads(tick, ready);

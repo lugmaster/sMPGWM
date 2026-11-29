@@ -82,12 +82,13 @@ public sealed class PlayerStatsPanelTests
         var player = new PlayerController();
         player.Initialize(canvas, transfers, _ => { }, parent);
         parent.AddChild(player);
-        var world = new GameWorld { LocalPlayer = player };
+        var world = new GameWorld();
         parent.AddChild(world);
         var network = new NetworkManager { GameWorld = world, AbilityRuntime = runtime };
         var panel = GD.Load<PackedScene>("res://scenes/ui/player_hud/player_stats_panel.tscn").Instantiate<PlayerStatsPanel>();
         try
         {
+            world.BindLocalPeer(1);
             world.ApproveSpawn(1, new("fighter"));
             var owner = world.Players[1];
             var ship = owner.ControlledShip!;

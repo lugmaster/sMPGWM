@@ -9,6 +9,12 @@ public partial class MapMenu : GameOverlayMenu
     protected override string ScreenTitle => "Navigation Map";
     private UniverseMapView? _view;
     private GameWorld? _world;
+    private UniverseSystem.CelestialPresenter? _celestialPresentation;
+    internal UniverseSystem.CelestialPresenter? CelestialPresentation
+    {
+        get => _celestialPresentation;
+        set { _celestialPresentation = value; if (_view != null) _view.CelestialPresentation = value; }
+    }
     private Control? _windowRow;
     private ScrollContainer? _windowArea;
     private Control? _windowHost;
@@ -25,6 +31,7 @@ public partial class MapMenu : GameOverlayMenu
         base.OnReady();
         _view = new UniverseMapView { Name = "UniverseMap" };
         GetNode<Container>("%ContentContainer").AddChild(_view);
+        _view.CelestialPresentation = _celestialPresentation;
         _view.Bind(_world);
         _panel = GetNode<Control>("CenterContainer/MenuPanel");
         _windowRow = GetParent() as Control;

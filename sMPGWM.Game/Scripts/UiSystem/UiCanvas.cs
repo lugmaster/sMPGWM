@@ -110,6 +110,12 @@ public partial class UiCanvas : CanvasLayer
     private InventoryViewState _inventoryViewState = new();
     private InventoryMenu? _inventoryMenu;
     private MapMenu? _mapMenu;
+    private UniverseSystem.CelestialPresenter? _celestialPresentation;
+    internal UniverseSystem.CelestialPresenter? CelestialPresentation
+    {
+        get => _celestialPresentation;
+        set { _celestialPresentation = value; if (_mapMenu != null) _mapMenu.CelestialPresentation = value; }
+    }
     private bool _hasApplicationFocus = true;
     private ItemHotbarController? _hotbar;
 
@@ -225,6 +231,7 @@ public partial class UiCanvas : CanvasLayer
         if (id == UiWindowId.MapMenu)
         {
             _mapMenu = (MapMenu)window;
+            _mapMenu.CelestialPresentation = _celestialPresentation;
             _mapMenu.Bind(_network?.GameWorld);
             return;
         }

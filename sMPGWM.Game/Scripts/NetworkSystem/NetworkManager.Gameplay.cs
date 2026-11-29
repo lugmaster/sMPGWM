@@ -29,10 +29,10 @@ public partial class NetworkManager
     public void ActivateAbility(string ability, string targetEntity, AbilitySource source)
     {
         if (_stopped || SynchronizationCoordinator == null || !source.IsValid ||
-            GameWorld.LocalPlayer?.PlayerSession?.ControlledShip is not { } ship ||
+            GameWorld.LocalParticipant?.ControlledShip is not { } ship ||
             (!IsHost() && (_clientJoin.Phase != ClientJoinPhase.Ready ||
                 source.Kind is AbilitySourceKind.Equipment or AbilitySourceKind.Consumable && !ItemBaselineReady))) return;
-        var owner = GameWorld.LocalPlayer.PlayerSession;
+        var owner = GameWorld.LocalParticipant;
         if (!FlushAbilitySelection()) return;
         var caster = GetWeaponEntityIndex(ship.EntityId);
         var target = GetWeaponEntityIndex(targetEntity);
@@ -149,8 +149,8 @@ public partial class NetworkManager
     {
         if (peer == 1)
         {
-            if (request == _nextRequest && GameWorld.LocalPlayer?.PlayerSession?.ControlledShip?.EntityId == _pendingCaster &&
-                GameWorld.LocalPlayer.PlayerSession.ControlGeneration == _pendingGeneration) AbilityFeedback?.Invoke(result);
+            if (request == _nextRequest && GameWorld.LocalParticipant?.ControlledShip?.EntityId == _pendingCaster &&
+                GameWorld.LocalParticipant.ControlGeneration == _pendingGeneration) AbilityFeedback?.Invoke(result);
         }
         else RpcId(peer, nameof(AbilityResult), SynchronizationCoordinator!.SessionWireIdentity, request, (int)result);
     }
@@ -159,8 +159,8 @@ public partial class NetworkManager
     {
         if (IsHostMessage() && session == SynchronizationCoordinator!.SessionWireIdentity && request == _nextRequest &&
             Enum.IsDefined((AbilityActivationResult)result) &&
-            GameWorld.LocalPlayer?.PlayerSession?.ControlledShip?.EntityId == _pendingCaster &&
-            GameWorld.LocalPlayer.PlayerSession.ControlGeneration == _pendingGeneration)
+            GameWorld.LocalParticipant?.ControlledShip?.EntityId == _pendingCaster &&
+            GameWorld.LocalParticipant.ControlGeneration == _pendingGeneration)
             AbilityFeedback?.Invoke((AbilityActivationResult)result);
     }
     private void ClearGameplay()

@@ -148,7 +148,7 @@ public partial class NetworkManager
     {
         if (_stopped || _spawnReadySent || !_hasAsteroidBaseline || !_hasResourceBaseline || !_hasItemBaseline || !_hasWeaponMap ||
             _clientJoin.Phase != ClientJoinPhase.AwaitingCompletion || _clientJoin.Expired(Time.GetTicksMsec()) ||
-            GameWorld.LocalPlayer?.PlayerSession is not { } owner) return;
+            GameWorld.LocalParticipant is not { } owner) return;
         _spawnReadySent = true;
         if (RpcId(1, nameof(ConfirmSpawnReady), SynchronizationCoordinator!.SessionWireIdentity,
                 owner.ControlledShip is { } controlled ? GetWeaponEntityIndex(controlled.EntityId) : 0,

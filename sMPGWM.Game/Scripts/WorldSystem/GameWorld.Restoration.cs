@@ -225,6 +225,6 @@ public partial class GameWorld
         if (Universe == null && state.Universe != null) InstallUniverse(state.Universe);
         foreach (var owner in players.Values) owner.ControlledShipChanged += TrackBinding;
         foreach (var ship in ships.Values) EntitySpawned?.Invoke(ship);
-        if (IsInsideTree() && players.TryGetValue(Multiplayer.GetUniqueId(), out var local)) LocalPlayer?.BindParticipant(local);
+        SetLocalParticipant(players.GetValueOrDefault(_localPeer));
     }
 }

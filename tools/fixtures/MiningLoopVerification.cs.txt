@@ -60,7 +60,7 @@ public partial class MiningLoopVerification : Node
                     break;
                 }
                 if (_asteroid == 0) throw new InvalidOperationException("Missing iron asteroid.");
-                _localInitial = Count(world.LocalPlayer!.PlayerSession!.ControlledShip!, _resource);
+                _localInitial = Count(world.LocalParticipant!.ControlledShip!, _resource);
                 network.ToolPulseReceived += pulse => GD.Print("MINING_LOOP BEAM " + pulse.Kind);
                 GD.Print("MINING_LOOP READY");
                 _ready = true;
@@ -76,7 +76,7 @@ public partial class MiningLoopVerification : Node
                 }
                 if (_depleted && !_collected && world.Loot.Drops.Count == 0)
                 {
-                    var added = Count(world.LocalPlayer!.PlayerSession!.ControlledShip!, _resource) - _localInitial;
+                    var added = Count(world.LocalParticipant!.ControlledShip!, _resource) - _localInitial;
                     if (added == 65)
                     {
                         _collected = true;

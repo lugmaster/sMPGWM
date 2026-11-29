@@ -13,7 +13,7 @@ public partial class NetworkManager
 
     public void RequestAbilitySelection(IReadOnlyList<AbilitySelectionEntry> entries)
     {
-        if (_stopped || GameWorld.LocalPlayer?.PlayerSession is not { ControlledShip: { } ship } owner) return;
+        if (_stopped || GameWorld.LocalParticipant is not { ControlledShip: { } ship } owner) return;
         if (IsHost())
         {
             ship.AbilitySelection.Replace(entries);
@@ -30,7 +30,7 @@ public partial class NetworkManager
     private bool FlushAbilitySelection()
     {
         if (_pendingAbilitySelection == null) return true;
-        if (_stopped || SynchronizationCoordinator == null || GameWorld.LocalPlayer?.PlayerSession is not { ControlledShip: { } ship } owner)
+        if (_stopped || SynchronizationCoordinator == null || GameWorld.LocalParticipant is not { ControlledShip: { } ship } owner)
             return false;
         if (ship.EntityId != _selectionEntity || owner.ControlGeneration != _selectionGeneration)
         {

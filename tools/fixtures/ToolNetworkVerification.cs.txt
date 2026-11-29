@@ -38,7 +38,7 @@ public partial class ToolNetworkVerification : Node
             if (!_ready) { GD.Print("TOOL_NETWORK READY"); _ready = true; }
             if (!_host)
             {
-                var local = network.GameWorld.LocalPlayer?.PlayerSession?.ControlledShip;
+                var local = network.GameWorld.LocalParticipant?.ControlledShip;
                 if (local == null) return;
                 if (local.ShipRuntime.Health.Current == 50) _damaged = true;
                 if (_damaged && local.ShipRuntime.Health.Current == 53 && _stage == 0)

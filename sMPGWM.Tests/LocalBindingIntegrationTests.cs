@@ -36,6 +36,7 @@ public sealed class LocalBindingIntegrationTests
                 new(NetworkRole.Client, NetworkType.Lan, 10, 1000), coordinator));
             Assert.That(session!.NetworkManager.GameWorld.ItemStore.IsEmpty, Is.True);
             Assert.That(session.ItemHotbarController.IsBound, Is.False);
+            session.NetworkManager.GameWorld.BindLocalPeer(1);
             session.NetworkManager.GameWorld.ApproveSpawn(1, new("fighter"));
             var ship = session.PlayerController.PlayerSession!.ControlledShip!;
             new StartLoadout().Equip(ship, ship.InventoryController);

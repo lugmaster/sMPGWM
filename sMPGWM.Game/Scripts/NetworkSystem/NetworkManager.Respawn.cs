@@ -6,7 +6,7 @@ public partial class NetworkManager
 {
     public bool Respawn()
     {
-        if (_stopped || SynchronizationCoordinator == null || GameWorld.LocalPlayer?.PlayerSession is not { } owner ||
+        if (_stopped || SynchronizationCoordinator == null || GameWorld.LocalParticipant is not { } owner ||
             owner.ControlledShip is not { } ship || ship.ShipRuntime.IsAlive) return false;
         if (IsHost()) return GameWorld.RequestRespawn(owner.ControllingPeerId, ship.EntityId, owner.ControlGeneration);
         return _clientJoin.Phase == ClientJoinPhase.Ready &&

@@ -12,6 +12,7 @@ public partial class DefinitionStartup : Node
         try
         {
             GameplayDefinitions.Initialize();
+            ShipSystem.ShipPreparation.Prepare(GameplayDefinitions.Current.Ships.All);
         }
         catch (Exception error)
         {

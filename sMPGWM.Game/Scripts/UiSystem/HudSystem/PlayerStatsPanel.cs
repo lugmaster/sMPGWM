@@ -74,7 +74,7 @@ public partial class PlayerStatsPanel : PanelContainer
     private void Refresh()
     {
         if (_shield == null) return;
-        var ship = _network?.GameWorld.LocalPlayer?.PlayerSession?.ControlledShip;
+        var ship = _network?.GameWorld.LocalParticipant?.ControlledShip;
         var state = ship?.ShipRuntime;
         UpdateBar(_health, state?.Health.Current ?? 0, state?.Health.Capacity ?? 0,
             ref _healthCurrent, ref _healthCapacity);

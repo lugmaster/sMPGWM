@@ -77,7 +77,7 @@ public partial class NetworkManager
     private void ReceiveWeaponStates(string session, int shipIndex, long generation, long revision, long tick, Godot.Collections.Array rows)
     {
         if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity || !ItemBaselineReady ||
-            GameWorld.LocalPlayer?.PlayerSession is not { } player || player.ControlGeneration != generation ||
+            GameWorld.LocalParticipant is not { } player || player.ControlGeneration != generation ||
             player.ControlledShip is not { } ship || ship.EquipmentSyncRevision != revision || rows.Count > 9 ||
             !_weaponEntityNames.TryGetValue(shipIndex, out var entity) || entity != ship.EntityId ||
             tick < 0 || tick > SnapshotEnvelope.MaxTick) return;

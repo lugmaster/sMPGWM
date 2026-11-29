@@ -85,22 +85,32 @@ internal static class GameSessionFactory
         parent.AddChild(player);
         player.SetSessionActive(false);
 
-        gameWorld.LocalPlayer = player;
+        void BindLocalParticipant(PlayerSession? participant)
+        {
+            if (participant == null) player.UnbindParticipant();
+            else player.BindParticipant(participant);
+        }
+        gameWorld.LocalParticipantChanged += BindLocalParticipant;
+        scope.Defer(() => gameWorld.LocalParticipantChanged -= BindLocalParticipant);
         gameWorld.AddChild(new ParallaxMotion { Name = nameof(ParallaxMotion) });
         var celestial = new CelestialPresenter { Name = nameof(CelestialPresenter) };
-        gameWorld.CelestialPresentation = celestial;
+        scope.Defer(() => ReleaseNode(celestial));
+        canvas.CelestialPresentation = celestial;
+        scope.Defer(() => canvas.CelestialPresentation = null);
         celestial.Failed += coordinator.Fail;
         gameWorld.UniverseChanged += celestial.Configure;
         scope.Defer(() => gameWorld.UniverseChanged -= celestial.Configure);
         if (gameWorld.Universe is { } universe) celestial.Configure(universe);
         gameWorld.AddChild(celestial);
         world.AddChild(gameWorld);
+        gameWorld.AddChild(new CelestialDiscoveryUpdater(gameWorld));
         var network = new NetworkManager { Name = nameof(NetworkManager), NetworkStartupData = startup, GameWorld = gameWorld, AbilityRuntime = abilities, GameplaySimulation = scope.Own(new GameplaySimulation(gameWorld, abilities)) };
         network.AsteroidFields = gameWorld.Asteroids?.Fields ?? Array.Empty<AsteroidFieldRecord>();
         network.AsteroidInstances = gameWorld.Asteroids?.Instances ?? Array.Empty<AsteroidInstanceRecord>();
         network.InstallAsteroids = baseline => gameWorld.InstallAsteroids(asteroidAssets, baseline);
         var sensors = scope.Own(new SensorSystem.ShipSensorController(gameWorld));
         player.ShipSensorController = sensors;
+        network.LocalScanTarget = () => sensors.ScanTarget;
         sensors.SelectionChanged += () => network.UpdateScanTarget(sensors.ScanTarget);
         canvas.BindSensors(sensors, network);
         scope.Defer(() => canvas.BindSensors(null, null));
@@ -176,7 +186,8 @@ internal static class GameSessionFactory
                         await parent.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
                         if (sessionReleased) return;
                     }
-                    var deadline = Time.GetTicksMsec() + 10000;
+                    // Thumbnail baking is bounded per frame, so allow time proportional to the selected universe.
+                    var deadline = Time.GetTicksMsec() + 10000UL + (ulong)(gameWorld.Universe?.Bodies.Length ?? 0) * 100UL;
                     while (!celestial.IsCoverageReady)
                     {
                         if (Time.GetTicksMsec() >= deadline) throw new InvalidOperationException("Initial celestial coverage timed out.");

@@ -13,6 +13,7 @@ public partial class GameWorld
     private readonly Dictionary<long, AsteroidInstanceRecord> _asteroidRecords = new();
     private readonly Dictionary<long, Vector2[][]> _asteroidPolygons = new();
     private readonly HashSet<long> _physicalAsteroids = new();
+    private readonly HashSet<long> _incomingAsteroidIds = new();
     private Dictionary<long, AsteroidMiningState>? _pendingAsteroidMining;
     private bool _asteroidReconcileQueued;
     private long _asteroidTick = -1;
@@ -157,25 +158,42 @@ public partial class GameWorld
         return true;
     }
 
-    public bool ApplyAsteroidMiningStates(AsteroidMiningSnapshot[] snapshots, bool baseline)
+    public bool ApplyAsteroidMiningStates(ReadOnlySpan<AsteroidMiningSnapshot> snapshots, bool baseline)
     {
+        if (snapshots.Length > AsteroidBaselineProtocol.MaxInstances) return false;
+        _incomingAsteroidIds.Clear();
+        foreach (var snapshot in snapshots)
+            if (!AsteroidMiningState.IsValid(snapshot) || !_incomingAsteroidIds.Add(snapshot.Id)) return false;
         if (Asteroids == null)
         {
-            if (!baseline || snapshots.Length > AsteroidBaselineProtocol.MaxInstances) return false;
-            var pending = new Dictionary<long, AsteroidMiningState>();
-            foreach (var snapshot in snapshots)
+            if (baseline)
             {
-                if (!AsteroidMiningState.IsValid(snapshot) || pending.ContainsKey(snapshot.Id)) return false;
-                pending.Add(snapshot.Id, new(snapshot));
+                var pending = new Dictionary<long, AsteroidMiningState>(snapshots.Length);
+                foreach (var snapshot in snapshots) pending.Add(snapshot.Id, new(snapshot));
+                _pendingAsteroidMining = pending;
+                return true;
             }
-            _pendingAsteroidMining = pending;
+            if (_pendingAsteroidMining == null) return false;
+            foreach (var snapshot in snapshots)
+                if (!_pendingAsteroidMining.ContainsKey(snapshot.Id)) return false;
+            foreach (var snapshot in snapshots) _pendingAsteroidMining[snapshot.Id].Apply(snapshot);
             return true;
         }
         if (baseline && snapshots.Length != _asteroidRecords.Count) return false;
-        var ids = new HashSet<long>();
         foreach (var snapshot in snapshots)
-            if (!AsteroidMiningState.IsValid(snapshot) || !_asteroidRecords.ContainsKey(snapshot.Id) || !ids.Add(snapshot.Id)) return false;
-        foreach (var snapshot in snapshots) ApplyAsteroidMining(snapshot);
+            if (!_asteroidRecords.ContainsKey(snapshot.Id)) return false;
+        var changed = false;
+        foreach (var snapshot in snapshots)
+        {
+            if (_asteroidMining.TryGetValue(snapshot.Id, out var current))
+            {
+                if (!current.Apply(snapshot)) continue;
+            }
+            else _asteroidMining.Add(snapshot.Id, new(snapshot));
+            if (!snapshot.Active) _asteroidPool!.Suppress(snapshot.Id);
+            changed = true;
+        }
+        if (changed) QueueAsteroidReconcile();
         return true;
     }
 

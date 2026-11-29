@@ -15,6 +15,7 @@ public static class ShipFactory
         ShipController? ship = null;
         try
         {
+            var assets = ShipPreparation.Get(data);
             ship = GamePlayProvider.CreateShip();
             ship.EntityId = entityId;
             ship.Definition = data;
@@ -23,11 +24,8 @@ public static class ShipFactory
             ship.Position = position;
             ship.Rotation = rotation;
             ship.Velocity = velocity;
-            var collider = new Vector2[data.ColliderPoints.Count];
-            for (var i = 0; i < collider.Length; i++) collider[i] = data.ColliderPoints[i];
-            ship.GetNode<CollisionPolygon2D>("CollisionPolygon2D").Polygon = collider;
-            ship.GetNode<Sprite2D>("ShipVisuals/Sprite2D").Texture = ResourceLoader.Load<Texture2D>(data.TexturePath)
-                ?? throw new InvalidOperationException("Texture unavailable: " + data.TexturePath);
+            ship.GetNode<CollisionPolygon2D>("CollisionPolygon2D").Polygon = assets.Collider;
+            ship.GetNode<Sprite2D>("ShipVisuals/Sprite2D").Texture = assets.Texture;
             ship.SetLocalControl(false);
             initialize?.Invoke(ship);
             if (authoritative && initializeResources) ship.ShipRuntime.InitializeResources();

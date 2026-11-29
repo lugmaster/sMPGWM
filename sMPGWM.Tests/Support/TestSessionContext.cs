@@ -43,6 +43,7 @@ internal sealed class TestSessionContext : IDisposable
             coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             GameSession = GameSessionFactory.Create(_scope, _parent, UiCanvas, SceneWorld,
                 new(NetworkRole.Host, NetworkType.Lan, 10, 100), coordinator);
+            GameWorld.BindLocalPeer(_multiplayer.GetUniqueId());
         }
         catch
         {
