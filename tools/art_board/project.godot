@@ -1,0 +1,12 @@
+config_version=5
+
+[application]
+config/name="sMPGWM Art Board"
+run/max_fps=60
+
+[dotnet]
+project/assembly_name="sMPGWM.ArtBoard"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
