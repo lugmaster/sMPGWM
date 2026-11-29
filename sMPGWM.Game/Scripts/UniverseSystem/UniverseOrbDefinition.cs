@@ -4,4 +4,7 @@ namespace sMPGWM.Scripts.UniverseSystem;
 
 public sealed record UniverseOrbDefinition(string Id, string SceneType, string ScenePath, bool Dither,
     int SourceResolution, Dictionary<string, bool> Layers, UniversePaletteGroup[] PaletteGroups,
-    string[] Colors, UniverseBodyRole[] Roles, int[] Sizes, double Weight);
+    string[] Colors, UniverseBodyRole[] Roles, int[] Sizes, double Weight)
+{
+    public required string Name { get; init; }
+}

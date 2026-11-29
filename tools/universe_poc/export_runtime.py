@@ -1,14 +1,10 @@
-"""Export the pinned standard universe's consumed inputs and a parity fixture."""
-import hashlib
+"""Export the pinned orb collection to the game's runtime catalogue."""
 import json
 from pathlib import Path
-
-from generate import encode, generate
 
 
 COLLECTION = '0003e5cdfffa464595036ca94d2ef995'
 REVISION = '10776c2d59412d71da81db2efe6d7cb665b73adb97a66a5d3b0e42e27496ff77'
-SETTINGS = '8b74ec63dedfc29f352ce08b5a7d1abaf50eee555327c29c763bfae1d2dbe37c'
 
 
 def yaml_lines(value, indent=0):
@@ -27,18 +23,20 @@ def yaml_lines(value, indent=0):
             yield from lines[1:]
 
 
-def export(root):
-    workshop = root / 'tools/universe_poc'
-    collection = json.loads((workshop / 'orb_collections' / COLLECTION / 'revisions' / (REVISION + '.json')).read_text())['content']
-    saved = json.loads((workshop / 'generation_settings' / (SETTINGS + '.json')).read_text())
-    if saved['collection'] != COLLECTION or saved['collection_revision'] != REVISION:
-        raise ValueError('The standard settings no longer pin the approved revision')
-    settings, seed = saved['settings'], saved['seed']
+def runtime_document(collection):
     orbs = []
+    ids = set()
     for orb in sorted(collection['orb_presets'], key=lambda p: p['orb_preset_id']):
+        orb_id = orb['orb_preset_id']
+        if orb_id in ids:
+            raise ValueError('Duplicate orb preset ID: ' + orb_id)
+        ids.add(orb_id)
+        name = orb['name']
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError('Orb preset name is required: ' + orb_id)
         construction = orb['construction']
         orbs.append({
-            'id': orb['orb_preset_id'], 'scene_type': orb['scene_type'],
+            'id': orb_id, 'name': name, 'scene_type': orb['scene_type'],
             'scene': construction['scene'].replace('res://', 'res://assets/world/celestial/PixelPlanets/'),
             'dither': construction['dither'], 'source_resolution': construction['source_resolution'],
             'layers': construction['layers'], 'palette_groups': construction['palette_groups'],
@@ -46,27 +44,16 @@ def export(root):
             'roles': orb['body_roles'], 'sizes': collection['member_sizes'][orb['orb_preset_id']],
             'weight': collection.get('member_weights', {}).get(orb['orb_preset_id'], 1),
         })
-    exported = {
-        'version': 1, 'seed': seed,
-        'layout_seed': hashlib.sha256(encode([collection, settings, seed])).hexdigest(),
-        'layout': settings['function'], 'margin': settings['margin'], 'systems': settings['systems'],
-        'planets': settings['planets'], 'sizes': settings['sizes'], 'moons': settings['moons'], 'orbs': orbs,
-    }
+    return {'version': 1, 'orbs': orbs}
+
+
+def export(root):
+    workshop = root / 'tools/universe_poc'
+    collection = json.loads((workshop / 'orb_collections' / COLLECTION / 'revisions' / (REVISION + '.json')).read_text())['content']
+    exported = runtime_document(collection)
     destination = root / 'sMPGWM.Game/assets/game_data/orb_preset.yml'
     destination.write_text('\n'.join(yaml_lines(exported)) + '\n', encoding='utf-8')
-    world = generate(collection, settings, seed)
-    fixture = {'bounds': world['bounds'], 'bodies': []}
-    for b in world['bodies']:
-        fixture['bodies'].append({
-            'id': b['id'], 'parent': b['parent'], 'system': b['system'], 'role': b['role'],
-            'x': b['x'], 'y': b['y'], 'radius': b['radius'],
-            'preset': b['preset'], 'surface_seed': b['surface_seed'], 'frame_index': b['frame_index'],
-            'rotation': b['rotation_radians'], 'light_origin': b['light_origin'],
-        })
-    fixture_path = root / 'sMPGWM.Tests/UniverseSystem/Fixtures/uv4_small1.json'
-    fixture_path.parent.mkdir(parents=True, exist_ok=True)
-    fixture_path.write_text(json.dumps(fixture, indent=2) + '\n', encoding='utf-8')
-    print(f'Exported {len(orbs)} orb recipes and parity fixture with {len(world["bodies"])} bodies.')
+    print(f'Exported {len(exported["orbs"])} named orb recipes.')
 
 
 if __name__ == '__main__':

@@ -16,6 +16,7 @@ public sealed class UniversePreset
     public const int FormatVersion = 2;
     public const int MaximumBodies = 4096;
     public string Name { get; private init; } = "";
+    public string Size { get; internal set; } = "";
     public long Seed { get; private init; }
     public string LayoutSeed { get; private init; } = "";
     public string Identity { get; private init; } = "";
@@ -74,7 +75,7 @@ public sealed class UniversePreset
         for (var i = 0; i < orbs.Length; i++)
         {
             if (rows[i] is not JObject row) throw new ArgumentException("Expected an orb object.");
-            RequireKeys(row, "id", "scene_type", "scene", "dither", "source_resolution", "layers", "palette_groups", "colors", "roles", "sizes", "weight");
+            RequireKeys(row, "id", "name", "scene_type", "scene", "dither", "source_resolution", "layers", "palette_groups", "colors", "roles", "sizes", "weight");
             var id = String(row, "id");
             if (id.Length != 32 || !ids.Add(id)) throw new ArgumentException("Orb identities must be unique 32-character identifiers.");
             var scene = String(row, "scene");
@@ -118,7 +119,8 @@ public sealed class UniversePreset
                 _ => throw new ArgumentException("Unknown orb role.")
             };
             orbs[i] = new UniverseOrbDefinition(id, String(row, "scene_type"), scene, (bool)row["dither"]!, sourceResolution,
-                layers, palette, colors, roles, SizeList(row["sizes"], allowEmpty: true), Number(row, "weight", double.Epsilon, 1000000));
+                layers, palette, colors, roles, SizeList(row["sizes"], allowEmpty: true), Number(row, "weight", double.Epsilon, 1000000))
+                { Name = String(row, "name") };
         }
         Array.Sort(orbs, (a, b) => string.CompareOrdinal(a.Id, b.Id));
         var requiredPlanets = new[] { -1, -1, -1 };
@@ -147,7 +149,10 @@ public sealed class UniversePreset
             requiredPlanets[systemSize] = orbIndex;
         }
         var canonical = Canonical(document);
-        var layoutSeed = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToString(Formatting.None)))).ToLowerInvariant();
+        var layoutDefinition = canonical.DeepClone();
+        // Authored names affect compatibility, but not placement or visual variation.
+        foreach (JObject orb in (JArray)layoutDefinition["orbs"]!) orb.Remove("name");
+        var layoutSeed = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(layoutDefinition.ToString(Formatting.None)))).ToLowerInvariant();
         var identity = new JArray("universe-generator-v3", canonical);
         return new UniversePreset
         {

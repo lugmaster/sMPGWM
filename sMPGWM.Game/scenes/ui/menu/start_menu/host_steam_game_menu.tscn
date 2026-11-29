@@ -3,6 +3,8 @@
 [ext_resource type="PackedScene" uid="uid://csfidmr8pe45n" path="res://scenes/ui/base/base_start_menu.tscn" id="1_am8rv"]
 [ext_resource type="Script" uid="uid://c37l7h3w6sby" path="res://Scripts/StartMenuSystem/HostSteamGameMenu.cs" id="2_am8rv"]
 
+[ext_resource type="Script" path="res://Scripts/StartMenuSystem/HostUniverseSetup.cs" id="3_seed"]
+
 [node name="HostSteamGameMenu" unique_id=1431156458 instance=ExtResource("1_am8rv")]
 script = ExtResource("2_am8rv")
 
@@ -13,7 +15,12 @@ text = "Host Steam Game"
 layout_mode = 2
 theme_override_constants/separation = 24
 
-[node name="HostSteamGameButton" type="Button" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/ButtonList" index="0" unique_id=1170985844]
+[node name="UniverseSetup" type="VBoxContainer" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/ButtonList" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("3_seed")
+
+[node name="HostSteamGameButton" type="Button" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/ButtonList" index="1" unique_id=1170985844]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 64)
 layout_mode = 2

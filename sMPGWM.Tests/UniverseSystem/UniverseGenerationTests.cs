@@ -253,6 +253,84 @@ public sealed class UniverseGenerationTests
         }
     }
 
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public void OrbNamesAreRequiredAndCannotBeBlank(string? name)
+    {
+        var document = PresetDocument();
+        var orb = (JObject)document["orbs"]![0]!;
+        if (name == null) orb.Remove("name");
+        else orb["name"] = name;
+        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
+    }
+
+    [Test]
+    public void NamedPresetsSharingOneSceneRemainDistinctDuringGeneration()
+    {
+        var document = PresetDocument();
+        var rows = (JArray)document["orbs"]!;
+        var first = (JObject)rows[0]!.DeepClone();
+        var second = (JObject)first.DeepClone();
+        first["name"] = "Psionic Like";
+        first["weight"] = 1;
+        second["id"] = "11111111111111111111111111111111";
+        second["name"] = "Amber Like";
+        second["weight"] = 1;
+        second["colors"]![0] = "#ffbb44ff";
+        JObject? sun = null;
+        foreach (var row in rows)
+            if ((string?)row["scene_type"] == "star") { sun = (JObject)row.DeepClone(); break; }
+        Assert.That(sun, Is.Not.Null);
+        document["orbs"] = new JArray(first, second, sun);
+        document["systems"] = new JObject
+        {
+            ["small"] = new JArray(0, 0), ["medium"] = new JArray(1, 1), ["large"] = new JArray(0, 0)
+        };
+        document["planets"] = new JArray(2, 2);
+        foreach (var size in SizeNames) document["moons"]![size] = new JArray(0, 0);
+        var manifest = UniverseGenerator.Generate(UniversePreset.Parse(document.ToString()));
+        var firstPlanet = manifest.Bodies[1];
+        var secondPlanet = manifest.Bodies[2];
+        var firstOrb = manifest.Orbs[firstPlanet.OrbIndex];
+        var secondOrb = manifest.Orbs[secondPlanet.OrbIndex];
+        Assert.Multiple(() =>
+        {
+            Assert.That(firstPlanet.Role, Is.EqualTo(UniverseBodyRole.Planet));
+            Assert.That(secondPlanet.Role, Is.EqualTo(UniverseBodyRole.Planet));
+            Assert.That(firstPlanet.OrbIndex, Is.Not.EqualTo(secondPlanet.OrbIndex));
+            Assert.That(firstOrb.Id, Is.EqualTo((string)first["id"]!));
+            Assert.That(firstOrb.Name, Is.EqualTo("Psionic Like"));
+            Assert.That(secondOrb.Id, Is.EqualTo((string)second["id"]!));
+            Assert.That(secondOrb.Name, Is.EqualTo("Amber Like"));
+            Assert.That(firstOrb.SceneType, Is.EqualTo(secondOrb.SceneType));
+            Assert.That(firstOrb.ScenePath, Is.EqualTo(secondOrb.ScenePath));
+            Assert.That(firstOrb.Colors, Is.Not.EqualTo(secondOrb.Colors));
+        });
+    }
+
+    [Test]
+    public void RenamingAnOrbChangesCompatibilityButPreservesGeneratedWorld()
+    {
+        var document = PresetDocument();
+        var original = UniversePreset.Parse(document.ToString());
+        document["orbs"]![0]!["name"] = "Renamed gameplay type";
+        var renamed = UniversePreset.Parse(document.ToString());
+        var first = UniverseGenerator.Generate(original);
+        var second = UniverseGenerator.Generate(renamed);
+        Assert.Multiple(() =>
+        {
+            Assert.That(renamed.Identity, Is.Not.EqualTo(original.Identity));
+            Assert.That(renamed.LayoutSeed, Is.EqualTo(original.LayoutSeed));
+            Assert.That(second.Bodies, Is.EqualTo(first.Bodies));
+            Assert.That(second.Systems, Is.EqualTo(first.Systems));
+            Assert.That(second.Bounds, Is.EqualTo(first.Bounds));
+            Assert.That(second.SpawnBodyId, Is.EqualTo(first.SpawnBodyId));
+            Assert.That(second.Orbs[0].Id, Is.EqualTo(first.Orbs[0].Id));
+            Assert.That(second.Orbs[0].Name, Is.EqualTo("Renamed gameplay type"));
+        });
+    }
+
     [TestCase("\neditor_name: unexpected\n")]
     [TestCase("\npreview: {}\n")]
     public void RuntimePresetRejectsUnconsumedMetadata(string extra)

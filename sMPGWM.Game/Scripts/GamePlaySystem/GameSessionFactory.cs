@@ -92,7 +92,22 @@ internal static class GameSessionFactory
         }
         gameWorld.LocalParticipantChanged += BindLocalParticipant;
         scope.Defer(() => gameWorld.LocalParticipantChanged -= BindLocalParticipant);
-        gameWorld.AddChild(new ParallaxMotion { Name = nameof(ParallaxMotion) });
+        ParallaxMotion? background = null;
+        void ConfigureBackground(UniverseManifest manifest)
+        {
+            var seed = unchecked((ulong)manifest.Seed);
+            if (background?.WorldSeed == seed) return;
+            if (background != null)
+            {
+                gameWorld.RemoveChild(background);
+                ReleaseNode(background);
+            }
+            background = new ParallaxMotion { Name = nameof(ParallaxMotion), WorldSeed = seed };
+            gameWorld.AddChild(background);
+        }
+        gameWorld.UniverseChanged += ConfigureBackground;
+        scope.Defer(() => gameWorld.UniverseChanged -= ConfigureBackground);
+        if (gameWorld.Universe is { } backgroundUniverse) ConfigureBackground(backgroundUniverse);
         var celestial = new CelestialPresenter { Name = nameof(CelestialPresenter) };
         scope.Defer(() => ReleaseNode(celestial));
         canvas.CelestialPresentation = celestial;

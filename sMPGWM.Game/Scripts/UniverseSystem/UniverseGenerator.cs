@@ -130,7 +130,8 @@ public static class UniverseGenerator
             var s = systems[i];
             systemResult[i] = new UniverseSystemDefinition(i, s.Sun, new Vector2((float)(s.X - left), (float)(s.Y - top)), (float)s.Radius);
         }
-        return new UniverseManifest(preset.Seed, preset.Identity, bounds, result[spawnBody].Position, spawnBody, result, systemResult, preset.Orbs);
+        return new UniverseManifest(preset.Seed, preset.Identity, bounds, result[spawnBody].Position, spawnBody, result, systemResult, preset.Orbs)
+            { Size = preset.Size, Layout = preset.Layout };
 
         int AddBody(UniverseBodyRole role, int size, double x, double y, int parent, int system, int[] usage)
         {

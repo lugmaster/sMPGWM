@@ -1,6 +1,7 @@
 version: 1
 orbs:
   - id: "0a65487d957c46faa00988692cac4e52"
+    name: "Psionic Like"
     scene_type: "lava"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/LavaWorld/LavaWorld.tscn"
     dither: false
@@ -27,6 +28,7 @@ orbs:
     sizes: ["large","medium","small"]
     weight: 3
   - id: "0ab98c11ba984dea9273803cf4b52663"
+    name: "Ice Like"
     scene_type: "ice"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/IceWorld/IceWorld.tscn"
     dither: false
@@ -53,6 +55,7 @@ orbs:
     sizes: ["large","medium","small"]
     weight: 5
   - id: "61bbec9d640643c2af9389d4a7ff7dad"
+    name: "Sun 2.1"
     scene_type: "star"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/Star/Star.tscn"
     dither: false
@@ -79,6 +82,7 @@ orbs:
     sizes: ["large","medium","small"]
     weight: 1
   - id: "66d17d9741d9419a89b0f5dcb680be04"
+    name: "Desert Like"
     scene_type: "terran_dry"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/DryTerran/DryTerran.tscn"
     dither: false
@@ -95,6 +99,7 @@ orbs:
     sizes: ["large","medium","small"]
     weight: 5
   - id: "989a31609703483798b804c7ba947633"
+    name: "Terra Like 2"
     scene_type: "terran_wet"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/Rivers/Rivers.tscn"
     dither: false
@@ -116,6 +121,7 @@ orbs:
     sizes: ["large","medium","small"]
     weight: 3
   - id: "999410eadc75447b8bde404eee2dded3"
+    name: "Terra Like"
     scene_type: "islands"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/LandMasses/LandMasses.tscn"
     dither: false
@@ -142,6 +148,7 @@ orbs:
     sizes: ["large","medium","small"]
     weight: 3
   - id: "a56d8c85cbb441e8a97612321c7cd3fa"
+    name: "Sun 1"
     scene_type: "star"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/Star/Star.tscn"
     dither: false
@@ -168,6 +175,7 @@ orbs:
     sizes: ["large","medium","small"]
     weight: 1
   - id: "b678939220d1411db037beffe212301b"
+    name: "Gas Like 1.1"
     scene_type: "gas_giant_1"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/GasPlanet/GasPlanet.tscn"
     dither: false
@@ -189,6 +197,7 @@ orbs:
     sizes: ["large","medium","small"]
     weight: 5
   - id: "b71d415b821a1cf2f36f414f2b689313"
+    name: "Terra Like 3"
     scene_type: "islands"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/LandMasses/LandMasses.tscn"
     dither: false
@@ -215,6 +224,7 @@ orbs:
     sizes: ["large","medium","small"]
     weight: 3
   - id: "bb659770ef1c436686545dfaa12fe37f"
+    name: "Rock Like"
     scene_type: "no_atmosphere"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/NoAtmosphere/NoAtmosphere.tscn"
     dither: false
@@ -236,6 +246,7 @@ orbs:
     sizes: ["large","medium","small"]
     weight: 4
   - id: "e29e3aff367a47e1a7977fce71fb7265"
+    name: "Lava Like"
     scene_type: "terran_dry"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/DryTerran/DryTerran.tscn"
     dither: false

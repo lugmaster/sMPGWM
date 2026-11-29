@@ -11,6 +11,28 @@ public sealed class UniverseMapViewTests
 {
     [TestCase(false)]
     [TestCase(true)]
+    public void MapTooltipIdentifiesTheAuthoredPresetName(bool preview)
+    {
+        using var context = new TestWorldContext();
+        var world = context.GameWorld;
+        var universe = UniverseGenerator.GenerateDefault();
+        var plot = new UniverseMapPlot { Size = new Vector2(900, 600) };
+        if (preview) plot.SetPreview(universe);
+        else
+        {
+            world.InstallUniverse(universe);
+            Array.Fill(world.DiscoveredCelestials, true);
+            plot.Bind(world);
+        }
+        world.AddChild(plot);
+        var orb = universe.Orbs[universe.Bodies[universe.SpawnBodyId].OrbIndex];
+        var tooltip = plot._GetTooltip(Projection(plot).Project(universe.SpawnPosition));
+        Assert.That(tooltip, Does.StartWith(orb.Name + " (Planet)"));
+        Assert.That(tooltip, Does.Not.StartWith(orb.SceneType + " ("));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
     public void ShowsSeparatedPlayersAndUpdatesAfterMovementDepartureAndUnbind(bool bindBeforeReady)
     {
         using var context = new TestWorldContext();

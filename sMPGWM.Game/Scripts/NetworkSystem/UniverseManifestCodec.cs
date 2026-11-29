@@ -7,7 +7,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class UniverseManifestCodec
 {
-    private const int Version = 1;
+    private const int Version = 2;
     private const int MaximumBodies = UniversePreset.MaximumBodies;
     private const float MaximumCoordinate = 100_000_000;
 
@@ -22,15 +22,33 @@ internal static class UniverseManifestCodec
                 body.Position.X, body.Position.Y, body.Radius, body.CoreRadius, body.OrbIndex,
                 body.SurfaceSeed, body.FrameIndex, body.Rotation, body.LightOrigin.X, body.LightOrigin.Y, body.FullLight });
         return new Array { Version, manifest.Identity, manifest.Seed, manifest.Bounds.X, manifest.Bounds.Y,
-            manifest.SpawnBodyId, manifest.SpawnPosition.X, manifest.SpawnPosition.Y, systems, bodies };
+            manifest.SpawnBodyId, manifest.SpawnPosition.X, manifest.SpawnPosition.Y, systems, bodies, manifest.Size, manifest.Layout };
+    }
+
+    internal static bool TryReadSelection(Array payload, out UniverseManifest manifest)
+    {
+        manifest = null!;
+        if (payload.Count != 12 || !Integer(payload[0], Version, Version, out _) ||
+            payload[2].VariantType != Variant.Type.Int || payload[10].VariantType != Variant.Type.String ||
+            payload[11].VariantType != Variant.Type.String) return false;
+        var seed = payload[2].AsInt64();
+        var size = payload[10].AsString();
+        var layout = payload[11].AsString();
+        if (seed <= -9007199254740992L || seed >= 9007199254740992L ||
+            size is not ("small" or "medium" or "large") ||
+            layout is not ("disk" or "gaussian" or "spiral" or "ring")) return false;
+        var local = UniverseGenerator.Generate(UniverseSizeCatalog.LoadSelection(seed, size, layout));
+        return TryRead(payload, local, out manifest);
     }
 
     internal static bool TryRead(Array payload, UniverseManifest local, out UniverseManifest manifest)
     {
         manifest = null!;
-        if (payload.Count != 10 || !Integer(payload[0], Version, Version, out _) ||
+        if (payload.Count != 12 || !Integer(payload[0], Version, Version, out _) ||
             payload[1].VariantType != Variant.Type.String || payload[1].AsString() != local.Identity ||
             payload[2].VariantType != Variant.Type.Int || payload[2].AsInt64() != local.Seed ||
+            payload[10].VariantType != Variant.Type.String || payload[10].AsString() != local.Size ||
+            payload[11].VariantType != Variant.Type.String || payload[11].AsString() != local.Layout ||
             !Number(payload[3], out var width) || !Number(payload[4], out var height) || width <= 0 || height <= 0 ||
             !Number(payload[6], out var spawnX) || !Number(payload[7], out var spawnY) ||
             payload[8].VariantType != Variant.Type.Array || payload[9].VariantType != Variant.Type.Array) return false;
@@ -84,7 +102,8 @@ internal static class UniverseManifestCodec
         }
         if (spawnId != local.SpawnBodyId || bodies[spawnId].Role != UniverseBodyRole.Planet ||
             spawn != bodies[spawnId].Position) return false;
-        manifest = new UniverseManifest(local.Seed, local.Identity, bounds, spawn, spawnId, bodies, systems, local.Orbs);
+        manifest = new UniverseManifest(local.Seed, local.Identity, bounds, spawn, spawnId, bodies, systems, local.Orbs)
+            { Size = local.Size, Layout = local.Layout };
         return true;
     }
 

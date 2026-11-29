@@ -13,6 +13,15 @@ public static class UniverseSizeCatalog
     public static UniversePreset Parse(string universeText, string orbText, string size)
         => Read(universeText, orbText, size, out _);
 
+    public static UniversePreset LoadSelection(long seed, string size, string layout)
+    {
+        var document = ParseObject(Godot.FileAccess.GetFileAsString(DefaultPath), DefaultPath);
+        document["seed"] = seed;
+        document["layout"] = layout;
+        return Parse(document.ToString(Formatting.None),
+            Godot.FileAccess.GetFileAsString(UniversePreset.DefaultPath), size);
+    }
+
     // TEST-SUPPORT: UNIVERSE-CATALOG-COMPOSITION-001
     // Tests: sMPGWM.Tests.UniverseSystem.UniverseGenerationTests
     // Tests: sMPGWM.Tests.UniverseSystem.ProjectedCelestialIndexTests
@@ -68,6 +77,7 @@ public static class UniverseSizeCatalog
                 throw new ArgumentException("Invalid universe size profile " + name + ": " + error.Message, error);
             }
             if (name != size) continue;
+            preset.Size = name;
             selected = preset;
             selectedDocument = text;
         }

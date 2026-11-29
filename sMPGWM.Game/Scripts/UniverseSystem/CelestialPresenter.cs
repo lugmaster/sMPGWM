@@ -9,6 +9,7 @@ public partial class CelestialPresenter : Node
     private const int MapBakeBatchSize = 4;
     private const long ReadbackReserveBytes = 1024 * 1024 * 4L;
     public SpaceLayerOrder LayerOrder { get; init; } = SpaceLayerOrder.Default;
+    public bool MapOnly { get; init; }
     public int ResidentBodyCount { get; private set; }
     // Generated RGBA8 storage; shared source rigs are bounded by orb count, not body count.
     public long CachedTextureBytes => _cacheBytes + MapTextureBytes + BakeTextureBytes;
@@ -64,17 +65,20 @@ public partial class CelestialPresenter : Node
         {
             try
             {
-                _planetBaker = new CelestialTextureBaker(this, manifest.Orbs, 512);
-                _sunBaker = new CelestialTextureBaker(this, manifest.Orbs, 1024);
+                if (!MapOnly)
+                {
+                    _planetBaker = new CelestialTextureBaker(this, manifest.Orbs, 512);
+                    _sunBaker = new CelestialTextureBaker(this, manifest.Orbs, 1024);
+                }
                 _mapBakers = new CelestialTextureBaker[MapBakeBatchSize];
                 for (var i = 0; i < _mapBakers.Length; i++)
                     _mapBakers[i] = new CelestialTextureBaker(this, manifest.Orbs, _mapResolution);
-                BakeTextureBytes = _planetBaker.TextureBytes + _sunBaker.TextureBytes;
+                BakeTextureBytes = (_planetBaker?.TextureBytes ?? 0) + (_sunBaker?.TextureBytes ?? 0);
                 foreach (var baker in _mapBakers) BakeTextureBytes += baker.TextureBytes;
             }
             catch { ReleaseTextures(); throw; }
         }
-        _index = LayerOrder.CelestialCanvasLayer == null ? null
+        _index = MapOnly || LayerOrder.CelestialCanvasLayer == null ? null
             : new ProjectedCelestialIndex(manifest.Bodies, LayerOrder.CelestialParallaxFactor);
         _sprites = new Sprite2D?[manifest.Bodies.Length];
         _textures = new ImageTexture?[manifest.Bodies.Length];
@@ -101,7 +105,7 @@ public partial class CelestialPresenter : Node
         _headless = DisplayServer.GetName() == "headless";
         ProcessPriority = 1001;
         RenderingServer.FramePostDraw += FrameDrawn;
-        if (LayerOrder.CelestialCanvasLayer is not { } layer) return;
+        if (MapOnly || LayerOrder.CelestialCanvasLayer is not { } layer) return;
         var canvas = new CanvasLayer { Name = "CelestialBackground", Layer = layer,
             FollowViewportEnabled = true, FollowViewportScale = 1 };
         _view = new Parallax2D
@@ -139,6 +143,7 @@ public partial class CelestialPresenter : Node
             CompleteBakes();
             PrepareMapBatch();
             UpdateCoverage(delta);
+            if (MapOnly && AreMapTexturesReady) SetProcess(false);
         }
         catch (Exception error) { ReportFailure("Celestial preparation failed: " + error.Message); }
     }

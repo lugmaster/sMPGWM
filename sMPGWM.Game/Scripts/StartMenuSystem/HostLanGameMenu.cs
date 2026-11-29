@@ -18,11 +18,12 @@ public partial class HostLanGameMenu : BaseStartMenu
     protected override void OnReady()
     {
         base.OnReady();
+        GetNode<HostUniverseSetup>("%UniverseSetup").BindHost(_hostLanGameButton);
         _hostLanGameButton.Pressed += OnHostLanGameButtonPressed;
     }
 
     private void OnHostLanGameButtonPressed()
     {
-        StartMenuManager.Instance.InitializeGame(NetworkRole.Host, NetworkType.Lan);
+        GetNode<HostUniverseSetup>("%UniverseSetup").Host(NetworkType.Lan);
     }
 }

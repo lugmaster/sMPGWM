@@ -1,6 +1,5 @@
 using System;
 using Godot;
-using sMPGWM.Scripts.UniverseSystem;
 
 namespace sMPGWM.Scripts.NetworkSystem;
 
@@ -21,8 +20,7 @@ public partial class NetworkManager
         if (!IsHostMessage() || _clientJoin.Phase != ClientJoinPhase.AwaitingSnapshot || _universeReceived) return;
         try
         {
-            var local = UniverseGenerator.GenerateDefault();
-            if (!UniverseManifestCodec.TryRead(payload, local, out var manifest))
+            if (!UniverseManifestCodec.TryReadSelection(payload, out var manifest))
                 throw new InvalidOperationException("Invalid or incompatible universe manifest.");
             GameWorld.InstallUniverse(manifest);
             _universeReceived = true;

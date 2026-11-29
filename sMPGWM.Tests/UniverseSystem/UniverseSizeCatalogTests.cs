@@ -52,11 +52,11 @@ public sealed class UniverseSizeCatalogTests
     }
 
     [Test]
-    public void SplittingTheSmallProfilePreservesTheExistingUniverseIdentity()
+    public void SmallProfileMatchesTheNamedOrbCatalogueIdentity()
     {
         var preset = Read("small");
         Assert.That(preset.Name, Is.EqualTo("small_1.1"));
-        Assert.That(preset.Identity, Is.EqualTo("84949ad1da206ac974b78d937d0d151fdcad9f6c95b66812119d73664b4c51b2"));
+        Assert.That(preset.Identity, Is.EqualTo("2bac71d18315bdd3644ca71817ef7159cdb3664d80a4e56a948ea6d265aad941"));
     }
 
     [Test]

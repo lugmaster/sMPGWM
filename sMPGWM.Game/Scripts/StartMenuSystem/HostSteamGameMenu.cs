@@ -18,11 +18,12 @@ public partial class HostSteamGameMenu : BaseStartMenu
     protected override void OnReady()
     {
         base.OnReady();
+        GetNode<HostUniverseSetup>("%UniverseSetup").BindHost(_hostSteamGameButton);
         _hostSteamGameButton.Pressed += OnHostSteamGameButtonPressed;
     }
 
     private void OnHostSteamGameButtonPressed()
     {
-        StartMenuManager.Instance.StartSteamGame(NetworkRole.Host);
+        GetNode<HostUniverseSetup>("%UniverseSetup").Host(NetworkType.Steam);
     }
 }
