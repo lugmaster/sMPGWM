@@ -9,12 +9,14 @@ internal sealed class CelestialTextureBaker : IDisposable
     private readonly SubViewport _viewport;
     private readonly Control[] _sources;
     private readonly ShaderMaterial[][] _materials;
+    private readonly UniverseOrbDefinition[] _orbs;
     private Control? _active;
-    public long TextureBytes { get; }
+    public long TextureBytes { get; private set; }
 
     public CelestialTextureBaker(Node parent, UniverseOrbDefinition[] orbs, int resolution)
     {
         TextureBytes = resolution * resolution * 4L;
+        _orbs = orbs;
         _sources = new Control[orbs.Length];
         _materials = new ShaderMaterial[orbs.Length][];
         _viewport = new SubViewport
@@ -67,10 +69,19 @@ internal sealed class CelestialTextureBaker : IDisposable
         catch { Dispose(); throw; }
     }
 
+    public void Resize(int resolution)
+    {
+        if (resolution < 1) throw new ArgumentOutOfRangeException(nameof(resolution));
+        if (_viewport.Size.X == resolution) return;
+        _viewport.Size = new Vector2I(resolution, resolution);
+        TextureBytes = resolution * resolution * 4L;
+    }
+
     public void Begin(UniverseBody body)
     {
         if (_active != null) _active.Visible = false;
         _active = _sources[body.OrbIndex];
+        _active.GetParent<Node2D>().Scale = Vector2.One * (_viewport.Size.X / (float)_orbs[body.OrbIndex].SourceResolution);
         _active.Visible = true;
         _active.Call("set_seed", body.SurfaceSeed);
         _active.Call("set_rotates", body.Rotation);

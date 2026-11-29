@@ -44,7 +44,8 @@ public partial class CelestialSmokeFixture : Node
     public long TextureBudgetBytes() => UniverseStreamingConfig.TextureBudgetBytes;
     public Vector2 BodyPosition(int index) => _manifest.Bodies[index].Position;
     public float BodyRadius(int index) => _manifest.Bodies[index].Radius;
-    public int BodyResolution(int index) => CelestialTextureFactory.Resolution(_manifest.Bodies[index]);
+    public int BodyResolution(int index) => CelestialTextureFactory.Resolution(_manifest.Bodies[index], _manifest.Orbs[_manifest.Bodies[index].OrbIndex]);
+    public int BodySourceResolution(int index) => _manifest.Orbs[_manifest.Bodies[index].OrbIndex].SourceResolution;
     public Vector2 SpawnPosition() => _manifest.SpawnPosition;
     public int SpawnBodyId() => _manifest.SpawnBodyId;
 }

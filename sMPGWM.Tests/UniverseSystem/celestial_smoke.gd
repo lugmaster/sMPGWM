@@ -198,11 +198,17 @@ func check_limits() -> bool:
         if presenter.get("MapTextureBytes") != expected_map_bytes:
             fail("Completed map thumbnails are missing from memory accounting")
             return false
-        if presenter.get_child_count() != 3:
-            fail("Only two shared bake viewports and the celestial canvas may survive loading")
+        if presenter.get_child_count() != 2:
+            fail("Only one shared bake viewport and the celestial canvas may survive loading")
             return false
-        if presenter.get("BakeTextureBytes") != (512 * 512 + 1024 * 1024) * 4:
-            fail("Shared bake targets are missing from memory accounting")
+        var bake_bytes := 0
+        var bake_viewports := 0
+        for child in presenter.get_children():
+            if child is SubViewport:
+                bake_viewports += 1
+                bake_bytes += child.size.x * child.size.y * 4
+        if bake_viewports != 1 or presenter.get("BakeTextureBytes") != bake_bytes:
+            fail("The resized bake target is missing from memory accounting")
             return false
     if presenter.get("IsCoverageReady") and not maps_ready:
         fail("Gameplay became ready before thumbnails finished baking")
@@ -245,6 +251,7 @@ func check_body(index: int, centered := false) -> bool:
     var real_position: Vector2 = fixture.call("BodyPosition", index)
     var radius: float = fixture.call("BodyRadius", index)
     var resolution: int = fixture.call("BodyResolution", index)
+    var source_resolution: int = fixture.call("BodySourceResolution", index)
     var screen_center := Vector2(root.size) * 0.5
     var canvas := root.canvas_transform
     var real_camera_center := canvas.affine_inverse() * screen_center
@@ -256,8 +263,9 @@ func check_body(index: int, centered := false) -> bool:
     if sprite.position.distance_to(real_position * parallax.scroll_scale) > 0.01:
         fail("Body %d was repositioned away from its projected original coordinate" % index)
         return false
-    if sprite.texture.get_size() != Vector2(resolution, resolution) or resolution > 4096:
-        fail("Body %d texture resolution changed" % index)
+    var final_resolution := mini(ceili(2.0 * radius), source_resolution)
+    if sprite.texture.get_size() != Vector2(final_resolution, final_resolution) or resolution != final_resolution:
+        fail("Body %d was not baked directly to its final diameter or full source resolution" % index)
         return false
     var expected_scale := 2.0 * radius / resolution
     if sprite.scale.distance_to(Vector2.ONE * expected_scale) > 0.0001:
