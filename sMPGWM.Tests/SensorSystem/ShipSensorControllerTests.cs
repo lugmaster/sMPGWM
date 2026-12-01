@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
@@ -67,6 +68,110 @@ public sealed class ShipSensorControllerTests
         ship.ShipRuntime.SetFaction(allied ? 1 : 2);
         return ship;
     }
+
+    private (AsteroidInstanceRecord Record, Vector2 Hit) InstallAsteroid()
+    {
+        var assets = AsteroidPreparation.Current!;
+        var preset = assets.Definitions.Fields[0];
+        var appearanceIndex = -1;
+        var resourceIndex = -1;
+        foreach (var appearance in assets.Definitions.Appearances)
+        {
+            if (appearance.AtlasId != preset.AtlasId || appearance.ArchetypeId != preset.ArchetypeId) continue;
+            if (appearance.TypeId == "plain" && appearanceIndex < 0) appearanceIndex = appearance.CatalogueIndex;
+            if (appearance.TypeId != "plain" && resourceIndex < 0) resourceIndex = appearance.CatalogueIndex;
+        }
+        Assert.That(appearanceIndex, Is.GreaterThanOrEqualTo(0));
+        var record = new AsteroidInstanceRecord(1, 1, appearanceIndex, new(500, 0), 0.7f);
+        _world.InstallAsteroids(assets, new AsteroidFieldLayout(1, 3,
+            [new AsteroidFieldRecord(1, 0, record.Position, 2)],
+            [record, new AsteroidInstanceRecord(2, 1, resourceIndex, new(800, 0), 0)]));
+        var points = assets.Appearances[appearanceIndex].Shapes[0].Points;
+        var hit = Vector2.Zero;
+        foreach (var point in points) hit += point;
+        return (record, new Transform2D(record.Rotation, record.Position) * (hit / points.Length));
+    }
+
+    [Test]
+    public void DirectClicksReplaceShipsAndAsteroidsWithoutAddingAsteroidsToContacts()
+    {
+        var (asteroid, hit) = InstallAsteroid();
+        var ship = Spawn(2, -500);
+        _sensors.SelectAt(ship.DisplayedPosition);
+        Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(ship));
+        _sensors.SelectAt(hit);
+        Assert.That(_sensors.SelectedTarget?.Asteroid, Is.SameAs(asteroid));
+        Assert.That(_sensors.ScanTarget, Is.Null);
+        Assert.That(_sensors.ContactCount, Is.EqualTo(1));
+        var selection = _sensors.SelectedTarget;
+        var notifications = 0;
+        _sensors.SelectionChanged += () => notifications++;
+        _sensors.SelectAt(hit);
+        Assert.That(_sensors.SelectedTarget, Is.SameAs(selection));
+        Assert.That(notifications, Is.Zero);
+        _sensors.HandleSelection(false, true);
+        Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(ship));
+        _sensors.SelectAt(new(0, 1000));
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+        Assert.That(_sensors.ScanTarget, Is.Null);
+    }
+
+    [Test]
+    public void AsteroidSelectionRequiresRangeAndPowerAndDoesNotReturnAutomatically()
+    {
+        var (asteroid, hit) = InstallAsteroid();
+        _sensors.SelectAt(hit);
+        Assert.That(_sensors.SelectedTarget?.Asteroid, Is.SameAs(asteroid));
+        _observer.GlobalPosition = new(-1001, 0);
+        _sensors.Refresh();
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+        _sensors.SelectAt(hit);
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+        _observer.GlobalPosition = Vector2.Zero;
+        _sensors.Refresh();
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+        _sensors.SelectAt(hit);
+        var disrupted = new Scripts.ConditionSystem.ConditionDefinition("disrupted", "Disrupted", "");
+        _observer.ShipRuntime.SetCondition(disrupted, true);
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+        _sensors.SelectAt(hit);
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+        _observer.ShipRuntime.SetCondition(disrupted, false);
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+    }
+
+    [Test]
+    public void DepletionRespawnAndWorldPopulationReplacementInvalidateAsteroidSelection()
+    {
+        var (asteroid, hit) = InstallAsteroid();
+        _sensors.SelectAt(hit);
+        var state = _world.AsteroidMiningStates[asteroid.InstanceId].Snapshot;
+        var depleted = state with { CurrentHardness = 0, ProcessedThreshold = 10, Active = false,
+            RespawnTick = 10800, Revision = state.Revision + 1 };
+        Assert.That(_world.ApplyAsteroidMining(depleted), Is.True);
+        _sensors.Refresh();
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+        _sensors.SelectAt(hit);
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+        _world.StepAsteroids(10800);
+        _sensors.Refresh();
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+        _sensors.SelectAt(hit);
+        Assert.That(_sensors.SelectedTarget?.AsteroidGeneration, Is.EqualTo(state.Generation + 1));
+        // A complete lifecycle between refreshes must not retain the old selection.
+        state = _world.AsteroidMiningStates[asteroid.InstanceId].Snapshot;
+        Assert.That(_world.ApplyAsteroidMining(depleted with { Generation = state.Generation, Revision = state.Revision + 1 }), Is.True);
+        _world.StepAsteroids(10800);
+        _sensors.Refresh();
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+        _sensors.SelectAt(hit);
+        var assets = _world.AsteroidAssets!;
+        var layout = _world.Asteroids!;
+        _world.ClearAsteroids();
+        _world.InstallAsteroids(assets, layout);
+        _sensors.Refresh();
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+    }
     [Test]
     public void UnchangedRefreshDoesNotNotifyAndRangeTransitionNotifiesSelection()
     {
@@ -130,7 +235,7 @@ public sealed class ShipSensorControllerTests
         Assert.That(_sensors.SelectedTarget, Is.Null);
         Assert.That(ShipSensorController.CanScan(_observer, target), Is.True);
         _sensors.HandleSelection(false, true);
-        Assert.That(_sensors.SelectedTarget, Is.SameAs(target));
+        Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(target));
         Assert.That(_sensors.ScanTarget, Is.SameAs(target));
         target.GlobalPosition = new(1500.25f, 0);
         _sensors.Refresh();
@@ -153,25 +258,25 @@ public sealed class ShipSensorControllerTests
         var first = Spawn(2, 20);
         var middle = Spawn(3, 30);
         _sensors.HandleSelection(false, false);
-        Assert.That(_sensors.SelectedTarget, Is.SameAs(first));
+        Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(first));
         _sensors.HandleSelection(false, false);
-        Assert.That(_sensors.SelectedTarget, Is.SameAs(middle));
+        Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(middle));
         _sensors.HandleSelection(false, false);
-        Assert.That(_sensors.SelectedTarget, Is.SameAs(last));
+        Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(last));
         _sensors.HandleSelection(false, false);
-        Assert.That(_sensors.SelectedTarget, Is.SameAs(first));
+        Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(first));
         _sensors.HandleSelection(true, true);
-        Assert.That(_sensors.SelectedTarget, Is.SameAs(first));
+        Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(first));
         middle.GlobalPosition = new(10, 0);
         _sensors.HandleSelection(false, true);
-        Assert.That(_sensors.SelectedTarget, Is.SameAs(middle));
+        Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(middle));
         _sensors.HandleSelection(false, true);
-        Assert.That(_sensors.SelectedTarget, Is.SameAs(middle));
+        Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(middle));
         middle.ShipRuntime.SetFaction(1);
         _sensors.HandleSelection(true, false);
-        Assert.That(_sensors.SelectedTarget, Is.SameAs(middle));
+        Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(middle));
         _sensors.HandleSelection(false, false);
-        Assert.That(_sensors.SelectedTarget, Is.SameAs(first));
+        Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(first));
     }
     [Test]
     public void DeathReleaseAndReusedEntityIdentityClearSelectionImmediately()
@@ -186,7 +291,7 @@ public sealed class ShipSensorControllerTests
         _sensors.Refresh();
         Assert.That(_sensors.SelectedTarget, Is.Null);
         _sensors.HandleSelection(false, true);
-        Assert.That(_sensors.SelectedTarget, Is.SameAs(replacement));
+        Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(replacement));
         _world.DestroyEntity(replacement.EntityId);
         Assert.That(_sensors.SelectedTarget, Is.Null);
     }
@@ -263,7 +368,7 @@ public sealed class ShipSensorControllerTests
         Equip("advanced_radar_scanner", SensorSlot);
         Assert.That(_sensors.ContactCount, Is.EqualTo(1));
         _sensors.HandleSelection(false, true);
-        Assert.That(_sensors.SelectedTarget, Is.SameAs(target));
+        Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(target));
         Assert.That(_sensors.ScanTarget, Is.SameAs(target));
         Assert.That(ShipSensorController.CanScan(_observer, target), Is.True);
         Equip("basic_radar_scanner", SensorSlot);

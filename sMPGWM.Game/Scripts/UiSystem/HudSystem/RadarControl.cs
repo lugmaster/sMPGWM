@@ -11,6 +11,7 @@ public partial class RadarControl : Control
     private Label _coordinates = null!;
     private Label _distance = null!;
     private double _readoutTime;
+    private readonly Vector2[] _fieldPoints = new Vector2[RadarFieldGeometry.Capacity];
     public void Bind(ShipSensorController? sensors) { _sensors = sensors; _readoutTime = 0; QueueRedraw(); }
     public override void _Ready()
     {
@@ -37,7 +38,7 @@ public partial class RadarControl : Control
             else if (owner.ShipRuntime.EnergyDepleted) readout = "Radar scanner offline: no power";
             else if (!owner.ShipRuntime.PoweredSystemsAvailable) readout = "Radar scanner offline: disrupted";
             else if (_sensors.SelectedTarget is { } target)
-                readout = string.Create(CultureInfo.InvariantCulture, $"Target {ShipSensorController.Distance(owner, target):F2}");
+                readout = string.Create(CultureInfo.InvariantCulture, $"Target {owner.DisplayedPosition.DistanceTo(target.Position):F2}");
         }
         SetText(_distance, readout);
     }
@@ -47,10 +48,11 @@ public partial class RadarControl : Control
         var radius = Math.Max(1, Math.Min(Size.X, Size.Y - 48) * .5f - 6);
         var center = new Vector2(Size.X * .5f, (Size.Y - 48) * .5f);
         DrawCircle(center, radius, new Color(.025f, .05f, .08f, .85f));
+        DrawFields(center, radius);
         DrawArc(center, radius, 0, Mathf.Tau, 64, new Color(.35f, .5f, .6f), 1, true);
         DrawLine(center + new Vector2(-4, 0), center + new Vector2(4, 0), Colors.White);
         DrawLine(center + new Vector2(0, -4), center + new Vector2(0, 4), Colors.White);
-        if (_sensors?.Observer is not { } observer || _sensors.Range < 0) return;
+        if (_sensors?.Observer is not { } observer || !_sensors.IsAvailable) return;
         for (var i = 0; i < _sensors.ContactCount; i++)
         {
             var target = _sensors.GetContact(i);
@@ -66,8 +68,28 @@ public partial class RadarControl : Control
             var plotted = new Vector2((float)x, (float)y);
             var color = ShipRelationPalette.For(observer.ShipRuntime.IsAllyOf(target.ShipRuntime));
             DrawRect(new Rect2(center + plotted - new Vector2(2, 2), new Vector2(4, 4)), color);
-            if (ReferenceEquals(target, _sensors.SelectedTarget))
+            if (ReferenceEquals(target, _sensors.SelectedTarget?.Ship))
                 DrawRect(new Rect2(center + plotted - new Vector2(5, 5), new Vector2(10, 10)), color, false);
+        }
+    }
+
+    private void DrawFields(Vector2 center, float radius)
+    {
+        if (_sensors?.Observer is not { } observer || !_sensors.IsAvailable || _sensors.Range <= 0 ||
+            _sensors.World.Asteroids is not { } layout || _sensors.World.AsteroidAssets is not { } assets) return;
+        var origin = observer.DisplayedPosition;
+        var scale = radius / _sensors.Range;
+        for (var i = 0; i < layout.Fields.Count; i++)
+        {
+            var field = layout.Fields[i];
+            var fieldRadius = assets.Definitions.Fields[field.PresetIndex].Radius;
+            var x = (double)field.Center.X - origin.X;
+            var y = (double)field.Center.Y - origin.Y;
+            var reach = _sensors.Range + fieldRadius;
+            if (x * x + y * y >= reach * reach) continue;
+            var plotted = center + new Vector2((float)(x * scale), (float)(y * scale));
+            var count = RadarFieldGeometry.IntersectDiscs(center, radius, plotted, fieldRadius * scale, _fieldPoints);
+            if (count >= 3) DrawColoredPolygon(_fieldPoints.AsSpan(0, count), SensorPalette.AsteroidField, ReadOnlySpan<Vector2>.Empty, null);
         }
     }
 }

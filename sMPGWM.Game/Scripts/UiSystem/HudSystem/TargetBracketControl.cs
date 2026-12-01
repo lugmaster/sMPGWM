@@ -1,5 +1,7 @@
 using Godot;
+using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.SensorSystem;
+using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Scripts.UiSystem.HudSystem;
 
@@ -7,30 +9,57 @@ public partial class TargetBracketControl : Control
 {
     public ShipSensorController? ShipSensorController { get; set; }
     private readonly Vector2[] _corners = new Vector2[4];
-    private ShipSystem.ShipController? _ship;
-    private Sprite2D? _sprite;
+    private readonly Vector2[] _triangle = new Vector2[3];
+    private readonly ShipController?[] _ships = new ShipController?[WorldTopology.MaxEntities];
+    private readonly Sprite2D?[] _sprites = new Sprite2D?[WorldTopology.MaxEntities];
+    private int _cachedCount;
+
     public override void _Ready() { MouseFilter = MouseFilterEnum.Ignore; ClipContents = true; }
     public override void _Process(double delta) => QueueRedraw();
     public override void _Draw()
     {
-        if (ShipSensorController?.SelectedTarget is not { } ship || ShipSensorController.Observer is not { } observer)
+        var sensors = ShipSensorController;
+        var count = sensors?.IsAvailable == true ? sensors.ContactCount : 0;
+        for (var i = count; i < _cachedCount; i++) { _ships[i] = null; _sprites[i] = null; }
+        _cachedCount = count;
+        if (sensors?.Observer is not { } observer || !sensors.IsAvailable) return;
+        var viewport = new Rect2(Vector2.Zero, Size);
+        var screenToHud = GetScreenTransform().AffineInverse();
+        var worldToHud = screenToHud * observer.GetScreenTransform() * observer.GlobalTransform.AffineInverse();
+        for (var i = 0; i < count; i++)
         {
-            _ship = null; _sprite = null;
-            return;
+            var ship = sensors.GetContact(i);
+            if (!GodotObject.IsInstanceValid(ship) || ship.IsQueuedForDeletion() || !ship.IsInsideTree()) continue;
+            if (!ReferenceEquals(_ships[i], ship))
+            {
+                _ships[i] = ship;
+                _sprites[i] = ship.GetNodeOrNull<Sprite2D>("ShipVisuals/Sprite2D");
+            }
+            if (_sprites[i] is not { } sprite) continue;
+            var selected = ReferenceEquals(sensors.SelectedTarget?.Ship, ship);
+            var color = selected ? ShipRelationPalette.For(observer.ShipRuntime.IsAllyOf(ship.ShipRuntime)) : SensorPalette.Contact;
+            var transform = screenToHud * sprite.GetScreenTransform();
+            var bounds = TargetIndicatorGeometry.ProjectBounds(sprite.GetRect().Grow(4), transform, _corners);
+            if (!viewport.Intersects(bounds, true)) DrawIndicator(worldToHud * ship.DisplayedPosition, viewport, color, selected);
+            else if (selected) DrawBrackets(color);
         }
-        if (!ReferenceEquals(ship, _ship))
-        {
-            _ship = ship;
-            _sprite = ship.GetNodeOrNull<Sprite2D>("ShipVisuals/Sprite2D");
-        }
-        if (_sprite is not { } sprite) return;
-        var rect = sprite.GetRect().Grow(4);
-        var transform = GetScreenTransform().AffineInverse() * sprite.GetScreenTransform();
-        _corners[0] = transform * rect.Position;
-        _corners[1] = transform * new Vector2(rect.End.X, rect.Position.Y);
-        _corners[2] = transform * rect.End;
-        _corners[3] = transform * new Vector2(rect.Position.X, rect.End.Y);
-        var color = ShipRelationPalette.For(observer.ShipRuntime.IsAllyOf(ship.ShipRuntime));
+
+        if (sensors.SelectedTarget?.Asteroid is not { } asteroid || sensors.World.AsteroidAssets is not { } assets) return;
+        var size = assets.Appearances[asteroid.AppearanceIndex].Texture.GetSize();
+        var asteroidTransform = worldToHud * new Transform2D(asteroid.Rotation, asteroid.Position);
+        var asteroidBounds = TargetIndicatorGeometry.ProjectBounds(new Rect2(-size * .5f, size).Grow(4), asteroidTransform, _corners);
+        if (!viewport.Intersects(asteroidBounds, true)) DrawIndicator(worldToHud * asteroid.Position, viewport, SensorPalette.Asteroid, true);
+        else DrawBrackets(SensorPalette.Asteroid);
+    }
+
+    private void DrawIndicator(Vector2 target, Rect2 viewport, Color color, bool selected)
+    {
+        TargetIndicatorGeometry.WriteTriangle(target, viewport, selected ? 13 : 9, _triangle);
+        DrawColoredPolygon(_triangle, color);
+    }
+
+    private void DrawBrackets(Color color)
+    {
         for (var i = 0; i < 4; i++)
         {
             var corner = _corners[i];

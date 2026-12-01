@@ -13,14 +13,7 @@ internal static class ShipTargetPicker
         var distance = float.PositiveInfinity;
         foreach (var ship in world.Entities.Values)
         {
-            if (!includeDead && !ship.ShipRuntime.IsAlive || ship.GetNodeOrNull<CollisionPolygon2D>("CollisionPolygon2D") is not { } collision ||
-                collision.Disabled && ship.ShipRuntime.IsAlive)
-                continue;
-            var visuals = ship.GetNode<Node2D>("ShipVisuals");
-            var transform = visuals.GlobalTransform * ship.GlobalTransform.AffineInverse() * collision.GlobalTransform;
-            var local = transform.AffineInverse() * position;
-            var inside = Geometry2D.IsPointInPolygon(local, collision.Polygon);
-            if (!inside) continue;
+            if (!includeDead && !ship.ShipRuntime.IsAlive || !Contains(ship, position)) continue;
             var candidateDistance = position.DistanceSquaredTo(ship.DisplayedPosition);
             if (candidateDistance < distance || candidateDistance == distance && string.CompareOrdinal(ship.EntityId, nearest?.EntityId) < 0)
             {
@@ -29,5 +22,14 @@ internal static class ShipTargetPicker
             }
         }
         return nearest;
+    }
+
+    internal static bool Contains(ShipController ship, Vector2 position)
+    {
+        if (ship.GetNodeOrNull<CollisionPolygon2D>("CollisionPolygon2D") is not { } collision ||
+            collision.Disabled && ship.ShipRuntime.IsAlive) return false;
+        var visuals = ship.GetNode<Node2D>("ShipVisuals");
+        var transform = visuals.GlobalTransform * ship.GlobalTransform.AffineInverse() * collision.GlobalTransform;
+        return Geometry2D.IsPointInPolygon(transform.AffineInverse() * position, collision.Polygon);
     }
 }

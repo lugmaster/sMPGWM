@@ -8,6 +8,7 @@ namespace sMPGWM.Scripts.InputSystem;
 
 public partial class InputController : AbstractSingleton<InputController>
 {
+    public event Action<Vector2>? TargetSelectionRequested;
     public Vector2 Direction { get; private set; } = Vector2.Zero;
     
     public bool PrimaryFirePressed { get; private set; }
@@ -48,6 +49,15 @@ public partial class InputController : AbstractSingleton<InputController>
     public bool IsGameplayInputAvailable => _gameplayInputEnabled && IsWindowFocused;
 
     public void SetPointerInputFilter(Func<bool> isPointerOverUi) => _isPointerOverUi = isPointerOverUi;
+
+    public override void _UnhandledInput(InputEvent input)
+    {
+        if (!IsGameplayInputAvailable || _isPointerOverUi() ||
+            !input.IsActionPressed("SelectTarget", false, true)) return;
+        var position = input is InputEventMouseButton mouse ? mouse.Position : GetViewport().GetMousePosition();
+        TargetSelectionRequested?.Invoke(position);
+        GetViewport().SetInputAsHandled();
+    }
 
     protected override void OnReady()
     {

@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -15,12 +16,14 @@ public sealed class ShipSensorController : IDisposable
     private bool _disposed;
     private SensorCapabilities _capabilities = new(-1);
     private ShipController? _notifiedObserver;
-    private ShipController? _notifiedSelection;
+    private SensorTarget? _notifiedSelection;
     private double _notifiedRange = -1;
     private bool _notifiedPowered;
     public ShipController? Observer { get; private set; }
-    public ShipController? SelectedTarget { get; private set; }
-    public ShipController? ScanTarget => SelectedTarget;
+    public SensorTarget? SelectedTarget { get; private set; }
+    public ShipController? ScanTarget => SelectedTarget?.Ship;
+    public GameWorld World => _world;
+    public bool IsAvailable => Observer?.ShipRuntime.PoweredSystemsAvailable == true && Range >= 0;
     public int ContactCount { get; private set; }
     public double Range => _capabilities.Range;
     public event Action? Changed;
@@ -55,7 +58,7 @@ public sealed class ShipSensorController : IDisposable
     private void TargetReleased(ShipController ship) { Select(null); Refresh(); }
     private void TargetRuntimeChanged()
     {
-        if (SelectedTarget is { ShipRuntime.IsAlive: false }) { Select(null); Refresh(); }
+        if (SelectedTarget?.Ship is { ShipRuntime.IsAlive: false }) { Select(null); Refresh(); }
     }
     private void RuntimeChanged()
     {
@@ -68,11 +71,10 @@ public sealed class ShipSensorController : IDisposable
     {
         _capabilities = Observer?.SensorCapabilities ?? new(-1);
     }
-    public static double Distance(ShipController observer, ShipController target) => Math.Sqrt(DistanceSquared(observer, target));
     private static double DistanceSquared(ShipController observer, ShipController target)
+        => DistanceSquared(observer.GlobalPosition, target.GlobalPosition);
+    private static double DistanceSquared(Vector2 origin, Vector2 position)
     {
-        var origin = observer.GlobalPosition;
-        var position = target.GlobalPosition;
         var x = (double)position.X - origin.X;
         var y = (double)position.Y - origin.Y;
         return x * x + y * y;
@@ -99,8 +101,11 @@ public sealed class ShipSensorController : IDisposable
                 if (ContactCount == _contacts.Length) break;
                 contactsChanged |= !ReferenceEquals(_contacts[ContactCount], ship);
                 _contacts[ContactCount++] = ship;
-                selectedFound |= ReferenceEquals(ship, SelectedTarget);
+                selectedFound |= ReferenceEquals(ship, SelectedTarget?.Ship);
             }
+            if (SelectedTarget?.Asteroid is { } asteroid)
+                selectedFound = _world.IsSelectableAsteroid(asteroid, SelectedTarget.AsteroidGeneration, SelectedTarget.MiningState) &&
+                    _capabilities.InRange(DistanceSquared(observer.GlobalPosition, asteroid.Position));
         }
         for (var i = ContactCount; i < oldCount; i++) _contacts[i] = null;
         if (!selectedFound) Select(null);
@@ -122,7 +127,8 @@ public sealed class ShipSensorController : IDisposable
         if (Observer is not { } observer) return;
         ShipController? closest = null, first = null, next = null;
         var closestDistance = double.PositiveInfinity;
-        var cycle = !nearest && SelectedTarget != null && observer.ShipRuntime.IsAllyOf(SelectedTarget.ShipRuntime) == allied;
+        var selectedShip = SelectedTarget?.Ship;
+        var cycle = !nearest && selectedShip != null && observer.ShipRuntime.IsAllyOf(selectedShip.ShipRuntime) == allied;
         for (var i = 0; i < ContactCount; i++)
         {
             var ship = _contacts[i]!;
@@ -131,28 +137,62 @@ public sealed class ShipSensorController : IDisposable
             if (distance < closestDistance || distance == closestDistance && Compare(ship, closest) < 0)
             { closest = ship; closestDistance = distance; }
             if (Compare(ship, first) < 0) first = ship;
-            if (cycle && Compare(ship, SelectedTarget) > 0 && Compare(ship, next) < 0) next = ship;
+            if (cycle && Compare(ship, selectedShip) > 0 && Compare(ship, next) < 0) next = ship;
         }
         var chosen = cycle ? next ?? first : closest;
         if (chosen == null) return;
-        Select(chosen);
+        if (!ReferenceEquals(chosen, selectedShip)) Select(new SensorTarget(chosen));
+        Refresh();
+    }
+
+    public void SelectAt(Vector2 position)
+    {
+        if (_disposed || !position.IsFinite()) return;
+        Refresh();
+        if (!IsAvailable || Observer is not { } observer) return;
+        ShipController? chosen = null;
+        var distance = float.PositiveInfinity;
+        for (var i = 0; i < ContactCount; i++)
+        {
+            var ship = _contacts[i]!;
+            if (!ShipTargetPicker.Contains(ship, position)) continue;
+            var candidateDistance = position.DistanceSquaredTo(ship.DisplayedPosition);
+            if (candidateDistance < distance || candidateDistance == distance && Compare(ship, chosen) < 0)
+            {
+                chosen = ship;
+                distance = candidateDistance;
+            }
+        }
+        var asteroid = _world.PickAsteroid(position);
+        if (asteroid != null && _capabilities.InRange(DistanceSquared(observer.GlobalPosition, asteroid.Position)) &&
+            position.DistanceSquaredTo(asteroid.Position) < distance)
+        {
+            var state = _world.AsteroidMiningStates[asteroid.InstanceId];
+            if (!ReferenceEquals(SelectedTarget?.Asteroid, asteroid) || SelectedTarget.AsteroidGeneration != state.Snapshot.Generation)
+                Select(new SensorTarget(asteroid, state));
+        }
+        else if (chosen != null)
+        {
+            if (!ReferenceEquals(SelectedTarget?.Ship, chosen)) Select(new SensorTarget(chosen));
+        }
+        else Select(null);
         Refresh();
     }
     private static int Compare(ShipController left, ShipController? right) => right == null ? -1 :
         StringComparer.Ordinal.Compare(left.EntityId, right.EntityId);
-    private void Select(ShipController? target)
+    private void Select(SensorTarget? target)
     {
         if (ReferenceEquals(SelectedTarget, target)) return;
-        if (SelectedTarget is { } previous)
+        if (SelectedTarget?.Ship is { } previous)
         {
             previous.Releasing -= TargetReleased;
             previous.ShipRuntime.Changed -= TargetRuntimeChanged;
         }
         SelectedTarget = target;
-        if (target != null)
+        if (target?.Ship is { } ship)
         {
-            target.Releasing += TargetReleased;
-            target.ShipRuntime.Changed += TargetRuntimeChanged;
+            ship.Releasing += TargetReleased;
+            ship.ShipRuntime.Changed += TargetRuntimeChanged;
         }
     }
     public void Dispose()

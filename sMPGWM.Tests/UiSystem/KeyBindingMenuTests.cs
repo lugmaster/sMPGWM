@@ -131,8 +131,8 @@ public sealed class KeyBindingMenuTests
             foreach (var section in sections.GetChildren())
                 rowCount += section.GetNode<VBoxContainer>("RowsContainer").GetChildCount();
             Assert.That(rowCount, Is.EqualTo(KeyBindingCatalog.Actions.Length));
-            Assert.That(rowCount, Is.EqualTo(21));
             var firstRows = sections.GetChild(0).GetNode<VBoxContainer>("RowsContainer");
+            Assert.That(firstRows.GetNode<Button>("SelectTarget/PrimaryBindingButton").Text, Is.EqualTo("Middle Mouse"));
             var row = firstRows.GetChild(0);
             var primary = row.GetNode<Button>("PrimaryBindingButton");
             var save = menu.GetNode<Button>("MenuContainer/ActionsContainer/ApplyButton");

@@ -59,6 +59,7 @@ public partial class PlayerController : Node
         _canvas = canvas; _transfer = transfer; _world = world;
         AddChild(InputController);
         InputController.SetPointerInputFilter(() => !PlayerInputPolicy.CanUseFlightPointerActions(canvas.IsPointerOverInteractiveUi()));
+        InputController.TargetSelectionRequested += SelectTarget;
         _actions = new(PlayerInputPolicy, activate, () => InputController.IsGameplayInputAvailable);
         canvas.OnRequestHotbarAction += _actions.RequestHotbarActivation;
         canvas.BlockingChanged += PlayerInputPolicy.SetHasBlockingWindow;
@@ -131,6 +132,11 @@ public partial class PlayerController : Node
         ApplyAvailability(PlayerInputPolicy.CanControlPlayer);
     }
     private void TargetExiting() => ShipChanged(_ship, null);
+    private void SelectTarget(Vector2 viewportPosition)
+    {
+        if (_shutdown || _ship == null || !_authorityReady || !IsMultiplayerAuthority()) return;
+        ShipSensorController?.SelectAt(_ship.GetCanvasTransform().AffineInverse() * viewportPosition);
+    }
     private void PresentCamera(Vector2 position) => _camera.GlobalPosition = position;
     private void SnapCamera()
     {
@@ -203,6 +209,7 @@ public partial class PlayerController : Node
         UnbindParticipant();
         _shutdown = true;
         ReloadRequested = null;
+        InputController.TargetSelectionRequested -= SelectTarget;
         PlayerInputPolicy.CanControlPlayerChanged -= ApplyAvailability;
         if (_canvas != null)
         {

@@ -2,10 +2,11 @@ using System;
 using System.Globalization;
 using System.Text;
 using Godot;
+using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.SensorSystem;
-using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Scripts.UiSystem.HudSystem;
 
@@ -13,7 +14,7 @@ public partial class ScannerControl : Control
 {
     private ShipSensorController? _sensors;
     private IScannerSummarySource? _summarySource;
-    private ShipController? _target;
+    private SensorTarget? _target;
     private Sprite2D? _sprite;
     private SubViewport _viewport = null!;
     private Camera2D _camera = null!;
@@ -41,6 +42,7 @@ public partial class ScannerControl : Control
         _camera = GetNode<Camera2D>("ScannerViewport/ScannerCamera");
         _image = GetNode<TextureRect>("ScannerImage");
         _stats = GetNode<Label>("Stats");
+        _stats.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _unavailable = GetNode<Label>("Unavailable");
         _dropdown = GetNode<PanelContainer>("DetailsPanel");
         _details = GetNode<Label>("DetailsPanel/Scroll/Details");
@@ -53,7 +55,8 @@ public partial class ScannerControl : Control
     }
     private void ApplyLayout()
     {
-        _imageHeight = Mathf.Max(64, Size.Y - 100);
+        _stats.Size = new(Mathf.Max(1, Size.X - 8), 0);
+        _imageHeight = Mathf.Max(32, Size.Y - Mathf.Max(100, _stats.GetMinimumSize().Y + 8));
         _image.Size = new(Size.X, _imageHeight);
         _stats.Position = new(4, _imageHeight + 4);
         _unavailable.Position = new(0, _imageHeight * .5f);
@@ -64,12 +67,13 @@ public partial class ScannerControl : Control
     }
     private void SensorsChanged()
     {
-        var target = _sensors?.ScanTarget;
+        var target = _sensors?.SelectedTarget;
         if (ReferenceEquals(target, _target)) return;
         _target = target;
-        _sprite = target?.GetNodeOrNull<Sprite2D>("ShipVisuals/Sprite2D");
+        _sprite = target?.Ship?.GetNodeOrNull<Sprite2D>("ShipVisuals/Sprite2D");
         ClearDisplay();
-        _viewport.World2D = target?.GetWorld2D();
+        _viewport.World2D = target?.Ship?.GetWorld2D();
+        _image.StretchMode = target?.Asteroid != null ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.Scale;
         if (target != null)
         {
             _renderTime = 0; _readoutTime = 0;
@@ -79,24 +83,30 @@ public partial class ScannerControl : Control
     {
         _viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
         _image.Texture = null; _image.Hide(); _stats.Hide(); _dropdown.Hide(); _unavailable.Show();
+        _details.Text = "";
         _shownSummary = null; _framePending = false;
         _readoutTime = 0;
     }
     private void FrameDrawn()
     {
-        if (!_framePending || _target == null || _summarySource?.ScannerSummary == null) return;
+        if (!_framePending || _target?.Ship == null || _summarySource?.ScannerSummary == null) return;
         _framePending = false;
         if (_image.Texture == null) _image.Texture = _viewport.GetTexture();
         _image.Show(); _stats.Show(); _unavailable.Hide();
     }
     public override void _Process(double delta)
     {
-        if (_target == null || _summarySource?.ScannerSummary == null || !IsVisibleInTree())
+        if (_target?.Asteroid != null && IsVisibleInTree())
+        {
+            PresentAsteroid(delta);
+            return;
+        }
+        if (_target?.Ship == null || _summarySource?.ScannerSummary == null || !IsVisibleInTree())
         {
             if (_image.Texture != null || _framePending) ClearDisplay();
             return;
         }
-        var target = _target;
+        var target = _target.Ship;
         _renderTime -= delta;
         if (_renderTime <= 0)
         {
@@ -124,17 +134,101 @@ public partial class ScannerControl : Control
             var runtime = target.ShipRuntime;
             var text = string.Create(CultureInfo.InvariantCulture,
                 $"X {target.GlobalPosition.X:F2}  Y {target.GlobalPosition.Y:F2}\nHealth {runtime.Health.Current:F0}/{runtime.Health.Capacity:F0}  Shield {runtime.Shield.Current:F0}/{runtime.Shield.Capacity:F0}\nEnergy {runtime.Energy.Current:F0}/{runtime.Energy.Capacity:F0}  Speed {target.Velocity.Length():F2}");
-            if (_stats.Text != text) _stats.Text = text;
+            SetStats(text);
             PresentSummary();
         }
+        UpdateDetailsVisibility();
+    }
+    private void UpdateDetailsVisibility()
+    {
         var hovered = GetViewport().GuiGetHoveredControl();
-        _dropdown.Visible = _summarySource?.ScannerSummary != null && (hovered == this || hovered != null && IsAncestorOf(hovered));
+        _dropdown.Visible = _details.Text.Length > 0 && (hovered == this || hovered != null && IsAncestorOf(hovered));
         if (_dropdown.Visible)
         {
             var view = GetViewportRect().Size;
             _dropdown.GlobalPosition = new Vector2(Mathf.Clamp(GlobalPosition.X, 0, Mathf.Max(0, view.X - _dropdown.Size.X)),
                 Mathf.Clamp(GlobalPosition.Y - _dropdown.Size.Y, 0, Mathf.Max(0, view.Y - _dropdown.Size.Y)));
         }
+    }
+    private void SetStats(string text)
+    {
+        if (_stats.Text == text) return;
+        _stats.Text = text;
+        ApplyLayout();
+    }
+    private void PresentAsteroid(double delta)
+    {
+        var record = _target!.Asteroid!;
+        var world = _sensors!.World;
+        if (world.AsteroidAssets is not { } assets ||
+            !world.AsteroidMiningStates.TryGetValue(record.InstanceId, out var mining) ||
+            !mining.Snapshot.Active || mining.Snapshot.Generation != _target.AsteroidGeneration)
+        {
+            ClearDisplay();
+            return;
+        }
+        var texture = assets.Appearances[record.AppearanceIndex].Texture;
+        if (_image.Texture != texture) _image.Texture = texture;
+        _image.Show(); _stats.Show(); _unavailable.Hide();
+        _readoutTime -= delta;
+        if (_readoutTime <= 0)
+        {
+            _readoutTime = .1;
+            var type = assets.Definitions.Types.GetById(assets.Definitions.Appearances[record.AppearanceIndex].TypeId);
+            var resource = type.ResourceItemId == null ? "None" :
+                GameplayDefinitions.Current.Items.TryGetById(type.ResourceItemId, out var item) ? item.DisplayName : type.ResourceItemId;
+            var snapshot = mining.Snapshot;
+            _text.Clear();
+            _text.Append(type.DisplayName).Append("\nResource: ").Append(resource)
+                .Append("\nHardness ").Append(snapshot.CurrentHardness.ToString("0.##", CultureInfo.InvariantCulture))
+                .Append(" / ").Append(snapshot.InitialHardness.ToString("0.##", CultureInfo.InvariantCulture))
+                .Append("\nResources ").Append(AsteroidScanReadout.RemainingResources(snapshot).ToString("0.##", CultureInfo.InvariantCulture))
+                .Append(" / ").Append(snapshot.InitialResourceAmount.ToString(CultureInfo.InvariantCulture));
+            var minEfficiency = double.PositiveInfinity;
+            var maxEfficiency = double.NegativeInfinity;
+            if (_sensors.Observer is { } observer)
+            {
+                foreach (var equipped in observer.EquipmentController.EquipmentSnapshot.Slots)
+                {
+                    if (equipped?.ItemDefinition is not MiningLaserItemDefinition laser) continue;
+                    minEfficiency = Math.Min(minEfficiency, laser.EfficiencyPercent);
+                    maxEfficiency = Math.Max(maxEfficiency, laser.EfficiencyPercent);
+                }
+            }
+            if (double.IsPositiveInfinity(minEfficiency)) _text.Append("\n[No mining laser equipped]");
+            else
+            {
+                _text.Append("\n[Recoverable: ");
+                AppendYield(snapshot, minEfficiency);
+                if (maxEfficiency != minEfficiency) { _text.Append(" to "); AppendYield(snapshot, maxEfficiency); }
+                _text.Append(']');
+            }
+            SetStats(_text.ToString());
+            PresentMiningDetails(snapshot);
+        }
+        UpdateDetailsVisibility();
+    }
+    private void AppendYield(AsteroidMiningSnapshot snapshot, double efficiency)
+    {
+        _text.Append(AsteroidScanReadout.RecoverableResources(snapshot, efficiency).ToString(CultureInfo.InvariantCulture))
+            .Append(" at ").Append(efficiency.ToString("0.##", CultureInfo.InvariantCulture)).Append('%');
+    }
+    private void PresentMiningDetails(AsteroidMiningSnapshot snapshot)
+    {
+        _text.Clear();
+        _text.AppendLine("Resources show the remaining amount before efficiency losses.")
+            .AppendLine("Each estimate assumes the listed tool completes mining.");
+        if (_sensors?.Observer is { } observer)
+        {
+            foreach (var equipped in observer.EquipmentController.EquipmentSnapshot.Slots)
+            {
+                if (equipped?.ItemDefinition is not MiningLaserItemDefinition laser) continue;
+                _text.Append('\n').Append(laser.DisplayName).Append(": ");
+                AppendYield(snapshot, laser.EfficiencyPercent);
+                _text.Append(" recoverable");
+            }
+        }
+        _details.Text = _text.ToString();
     }
     private void PresentSummary()
     {

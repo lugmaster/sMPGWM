@@ -10,6 +10,34 @@ public partial class GameWorld
     private AsteroidPool? _asteroidPool;
     private PreparedAsteroidCatalogue? _asteroidAssets;
     public AsteroidFieldLayout? Asteroids { get; private set; }
+    public PreparedAsteroidCatalogue? AsteroidAssets => _asteroidAssets;
+
+    internal bool IsSelectableAsteroid(AsteroidInstanceRecord record, long generation, AsteroidMiningState? selectedState) =>
+        _asteroidRecords.TryGetValue(record.InstanceId, out var current) && ReferenceEquals(current, record) &&
+        _asteroidMining.TryGetValue(record.InstanceId, out var state) && state.Snapshot.Active &&
+        ReferenceEquals(state, selectedState) && state.Snapshot.Generation == generation;
+
+    internal AsteroidInstanceRecord? PickAsteroid(Vector2 position)
+    {
+        AsteroidInstanceRecord? nearest = null;
+        var distance = float.PositiveInfinity;
+        foreach (var record in _asteroidRecords.Values)
+        {
+            if (!_asteroidMining.TryGetValue(record.InstanceId, out var state) || !state.Snapshot.Active) continue;
+            foreach (var polygon in _asteroidPolygons[record.InstanceId])
+            {
+                if (!Geometry2D.IsPointInPolygon(position, polygon)) continue;
+                var candidateDistance = position.DistanceSquaredTo(record.Position);
+                if (candidateDistance < distance || candidateDistance == distance && record.InstanceId < nearest!.InstanceId)
+                {
+                    nearest = record;
+                    distance = candidateDistance;
+                }
+                break;
+            }
+        }
+        return nearest;
+    }
 
     public void InstallAsteroids(PreparedAsteroidCatalogue assets, AsteroidBaseline baseline)
     {
