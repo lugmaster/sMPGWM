@@ -1,0 +1,255 @@
+Version: 1.1
+Celestials:
+  - Id: "dark_celestial"
+    Name: "Dark Celestial"
+    SceneType: "lava"
+    GameType: "dark"
+    Scene: "res://assets/world/celestial/PixelPlanets/Planets/LavaWorld/LavaWorld.tscn"
+    Dither: false
+    SourceResolution: 4096
+    Layers:
+      Craters: true
+      Land: true
+      LavaRivers: true
+    PaletteGroups:
+      - Count: 3
+        Node: "Land"
+        Offset: 0
+        Uniform: "colors"
+      - Count: 2
+        Node: "Craters"
+        Offset: 3
+        Uniform: "colors"
+      - Count: 3
+        Node: "LavaRivers"
+        Offset: 5
+        Uniform: "colors"
+    Colors: ["#42248fff","#1e1b52ff","#171f3dff","#1e1b52ff","#334488ff","#da00ffff","#7400e6ff","#2d00adff"]
+    Roles: ["planets"]
+    Sizes: ["large","medium","small"]
+    Weight: 3
+  - Id: "ice_celestial"
+    Name: "Ice Celestial"
+    SceneType: "ice"
+    GameType: "ice"
+    Scene: "res://assets/world/celestial/PixelPlanets/Planets/IceWorld/IceWorld.tscn"
+    Dither: false
+    SourceResolution: 4096
+    Layers:
+      Clouds: true
+      Lakes: true
+      Land: true
+    PaletteGroups:
+      - Count: 3
+        Node: "Land"
+        Offset: 0
+        Uniform: "colors"
+      - Count: 3
+        Node: "Lakes"
+        Offset: 3
+        Uniform: "colors"
+      - Count: 4
+        Node: "Clouds"
+        Offset: 6
+        Uniform: "colors"
+    Colors: ["#faffffff","#c7d4e1ff","#928fb8ff","#4fa4b8ff","#4c6885ff","#3a3f5eff","#e1f2ffff","#c0e3ffff","#5e70a5ff","#404973ff"]
+    Roles: ["planets","moons"]
+    Sizes: ["large","medium","small"]
+    Weight: 5
+  - Id: "sun_two"
+    Name: "Sun II"
+    SceneType: "star"
+    GameType: "sun"
+    Scene: "res://assets/world/celestial/PixelPlanets/Planets/Star/Star.tscn"
+    Dither: false
+    SourceResolution: 4096
+    Layers:
+      Star: true
+    PaletteGroups:
+      - Count: 4
+        Node: "Star"
+        Offset: 0
+        Uniform: "colors"
+    Colors: ["#ffffffff","#cbf2ffff","#68a2ffff","#4567ffff"]
+    Roles: ["suns"]
+    Sizes: ["large","medium","small"]
+    Weight: 1
+  - Id: "desert_celestial"
+    Name: "Desert Celestial"
+    GameType: "desert"
+    SceneType: "terran_dry"
+    Scene: "res://assets/world/celestial/PixelPlanets/Planets/DryTerran/DryTerran.tscn"
+    Dither: false
+    SourceResolution: 4096
+    Layers:
+      Land: true
+    PaletteGroups:
+      - Count: 5
+        Node: "Land"
+        Offset: 0
+        Uniform: "colors"
+    Colors: ["#804040ff","#9b8735ff","#ede4abff","#ffff00ff","#f3933aff"]
+    Roles: ["planets","moons"]
+    Sizes: ["large","medium","small"]
+    Weight: 5
+  - Id: "terra_like_celestial_two"
+    Name: "Terra Like Celestial II"
+    GameType: "terran"
+    SceneType: "terran_wet"
+    Scene: "res://assets/world/celestial/PixelPlanets/Planets/Rivers/Rivers.tscn"
+    Dither: false
+    SourceResolution: 4096
+    Layers:
+      Cloud: false
+      Land: true
+    PaletteGroups:
+      - Count: 6
+        Node: "Land"
+        Offset: 0
+        Uniform: "colors"
+      - Count: 4
+        Node: "Cloud"
+        Offset: 6
+        Uniform: "colors"
+    Colors: ["#dbcc57ff","#81ad57ff","#4d8754ff","#4a7064ff","#6be89eff","#60a1a3ff","#fffaf0ff","#fdffffff","#8fc5c9ff","#60a1a3ff"]
+    Roles: ["planets"]
+    Sizes: ["large","medium","small"]
+    Weight: 3
+  - Id: "terra_like_celestial_one"
+    Name: "Terra Like Celestial I"
+    GameType: "terran"
+    SceneType: "islands"
+    Scene: "res://assets/world/celestial/PixelPlanets/Planets/LandMasses/LandMasses.tscn"
+    Dither: false
+    SourceResolution: 4096
+    Layers:
+      Cloud: true
+      Land: true
+      Water: true
+    PaletteGroups:
+      - Count: 3
+        Node: "Water"
+        Offset: 0
+        Uniform: "colors"
+      - Count: 4
+        Node: "Land"
+        Offset: 3
+        Uniform: "colors"
+      - Count: 4
+        Node: "Cloud"
+        Offset: 7
+        Uniform: "colors"
+    Colors: ["#92e8c0ff","#4fa4b8ff","#2c354dff","#c8d45dff","#63ab3fff","#2f5753ff","#283540ff","#dfe0e8ff","#a3a7c2ff","#686f99ff","#404973ff"]
+    Roles: ["planets"]
+    Sizes: ["large","medium","small"]
+    Weight: 3
+  - Id: "sun_one"
+    Name: "Sun I"
+    GameType: "sun"
+    SceneType: "star"
+    Scene: "res://assets/world/celestial/PixelPlanets/Planets/Star/Star.tscn"
+    Dither: false
+    SourceResolution: 4096
+    Layers:
+      Star: true
+    PaletteGroups:
+      - Count: 4
+        Node: "Star"
+        Offset: 0
+        Uniform: "colors"
+    Colors: ["#ff8040ff","#ffff00ff","#8000ffff","#ff0000ff"]
+    Roles: ["suns"]
+    Sizes: ["large","medium","small"]
+    Weight: 1
+  - Id: "gas_celestial"
+    Name: "Gas Celestial"
+    GameType: "gas"
+    SceneType: "gas_giant_1"
+    Scene: "res://assets/world/celestial/PixelPlanets/Planets/GasPlanet/GasPlanet.tscn"
+    Dither: false
+    SourceResolution: 4096
+    Layers:
+      Cloud: true
+      Cloud2: true
+    PaletteGroups:
+      - Count: 4
+        Node: "Cloud"
+        Offset: 0
+        Uniform: "colors"
+      - Count: 4
+        Node: "Cloud2"
+        Offset: 4
+        Uniform: "colors"
+    Colors: ["#5f5c46ff","#5f5c46ff","#242424ff","#454440ff","#8fff78ff","#9af363ff","#a0cf63ff","#92a162ff"]
+    Roles: ["planets","moons"]
+    Sizes: ["large","medium","small"]
+    Weight: 5
+  - Id: "terra_like_celestial_three"
+    Name: "Terra Like Celestial III"
+    GameType: "terran"
+    SceneType: "islands"
+    Scene: "res://assets/world/celestial/PixelPlanets/Planets/LandMasses/LandMasses.tscn"
+    Dither: false
+    SourceResolution: 4096
+    Layers:
+      Cloud: true
+      Land: true
+      Water: true
+    PaletteGroups:
+      - Count: 3
+        Node: "Water"
+        Offset: 0
+        Uniform: "colors"
+      - Count: 4
+        Node: "Land"
+        Offset: 3
+        Uniform: "colors"
+      - Count: 4
+        Node: "Cloud"
+        Offset: 7
+        Uniform: "colors"
+    Colors: ["#92e8c0ff","#4fa4b8ff","#1162dbff","#c8d45dff","#63ab3fff","#2f5753ff","#383838ff","#dfe0e8ff","#a3a7c2ff","#686f99ff","#404973ff"]
+    Roles: ["planets","moons"]
+    Sizes: ["large","medium","small"]
+    Weight: 3
+  - Id: "rock_celestial"
+    Name: "Rock Celestial"
+    GameType: "rock"
+    SceneType: "no_atmosphere"
+    Scene: "res://assets/world/celestial/PixelPlanets/Planets/NoAtmosphere/NoAtmosphere.tscn"
+    Dither: false
+    SourceResolution: 4096
+    Layers:
+      Craters: true
+      Ground: true
+    PaletteGroups:
+      - Count: 3
+        Node: "Ground"
+        Offset: 0
+        Uniform: "colors"
+      - Count: 2
+        Node: "Craters"
+        Offset: 3
+        Uniform: "colors"
+    Colors: ["#ddd8e8ff","#7176abff","#685e84ff","#7176abff","#685e84ff"]
+    Roles: ["moons"]
+    Sizes: ["large","medium","small"]
+    Weight: 4
+  - Id: "lava_celestial"
+    Name: "Lava Celestial"
+    GameType: "lava"
+    SceneType: "terran_dry"
+    Scene: "res://assets/world/celestial/PixelPlanets/Planets/DryTerran/DryTerran.tscn"
+    Dither: false
+    SourceResolution: 4096
+    Layers:
+      Land: true
+    PaletteGroups:
+      - Count: 5
+        Node: "Land"
+        Offset: 0
+        Uniform: "colors"
+    Colors: ["#ff8100ff","#f02500ff","#b70011ff","#5c001cff","#470028ff"]
+    Roles: ["planets"]
+    Sizes: ["large","medium","small"]
+    Weight: 5

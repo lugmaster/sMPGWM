@@ -1,13 +1,13 @@
 Version: 3.0.0
-ships:
-  - name: "fighter"
-    description: "An agile combat ship with bonuses to speed, acceleration, and handling."
-    texture_path: "res://assets/mocks/ship_fighter_reference.png"
-    tool_fixture_point: [15, 0]
-    weapon_fixture_points:
+Ships:
+  - Name: "fighter"
+    Description: "An agile combat ship with bonuses to speed, acceleration, and handling."
+    TexturePath: "res://assets/mocks/ship_fighter_reference.png"
+    ToolFixturePoint: [15, 0]
+    WeaponFixturePoints:
       - [1, -15]
       - [1, 15]
-    collider_points:
+    ColliderPoints:
       - [27, -1]
       - [22, -7]
       - [16, -9]
@@ -28,22 +28,22 @@ ships:
       - [16, 9]
       - [22, 7]
       - [27, 1]
-    mass: 1.0
-    health: 150
-    stat_modifiers:
+    Mass: 1.0
+    Health: 150
+    StatModifiers:
       Speed: 50.0
       AfterBurnerSpeed: 50.0
       RotationSpeed: 2.0
       Acceleration: 0.1
       AfterBurnerAcceleration: 0.1
-  - name: "alien_fighter"
-    description: "An agile combat ship with bonuses to speed, acceleration, and handling."
-    texture_path: "res://assets/mocks/ship_hostile_reference.png"
-    tool_fixture_point: [15, 0]
-    weapon_fixture_points:
+  - Name: "alien_fighter"
+    Description: "An agile combat ship with bonuses to speed, acceleration, and handling."
+    TexturePath: "res://assets/mocks/ship_hostile_reference.png"
+    ToolFixturePoint: [15, 0]
+    WeaponFixturePoints:
       - [1, -15]
       - [1, 15]
-    collider_points:
+    ColliderPoints:
       - [19, -5]
       - [20, -7]
       - [14, -14]
@@ -79,9 +79,9 @@ ships:
       - [20, 7]
       - [19, 5]
       - [12, 0]
-    mass: 1.0
-    health: 150
-    stat_modifiers:
+    Mass: 1.0
+    Health: 150
+    StatModifiers:
       Speed: 50.0
       AfterBurnerSpeed: 50.0
       RotationSpeed: 2.0

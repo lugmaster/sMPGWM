@@ -7,7 +7,7 @@ namespace sMPGWM.Scripts.UniverseSystem;
 
 public static class UniverseSizeCatalog
 {
-    public const string DefaultPath = "res://assets/game_data/world/universe.yml";
+    public const string DefaultPath = "res://assets/game_data/worlds/universe.yml";
     private static readonly string[] SizeNames = ["small", "medium", "large"];
 
     public static UniversePreset Parse(string universeText, string celestialText, string size)
@@ -16,8 +16,8 @@ public static class UniverseSizeCatalog
     public static UniversePreset LoadSelection(long seed, string size, string layout)
     {
         var document = ParseObject(Godot.FileAccess.GetFileAsString(DefaultPath), DefaultPath);
-        document["seed"] = seed;
-        document["layout"] = layout;
+        document["Seed"] = seed;
+        document["Layout"] = layout;
         var preset = Parse(document.ToString(Formatting.None),
             Godot.FileAccess.GetFileAsString(UniversePreset.DefaultPath), size);
         preset.Resources = CelestialResourceCatalogue.LoadDefault(preset.Celestials);
@@ -43,10 +43,10 @@ public static class UniverseSizeCatalog
             throw new ArgumentException("Universe size must be small, medium, or large.", nameof(size));
         var universe = ParseObject(universeText, DefaultPath);
         var celestials = ParseObject(celestialText, UniversePreset.DefaultPath);
-        RequireKeys(universe, "version", "seed", "layout", "margin", "planets", "required_planets", "sizes");
-        RequireKeys(celestials, "version", "celestials");
+        RequireKeys(universe, "Version", "Seed", "Layout", "Margin", "Planets", "RequiredPlanets", "Sizes");
+        RequireKeys(celestials, "Version", "Celestials");
         RequireVersion(universe, "universe.yml");
-        if (universe["sizes"] is not JObject profiles)
+        if (universe["Sizes"] is not JObject profiles)
             throw new ArgumentException("Universe sizes must contain small, medium, and large profiles.");
         RequireKeys(profiles, SizeNames);
         UniversePreset? selected = null;
@@ -55,21 +55,21 @@ public static class UniverseSizeCatalog
         {
             if (profiles[name] is not JObject profile)
                 throw new ArgumentException("Invalid universe size profile: " + name);
-            RequireKeys(profile, "name", "systems", "allowed_planet_sizes", "moons");
+            RequireKeys(profile, "Name", "Systems", "AllowedPlanetSizes", "Moons");
             var document = new JObject
             {
-                ["version"] = UniversePreset.FormatVersion,
-                ["celestial_version"] = celestials["version"]!.DeepClone(),
-                ["name"] = profile["name"]!.DeepClone(),
-                ["seed"] = universe["seed"]!.DeepClone(),
-                ["layout"] = universe["layout"]!.DeepClone(),
-                ["margin"] = universe["margin"]!.DeepClone(),
-                ["systems"] = profile["systems"]!.DeepClone(),
-                ["required_planets"] = universe["required_planets"]!.DeepClone(),
-                ["planets"] = universe["planets"]!.DeepClone(),
-                ["sizes"] = profile["allowed_planet_sizes"]!.DeepClone(),
-                ["moons"] = profile["moons"]!.DeepClone(),
-                ["celestials"] = celestials["celestials"]!.DeepClone()
+                ["Version"] = UniversePreset.FormatVersion,
+                ["CelestialVersion"] = celestials["Version"]!.DeepClone(),
+                ["Name"] = profile["Name"]!.DeepClone(),
+                ["Seed"] = universe["Seed"]!.DeepClone(),
+                ["Layout"] = universe["Layout"]!.DeepClone(),
+                ["Margin"] = universe["Margin"]!.DeepClone(),
+                ["Systems"] = profile["Systems"]!.DeepClone(),
+                ["RequiredPlanets"] = universe["RequiredPlanets"]!.DeepClone(),
+                ["Planets"] = universe["Planets"]!.DeepClone(),
+                ["Sizes"] = profile["AllowedPlanetSizes"]!.DeepClone(),
+                ["Moons"] = profile["Moons"]!.DeepClone(),
+                ["Celestials"] = celestials["Celestials"]!.DeepClone()
             };
             var text = document.ToString(Formatting.None);
             UniversePreset preset;
@@ -96,7 +96,7 @@ public static class UniverseSizeCatalog
 
     private static void RequireVersion(JObject document, string source)
     {
-        if (document["version"]?.Type != JTokenType.Integer || (long)document["version"]! != 1)
+        if (document["Version"]?.Type != JTokenType.Integer || (long)document["Version"]! != 1)
             throw new ArgumentException("Unsupported " + source + " version.");
     }
 

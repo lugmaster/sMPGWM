@@ -49,5 +49,5 @@ public sealed class CelestialTextureFactoryTests
 
     private static UniverseCelestialDefinition Celestial(int sourceResolution) => new("test", "lava", "", false,
         sourceResolution, new Dictionary<string, bool>(), Array.Empty<UniversePaletteGroup>(),
-        Array.Empty<string>(), Array.Empty<UniverseBodyRole>(), Array.Empty<int>(), 1) { Name = "Test" };
+        Array.Empty<string>(), Array.Empty<UniverseBodyRole>(), Array.Empty<int>(), 1) { Name = "Test", GameType = "lava" };
 }

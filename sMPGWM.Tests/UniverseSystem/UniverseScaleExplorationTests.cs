@@ -20,29 +20,29 @@ public sealed class UniverseScaleExplorationTests
         var parsed = YamlParser.ParseToken(source, "universe-scale-exploration-caps");
         Assert.That(parsed.IsSuccess, Is.True);
         var document = (JObject)parsed.Value!;
-        document["required_planets"] = new JObject();
-        document["sizes"] = new JArray("large");
-        document["systems"] = new JObject
+        document["RequiredPlanets"] = new JObject();
+        document["Sizes"] = new JArray("large");
+        document["Systems"] = new JObject
         {
             ["small"] = new JArray(0, 0), ["medium"] = new JArray(0, 0), ["large"] = new JArray(100, 100)
         };
-        document["planets"] = new JArray(9, 9);
-        document["moons"]!["large"] = new JArray(3, 3);
+        document["Planets"] = new JArray(9, 9);
+        document["Moons"]!["large"] = new JArray(3, 3);
         Assert.DoesNotThrow(() => UniversePreset.Parse(document.ToString()));
-        document["systems"]!["large"] = new JArray(101, 101);
+        document["Systems"]!["large"] = new JArray(101, 101);
         Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
-        document["systems"]!["large"] = new JArray(100, 100);
-        document["planets"] = new JArray(10, 10);
+        document["Systems"]!["large"] = new JArray(100, 100);
+        document["Planets"] = new JArray(10, 10);
         var aboveBodyBudget = Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
         Assert.That(aboveBodyBudget!.Message, Does.Contain("body budget"));
 
-        document["systems"]!["large"] = new JArray(64, 64);
-        document["planets"] = new JArray(7, 7);
-        document["moons"]!["large"] = new JArray(8, 8);
+        document["Systems"]!["large"] = new JArray(64, 64);
+        document["Planets"] = new JArray(7, 7);
+        document["Moons"]!["large"] = new JArray(8, 8);
         var atBudget = UniversePreset.Parse(document.ToString());
         Assert.That(atBudget.Systems[2][1] * (1 + atBudget.Planets[1] * (1 + atBudget.Moons[2][1])),
             Is.EqualTo(UniversePreset.MaximumBodies));
-        document["systems"]!["large"] = new JArray(65, 65);
+        document["Systems"]!["large"] = new JArray(65, 65);
         Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
         TestContext.Progress.WriteLine("Application caps: 100 systems and a 4096-body worst-case budget accepted; 101 systems and 4100 bodies rejected before generation.");
     }
@@ -83,25 +83,25 @@ public sealed class UniverseScaleExplorationTests
             foreach (var seed in seeds)
             {
                 var document = (JObject)original.DeepClone();
-                document["seed"] = seed;
+                document["Seed"] = seed;
                 if (scenario.Name != "small_current")
                 {
-                    document["name"] = scenario.Name;
-                    document["layout"] = layout;
-                    document["systems"] = new JObject
+                    document["Name"] = scenario.Name;
+                    document["Layout"] = layout;
+                    document["Systems"] = new JObject
                     {
                         ["small"] = new JArray(scenario.Small, scenario.Small),
                         ["medium"] = new JArray(scenario.Medium, scenario.Medium),
                         ["large"] = new JArray(scenario.Large, scenario.Large)
                     };
-                    document["sizes"] = scenario.AllLarge ? new JArray("large") : new JArray("small", "medium", "large");
-                    document["moons"]!["large"] = new JArray(2, 3);
-                    if (scenario.Medium == 0) document["required_planets"] = new JObject();
+                    document["Sizes"] = scenario.AllLarge ? new JArray("large") : new JArray("small", "medium", "large");
+                    document["Moons"]!["large"] = new JArray(2, 3);
+                    if (scenario.Medium == 0) document["RequiredPlanets"] = new JObject();
                     if (scenario.Planets > 0)
                     {
-                        document["planets"] = new JArray(scenario.Planets, scenario.Planets);
+                        document["Planets"] = new JArray(scenario.Planets, scenario.Planets);
                         foreach (var name in new[] { "small", "medium", "large" })
-                            document["moons"]![name] = new JArray(scenario.Moons, scenario.Moons);
+                            document["Moons"]![name] = new JArray(scenario.Moons, scenario.Moons);
                     }
                 }
                 var json = document.ToString(Formatting.Indented);

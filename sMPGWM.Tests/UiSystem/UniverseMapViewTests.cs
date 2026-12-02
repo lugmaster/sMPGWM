@@ -31,7 +31,7 @@ public sealed class UniverseMapViewTests
         var tooltip = plot._GetTooltip(Projection(plot).Project(universe.SpawnPosition));
         Assert.That(tooltip, Does.StartWith(celestial.Name + " (Planet)"));
         Assert.That(tooltip, Does.Not.StartWith(celestial.SceneType + " ("));
-        foreach (var resource in universe.Resources.GetResources(celestial.Id))
+        foreach (var resource in universe.Resources.GetResources(celestial.GameType))
             Assert.That(tooltip, Does.Contain(universe.Resources.ResourceDisplayName(resource)));
         if (!preview)
         {

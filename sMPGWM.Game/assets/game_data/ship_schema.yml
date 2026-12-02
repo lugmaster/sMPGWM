@@ -4,37 +4,37 @@ type: object
 additionalProperties: false
 required:
   - Version
-  - ships
+  - Ships
 properties:
   Version:
     type: string
     pattern: '^[0-9]+\.[0-9]+\.[0-9]+(?![\s\S])'
-  ships:
+  Ships:
     type: array
     items:
       type: object
       additionalProperties: false
       required:
-        - name
-        - description
-        - texture_path
-        - tool_fixture_point
-        - weapon_fixture_points
-        - collider_points
-        - mass
-        - health
-        - stat_modifiers
+        - Name
+        - Description
+        - TexturePath
+        - ToolFixturePoint
+        - WeaponFixturePoints
+        - ColliderPoints
+        - Mass
+        - Health
+        - StatModifiers
       properties:
-        name:
+        Name:
           type: string
           pattern: '\S'
-        description:
+        Description:
           type: string
           pattern: '\S'
-        texture_path:
+        TexturePath:
           type: string
           pattern: '^res://.+'
-        tool_fixture_point:
+        ToolFixturePoint:
           description: Local offset for the single forward tool ray.
           type: array
           minItems: 2
@@ -43,7 +43,7 @@ properties:
             type: number
             minimum: -3.4028234663852886e+38
             maximum: 3.4028234663852886e+38
-        weapon_fixture_points:
+        WeaponFixturePoints:
           description: Local offsets from the ship origin for muzzle or projectile origins.
           type: array
           minItems: 1
@@ -55,7 +55,7 @@ properties:
               type: number
               minimum: -3.4028234663852886e+38
               maximum: 3.4028234663852886e+38
-        collider_points:
+        ColliderPoints:
           type: array
           minItems: 3
           items:
@@ -66,16 +66,16 @@ properties:
               type: number
               minimum: -3.4028234663852886e+38
               maximum: 3.4028234663852886e+38
-        mass:
+        Mass:
           type: number
           minimum: 0
           maximum: 1.7014117331926443e+38
-        health:
-          description: Ship-defined maximum health, independent of installed equipment.
+        Health:
+          description: Ship-defined maximum Health, independent of installed equipment.
           type: number
           exclusiveMinimum: 0
           maximum: 1.7976931348623157e+308
-        stat_modifiers:
+        StatModifiers:
           description: Flat adjustments to installed equipment; omitted fields are zero. Legacy ship_stats and ShieldCurrent are no longer supported.
           type: object
           additionalProperties: false

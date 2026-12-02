@@ -8,57 +8,57 @@ description: >-
   gameplay properties are not duplicated in visual families.
 type: object
 additionalProperties: false
-required: [format, schema_version, atlas_id, cell_size, images, archetypes]
+required: [Format, SchemaVersion, AtlasId, CellSize, Images, Archetypes]
 properties:
-  format:
+  Format:
     const: smpgwm_asteroid_atlas
-  schema_version:
+  SchemaVersion:
     const: 1
-  atlas_id:
+  AtlasId:
     $ref: '#/definitions/identifier'
-  cell_size:
+  CellSize:
     const: 64
-  images:
+  Images:
     type: array
     minItems: 1
     items:
       type: object
       additionalProperties: false
-      required: [id, path]
+      required: [Id, Path]
       properties:
-        id:
+        Id:
           $ref: '#/definitions/identifier'
-        path:
+        Path:
           description: Godot resource path; definitions live separately from image assets.
           type: string
           pattern: '^res://.+\.png(?![\s\S])'
-  archetypes:
+  Archetypes:
     type: array
     minItems: 1
     items:
       type: object
       additionalProperties: false
-      required: [archetype_id, families]
+      required: [ArchetypeId, Families]
       properties:
-        archetype_id:
+        ArchetypeId:
           $ref: '#/definitions/archetype_identifier'
-        families:
+        Families:
           type: array
           minItems: 2
           contains:
             type: object
-            required: [type_id]
+            required: [TypeId]
             properties:
-              type_id:
+              TypeId:
                 const: plain
           items:
             type: object
             additionalProperties: false
-            required: [type_id, appearances]
+            required: [TypeId, Appearances]
             properties:
-              type_id:
+              TypeId:
                 $ref: '#/definitions/identifier'
-              appearances:
+              Appearances:
                 type: array
                 minItems: 1
                 items:
@@ -81,19 +81,19 @@ definitions:
   appearance:
     type: object
     additionalProperties: false
-    required: [appearance_index, image, rect, footprint_cells, packing_rotation_degrees]
+    required: [AppearanceIndex, Image, Rect, FootprintCells, PackingRotationDegrees]
     properties:
-      appearance_index:
+      AppearanceIndex:
         description: >-
           Stable one-based member ID, independent of array order and packing.
           The initial export assigns singles 1-8 and compounds 9-13;
           these counts are not a general requirement.
         type: integer
         minimum: 1
-      image:
+      Image:
         description: References an ID in this document's images array.
         $ref: '#/definitions/identifier'
-      rect:
+      Rect:
         description: >-
           Packed pixel rectangle [x, y, width, height], with X right and Y down.
           Must fit the referenced image and match the rotated footprint bounds.
@@ -106,7 +106,7 @@ definitions:
           - $ref: '#/definitions/grid_extent'
           - $ref: '#/definitions/grid_extent'
         additionalItems: false
-      footprint_cells:
+      FootprintCells:
         description: >-
           Canonical cells before packing rotation, normalized to minimum X/Y zero.
           One cell is a single; two edge-adjacent cells form a double;
@@ -125,7 +125,7 @@ definitions:
             type: integer
             minimum: 0
             maximum: 1
-      packing_rotation_degrees:
+      PackingRotationDegrees:
         description: Clockwise quarter-turns applied during packing, not world rotation.
         type: integer
         enum: [0, 90, 180, 270]

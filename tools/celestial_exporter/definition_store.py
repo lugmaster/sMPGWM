@@ -14,8 +14,26 @@ import yaml
 ROLES = ("suns", "planets", "moons")
 SIZES = ("large", "medium", "small")
 SCENE_PREFIX = "res://assets/world/celestial/PixelPlanets/Planets/"
-CELESTIAL_FIELDS = {"id", "name", "scene_type", "scene", "dither", "source_resolution",
+CELESTIAL_FIELDS = {"id", "name", "game_type", "scene_type", "scene", "dither", "source_resolution",
                     "layers", "palette_groups", "colors", "roles", "sizes", "weight"}
+
+YAML_FIELDS = {key: "".join(part.capitalize() for part in key.split("_"))
+               for key in CELESTIAL_FIELDS | {"version", "celestials", "node", "uniform", "offset", "count"}}
+
+
+def yaml_fields(value, reading=False):
+    fields = {v: k for k, v in YAML_FIELDS.items()} if reading else YAML_FIELDS
+    if isinstance(value, list):
+        return [yaml_fields(item, reading) for item in value]
+    if not isinstance(value, dict):
+        return value
+    result = {}
+    for key, item in value.items():
+        if key not in fields:
+            raise ValueError("Unexpected YAML field: " + key)
+        result[fields[key]] = item if key in ("Layers", "layers") else yaml_fields(item, reading)
+    return result
+
 MAX_BYTES = 2 * 1024 * 1024
 
 
@@ -75,6 +93,8 @@ def validate_celestial(value):
     identity = require_text(value["id"], "Celestial ID")
     if not re.fullmatch(r"[a-z0-9_]+", identity):
         raise ValueError("Celestial IDs must contain lowercase letters, digits, or underscores")
+    if not re.fullmatch(r"[a-z0-9_]+", require_text(value["game_type"], "Game type")):
+        raise ValueError("Game types must contain lowercase letters, digits, or underscores")
     require_text(value["name"], "Celestial name")
     require_text(value["scene_type"], "Scene type")
     scene = require_text(value["scene"], "Scene")
@@ -166,7 +186,7 @@ class DefinitionStore:
         if path.stat().st_size > MAX_BYTES:
             raise ValueError("Definition exceeds the 2 MiB limit")
         try:
-            document = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)
+            document = yaml_fields(yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader), reading=True)
         except yaml.YAMLError as error:
             raise ValueError("Invalid definition YAML: " + str(error)) from error
         validate_definition(document)
@@ -188,7 +208,7 @@ class DefinitionStore:
             return entries
 
     def _write(self, path, document):
-        content = yaml.safe_dump(document, sort_keys=False, allow_unicode=True).encode("utf-8")
+        content = yaml.safe_dump(yaml_fields(document), sort_keys=False, allow_unicode=True).encode("utf-8")
         if len(content) > MAX_BYTES:
             raise ValueError("Definition exceeds the 2 MiB limit")
         self._checked(path)

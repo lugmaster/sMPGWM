@@ -37,8 +37,8 @@ public sealed class CelestialResourceCatalogue
         Identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToString(Formatting.None)))).ToLowerInvariant();
     }
 
-    public IReadOnlyList<string> GetResources(string celestialId) =>
-        _resources.TryGetValue(celestialId, out var resources) ? resources : Array.Empty<string>();
+    public IReadOnlyList<string> GetResources(string gameType) =>
+        _resources.TryGetValue(gameType, out var resources) ? resources : Array.Empty<string>();
 
     public string ResourceDisplayName(string resourceId) => _names.TryGetValue(resourceId, out var name) ? name : resourceId;
 
@@ -58,30 +58,30 @@ public sealed class CelestialResourceCatalogue
     {
         var parsed = YamlParser.ParseToken(text, DefaultPath);
         if (!parsed.IsSuccess || parsed.Value is not JObject document || document.Count != 2 ||
-            document["version"]?.Type != JTokenType.Integer || (long)document["version"]! != 1 ||
-            document["celestials"] is not JArray rows)
+            document["Version"]?.Type != JTokenType.Integer || (long)document["Version"]! != 1 ||
+            document["Celestials"] is not JArray rows)
             throw new ArgumentException("Expected celestial resource version 1 and a celestials array.");
         var known = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var celestial in celestials) known.Add(celestial.Id);
+        foreach (var celestial in celestials) known.Add(celestial.GameType);
         var resources = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var row in rows)
         {
-            if (row is not JObject entry || entry.Count != 2 || entry["celestial_id"]?.Type != JTokenType.String ||
-                entry["resources"] is not JArray resourceRows)
-                throw new ArgumentException("Each resource entry requires celestial_id and a resources array.");
-            var id = (string)entry["celestial_id"]!;
-            if (!known.Contains(id)) throw new ArgumentException("Unknown celestial_id: " + id);
-            if (resources.ContainsKey(id)) throw new ArgumentException("Duplicate celestial_id: " + id);
+            if (row is not JObject entry || entry.Count != 2 || entry["GameType"]?.Type != JTokenType.String ||
+                entry["Resources"] is not JArray resourceRows)
+                throw new ArgumentException("Each resource entry requires GameType and a resources array.");
+            var id = (string)entry["GameType"]!;
+            if (!known.Contains(id)) throw new ArgumentException("Unknown GameType: " + id);
+            if (resources.ContainsKey(id)) throw new ArgumentException("Duplicate GameType: " + id);
             var values = new string[resourceRows.Count];
             var unique = new HashSet<string>(StringComparer.Ordinal);
             for (var i = 0; i < values.Length; i++)
             {
                 if (resourceRows[i].Type != JTokenType.String ||
                     !resourceNames.TryGetValue((string)resourceRows[i]!, out var name))
-                    throw new ArgumentException("Unknown resource in celestial_id: " + id);
+                    throw new ArgumentException("Unknown resource in GameType: " + id);
                 values[i] = (string)resourceRows[i]!;
-                if (!unique.Add(values[i])) throw new ArgumentException("Duplicate resource in celestial_id: " + id);
+                if (!unique.Add(values[i])) throw new ArgumentException("Duplicate resource in GameType: " + id);
                 names[values[i]] = name;
             }
             Array.Sort(values, StringComparer.Ordinal);

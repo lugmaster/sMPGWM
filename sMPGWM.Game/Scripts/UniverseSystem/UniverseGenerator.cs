@@ -47,16 +47,21 @@ public static class UniverseGenerator
                 if (allowedSize <= sizes[i]) normalSizeCount++;
             if (normalSizeCount == 0)
                 throw new ArgumentException("Each system requires an allowed planet size no larger than its sun.");
-            var requiredCelestial = preset.RequiredPlanetCelestials[sizes[i]];
+            var requiredGameType = preset.RequiredPlanetGameTypes[sizes[i]];
             var requiredSizes = new List<int>();
-            if (requiredCelestial >= 0)
+            if (requiredGameType.Length > 0)
                 foreach (var allowedSize in preset.Sizes)
-                    if (allowedSize <= sizes[i] && Array.IndexOf(preset.Celestials[requiredCelestial].Sizes, allowedSize) >= 0)
-                        requiredSizes.Add(allowedSize);
+                {
+                    if (allowedSize > sizes[i]) continue;
+                    foreach (var definition in preset.Celestials)
+                        if (definition.GameType == requiredGameType && Array.IndexOf(definition.Roles, UniverseBodyRole.Planet) >= 0 &&
+                            Array.IndexOf(definition.Sizes, allowedSize) >= 0)
+                        { requiredSizes.Add(allowedSize); break; }
+                }
             var largerRemaining = Array.IndexOf(preset.Sizes, sizes[i] + 1) >= 0 ? count * 3 / 10 : 0;
             for (var n = 0; n < count; n++)
             {
-                var required = n == 0 && requiredCelestial >= 0;
+                var required = n == 0 && requiredGameType.Length > 0;
                 var larger = !required && largerRemaining > 0 && random.Next(count - n) < largerRemaining;
                 var size = required ? requiredSizes[random.Next(requiredSizes.Count)]
                     : larger ? sizes[i] + 1 : preset.Sizes[random.Next(normalSizeCount)];
@@ -138,10 +143,9 @@ public static class UniverseGenerator
             var id = bodies.Count;
             var avoid = role == UniverseBodyRole.Moon ? bodies[parent].Celestial : -1;
             // Reserve the first planet before generating its moons and visual variants.
-            var requiredCelestial = role == UniverseBodyRole.Planet && id == parent + 1
-                ? preset.RequiredPlanetCelestials[sizes[system]] : -1;
-            var celestial = requiredCelestial >= 0 ? requiredCelestial : SelectCelestial(preset, role, size, id, usage, avoid);
-            if (requiredCelestial >= 0) usage[celestial]++;
+            var requiredGameType = role == UniverseBodyRole.Planet && id == parent + 1
+                ? preset.RequiredPlanetGameTypes[sizes[system]] : "";
+            var celestial = SelectCelestial(preset, role, size, id, usage, avoid, requiredGameType);
             var definition = preset.Celestials[celestial];
             var coreRadius = role switch
             {
@@ -163,11 +167,11 @@ public static class UniverseGenerator
         }
     }
 
-    private static int SelectCelestial(UniversePreset preset, UniverseBodyRole role, int size, int body, int[] usage, int avoid)
+    private static int SelectCelestial(UniversePreset preset, UniverseBodyRole role, int size, int body, int[] usage, int avoid, string requiredGameType)
     {
         var eligible = new List<int>();
         for (var i = 0; i < preset.Celestials.Length; i++)
-            if (Array.IndexOf(preset.Celestials[i].Roles, role) >= 0 && Array.IndexOf(preset.Celestials[i].Sizes, size) >= 0) eligible.Add(i);
+            if ((requiredGameType.Length == 0 || preset.Celestials[i].GameType == requiredGameType) && Array.IndexOf(preset.Celestials[i].Roles, role) >= 0 && Array.IndexOf(preset.Celestials[i].Sizes, size) >= 0) eligible.Add(i);
         if (eligible.Count == 0) throw new ArgumentException($"No eligible celestial for {role}, size {size}.");
         if (eligible.Count > 1 && avoid >= 0) eligible.Remove(avoid);
         var equalWeights = true;

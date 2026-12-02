@@ -44,7 +44,7 @@ public sealed class AsteroidBaselineCodecTests
         Assert.That(id, Is.EqualTo(7));
     }
 
-    [TestCase("version")]
+    [TestCase("Version")]
     [TestCase("session")]
     [TestCase("identity")]
     [TestCase("total")]
@@ -60,14 +60,14 @@ public sealed class AsteroidBaselineCodecTests
         using var field = fields[0].AsGodotArray();
         switch (kind)
         {
-            case "version": begin[0] = 2; break;
+            case "Version": begin[0] = 2; break;
             case "session": begin[1] = Guid.Empty.ToString("N"); break;
             case "identity": begin[2] = 0; break;
             case "total": begin[3] = 257; break;
             case "chunks": begin[4] = 1; break;
             case "overflow": field[0] = (long)int.MaxValue + 1; break;
             case "dictionary":
-                using (var mapping = new Godot.Collections.Dictionary { ["id"] = 1 }) fields[0] = mapping;
+                using (var mapping = new Godot.Collections.Dictionary { ["Id"] = 1 }) fields[0] = mapping;
                 break;
             case "nonfinite": field[2] = double.PositiveInfinity; break;
             case "oversizeFieldList": for (var i = 0; i < 128; i++) fields.Add(field); break;

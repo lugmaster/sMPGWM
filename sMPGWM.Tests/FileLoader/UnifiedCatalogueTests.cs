@@ -42,7 +42,7 @@ public sealed class UnifiedCatalogueTests
         Assert.That(data.SupportDiagnostics, Is.Not.Empty);
     }
 
-    [TestCase("name", "ships")]
+    [TestCase("Name", "Ships")]
     [TestCase("Id", "Items")]
     public void CommonParserUsesSourceIdentityAndRejectsDuplicateRows(string identity, string root)
     {

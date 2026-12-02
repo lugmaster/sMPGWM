@@ -5,64 +5,64 @@ description: >-
   Family references must resolve against the registered asteroid definitions.
 type: object
 additionalProperties: false
-required: [format, schema_version, fields]
+required: [Format, SchemaVersion, Fields]
 properties:
-  format:
+  Format:
     const: smpgwm_asteroid_field
-  schema_version:
+  SchemaVersion:
     const: 1
-  fields:
+  Fields:
     type: array
     minItems: 1
     items:
       type: object
       additionalProperties: false
-      required: [id, atlas_id, archetype_id, asteroid_count, appearance_selection, placement, families]
+      required: [Id, AtlasId, ArchetypeId, AsteroidCount, AppearanceSelection, Placement, Families]
       properties:
-        id:
+        Id:
           $ref: '#/definitions/identifier'
-        atlas_id:
+        AtlasId:
           $ref: '#/definitions/identifier'
-        archetype_id:
+        ArchetypeId:
           $ref: '#/definitions/identifier'
-        asteroid_count:
+        AsteroidCount:
           description: >-
             Inclusive instance-count range, sampled once independently per field
             by the host. Singles, doubles and triples each count as one instance.
             At least two instances are needed for plain and resource membership.
           type: object
           additionalProperties: false
-          required: [min, max]
+          required: [Min, Max]
           properties:
-            min:
+            Min:
               type: integer
               minimum: 2
-            max:
+            Max:
               type: integer
               minimum: 2
-        appearance_selection:
+        AppearanceSelection:
           description: Equal probability for every appearance within the selected family.
           const: uniform
-        placement:
+        Placement:
           type: object
           additionalProperties: false
-          required: [radius, max_pair_overlap_ratio, max_total_overlap_ratio]
+          required: [Radius, MaxPairOverlapRatio, MaxTotalOverlapRatio]
           properties:
-            radius:
+            Radius:
               description: Field radius in world units; the complete rotated footprint must fit inside.
               type: number
               exclusiveMinimum: 0
-            max_pair_overlap_ratio:
+            MaxPairOverlapRatio:
               description: Pair intersection area divided by the smaller rotated footprint area.
               type: number
               minimum: 0
               exclusiveMaximum: 1
-            max_total_overlap_ratio:
+            MaxTotalOverlapRatio:
               description: Sum of pair intersection areas divided by this asteroid's footprint area.
               type: number
               minimum: 0
               exclusiveMaximum: 1
-        families:
+        Families:
           description: >-
             Unique type IDs within the chosen atlas/archetype, including plain and
             at least one resource type. Each type must have a visual family there.
@@ -73,18 +73,18 @@ properties:
           minItems: 2
           contains:
             type: object
-            required: [type_id]
+            required: [TypeId]
             properties:
-              type_id:
+              TypeId:
                 const: plain
           items:
             type: object
             additionalProperties: false
-            required: [type_id, weight]
+            required: [TypeId, Weight]
             properties:
-              type_id:
+              TypeId:
                 $ref: '#/definitions/identifier'
-              weight:
+              Weight:
                 type: number
                 exclusiveMinimum: 0
 definitions:

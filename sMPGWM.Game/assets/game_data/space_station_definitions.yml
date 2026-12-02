@@ -1,0 +1,20 @@
+Version: 1.0.0
+SpaceStations:
+  - Id: "trading_station"
+    Name: "Trading Station"
+    Description: "A Station with 4 Hubs for Ships to Dock and Trade with the station. Currently the station offers what its planet has."
+    TexturePath: "res://assets/mocks/building_spacestation.png"
+    Icon: IconsTwo.Lorc.Trade
+    HubPoints:
+      - [ -115, 110 ]
+      - [ 115, 110 ]
+      - [ -115, -110 ]
+      - [ 115, -110 ]
+    Collider: "generated"
+    Mass: 1000.0
+    Health: 1500
+    HealthRegeneration:
+    ShieldCapacity: 1000
+    RechargeTime: 5000
+    DownTime: 8000
+ 

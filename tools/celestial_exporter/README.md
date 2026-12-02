@@ -24,10 +24,12 @@ Save pending edits, then select Export. A successful export atomically replaces 
 
 The output contains only `version` and `celestials`, in the game's current format. The catalogue's editor name and preview data are excluded. Invalid exports leave the previous file intact. The generated YAML is ignored by Git.
 
-The designer manually enters the desired version, reviews the export, and copies it into `sMPGWM.Game/assets/game_data/world/celestial_definitions.yml`. The exporter never increments the version or modifies the game directory. After changing IDs, the designer must also update references such as `required_planets` in `universe.yml` and run the game tests. Catalogue versions affect multiplayer compatibility but do not by themselves change world generation.
+The designer manually enters the desired version, reviews the export, and copies it into `sMPGWM.Game/assets/game_data/worlds/celestial_definitions.yml`. The exporter never increments the version or modifies the game directory. After changing IDs, the designer must also update visual definition references in game data and run the game tests. Catalogue versions affect multiplayer compatibility but do not by themselves change world generation.
 
 ## Checks
 
 Run `python -m unittest discover -s tools/celestial_exporter -p "test_*.py"` from the repository root. Storage, HTTP, export, and preview lifecycle checks use temporary directories and do not require a live Godot renderer. A real visual preview requires the configuration above.
 
 Planet artwork and shaders: PixelPlanets by Deep-Fold, MIT, copyright 2020 Deep-Fold. The adapter license is included in `rendering/godot_adapter/LICENSE.PixelPlanets`.
+
+YAML fields use PascalCase. Each celestial requires a lowercase `GameType`; definitions may share a type. Resource mappings and required planets reference this type rather than a visual definition ID.

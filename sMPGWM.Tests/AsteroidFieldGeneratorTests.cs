@@ -96,7 +96,7 @@ public sealed class AsteroidFieldGeneratorTests
     [Test]
     public void ImpossibleFieldFailsWithReproductionDiagnostic()
     {
-        var catalogue = Load(document => document["fields"]![0]!["placement"]!["radius"] = 1);
+        var catalogue = Load(document => document["Fields"]![0]!["Placement"]!["Radius"] = 1);
         var error = Assert.ThrowsAsync<InvalidOperationException>(async () => await AsteroidFieldGenerator.GenerateAsync(catalogue, 42,
             new[] { new AsteroidFieldRequest(1, 0, Vector2.Zero) }, 1, () => Task.CompletedTask));
         Assert.That(error!.Message, Does.Contain("seed=42").And.Contain("development_resources").And.Contain("attempts=4").And.Contain("candidates=256"));

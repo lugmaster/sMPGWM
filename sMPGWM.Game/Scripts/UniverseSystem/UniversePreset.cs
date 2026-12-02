@@ -12,7 +12,7 @@ namespace sMPGWM.Scripts.UniverseSystem;
 
 public sealed class UniversePreset
 {
-    public const string DefaultPath = "res://assets/game_data/world/celestial_definitions.yml";
+    public const string DefaultPath = "res://assets/game_data/worlds/celestial_definitions.yml";
     public const int FormatVersion = 2;
     public const int MaximumBodies = 4096;
     public string Name { get; private init; } = "";
@@ -27,7 +27,7 @@ public sealed class UniversePreset
     public int[] Sizes { get; private init; } = Array.Empty<int>();
     public int[][] Moons { get; private init; } = Array.Empty<int[]>();
     public UniverseCelestialDefinition[] Celestials { get; private init; } = Array.Empty<UniverseCelestialDefinition>();
-    public int[] RequiredPlanetCelestials { get; private init; } = Array.Empty<int>();
+    public string[] RequiredPlanetGameTypes { get; private init; } = Array.Empty<string>();
     public CelestialResourceCatalogue Resources { get; internal set; } = CelestialResourceCatalogue.Empty;
 
     public static UniversePreset LoadDefault()
@@ -43,24 +43,24 @@ public sealed class UniversePreset
         var parsed = YamlParser.ParseToken(text, DefaultPath);
         if (!parsed.IsSuccess || parsed.Value is not JObject document)
             throw new ArgumentException("Invalid universe preset: " + parsed.Error);
-        RequireKeys(document, "version", "celestial_version", "name", "seed", "layout", "margin", "systems", "planets", "sizes", "moons", "celestials", "required_planets");
-        if (Integer(document, "version") != FormatVersion) throw new ArgumentException("Unsupported universe preset version.");
-        Number(document, "celestial_version", double.Epsilon, double.MaxValue);
-        var name = String(document, "name");
-        var seed = document["seed"];
+        RequireKeys(document, "Version", "CelestialVersion", "Name", "Seed", "Layout", "Margin", "Systems", "Planets", "Sizes", "Moons", "Celestials", "RequiredPlanets");
+        if (Integer(document, "Version") != FormatVersion) throw new ArgumentException("Unsupported universe preset version.");
+        Number(document, "CelestialVersion", double.Epsilon, double.MaxValue);
+        var name = String(document, "Name");
+        var seed = document["Seed"];
         if (seed?.Type != JTokenType.Integer || (long)seed <= -9007199254740992L || (long)seed >= 9007199254740992L)
             throw new ArgumentException("Universe seed must be a safe integer.");
-        var layout = String(document, "layout");
+        var layout = String(document, "Layout");
         if (layout is not ("disk" or "gaussian" or "spiral" or "ring")) throw new ArgumentException("Unknown universe layout.");
-        var margin = Number(document, "margin", 0, 100000);
-        var systems = Ranges(document["systems"], 100);
+        var margin = Number(document, "Margin", 0, 100000);
+        var systems = Ranges(document["Systems"], 100);
         var minSystems = 0;
         var maxSystems = 0;
         foreach (var range in systems) { minSystems += range[0]; maxSystems += range[1]; }
         if (minSystems < 1 || maxSystems > 100) throw new ArgumentException("Universe requires 1..100 systems.");
-        var planets = Range(document["planets"], 30);
+        var planets = Range(document["Planets"], 30);
         if (planets[0] < 1) throw new ArgumentException("A universe requires planets for its spawn anchor.");
-        var sizes = SizeList(document["sizes"]);
+        var sizes = SizeList(document["Sizes"]);
         for (var systemSize = 0; systemSize < systems.Length; systemSize++)
         {
             if (systems[systemSize][1] == 0) continue;
@@ -70,73 +70,75 @@ public sealed class UniversePreset
             if (!hasNormalSize)
                 throw new ArgumentException("Each system requires an allowed planet size no larger than its sun.");
         }
-        var moons = Ranges(document["moons"], 10);
+        var moons = Ranges(document["Moons"], 10);
         var maxMoons = 0;
         foreach (var size in sizes) maxMoons = Math.Max(maxMoons, moons[size][1]);
         if (maxSystems * (1 + planets[1] * (1 + maxMoons)) > MaximumBodies)
             throw new ArgumentException("Universe count ranges exceed the supported body budget.");
-        if (document["celestials"] is not JArray rows || rows.Count == 0 || rows.Count > 256)
+        if (document["Celestials"] is not JArray rows || rows.Count == 0 || rows.Count > 256)
             throw new ArgumentException("Expected 1..256 celestial definitions.");
         var celestials = new UniverseCelestialDefinition[rows.Count];
         var ids = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < celestials.Length; i++)
         {
             if (rows[i] is not JObject row) throw new ArgumentException("Expected an celestial object.");
-            RequireKeys(row, "id", "name", "scene_type", "scene", "dither", "source_resolution", "layers", "palette_groups", "colors", "roles", "sizes", "weight");
-            var id = String(row, "id");
+            RequireKeys(row, "Id", "Name", "GameType", "SceneType", "Scene", "Dither", "SourceResolution", "Layers", "PaletteGroups", "Colors", "Roles", "Sizes", "Weight");
+            var id = String(row, "Id");
             if (!IsIdentifier(id) || !ids.Add(id)) throw new ArgumentException("Celestial IDs must be unique lowercase identifiers containing letters, digits, or underscores.");
-            var scene = String(row, "scene");
+            var gameType = String(row, "GameType");
+            if (!IsIdentifier(gameType)) throw new ArgumentException("Game types must be lowercase identifiers.");
+            var scene = String(row, "Scene");
             if (!scene.StartsWith("res://assets/world/celestial/PixelPlanets/Planets/", StringComparison.Ordinal) ||
                 !scene.EndsWith(".tscn", StringComparison.Ordinal) || scene.Contains("..", StringComparison.Ordinal))
                 throw new ArgumentException("Celestial scene must reference a bundled celestial scene.");
-            if (row["dither"]?.Type != JTokenType.Boolean) throw new ArgumentException("Expected boolean dither setting.");
-            var sourceResolution = Integer(row, "source_resolution");
+            if (row["Dither"]?.Type != JTokenType.Boolean) throw new ArgumentException("Expected boolean dither setting.");
+            var sourceResolution = Integer(row, "SourceResolution");
             if (sourceResolution is < 16 or > 8192) throw new ArgumentException("Invalid source resolution.");
-            if (row["layers"] is not JObject layerObject || layerObject.Count == 0) throw new ArgumentException("Celestial layers are required.");
+            if (row["Layers"] is not JObject layerObject || layerObject.Count == 0) throw new ArgumentException("Celestial layers are required.");
             var layers = new Dictionary<string, bool>(StringComparer.Ordinal);
             foreach (var layer in layerObject.Properties())
             {
                 if (layer.Value.Type != JTokenType.Boolean) throw new ArgumentException("Expected a boolean layer setting.");
                 layers.Add(layer.Name, (bool)layer.Value);
             }
-            var colors = Strings(row["colors"]);
+            var colors = Strings(row["Colors"]);
             foreach (var color in colors)
             {
                 if (color.Length != 9 || color[0] != '#') throw new ArgumentException("Expected RGBA hex colors.");
                 try { _ = Convert.FromHexString(color[1..]); }
                 catch (FormatException error) { throw new ArgumentException("Invalid celestial color.", error); }
             }
-            if (row["palette_groups"] is not JArray groups) throw new ArgumentException("Celestial palette groups are required.");
+            if (row["PaletteGroups"] is not JArray groups) throw new ArgumentException("Celestial palette groups are required.");
             var palette = new UniversePaletteGroup[groups.Count];
             for (var g = 0; g < palette.Length; g++)
             {
                 if (groups[g] is not JObject group) throw new ArgumentException("Expected palette group object.");
-                RequireKeys(group, "node", "uniform", "offset", "count");
-                var offset = Integer(group, "offset");
-                var count = Integer(group, "count");
+                RequireKeys(group, "Node", "Uniform", "Offset", "Count");
+                var offset = Integer(group, "Offset");
+                var count = Integer(group, "Count");
                 if (offset < 0 || count < 1 || count > colors.Length || offset > colors.Length - count)
                     throw new ArgumentException("Palette group exceeds color bounds.");
-                palette[g] = new UniversePaletteGroup(String(group, "node"), String(group, "uniform"), offset, count);
+                palette[g] = new UniversePaletteGroup(String(group, "Node"), String(group, "Uniform"), offset, count);
             }
-            if (String(row, "scene_type") == "star" &&
+            if (String(row, "SceneType") == "star" &&
                 (layers.Count != 1 || !layers.TryGetValue("Star", out var visible) || !visible ||
                  colors.Length != 4 || palette.Length != 1 || palette[0].Node != "Star" ||
                  palette[0].Offset != 0 || palette[0].Count != 4 || palette[0].Uniform != "colors"))
                 throw new ArgumentException("Stars require one visible surface and four surface colors.");
-            var rolesText = Strings(row["roles"]);
+            var rolesText = Strings(row["Roles"]);
             var roles = new UniverseBodyRole[rolesText.Length];
             for (var r = 0; r < roles.Length; r++) roles[r] = rolesText[r] switch
             {
                 "suns" => UniverseBodyRole.Sun, "planets" => UniverseBodyRole.Planet, "moons" => UniverseBodyRole.Moon,
                 _ => throw new ArgumentException("Unknown celestial role.")
             };
-            celestials[i] = new UniverseCelestialDefinition(id, String(row, "scene_type"), scene, (bool)row["dither"]!, sourceResolution,
-                layers, palette, colors, roles, SizeList(row["sizes"], allowEmpty: true), Number(row, "weight", double.Epsilon, 1000000))
-                { Name = String(row, "name") };
+            celestials[i] = new UniverseCelestialDefinition(id, String(row, "SceneType"), scene, (bool)row["Dither"]!, sourceResolution,
+                layers, palette, colors, roles, SizeList(row["Sizes"], allowEmpty: true), Number(row, "Weight", double.Epsilon, 1000000))
+                { Name = String(row, "Name"), GameType = gameType };
         }
         Array.Sort(celestials, (a, b) => string.CompareOrdinal(a.Id, b.Id));
-        var requiredPlanets = new[] { -1, -1, -1 };
-        if (document["required_planets"] is not JObject requirements)
+        var requiredPlanets = new[] { "", "", "" };
+        if (document["RequiredPlanets"] is not JObject requirements)
             throw new ArgumentException("Expected required planets by system size.");
         foreach (var requirement in requirements.Properties())
         {
@@ -148,29 +150,28 @@ public sealed class UniversePreset
             if (systems[systemSize][0] == 0)
                 throw new ArgumentException("A required planet needs a guaranteed system of its size.");
             var id = String(requirements, requirement.Name);
-            var celestialIndex = -1;
-            for (var i = 0; i < celestials.Length; i++)
-                if (celestials[i].Id == id) { celestialIndex = i; break; }
-            if (celestialIndex < 0 || Array.IndexOf(celestials[celestialIndex].Roles, UniverseBodyRole.Planet) < 0)
-                throw new ArgumentException("Required planet must reference a planet celestial.");
             var eligible = false;
-            foreach (var size in sizes)
-                if (size <= systemSize && Array.IndexOf(celestials[celestialIndex].Sizes, size) >= 0) { eligible = true; break; }
+            foreach (var celestial in celestials)
+            {
+                if (celestial.GameType != id || Array.IndexOf(celestial.Roles, UniverseBodyRole.Planet) < 0) continue;
+                foreach (var size in sizes)
+                    if (size <= systemSize && Array.IndexOf(celestial.Sizes, size) >= 0) { eligible = true; break; }
+            }
             if (!eligible)
-                throw new ArgumentException("Required planet needs an allowed size no larger than its system's sun.");
-            requiredPlanets[systemSize] = celestialIndex;
+                throw new ArgumentException("Required planet game type needs an eligible planet no larger than its system's sun.");
+            requiredPlanets[systemSize] = id;
         }
         var canonical = Canonical(document);
         var layoutDefinition = (JObject)canonical.DeepClone();
         // Catalogue versions and authored names affect compatibility, but not placement or visual variation.
-        layoutDefinition.Remove("celestial_version");
-        foreach (JObject celestial in (JArray)layoutDefinition["celestials"]!) celestial.Remove("name");
+        layoutDefinition.Remove("CelestialVersion");
+        foreach (JObject celestial in (JArray)layoutDefinition["Celestials"]!) celestial.Remove("Name");
         var layoutSeed = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(layoutDefinition.ToString(Formatting.None)))).ToLowerInvariant();
-        var identity = new JArray("universe-generator-v4", canonical);
+        var identity = new JArray("universe-generator-v5", canonical);
         return new UniversePreset
         {
             Name = name, Seed = (long)seed, LayoutSeed = layoutSeed, Layout = layout, Margin = margin,
-            RequiredPlanetCelestials = requiredPlanets,
+            RequiredPlanetGameTypes = requiredPlanets,
             Systems = systems, Planets = planets, Sizes = sizes, Moons = moons, Celestials = celestials,
             Identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity.ToString(Formatting.None)))).ToLowerInvariant()
         };

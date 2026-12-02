@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=./asteroid_types.schema.yml
+# Inclusive initial amounts sampled by the host for each asteroid.
+Format: smpgwm_asteroid_types
+SchemaVersion: 1
+Types:
+  - Id: plain
+    ResourceItemId: null
+    DisplayName: Plain Asteroid
+    ResourceAmount: {Min: 0, Max: 0}
+    Hardness: {Min: 200, Max: 300}
+  - Id: ore_iron
+    ResourceItemId: iron_ore
+    DisplayName: Iron Asteroid
+    ResourceAmount: {Min: 50, Max: 150}
+    Hardness: {Min: 200, Max: 300}
+  - Id: ore_coal
+    ResourceItemId: graphite_raw
+    DisplayName: Coal Asteroid
+    ResourceAmount: {Min: 50, Max: 150}
+    Hardness: {Min: 200, Max: 300}
+  - Id: ore_titanium
+    ResourceItemId: titanium_ore
+    DisplayName: Titanium Asteroid
+    ResourceAmount: {Min: 50, Max: 150}
+    Hardness: {Min: 200, Max: 300}
+  - Id: ore_organic
+    ResourceItemId: organic_regolith
+    DisplayName: Organic Asteroid
+    ResourceAmount: {Min: 50, Max: 150}
+    Hardness: {Min: 200, Max: 300}
+  - Id: crystal_uranium
+    ResourceItemId: uranium_ore
+    DisplayName: Uranium Crystal Asteroid
+    ResourceAmount: {Min: 50, Max: 150}
+    Hardness: {Min: 200, Max: 300}
+  - Id: crystal_red
+    ResourceItemId: amber_gold_crystal
+    DisplayName: Red Crystal Asteroid
+    ResourceAmount: {Min: 50, Max: 150}
+    Hardness: {Min: 200, Max: 300}
+  - Id: crystal_purple
+    ResourceItemId: pitch_violet_crystal
+    DisplayName: Purple Crystal Asteroid
+    ResourceAmount: {Min: 50, Max: 150}
+    Hardness: {Min: 200, Max: 300}

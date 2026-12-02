@@ -15,10 +15,10 @@ public sealed class AsteroidTypeTests
         Assert.That(types.GetById("plain").ResourceItemId, Is.Null);
         Assert.That(types.GetById("ore_iron").ResourceItemId, Is.EqualTo("iron_ore"));
         var document = Document();
-        document["types"]![1]!["resource_item_id"] = "missing_ore";
+        document["Types"]![1]!["ResourceItemId"] = "missing_ore";
         var invalid = AsteroidTypeLoader.Load(_ => document);
         Assert.Throws<ArgumentException>(() => AsteroidTypeLoader.ValidateResourceItems(invalid, items));
-        document["types"]![1]!["resource_item_id"] = "mining_laser_mk1";
+        document["Types"]![1]!["ResourceItemId"] = "mining_laser_mk1";
         invalid = AsteroidTypeLoader.Load(_ => document);
         Assert.Throws<ArgumentException>(() => AsteroidTypeLoader.ValidateResourceItems(invalid, items));
     }
@@ -27,15 +27,15 @@ public sealed class AsteroidTypeTests
     public void PlainCannotMapToAnItemAndResourceTypesRequireOne()
     {
         var document = Document();
-        document["types"]![0]!["resource_item_id"] = "iron_ore";
+        document["Types"]![0]!["ResourceItemId"] = "iron_ore";
         Assert.Throws<CatalogueLoadException>(() => AsteroidTypeLoader.Load(_ => document));
         document = Document();
-        ((JObject)document["types"]![1]!).Remove("resource_item_id");
+        ((JObject)document["Types"]![1]!).Remove("ResourceItemId");
         Assert.Throws<CatalogueLoadException>(() => AsteroidTypeLoader.Load(_ => document));
     }
 
     private static JObject Document() => (JObject)GameplayTestData.Read(
-        "world/asteroids/asteroid_types.yml", "world/asteroids/asteroid_types.schema.yml").DeepClone();
+        "worlds/asteroids/asteroid_types.yml", "worlds/asteroids/asteroid_types.schema.yml").DeepClone();
 
     [Test]
     public void CurrentContentLoadsInOrdinalOrder()
@@ -46,7 +46,7 @@ public sealed class AsteroidTypeTests
         Assert.That(result.GetById("plain").ResourceAmount.Max, Is.Zero);
         for (var i = 1; i < result.All.Count; i++)
             Assert.That(StringComparer.Ordinal.Compare(result.All[i - 1].Id, result.All[i].Id), Is.LessThan(0));
-        var rows = (JArray)document["types"]!;
+        var rows = (JArray)document["Types"]!;
         var first = rows[0];
         rows.RemoveAt(0);
         rows.Add(first);
@@ -54,12 +54,12 @@ public sealed class AsteroidTypeTests
         Assert.That(reordered.All, Is.EqualTo(result.All));
     }
 
-    [TestCase("resource_amount")]
-    [TestCase("hardness")]
+    [TestCase("ResourceAmount")]
+    [TestCase("Hardness")]
     public void ReversedRangesIdentifyTypeAndProperty(string property)
     {
         var document = Document();
-        document["types"]![1]![property]!["min"] = 999;
+        document["Types"]![1]![property]!["Min"] = 999;
         var error = Assert.Throws<CatalogueLoadException>(() => AsteroidTypeLoader.Load(_ => document));
         Assert.That(error!.Message, Does.Contain("ore_iron").And.Contain(property));
     }
@@ -68,7 +68,7 @@ public sealed class AsteroidTypeTests
     public void DuplicateIdsAreRejected()
     {
         var document = Document();
-        document["types"]![1]!["id"] = "plain";
+        document["Types"]![1]!["Id"] = "plain";
         Assert.Throws<CatalogueLoadException>(() => AsteroidTypeLoader.Load(_ => document));
     }
 }

@@ -9,7 +9,7 @@ internal static class ShipDefinitionParser
     internal static ShipDefinition Parse(JToken row, Func<string, bool> textureAvailable)
     {
         if (row is not JObject) throw new ArgumentException("Ship definition must be an object.");
-        var name = row["name"]?.Type == JTokenType.String ? (string)row["name"]! : "";
+        var name = row["Name"]?.Type == JTokenType.String ? (string)row["Name"]! : "";
         void Require(bool condition, string field)
         {
             if (!condition) throw new ArgumentException($"Ship '{name}': invalid {field}.");
@@ -40,28 +40,28 @@ internal static class ShipDefinitionParser
             return points;
         }
         foreach (var property in ((JObject)row).Properties())
-            Require(property.Name is "name" or "description" or "texture_path" or "collider_points" or
-                "weapon_fixture_points" or "tool_fixture_point" or "mass" or "health" or "stat_modifiers", property.Name);
-        name = Text("name");
-        var description = Text("description");
-        var texturePath = Text("texture_path");
-        Require(textureAvailable(texturePath), "texture_path (unavailable texture)");
-        var colliderPoints = Points("collider_points", 3);
-        Require(IsUsablePolygon(colliderPoints), "collider_points (duplicate, degenerate or intersecting polygon)");
-        var weaponFixturePoints = Points("weapon_fixture_points", 1);
-        Require(row["tool_fixture_point"] is JArray { Count: 2 }, "tool_fixture_point");
-        var toolFixturePoint = new Vector2((float)Number(row["tool_fixture_point"]![0], "tool_fixture_point"),
-            (float)Number(row["tool_fixture_point"]![1], "tool_fixture_point"));
-        var mass = Number(row["mass"], "mass");
-        Require(mass >= 0 && mass <= float.MaxValue / 2, "mass");
-        var health = Number(row["health"], "health", false);
-        Require(health > 0, "health");
-        Require(row["stat_modifiers"] is JObject, "stat_modifiers");
-        var modifiers = (JObject)row["stat_modifiers"]!;
+            Require(property.Name is "Name" or "Description" or "TexturePath" or "ColliderPoints" or
+                "WeaponFixturePoints" or "ToolFixturePoint" or "Mass" or "Health" or "StatModifiers", property.Name);
+        name = Text("Name");
+        var description = Text("Description");
+        var texturePath = Text("TexturePath");
+        Require(textureAvailable(texturePath), "TexturePath (unavailable texture)");
+        var colliderPoints = Points("ColliderPoints", 3);
+        Require(IsUsablePolygon(colliderPoints), "ColliderPoints (duplicate, degenerate or intersecting polygon)");
+        var weaponFixturePoints = Points("WeaponFixturePoints", 1);
+        Require(row["ToolFixturePoint"] is JArray { Count: 2 }, "ToolFixturePoint");
+        var toolFixturePoint = new Vector2((float)Number(row["ToolFixturePoint"]![0], "ToolFixturePoint"),
+            (float)Number(row["ToolFixturePoint"]![1], "ToolFixturePoint"));
+        var mass = Number(row["Mass"], "Mass");
+        Require(mass >= 0 && mass <= float.MaxValue / 2, "Mass");
+        var health = Number(row["Health"], "Health", false);
+        Require(health > 0, "Health");
+        Require(row["StatModifiers"] is JObject, "StatModifiers");
+        var modifiers = (JObject)row["StatModifiers"]!;
         foreach (var property in modifiers.Properties())
             Require(property.Name is "ShieldCapacity" or "Speed" or "AfterBurnerSpeed" or "RotationSpeed" or
                 "Acceleration" or "AfterBurnerAcceleration" or "Armor" or "RechargeTime" or "DownTime" or
-                "EnergyProduction" or "EnergyStorage", "stat_modifiers." + property.Name);
+                "EnergyProduction" or "EnergyStorage", "StatModifiers." + property.Name);
         double Modifier(string field) => modifiers.TryGetValue(field, out var value) ? Number(value, field) : 0;
         var stats = new ShipStatModifiersDefinition
         {

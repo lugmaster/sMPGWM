@@ -21,7 +21,7 @@ public sealed class EquipmentDefinitionValidationTests
         for (var i = 0; i < items.Length; i++)
             if (items[i] is EngineItemDefinition engine) items[i] = engine with { Speed = float.MaxValue };
         var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
-        foreach (var ship in document["ships"]!) ship["stat_modifiers"]!["Speed"] = float.MaxValue;
+        foreach (var ship in document["Ships"]!) ship["StatModifiers"]!["Speed"] = float.MaxValue;
         var ships = GameplayCatalogueLoader.LoadShips(_ => document, _ => true).All;
         var error = Assert.Catch<ArgumentException>(() => EquipmentDefinitionValidator.Validate(ships, items));
         Assert.That(error!.Message, Does.Contain("ship").And.Contain("item").And.Contain("Movement"));

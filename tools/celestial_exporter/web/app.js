@@ -183,6 +183,7 @@ function renderMember() {
   $("selected-type").textContent = member ? scene()?.name || title(member.scene_type) : "";
   if (!member) return;
   $("celestial-name").value = member.name;
+  $("game-type").value = member.game_type;
   $("celestial-id").value = member.id;
   $("scene-type").replaceChildren(...bootstrap.types.map(item => option(item.id, item.name)));
   if (!scene()) $("scene-type").append(option(member.scene_type, title(member.scene_type)));
@@ -378,7 +379,7 @@ async function pollPreview(id, generation, requestedSnapshot) {
 
 $("definition-name").addEventListener("input", () => { catalogue.name = $("definition-name").value; markDirty(); });
 $("definition-version").addEventListener("input", () => { catalogue.version = Number($("definition-version").value); markDirty(); });
-for (const [id, key, numeric] of [["celestial-name", "name", false], ["celestial-id", "id", false], ["source-resolution", "source_resolution", true], ["weight", "weight", true]]) {
+for (const [id, key, numeric] of [["game-type", "game_type", false], ["celestial-name", "name", false], ["celestial-id", "id", false], ["source-resolution", "source_resolution", true], ["weight", "weight", true]]) {
   $(id).addEventListener("input", () => {
     celestial()[key] = numeric ? Number($(id).value) : $(id).value;
     markDirty();
@@ -427,7 +428,7 @@ action("delete-definition", async () => {
 });
 action("add-celestial", () => {
   const type = bootstrap.types.find(item => item.id === "terran_dry") || bootstrap.types[0];
-  const member = { id: uniqueId("New Celestial"), name: "New Celestial", source_resolution: 4096, dither: false, roles: ["planets"], sizes: [...bootstrap.sizes], weight: 1 };
+  const member = { id: uniqueId("New Celestial"), name: "New Celestial", game_type: "terran", source_resolution: 4096, dither: false, roles: ["planets"], sizes: [...bootstrap.sizes], weight: 1 };
   applyType(member, type);
   catalogue.celestials.push(member);
   selectMember(catalogue.celestials.length - 1);

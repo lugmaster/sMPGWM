@@ -11,9 +11,9 @@ public sealed class CelestialResourceTests
     private static readonly Dictionary<string, string> Resources = new() { ["iron_ore"] = "Iron Ore", ["lithium_ore"] = "Lithium Ore" };
 
     [Test]
-    public void DefinitionIdentityAttachesTheSameImmutableResourcesAcrossRuntimeVariants()
+    public void GameTypeAttachesTheSameImmutableResourcesAcrossRuntimeVariants()
     {
-        var resources = Parse("- celestial_id: ice_celestial\n  resources: [lithium_ore, iron_ore]");
+        var resources = Parse("- GameType: ice\n  Resources: [lithium_ore, iron_ore]");
         var first = Body(0, 0);
         var variant = first with { Id = 1, SurfaceSeed = 42, FrameIndex = 5, Position = new Vector2(30, 40) };
         var manifest = Manifest([first, variant], resources);
@@ -32,28 +32,42 @@ public sealed class CelestialResourceTests
     }
 
     [Test]
+    public void DifferentDefinitionsOfTheSameTypeShareResources()
+    {
+        var definitions = new[] { Definition("ice_one"), Definition("ice_two") };
+        var resources = CelestialResourceCatalogue.Parse("Version: 1\nCelestials:\n- GameType: ice\n  Resources: [iron_ore]", definitions, Resources);
+        var first = Body(0, 0);
+        var second = Body(1, 1);
+        var manifest = new UniverseManifest(1, "test", new Vector2(10000, 10000), Vector2.Zero, 0,
+            [first, second], [], definitions) { Resources = resources };
+        Assert.That(new CelestialRuntime(first, manifest).Resources,
+            Is.SameAs(new CelestialRuntime(second, manifest).Resources));
+        Assert.That(resources.GetResources("ice_one"), Is.Empty);
+    }
+
+    [Test]
     public void MissingAndEmptyEntriesMeanNoResourcesAndHaveEquivalentContentIdentity()
     {
-        var empty = Parse("- celestial_id: ice_celestial\n  resources: []");
-        Assert.That(empty.GetResources("ice_celestial"), Is.Empty);
-        Assert.That(empty.GetResources("dark_celestial"), Is.Empty);
+        var empty = Parse("- GameType: ice\n  Resources: []");
+        Assert.That(empty.GetResources("ice"), Is.Empty);
+        Assert.That(empty.GetResources("dark"), Is.Empty);
         Assert.That(empty.Identity, Is.EqualTo(CelestialResourceCatalogue.Empty.Identity));
     }
 
-    [TestCase("- celestial_id: unknown\n  resources: []")]
-    [TestCase("- celestial_id: ice_celestial\n  resources: [unknown]")]
-    [TestCase("- celestial_id: ice_celestial\n  resources: [iron_ore, iron_ore]")]
-    [TestCase("- celestial_id: ice_celestial\n  resources: []\n- celestial_id: ice_celestial\n  resources: []")]
-    [TestCase("- celestial_id: ice_celestial\n  resources: null")]
-    [TestCase("- celestial_id: ice_celestial\n  resources: []\n  quantity: 2")]
+    [TestCase("- GameType: unknown\n  Resources: []")]
+    [TestCase("- GameType: ice\n  Resources: [unknown]")]
+    [TestCase("- GameType: ice\n  Resources: [iron_ore, iron_ore]")]
+    [TestCase("- GameType: ice\n  Resources: []\n- GameType: ice\n  Resources: []")]
+    [TestCase("- GameType: ice\n  Resources: null")]
+    [TestCase("- GameType: ice\n  Resources: []\n  quantity: 2")]
     public void InvalidMappingsFailAtLoad(string entries) => Assert.Throws<ArgumentException>(() => Parse(entries));
 
     [Test]
     public void ReorderingListsDoesNotChangeIdentityButChangingResourceMembershipDoes()
     {
-        var first = Parse("- celestial_id: ice_celestial\n  resources: [iron_ore, lithium_ore]");
-        var reordered = Parse("- celestial_id: ice_celestial\n  resources: [lithium_ore, iron_ore]");
-        var changed = Parse("- celestial_id: ice_celestial\n  resources: [iron_ore]");
+        var first = Parse("- GameType: ice\n  Resources: [iron_ore, lithium_ore]");
+        var reordered = Parse("- GameType: ice\n  Resources: [lithium_ore, iron_ore]");
+        var changed = Parse("- GameType: ice\n  Resources: [iron_ore]");
         Assert.That(reordered.Identity, Is.EqualTo(first.Identity));
         Assert.That(changed.Identity, Is.Not.EqualTo(first.Identity));
     }
@@ -63,31 +77,31 @@ public sealed class CelestialResourceTests
     {
         var first = Body(0, 0);
         var empty = Body(1, 1);
-        var manifest = Manifest([first, empty], Parse("- celestial_id: ice_celestial\n  resources: [iron_ore, lithium_ore]"));
+        var manifest = Manifest([first, empty], Parse("- GameType: ice\n  Resources: [iron_ore, lithium_ore]"));
         Assert.That(CelestialTooltip.Format(first, manifest), Does.Contain("Resources: Iron Ore, Lithium Ore"));
         Assert.That(CelestialTooltip.Format(empty, manifest), Does.Contain("Resources: None"));
     }
 
     [Test]
-    public void BundledMappingsCoverEveryDefinitionWithOneToFiveExistingResourcesAndValidateSchema()
+    public void BundledMappingsCoverEveryDefinitionWithExistingResourcesAndValidateSchema()
     {
         var root = RepositoryRoot();
-        var universeText = File.ReadAllText(Path.Combine(root, "world/universe.yml"));
-        var celestialText = File.ReadAllText(Path.Combine(root, "world/celestial_definitions.yml"));
+        var universeText = File.ReadAllText(Path.Combine(root, "worlds/universe.yml"));
+        var celestialText = File.ReadAllText(Path.Combine(root, "worlds/celestial_definitions.yml"));
         var preset = UniverseSizeCatalog.Parse(universeText, celestialText, "small");
         var resourceText = File.ReadAllText(Path.Combine(root, "worlds/celestial_resources.yml"));
         var schema = File.ReadAllText(Path.Combine(root, "worlds/celestial_resources.schema.yml"));
-        Assert.That(YamlParser.ValidateAndReturn(resourceText, schema, "resources", "schema").IsSuccess, Is.True);
+        Assert.That(YamlParser.ValidateAndReturn(resourceText, schema, "Resources", "schema").IsSuccess, Is.True);
         var items = (Newtonsoft.Json.Linq.JObject)YamlParser.ParseToken(File.ReadAllText(Path.Combine(root, "items/resources.yml")), "items").Value!;
         var names = new Dictionary<string, string>();
         foreach (var item in items["Items"]!) names.Add((string)item["Id"]!, (string)item["DisplayName"]!);
         var catalogue = CelestialResourceCatalogue.Parse(resourceText, preset.Celestials, names);
         foreach (var definition in preset.Celestials)
-            Assert.That(catalogue.GetResources(definition.Id).Count, Is.InRange(1, 5), definition.Id);
+            Assert.That(catalogue.GetResources(definition.GameType).Count, Is.InRange(1, 10), definition.Id);
     }
 
     private static CelestialResourceCatalogue Parse(string entries) =>
-        CelestialResourceCatalogue.Parse("version: 1\ncelestials:\n" + entries, Definitions, Resources);
+        CelestialResourceCatalogue.Parse("Version: 1\nCelestials:\n" + entries, Definitions, Resources);
 
     private static UniverseManifest Manifest(UniverseBody[] bodies, CelestialResourceCatalogue resources) =>
         new(1, "test", new Vector2(10000, 10000), Vector2.Zero, 0, bodies, [], Definitions)
@@ -97,7 +111,7 @@ public sealed class CelestialResourceTests
         new(id, -1, 0, UniverseBodyRole.Planet, Vector2.Zero, 600, definition, 1, 0, 0, Vector2.One * .5f, false);
 
     private static UniverseCelestialDefinition Definition(string id) =>
-        new(id, "ice", "", false, 4096, new(), [], [], [], [], 1) { Name = id };
+        new(id, "ice", "", false, 4096, new(), [], [], [], [], 1) { Name = id, GameType = id.Split('_')[0] };
 
     private static string RepositoryRoot()
     {

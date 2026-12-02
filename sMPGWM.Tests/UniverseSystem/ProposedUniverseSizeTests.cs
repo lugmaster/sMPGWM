@@ -34,9 +34,9 @@ public sealed class ProposedUniverseSizeTests
         for (var allowLarge = 0; allowLarge < (large == 0 ? 1 : 2); allowLarge++)
         {
             var document = (JObject)original.DeepClone();
-            document["layout"] = layout;
-            document["seed"] = seed;
-            if (allowLarge == 0 && large > 0) document["sizes"] = new JArray("small", "medium");
+            document["Layout"] = layout;
+            document["Seed"] = seed;
+            if (allowLarge == 0 && large > 0) document["Sizes"] = new JArray("small", "medium");
             var preset = UniversePreset.Parse(document.ToString(Formatting.None));
             var manifest = UniverseGenerator.Generate(preset);
             var context = $"{name}, {layout}, seed {seed}, large planets enabled {allowLarge == 1}";
@@ -63,7 +63,7 @@ public sealed class ProposedUniverseSizeTests
                 else if (body.Role == UniverseBodyRole.Planet)
                 {
                     planetCounts[body.SystemId]++;
-                    if (body.CelestialIndex == preset.RequiredPlanetCelestials[1]) requiredPlanets[body.SystemId] = true;
+                    if (preset.Celestials[body.CelestialIndex].GameType == preset.RequiredPlanetGameTypes[1]) requiredPlanets[body.SystemId] = true;
                 }
                 else moonCounts[body.ParentId]++;
             }

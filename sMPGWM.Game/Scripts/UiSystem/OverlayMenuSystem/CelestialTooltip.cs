@@ -11,7 +11,7 @@ internal static class CelestialTooltip
         var text = new StringBuilder();
         text.Append(definition.Name).Append(" (").Append(body.Role).Append(")\nSize: ")
             .Append((body.Radius * 2).ToString("N0")).Append("\nResources: ");
-        var resources = universe.Resources.GetResources(definition.Id);
+        var resources = universe.Resources.GetResources(definition.GameType);
         if (resources.Count == 0) text.Append("None");
         for (var i = 0; i < resources.Count; i++)
         {

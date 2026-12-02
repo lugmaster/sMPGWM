@@ -23,7 +23,7 @@ CATALOGUES = {
     'conditions': ('conditions.yml', 'condition_schema.yml', 'Conditions'),
     'categories': ('items/item_category_definitions.yml', 'items/item_category_schema.yml', 'Categories'),
     'items': ('ItemDefinitions.yml', 'items/item_schema.yml', 'Items'),
-    'ships': ('ship_definitions.yml', 'ship_schema.yml', 'ships'), # TEST-SUPPORT: DATA-VALIDATOR-V2-26 | Tests: tools/validate_gameplay_data.py
+    'ships': ('ship_definitions.yml', 'ship_schema.yml', 'Ships'), # TEST-SUPPORT: DATA-VALIDATOR-V2-26 | Tests: tools/validate_gameplay_data.py
     'damage': ('damage_sources.yml', 'damage_source_schema.yml', 'DamageSources'),
 }
 
@@ -72,7 +72,7 @@ def validate(documents, schemas):
             errors.append(f'{filename}:{list(error.absolute_path)}: {error.message}')
         indices[kind] = {}
         for entry in document.get(key, []):
-            id = entry.get('name' if kind == 'ships' else 'Id') # TEST-SUPPORT: DATA-VALIDATOR-V2-61 | Tests: tools/validate_gameplay_data.py
+            id = entry.get('Name' if kind == 'ships' else 'Id') # TEST-SUPPORT: DATA-VALIDATOR-V2-61 | Tests: tools/validate_gameplay_data.py
             if id in indices[kind]:
                 errors.append(f'{filename}: duplicate Id {id}')
             indices[kind][id] = entry
@@ -83,9 +83,9 @@ def validate(documents, schemas):
         errors.append('items: item and category definition versions must match')
 
     for name, ship in indices['ships'].items(): # TEST-SUPPORT: DATA-VALIDATOR-V2-68 | Tests: tools/validate_gameplay_data.py
-        if not math.isfinite(ship['health']) or ship['health'] <= 0: # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-001 | Tests: tools/validate_gameplay_data.py
+        if not math.isfinite(ship['Health']) or ship['Health'] <= 0: # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-001 | Tests: tools/validate_gameplay_data.py
             errors.append(f'ships:{name}: health must be positive and finite') # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-002 | Tests: tools/validate_gameplay_data.py
-        for field, value in {'mass': ship['mass'], **ship['stat_modifiers']}.items(): # TEST-SUPPORT: DATA-VALIDATOR-V2-69 | Tests: tools/validate_gameplay_data.py
+        for field, value in {'Mass': ship['Mass'], **ship['StatModifiers']}.items(): # TEST-SUPPORT: DATA-VALIDATOR-V2-69 | Tests: tools/validate_gameplay_data.py
             if not math.isfinite(value) or abs(value) > 3.4028234663852886e38: # TEST-SUPPORT: DATA-VALIDATOR-V2-70 | Tests: tools/validate_gameplay_data.py
                 errors.append(f'ships:{name}: {field} must be a finite float-representable value') # TEST-SUPPORT: DATA-VALIDATOR-V2-71 | Tests: tools/validate_gameplay_data.py
 
@@ -217,15 +217,15 @@ def validate(documents, schemas):
 
 def negative_checks(documents, schemas):
     cases = [
-        ('missing ship health', lambda d: d['ships']['ships'][0].pop('health')), # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-003 | Tests: tools/validate_gameplay_data.py
-        ('zero ship health', lambda d: d['ships']['ships'][0].update(health=0)), # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-004 | Tests: tools/validate_gameplay_data.py
-        ('negative ship health', lambda d: d['ships']['ships'][0].update(health=-1)), # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-005 | Tests: tools/validate_gameplay_data.py
-        ('infinite ship health', lambda d: d['ships']['ships'][0].update(health=float('inf'))), # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-006 | Tests: tools/validate_gameplay_data.py
-        ('NaN ship health', lambda d: d['ships']['ships'][0].update(health=float('nan'))), # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-007 | Tests: tools/validate_gameplay_data.py
-        ('legacy ship_stats', lambda d: d['ships']['ships'][0].update(ship_stats={})), # TEST-SUPPORT: DATA-VALIDATOR-V2-202 | Tests: tools/validate_gameplay_data.py
-        ('legacy ShieldCurrent', lambda d: d['ships']['ships'][0]['stat_modifiers'].update(ShieldCurrent=10)), # TEST-SUPPORT: DATA-VALIDATOR-V2-203 | Tests: tools/validate_gameplay_data.py
-        ('invalid intrinsic mass', lambda d: d['ships']['ships'][0].update(mass=-1)), # TEST-SUPPORT: DATA-VALIDATOR-V2-204 | Tests: tools/validate_gameplay_data.py
-        ('infinite modifier', lambda d: d['ships']['ships'][0]['stat_modifiers'].update(Speed=float('inf'))), # TEST-SUPPORT: DATA-VALIDATOR-V2-205 | Tests: tools/validate_gameplay_data.py
+        ('missing ship health', lambda d: d['ships']['Ships'][0].pop('Health')), # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-003 | Tests: tools/validate_gameplay_data.py
+        ('zero ship health', lambda d: d['ships']['Ships'][0].update(Health=0)), # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-004 | Tests: tools/validate_gameplay_data.py
+        ('negative ship health', lambda d: d['ships']['Ships'][0].update(Health=-1)), # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-005 | Tests: tools/validate_gameplay_data.py
+        ('infinite ship health', lambda d: d['ships']['Ships'][0].update(Health=float('inf'))), # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-006 | Tests: tools/validate_gameplay_data.py
+        ('NaN ship health', lambda d: d['ships']['Ships'][0].update(Health=float('nan'))), # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-007 | Tests: tools/validate_gameplay_data.py
+        ('legacy ship_stats', lambda d: d['ships']['Ships'][0].update(ship_stats={})), # TEST-SUPPORT: DATA-VALIDATOR-V2-202 | Tests: tools/validate_gameplay_data.py
+        ('legacy ShieldCurrent', lambda d: d['ships']['Ships'][0]['StatModifiers'].update(ShieldCurrent=10)), # TEST-SUPPORT: DATA-VALIDATOR-V2-203 | Tests: tools/validate_gameplay_data.py
+        ('invalid intrinsic mass', lambda d: d['ships']['Ships'][0].update(Mass=-1)), # TEST-SUPPORT: DATA-VALIDATOR-V2-204 | Tests: tools/validate_gameplay_data.py
+        ('infinite modifier', lambda d: d['ships']['Ships'][0]['StatModifiers'].update(Speed=float('inf'))), # TEST-SUPPORT: DATA-VALIDATOR-V2-205 | Tests: tools/validate_gameplay_data.py
         ('zero recharge time', lambda d: next(i for i in d['items']['Items'] if i['CategoryId']=='shield_generator').update(RechargeTime=0)), # TEST-SUPPORT: DATA-VALIDATOR-V2-206 | Tests: tools/validate_gameplay_data.py
         ('negative downtime', lambda d: next(i for i in d['items']['Items'] if i['CategoryId']=='shield_generator').update(DownTime=-1)), # TEST-SUPPORT: DATA-VALIDATOR-V2-207 | Tests: tools/validate_gameplay_data.py
         ('legacy generator Shield', lambda d: next(i for i in d['items']['Items'] if i['CategoryId']=='shield_generator').update(Shield=100)), # TEST-SUPPORT: DATA-VALIDATOR-V2-208 | Tests: tools/validate_gameplay_data.py
@@ -254,8 +254,8 @@ def negative_checks(documents, schemas):
         ('duplicate ID', lambda d: d['effects']['EffectDefinitions'].append(copy.deepcopy(d['effects']['EffectDefinitions'][0]))),
         ('wrong operation payload', lambda d: d['effects']['EffectDefinitions'][0].update(Kind='DealDamage')),
         ('invalid percentage', lambda d: d['effects']['EffectDefinitions'][1]['Amount'].update(Value=10)),
-        ('wrong stat kind', lambda d: d['behaviours']['BehaviourDefinitions'][1]['Modifiers'][0].update(ValueKind='Maximum')),
-        ('lifecycle cycle', lambda d: d['behaviours']['BehaviourDefinitions'][1].update(OnExpireEffectId='infection')),
+        ('wrong stat kind', lambda d: next(b for b in d['behaviours']['BehaviourDefinitions'] if b['Id'] == 'infection')['Modifiers'][0].update(ValueKind='Maximum')),
+        ('lifecycle cycle', lambda d: next(b for b in d['behaviours']['BehaviourDefinitions'] if b['Id'] == 'infection').update(OnExpireEffectId='infection')),
         ('wrong area profile', lambda d: next(e for e in d['effects']['EffectDefinitions'] if e['Kind']=='SearchArea').update(TargetingId='self')),
     ]
     for name, mutate in cases:

@@ -1,0 +1,1092 @@
+# yaml-language-server: $schema=./asteroid_families.schema.yml
+# Draft content definitions converted from asteroid_atlas_01 single/compound JSON.
+# Visual families reference shared gameplay types in asteroid_types.yml.
+# Coordinates and footprints are real atlas data; no mining properties are defined.
+# Preserve appearance IDs when repacking: current singles 1-8, compounds 9-13.
+# Footprints are canonical (before packing rotation), with X right and Y down.
+Format: smpgwm_asteroid_atlas
+SchemaVersion: 1
+AtlasId: asteroid_atlas_01
+CellSize: 64
+Images:
+  - Id: single
+    Path: res://assets/world/asteroids/asteroid_atlas_01/single/atlas.png
+  - Id: compounds
+    Path: res://assets/world/asteroids/asteroid_atlas_01/compounds/atlas.png
+Archetypes:
+  - ArchetypeId: green_a
+    Families:
+      - TypeId: plain
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [0, 0, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [64, 0, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [128, 0, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [192, 0, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [256, 0, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [320, 0, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [384, 0, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [448, 0, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [64, 640, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [384, 384, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [576, 384, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [0, 0, 128, 128]
+            FootprintCells: [[1, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [128, 0, 128, 128]
+            FootprintCells: [[0, 0], [1, 0], [0, 1]]
+            PackingRotationDegrees: 0
+      - TypeId: ore_iron
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [256, 64, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [320, 64, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [384, 64, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [448, 64, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [512, 64, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [576, 64, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [640, 64, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [704, 64, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [0, 704, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [704, 384, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [0, 448, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [384, 0, 128, 128]
+            FootprintCells: [[0, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 180
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [512, 0, 128, 128]
+            FootprintCells: [[0, 0], [1, 0], [0, 1]]
+            PackingRotationDegrees: 0
+      - TypeId: ore_coal
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [512, 128, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [576, 128, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [640, 128, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [704, 128, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [0, 192, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [64, 192, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [128, 192, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [192, 192, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [256, 704, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [384, 704, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [512, 448, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [768, 0, 128, 128]
+            FootprintCells: [[0, 0], [1, 0], [1, 1]]
+            PackingRotationDegrees: 90
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [0, 128, 128, 128]
+            FootprintCells: [[0, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 0
+      - TypeId: ore_titanium
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [0, 256, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [64, 256, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [128, 256, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [192, 256, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [256, 256, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [320, 256, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [384, 256, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [448, 256, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [64, 512, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [128, 512, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [640, 704, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [256, 128, 128, 128]
+            FootprintCells: [[1, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 270
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [384, 128, 128, 128]
+            FootprintCells: [[0, 0], [1, 0], [1, 1]]
+            PackingRotationDegrees: 0
+      - TypeId: ore_organic
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [256, 320, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [320, 320, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [384, 320, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [448, 320, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [512, 320, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [576, 320, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [640, 320, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [704, 320, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [256, 512, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [128, 768, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [256, 768, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [704, 128, 128, 128]
+            FootprintCells: [[0, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [768, 128, 128, 128]
+            FootprintCells: [[1, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 270
+      - TypeId: crystal_uranium
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [512, 384, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [576, 384, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [640, 384, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [704, 384, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [0, 448, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [64, 448, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [128, 448, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [192, 448, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [576, 512, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [640, 512, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [640, 768, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [128, 256, 128, 128]
+            FootprintCells: [[0, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [192, 256, 128, 128]
+            FootprintCells: [[0, 0], [1, 0], [0, 1]]
+            PackingRotationDegrees: 90
+      - TypeId: crystal_red
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [0, 512, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [64, 512, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [128, 512, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [192, 512, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [256, 512, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [320, 512, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [384, 512, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [448, 512, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [0, 576, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [128, 832, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [256, 832, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [640, 256, 128, 128]
+            FootprintCells: [[0, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [704, 256, 128, 128]
+            FootprintCells: [[0, 0], [1, 0], [1, 1]]
+            PackingRotationDegrees: 0
+      - TypeId: crystal_purple
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [256, 576, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [320, 576, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [384, 576, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [448, 576, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [512, 576, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [576, 576, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [640, 576, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [704, 576, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [512, 832, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [512, 576, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [640, 832, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [448, 320, 128, 128]
+            FootprintCells: [[1, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [768, 320, 128, 128]
+            FootprintCells: [[0, 0], [1, 0], [0, 1]]
+            PackingRotationDegrees: 180
+  - ArchetypeId: green_b
+    Families:
+      - TypeId: plain
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [512, 0, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [576, 0, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [640, 0, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [704, 0, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [0, 64, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [64, 64, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [128, 64, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [192, 64, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [640, 384, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [192, 640, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [576, 640, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [192, 0, 128, 128]
+            FootprintCells: [[1, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [320, 0, 128, 128]
+            FootprintCells: [[0, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 0
+      - TypeId: ore_iron
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [0, 128, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [64, 128, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [128, 128, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [192, 128, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [256, 128, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [320, 128, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [384, 128, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [448, 128, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [320, 448, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [448, 448, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [128, 704, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [576, 0, 128, 128]
+            FootprintCells: [[1, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [704, 0, 128, 128]
+            FootprintCells: [[0, 0], [1, 0], [0, 1]]
+            PackingRotationDegrees: 0
+      - TypeId: ore_coal
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [256, 192, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [320, 192, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [384, 192, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [448, 192, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [512, 192, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [576, 192, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [640, 192, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [704, 192, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [768, 448, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [832, 448, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [512, 704, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [64, 128, 128, 128]
+            FootprintCells: [[0, 0], [1, 0], [0, 1]]
+            PackingRotationDegrees: 90
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [192, 128, 128, 128]
+            FootprintCells: [[0, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 0
+      - TypeId: ore_titanium
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [512, 256, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [576, 256, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [640, 256, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [704, 256, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [0, 320, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [64, 320, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [128, 320, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [192, 320, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [192, 512, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [768, 704, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [0, 768, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [512, 128, 128, 128]
+            FootprintCells: [[0, 0], [1, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [576, 128, 128, 128]
+            FootprintCells: [[0, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 270
+      - TypeId: ore_organic
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [0, 384, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [64, 384, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [128, 384, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [192, 384, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [256, 384, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [320, 384, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [384, 384, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [448, 384, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [384, 512, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [384, 768, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [512, 768, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [320, 192, 128, 128]
+            FootprintCells: [[0, 0], [1, 0], [0, 1]]
+            PackingRotationDegrees: 180
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [0, 256, 128, 128]
+            FootprintCells: [[0, 0], [1, 0], [1, 1]]
+            PackingRotationDegrees: 0
+      - TypeId: crystal_uranium
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [256, 448, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [320, 448, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [384, 448, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [448, 448, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [512, 448, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [576, 448, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [640, 448, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [704, 448, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [704, 512, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [768, 768, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [0, 832, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [384, 256, 128, 128]
+            FootprintCells: [[0, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 270
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [512, 256, 128, 128]
+            FootprintCells: [[0, 0], [1, 0], [1, 1]]
+            PackingRotationDegrees: 0
+      - TypeId: crystal_red
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [512, 512, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [576, 512, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [640, 512, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [704, 512, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [0, 576, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [64, 576, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [128, 576, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [192, 576, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [384, 832, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [320, 576, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [448, 576, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [0, 320, 128, 128]
+            FootprintCells: [[1, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 90
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [256, 320, 128, 128]
+            FootprintCells: [[0, 0], [1, 0], [1, 1]]
+            PackingRotationDegrees: 90
+      - TypeId: crystal_purple
+        Appearances:
+          - AppearanceIndex: 1
+            Image: single
+            Rect: [0, 640, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 2
+            Image: single
+            Rect: [64, 640, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 3
+            Image: single
+            Rect: [128, 640, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 4
+            Image: single
+            Rect: [192, 640, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 5
+            Image: single
+            Rect: [256, 640, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 6
+            Image: single
+            Rect: [320, 640, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 7
+            Image: single
+            Rect: [384, 640, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 8
+            Image: single
+            Rect: [448, 640, 64, 64]
+            FootprintCells: [[0, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 9
+            Image: compounds
+            Rect: [768, 832, 128, 64]
+            FootprintCells: [[0, 0], [1, 0]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 10
+            Image: compounds
+            Rect: [768, 576, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 11
+            Image: compounds
+            Rect: [832, 576, 64, 128]
+            FootprintCells: [[0, 0], [0, 1]]
+            PackingRotationDegrees: 0
+          - AppearanceIndex: 12
+            Image: compounds
+            Rect: [64, 384, 128, 128]
+            FootprintCells: [[0, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 270
+          - AppearanceIndex: 13
+            Image: compounds
+            Rect: [192, 384, 128, 128]
+            FootprintCells: [[1, 0], [0, 1], [1, 1]]
+            PackingRotationDegrees: 90

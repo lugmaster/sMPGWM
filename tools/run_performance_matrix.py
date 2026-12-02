@@ -135,14 +135,14 @@ def replace(path, old, new): # TEST-SUPPORT: PERF-RUN-036 | Tests: sMPGWM.Tests.
         raise RuntimeError("Missing/ambiguous instrumentation anchor: " + old) # TEST-SUPPORT: PERF-RUN-039 | Tests: sMPGWM.Tests.PerformanceProcessTests
     path.write_text(source.replace(old,new), encoding="utf-8") # TEST-SUPPORT: PERF-RUN-040 | Tests: sMPGWM.Tests.PerformanceProcessTests
 if args.asteroids == "stress256":
-    field_file = project / "assets/game_data/world/asteroids/asteroid_field.yml"
+    field_file = project / "assets/game_data/worlds/asteroids/asteroid_field.yml"
     field_text = field_file.read_text()
-    first = field_text.index("  - id: development_resources\n")
-    second = field_text.index("  - id: development_resources_green_b\n")
-    stress_a = field_text[first:second].replace("id: development_resources\n", "id: performance_stress_green_a\n", 1)
-    stress_b = field_text[second:].replace("id: development_resources_green_b\n", "id: performance_stress_green_b\n", 1)
-    stress_a = stress_a.replace("asteroid_count: {min: 27, max: 32}", "asteroid_count: {min: 32, max: 32}")
-    stress_b = stress_b.replace("asteroid_count: {min: 27, max: 32}", "asteroid_count: {min: 32, max: 32}")
+    first = field_text.index("  - Id: development_resources\n")
+    second = field_text.index("  - Id: development_resources_green_b\n")
+    stress_a = field_text[first:second].replace("Id: development_resources\n", "Id: performance_stress_green_a\n", 1)
+    stress_b = field_text[second:].replace("Id: development_resources_green_b\n", "Id: performance_stress_green_b\n", 1)
+    stress_a = stress_a.replace("AsteroidCount: {Min: 27, Max: 32}", "AsteroidCount: {Min: 32, Max: 32}")
+    stress_b = stress_b.replace("AsteroidCount: {Min: 27, Max: 32}", "AsteroidCount: {Min: 32, Max: 32}")
     field_file.write_text(field_text.rstrip() + "\n" + stress_a.rstrip() + "\n" + stress_b.rstrip() + "\n")
     shutil.copyfile(ROOT / "tools/fixtures/AsteroidPerformanceFixture.cs.txt", verification / "AsteroidPerformanceFixture.cs")
     replace(project / "Scripts/GameFlowSystem/GameFlowManager.cs", "await WorldPopulation.GenerateAsteroidsAsync(",

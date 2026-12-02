@@ -1,22 +1,22 @@
 $schema: http://json-schema.org/draft-07/schema#
 type: object
 additionalProperties: false
-required: [version, celestials]
+required: [Version, Celestials]
 properties:
-  version:
+  Version:
     type: integer
     const: 1
-  celestials:
+  Celestials:
     type: array
     items:
       type: object
       additionalProperties: false
-      required: [celestial_id, resources]
+      required: [GameType, Resources]
       properties:
-        celestial_id:
+        GameType:
           type: string
           pattern: ^[a-z0-9_]+$
-        resources:
+        Resources:
           type: array
           uniqueItems: true
           items:

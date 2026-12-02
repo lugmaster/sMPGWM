@@ -7,11 +7,11 @@ public class ShipRegistryTests
 {
     private static JObject Definition(string name = "fighter") => new()
     {
-        ["name"] = name, ["description"] = "A test ship.", ["texture_path"] = "texture",
-        ["collider_points"] = JArray.Parse("[[0,0],[10,0],[10,10],[5,5],[0,10]]"),
-        ["weapon_fixture_points"] = JArray.Parse("[[1,-15],[1,15]]"),
-        ["tool_fixture_point"] = JArray.Parse("[15,0]"),
-        ["health"] = 150, ["mass"] = 1, ["stat_modifiers"] = new JObject()
+        ["Name"] = name, ["Description"] = "A test ship.", ["TexturePath"] = "texture",
+        ["ColliderPoints"] = JArray.Parse("[[0,0],[10,0],[10,10],[5,5],[0,10]]"),
+        ["WeaponFixturePoints"] = JArray.Parse("[[1,-15],[1,15]]"),
+        ["ToolFixturePoint"] = JArray.Parse("[15,0]"),
+        ["Health"] = 150, ["Mass"] = 1, ["StatModifiers"] = new JObject()
     };
     [Test]
     public void RegistryCopiesCollectionsAndUsesExactNames()
@@ -22,13 +22,13 @@ public class ShipRegistryTests
         var rows = new[] { data, ShipDefinitionParser.Parse(Definition("Fighter"), _ => true) };
         var definitions = new DefinitionSet<ShipDefinition>(rows, GameplayCatalogueLoader.ShipSource);
         rows[0] = rows[1];
-        definition["collider_points"]![0]![0] = 99;
-        definition["weapon_fixture_points"]![0]![0] = 99;
-        definition["weapon_fixture_points"] = new JArray();
-        definition["health"] = 99;
-        definition["mass"] = 99;
-        definition["description"] = "Changed after loading.";
-        definition["stat_modifiers"]!["Speed"] = 99;
+        definition["ColliderPoints"]![0]![0] = 99;
+        definition["WeaponFixturePoints"]![0]![0] = 99;
+        definition["WeaponFixturePoints"] = new JArray();
+        definition["Health"] = 99;
+        definition["Mass"] = 99;
+        definition["Description"] = "Changed after loading.";
+        definition["StatModifiers"]!["Speed"] = 99;
         Assert.That(definitions.All, Has.Count.EqualTo(2));
         Assert.That(definitions.TryGetById("FIGHTER", out _), Is.False);
         Assert.That(definitions.GetById("fighter").ColliderPoints[0], Is.EqualTo(Vector2.Zero));
@@ -47,17 +47,17 @@ public class ShipRegistryTests
     [TestCase(double.MaxValue)]
     public void InvalidNumbersFail(double speed)
     {
-        var definition = Definition(); definition["stat_modifiers"]!["Speed"] = speed;
+        var definition = Definition(); definition["StatModifiers"]!["Speed"] = speed;
         Assert.Throws<ArgumentException>(() => ShipDefinitionParser.Parse(definition, _ => true));
     }
     [Test]
     public void DuplicateNamesAndUnavailableTexturesFail()
     {
-        var document = new JObject { ["ships"] = new JArray(Definition(), Definition()) };
+        var document = new JObject { ["Ships"] = new JArray(Definition(), Definition()) };
         var error = Assert.Catch<ArgumentException>(() => GameplayCatalogueLoader.LoadShips(_ => document, _ => true));
         Assert.That(error!.Message, Does.Contain("ship_definitions.yml").And.Contain("fighter").And.Contain("duplicate"));
         Assert.Throws<ArgumentException>(() => ShipDefinitionParser.Parse(Definition(), _ => false));
-        var definition = Definition(); definition["mass"] = -1;
+        var definition = Definition(); definition["Mass"] = -1;
         Assert.Throws<ArgumentException>(() => ShipDefinitionParser.Parse(definition, _ => true));
     }
     [Test]
@@ -76,7 +76,7 @@ public class ShipRegistryTests
     public void InvalidFixturePointsFailBeforeRegistryCreation(string invalid)
     {
         var definition = Definition();
-        definition["weapon_fixture_points"] = invalid switch
+        definition["WeaponFixturePoints"] = invalid switch
         {
             "null" => JValue.CreateNull(),
             "empty" => new JArray(),
@@ -85,7 +85,7 @@ public class ShipRegistryTests
             _ => JArray.Parse("[[1,2,3]]")
         };
         var error = Assert.Throws<ArgumentException>(() => ShipDefinitionParser.Parse(definition, _ => true));
-        Assert.That(error!.Message, Does.Contain("weapon_fixture_points"));
+        Assert.That(error!.Message, Does.Contain("WeaponFixturePoints"));
     }
 
     [TestCase(double.NaN)]
@@ -98,9 +98,9 @@ public class ShipRegistryTests
         for (var component = 0; component < 2; component++)
         {
             var definition = Definition();
-            definition["weapon_fixture_points"]![0]![component] = coordinate;
+            definition["WeaponFixturePoints"]![0]![component] = coordinate;
             var error = Assert.Throws<ArgumentException>(() => ShipDefinitionParser.Parse(definition, _ => true));
-            Assert.That(error!.Message, Does.Contain("weapon_fixture_points"));
+            Assert.That(error!.Message, Does.Contain("WeaponFixturePoints"));
         }
     }
 
@@ -112,7 +112,7 @@ public class ShipRegistryTests
     public void InvalidHealthFails(double health)
     {
         var definition = Definition();
-        definition["health"] = health;
+        definition["Health"] = health;
         Assert.Throws<ArgumentException>(() => ShipDefinitionParser.Parse(definition, _ => true));
     }
 
@@ -122,8 +122,8 @@ public class ShipRegistryTests
     public void InvalidDescriptionsFailBeforeRegistryCreation(string? description)
     {
         var definition = Definition();
-        definition["description"] = description;
+        definition["Description"] = description;
         var error = Assert.Throws<ArgumentException>(() => ShipDefinitionParser.Parse(definition, _ => true));
-        Assert.That(error!.Message, Does.Contain("description"));
+        Assert.That(error!.Message, Does.Contain("Description"));
     }
 }

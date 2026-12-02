@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 import yaml
+from definition_store import DefinitionStore
 
 from preview_renderer import PreviewService
 from rendering.capture import capture, digest, encoded
@@ -20,7 +21,7 @@ class PreviewServiceTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary.name)
         (self.root / 'rendering.json').write_text('{}')
-        self.celestial = yaml.safe_load((ROOT / 'definitions/current_game.yml').read_text())['celestials'][0]
+        self.celestial = DefinitionStore(ROOT).load('current_game')['celestials'][0]
         self.service = PreviewService(self.root)
 
     def tearDown(self):

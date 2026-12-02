@@ -8,6 +8,7 @@ public sealed class CelestialRuntime
 {
     public int Id => Body.Id;
     public string CelestialId => Definition.Id;
+    public string GameType => Definition.GameType;
     public UniverseBody Body { get; }
     public UniverseCelestialDefinition Definition { get; }
     public Vector2 Position => Body.Position;
@@ -24,6 +25,6 @@ public sealed class CelestialRuntime
         Body = body;
         Definition = manifest.Celestials[body.CelestialIndex];
         Radius = body.Radius / manifest.ParallaxFactor;
-        Resources = manifest.Resources.GetResources(CelestialId);
+        Resources = manifest.Resources.GetResources(GameType);
     }
 }

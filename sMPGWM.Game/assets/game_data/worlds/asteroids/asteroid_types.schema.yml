@@ -8,69 +8,69 @@ description: >-
   scale resource amounts.
 type: object
 additionalProperties: false
-required: [format, schema_version, types]
+required: [Format, SchemaVersion, Types]
 properties:
-  format:
+  Format:
     const: smpgwm_asteroid_types
-  schema_version:
+  SchemaVersion:
     const: 1
-  types:
+  Types:
     type: array
     minItems: 2
     contains:
       type: object
-      required: [id]
+      required: [Id]
       properties:
-        id:
+        Id:
           const: plain
     items:
       type: object
       additionalProperties: false
-      required: [id, display_name, resource_item_id, resource_amount, hardness]
+      required: [Id, DisplayName, ResourceItemId, ResourceAmount, Hardness]
       properties:
-        id:
+        Id:
           type: string
           pattern: '^[a-z][a-z0-9_]*(?![\s\S])'
-        display_name:
+        DisplayName:
           type: string
           pattern: '\S'
-        resource_item_id:
+        ResourceItemId:
           type: [string, "null"]
           pattern: '^[a-z][a-z0-9_]*$'
-        resource_amount:
+        ResourceAmount:
           $ref: '#/definitions/nonnegative_integer_range'
-        hardness:
+        Hardness:
           allOf:
             - $ref: '#/definitions/nonnegative_integer_range'
             - properties:
-                min: {minimum: 1}
-                max: {minimum: 1}
+                Min: {minimum: 1}
+                Max: {minimum: 1}
       if:
         properties:
-          id:
+          Id:
             const: plain
-        required: [id]
+        required: [Id]
       then:
         properties:
-          resource_item_id:
+          ResourceItemId:
             type: "null"
-          resource_amount:
-            const: {min: 0, max: 0}
+          ResourceAmount:
+            const: {Min: 0, Max: 0}
       else:
         properties:
-          resource_item_id:
+          ResourceItemId:
             type: string
             minLength: 1
 definitions:
   nonnegative_integer_range:
     type: object
     additionalProperties: false
-    required: [min, max]
+    required: [Min, Max]
     properties:
-      min:
+      Min:
         type: integer
         minimum: 0
-      max:
+      Max:
         type: integer
         minimum: 0
 # Loader validation must also enforce globally unique type IDs and min <= max.

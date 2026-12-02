@@ -66,31 +66,31 @@ public sealed class AsteroidGeometryTests
     [Test]
     public void CurrentAtlasPreparesEveryAppearance()
     {
-        var document = GameplayTestData.Read("world/asteroids/asteroid_families.yml", "world/asteroids/asteroid_families.schema.yml");
+        var document = GameplayTestData.Read("worlds/asteroids/asteroid_families.yml", "worlds/asteroids/asteroid_families.schema.yml");
         var images = new Dictionary<string, Image>();
         var total = 0;
         var failures = new List<string>();
         try
         {
-            foreach (var definition in (JArray)document["images"]!)
+            foreach (var definition in (JArray)document["Images"]!)
             {
                 var image = new Image();
-                var bytes = Godot.FileAccess.GetFileAsBytes((string)definition["path"]!);
+                var bytes = Godot.FileAccess.GetFileAsBytes((string)definition["Path"]!);
                 Assert.That(image.LoadPngFromBuffer(bytes), Is.EqualTo(Error.Ok));
-                images.Add((string)definition["id"]!, image);
+                images.Add((string)definition["Id"]!, image);
             }
-            foreach (var archetype in (JArray)document["archetypes"]!)
-            foreach (var family in (JArray)archetype["families"]!)
-            foreach (var appearance in (JArray)family["appearances"]!)
+            foreach (var archetype in (JArray)document["Archetypes"]!)
+            foreach (var family in (JArray)archetype["Families"]!)
+            foreach (var appearance in (JArray)family["Appearances"]!)
             {
-                var rect = appearance["rect"]!;
-                var cells = (JArray)appearance["footprint_cells"]!;
+                var rect = appearance["Rect"]!;
+                var cells = (JArray)appearance["FootprintCells"]!;
                 var occupied = new Vector2I[cells.Count];
                 for (var i = 0; i < cells.Count; i++) occupied[i] = new Vector2I((int)cells[i][0]!, (int)cells[i][1]!);
-                var identity = $"{archetype["archetype_id"]}/{family["type_id"]}/{appearance["appearance_index"]}";
-                using var isolated = AsteroidImageExtractor.Extract(images[(string)appearance["image"]!],
+                var identity = $"{archetype["ArchetypeId"]}/{family["TypeId"]}/{appearance["AppearanceIndex"]}";
+                using var isolated = AsteroidImageExtractor.Extract(images[(string)appearance["Image"]!],
                     new Rect2I((int)rect[0]!, (int)rect[1]!, (int)rect[2]!, (int)rect[3]!), occupied,
-                    (int)appearance["packing_rotation_degrees"]!);
+                    (int)appearance["PackingRotationDegrees"]!);
                 try { AsteroidColliderBuilder.Build(isolated, identity); }
                 catch (InvalidOperationException error) { failures.Add(error.Message); }
                 total++;

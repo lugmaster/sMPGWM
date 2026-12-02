@@ -79,7 +79,7 @@ public sealed class AsteroidCatalogueTests
         {
             foreach (var property in obj.Properties())
             {
-                if (property.Name is "rect" or "footprint_cells") continue;
+                if (property.Name is "Rect" or "FootprintCells") continue;
                 ReverseArrays(property.Value);
             }
         }
@@ -129,24 +129,24 @@ public sealed class AsteroidCatalogueTests
         {
             var document = Read(source);
             if (source != AsteroidCatalogueLoader.FamilySources[0]) return document;
-            var archetypes = (JArray)document["archetypes"]!;
-            var families = (JArray)archetypes[0]["families"]!;
-            var members = (JArray)families[0]["appearances"]!;
+            var archetypes = (JArray)document["Archetypes"]!;
+            var families = (JArray)archetypes[0]["Families"]!;
+            var members = (JArray)families[0]["Appearances"]!;
             var member = members[0];
             switch (mutation)
             {
                 case "duplicate_archetype": archetypes.Add(archetypes[0].DeepClone()); break;
                 case "duplicate_family": families.Add(families[0].DeepClone()); break;
                 case "duplicate_appearance": members.Add(member.DeepClone()); break;
-                case "missing_type": families[0]["type_id"] = "missing"; break;
-                case "missing_image": member["image"] = "missing"; break;
-                case "overlapping_cells": members[1]["rect"] = member["rect"]!.DeepClone(); break;
-                case "misaligned_rect": member["rect"]![0] = 1; break;
-                case "out_of_bounds": member["rect"]![0] = 8192; break;
-                case "invalid_rotation": member["packing_rotation_degrees"] = 45; break;
-                case "disconnected_cells": member["footprint_cells"] = JArray.Parse("[[0,0],[1,1]]"); break;
-                case "duplicate_cells": member["footprint_cells"] = JArray.Parse("[[0,0],[0,0]]"); break;
-                case "unnormalized_cells": member["footprint_cells"] = JArray.Parse("[[1,0]]"); break;
+                case "missing_type": families[0]["TypeId"] = "missing"; break;
+                case "missing_image": member["Image"] = "missing"; break;
+                case "overlapping_cells": members[1]["Rect"] = member["Rect"]!.DeepClone(); break;
+                case "misaligned_rect": member["Rect"]![0] = 1; break;
+                case "out_of_bounds": member["Rect"]![0] = 8192; break;
+                case "invalid_rotation": member["PackingRotationDegrees"] = 45; break;
+                case "disconnected_cells": member["FootprintCells"] = JArray.Parse("[[0,0],[1,1]]"); break;
+                case "duplicate_cells": member["FootprintCells"] = JArray.Parse("[[0,0],[0,0]]"); break;
+                case "unnormalized_cells": member["FootprintCells"] = JArray.Parse("[[1,0]]"); break;
             }
             return document;
         }, ImageSize));
@@ -168,19 +168,19 @@ public sealed class AsteroidCatalogueTests
         {
             var document = Read(source);
             if (source != AsteroidCatalogueLoader.FieldSource) return document;
-            var field = document["fields"]![0]!;
-            var families = (JArray)field["families"]!;
+            var field = document["Fields"]![0]!;
+            var families = (JArray)field["Families"]!;
             switch (mutation)
             {
-                case "unknown_archetype": field["archetype_id"] = "green_c"; break;
+                case "unknown_archetype": field["ArchetypeId"] = "green_c"; break;
                 case "missing_plain": families.RemoveAt(0); break;
                 case "duplicate_family": families.Add(families[0].DeepClone()); break;
-                case "negative_weight": families[0]["weight"] = -1; break;
-                case "infinite_weight": families[0]["weight"] = double.PositiveInfinity; break;
-                case "infinite_radius": field["placement"]!["radius"] = double.PositiveInfinity; break;
-                case "reversed_overlap": field["placement"]!["max_pair_overlap_ratio"] = 0.9; break;
-                case "population_limit": field["asteroid_count"]!["max"] = 257; break;
-                case "reversed_count": field["asteroid_count"]!["min"] = 33; break;
+                case "negative_weight": families[0]["Weight"] = -1; break;
+                case "infinite_weight": families[0]["Weight"] = double.PositiveInfinity; break;
+                case "infinite_radius": field["Placement"]!["Radius"] = double.PositiveInfinity; break;
+                case "reversed_overlap": field["Placement"]!["MaxPairOverlapRatio"] = 0.9; break;
+                case "population_limit": field["AsteroidCount"]!["Max"] = 257; break;
+                case "reversed_count": field["AsteroidCount"]!["Min"] = 33; break;
             }
             return document;
         }, ImageSize));

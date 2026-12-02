@@ -39,21 +39,21 @@ public sealed class UniverseCameraBorderExplorationTests
         foreach (var seed in new long[] { 1, 2, 3, 7, 42, 12345, -8, 999999 })
         {
             var document = (JObject)original.DeepClone();
-            document["seed"] = seed;
-            document["layout"] = "disk";
-            document["systems"] = new JObject
+            document["Seed"] = seed;
+            document["Layout"] = "disk";
+            document["Systems"] = new JObject
             {
                 ["small"] = new JArray(scenario.Small, scenario.Small),
                 ["medium"] = new JArray(scenario.Medium, scenario.Medium),
                 ["large"] = new JArray(scenario.Large, scenario.Large)
             };
-            if (scenario.Medium == 0) document["required_planets"] = new JObject();
+            if (scenario.Medium == 0) document["RequiredPlanets"] = new JObject();
             if (scenario.AllLarge)
             {
-                document["sizes"] = new JArray("large");
-                document["moons"]!["large"] = scenario.Dense ? new JArray(10, 10) : new JArray(2, 3);
+                document["Sizes"] = new JArray("large");
+                document["Moons"]!["large"] = scenario.Dense ? new JArray(10, 10) : new JArray(2, 3);
             }
-            if (scenario.Dense) document["planets"] = new JArray(30, 30);
+            if (scenario.Dense) document["Planets"] = new JArray(30, 30);
             var manifest = UniverseGenerator.Generate(UniversePreset.Parse(document.ToString(Formatting.None)));
             Assert.That(manifest.Bounds.IsFinite(), Is.True);
             Assert.That(manifest.Bodies.Length, Is.LessThanOrEqualTo(UniversePreset.MaximumBodies));

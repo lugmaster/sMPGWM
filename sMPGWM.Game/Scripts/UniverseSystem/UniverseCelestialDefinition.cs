@@ -6,5 +6,6 @@ public sealed record UniverseCelestialDefinition(string Id, string SceneType, st
     int SourceResolution, Dictionary<string, bool> Layers, UniversePaletteGroup[] PaletteGroups,
     string[] Colors, UniverseBodyRole[] Roles, int[] Sizes, double Weight)
 {
+    public required string GameType { get; init; }
     public required string Name { get; init; }
 }

@@ -18,8 +18,8 @@ namespace sMPGWM.Scripts.GameplayDataSystem;
 
 public static class GameplayCatalogueLoader
 {
-    internal static readonly CatalogueSource ShipSource = new("ship_definitions.yml", "ship_schema.yml", "ships",
-        IdentityField: "name", UserDirectory: "ships/");
+    internal static readonly CatalogueSource ShipSource = new("ship_definitions.yml", "ship_schema.yml", "Ships",
+        IdentityField: "Name", UserDirectory: "ships/");
 
     internal static DefinitionSet<ShipDefinition> LoadShips(Func<CatalogueSource, JObject> read, Func<string, bool> textureAvailable) =>
         new(CatalogueParser.Load(new Catalogue<ShipDefinition>(ShipSource,

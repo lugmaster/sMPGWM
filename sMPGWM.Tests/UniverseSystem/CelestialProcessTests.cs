@@ -24,9 +24,9 @@ public sealed class CelestialProcessTests
         {
             foreach (var directory in new[] { ".godot/mono/temp/bin/" + configuration, "Scripts/UniverseSystem", "assets/world/celestial" })
                 CopyTree(Path.Combine(game, directory), Path.Combine(staging, directory));
-            Directory.CreateDirectory(Path.Combine(staging, "assets/game_data/world"));
-            File.Copy(Path.Combine(game, "assets/game_data/world/celestial_definitions.yml"), Path.Combine(staging, "assets/game_data/world/celestial_definitions.yml"));
-            File.Copy(Path.Combine(game, "assets/game_data/world/universe.yml"), Path.Combine(staging, "assets/game_data/world/universe.yml"));
+            Directory.CreateDirectory(Path.Combine(staging, "assets/game_data/worlds"));
+            File.Copy(Path.Combine(game, "assets/game_data/worlds/celestial_definitions.yml"), Path.Combine(staging, "assets/game_data/worlds/celestial_definitions.yml"));
+            File.Copy(Path.Combine(game, "assets/game_data/worlds/universe.yml"), Path.Combine(staging, "assets/game_data/worlds/universe.yml"));
             foreach (var resource in new[] { "worlds/celestial_resources.yml", "worlds/celestial_resources.schema.yml",
                          "items/resources.yml", "items/resources.schema.yml" })
             {

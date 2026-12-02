@@ -225,15 +225,15 @@ public sealed class UniverseGenerationTests
         Assert.Throws<ArgumentException>(() => SelectedPreset(sunSize, 7, 0, onlyPlanetSize));
     }
 
-    [TestCase("systems")]
-    [TestCase("moons")]
-    [TestCase("sizes")]
-    [TestCase("celestials")]
+    [TestCase("Systems")]
+    [TestCase("Moons")]
+    [TestCase("Sizes")]
+    [TestCase("Celestials")]
     public void UltraLargeIsRejectedThroughoutThePreset(string field)
     {
         var document = PresetDocument();
-        if (field == "sizes") document[field] = new JArray("ultra_large");
-        else if (field == "celestials") document[field]![0]!["sizes"] = new JArray("ultra_large");
+        if (field == "Sizes") document[field] = new JArray("ultra_large");
+        else if (field == "Celestials") document[field]![0]!["Sizes"] = new JArray("ultra_large");
         else document[field]!["ultra_large"] = new JArray(0, 0);
         Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
     }
@@ -258,9 +258,9 @@ public sealed class UniverseGenerationTests
     public void CelestialNamesAreRequiredAndCannotBeBlank(string? name)
     {
         var document = PresetDocument();
-        var celestial = (JObject)document["celestials"]![0]!;
-        if (name == null) celestial.Remove("name");
-        else celestial["name"] = name;
+        var celestial = (JObject)document["Celestials"]![0]!;
+        if (name == null) celestial.Remove("Name");
+        else celestial["Name"] = name;
         Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
     }
 
@@ -268,26 +268,26 @@ public sealed class UniverseGenerationTests
     public void NamedPresetsSharingOneSceneRemainDistinctDuringGeneration()
     {
         var document = PresetDocument();
-        var rows = (JArray)document["celestials"]!;
+        var rows = (JArray)document["Celestials"]!;
         var first = (JObject)rows[0]!.DeepClone();
         var second = (JObject)first.DeepClone();
-        first["name"] = "Dark Celestial";
-        first["weight"] = 1;
-        second["id"] = "11111111111111111111111111111111";
-        second["name"] = "Amber Like";
-        second["weight"] = 1;
-        second["colors"]![0] = "#ffbb44ff";
+        first["Name"] = "Dark Celestial";
+        first["Weight"] = 1;
+        second["Id"] = "11111111111111111111111111111111";
+        second["Name"] = "Amber Like";
+        second["Weight"] = 1;
+        second["Colors"]![0] = "#ffbb44ff";
         JObject? sun = null;
         foreach (var row in rows)
-            if ((string?)row["scene_type"] == "star") { sun = (JObject)row.DeepClone(); break; }
+            if ((string?)row["SceneType"] == "star") { sun = (JObject)row.DeepClone(); break; }
         Assert.That(sun, Is.Not.Null);
-        document["celestials"] = new JArray(first, second, sun);
-        document["systems"] = new JObject
+        document["Celestials"] = new JArray(first, second, sun);
+        document["Systems"] = new JObject
         {
             ["small"] = new JArray(0, 0), ["medium"] = new JArray(1, 1), ["large"] = new JArray(0, 0)
         };
-        document["planets"] = new JArray(2, 2);
-        foreach (var size in SizeNames) document["moons"]![size] = new JArray(0, 0);
+        document["Planets"] = new JArray(2, 2);
+        foreach (var size in SizeNames) document["Moons"]![size] = new JArray(0, 0);
         var manifest = UniverseGenerator.Generate(UniversePreset.Parse(document.ToString()));
         var firstPlanet = manifest.Bodies[1];
         var secondPlanet = manifest.Bodies[2];
@@ -298,9 +298,9 @@ public sealed class UniverseGenerationTests
             Assert.That(firstPlanet.Role, Is.EqualTo(UniverseBodyRole.Planet));
             Assert.That(secondPlanet.Role, Is.EqualTo(UniverseBodyRole.Planet));
             Assert.That(firstPlanet.CelestialIndex, Is.Not.EqualTo(secondPlanet.CelestialIndex));
-            Assert.That(firstCelestial.Id, Is.EqualTo((string)first["id"]!));
+            Assert.That(firstCelestial.Id, Is.EqualTo((string)first["Id"]!));
             Assert.That(firstCelestial.Name, Is.EqualTo("Dark Celestial"));
-            Assert.That(secondCelestial.Id, Is.EqualTo((string)second["id"]!));
+            Assert.That(secondCelestial.Id, Is.EqualTo((string)second["Id"]!));
             Assert.That(secondCelestial.Name, Is.EqualTo("Amber Like"));
             Assert.That(firstCelestial.SceneType, Is.EqualTo(secondCelestial.SceneType));
             Assert.That(firstCelestial.ScenePath, Is.EqualTo(secondCelestial.ScenePath));
@@ -313,9 +313,9 @@ public sealed class UniverseGenerationTests
     {
         var document = PresetDocument();
         var original = UniversePreset.Parse(document.ToString());
-        foreach (JObject celestial in (JArray)document["celestials"]!)
-            if ((string)celestial["id"]! == original.Celestials[0].Id)
-                celestial["name"] = "Renamed gameplay type";
+        foreach (JObject celestial in (JArray)document["Celestials"]!)
+            if ((string)celestial["Id"]! == original.Celestials[0].Id)
+                celestial["Name"] = "Renamed gameplay type";
         var renamed = UniversePreset.Parse(document.ToString());
         var first = UniverseGenerator.Generate(original);
         var second = UniverseGenerator.Generate(renamed);
@@ -348,10 +348,10 @@ public sealed class UniverseGenerationTests
     public void InvalidRangesAndVersionAreRejectedBeforeGeneration()
     {
         var source = PresetDocument();
-        source["version"] = 3;
+        source["Version"] = 3;
         Assert.Throws<ArgumentException>(() => UniversePreset.Parse(source.ToString()));
         source = PresetDocument();
-        source["planets"] = new JArray(7, 5);
+        source["Planets"] = new JArray(7, 5);
         Assert.Throws<ArgumentException>(() => UniversePreset.Parse(source.ToString()));
         source = PresetDocument();
         source["largest_sun_diameter"] = 4096;
@@ -363,7 +363,7 @@ public sealed class UniverseGenerationTests
     {
         var source = PresetDocument();
         var first = UniversePreset.Parse(source.ToString());
-        source["margin"] = (double)source["margin"]! + 250;
+        source["Margin"] = (double)source["Margin"]! + 250;
         var second = UniversePreset.Parse(source.ToString());
         Assert.That(second.Identity, Is.Not.EqualTo(first.Identity));
         Assert.That(second.LayoutSeed, Is.Not.EqualTo(first.LayoutSeed));
@@ -378,8 +378,8 @@ public sealed class UniverseGenerationTests
     public void CountRangesCannotExceedTheNetworkBodyBudget()
     {
         var oversized = PresetDocument();
-        oversized["systems"]!["small"] = new JArray(99, 99);
-        oversized["planets"] = new JArray(30, 30);
+        oversized["Systems"]!["small"] = new JArray(99, 99);
+        oversized["Planets"] = new JArray(30, 30);
         Assert.Throws<ArgumentException>(() => UniversePreset.Parse(oversized.ToString()));
     }
 
@@ -392,8 +392,8 @@ public sealed class UniverseGenerationTests
         foreach (var seed in new long[] { -8, 1, 2, 42 })
         {
             var document = PresetDocument();
-            document["layout"] = layout;
-            document["seed"] = seed;
+            document["Layout"] = layout;
+            document["Seed"] = seed;
             var preset = UniversePreset.Parse(document.ToString());
             var first = UniverseGenerator.Generate(preset);
             var second = UniverseGenerator.Generate(UniversePreset.Parse(document.ToString()));
@@ -447,6 +447,36 @@ public sealed class UniverseGenerationTests
         }
     }
 
+    [Test]
+    public void RequiredGameTypeSelectsEligibleVisualDefinitionsDeterministically()
+    {
+        var document = PresetDocument();
+        document["RequiredPlanets"]!["medium"] = "terran";
+        var preset = UniversePreset.Parse(document.ToString());
+        var first = UniverseGenerator.Generate(preset);
+        var second = UniverseGenerator.Generate(preset);
+        Assert.That(second.Bodies, Is.EqualTo(first.Bodies));
+        foreach (var system in first.Systems)
+        {
+            if (first.Bodies[system.SunId].Radius * 2 != 3547) continue;
+            var planet = first.Bodies[system.SunId + 1];
+            Assert.That(first.Celestials[planet.CelestialIndex].GameType, Is.EqualTo("terran"));
+        }
+        var originalIdentity = preset.Identity;
+        ((JArray)document["Celestials"]!)[0]["GameType"] = "different_type";
+        Assert.That(UniversePreset.Parse(document.ToString()).Identity, Is.Not.EqualTo(originalIdentity));
+    }
+
+    [TestCase("")]
+    [TestCase("UpperCase")]
+    [TestCase("two words")]
+    public void InvalidGameTypesAreRejected(string gameType)
+    {
+        var document = PresetDocument();
+        ((JArray)document["Celestials"]!)[0]["GameType"] = gameType;
+        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
+    }
+
     [TestCase("unknown-celestial")]
     [TestCase("sun-only")]
     [TestCase("unavailable-size")]
@@ -455,13 +485,13 @@ public sealed class UniverseGenerationTests
     {
         var document = PresetDocument();
         const string darkCelestial = "dark_celestial";
-        if (failure == "unknown-celestial") document["required_planets"]!["medium"] = new string('f', 32);
-        else if (failure == "sun-only") document["required_planets"]!["medium"] = "sun_two";
-        else if (failure == "missing-system") document["systems"]!["medium"] = new JArray(0, 0);
+        if (failure == "unknown-celestial") document["RequiredPlanets"]!["medium"] = new string('f', 32);
+        else if (failure == "sun-only") document["RequiredPlanets"]!["medium"] = "sun";
+        else if (failure == "missing-system") document["Systems"]!["medium"] = new JArray(0, 0);
         else
         {
-            foreach (var celestial in (JArray)document["celestials"]!)
-                if ((string)celestial["id"]! == darkCelestial) celestial["sizes"] = new JArray("large");
+            foreach (var celestial in (JArray)document["Celestials"]!)
+                if ((string)celestial["Id"]! == darkCelestial) celestial["Sizes"] = new JArray("large");
         }
         Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
     }
@@ -565,17 +595,17 @@ public sealed class UniverseGenerationTests
     private static UniversePreset SelectedPreset(int sunSize, int planetCount, int moonCount, params int[] allowedSizes)
     {
         var document = PresetDocument();
-        document["required_planets"] = new JObject();
+        document["RequiredPlanets"] = new JObject();
         foreach (var name in SizeNames)
         {
-            document["systems"]![name] = new JArray(0, 0);
-            document["moons"]![name] = new JArray(moonCount, moonCount);
+            document["Systems"]![name] = new JArray(0, 0);
+            document["Moons"]![name] = new JArray(moonCount, moonCount);
         }
-        document["systems"]![SizeNames[sunSize]] = new JArray(1, 1);
-        document["planets"] = new JArray(planetCount, planetCount);
+        document["Systems"]![SizeNames[sunSize]] = new JArray(1, 1);
+        document["Planets"] = new JArray(planetCount, planetCount);
         var sizes = new JArray();
         foreach (var size in allowedSizes) sizes.Add(SizeNames[size]);
-        document["sizes"] = sizes;
+        document["Sizes"] = sizes;
         return UniversePreset.Parse(document.ToString());
     }
 
@@ -588,8 +618,8 @@ public sealed class UniverseGenerationTests
 
     private static UniverseManifest Generate() => UniverseGenerator.Generate(UniversePreset.Parse(PresetText()));
     private static string PresetText() => UniverseSizeCatalog.ComposePresetDocument(
-        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/world/universe.yml")),
-        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/world/celestial_definitions.yml")), "small");
+        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/worlds/universe.yml")),
+        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/worlds/celestial_definitions.yml")), "small");
     private static string RepositoryFile(string relative)
     {
         var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);

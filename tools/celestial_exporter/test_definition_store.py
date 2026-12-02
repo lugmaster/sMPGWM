@@ -6,12 +6,12 @@ from unittest.mock import patch
 
 import yaml
 
-from definition_store import DefinitionStore, validate_celestial, validate_definition
+from definition_store import DefinitionStore, validate_celestial, validate_definition, yaml_fields
 
 
 def catalogue(name="Current Game", version=1.1):
     return {"name": name, "version": version, "celestials": [{
-        "id": "sun_two", "name": "Sun II", "scene_type": "star",
+        "id": "sun_two", "name": "Sun II", "game_type": "sun", "scene_type": "star",
         "scene": "res://assets/world/celestial/PixelPlanets/Planets/Star/Star.tscn",
         "dither": False, "source_resolution": 4096, "layers": {"Star": True},
         "palette_groups": [{"node": "Star", "uniform": "colors", "offset": 0, "count": 4}],
@@ -38,7 +38,7 @@ class DefinitionStoreTests(unittest.TestCase):
         self.assertEqual(saved["celestials"][0]["name"], "Sun II")
         self.assertEqual(saved["version"], 2.7)
         self.assertEqual(self.store.list(), [{"key": "current_game", "name": "Current Game", "version": 2.7}])
-        self.assertEqual(yaml.safe_load((self.root / "definitions/current_game.yml").read_text()), original)
+        self.assertEqual(yaml.safe_load((self.root / "definitions/current_game.yml").read_text()), yaml_fields(original))
         self.assertEqual(list((self.root / "definitions").iterdir()), [self.root / "definitions/current_game.yml"])
 
     def test_save_overwrites_without_revisions(self):
@@ -67,17 +67,17 @@ class DefinitionStoreTests(unittest.TestCase):
         self.assertEqual(self.store.load("current_game"), saved)
 
     def test_export_contains_only_game_fields_and_overwrites_single_file(self):
-        game = self.root.parents[1] / "sMPGWM.Game/assets/game_data/world/celestial_definitions.yml"
+        game = self.root.parents[1] / "sMPGWM.Game/assets/game_data/worlds/celestial_definitions.yml"
         game.parent.mkdir(parents=True)
         game.write_text("designer deployed data")
         self.save()
         result = self.store.export("current_game")
         output = self.root / result["path"]
-        self.assertEqual(set(yaml.safe_load(output.read_text())), {"version", "celestials"})
+        self.assertEqual(set(yaml.safe_load(output.read_text())), {"Version", "Celestials"})
         self.assertEqual(result, {"path": "export/celestial_definitions.yml", "version": 1.1, "count": 1})
         self.save(catalogue("Other Catalogue", 7))
         self.store.export("other_catalogue")
-        self.assertEqual(yaml.safe_load(output.read_text())["version"], 7)
+        self.assertEqual(yaml.safe_load(output.read_text())["Version"], 7)
         self.assertEqual(list(output.parent.iterdir()), [output])
         self.assertEqual(game.read_text(), "designer deployed data")
 
@@ -88,7 +88,7 @@ class DefinitionStoreTests(unittest.TestCase):
         previous = output.read_bytes()
         document = catalogue()
         document["celestials"].append(deepcopy(document["celestials"][0]))
-        (self.root / "definitions/current_game.yml").write_text(yaml.safe_dump(document))
+        (self.root / "definitions/current_game.yml").write_text(yaml.safe_dump(yaml_fields(document)))
         with self.assertRaisesRegex(ValueError, "Duplicate celestial"):
             self.store.export("current_game")
         self.assertEqual(output.read_bytes(), previous)
@@ -107,7 +107,7 @@ class DefinitionStoreTests(unittest.TestCase):
     def test_duplicate_yaml_fields_are_rejected(self):
         self.save()
         path = self.root / "definitions/current_game.yml"
-        path.write_text(path.read_text() + "version: 2\n")
+        path.write_text(path.read_text() + "Version: 2\n")
         with self.assertRaisesRegex(ValueError, "Duplicate YAML field"):
             self.store.load("current_game")
 
@@ -150,7 +150,7 @@ class DefinitionValidationTests(unittest.TestCase):
             validate_definition(document)
 
     def test_malformed_celestial_fields_are_rejected(self):
-        cases = {"id": "Upper Case", "scene": "res://../bad.tscn", "dither": 1,
+        cases = {"game_type": "Upper Case", "id": "Upper Case", "scene": "res://../bad.tscn", "dither": 1,
                  "source_resolution": 9000, "layers": {"Star": "true"}, "colors": ["#fff"],
                  "roles": ["unknown"], "sizes": ["small", "small"], "weight": -1}
         for key, value in cases.items():

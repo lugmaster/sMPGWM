@@ -47,12 +47,12 @@ public class ShipDefinitionTests
 
     [TestCase("Speed: 50.0", "Speed: invalid")]
     [TestCase("Speed: 50.0", "unknown: 350.0")]
-    [TestCase("name: \"fighter\"", "name: \" \"")]
-    [TestCase("health: 150", "")]
-    [TestCase("health: 150", "health: 0")]
-    [TestCase("health: 150", "health: -1")]
-    [TestCase("health: 150", "health: null")]
-    [TestCase("health: 150", "health: invalid")]
+    [TestCase("Name: \"fighter\"", "Name: \" \"")]
+    [TestCase("Health: 150", "")]
+    [TestCase("Health: 150", "Health: 0")]
+    [TestCase("Health: 150", "Health: -1")]
+    [TestCase("Health: 150", "Health: null")]
+    [TestCase("Health: 150", "Health: invalid")]
     public void InvalidDefinitionsIdentifySource(string original, string replacement)
     {
         var result = Parse(Read("ship_definitions.yml").Replace(original, replacement));
@@ -64,7 +64,7 @@ public class ShipDefinitionTests
     public void CatalogueConversionRejectsUnknownMembersAndPreservesSource()
     {
         var token = (JObject)YamlParser.ParseToken(Read("ship_definitions.yml"), "ship_definitions.yml").Value!;
-        token["ships"]![0]!["unknown_member"] = 1;
+        token["Ships"]![0]!["unknown_member"] = 1;
         var result = Convert(token);
         Assert.That(result.IsSuccess, Is.False);
         Assert.That(result.Error!.SourcePath, Is.EqualTo("ship_definitions.yml"));
@@ -88,14 +88,14 @@ public class ShipDefinitionTests
     public void SchemaRequiresAtLeastOneNumericCoordinatePair(string? points)
     {
         var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
-        var ship = (JObject)document["ships"]![0]!;
-        if (points == null) ship.Remove("weapon_fixture_points");
-        else ship["weapon_fixture_points"] = JToken.Parse(points);
+        var ship = (JObject)document["Ships"]![0]!;
+        if (points == null) ship.Remove("WeaponFixturePoints");
+        else ship["WeaponFixturePoints"] = JToken.Parse(points);
 
         var result = YamlParser.ValidateAndReturn(document.ToString(), Read("ship_schema.yml"), "ship_definitions.yml", "ship_schema.yml");
         Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Error!.ToDisplayString(), Does.Contain("weapon_fixture_points"));
+        Assert.That(result.Error!.ToDisplayString(), Does.Contain("WeaponFixturePoints"));
         if (points is null or "null")
             Assert.That(Convert(document).IsSuccess, Is.False);
     }
@@ -107,7 +107,7 @@ public class ShipDefinitionTests
     {
         var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
         var coordinates = JArray.Parse(points);
-        document["ships"]![0]!["weapon_fixture_points"] = coordinates;
+        document["Ships"]![0]!["WeaponFixturePoints"] = coordinates;
         var result = Parse(document.ToString());
         Assert.That(result.IsSuccess, Is.True, result.Error?.ToDisplayString());
         var data = result.Value!.GetById("fighter");
@@ -143,10 +143,10 @@ public class ShipDefinitionTests
     public void DescriptionsMustBePresentAndNonblank(string mutation)
     {
         var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
-        var ship = (JObject)document["ships"]![0]!;
-        if (mutation == "missing") ship.Remove("description");
-        else if (mutation == "null") ship["description"] = JValue.CreateNull();
-        else ship["description"] = mutation switch
+        var ship = (JObject)document["Ships"]![0]!;
+        if (mutation == "missing") ship.Remove("Description");
+        else if (mutation == "null") ship["Description"] = JValue.CreateNull();
+        else ship["Description"] = mutation switch
         {
             "empty" => "",
             _ => " \t\r\n"
@@ -154,7 +154,7 @@ public class ShipDefinitionTests
         var result = YamlParser.ValidateAndReturn(document.ToString(), Read("ship_schema.yml"), "ship_definitions.yml", "ship_schema.yml");
         Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Error!.ToDisplayString(), Does.Contain("description"));
+        Assert.That(result.Error!.ToDisplayString(), Does.Contain("Description"));
         if (mutation is "missing" or "null")
             Assert.That(Convert(document).IsSuccess, Is.False);
     }

@@ -15,11 +15,11 @@ public static class AsteroidCatalogueLoader
 
     public static IReadOnlyList<CatalogueSource> FamilySources { get; } = Array.AsReadOnly(new[]
     {
-        new CatalogueSource("asteroid_families.yml", "asteroid_families.schema.yml", "archetypes",
-            IdentityField: "archetype_id", DefaultDirectory: "world/asteroids/", UserDirectory: "asteroids/")
+        new CatalogueSource("asteroid_families.yml", "asteroid_families.schema.yml", "Archetypes",
+            IdentityField: "ArchetypeId", DefaultDirectory: "worlds/asteroids/", UserDirectory: "asteroids/")
     });
     public static CatalogueSource FieldSource { get; } = new("asteroid_field.yml", "asteroid_field.schema.yml",
-        "fields", IdentityField: "id", DefaultDirectory: "world/asteroids/", UserDirectory: "asteroids/");
+        "Fields", IdentityField: "Id", DefaultDirectory: "worlds/asteroids/", UserDirectory: "asteroids/");
 
     // The reader applies the JSON schema before returning each document.
     public static AsteroidCatalogue Load(Func<CatalogueSource, JObject> read, Func<string, Vector2I> imageSize) =>
@@ -70,14 +70,14 @@ public static class AsteroidCatalogueLoader
         Dictionary<(string Path, int X, int Y), string> occupied, List<AsteroidAppearanceDefinition> result)
     {
         Header(document, "smpgwm_asteroid_atlas");
-        var atlas = Id(document, "atlas_id");
+        var atlas = Id(document, "AtlasId");
         if (!atlases.Add(atlas)) throw new ArgumentException($"Duplicate atlas '{atlas}'.");
-        if (Integer(document, "cell_size") != 64) throw new ArgumentException($"{atlas}: cell_size must be 64.");
+        if (Integer(document, "CellSize") != 64) throw new ArgumentException($"{atlas}: CellSize must be 64.");
         var images = new Dictionary<string, (string Path, Vector2I Size)>(StringComparer.Ordinal);
-        foreach (var image in Rows(document, "images"))
+        foreach (var image in Rows(document, "Images"))
         {
-            var id = Id(image, "id");
-            var path = (string?)image["path"];
+            var id = Id(image, "Id");
+            var path = (string?)image["Path"];
             if (path == null || !path.StartsWith("res://", StringComparison.Ordinal) || !path.EndsWith(".png", StringComparison.Ordinal))
                 throw new ArgumentException($"{atlas}/{id}: expected a PNG resource path.");
             var size = imageSize(path);
@@ -87,26 +87,26 @@ public static class AsteroidCatalogueLoader
             if (!images.TryAdd(id, (path, size))) throw new ArgumentException($"{atlas}: duplicate image '{id}'.");
         }
         var archetypes = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var archetype in Rows(document, "archetypes"))
+        foreach (var archetype in Rows(document, "Archetypes"))
         {
-            var archetypeId = Id(archetype, "archetype_id");
+            var archetypeId = Id(archetype, "ArchetypeId");
             if (!archetypes.Add(archetypeId)) throw new ArgumentException($"{atlas}: duplicate archetype '{archetypeId}'.");
             var familyIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var family in Rows(archetype, "families"))
+            foreach (var family in Rows(archetype, "Families"))
             {
-                var type = Id(family, "type_id");
+                var type = Id(family, "TypeId");
                 var identity = $"{atlas}/{archetypeId}/{type}";
                 if (!familyIds.Add(type)) throw new ArgumentException($"{identity}: duplicate family.");
                 if (!types.TryGetById(type, out _)) throw new ArgumentException($"{identity}: unknown shared type.");
                 var memberIds = new HashSet<int>();
-                foreach (var member in Rows(family, "appearances"))
+                foreach (var member in Rows(family, "Appearances"))
                 {
-                    var index = Integer(member, "appearance_index");
+                    var index = Integer(member, "AppearanceIndex");
                     var memberIdentity = $"{identity}/{index}";
                     try
                     {
-                        if (index < 1 || !memberIds.Add(index)) throw new ArgumentException("Invalid or duplicate appearance_index.");
-                        if (!images.TryGetValue(Id(member, "image"), out var image)) throw new ArgumentException("Unknown image reference.");
+                        if (index < 1 || !memberIds.Add(index)) throw new ArgumentException("Invalid or duplicate AppearanceIndex.");
+                        if (!images.TryGetValue(Id(member, "Image"), out var image)) throw new ArgumentException("Unknown image reference.");
                         if (result.Count >= MaximumAppearances) throw new ArgumentException($"More than {MaximumAppearances} appearances.");
                         var appearance = Appearance(member, atlas, archetypeId, type, index, image.Path, image.Size);
                         for (var c = 0; c < appearance.FootprintCells.Count; c++)
@@ -129,15 +129,15 @@ public static class AsteroidCatalogueLoader
     private static AsteroidAppearanceDefinition Appearance(JToken row, string atlas, string archetype, string type,
         int index, string path, Vector2I imageSize)
     {
-        var rotation = Integer(row, "packing_rotation_degrees");
-        if (rotation is not (0 or 90 or 180 or 270)) throw new ArgumentException("Invalid packing_rotation_degrees.");
-        var rectValues = Tuple(row["rect"], 4, "rect");
+        var rotation = Integer(row, "PackingRotationDegrees");
+        if (rotation is not (0 or 90 or 180 or 270)) throw new ArgumentException("Invalid PackingRotationDegrees.");
+        var rectValues = Tuple(row["Rect"], 4, "Rect");
         var rect = new Rect2I(rectValues[0], rectValues[1], rectValues[2], rectValues[3]);
         if (rect.Position.X < 0 || rect.Position.Y < 0 || rect.Position.X % 64 != 0 || rect.Position.Y % 64 != 0 ||
             rect.Size.X is not (64 or 128) || rect.Size.Y is not (64 or 128) ||
             (long)rect.Position.X + rect.Size.X > imageSize.X || (long)rect.Position.Y + rect.Size.Y > imageSize.Y)
             throw new ArgumentException("rect must be grid aligned and within image bounds.");
-        var rows = Rows(row, "footprint_cells");
+        var rows = Rows(row, "FootprintCells");
         if (rows.Count > 3) throw new ArgumentException("Expected one, two or three footprint cells.");
         var cells = new Vector2I[rows.Count];
         var min = new Vector2I(1, 1);
@@ -145,7 +145,7 @@ public static class AsteroidCatalogueLoader
         var unique = new HashSet<Vector2I>();
         for (var i = 0; i < cells.Length; i++)
         {
-            var pair = Tuple(rows[i], 2, "footprint_cells");
+            var pair = Tuple(rows[i], 2, "FootprintCells");
             var cell = new Vector2I(pair[0], pair[1]);
             if (cell.X is < 0 or > 1 || cell.Y is < 0 or > 1 || !unique.Add(cell))
                 throw new ArgumentException("Footprint cells must be distinct coordinates in a 2x2 grid.");
@@ -167,42 +167,42 @@ public static class AsteroidCatalogueLoader
         Dictionary<(string Atlas, string Archetype, string Type), int> lookup)
     {
         Header(document, "smpgwm_asteroid_field");
-        var rows = Rows(document, "fields");
+        var rows = Rows(document, "Fields");
         var ordered = new JToken[rows.Count];
         for (var i = 0; i < rows.Count; i++) ordered[i] = rows[i];
-        Array.Sort(ordered, (left, right) => StringComparer.Ordinal.Compare(Id(left, "id"), Id(right, "id")));
+        Array.Sort(ordered, (left, right) => StringComparer.Ordinal.Compare(Id(left, "Id"), Id(right, "Id")));
         var result = new AsteroidFieldDefinition[rows.Count];
         var ids = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < result.Length; i++)
         {
             var row = ordered[i];
-            var id = Id(row, "id");
+            var id = Id(row, "Id");
             try
             {
                 if (!ids.Add(id)) throw new ArgumentException("Duplicate field ID.");
-                var atlas = Id(row, "atlas_id");
-                var archetype = Id(row, "archetype_id");
-                var count = row["asteroid_count"] ?? throw new ArgumentException("Missing asteroid_count.");
-                var range = new AsteroidIntegerRange(Integer(count, "min"), Integer(count, "max"));
-                if (range.Min < 2 || range.Max > MaximumInstances) throw new ArgumentException("asteroid_count must be within 2..256.");
-                if ((string?)row["appearance_selection"] != "uniform") throw new ArgumentException("appearance_selection must be uniform.");
-                var placement = row["placement"] ?? throw new ArgumentException("Missing placement.");
-                var radius = Number(placement, "radius");
-                var pair = Number(placement, "max_pair_overlap_ratio");
-                var total = Number(placement, "max_total_overlap_ratio");
+                var atlas = Id(row, "AtlasId");
+                var archetype = Id(row, "ArchetypeId");
+                var count = row["AsteroidCount"] ?? throw new ArgumentException("Missing AsteroidCount.");
+                var range = new AsteroidIntegerRange(Integer(count, "Min"), Integer(count, "Max"));
+                if (range.Min < 2 || range.Max > MaximumInstances) throw new ArgumentException("AsteroidCount must be within 2..256.");
+                if ((string?)row["AppearanceSelection"] != "uniform") throw new ArgumentException("AppearanceSelection must be uniform.");
+                var placement = row["Placement"] ?? throw new ArgumentException("Missing placement.");
+                var radius = Number(placement, "Radius");
+                var pair = Number(placement, "MaxPairOverlapRatio");
+                var total = Number(placement, "MaxTotalOverlapRatio");
                 if (radius <= 0 || radius > float.MaxValue || pair < 0 || total < pair || total >= 1)
                     throw new ArgumentException("Invalid radius or overlap limits; require 0 <= pair <= total < 1.");
-                var familyRows = Rows(row, "families");
+                var familyRows = Rows(row, "Families");
                 var families = new AsteroidFieldFamily[familyRows.Count];
                 var familyIds = new HashSet<string>(StringComparer.Ordinal);
                 var weightTotal = 0.0;
                 for (var f = 0; f < families.Length; f++)
                 {
-                    var type = Id(familyRows[f], "type_id");
+                    var type = Id(familyRows[f], "TypeId");
                     if (!familyIds.Add(type)) throw new ArgumentException($"Duplicate family '{type}'.");
                     if (!lookup.TryGetValue((atlas, archetype, type), out var index))
                         throw new ArgumentException($"Unknown family '{atlas}/{archetype}/{type}'.");
-                    var weight = Number(familyRows[f], "weight");
+                    var weight = Number(familyRows[f], "Weight");
                     weightTotal += weight;
                     if (weight <= 0 || !double.IsFinite(weightTotal)) throw new ArgumentException($"Invalid family weight '{type}'.");
                     families[f] = new AsteroidFieldFamily(index, weight);
@@ -231,8 +231,8 @@ public static class AsteroidCatalogueLoader
 
     private static void Header(JToken document, string format)
     {
-        if ((string?)document["format"] != format || Integer(document, "schema_version") != 1)
-            throw new ArgumentException("Unsupported format or schema_version.");
+        if ((string?)document["Format"] != format || Integer(document, "SchemaVersion") != 1)
+            throw new ArgumentException("Unsupported format or SchemaVersion.");
     }
 
     private static string Id(JToken row, string key)
