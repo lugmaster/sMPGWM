@@ -6,6 +6,8 @@ using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.SensorSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Scripts.UniverseSystem;
+using sMPGWM.Scripts.UiSystem.HudSystem;
 using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.SensorSystem;
@@ -332,6 +334,135 @@ public sealed class ShipSensorControllerTests
         Assert.That(_sensors.SelectedTarget, Is.Null);
         Assert.That(_sensors.ContactCount, Is.Zero);
     }
+    [Test]
+    public void UniverseWideWaypointDoesNotChangeShipSelectionOrScannerNotifications()
+    {
+        var target = Spawn(2, 1000);
+        _sensors.SelectAt(target.DisplayedPosition);
+        var selected = _sensors.SelectedTarget;
+        var changes = 0;
+        var selections = 0;
+        var waypointChanges = 0;
+        _sensors.Changed += () => changes++;
+        _sensors.SelectionChanged += () => selections++;
+        _sensors.WaypointChanged += () => waypointChanges++;
+        var destination = new Vector2(10000000, -10000000);
+        Assert.That(_sensors.SetWaypoint(destination), Is.True);
+        Assert.That(_sensors.Waypoint?.Position, Is.EqualTo(destination));
+        Assert.That(_sensors.Waypoint?.CelestialIndex, Is.EqualTo(-1));
+        Assert.That(_sensors.SelectedTarget, Is.SameAs(selected));
+        Assert.That(_sensors.ScanTarget, Is.SameAs(target));
+        Assert.That(_sensors.ContactCount, Is.EqualTo(1));
+        Assert.That(changes, Is.Zero);
+        Assert.That(selections, Is.Zero);
+        Assert.That(waypointChanges, Is.EqualTo(1));
+        _sensors.SetWaypoint(destination);
+        _sensors.Refresh();
+        Assert.That(waypointChanges, Is.EqualTo(1));
+        Assert.That(changes, Is.Zero);
+        _sensors.ClearWaypoint();
+        Assert.That(_sensors.Waypoint, Is.Null);
+        Assert.That(_sensors.SelectedTarget, Is.SameAs(selected));
+        Assert.That(waypointChanges, Is.EqualTo(2));
+        _sensors.ClearWaypoint();
+        Assert.That(waypointChanges, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void CelestialWaypointUsesManifestCentreWithoutRangeOrDiscoveryRestriction()
+    {
+        Assert.That(_sensors.SetCelestialWaypoint(0), Is.False);
+        var universe = UniverseGenerator.GenerateDefault();
+        _world.InstallUniverse(universe);
+        Array.Clear(_world.DiscoveredCelestials);
+        var index = universe.Bodies.Length - 1;
+        Assert.That(_observer.GlobalPosition.DistanceTo(universe.Bodies[index].Position), Is.GreaterThan(_sensors.Range));
+        Assert.That(_sensors.SetCelestialWaypoint(index), Is.True);
+        var waypoint = _sensors.Waypoint;
+        Assert.That(waypoint?.Position, Is.EqualTo(universe.Bodies[index].Position));
+        Assert.That(waypoint?.CelestialIndex, Is.EqualTo(index));
+        Assert.That(_sensors.SetCelestialWaypoint(-1), Is.False);
+        Assert.That(_sensors.SetCelestialWaypoint(universe.Bodies.Length), Is.False);
+        Assert.That(_sensors.SetWaypoint(new Vector2(float.NaN, 0)), Is.False);
+        Assert.That(_sensors.SetWaypoint(new Vector2(0, float.PositiveInfinity)), Is.False);
+        Assert.That(_sensors.Waypoint, Is.EqualTo(waypoint));
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+        Assert.That(_sensors.ScanTarget, Is.Null);
+    }
+
+    [Test]
+    public void WaypointRequiresPoweredScannerButSurvivesOfflineRebindingAndClearsWithSession()
+    {
+        var destination = new Vector2(1000000, 2000000);
+        Assert.That(_sensors.SetWaypoint(destination), Is.True);
+        var waypoint = _sensors.Waypoint;
+        Remove(SensorSlot);
+        Assert.That(_sensors.IsAvailable, Is.False);
+        Assert.That(_sensors.SetWaypoint(Vector2.Zero), Is.False);
+        Assert.That(_sensors.Waypoint, Is.EqualTo(waypoint));
+        Equip("basic_radar_scanner", SensorSlot);
+        var disrupted = new Scripts.ConditionSystem.ConditionDefinition("disrupted", "Disrupted", "");
+        _observer.ShipRuntime.SetCondition(disrupted, true);
+        Assert.That(_sensors.SetWaypoint(Vector2.Zero), Is.False);
+        Assert.That(_sensors.Waypoint, Is.EqualTo(waypoint));
+        _observer.ShipRuntime.SetCondition(disrupted, false);
+        Assert.That(_sensors.IsAvailable, Is.True);
+        _sensors.Bind(null);
+        Assert.That(_sensors.Waypoint, Is.EqualTo(waypoint));
+        Assert.That(_sensors.SetWaypoint(Vector2.Zero), Is.False);
+        _sensors.Bind(_observer);
+        Assert.That(_sensors.Waypoint, Is.EqualTo(waypoint));
+        _observer.ShipRuntime.SetHealthCurrent(0);
+        Assert.That(_sensors.IsAvailable, Is.False);
+        Assert.That(_sensors.Waypoint, Is.EqualTo(waypoint));
+        _observer.ResetForRespawn(Vector2.Zero, 0);
+        _sensors.Refresh();
+        Assert.That(_sensors.IsAvailable, Is.True);
+        Assert.That(_sensors.Waypoint, Is.EqualTo(waypoint));
+        _sensors.Dispose();
+        Assert.That(_sensors.Waypoint, Is.Null);
+        Assert.That(_sensors.SetWaypoint(destination), Is.False);
+    }
+
+    [Test]
+    public void WaypointLeavesAsteroidSelectionAndScannerPresentationIntact()
+    {
+        var (asteroid, hit) = InstallAsteroid();
+        _sensors.SelectAt(hit);
+        var selected = _sensors.SelectedTarget;
+        var scanner = GD.Load<PackedScene>("res://scenes/ui/player_hud/scanner_control.tscn").Instantiate<ScannerControl>();
+        _world.AddChild(scanner);
+        try
+        {
+            scanner.Size = new(256, 256);
+            scanner.Bind(_sensors, null);
+            scanner._Process(.1);
+            var image = scanner.GetNode<TextureRect>("ScannerImage");
+            var stats = scanner.GetNode<Label>("Stats");
+            var texture = image.Texture;
+            var text = stats.Text;
+            Assert.That(texture, Is.Not.Null);
+            Assert.That(_sensors.SetWaypoint(new Vector2(1000000, 1000000)), Is.True);
+            scanner._Process(.1);
+            Assert.That(_sensors.SelectedTarget, Is.SameAs(selected));
+            Assert.That(_sensors.SelectedTarget?.Asteroid, Is.SameAs(asteroid));
+            Assert.That(_sensors.ScanTarget, Is.Null);
+            Assert.That(image.Texture, Is.SameAs(texture));
+            Assert.That(stats.Text, Is.EqualTo(text));
+            Assert.That(image.Visible, Is.True);
+            _sensors.ClearWaypoint();
+            scanner._Process(.1);
+            Assert.That(image.Texture, Is.SameAs(texture));
+            Assert.That(stats.Text, Is.EqualTo(text));
+            _sensors.SelectAt(new Vector2(0, 1000));
+            Assert.That(_sensors.SetWaypoint(new Vector2(2000000, 2000000)), Is.True);
+            scanner._Process(.1);
+            Assert.That(image.Texture, Is.Null);
+            Assert.That(stats.Visible, Is.False);
+        }
+        finally { scanner.Free(); }
+    }
+
     private void Remove(int slot)
     {
         var equipment = _observer.EquipmentController.ItemContainer;

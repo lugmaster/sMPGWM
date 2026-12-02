@@ -21,6 +21,7 @@ public sealed class ShipSensorController : IDisposable
     private bool _notifiedPowered;
     public ShipController? Observer { get; private set; }
     public SensorTarget? SelectedTarget { get; private set; }
+    public NavigationWaypoint? Waypoint { get; private set; }
     public ShipController? ScanTarget => SelectedTarget?.Ship;
     public GameWorld World => _world;
     public bool IsAvailable => Observer?.ShipRuntime.PoweredSystemsAvailable == true && Range >= 0;
@@ -28,6 +29,7 @@ public sealed class ShipSensorController : IDisposable
     public double Range => _capabilities.Range;
     public event Action? Changed;
     public event Action? SelectionChanged;
+    public event Action? WaypointChanged;
 
     public ShipSensorController(GameWorld world) => _world = world;
     public ShipController GetContact(int index) => index >= 0 && index < ContactCount
@@ -121,6 +123,30 @@ public sealed class ShipSensorController : IDisposable
         if (changed) Changed?.Invoke();
     }
 
+    public bool SetWaypoint(Vector2 position)
+    {
+        if (_disposed || !IsAvailable || !position.IsFinite()) return false;
+        SetWaypoint(new NavigationWaypoint(position));
+        return true;
+    }
+
+    public bool SetCelestialWaypoint(int celestialIndex)
+    {
+        if (_disposed || !IsAvailable || _world.Universe is not { } universe ||
+            (uint)celestialIndex >= (uint)universe.Bodies.Length) return false;
+        SetWaypoint(new NavigationWaypoint(universe.Bodies[celestialIndex].Position, celestialIndex));
+        return true;
+    }
+
+    public void ClearWaypoint() => SetWaypoint((NavigationWaypoint?)null);
+
+    private void SetWaypoint(NavigationWaypoint? waypoint)
+    {
+        if (_disposed || Waypoint == waypoint) return;
+        Waypoint = waypoint;
+        WaypointChanged?.Invoke();
+    }
+
     public void HandleSelection(bool allied, bool nearest)
     {
         Refresh();
@@ -199,8 +225,10 @@ public sealed class ShipSensorController : IDisposable
     {
         if (_disposed) return;
         Bind(null);
+        ClearWaypoint();
         _disposed = true;
         Changed = null;
         SelectionChanged = null;
+        WaypointChanged = null;
     }
 }

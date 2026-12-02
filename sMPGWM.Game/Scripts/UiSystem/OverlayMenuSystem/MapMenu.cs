@@ -9,6 +9,7 @@ public partial class MapMenu : GameOverlayMenu
     protected override string ScreenTitle => "Navigation Map";
     private UniverseMapView? _view;
     private GameWorld? _world;
+    private SensorSystem.ShipSensorController? _sensors;
     private UniverseSystem.CelestialPresenter? _celestialPresentation;
     internal UniverseSystem.CelestialPresenter? CelestialPresentation
     {
@@ -26,6 +27,12 @@ public partial class MapMenu : GameOverlayMenu
         _view?.Bind(world);
     }
 
+    internal void BindSensors(SensorSystem.ShipSensorController? sensors)
+    {
+        _sensors = sensors;
+        _view?.BindSensors(sensors);
+    }
+
     protected override void OnReady()
     {
         base.OnReady();
@@ -33,6 +40,7 @@ public partial class MapMenu : GameOverlayMenu
         GetNode<Container>("%ContentContainer").AddChild(_view);
         _view.CelestialPresentation = _celestialPresentation;
         _view.Bind(_world);
+        _view.BindSensors(_sensors);
         _panel = GetNode<Control>("CenterContainer/MenuPanel");
         _windowRow = GetParent() as Control;
         _windowArea = _windowRow?.GetParent() as ScrollContainer;
@@ -76,6 +84,7 @@ public partial class MapMenu : GameOverlayMenu
             _windowRow!.Resized -= ResizeToAvailableArea;
         }
         Bind(null);
+        BindSensors(null);
         base._ExitTree();
     }
 }

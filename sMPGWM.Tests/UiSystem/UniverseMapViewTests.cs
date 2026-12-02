@@ -2,6 +2,8 @@ using Godot;
 using System.Reflection;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 using sMPGWM.Scripts.UniverseSystem;
+using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.SensorSystem;
 using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.UiSystem;
@@ -131,6 +133,137 @@ public sealed class UniverseMapViewTests
                 Is.EqualTo(new UniverseMapProjection(new Rect2(Vector2.Zero, world.Universe!.Bounds), plot.Size, 18).Scale));
         }
         finally { viewport.Free(); }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void MapMarksDistantPlanetOrPositionWithoutChangingCombatSelection(bool bindBeforeReady)
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, new("fighter"));
+        world.ApproveSpawn(2, new("fighter"));
+        var observer = world.Players[1].ControlledShip!;
+        var target = world.Players[2].ControlledShip!;
+        observer.Position = Vector2.Zero;
+        target.Position = new Vector2(500, 0);
+        var universe = UniverseGenerator.GenerateDefault();
+        var planet = universe.Bodies[universe.SpawnBodyId] with { Id = 0, Position = new Vector2(750000, 500000), Radius = 60 };
+        universe = universe with { Bounds = new Vector2(1000000, 1000000), Bodies = [planet], SpawnBodyId = 0, SpawnPosition = Vector2.Zero };
+        world.InstallUniverse(universe);
+        Array.Clear(world.DiscoveredCelestials);
+        using var sensors = new ShipSensorController(world);
+        sensors.Bind(observer);
+        Assert.That(sensors.IsAvailable, Is.True);
+        sensors.SelectAt(target.DisplayedPosition);
+        var selection = sensors.SelectedTarget;
+        Assert.That(selection?.Ship, Is.SameAs(target));
+        var view = new UniverseMapView();
+        if (bindBeforeReady) { view.Bind(world); view.BindSensors(sensors); }
+        world.AddChild(view);
+        try
+        {
+            if (!bindBeforeReady) { view.Bind(world); view.BindSensors(sensors); }
+            var plot = view.GetNode<UniverseMapPlot>("Plot");
+            plot.Size = new Vector2(900, 600);
+            Click(plot, Projection(plot).Project(planet.Position) + new Vector2(3, 0));
+            Assert.That(sensors.Waypoint?.CelestialIndex, Is.EqualTo(0), "Tiny distant bodies remain pickable while undiscovered.");
+            Assert.That(sensors.Waypoint?.Position, Is.EqualTo(planet.Position));
+            Assert.That(sensors.SelectedTarget, Is.SameAs(selection));
+            var cursor = new Vector2(250, 150);
+            var destination = Projection(plot).Unproject(cursor);
+            Click(plot, cursor);
+            Assert.That(sensors.Waypoint?.CelestialIndex, Is.EqualTo(-1));
+            Assert.That(sensors.Waypoint!.Value.Position.DistanceTo(destination), Is.LessThan(.1));
+            Assert.That(sensors.SelectedTarget, Is.SameAs(selection));
+            view.BindSensors(null);
+            Click(plot, new Vector2(300, 250));
+            Assert.That(sensors.Waypoint!.Value.Position.DistanceTo(destination), Is.LessThan(.1));
+        }
+        finally { view.Free(); }
+    }
+
+    [Test]
+    public void MapDragAndZoomDoNotMarkUntilClickAndRightClickClearsOnlyWaypoint()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, new("fighter"));
+        var universe = UniverseGenerator.GenerateDefault();
+        world.InstallUniverse(universe with { Bodies = [] });
+        using var sensors = new ShipSensorController(world);
+        sensors.Bind(world.Players[1].ControlledShip!);
+        var plot = new UniverseMapPlot { Size = new Vector2(900, 600) };
+        plot.Bind(world);
+        plot.BindSensors(sensors);
+        world.AddChild(plot);
+        var cursor = new Vector2(350, 240);
+        Click(plot, cursor);
+        var original = sensors.Waypoint;
+        Assert.That(original, Is.Not.Null);
+        using var press = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = cursor };
+        plot._GuiInput(press);
+        using var motion = new InputEventMouseMotion
+        {
+            Position = cursor + new Vector2(30, 20), Relative = new Vector2(30, 20), ButtonMask = MouseButtonMask.Left
+        };
+        plot._GuiInput(motion);
+        press.Pressed = false;
+        press.Position = motion.Position;
+        plot._GuiInput(press);
+        Assert.That(sensors.Waypoint, Is.EqualTo(original), "Panning must not accidentally replace a waypoint.");
+        using var wheel = new InputEventMouseButton { ButtonIndex = MouseButton.WheelUp, Pressed = true, Position = cursor, Factor = 2 };
+        plot._GuiInput(wheel);
+        Assert.That(sensors.Waypoint, Is.EqualTo(original));
+        var projected = Projection(plot);
+        var destination = projected.Unproject(cursor);
+        Click(plot, cursor);
+        Assert.That(sensors.Waypoint!.Value.Position.DistanceTo(destination), Is.LessThan(.1));
+        using var clear = new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true, Position = cursor };
+        plot._GuiInput(clear);
+        Assert.That(sensors.Waypoint, Is.Null);
+    }
+
+    [Test]
+    public void PreviewAndUnboundMapCannotChangeSessionWaypoint()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, new("fighter"));
+        var universe = UniverseGenerator.GenerateDefault();
+        world.InstallUniverse(universe);
+        using var sensors = new ShipSensorController(world);
+        sensors.Bind(world.Players[1].ControlledShip!);
+        Assert.That(sensors.SetWaypoint(new Vector2(10000000, 20000000)), Is.True);
+        var waypoint = sensors.Waypoint;
+        var plot = new UniverseMapPlot { Size = new Vector2(900, 600) };
+        plot.Bind(world);
+        plot.BindSensors(sensors);
+        plot.SetPreview(universe);
+        world.AddChild(plot);
+        Click(plot, new Vector2(400, 300));
+        using var clear = new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true, Position = new Vector2(400, 300) };
+        plot._GuiInput(clear);
+        Assert.That(sensors.Waypoint, Is.EqualTo(waypoint));
+        plot.SetPreview(null);
+        plot.Bind(null);
+        Click(plot, new Vector2(400, 300));
+        plot._GuiInput(clear);
+        Assert.That(sensors.Waypoint, Is.EqualTo(waypoint));
+        plot.Bind(world);
+        sensors.Bind(null);
+        Click(plot, new Vector2(400, 300));
+        Assert.That(sensors.Waypoint, Is.EqualTo(waypoint));
+        plot._GuiInput(clear);
+        Assert.That(sensors.Waypoint, Is.Null, "A retained waypoint can be cleared even while the scanner is offline.");
+    }
+
+    private static void Click(UniverseMapPlot plot, Vector2 position)
+    {
+        using var button = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = position };
+        plot._GuiInput(button);
+        button.Pressed = false;
+        plot._GuiInput(button);
     }
 
     private static UniverseMapProjection Projection(UniverseMapPlot plot)

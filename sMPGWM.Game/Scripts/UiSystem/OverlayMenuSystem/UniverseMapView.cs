@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Scripts.SensorSystem;
 
 namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 
@@ -13,6 +14,11 @@ public partial class UniverseMapView : HBoxContainer
     private readonly bool[] _shownLocal = new bool[10];
     private UniverseMapPlot _plot = null!;
     private Label _summary = null!;
+    private Label _waypointStatus = null!;
+    private ShipSensorController? _sensors;
+    private NavigationWaypoint? _shownWaypoint;
+    private bool _shownWaypointAvailable;
+    private bool _waypointStatusDirty = true;
     private GameWorld? _world;
     private UniverseSystem.CelestialPresenter? _celestialPresentation;
     internal UniverseSystem.CelestialPresenter? CelestialPresentation
@@ -26,9 +32,19 @@ public partial class UniverseMapView : HBoxContainer
     internal void Bind(GameWorld? world)
     {
         _world = world;
+        _waypointStatusDirty = true;
         if (!IsNodeReady()) return;
         _plot.Bind(world);
         Refresh();
+    }
+
+    internal void BindSensors(ShipSensorController? sensors)
+    {
+        _sensors = sensors;
+        _waypointStatusDirty = true;
+        if (!IsNodeReady()) return;
+        _plot.BindSensors(sensors);
+        RefreshWaypoint();
     }
 
     public override void _Ready()
@@ -40,7 +56,7 @@ public partial class UniverseMapView : HBoxContainer
         {
             Name = "Plot", CustomMinimumSize = new Vector2(160, 120),
             SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
-            TooltipText = "Mouse wheel: zoom around the pointer. Scroll down to fit the entire universe."
+            TooltipText = "Left click: mark a waypoint. Left drag: pan. Right click: clear the waypoint. Mouse wheel: zoom."
         };
         AddChild(_plot);
         var crewScroll = new ScrollContainer
@@ -70,9 +86,16 @@ public partial class UniverseMapView : HBoxContainer
         var orbits = new CheckButton { Text = "Show orbits", ButtonPressed = true };
         orbits.Toggled += enabled => { _plot.ShowOrbits = enabled; _plot.QueueRedraw(); };
         roster.AddChild(orbits);
-        roster.AddChild(new Label { Text = "Mouse wheel: zoom\nLeft drag: pan" });
+        roster.AddChild(new Label { Text = "Mouse wheel: zoom\nLeft drag: pan\nLeft click: mark waypoint\nRight click: clear waypoint" });
+        _waypointStatus = new Label
+        {
+            Name = "WaypointStatus", CustomMinimumSize = new Vector2(200, 0),
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        };
+        roster.AddChild(_waypointStatus);
         _plot.CelestialPresentation = _celestialPresentation;
         _plot.Bind(_world);
+        _plot.BindSensors(_sensors);
         Refresh();
     }
 
@@ -90,6 +113,7 @@ public partial class UniverseMapView : HBoxContainer
         if (!ReferenceEquals(_shownUniverse, _world?.Universe))
         {
             _shownUniverse = _world?.Universe;
+            _waypointStatusDirty = true;
             _summary.Text = _shownUniverse == null ? "Waiting for universe…" :
                 $"Universe bounds\n{_shownUniverse.Bounds.X:N0} × {_shownUniverse.Bounds.Y:N0}";
         }
@@ -121,6 +145,28 @@ public partial class UniverseMapView : HBoxContainer
             }
         }
         for (var i = count; i < _playerLabels.Length; i++) _playerLabels[i].Hide();
+        RefreshWaypoint();
         _plot.QueueRedraw();
+    }
+
+    private void RefreshWaypoint()
+    {
+        var sensors = ReferenceEquals(_sensors?.World, _world) ? _sensors : null;
+        var waypoint = sensors?.Waypoint;
+        var available = sensors?.IsAvailable == true;
+        if (!_waypointStatusDirty && _shownWaypoint == waypoint && _shownWaypointAvailable == available) return;
+        _waypointStatusDirty = false;
+        _shownWaypoint = waypoint;
+        _shownWaypointAvailable = available;
+        if (waypoint is not { } marker)
+        {
+            _waypointStatus.Text = available ? "No waypoint marked" : "Waypoints require an active radar scanner";
+            return;
+        }
+        var name = "Position";
+        if (_world?.Universe is { } universe && marker.CelestialIndex >= 0 && marker.CelestialIndex < universe.Bodies.Length)
+            name = universe.Celestials[universe.Bodies[marker.CelestialIndex].CelestialIndex].Name;
+        _waypointStatus.Text = $"Waypoint: {name}\n{marker.Position.X:N0}, {marker.Position.Y:N0}" +
+            (available ? "" : "\nScanner offline");
     }
 }

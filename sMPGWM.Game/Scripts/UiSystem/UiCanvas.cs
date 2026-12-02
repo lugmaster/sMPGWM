@@ -115,6 +115,7 @@ public partial class UiCanvas : CanvasLayer
     private long _inventoryBindingGeneration;
     private bool _navigationEnabled;
     private MapMenu? _mapMenu;
+    private SensorSystem.ShipSensorController? _sensors;
     private UniverseSystem.CelestialPresenter? _celestialPresentation;
     internal UniverseSystem.CelestialPresenter? CelestialPresentation
     {
@@ -153,6 +154,8 @@ public partial class UiCanvas : CanvasLayer
         EndMessageSession();
         UnbindInventory();
         _mapMenu?.Bind(null);
+        _mapMenu?.BindSensors(null);
+        _sensors = null;
         _playerHud.MenuRequested -= ActivateMenu;
         _windowManager.MessagesActivated -= SelectFirstUnread;
         _windowManager.MenuActivating -= CancelItemInteraction;
@@ -365,6 +368,7 @@ public partial class UiCanvas : CanvasLayer
             _mapMenu = (MapMenu)window;
             _mapMenu.CelestialPresentation = _celestialPresentation;
             _mapMenu.Bind(_network?.GameWorld);
+            _mapMenu.BindSensors(_sensors);
             return;
         }
         if (id == UiWindowId.MessageMenu)
@@ -392,6 +396,7 @@ public partial class UiCanvas : CanvasLayer
         if (id == UiWindowId.MapMenu)
         {
             _mapMenu?.Bind(null);
+            _mapMenu?.BindSensors(null);
             _mapMenu = null;
             return;
         }
@@ -447,7 +452,11 @@ public partial class UiCanvas : CanvasLayer
 
     internal void SetGameplayInputEnabled(bool enabled) => _playerHud.SetGameplayInputEnabled(enabled);
     internal void BindSensors(SensorSystem.ShipSensorController? sensors, NetworkSystem.NetworkManager? network)
-        => _playerHud.BindSensors(sensors, network);
+    {
+        _sensors = sensors;
+        _playerHud.BindSensors(sensors, network);
+        _mapMenu?.BindSensors(sensors);
+    }
 
     private void RequestHotbarAction(int slotIndex) => OnRequestHotbarAction?.Invoke(slotIndex);
 

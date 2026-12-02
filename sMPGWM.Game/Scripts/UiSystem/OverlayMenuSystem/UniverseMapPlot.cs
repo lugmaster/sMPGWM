@@ -1,6 +1,8 @@
 using System;
 using Godot;
 using sMPGWM.Scripts.UniverseSystem;
+using sMPGWM.Scripts.SensorSystem;
+using sMPGWM.Scripts.UiSystem.HudSystem;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
@@ -12,6 +14,7 @@ public partial class UniverseMapPlot : Control
     private static readonly Color MoonColor = new(.48f, .55f, .65f);
     private static readonly string[] MarkerLabels = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
     private GameWorld? _world;
+    private ShipSensorController? _sensors;
     private UniverseManifest? _preview;
     private bool[] _previewDiscovered = Array.Empty<bool>();
     private CelestialPresenter? _previewPresentation;
@@ -54,6 +57,7 @@ public partial class UniverseMapPlot : Control
 
     private void UpdatePreviewVisibility()
     {
+        if (!IsVisibleInTree()) _dragging = false;
         if (_previewPresentation != null)
             _previewPresentation.SetProcess(IsVisibleInTree() && !_previewPresentation.AreMapTexturesReady);
     }
@@ -67,6 +71,8 @@ public partial class UniverseMapPlot : Control
     private Vector2 _center;
     private float _zoom = 1;
     private bool _dragging;
+    private bool _dragged;
+    private Vector2 _dragTravel;
     private bool _panned;
     public bool ShowOrbits { get; set; } = true;
 
@@ -87,10 +93,22 @@ public partial class UniverseMapPlot : Control
 
     internal void Bind(GameWorld? world)
     {
-        if (!ReferenceEquals(_world, world)) _zoom = 1;
+        if (!ReferenceEquals(_world, world)) { _zoom = 1; _panned = false; _dragging = false; }
         _world = world;
         QueueRedraw();
     }
+
+    internal void BindSensors(ShipSensorController? sensors)
+    {
+        if (ReferenceEquals(_sensors, sensors)) return;
+        _dragging = false;
+        if (_sensors != null) _sensors.WaypointChanged -= QueueRedraw;
+        _sensors = sensors;
+        if (_sensors != null) _sensors.WaypointChanged += QueueRedraw;
+        QueueRedraw();
+    }
+
+    public override void _ExitTree() => BindSensors(null);
 
     public override void _Ready()
     {
@@ -110,20 +128,43 @@ public partial class UniverseMapPlot : Control
 
     public override void _GuiInput(InputEvent @event)
     {
+        if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
+        {
+            _dragging = false;
+            if (_preview == null && _world != null && ReferenceEquals(_sensors?.World, _world)) _sensors!.ClearWaypoint();
+            AcceptEvent();
+            return;
+        }
         if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
         {
-            _dragging = button.Pressed;
+            if (button.Pressed)
+            {
+                _dragging = true;
+                _dragged = false;
+                _dragTravel = Vector2.Zero;
+            }
+            else
+            {
+                if (_dragging && !_dragged && new Rect2(Vector2.Zero, Size).HasPoint(button.Position)) MarkWaypoint(button.Position);
+                _dragging = false;
+            }
             AcceptEvent();
             return;
         }
         if (@event is InputEventMouseMotion motion && _dragging)
         {
             if ((motion.ButtonMask & MouseButtonMask.Left) == 0) { _dragging = false; return; }
-            if (TryGetProjection(out var dragProjection))
+            _dragTravel += motion.Relative;
+            if (_dragged || _dragTravel.LengthSquared() > 16)
             {
-                _center = dragProjection.Unproject(Size * .5f) - motion.Relative / dragProjection.Scale;
-                _panned = true;
-                QueueRedraw();
+                if (TryGetProjection(out var dragProjection))
+                {
+                    var movement = _dragged ? motion.Relative : _dragTravel;
+                    _center = dragProjection.Unproject(Size * .5f) - movement / dragProjection.Scale;
+                    _panned = true;
+                    QueueRedraw();
+                }
+                _dragged = true;
             }
             AcceptEvent();
             return;
@@ -141,6 +182,25 @@ public partial class UniverseMapPlot : Control
         _zoom = zoom;
         _panned = zoom > 1;
         QueueRedraw();
+    }
+
+    private void MarkWaypoint(Vector2 position)
+    {
+        if (_preview != null || _world?.Universe is not { } universe ||
+            !ReferenceEquals(_sensors?.World, _world) || !_sensors!.IsAvailable || !TryGetProjection(out var projection)) return;
+        var selected = -1;
+        var nearest = float.PositiveInfinity;
+        for (var i = 0; i < universe.Bodies.Length; i++)
+        {
+            var body = universe.Bodies[i];
+            var radius = Math.Max(6, body.Radius * projection.Scale / universe.ParallaxFactor);
+            var distance = position.DistanceSquaredTo(projection.Project(body.Position));
+            if (distance > radius * radius || distance >= nearest) continue;
+            selected = i;
+            nearest = distance;
+        }
+        if (selected >= 0) _sensors.SetCelestialWaypoint(selected);
+        else _sensors.SetWaypoint(projection.Unproject(position));
     }
 
     private bool TryGetProjection(out UniverseMapProjection projection)
@@ -219,6 +279,13 @@ public partial class UniverseMapPlot : Control
         DrawLine(spawn - new Vector2(0, 5), spawn + new Vector2(0, 5), spawnColor);
 
         if (_world == null) return;
+        if (_preview == null && ReferenceEquals(_sensors?.World, _world) && _sensors?.Waypoint is { } waypoint)
+        {
+            var marker = projection.Project(waypoint.Position);
+            DrawCircle(marker, 8, SensorPalette.Waypoint, false, 2, true);
+            DrawLine(marker - new Vector2(12, 0), marker + new Vector2(12, 0), SensorPalette.Waypoint, 2, true);
+            DrawLine(marker - new Vector2(0, 12), marker + new Vector2(0, 12), SensorPalette.Waypoint, 2, true);
+        }
         var index = 0;
         foreach (var player in _world.Participants)
         {

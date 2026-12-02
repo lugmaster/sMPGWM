@@ -26,6 +26,12 @@ public partial class TargetBracketControl : Control
         var viewport = new Rect2(Vector2.Zero, Size);
         var screenToHud = GetScreenTransform().AffineInverse();
         var worldToHud = screenToHud * observer.GetScreenTransform() * observer.GlobalTransform.AffineInverse();
+        if (sensors.Waypoint is { } waypoint)
+        {
+            var point = worldToHud * waypoint.Position;
+            if (point.IsFinite() && !viewport.HasPoint(point))
+                DrawIndicator(point, viewport.Grow(-18), SensorPalette.Waypoint, true);
+        }
         for (var i = 0; i < count; i++)
         {
             var ship = sensors.GetContact(i);
