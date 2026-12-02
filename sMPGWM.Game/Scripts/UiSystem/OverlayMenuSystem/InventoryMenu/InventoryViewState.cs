@@ -1,6 +1,5 @@
 using sMPGWM.Scripts.GameplayDataSystem;
 using System.Collections.Generic;
-using System.Linq;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 
@@ -8,6 +7,12 @@ namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 
 internal sealed class InventoryViewState
 {
+    private readonly HashSet<ItemEntityId> _ids = new();
+    private readonly HashSet<ItemEntityId> _known = new();
+    private readonly List<InventoryEntry> _sorted = new();
+    private InventorySnapshot? _reconciled;
+    internal List<InventoryEntry> ProjectionMatches { get; } = new();
+    internal Dictionary<ItemEntityId, InventoryEntry> ProjectionEntries { get; } = new();
     internal string SearchText { get; set; } = "";
     internal int SelectedTab { get; set; }
     internal int WeaponFilter { get; set; }
@@ -32,24 +37,43 @@ internal sealed class InventoryViewState
 
     internal void Reconcile(InventorySnapshot snapshot)
     {
+        if (ReferenceEquals(_reconciled, snapshot) && !SortRequested) return;
         var initial = Layout.Count == 0;
-        var ids = snapshot.Occupied.Select(e => e.Entity.Id).ToHashSet();
-        for (var i = 0; i < Layout.Count; i++)
-            if (Layout[i] is { } id && !ids.Contains(id)) Layout[i] = null;
-        while (Layout.Count < snapshot.Capacity) Layout.Add(null);
-        var known = Layout.Where(id => id.HasValue).Select(id => id!.Value).ToHashSet();
-        foreach (var entry in snapshot.Occupied)
-            if (known.Add(entry.Entity.Id)) Layout[Layout.IndexOf(null)] = entry.Entity.Id;
+        _reconciled = snapshot;
         if ((initial || SortRequested) && AllSort != 2)
         {
-            var entries = snapshot.Occupied.ToList();
-            entries.Sort((a, b) => InventoryProjection.Compare(a, b, AllSort));
+            _sorted.Clear();
+            foreach (var entry in snapshot.Occupied) _sorted.Add(entry);
+            _sorted.Sort(CompareEntries);
             Layout.Clear();
-            Layout.AddRange(entries.Select(e => (ItemEntityId?)e.Entity.Id));
+            foreach (var entry in _sorted) Layout.Add(entry.Entity.Id);
             while (Layout.Count < snapshot.Capacity) Layout.Add(null);
+        }
+        else
+        {
+            _ids.Clear();
+            _known.Clear();
+            foreach (var entry in snapshot.Occupied) _ids.Add(entry.Entity.Id);
+            for (var index = 0; index < Layout.Count; index++)
+                if (Layout[index] is { } id)
+                {
+                    if (_ids.Contains(id)) _known.Add(id);
+                    else Layout[index] = null;
+                }
+            while (Layout.Count < snapshot.Capacity) Layout.Add(null);
+            if (Layout.Count > snapshot.Capacity) Layout.RemoveRange(snapshot.Capacity, Layout.Count - snapshot.Capacity);
+            var empty = 0;
+            foreach (var entry in snapshot.Occupied)
+                if (_known.Add(entry.Entity.Id))
+                {
+                    while (Layout[empty].HasValue) empty++;
+                    Layout[empty++] = entry.Entity.Id;
+                }
         }
         SortRequested = false;
     }
+
+    private int CompareEntries(InventoryEntry left, InventoryEntry right) => InventoryProjection.Compare(left, right, AllSort);
 
     internal void Place(ItemEntityId source, int destination)
     {

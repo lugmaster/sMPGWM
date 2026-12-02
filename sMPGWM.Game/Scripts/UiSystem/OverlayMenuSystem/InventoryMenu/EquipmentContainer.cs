@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading.Tasks;
 using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
@@ -58,19 +60,7 @@ public partial class EquipmentContainer : TabContainer
         for (var index = 0; index < definitions.Count; index++)
         {
             var definition = definitions[index];
-            if (index == _cells.Count)
-            {
-                if (definition.IsWeaponSlot) _cells.Add(_weapons.Cells[weaponIndex]);
-                else if (definition.IsToolSlot) _cells.Add(_tools.Cells[toolIndex]);
-                else
-                {
-                    var cell = HudProvider.CreateClickableIconWithLabel();
-                    cell.LabelText = definition.DisplayName;
-                    _cells.Add(cell.Cell);
-                    _shipSlots.AddChild(cell);
-                }
-                CellCreated?.Invoke(_cells[index]);
-            }
+            EnsureCell(definition, index, weaponIndex, toolIndex);
             var icon = _cells[index];
             icon.IconSize = IconSize.Compact;
             if (!definition.IsFixtureSlot)
@@ -79,5 +69,43 @@ public partial class EquipmentContainer : TabContainer
             if (definition.IsWeaponSlot) weaponIndex++;
             else if (definition.IsToolSlot) toolIndex++;
         }
+    }
+
+    internal async Task PrepareAsync(IReadOnlyList<EquipmentSlotDefinition> definitions, EquipmentSnapshot snapshot,
+        ItemVisuals visuals, Func<Task> yield)
+    {
+        await _weapons.PrepareAsync(definitions, snapshot, yield);
+        await yield();
+        await _tools.PrepareAsync(definitions, snapshot, yield);
+        await yield();
+        var weaponIndex = 0;
+        var toolIndex = 0;
+        var slice = Stopwatch.GetTimestamp();
+        for (var index = 0; index < definitions.Count; index++)
+        {
+            var definition = definitions[index];
+            EnsureCell(definition, index, weaponIndex, toolIndex);
+            if (definition.IsWeaponSlot) weaponIndex++;
+            else if (definition.IsToolSlot) toolIndex++;
+            if (Stopwatch.GetElapsedTime(slice).TotalMilliseconds < 4) continue;
+            await yield();
+            slice = Stopwatch.GetTimestamp();
+        }
+        Render(definitions, snapshot, visuals);
+    }
+
+    private void EnsureCell(EquipmentSlotDefinition definition, int index, int weaponIndex, int toolIndex)
+    {
+        if (index != _cells.Count) return;
+        if (definition.IsWeaponSlot) _cells.Add(_weapons.Cells[weaponIndex]);
+        else if (definition.IsToolSlot) _cells.Add(_tools.Cells[toolIndex]);
+        else
+        {
+            var cell = HudProvider.CreateClickableIconWithLabel();
+            cell.LabelText = definition.DisplayName;
+            _cells.Add(cell.Cell);
+            _shipSlots.AddChild(cell);
+        }
+        CellCreated?.Invoke(_cells[index]);
     }
 }

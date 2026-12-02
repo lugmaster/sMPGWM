@@ -8,6 +8,7 @@ public partial class ModalController : AbstractSingleton<ModalController>
 {
     private CanvasLayer? _loadingLayer;
     private LoadingScreen? _loadingScreen;
+    internal bool IsLoading => _loadingScreen != null;
     private Func<(double Percent, string Message)>? _loadingProgress;
     private readonly PackedScene _alertScene = GD.Load<PackedScene>("res://scenes/ui/player_hud/alert_modal.tscn");
 

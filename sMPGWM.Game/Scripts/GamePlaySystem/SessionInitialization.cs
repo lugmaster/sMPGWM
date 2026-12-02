@@ -19,7 +19,9 @@ internal sealed class SessionInitialization(Action complete, Action<string> fail
         SessionInitializationStage.AsteroidAssetsReady => (39, "Asteroid assets ready"),
         SessionInitializationStage.Constructing => (40, "Constructing session and bindings..."),
         SessionInitializationStage.AwaitingSynchronization => (60, "Synchronizing world and player state..."),
-        SessionInitializationStage.Binding => (90, "Checking local gameplay bindings..."),
+        SessionInitializationStage.Binding => (99, "Finalizing session..."),
+        SessionInitializationStage.PreparingInventory => (95, "Preparing inventory..."),
+        SessionInitializationStage.InventoryReady => (98, "Inventory ready"),
         SessionInitializationStage.Ready => (100, "Ready"),
         _ => (0, "Loading session...")
     };
@@ -66,9 +68,28 @@ internal sealed class SessionInitialization(Action complete, Action<string> fail
         catch (Exception error) { if (Stage != SessionInitializationStage.Stopped) fail($"Asteroid preparation failed: {error.Message}"); }
     }
 
-    public void Synchronize(Action bindAndActivate)
+    public async Task PrepareInventory(Func<CancellationToken, Task> prepare)
     {
         if (Stage != SessionInitializationStage.AwaitingSynchronization) return;
+        Stage = SessionInitializationStage.PreparingInventory;
+        try
+        {
+            await prepare(_cancellation.Token);
+            _cancellation.Token.ThrowIfCancellationRequested();
+            if (Stage == SessionInitializationStage.PreparingInventory)
+                Stage = SessionInitializationStage.InventoryReady;
+        }
+        catch (OperationCanceledException) when (_cancellation.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            if (Stage != SessionInitializationStage.Stopped)
+                fail($"Inventory preparation failed: {error.Message}");
+        }
+    }
+
+    public void Synchronize(Action bindAndActivate)
+    {
+        if (Stage != SessionInitializationStage.InventoryReady) return;
         Stage = SessionInitializationStage.Binding;
         try
         {

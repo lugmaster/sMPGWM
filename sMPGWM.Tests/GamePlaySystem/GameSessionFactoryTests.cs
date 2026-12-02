@@ -8,6 +8,8 @@ using sMPGWM.Scripts.MessageSystem;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.UiSystem;
+using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
+using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using HeartbeatMonitor = sMPGWM.Scripts.NetworkSystem.HeartbeatMonitor;
 
@@ -110,7 +112,11 @@ public class GameSessionFactoryTests
                 parent.AddChild(world);
                 parent.AddChild(canvas);
                 var activations = 0;
-                var coordinator = new SessionCoordinator(() => activations++, failures.Add, cleanupErrors.Add);
+                var coordinator = new SessionCoordinator(() =>
+                {
+                    AssertPreparedInventory(canvas);
+                    activations++;
+                }, failures.Add, cleanupErrors.Add);
                 GameSession? session = null;
                 int port;
                 using (var reservation = new System.Net.Sockets.UdpClient(0))
@@ -176,6 +182,22 @@ public class GameSessionFactoryTests
             ConfigLoader.Instance.SetValue("general", "use_dev_spawning_fixture", previousFixture);
             GameConfig.Load();
         }
+    }
+
+    internal static void AssertPreparedInventory(UiCanvas canvas)
+    {
+        var manager = canvas.GetNode<UiWindowManager>("Root/MenuLayer/UiContainer/MenuHost");
+        var row = manager.GetNode<Control>("WindowScroll/WindowRow");
+        Assert.That(row.GetChildCount(), Is.EqualTo(1), "Session activation must follow inventory construction.");
+        var menu = row.GetChild<InventoryMenu>(0);
+        var cargo = menu.GetNode<InventoryContainer>("%PlayerInventory/%InventoryContainer");
+        var equipment = menu.GetNode<EquipmentContainer>("%EquipmentSection/%EquipmentContainer");
+        Assert.That(cargo.Cells, Is.Not.Empty);
+        Assert.That(equipment.Cells, Is.Not.Empty);
+        Assert.That(menu.Visible, Is.False);
+        Assert.That(manager.HasBlockingWindow, Is.False);
+        Assert.That(manager.InventoryPreparationPending, Is.False);
+        foreach (var cell in cargo.Cells) Assert.That(cell.DragRequested, Is.Null);
     }
 
     private static object? CanvasBinding(UiCanvas canvas, string field) =>

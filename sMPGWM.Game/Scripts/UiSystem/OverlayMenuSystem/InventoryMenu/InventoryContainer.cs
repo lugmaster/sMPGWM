@@ -4,6 +4,7 @@ using sMPGWM.Scripts.GameplayDataSystem;
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.UiSystem.Items;
@@ -24,6 +25,7 @@ public partial class InventoryContainer : VBoxContainer
     internal IReadOnlyList<ClickableIcon> Cells => _grid.Cells;
     internal event Action<ClickableIcon>? CellCreated;
     internal event Action? ViewChanging;
+    internal event Action? CellsRemapping;
     internal event Action? ViewChanged;
 
     internal bool IsToolbarControl(Control control) =>
@@ -39,6 +41,7 @@ public partial class InventoryContainer : VBoxContainer
         _tabs = GetNode<TabBar>("%CategoryTabs");
         _grid = GetNode<ItemGrid>("%ItemGrid");
         _grid.CellCreated += OnCellCreated;
+        _grid.MappingChanging += OnMappingChanging;
         _tabs.ClearTabs();
         _tabs.AddTab("All");
         foreach (var category in GameplayDefinitions.Current.ItemTabs.All)
@@ -83,6 +86,7 @@ public partial class InventoryContainer : VBoxContainer
     {
         if (_viewState == null) return;
         _grid.CellCreated -= OnCellCreated;
+        _grid.MappingChanging -= OnMappingChanging;
         _search.TextChanged -= OnSearchChanged;
         _tabs.TabChanged -= OnTabChanged;
         _sort.ItemSelected -= OnSortChanged;
@@ -92,6 +96,15 @@ public partial class InventoryContainer : VBoxContainer
         _viewState = null!;
     }
 
+    internal async Task PrepareAsync(InventorySnapshot snapshot, InventoryViewState state, ItemVisuals visuals,
+        Func<Task> yield)
+    {
+        if (!ReferenceEquals(_viewState, state)) Bind(state);
+        RefreshFilterControls();
+        var cells = InventoryProjection.Create(snapshot, state);
+        await _grid.PrepareAsync(cells, (icon, binding) => visuals.Apply(icon, binding.Entity), yield);
+    }
+
     internal void Render(InventorySnapshot snapshot, ItemVisuals visuals)
     {
         RefreshFilterControls();
@@ -99,6 +112,8 @@ public partial class InventoryContainer : VBoxContainer
         _grid.Render(cells,
             (icon, binding) => visuals.Apply(icon, binding.Entity));
     }
+
+    private void OnMappingChanging() => CellsRemapping?.Invoke();
 
     private void OnCellCreated(ClickableIcon cell) => CellCreated?.Invoke(cell);
 

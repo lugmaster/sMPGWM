@@ -21,6 +21,7 @@ public partial class UiWindowManager : Control
     private bool _navigationEnabled;
     private Control _modalBlocker = null!;
     private GameOverlayMenu? _inventoryWindow;
+    internal bool InventoryPreparationPending { get; set; }
 
     private bool _requiredMessage;
     internal event Action? MessagesActivated;
@@ -32,6 +33,7 @@ public partial class UiWindowManager : Control
     internal void Activate(UiWindowId id)
     {
         if (!_navigationEnabled) return;
+        if (InventoryPreparationPending) return;
         if (_requiredMessage)
         {
             if (id == UiWindowId.MessageMenu) Focus(id);
@@ -94,6 +96,7 @@ public partial class UiWindowManager : Control
 
     internal void SetNavigationEnabled(bool enabled)
     {
+        if (_navigationEnabled == enabled) return;
         _navigationEnabled = enabled;
         if (!enabled)
         {
@@ -102,6 +105,21 @@ public partial class UiWindowManager : Control
             CloseAll();
             DiscardClosedInventory();
         }
+    }
+
+    internal InventoryMenu.InventoryMenu PrepareInventoryWindow()
+    {
+        var window = _inventoryWindow ??= CreateWindow(UiWindowId.InventoryMenu);
+        window.Hide();
+        if (window.GetParent() == null) _windowRow.AddChild(window);
+        return (InventoryMenu.InventoryMenu)window;
+    }
+
+    internal void SetInventoryWarmupVisible(bool visible)
+    {
+        if (_inventoryWindow == null) return;
+        _inventoryWindow.Visible = visible;
+        _scrollContainer.Visible = visible || _windows.Count > 0;
     }
 
     internal void DiscardClosedInventory()
@@ -115,6 +133,7 @@ public partial class UiWindowManager : Control
     internal void Open(UiWindowId id)
     {
         if (!_navigationEnabled) return;
+        if (id == UiWindowId.InventoryMenu && InventoryPreparationPending) return;
         if (_requiredMessage && id != UiWindowId.MessageMenu) return;
         if (SettingsOpen && id != UiWindowId.MainMenu) return;
         if (id != UiWindowId.MainMenu) Close(UiWindowId.MainMenu);

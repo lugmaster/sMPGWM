@@ -478,7 +478,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         {
             PublishWorldTopology();
             SynchronizationCoordinator!.ResetCommandsForRecovery(peer);
-            if (!SendItems(peer)) return;
+            // Reliable item snapshots already precede this movement baseline when their versions match.
+            if (ItemsNeedPublication(GameWorld.Players[peer]) && !SendItems(peer)) return;
             RpcId(peer, nameof(ReceiveWeaponEntityMap), SynchronizationCoordinator.SessionWireIdentity, WeaponEntityMap());
             RpcId(peer, nameof(ReceiveBaseline), request, SynchronizationCoordinator.Baseline());
         }

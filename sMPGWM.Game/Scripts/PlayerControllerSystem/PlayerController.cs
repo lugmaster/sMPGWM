@@ -64,6 +64,7 @@ public partial class PlayerController : Node
         canvas.OnRequestHotbarAction += _actions.RequestHotbarActivation;
         canvas.BlockingChanged += PlayerInputPolicy.SetHasBlockingWindow;
         canvas.InventoryEditAvailabilityChanged += SetInventoryEditing;
+        canvas.InventoryPreparationChanged += PlayerInputPolicy.SetPresentationPreparing;
         PlayerInputPolicy.CanControlPlayerChanged += ApplyAvailability;
         _camera = new Camera2D { Name = "LocalCamera", PositionSmoothingEnabled = true,
             PositionSmoothingSpeed = 5f };
@@ -215,6 +216,7 @@ public partial class PlayerController : Node
         {
             _canvas.BlockingChanged -= PlayerInputPolicy.SetHasBlockingWindow;
             _canvas.InventoryEditAvailabilityChanged -= SetInventoryEditing;
+            _canvas.InventoryPreparationChanged -= PlayerInputPolicy.SetPresentationPreparing;
             if (_actions != null) _canvas.OnRequestHotbarAction -= _actions.RequestHotbarActivation;
         }
         _transfer?.RevokeEditSession();

@@ -5,6 +5,94 @@ namespace sMPGWM.Tests.GamePlaySystem;
 public class SessionInitializationTests
 {
     [Test]
+    public async Task InventoryPreparationKeepsLoadingUntilCompletedAndActivatesOnce()
+    {
+        var completions = 0;
+        var coordinator = StartSession(() => completions++, Assert.Fail);
+        var completion = new TaskCompletionSource();
+        var preparation = coordinator.SessionInitialization.PrepareInventory(_ => completion.Task);
+        Assert.That(coordinator.SessionInitialization.Stage, Is.EqualTo(SessionInitializationStage.PreparingInventory));
+        Assert.That(coordinator.SessionInitialization.Progress.Text, Is.EqualTo("Preparing inventory..."));
+        coordinator.SessionInitialization.Synchronize(() => Assert.Fail("Pending inventory activated"));
+        coordinator.CompleteLoading();
+        Assert.That(coordinator.State, Is.EqualTo(SessionState.Starting));
+        Assert.That(completions, Is.Zero);
+        await coordinator.SessionInitialization.PrepareInventory(_ => throw new AssertionException("Duplicate preparation ran"));
+        completion.SetResult();
+        await preparation;
+        Assert.That(coordinator.SessionInitialization.Stage, Is.EqualTo(SessionInitializationStage.InventoryReady));
+        Assert.That(coordinator.State, Is.EqualTo(SessionState.Starting));
+        coordinator.SessionInitialization.Synchronize(() => { });
+        coordinator.SessionInitialization.Synchronize(() => Assert.Fail("Duplicate activation ran"));
+        Assert.That(coordinator.State, Is.EqualTo(SessionState.Active));
+        Assert.That(completions, Is.EqualTo(1));
+        coordinator.Stop();
+    }
+
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(2)]
+    public async Task CancelledInventoryPreparationCannotActivateOrAffectFreshSession(int cancelAt)
+    {
+        var completions = 0;
+        var old = StartSession(() => Assert.Fail("Cancelled inventory activated"), Assert.Fail);
+        var completion = new TaskCompletionSource();
+        var cancellation = default(CancellationToken);
+        if (cancelAt == 0) old.Stop();
+        var preparation = old.SessionInitialization.PrepareInventory(token =>
+        {
+            cancellation = token;
+            if (cancelAt == 2)
+            {
+                old.Stop();
+                return Task.CompletedTask;
+            }
+            return completion.Task;
+        });
+        if (cancelAt == 1) old.Stop();
+        if (cancelAt != 0) Assert.That(cancellation.IsCancellationRequested, Is.True);
+        var fresh = StartSession(() => completions++, Assert.Fail);
+        await fresh.SessionInitialization.PrepareInventory(_ => Task.CompletedTask);
+        completion.SetResult();
+        await preparation;
+        old.SessionInitialization.Synchronize(() => Assert.Fail("Stale readiness ran"));
+        fresh.SessionInitialization.Synchronize(() => { });
+        Assert.That(old.SessionInitialization.Stage, Is.EqualTo(SessionInitializationStage.Stopped));
+        Assert.That(fresh.State, Is.EqualTo(SessionState.Active));
+        Assert.That(completions, Is.EqualTo(1));
+        fresh.Stop();
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task InventoryPreparationFailureStopsAndReleasesResources(bool afterYield)
+    {
+        var failures = new List<string>();
+        var disposed = 0;
+        var coordinator = StartSession(() => Assert.Fail("Failed inventory activated"), failures.Add,
+            scope => scope.Defer(() => disposed++));
+        var completion = new TaskCompletionSource();
+        var preparation = coordinator.SessionInitialization.PrepareInventory(_ => afterYield
+            ? completion.Task : throw new InvalidOperationException("Inventory construction failed"));
+        if (afterYield) completion.SetException(new InvalidOperationException("Inventory rendering failed"));
+        await preparation;
+        coordinator.SessionInitialization.Synchronize(() => Assert.Fail("Failed preparation published readiness"));
+        Assert.That(coordinator.State, Is.EqualTo(SessionState.Stopped));
+        Assert.That(disposed, Is.EqualTo(1));
+        Assert.That(failures, Has.Count.EqualTo(1));
+        Assert.That(failures[0], Does.StartWith("Inventory preparation failed:"));
+    }
+
+    private static SessionCoordinator StartSession(Action complete, Action<string> fail, Action<SessionScope>? construct = null)
+    {
+        var coordinator = new SessionCoordinator(complete, fail, error => Assert.Fail(error.Message));
+        coordinator.SessionInitialization.PrepareDefinitions(() => { });
+        coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
+        coordinator.Start(construct ?? (_ => { }));
+        return coordinator;
+    }
+
+    [Test]
     public async Task StoppedPreparationCannotPublishReadiness()
     {
         var completion = new TaskCompletionSource();
@@ -50,6 +138,8 @@ public class SessionInitializationTests
         coordinator.CompleteLoading();
         Assert.That(activations, Is.Zero);
         Assert.That(coordinator.State, Is.EqualTo(SessionState.Starting));
+        coordinator.SessionInitialization.Synchronize(() => Assert.Fail("Unprepared inventory activated"));
+        coordinator.SessionInitialization.PrepareInventory(_ => Task.CompletedTask).GetAwaiter().GetResult();
         var bound = false;
         coordinator.SessionInitialization.Synchronize(() => bound = true);
         coordinator.SessionInitialization.Synchronize(() => Assert.Fail("Duplicate readiness must be ignored"));
@@ -75,6 +165,7 @@ public class SessionInitializationTests
         fresh.SessionInitialization.PrepareDefinitions(() => { });
         fresh.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         fresh.Start(_ => { });
+        fresh.SessionInitialization.PrepareInventory(_ => Task.CompletedTask).GetAwaiter().GetResult();
         fresh.SessionInitialization.Synchronize(() => { });
         Assert.That(fresh.State, Is.EqualTo(SessionState.Active));
         fresh.Stop();
@@ -90,6 +181,7 @@ public class SessionInitializationTests
         coordinator.SessionInitialization.PrepareDefinitions(() => { });
         coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         coordinator.Start(scope => scope.Defer(() => disposed++));
+        coordinator.SessionInitialization.PrepareInventory(_ => Task.CompletedTask).GetAwaiter().GetResult();
         coordinator.SessionInitialization.Synchronize(() =>
         {
             if (cancel) coordinator.Stop();

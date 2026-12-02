@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System;
+using System.Threading.Tasks;
 using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.InventorySystem;
@@ -28,6 +30,7 @@ public partial class InventoryMenu : GameOverlayMenu
     private ItemHotbarController? _hotbar;
     private ItemPointerOverlay? _pointerOverlay;
     private ClickableIcon? _sourceIcon;
+    private Texture2D? _carriedTexture;
     private ClickableIcon? _hoverIcon;
     private ClickableIcon? _pressedIcon;
     private ItemCellBinding? _pressedBinding;
@@ -35,7 +38,27 @@ public partial class InventoryMenu : GameOverlayMenu
     private long _pressedVersion;
     private bool _nativeDrag;
     private bool _dropping;
+    private bool _presentationOnly;
+    private bool _subscribed;
+    private InventorySnapshot? _inventorySnapshot;
+    private EquipmentSnapshot? _equipmentSnapshot;
+    private readonly Action<ClickableIcon, InputEvent> _cellInput;
+    private readonly Action<ClickableIcon, bool> _cellHover;
+    private readonly Action<ClickableIcon> _cellExiting;
+    private readonly Func<ClickableIcon, Variant> _dragRequested;
+    private readonly Func<ClickableIcon, Variant, bool> _dropValidated;
+    private readonly Action<ClickableIcon, Variant> _dropRequested;
     internal bool IsCarrying => _interaction?.IsCarrying == true;
+
+    public InventoryMenu()
+    {
+        _cellInput = OnCellInput;
+        _cellHover = OnCellHoverChanged;
+        _cellExiting = UnregisterCell;
+        _dragRequested = BeginNativeDrag;
+        _dropValidated = CanDrop;
+        _dropRequested = Drop;
+    }
 
     internal void SetPointerOverlay(ItemPointerOverlay overlay)
     {
@@ -99,7 +122,23 @@ public partial class InventoryMenu : GameOverlayMenu
 
     internal void Bind(IInventoryView inventory, IEquipmentView equipment, InventoryViewState state)
     {
+        BindPresentation(inventory, equipment, state);
+        _presentationOnly = false;
+        MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Inherited;
+        FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Inherited;
+        if (!IsNodeReady()) return;
+        RefreshPrepared();
+        _equipmentView.RenderGroups(equipment.Definitions, equipment.EquipmentSnapshot, NetworkManager);
+        Subscribe();
+        foreach (var cell in _inventoryView.Cells) RegisterCell(cell);
+        foreach (var cell in _equipmentView.Cells) RegisterCell(cell);
+    }
+
+    private void BindPresentation(IInventoryView inventory, IEquipmentView equipment, InventoryViewState state)
+    {
+        if (ReferenceEquals(_inventory, inventory) && ReferenceEquals(_equipment, equipment) && ReferenceEquals(_viewState, state)) return;
         Unbind();
+        _presentationOnly = true;
         _inventory = inventory;
         _equipment = equipment;
         _visuals = new ItemVisuals();
@@ -107,12 +146,54 @@ public partial class InventoryMenu : GameOverlayMenu
         if (IsNodeReady()) BindViews();
     }
 
+    internal async Task PrepareAsync(IInventoryView inventory, IEquipmentView equipment, InventoryViewState state, Func<Task> yield)
+    {
+        BindPresentation(inventory, equipment, state);
+        Suspend();
+        await yield();
+        var snapshot = inventory.InventorySnapshot;
+        if (!ReferenceEquals(_inventorySnapshot, snapshot))
+        {
+            await _inventoryView.PrepareAsync(snapshot, state, _visuals, yield);
+            _inventorySnapshot = snapshot;
+        }
+        await yield();
+        var equipmentSnapshot = equipment.EquipmentSnapshot;
+        if (!ReferenceEquals(_equipmentSnapshot, equipmentSnapshot))
+        {
+            await _equipmentView.PrepareAsync(equipment.Definitions, equipmentSnapshot, _visuals, yield);
+            await yield();
+            _equipmentView.RenderGroups(equipment.Definitions, equipmentSnapshot, NetworkManager);
+            _equipmentSnapshot = equipmentSnapshot;
+        }
+        RefreshPrepared();
+    }
+
+    internal bool RefreshPrepared()
+    {
+        var changed = false;
+        if (_inventory != null && !InventoryCurrent(_inventory.InventorySnapshot))
+        {
+            RefreshInventory(_inventory.InventorySnapshot);
+            changed = true;
+        }
+        if (_equipment != null && !EquipmentCurrent(_equipment.EquipmentSnapshot))
+        {
+            RefreshEquipment(_equipment.EquipmentSnapshot);
+            changed = true;
+        }
+        return changed;
+    }
+
     protected override void OnReady()
     {
         base.OnReady();
         _inventoryView = GetNode<InventoryContainer>("%PlayerInventory/%InventoryContainer");
         _equipmentView = GetNode<EquipmentContainer>("%EquipmentSection/%EquipmentContainer");
-        if (_inventory != null) BindViews();
+        if (_inventory == null) return;
+        BindViews();
+        RefreshPrepared();
+        if (!_presentationOnly) Subscribe();
     }
 
     private void BindViews()
@@ -121,59 +202,81 @@ public partial class InventoryMenu : GameOverlayMenu
         _inventoryView.CellCreated += RegisterCell;
         _equipmentView.CellCreated += RegisterCell;
         _equipmentView.ViewChanging += OnViewChanging;
-        foreach (var cell in _inventoryView.Cells) RegisterCell(cell);
-        foreach (var cell in _equipmentView.Cells) RegisterCell(cell);
         _inventoryView.ViewChanging += OnViewChanging;
+        _inventoryView.CellsRemapping += OnCellsRemapping;
         _inventoryView.ViewChanged += RefreshView;
+    }
+
+    private void Subscribe()
+    {
+        if (_subscribed) return;
+        _subscribed = true;
         _inventory!.Changed += RefreshInventory;
         _equipment!.Changed += RefreshEquipment;
         if (NetworkManager != null) NetworkManager.WeaponGroupRequestFinished += RefreshGroups;
-        RefreshInventory(_inventory.InventorySnapshot);
-        RefreshEquipment(_equipment.EquipmentSnapshot);
     }
 
     private void RefreshGroups() { if (_equipment != null) RefreshEquipment(_equipment.EquipmentSnapshot); }
 
-    internal void Unbind()
+    internal void Suspend()
     {
-        if (NetworkManager != null) NetworkManager.WeaponGroupRequestFinished -= RefreshGroups;
         DismissTooltips();
         SetInteraction(null, 0UL);
-        if (_hotbar != null) _hotbar.Changed -= OnViewChanging;
-        _hotbar = null;
-        if (_inventory != null) _inventory.Changed -= RefreshInventory;
-        if (_equipment != null) _equipment.Changed -= RefreshEquipment;
+        UnbindHotbar();
+        if (_subscribed)
+        {
+            if (NetworkManager != null) NetworkManager.WeaponGroupRequestFinished -= RefreshGroups;
+            if (_inventory != null) _inventory.Changed -= RefreshInventory;
+            if (_equipment != null) _equipment.Changed -= RefreshEquipment;
+            _subscribed = false;
+        }
+        foreach (var cell in new List<ClickableIcon>(_cells)) UnregisterCell(cell);
+        if (_inventoryView != null)
+        {
+            _inventoryView.GetNode<OptionButton>("FilterToolbar/SortSelector").GetPopup().Hide();
+            _inventoryView.GetNodeOrNull<MenuButton>("FilterToolbar/WeaponFilter")?.GetPopup().Hide();
+        }
+        _presentationOnly = true;
+        MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Disabled;
+        FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+    }
+
+    internal void Unbind()
+    {
+        Suspend();
         if (_inventoryView != null)
         {
             _inventoryView.CellCreated -= RegisterCell;
             _equipmentView.CellCreated -= RegisterCell;
             _equipmentView.ViewChanging -= OnViewChanging;
             _inventoryView.ViewChanging -= OnViewChanging;
+            _inventoryView.CellsRemapping -= OnCellsRemapping;
             _inventoryView.ViewChanged -= RefreshView;
             _inventoryView.Unbind();
         }
-        foreach (var cell in new List<ClickableIcon>(_cells)) UnregisterCell(cell);
         _inventory = null;
         _equipment = null;
+        _inventorySnapshot = null;
+        _equipmentSnapshot = null;
     }
 
     private void RegisterCell(ClickableIcon cell)
     {
-        if (!_cells.Add(cell)) return;
-        cell.InputReceived += OnCellInput;
-        cell.HoverChanged += OnCellHoverChanged;
-        cell.Exiting += UnregisterCell;
-        cell.DragRequested = BeginNativeDrag;
-        cell.DropValidated = CanDrop;
-        cell.DropRequested = Drop;
+        if (_presentationOnly || !_cells.Add(cell)) return;
+        cell.InputReceived += _cellInput;
+        cell.HoverChanged += _cellHover;
+        cell.Exiting += _cellExiting;
+        cell.DragRequested = _dragRequested;
+        cell.DropValidated = _dropValidated;
+        cell.DropRequested = _dropRequested;
     }
 
     private void UnregisterCell(ClickableIcon cell)
     {
         if (!_cells.Remove(cell)) return;
-        cell.InputReceived -= OnCellInput;
-        cell.HoverChanged -= OnCellHoverChanged;
-        cell.Exiting -= UnregisterCell;
+        cell.InputReceived -= _cellInput;
+        cell.HoverChanged -= _cellHover;
+        cell.Exiting -= _cellExiting;
         cell.DragRequested = null;
         cell.DropValidated = null;
         cell.DropRequested = null;
@@ -185,10 +288,69 @@ public partial class InventoryMenu : GameOverlayMenu
     }
 
     public override void _ExitTree() { Unbind(); base._ExitTree(); }
-    private void RefreshInventory(InventorySnapshot snapshot) { OnViewChanging(); _inventoryView.Render(snapshot, _visuals); }
-    private void RefreshEquipment(EquipmentSnapshot snapshot) { OnViewChanging(); _equipmentView.Render(_equipment!.Definitions, snapshot, _visuals); _equipmentView.RenderGroups(_equipment.Definitions, snapshot, NetworkManager); }
-    private void RefreshView() => RefreshInventory(_inventory!.InventorySnapshot);
+    private bool InventoryCurrent(InventorySnapshot snapshot)
+    {
+        if (ReferenceEquals(_inventorySnapshot, snapshot)) return true;
+        if (_inventorySnapshot == null || _inventorySnapshot.Revision != snapshot.Revision ||
+            !SameItems(_inventorySnapshot.Slots, snapshot.Slots)) return false;
+        _inventorySnapshot = snapshot;
+        return true;
+    }
+
+    private bool EquipmentCurrent(EquipmentSnapshot snapshot)
+    {
+        if (ReferenceEquals(_equipmentSnapshot, snapshot)) return true;
+        if (_equipmentSnapshot == null || _equipmentSnapshot.Revision != snapshot.Revision ||
+            !_equipmentSnapshot.WeaponGroupConfiguration.SameAs(snapshot.WeaponGroupConfiguration) ||
+            !SameItems(_equipmentSnapshot.Slots, snapshot.Slots)) return false;
+        _equipmentSnapshot = snapshot;
+        return true;
+    }
+
+    private static bool SameItems(IReadOnlyList<ItemEntity?> left, IReadOnlyList<ItemEntity?> right)
+    {
+        if (left.Count != right.Count) return false;
+        for (var index = 0; index < left.Count; index++)
+            if (left[index] != right[index]) return false;
+        return true;
+    }
+
+    private void RefreshInventory(InventorySnapshot snapshot)
+    {
+        if (!InventoryCurrent(snapshot)) RenderInventory(snapshot);
+    }
+
+    private void RenderInventory(InventorySnapshot snapshot)
+    {
+        OnViewChanging();
+        _inventoryView.Render(snapshot, _visuals);
+        _inventorySnapshot = snapshot;
+    }
+
+    private void RefreshEquipment(EquipmentSnapshot snapshot)
+    {
+        if (!EquipmentCurrent(snapshot))
+        {
+            OnViewChanging();
+            _equipmentView.Render(_equipment!.Definitions, snapshot, _visuals);
+            _equipmentSnapshot = snapshot;
+        }
+        _equipmentView.RenderGroups(_equipment!.Definitions, snapshot, NetworkManager);
+    }
+    private void RefreshView() => RenderInventory(_inventory!.InventorySnapshot);
     private void OnViewChanging() { _mappingVersion++; CancelInteraction(); }
+
+    private void OnCellsRemapping()
+    {
+        if (_nativeDrag) { CancelInteraction(); return; }
+        _pressedIcon = null;
+        _pressedBinding = null;
+        RestoreHighlight(_sourceIcon);
+        RestoreHighlight(_hoverIcon);
+        _sourceIcon = null;
+        _hoverIcon = null;
+        DismissTooltips();
+    }
 
     private Variant BeginNativeDrag(ClickableIcon icon)
     {
@@ -200,6 +362,7 @@ public partial class InventoryMenu : GameOverlayMenu
         _pressedIcon = null;
         DismissTooltips();
         _sourceIcon = icon;
+        _carriedTexture = icon.IconTexture;
         _pointerOverlay?.SetDragPreviewFor(icon, icon.IconTexture);
         UpdateFeedback(GetViewport().GuiGetHoveredControl() as ClickableIcon);
         return token.ToString();
@@ -239,6 +402,7 @@ public partial class InventoryMenu : GameOverlayMenu
         RestoreHighlight(_hoverIcon);
         _sourceIcon = null;
         _hoverIcon = null;
+        _carriedTexture = null;
         if (IsInstanceValid(_pointerOverlay)) _pointerOverlay!.Clear();
         if (_nativeDrag && !_dropping && IsInsideTree()) GetViewport().GuiCancelDrag();
     }
@@ -300,7 +464,11 @@ public partial class InventoryMenu : GameOverlayMenu
         _pressedIcon = null;
         DismissTooltips();
         _interaction.Click(binding, _inventory.InventorySnapshot.Revision, _equipment.EquipmentSnapshot.Revision, _mappingVersion);
-        if (_interaction.Source == binding) _sourceIcon = icon;
+        if (_interaction.Source == binding)
+        {
+            _sourceIcon = icon;
+            _carriedTexture = icon.IconTexture;
+        }
         if (!IsCarrying) CancelInteraction();
         else UpdateFeedback(icon);
         icon.AcceptEvent();
@@ -337,6 +505,6 @@ public partial class InventoryMenu : GameOverlayMenu
             null => "Choose a slot - Right-click to cancel",
             _ => "Placement unavailable"
         };
-        _pointerOverlay.UpdateDisplay(_sourceIcon?.IconTexture, feedback, !_nativeDrag);
+        _pointerOverlay.UpdateDisplay(_carriedTexture, feedback, !_nativeDrag);
     }
 }

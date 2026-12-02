@@ -1,6 +1,8 @@
 # Inventory preparation during loading: implementation handover
 
-Status: plan and test specification only, 2026-12-02. Runtime changes and new executable tests are not part of this handover.
+Status: implementation and validation record, 2026-12-02. The original requirements below are retained; measured results and remaining validation limits are recorded at the end.
+
+Implemented: an awaited inventory-readiness stage; cancellation and binding-generation checks; rendered preparation behind the loading overlay; batched cargo/equipment construction; retained projections and controls with closed-window subscriptions removed; a visible-cell pool for inventories above 256 slots; and revision/value-aware reconciliation. Preparation also gates player input during in-game binding replacement. Unchanged movement recovery no longer retransmits an already-published reliable inventory baseline. Tests cover preparation ordering, failure, cancellation, replacement, replica-equivalent snapshots, complete 4,032-slot reachability, and normal click placement across scrolling.
 
 ## Requested outcome
 
@@ -147,8 +149,85 @@ Existing regression command:
 python tools/run_tests.py
 ```
 
-Implement and document a dedicated rendered command, for example `tools/run_inventory_preparation.py`, with the 4,000-occupied-slot scenario. This proposed command does not exist yet. It should stage isolated test data, propagate failures, time out stalled runs, and clean up only its own verified staging path.
+The dedicated rendered command is `python tools/run_inventory_preparation.py`, with the 4,000-occupied-slot scenario. It stages isolated test data, propagates failures, times out stalled runs, and cleans up only its own verified staging path. Its default matrix runs five fresh processes for each of host, joining client, and restored session.
 
 Any added test-only code in `sMPGWM.Game` must carry the required unique `TEST-SUPPORT`/`TEST-SUPPORT-CLASS` markers and identify its consuming tests or script. Keep test-only seeding and counters out of shipped gameplay paths where practical.
 
 Completion requires the first real opening after host/client/restored loading to meet the preparation contract, the rendered 4,000-slot opening and interaction test to pass, and the full regression suite to pass. Attach before/after evidence. Do not mark the work complete merely because subsequent opens are fast or because the loading screen is hidden before deferred UI work has finished.
+
+
+## Implementation measurements (2026-12-02)
+
+The dedicated frame-driven runner is `python tools/run_inventory_preparation.py`. It builds Release, stages production assets/configuration under its own verified temporary directory, runs visible Godot processes with the production renderer and viewport, records raw JSON/stdout/stderr, propagates assertion and timing failures, and cleans up its staging directory. `--trials 1` is available for smoke tests; acceptance uses the default five fresh processes. `--cold` captures an unprepared first opening in the current implementation; it is not a measurement of the original pre-change commit.
+
+Machine: Windows, AMD Ryzen 7 7700, NVIDIA GeForce RTX 4060 Ti, NVIDIA driver 32.0.16.2101, Godot 4.7.2, Forward Plus/D3D12, 1920x1080. All runs below used 4,000 occupied slots, 4,032 allocated slots, and 32 empty slots before each independent operation. The final merge intentionally leaves 3,999 occupied slots. Cargo creation is outside opening measurements. The fixture uses multiple equipment definitions and stackable definitions plus two separately transferred partial hydrogen stacks, and checks quantities and displayed labels while traversing the complete inventory.
+
+Initial unprepared presentation baseline command: `python tools/run_inventory_preparation.py --trials 1 --no-build --cold`. Raw results: `sMPGWM.Tests/TestResults/inventory-preparation/20261202-200307-438435/`. First opening took 174.208 ms CPU / 187.331 ms through the first completed frame / 3,450,864 allocated bytes. This run correctly exited with failure because its changed-closed opening took 10.231 ms CPU; subsequent projection optimization addressed that failure.
+
+Five-process prepared presentation command: `python tools/run_inventory_preparation.py --mode presentation --trials 5`. Raw results: `sMPGWM.Tests/TestResults/inventory-preparation/20261202-200610-745194/`. All five runs passed their enforced checks (138 samples each):
+
+| Measurement | Observed range across five runs |
+| --- | --- |
+| First unchanged opening CPU | 4.579-6.698 ms |
+| Request through first completed frame | 9.669-13.030 ms |
+| First opening managed allocations | 56,608 bytes |
+| Reopen p95 CPU (30 samples per run) | 1.252-1.696 ms |
+| Reopen maximum CPU | 1.305-1.967 ms |
+| Changed-closed opening CPU | 2.667-3.798 ms |
+| Preparation elapsed time | 508-604 ms |
+| Maximum preparation frame interval | 64.268-71.445 ms |
+| Maximum operation CPU | 5.784-12.486 ms |
+| Maximum operation frame interval | 24.186-30.395 ms |
+| No-open baseline maximum frame interval | 17.272-18.603 ms |
+
+These initial presentation results exclude world/network session startup and therefore do not by themselves establish full acceptance. Preparation frame intervals include frame pacing and deferred engine work; they are not isolated 4 ms CPU slice measurements. Cold scene/resource/JIT preparation still produced a longer frame during loading. Subsequent code adds equipment batching and further reduces interaction registration allocations; those changes require the later real-session measurements below. Full-bind counts are not directly instrumented: the harness asserts unchanged cell-binding references, menu identity, stable control-pool identity and zero control creation through the completed opening frames. It does not report fabricated numeric full-bind counts.
+
+
+### Historical before-change baseline
+
+The original implementation at commit `25e5d9077df4db722df210ac4ae037eeb2a06c52` was archived and built in isolation, then measured in five fresh rendered Release processes with the same 4,000-slot fixture. Reproduction scripts, host source, raw measurements and `comparison-summary.json` are retained under `sMPGWM.Tests/TestResults/inventory-preparation/before/`; the build staging was removed. This comparison uses direct presentation without the world, not a historical session-startup matrix.
+
+First opening CPU was 3,138.97-3,241.43 ms, first completed draw 3,342.72-3,447.05 ms, approximately 16.35 MB managed allocations and 8,305 controls created, including 4,032 native cargo cells. Reopen p95 was 53.25-58.17 ms; maximum was 62.13-70.39 ms. All original-baseline processes completed without Godot runtime errors; the baseline command records these failing performance values without applying the new implementation's acceptance targets.
+
+### Real session matrix
+
+The default command now runs five fresh processes for each actual startup mode:
+
+```powershell
+python tools/run_inventory_preparation.py
+```
+
+Individual modes are `--mode host`, `--mode client-session`, and `--mode restored-session`. The client mode launches a separate headless LAN authority, seeds its actual player ship before baseline replication, then measures the rendered joining client. The restored mode captures a seeded authoritative model before constructing the measured session; it does not open or prepare an inventory before the measured loading path. All three execute `GameSessionFactory`, its readiness gate, the production loading overlay, world/parallax/celestial presentation, and inventory interaction/transfer handling. Steam transport itself is not exercised.
+
+The first real-session batches retained the following results. Each row represents five fresh processes and 30 reopens per process; all unchanged opening CPU/managed-allocation/control-reuse checks passed. First opening allocations were 10,200 bytes. Timing failures remain failures and are retained in the raw results.
+
+| Startup mode | Fully passing trials | First opening CPU | First completed draw | Maximum reopen CPU | Raw result directory suffix |
+| --- | --- | --- | --- | --- | --- |
+| Host | 4/5 | 3.475-4.383 ms | 8.885-39.151 ms | 1.739 ms | `20261202-202025-800966` |
+| Joining client | 5/5 | 3.439-5.808 ms | 8.549-14.814 ms | 2.133 ms | `20261202-201622-107940` |
+| Restored session | 4/5 | 3.181-3.967 ms | 8.606-9.568 ms | 1.683 ms | `20261202-201849-154860` |
+
+All suffixes above are under `sMPGWM.Tests/TestResults/inventory-preparation/`. Host trial 3 recorded a 39.151 ms first draw (3.475 ms synchronous CPU, zero constructed controls). Restored trial 3 recorded 53.519 ms and 34.586 ms scrolling frame intervals (0.381 ms and 0.306 ms synchronous operation CPU, zero constructed controls). The other four trials in each batch passed. These outliers are unresolved rendered-frame failures; low synchronous UI time alone does not establish their cause or justify excluding them.
+
+The earlier joining-client smoke failure in `20261202-201156-313786/` exposed periodic reconstruction of weapon-group rows and redundant 4,000-slot item baselines during movement recovery. Both paths were corrected; the five-client batch above passed, including scroll reachability, displayed counts, cargo/equipment tab changes, search, sort, moves, swaps, authoritative merge and closed-inventory replication.
+
+Preparation timing in the earlier actual-session JSON files was the entire loading duration, including definitions, asteroid assets, world setup and inventory preparation. The diagnostic runner separates `session_loading_ms` from inventory-only `preparation_ms`, measured through `InventoryPreparationChanged`. Frame intervals remain wall-clock samples, not CPU work-slice measurements. The approximate 4 ms preparation work-slice target is not independently proven: batched loops use stopwatches, while initial scene instantiation and cold runtime/resource work remain atomic. No performance target has been relaxed.
+
+
+### Diagnostic follow-up and remaining acceptance limits
+
+One additional five-process restored-session diagnostic was run with the final code, a fixed 180-frame no-open baseline, and per-frame engine process time, physics time, managed GC collection counts, focus state and draw-call counters:
+
+```powershell
+python tools/run_inventory_preparation.py --mode restored-session --trials 5
+```
+
+Raw results: `sMPGWM.Tests/TestResults/inventory-preparation/20261202-202441-794467/`. All five diagnostic processes passed. First opening CPU was 3.057-3.836 ms, first completed draw 8.072-10.658 ms, no-open maximum frame intervals 17.380-18.311 ms, and operation maximum frame intervals 26.675-27.498 ms. Inventory preparation took 550-1,094 ms; whole session loading took 6,224-6,774 ms. Across measured operation frames, engine process maxima were 8.300-12.401 ms, physics maxima 0.907-4.219 ms, and the window retained focus. Each process observed one generation-0 collection across all operation samples and no additional generation-2 collection during them.
+
+The earlier host/restored rendered-frame outliers did not recur in this diagnostic. This does not identify their cause, erase their failures, or prove that every first-visible frame meets 33.4 ms. The implementation and deterministic reuse/cancellation tests are in place, and the measured synchronous opening/allocation and interaction behavior improved substantially. Full rendered acceptance remains qualified by the retained intermittent frame failures and the lack of isolated CPU slice measurements during cold preparation. The runner continues to fail when any enforced threshold is exceeded.
+
+### Final regression run
+
+`python tools/run_tests.py` passed after the final production and test changes: 70 schema tests, 56 bounds tests, and 1,098 remaining .NET test cases (1,224 total). The Godot integration case ran 764 engine-side tests, all passing. Eight separately invoked performance/network matrix cases remain opt-in and were not part of this regression command. Build completed without errors. Full output is retained in `sMPGWM.Tests/TestResults/inventory-preparation/regression.log`; individual reports remain under `TestResults/item-schema`, `TestResults/item-bounds`, and `TestResults/remaining`.
+
+The existing `ItemPublicationTests` allocation comparison also needed measurement isolation: temporary Godot `Variant` disposers register in an engine-global tracking dictionary and finalize later, so one sample could pay tracker growth caused by the preceding sample. Each allocation window now starts after collection and pending-finalizer completion, outside the measured region. The allocation-ratio assertion is unchanged. Three isolated reruns passed with 740,800 bytes per 100 owner encodes, compared with 2,963,200 bytes for four recipients and 6,667,200 bytes for nine recipients; the final full suite passed as well.

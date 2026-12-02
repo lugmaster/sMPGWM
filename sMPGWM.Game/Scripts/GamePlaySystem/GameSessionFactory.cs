@@ -211,6 +211,9 @@ internal static class GameSessionFactory
                     }
                 }
                 if (sessionReleased) return;
+                await coordinator.SessionInitialization.PrepareInventory(canvas.PrepareInventoryPresentationAsync);
+                if (sessionReleased || coordinator.SessionInitialization.Stage != SessionInitializationStage.InventoryReady) return;
+                bindings.VerifyReady();
                 coordinator.SessionInitialization.Synchronize(() =>
                 {
                     if (startup.Role == NetworkRole.Host && startup.RestoredWorldState == null)

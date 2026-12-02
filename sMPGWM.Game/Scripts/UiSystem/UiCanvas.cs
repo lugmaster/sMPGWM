@@ -1,3 +1,5 @@
+using System.Threading;
+using System.Threading.Tasks;
 using sMPGWM.Scripts.NetworkSystem;
 using System;
 using System.Collections.Generic;
@@ -109,6 +111,9 @@ public partial class UiCanvas : CanvasLayer
     private IItemTransfers? _transfers;
     private InventoryViewState _inventoryViewState = new();
     private InventoryMenu? _inventoryMenu;
+    private CancellationTokenSource? _inventoryPreparation;
+    private long _inventoryBindingGeneration;
+    private bool _navigationEnabled;
     private MapMenu? _mapMenu;
     private UniverseSystem.CelestialPresenter? _celestialPresentation;
     internal UniverseSystem.CelestialPresenter? CelestialPresentation
@@ -123,6 +128,7 @@ public partial class UiCanvas : CanvasLayer
     internal event Action<bool>? BlockingChanged;
     internal event Action<int>? OnRequestHotbarAction;
     internal event Action<bool>? InventoryEditAvailabilityChanged;
+    internal event Action<bool>? InventoryPreparationChanged;
 
     public override void _EnterTree()
     {
@@ -165,11 +171,136 @@ public partial class UiCanvas : CanvasLayer
         _transfers = transfers;
         _inventoryViewState = new InventoryViewState();
         _inventoryMenu?.Bind(inventory, equipment, _inventoryViewState);
+        if (_navigationEnabled) PrepareReplacementInventory();
         InventoryEditAvailabilityChanged?.Invoke(_inventoryMenu != null && _inventory != null && _equipment != null && _hasApplicationFocus);
+    }
+
+    internal Task PrepareInventoryPresentationAsync(CancellationToken cancellation) =>
+        PrepareInventoryPresentationCoreAsync(cancellation, null);
+
+    // TEST-SUPPORT: INVENTORY-PREPARATION-CONTROLLED-YIELD-1
+    // Tests: sMPGWM.Tests.UiSystem.InventoryOpeningTests
+    internal Task PrepareInventoryPresentationAsync(CancellationToken cancellation, Func<Task> yield) =>
+        PrepareInventoryPresentationCoreAsync(cancellation, yield);
+
+    private async Task PrepareInventoryPresentationCoreAsync(CancellationToken cancellation, Func<Task>? controlledYield)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        var inventory = _inventory ?? throw new InvalidOperationException("Inventory is not bound.");
+        var equipment = _equipment ?? throw new InvalidOperationException("Equipment is not bound.");
+        var tree = GetTree();
+        var headless = DisplayServer.GetName() == "headless";
+        _inventoryPreparation?.Cancel();
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        _inventoryPreparation = lifetime;
+        var generation = _inventoryBindingGeneration;
+        var deadline = Time.GetTicksMsec() + 30000;
+        InventoryMenu? menu = null;
+        CanvasLayer? cover = null;
+        var completed = false;
+        void Verify()
+        {
+            lifetime.Token.ThrowIfCancellationRequested();
+            if (generation != _inventoryBindingGeneration || !IsInstanceValid(this) || !IsInsideTree() ||
+                menu != null && (!IsInstanceValid(menu) || menu.IsQueuedForDeletion()))
+                throw new OperationCanceledException("Inventory binding changed during preparation.");
+            if (Time.GetTicksMsec() > deadline) throw new TimeoutException("Inventory preparation timed out.");
+        }
+        async Task ProcessFrame() => await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        async Task PostDraw() => await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        async Task Yield()
+        {
+            Verify();
+            if (controlledYield != null) await controlledYield();
+            else if (!headless) await ProcessFrame().WaitAsync(TimeSpan.FromSeconds(30), lifetime.Token);
+            Verify();
+        }
+        _windowManager.InventoryPreparationPending = true;
+        try
+        {
+            InventoryPreparationChanged?.Invoke(true);
+            if (!headless && ModalController.Instance?.IsLoading != true)
+            {
+                cover = new CanvasLayer { Layer = int.MaxValue };
+                AddChild(cover);
+                var screen = GD.Load<PackedScene>("res://scenes/ui/loading_screen.tscn").Instantiate<LoadingScreen>();
+                cover.AddChild(screen);
+                screen.UpdateProgress(95, "Preparing inventory...");
+            }
+            // Let the loading cover draw before constructing any controls.
+            await Yield();
+            menu = _windowManager.PrepareInventoryWindow();
+            menu.NetworkManager = _network;
+            await Yield();
+            await menu.PrepareAsync(inventory, equipment, _inventoryViewState, Yield);
+            Verify();
+            if (!headless)
+            {
+                _windowManager.SetInventoryWarmupVisible(true);
+                var equipmentView = menu.GetNode<EquipmentContainer>("%EquipmentSection/%EquipmentContainer");
+                var selectedTab = equipmentView.CurrentTab;
+                for (var tab = 0; tab < equipmentView.GetTabCount(); tab++)
+                {
+                    equipmentView.CurrentTab = tab;
+                    await Yield();
+                    if (controlledYield == null)
+                    {
+                        await PostDraw().WaitAsync(TimeSpan.FromSeconds(30), lifetime.Token);
+                        Verify();
+                    }
+                    menu.RefreshPrepared();
+                }
+                equipmentView.CurrentTab = selectedTab;
+            }
+            var settled = 0;
+            while (settled < 2)
+            {
+                await Yield();
+                if (!headless && controlledYield == null)
+                {
+                    await PostDraw().WaitAsync(TimeSpan.FromSeconds(30), lifetime.Token);
+                    Verify();
+                }
+                settled = menu.RefreshPrepared() ? 0 : settled + 1;
+            }
+            completed = true;
+        }
+        finally
+        {
+            if (ReferenceEquals(_inventoryPreparation, lifetime))
+            {
+                if (IsInstanceValid(_windowManager))
+                {
+                    _windowManager.SetInventoryWarmupVisible(false);
+                    _windowManager.InventoryPreparationPending = false;
+                    if (!completed) _windowManager.DiscardClosedInventory();
+                }
+                _inventoryPreparation = null;
+                InventoryPreparationChanged?.Invoke(false);
+            }
+            if (IsInstanceValid(cover)) { cover!.Hide(); cover.QueueFree(); }
+        }
+    }
+
+    private async void PrepareReplacementInventory()
+    {
+        var generation = _inventoryBindingGeneration;
+        try { await PrepareInventoryPresentationAsync(CancellationToken.None); }
+        catch (OperationCanceledException) { }
+        catch (Exception error)
+        {
+            if (generation != _inventoryBindingGeneration || !IsInstanceValid(this) || !IsInsideTree()) return;
+            _windowManager.DiscardClosedInventory();
+            _windowManager.InventoryPreparationPending = true;
+            ShowGameplayFeedback($"Inventory preparation failed: {error.Message}");
+        }
     }
 
     internal void UnbindInventory()
     {
+        _inventoryBindingGeneration++;
+        _inventoryPreparation?.Cancel();
+        _windowManager.Close(UiWindowId.InventoryMenu);
         InventoryEditAvailabilityChanged?.Invoke(false);
         _inventoryMenu?.Unbind();
         _windowManager.DiscardClosedInventory();
@@ -275,7 +406,7 @@ public partial class UiCanvas : CanvasLayer
             return;
         }
         if (id != UiWindowId.InventoryMenu) return;
-        _inventoryMenu?.Unbind();
+        _inventoryMenu?.Suspend();
         _inventoryMenu = null;
         InventoryEditAvailabilityChanged?.Invoke(false);
     }
@@ -308,6 +439,8 @@ public partial class UiCanvas : CanvasLayer
 
     internal void SetNavigationEnabled(bool enabled)
     {
+        if (_navigationEnabled && !enabled) _inventoryPreparation?.Cancel();
+        _navigationEnabled = enabled;
         _windowManager.SetNavigationEnabled(enabled);
         _playerHud.SetNavigationEnabled(enabled);
     }

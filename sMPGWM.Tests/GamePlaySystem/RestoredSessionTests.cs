@@ -29,7 +29,8 @@ public class RestoredSessionTests
             host.AddChild(parent);
             parent.AddChild(world);
             parent.AddChild(canvas);
-            var coordinator = new SessionCoordinator(() => { }, errors.Add, error => errors.Add(error.Message));
+            var coordinator = new SessionCoordinator(() => GameSessionFactoryTests.AssertPreparedInventory(canvas),
+                errors.Add, error => errors.Add(error.Message));
             GameSession? session = null;
             int port;
             using (var reservation = new System.Net.Sockets.UdpClient(0))

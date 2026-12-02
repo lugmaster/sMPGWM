@@ -146,6 +146,11 @@ public partial class NetworkManager
         return true;
     }
 
+    private bool ItemsNeedPublication(WorldSystem.PlayerSession player) =>
+        !_publishedItemRevisions.TryGetValue(player.ControllingPeerId, out var published) ||
+        published != (player.ControlGeneration, player.ControlledShip?.InventorySyncRevision ?? 0,
+            player.ControlledShip?.EquipmentSyncRevision ?? 0);
+
     private void PublishItemChanges()
     {
         foreach (var participant in GameWorld.Participants)
@@ -190,8 +195,7 @@ public partial class NetworkManager
         {
             var peer = player.ControllingPeerId;
             if (peer == 1 || !(_joins.Is(peer, PeerJoinPhase.Spawning) || _joins.Is(peer, PeerJoinPhase.Ready))) continue;
-            if (!_publishedItemRevisions.TryGetValue(peer, out var published) ||
-                published != (player.ControlGeneration, player.ControlledShip?.InventorySyncRevision ?? 0, player.ControlledShip?.EquipmentSyncRevision ?? 0))
+            if (ItemsNeedPublication(player))
                 if (!SendItems(peer)) return;
         }
     }

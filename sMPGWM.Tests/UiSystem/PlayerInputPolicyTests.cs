@@ -6,6 +6,29 @@ namespace sMPGWM.Tests.UiSystem;
 [TestFixture]
 public class PlayerInputPolicyTests
 {
+    [TestCase(false)]
+    [TestCase(true)]
+    public void InventoryPreparationGatesEveryContextWithoutChangingSessionOrWindowState(bool sessionStoppedDuringPreparation)
+    {
+        var policy = new PlayerInputPolicy();
+        policy.SetSessionActive(true);
+        policy.SetInventoryInteractionAvailable(true);
+        policy.SetAbilityTargeting(true, false);
+        var changes = new List<bool>();
+        policy.CanControlPlayerChanged += changes.Add;
+        policy.SetPresentationPreparing(true);
+        policy.SetPresentationPreparing(true);
+        foreach (var context in Enum.GetValues<InputContext>())
+            Assert.That(policy.IsContextAvailable(context), Is.False);
+        Assert.That(policy.CanUseFlightPointerActions(false), Is.False);
+        Assert.That(changes, Is.EqualTo(new[] { false }));
+        if (sessionStoppedDuringPreparation) policy.SetSessionActive(false);
+        policy.SetPresentationPreparing(false);
+        foreach (var context in Enum.GetValues<InputContext>())
+            Assert.That(policy.IsContextAvailable(context), Is.EqualTo(!sessionStoppedDuringPreparation));
+        Assert.That(changes, Is.EqualTo(sessionStoppedDuringPreparation ? new[] { false } : new[] { false, true }));
+    }
+
     [Test]
     public void TargetingKeepsFlightMovementAndMenuShortcutsButCapturesPointerUntilRelease()
     {

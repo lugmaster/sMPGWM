@@ -12,7 +12,8 @@ internal static class InventoryProjection
     {
         var category = state.SelectedCategoryId;
         var search = state.SearchText.Trim();
-        var matches = new List<InventoryEntry>();
+        var matches = state.ProjectionMatches;
+        matches.Clear();
         foreach (var entry in snapshot.Occupied)
         {
             var definition = entry.Entity.ItemDefinition;
@@ -26,19 +27,28 @@ internal static class InventoryProjection
         state.Reconcile(snapshot);
         if (state.SelectedTab == 0)
         {
-            var byId = new Dictionary<ItemEntityId, InventoryEntry>();
+            var byId = state.ProjectionEntries;
+            byId.Clear();
             foreach (var entry in matches) byId.Add(entry.Entity.Id, entry);
-            var result = new List<ItemCellBinding>();
+            var addresses = new int[snapshot.Capacity];
+            var visualSlots = new int[snapshot.Capacity];
+            var count = 0;
             var empty = 0;
             for (var slot = 0; slot < state.Layout.Count; slot++)
             {
                 var id = state.Layout[slot];
                 if (id.HasValue && byId.TryGetValue(id.Value, out var entry))
-                    result.Add(ItemCellBinding.Bag(entry.Address, entry.Entity, snapshot.Revision) with { VisualSlot = slot });
+                {
+                    addresses[count] = entry.Address;
+                    visualSlots[count++] = slot;
+                }
                 else if (!id.HasValue)
-                    result.Add(ItemCellBinding.Bag(snapshot.EmptyAddresses[empty++], null, snapshot.Revision) with { VisualSlot = slot });
+                {
+                    addresses[count] = snapshot.EmptyAddresses[empty++];
+                    visualSlots[count++] = slot;
+                }
             }
-            return result.AsReadOnly();
+            return new InventoryProjectedCells(snapshot, addresses, visualSlots, count);
         }
         matches.Sort((left, right) =>
         {
@@ -49,15 +59,17 @@ internal static class InventoryProjection
             }
             return Compare(left, right, state.CategorySort);
         });
-        var cells = new ItemCellBinding[matches.Count + snapshot.EmptyAddresses.Count];
+        var categoryAddresses = new int[matches.Count + snapshot.EmptyAddresses.Count];
         var index = 0;
-        foreach (var entry in matches) cells[index++] = ItemCellBinding.Bag(entry.Address, entry.Entity, snapshot.Revision);
-        foreach (var address in snapshot.EmptyAddresses) cells[index++] = ItemCellBinding.Bag(address, null, snapshot.Revision);
-        return Array.AsReadOnly(cells);
+        foreach (var entry in matches) categoryAddresses[index++] = entry.Address;
+        foreach (var address in snapshot.EmptyAddresses) categoryAddresses[index++] = address;
+        return new InventoryProjectedCells(snapshot, categoryAddresses, null, index);
     }
 
     internal static int Compare(InventoryEntry left, InventoryEntry right, int sort)
     {
+        if (left.Entity.DefinitionId == right.Entity.DefinitionId)
+            return left.Entity.Id.Value.CompareTo(right.Entity.Id.Value);
         var order = StringComparer.OrdinalIgnoreCase.Compare(left.Entity.ItemDefinition.DisplayName, right.Entity.ItemDefinition.DisplayName);
         if (order != 0) return sort == 1 ? -order : order;
         order = StringComparer.Ordinal.Compare(left.Entity.DefinitionId, right.Entity.DefinitionId);

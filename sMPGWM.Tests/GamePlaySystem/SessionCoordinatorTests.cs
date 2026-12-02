@@ -43,6 +43,7 @@ public class SessionCoordinatorTests
         });
         coordinator.Stop();
         coordinator.Fail("late callback");
+        coordinator.SessionInitialization.PrepareInventory(_ => Task.CompletedTask).GetAwaiter().GetResult();
         coordinator.SessionInitialization.Synchronize(() => { });
         Assert.That(disposed, Is.EqualTo(Enumerable.Range(0, acquired).Reverse()));
         Assert.That(failures, Has.Count.EqualTo(1));
@@ -64,6 +65,7 @@ public class SessionCoordinatorTests
             scope.Defer(() => throw new InvalidOperationException("cleanup error"));
             scope.Defer(() => { events.Add("disposed last"); coordinator.Fail("reentrant"); });
         });
+        coordinator.SessionInitialization.PrepareInventory(_ => Task.CompletedTask).GetAwaiter().GetResult();
         coordinator.SessionInitialization.Synchronize(() => { });
         coordinator.SessionInitialization.Synchronize(() => { });
         coordinator.Fail("original failure");
@@ -87,6 +89,7 @@ public class SessionCoordinatorTests
         fresh.SessionInitialization.PrepareDefinitions(() => { });
         fresh.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         fresh.Start(scope => scope.Defer(() => cleanups++));
+        fresh.SessionInitialization.PrepareInventory(_ => Task.CompletedTask).GetAwaiter().GetResult();
         fresh.SessionInitialization.Synchronize(() => { });
         old.Fail("stale disconnect");
         Assert.That(fresh.State, Is.EqualTo(SessionState.Active));

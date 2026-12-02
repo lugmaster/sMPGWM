@@ -49,6 +49,42 @@ public sealed class ItemPublicationTests
     }
 
     [Test]
+    public void MovementRecoveryOnlyRequiresItemsWhenTheirReliableVersionChanges()
+    {
+        var world = new GameWorld { AuthoritativeItems = true };
+        var network = new NetworkManager { GameWorld = world };
+        try
+        {
+            world.ApproveSpawn(2, PlayerStartupData.Create());
+            var owner = world.Players[2];
+            var ship = owner.ControlledShip!;
+            var needsPublication = typeof(NetworkManager).GetMethod("ItemsNeedPublication", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .CreateDelegate<Func<PlayerSession, bool>>(network);
+            var published = Field<Dictionary<int, (long, long, long)>>(network, "_publishedItemRevisions");
+            Assert.That(needsPublication(owner), Is.True, "A joining peer needs its initial baseline.");
+            published[2] = (owner.ControlGeneration, ship.InventoryController.Revision, ship.EquipmentController.Revision);
+            Assert.That(needsPublication(owner), Is.False, "Movement recovery must not resend unchanged reliable items.");
+            Assert.That(ship.InventoryController.ItemStore.CreateItems(ship.InventoryController.ItemContainer, "ion_thruster", 1),
+                Is.EqualTo(InventoryResult.Success));
+            Assert.That(needsPublication(owner), Is.True);
+            published[2] = (owner.ControlGeneration, ship.InventoryController.Revision, ship.EquipmentController.Revision);
+            Assert.That(needsPublication(owner), Is.False);
+            var item = ship.InventoryController.InventorySnapshot.Occupied[0];
+            var slot = ship.EquipmentController.FindSlot("engine");
+            Assert.That(ship.InventoryController.ItemStore.TransferItem(item.Entity.Id,
+                new ItemLocation(ship.InventoryController.ItemContainer.Id, item.Address),
+                new ItemLocation(ship.EquipmentController.ItemContainer.Id, slot), ship.InventoryController.Revision,
+                ship.EquipmentController.Revision), Is.EqualTo(TransferResult.Success));
+            Assert.That(needsPublication(owner), Is.True, "Equipment changes must precede recovery movement.");
+            published[2] = (owner.ControlGeneration, ship.InventoryController.Revision, ship.EquipmentController.Revision);
+            owner.AssignShip(null);
+            owner.AssignShip(ship);
+            Assert.That(needsPublication(owner), Is.True, "A replaced binding needs a fresh baseline.");
+        }
+        finally { network.Free(); world.Clear(); world.Free(); }
+    }
+
+    [Test]
     public void DepartureKeepsUnaffectedEquipmentVersionsAndRequestOutcomes()
     {
         var network = new NetworkManager();
@@ -82,16 +118,23 @@ public sealed class ItemPublicationTests
             world.ApproveSpawn(1, PlayerStartupData.Create());
             var snapshot = world.Players[1].ControlledShip!.EquipmentController.EquipmentSnapshot;
             for (var i = 0; i < 100; i++) Encode();
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < 100; i++)
-                for (var recipient = 1; recipient < players; recipient++) Encode();
-            var repeated = GC.GetAllocatedBytesForCurrentThread() - before;
-            before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < 100; i++) Encode();
-            var shared = GC.GetAllocatedBytesForCurrentThread() - before;
+            var repeated = Measure(players - 1);
+            var shared = Measure(1);
             TestContext.Out.WriteLine($"Equipment codec bytes/100 owner updates, {players} players: per-recipient control={repeated}; once per owner={shared}. Excludes RPC marshalling and native allocations.");
             Assert.That(shared, Is.GreaterThan(0));
             Assert.That(repeated, Is.GreaterThan(shared * (players - 2)));
+
+            long Measure(int recipients)
+            {
+                // Temporary Godot Variants have finalizers registered in a global tracker.
+                // Drain the previous sample before measuring another sample's allocations.
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                for (var i = 0; i < 100; i++)
+                    for (var recipient = 0; recipient < recipients; recipient++) Encode();
+                return GC.GetAllocatedBytesForCurrentThread() - before;
+            }
 
             void Encode()
             {

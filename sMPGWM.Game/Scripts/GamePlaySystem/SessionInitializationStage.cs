@@ -10,6 +10,8 @@ internal enum SessionInitializationStage
     Constructing,
     AwaitingSynchronization,
     Binding,
+    PreparingInventory,
+    InventoryReady,
     Ready,
     Stopped
 }

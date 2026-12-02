@@ -13,16 +13,18 @@ public sealed class PlayerInputPolicy
     private bool _abilityTargeting;
     private bool _abilityWaitingForRelease;
     private bool _inventoryInteractionAvailable;
-    public bool CanControlPlayer => _sessionIsActive && _shipActive && !_hasBlockingWindow && !_hasPendingAcknowledgement;
+    private bool _presentationPreparing;
+    private bool SessionAvailable => _sessionIsActive && !_presentationPreparing;
+    public bool CanControlPlayer => SessionAvailable && _shipActive && !_hasBlockingWindow && !_hasPendingAcknowledgement;
 
     // Contexts overlap: targeting captures flight pointer actions while movement remains available.
     public bool IsContextAvailable(InputContext context) => context switch
     {
         InputContext.Flight => CanControlPlayer,
         InputContext.AbilityTargeting => CanControlPlayer && _abilityTargeting,
-        InputContext.MenuShortcuts => _sessionIsActive && !_hasPendingAcknowledgement,
-        InputContext.MenuInteraction => _sessionIsActive,
-        InputContext.InventoryInteraction => _sessionIsActive && _shipActive && !_hasPendingAcknowledgement && _inventoryInteractionAvailable,
+        InputContext.MenuShortcuts => SessionAvailable && !_hasPendingAcknowledgement,
+        InputContext.MenuInteraction => SessionAvailable,
+        InputContext.InventoryInteraction => SessionAvailable && _shipActive && !_hasPendingAcknowledgement && _inventoryInteractionAvailable,
         _ => false
     };
 
@@ -61,6 +63,13 @@ public sealed class PlayerInputPolicy
     {
         var wasAllowed = CanControlPlayer;
         _sessionIsActive = active;
+        NotifyChanged(wasAllowed);
+    }
+
+    internal void SetPresentationPreparing(bool preparing)
+    {
+        var wasAllowed = CanControlPlayer;
+        _presentationPreparing = preparing;
         NotifyChanged(wasAllowed);
     }
 
