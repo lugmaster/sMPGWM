@@ -30,7 +30,7 @@ public sealed class ToolDefinitionTests
     }
 
     [Test]
-    public void InventoryTabsCombineOnlyWeaponsAndTools()
+    public void InventoryTabsCombineWeaponsToolsAndCrafting()
     {
         var data = GameplayTestData.Load();
         foreach (var category in data.ItemCategories.All)
@@ -39,6 +39,7 @@ public sealed class ToolDefinitionTests
             {
                 "light_weapon" or "medium_weapon" or "heavy_weapon" => "weapons",
                 "mining_lasers" or "repairing_lasers" => "tools",
+                "resource" or "material" => "crafting",
                 _ => category.Id
             };
             Assert.That(category.TabCategoryId, Is.EqualTo(expected));

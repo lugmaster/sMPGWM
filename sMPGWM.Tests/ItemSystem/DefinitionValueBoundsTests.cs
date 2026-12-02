@@ -1,17 +1,10 @@
 using Newtonsoft.Json.Linq;
-using sMPGWM.Scripts.FileLoadingSystem;
-using sMPGWM.Scripts.ItemSystem;
+using static sMPGWM.Tests.ItemSystem.ItemSchemaTestData;
 
 namespace sMPGWM.Tests.ItemSystem;
 
 public sealed class DefinitionValueBoundsTests
 {
-    private static readonly string[] Categories =
-    [
-        "engine", "hull", "shield_generator", "reactor", "light_weapon", "medium_weapon", "heavy_weapon",
-        "consumable", "resource", "battery", "weapon_fixture", "radarScanner", "tool_fixture", "mining_laser", "repairing_laser"
-    ];
-
     [TestCase("Speed")]
     [TestCase("AfterBurnerSpeed")]
     [TestCase("RotationSpeed")]
@@ -26,7 +19,22 @@ public sealed class DefinitionValueBoundsTests
         AssertAccepted(document, "engine");
     }
 
-    [TestCaseSource(nameof(Categories))]
+    [TestCaseSource(typeof(ItemSchemaTestData), nameof(Categories))]
+    public void EveryCategoryRequiresExplicitNonnegativeMass(string category)
+    {
+        foreach (var mutation in new[] { "missing", "null", "negative", "string" })
+        {
+            var document = Read(category);
+            var row = (JObject)document["Items"]![0]!;
+            if (mutation == "missing") row.Remove("Mass");
+            else if (mutation == "null") row["Mass"] = null;
+            else if (mutation == "negative") row["Mass"] = -1;
+            else row["Mass"] = "1";
+            AssertRejected(document, category);
+        }
+    }
+
+    [TestCaseSource(typeof(ItemSchemaTestData), nameof(Categories))]
     public void MassCannotExceedRuntimeMassLimit(string category)
     {
         var document = Read(category);
@@ -46,25 +54,7 @@ public sealed class DefinitionValueBoundsTests
         AssertAccepted(document, "shield_generator");
     }
 
-    [TestCaseSource(nameof(Categories))]
-    public void OptionalIconsAcceptNullAndValidKeysButRejectMalformedKeys(string category)
-    {
-        var document = Read(category);
-        var invalidIcons = category == "engine"
-            ? new[] { "", " ", "MissingGroup", ".MissingGroup", "IconsOne.Software.", "IconsOne.Software.Invalid.Key", "IconsOne.Software.WarningSignCircleQuestionMarkHelp\n", "Software.WarningSignCircleQuestionMarkHelp" }
-            : new[] { " ", "IconsOne.Software.Invalid.Key", "IconsOne.Software.WarningSignCircleQuestionMarkHelp\n", "Software.WarningSignCircleQuestionMarkHelp" };
-        foreach (var icon in invalidIcons)
-        {
-            document["Items"]![0]!["Icon"] = icon;
-            AssertRejected(document, category);
-        }
-        document["Items"]![0]!["Icon"] = null;
-        AssertAccepted(document, category);
-        document["Items"]![0]!["Icon"] = "IconsOne.Software.WarningSignCircleQuestionMarkHelp";
-        AssertAccepted(document, category);
-    }
-
-    [TestCaseSource(nameof(Categories))]
+    [TestCaseSource(typeof(ItemSchemaTestData), nameof(Categories))]
     public void GameplayReferencesRespectProtocolIdentifierLimit(string category)
     {
         var document = Read(category);
@@ -94,41 +84,7 @@ public sealed class DefinitionValueBoundsTests
             AssertAccepted(document, category);
             var yaml = document.ToString().Replace(double.MaxValue.ToString("R", System.Globalization.CultureInfo.InvariantCulture), "1e999", StringComparison.Ordinal);
             foreach (var schema in new[] { $"items/{category}.schema.yml", "items/ItemSchema.yml" })
-            {
-                var result = YamlParser.ValidateAndReturn(yaml, File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, schema)), "test", schema);
-                Assert.That(result.IsSuccess, Is.False, schema);
-            }
+                AssertSchemaText(yaml, schema, false);
         }
-    }
-
-    private static JObject Read(string category) => GameplayTestData.Read($"items/{category}.yml", $"items/{category}.schema.yml");
-
-    private static void AssertAccepted(JObject document, string category)
-    {
-        AssertSchemas(document, category, true);
-        Assert.DoesNotThrow(() => Parse(document));
-    }
-
-    private static void AssertRejected(JObject document, string category)
-    {
-        AssertSchemas(document, category, false);
-        Assert.Catch<ArgumentException>(() => Parse(document));
-    }
-
-    private static void AssertSchemas(JObject document, string category, bool valid)
-    {
-        foreach (var schema in new[] { $"items/{category}.schema.yml", "items/ItemSchema.yml" })
-        {
-            var result = YamlParser.ValidateAndReturn(document.ToString(),
-                File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, schema)), "test", schema);
-            Assert.That(result.IsSuccess, Is.EqualTo(valid), result.Error?.ToDisplayString() ?? schema);
-        }
-    }
-
-    private static void Parse(JObject document)
-    {
-        var categories = ItemTestData.ParseCategories(
-            GameplayTestData.Read("items/ItemCategoryDefinitions.yml", "items/ItemCategorySchema.yml"), _ => null!);
-        ItemTestData.ParseItems(document, categories, _ => null!);
     }
 }

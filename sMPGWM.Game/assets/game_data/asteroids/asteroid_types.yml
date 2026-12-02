@@ -14,7 +14,7 @@ types:
     resource_amount: {min: 50, max: 150}
     hardness: {min: 200, max: 300}
   - id: ore_coal
-    resource_item_id: coal
+    resource_item_id: graphite_raw
     display_name: Coal Asteroid
     resource_amount: {min: 50, max: 150}
     hardness: {min: 200, max: 300}
@@ -24,22 +24,22 @@ types:
     resource_amount: {min: 50, max: 150}
     hardness: {min: 200, max: 300}
   - id: ore_organic
-    resource_item_id: organic_ore
+    resource_item_id: organic_regolith
     display_name: Organic Asteroid
     resource_amount: {min: 50, max: 150}
     hardness: {min: 200, max: 300}
   - id: crystal_uranium
-    resource_item_id: uranium_crystal
+    resource_item_id: uranium_ore
     display_name: Uranium Crystal Asteroid
     resource_amount: {min: 50, max: 150}
     hardness: {min: 200, max: 300}
   - id: crystal_red
-    resource_item_id: red_crystal
+    resource_item_id: amber_gold_crystal
     display_name: Red Crystal Asteroid
     resource_amount: {min: 50, max: 150}
     hardness: {min: 200, max: 300}
   - id: crystal_purple
-    resource_item_id: purple_crystal
+    resource_item_id: pitch_violet_crystal
     display_name: Purple Crystal Asteroid
     resource_amount: {min: 50, max: 150}
     hardness: {min: 200, max: 300}

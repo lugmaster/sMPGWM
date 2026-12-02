@@ -1,5 +1,6 @@
 <RunSettings>
   <RunConfiguration>
+    <!-- Full-suite process isolation: python tools/run_tests.py -->
     <!-- These cases run inside Godot through GodotIntegrationTests, in the same command. -->
     <TestCaseFilter>TestCategory!=Godot</TestCaseFilter>
   </RunConfiguration>

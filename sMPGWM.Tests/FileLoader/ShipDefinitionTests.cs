@@ -93,6 +93,7 @@ public class ShipDefinitionTests
         else ship["weapon_fixture_points"] = JToken.Parse(points);
 
         var result = YamlParser.ValidateAndReturn(document.ToString(), Read("ShipSchema.yml"), "ShipDefinitions.yml", "ShipSchema.yml");
+        Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         Assert.That(result.IsSuccess, Is.False);
         Assert.That(result.Error!.ToDisplayString(), Does.Contain("weapon_fixture_points"));
         if (points is null or "null")
@@ -130,6 +131,7 @@ public class ShipDefinitionTests
     private static LoadResult<DefinitionSet<ShipDefinition>> Parse(string yaml)
     {
         var result = YamlParser.ValidateAndReturn(yaml, Read("ShipSchema.yml"), "ShipDefinitions.yml", "ShipSchema.yml");
+        Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         if (!result.IsSuccess) return LoadResult<DefinitionSet<ShipDefinition>>.Failure(result.Error!);
         return Convert((JObject)result.Value!);
     }
@@ -150,6 +152,7 @@ public class ShipDefinitionTests
             _ => " \t\r\n"
         };
         var result = YamlParser.ValidateAndReturn(document.ToString(), Read("ShipSchema.yml"), "ShipDefinitions.yml", "ShipSchema.yml");
+        Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         Assert.That(result.IsSuccess, Is.False);
         Assert.That(result.Error!.ToDisplayString(), Does.Contain("description"));
         if (mutation is "missing" or "null")

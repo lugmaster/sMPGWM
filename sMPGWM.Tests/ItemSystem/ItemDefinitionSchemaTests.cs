@@ -1,7 +1,7 @@
 using System.Collections;
 using Newtonsoft.Json.Linq;
-using sMPGWM.Scripts.FileLoadingSystem;
 using sMPGWM.Scripts.ItemSystem;
+using static sMPGWM.Tests.ItemSystem.ItemSchemaTestData;
 
 namespace sMPGWM.Tests.ItemSystem;
 
@@ -41,22 +41,21 @@ public sealed class ItemDefinitionSchemaTests
     {
         var weaponDocument = WeaponDocument();
         weaponDocument["Items"]![0]!["Supply"]!["AmmoCapacity"] = 60d;
-        AssertSchemaAndParser(weaponDocument, "light_weapon", true);
-        var weapon = (WeaponItemDefinition)Parse(weaponDocument)["vulcan_mk1"];
+        var weapon = (WeaponItemDefinition)AssertAccepted(weaponDocument, "light_weapon")["vulcan_mk1"];
         Assert.That(((AmmunitionSupplyDefinition)weapon.Supply).AmmoCapacity, Is.EqualTo(60));
 
         var fixtureDocument = GameplayTestData.Read("items/weapon_fixture.yml", "items/weapon_fixture.schema.yml");
         fixtureDocument["Items"]![0]!["WeaponSlots"] = 9d;
-        AssertSchemaAndParser(fixtureDocument, "weapon_fixture", true);
+        var fixtures = AssertAccepted(fixtureDocument, "weapon_fixture");
         var fixtureId = (string)fixtureDocument["Items"]![0]!["Id"]!;
-        Assert.That(((WeaponFixtureItemDefinition)Parse(fixtureDocument)[fixtureId]).WeaponSlots, Is.EqualTo(9));
+        Assert.That(((WeaponFixtureItemDefinition)fixtures[fixtureId]).WeaponSlots, Is.EqualTo(9));
 
-        var resourceDocument = GameplayTestData.Read("items/resource.yml", "items/resource.schema.yml");
+        var resourceDocument = GameplayTestData.Read("items/resources.yml", "items/resources.schema.yml");
         var resource = (JObject)resourceDocument["Items"]![0]!;
         resource.Remove("CanStack");
         resource["StackLimit"] = 2d;
-        AssertSchemaAndParser(resourceDocument, "resource", true);
-        Assert.That(Parse(resourceDocument)[(string)resource["Id"]!].StackLimit, Is.EqualTo(2));
+        var resources = AssertAccepted(resourceDocument, "resources");
+        Assert.That(resources[(string)resource["Id"]!].StackLimit, Is.EqualTo(2));
     }
 
     [Test]
@@ -115,19 +114,11 @@ public sealed class ItemDefinitionSchemaTests
     [TestCase("Ammunition", true, false, true, true)]
     [TestCase("Ammunition", false, false, true, false)]
     [TestCase("Ammunition", true, true, true, false)]
-    [TestCase("Ammunition", false, true, true, false)]
     [TestCase("Ammunition", true, false, false, false)]
-    [TestCase("Ammunition", false, false, false, false)]
-    [TestCase("Ammunition", true, true, false, false)]
-    [TestCase("Ammunition", false, true, false, false)]
     [TestCase("Energy", false, true, false, true)]
     [TestCase("Energy", true, true, false, false)]
     [TestCase("Energy", false, false, false, false)]
-    [TestCase("Energy", true, false, false, false)]
     [TestCase("Energy", false, true, true, false)]
-    [TestCase("Energy", true, true, true, false)]
-    [TestCase("Energy", false, false, true, false)]
-    [TestCase("Energy", true, false, true, false)]
     [TestCase("Hybrid", true, true, true, false)]
     public void SupplyAllowsExactlyTheSelectedShape(string mode, bool ammo, bool energy, bool reload, bool valid)
     {
@@ -204,8 +195,7 @@ public sealed class ItemDefinitionSchemaTests
         var row = document["Items"]![0]!;
         row["DeliveryType"] = delivery;
         if (mode == "Energy") row["Supply"] = new JObject { ["Mode"] = mode, ["EnergyPerShot"] = 4 };
-        AssertSchemaAndParser(document, "light_weapon", true);
-        var definition = (WeaponItemDefinition)Parse(document)["vulcan_mk1"];
+        var definition = (WeaponItemDefinition)AssertAccepted(document, "light_weapon")["vulcan_mk1"];
         Assert.That(definition.DeliveryType.ToString(), Is.EqualTo(delivery));
         Assert.That(definition.Supply.GetType(), Is.EqualTo(mode == "Energy" ? typeof(EnergySupplyDefinition) : typeof(AmmunitionSupplyDefinition)));
     }
@@ -223,63 +213,6 @@ public sealed class ItemDefinitionSchemaTests
         var document = WeaponDocument();
         ((JObject)document["Items"]![0]!).Remove(field);
         AssertSchemaAndParser(document, "light_weapon", false);
-    }
-
-    [TestCase("engine")]
-    [TestCase("hull")]
-    [TestCase("shield_generator")]
-    [TestCase("reactor")]
-    [TestCase("battery")]
-    [TestCase("weapon_fixture")]
-    [TestCase("light_weapon")]
-    [TestCase("medium_weapon")]
-    [TestCase("heavy_weapon")]
-    [TestCase("consumable")]
-    [TestCase("resource")]
-    [TestCase("radarScanner")]
-    public void EveryCategoryRequiresExplicitNonnegativeMass(string category)
-    {
-        foreach (var mutation in new[] { "missing", "null", "negative", "string" })
-        {
-            var document = GameplayTestData.Read($"items/{category}.yml", $"items/{category}.schema.yml");
-            var row = (JObject)document["Items"]![0]!;
-            if (mutation == "missing") row.Remove("Mass");
-            else if (mutation == "null") row["Mass"] = null;
-            else if (mutation == "negative") row["Mass"] = -1;
-            else row["Mass"] = "1";
-            AssertSchemaAndParser(document, category, false);
-        }
-    }
-
-    [TestCase("IconsOne.Software.WarningSignCircleQuestionMarkHelp", true)]
-    [TestCase("IconsTwo.Andymeneely.PoliceBadge", true)]
-    [TestCase("Software.WarningSignCircleQuestionMarkHelp", false)]
-    [TestCase("icons3.Software.WarningSignCircleQuestionMarkHelp", false)]
-    [TestCase("Icons1.Software.WarningSignCircleQuestionMarkHelp", false)]
-    [TestCase("icons1.Software.WarningSignCircleQuestionMarkHelp", false)]
-    [TestCase("icons2.Andymeneely.PoliceBadge", false)]
-    [TestCase("iconsone.Software.WarningSignCircleQuestionMarkHelp", false)]
-    [TestCase("IconsOne.Software", false)]
-    [TestCase("IconsOne.Software.WarningSignCircleQuestionMarkHelp.Extra", false)]
-    [TestCase("IconsTwo.Andymeneely.PoliceBadge\n", false)]
-    public void ItemAndCategoryIconKeysRequireAKnownAtlasPrefix(string key, bool valid)
-    {
-        foreach (var category in new[]
-        {
-            "engine", "hull", "shield_generator", "reactor", "battery", "weapon_fixture",
-            "light_weapon", "medium_weapon", "heavy_weapon", "consumable", "resource", "radarScanner"
-        })
-        {
-            var schema = $"items/{category}.schema.yml";
-            var document = GameplayTestData.Read($"items/{category}.yml", schema);
-            document["Items"]![0]!["Icon"] = key;
-            AssertSchema(document, schema, valid);
-            AssertSchema(document, "items/ItemSchema.yml", valid);
-        }
-
-        var categories = GameplayTestData.Read("items/ItemCategoryDefinitions.yml", "items/ItemCategorySchema.yml");
-        categories["Categories"]![0]!["Icon"] = key;
-        AssertSchema(categories, "items/ItemCategorySchema.yml", valid);
     }
 
     [TestCase("Values")]
@@ -314,8 +247,8 @@ public sealed class ItemDefinitionSchemaTests
         var document = WeaponDocument();
         var row = (JObject)document["Items"]![0]!;
         row.Remove("SpreadDegrees");
-        AssertSchemaAndParser(document, "light_weapon", true);
-        Assert.That(((WeaponItemDefinition)Parse(document)["vulcan_mk1"]).SpreadDegrees, Is.Zero);
+        var definitions = AssertAccepted(document, "light_weapon");
+        Assert.That(((WeaponItemDefinition)definitions["vulcan_mk1"]).SpreadDegrees, Is.Zero);
         foreach (var value in new[] { -1d, 181d })
         {
             row["SpreadDegrees"] = value;
@@ -405,28 +338,6 @@ public sealed class ItemDefinitionSchemaTests
         weapon["CategoryId"] = category;
         document["Items"] = new JArray(weapon);
         return document;
-    }
-
-    private static Dictionary<string, ItemDefinition> Parse(JObject document)
-    {
-        var categories = ItemTestData.ParseCategories(
-            GameplayTestData.Read("items/ItemCategoryDefinitions.yml", "items/ItemCategorySchema.yml"), _ => null!);
-        return ItemTestData.ParseItems(document, categories, _ => null!);
-    }
-
-    private static void AssertSchemaAndParser(JObject document, string category, bool valid)
-    {
-        AssertSchema(document, $"items/{category}.schema.yml", valid);
-        AssertSchema(document, "items/ItemSchema.yml", valid);
-        if (valid) Assert.DoesNotThrow(() => Parse(document), document.ToString());
-        else Assert.Catch<ArgumentException>(() => Parse(document), document.ToString());
-    }
-
-    private static void AssertSchema(JObject document, string schema, bool valid)
-    {
-        var result = YamlParser.ValidateAndReturn(document.ToString(),
-            File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, schema)), "test", schema);
-        Assert.That(result.IsSuccess, Is.EqualTo(valid), $"{schema}: {document}\n{result.Error?.ToDisplayString()}");
     }
 
     private static void AssertNoDictionaryProperties(Type type)

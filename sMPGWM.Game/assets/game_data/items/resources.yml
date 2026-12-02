@@ -1,20 +1,110 @@
 Version: 3.0.0
 Items:
-  - Id: lithium_ore
-    DisplayName: Lithium Ore
-    Description: Can be refined into Lithium
-    CategoryId: resource
-    StackLimit: 50
-    Mass: 10
-  - Id: iron_ore
-    DisplayName: Iron Ore
-    Description: Can be refine into Iron
-    CategoryId: resource
-    StackLimit: 25
-    Mass: 15
-  - Id: graphite_raw
-    DisplayName: Raw Graphit
-    Description: Can refined into Graphite
-    CategoryId: resource
-    StackLimit: 75
-    Mass: 5
+- Id: mixed_gases
+  DisplayName: Mixed Gases
+  Description: Mixed Gases for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10
+- Id: titanium_ore
+  DisplayName: Titanium Ore
+  Description: Titanium Ore for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10
+- Id: lithium_ore
+  DisplayName: Lithium Ore
+  Description: Lithium Ore for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10
+- Id: aluminum_ore
+  DisplayName: Aluminum Ore
+  Description: Aluminum Ore for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10
+- Id: iron_ore
+  DisplayName: Iron Ore
+  Description: Iron Ore for crafting.
+  CategoryId: resource
+  StackLimit: 25
+  Mass: 15
+- Id: graphite_raw
+  DisplayName: Graphite
+  Description: Graphite for crafting.
+  CategoryId: resource
+  StackLimit: 75
+  Mass: 5
+- Id: uranium_ore
+  DisplayName: Uranium Ore
+  Description: Uranium Ore for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10
+- Id: rare_earth_ore
+  DisplayName: Rare Earth Ore
+  Description: Rare Earth Ore for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10
+- Id: phosphate_rock
+  DisplayName: Phosphate Rock
+  Description: Phosphate Rock for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10
+- Id: organic_regolith
+  DisplayName: Organic Regolith
+  Description: Organic Regolith for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10
+- Id: copper_ore
+  DisplayName: Copper Ore
+  Description: Copper Ore for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10
+- Id: quartz_rock
+  DisplayName: Quartz Rock
+  Description: Quartz Rock for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10
+- Id: graphite_regolith
+  DisplayName: Graphite Regolith
+  Description: Graphite Regolith for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10
+- Id: pale_cyan_crystal
+  DisplayName: Pale-Cyan Crystal
+  Description: Pale-Cyan Crystal for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10
+- Id: cyan_white_crystal
+  DisplayName: Cyan-White Crystal
+  Description: Cyan-White Crystal for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10
+- Id: pitch_violet_crystal
+  DisplayName: Pitch-Violet Crystal
+  Description: Pitch-Violet Crystal for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10
+- Id: emerald_green_crystal
+  DisplayName: Emerald-Green Crystal
+  Description: Emerald-Green Crystal for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10
+- Id: amber_gold_crystal
+  DisplayName: Amber-Gold Crystal
+  Description: Amber-Gold Crystal for crafting.
+  CategoryId: resource
+  StackLimit: 50
+  Mass: 10

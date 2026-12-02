@@ -44,7 +44,7 @@ public sealed class WorldLootTests
         var clientStore = new ItemStore();
         using var client = new WorldLootStore(clientStore);
         var inventory = clientStore.CreateContainer(1);
-        Assert.That(clientStore.CreateItems(inventory, "coal", 5), Is.EqualTo(InventoryResult.Success));
+        Assert.That(clientStore.CreateItems(inventory, "graphite_raw", 5), Is.EqualTo(InventoryResult.Success));
         var inventoryItem = inventory.Slots[0]!.Value;
         var authoritative = host.Capture()[0];
         authoritative = authoritative with { Items = new ItemContainerState(inventory.Id, authoritative.Items.Revision, 0, authoritative.Items.Slots) };

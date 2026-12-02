@@ -60,6 +60,7 @@ public sealed class ShipValueBoundsTests
     {
         var result = YamlParser.ValidateAndReturn(document.ToString(),
             File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "ShipSchema.yml")), "test", "ShipSchema.yml");
+        Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         Assert.That(result.IsSuccess, Is.EqualTo(valid), result.Error?.ToDisplayString());
     }
 }

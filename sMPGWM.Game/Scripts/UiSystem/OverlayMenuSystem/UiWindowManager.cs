@@ -20,6 +20,7 @@ public partial class UiWindowManager : Control
     private HFlowContainer _windowRow = null!;
     private bool _navigationEnabled;
     private Control _modalBlocker = null!;
+    private GameOverlayMenu? _inventoryWindow;
 
     private bool _requiredMessage;
     internal event Action? MessagesActivated;
@@ -99,7 +100,16 @@ public partial class UiWindowManager : Control
             _pressedMenuActions.Clear();
             _requiredMessage = false;
             CloseAll();
+            DiscardClosedInventory();
         }
+    }
+
+    internal void DiscardClosedInventory()
+    {
+        if (_inventoryWindow == null || _registry.IsOpen(UiWindowId.InventoryMenu)) return;
+        _windowRow.RemoveChild(_inventoryWindow);
+        _inventoryWindow.QueueFree();
+        _inventoryWindow = null;
     }
 
     internal void Open(UiWindowId id)
@@ -116,7 +126,9 @@ public partial class UiWindowManager : Control
 
         if (id == UiWindowId.MainMenu) CloseAll();
 
-        var window = CreateWindow(id);
+        var window = id == UiWindowId.InventoryMenu
+            ? _inventoryWindow ??= CreateWindow(id)
+            : CreateWindow(id);
         WindowOpening?.Invoke(id, window);
         if (window is MainMenu main) main.SettingsRequested += ShowSettings;
         var closeHandler = () => Close(id);
@@ -124,7 +136,9 @@ public partial class UiWindowManager : Control
         _closeHandlers.Add(id, closeHandler);
         _windows.Add(id, window);
         _scrollContainer.Show();
-        _windowRow.AddChild(window);
+        if (window.GetParent() == null) _windowRow.AddChild(window);
+        else _windowRow.MoveChild(window, -1);
+        window.Show();
         _registry.Open(id);
         _modalBlocker.Visible = _requiredMessage;
         window.ReleaseExternalFocus();
@@ -138,9 +152,7 @@ public partial class UiWindowManager : Control
         if (window is MainMenu main) main.SettingsRequested -= ShowSettings;
         window.OnMenuClosed -= _closeHandlers[id];
         _closeHandlers.Remove(id);
-        window.Hide();
-        _windowRow.RemoveChild(window);
-        window.QueueFree();
+        ReleaseWindow(id, window);
         _registry.Close(id);
         _modalBlocker.Visible = _requiredMessage;
         WindowClosed?.Invoke(id);
@@ -163,9 +175,7 @@ public partial class UiWindowManager : Control
             var window = entry.Value;
             if (window is MainMenu main) main.SettingsRequested -= ShowSettings;
             window.OnMenuClosed -= _closeHandlers[entry.Key];
-            window.Hide();
-            _windowRow.RemoveChild(window);
-            window.QueueFree();
+            ReleaseWindow(entry.Key, window);
             WindowClosed?.Invoke(entry.Key);
         }
 
@@ -174,6 +184,14 @@ public partial class UiWindowManager : Control
         _registry.CloseAll();
         _modalBlocker.Hide();
         _scrollContainer.Hide();
+    }
+
+    private void ReleaseWindow(UiWindowId id, GameOverlayMenu window)
+    {
+        window.Hide();
+        if (id == UiWindowId.InventoryMenu) return;
+        _windowRow.RemoveChild(window);
+        window.QueueFree();
     }
 
     private void ShowSettings() => ReplaceMainView(true);

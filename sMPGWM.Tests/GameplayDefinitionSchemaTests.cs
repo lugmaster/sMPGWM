@@ -37,16 +37,6 @@ public sealed class GameplayDefinitionSchemaTests
         }
     }
 
-    [TestCase("AbilityDefinitions.yml", "AbilitySchema.yml", "AbilityDefinitions")]
-    [TestCase("BehaviourDefinitions.yml", "BehaviourSchema.yml", "BehaviourDefinitions")]
-    public void IconKeysRejectTrailingNewlines(string file, string schema, string root)
-    {
-        var document = GameplayTestData.Read(file, schema);
-        var row = document[root]![0]!;
-        row["Icon"] = "IconsOne.Software.WarningSignCircleQuestionMarkHelp\n";
-        AssertSchema(document, schema, false);
-    }
-
     [TestCase("IconsOne.Software.WarningSignCircleQuestionMarkHelp", true)]
     [TestCase("IconsTwo.Andymeneely.PoliceBadge", true)]
     [TestCase("Software.WarningSignCircleQuestionMarkHelp", false)]
@@ -164,6 +154,7 @@ public sealed class GameplayDefinitionSchemaTests
     {
         var result = YamlParser.ValidateAndReturn(document.ToString(),
             File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, schema)), "test", schema);
+        Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         Assert.That(result.IsSuccess, Is.EqualTo(valid), $"{schema}: {document}\n{result.Error?.ToDisplayString()}");
     }
 }

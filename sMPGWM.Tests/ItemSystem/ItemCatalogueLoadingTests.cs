@@ -30,7 +30,7 @@ public sealed class ItemCatalogueLoadingTests
         {
             "user://config/items/engine.yml", "user://config/items/hull.yml", "user://config/items/shield_generator.yml",
             "user://config/items/reactor.yml", "user://config/items/light_weapon.yml", "user://config/items/medium_weapon.yml",
-            "user://config/items/heavy_weapon.yml", "user://config/items/consumable.yml", "user://config/items/resource.yml",
+            "user://config/items/heavy_weapon.yml", "user://config/items/consumable.yml", "user://config/items/resources.yml", "user://config/items/materials.yml",
             "user://config/items/battery.yml", "user://config/items/weapon_fixture.yml",
             "user://config/items/radarScanner.yml",
             "user://config/items/tool_fixture.yml", "user://config/items/mining_laser.yml", "user://config/items/repairing_laser.yml"
@@ -66,6 +66,31 @@ public sealed class ItemCatalogueLoadingTests
         }, categories, _ => null!));
         Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("hull.yml"));
         Assert.That(error.Message, Does.Contain("Version").And.Contain("mismatch"));
+    }
+
+    [Test]
+    public void CraftingContainsResourcesAndMaterials()
+    {
+        var categories = ItemCatalogueLoader.LoadCategories(Read, _ => null!);
+        var tabs = ItemCatalogueLoader.LoadTabs(Read, _ => null!);
+        var items = ItemCatalogueLoader.LoadItems(Read, categories, _ => null!);
+        Assert.That(tabs.GetById("crafting").DisplayName, Is.EqualTo("Crafting"));
+        Assert.That(categories.GetById("resource").TabCategoryId, Is.EqualTo("crafting"));
+        Assert.That(categories.GetById("material").TabCategoryId, Is.EqualTo("crafting"));
+        var resources = 0;
+        var materials = 0;
+        foreach (var item in items.All)
+        {
+            if (item is ResourceItemDefinition) resources++;
+            if (item is MaterialItemDefinition)
+            {
+                materials++;
+                Assert.That(item.CanStack, Is.True);
+                Assert.That(item.Mass, Is.GreaterThan(0));
+            }
+        }
+        Assert.That(resources, Is.EqualTo(18));
+        Assert.That(materials, Is.EqualTo(22));
     }
 
     private static JObject Read(CatalogueSource source) =>

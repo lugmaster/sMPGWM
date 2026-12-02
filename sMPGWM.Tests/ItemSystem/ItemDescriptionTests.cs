@@ -1,26 +1,13 @@
 using Newtonsoft.Json.Linq;
-using sMPGWM.Scripts.FileLoadingSystem;
-using sMPGWM.Scripts.ItemSystem;
 
 namespace sMPGWM.Tests.ItemSystem;
 
 public sealed class ItemDescriptionTests
 {
-    [TestCase("engine")]
-    [TestCase("hull")]
-    [TestCase("shield_generator")]
-    [TestCase("reactor")]
-    [TestCase("battery")]
-    [TestCase("weapon_fixture")]
-    [TestCase("light_weapon")]
-    [TestCase("medium_weapon")]
-    [TestCase("heavy_weapon")]
-    [TestCase("consumable")]
-    [TestCase("resource")]
-    [TestCase("radarScanner")]
+    [TestCaseSource(typeof(ItemSchemaTestData), nameof(ItemSchemaTestData.Categories))]
     public void EveryItemSchemaRequiresNonblankDescriptions(string category)
     {
-        var document = GameplayTestData.Read($"items/{category}.yml", $"items/{category}.schema.yml");
+        var document = ItemSchemaTestData.Read(category);
         var row = (JObject)document["Items"]![0]!;
         foreach (var mutation in new[] { "missing", "blank" })
         {
@@ -44,9 +31,9 @@ public sealed class ItemDescriptionTests
         var categoryError = Assert.Catch<ArgumentException>(() => ItemTestData.ParseCategories(categoryDocument, _ => null!));
         Assert.That(categoryError!.Message, Does.Contain("Description"));
 
-        var document = GameplayTestData.Read("items/resource.yml", "items/resource.schema.yml");
+        var document = GameplayTestData.Read("items/resources.yml", "items/resources.schema.yml");
         Invalidate((JObject)document["Items"]![0]!, mutation);
-        AssertRejected(document, "items/resource.schema.yml");
+        AssertRejected(document, "items/resources.schema.yml");
         AssertRejected(document, "items/ItemSchema.yml");
         var itemError = Assert.Catch<ArgumentException>(() => ItemTestData.ParseItems(document, categories, _ => null!));
         Assert.That(itemError!.Message, Does.Contain("Description"));
@@ -66,10 +53,7 @@ public sealed class ItemDescriptionTests
 
     private static void AssertRejected(JObject document, string schema)
     {
-        var result = YamlParser.ValidateAndReturn(document.ToString(),
-            File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, schema)), "test", schema);
-        Assert.That(result.IsSuccess, Is.False, schema);
-        Assert.That(result.Error!.Exception, Is.Null, result.Error.ToDisplayString());
-        if (schema != "items/ItemSchema.yml") Assert.That(result.Error.Message, Does.Contain("Description"));
+        var result = ItemSchemaTestData.AssertSchema(document, schema, false);
+        if (schema != "items/ItemSchema.yml") Assert.That(result.Error!.Message, Does.Contain("Description"));
     }
 }

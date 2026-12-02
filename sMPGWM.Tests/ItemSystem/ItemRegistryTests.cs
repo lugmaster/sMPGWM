@@ -83,6 +83,7 @@ public class ItemRegistryTests
             var yaml = "Version: 3.0.0\n" + (category ? "Categories" : "Items") + ":\n  - Id: resource\n    DisplayName: Test\n    Description: Test\n" +
                 (category ? "    TabCategoryId: resource\n" : "    CategoryId: resource\n    Mass: 1\n") + "    " + setting;
             var result = YamlParser.ValidateAndReturn(yaml, File.ReadAllText(Path.Combine(directory, schema)), "test", schema);
+            Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
             Assert.That(result.IsSuccess, Is.EqualTo(valid), yaml);
         }
     }

@@ -44,9 +44,41 @@ StartingInventories:
       - {ItemId: energyProductionSurge-mock-item, Quantity: 20}
       - {ItemId: lithium_ore, Quantity: 27}
       - {ItemId: iron_ore, Quantity: 1250}
-      - {ItemId: coal, Quantity: 25}
+      - {ItemId: graphite_raw, Quantity: 25}
       - {ItemId: titanium_ore, Quantity: 25}
-      - {ItemId: organic_ore, Quantity: 25}
-      - {ItemId: uranium_crystal, Quantity: 25}
-      - {ItemId: red_crystal, Quantity: 25}
-      - {ItemId: purple_crystal, Quantity: 25}
+      - {ItemId: organic_regolith, Quantity: 25}
+      - {ItemId: uranium_ore, Quantity: 25}
+      - {ItemId: amber_gold_crystal, Quantity: 25}
+      - {ItemId: pitch_violet_crystal, Quantity: 25}
+      - {ItemId: mixed_gases, Quantity: 25}
+      - {ItemId: aluminum_ore, Quantity: 25}
+      - {ItemId: rare_earth_ore, Quantity: 25}
+      - {ItemId: phosphate_rock, Quantity: 25}
+      - {ItemId: copper_ore, Quantity: 25}
+      - {ItemId: quartz_rock, Quantity: 25}
+      - {ItemId: graphite_regolith, Quantity: 25}
+      - {ItemId: pale_cyan_crystal, Quantity: 25}
+      - {ItemId: cyan_white_crystal, Quantity: 25}
+      - {ItemId: emerald_green_crystal, Quantity: 25}
+      - {ItemId: hydrogen, Quantity: 25}
+      - {ItemId: oxygen, Quantity: 25}
+      - {ItemId: nitrogen, Quantity: 25}
+      - {ItemId: helium, Quantity: 25}
+      - {ItemId: titanium, Quantity: 25}
+      - {ItemId: lithium, Quantity: 25}
+      - {ItemId: aluminum, Quantity: 25}
+      - {ItemId: steel, Quantity: 25}
+      - {ItemId: uranium, Quantity: 25}
+      - {ItemId: rare_earth_elements, Quantity: 25}
+      - {ItemId: phosphate, Quantity: 25}
+      - {ItemId: organic_soil, Quantity: 25}
+      - {ItemId: copper, Quantity: 25}
+      - {ItemId: silicon, Quantity: 25}
+      - {ItemId: gallium, Quantity: 25}
+      - {ItemId: graphite, Quantity: 25}
+      - {ItemId: graphene, Quantity: 25}
+      - {ItemId: prismalith, Quantity: 25}
+      - {ItemId: luxorite, Quantity: 25}
+      - {ItemId: nyxonite, Quantity: 25}
+      - {ItemId: xenoglass, Quantity: 25}
+      - {ItemId: heliopax, Quantity: 25}

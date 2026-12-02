@@ -72,8 +72,14 @@ Categories:
   Icon: IconsOne.Alchemy.PotionVialBottleHeartHealthLifeFull
   Description: An item that can be consumed to trigger an effect.
 - Id: resource
-  TabCategoryId: resource
+  TabCategoryId: crafting
   CanStack: true
   DisplayName: Resources
   Icon: IconsOne.Alchemy.Arsenic
   Description: Materials and cargo carried in a ship's inventory.
+- Id: material
+  TabCategoryId: crafting
+  CanStack: true
+  DisplayName: Materials
+  Icon: IconsOne.Alchemy.Arsenic
+  Description: Materials for crafting.

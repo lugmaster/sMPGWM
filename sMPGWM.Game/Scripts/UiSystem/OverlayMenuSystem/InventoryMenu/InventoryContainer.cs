@@ -87,6 +87,8 @@ public partial class InventoryContainer : VBoxContainer
         _tabs.TabChanged -= OnTabChanged;
         _sort.ItemSelected -= OnSortChanged;
         _weaponFilter.GetPopup().IdPressed -= OnWeaponFilterChanged;
+        _sort.GetPopup().Hide();
+        _weaponFilter.GetPopup().Hide();
         _viewState = null!;
     }
 

@@ -44,7 +44,7 @@ Tabs:
     DisplayName: Consumables
     Icon: IconsOne.Alchemy.PotionVialBottleHeartHealthLifeFull
     Description: Show only Consumables.
-  - Id: resource
-    DisplayName: Resources
+  - Id: crafting
+    DisplayName: Crafting
     Icon: IconsOne.Alchemy.Arsenic
-    Description: Show only Resources.
+    Description: Show resources and materials.

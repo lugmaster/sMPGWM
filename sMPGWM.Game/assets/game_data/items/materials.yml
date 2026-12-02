@@ -1,0 +1,134 @@
+Version: 3.0.0
+Items:
+- Id: hydrogen
+  DisplayName: Hydrogen
+  Description: Hydrogen for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: oxygen
+  DisplayName: Oxygen
+  Description: Oxygen for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: nitrogen
+  DisplayName: Nitrogen
+  Description: Nitrogen for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: helium
+  DisplayName: Helium
+  Description: Helium for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: titanium
+  DisplayName: Titanium
+  Description: Titanium for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: lithium
+  DisplayName: Lithium
+  Description: Lithium for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: aluminum
+  DisplayName: Aluminum
+  Description: Aluminum for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: steel
+  DisplayName: Steel
+  Description: Steel for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: uranium
+  DisplayName: Uranium
+  Description: Uranium for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: rare_earth_elements
+  DisplayName: Rare Earth Elements
+  Description: Rare Earth Elements for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: phosphate
+  DisplayName: Phosphate
+  Description: Phosphate for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: organic_soil
+  DisplayName: Organic Soil
+  Description: Organic Soil for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: copper
+  DisplayName: Copper
+  Description: Copper for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: silicon
+  DisplayName: Silicon
+  Description: Silicon for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: gallium
+  DisplayName: Gallium
+  Description: Gallium for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: graphite
+  DisplayName: Graphite
+  Description: Graphite for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: graphene
+  DisplayName: Graphene
+  Description: Graphene for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: prismalith
+  DisplayName: Prismalith
+  Description: Prismalith for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: luxorite
+  DisplayName: Luxorite
+  Description: Luxorite for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: nyxonite
+  DisplayName: Nyxonite
+  Description: Nyxonite for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: xenoglass
+  DisplayName: Xenoglass
+  Description: Xenoglass for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10
+- Id: heliopax
+  DisplayName: Heliopax
+  Description: Heliopax for crafting.
+  CategoryId: material
+  StackLimit: 50
+  Mass: 10

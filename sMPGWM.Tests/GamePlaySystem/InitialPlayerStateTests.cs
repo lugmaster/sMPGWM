@@ -86,7 +86,7 @@ public sealed class InitialPlayerStateTests
 
     private static void AssertDevelopmentInventory(InventorySnapshot snapshot)
     {
-        Assert.That(snapshot.Occupied.Count, Is.EqualTo(97));
+        Assert.That(snapshot.Occupied.Count, Is.EqualTo(129));
         AssertStacks(snapshot, "ion_thruster", 1, 1);
         AssertStacks(snapshot, "impuls_thruster", 1);
         AssertStacks(snapshot, "iron_hull", 1, 1);
@@ -120,12 +120,44 @@ public sealed class InitialPlayerStateTests
         var ironStacks = new int[50];
         Array.Fill(ironStacks, 25);
         AssertStacks(snapshot, "iron_ore", ironStacks);
-        AssertStacks(snapshot, "coal", 25);
+        AssertStacks(snapshot, "graphite_raw", 25);
         AssertStacks(snapshot, "titanium_ore", 25);
-        AssertStacks(snapshot, "organic_ore", 25);
-        AssertStacks(snapshot, "uranium_crystal", 25);
-        AssertStacks(snapshot, "red_crystal", 25);
-        AssertStacks(snapshot, "purple_crystal", 25);
+        AssertStacks(snapshot, "organic_regolith", 25);
+        AssertStacks(snapshot, "uranium_ore", 25);
+        AssertStacks(snapshot, "amber_gold_crystal", 25);
+        AssertStacks(snapshot, "pitch_violet_crystal", 25);
+        AssertStacks(snapshot, "mixed_gases", 25);
+        AssertStacks(snapshot, "aluminum_ore", 25);
+        AssertStacks(snapshot, "rare_earth_ore", 25);
+        AssertStacks(snapshot, "phosphate_rock", 25);
+        AssertStacks(snapshot, "copper_ore", 25);
+        AssertStacks(snapshot, "quartz_rock", 25);
+        AssertStacks(snapshot, "graphite_regolith", 25);
+        AssertStacks(snapshot, "pale_cyan_crystal", 25);
+        AssertStacks(snapshot, "cyan_white_crystal", 25);
+        AssertStacks(snapshot, "emerald_green_crystal", 25);
+        AssertStacks(snapshot, "hydrogen", 25);
+        AssertStacks(snapshot, "oxygen", 25);
+        AssertStacks(snapshot, "nitrogen", 25);
+        AssertStacks(snapshot, "helium", 25);
+        AssertStacks(snapshot, "titanium", 25);
+        AssertStacks(snapshot, "lithium", 25);
+        AssertStacks(snapshot, "aluminum", 25);
+        AssertStacks(snapshot, "steel", 25);
+        AssertStacks(snapshot, "uranium", 25);
+        AssertStacks(snapshot, "rare_earth_elements", 25);
+        AssertStacks(snapshot, "phosphate", 25);
+        AssertStacks(snapshot, "organic_soil", 25);
+        AssertStacks(snapshot, "copper", 25);
+        AssertStacks(snapshot, "silicon", 25);
+        AssertStacks(snapshot, "gallium", 25);
+        AssertStacks(snapshot, "graphite", 25);
+        AssertStacks(snapshot, "graphene", 25);
+        AssertStacks(snapshot, "prismalith", 25);
+        AssertStacks(snapshot, "luxorite", 25);
+        AssertStacks(snapshot, "nyxonite", 25);
+        AssertStacks(snapshot, "xenoglass", 25);
+        AssertStacks(snapshot, "heliopax", 25);
     }
 
     private static void AssertStacks(InventorySnapshot inventory, string definition, params int[] expected)

@@ -172,6 +172,7 @@ public partial class UiCanvas : CanvasLayer
     {
         InventoryEditAvailabilityChanged?.Invoke(false);
         _inventoryMenu?.Unbind();
+        _windowManager.DiscardClosedInventory();
         _inventory = null;
         _equipment = null;
         _transfers = null;
