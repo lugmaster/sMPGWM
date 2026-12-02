@@ -127,9 +127,28 @@ public partial class GameWorld
             _celestialAreas.ShipEntered += OnCelestialEntered;
             _celestialAreas.ShipExited += OnCelestialExited;
         }
-        _celestialAreas.Step(step);
         for (var i = 0; i < Celestials.Length; i++)
-            Celestials[i].Residency = _celestialAreas.IsOccupied(i + 1) ? CelestialResidency.Active : _chunkResidency[i];
+            Celestials[i].Residency = _chunkResidency[i];
+        foreach (var ship in Ships)
+        {
+            if (!ship.ShipRuntime.IsAlive) continue;
+            var chunk = (Vector2)UniverseChunkCoordinator.ChunkAt(ship.Position);
+            var rectangle = new Rect2(chunk * UniverseStreamingConfig.ChunkSize, Vector2.One * UniverseStreamingConfig.ChunkSize);
+            var count = _celestialIndex!.Query(rectangle, _celestialCandidates);
+            for (var candidate = 0; candidate < count; candidate++)
+            {
+                var index = _celestialCandidates[candidate];
+                if (CelestialFootprint.Intersects(Celestials[index].Body, Universe.ParallaxFactor, rectangle))
+                    Celestials[index].Residency = CelestialResidency.Active;
+            }
+        }
+        var areas = _celestialAreas;
+        for (var i = 0; i < Celestials.Length; i++)
+        {
+            areas.SetActive(i + 1, Celestials[i].Residency == CelestialResidency.Active);
+            if (!ReferenceEquals(_celestialAreas, areas)) return;
+        }
+        areas.Step(step);
     }
 
     private void ApplyChunkResidency(System.Collections.Generic.IReadOnlySet<Vector2I> chunks, CelestialResidency residency)
@@ -153,7 +172,12 @@ public partial class GameWorld
 
     internal void ReleaseCelestialAreaSimulation()
     {
-        _celestialAreas?.Dispose();
+        if (_celestialAreas != null)
+        {
+            _celestialAreas.ShipEntered -= OnCelestialEntered;
+            _celestialAreas.ShipExited -= OnCelestialExited;
+            _celestialAreas.Dispose();
+        }
         _celestialAreas = null;
     }
 

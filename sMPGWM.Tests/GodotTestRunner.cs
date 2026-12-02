@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using NUnit.Framework.Api;
 using NUnit.Framework.Internal;
 
@@ -5,7 +6,7 @@ namespace sMPGWM.Tests;
 
 public static class GodotTestRunner
 {
-    public static int Run(string reportPath)
+    public static async Task<int> Run(string reportPath)
     {
         sMPGWM.Scripts.AsteroidSystem.AsteroidPreparation.PrepareAsync(() => Task.CompletedTask, (_, _) => { }).GetAwaiter().GetResult();
         var runner = new NUnitTestAssemblyRunner(new DefaultTestAssemblyBuilder());
@@ -24,9 +25,27 @@ public static class GodotTestRunner
             filter = selected.Append("</or></and></filter>").ToString();
         }
         var result = runner.Run(TestListener.NULL, TestFilter.FromXml(filter));
-        File.WriteAllText(reportPath, result.ToXml(true).OuterXml);
+        var report = XElement.Parse(result.ToXml(true).OuterXml);
+        var physicsSelected = string.IsNullOrWhiteSpace(fixtures);
+        if (!physicsSelected)
+            foreach (var fixture in fixtures!.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                physicsSelected |= fixture == typeof(CelestialAreaSimulationTests).FullName;
+        var physicsPassed = 0;
+        var physicsFailed = 0;
+        if (physicsSelected)
+        {
+            var physics = await CelestialAreaSimulationTests.Run();
+            physicsPassed = (int)physics.Attribute("passed")!;
+            physicsFailed = (int)physics.Attribute("failed")!;
+            report.Add(physics);
+        }
+        report.SetAttributeValue("passed", result.PassCount + physicsPassed);
+        report.SetAttributeValue("failed", result.FailCount + physicsFailed);
+        report.SetAttributeValue("total", result.TotalCount + physicsPassed + physicsFailed);
+        report.SetAttributeValue("result", result.FailCount + physicsFailed == 0 ? "Passed" : "Failed");
+        File.WriteAllText(reportPath, report.ToString());
         sMPGWM.Scripts.AsteroidSystem.AsteroidPreparation.Shutdown();
-        return result.FailCount == 0 && result.SkipCount == 0 && result.PassCount > 0 ? 0 : 1;
+        return result.FailCount + physicsFailed == 0 && result.SkipCount == 0 && result.PassCount + physicsPassed > 0 ? 0 : 1;
     }
 }
 

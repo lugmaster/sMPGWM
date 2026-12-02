@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Runtime.Loader;
+using System.Threading.Tasks;
 using Godot;
 
 namespace sMPGWM.Scripts.UtilitySystem.Mocks;
@@ -11,8 +12,9 @@ public partial class HeadlessTestHost : Node
 {
     private int _exitCode = 1;
 
-    public override void _Ready()
+    public override async void _Ready()
     {
+        SetProcess(false);
         try
         {
             var args = OS.GetCmdlineUserArgs();
@@ -28,12 +30,13 @@ public partial class HeadlessTestHost : Node
             var tests = context.LoadFromAssemblyPath(assemblyPath);
             var result = tests.GetType("sMPGWM.Tests.GodotTestRunner")!.GetMethod("Run")!
                 .Invoke(null, new object[] { args[1] });
-            _exitCode = (int)result!;
+            _exitCode = await (Task<int>)result!;
         }
         catch (Exception exception)
         {
             GD.PushError(exception.ToString());
         }
+        SetProcess(true);
     }
 
     public override void _Process(double delta)

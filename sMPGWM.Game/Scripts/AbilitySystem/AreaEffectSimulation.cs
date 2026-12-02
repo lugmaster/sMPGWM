@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ShipSystem;
-using sMPGWM.Scripts.UniverseSystem;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.AbilitySystem;
@@ -16,13 +15,13 @@ public sealed class AreaEffectSimulation : IDisposable
     private readonly AreaIntensityFalloff[] _falloffs;
     private readonly Dictionary<int, int> _sourceSlots = new();
     private readonly List<TrackedShip> _ships = new();
-    private readonly ProjectedCelestialIndex _index;
-    private readonly int[] _candidates;
+    private readonly NativeCircularArea[] _areas;
+
     private readonly int[] _occupants;
     private bool _disposed;
     private bool _stepping;
     private bool _dispatching;
-    private readonly List<(int Source, ShipController Ship, bool Entered)> _transitions = new(32);
+    private readonly List<(int Source, TrackedShip Tracked, bool Entered)> _transitions = new(32);
     public event Action<int, ShipController>? ShipEntered;
     public event Action<int, ShipController>? ShipExited;
 
@@ -32,15 +31,13 @@ public sealed class AreaEffectSimulation : IDisposable
         _abilities = abilities;
         _sources = (CircularAreaSource[])sources.Clone();
         _falloffs = new AreaIntensityFalloff[sources.Length];
-        _candidates = new int[sources.Length];
+        _areas = new NativeCircularArea[sources.Length];
         _occupants = new int[sources.Length];
-        var bounds = new Rect2[sources.Length];
         for (var i = 0; i < sources.Length; i++)
         {
             var source = sources[i];
             if (source.Id <= 0 || !source.Position.IsFinite() || !float.IsFinite(source.Radius) || source.Radius <= 0 ||
                 !_sourceSlots.TryAdd(source.Id, i)) throw new ArgumentException("Invalid or duplicate circular area source.", nameof(sources));
-            bounds[i] = new Rect2(source.Position - Vector2.One * source.Radius, Vector2.One * (2 * source.Radius));
             if (source.BehaviourId is { } id)
             {
                 if (!abilities.GameplayCatalogues.Behaviours.TryGetById(id, out var behaviour) || behaviour.ContinuousDamage == null)
@@ -48,7 +45,14 @@ public sealed class AreaEffectSimulation : IDisposable
                 _falloffs[i] = behaviour.ContinuousDamage.Falloff;
             }
         }
-        _index = new ProjectedCelestialIndex(bounds);
+        for (var i = 0; i < sources.Length; i++)
+        {
+            var slot = i;
+            _areas[i] = new NativeCircularArea(sources[i].Position, sources[i].Radius);
+            _areas[i].Entered += ship => Enter(slot, ship);
+            _areas[i].Exited += ship => Leave(slot, ship);
+            world.AddChild(_areas[i]);
+        }
         foreach (var ship in world.Ships) Track(ship);
         world.EntitySpawned += Track;
         world.EntityInactivated += Untrack;
@@ -58,16 +62,13 @@ public sealed class AreaEffectSimulation : IDisposable
 
     private void Track(ShipController ship)
     {
+        if (_disposed) return;
         Untrack(ship);
-        var collision = ship.GetNode<CollisionPolygon2D>("CollisionPolygon2D");
-        var tracked = new TrackedShip(ship, collision, _sources.Length);
+        if (_disposed || !_world.Entities.TryGetValue(ship.EntityId, out var registered) || !ReferenceEquals(registered, ship)) return;
+        var tracked = new TrackedShip(ship);
         foreach (var behaviour in ship.ShipRuntime.ActiveBehaviours)
-        {
-            if (behaviour.Source.Kind != BehaviourSourceKind.Area || !_sourceSlots.TryGetValue(behaviour.Source.Index, out var slot) ||
-                tracked.Occupied.Contains(slot)) continue;
-            tracked.Occupied.Add(slot);
-            _occupants[slot]++;
-        }
+            if (behaviour.Source.Kind == BehaviourSourceKind.Area && _sourceSlots.TryGetValue(behaviour.Source.Index, out var slot) &&
+                !tracked.PendingSources.Contains(slot)) tracked.PendingSources.Add(slot);
         _ships.Add(tracked);
         ship.Releasing += Untrack;
     }
@@ -91,6 +92,7 @@ public sealed class AreaEffectSimulation : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_world.AuthoritativeItems) return;
+        if (_stepping) throw new InvalidOperationException("Area effects cannot be advanced recursively.");
         _stepping = true;
         try
         {
@@ -111,44 +113,93 @@ public sealed class AreaEffectSimulation : IDisposable
         var ship = tracked.Ship;
         if (!_world.Entities.TryGetValue(ship.EntityId, out var registered) || !ReferenceEquals(registered, ship))
         { Untrack(ship); return; }
-        if (!ship.ShipRuntime.IsAlive || tracked.Hull.Length < 3) { ClearOccupancy(tracked); return; }
-        var transform = tracked.Collision.GlobalTransform;
-        var min = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
-        var max = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
-        for (var i = 0; i < tracked.Hull.Length; i++)
+        if (!ship.ShipRuntime.IsAlive) { ClearOccupancy(tracked); return; }
+        if (tracked.ReconcileAfterFrame != 0 && Engine.GetPhysicsFrames() >= tracked.ReconcileAfterFrame)
         {
-            var vertex = transform * tracked.LocalHull[i];
-            tracked.Hull[i] = vertex;
-            min = min.Min(vertex);
-            max = max.Max(vertex);
+            tracked.ReconcileAfterFrame = 0;
+            // Body reuse may not emit another entry. Consult Godot's updated overlap cache once per life.
+            for (var slot = 0; slot < _areas.Length; slot++)
+                if (_areas[slot].ReadyForMembership && _areas[slot].OverlapsBody(ship)) Enter(slot, ship);
         }
-        var count = _index.Query(new Rect2(min, max - min), _candidates);
-        for (var i = 0; i < count; i++)
+        for (var i = tracked.PendingSources.Count - 1; i >= 0; i = Math.Min(i - 1, tracked.PendingSources.Count - 1))
         {
-            var slot = _candidates[i];
-            var source = _sources[slot];
-            if (!CircularAreaGeometry.Overlaps(source.Position, source.Radius, tracked.Hull)) continue;
-            tracked.Seen[slot] = step.Tick;
-            if (!tracked.Occupied.Contains(slot))
-            {
-                tracked.Occupied.Add(slot);
-                _occupants[slot]++;
-                _transitions.Add((source.Id, ship, true));
-            }
-            if (source.BehaviourId is not { } behaviour) continue;
-            var owner = BehaviourSource.Area(source.Id);
-            var admission = _abilities.ApplySourceBehaviour(ship.ShipRuntime, behaviour, owner, step.Tick);
+            var slot = tracked.PendingSources[i];
+            if (_areas[slot].Active && (tracked.ReconcileAfterFrame != 0 || !_areas[slot].ReadyForMembership)) continue;
+            tracked.PendingSources.RemoveAt(i);
+            if (!tracked.Occupied.Contains(slot)) RemoveBehaviour(tracked, slot);
             if (tracked.Removed) return;
-            if (admission != AbilityActivationResult.Accepted) continue;
-            var intensity = _falloffs[slot] == AreaIntensityFalloff.Uniform ? 1
-                : CircularAreaGeometry.LinearIntensity(source.Position, source.Radius, ship.GlobalPosition, tracked.Hull);
-            _abilities.AdvanceSourceBehaviour(ship.ShipRuntime, behaviour, owner, intensity, step);
+        }
+        var occupiedIndex = 0;
+        while (occupiedIndex < tracked.Occupied.Count)
+        {
+            var slot = tracked.Occupied[occupiedIndex];
+            Advance(tracked, slot, step);
             if (tracked.Removed) return;
             if (!ship.ShipRuntime.IsAlive) break;
+            if (occupiedIndex < tracked.Occupied.Count && tracked.Occupied[occupiedIndex] == slot) occupiedIndex++;
         }
         if (!ship.ShipRuntime.IsAlive) { ClearOccupancy(tracked); return; }
-        for (var i = tracked.Occupied.Count - 1; i >= 0; i = Math.Min(i - 1, tracked.Occupied.Count - 1))
-            if (tracked.Seen[tracked.Occupied[i]] != step.Tick) Exit(tracked, i);
+    }
+
+    private void Advance(TrackedShip tracked, int slot, SimulationStep step)
+    {
+        var source = _sources[slot];
+        if (!_areas[slot].ReadyForMembership || source.BehaviourId is not { } behaviour) return;
+        var ship = tracked.Ship;
+        var owner = BehaviourSource.Area(source.Id);
+        var admission = _abilities.ApplySourceBehaviour(ship.ShipRuntime, behaviour, owner, step.Tick);
+        if (tracked.Removed || !_areas[slot].ReadyForMembership || !tracked.Occupied.Contains(slot) ||
+            admission != AbilityActivationResult.Accepted) return;
+        var intensity = _falloffs[slot] == AreaIntensityFalloff.Uniform ? 1
+            : Math.Clamp(1 - ship.GlobalPosition.DistanceTo(source.Position) / source.Radius, 0, 1);
+        _abilities.AdvanceSourceBehaviour(ship.ShipRuntime, behaviour, owner, intensity, step);
+    }
+
+    public void SetActive(int sourceId, bool active)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var slot = _sourceSlots[sourceId];
+        _areas[slot].SetActive(active);
+        if (!active)
+        {
+            var i = 0;
+            while (i < _ships.Count)
+            {
+                var tracked = _ships[i];
+                var index = tracked.Occupied.IndexOf(slot);
+                if (index >= 0) Exit(tracked, index);
+                if (!tracked.Removed && tracked.PendingSources.Remove(slot)) RemoveBehaviour(tracked, slot);
+                if (i < _ships.Count && ReferenceEquals(_ships[i], tracked)) i++;
+            }
+        }
+        DispatchTransitions();
+    }
+
+    private void Enter(int slot, ShipController ship)
+    {
+        if (_disposed || !_areas[slot].ReadyForMembership) return;
+        foreach (var tracked in _ships)
+        {
+            if (!ReferenceEquals(tracked.Ship, ship) || Engine.GetPhysicsFrames() < tracked.ReconcileAfterFrame || !ship.ShipRuntime.IsAlive || tracked.Occupied.Contains(slot)) continue;
+            tracked.Occupied.Add(slot);
+            _occupants[slot]++;
+            _transitions.Add((_sources[slot].Id, tracked, true));
+            break;
+        }
+        DispatchTransitions();
+    }
+
+    private void Leave(int slot, ShipController ship)
+    {
+        if (_disposed) return;
+        foreach (var tracked in _ships)
+        {
+            if (!ReferenceEquals(tracked.Ship, ship)) continue;
+            var index = tracked.Occupied.IndexOf(slot);
+            if (index >= 0) Exit(tracked, index);
+            break;
+        }
+        DispatchTransitions();
     }
 
     private void Exit(TrackedShip tracked, int occupiedIndex)
@@ -157,14 +208,26 @@ public sealed class AreaEffectSimulation : IDisposable
         var source = _sources[slot];
         tracked.Occupied.RemoveAt(occupiedIndex);
         _occupants[slot]--;
-        _transitions.Add((source.Id, tracked.Ship, false));
-        if (source.BehaviourId is { } behaviour)
+        _transitions.Add((source.Id, tracked, false));
+        RemoveBehaviour(tracked, slot);
+    }
+
+    private void RemoveBehaviour(TrackedShip tracked, int slot)
+    {
+        var source = _sources[slot];
+        if (_world.AuthoritativeItems && source.BehaviourId is { } behaviour)
             _abilities.RemoveSourceBehaviour(tracked.Ship.ShipRuntime, behaviour, BehaviourSource.Area(source.Id));
     }
 
     private void ClearOccupancy(TrackedShip tracked)
     {
         while (tracked.Occupied.Count > 0) Exit(tracked, tracked.Occupied.Count - 1);
+        while (tracked.PendingSources.Count > 0)
+        {
+            var slot = tracked.PendingSources[^1];
+            tracked.PendingSources.RemoveAt(tracked.PendingSources.Count - 1);
+            RemoveBehaviour(tracked, slot);
+        }
     }
 
     public void Dispose()
@@ -173,12 +236,8 @@ public sealed class AreaEffectSimulation : IDisposable
         _disposed = true;
         _world.EntitySpawned -= Track;
         _world.EntityInactivated -= Untrack;
-        foreach (var tracked in _ships) tracked.Ship.Releasing -= Untrack;
-        foreach (var tracked in _ships)
-        {
-            ClearOccupancy(tracked);
-        }
-        _ships.Clear();
+        foreach (var area in _areas) area.Release();
+        while (_ships.Count > 0) Untrack(_ships[^1].Ship);
         DispatchTransitions();
     }
 
@@ -191,8 +250,12 @@ public sealed class AreaEffectSimulation : IDisposable
             for (var i = 0; i < _transitions.Count; i++)
             {
                 var transition = _transitions[i];
-                if (transition.Entered) ShipEntered?.Invoke(transition.Source, transition.Ship);
-                else ShipExited?.Invoke(transition.Source, transition.Ship);
+                if (transition.Entered)
+                {
+                    if (!transition.Tracked.Removed && transition.Tracked.Occupied.Contains(_sourceSlots[transition.Source]))
+                        ShipEntered?.Invoke(transition.Source, transition.Tracked.Ship);
+                }
+                else ShipExited?.Invoke(transition.Source, transition.Tracked.Ship);
             }
         }
         finally { _transitions.Clear(); _dispatching = false; }
@@ -201,20 +264,10 @@ public sealed class AreaEffectSimulation : IDisposable
     private sealed class TrackedShip
     {
         public readonly ShipController Ship;
-        public readonly CollisionPolygon2D Collision;
-        public readonly Vector2[] LocalHull;
-        public readonly Vector2[] Hull;
-        public readonly long[] Seen;
         public readonly List<int> Occupied = new(16);
+        public readonly List<int> PendingSources = new();
+        public ulong ReconcileAfterFrame = Engine.GetPhysicsFrames() + 2;
         public bool Removed;
-        public TrackedShip(ShipController ship, CollisionPolygon2D collision, int sourceCount)
-        {
-            Ship = ship;
-            Collision = collision;
-            LocalHull = collision.Polygon;
-            Hull = new Vector2[LocalHull.Length];
-            Seen = new long[sourceCount];
-            Array.Fill(Seen, -1);
-        }
+        public TrackedShip(ShipController ship) => Ship = ship;
     }
 }
