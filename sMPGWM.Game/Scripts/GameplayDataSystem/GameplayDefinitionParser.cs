@@ -52,6 +52,7 @@ internal static class GameplayDefinitionParser
         var removal = r["OnRemove"];
         var lethal = r["LethalProtection"];
         var periodic = r["PeriodicAccumulator"];
+        var continuous = r["ContinuousDamage"];
         return new(Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"), r["Icon"] is { Type: JTokenType.String } icon ? IconReferences.GetReference((string)icon!) : null,
             EnumValue<BehaviourDisposition>(r, "Disposition"),
             new(EnumValue<BehaviourLifetimeKind>(lifetime, "Kind"), OptionalNumber(lifetime, "DurationMs")),
@@ -65,7 +66,11 @@ internal static class GameplayDefinitionParser
             lethal == null ? null : new(Number(lethal, "HealthFraction"), (bool)lethal["ConsumeOnSuccess"]!),
             periodic == null ? null : new(Number(periodic, "IntervalMs"), EnumValue<PeriodicFirstTick>(periodic, "FirstTick"),
                 (bool)periodic["TickAtExpiration"]!, Modifier(periodic["Modifier"]!),
-                Strings(periodic, "BlockedByConditions"), EnumValue<BlockedTickPolicy>(periodic, "BlockedTickPolicy")));
+                Strings(periodic, "BlockedByConditions"), EnumValue<BlockedTickPolicy>(periodic, "BlockedTickPolicy")))
+        {
+            ContinuousDamage = continuous == null ? null : new(Text(continuous, "DamageSourceId"),
+                Number(continuous, "DamagePerSecond"), EnumValue<AreaIntensityFalloff>(continuous, "Falloff"))
+        };
     }
 
     public static EffectDefinition Effect(JToken r)

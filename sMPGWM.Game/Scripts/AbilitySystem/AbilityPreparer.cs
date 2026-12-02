@@ -36,7 +36,7 @@ internal static class AbilityPreparer
             behaviour.Stacking.Policy != StackingPolicy.RefreshDuration || behaviour.Stacking.Scope != StackingScope.PerTargetDefinition)
             return path + ": lifetime or stacking policy is not implemented.";
         if (behaviour.OnApplyEffectId != null || behaviour.OnExpireEffectId != null || behaviour.OnRemove != null ||
-            behaviour.PeriodicAccumulator != null || behaviour.GrantedConditionsAfterFirstTick.Count != 0 ||
+            behaviour.PeriodicAccumulator != null || behaviour.ContinuousDamage != null || behaviour.GrantedConditionsAfterFirstTick.Count != 0 ||
             behaviour.BlockedPolicy is not (null or BlockedBehaviourPolicy.Remove))
             return path + ": hooks and periodic reactions are not implemented.";
         if (behaviour.GrantedConditions.Count != 0 || behaviour.DisabledCapabilities.Count != 0 || behaviour.Interrupts.Count != 0)

@@ -85,8 +85,8 @@ public sealed class UniverseGenerationTests
         int moonDiameter)
     {
         var preset = SelectedPreset(size, 3, 3, size);
-        foreach (var orb in preset.Orbs)
-            if (Array.IndexOf(orb.Roles, UniverseBodyRole.Moon) >= 0) Array.Fill(orb.Sizes, size);
+        foreach (var celestial in preset.Celestials)
+            if (Array.IndexOf(celestial.Roles, UniverseBodyRole.Moon) >= 0) Array.Fill(celestial.Sizes, size);
 
         var manifest = UniverseGenerator.Generate(preset);
         var moonCount = 0;
@@ -109,7 +109,7 @@ public sealed class UniverseGenerationTests
             Assert.That(parent.Role, Is.EqualTo(UniverseBodyRole.Planet));
             Assert.That(body.Radius * 2, Is.EqualTo(moonDiameter));
             Assert.That(body.Radius * 2, Is.EqualTo(Math.Round(parent.Radius * 2 * 1737.4 / 6371)));
-            Assert.That(manifest.Orbs[body.OrbIndex].Sizes, Does.Contain(size));
+            Assert.That(manifest.Celestials[body.CelestialIndex].Sizes, Does.Contain(size));
         }
         Assert.That(moonCount, Is.EqualTo(9));
     }
@@ -228,12 +228,12 @@ public sealed class UniverseGenerationTests
     [TestCase("systems")]
     [TestCase("moons")]
     [TestCase("sizes")]
-    [TestCase("orbs")]
+    [TestCase("celestials")]
     public void UltraLargeIsRejectedThroughoutThePreset(string field)
     {
         var document = PresetDocument();
         if (field == "sizes") document[field] = new JArray("ultra_large");
-        else if (field == "orbs") document[field]![0]!["sizes"] = new JArray("ultra_large");
+        else if (field == "celestials") document[field]![0]!["sizes"] = new JArray("ultra_large");
         else document[field]!["ultra_large"] = new JArray(0, 0);
         Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
     }
@@ -242,25 +242,25 @@ public sealed class UniverseGenerationTests
     public void StaticVariantsExhaustAllNineBeforeRepeating()
     {
         var manifest = Generate();
-        var counts = new int[manifest.Orbs.Length, UniverseGenerator.VariantCount];
+        var counts = new int[manifest.Celestials.Length, UniverseGenerator.VariantCount];
         foreach (var body in manifest.Bodies)
         {
             var least = int.MaxValue;
-            for (var frame = 0; frame < UniverseGenerator.VariantCount; frame++) least = Math.Min(least, counts[body.OrbIndex, frame]);
-            Assert.That(counts[body.OrbIndex, body.FrameIndex], Is.EqualTo(least));
-            counts[body.OrbIndex, body.FrameIndex]++;
+            for (var frame = 0; frame < UniverseGenerator.VariantCount; frame++) least = Math.Min(least, counts[body.CelestialIndex, frame]);
+            Assert.That(counts[body.CelestialIndex, body.FrameIndex], Is.EqualTo(least));
+            counts[body.CelestialIndex, body.FrameIndex]++;
         }
     }
 
     [TestCase(null)]
     [TestCase("")]
     [TestCase("   ")]
-    public void OrbNamesAreRequiredAndCannotBeBlank(string? name)
+    public void CelestialNamesAreRequiredAndCannotBeBlank(string? name)
     {
         var document = PresetDocument();
-        var orb = (JObject)document["orbs"]![0]!;
-        if (name == null) orb.Remove("name");
-        else orb["name"] = name;
+        var celestial = (JObject)document["celestials"]![0]!;
+        if (name == null) celestial.Remove("name");
+        else celestial["name"] = name;
         Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
     }
 
@@ -268,7 +268,7 @@ public sealed class UniverseGenerationTests
     public void NamedPresetsSharingOneSceneRemainDistinctDuringGeneration()
     {
         var document = PresetDocument();
-        var rows = (JArray)document["orbs"]!;
+        var rows = (JArray)document["celestials"]!;
         var first = (JObject)rows[0]!.DeepClone();
         var second = (JObject)first.DeepClone();
         first["name"] = "Dark Celestial";
@@ -281,7 +281,7 @@ public sealed class UniverseGenerationTests
         foreach (var row in rows)
             if ((string?)row["scene_type"] == "star") { sun = (JObject)row.DeepClone(); break; }
         Assert.That(sun, Is.Not.Null);
-        document["orbs"] = new JArray(first, second, sun);
+        document["celestials"] = new JArray(first, second, sun);
         document["systems"] = new JObject
         {
             ["small"] = new JArray(0, 0), ["medium"] = new JArray(1, 1), ["large"] = new JArray(0, 0)
@@ -291,31 +291,31 @@ public sealed class UniverseGenerationTests
         var manifest = UniverseGenerator.Generate(UniversePreset.Parse(document.ToString()));
         var firstPlanet = manifest.Bodies[1];
         var secondPlanet = manifest.Bodies[2];
-        var firstOrb = manifest.Orbs[firstPlanet.OrbIndex];
-        var secondOrb = manifest.Orbs[secondPlanet.OrbIndex];
+        var firstCelestial = manifest.Celestials[firstPlanet.CelestialIndex];
+        var secondCelestial = manifest.Celestials[secondPlanet.CelestialIndex];
         Assert.Multiple(() =>
         {
             Assert.That(firstPlanet.Role, Is.EqualTo(UniverseBodyRole.Planet));
             Assert.That(secondPlanet.Role, Is.EqualTo(UniverseBodyRole.Planet));
-            Assert.That(firstPlanet.OrbIndex, Is.Not.EqualTo(secondPlanet.OrbIndex));
-            Assert.That(firstOrb.Id, Is.EqualTo((string)first["id"]!));
-            Assert.That(firstOrb.Name, Is.EqualTo("Dark Celestial"));
-            Assert.That(secondOrb.Id, Is.EqualTo((string)second["id"]!));
-            Assert.That(secondOrb.Name, Is.EqualTo("Amber Like"));
-            Assert.That(firstOrb.SceneType, Is.EqualTo(secondOrb.SceneType));
-            Assert.That(firstOrb.ScenePath, Is.EqualTo(secondOrb.ScenePath));
-            Assert.That(firstOrb.Colors, Is.Not.EqualTo(secondOrb.Colors));
+            Assert.That(firstPlanet.CelestialIndex, Is.Not.EqualTo(secondPlanet.CelestialIndex));
+            Assert.That(firstCelestial.Id, Is.EqualTo((string)first["id"]!));
+            Assert.That(firstCelestial.Name, Is.EqualTo("Dark Celestial"));
+            Assert.That(secondCelestial.Id, Is.EqualTo((string)second["id"]!));
+            Assert.That(secondCelestial.Name, Is.EqualTo("Amber Like"));
+            Assert.That(firstCelestial.SceneType, Is.EqualTo(secondCelestial.SceneType));
+            Assert.That(firstCelestial.ScenePath, Is.EqualTo(secondCelestial.ScenePath));
+            Assert.That(firstCelestial.Colors, Is.Not.EqualTo(secondCelestial.Colors));
         });
     }
 
     [Test]
-    public void RenamingAnOrbChangesCompatibilityButPreservesGeneratedWorld()
+    public void RenamingACelestialChangesCompatibilityButPreservesGeneratedWorld()
     {
         var document = PresetDocument();
         var original = UniversePreset.Parse(document.ToString());
-        foreach (JObject orb in (JArray)document["orbs"]!)
-            if ((string)orb["id"]! == original.Orbs[0].Id)
-                orb["name"] = "Renamed gameplay type";
+        foreach (JObject celestial in (JArray)document["celestials"]!)
+            if ((string)celestial["id"]! == original.Celestials[0].Id)
+                celestial["name"] = "Renamed gameplay type";
         var renamed = UniversePreset.Parse(document.ToString());
         var first = UniverseGenerator.Generate(original);
         var second = UniverseGenerator.Generate(renamed);
@@ -327,8 +327,8 @@ public sealed class UniverseGenerationTests
             Assert.That(second.Systems, Is.EqualTo(first.Systems));
             Assert.That(second.Bounds, Is.EqualTo(first.Bounds));
             Assert.That(second.SpawnBodyId, Is.EqualTo(first.SpawnBodyId));
-            Assert.That(second.Orbs[0].Id, Is.EqualTo(first.Orbs[0].Id));
-            Assert.That(second.Orbs[0].Name, Is.EqualTo("Renamed gameplay type"));
+            Assert.That(second.Celestials[0].Id, Is.EqualTo(first.Celestials[0].Id));
+            Assert.That(second.Celestials[0].Name, Is.EqualTo("Renamed gameplay type"));
         });
     }
 
@@ -447,7 +447,7 @@ public sealed class UniverseGenerationTests
         }
     }
 
-    [TestCase("unknown-orb")]
+    [TestCase("unknown-celestial")]
     [TestCase("sun-only")]
     [TestCase("unavailable-size")]
     [TestCase("missing-system")]
@@ -455,13 +455,13 @@ public sealed class UniverseGenerationTests
     {
         var document = PresetDocument();
         const string darkCelestial = "dark_celestial";
-        if (failure == "unknown-orb") document["required_planets"]!["medium"] = new string('f', 32);
+        if (failure == "unknown-celestial") document["required_planets"]!["medium"] = new string('f', 32);
         else if (failure == "sun-only") document["required_planets"]!["medium"] = "sun_two";
         else if (failure == "missing-system") document["systems"]!["medium"] = new JArray(0, 0);
         else
         {
-            foreach (var orb in (JArray)document["orbs"]!)
-                if ((string)orb["id"]! == darkCelestial) orb["sizes"] = new JArray("large");
+            foreach (var celestial in (JArray)document["celestials"]!)
+                if ((string)celestial["id"]! == darkCelestial) celestial["sizes"] = new JArray("large");
         }
         Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
     }
@@ -474,7 +474,7 @@ public sealed class UniverseGenerationTests
             var count = 0;
             foreach (var body in manifest.Bodies)
                 if (body.SystemId == system.Id && body.Role == UniverseBodyRole.Planet &&
-                    manifest.Orbs[body.OrbIndex].Id == "dark_celestial") count++;
+                    manifest.Celestials[body.CelestialIndex].Id == "dark_celestial") count++;
             Assert.That(count, Is.GreaterThanOrEqualTo(1), $"Medium system {system.Id} requires a Dark Celestial planet.");
         }
     }

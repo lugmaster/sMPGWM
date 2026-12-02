@@ -1,3 +1,3 @@
 namespace sMPGWM.Scripts.AbilitySystem;
 
-public enum StackingScope { PerTargetDefinition }
+public enum StackingScope { PerTargetDefinition, PerTargetDefinitionSource }

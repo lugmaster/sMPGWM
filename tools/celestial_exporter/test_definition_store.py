@@ -141,7 +141,7 @@ class DefinitionValidationTests(unittest.TestCase):
 
     def test_obsolete_root_and_extra_metadata_are_rejected(self):
         document = catalogue()
-        document["orbs"] = document.pop("celestials")
+        document["obsolete_celestials"] = document.pop("celestials")
         with self.assertRaises(ValueError):
             validate_definition(document)
         document = catalogue()

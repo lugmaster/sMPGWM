@@ -297,6 +297,7 @@ public partial class GameWorld : Node
 
     public void Clear()
     {
+        ClearCelestials();
         Universe = null;
         _discoveryIndex = null;
         _discoveryCandidates = Array.Empty<int>();

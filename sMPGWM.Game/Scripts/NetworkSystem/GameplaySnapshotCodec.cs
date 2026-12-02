@@ -32,7 +32,8 @@ internal static class GameplaySnapshotCodec
         using var behaviours = new Godot.Collections.Array();
         foreach (var active in state.Behaviours)
         {
-            using var row = new Godot.Collections.Array { active.DefinitionId, active.RuntimeId, active.Deadline };
+            using var row = new Godot.Collections.Array { active.DefinitionId, active.RuntimeId, active.Deadline,
+                (int)active.Source.Kind, active.Source.Index };
             behaviours.Add(row);
         }
         using var conditions = new Godot.Collections.Array();
@@ -143,14 +144,19 @@ internal static class GameplaySnapshotCodec
             using var behaviourValue = values[j];
             if (behaviourValue.VariantType != Variant.Type.Array) return false;
             using var value = behaviourValue.AsGodotArray();
-            if (value.Count != 3 || value[0].VariantType != Variant.Type.String ||
-                value[1].VariantType != Variant.Type.Int || value[2].VariantType != Variant.Type.Int) return false;
+            if (value.Count != 5 || value[0].VariantType != Variant.Type.String ||
+                value[1].VariantType != Variant.Type.Int || value[2].VariantType != Variant.Type.Int ||
+                value[3].VariantType != Variant.Type.Int || value[4].VariantType != Variant.Type.Int) return false;
             var id = value[0].AsString(); var instance = value[1].AsInt64(); var deadline = value[2].AsInt64();
-            if (id.Length > 64 || !definitions.Behaviours.TryGetById(id, out _) ||
-                instance <= 0 || deadline <= 0) return false;
+            var kind = value[3].AsInt64(); var sourceIndex = value[4].AsInt64();
+            if (kind < 0 || kind > (int)BehaviourSourceKind.Area || sourceIndex < 0 || sourceIndex > int.MaxValue) return false;
+            var source = new BehaviourSource((BehaviourSourceKind)kind, (int)sourceIndex);
+            var decodedBehaviour = new BehaviourInstance(id, instance, deadline) { Source = source };
+            if (id.Length > 64 || !definitions.Behaviours.TryGetById(id, out var definition) || instance <= 0 ||
+                !decodedBehaviour.HasValidLifetime || decodedBehaviour.IsSourceBound != (definition.ContinuousDamage != null)) return false;
             for (var k = 0; k < behaviours.Count; k++)
-                if (behaviours[k].DefinitionId == id || behaviours[k].RuntimeId == instance) return false;
-            behaviours.Add(new(id, instance, deadline));
+                if (behaviours[k].DefinitionId == id && behaviours[k].Source == source || behaviours[k].RuntimeId == instance) return false;
+            behaviours.Add(decodedBehaviour);
         }
         decoded.Entity = entity; decoded.Revision = revision; decoded.Current = current;
         decoded.FactionId = (int)faction; decoded.ResolvedShipStats = stats; decoded.EnergyCurrent = energy;

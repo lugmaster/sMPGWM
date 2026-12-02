@@ -9,26 +9,30 @@ public sealed class ShipEffectState
 {
     private readonly List<BehaviourInstance> _instances = new(ShipRuntime.MaxBehaviours);
     private readonly List<SupportedBehaviour?> _definitions = new(ShipRuntime.MaxBehaviours);
+    private readonly List<long> _lastContinuousTicks = new(ShipRuntime.MaxBehaviours);
     private readonly List<string> _grantedConditions = new(ShipRuntime.MaxConditions);
     private readonly StatsController _stats;
     public IReadOnlyList<BehaviourInstance> Active { get; }
     internal ShipEffectState(StatsController stats) { _stats = stats; Active = _instances.AsReadOnly(); }
-    internal bool Apply(SupportedBehaviour definition, long tick, long identity, out bool created)
+    internal bool Apply(SupportedBehaviour definition, long tick, long identity, out bool created, BehaviourSource source = default)
     {
         if (tick < 0 || identity <= 0) throw new ArgumentOutOfRangeException(nameof(tick));
-        var deadline = checked(tick + definition.DurationTicks);
+        if (!source.IsValid || (definition.Definition.Lifetime.Kind == BehaviourLifetimeKind.UntilRemoved) != (source.Kind != BehaviourSourceKind.None))
+            throw new ArgumentException("Behaviour source does not match lifetime.", nameof(source));
+        var deadline = source.Kind == BehaviourSourceKind.None ? checked(tick + definition.DurationTicks) : 0;
         created = false;
         for (var i = 0; i < _instances.Count; i++)
         {
             var active = _instances[i];
-            if (active.DefinitionId != definition.Definition.Id) continue;
+            if (active.DefinitionId != definition.Definition.Id || active.Source != source) continue;
             _instances[i] = active with { Deadline = deadline };
             return true;
         }
         if (_instances.Count >= ShipRuntime.MaxBehaviours) return false;
         _stats.SetSource(new(StatContributionKind.Effect, identity), definition.Modifiers);
-        _instances.Add(new(definition.Definition.Id, identity, deadline));
+        _instances.Add(new(definition.Definition.Id, identity, deadline) { Source = source });
         _definitions.Add(definition);
+        _lastContinuousTicks.Add(-1);
         created = true;
         return true;
     }
@@ -37,17 +41,48 @@ public sealed class ShipEffectState
         _stats.RemoveSource(new(StatContributionKind.Effect, _instances[index].RuntimeId));
         _instances.RemoveAt(index);
         _definitions.RemoveAt(index);
+        _lastContinuousTicks.RemoveAt(index);
     }
     internal bool Expire(long tick)
     {
         var changed = false;
         for (var i = _instances.Count - 1; i >= 0; i--)
         {
-            if (tick < _instances[i].Deadline) continue;
+            if (_instances[i].IsSourceBound || tick < _instances[i].Deadline) continue;
             Remove(i);
             changed = true;
         }
         return changed;
+    }
+    internal bool Contains(string definitionId, BehaviourSource source)
+    {
+        foreach (var instance in _instances)
+            if (instance.DefinitionId == definitionId && instance.Source == source) return true;
+        return false;
+    }
+    internal bool RemoveSource(string definitionId, BehaviourSource source)
+    {
+        for (var i = _instances.Count - 1; i >= 0; i--)
+            if (_instances[i].DefinitionId == definitionId && _instances[i].Source == source)
+            { Remove(i); return true; }
+        return false;
+    }
+    internal bool TryContinuousDamage(string definitionId, BehaviourSource source, long tick, out ContinuousDamageDefinition damage)
+    {
+        for (var i = 0; i < _instances.Count; i++)
+        {
+            if (_instances[i].DefinitionId != definitionId || _instances[i].Source != source || tick <= _lastContinuousTicks[i] ||
+                _definitions[i]?.Definition.ContinuousDamage is not { } definition) continue;
+            _lastContinuousTicks[i] = tick;
+            damage = definition;
+            return true;
+        }
+        damage = null!;
+        return false;
+    }
+    internal void RemoveAll()
+    {
+        for (var i = _instances.Count - 1; i >= 0; i--) Remove(i);
     }
     internal bool RemoveBlocked(IReadOnlyList<string> conditions)
     {
@@ -91,19 +126,21 @@ public sealed class ShipEffectState
         health = 0;
         return false;
     }
-    internal void Confirm(IReadOnlyList<BehaviourInstance> instances, IReadOnlyList<SupportedBehaviour>? definitions = null)
+    internal void Confirm(IReadOnlyList<BehaviourInstance> instances, IReadOnlyList<SupportedBehaviour>? definitions = null, long completedTick = -1)
     {
         Clear();
         for (var i = 0; i < instances.Count; i++)
         {
             _instances.Add(instances[i]);
             _definitions.Add(definitions?[i]);
+            _lastContinuousTicks.Add(completedTick);
         }
     }
     internal void Clear()
     {
         _instances.Clear();
         _definitions.Clear();
+        _lastContinuousTicks.Clear();
         _grantedConditions.Clear();
     }
 }

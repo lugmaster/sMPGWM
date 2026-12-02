@@ -95,6 +95,7 @@ public sealed class GameplaySimulation : IDisposable
             foreach (var player in _world.Participants) player.ControlledShip?.Simulate(step);
             foreach (var ship in _world.Ships)
                 if (_world.AuthoritativeItems && ship.ControllingPlayer == null && ship.Agent != null) ship.Simulate(step);
+            _world.StepCelestialAreas(_abilities, step);
             WeaponSimulation.Step(tick, ready);
             ToolSimulation.Step(tick, ready);
             _world.StepAsteroids(tick);
@@ -135,6 +136,7 @@ public sealed class GameplaySimulation : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _world.ReleaseCelestialAreaSimulation();
         _transfers.Clear();
         Array.Clear(_completedTransfers);
         AbilityCommandProcessor.Clear();

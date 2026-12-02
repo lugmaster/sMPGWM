@@ -29,7 +29,7 @@ class ComposeTests(unittest.TestCase):
         output = self.folder / "board.png"
         single = compose(self.write_manifest([self.sample()]), output, columns=2)
         samples = [self.sample(), self.sample(name="Coal asteroid"),
-                   self.sample(name="Crystal asteroid"), self.sample("Orb presets", "Ice world")]
+                   self.sample(name="Crystal asteroid"), self.sample("Celestial presets", "Ice world")]
         samples[-1]["Colors"] = ["#123456ff", "#abcdef88"]
         dimensions = compose(self.write_manifest(samples), output, columns=2)
         self.assertEqual(dimensions[0], single[0])

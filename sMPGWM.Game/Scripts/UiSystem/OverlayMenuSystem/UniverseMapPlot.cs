@@ -25,7 +25,7 @@ public partial class UniverseMapPlot : Control
             for (var i = 0; i < universe.Bodies.Length; i++)
             {
                 var body = universe.Bodies[i];
-                var radius = body.Radius * 1.1f / GameConfigSystem.GameConfig.CelestialParallaxFactor;
+                var radius = body.Radius * 1.1f / universe.ParallaxFactor;
                 _previewDiscovered[i] = reveal || universe.SpawnPosition.DistanceSquaredTo(body.Position) <= radius * radius;
             }
         }
@@ -78,9 +78,9 @@ public partial class UniverseMapPlot : Control
         {
             var body = universe.Bodies[i];
             if (!IsDiscovered(i)) continue;
-            var radius = body.Radius * projection.Scale / GameConfigSystem.GameConfig.CelestialParallaxFactor;
+            var radius = body.Radius * projection.Scale / universe.ParallaxFactor;
             if (atPosition.DistanceSquaredTo(projection.Project(body.Position)) <= radius * radius)
-                return $"{universe.Orbs[body.OrbIndex].Name} ({body.Role})\nSize: {body.Radius * 2:N0}";
+                return CelestialTooltip.Format(body, universe);
         }
         return "";
     }
@@ -180,7 +180,7 @@ public partial class UniverseMapPlot : Control
         DrawRect(new Rect2(Vector2.Zero, Size), new Color(.025f, .035f, .06f));
         if (!TryGetProjection(out var projection)) return;
         var universe = (_preview ?? _world!.Universe!);
-        var bodyScale = projection.Scale / GameConfigSystem.GameConfig.CelestialParallaxFactor;
+        var bodyScale = projection.Scale / universe.ParallaxFactor;
         var topLeft = projection.Project(Vector2.Zero);
         DrawRect(new Rect2(topLeft, universe.Bounds * projection.Scale), new Color(.15f, .2f, .3f), false);
         if (ShowOrbits)

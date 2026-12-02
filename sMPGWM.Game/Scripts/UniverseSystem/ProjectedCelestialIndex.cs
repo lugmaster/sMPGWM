@@ -15,23 +15,20 @@ public sealed class ProjectedCelestialIndex
     private int _query;
 
     public ProjectedCelestialIndex(UniverseBody[] bodies, float factor)
+        : this(ProjectBounds(bodies, factor)) { }
+
+    public ProjectedCelestialIndex(ReadOnlySpan<Rect2> bounds)
     {
-        ArgumentNullException.ThrowIfNull(bodies);
-        if (!float.IsFinite(factor) || factor <= 0) throw new ArgumentOutOfRangeException(nameof(factor));
-        _bounds = new Rect2[bodies.Length];
-        _marks = new int[bodies.Length];
+        _bounds = bounds.ToArray();
+        _marks = new int[_bounds.Length];
         var entries = new Dictionary<Vector2I, List<int>>();
         var unindexed = new List<int>();
-        for (var i = 0; i < bodies.Length; i++)
+        for (var i = 0; i < _bounds.Length; i++)
         {
-            var body = bodies[i];
-            var center = body.Position * factor;
-            var radius = Vector2.One * body.Radius;
-            var bounds = new Rect2(center - radius, radius * 2);
-            if (!center.IsFinite() || !float.IsFinite(body.Radius) || body.Radius < 0 || !bounds.IsFinite() || !bounds.End.IsFinite())
-                throw new ArgumentException("Celestial bounds must be finite and nonnegative.", nameof(bodies));
-            _bounds[i] = bounds;
-            if (!TryCells(bounds, out var min, out var max) || CellCount(min, max) > MaximumCellsPerBody)
+            var rectangle = _bounds[i];
+            if (!rectangle.IsFinite() || !rectangle.End.IsFinite() || rectangle.Size.X < 0 || rectangle.Size.Y < 0)
+                throw new ArgumentException("Bounds must be finite and nonnegative.", nameof(bounds));
+            if (!TryCells(rectangle, out var min, out var max) || CellCount(min, max) > MaximumCellsPerBody)
             {
                 unindexed.Add(i);
                 continue;
@@ -46,6 +43,19 @@ public sealed class ProjectedCelestialIndex
         }
         foreach (var entry in entries) _cells.Add(entry.Key, entry.Value.ToArray());
         _unindexed = unindexed.ToArray();
+    }
+
+    private static Rect2[] ProjectBounds(UniverseBody[] bodies, float factor)
+    {
+        ArgumentNullException.ThrowIfNull(bodies);
+        if (!float.IsFinite(factor) || factor <= 0) throw new ArgumentOutOfRangeException(nameof(factor));
+        var result = new Rect2[bodies.Length];
+        for (var i = 0; i < bodies.Length; i++)
+        {
+            var radius = Vector2.One * bodies[i].Radius;
+            result[i] = new Rect2(bodies[i].Position * factor - radius, radius * 2);
+        }
+        return result;
     }
 
     public int Query(Rect2 projectedBounds, Span<int> results)

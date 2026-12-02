@@ -1,5 +1,19 @@
-Version: 1.0.0
+Version: 2.0.0
 BehaviourDefinitions:
+  - Id: sunExposure
+    DisplayName: Sun Exposure
+    Description: Continuous laser damage while overlapping a sun, increasing toward its centre.
+    Disposition: Debuff
+    Lifetime:
+      Kind: UntilRemoved
+    Stacking:
+      Scope: PerTargetDefinitionSource
+      Policy: Discard
+    OrdinaryRemoval: false
+    ContinuousDamage:
+      DamageSourceId: laser
+      DamagePerSecond: 150
+      Falloff: Linear
   - Id: disrupted
     DisplayName: Disrupted
     Description: Disables movement, weapons, shields and ability activation; interrupts casts and channels.

@@ -33,7 +33,7 @@ public sealed class UniverseSizeCatalogTests
             else if (body.Role == UniverseBodyRole.Planet)
             {
                 planetCounts[body.SystemId]++;
-                if (body.OrbIndex == preset.RequiredPlanetOrbs[1]) requiredPlanets[body.SystemId] = true;
+                if (body.CelestialIndex == preset.RequiredPlanetCelestials[1]) requiredPlanets[body.SystemId] = true;
             }
             else moonCounts[body.ParentId]++;
         }
@@ -56,7 +56,7 @@ public sealed class UniverseSizeCatalogTests
     {
         var preset = Read("small");
         Assert.That(preset.Name, Is.EqualTo("small_1.1"));
-        Assert.That(preset.Identity, Is.EqualTo("3b5c230a49f545505a0e28925590b551a972317a4ecf8719c674e628a815e9f6"));
+        Assert.That(preset.Identity, Is.EqualTo("d459cb2f062423853d9667ff68ee1ac2e010f19591ce163d6f20f36b2413038e"));
     }
 
     [Test]
@@ -189,7 +189,7 @@ public sealed class UniverseSizeCatalogTests
         var document = (JObject)parsed.Value!;
         if (failure == "obsolete-root")
         {
-            document["orbs"] = document["celestials"];
+            document["celestials"] = document["celestials"];
             document.Remove("celestials");
         }
         else if (failure == "missing-version") document.Remove("version");

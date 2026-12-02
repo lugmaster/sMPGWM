@@ -10,7 +10,7 @@ public partial class CelestialPresenter : Node
     public SpaceLayerOrder LayerOrder { get; init; } = SpaceLayerOrder.Default;
     public bool MapOnly { get; init; }
     public int ResidentBodyCount { get; private set; }
-    // Generated RGBA8 storage; shared source rigs are bounded by orb count, not body count.
+    // Generated RGBA8 storage; shared source rigs are bounded by celestial definition count, not body count.
     public long CachedTextureBytes => _cacheBytes + MapTextureBytes + BakeTextureBytes;
     public long MapTextureBytes { get; private set; }
     public long BakeTextureBytes { get; private set; }
@@ -23,7 +23,8 @@ public partial class CelestialPresenter : Node
     public Texture2D?[] MapTextures { get; private set; } = Array.Empty<Texture2D?>();
 
     private UniverseManifest? _manifest;
-    private ProjectedCelestialIndex? _index;
+    private CelestialStreamingDemand? _demand;
+    private float ParallaxFactor => _manifest?.ParallaxFactor ?? LayerOrder.CelestialParallaxFactor;
     private Parallax2D? _view;
     private Viewport? _viewport;
     private Sprite2D?[] _sprites = Array.Empty<Sprite2D?>();
@@ -31,21 +32,15 @@ public partial class CelestialPresenter : Node
     private Sprite2D[] _freeSprites = Array.Empty<Sprite2D>();
     private int _freeSpriteCount;
     private double[] _lastWanted = Array.Empty<double>();
-    private bool[] _wanted = Array.Empty<bool>();
-    private bool[] _resident = Array.Empty<bool>();
     private bool[] _visible = Array.Empty<bool>();
-    private int[] _wantedIndices = Array.Empty<int>();
-    private int[] _residentIndices = Array.Empty<int>();
     private int[] _cachedIndices = Array.Empty<int>();
     private int[] _cachePositions = Array.Empty<int>();
-    private int _wantedCount, _residentCount, _cachedCount;
+    private int _cachedCount;
     private CelestialTextureBaker? _worldBaker;
     private CelestialTextureBaker[] _mapBakers = Array.Empty<CelestialTextureBaker>();
     private int _mapResolution, _mapNext, _mapCompleted, _mapPendingStart, _mapPendingCount;
     private long _mapReservation, _cacheBytes;
     private long _visibleTextureBytes;
-    private Rect2 _coverageBounds;
-    private bool _coverageDirty = true;
     private bool _headless, _failed, _frameDrawn;
     private int _pending = -1;
     private double _clock;
@@ -67,31 +62,26 @@ public partial class CelestialPresenter : Node
             {
                 if (!MapOnly)
                 {
-                    _worldBaker = new CelestialTextureBaker(this, manifest.Orbs, 1);
+                    _worldBaker = new CelestialTextureBaker(this, manifest.Celestials, 1);
                 }
                 _mapBakers = new CelestialTextureBaker[MapBakeBatchSize];
                 for (var i = 0; i < _mapBakers.Length; i++)
-                    _mapBakers[i] = new CelestialTextureBaker(this, manifest.Orbs, _mapResolution);
+                    _mapBakers[i] = new CelestialTextureBaker(this, manifest.Celestials, _mapResolution);
                 BakeTextureBytes = _worldBaker?.TextureBytes ?? 0;
                 foreach (var baker in _mapBakers) BakeTextureBytes += baker.TextureBytes;
             }
             catch { ReleaseTextures(); throw; }
         }
-        _index = MapOnly || LayerOrder.CelestialCanvasLayer == null ? null
-            : new ProjectedCelestialIndex(manifest.Bodies, LayerOrder.CelestialParallaxFactor);
+        _demand = MapOnly || LayerOrder.CelestialCanvasLayer == null ? null
+            : new CelestialStreamingDemand(manifest.Bodies, manifest.ParallaxFactor);
+        if (_view != null) _view.ScrollScale = Vector2.One * manifest.ParallaxFactor;
         _sprites = new Sprite2D?[manifest.Bodies.Length];
         _textures = new ImageTexture?[manifest.Bodies.Length];
         _lastWanted = new double[manifest.Bodies.Length];
-        _wanted = new bool[manifest.Bodies.Length];
-        _resident = new bool[manifest.Bodies.Length];
         _visible = new bool[manifest.Bodies.Length];
-        _wantedIndices = new int[manifest.Bodies.Length];
-        _residentIndices = new int[manifest.Bodies.Length];
         _cachedIndices = new int[manifest.Bodies.Length];
         _cachePositions = new int[manifest.Bodies.Length];
         Array.Fill(_cachePositions, -1);
-        _wantedCount = _residentCount = 0;
-        _coverageDirty = true;
         _failed = false;
         IsCoverageReady = false;
         PrepareSprites();
@@ -110,7 +100,7 @@ public partial class CelestialPresenter : Node
         _view = new Parallax2D
         {
             Name = "Bodies", TextureFilter = CanvasItem.TextureFilterEnum.Linear,
-            ScrollScale = Vector2.One * LayerOrder.CelestialParallaxFactor,
+            ScrollScale = Vector2.One * ParallaxFactor,
             FollowViewport = true, RepeatSize = Vector2.Zero,
             LimitBegin = Vector2.One * -1e30f, LimitEnd = Vector2.One * 1e30f
         };
@@ -125,7 +115,7 @@ public partial class CelestialPresenter : Node
         var smallestTextureBytes = long.MaxValue;
         foreach (var body in _manifest.Bodies)
         {
-            var resolution = CelestialTextureFactory.Resolution(body, _manifest.Orbs[body.OrbIndex]);
+            var resolution = CelestialTextureFactory.Resolution(body, _manifest.Celestials[body.CelestialIndex]);
             smallestTextureBytes = Math.Min(smallestTextureBytes, resolution * resolution * 4L);
         }
         var capacity = Math.Min(_manifest.Bodies.Length, (int)(UniverseStreamingConfig.MaximumVisibleTextureBytes / smallestTextureBytes));
@@ -160,13 +150,13 @@ public partial class CelestialPresenter : Node
         if (_pending >= 0)
         {
             var body = _manifest!.Bodies[_pending];
-            var resolution = CelestialTextureFactory.Resolution(body, _manifest.Orbs[body.OrbIndex]);
+            var resolution = CelestialTextureFactory.Resolution(body, _manifest.Celestials[body.CelestialIndex]);
             var texture = _worldBaker!.Complete();
             _textures[_pending] = texture;
             var sprite = _freeSprites[--_freeSpriteCount];
             sprite.Name = "Body" + body.Id;
             sprite.Texture = texture;
-            sprite.Position = body.Position * LayerOrder.CelestialParallaxFactor;
+            sprite.Position = body.Position * ParallaxFactor;
             sprite.Scale = Vector2.One * (body.Radius * 2 / resolution);
             sprite.ZIndex = body.Id;
             _sprites[_pending] = sprite;
@@ -198,37 +188,27 @@ public partial class CelestialPresenter : Node
 
     private void UpdateCoverage(double delta)
     {
-        if (_index == null || _view == null) { IsCoverageReady = AreMapTexturesReady; return; }
+        if (_demand == null || _view == null) { IsCoverageReady = AreMapTexturesReady; return; }
         _clock += Math.Max(0, delta);
         var size = _viewport!.GetVisibleRect().Size;
         var transform = _viewport.CanvasTransform;
         if (!transform.IsFinite() || Mathf.IsZeroApprox(transform.Determinant())) return;
         var inverse = transform.AffineInverse();
         var center = inverse * (size / 2);
-        var factor = LayerOrder.CelestialParallaxFactor;
+        var factor = ParallaxFactor;
         var projectedCenter = center * factor;
         var viewExtent = (inverse.X.Abs() * size.X + inverse.Y.Abs() * size.Y) / 2;
         var bounds = new Rect2(projectedCenter - viewExtent, viewExtent * 2);
         if (!bounds.IsFinite() || !bounds.End.IsFinite()) return;
         _view.ScrollOffset = size / 2 * (1 - factor);
-        if (_coverageDirty || bounds != _coverageBounds)
-        {
-            _coverageBounds = bounds;
-            for (var i = 0; i < _wantedCount; i++) _wanted[_wantedIndices[i]] = false;
-            for (var i = 0; i < _residentCount; i++) _resident[_residentIndices[i]] = false;
-            _wantedCount = _index.Query(bounds.Grow(SpaceLayerOrder.CelestialCacheMargin), _wantedIndices);
-            for (var i = 0; i < _wantedCount; i++) _wanted[_wantedIndices[i]] = true;
-            _residentCount = _index.Query(bounds.Grow(SpaceLayerOrder.CelestialResidentMargin), _residentIndices);
-            for (var i = 0; i < _residentCount; i++) _resident[_residentIndices[i]] = true;
-            ResidentBodyCount = _residentCount;
-            _coverageDirty = false;
-        }
+        _demand.Update(center, bounds);
+        ResidentBodyCount = _demand.ResidentCount;
         for (var slot = _cachedCount - 1; slot >= 0; slot--)
         {
             var id = _cachedIndices[slot];
             _visible[id] = false;
             _sprites[id]!.Visible = false;
-            if (!_wanted[id] && _clock - _lastWanted[id] > UniverseStreamingConfig.RetentionSeconds) Release(id);
+            if (!_demand.Wants(id) && _clock - _lastWanted[id] > UniverseStreamingConfig.RetentionSeconds) Release(id);
         }
         IsCoverageReady = AreMapTexturesReady;
         var next = -1;
@@ -236,26 +216,25 @@ public partial class CelestialPresenter : Node
         var bestDistance = float.MaxValue;
         var viewportBounds = new Rect2(Vector2.Zero, size);
         _visibleTextureBytes = 0;
-        for (var candidate = 0; candidate < _wantedCount; candidate++)
+        foreach (var i in _demand.Requested)
         {
-            var i = _wantedIndices[candidate];
             _lastWanted[i] = _clock;
             var body = _manifest!.Bodies[i];
             var relative = body.Position * factor - projectedCenter;
             var screen = size / 2 + transform.BasisXform(relative);
             var extent = (transform.X.Abs() + transform.Y.Abs()) * body.Radius;
-            var visible = _resident[i] && viewportBounds.Intersects(new Rect2(screen - extent, extent * 2), true);
+            var visible = _demand.Priority(i) == CelestialStreamingDemand.ResidentPriority && viewportBounds.Intersects(new Rect2(screen - extent, extent * 2), true);
             _visible[i] = visible;
             if (visible)
             {
-                var visibleResolution = CelestialTextureFactory.Resolution(body, _manifest.Orbs[body.OrbIndex]);
+                var visibleResolution = CelestialTextureFactory.Resolution(body, _manifest.Celestials[body.CelestialIndex]);
                 _visibleTextureBytes += visibleResolution * visibleResolution * 4L;
             }
             if (_sprites[i] is { } sprite) sprite.Visible = visible;
             if (_textures[i] != null) continue;
             if (visible) IsCoverageReady = false;
             if (i == _pending) continue;
-            var priority = visible ? 0 : _resident[i] ? 1 : 2;
+            var priority = visible ? CelestialStreamingDemand.VisiblePriority : _demand.Priority(i);
             var distance = relative.LengthSquared();
             if (priority < bestPriority || priority == bestPriority && distance < bestDistance)
             {
@@ -267,7 +246,7 @@ public partial class CelestialPresenter : Node
         if (_headless) { IsCoverageReady = true; return; }
         if (next < 0 || _pending >= 0) return;
         var selected = _manifest!.Bodies[next];
-        var resolution = CelestialTextureFactory.Resolution(selected, _manifest.Orbs[selected.OrbIndex]);
+        var resolution = CelestialTextureFactory.Resolution(selected, _manifest.Celestials[selected.CelestialIndex]);
         var bytes = resolution * resolution * 4L;
         if (!EvictFor(bytes, bestPriority))
         {
@@ -287,7 +266,7 @@ public partial class CelestialPresenter : Node
         var worldBudget = Math.Max(UniverseStreamingConfig.WorldTextureBudgetBytes,
             Math.Min(_visibleTextureBytes, UniverseStreamingConfig.MaximumVisibleTextureBytes));
         // Reserve thumbnails, the resized bake target, the new texture and its CPU readback.
-        while (_cacheBytes + bytes > worldBudget ||
+        while (_freeSpriteCount == 0 || _cacheBytes + bytes > worldBudget ||
                _cacheBytes + _mapReservation + BakeTextureBytes - _worldBaker!.TextureBytes + bytes * 3 > UniverseStreamingConfig.TextureBudgetBytes)
         {
             var oldest = -1;
@@ -295,7 +274,7 @@ public partial class CelestialPresenter : Node
             {
                 var i = _cachedIndices[slot];
                 if (_visible[i]) continue;
-                if (requestedPriority >= 1 && _resident[i] || requestedPriority >= 2 && _wanted[i]) continue;
+                if (requestedPriority > CelestialStreamingDemand.VisiblePriority && _demand!.Priority(i) <= requestedPriority) continue;
                 if (oldest < 0 || _lastWanted[i] < _lastWanted[oldest]) oldest = i;
             }
             if (oldest < 0) return false;
@@ -315,7 +294,7 @@ public partial class CelestialPresenter : Node
     private void Release(int index)
     {
         if (_textures[index] == null) return;
-        var resolution = CelestialTextureFactory.Resolution(_manifest!.Bodies[index], _manifest.Orbs[_manifest.Bodies[index].OrbIndex]);
+        var resolution = CelestialTextureFactory.Resolution(_manifest!.Bodies[index], _manifest.Celestials[_manifest.Bodies[index].CelestialIndex]);
         var sprite = _sprites[index]!;
         sprite.Visible = false;
         sprite.Texture = null;

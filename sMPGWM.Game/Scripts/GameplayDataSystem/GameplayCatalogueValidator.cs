@@ -125,6 +125,13 @@ public static class GameplayCatalogueValidator
                 Conditions(behaviour.GrantedConditions, owner, "GrantedConditions");
                 Conditions(behaviour.GrantedConditionsAfterFirstTick, owner, "GrantedConditionsAfterFirstTick");
                 Conditions(behaviour.BlockedByConditions, owner, "BlockedByConditions");
+                if (behaviour.ContinuousDamage is { } damage)
+                {
+                    Reference(data.DamageSources, damage.DamageSourceId, owner, "ContinuousDamage.DamageSourceId");
+                    SourceBehaviourPreparer.Prepare(behaviour);
+                }
+                else if (behaviour.Stacking.Scope == StackingScope.PerTargetDefinitionSource)
+                    throw new ArgumentException($"{owner}: source-bound behaviours require ContinuousDamage.");
                 modifierTotals.Clear();
                 foreach (var modifier in behaviour.Modifiers)
                 {

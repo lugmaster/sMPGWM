@@ -10,6 +10,7 @@ public partial class GameWorld
     private AgentSpawner? _spawning;
     public AgentSpawner AgentSpawner => _spawning ??= new(this);
     private readonly HashSet<HostileShipAgent> _agents = new();
+    internal event Action<ShipController>? EntityInactivated;
     internal SquadMembershipIndex SquadMembershipIndex { get; } = new();
 
     internal void RegisterAgent(HostileShipAgent agent)
@@ -33,6 +34,7 @@ public partial class GameWorld
     internal void InactivateEntity(ShipController ship)
     {
         if (!_entities.Remove(ship.EntityId)) return;
+        EntityInactivated?.Invoke(ship);
         if (ship.Agent is { } agent) SquadMembershipIndex.Remove(agent);
         ship.Releasing -= OnShipReleasing;
         ship.ClearInput();

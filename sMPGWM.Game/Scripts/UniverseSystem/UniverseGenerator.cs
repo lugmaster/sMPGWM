@@ -26,7 +26,7 @@ public static class UniverseGenerator
         var random = new UniverseRandom(preset.LayoutSeed);
         var bodies = new List<Body>();
         var systems = new List<SystemData>();
-        var frameUsage = new int[preset.Orbs.Length][];
+        var frameUsage = new int[preset.Celestials.Length][];
         for (var i = 0; i < frameUsage.Length; i++) frameUsage[i] = new int[VariantCount];
         var sizes = new List<int>();
         for (var size = SunRadii.Length - 1; size >= 0; size--)
@@ -36,7 +36,7 @@ public static class UniverseGenerator
         }
         for (var i = 0; i < sizes.Count; i++)
         {
-            var usage = new int[preset.Orbs.Length];
+            var usage = new int[preset.Celestials.Length];
             var sun = AddBody(UniverseBodyRole.Sun, sizes[i], 0, 0, -1, i, usage);
             var radius = bodies[sun].Radius * OrbitalSpacingMultiplier;
             var orbit = 0d;
@@ -47,16 +47,16 @@ public static class UniverseGenerator
                 if (allowedSize <= sizes[i]) normalSizeCount++;
             if (normalSizeCount == 0)
                 throw new ArgumentException("Each system requires an allowed planet size no larger than its sun.");
-            var requiredOrb = preset.RequiredPlanetOrbs[sizes[i]];
+            var requiredCelestial = preset.RequiredPlanetCelestials[sizes[i]];
             var requiredSizes = new List<int>();
-            if (requiredOrb >= 0)
+            if (requiredCelestial >= 0)
                 foreach (var allowedSize in preset.Sizes)
-                    if (allowedSize <= sizes[i] && Array.IndexOf(preset.Orbs[requiredOrb].Sizes, allowedSize) >= 0)
+                    if (allowedSize <= sizes[i] && Array.IndexOf(preset.Celestials[requiredCelestial].Sizes, allowedSize) >= 0)
                         requiredSizes.Add(allowedSize);
             var largerRemaining = Array.IndexOf(preset.Sizes, sizes[i] + 1) >= 0 ? count * 3 / 10 : 0;
             for (var n = 0; n < count; n++)
             {
-                var required = n == 0 && requiredOrb >= 0;
+                var required = n == 0 && requiredCelestial >= 0;
                 var larger = !required && largerRemaining > 0 && random.Next(count - n) < largerRemaining;
                 var size = required ? requiredSizes[random.Next(requiredSizes.Count)]
                     : larger ? sizes[i] + 1 : preset.Sizes[random.Next(normalSizeCount)];
@@ -73,7 +73,7 @@ public static class UniverseGenerator
                 var y = orbit * Math.Sin(angle);
                 var planet = AddBody(UniverseBodyRole.Planet, size, x, y, sun, i, usage);
                 radius = Math.Max(radius, orbit + extent);
-                var moonUsage = new int[preset.Orbs.Length];
+                var moonUsage = new int[preset.Celestials.Length];
                 for (var m = 0; m < moonCount; m++)
                 {
                     var a = random.NextDouble() * Math.Tau;
@@ -118,7 +118,7 @@ public static class UniverseGenerator
                 light = new Vector2((float)(0.5 + 0.5 * dx / length), (float)(0.5 + 0.5 * dy / length));
             }
             result[i] = new UniverseBody(i, body.Parent, body.System, body.Role, new Vector2((float)x, (float)y),
-                (float)body.Radius, body.Orb, body.SurfaceSeed, body.Frame,
+                (float)body.Radius, body.Celestial, body.SurfaceSeed, body.Frame,
                 (float)rotation, light, body.Role == UniverseBodyRole.Sun);
             var distance = x * x + (bounds.Y - y) * (bounds.Y - y);
             if (body.Role == UniverseBodyRole.Planet && distance < spawnDistance) { spawnDistance = distance; spawnBody = i; }
@@ -130,26 +130,26 @@ public static class UniverseGenerator
             var s = systems[i];
             systemResult[i] = new UniverseSystemDefinition(i, s.Sun, new Vector2((float)(s.X - left), (float)(s.Y - top)), (float)s.Radius);
         }
-        return new UniverseManifest(preset.Seed, preset.Identity, bounds, result[spawnBody].Position, spawnBody, result, systemResult, preset.Orbs)
-            { Size = preset.Size, Layout = preset.Layout };
+        return new UniverseManifest(preset.Seed, preset.Identity, bounds, result[spawnBody].Position, spawnBody, result, systemResult, preset.Celestials)
+            { Size = preset.Size, Layout = preset.Layout, Resources = preset.Resources };
 
         int AddBody(UniverseBodyRole role, int size, double x, double y, int parent, int system, int[] usage)
         {
             var id = bodies.Count;
-            var avoid = role == UniverseBodyRole.Moon ? bodies[parent].Orb : -1;
+            var avoid = role == UniverseBodyRole.Moon ? bodies[parent].Celestial : -1;
             // Reserve the first planet before generating its moons and visual variants.
-            var requiredOrb = role == UniverseBodyRole.Planet && id == parent + 1
-                ? preset.RequiredPlanetOrbs[sizes[system]] : -1;
-            var orb = requiredOrb >= 0 ? requiredOrb : SelectOrb(preset, role, size, id, usage, avoid);
-            if (requiredOrb >= 0) usage[orb]++;
-            var definition = preset.Orbs[orb];
+            var requiredCelestial = role == UniverseBodyRole.Planet && id == parent + 1
+                ? preset.RequiredPlanetCelestials[sizes[system]] : -1;
+            var celestial = requiredCelestial >= 0 ? requiredCelestial : SelectCelestial(preset, role, size, id, usage, avoid);
+            if (requiredCelestial >= 0) usage[celestial]++;
+            var definition = preset.Celestials[celestial];
             var coreRadius = role switch
             {
                 UniverseBodyRole.Sun => SunRadii[size],
                 UniverseBodyRole.Moon => Math.Round(bodies[parent].Radius * 2 * MoonToPlanetRadiusRatio) / 2,
                 _ => Radii[size]
             };
-            var counts = frameUsage[orb];
+            var counts = frameUsage[celestial];
             var least = int.MaxValue;
             foreach (var count in counts) least = Math.Min(least, count);
             var frames = new List<int>(VariantCount);
@@ -158,24 +158,24 @@ public static class UniverseGenerator
             counts[frame]++;
             var surfaceSeed = (int)(Digest(new object[] { "world-preset-sha256-v3", preset.Seed, definition.Id }) % int.MaxValue) + 1;
             bodies.Add(new Body { Parent = parent, System = system, Role = role, X = x, Y = y, Radius = coreRadius,
-                Orb = orb, SurfaceSeed = surfaceSeed, Frame = frame });
+                Celestial = celestial, SurfaceSeed = surfaceSeed, Frame = frame });
             return id;
         }
     }
 
-    private static int SelectOrb(UniversePreset preset, UniverseBodyRole role, int size, int body, int[] usage, int avoid)
+    private static int SelectCelestial(UniversePreset preset, UniverseBodyRole role, int size, int body, int[] usage, int avoid)
     {
         var eligible = new List<int>();
-        for (var i = 0; i < preset.Orbs.Length; i++)
-            if (Array.IndexOf(preset.Orbs[i].Roles, role) >= 0 && Array.IndexOf(preset.Orbs[i].Sizes, size) >= 0) eligible.Add(i);
-        if (eligible.Count == 0) throw new ArgumentException($"No eligible orb for {role}, size {size}.");
+        for (var i = 0; i < preset.Celestials.Length; i++)
+            if (Array.IndexOf(preset.Celestials[i].Roles, role) >= 0 && Array.IndexOf(preset.Celestials[i].Sizes, size) >= 0) eligible.Add(i);
+        if (eligible.Count == 0) throw new ArgumentException($"No eligible celestial for {role}, size {size}.");
         if (eligible.Count > 1 && avoid >= 0) eligible.Remove(avoid);
         var equalWeights = true;
-        var firstWeight = preset.Orbs[eligible[0]].Weight;
+        var firstWeight = preset.Celestials[eligible[0]].Weight;
         var total = 0d;
         foreach (var index in eligible)
         {
-            var weight = preset.Orbs[index].Weight;
+            var weight = preset.Celestials[index].Weight;
             equalWeights &= weight == firstWeight;
             total += weight;
         }
@@ -194,8 +194,8 @@ public static class UniverseGenerator
             selected = eligible[^1];
             foreach (var index in eligible)
             {
-                if (remaining < preset.Orbs[index].Weight) { selected = index; break; }
-                remaining -= preset.Orbs[index].Weight;
+                if (remaining < preset.Celestials[index].Weight) { selected = index; break; }
+                remaining -= preset.Celestials[index].Weight;
             }
         }
         usage[selected]++;
@@ -322,7 +322,7 @@ public static class UniverseGenerator
 
     private sealed class Body
     {
-        public int Parent, System, Orb, SurfaceSeed, Frame;
+        public int Parent, System, Celestial, SurfaceSeed, Frame;
         public UniverseBodyRole Role;
         public double X, Y, Radius;
     }

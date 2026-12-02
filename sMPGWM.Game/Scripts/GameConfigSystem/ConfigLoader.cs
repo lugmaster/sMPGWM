@@ -138,6 +138,8 @@ public partial class ConfigLoader : AbstractSingleton<ConfigLoader>
                 {
                     // The host synchronizes generated records; its seed override is a local preference.
                     if (section == "general" && key == "dev_resource_fixture_seed") continue;
+                    // The host supplies the session's celestial projection in the universe manifest.
+                    if (section == "universe" && key == "celestial_parallax_factor") continue;
                     var value = GetValue(section, key);
                     values[$"{section.Length}:{section}{key}"] = $"{value.VariantType}:{GD.VarToStr(value)}";
                 }

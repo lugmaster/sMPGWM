@@ -92,6 +92,32 @@ public sealed class CelestialRuntimeTests
         finally { viewport.Free(); }
     }
 
+    [Test]
+    public void RotatedZoomedCameraUsesSessionParallaxAndKeepsPrefetchBounded()
+    {
+        var viewport = CreateViewport();
+        try
+        {
+            var manifest = UniverseGenerator.GenerateDefault() with { ParallaxFactor = .23f };
+            var camera = new Camera2D { Position = manifest.SpawnPosition, IgnoreRotation = false,
+                Rotation = .73f, Zoom = Vector2.One * .4f };
+            viewport.AddChild(camera);
+            camera.MakeCurrent();
+            var presenter = new CelestialPresenter();
+            presenter.Configure(manifest);
+            viewport.AddChild(presenter);
+            camera.ForceUpdateScroll();
+            presenter._Process(1.0 / 60);
+
+            Assert.That(presenter.GetNode<Parallax2D>("CelestialBackground/Bodies").ScrollScale,
+                Is.EqualTo(Vector2.One * manifest.ParallaxFactor));
+            Assert.That(presenter.ResidentBodyCount, Is.GreaterThan(0));
+            Assert.That(presenter.CachedTextureBytes, Is.LessThanOrEqualTo(UniverseStreamingConfig.TextureBudgetBytes));
+            Assert.That(presenter.IsCoverageReady, Is.True);
+        }
+        finally { viewport.Free(); }
+    }
+
     private static SubViewport CreateViewport()
     {
         var viewport = new SubViewport { Size = new Vector2I(1280, 720) };

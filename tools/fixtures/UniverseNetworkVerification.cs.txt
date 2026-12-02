@@ -288,7 +288,7 @@ public partial class UniverseNetworkVerification : Node
         var text = new StringBuilder(universe.Identity);
         text.Append(CultureInfo.InvariantCulture, $";{universe.Seed};{universe.Bounds.X:R},{universe.Bounds.Y:R};{universe.SpawnPosition.X:R},{universe.SpawnPosition.Y:R};{universe.SpawnBodyId};");
         foreach (var body in universe.Bodies)
-            text.Append(CultureInfo.InvariantCulture, $"{body.Id},{body.ParentId},{body.SystemId},{(int)body.Role},{body.Position.X:R},{body.Position.Y:R},{body.Radius:R},{body.OrbIndex},{body.SurfaceSeed},{body.FrameIndex},{body.Rotation:R},{body.LightOrigin.X:R},{body.LightOrigin.Y:R},{body.FullLight};");
+            text.Append(CultureInfo.InvariantCulture, $"{body.Id},{body.ParentId},{body.SystemId},{(int)body.Role},{body.Position.X:R},{body.Position.Y:R},{body.Radius:R},{body.CelestialIndex},{body.SurfaceSeed},{body.FrameIndex},{body.Rotation:R},{body.LightOrigin.X:R},{body.LightOrigin.Y:R},{body.FullLight};");
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
     }
 }

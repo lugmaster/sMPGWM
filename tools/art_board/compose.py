@@ -132,12 +132,12 @@ def compose(manifest_path: Path, output: Path, columns=8):
         with Image.open(entry["path"]) as original:
             sample_image = original.convert("RGBA")
         scale = min(PREVIEW / sample_image.width, PREVIEW / sample_image.height)
-        is_orb = any(word in entry["Section"].lower() for word in ("orb", "celestial", "planet"))
-        if not is_orb and scale >= 1:
+        is_celestial = any(word in entry["Section"].lower() for word in ("celestial", "planet"))
+        if not is_celestial and scale >= 1:
             scale = max(1, int(scale))
         resized = sample_image.resize((max(1, round(sample_image.width * scale)),
                                        max(1, round(sample_image.height * scale))),
-                                      Image.Resampling.LANCZOS if is_orb else Image.Resampling.NEAREST)
+                                      Image.Resampling.LANCZOS if is_celestial else Image.Resampling.NEAREST)
         board.paste(resized, (left + (PREVIEW - resized.width) // 2,
                              preview_top + (PREVIEW - resized.height) // 2), resized)
         sample_image.close()

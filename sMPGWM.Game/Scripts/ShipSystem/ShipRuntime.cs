@@ -119,14 +119,16 @@ public sealed partial class ShipRuntime : IDisposable
         var behaviours = new BehaviourInstance[state.Behaviours.Count];
         var supportedBehaviours = new SupportedBehaviour[behaviours.Length];
         var identities = new HashSet<long>();
-        var behaviourIds = new HashSet<string>(StringComparer.Ordinal);
+        var behaviourIds = new HashSet<(string, BehaviourSource)>();
         for (var i = 0; i < behaviours.Length; i++)
         {
             var instance = state.Behaviours[i];
-            if (instance.RuntimeId <= 0 || instance.RuntimeId == long.MaxValue || instance.Deadline < 0 ||
-                string.IsNullOrWhiteSpace(instance.DefinitionId) || !identities.Add(instance.RuntimeId) || !behaviourIds.Add(instance.DefinitionId))
+            if (instance.RuntimeId <= 0 || instance.RuntimeId == long.MaxValue || !instance.HasValidLifetime ||
+                string.IsNullOrWhiteSpace(instance.DefinitionId) || !identities.Add(instance.RuntimeId) || !behaviourIds.Add((instance.DefinitionId, instance.Source)))
                 throw new ArgumentException("Invalid or duplicate restored behaviour instance.");
             SupportedBehaviour? supported = null;
+            if (instance.IsSourceBound && definitions.Behaviours.TryGetById(instance.DefinitionId, out var sourceDefinition))
+                supported = SourceBehaviourPreparer.Prepare(sourceDefinition);
             foreach (var ability in definitions.AbilityDefinitions.All)
                 if (definitions.AbilityDefinitions.TryGetPlan(ability.Id, out var plan) && plan.Behaviour?.Definition.Id == instance.DefinitionId)
                 {
@@ -161,7 +163,7 @@ public sealed partial class ShipRuntime : IDisposable
         var installGrants = AbilityGrants.PrepareRestore(state.Grants, definitions);
 
         _stats.Restore(prepared);
-        ShipEffectState.Confirm(behaviours, supportedBehaviours);
+        ShipEffectState.Confirm(behaviours, supportedBehaviours, state.AuthoritativeTick);
         ConfirmCooldowns(state.Cooldowns);
         installGrants();
         _conditions.Clear();
@@ -415,7 +417,7 @@ public sealed partial class ShipRuntime : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (IsAlive) throw new InvalidOperationException("Respawn requires a dead ship.");
-        ShipEffectState.Expire(long.MaxValue);
+        ShipEffectState.RemoveAll();
         _conditions.Clear();
         AfterburnerActive = false;
         ToolEnergyConsumption = 0;
@@ -433,7 +435,7 @@ public sealed partial class ShipRuntime : IDisposable
         _conditions.Add("dead");
         AfterburnerActive = false;
         ToolEnergyConsumption = 0;
-        ShipEffectState.Expire(long.MaxValue);
+        ShipEffectState.RemoveAll();
         ShipEffectState.SynchronizeConditions(_conditions);
         ClampResources();
         RefreshPower();
@@ -464,17 +466,31 @@ public sealed partial class ShipRuntime : IDisposable
         if (!_committing && !_disposed) Changed?.Invoke();
     }
 
-    internal bool ApplyBehaviour(SupportedBehaviour definition, long tick, long instance, out bool created)
+    internal bool ApplyBehaviour(SupportedBehaviour definition, long tick, long instance, out bool created, BehaviourSource source = default)
     {
         if (!IsAlive) { created = false; return false; }
         ValidateReloadCancellation();
         var nextRevision = checked(Revision + 1);
         var previous = ResolvedShipStats;
         var movementAvailable = MovementAvailable;
-        if (!ShipEffectState.Apply(definition, tick, instance, out created)) return false;
+        if (!ShipEffectState.Apply(definition, tick, instance, out created, source)) return false;
         ShipEffectState.SynchronizeConditions(_conditions);
         ApplyStatConsequences(previous, movementAvailable);
         Revision = nextRevision;
+        return true;
+    }
+
+    internal bool RemoveSourceBehaviour(string definitionId, BehaviourSource source)
+    {
+        if (_disposed || !ShipEffectState.Contains(definitionId, source)) return false;
+        var revision = checked(Revision + 1);
+        var previous = ResolvedShipStats;
+        var movementAvailable = MovementAvailable;
+        ShipEffectState.RemoveSource(definitionId, source);
+        ShipEffectState.SynchronizeConditions(_conditions);
+        ApplyStatConsequences(previous, movementAvailable);
+        Revision = revision;
+        PublishChanges();
         return true;
     }
 
@@ -575,10 +591,10 @@ public sealed partial class ShipRuntime : IDisposable
         for (var i = 0; i < behaviours.Count; i++)
         {
             var instance = behaviours[i];
-            if (instance.RuntimeId <= 0 || instance.Deadline < 0 || string.IsNullOrWhiteSpace(instance.DefinitionId))
+            if (instance.RuntimeId <= 0 || !instance.HasValidLifetime || string.IsNullOrWhiteSpace(instance.DefinitionId))
                 throw new ArgumentException("Invalid confirmed behaviour.");
             for (var j = 0; j < i; j++)
-                if (instance.RuntimeId == behaviours[j].RuntimeId || instance.DefinitionId == behaviours[j].DefinitionId)
+                if (instance.RuntimeId == behaviours[j].RuntimeId || instance.DefinitionId == behaviours[j].DefinitionId && instance.Source == behaviours[j].Source)
                     throw new ArgumentException("Duplicate confirmed behaviour.");
         }
         if (stats.HealthCapacity > 0 && (dead != (healthCurrent == 0) || dead && (afterburnerActive || toolEnergyConsumption != 0 || behaviours.Count != 0)))

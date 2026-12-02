@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
@@ -7,11 +8,47 @@ public sealed class AbilityRuntime : IDisposable
 {
     private long _nextInstance;
     private bool _disposed;
+    private readonly Dictionary<string, SupportedBehaviour> _sourceBehaviours = new(StringComparer.Ordinal);
     public bool IsOnCooldown(ShipRuntime caster, string abilityId, long tick) =>
         caster.IsAbilityOnCooldown(abilityId, tick);
     public GameplayCatalogues GameplayCatalogues { get; }
 
-    public AbilityRuntime(GameplayCatalogues definitions) { GameplayCatalogues = definitions; }
+    public AbilityRuntime(GameplayCatalogues definitions)
+    {
+        GameplayCatalogues = definitions;
+        foreach (var behaviour in definitions.Behaviours.All)
+            if (behaviour.ContinuousDamage != null) _sourceBehaviours.Add(behaviour.Id, SourceBehaviourPreparer.Prepare(behaviour));
+    }
+    public AbilityActivationResult ApplySourceBehaviour(ShipRuntime target, string behaviourId, BehaviourSource source, long tick)
+    {
+        if (_disposed) return AbilityActivationResult.SessionEnded;
+        if (!source.IsValid || source.Kind == BehaviourSourceKind.None || tick < 0)
+            return AbilityActivationResult.InvalidGameplayValues;
+        if (!_sourceBehaviours.TryGetValue(behaviourId, out var behaviour)) return AbilityActivationResult.UnsupportedAbility;
+        if (!target.IsAlive) return AbilityActivationResult.TargetIsNotALivingAlly;
+        foreach (var blocked in behaviour.Definition.BlockedByConditions)
+            foreach (var condition in target.Conditions)
+                if (blocked == condition) return AbilityActivationResult.BlockedByCondition;
+        if (target.ShipEffectState.Contains(behaviourId, source)) return AbilityActivationResult.Accepted;
+        var identity = checked(++_nextInstance);
+        if (!target.ApplyBehaviour(behaviour, tick, identity, out _, source)) return AbilityActivationResult.BehaviourLimit;
+        target.PublishChanges();
+        return AbilityActivationResult.Accepted;
+    }
+    public bool RemoveSourceBehaviour(ShipRuntime target, string behaviourId, BehaviourSource source)
+    {
+        if (_disposed || !source.IsValid || source.Kind == BehaviourSourceKind.None) return false;
+        return target.RemoveSourceBehaviour(behaviourId, source);
+    }
+    public bool AdvanceSourceBehaviour(ShipRuntime target, string behaviourId, BehaviourSource source, double intensity, SimulationStep step)
+    {
+        if (!double.IsFinite(intensity) || intensity < 0 || intensity > 1) throw new ArgumentOutOfRangeException(nameof(intensity));
+        if (_disposed || !source.IsValid || source.Kind == BehaviourSourceKind.None || !target.IsAlive) return false;
+        if (step.Tick < target.AuthoritativeTick) throw new ArgumentOutOfRangeException(nameof(step));
+        if (!target.ShipEffectState.TryContinuousDamage(behaviourId, source, step.Tick, out var damage)) return false;
+        target.ResolveDamage(damage.DamagePerSecond * intensity * step.DeltaSeconds);
+        return true;
+    }
     public long CaptureSequence() => _nextInstance;
     public void RestoreSequence(long sequence)
     {

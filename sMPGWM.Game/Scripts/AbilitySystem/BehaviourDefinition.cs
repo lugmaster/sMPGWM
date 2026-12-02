@@ -13,4 +13,7 @@ public sealed record BehaviourDefinition(
     IReadOnlyList<ExecutionPhase> Interrupts, IReadOnlyList<DisabledCapability> DisabledCapabilities,
     string? OnApplyEffectId, string? OnExpireEffectId, BehaviourRemovalHook? OnRemove,
     LethalProtectionDefinition? LethalProtection, PeriodicAccumulatorDefinition? PeriodicAccumulator)
-    : GameplayDefinition(Id, DisplayName, Description, Icon);
+    : GameplayDefinition(Id, DisplayName, Description, Icon)
+{
+    public ContinuousDamageDefinition? ContinuousDamage { get; init; }
+}

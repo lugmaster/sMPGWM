@@ -44,7 +44,7 @@ internal sealed class GameplayDeltaState : IDisposable
         for (var i = 0; i < _behaviourRows.Length; i++)
         {
             _behaviourRows[i] = new();
-            _behaviourRows[i].Resize(3);
+            _behaviourRows[i].Resize(5);
         }
         _effects[0] = _activeBehaviours;
         _effects[1] = _activeConditions;
@@ -92,6 +92,7 @@ internal sealed class GameplayDeltaState : IDisposable
                 var active = _behaviours[i] = state.Behaviours[i];
                 var row = _behaviourRows[i];
                 row[0] = active.DefinitionId; row[1] = active.RuntimeId; row[2] = active.Deadline;
+                row[3] = (int)active.Source.Kind; row[4] = active.Source.Index;
                 _activeBehaviours.Add(row);
             }
             for (var i = 0; i < _conditionCount; i++)

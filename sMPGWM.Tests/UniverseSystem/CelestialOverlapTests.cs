@@ -83,7 +83,7 @@ public sealed class CelestialOverlapTests
         {
             var first = bodies[pair.First];
             var second = bodies[pair.Second];
-            details.AppendLine(FormattableString.Invariant($"{first.Id},{second.Id},{first.Role},{second.Role},{manifest.Orbs[first.OrbIndex].SceneType},{manifest.Orbs[second.OrbIndex].SceneType},{first.SystemId == second.SystemId},{pair.Distance:F6},{pair.Core * 100:F6},{pair.Radius * 100:F6},{pair.Square * 100:F6}"));
+            details.AppendLine(FormattableString.Invariant($"{first.Id},{second.Id},{first.Role},{second.Role},{manifest.Celestials[first.CelestialIndex].SceneType},{manifest.Celestials[second.CelestialIndex].SceneType},{first.SystemId == second.SystemId},{pair.Distance:F6},{pair.Core * 100:F6},{pair.Radius * 100:F6},{pair.Square * 100:F6}"));
         }
         var limiting = pairs[0];
         TestContext.Progress.WriteLine(FormattableString.Invariant($"Largest core-circle threshold: {limiting.Core * 100:F6}% for bodies {limiting.First} and {limiting.Second}."));

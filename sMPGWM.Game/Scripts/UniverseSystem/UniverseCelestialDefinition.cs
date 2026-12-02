@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace sMPGWM.Scripts.UniverseSystem;
 
-public sealed record UniverseOrbDefinition(string Id, string SceneType, string ScenePath, bool Dither,
+public sealed record UniverseCelestialDefinition(string Id, string SceneType, string ScenePath, bool Dither,
     int SourceResolution, Dictionary<string, bool> Layers, UniversePaletteGroup[] PaletteGroups,
     string[] Colors, UniverseBodyRole[] Roles, int[] Sizes, double Weight)
 {

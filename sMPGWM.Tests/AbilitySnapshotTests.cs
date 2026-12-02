@@ -45,8 +45,8 @@ public sealed class AbilitySnapshotTests
             var row = GameplaySnapshotCodec.Encode(entity, host.CaptureForSync());
             var behaviours = row[3].AsGodotArray();
             if (mode == "unknown") behaviours[0].AsGodotArray()[0] = "missing";
-            else if (mode == "duplicateDefinition") behaviours.Add(new Godot.Collections.Array { "shieldCapacityBoost", 999L, 1800L });
-            else if (mode == "duplicateInstance") behaviours.Add(new Godot.Collections.Array { "shieldVariant", host.ActiveBehaviours[0].RuntimeId, 1800L });
+            else if (mode == "duplicateDefinition") behaviours.Add(new Godot.Collections.Array { "shieldCapacityBoost", 999L, 1800L, 0, 0 });
+            else if (mode == "duplicateInstance") behaviours.Add(new Godot.Collections.Array { "shieldVariant", host.ActiveBehaviours[0].RuntimeId, 1800L, 0, 0 });
             else if (mode == "negativeDeadline") behaviours[0].AsGodotArray()[2] = -1L;
             else if (mode == "nan") row[2] = double.NaN;
             else for (var i = 0; i <= ShipRuntime.MaxBehaviours; i++) behaviours.Add(new Godot.Collections.Array());
@@ -66,7 +66,35 @@ public sealed class AbilitySnapshotTests
         Assert.That(entries.Length, Is.EqualTo(10));
         var bytes = GD.VarToBytes(tenShips).Length;
         TestContext.Out.WriteLine($"Gameplay snapshot: ten ships, two behaviours each, {bytes} bytes.");
-        // Each ship now includes the additional held-tool energy demand scalar.
-        Assert.That(bytes, Is.LessThan(4096 + 10 * 12));
+        // Include held-tool demand and two source identity scalars per behaviour.
+        Assert.That(bytes, Is.LessThan(4096 + 10 * 12 + 20 * 16));
+    }
+
+    [Test]
+    public void SourceBoundBehavioursRoundTripAndRejectInvalidSourceRows()
+    {
+        var data = GameplayTestData.Load();
+        using var abilities = new AbilityRuntime(data);
+        using var host = ShipRuntimeFixture.WithCombatSystems();
+        abilities.ApplySourceBehaviour(host, "sunExposure", BehaviourSource.Area(1), 0);
+        abilities.ApplySourceBehaviour(host, "sunExposure", BehaviourSource.Area(2), 0);
+        var entity = Guid.NewGuid().ToString("N");
+        using var encoded = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) };
+        Assert.That(GameplaySnapshotCodec.TryDecode(encoded, data, out var entries), Is.True);
+        Assert.That(entries[0].Behaviours, Is.EqualTo(host.ActiveBehaviours));
+        foreach (var mode in new[] { "sameSource", "zeroSource", "negativeSource", "unknownKind", "timedSource", "sourceOnTimedDefinition" })
+        {
+            using var row = GameplaySnapshotCodec.Encode(entity, host.CaptureForSync());
+            using var behaviours = row[3].AsGodotArray();
+            using var second = behaviours[1].AsGodotArray();
+            if (mode == "sameSource") second[4] = 1;
+            else if (mode == "zeroSource") second[4] = 0;
+            else if (mode == "negativeSource") second[4] = -1;
+            else if (mode == "unknownKind") second[3] = 2;
+            else if (mode == "timedSource") second[2] = 100;
+            else second[0] = "shieldCapacityBoost";
+            using var invalid = new Godot.Collections.Array { row };
+            Assert.That(GameplaySnapshotCodec.TryDecode(invalid, data, out _), Is.False, mode);
+        }
     }
 }

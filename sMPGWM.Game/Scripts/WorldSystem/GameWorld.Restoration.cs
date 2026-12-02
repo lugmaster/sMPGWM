@@ -107,8 +107,13 @@ public partial class GameWorld
             if (saved.Runtime.BaseStats.HealthCapacity > 0 && saved.Runtime.HealthCurrent == 0 && saved.Entity.Velocity != Vector2.Zero)
                 throw new ArgumentException("A restored wreck must have zero velocity.");
             foreach (var behaviour in saved.Runtime.Behaviours)
-                if (behaviour.RuntimeId > state.AbilitySequence || behaviour.Deadline <= state.CompletedTick)
+            {
+                if (behaviour.RuntimeId > state.AbilitySequence || !behaviour.IsSourceBound && behaviour.Deadline <= state.CompletedTick)
                     throw new ArgumentException("Restored effects are expired or would reuse an effect identity.");
+                if (behaviour.IsSourceBound && (state.Universe == null || behaviour.Source.Index < 1 ||
+                    behaviour.Source.Index > state.Universe.Bodies.Length))
+                    throw new ArgumentException("Restored area source is not part of the universe.");
+            }
         }
         var bindings = new ParticipantBinding[state.Players.Count];
         for (var i = 0; i < bindings.Length; i++)

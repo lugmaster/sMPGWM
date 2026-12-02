@@ -9,16 +9,35 @@ namespace sMPGWM.Tests.NetworkSystem;
 public sealed class UniverseManifestCodecTests
 {
     [Test]
+    public void HostParallaxFactorIsInstalledAndInvalidFactorsOrResourceMismatchAreRejected()
+    {
+        var source = UniverseGenerator.GenerateDefault() with { ParallaxFactor = .4f };
+        var local = source with { ParallaxFactor = 1 };
+        using var wire = UniverseManifestCodec.Encode(source);
+        Assert.That(UniverseManifestCodec.TryRead(wire, local, out var restored), Is.True);
+        Assert.That(restored.ParallaxFactor, Is.EqualTo(.4f));
+        Assert.That(restored.Resources.Identity, Is.EqualTo(source.Resources.Identity));
+        foreach (var invalid in new[] { 0f, -.1f, 1.1f, float.NaN })
+        {
+            wire[12] = invalid;
+            Assert.That(UniverseManifestCodec.TryRead(wire, local, out _), Is.False);
+        }
+        wire[12] = .4f;
+        wire[13] = "different-resource-mapping";
+        Assert.That(UniverseManifestCodec.TryRead(wire, local, out _), Is.False);
+    }
+
+    [Test]
     public void RetiredVersionAndPaddedBodyRowsAreRejected()
     {
         var source = UniverseGenerator.GenerateDefault();
         using var wire = UniverseManifestCodec.Encode(source);
-        Assert.That(wire[0].AsInt32(), Is.EqualTo(3));
+        Assert.That(wire[0].AsInt32(), Is.EqualTo(4));
         var row = wire[9].AsGodotArray()[0].AsGodotArray();
         Assert.That(row.Count, Is.EqualTo(14));
         wire[0] = 2;
         Assert.That(UniverseManifestCodec.TryRead(wire, source, out _), Is.False);
-        wire[0] = 3;
+        wire[0] = 4;
         row.Insert(7, source.Bodies[0].Radius);
         Assert.That(UniverseManifestCodec.TryRead(wire, source, out _), Is.False);
     }
@@ -99,29 +118,29 @@ public sealed class UniverseManifestCodecTests
         context.GameWorld.InstallUniverse(restored);
         Assert.That(context.GameWorld.Universe, Is.SameAs(restored));
         var sharedSceneBody = -1;
-        var alternateOrb = -1;
+        var alternateCelestial = -1;
         foreach (var body in source.Bodies)
         {
-            var expected = source.Orbs[body.OrbIndex];
+            var expected = source.Celestials[body.CelestialIndex];
             var installed = context.GameWorld.Universe!;
-            var actual = installed.Orbs[installed.Bodies[body.Id].OrbIndex];
+            var actual = installed.Celestials[installed.Bodies[body.Id].CelestialIndex];
             Assert.That(actual.Id, Is.EqualTo(expected.Id));
             Assert.That(actual.Name, Is.EqualTo(expected.Name));
             Assert.That(actual.Colors, Is.EqualTo(expected.Colors));
-            for (var i = 0; i < source.Orbs.Length; i++)
+            for (var i = 0; i < source.Celestials.Length; i++)
             {
-                var candidate = source.Orbs[i];
-                if (i == body.OrbIndex || candidate.SceneType != expected.SceneType) continue;
+                var candidate = source.Celestials[i];
+                if (i == body.CelestialIndex || candidate.SceneType != expected.SceneType) continue;
                 Assert.That(candidate.Id, Is.Not.EqualTo(expected.Id));
                 Assert.That(candidate.Name, Is.Not.EqualTo(expected.Name));
                 sharedSceneBody = body.Id;
-                alternateOrb = i;
+                alternateCelestial = i;
             }
         }
         Assert.That(sharedSceneBody, Is.GreaterThanOrEqualTo(0), "Fixture must exercise repeated scene types.");
-        wire[9].AsGodotArray()[sharedSceneBody].AsGodotArray()[7] = alternateOrb;
+        wire[9].AsGodotArray()[sharedSceneBody].AsGodotArray()[7] = alternateCelestial;
         Assert.That(UniverseManifestCodec.TryReadSelection(wire, out _), Is.False,
-            "Another preset using the same scene type cannot replace the selected orb index.");
+            "Another preset using the same scene type cannot replace the selected celestial index.");
     }
 
     [Test]

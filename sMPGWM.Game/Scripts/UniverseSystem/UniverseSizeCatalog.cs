@@ -18,8 +18,10 @@ public static class UniverseSizeCatalog
         var document = ParseObject(Godot.FileAccess.GetFileAsString(DefaultPath), DefaultPath);
         document["seed"] = seed;
         document["layout"] = layout;
-        return Parse(document.ToString(Formatting.None),
+        var preset = Parse(document.ToString(Formatting.None),
             Godot.FileAccess.GetFileAsString(UniversePreset.DefaultPath), size);
+        preset.Resources = CelestialResourceCatalogue.LoadDefault(preset.Celestials);
+        return preset;
     }
 
     // TEST-SUPPORT: UNIVERSE-CATALOG-COMPOSITION-001
@@ -67,7 +69,7 @@ public static class UniverseSizeCatalog
                 ["planets"] = universe["planets"]!.DeepClone(),
                 ["sizes"] = profile["allowed_planet_sizes"]!.DeepClone(),
                 ["moons"] = profile["moons"]!.DeepClone(),
-                ["orbs"] = celestials["celestials"]!.DeepClone()
+                ["celestials"] = celestials["celestials"]!.DeepClone()
             };
             var text = document.ToString(Formatting.None);
             UniversePreset preset;

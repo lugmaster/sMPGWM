@@ -160,7 +160,6 @@ public partial class SynchronizationCoordinator : Node
             NetworkManager.GameplaySimulation.Step(new SimulationStep(tick), _gameplayReady ??= NetworkManager.MovementReady,
                 _abilityCompleted ??= NetworkManager.CompleteAbility);
             CompletedTick = tick;
-            GameWorld.UpdateUniverseChunks();
             NetworkManager.PublishGameplay(tick);
             if (tick % 2 == 0)
             {

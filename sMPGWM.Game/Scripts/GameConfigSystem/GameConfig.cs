@@ -22,7 +22,7 @@ public static class GameConfig
     public static int ConnectionTimeout { get; private set; }
     /// <summary>Automatic player respawn delay, in milliseconds.</summary>
     public static double RespawnInterval { get; private set; } = 90000;
-    /// <summary>Normalized rendering ratio; config.cfg supplies a percentage (40 becomes 0.40).</summary>
+    /// <summary>Normalized celestial projection ratio; the host config supplies a percentage (40 becomes 0.40).</summary>
     public static float CelestialParallaxFactor { get; private set; } = 0.60f;
     public static string UniverseSize { get; private set; } = "small";
     public static bool ReloadConfigOnStart { get; private set; }

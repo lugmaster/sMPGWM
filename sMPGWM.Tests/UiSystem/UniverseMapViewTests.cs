@@ -25,10 +25,17 @@ public sealed class UniverseMapViewTests
             plot.Bind(world);
         }
         world.AddChild(plot);
-        var orb = universe.Orbs[universe.Bodies[universe.SpawnBodyId].OrbIndex];
+        var celestial = universe.Celestials[universe.Bodies[universe.SpawnBodyId].CelestialIndex];
         var tooltip = plot._GetTooltip(Projection(plot).Project(universe.SpawnPosition));
-        Assert.That(tooltip, Does.StartWith(orb.Name + " (Planet)"));
-        Assert.That(tooltip, Does.Not.StartWith(orb.SceneType + " ("));
+        Assert.That(tooltip, Does.StartWith(celestial.Name + " (Planet)"));
+        Assert.That(tooltip, Does.Not.StartWith(celestial.SceneType + " ("));
+        foreach (var resource in universe.Resources.GetResources(celestial.Id))
+            Assert.That(tooltip, Does.Contain(universe.Resources.ResourceDisplayName(resource)));
+        if (!preview)
+        {
+            Array.Clear(world.DiscoveredCelestials);
+            Assert.That(plot._GetTooltip(Projection(plot).Project(universe.SpawnPosition)), Is.Empty);
+        }
     }
 
     [TestCase(false)]

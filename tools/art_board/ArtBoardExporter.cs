@@ -15,14 +15,14 @@ public partial class ArtBoardExporter : Node
         try
         {
             if (DisplayServer.GetName() == "headless")
-                throw new InvalidOperationException("Orb shaders require a graphics renderer; use the unattended launcher.");
+                throw new InvalidOperationException("Celestial shaders require a graphics renderer; use the unattended launcher.");
             var args = OS.GetCmdlineUserArgs();
             if (args.Length != 1 || !Path.IsPathFullyQualified(args[0]))
                 throw new ArgumentException("Expected one absolute sample output directory.");
             var directory = args[0];
             Directory.CreateDirectory(directory);
             var samples = new List<ArtBoardSample>();
-            await ExportOrbs(directory, samples);
+            await ExportCelestials(directory, samples);
             GameAssetSamples.Export(directory, samples);
             System.IO.File.WriteAllText(Path.Combine(directory, "manifest.json"),
                 JsonConvert.SerializeObject(samples, Formatting.Indented));
@@ -36,15 +36,15 @@ public partial class ArtBoardExporter : Node
         }
     }
 
-    private async Task ExportOrbs(string directory, List<ArtBoardSample> samples)
+    private async Task ExportCelestials(string directory, List<ArtBoardSample> samples)
     {
         var preset = UniversePreset.LoadDefault();
-        using var baker = new CelestialTextureBaker(this, preset.Orbs, 512);
-        for (var index = 0; index < preset.Orbs.Length; index++)
+        using var baker = new CelestialTextureBaker(this, preset.Celestials, 512);
+        for (var index = 0; index < preset.Celestials.Length; index++)
         {
-            var orb = preset.Orbs[index];
+            var celestial = preset.Celestials[index];
             var lighting = new HashSet<bool>();
-            foreach (var role in orb.Roles)
+            foreach (var role in celestial.Roles)
             {
                 var fullLight = role == UniverseBodyRole.Sun;
                 if (!lighting.Add(fullLight)) continue;
@@ -55,14 +55,14 @@ public partial class ArtBoardExporter : Node
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using var texture = baker.Complete();
                 using var image = texture.GetImage();
-                if (image.IsInvisible()) throw new InvalidOperationException("Empty orb capture: " + orb.Name);
-                var filename = $"orb-{index:D3}-{(fullLight ? "sun" : "shaded")}.png";
+                if (image.IsInvisible()) throw new InvalidOperationException("Empty celestial capture: " + celestial.Name);
+                var filename = $"celestial-{index:D3}-{(fullLight ? "sun" : "shaded")}.png";
                 var error = image.SavePng(Path.Combine(directory, filename));
-                if (error != Error.Ok) throw new IOException("Cannot save orb: " + error);
-                samples.Add(new ArtBoardSample("Orb presets", orb.Name,
-                    $"{orb.SceneType} / {(fullLight ? "sun lighting" : "directional lighting")} / seed 1 / frame 0",
-                    UniversePreset.DefaultPath + "#" + orb.Id, filename, orb.Colors));
-                GD.Print("Orb: " + orb.Name);
+                if (error != Error.Ok) throw new IOException("Cannot save celestial: " + error);
+                samples.Add(new ArtBoardSample("Celestial presets", celestial.Name,
+                    $"{celestial.SceneType} / {(fullLight ? "sun lighting" : "directional lighting")} / seed 1 / frame 0",
+                    UniversePreset.DefaultPath + "#" + celestial.Id, filename, celestial.Colors));
+                GD.Print("Celestial: " + celestial.Name);
             }
         }
     }

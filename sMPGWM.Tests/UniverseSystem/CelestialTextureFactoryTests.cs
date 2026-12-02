@@ -16,7 +16,7 @@ public sealed class CelestialTextureFactoryTests
         var body = new UniverseBody(0, -1, 0, role, Vector2.Zero, radius,
             0, 1, 0, 0, Vector2.One * .5f, false);
 
-        var resolution = CelestialTextureFactory.Resolution(body, Orb(4096));
+        var resolution = CelestialTextureFactory.Resolution(body, Celestial(4096));
 
         Assert.That(resolution, Is.EqualTo(expected));
         Assert.That(body.Radius * 2 / resolution, Is.EqualTo(1));
@@ -32,7 +32,7 @@ public sealed class CelestialTextureFactoryTests
         var body = new UniverseBody(0, -1, 0, UniverseBodyRole.Sun, Vector2.Zero, radius,
             0, 1, 0, 0, Vector2.One * .5f, true);
 
-        Assert.That(CelestialTextureFactory.Resolution(body, Orb(sourceResolution)), Is.EqualTo(expected));
+        Assert.That(CelestialTextureFactory.Resolution(body, Celestial(sourceResolution)), Is.EqualTo(expected));
     }
 
     [Test]
@@ -41,13 +41,13 @@ public sealed class CelestialTextureFactoryTests
         var body = new UniverseBody(0, -1, 0, UniverseBodyRole.Planet, Vector2.Zero, 1024.25f,
             0, 1, 0, 0, Vector2.One * .5f, false);
 
-        var resolution = CelestialTextureFactory.Resolution(body, Orb(4096));
+        var resolution = CelestialTextureFactory.Resolution(body, Celestial(4096));
 
         Assert.That(resolution, Is.EqualTo(2049));
         Assert.That(body.Radius * 2 / resolution, Is.LessThan(1));
     }
 
-    private static UniverseOrbDefinition Orb(int sourceResolution) => new("test", "lava", "", false,
+    private static UniverseCelestialDefinition Celestial(int sourceResolution) => new("test", "lava", "", false,
         sourceResolution, new Dictionary<string, bool>(), Array.Empty<UniversePaletteGroup>(),
         Array.Empty<string>(), Array.Empty<UniverseBodyRole>(), Array.Empty<int>(), 1) { Name = "Test" };
 }

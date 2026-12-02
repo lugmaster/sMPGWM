@@ -23,10 +23,10 @@ python tools/art_board/generate.py --godot "C:\path\Godot_console.exe" --columns
 - `art-board.build.log`, `.import.log`, `.capture.log`: diagnostics.
 
 The image has a dark neutral background, readable names, source references,
-and orb palette swatches. Samples fit uniform cards; they do not represent
-relative world sizes. Sprites use nearest-neighbor scaling. Orb previews use a
+and celestial palette swatches. Samples fit uniform cards; they do not represent
+relative world sizes. Sprites use nearest-neighbor scaling. Celestial previews use a
 fixed seed of 1, frame 0, and the game's sun or directional lighting as appropriate.
-Every saved orb is included, regardless of its probability of being selected in
+Every saved celestial is included, regardless of its probability of being selected in
 a generated universe. New entries in supported game catalogues appear on the next run.
 
 ## Uses the game directly
@@ -39,7 +39,7 @@ YAML parser, or atlas-unpacking implementation to keep synchronized.
 
 Current coverage:
 
-- All orb definitions, using `UniversePreset.LoadDefault` and `CelestialTextureBaker`.
+- All celestial definitions, using `UniversePreset.LoadDefault` and `CelestialTextureBaker`.
 - All asteroid appearances, using `AsteroidCatalogueLoader` and `AsteroidImageExtractor`,
   including compound masks and packing rotations.
 - Ships and item icons from the validated `GameplayCatalogueLoader` catalogues.
@@ -58,7 +58,7 @@ in a temporary isolated Godot project. This staging is disposable runtime input,
 not a maintained source fork. It imports resources without the game's autoloads,
 Steam startup, or user configuration. The tool does not modify game definitions.
 
-Godot's headless dummy renderer cannot capture these orb shaders. Resource import
+Godot's headless dummy renderer cannot capture these celestial shaders. Resource import
 is headless; capture uses a real graphics renderer in an offscreen unattended
 window, then Pillow assembles the PNG on the CPU. A graphics-capable desktop
 session is required. The board is not limited by GPU maximum texture dimensions.

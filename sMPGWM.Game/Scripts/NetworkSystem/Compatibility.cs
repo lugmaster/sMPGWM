@@ -15,17 +15,18 @@ internal static class Compatibility
     {
         if (string.IsNullOrEmpty(GameConfig.GameDataChecksum) || AsteroidPreparation.Current == null)
             throw new InvalidOperationException("Session definitions and compatibility data have not been prepared.");
+        var universe = UniverseSystem.UniversePreset.LoadDefault();
         return new()
         {
             ["handshake"] = "3",
-            ["protocol"] = "21",
+            ["protocol"] = "22",
             ["game_id"] = GameConfig.LobbyGameId,
             ["mode"] = GameConfig.LobbyMode,
             ["version"] = GameConfig.Version,
             ["development"] = GameConfig.Development ? "true" : "false",
             ["config"] = GameConfig.ConfigDataChecksum,
             ["data"] = ChecksumGenerator.Hash(GameConfig.GameDataChecksum + ":" + AsteroidPreparation.Current.Checksum +
-                ":" + UniverseSystem.UniversePreset.LoadDefault().Identity),
+                ":" + universe.Identity + ":" + universe.Resources.Identity),
             ["build"] = typeof(Compatibility).Module.ModuleVersionId.ToString("N")
         };
     }

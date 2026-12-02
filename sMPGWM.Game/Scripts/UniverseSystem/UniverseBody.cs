@@ -9,7 +9,7 @@ public sealed record UniverseBody(
     UniverseBodyRole Role,
     Vector2 Position,
     float Radius,
-    int OrbIndex,
+    int CelestialIndex,
     int SurfaceSeed,
     int FrameIndex,
     float Rotation,

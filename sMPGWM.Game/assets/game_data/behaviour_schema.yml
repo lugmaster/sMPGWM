@@ -75,6 +75,7 @@ properties:
                   type: string
                   enum:
                     - PerTargetDefinition
+                    - PerTargetDefinitionSource
                 Policy:
                   type: string
                   enum:
@@ -238,6 +239,25 @@ properties:
               maximum: 1
             ConsumeOnSuccess:
               const: true
+        ContinuousDamage:
+          type: object
+          additionalProperties: false
+          required:
+            - DamageSourceId
+            - DamagePerSecond
+            - Falloff
+          properties:
+            DamageSourceId:
+              type: string
+              pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+            DamagePerSecond:
+              type: number
+              minimum: 0
+            Falloff:
+              type: string
+              enum:
+                - Uniform
+                - Linear
         PeriodicAccumulator:
           type: object
           additionalProperties: false

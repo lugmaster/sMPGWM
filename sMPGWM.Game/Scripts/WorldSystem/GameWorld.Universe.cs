@@ -3,12 +3,23 @@ using Godot;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.UniverseSystem;
+using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Scripts.WorldSystem;
 
 public partial class GameWorld
 {
     public bool[] DiscoveredCelestials { get; private set; } = Array.Empty<bool>();
+    public CelestialRuntime[] Celestials { get; private set; } = Array.Empty<CelestialRuntime>();
+    public event Action<CelestialRuntime, ShipController>? CelestialEntered;
+    public event Action<CelestialRuntime, ShipController>? CelestialExited;
+    private AreaEffectSimulation? _celestialAreas;
+    private ProjectedCelestialIndex? _celestialIndex;
+    private int[] _celestialCandidates = Array.Empty<int>();
+    private CelestialResidency[] _chunkResidency = Array.Empty<CelestialResidency>();
+    private bool _celestialResidencyDirty;
 
     public void RevealSystem(int systemId)
     {
@@ -24,7 +35,7 @@ public partial class GameWorld
     public void UpdateCelestialDiscovery()
     {
         if (Universe == null) return;
-        var factor = GameConfig.CelestialParallaxFactor;
+        var factor = Universe.ParallaxFactor;
         if (_discoveryIndex == null || _discoveryFactor != factor)
         {
             var bounds = new UniverseBody[Universe.Bodies.Length];
@@ -61,6 +72,17 @@ public partial class GameWorld
         if (Universe != null)
             throw new InvalidOperationException("A running world's universe cannot be replaced.");
         Universe = manifest;
+        Celestials = new CelestialRuntime[manifest.Bodies.Length];
+        var bounds = new Rect2[Celestials.Length];
+        for (var i = 0; i < Celestials.Length; i++)
+        {
+            Celestials[i] = new CelestialRuntime(manifest.Bodies[i], manifest);
+            bounds[i] = CelestialFootprint.Bounds(manifest.Bodies[i], manifest.ParallaxFactor);
+        }
+        _celestialIndex = new ProjectedCelestialIndex(bounds);
+        _celestialCandidates = new int[Celestials.Length];
+        _chunkResidency = new CelestialResidency[Celestials.Length];
+        _celestialResidencyDirty = true;
         DiscoveredCelestials = new bool[manifest.Bodies.Length];
         _discoveryIndex = null;
         UpdateCelestialDiscovery();
@@ -77,6 +99,71 @@ public partial class GameWorld
         foreach (var player in _players.Values)
             if (player.ControlledShip is { } ship && count < positions.Length)
                 positions[count++] = ship.Position;
-        UniverseChunks.Update(positions[..count]);
+        if (UniverseChunks.Update(positions[..count])) _celestialResidencyDirty = true;
+    }
+
+    internal void StepCelestialAreas(AbilityRuntime abilities, SimulationStep step)
+    {
+        if (Universe == null || !AuthoritativeItems) return;
+        UpdateUniverseChunks();
+        if (_celestialResidencyDirty)
+        {
+            Array.Clear(_chunkResidency);
+            ApplyChunkResidency(UniverseChunks.CachedChunks, CelestialResidency.Cached);
+            ApplyChunkResidency(UniverseChunks.ResidentChunks, CelestialResidency.Resident);
+            ApplyChunkResidency(UniverseChunks.ActiveChunks, CelestialResidency.Active);
+            _celestialResidencyDirty = false;
+        }
+        if (_celestialAreas == null)
+        {
+            var sources = new CircularAreaSource[Celestials.Length];
+            for (var i = 0; i < sources.Length; i++)
+            {
+                var celestial = Celestials[i];
+                sources[i] = new CircularAreaSource(i + 1, celestial.Position, celestial.Radius,
+                    celestial.Body.Role == UniverseBodyRole.Sun ? "sunExposure" : null);
+            }
+            _celestialAreas = new AreaEffectSimulation(this, abilities, sources);
+            _celestialAreas.ShipEntered += OnCelestialEntered;
+            _celestialAreas.ShipExited += OnCelestialExited;
+        }
+        _celestialAreas.Step(step);
+        for (var i = 0; i < Celestials.Length; i++)
+            Celestials[i].Residency = _celestialAreas.IsOccupied(i + 1) ? CelestialResidency.Active : _chunkResidency[i];
+    }
+
+    private void ApplyChunkResidency(System.Collections.Generic.IReadOnlySet<Vector2I> chunks, CelestialResidency residency)
+    {
+        foreach (var chunk in chunks)
+        {
+            var rectangle = new Rect2((Vector2)chunk * UniverseStreamingConfig.ChunkSize,
+                Vector2.One * UniverseStreamingConfig.ChunkSize);
+            var count = _celestialIndex!.Query(rectangle, _celestialCandidates);
+            for (var candidate = 0; candidate < count; candidate++)
+            {
+                var index = _celestialCandidates[candidate];
+                if (CelestialFootprint.Intersects(Celestials[index].Body, Universe!.ParallaxFactor, rectangle))
+                    _chunkResidency[index] = residency;
+            }
+        }
+    }
+
+    private void OnCelestialEntered(int source, ShipController ship) => CelestialEntered?.Invoke(Celestials[source - 1], ship);
+    private void OnCelestialExited(int source, ShipController ship) => CelestialExited?.Invoke(Celestials[source - 1], ship);
+
+    internal void ReleaseCelestialAreaSimulation()
+    {
+        _celestialAreas?.Dispose();
+        _celestialAreas = null;
+    }
+
+    private void ClearCelestials()
+    {
+        ReleaseCelestialAreaSimulation();
+        Celestials = Array.Empty<CelestialRuntime>();
+        _celestialIndex = null;
+        _celestialCandidates = Array.Empty<int>();
+        _chunkResidency = Array.Empty<CelestialResidency>();
+        DiscoveredCelestials = Array.Empty<bool>();
     }
 }

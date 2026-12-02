@@ -63,7 +63,7 @@ public sealed class ProposedUniverseSizeTests
                 else if (body.Role == UniverseBodyRole.Planet)
                 {
                     planetCounts[body.SystemId]++;
-                    if (body.OrbIndex == preset.RequiredPlanetOrbs[1]) requiredPlanets[body.SystemId] = true;
+                    if (body.CelestialIndex == preset.RequiredPlanetCelestials[1]) requiredPlanets[body.SystemId] = true;
                 }
                 else moonCounts[body.ParentId]++;
             }

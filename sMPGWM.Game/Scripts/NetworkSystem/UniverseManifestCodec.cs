@@ -7,7 +7,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class UniverseManifestCodec
 {
-    private const int Version = 3;
+    private const int Version = 4;
     private const int MaximumBodies = UniversePreset.MaximumBodies;
     private const float MaximumCoordinate = 100_000_000;
 
@@ -19,16 +19,17 @@ internal static class UniverseManifestCodec
         var bodies = new Array();
         foreach (var body in manifest.Bodies)
             bodies.Add(new Array { body.Id, body.ParentId, body.SystemId, (int)body.Role,
-                body.Position.X, body.Position.Y, body.Radius, body.OrbIndex,
+                body.Position.X, body.Position.Y, body.Radius, body.CelestialIndex,
                 body.SurfaceSeed, body.FrameIndex, body.Rotation, body.LightOrigin.X, body.LightOrigin.Y, body.FullLight });
         return new Array { Version, manifest.Identity, manifest.Seed, manifest.Bounds.X, manifest.Bounds.Y,
-            manifest.SpawnBodyId, manifest.SpawnPosition.X, manifest.SpawnPosition.Y, systems, bodies, manifest.Size, manifest.Layout };
+            manifest.SpawnBodyId, manifest.SpawnPosition.X, manifest.SpawnPosition.Y, systems, bodies, manifest.Size, manifest.Layout,
+            manifest.ParallaxFactor, manifest.Resources.Identity };
     }
 
     internal static bool TryReadSelection(Array payload, out UniverseManifest manifest)
     {
         manifest = null!;
-        if (payload.Count != 12 || !Integer(payload[0], Version, Version, out _) ||
+        if (payload.Count != 14 || !Integer(payload[0], Version, Version, out _) ||
             payload[2].VariantType != Variant.Type.Int || payload[10].VariantType != Variant.Type.String ||
             payload[11].VariantType != Variant.Type.String) return false;
         var seed = payload[2].AsInt64();
@@ -44,11 +45,13 @@ internal static class UniverseManifestCodec
     internal static bool TryRead(Array payload, UniverseManifest local, out UniverseManifest manifest)
     {
         manifest = null!;
-        if (payload.Count != 12 || !Integer(payload[0], Version, Version, out _) ||
+        if (payload.Count != 14 || !Integer(payload[0], Version, Version, out _) ||
             payload[1].VariantType != Variant.Type.String || payload[1].AsString() != local.Identity ||
             payload[2].VariantType != Variant.Type.Int || payload[2].AsInt64() != local.Seed ||
             payload[10].VariantType != Variant.Type.String || payload[10].AsString() != local.Size ||
             payload[11].VariantType != Variant.Type.String || payload[11].AsString() != local.Layout ||
+            !Number(payload[12], out var parallaxFactor) || parallaxFactor is < 0.01f or > 1 ||
+            payload[13].VariantType != Variant.Type.String || payload[13].AsString() != local.Resources.Identity ||
             !Number(payload[3], out var width) || !Number(payload[4], out var height) || width <= 0 || height <= 0 ||
             !Number(payload[6], out var spawnX) || !Number(payload[7], out var spawnY) ||
             payload[8].VariantType != Variant.Type.Array || payload[9].VariantType != Variant.Type.Array) return false;
@@ -81,7 +84,7 @@ internal static class UniverseManifestCodec
                 !Integer(row[1], -1, i - 1, out var parent) || !Integer(row[2], 0, systems.Length - 1, out var system) ||
                 !Integer(row[3], 0, 2, out var role) || !Number(row[4], out var x) || !Number(row[5], out var y) ||
                 !Number(row[6], out var radius) || radius <= 0 ||
-                !Integer(row[7], 0, local.Orbs.Length - 1, out var orb) || !Integer(row[8], 0, int.MaxValue, out var seed) ||
+                !Integer(row[7], 0, local.Celestials.Length - 1, out var celestial) || !Integer(row[8], 0, int.MaxValue, out var seed) ||
                 !Integer(row[9], 0, 8, out var frame) || !Number(row[10], out var rotation) ||
                 !Number(row[11], out var lightX) || !Number(row[12], out var lightY) ||
                 lightX is < 0 or > 1 || lightY is < 0 or > 1 || row[13].VariantType != Variant.Type.Bool ||
@@ -94,16 +97,16 @@ internal static class UniverseManifestCodec
             else if (parent < 0 || bodies[parent].SystemId != system || row[13].AsBool() ||
                 bodies[parent].Role != (bodyRole == UniverseBodyRole.Planet ? UniverseBodyRole.Sun : UniverseBodyRole.Planet)) return false;
             var expected = local.Bodies[i];
-            if (bodyRole != expected.Role || parent != expected.ParentId || system != expected.SystemId || orb != expected.OrbIndex ||
+            if (bodyRole != expected.Role || parent != expected.ParentId || system != expected.SystemId || celestial != expected.CelestialIndex ||
                 radius != expected.Radius)
                 return false;
-            bodies[i] = new UniverseBody(i, parent, system, bodyRole, new Vector2(x, y), radius, orb,
+            bodies[i] = new UniverseBody(i, parent, system, bodyRole, new Vector2(x, y), radius, celestial,
                 seed, frame, rotation, new Vector2(lightX, lightY), row[13].AsBool());
         }
         if (spawnId != local.SpawnBodyId || bodies[spawnId].Role != UniverseBodyRole.Planet ||
             spawn != bodies[spawnId].Position) return false;
-        manifest = new UniverseManifest(local.Seed, local.Identity, bounds, spawn, spawnId, bodies, systems, local.Orbs)
-            { Size = local.Size, Layout = local.Layout };
+        manifest = new UniverseManifest(local.Seed, local.Identity, bounds, spawn, spawnId, bodies, systems, local.Celestials)
+            { Size = local.Size, Layout = local.Layout, ParallaxFactor = parallaxFactor, Resources = local.Resources };
         return true;
     }
 
