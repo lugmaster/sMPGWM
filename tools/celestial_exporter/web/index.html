@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Celestial Exporter</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div><p class="eyebrow">sMPGWM · Authoring tools</p><h1>Celestial Exporter</h1><p class="subtitle">Shape a catalogue. Preview its celestials. Export for the game.</p></div>
+    <span class="badge">Local workspace</span>
+  </header>
+  <main>
+    <div id="error" class="notice error" role="alert" hidden></div>
+    <noscript><p class="notice error">Enable JavaScript and open this tool through start_web.cmd.</p></noscript>
+    <section class="panel catalogue" aria-labelledby="catalogue-title">
+      <div class="section-heading"><h2 id="catalogue-title">Definition catalogue</h2><span id="save-state" class="state" role="status">Loading…</span></div>
+      <fieldset id="catalogue-controls" class="plain-fieldset" disabled>
+        <div class="catalogue-toolbar">
+          <label class="field saved-field">Saved definition<select id="saved-definition" aria-label="Saved definition"></select></label>
+          <button id="load-definition" type="button">Load</button><button id="new-definition" type="button">New</button>
+          <span class="toolbar-spacer"></span>
+          <button id="save-definition" type="button" class="primary">Save</button><button id="save-as-definition" type="button">Save as…</button><button id="delete-definition" type="button" class="danger">Delete</button>
+        </div>
+        <form id="catalogue-form" class="catalogue-fields">
+          <label class="field">Definition name<input id="definition-name" type="text" maxlength="120" required placeholder="Current Game"></label>
+          <label class="field version-field">Version<input id="definition-version" type="number" step="any" min="0" required value="1.1"></label>
+          <p class="hint">Versions are entered manually. Saving and exporting never increment them.</p>
+        </form>
+      </fieldset>
+    </section>
+    <div class="workbench">
+      <section class="panel members-panel" aria-labelledby="members-title">
+        <div class="section-heading"><h2 id="members-title">Celestials</h2><span id="member-count" class="count">0</span></div>
+        <div class="member-actions"><button id="add-celestial" type="button">+ Add</button><button id="duplicate-celestial" type="button">Duplicate</button><button id="remove-celestial" type="button" class="danger">Remove</button></div>
+        <div id="members" class="members" role="list" aria-label="Celestials in this definition"></div>
+        <p class="hint">Each definition owns its celestial entries. Changes stay in this catalogue.</p>
+      </section>
+      <section class="panel editor-panel" aria-labelledby="editor-title">
+        <div class="section-heading"><h2 id="editor-title">Celestial settings</h2><span id="selected-type" class="subtle"></span></div>
+        <p id="empty-editor" class="empty">Add a celestial to begin.</p>
+        <form id="celestial-form" hidden>
+          <fieldset id="celestial-controls" class="plain-fieldset">
+            <div class="field-grid">
+              <label class="field">Display name<input id="celestial-name" type="text" maxlength="120" required></label>
+              <label class="field">ID<input id="celestial-id" type="text" pattern="[a-z0-9_]+" required spellcheck="false" title="Use lowercase letters, digits, and underscores."></label>
+            </div>
+            <p class="hint tight">IDs are explicit. Changing a display name does not change its ID.</p>
+            <div class="field-grid scene-fields">
+              <label class="field">PixelPlanets type<select id="scene-type"></select></label>
+              <label class="field">Source resolution<input id="source-resolution" type="number" min="16" max="8192" step="1" required></label>
+            </div>
+            <div class="inline-options"><label class="checkbox-label"><input id="dither" type="checkbox">Dither</label><button id="undo-type" type="button" class="compact" disabled>Undo type change</button></div>
+            <div class="field-grid eligibility">
+              <fieldset><legend>Body roles</legend><div id="roles" class="check-options"></div></fieldset>
+              <fieldset><legend>Sizes</legend><div id="sizes" class="check-options"></div></fieldset>
+            </div>
+            <label class="field weight-field">Occurrence weight<input id="weight" type="number" step="any" min="0" max="1000000" required></label>
+            <p class="hint tight">Higher weights occur more often. Clear every size to exclude an entry from generation.</p>
+            <fieldset class="layer-fieldset"><legend>Visible layers</legend><div id="layers" class="check-options"></div></fieldset>
+            <div class="section-heading palette-heading"><h3>Palette</h3><button id="reset-colors" type="button" class="compact">Type defaults</button></div>
+            <fieldset class="hsv-controls"><legend>Adjust all colors</legend>
+              <label class="slider-field"><span>Hue <output id="hue-value">0°</output></span><input id="hue" type="range" min="-180" max="180" step="1" value="0"></label>
+              <label class="slider-field"><span>Saturation <output id="saturation-value">0%</output></span><input id="saturation" type="range" min="-100" max="100" step="1" value="0"></label>
+              <label class="slider-field"><span>Value <output id="value-value">0%</output></span><input id="value" type="range" min="-100" max="100" step="1" value="0"></label>
+              <button id="reset-hsv" type="button" class="compact">Reset adjustments</button>
+            </fieldset>
+            <div id="palette" class="palette"></div>
+          </fieldset>
+        </form>
+      </section>
+      <aside class="preview-column">
+        <section class="panel preview-panel" aria-labelledby="preview-title">
+          <div class="section-heading"><h2 id="preview-title">Preview</h2><span class="subtle">Single celestial</span></div>
+          <div id="preview-stage" class="preview-stage"><p id="preview-placeholder">Generate a preview to inspect<br>the selected celestial.</p><img id="preview-image" alt="" hidden></div>
+          <div class="preview-actions"><button id="generate-preview" type="button" class="primary">Generate preview</button><button id="cancel-preview" type="button" disabled>Cancel</button></div>
+          <p id="preview-status" class="hint" role="status">Previews use standard lighting and can be generated before saving.</p>
+        </section>
+        <section class="panel export-panel" aria-labelledby="export-title">
+          <p class="eyebrow">Game handoff</p><h2 id="export-title">Export definition</h2>
+          <p>Export the saved catalogue as game-ready YAML.</p>
+          <code>export/celestial_definitions.yml</code>
+          <button id="export-definition" type="button" class="primary export-button" disabled>Export YAML</button>
+          <p id="export-status" class="hint" role="status">Load or save a definition to export it.</p>
+          <p class="hint manual-note">Each export replaces this file. Copy it into the game manually and choose the version before exporting.</p>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <footer>Planet artwork: PixelPlanets by Deep-Fold · MIT · © 2020 Deep-Fold</footer>
+</body>
+</html>

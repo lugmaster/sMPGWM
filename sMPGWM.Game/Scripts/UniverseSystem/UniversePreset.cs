@@ -37,8 +37,9 @@ public sealed class UniversePreset
         var parsed = YamlParser.ParseToken(text, DefaultPath);
         if (!parsed.IsSuccess || parsed.Value is not JObject document)
             throw new ArgumentException("Invalid universe preset: " + parsed.Error);
-        RequireKeys(document, "version", "name", "seed", "layout", "margin", "systems", "planets", "sizes", "moons", "orbs", "required_planets");
+        RequireKeys(document, "version", "celestial_version", "name", "seed", "layout", "margin", "systems", "planets", "sizes", "moons", "orbs", "required_planets");
         if (Integer(document, "version") != FormatVersion) throw new ArgumentException("Unsupported universe preset version.");
+        Number(document, "celestial_version", double.Epsilon, double.MaxValue);
         var name = String(document, "name");
         var seed = document["seed"];
         if (seed?.Type != JTokenType.Integer || (long)seed <= -9007199254740992L || (long)seed >= 9007199254740992L)
@@ -154,8 +155,9 @@ public sealed class UniversePreset
             requiredPlanets[systemSize] = orbIndex;
         }
         var canonical = Canonical(document);
-        var layoutDefinition = canonical.DeepClone();
-        // Authored names affect compatibility, but not placement or visual variation.
+        var layoutDefinition = (JObject)canonical.DeepClone();
+        // Catalogue versions and authored names affect compatibility, but not placement or visual variation.
+        layoutDefinition.Remove("celestial_version");
         foreach (JObject orb in (JArray)layoutDefinition["orbs"]!) orb.Remove("name");
         var layoutSeed = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(layoutDefinition.ToString(Formatting.None)))).ToLowerInvariant();
         var identity = new JArray("universe-generator-v4", canonical);

@@ -10,8 +10,8 @@ public static class UniverseSizeCatalog
     public const string DefaultPath = "res://assets/game_data/world/universe.yml";
     private static readonly string[] SizeNames = ["small", "medium", "large"];
 
-    public static UniversePreset Parse(string universeText, string orbText, string size)
-        => Read(universeText, orbText, size, out _);
+    public static UniversePreset Parse(string universeText, string celestialText, string size)
+        => Read(universeText, celestialText, size, out _);
 
     public static UniversePreset LoadSelection(long seed, string size, string layout)
     {
@@ -29,22 +29,21 @@ public static class UniverseSizeCatalog
     // Tests: sMPGWM.Tests.UniverseSystem.UniverseScaleExplorationTests
     // Tests: sMPGWM.Tests.UniverseSystem.UniverseCameraBorderExplorationTests
     // Tests: sMPGWM.Tests.UniverseSystem.ProposedUniverseSizeTests
-    public static string ComposePresetDocument(string universeText, string orbText, string size)
+    public static string ComposePresetDocument(string universeText, string celestialText, string size)
     {
-        Read(universeText, orbText, size, out var document);
+        Read(universeText, celestialText, size, out var document);
         return document;
     }
 
-    private static UniversePreset Read(string universeText, string orbText, string size, out string selectedDocument)
+    private static UniversePreset Read(string universeText, string celestialText, string size, out string selectedDocument)
     {
         if (size is not ("small" or "medium" or "large"))
             throw new ArgumentException("Universe size must be small, medium, or large.", nameof(size));
         var universe = ParseObject(universeText, DefaultPath);
-        var orbs = ParseObject(orbText, UniversePreset.DefaultPath);
+        var celestials = ParseObject(celestialText, UniversePreset.DefaultPath);
         RequireKeys(universe, "version", "seed", "layout", "margin", "planets", "required_planets", "sizes");
-        RequireKeys(orbs, "version", "orbs");
+        RequireKeys(celestials, "version", "celestials");
         RequireVersion(universe, "universe.yml");
-        RequireVersion(orbs, "celestial_definitions.yml");
         if (universe["sizes"] is not JObject profiles)
             throw new ArgumentException("Universe sizes must contain small, medium, and large profiles.");
         RequireKeys(profiles, SizeNames);
@@ -58,6 +57,7 @@ public static class UniverseSizeCatalog
             var document = new JObject
             {
                 ["version"] = UniversePreset.FormatVersion,
+                ["celestial_version"] = celestials["version"]!.DeepClone(),
                 ["name"] = profile["name"]!.DeepClone(),
                 ["seed"] = universe["seed"]!.DeepClone(),
                 ["layout"] = universe["layout"]!.DeepClone(),
@@ -67,7 +67,7 @@ public static class UniverseSizeCatalog
                 ["planets"] = universe["planets"]!.DeepClone(),
                 ["sizes"] = profile["allowed_planet_sizes"]!.DeepClone(),
                 ["moons"] = profile["moons"]!.DeepClone(),
-                ["orbs"] = orbs["orbs"]!.DeepClone()
+                ["orbs"] = celestials["celestials"]!.DeepClone()
             };
             var text = document.ToString(Formatting.None);
             UniversePreset preset;

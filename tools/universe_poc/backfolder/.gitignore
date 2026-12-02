@@ -1,9 +1,0 @@
-runs/
-workspace/
-exports/
-diagnostics/
-cache/
-__pycache__/
-.venv/
-godot_adapter/.godot/
-godot_adapter/*.uid

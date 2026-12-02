@@ -32,7 +32,7 @@ Earlier requirements remain in force:
 - Support existing square and rectangular source atlases without stretching components.
 - Preserve normal generator behavior, original roughness handling, preset counts, attachment sizes, source shapes, names, colors, and normal atlas ordering.
 
-This is an asset-authoring change. Do not alter Godot gameplay code or the separate Universe Workshop implementation plan in `tools/universe_poc/IMPLEMENTATION_PLAN.md`.
+This is an asset-authoring change. Keep the asteroid tool independent of Godot gameplay code and the celestial exporter in `tools/celestial_exporter/`.
 
 Preserve all existing batches, saved preset revisions, generated assets, and unrelated uncommitted work. Much of the current implementation is still uncommitted; do not reset files to HEAD as a starting point.
 

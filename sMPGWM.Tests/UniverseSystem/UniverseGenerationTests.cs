@@ -14,7 +14,7 @@ public sealed class UniverseGenerationTests
     private static readonly int[] PlanetDiameters = [2048, 2423, 2747];
 
     [Test]
-    public void StandardPresetUsesSmall11DiskWithPsionicInItsMediumSystem()
+    public void StandardPresetUsesSmall11DiskWithDarkCelestialInItsMediumSystem()
     {
         var preset = UniversePreset.Parse(PresetText());
         var manifest = UniverseGenerator.Generate(preset);
@@ -32,7 +32,7 @@ public sealed class UniverseGenerationTests
         }
         Assert.That(small, Is.EqualTo(4));
         Assert.That(medium, Is.EqualTo(1));
-        AssertPsionicInMediumSystems(manifest);
+        AssertDarkCelestialInMediumSystems(manifest);
     }
 
     [Test]
@@ -271,7 +271,7 @@ public sealed class UniverseGenerationTests
         var rows = (JArray)document["orbs"]!;
         var first = (JObject)rows[0]!.DeepClone();
         var second = (JObject)first.DeepClone();
-        first["name"] = "Psionic Like";
+        first["name"] = "Dark Celestial";
         first["weight"] = 1;
         second["id"] = "11111111111111111111111111111111";
         second["name"] = "Amber Like";
@@ -299,7 +299,7 @@ public sealed class UniverseGenerationTests
             Assert.That(secondPlanet.Role, Is.EqualTo(UniverseBodyRole.Planet));
             Assert.That(firstPlanet.OrbIndex, Is.Not.EqualTo(secondPlanet.OrbIndex));
             Assert.That(firstOrb.Id, Is.EqualTo((string)first["id"]!));
-            Assert.That(firstOrb.Name, Is.EqualTo("Psionic Like"));
+            Assert.That(firstOrb.Name, Is.EqualTo("Dark Celestial"));
             Assert.That(secondOrb.Id, Is.EqualTo((string)second["id"]!));
             Assert.That(secondOrb.Name, Is.EqualTo("Amber Like"));
             Assert.That(firstOrb.SceneType, Is.EqualTo(secondOrb.SceneType));
@@ -406,7 +406,7 @@ public sealed class UniverseGenerationTests
                 Assert.That(second.Bodies, Is.EqualTo(first.Bodies));
                 Assert.That(second.Systems, Is.EqualTo(first.Systems));
             });
-            AssertPsionicInMediumSystems(first);
+            AssertDarkCelestialInMediumSystems(first);
             AssertTrimmedBounds(first, preset.Margin);
             AssertBodiesDoNotOverlap(first);
         }
@@ -454,19 +454,19 @@ public sealed class UniverseGenerationTests
     public void ImpossibleRequiredPlanetsAreRejected(string failure)
     {
         var document = PresetDocument();
-        const string psionic = "psionic_like";
+        const string darkCelestial = "dark_celestial";
         if (failure == "unknown-orb") document["required_planets"]!["medium"] = new string('f', 32);
-        else if (failure == "sun-only") document["required_planets"]!["medium"] = "sun_2_1";
+        else if (failure == "sun-only") document["required_planets"]!["medium"] = "sun_two";
         else if (failure == "missing-system") document["systems"]!["medium"] = new JArray(0, 0);
         else
         {
             foreach (var orb in (JArray)document["orbs"]!)
-                if ((string)orb["id"]! == psionic) orb["sizes"] = new JArray("large");
+                if ((string)orb["id"]! == darkCelestial) orb["sizes"] = new JArray("large");
         }
         Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
     }
 
-    private static void AssertPsionicInMediumSystems(UniverseManifest manifest)
+    private static void AssertDarkCelestialInMediumSystems(UniverseManifest manifest)
     {
         foreach (var system in manifest.Systems)
         {
@@ -474,8 +474,8 @@ public sealed class UniverseGenerationTests
             var count = 0;
             foreach (var body in manifest.Bodies)
                 if (body.SystemId == system.Id && body.Role == UniverseBodyRole.Planet &&
-                    manifest.Orbs[body.OrbIndex].Id == "psionic_like") count++;
-            Assert.That(count, Is.GreaterThanOrEqualTo(1), $"Medium system {system.Id} requires a Psionic Like planet.");
+                    manifest.Orbs[body.OrbIndex].Id == "dark_celestial") count++;
+            Assert.That(count, Is.GreaterThanOrEqualTo(1), $"Medium system {system.Id} requires a Dark Celestial planet.");
         }
     }
 

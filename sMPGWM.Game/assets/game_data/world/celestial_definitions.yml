@@ -1,7 +1,7 @@
-version: 1
-orbs:
-  - id: "psionic_like"
-    name: "Psionic Like"
+version: 1.1
+celestials:
+  - id: "dark_celestial"
+    name: "Dark Celestial"
     scene_type: "lava"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/LavaWorld/LavaWorld.tscn"
     dither: false
@@ -27,8 +27,8 @@ orbs:
     roles: ["planets"]
     sizes: ["large","medium","small"]
     weight: 3
-  - id: "ice_like"
-    name: "Ice Like"
+  - id: "ice_celestial"
+    name: "Ice Celestial"
     scene_type: "ice"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/IceWorld/IceWorld.tscn"
     dither: false
@@ -54,8 +54,8 @@ orbs:
     roles: ["planets","moons"]
     sizes: ["large","medium","small"]
     weight: 5
-  - id: "sun_2_1"
-    name: "Sun 2.1"
+  - id: "sun_two"
+    name: "Sun II"
     scene_type: "star"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/Star/Star.tscn"
     dither: false
@@ -71,8 +71,8 @@ orbs:
     roles: ["suns"]
     sizes: ["large","medium","small"]
     weight: 1
-  - id: "desert_like"
-    name: "Desert Like"
+  - id: "desert_celestial"
+    name: "Desert Celestial"
     scene_type: "terran_dry"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/DryTerran/DryTerran.tscn"
     dither: false
@@ -88,8 +88,8 @@ orbs:
     roles: ["planets","moons"]
     sizes: ["large","medium","small"]
     weight: 5
-  - id: "terra_like_2"
-    name: "Terra Like 2"
+  - id: "terra_like_celestial_two"
+    name: "Terra Like Celestial II"
     scene_type: "terran_wet"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/Rivers/Rivers.tscn"
     dither: false
@@ -110,8 +110,8 @@ orbs:
     roles: ["planets"]
     sizes: ["large","medium","small"]
     weight: 3
-  - id: "terra_like"
-    name: "Terra Like"
+  - id: "terra_like_celestial_one"
+    name: "Terra Like Celestial I"
     scene_type: "islands"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/LandMasses/LandMasses.tscn"
     dither: false
@@ -137,8 +137,8 @@ orbs:
     roles: ["planets"]
     sizes: ["large","medium","small"]
     weight: 3
-  - id: "sun_1"
-    name: "Sun 1"
+  - id: "sun_one"
+    name: "Sun I"
     scene_type: "star"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/Star/Star.tscn"
     dither: false
@@ -154,8 +154,8 @@ orbs:
     roles: ["suns"]
     sizes: ["large","medium","small"]
     weight: 1
-  - id: "gas_like_1_1"
-    name: "Gas Like 1.1"
+  - id: "gas_celestial"
+    name: "Gas Celestial"
     scene_type: "gas_giant_1"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/GasPlanet/GasPlanet.tscn"
     dither: false
@@ -176,8 +176,8 @@ orbs:
     roles: ["planets","moons"]
     sizes: ["large","medium","small"]
     weight: 5
-  - id: "terra_like_3"
-    name: "Terra Like 3"
+  - id: "terra_like_celestial_three"
+    name: "Terra Like Celestial III"
     scene_type: "islands"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/LandMasses/LandMasses.tscn"
     dither: false
@@ -203,8 +203,8 @@ orbs:
     roles: ["planets","moons"]
     sizes: ["large","medium","small"]
     weight: 3
-  - id: "rock_like"
-    name: "Rock Like"
+  - id: "rock_celestial"
+    name: "Rock Celestial"
     scene_type: "no_atmosphere"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/NoAtmosphere/NoAtmosphere.tscn"
     dither: false
@@ -225,8 +225,8 @@ orbs:
     roles: ["moons"]
     sizes: ["large","medium","small"]
     weight: 4
-  - id: "lava_like"
-    name: "Lava Like"
+  - id: "lava_celestial"
+    name: "Lava Celestial"
     scene_type: "terran_dry"
     scene: "res://assets/world/celestial/PixelPlanets/Planets/DryTerran/DryTerran.tscn"
     dither: false

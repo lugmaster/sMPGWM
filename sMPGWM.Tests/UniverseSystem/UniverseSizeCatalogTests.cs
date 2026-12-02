@@ -52,11 +52,11 @@ public sealed class UniverseSizeCatalogTests
     }
 
     [Test]
-    public void SmallProfileMatchesTheNamedOrbCatalogueIdentity()
+    public void SmallProfileMatchesTheNamedCelestialCatalogueIdentity()
     {
         var preset = Read("small");
         Assert.That(preset.Name, Is.EqualTo("small_1.1"));
-        Assert.That(preset.Identity, Is.EqualTo("7a4739b360ee34fed5533ef751eba7d05797366dff7e86613c544936e1d7a82a"));
+        Assert.That(preset.Identity, Is.EqualTo("3b5c230a49f545505a0e28925590b551a972317a4ecf8719c674e628a815e9f6"));
     }
 
     [Test]
@@ -141,13 +141,60 @@ public sealed class UniverseSizeCatalogTests
         Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(document.ToString(), ReadFile("celestial_definitions.yml"), "medium"));
     }
 
-    [Test]
-    public void UnsupportedOrbCatalogVersionIsRejected()
+    [TestCase("0")]
+    [TestCase("-1")]
+    [TestCase("true")]
+    [TestCase("null")]
+    [TestCase("\"1.1\"")]
+    [TestCase("NaN")]
+    [TestCase("Infinity")]
+    [TestCase("1e309")]
+    public void CelestialVersionsMustBePositiveFiniteNumbers(string version)
     {
-        var parsed = YamlParser.ParseToken(ReadFile("celestial_definitions.yml"), "orb-catalog-test");
+        var text = ReadFile("celestial_definitions.yml").Replace("version: 1.1", "version: " + version);
+        Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), text, "small"));
+    }
+
+    [TestCase("1")]
+    [TestCase("1.2")]
+    [TestCase("999")]
+    public void DesignerVersionsChangeCompatibilityWithoutChangingGeneratedWorld(string version)
+    {
+        var original = Read("small");
+        var text = ReadFile("celestial_definitions.yml").Replace("version: 1.1", "version: " + version);
+        var changed = UniverseSizeCatalog.Parse(ReadFile("universe.yml"), text, "small");
+        var first = UniverseGenerator.Generate(original);
+        var second = UniverseGenerator.Generate(changed);
+        Assert.Multiple(() =>
+        {
+            Assert.That(changed.Identity, Is.Not.EqualTo(original.Identity));
+            Assert.That(changed.LayoutSeed, Is.EqualTo(original.LayoutSeed));
+            Assert.That(second.Identity, Is.Not.EqualTo(first.Identity));
+            Assert.That(second.Bodies, Is.EqualTo(first.Bodies));
+            Assert.That(second.Systems, Is.EqualTo(first.Systems));
+            Assert.That(second.Bounds, Is.EqualTo(first.Bounds));
+            Assert.That(second.SpawnBodyId, Is.EqualTo(first.SpawnBodyId));
+            Assert.That(second.SpawnPosition, Is.EqualTo(first.SpawnPosition));
+        });
+    }
+
+    [TestCase("obsolete-root")]
+    [TestCase("missing-version")]
+    [TestCase("extra-field")]
+    [TestCase("empty-celestials")]
+    public void CelestialCataloguesRequireTheCurrentFields(string failure)
+    {
+        var parsed = YamlParser.ParseToken(ReadFile("celestial_definitions.yml"), "celestial-catalog-test");
         Assert.That(parsed.IsSuccess, Is.True);
         var document = (JObject)parsed.Value!;
-        document["version"] = 999;
+        if (failure == "obsolete-root")
+        {
+            document["orbs"] = document["celestials"];
+            document.Remove("celestials");
+        }
+        else if (failure == "missing-version") document.Remove("version");
+        else if (failure == "extra-field") document["name"] = "Editor catalogue";
+        else document["celestials"] = new JArray();
         Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), document.ToString(), "small"));
     }
 
