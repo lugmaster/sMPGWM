@@ -10,7 +10,7 @@ public sealed class ShipValueBoundsTests
     [Test]
     public void MassCannotExceedRuntimeMassLimit()
     {
-        var document = GameplayTestData.Read("ShipDefinitions.yml", "ShipSchema.yml");
+        var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
         document["ships"]![0]!["mass"] = (double)float.MaxValue;
         AssertSchema(document, false);
         Assert.Catch<ArgumentException>(() => GameplayCatalogueLoader.LoadShips(_ => document, _ => true));
@@ -23,7 +23,7 @@ public sealed class ShipValueBoundsTests
     [TestCase(-1e100)]
     public void ColliderCoordinatesMustFitGodotVectors(double coordinate)
     {
-        var document = GameplayTestData.Read("ShipDefinitions.yml", "ShipSchema.yml");
+        var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
         document["ships"]![0]!["collider_points"]![0]![0] = coordinate;
         AssertSchema(document, false);
     }
@@ -41,7 +41,7 @@ public sealed class ShipValueBoundsTests
     [TestCase("EnergyStorage")]
     public void EveryModifierRejectsNonFiniteAndOutOfRangeValues(string field)
     {
-        var document = GameplayTestData.Read("ShipDefinitions.yml", "ShipSchema.yml");
+        var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
         var modifiers = document["ships"]![0]!["stat_modifiers"]!;
         foreach (var value in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity, 1e100, -1e100 })
         {
@@ -59,7 +59,7 @@ public sealed class ShipValueBoundsTests
     private static void AssertSchema(JObject document, bool valid)
     {
         var result = YamlParser.ValidateAndReturn(document.ToString(),
-            File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "ShipSchema.yml")), "test", "ShipSchema.yml");
+            File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "ship_schema.yml")), "test", "ship_schema.yml");
         Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         Assert.That(result.IsSuccess, Is.EqualTo(valid), result.Error?.ToDisplayString());
     }

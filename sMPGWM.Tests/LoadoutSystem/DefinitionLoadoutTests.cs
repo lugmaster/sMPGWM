@@ -15,7 +15,7 @@ public sealed class DefinitionLoadoutTests
     {
         var catalogues = GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file != "Loadouts.yml") return;
+            if (file != "loadouts.yml") return;
             var starter = GameplayTestData.Find((JArray)document["Loadouts"]!, "starter");
             var equipment = (JArray)starter["Equipment"]!;
             equipment.Insert(0, new JObject { ["Slot"] = "tool_1", ["ItemId"] = "mining_laser_mk1" });
@@ -65,7 +65,7 @@ public sealed class DefinitionLoadoutTests
     {
         var catalogues = GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "Loadouts.yml")
+            if (file == "loadouts.yml")
                 GameplayTestData.Find((JArray)document["Loadouts"]!, "starter")["StartingInventoryId"] = "development";
         });
         var definition = catalogues.Loadouts.GetById("starter");

@@ -22,12 +22,12 @@ public class ShipDefinitionTests
     [Test]
     public void PackagedFighterPreservesConfiguration()
     {
-        var result = Parse(Read("ShipDefinitions.yml"));
+        var result = Parse(Read("ship_definitions.yml"));
         Assert.That(result.IsSuccess, Is.True, result.Error?.ToDisplayString());
         var ship = result.Value!.GetById("fighter");
         Assert.Multiple(() =>
         {
-            Assert.That((string)GameplayTestData.Read("ShipDefinitions.yml", "ShipSchema.yml")["Version"]!, Is.EqualTo("3.0.0"));
+            Assert.That((string)GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml")["Version"]!, Is.EqualTo("3.0.0"));
             Assert.That(ship.Name, Is.EqualTo("fighter"));
             Assert.That(ship.Description, Is.EqualTo("An agile combat ship with bonuses to speed, acceleration, and handling."));
             Assert.That(ship.TexturePath, Is.EqualTo("res://assets/mocks/ship_fighter_reference.png"));
@@ -55,20 +55,20 @@ public class ShipDefinitionTests
     [TestCase("health: 150", "health: invalid")]
     public void InvalidDefinitionsIdentifySource(string original, string replacement)
     {
-        var result = Parse(Read("ShipDefinitions.yml").Replace(original, replacement));
+        var result = Parse(Read("ship_definitions.yml").Replace(original, replacement));
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Error!.ToDisplayString(), Does.Contain("ShipDefinitions.yml"));
+        Assert.That(result.Error!.ToDisplayString(), Does.Contain("ship_definitions.yml"));
     }
 
     [Test]
     public void CatalogueConversionRejectsUnknownMembersAndPreservesSource()
     {
-        var token = (JObject)YamlParser.ParseToken(Read("ShipDefinitions.yml"), "ShipDefinitions.yml").Value!;
+        var token = (JObject)YamlParser.ParseToken(Read("ship_definitions.yml"), "ship_definitions.yml").Value!;
         token["ships"]![0]!["unknown_member"] = 1;
         var result = Convert(token);
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Error!.SourcePath, Is.EqualTo("ShipDefinitions.yml"));
-        Assert.That(result.Error.SchemaPath, Is.EqualTo("ShipSchema.yml"));
+        Assert.That(result.Error!.SourcePath, Is.EqualTo("ship_definitions.yml"));
+        Assert.That(result.Error.SchemaPath, Is.EqualTo("ship_schema.yml"));
         Assert.That(result.Error.ToDisplayString(), Does.Contain("unknown_member"));
     }
 
@@ -87,12 +87,12 @@ public class ShipDefinitionTests
     [TestCase("[[-1e100, 1]]")]
     public void SchemaRequiresAtLeastOneNumericCoordinatePair(string? points)
     {
-        var document = GameplayTestData.Read("ShipDefinitions.yml", "ShipSchema.yml");
+        var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
         var ship = (JObject)document["ships"]![0]!;
         if (points == null) ship.Remove("weapon_fixture_points");
         else ship["weapon_fixture_points"] = JToken.Parse(points);
 
-        var result = YamlParser.ValidateAndReturn(document.ToString(), Read("ShipSchema.yml"), "ShipDefinitions.yml", "ShipSchema.yml");
+        var result = YamlParser.ValidateAndReturn(document.ToString(), Read("ship_schema.yml"), "ship_definitions.yml", "ship_schema.yml");
         Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         Assert.That(result.IsSuccess, Is.False);
         Assert.That(result.Error!.ToDisplayString(), Does.Contain("weapon_fixture_points"));
@@ -105,7 +105,7 @@ public class ShipDefinitionTests
     [TestCase("[[-1.5, 2.25], [0, 0], [3, -4]]", 3)]
     public void FixturePointsReachRuntimeInAuthoredOrder(string points, int count)
     {
-        var document = GameplayTestData.Read("ShipDefinitions.yml", "ShipSchema.yml");
+        var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
         var coordinates = JArray.Parse(points);
         document["ships"]![0]!["weapon_fixture_points"] = coordinates;
         var result = Parse(document.ToString());
@@ -124,13 +124,13 @@ public class ShipDefinitionTests
         catch (CatalogueLoadException error)
         {
             return LoadResult<DefinitionSet<ShipDefinition>>.Failure(new DataLoadError("Invalid ship definitions", error.Message,
-                "ShipDefinitions.yml", "ShipSchema.yml", error));
+                "ship_definitions.yml", "ship_schema.yml", error));
         }
     }
 
     private static LoadResult<DefinitionSet<ShipDefinition>> Parse(string yaml)
     {
-        var result = YamlParser.ValidateAndReturn(yaml, Read("ShipSchema.yml"), "ShipDefinitions.yml", "ShipSchema.yml");
+        var result = YamlParser.ValidateAndReturn(yaml, Read("ship_schema.yml"), "ship_definitions.yml", "ship_schema.yml");
         Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         if (!result.IsSuccess) return LoadResult<DefinitionSet<ShipDefinition>>.Failure(result.Error!);
         return Convert((JObject)result.Value!);
@@ -142,7 +142,7 @@ public class ShipDefinitionTests
     [TestCase("whitespace")]
     public void DescriptionsMustBePresentAndNonblank(string mutation)
     {
-        var document = GameplayTestData.Read("ShipDefinitions.yml", "ShipSchema.yml");
+        var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
         var ship = (JObject)document["ships"]![0]!;
         if (mutation == "missing") ship.Remove("description");
         else if (mutation == "null") ship["description"] = JValue.CreateNull();
@@ -151,7 +151,7 @@ public class ShipDefinitionTests
             "empty" => "",
             _ => " \t\r\n"
         };
-        var result = YamlParser.ValidateAndReturn(document.ToString(), Read("ShipSchema.yml"), "ShipDefinitions.yml", "ShipSchema.yml");
+        var result = YamlParser.ValidateAndReturn(document.ToString(), Read("ship_schema.yml"), "ship_definitions.yml", "ship_schema.yml");
         Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         Assert.That(result.IsSuccess, Is.False);
         Assert.That(result.Error!.ToDisplayString(), Does.Contain("description"));

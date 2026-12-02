@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=./Loadouts.schema.yml
+# yaml-language-server: $schema=./loadouts.schema.yml
 Version: "1.0.0"
 Loadouts:
   - Id: starter

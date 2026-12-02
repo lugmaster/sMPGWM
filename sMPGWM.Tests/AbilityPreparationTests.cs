@@ -14,9 +14,9 @@ public sealed class AbilityPreparationTests
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (unsupported && file == "AbilityDefinitions.yml")
+            if (unsupported && file == "ability_definitions.yml")
                 GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "shieldCapacityBoost")["CooldownMs"] = 1;
-            if (file != "BehaviourDefinitions.yml") return;
+            if (file != "behaviour_definitions.yml") return;
             var behaviour = GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "shieldCapacityBoost");
             var modifier = new JObject
             {
@@ -24,7 +24,7 @@ public sealed class AbilityPreparationTests
             };
             behaviour["Modifiers"] = new JArray(modifier, modifier.DeepClone());
         }));
-        Assert.That(error!.Message, Does.Contain("BehaviourDefinitions.yml").And.Contain("shieldCapacityBoost")
+        Assert.That(error!.Message, Does.Contain("behaviour_definitions.yml").And.Contain("shieldCapacityBoost")
             .And.Contain("Modifiers").And.Contain("sum overflows"));
     }
 
@@ -33,7 +33,7 @@ public sealed class AbilityPreparationTests
     {
         var data = GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file != "BehaviourDefinitions.yml") return;
+            if (file != "behaviour_definitions.yml") return;
             var behaviour = GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "shieldCapacityBoost");
             behaviour["Modifiers"] = new JArray(
                 new JObject { ["StatId"] = "shield", ["ValueKind"] = "Maximum", ["Operation"] = "AddFlat", ["Value"] = double.MaxValue },

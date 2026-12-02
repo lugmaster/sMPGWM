@@ -27,10 +27,10 @@ public class DefinitionPreparationTests
         Assert.That(GameplayDefinitions.Current.StartingInventories.All, Is.Not.Empty);
         var inputs = GetInputs();
         Assert.That(inputs, Has.Count.EqualTo(61));
-        foreach (var file in new[] { "Loadouts.yml", "Loadouts.schema.yml", "StartingInventories.yml", "StartingInventories.schema.yml" })
+        foreach (var file in new[] { "loadouts.yml", "loadouts.schema.yml", "starting_inventories.yml", "starting_inventories.schema.yml" })
             Assert.That(inputs.ContainsKey(file), Is.True, file);
         Assert.That(inputs["GameplayProtocol"], Is.EqualTo("10:tool-fixtures-and-pulses"));
-        Assert.That(inputs.ContainsKey("ItemSchema.yml"), Is.False);
+        Assert.That(inputs.ContainsKey("item_schema.yml"), Is.False);
         Assert.That(inputs.ContainsKey("ItemDefinitions.yml"), Is.False);
         Assert.That(GameConfig.GameDataChecksum, Is.EqualTo(ChecksumGenerator.Compute(inputs)));
         foreach (var pair in inputs)
@@ -67,7 +67,7 @@ public class DefinitionPreparationTests
         var reload = typeof(GameConfig).GetProperty(nameof(GameConfig.ReloadConfigOnStart))!;
         var previousChecksum = GameConfig.GameDataChecksum;
         var previousReload = GameConfig.ReloadConfigOnStart;
-        var path = ProjectSettings.GlobalizePath("user://config/gameplay/AbilityDefinitions.yml");
+        var path = ProjectSettings.GlobalizePath("user://config/gameplay/ability_definitions.yml");
         var original = File.ReadAllText(path);
         var invalid = original.Replace("TargetingId: revivableAlly", "TargetingId: missing_targeting", StringComparison.Ordinal);
         Assert.That(invalid, Is.Not.EqualTo(original));
@@ -85,7 +85,7 @@ public class DefinitionPreparationTests
             AssertUnavailable();
             Assert.DoesNotThrow(GameplayDefinitions.Initialize);
             Assert.That(GameConfig.GameDataChecksum, Is.Not.Empty.And.Not.EqualTo(previousChecksum));
-            Assert.That(GetInputs()["AbilityDefinitions.yml"], Is.EqualTo(repaired));
+            Assert.That(GetInputs()["ability_definitions.yml"], Is.EqualTo(repaired));
             var prepared = GameplayDefinitions.Current;
             var successfulChecksum = GameConfig.GameDataChecksum;
             File.WriteAllText(path, invalid);
@@ -93,7 +93,7 @@ public class DefinitionPreparationTests
             GameConfig.EnsureCompatibilityData();
             Assert.That(GameplayDefinitions.Current, Is.SameAs(prepared));
             Assert.That(GameConfig.GameDataChecksum, Is.EqualTo(successfulChecksum));
-            Assert.That(GetInputs()["AbilityDefinitions.yml"], Is.EqualTo(repaired));
+            Assert.That(GetInputs()["ability_definitions.yml"], Is.EqualTo(repaired));
         }
         finally
         {

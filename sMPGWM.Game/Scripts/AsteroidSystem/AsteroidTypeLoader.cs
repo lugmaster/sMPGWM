@@ -15,7 +15,7 @@ public static class AsteroidTypeLoader
                 throw new ArgumentException($"Asteroid type '{type.Id}' references invalid resource_item_id '{type.ResourceItemId}'.");
     }
     public static CatalogueSource Source { get; } = new("asteroid_types.yml", "asteroid_types.schema.yml",
-        "types", IdentityField: "id", DefaultDirectory: "asteroids/", UserDirectory: "asteroids/");
+        "types", IdentityField: "id", DefaultDirectory: "world/asteroids/", UserDirectory: "asteroids/");
 
     public static DefinitionSet<AsteroidTypeDefinition> Load() => Load(source =>
         FileLoader.LoadYaml(source.UserPath, source.DefaultPath, source.SchemaPath));

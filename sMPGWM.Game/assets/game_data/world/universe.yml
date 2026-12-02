@@ -4,7 +4,7 @@ layout: "disk"
 margin: 500
 planets: [5,7]
 required_planets:
-  medium: "0a65487d957c46faa00988692cac4e52"
+  medium: "psionic_like"
 
 # System counts are grouped by sun size. Moon counts are grouped by planet size.
 # World bounds are generated from these settings and the margin.

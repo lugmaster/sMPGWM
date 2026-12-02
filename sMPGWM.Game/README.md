@@ -72,16 +72,16 @@ Loadouts select their starting cargo through two YAML catalogues:
 
 | Packaged default | User override | Contents |
 | --- | --- | --- |
-| `assets/game_data/loadouts/Loadouts.yml` | `user://config/loadouts/Loadouts.yml` | Equipment slots, weapon groups, selected abilities, starting inventory reference |
-| `assets/game_data/loadouts/StartingInventories.yml` | `user://config/loadouts/StartingInventories.yml` | Cargo item IDs and quantities |
+| `assets/game_data/loadouts/loadouts.yml` | `user://config/loadouts/loadouts.yml` | Equipment slots, weapon groups, selected abilities, starting inventory reference |
+| `assets/game_data/loadouts/starting_inventories.yml` | `user://config/loadouts/starting_inventories.yml` | Cargo item IDs and quantities |
 
 Set `config.reload_config_on_start` to `false` before modifying user overrides; when enabled, startup replaces them with packaged defaults. Missing files are copied from the packaged defaults. The adjacent schema files document the supported fields. Both catalogues participate in normal gameplay compatibility checks, so multiplayer peers need matching content.
 
-Spawner descriptions select a loadout ID. Each loadout's required `StartingInventoryId` selects an inventory definition from `StartingInventories.yml`, so equipment and starting cargo can be configured together without changing C#. The supplied loadouts are `starter`, `alien_fighter`, and `development`; the first two reference `empty`, and the development loadout references the `development` inventory. To give starter ships development cargo, change the starter loadout's `StartingInventoryId: empty` to `StartingInventoryId: development`. The same association applies to player and agent ships.
+Spawner descriptions select a loadout ID. Each loadout's required `StartingInventoryId` selects an inventory definition from `starting_inventories.yml`, so equipment and starting cargo can be configured together without changing C#. The supplied loadouts are `starter`, `alien_fighter`, and `development`; the first two reference `empty`, and the development loadout references the `development` inventory. To give starter ships development cargo, change the starter loadout's `StartingInventoryId: empty` to `StartingInventoryId: development`. The same association applies to player and agent ships.
 
 An equipment entry uses `Slot` and `ItemId`, weapon groups list slot keys, and a selected ability specifies `AbilityId`, `Kind`, and `Key`. Starting inventory entries use `ItemId` and `Quantity`. Several loadouts can reference the same inventory definition. Missing or unknown inventory references fail during definition loading.
 
-The development fixture equips `basic_radar_scanner` in the `radar_scanner` slot. Its starting cargo includes the basic and advanced combined units from `items/radarScanner.yml`. Each unit supplies one shared `Range` for radar detection and selected-target scanning: 1500 for basic and 2500 for advanced. Both tiers have mass 20 and continuous energy consumption 50. Legacy radar/scanner item IDs and separate slots must be replaced in custom loadouts and inventories.
+The development fixture equips `basic_radar_scanner` in the `radar_scanner` slot. Its starting cargo includes the basic and advanced combined units from `items/radar_scanner.yml`. Each unit supplies one shared `Range` for radar detection and selected-target scanning: 1500 for basic and 2500 for advanced. Both tiers have mass 20 and continuous energy consumption 50. Legacy radar/scanner item IDs and separate slots must be replaced in custom loadouts and inventories.
 
 Example fields within the existing starter loadout entry:
 

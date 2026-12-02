@@ -56,7 +56,7 @@ public sealed class UniverseSizeCatalogTests
     {
         var preset = Read("small");
         Assert.That(preset.Name, Is.EqualTo("small_1.1"));
-        Assert.That(preset.Identity, Is.EqualTo("8a545990e9173c8b0bba29b267f9edf319c23f05bda7363c341353dc376701dd"));
+        Assert.That(preset.Identity, Is.EqualTo("7a4739b360ee34fed5533ef751eba7d05797366dff7e86613c544936e1d7a82a"));
     }
 
     [Test]
@@ -138,13 +138,13 @@ public sealed class UniverseSizeCatalogTests
         else if (failure == "unknown-profile-key") document["sizes"]!["medium"]!["unexpected"] = true;
         else if (failure == "invalid-count") document["sizes"]!["medium"]!["systems"]!["small"] = new JArray(-1, -1);
         else document["sizes"]!["medium"]!["allowed_planet_sizes"] = new JArray("ultra_large");
-        Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(document.ToString(), ReadFile("orb_preset.yml"), "medium"));
+        Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(document.ToString(), ReadFile("celestial_definitions.yml"), "medium"));
     }
 
     [Test]
     public void UnsupportedOrbCatalogVersionIsRejected()
     {
-        var parsed = YamlParser.ParseToken(ReadFile("orb_preset.yml"), "orb-catalog-test");
+        var parsed = YamlParser.ParseToken(ReadFile("celestial_definitions.yml"), "orb-catalog-test");
         Assert.That(parsed.IsSuccess, Is.True);
         var document = (JObject)parsed.Value!;
         document["version"] = 999;
@@ -159,11 +159,11 @@ public sealed class UniverseSizeCatalogTests
         var document = (JObject)parsed.Value!;
         var original = Read("small");
         document["sizes"]!["large"]!["systems"]!["small"] = new JArray(13, 13);
-        var selected = UniverseSizeCatalog.Parse(document.ToString(), ReadFile("orb_preset.yml"), "small");
+        var selected = UniverseSizeCatalog.Parse(document.ToString(), ReadFile("celestial_definitions.yml"), "small");
         Assert.That(selected.Identity, Is.EqualTo(original.Identity));
         Assert.That(selected.LayoutSeed, Is.EqualTo(original.LayoutSeed));
         document["sizes"]!["large"]!["systems"]!["small"] = new JArray(-1, -1);
-        Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(document.ToString(), ReadFile("orb_preset.yml"), "small"));
+        Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(document.ToString(), ReadFile("celestial_definitions.yml"), "small"));
     }
 
     [Test]
@@ -173,17 +173,17 @@ public sealed class UniverseSizeCatalogTests
         Assert.That(parsed.IsSuccess, Is.True);
         var document = (JObject)parsed.Value!;
         document["sizes"]!["medium"]!["systems"]!["small"] = new JArray(9, 9);
-        var changed = UniverseSizeCatalog.Parse(document.ToString(), ReadFile("orb_preset.yml"), "medium");
+        var changed = UniverseSizeCatalog.Parse(document.ToString(), ReadFile("celestial_definitions.yml"), "medium");
         Assert.That(changed.Identity, Is.Not.EqualTo(Read("medium").Identity));
         Assert.That(changed.LayoutSeed, Is.Not.EqualTo(Read("medium").LayoutSeed));
     }
 
     private static UniversePreset Read(string size)
-        => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), ReadFile("orb_preset.yml"), size);
+        => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), ReadFile("celestial_definitions.yml"), size);
 
     private static string ReadFile(string name)
     {
         var repository = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../.."));
-        return File.ReadAllText(Path.Combine(repository, "sMPGWM.Game/assets/game_data", name));
+        return File.ReadAllText(Path.Combine(repository, "sMPGWM.Game/assets/game_data/world", name));
     }
 }

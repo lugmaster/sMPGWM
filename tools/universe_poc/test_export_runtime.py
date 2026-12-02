@@ -20,10 +20,10 @@ class RuntimeExportTests(unittest.TestCase):
         self.assertEqual(set(document), {'version', 'orbs'})
         self.assertEqual(document['version'], 1)
         self.assertEqual(len(document['orbs']), len(self.collection['orb_presets']))
-        runtime_text = (self.workshop.parents[1] / 'sMPGWM.Game/assets/game_data/orb_preset.yml').read_text()
+        runtime_text = (self.workshop.parents[1] / 'sMPGWM.Game/assets/game_data/world/celestial_definitions.yml').read_text()
         runtime_names = dict(re.findall(r'- id: "([^"]+)"\n\s+name: "([^"]+)"', runtime_text))
-        for orb in document['orbs']:
-            header = json.loads((self.workshop / 'orb_presets' / orb['id'] / 'preset.json').read_text())
+        for orb, source in zip(document['orbs'], sorted(self.collection['orb_presets'], key=lambda p: p['orb_preset_id'])):
+            header = json.loads((self.workshop / 'orb_presets' / source['orb_preset_id'] / 'preset.json').read_text())
             self.assertEqual(orb['name'], header['name'])
             self.assertEqual(orb['name'], runtime_names[orb['id']])
 
@@ -64,11 +64,11 @@ class RuntimeExportTests(unittest.TestCase):
             revision = root / self.revision_path
             revision.parent.mkdir(parents=True)
             revision.write_text(json.dumps(self.revision))
-            data = root / 'sMPGWM.Game/assets/game_data'
+            data = root / 'sMPGWM.Game/assets/game_data/world'
             data.mkdir(parents=True)
             (data / 'universe.yml').write_text('universe settings stay unchanged')
             export(root)
-            self.assertEqual((data / 'orb_preset.yml').read_text(),
+            self.assertEqual((data / 'celestial_definitions.yml').read_text(),
                              '\n'.join(yaml_lines(runtime_document(self.collection))) + '\n')
             self.assertEqual((data / 'universe.yml').read_text(), 'universe settings stay unchanged')
             self.assertFalse((root / 'sMPGWM.Tests').exists())

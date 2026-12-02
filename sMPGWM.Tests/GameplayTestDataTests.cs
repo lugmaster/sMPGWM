@@ -7,8 +7,8 @@ public sealed class GameplayTestDataTests
     [Test]
     public void CachedDocumentsAndEditedLoadsRemainIndependent()
     {
-        const string file = "AbilityDefinitions.yml";
-        const string schema = "AbilitySchema.yml";
+        const string file = "ability_definitions.yml";
+        const string schema = "ability_schema.yml";
         var baseline = GameplayTestData.Read(file, schema);
         var baselineName = (string)GameplayTestData.Find((JArray)baseline["AbilityDefinitions"]!, "revive")["DisplayName"]!;
         GameplayTestData.Find((JArray)baseline["AbilityDefinitions"]!, "revive")["DisplayName"] = "Changed clone";

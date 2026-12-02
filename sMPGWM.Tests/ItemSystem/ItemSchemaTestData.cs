@@ -23,7 +23,7 @@ internal static class ItemSchemaTestData
     internal static Dictionary<string, ItemDefinition> Parse(JObject document)
     {
         var categories = ItemTestData.ParseCategories(
-            GameplayTestData.Read("items/ItemCategoryDefinitions.yml", "items/ItemCategorySchema.yml"), _ => null!);
+            GameplayTestData.Read("items/item_category_definitions.yml", "items/item_category_schema.yml"), _ => null!);
         return ItemTestData.ParseItems(document, categories, _ => null!);
     }
 
@@ -60,6 +60,6 @@ internal static class ItemSchemaTestData
     private static void AssertSchemas(JObject document, string category, bool valid)
     {
         AssertSchema(document, $"items/{category}.schema.yml", valid);
-        AssertSchema(document, "items/ItemSchema.yml", valid);
+        AssertSchema(document, "items/item_schema.yml", valid);
     }
 }

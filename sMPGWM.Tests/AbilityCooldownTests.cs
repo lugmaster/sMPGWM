@@ -10,7 +10,7 @@ public sealed class AbilityCooldownTests
     {
         var data = GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "AbilityDefinitions.yml")
+            if (file == "ability_definitions.yml")
                 GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "shieldCapacityBoost")["CooldownMs"] = 1000;
         });
         using var runtime = new AbilityRuntime(data);
@@ -34,7 +34,7 @@ public sealed class AbilityCooldownTests
     {
         var data = GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "AbilityDefinitions.yml")
+            if (file == "ability_definitions.yml")
                 GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "shieldCapacityBoost")["CooldownMs"] = 1000;
         });
         using var runtime = new AbilityRuntime(data);

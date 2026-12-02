@@ -18,7 +18,7 @@ namespace sMPGWM.Scripts.GameplayDataSystem;
 
 public static class GameplayCatalogueLoader
 {
-    internal static readonly CatalogueSource ShipSource = new("ShipDefinitions.yml", "ShipSchema.yml", "ships",
+    internal static readonly CatalogueSource ShipSource = new("ship_definitions.yml", "ship_schema.yml", "ships",
         IdentityField: "name", UserDirectory: "ships/");
 
     internal static DefinitionSet<ShipDefinition> LoadShips(Func<CatalogueSource, JObject> read, Func<string, bool> textureAvailable) =>
@@ -41,32 +41,32 @@ public static class GameplayCatalogueLoader
     }
 
     private static readonly Catalogue<AbilityDefinition> Abilities = new(
-        new("AbilityDefinitions.yml", "AbilitySchema.yml", "AbilityDefinitions"), Ability);
+        new("ability_definitions.yml", "ability_schema.yml", "AbilityDefinitions"), Ability);
     private static readonly Catalogue<EffectDefinition> Effects = new(
-        new("EffectDefinitions.yml", "EffectDefinitionSchema.yml", "EffectDefinitions"), Effect);
+        new("effect_definitions.yml", "effect_definition_schema.yml", "EffectDefinitions"), Effect);
     private static readonly Catalogue<BehaviourDefinition> Behaviours = new(
-        new("BehaviourDefinitions.yml", "BehaviourSchema.yml", "BehaviourDefinitions"), Behaviour);
+        new("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions"), Behaviour);
     private static readonly Catalogue<TargetingDefinition> Targeting = new(
-        new("TargetingDefinitions.yml", "TargetingSchema.yml", "TargetingDefinitions"), r => new(
+        new("targeting_definitions.yml", "targeting_schema.yml", "TargetingDefinitions"), r => new(
             Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"),
             EnumValue<TargetRelation>(r, "Relation"), EnumValue<TargetLifeState>(r, "LifeState"),
             (bool)r["MechanicalOnly"]!, OptionalNumber(r, "MaxRange"), OptionalNumber(r, "Radius")));
     private static readonly Catalogue<BehaviourClassificationDefinition> Classifications = new(
-        new("BehaviourClassificationDefinitions.yml", "BehaviourClassificationSchema.yml", "BehaviourClassifications"),
+        new("behaviour_classification_definitions.yml", "behaviour_classification_schema.yml", "BehaviourClassifications"),
         r => new(Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description")));
     private static readonly Catalogue<StatDefinition> Stats = new(
-        new("Attributes.yml", "AttributeSchema.yml", "Stats"), r => new(
+        new("attributes.yml", "attribute_schema.yml", "Stats"), r => new(
             Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"), IsResource(Text(r, "Id"))));
     private static readonly Catalogue<ConditionDefinition> Conditions = new(
-        new("Conditions.yml", "ConditionSchema.yml", "Conditions"),
+        new("conditions.yml", "condition_schema.yml", "Conditions"),
         r => new(Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description")));
     private static readonly Catalogue<ProjectileDefinition> Projectiles = new(
-        new("ProjectileDefinitions.yml", "ProjectileSchema.yml", "ProjectileDefinitions"), r => new(
+        new("projectile_definitions.yml", "projectile_schema.yml", "ProjectileDefinitions"), r => new(
             Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"),
             Number(r, "Speed"), Number(r, "MaxLifetimeMs"),
             EnumValue<ProjectileCollision>(r, "Collision"), EnumValue<ProjectileExpiration>(r, "ExpireWithoutImpact")));
     private static readonly Catalogue<DamageSourceDefinition> DamageSources = new(
-        new("DamageSources.yml", "DamageSourceSchema.yml", "DamageSources"),
+        new("damage_sources.yml", "damage_source_schema.yml", "DamageSources"),
         r => new(Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description")));
 
     public static IReadOnlyList<CatalogueSource> Sources { get; } = Array.AsReadOnly(new[]

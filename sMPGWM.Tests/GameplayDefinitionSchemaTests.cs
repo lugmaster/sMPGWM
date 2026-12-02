@@ -53,8 +53,8 @@ public sealed class GameplayDefinitionSchemaTests
         foreach (var name in new[] { "Ability", "Behaviour" })
         {
             var root = $"{name}Definitions";
-            var schema = $"{name}Schema.yml";
-            var document = GameplayTestData.Read($"{root}.yml", schema);
+            var schema = $"{name.ToLowerInvariant()}_schema.yml";
+            var document = GameplayTestData.Read($"{name.ToLowerInvariant()}_definitions.yml", schema);
             document[root]![0]!["Icon"] = key;
             AssertSchema(document, schema, valid);
         }
@@ -80,9 +80,9 @@ public sealed class GameplayDefinitionSchemaTests
         }
     }
 
-    [TestCase("AbilityDefinitions.yml", "AbilitySchema.yml", "AbilityDefinitions")]
-    [TestCase("BehaviourDefinitions.yml", "BehaviourSchema.yml", "BehaviourDefinitions")]
-    [TestCase("Conditions.yml", "ConditionSchema.yml", "Conditions")]
+    [TestCase("ability_definitions.yml", "ability_schema.yml", "AbilityDefinitions")]
+    [TestCase("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions")]
+    [TestCase("conditions.yml", "condition_schema.yml", "Conditions")]
     public void ReplicatedDefinitionIdsHaveProtocolLengthBounds(string file, string schema, string root)
     {
         var document = GameplayTestData.Read(file, schema);
@@ -92,13 +92,13 @@ public sealed class GameplayDefinitionSchemaTests
         AssertSchema(document, schema, false);
     }
 
-    [TestCase("AbilityDefinitions.yml", "AbilitySchema.yml", "AbilityDefinitions", "revive", "BlockedByConditions[0]")]
-    [TestCase("BehaviourDefinitions.yml", "BehaviourSchema.yml", "BehaviourDefinitions", "disrupted", "GrantedConditions[0]")]
-    [TestCase("BehaviourDefinitions.yml", "BehaviourSchema.yml", "BehaviourDefinitions", "disrupted", "BlockedByConditions[0]")]
-    [TestCase("BehaviourDefinitions.yml", "BehaviourSchema.yml", "BehaviourDefinitions", "maxHealthRot", "GrantedConditionsAfterFirstTick[0]")]
-    [TestCase("BehaviourDefinitions.yml", "BehaviourSchema.yml", "BehaviourDefinitions", "maxHealthRot", "PeriodicAccumulator.BlockedByConditions[0]")]
-    [TestCase("EffectDefinitions.yml", "EffectDefinitionSchema.yml", "EffectDefinitions", "shieldRecharge", "BlockedByConditions[0]")]
-    [TestCase("EffectDefinitions.yml", "EffectDefinitionSchema.yml", "EffectDefinitions", "applyDisrupted", "BehaviourId")]
+    [TestCase("ability_definitions.yml", "ability_schema.yml", "AbilityDefinitions", "revive", "BlockedByConditions[0]")]
+    [TestCase("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions", "disrupted", "GrantedConditions[0]")]
+    [TestCase("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions", "disrupted", "BlockedByConditions[0]")]
+    [TestCase("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions", "maxHealthRot", "GrantedConditionsAfterFirstTick[0]")]
+    [TestCase("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions", "maxHealthRot", "PeriodicAccumulator.BlockedByConditions[0]")]
+    [TestCase("effect_definitions.yml", "effect_definition_schema.yml", "EffectDefinitions", "shieldRecharge", "BlockedByConditions[0]")]
+    [TestCase("effect_definitions.yml", "effect_definition_schema.yml", "EffectDefinitions", "applyDisrupted", "BehaviourId")]
     public void ReferencesUseTheSameIdBounds(string file, string schema, string root, string id, string path)
     {
         var document = GameplayTestData.Read(file, schema);
@@ -113,8 +113,8 @@ public sealed class GameplayDefinitionSchemaTests
         AssertSchema(document, schema, false);
     }
 
-    [TestCase("BehaviourDefinitions.yml", "BehaviourSchema.yml", "BehaviourDefinitions", "infection", "Stacking.MaxStacks")]
-    [TestCase("EffectDefinitions.yml", "EffectDefinitionSchema.yml", "EffectDefinitions", "removeInfection", "MaxCount")]
+    [TestCase("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions", "infection", "Stacking.MaxStacks")]
+    [TestCase("effect_definitions.yml", "effect_definition_schema.yml", "EffectDefinitions", "removeInfection", "MaxCount")]
     public void CountsCannotOverflowRuntimeIntegers(string file, string schema, string root, string id, string field)
     {
         var document = GameplayTestData.Read(file, schema);
@@ -128,26 +128,26 @@ public sealed class GameplayDefinitionSchemaTests
     [Test]
     public void ExpirationHookRequiresATimedLifetime()
     {
-        var document = GameplayTestData.Read("BehaviourDefinitions.yml", "BehaviourSchema.yml");
+        var document = GameplayTestData.Read("behaviour_definitions.yml", "behaviour_schema.yml");
         var row = GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "delayedExplosion");
-        AssertSchema(document, "BehaviourSchema.yml", true);
+        AssertSchema(document, "behaviour_schema.yml", true);
         row["Lifetime"] = new JObject { ["Kind"] = "UntilRemoved" };
-        AssertSchema(document, "BehaviourSchema.yml", false);
+        AssertSchema(document, "behaviour_schema.yml", false);
         row.Remove("OnExpireEffectId");
-        AssertSchema(document, "BehaviourSchema.yml", true);
+        AssertSchema(document, "behaviour_schema.yml", true);
     }
 
     [Test]
     public void TargetRangeCanBeSquaredWithoutOverflow()
     {
-        var document = GameplayTestData.Read("TargetingDefinitions.yml", "TargetingSchema.yml");
+        var document = GameplayTestData.Read("targeting_definitions.yml", "targeting_schema.yml");
         var row = document["TargetingDefinitions"]![0]!;
         var maximum = 1.3407807929942596e154;
         Assert.That(double.IsFinite(maximum * maximum), Is.True);
         row["MaxRange"] = maximum;
-        AssertSchema(document, "TargetingSchema.yml", true);
+        AssertSchema(document, "targeting_schema.yml", true);
         row["MaxRange"] = double.MaxValue;
-        AssertSchema(document, "TargetingSchema.yml", false);
+        AssertSchema(document, "targeting_schema.yml", false);
     }
 
     private static void AssertSchema(JObject document, string schema, bool valid)

@@ -7,7 +7,7 @@ namespace sMPGWM.Scripts.UniverseSystem;
 
 public static class UniverseSizeCatalog
 {
-    public const string DefaultPath = "res://assets/game_data/universe.yml";
+    public const string DefaultPath = "res://assets/game_data/world/universe.yml";
     private static readonly string[] SizeNames = ["small", "medium", "large"];
 
     public static UniversePreset Parse(string universeText, string orbText, string size)
@@ -44,7 +44,7 @@ public static class UniverseSizeCatalog
         RequireKeys(universe, "version", "seed", "layout", "margin", "planets", "required_planets", "sizes");
         RequireKeys(orbs, "version", "orbs");
         RequireVersion(universe, "universe.yml");
-        RequireVersion(orbs, "orb_preset.yml");
+        RequireVersion(orbs, "celestial_definitions.yml");
         if (universe["sizes"] is not JObject profiles)
             throw new ArgumentException("Universe sizes must contain small, medium, and large profiles.");
         RequireKeys(profiles, SizeNames);

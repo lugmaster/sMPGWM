@@ -20,7 +20,7 @@ public sealed class EquipmentDefinitionValidationTests
         var items = Items();
         for (var i = 0; i < items.Length; i++)
             if (items[i] is EngineItemDefinition engine) items[i] = engine with { Speed = float.MaxValue };
-        var document = GameplayTestData.Read("ShipDefinitions.yml", "ShipSchema.yml");
+        var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
         foreach (var ship in document["ships"]!) ship["stat_modifiers"]!["Speed"] = float.MaxValue;
         var ships = GameplayCatalogueLoader.LoadShips(_ => document, _ => true).All;
         var error = Assert.Catch<ArgumentException>(() => EquipmentDefinitionValidator.Validate(ships, items));
@@ -92,8 +92,8 @@ public sealed class EquipmentDefinitionValidationTests
     private static ItemDefinition[] Items()
     {
         var categories = ItemTestData.ParseCategories(
-            GameplayTestData.Read("items/ItemCategoryDefinitions.yml", "items/ItemCategorySchema.yml"), _ => null!);
-        var items = ItemTestData.ParseItems(GameplayTestData.Read("ItemDefinitions.yml", "items/ItemSchema.yml"), categories, _ => null!);
+            GameplayTestData.Read("items/item_category_definitions.yml", "items/item_category_schema.yml"), _ => null!);
+        var items = ItemTestData.ParseItems(GameplayTestData.Read("ItemDefinitions.yml", "items/item_schema.yml"), categories, _ => null!);
         var result = new ItemDefinition[items.Count];
         items.Values.CopyTo(result, 0);
         return result;
@@ -101,7 +101,7 @@ public sealed class EquipmentDefinitionValidationTests
 
     private static ShipDefinition[] Ships()
     {
-        var ships = GameplayCatalogueLoader.LoadShips(_ => GameplayTestData.Read("ShipDefinitions.yml", "ShipSchema.yml"), _ => true).All;
+        var ships = GameplayCatalogueLoader.LoadShips(_ => GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml"), _ => true).All;
         var result = new ShipDefinition[ships.Count];
         var index = 0;
         foreach (var ship in ships) result[index++] = ship;

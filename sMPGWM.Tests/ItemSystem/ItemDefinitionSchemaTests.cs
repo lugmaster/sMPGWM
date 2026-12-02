@@ -69,8 +69,8 @@ public sealed class ItemDefinitionSchemaTests
     [Test]
     public void CompleteCatalogueUsesTypedDefinitionsAndPreservesExistingWeapons()
     {
-        var document = GameplayTestData.Read("ItemDefinitions.yml", "items/ItemSchema.yml");
-        AssertSchema(document, "items/ItemSchema.yml", true);
+        var document = GameplayTestData.Read("ItemDefinitions.yml", "items/item_schema.yml");
+        AssertSchema(document, "items/item_schema.yml", true);
         var definitions = Parse(document);
         foreach (var (id, category) in new[]
         {
@@ -232,9 +232,9 @@ public sealed class ItemDefinitionSchemaTests
     [Test]
     public void CategoryValueListsAndOldDocumentVersionsAreRejected()
     {
-        var categories = GameplayTestData.Read("items/ItemCategoryDefinitions.yml", "items/ItemCategorySchema.yml");
+        var categories = GameplayTestData.Read("items/item_category_definitions.yml", "items/item_category_schema.yml");
         categories["Categories"]![0]!["Values"] = "Mass,Speed";
-        AssertSchema(categories, "items/ItemCategorySchema.yml", false);
+        AssertSchema(categories, "items/item_category_schema.yml", false);
         Assert.Catch<ArgumentException>(() => ItemTestData.ParseCategories(categories, _ => null!));
         var document = WeaponDocument();
         document["Version"] = "2.0.0";
@@ -297,8 +297,8 @@ public sealed class ItemDefinitionSchemaTests
         }
     }
 
-    [TestCase("radarScanner", "Range")]
-    [TestCase("radarScanner", "EnergyConsumption")]
+    [TestCase("radar_scanner", "Range")]
+    [TestCase("radar_scanner", "EnergyConsumption")]
     public void SensorFieldsRequireFiniteNonnegativeNumbers(string category, string field)
     {
         foreach (var mutation in new[] { "missing", "null", "negative", "string" })
@@ -322,8 +322,8 @@ public sealed class ItemDefinitionSchemaTests
         AssertSchemaAndParser(valid, category, true);
     }
 
-    [TestCase("radarScanner", "EnergyStorage")]
-    [TestCase("radarScanner", "Radius")]
+    [TestCase("radar_scanner", "EnergyStorage")]
+    [TestCase("radar_scanner", "Radius")]
     public void SensorDefinitionsRejectFieldsFromOtherCategories(string category, string field)
     {
         var document = GameplayTestData.Read($"items/{category}.yml", $"items/{category}.schema.yml");

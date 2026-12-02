@@ -313,7 +313,9 @@ public sealed class UniverseGenerationTests
     {
         var document = PresetDocument();
         var original = UniversePreset.Parse(document.ToString());
-        document["orbs"]![0]!["name"] = "Renamed gameplay type";
+        foreach (JObject orb in (JArray)document["orbs"]!)
+            if ((string)orb["id"]! == original.Orbs[0].Id)
+                orb["name"] = "Renamed gameplay type";
         var renamed = UniversePreset.Parse(document.ToString());
         var first = UniverseGenerator.Generate(original);
         var second = UniverseGenerator.Generate(renamed);
@@ -452,9 +454,9 @@ public sealed class UniverseGenerationTests
     public void ImpossibleRequiredPlanetsAreRejected(string failure)
     {
         var document = PresetDocument();
-        const string psionic = "0a65487d957c46faa00988692cac4e52";
+        const string psionic = "psionic_like";
         if (failure == "unknown-orb") document["required_planets"]!["medium"] = new string('f', 32);
-        else if (failure == "sun-only") document["required_planets"]!["medium"] = "61bbec9d640643c2af9389d4a7ff7dad";
+        else if (failure == "sun-only") document["required_planets"]!["medium"] = "sun_2_1";
         else if (failure == "missing-system") document["systems"]!["medium"] = new JArray(0, 0);
         else
         {
@@ -472,7 +474,7 @@ public sealed class UniverseGenerationTests
             var count = 0;
             foreach (var body in manifest.Bodies)
                 if (body.SystemId == system.Id && body.Role == UniverseBodyRole.Planet &&
-                    manifest.Orbs[body.OrbIndex].Id == "0a65487d957c46faa00988692cac4e52") count++;
+                    manifest.Orbs[body.OrbIndex].Id == "psionic_like") count++;
             Assert.That(count, Is.GreaterThanOrEqualTo(1), $"Medium system {system.Id} requires a Psionic Like planet.");
         }
     }
@@ -586,8 +588,8 @@ public sealed class UniverseGenerationTests
 
     private static UniverseManifest Generate() => UniverseGenerator.Generate(UniversePreset.Parse(PresetText()));
     private static string PresetText() => UniverseSizeCatalog.ComposePresetDocument(
-        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/universe.yml")),
-        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/orb_preset.yml")), "small");
+        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/world/universe.yml")),
+        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/world/celestial_definitions.yml")), "small");
     private static string RepositoryFile(string relative)
     {
         var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);

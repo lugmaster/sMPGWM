@@ -21,7 +21,7 @@ public sealed class CatalogueIconTests
         }, IconReferences.Get, _ => true);
 
         var categoryKeys = new Dictionary<string, string>();
-        foreach (var row in documents["ItemCategoryDefinitions.yml"]["Categories"]!)
+        foreach (var row in documents["item_category_definitions.yml"]["Categories"]!)
         {
             var id = (string)row["Id"]!;
             var key = (string?)row["Icon"] ?? "IconsOne.Software.WarningSignCircleQuestionMarkHelp";
@@ -34,9 +34,9 @@ public sealed class CatalogueIconTests
             var key = (string?)row["Icon"] ?? categoryKeys[(string)row["CategoryId"]!];
             AssertIcon(catalogues.Items.GetById((string)row["Id"]!).Icon, key);
         }
-        foreach (var row in documents["AbilityDefinitions.yml"]["AbilityDefinitions"]!)
+        foreach (var row in documents["ability_definitions.yml"]["AbilityDefinitions"]!)
             AssertIcon(catalogues.AbilityDefinitions.GetById((string)row["Id"]!).Icon, (string?)row["Icon"]);
-        foreach (var row in documents["BehaviourDefinitions.yml"]["BehaviourDefinitions"]!)
+        foreach (var row in documents["behaviour_definitions.yml"]["BehaviourDefinitions"]!)
             AssertIcon(catalogues.Behaviours.GetById((string)row["Id"]!).Icon, (string?)row["Icon"]);
     }
 
@@ -48,16 +48,16 @@ public sealed class CatalogueIconTests
             var document = Read(source);
             switch (source.FileName)
             {
-                case "ItemCategoryDefinitions.yml":
+                case "item_category_definitions.yml":
                     GameplayTestData.Find((JArray)document["Categories"]!, "battery")["Icon"] = "IconsTwo.Andymeneely.PoliceBadge";
                     break;
                 case "battery.yml":
                     GameplayTestData.Find((JArray)document["Items"]!, "lithium_graphene_battery")["Icon"] = "IconsTwo.Andymeneely.Riposte";
                     break;
-                case "AbilityDefinitions.yml":
+                case "ability_definitions.yml":
                     GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "revive")["Icon"] = "IconsTwo.Andymeneely.PoliceBadge";
                     break;
-                case "BehaviourDefinitions.yml":
+                case "behaviour_definitions.yml":
                     GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "disrupted")["Icon"] = "IconsTwo.Andymeneely.Riposte";
                     break;
             }
@@ -77,7 +77,7 @@ public sealed class CatalogueIconTests
         var catalogues = GameplayCatalogueLoader.Load(source =>
         {
             var document = Read(source);
-            if (source.FileName == "ItemCategoryDefinitions.yml")
+            if (source.FileName == "item_category_definitions.yml")
                 GameplayTestData.Find((JArray)document["Categories"]!, "battery").Remove("Icon");
             return Validate(document, source);
         }, IconReferences.Get, _ => true);

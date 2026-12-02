@@ -11,7 +11,7 @@ public sealed class LoadoutCatalogueTests
     {
         var catalogues = GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "Loadouts.yml")
+            if (file == "loadouts.yml")
             {
                 var starter = GameplayTestData.Find((JArray)document["Loadouts"]!, "starter");
                 starter["StartingInventoryId"] = "development";
@@ -19,7 +19,7 @@ public sealed class LoadoutCatalogueTests
                 starter["SelectedAbilities"] = new JArray(new JObject
                     { ["AbilityId"] = "shieldCapacityBoost", ["Kind"] = "Equipment", ["Key"] = "shield_generator" });
             }
-            if (file == "StartingInventories.yml")
+            if (file == "starting_inventories.yml")
                 GameplayTestData.Find((JArray)document["StartingInventories"]!, "development")["Items"] =
                     new JArray(new JObject { ["ItemId"] = "iron_ore", ["Quantity"] = 42 });
         });
@@ -39,9 +39,9 @@ public sealed class LoadoutCatalogueTests
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "Loadouts.yml") document["Loadouts"]![0]!["StartingInventoryId"] = "missing_inventory";
+            if (file == "loadouts.yml") document["Loadouts"]![0]!["StartingInventoryId"] = "missing_inventory";
         }));
-        Assert.That(error!.Message, Does.Contain("starting inventory").And.Contain("missing_inventory").And.Contain("Loadouts.yml"));
+        Assert.That(error!.Message, Does.Contain("starting inventory").And.Contain("missing_inventory").And.Contain("loadouts.yml"));
     }
 
     [Test]
@@ -49,7 +49,7 @@ public sealed class LoadoutCatalogueTests
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "Loadouts.yml") ((JObject)document["Loadouts"]![0]!).Remove("StartingInventoryId");
+            if (file == "loadouts.yml") ((JObject)document["Loadouts"]![0]!).Remove("StartingInventoryId");
         }));
         Assert.That(error!.Message, Does.Contain("StartingInventoryId"));
     }
@@ -69,7 +69,7 @@ public sealed class LoadoutCatalogueTests
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file != "Loadouts.yml") return;
+            if (file != "loadouts.yml") return;
             var entry = document["Loadouts"]![0]!["Equipment"]![0]!;
             entry["Slot"] = slot;
             entry["ItemId"] = item;
@@ -84,7 +84,7 @@ public sealed class LoadoutCatalogueTests
         {
             var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
             {
-                if (file != "Loadouts.yml") return;
+                if (file != "loadouts.yml") return;
                 var equipment = (JArray)document["Loadouts"]![0]!["Equipment"]!;
                 equipment.Add(duplicate ? equipment[0].DeepClone() : new JObject
                     { ["Slot"] = "weapon_2", ["ItemId"] = "mock_standard_heavy_weapon" });
@@ -98,7 +98,7 @@ public sealed class LoadoutCatalogueTests
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file != "Loadouts.yml") return;
+            if (file != "loadouts.yml") return;
             var alien = GameplayTestData.Find((JArray)document["Loadouts"]!, "alien_fighter");
             alien["SelectedAbilities"]![0]!["Key"] = "engine";
         }));
@@ -111,7 +111,7 @@ public sealed class LoadoutCatalogueTests
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file != "StartingInventories.yml") return;
+            if (file != "starting_inventories.yml") return;
             document["StartingInventories"]![0]!["Items"] = new JArray(new JObject
                 { ["ItemId"] = item, ["Quantity"] = quantity });
         }));
@@ -123,7 +123,7 @@ public sealed class LoadoutCatalogueTests
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file != "StartingInventories.yml") return;
+            if (file != "starting_inventories.yml") return;
             var items = (JArray)document["StartingInventories"]![1]!["Items"]!;
             items.Add(items[0].DeepClone());
         }));
@@ -135,7 +135,7 @@ public sealed class LoadoutCatalogueTests
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "Loadouts.yml") document["Loadouts"]![0]!["PrimaryWeapons"] = new JArray("weapon_9");
+            if (file == "loadouts.yml") document["Loadouts"]![0]!["PrimaryWeapons"] = new JArray("weapon_9");
         }));
         Assert.That(error!.Message, Does.Contain("weapon group").And.Contain("weapon_9"));
     }

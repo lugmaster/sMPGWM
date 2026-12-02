@@ -55,7 +55,7 @@ public class ShipRegistryTests
     {
         var document = new JObject { ["ships"] = new JArray(Definition(), Definition()) };
         var error = Assert.Catch<ArgumentException>(() => GameplayCatalogueLoader.LoadShips(_ => document, _ => true));
-        Assert.That(error!.Message, Does.Contain("ShipDefinitions.yml").And.Contain("fighter").And.Contain("duplicate"));
+        Assert.That(error!.Message, Does.Contain("ship_definitions.yml").And.Contain("fighter").And.Contain("duplicate"));
         Assert.Throws<ArgumentException>(() => ShipDefinitionParser.Parse(Definition(), _ => false));
         var definition = Definition(); definition["mass"] = -1;
         Assert.Throws<ArgumentException>(() => ShipDefinitionParser.Parse(definition, _ => true));

@@ -12,7 +12,7 @@ namespace sMPGWM.Scripts.UniverseSystem;
 
 public sealed class UniversePreset
 {
-    public const string DefaultPath = "res://assets/game_data/orb_preset.yml";
+    public const string DefaultPath = "res://assets/game_data/world/celestial_definitions.yml";
     public const int FormatVersion = 2;
     public const int MaximumBodies = 4096;
     public string Name { get; private init; } = "";
@@ -77,7 +77,7 @@ public sealed class UniversePreset
             if (rows[i] is not JObject row) throw new ArgumentException("Expected an orb object.");
             RequireKeys(row, "id", "name", "scene_type", "scene", "dither", "source_resolution", "layers", "palette_groups", "colors", "roles", "sizes", "weight");
             var id = String(row, "id");
-            if (id.Length != 32 || !ids.Add(id)) throw new ArgumentException("Orb identities must be unique 32-character identifiers.");
+            if (!IsIdentifier(id) || !ids.Add(id)) throw new ArgumentException("Celestial IDs must be unique lowercase identifiers containing letters, digits, or underscores.");
             var scene = String(row, "scene");
             if (!scene.StartsWith("res://assets/world/celestial/PixelPlanets/Planets/", StringComparison.Ordinal) ||
                 !scene.EndsWith(".tscn", StringComparison.Ordinal) || scene.Contains("..", StringComparison.Ordinal))
@@ -245,4 +245,13 @@ public sealed class UniversePreset
         if (!double.IsFinite(result) || result < minimum || result > maximum) throw new ArgumentException("Number out of range: " + key);
         return result;
     }
+    private static bool IsIdentifier(string id)
+    {
+        if (id.Length == 0) return false;
+        foreach (var character in id)
+            if (character is not (>= 'a' and <= 'z') and not (>= '0' and <= '9') and not '_')
+                return false;
+        return true;
+    }
+
 }

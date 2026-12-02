@@ -53,7 +53,7 @@ public sealed class ToolDefinitionTests
     {
         var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "ItemCategoryDefinitions.yml") document["Categories"]![0]!["TabCategoryId"] = "missing";
+            if (file == "item_category_definitions.yml") document["Categories"]![0]!["TabCategoryId"] = "missing";
         }));
         Assert.That(error!.CatalogueSource, Is.EqualTo(ItemCatalogueLoader.CategorySource));
         Assert.That(error.Message, Does.Contain("TabCategoryId").And.Contain("missing"));

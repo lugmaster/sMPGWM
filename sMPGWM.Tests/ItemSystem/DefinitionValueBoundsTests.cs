@@ -83,7 +83,7 @@ public sealed class DefinitionValueBoundsTests
                 : new JObject { ["Mode"] = "Energy", [field] = double.MaxValue };
             AssertAccepted(document, category);
             var yaml = document.ToString().Replace(double.MaxValue.ToString("R", System.Globalization.CultureInfo.InvariantCulture), "1e999", StringComparison.Ordinal);
-            foreach (var schema in new[] { $"items/{category}.schema.yml", "items/ItemSchema.yml" })
+            foreach (var schema in new[] { $"items/{category}.schema.yml", "items/item_schema.yml" })
                 AssertSchemaText(yaml, schema, false);
         }
     }

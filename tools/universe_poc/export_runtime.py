@@ -1,5 +1,6 @@
 """Export the pinned orb collection to the game's runtime catalogue."""
 import json
+import re
 from pathlib import Path
 
 
@@ -28,12 +29,13 @@ def runtime_document(collection):
     ids = set()
     for orb in sorted(collection['orb_presets'], key=lambda p: p['orb_preset_id']):
         orb_id = orb['orb_preset_id']
-        if orb_id in ids:
-            raise ValueError('Duplicate orb preset ID: ' + orb_id)
-        ids.add(orb_id)
         name = orb['name']
         if not isinstance(name, str) or not name.strip():
             raise ValueError('Orb preset name is required: ' + orb_id)
+        orb_id = re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_')
+        if not orb_id or orb_id in ids:
+            raise ValueError('Empty or duplicate celestial ID: ' + orb_id)
+        ids.add(orb_id)
         construction = orb['construction']
         orbs.append({
             'id': orb_id, 'name': name, 'scene_type': orb['scene_type'],
@@ -51,7 +53,8 @@ def export(root):
     workshop = root / 'tools/universe_poc'
     collection = json.loads((workshop / 'orb_collections' / COLLECTION / 'revisions' / (REVISION + '.json')).read_text())['content']
     exported = runtime_document(collection)
-    destination = root / 'sMPGWM.Game/assets/game_data/orb_preset.yml'
+    destination = root / 'sMPGWM.Game/assets/game_data/world/celestial_definitions.yml'
+    destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text('\n'.join(yaml_lines(exported)) + '\n', encoding='utf-8')
     print(f'Exported {len(exported["orbs"])} named orb recipes.')
 

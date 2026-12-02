@@ -24,9 +24,9 @@ public sealed class CelestialProcessTests
         {
             foreach (var directory in new[] { ".godot/mono/temp/bin/" + configuration, "Scripts/UniverseSystem", "assets/world/celestial" })
                 CopyTree(Path.Combine(game, directory), Path.Combine(staging, directory));
-            Directory.CreateDirectory(Path.Combine(staging, "assets/game_data"));
-            File.Copy(Path.Combine(game, "assets/game_data/orb_preset.yml"), Path.Combine(staging, "assets/game_data/orb_preset.yml"));
-            File.Copy(Path.Combine(game, "assets/game_data/universe.yml"), Path.Combine(staging, "assets/game_data/universe.yml"));
+            Directory.CreateDirectory(Path.Combine(staging, "assets/game_data/world"));
+            File.Copy(Path.Combine(game, "assets/game_data/world/celestial_definitions.yml"), Path.Combine(staging, "assets/game_data/world/celestial_definitions.yml"));
+            File.Copy(Path.Combine(game, "assets/game_data/world/universe.yml"), Path.Combine(staging, "assets/game_data/world/universe.yml"));
             // TEMPORARY-TEST: CELESTIAL-PRESET-EXPLORATION-001
             // Remove the staged preset override once universe size and parallax settings are stable.
             var explorationPreset = Environment.GetEnvironmentVariable("CELESTIAL_EXPLORATION_PRESET");

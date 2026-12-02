@@ -13,18 +13,18 @@ from jsonschema import Draft7Validator
 
 ROOT = Path(__file__).resolve().parents[1] / 'sMPGWM.Game/assets/game_data'
 CATALOGUES = {
-    'abilities': ('AbilityDefinitions.yml', 'AbilitySchema.yml', 'AbilityDefinitions'),
-    'behaviours': ('BehaviourDefinitions.yml', 'BehaviourSchema.yml', 'BehaviourDefinitions'),
-    'effects': ('EffectDefinitions.yml', 'EffectDefinitionSchema.yml', 'EffectDefinitions'),
-    'targeting': ('TargetingDefinitions.yml', 'TargetingSchema.yml', 'TargetingDefinitions'),
-    'projectiles': ('ProjectileDefinitions.yml', 'ProjectileSchema.yml', 'ProjectileDefinitions'),
-    'classifications': ('BehaviourClassificationDefinitions.yml', 'BehaviourClassificationSchema.yml', 'BehaviourClassifications'),
-    'stats': ('Attributes.yml', 'AttributeSchema.yml', 'Stats'),
-    'conditions': ('Conditions.yml', 'ConditionSchema.yml', 'Conditions'),
-    'categories': ('items/ItemCategoryDefinitions.yml', 'items/ItemCategorySchema.yml', 'Categories'),
-    'items': ('ItemDefinitions.yml', 'items/ItemSchema.yml', 'Items'),
-    'ships': ('ShipDefinitions.yml', 'ShipSchema.yml', 'ships'), # TEST-SUPPORT: DATA-VALIDATOR-V2-26 | Tests: tools/validate_gameplay_data.py
-    'damage': ('DamageSources.yml', 'DamageSourceSchema.yml', 'DamageSources'),
+    'abilities': ('ability_definitions.yml', 'ability_schema.yml', 'AbilityDefinitions'),
+    'behaviours': ('behaviour_definitions.yml', 'behaviour_schema.yml', 'BehaviourDefinitions'),
+    'effects': ('effect_definitions.yml', 'effect_definition_schema.yml', 'EffectDefinitions'),
+    'targeting': ('targeting_definitions.yml', 'targeting_schema.yml', 'TargetingDefinitions'),
+    'projectiles': ('projectile_definitions.yml', 'projectile_schema.yml', 'ProjectileDefinitions'),
+    'classifications': ('behaviour_classification_definitions.yml', 'behaviour_classification_schema.yml', 'BehaviourClassifications'),
+    'stats': ('attributes.yml', 'attribute_schema.yml', 'Stats'),
+    'conditions': ('conditions.yml', 'condition_schema.yml', 'Conditions'),
+    'categories': ('items/item_category_definitions.yml', 'items/item_category_schema.yml', 'Categories'),
+    'items': ('ItemDefinitions.yml', 'items/item_schema.yml', 'Items'),
+    'ships': ('ship_definitions.yml', 'ship_schema.yml', 'ships'), # TEST-SUPPORT: DATA-VALIDATOR-V2-26 | Tests: tools/validate_gameplay_data.py
+    'damage': ('damage_sources.yml', 'damage_source_schema.yml', 'DamageSources'),
 }
 
 
@@ -48,7 +48,7 @@ UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, 
 def read(name):
     if name == 'ItemDefinitions.yml': # TEST-SUPPORT: ITEM-SPLIT-PY-001 | Tests: tools/validate_gameplay_data.py
         combined = None
-        for category in ['engine', 'hull', 'shield_generator', 'reactor', 'light_weapon', 'medium_weapon', 'heavy_weapon', 'consumable', 'resource', 'battery', 'weapon_fixture', 'radarScanner']:
+        for category in ['engine', 'hull', 'shield_generator', 'reactor', 'light_weapon', 'medium_weapon', 'heavy_weapon', 'consumable', 'resources', 'materials', 'battery', 'weapon_fixture', 'radar_scanner']:
             filename = 'items/' + category + '.yml'
             part = read(filename)
             if combined is None:

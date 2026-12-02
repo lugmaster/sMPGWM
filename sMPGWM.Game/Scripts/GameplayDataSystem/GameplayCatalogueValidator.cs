@@ -53,9 +53,9 @@ public static class GameplayCatalogueValidator
         }
         foreach (var ability in data.AbilityDefinitions.All)
         {
-            CatalogueParser.WithSource(new CatalogueSource("AbilityDefinitions.yml", "AbilitySchema.yml", "AbilityDefinitions"), () =>
+            CatalogueParser.WithSource(new CatalogueSource("ability_definitions.yml", "ability_schema.yml", "AbilityDefinitions"), () =>
             {
-                var owner = $"AbilityDefinitions.yml: ability '{ability.Id}'";
+                var owner = $"ability_definitions.yml: ability '{ability.Id}'";
                 var target = Reference(data.Targeting, ability.TargetingId, owner, "TargetingId");
                 if (target.Radius != null) throw new ArgumentException($"{owner}, TargetingId: selected-target ability cannot use an area profile.");
                 Reference(data.Effects, ability.EffectId, owner, "EffectId");
@@ -71,9 +71,9 @@ public static class GameplayCatalogueValidator
         }
         foreach (var effect in data.Effects.All)
         {
-            CatalogueParser.WithSource(new CatalogueSource("EffectDefinitions.yml", "EffectDefinitionSchema.yml", "EffectDefinitions"), () =>
+            CatalogueParser.WithSource(new CatalogueSource("effect_definitions.yml", "effect_definition_schema.yml", "EffectDefinitions"), () =>
             {
-                var owner = $"EffectDefinitions.yml: effect '{effect.Id}'";
+                var owner = $"effect_definitions.yml: effect '{effect.Id}'";
                 var node = "effect:" + effect.Id;
                 void EffectReference(string id, string field)
                 {
@@ -118,9 +118,9 @@ public static class GameplayCatalogueValidator
         var modifierTotals = new Dictionary<(string StatId, ModifierValueKind ValueKind, ModifierOperation Operation), double>();
         foreach (var behaviour in data.Behaviours.All)
         {
-            CatalogueParser.WithSource(new CatalogueSource("BehaviourDefinitions.yml", "BehaviourSchema.yml", "BehaviourDefinitions"), () =>
+            CatalogueParser.WithSource(new CatalogueSource("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions"), () =>
             {
-                var owner = $"BehaviourDefinitions.yml: behaviour '{behaviour.Id}'";
+                var owner = $"behaviour_definitions.yml: behaviour '{behaviour.Id}'";
                 foreach (var id in behaviour.ClassificationIds) Reference(data.Classifications, id, owner, "ClassificationIds");
                 Conditions(behaviour.GrantedConditions, owner, "GrantedConditions");
                 Conditions(behaviour.GrantedConditionsAfterFirstTick, owner, "GrantedConditionsAfterFirstTick");
@@ -164,13 +164,13 @@ public static class GameplayCatalogueValidator
         {
             if (visited.Contains(node)) return;
             if (depth > 256) throw new ArgumentException($"Gameplay dependency graph exceeds 256 levels at '{node}'.");
-            if (!visiting.Add(node)) throw new ArgumentException($"EffectDefinitions.yml / BehaviourDefinitions.yml: dependency cycle at '{node}'.");
+            if (!visiting.Add(node)) throw new ArgumentException($"effect_definitions.yml / behaviour_definitions.yml: dependency cycle at '{node}'.");
             if (graph.TryGetValue(node, out var edges))
                 foreach (var edge in edges) Visit(edge, depth + 1);
             visiting.Remove(node);
             visited.Add(node);
         }
-        CatalogueParser.WithSource(new CatalogueSource("EffectDefinitions.yml", "EffectDefinitionSchema.yml", "EffectDefinitions"), () =>
+        CatalogueParser.WithSource(new CatalogueSource("effect_definitions.yml", "effect_definition_schema.yml", "EffectDefinitions"), () =>
         {
             foreach (var node in graph.Keys) Visit(node, 0);
             return true;

@@ -135,7 +135,7 @@ def replace(path, old, new): # TEST-SUPPORT: PERF-RUN-036 | Tests: sMPGWM.Tests.
         raise RuntimeError("Missing/ambiguous instrumentation anchor: " + old) # TEST-SUPPORT: PERF-RUN-039 | Tests: sMPGWM.Tests.PerformanceProcessTests
     path.write_text(source.replace(old,new), encoding="utf-8") # TEST-SUPPORT: PERF-RUN-040 | Tests: sMPGWM.Tests.PerformanceProcessTests
 if args.asteroids == "stress256":
-    field_file = project / "assets/game_data/asteroids/asteroid_field.yml"
+    field_file = project / "assets/game_data/world/asteroids/asteroid_field.yml"
     field_text = field_file.read_text()
     first = field_text.index("  - id: development_resources\n")
     second = field_text.index("  - id: development_resources_green_b\n")
@@ -150,7 +150,7 @@ if args.asteroids == "stress256":
 coordinator = project / "Scripts/NetworkSystem/SynchronizationCoordinator.cs" # TEST-SUPPORT: PERF-RUN-041 | Tests: sMPGWM.Tests.PerformanceProcessTests
 if args.weapons == 9: # TEST-SUPPORT: PERF-FIRE-LOAD-003 | Tests: sMPGWM.Tests.PerformanceProcessTests
     groups = '[' + ', '.join('weapon_' + str(index) for index in range(1,10)) + ']'
-    loadouts = project / "assets/game_data/loadouts/Loadouts.yml"
+    loadouts = project / "assets/game_data/loadouts/loadouts.yml"
     for loadout_id in ("starter", "development"):
         matches = list(re.finditer(r"(?ms)^  - Id: " + loadout_id + r"\n.*?(?=^  - Id: |\Z)", loadouts.read_text()))
         if len(matches) != 1:

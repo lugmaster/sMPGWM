@@ -23,7 +23,7 @@ internal static class ItemTestData
     internal static Dictionary<string, ItemDefinition> ParseItems(JObject document,
         Dictionary<string, ItemCategoryDefinition> categories, Func<string, IconDefinition> resolveIcon)
     {
-        var source = new CatalogueSource("ItemFixture.yml", "items/ItemSchema.yml", "Items");
+        var source = new CatalogueSource("ItemFixture.yml", "items/item_schema.yml", "Items");
         ValidateFixture(document, source);
         var result = new Dictionary<string, ItemDefinition>(StringComparer.Ordinal);
         foreach (var definition in CatalogueParser.Parse(document, source,

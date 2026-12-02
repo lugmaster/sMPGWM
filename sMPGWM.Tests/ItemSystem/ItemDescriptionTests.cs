@@ -13,7 +13,7 @@ public sealed class ItemDescriptionTests
         {
             Invalidate(row, mutation);
             AssertRejected(document, $"items/{category}.schema.yml");
-            AssertRejected(document, "items/ItemSchema.yml");
+            AssertRejected(document, "items/item_schema.yml");
         }
     }
 
@@ -24,17 +24,17 @@ public sealed class ItemDescriptionTests
     [TestCase("number")]
     public void ParsersRejectInvalidDescriptionsAtTheLoadingBoundary(string mutation)
     {
-        var categoryDocument = GameplayTestData.Read("items/ItemCategoryDefinitions.yml", "items/ItemCategorySchema.yml");
+        var categoryDocument = GameplayTestData.Read("items/item_category_definitions.yml", "items/item_category_schema.yml");
         var categories = ItemTestData.ParseCategories(categoryDocument, _ => null!);
         Invalidate((JObject)categoryDocument["Categories"]![0]!, mutation);
-        AssertRejected(categoryDocument, "items/ItemCategorySchema.yml");
+        AssertRejected(categoryDocument, "items/item_category_schema.yml");
         var categoryError = Assert.Catch<ArgumentException>(() => ItemTestData.ParseCategories(categoryDocument, _ => null!));
         Assert.That(categoryError!.Message, Does.Contain("Description"));
 
         var document = GameplayTestData.Read("items/resources.yml", "items/resources.schema.yml");
         Invalidate((JObject)document["Items"]![0]!, mutation);
         AssertRejected(document, "items/resources.schema.yml");
-        AssertRejected(document, "items/ItemSchema.yml");
+        AssertRejected(document, "items/item_schema.yml");
         var itemError = Assert.Catch<ArgumentException>(() => ItemTestData.ParseItems(document, categories, _ => null!));
         Assert.That(itemError!.Message, Does.Contain("Description"));
     }
@@ -54,6 +54,6 @@ public sealed class ItemDescriptionTests
     private static void AssertRejected(JObject document, string schema)
     {
         var result = ItemSchemaTestData.AssertSchema(document, schema, false);
-        if (schema != "items/ItemSchema.yml") Assert.That(result.Error!.Message, Does.Contain("Description"));
+        if (schema != "items/item_schema.yml") Assert.That(result.Error!.Message, Does.Contain("Description"));
     }
 }

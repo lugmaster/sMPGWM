@@ -66,7 +66,7 @@ public sealed class AsteroidGeometryTests
     [Test]
     public void CurrentAtlasPreparesEveryAppearance()
     {
-        var document = GameplayTestData.Read("asteroids/asteroid_families.yml", "asteroids/asteroid_families.schema.yml");
+        var document = GameplayTestData.Read("world/asteroids/asteroid_families.yml", "world/asteroids/asteroid_families.schema.yml");
         var images = new Dictionary<string, Image>();
         var total = 0;
         var failures = new List<string>();

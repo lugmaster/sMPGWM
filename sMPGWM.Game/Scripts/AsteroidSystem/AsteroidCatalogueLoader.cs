@@ -16,10 +16,10 @@ public static class AsteroidCatalogueLoader
     public static IReadOnlyList<CatalogueSource> FamilySources { get; } = Array.AsReadOnly(new[]
     {
         new CatalogueSource("asteroid_families.yml", "asteroid_families.schema.yml", "archetypes",
-            IdentityField: "archetype_id", DefaultDirectory: "asteroids/", UserDirectory: "asteroids/")
+            IdentityField: "archetype_id", DefaultDirectory: "world/asteroids/", UserDirectory: "asteroids/")
     });
     public static CatalogueSource FieldSource { get; } = new("asteroid_field.yml", "asteroid_field.schema.yml",
-        "fields", IdentityField: "id", DefaultDirectory: "asteroids/", UserDirectory: "asteroids/");
+        "fields", IdentityField: "id", DefaultDirectory: "world/asteroids/", UserDirectory: "asteroids/");
 
     // The reader applies the JSON schema before returning each document.
     public static AsteroidCatalogue Load(Func<CatalogueSource, JObject> read, Func<string, Vector2I> imageSize) =>

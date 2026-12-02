@@ -15,7 +15,7 @@ public sealed class AbilityArchitectureTests
         JObject? original = null;
         var data = GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "AbilityDefinitions.yml") original = document;
+            if (file == "ability_definitions.yml") original = document;
         });
         var ability = data.AbilityDefinitions.GetById("shieldCapacityBoost");
         Assert.That(data.Effects.GetById(ability.EffectId), Is.TypeOf<ApplyBehaviourEffect>());
@@ -34,8 +34,8 @@ public sealed class AbilityArchitectureTests
         Assert.That(ability.DisplayName, Is.EqualTo("Shield Capacity Boost"));
         Assert.Throws<NotSupportedException>(() => ((IList<string>)ability.BlockedByConditions).Add("dead"));
 
-        var categories = ItemTestData.ParseCategories(GameplayTestData.Read("items/ItemCategoryDefinitions.yml", "items/ItemCategorySchema.yml"), _ => null!);
-        var itemDocument = GameplayTestData.Read("ItemDefinitions.yml", "items/ItemSchema.yml");
+        var categories = ItemTestData.ParseCategories(GameplayTestData.Read("items/item_category_definitions.yml", "items/item_category_schema.yml"), _ => null!);
+        var itemDocument = GameplayTestData.Read("ItemDefinitions.yml", "items/item_schema.yml");
         GameplayTestData.Find((JArray)itemDocument["Items"]!, "graphite_raw")["BehaviourGrants"] = new JArray(new JObject
         {
             ["BehaviourId"] = "infection", ["While"] = "Carried", ["Lifetime"] = "WhileSourceActive"
@@ -53,36 +53,36 @@ public sealed class AbilityArchitectureTests
 
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "AbilityDefinitions.yml")
+            if (file == "ability_definitions.yml")
                 GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "shieldCapacityBoost")["EffectId"] = "missingEffect";
         }));
-        Assert.That(error!.Message, Does.Contain("AbilityDefinitions.yml").And.Contain("shieldCapacityBoost").And.Contain("EffectId").And.Contain("missingEffect"));
+        Assert.That(error!.Message, Does.Contain("ability_definitions.yml").And.Contain("shieldCapacityBoost").And.Contain("EffectId").And.Contain("missingEffect"));
         Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "EffectDefinitions.yml") ((JArray)document["EffectDefinitions"]!).Add(document["EffectDefinitions"]![0]!.DeepClone());
+            if (file == "effect_definitions.yml") ((JArray)document["EffectDefinitions"]!).Add(document["EffectDefinitions"]![0]!.DeepClone());
         }));
         Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "BehaviourDefinitions.yml")
+            if (file == "behaviour_definitions.yml")
                 GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "infection")["OnExpireEffectId"] = "infection";
         }));
         Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "BehaviourDefinitions.yml")
+            if (file == "behaviour_definitions.yml")
                 GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "infection")["Modifiers"]![0]!["ValueKind"] = "Maximum";
         }));
         Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "AbilityDefinitions.yml") document["AbilityDefinitions"]![0]!["UnknownField"] = true;
+            if (file == "ability_definitions.yml") document["AbilityDefinitions"]![0]!["UnknownField"] = true;
         }));
         Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "EffectDefinitions.yml")
+            if (file == "effect_definitions.yml")
                 GameplayTestData.Find((JArray)document["EffectDefinitions"]!, "shieldCapacityBoost")["Kind"] = "DealDamage";
         }));
         Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "EffectDefinitions.yml")
+            if (file == "effect_definitions.yml")
                 GameplayTestData.Find((JArray)document["EffectDefinitions"]!, "disruptionArea")["TargetingId"] = "self";
         }));
     }
@@ -164,7 +164,7 @@ public sealed class AbilityArchitectureTests
         {
             using var unsupported = new AbilityRuntime(GameplayTestData.Load(edit: (file, document) =>
             {
-                if (file != "AbilityDefinitions.yml") return;
+                if (file != "ability_definitions.yml") return;
                 var ability = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "shieldCapacityBoost");
                 if (field == "Costs") ability[field] = new JArray(new JObject { ["StatId"] = "energy_storage", ["Amount"] = 1 });
                 else ability[field] = "hostileMechanical";

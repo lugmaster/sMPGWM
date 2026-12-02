@@ -89,7 +89,7 @@ public sealed class GameplayBoundaryTests
     {
         var data = GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "AbilityDefinitions.yml")
+            if (file == "ability_definitions.yml")
                 GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "shieldCapacityBoost")["Availability"] = "AllShips";
         });
         using var runtime = new AbilityRuntime(data);

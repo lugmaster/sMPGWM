@@ -35,7 +35,7 @@ public sealed class AsteroidTypeTests
     }
 
     private static JObject Document() => (JObject)GameplayTestData.Read(
-        "asteroids/asteroid_types.yml", "asteroids/asteroid_types.schema.yml").DeepClone();
+        "world/asteroids/asteroid_types.yml", "world/asteroids/asteroid_types.schema.yml").DeepClone();
 
     [Test]
     public void CurrentContentLoadsInOrdinalOrder()

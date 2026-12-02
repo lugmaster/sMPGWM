@@ -7,9 +7,9 @@ namespace sMPGWM.Scripts.LoadoutSystem;
 
 internal static class LoadoutCatalogueLoader
 {
-    internal static readonly CatalogueSource LoadoutSource = new("Loadouts.yml", "Loadouts.schema.yml", "Loadouts",
+    internal static readonly CatalogueSource LoadoutSource = new("loadouts.yml", "loadouts.schema.yml", "Loadouts",
         UserDirectory: "loadouts/", DefaultDirectory: "loadouts/");
-    internal static readonly CatalogueSource InventorySource = new("StartingInventories.yml", "StartingInventories.schema.yml", "StartingInventories",
+    internal static readonly CatalogueSource InventorySource = new("starting_inventories.yml", "starting_inventories.schema.yml", "StartingInventories",
         UserDirectory: "loadouts/", DefaultDirectory: "loadouts/");
 
     internal static DefinitionSet<LoadoutDefinition> LoadLoadouts(Func<CatalogueSource, JObject> read) =>

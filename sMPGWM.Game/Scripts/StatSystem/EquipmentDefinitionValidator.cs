@@ -39,7 +39,7 @@ internal static class EquipmentDefinitionValidator
                     try { EquipmentStatCalculator.Calculate(ship.StatModifiers, ship.Mass, equipment, slots); }
                     catch (Exception error) when (error is ArgumentException or InvalidOperationException)
                     {
-                        throw new ArgumentException($"ShipDefinitions.yml: ship '{ship.Id}', item '{item.Id}': invalid equipment stats. {error.Message}", error);
+                        throw new ArgumentException($"ship_definitions.yml: ship '{ship.Id}', item '{item.Id}': invalid equipment stats. {error.Message}", error);
                     }
                 }
                 equipment[index] = null;
@@ -132,6 +132,6 @@ internal static class EquipmentDefinitionValidator
 
     private static void Require(bool valid, ShipDefinition ship, string field)
     {
-        if (!valid) throw new ArgumentException($"ShipDefinitions.yml: ship '{ship.Id}': {field} exceeds runtime numeric bounds.");
+        if (!valid) throw new ArgumentException($"ship_definitions.yml: ship '{ship.Id}': {field} exceeds runtime numeric bounds.");
     }
 }

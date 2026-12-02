@@ -9,7 +9,7 @@ namespace sMPGWM.Scripts.ItemSystem;
 internal static class ItemCatalogueLoader
 {
     internal static readonly CatalogueSource CategorySource =
-        new("ItemCategoryDefinitions.yml", "ItemCategorySchema.yml", "Categories", UserDirectory: "items/", DefaultDirectory: "items/");
+        new("item_category_definitions.yml", "item_category_schema.yml", "Categories", UserDirectory: "items/", DefaultDirectory: "items/");
     internal static readonly CatalogueSource TabSource =
         new("tab_category_definition.yml", "tab_category.schema.yml", "Tabs", UserDirectory: "items/", DefaultDirectory: "items/");
 
@@ -17,7 +17,7 @@ internal static class ItemCatalogueLoader
     {
         Source("engine"), Source("hull"), Source("shield_generator"), Source("reactor"),
         Source("light_weapon"), Source("medium_weapon"), Source("heavy_weapon"), Source("consumable"),
-        Source("resources"), Source("materials"), Source("battery"), Source("weapon_fixture"), Source("radarScanner"),
+        Source("resources"), Source("materials"), Source("battery"), Source("weapon_fixture"), Source("radar_scanner"),
         Source("tool_fixture"), Source("mining_laser"), Source("repairing_laser")
     });
 

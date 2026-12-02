@@ -86,7 +86,7 @@ if options.variants: # TEST-SUPPORT: ABILITY-PROCESS-005 | Tests: sMPGWM.Tests.A
     import yaml # TEST-SUPPORT: ABILITY-PROCESS-006 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     import copy # TEST-SUPPORT: ABILITY-PROCESS-007 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     for name in ('Ability', 'Effect', 'Behaviour'): # TEST-SUPPORT: ABILITY-PROCESS-010 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-        file = project / 'assets/game_data' / (name + 'Definitions.yml') # TEST-SUPPORT: ABILITY-PROCESS-011 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+        file = project / 'assets/game_data' / (name.lower() + '_definitions.yml') # TEST-SUPPORT: ABILITY-PROCESS-011 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         document = yaml.safe_load(file.read_text(encoding='utf-8-sig')) # TEST-SUPPORT: ABILITY-PROCESS-012 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         rows = document[name + 'Definitions'] # TEST-SUPPORT: ABILITY-PROCESS-013 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         variant = copy.deepcopy(next(row for row in rows if row['Id'] == 'shieldCapacityBoost')) # TEST-SUPPORT: ABILITY-PROCESS-014 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests

@@ -16,7 +16,7 @@ public sealed class ItemIconSchemaTests
     {
         var canonical = ReadSchema("items/engine.schema.yml")["properties"]!["Items"]!["items"]!;
         var icon = canonical["properties"]!["Icon"]!;
-        var combined = ReadSchema("items/ItemSchema.yml");
+        var combined = ReadSchema("items/item_schema.yml");
         foreach (var source in ItemCatalogueLoader.ItemSources)
         {
             var item = ReadSchema(source.DefaultDirectory + source.SchemaName)["properties"]!["Items"]!["items"]!;
@@ -66,9 +66,9 @@ public sealed class ItemIconSchemaTests
         document["Items"]![0]!["Icon"] = key;
         AssertSchemaAndParser(document, "engine", valid);
 
-        var categories = GameplayTestData.Read("items/ItemCategoryDefinitions.yml", "items/ItemCategorySchema.yml");
+        var categories = GameplayTestData.Read("items/item_category_definitions.yml", "items/item_category_schema.yml");
         categories["Categories"]![0]!["Icon"] = key;
-        AssertSchema(categories, "items/ItemCategorySchema.yml", valid);
+        AssertSchema(categories, "items/item_category_schema.yml", valid);
         if (valid) Assert.DoesNotThrow(() => ItemTestData.ParseCategories(categories, _ => null!));
         else Assert.Catch<ArgumentException>(() => ItemTestData.ParseCategories(categories, _ => null!));
     }
@@ -79,7 +79,7 @@ public sealed class ItemIconSchemaTests
         var categoryIcon = new IconDefinition();
         var explicitIcon = new IconDefinition();
         var categories = ItemTestData.ParseCategories(
-            GameplayTestData.Read("items/ItemCategoryDefinitions.yml", "items/ItemCategorySchema.yml"), _ => categoryIcon);
+            GameplayTestData.Read("items/item_category_definitions.yml", "items/item_category_schema.yml"), _ => categoryIcon);
         var document = Read(category);
         var row = (JObject)document["Items"]![0]!;
         document["Items"] = new JArray(row);
@@ -90,7 +90,7 @@ public sealed class ItemIconSchemaTests
             if (mode == 0) row.Remove("Icon");
             else row["Icon"] = mode == 1 ? JValue.CreateNull() : new JValue(SecondSetKey);
             AssertSchema(document, $"items/{category}.schema.yml", true);
-            AssertSchema(document, "items/ItemSchema.yml", true);
+            AssertSchema(document, "items/item_schema.yml", true);
             var resolved = 0;
             var items = ItemTestData.ParseItems(document, categories, key =>
             {
@@ -106,12 +106,12 @@ public sealed class ItemIconSchemaTests
     [Test]
     public void CategoryIconsUseFallbackOnlyWhenAbsent()
     {
-        var document = GameplayTestData.Read("items/ItemCategoryDefinitions.yml", "items/ItemCategorySchema.yml");
+        var document = GameplayTestData.Read("items/item_category_definitions.yml", "items/item_category_schema.yml");
         var row = (JObject)document["Categories"]![0]!;
         document["Categories"] = new JArray(row);
         row = (JObject)document["Categories"]![0]!;
         row.Remove("Icon");
-        AssertSchema(document, "items/ItemCategorySchema.yml", true);
+        AssertSchema(document, "items/item_category_schema.yml", true);
         var fallback = new IconDefinition();
         var categories = ItemTestData.ParseCategories(document, key =>
         {
@@ -120,7 +120,7 @@ public sealed class ItemIconSchemaTests
         });
         Assert.That(categories[(string)row["Id"]!].Icon, Is.SameAs(fallback));
         row["Icon"] = null;
-        AssertSchema(document, "items/ItemCategorySchema.yml", false);
+        AssertSchema(document, "items/item_category_schema.yml", false);
         Assert.Catch<ArgumentException>(() => ItemTestData.ParseCategories(document, _ => fallback));
     }
 

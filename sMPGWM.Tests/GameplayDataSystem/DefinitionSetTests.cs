@@ -11,7 +11,7 @@ public sealed class DefinitionSetTests
         var first = new ConditionDefinition("first", "First", "First condition.");
         var second = new ConditionDefinition("second", "Second", "Second condition.");
         var input = new[] { first, second };
-        var definitions = new DefinitionSet<ConditionDefinition>(input, "Conditions.yml");
+        var definitions = new DefinitionSet<ConditionDefinition>(input, "conditions.yml");
 
         input[0] = new ConditionDefinition("replacement", "Replacement", "Replacement condition.");
         input[1] = first;
@@ -31,7 +31,7 @@ public sealed class DefinitionSetTests
     {
         var lower = new ConditionDefinition("shield", "Lower", "Lower case identity.");
         var upper = new ConditionDefinition("Shield", "Upper", "Upper case identity.");
-        var definitions = new DefinitionSet<ConditionDefinition>(new[] { lower, upper }, "Conditions.yml");
+        var definitions = new DefinitionSet<ConditionDefinition>(new[] { lower, upper }, "conditions.yml");
 
         Assert.That(definitions.GetById("shield"), Is.SameAs(lower));
         Assert.That(definitions.TryGetById("Shield", out var found), Is.True);
@@ -46,8 +46,8 @@ public sealed class DefinitionSetTests
     public void BlankIdsCannotEnterACompletedSet(string? id)
     {
         var input = new[] { new ConditionDefinition(id!, "Invalid", "Invalid identity.") };
-        var error = Assert.Throws<ArgumentException>(() => new DefinitionSet<ConditionDefinition>(input, "Conditions.yml"));
-        Assert.That(error!.Message, Does.Contain("Conditions.yml"));
+        var error = Assert.Throws<ArgumentException>(() => new DefinitionSet<ConditionDefinition>(input, "conditions.yml"));
+        Assert.That(error!.Message, Does.Contain("conditions.yml"));
     }
 
     [Test]
@@ -58,14 +58,14 @@ public sealed class DefinitionSetTests
             new ConditionDefinition("same", "First", "First condition."),
             new ConditionDefinition("same", "Second", "Second condition.")
         };
-        var error = Assert.Throws<ArgumentException>(() => new DefinitionSet<ConditionDefinition>(input, "Conditions.yml"));
-        Assert.That(error!.Message, Does.Contain("Conditions.yml").And.Contain("same"));
+        var error = Assert.Throws<ArgumentException>(() => new DefinitionSet<ConditionDefinition>(input, "conditions.yml"));
+        Assert.That(error!.Message, Does.Contain("conditions.yml").And.Contain("same"));
     }
 
     [Test]
     public void EmptySetEnumeratesWithoutInventingDefinitions()
     {
-        var definitions = new DefinitionSet<ConditionDefinition>(Array.Empty<ConditionDefinition>(), "Conditions.yml");
+        var definitions = new DefinitionSet<ConditionDefinition>(Array.Empty<ConditionDefinition>(), "conditions.yml");
         Assert.That(definitions.All, Is.Empty);
         Assert.That(definitions.TryGetById("missing", out _), Is.False);
         Assert.Throws<KeyNotFoundException>(() => definitions.GetById("missing"));
@@ -74,15 +74,15 @@ public sealed class DefinitionSetTests
     [Test]
     public void SourceProvenanceSurvivesMutationOfTheInputMap()
     {
-        var original = new CatalogueSource("Conditions.yml", "ConditionSchema.yml", "Conditions");
+        var original = new CatalogueSource("conditions.yml", "condition_schema.yml", "Conditions");
         var sources = new Dictionary<string, CatalogueSource>(StringComparer.Ordinal) { ["shield"] = original };
         var input = new[] { new ConditionDefinition("shield", "Shield", "Shield condition.") };
-        var definitions = new DefinitionSet<ConditionDefinition>(input, "Conditions.yml", sources);
+        var definitions = new DefinitionSet<ConditionDefinition>(input, "conditions.yml", sources);
 
         sources["shield"] = new CatalogueSource("replacement.yml", "replacement.schema.yml", "Conditions");
         sources.Clear();
 
         Assert.That(definitions.SourceFor("shield"), Is.EqualTo(original));
-        Assert.That(definitions.SourceFor("shield")!.UserPath, Is.EqualTo("user://config/gameplay/Conditions.yml"));
+        Assert.That(definitions.SourceFor("shield")!.UserPath, Is.EqualTo("user://config/gameplay/conditions.yml"));
     }
 }

@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=./StartingInventories.schema.yml
+# yaml-language-server: $schema=./starting_inventories.schema.yml
 # Cargo quantities are additional to equipped items.
 Version: "1.0.0"
 StartingInventories:

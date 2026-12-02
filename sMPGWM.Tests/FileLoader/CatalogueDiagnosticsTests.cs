@@ -33,11 +33,11 @@ public class CatalogueDiagnosticsTests
     [Test]
     public void CategoryDuplicatesHaveContext()
     {
-        var document = GameplayTestData.Read("items/ItemCategoryDefinitions.yml", "items/ItemCategorySchema.yml");
+        var document = GameplayTestData.Read("items/item_category_definitions.yml", "items/item_category_schema.yml");
         var row = document["Categories"]![0]!;
         ((JArray)document["Categories"]!).Add(row.DeepClone());
         var error = Assert.Catch<ArgumentException>(() => ItemTestData.ParseCategories(document, _ => null!));
-        Assert.That(error!.Message, Does.Contain("items/ItemCategoryDefinitions.yml").And.Contain("items/ItemCategorySchema.yml").And.Contain((string)row["Id"]!).And.Contain("duplicate"));
+        Assert.That(error!.Message, Does.Contain("items/item_category_definitions.yml").And.Contain("items/item_category_schema.yml").And.Contain((string)row["Id"]!).And.Contain("duplicate"));
     }
 
     [Test]
@@ -50,8 +50,8 @@ public class CatalogueDiagnosticsTests
             return document;
         }, _ => null!, _ => true);
         Assert.That(result.IsSuccess, Is.False);
-        Assert.That(result.Error!.SourcePath, Is.EqualTo("user://config/gameplay/AbilityDefinitions.yml"));
-        Assert.That(result.Error.SchemaPath, Is.EqualTo("res://assets/game_data/AbilitySchema.yml"));
+        Assert.That(result.Error!.SourcePath, Is.EqualTo("user://config/gameplay/ability_definitions.yml"));
+        Assert.That(result.Error.SchemaPath, Is.EqualTo("res://assets/game_data/ability_schema.yml"));
         Assert.That(result.Error.Message, Does.Contain("TargetingId").And.Contain("missing_targeting"));
     }
 
