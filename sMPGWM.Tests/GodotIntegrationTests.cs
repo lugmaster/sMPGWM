@@ -7,7 +7,13 @@ namespace sMPGWM.Tests;
 public class GodotIntegrationTests
 {
     [Test]
-    public async Task RegistryInventoryEquipmentHotbarAndPresentation_RunInsideGodot()
+    public Task RegistryInventoryEquipmentHotbarAndPresentation_RunInsideGodot() => RunInsideGodot(false);
+
+    [Test]
+    [Category("Graphics")]
+    public Task PooledStationRendersAfterPhysicsActivationAndCacheReentry() => RunInsideGodot(true);
+
+    private static async Task RunInsideGodot(bool stationRendering)
     {
         var root = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../.."));
         var game = Path.Combine(root, "sMPGWM.Game");
@@ -58,12 +64,17 @@ public class GodotIntegrationTests
             var start = new ProcessStartInfo(FindGodot())
             {
                 RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
-                CreateNoWindow = true, WorkingDirectory = staging
+                CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden, WorkingDirectory = staging
             };
-            foreach (var argument in new[] { "--headless", "--path", staging, "--", typeof(GodotTestRunner).Assembly.Location, report })
+            if (stationRendering)
+                foreach (var argument in new[] { "--position", "-32000,-32000", "--resolution", "1024x768", "--audio-driver", "Dummy" })
+                    start.ArgumentList.Add(argument);
+            else start.ArgumentList.Add("--headless");
+            foreach (var argument in new[] { "--path", staging, "--", typeof(GodotTestRunner).Assembly.Location, report })
                 start.ArgumentList.Add(argument);
             start.Environment["APPDATA"] = Path.Combine(staging, "userdata");
             start.Environment["XDG_DATA_HOME"] = Path.Combine(staging, "userdata");
+            start.Environment["SMPGWM_STATION_RENDER"] = stationRendering ? "1" : "0";
             using var process = Process.Start(start)!;
             var stdout = process.StandardOutput.ReadToEndAsync();
             var stderr = process.StandardError.ReadToEndAsync();
@@ -73,14 +84,14 @@ public class GodotIntegrationTests
             {
                 process.Kill(true);
                 await process.WaitForExitAsync();
-                throw new AssertionException("Headless Godot timed out.");
+                throw new AssertionException("Godot integration test timed out.");
             }
             var output = await stdout + await stderr;
             Assert.That(File.Exists(report), Is.True, output);
             var results = XDocument.Load(report);
-            var destination = Path.Combine(TestContext.CurrentContext.WorkDirectory, "godot-results.xml");
+            var destination = Path.Combine(TestContext.CurrentContext.WorkDirectory, stationRendering ? "station-render-results.xml" : "godot-results.xml");
             File.Copy(report, destination, true);
-            TestContext.AddTestAttachment(destination, "Individual headless Godot test results");
+            TestContext.AddTestAttachment(destination, "Individual Godot test results");
             var failures = results.Descendants("test-case").Where(n => (string?)n.Attribute("result") != "Passed");
             Assert.That(process.ExitCode, Is.Zero, string.Join("\n", failures.Select(n => n.ToString())) + "\n" + output);
             TestContext.Progress.WriteLine($"Godot: {results.Root!.Attribute("passed")} passed; {results.Root.Attribute("skipped")} skipped.");

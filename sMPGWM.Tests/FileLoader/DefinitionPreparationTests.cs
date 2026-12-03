@@ -23,13 +23,14 @@ public class DefinitionPreparationTests
         Assert.That(GameplayDefinitions.Current.Items.All, Is.Not.Empty);
         Assert.That(GameplayDefinitions.Current.ItemCategories.All, Is.Not.Empty);
         Assert.That(GameplayDefinitions.Current.Ships.All, Is.Not.Empty);
+        Assert.That(GameplayDefinitions.Current.SpaceStations.All, Is.Not.Empty);
         Assert.That(GameplayDefinitions.Current.Loadouts.All, Is.Not.Empty);
         Assert.That(GameplayDefinitions.Current.StartingInventories.All, Is.Not.Empty);
         var inputs = GetInputs();
-        Assert.That(inputs, Has.Count.EqualTo(61));
-        foreach (var file in new[] { "loadouts.yml", "loadouts.schema.yml", "starting_inventories.yml", "starting_inventories.schema.yml" })
+        Assert.That(inputs, Has.Count.EqualTo(63));
+        foreach (var file in new[] { "loadouts.yml", "loadouts.schema.yml", "starting_inventories.yml", "starting_inventories.schema.yml", "space_station_definitions.yml", "space_station_schema.yml" })
             Assert.That(inputs.ContainsKey(file), Is.True, file);
-        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("10:tool-fixtures-and-pulses"));
+        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("11:space-stations"));
         Assert.That(inputs.ContainsKey("item_schema.yml"), Is.False);
         Assert.That(inputs.ContainsKey("ItemDefinitions.yml"), Is.False);
         Assert.That(GameConfig.GameDataChecksum, Is.EqualTo(ChecksumGenerator.Compute(inputs)));

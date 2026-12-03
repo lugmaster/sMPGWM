@@ -54,7 +54,10 @@ public sealed class WeaponSimulation : IDisposable
         for (var i = 0; i < _hitCount; i++)
         {
             var pending = _hits[i];
-            var damage = pending.Target?.ShipRuntime.ResolveDamage(pending.Damage) ?? default;
+            var damage = pending.StationId > 0
+                ? _world.DamageSpaceStation(pending.StationId, pending.Damage,
+                    tick * GamePlaySystem.SimulationTiming.DeltaSeconds)
+                : pending.Target?.ShipRuntime.ResolveDamage(pending.Damage) ?? default;
             _hits[i] = pending with { Shot = pending.Shot with { ShieldContact = damage.ShieldContact } };
         }
         for (var i = 0; i < _hitCount; i++) Accepted?.Invoke(_hits[i].Shot);
@@ -91,7 +94,7 @@ public sealed class WeaponSimulation : IDisposable
             AcceptedCount++;
             _hits[_hitCount++] = new(new(session, tick, binding.Item.Id.Value, EntityIndex!(ship.EntityId),
                 ship.ControllingPlayer?.ControlGeneration ?? 0, sequence, binding.Profile, muzzle, origin, contact.Position, contact.Normal, contact.Hit, false),
-                target != null && !ship.ShipRuntime.IsAllyOf(target.ShipRuntime) ? target : null, binding.Values.Damage);
+                target != null && !ship.ShipRuntime.IsAllyOf(target.ShipRuntime) ? target : null, contact.StationInstanceId, binding.Values.Damage);
         }
     }
 
@@ -114,7 +117,7 @@ public sealed class WeaponSimulation : IDisposable
         _query.Dispose();
     }
 
-    private readonly record struct PendingHit(AcceptedShot Shot, ShipController? Target, double Damage);
+    private readonly record struct PendingHit(AcceptedShot Shot, ShipController? Target, long StationId, double Damage);
 }
 
 

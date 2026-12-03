@@ -297,6 +297,7 @@ public partial class GameWorld : Node
 
     public void Clear()
     {
+        ClearSpaceStations();
         ClearCelestials();
         Universe = null;
         _discoveryIndex = null;

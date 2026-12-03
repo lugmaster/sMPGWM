@@ -1,0 +1,127 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "Version",
+    "SpaceStations"
+  ],
+  "properties": {
+    "Version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?![\\s\\S])"
+    },
+    "SpaceStations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "Id",
+          "Name",
+          "Description",
+          "TexturePath",
+          "Icon",
+          "Collider",
+          "Mass",
+          "Health",
+          "HealthRegeneration",
+          "ShieldCapacity",
+          "RechargeTime",
+          "DownTime"
+        ],
+        "properties": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z][A-Za-z0-9_]*(?![\\s\\S])"
+          },
+          "Name": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "Description": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "TexturePath": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^res://.+"
+          },
+          "Icon": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^Icons(?:One|Two)\\.[A-Za-z0-9_]+\\.[A-Za-z0-9_]+(?![\\s\\S])"
+          },
+          "Collider": {
+            "const": "generated"
+          },
+          "Mass": {
+            "type": "number",
+            "minimum": 0
+          },
+          "Health": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "HealthRegeneration": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Health restored per second, including elapsed inactive simulation time on activation."
+          },
+          "ShieldCapacity": {
+            "type": "number",
+            "minimum": 0
+          },
+          "RechargeTime": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Milliseconds required to recharge an empty shield after downtime."
+          },
+          "DownTime": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Milliseconds without protection or recharge after shield depletion."
+          },
+          "HubPoints": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number",
+                "minimum": -3.4028234663852886e+38,
+                "maximum": 3.4028234663852886e+38
+              }
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "ShieldCapacity": {
+                  "exclusiveMinimum": 0
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "RechargeTime": {
+                  "exclusiveMinimum": 0
+                }
+              }
+            }
+          }
+        ]
+      },
+      "maxItems": 16384
+    }
+  },
+  "title": "Space station definitions"
+}

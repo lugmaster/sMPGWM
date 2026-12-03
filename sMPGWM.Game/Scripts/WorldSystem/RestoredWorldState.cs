@@ -16,12 +16,13 @@ public sealed class RestoredWorldState
     public IReadOnlyList<RestoredPlayerState> Players { get; }
     public ItemHotbarSnapshot? LocalHotbar { get; }
     public RestoredAsteroidState? Asteroids { get; }
+    public RestoredSpaceStationState? SpaceStations { get; }
     public IReadOnlyList<WorldLootSnapshot> Loot { get; }
     public UniverseSystem.UniverseManifest? Universe { get; init; }
 
     public RestoredWorldState(long completedTick, long abilitySequence, int nextSpawnIndex,
         IReadOnlyList<RestoredShipState> ships, IReadOnlyList<RestoredPlayerState> players,
-        ItemHotbarSnapshot? localHotbar = null, RestoredAsteroidState? asteroids = null, IReadOnlyList<WorldLootSnapshot>? loot = null)
+        ItemHotbarSnapshot? localHotbar = null, RestoredAsteroidState? asteroids = null, IReadOnlyList<WorldLootSnapshot>? loot = null, RestoredSpaceStationState? spaceStations = null)
     {
         if (ships.Count > WorldTopology.MaxEntities || players.Count > MovementWire.MaxPlayers ||
             completedTick < 0 || completedTick >= MovementWire.MaxTick || abilitySequence < 0 ||
@@ -38,6 +39,11 @@ public sealed class RestoredWorldState
         Players = Array.AsReadOnly(playerCopy);
         LocalHotbar = localHotbar;
         Asteroids = asteroids;
+        SpaceStations = spaceStations;
+        if (spaceStations != null)
+            foreach (var station in spaceStations.Stations)
+                if (station.LastRefreshTime > completedTick * GamePlaySystem.SimulationTiming.DeltaSeconds)
+                    throw new ArgumentException("Restored station refresh time exceeds completed world time.");
         var lootCopy = new WorldLootSnapshot[loot?.Count ?? 0];
         for (var i = 0; i < lootCopy.Length; i++) lootCopy[i] = loot![i];
         WorldLootStore.Validate(lootCopy);

@@ -54,7 +54,8 @@ public sealed class HitscanQuery : IDisposable
         if (normal.IsZeroApprox()) normal = (origin - endpoint).Normalized();
         var collider = _ray.GetCollider();
         return new(true, _ray.GetCollisionPoint(), normal, collider as ShipController)
-        { AsteroidInstanceId = (collider as AsteroidSystem.AsteroidBody)?.AsteroidInstanceId ?? 0 };
+        { AsteroidInstanceId = (collider as AsteroidSystem.AsteroidBody)?.AsteroidInstanceId ?? 0,
+            StationInstanceId = (collider as SpaceStationSystem.SpaceStationBody)?.StationInstanceId ?? 0 };
     }
 
     private HitscanContact CastPoint(ShipController shooter, Vector2 origin)
@@ -65,7 +66,8 @@ public sealed class HitscanQuery : IDisposable
         if (hit.Count == 0) return new(false, origin, Vector2.Zero, null);
         var collider = hit["collider"].AsGodotObject();
         return new(true, hit["position"].AsVector2(), hit["normal"].AsVector2(), collider as ShipController)
-        { AsteroidInstanceId = (collider as AsteroidSystem.AsteroidBody)?.AsteroidInstanceId ?? 0 };
+        { AsteroidInstanceId = (collider as AsteroidSystem.AsteroidBody)?.AsteroidInstanceId ?? 0,
+            StationInstanceId = (collider as SpaceStationSystem.SpaceStationBody)?.StationInstanceId ?? 0 };
     }
 
     public void Dispose()

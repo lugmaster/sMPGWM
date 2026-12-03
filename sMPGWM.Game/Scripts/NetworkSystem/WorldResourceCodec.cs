@@ -6,22 +6,24 @@ using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Scripts.SpaceStationSystem;
 using Array = Godot.Collections.Array;
 
 namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class WorldResourceCodec
 {
-    internal const int Version = 1, RowsPerChunk = 32, MaxDrops = 16384;
+    internal const int Version = 2, RowsPerChunk = 32, MaxDrops = 16384;
     internal const int MaxChunks = MaxDrops / RowsPerChunk;
-    private const int HeaderLength = 9, AsteroidLength = 10, LootLength = 11;
+    private const int HeaderLength = 10, AsteroidLength = 10, LootLength = 11, StationLength = 12;
 
     internal static Array Encode(string session, long batch, bool baseline, int index, int chunks,
-        IReadOnlyList<AsteroidMiningSnapshot> asteroids, IReadOnlyList<WorldLootSnapshot> loot, IReadOnlyList<long> removed)
+        IReadOnlyList<AsteroidMiningSnapshot> asteroids, IReadOnlyList<WorldLootSnapshot> loot, IReadOnlyList<long> removed, IReadOnlyList<SpaceStationSnapshot> stations)
     {
         using var asteroidRows = new Array();
         using var lootRows = new Array();
         using var removedRows = new Array();
+        using var stationRows = new Array();
         var offset = index * RowsPerChunk;
         for (var i = offset; i < Math.Min(offset + RowsPerChunk, asteroids.Count); i++)
         {
@@ -41,7 +43,16 @@ internal static class WorldResourceCodec
             lootRows.Add(row);
         }
         for (var i = offset; i < Math.Min(offset + RowsPerChunk, removed.Count); i++) removedRows.Add(removed[i]);
-        return new Array { Version, session, batch, baseline, index, chunks, asteroidRows, lootRows, removedRows };
+        for (var i = offset; i < Math.Min(offset + RowsPerChunk, stations.Count); i++)
+        {
+            var station = stations[i];
+            using var row = new Array { station.Id, station.DefinitionIndex, station.PlanetId,
+                station.Position.X, station.Position.Y, station.Health, station.Shield,
+                station.ShieldDowntimeRemaining, station.LastRefreshTime, station.Active,
+                station.Destroyed, station.Revision };
+            stationRows.Add(row);
+        }
+        return new Array { Version, session, batch, baseline, index, chunks, asteroidRows, lootRows, removedRows, stationRows };
     }
 
     internal static bool TryDecode(Array payload, string expectedSession, out WorldResourcePacket packet)
@@ -52,15 +63,17 @@ internal static class WorldResourceCodec
             !Int(payload[2], 1, long.MaxValue - 1, out var batch) || payload[3].VariantType != Variant.Type.Bool ||
             !Int(payload[4], 0, MaxChunks - 1, out var index) || !Int(payload[5], 1, MaxChunks, out var chunks) || index >= chunks ||
             payload[6].VariantType != Variant.Type.Array || payload[7].VariantType != Variant.Type.Array ||
-            payload[8].VariantType != Variant.Type.Array) return false;
+            payload[8].VariantType != Variant.Type.Array || payload[9].VariantType != Variant.Type.Array) return false;
         using var asteroidRows = payload[6].AsGodotArray();
         using var lootRows = payload[7].AsGodotArray();
         using var removedRows = payload[8].AsGodotArray();
-        if (asteroidRows.Count > RowsPerChunk || lootRows.Count > RowsPerChunk || removedRows.Count > RowsPerChunk ||
+        using var stationRows = payload[9].AsGodotArray();
+        if (stationRows.Count > RowsPerChunk || asteroidRows.Count > RowsPerChunk || lootRows.Count > RowsPerChunk || removedRows.Count > RowsPerChunk ||
             payload[3].AsBool() && removedRows.Count != 0) return false;
         var asteroids = new AsteroidMiningSnapshot[asteroidRows.Count];
         var loot = new WorldLootSnapshot[lootRows.Count];
         var removed = new long[removedRows.Count];
+        var stations = new SpaceStationSnapshot[stationRows.Count];
         for (var i = 0; i < asteroids.Length; i++)
         {
             if (asteroidRows[i].VariantType != Variant.Type.Array) return false;
@@ -98,7 +111,23 @@ internal static class WorldResourceCodec
         }
         for (var i = 0; i < removed.Length; i++)
             if (!Int(removedRows[i], 1, long.MaxValue - 1, out removed[i])) return false;
-        packet = new(batch, payload[3].AsBool(), (int)index, (int)chunks, asteroids, loot, removed);
+        for (var i = 0; i < stations.Length; i++)
+        {
+            if (stationRows[i].VariantType != Variant.Type.Array) return false;
+            using var row = stationRows[i].AsGodotArray();
+            if (row.Count != StationLength || !Int(row[0], 1, long.MaxValue - 1, out var id) ||
+                !Int(row[1], 0, int.MaxValue, out var definition) || !Int(row[2], 0, int.MaxValue, out var planet) ||
+                !Number(row[3], out var x) || !Number(row[4], out var y) ||
+                !Number(row[5], out var health) || !Number(row[6], out var shield) ||
+                !Number(row[7], out var downtime) || !Number(row[8], out var refreshTime) ||
+                row[9].VariantType != Variant.Type.Bool || row[10].VariantType != Variant.Type.Bool ||
+                !Int(row[11], 1, long.MaxValue - 1, out var revision)) return false;
+            var station = new SpaceStationSnapshot(id, (int)definition, (int)planet, new Vector2((float)x, (float)y),
+                health, shield, downtime, refreshTime, row[9].AsBool(), row[10].AsBool(), revision);
+            if (!station.IsValid) return false;
+            stations[i] = station;
+        }
+        packet = new(batch, payload[3].AsBool(), (int)index, (int)chunks, asteroids, loot, removed, stations);
         return true;
     }
 

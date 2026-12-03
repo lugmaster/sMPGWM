@@ -50,6 +50,23 @@ public partial class TargetBracketControl : Control
             else if (selected) DrawBrackets(color);
         }
 
+        if (sensors.SelectedTarget?.Station is { } station && sensors.World.IsSelectableSpaceStation(station) &&
+            sensors.World.StationAssets is { } stationAssets)
+        {
+            var stationSize = stationAssets.Get(station.DefinitionIndex).Texture.GetSize();
+            var stationTransform = worldToHud * new Transform2D(0, station.Position);
+            var bounds = TargetIndicatorGeometry.ProjectBounds(new Rect2(-stationSize * .5f, stationSize).Grow(4), stationTransform, _corners);
+            if (viewport.Intersects(bounds, true)) DrawBrackets(SensorPalette.Station);
+            else DrawIndicator(worldToHud * station.Position, viewport, SensorPalette.Station, true);
+            var hubs = station.Definition.HubPoints;
+            for (var hubIndex = 0; hubIndex < hubs.Count; hubIndex++)
+            {
+                var point = stationTransform * hubs[hubIndex];
+                if (!StationHubIndicatorGeometry.WriteTriangle(point, viewport, _triangle)) continue;
+                DrawColoredPolygon(_triangle, SensorPalette.StationHub);
+            }
+        }
+
         if (sensors.SelectedTarget?.Asteroid is not { } asteroid || sensors.World.AsteroidAssets is not { } assets) return;
         var size = assets.Appearances[asteroid.AppearanceIndex].Texture.GetSize();
         var asteroidTransform = worldToHud * new Transform2D(asteroid.Rotation, asteroid.Position);

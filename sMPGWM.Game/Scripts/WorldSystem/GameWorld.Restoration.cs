@@ -7,6 +7,7 @@ using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.UtilitySystem;
 
 namespace sMPGWM.Scripts.WorldSystem;
@@ -66,7 +67,8 @@ public partial class GameWorld
                 RespawnDeadlineTick = owner.RespawnDeadlineTick
             };
         return new RestoredWorldState(completedTick, abilitySequence, _spawnIndex, ships, players, localHotbar,
-            Asteroids == null ? null : new RestoredAsteroidState(_asteroidAssets!.Checksum, Asteroids, CaptureAsteroidMining()), _loot?.Capture())
+            Asteroids == null ? null : new RestoredAsteroidState(_asteroidAssets!.Checksum, Asteroids, CaptureAsteroidMining()), _loot?.Capture(),
+            SpaceStations.Count == 0 ? null : new RestoredSpaceStationState(SpaceStationPreparation.Checksum, CaptureSpaceStations()))
             { Universe = Universe };
     }
 
@@ -76,8 +78,27 @@ public partial class GameWorld
         if (Universe != null && state.Universe != null && Universe.Identity != state.Universe.Identity)
             throw new InvalidOperationException("Restored universe does not match the running world.");
         if (ReferenceEquals(state, _restoredState)) return;
-        if (!AuthoritativeItems || _restoredState != null || Asteroids != null || _players.Count != 0 || _entities.Count != 0 || !ItemStore.IsEmpty)
+        if (!AuthoritativeItems || _restoredState != null || Asteroids != null || _spaceStations.Count != 0 || _players.Count != 0 || _entities.Count != 0 || !ItemStore.IsEmpty)
             throw new InvalidOperationException("World restoration requires a fresh authoritative world.");
+        if (state.SpaceStations is { } stations)
+        {
+            if (SpaceStationPreparation.Current == null || stations.ContentChecksum != SpaceStationPreparation.Checksum)
+                throw new ArgumentException("Restored station content is incompatible with prepared assets.");
+            if (state.Universe == null) throw new ArgumentException("Restored stations require a universe.");
+            foreach (var station in stations.Stations)
+            {
+                if (station.DefinitionIndex >= GameplayDefinitions.Current.SpaceStations.All.Count)
+                    throw new ArgumentException("Unknown restored station definition.");
+                var definition = GameplayDefinitions.Current.SpaceStations.All[station.DefinitionIndex];
+                if (station.Health > definition.Health || station.Shield > definition.ShieldCapacity ||
+                    station.ShieldDowntimeRemaining > definition.DownTime / 1000)
+                    throw new ArgumentException("Restored station resources exceed definition capacities.");
+                var planetFound = false;
+                foreach (var body in state.Universe.Bodies)
+                    if (body.Id == station.PlanetId && body.Role == UniverseSystem.UniverseBodyRole.Planet) { planetFound = true; break; }
+                if (!planetFound) throw new ArgumentException("Unknown restored station planet.");
+            }
+        }
         PreparedAsteroidCatalogue? asteroidAssets = null;
         if (state.Asteroids is { } asteroids)
         {
@@ -195,6 +216,13 @@ public partial class GameWorld
                 ship.ApplyRestorationState(saved);
             }
             loot.Restore(state.Loot);
+            if (Universe == null && state.Universe != null) InstallUniverse(state.Universe);
+            if (state.SpaceStations != null)
+            {
+                var stationRows = new SpaceStationSnapshot[state.SpaceStations.Stations.Count];
+                for (var i = 0; i < stationRows.Length; i++) stationRows[i] = state.SpaceStations.Stations[i];
+                if (!ApplySpaceStations(stationRows, true)) throw new ArgumentException("Invalid restored station population.");
+            }
             foreach (var ship in ships.Values) AddChild(ship);
             if (state.Asteroids != null)
             {
@@ -209,6 +237,7 @@ public partial class GameWorld
         }
         catch
         {
+            ClearSpaceStations();
             loot.Dispose();
             foreach (var agent in agents) agent.Dispose();
             foreach (var owner in players.Values) owner.Dispose();

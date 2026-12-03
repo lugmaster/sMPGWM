@@ -19,6 +19,7 @@ public partial class ScannerControl : Control
     private SubViewport _viewport = null!;
     private Camera2D _camera = null!;
     private TextureRect _image = null!;
+    private TextureRect _stationIcon = null!;
     private Label _stats = null!;
     private Label _unavailable = null!;
     private PanelContainer _dropdown = null!;
@@ -41,6 +42,14 @@ public partial class ScannerControl : Control
         _viewport = GetNode<SubViewport>("ScannerViewport");
         _camera = GetNode<Camera2D>("ScannerViewport/ScannerCamera");
         _image = GetNode<TextureRect>("ScannerImage");
+        _stationIcon = new TextureRect
+        {
+            Name = "StationIcon", Position = new Vector2(6, 6), Size = new Vector2(24, 24),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = MouseFilterEnum.Ignore, Visible = false
+        };
+        AddChild(_stationIcon);
         _stats = GetNode<Label>("Stats");
         _stats.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _unavailable = GetNode<Label>("Unavailable");
@@ -73,7 +82,7 @@ public partial class ScannerControl : Control
         _sprite = target?.Ship?.GetNodeOrNull<Sprite2D>("ShipVisuals/Sprite2D");
         ClearDisplay();
         _viewport.World2D = target?.Ship?.GetWorld2D();
-        _image.StretchMode = target?.Asteroid != null ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.Scale;
+        _image.StretchMode = target?.Asteroid != null || target?.Station != null ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.Scale;
         if (target != null)
         {
             _renderTime = 0; _readoutTime = 0;
@@ -84,6 +93,7 @@ public partial class ScannerControl : Control
         _viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
         _image.Texture = null; _image.Hide(); _stats.Hide(); _dropdown.Hide(); _unavailable.Show();
         _details.Text = "";
+        _stationIcon.Texture = null; _stationIcon.Hide();
         _shownSummary = null; _framePending = false;
         _readoutTime = 0;
     }
@@ -96,6 +106,11 @@ public partial class ScannerControl : Control
     }
     public override void _Process(double delta)
     {
+        if (_target?.Station != null && IsVisibleInTree())
+        {
+            PresentStation(delta);
+            return;
+        }
         if (_target?.Asteroid != null && IsVisibleInTree())
         {
             PresentAsteroid(delta);
@@ -155,6 +170,32 @@ public partial class ScannerControl : Control
         if (_stats.Text == text) return;
         _stats.Text = text;
         ApplyLayout();
+    }
+    private void PresentStation(double delta)
+    {
+        var station = _target!.Station!;
+        if (_sensors?.World is not { } world || !world.IsSelectableSpaceStation(station) ||
+            world.StationAssets is not { } assets)
+        {
+            ClearDisplay();
+            return;
+        }
+        var texture = assets.Get(station.DefinitionIndex).Texture;
+        if (_image.Texture != texture) _image.Texture = texture;
+        _image.Show(); _stats.Show(); _unavailable.Hide();
+        _stationIcon.Texture = station.Definition.Icon?.IconTexture;
+        _stationIcon.Visible = _stationIcon.Texture != null;
+        _readoutTime -= delta;
+        if (_readoutTime <= 0)
+        {
+            _readoutTime = .1;
+            var runtime = station.Runtime;
+            var definition = station.Definition;
+            SetStats(string.Create(CultureInfo.InvariantCulture,
+                $"{definition.DisplayName}\nX {station.Position.X:F2}  Y {station.Position.Y:F2}\nHealth {runtime.Health:F0}/{definition.Health:F0}  Shield {runtime.Shield:F0}/{definition.ShieldCapacity:F0}"));
+            _details.Text = definition.Description;
+        }
+        UpdateDetailsVisibility();
     }
     private void PresentAsteroid(double delta)
     {

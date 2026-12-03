@@ -12,6 +12,7 @@ namespace sMPGWM.Scripts.GameplayDataSystem;
 
 public sealed class GameplayCatalogues
 {
+    public DefinitionSet<sMPGWM.Scripts.SpaceStationSystem.SpaceStationDefinition> SpaceStations { get; internal init; } = null!;
     public DefinitionSet<LoadoutDefinition> Loadouts { get; internal init; } = null!;
     public DefinitionSet<StartingInventoryDefinition> StartingInventories { get; internal init; } = null!;
     public DefinitionSet<ItemCategoryDefinition> ItemCategories { get; }

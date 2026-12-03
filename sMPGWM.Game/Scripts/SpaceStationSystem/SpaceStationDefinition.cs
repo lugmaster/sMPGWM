@@ -1,0 +1,33 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.UtilitySystem.UiComponents;
+
+namespace sMPGWM.Scripts.SpaceStationSystem;
+
+public sealed record SpaceStationDefinition : GameplayDefinition
+{
+    public string TexturePath { get; }
+    public IReadOnlyList<Vector2> HubPoints { get; }
+    public double Mass { get; }
+    public double Health { get; }
+    public double HealthRegeneration { get; }
+    public double ShieldCapacity { get; }
+    public double RechargeTime { get; }
+    public double DownTime { get; }
+
+    internal SpaceStationDefinition(string id, string name, string description, IconDefinition icon,
+        string texturePath, Vector2[] hubs, double mass, double health, double regeneration,
+        double shield, double rechargeTime, double downTime) : base(id, name, description, icon)
+    {
+        TexturePath = texturePath;
+        HubPoints = Array.AsReadOnly((Vector2[])hubs.Clone());
+        Mass = mass;
+        Health = health;
+        HealthRegeneration = regeneration;
+        ShieldCapacity = shield;
+        RechargeTime = rechargeTime;
+        DownTime = downTime;
+    }
+}

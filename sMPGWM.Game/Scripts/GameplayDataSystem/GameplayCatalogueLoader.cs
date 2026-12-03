@@ -18,6 +18,8 @@ namespace sMPGWM.Scripts.GameplayDataSystem;
 
 public static class GameplayCatalogueLoader
 {
+    internal static readonly CatalogueSource SpaceStationSource = new("space_station_definitions.yml", "space_station_schema.yml", "SpaceStations");
+
     internal static readonly CatalogueSource ShipSource = new("ship_definitions.yml", "ship_schema.yml", "Ships",
         IdentityField: "Name", UserDirectory: "ships/");
 
@@ -104,6 +106,9 @@ public static class GameplayCatalogueLoader
             new DefinitionSet<ProjectileDefinition>(CatalogueParser.Load(Projectiles, read), Projectiles.Source),
             new DefinitionSet<DamageSourceDefinition>(CatalogueParser.Load(DamageSources, read), DamageSources.Source), categories, items, ships)
         {
+            SpaceStations = new DefinitionSet<sMPGWM.Scripts.SpaceStationSystem.SpaceStationDefinition>(
+                CatalogueParser.Load(new Catalogue<sMPGWM.Scripts.SpaceStationSystem.SpaceStationDefinition>(SpaceStationSource,
+                    row => sMPGWM.Scripts.SpaceStationSystem.SpaceStationDefinitionParser.Parse(row, resolveIcon, textureAvailable)), read), SpaceStationSource),
             ItemTabs = tabs,
             Loadouts = loadouts,
             StartingInventories = inventories

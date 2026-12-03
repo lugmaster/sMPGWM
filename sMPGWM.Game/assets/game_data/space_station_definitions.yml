@@ -13,7 +13,7 @@ SpaceStations:
     Collider: "generated"
     Mass: 1000.0
     Health: 1500
-    HealthRegeneration:
+    HealthRegeneration: 50
     ShieldCapacity: 1000
     RechargeTime: 5000
     DownTime: 8000

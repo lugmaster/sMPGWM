@@ -96,6 +96,7 @@ public sealed class GameplaySimulation : IDisposable
             foreach (var ship in _world.Ships)
                 if (_world.AuthoritativeItems && ship.ControllingPlayer == null && ship.Agent != null) ship.Simulate(step);
             _world.StepCelestialAreas(_abilities, step);
+            _world.StepSpaceStations(step);
             WeaponSimulation.Step(tick, ready);
             ToolSimulation.Step(tick, ready);
             _world.StepAsteroids(tick);

@@ -11,6 +11,7 @@ public partial class RadarControl : Control
     private Label _coordinates = null!;
     private Label _distance = null!;
     private double _readoutTime;
+    private readonly Vector2[] _stationDiamond = new Vector2[5];
     private readonly Vector2[] _fieldPoints = new Vector2[RadarFieldGeometry.Capacity];
     public void Bind(ShipSensorController? sensors) { _sensors = sensors; _readoutTime = 0; QueueRedraw(); }
     public override void _Ready()
@@ -53,6 +54,26 @@ public partial class RadarControl : Control
         DrawLine(center + new Vector2(-4, 0), center + new Vector2(4, 0), Colors.White);
         DrawLine(center + new Vector2(0, -4), center + new Vector2(0, 4), Colors.White);
         if (_sensors?.Observer is not { } observer || !_sensors.IsAvailable) return;
+        var stations = _sensors.World.SpaceStations;
+        for (var stationIndex = 0; stationIndex < stations.Count; stationIndex++)
+        {
+            var station = stations[stationIndex];
+            if (!_sensors.World.IsSelectableSpaceStation(station)) continue;
+            var offset = station.Position - observer.DisplayedPosition;
+            var distance = (double)offset.X * offset.X + (double)offset.Y * offset.Y;
+            if (distance > _sensors.Range * _sensors.Range) continue;
+            var length = Math.Sqrt(distance);
+            var scale = length > 0 && _sensors.Range > 0
+                ? Math.Min(Math.Max(0, radius - 4), length / _sensors.Range * radius) / length : 0;
+            var point = center + offset * (float)scale;
+            WriteStationDiamond(point, 3);
+            DrawColoredPolygon(_stationDiamond.AsSpan(0, 4), SensorPalette.Station, ReadOnlySpan<Vector2>.Empty, null);
+            if (ReferenceEquals(station, _sensors.SelectedTarget?.Station))
+            {
+                WriteStationDiamond(point, 6);
+                DrawPolyline(_stationDiamond, SensorPalette.Station, 1, true);
+            }
+        }
         for (var i = 0; i < _sensors.ContactCount; i++)
         {
             var target = _sensors.GetContact(i);
@@ -71,6 +92,15 @@ public partial class RadarControl : Control
             if (ReferenceEquals(target, _sensors.SelectedTarget?.Ship))
                 DrawRect(new Rect2(center + plotted - new Vector2(5, 5), new Vector2(10, 10)), color, false);
         }
+    }
+
+    private void WriteStationDiamond(Vector2 center, float extent)
+    {
+        _stationDiamond[0] = center + new Vector2(0, -extent);
+        _stationDiamond[1] = center + new Vector2(extent, 0);
+        _stationDiamond[2] = center + new Vector2(0, extent);
+        _stationDiamond[3] = center + new Vector2(-extent, 0);
+        _stationDiamond[4] = _stationDiamond[0];
     }
 
     private void DrawFields(Vector2 center, float radius)

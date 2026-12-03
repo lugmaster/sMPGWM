@@ -158,12 +158,29 @@ public partial class GameWorld
         return true;
     }
 
-    public bool ApplyAsteroidMiningStates(ReadOnlySpan<AsteroidMiningSnapshot> snapshots, bool baseline)
+    public bool ValidateAsteroidMiningStates(ReadOnlySpan<AsteroidMiningSnapshot> snapshots, bool baseline)
     {
         if (snapshots.Length > AsteroidBaselineProtocol.MaxInstances) return false;
         _incomingAsteroidIds.Clear();
         foreach (var snapshot in snapshots)
             if (!AsteroidMiningState.IsValid(snapshot) || !_incomingAsteroidIds.Add(snapshot.Id)) return false;
+        if (Asteroids == null)
+        {
+            if (baseline) return true;
+            if (_pendingAsteroidMining == null) return false;
+            foreach (var snapshot in snapshots)
+                if (!_pendingAsteroidMining.ContainsKey(snapshot.Id)) return false;
+            return true;
+        }
+        if (baseline && snapshots.Length != _asteroidRecords.Count) return false;
+        foreach (var snapshot in snapshots)
+            if (!_asteroidRecords.ContainsKey(snapshot.Id)) return false;
+        return true;
+    }
+
+    public bool ApplyAsteroidMiningStates(ReadOnlySpan<AsteroidMiningSnapshot> snapshots, bool baseline)
+    {
+        if (!ValidateAsteroidMiningStates(snapshots, baseline)) return false;
         if (Asteroids == null)
         {
             if (baseline)
@@ -173,15 +190,9 @@ public partial class GameWorld
                 _pendingAsteroidMining = pending;
                 return true;
             }
-            if (_pendingAsteroidMining == null) return false;
-            foreach (var snapshot in snapshots)
-                if (!_pendingAsteroidMining.ContainsKey(snapshot.Id)) return false;
-            foreach (var snapshot in snapshots) _pendingAsteroidMining[snapshot.Id].Apply(snapshot);
+            foreach (var snapshot in snapshots) _pendingAsteroidMining![snapshot.Id].Apply(snapshot);
             return true;
         }
-        if (baseline && snapshots.Length != _asteroidRecords.Count) return false;
-        foreach (var snapshot in snapshots)
-            if (!_asteroidRecords.ContainsKey(snapshot.Id)) return false;
         var changed = false;
         foreach (var snapshot in snapshots)
         {

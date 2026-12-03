@@ -19,12 +19,12 @@ public sealed class WorldResourceReplicationTests
         {
             source.Spawn("iron_ore", 10, Vector2.Zero, Vector2.Zero);
             var rows = source.Capture();
-            var baseline = new WorldResourcePacket(1, true, 0, 1, [], rows, []);
+            var baseline = new WorldResourcePacket(1, true, 0, 1, [], rows, [], []);
             Assert.That(replication.Apply(baseline, world), Is.EqualTo(WorldResourceAdmission.Complete));
-            var removal = new WorldResourcePacket(3, false, 0, 1, [], [], [rows[0].Id]);
+            var removal = new WorldResourcePacket(3, false, 0, 1, [], [], [rows[0].Id], []);
             Assert.That(replication.Apply(removal, world), Is.EqualTo(WorldResourceAdmission.Complete));
             Assert.That(replication.Apply(baseline, world), Is.EqualTo(WorldResourceAdmission.Ignored));
-            Assert.That(replication.Apply(new(2, false, 0, 1, [], rows, []), world), Is.EqualTo(WorldResourceAdmission.Ignored));
+            Assert.That(replication.Apply(new(2, false, 0, 1, [], rows, [], []), world), Is.EqualTo(WorldResourceAdmission.Ignored));
             Assert.That(replication.Apply(removal, world), Is.EqualTo(WorldResourceAdmission.Ignored));
             Assert.That(world.Loot.Drops, Is.Empty);
             replication.Reset();
@@ -45,8 +45,8 @@ public sealed class WorldResourceReplicationTests
         {
             source.Spawn("iron_ore", 10, Vector2.Zero, Vector2.Zero);
             var rows = source.Capture();
-            Assert.That(replication.Apply(new(1, true, 0, 2, [], rows, []), world), Is.EqualTo(WorldResourceAdmission.Pending));
-            Assert.That(replication.Apply(new(1, true, 1, 2, [], rows, []), world), Is.EqualTo(WorldResourceAdmission.Rejected));
+            Assert.That(replication.Apply(new(1, true, 0, 2, [], rows, [], []), world), Is.EqualTo(WorldResourceAdmission.Pending));
+            Assert.That(replication.Apply(new(1, true, 1, 2, [], rows, [], []), world), Is.EqualTo(WorldResourceAdmission.Rejected));
             Assert.That(world.Loot.Drops, Is.Empty);
             Assert.That(replication.HasBaseline, Is.False);
         }
@@ -62,8 +62,8 @@ public sealed class WorldResourceReplicationTests
         var depleted = initial with { CurrentHardness = 0, ProcessedThreshold = 10, Active = false, Revision = 2, RespawnTick = 1000 };
         try
         {
-            Assert.That(replication.Apply(new(1, true, 0, 1, [initial, initial with { Id = 18 }], [], []), world), Is.EqualTo(WorldResourceAdmission.Complete));
-            Assert.That(replication.Apply(new(2, false, 0, 1, [depleted], [], []), world), Is.EqualTo(WorldResourceAdmission.Complete));
+            Assert.That(replication.Apply(new(1, true, 0, 1, [initial, initial with { Id = 18 }], [], [], []), world), Is.EqualTo(WorldResourceAdmission.Complete));
+            Assert.That(replication.Apply(new(2, false, 0, 1, [depleted], [], [], []), world), Is.EqualTo(WorldResourceAdmission.Complete));
             var assets = AsteroidPreparation.Current!;
             var preset = assets.Definitions.Fields[0];
             var plain = -1;
@@ -82,9 +82,9 @@ public sealed class WorldResourceReplicationTests
                     new AsteroidInstanceRecord(18, 1, resource, new(150, 0), 0)]));
             Assert.That(world.AsteroidMiningStates[17].Snapshot, Is.EqualTo(depleted));
             var respawned = initial with { Generation = 2, Revision = 3 };
-            Assert.That(replication.Apply(new(3, false, 0, 1, [respawned], [], []), world), Is.EqualTo(WorldResourceAdmission.Complete));
+            Assert.That(replication.Apply(new(3, false, 0, 1, [respawned], [], [], []), world), Is.EqualTo(WorldResourceAdmission.Complete));
             Assert.That(world.AsteroidMiningStates[17].Snapshot, Is.EqualTo(respawned));
-            Assert.That(replication.Apply(new(4, false, 0, 1, [depleted], [], []), world), Is.EqualTo(WorldResourceAdmission.Complete));
+            Assert.That(replication.Apply(new(4, false, 0, 1, [depleted], [], [], []), world), Is.EqualTo(WorldResourceAdmission.Complete));
             Assert.That(world.AsteroidMiningStates[17].Snapshot, Is.EqualTo(respawned));
         }
         finally { world.Clear(); world.Free(); }
@@ -98,7 +98,7 @@ public sealed class WorldResourceReplicationTests
         var initial = new AsteroidMiningSnapshot(17, 100, 100, 0, 0, 0, true, 1, 1, -1);
         try
         {
-            Assert.That(replication.Apply(new(1, true, 0, 1, [initial, initial with { Id = 18 }], [], []), world), Is.EqualTo(WorldResourceAdmission.Complete));
+            Assert.That(replication.Apply(new(1, true, 0, 1, [initial, initial with { Id = 18 }], [], [], []), world), Is.EqualTo(WorldResourceAdmission.Complete));
             var assets = AsteroidPreparation.Current!;
             var preset = assets.Definitions.Fields[0];
             var plain = -1;
@@ -115,7 +115,7 @@ public sealed class WorldResourceReplicationTests
                     new AsteroidInstanceRecord(18, 1, resource, new(150, 0), 0)]));
             var packets = new WorldResourcePacket[256];
             for (var i = 0; i < packets.Length; i++)
-                packets[i] = new(i + 2, false, 0, 1, [initial with { Revision = i + 2 }], [], []);
+                packets[i] = new(i + 2, false, 0, 1, [initial with { Revision = i + 2 }], [], [], []);
             for (var i = 0; i < 128; i++) replication.Apply(packets[i], world);
             var before = GC.GetAllocatedBytesForCurrentThread();
             var completed = 0;

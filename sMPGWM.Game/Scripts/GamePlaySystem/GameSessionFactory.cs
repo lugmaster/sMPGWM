@@ -41,6 +41,7 @@ internal static class GameSessionFactory
             if (!hasHost) throw new InvalidOperationException("Restored startup requires the host's controlled ship.");
         }
         var abilities = scope.Own(new AbilityRuntime(GameplayDefinitions.Current));
+        SpaceStationSystem.SpaceStationPreparation.Prepare(GameplayDefinitions.Current.SpaceStations.All);
         var gameWorld = new GameWorld
         {
             Name = nameof(GameWorld), AuthoritativeItems = startup.Role == NetworkRole.Host
@@ -62,6 +63,8 @@ internal static class GameSessionFactory
         if (startup.Role == NetworkRole.Host && gameWorld.Asteroids == null)
             gameWorld.InstallAsteroids(asteroidAssets, startup.AsteroidLayout ??
                 new AsteroidFieldLayout(0, 1, Array.Empty<AsteroidFieldRecord>(), Array.Empty<AsteroidInstanceRecord>()));
+        if (startup.Role == NetworkRole.Host && startup.RestoredWorldState == null)
+            gameWorld.GenerateSpaceStations();
         var transfers = scope.Own(new InventoryEquipmentTransferService());
         var hotbar = scope.Own(new ItemHotbarController(transfers,
             error => Logger.Error($"Hotbar observer failed: {error}")) { SupportsAbility = id => abilities.GameplayCatalogues.AbilityDefinitions.IsSupported(id, out _) });

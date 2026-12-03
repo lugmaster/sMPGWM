@@ -105,6 +105,9 @@ public sealed class ShipSensorController : IDisposable
                 _contacts[ContactCount++] = ship;
                 selectedFound |= ReferenceEquals(ship, SelectedTarget?.Ship);
             }
+            if (SelectedTarget?.Station is { } station)
+                selectedFound = _world.IsSelectableSpaceStation(station) &&
+                    _capabilities.InRange(DistanceSquared(observer.GlobalPosition, station.Position));
             if (SelectedTarget?.Asteroid is { } asteroid)
                 selectedFound = _world.IsSelectableAsteroid(asteroid, SelectedTarget.AsteroidGeneration, SelectedTarget.MiningState) &&
                     _capabilities.InRange(DistanceSquared(observer.GlobalPosition, asteroid.Position));
@@ -189,7 +192,17 @@ public sealed class ShipSensorController : IDisposable
                 distance = candidateDistance;
             }
         }
+        var station = _world.PickSpaceStation(position);
         var asteroid = _world.PickAsteroid(position);
+        var asteroidDistance = asteroid != null && _capabilities.InRange(DistanceSquared(observer.GlobalPosition, asteroid.Position))
+            ? position.DistanceSquaredTo(asteroid.Position) : float.PositiveInfinity;
+        if (station != null && _capabilities.InRange(DistanceSquared(observer.GlobalPosition, station.Position)) &&
+            position.DistanceSquaredTo(station.Position) < distance && position.DistanceSquaredTo(station.Position) < asteroidDistance)
+        {
+            if (!ReferenceEquals(SelectedTarget?.Station, station)) Select(new SensorTarget(station));
+            Refresh();
+            return;
+        }
         if (asteroid != null && _capabilities.InRange(DistanceSquared(observer.GlobalPosition, asteroid.Position)) &&
             position.DistanceSquaredTo(asteroid.Position) < distance)
         {

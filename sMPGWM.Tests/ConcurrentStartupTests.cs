@@ -66,6 +66,7 @@ public sealed class ConcurrentStartupTests
             var userConfigDirectory = Path.GetDirectoryName(userConfigs[0])!;
             var expectedFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             AddExpected(GameplayCatalogueLoader.ShipSource);
+            AddExpected(GameplayCatalogueLoader.SpaceStationSource);
             AddExpected(ItemCatalogueLoader.CategorySource);
             AddExpected(ItemCatalogueLoader.TabSource);
             foreach (var source in GameplayCatalogueLoader.Sources) AddExpected(source);

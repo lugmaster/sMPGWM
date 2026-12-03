@@ -8,6 +8,8 @@ public static class GodotTestRunner
 {
     public static async Task<int> Run(string reportPath)
     {
+        if (Environment.GetEnvironmentVariable("SMPGWM_STATION_RENDER") == "1")
+            return await SpaceStationRenderingTests.Run(reportPath);
         sMPGWM.Scripts.AsteroidSystem.AsteroidPreparation.PrepareAsync(() => Task.CompletedTask, (_, _) => { }).GetAwaiter().GetResult();
         var runner = new NUnitTestAssemblyRunner(new DefaultTestAssemblyBuilder());
         runner.Load(typeof(GodotTestRunner).Assembly, new Dictionary<string, object>

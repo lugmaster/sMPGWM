@@ -13,6 +13,7 @@ public partial class DefinitionStartup : Node
         {
             GameplayDefinitions.Initialize();
             ShipSystem.ShipPreparation.Prepare(GameplayDefinitions.Current.Ships.All);
+            SpaceStationSystem.SpaceStationPreparation.Prepare(GameplayDefinitions.Current.SpaceStations.All);
         }
         catch (Exception error)
         {
