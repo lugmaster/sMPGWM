@@ -22,6 +22,8 @@ public partial class UiWindowManager : Control
     private Control _modalBlocker = null!;
     private GameOverlayMenu? _inventoryWindow;
     internal bool InventoryPreparationPending { get; set; }
+    internal bool StationBoardingOpen { get; set; }
+    internal Func<InputEvent, InputRestriction, bool>? StationInput { get; set; }
 
     private bool _requiredMessage;
     internal event Action? MessagesActivated;
@@ -32,6 +34,7 @@ public partial class UiWindowManager : Control
 
     internal void Activate(UiWindowId id)
     {
+        if (StationBoardingOpen) return;
         if (!_navigationEnabled) return;
         if (InventoryPreparationPending) return;
         if (_requiredMessage)
@@ -132,6 +135,7 @@ public partial class UiWindowManager : Control
 
     internal void Open(UiWindowId id)
     {
+        if (StationBoardingOpen) return;
         if (!_navigationEnabled) return;
         if (id == UiWindowId.InventoryMenu && InventoryPreparationPending) return;
         if (_requiredMessage && id != UiWindowId.MessageMenu) return;
@@ -246,6 +250,11 @@ public partial class UiWindowManager : Control
     {
         var restrictions = InputRestrictions;
         if ((restrictions & InputRestriction.BindingCapture) != 0) return;
+        if (_navigationEnabled && StationInput?.Invoke(@event, restrictions) == true)
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         foreach (var (action, actionName) in MenuActions)
             if (@event.IsActionReleased(actionName)) _pressedMenuActions.Remove(action);
 

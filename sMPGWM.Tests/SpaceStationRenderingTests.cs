@@ -89,6 +89,7 @@ public static class SpaceStationRenderingTests
             Assert.That(world.SpaceStations, Is.Empty);
             Assert.That(world.GetNodeOrNull<Node2D>("SpaceStationPool"), Is.Null,
                 "Teardown must cancel the pending process-frame reconciliation.");
+            await StationUiRenderingTests.Verify(tree);
             exit = 0;
             result.SetAttributeValue("result", "Passed");
         }

@@ -1,0 +1,202 @@
+using Godot;
+using sMPGWM.Scripts.CollisionSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.SpaceStationSystem;
+using sMPGWM.Scripts.UniverseSystem;
+using sMPGWM.Scripts.WorldSystem;
+
+namespace sMPGWM.Tests.WorldSystem;
+
+[Category("Godot")]
+public sealed class StationDockingTests
+{
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("NUnit", "NUnit1032", Justification = "TearDown clears and frees the Godot world.")]
+    private GameWorld _world = null!;
+    private SpaceStationInstance _station = null!;
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("NUnit", "NUnit1032", Justification = "The world owns and frees the ship in TearDown.")]
+    private ShipController _ship = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        SpaceStationPreparation.Prepare(GameplayDefinitions.Current.SpaceStations.All);
+        _world = new GameWorld { AuthoritativeItems = true, Loadout = new StartLoadout() };
+        _world.InstallUniverse(UniverseGenerator.GenerateDefault());
+        _world.GenerateSpaceStations();
+        _station = _world.SpaceStations[0];
+        _ship = Spawn(1);
+        _world.StepSpaceStations(new SimulationStep(0));
+    }
+
+    [TearDown]
+    public void TearDown() { _world.Clear(); _world.Free(); }
+
+    private ShipController Spawn(int peer)
+    {
+        _world.Spawn(new ShipSpawnRecord(peer, Guid.NewGuid().ToString("N"), "fighter",
+            _station.Position + new Vector2(400, 0), 0, Vector2.Zero));
+        return _world.Players[peer].ControlledShip!;
+    }
+
+    private Vector2 Hub => _station.Position + _station.Runtime.Definition.HubPoints[_ship.Docking.HubIndex];
+
+    private void Dock(long tick = 0)
+    {
+        Assert.That(_world.RequestLandingPermission(_ship, _station.Id, tick), Is.EqualTo(StationDockingResult.Granted));
+        _ship.Position = Hub + new Vector2(20, 0);
+        Assert.That(_world.TryLand(_ship, tick), Is.EqualTo(StationDockingResult.Landed));
+        _world.StepStationDocking(new SimulationStep(tick + 15));
+        Assert.That(_ship.Docking.IsDocked, Is.True);
+    }
+
+    [Test]
+    public void RangeBoundaryAndReservationsDoNotDoubleBookOrExtendDeadline()
+    {
+        _ship.Position = _station.Position + new Vector2(1921, 0);
+        Assert.That(_world.RequestLandingPermission(_ship, _station.Id, 0), Is.EqualTo(StationDockingResult.TooFarAway));
+        _ship.Position = _station.Position + new Vector2(1920, 0);
+        Assert.That(_world.RequestLandingPermission(_ship, _station.Id, 0), Is.EqualTo(StationDockingResult.Granted));
+        var reservation = _ship.Docking;
+        Assert.That(_world.RequestLandingPermission(_ship, _station.Id, 120), Is.EqualTo(StationDockingResult.Granted));
+        Assert.That(_ship.Docking, Is.EqualTo(reservation));
+        for (var peer = 2; peer <= _station.Runtime.Definition.HubPoints.Count; peer++)
+        {
+            var other = Spawn(peer);
+            Assert.That(_world.RequestLandingPermission(other, _station.Id, 120), Is.EqualTo(StationDockingResult.Granted));
+            Assert.That(other.Docking.HubIndex, Is.EqualTo(peer - 1));
+        }
+        Assert.That(_world.RequestLandingPermission(Spawn(10), _station.Id, 120), Is.EqualTo(StationDockingResult.NoFreeHubs));
+    }
+
+    [Test]
+    public void UnusedPermissionExpiresAtDeadlineEvenWhenStationIsInactive()
+    {
+        var notifications = 0;
+        _world.StationPermissionExpired += (ship, station, identity) =>
+        {
+            Assert.That(ship, Is.SameAs(_ship));
+            Assert.That(station, Is.EqualTo(_station.Id));
+            Assert.That(identity, Is.EqualTo(1));
+            notifications++;
+        };
+        _world.RequestLandingPermission(_ship, _station.Id, 0);
+        _ship.Position += new Vector2(100000, 0);
+        _world.StepSpaceStations(new SimulationStep(1));
+        Assert.That(_station.Active, Is.False);
+        _world.StepStationDocking(new SimulationStep(2999));
+        Assert.That(_ship.Docking.HasPermission, Is.True);
+        _world.StepStationDocking(new SimulationStep(3000));
+        Assert.That(_ship.Docking.HasPermission, Is.False);
+        _world.StepStationDocking(new SimulationStep(3001));
+        Assert.That(notifications, Is.EqualTo(1));
+        _ship.Position = _station.Position;
+        Assert.That(_world.RequestLandingPermission(_ship, _station.Id, 3002), Is.EqualTo(StationDockingResult.Granted));
+        Assert.That(_ship.Docking.ReservationId, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void CaptureLocksImmediatelyAndFinishesAfterPermissionDeadline()
+    {
+        _world.RequestLandingPermission(_ship, _station.Id, 0);
+        _ship.Position = Hub + new Vector2(25, 0);
+        Assert.That(_world.TryLand(_ship, 2999), Is.EqualTo(StationDockingResult.OutsideHub));
+        _ship.Position = Hub + new Vector2(24, 0);
+        Assert.That(_world.TryLand(_ship, 2999), Is.EqualTo(StationDockingResult.Landed));
+        _ship.SetInput(new ShipInputState(Vector2.One, 1, true, true, true, false));
+        _ship.Simulate(1d / 60);
+        Assert.That(_ship.ShipInputState.Direction, Is.EqualTo(Vector2.Zero));
+        Assert.That(_ship.ShipInputState.FireMask, Is.Zero);
+        _world.StepStationDocking(new SimulationStep(3006));
+        Assert.That(_ship.Position.X, Is.InRange(Hub.X + 1, Hub.X + 23));
+        Assert.That(_ship.Docking.Phase, Is.EqualTo(StationDockingPhase.Landing));
+        _world.StepStationDocking(new SimulationStep(3014));
+        Assert.That(_ship.Docking.IsDocked, Is.True);
+        Assert.That(_ship.Position, Is.EqualTo(Hub));
+        _world.StepStationDocking(new SimulationStep(6000));
+        Assert.That(_ship.Docking.IsDocked, Is.True);
+    }
+
+    [Test]
+    public void DockedProtectionTracksStationShieldAndDestructionForcesRelease()
+    {
+        Dock();
+        var health = _ship.ShipRuntime.Health.Current;
+        var stationShield = _station.Runtime.Shield;
+        var damage = _ship.ShipRuntime.ResolveDamage(30);
+        Assert.That(damage.HealthDamage, Is.Zero);
+        Assert.That(_ship.ShipRuntime.Health.Current, Is.EqualTo(health));
+        Assert.That(_station.Runtime.Shield, Is.EqualTo(stationShield));
+        _world.DamageSpaceStation(_station.Id, stationShield, .25);
+        Assert.That(_ship.Docking.IsDocked, Is.True);
+        Assert.That(_ship.ShipRuntime.StationProtectionAvailable, Is.False);
+        _ship.ShipRuntime.SetShieldCurrent(0);
+        Assert.That(_ship.ShipRuntime.ResolveDamage(30).HealthDamage, Is.GreaterThan(0));
+        _world.DamageSpaceStation(_station.Id, 100000, .25);
+        Assert.That(_ship.Docking.HasPermission, Is.False);
+        Assert.That(_ship.ShipRuntime.Shield.Current, Is.Zero);
+    }
+
+    [Test]
+    public void DockedResourcesDoNotDrainAndVoluntaryLiftoffRefillsOnlyShield()
+    {
+        Dock();
+        var energy = _ship.ShipRuntime.Energy.Current;
+        for (var tick = 16; tick < 76; tick++) _ship.ShipRuntime.AdvanceResources(tick);
+        Assert.That(_ship.ShipRuntime.Energy.Current, Is.GreaterThanOrEqualTo(energy));
+        _ship.ShipRuntime.SetShieldCurrent(0);
+        energy = _ship.ShipRuntime.Energy.Current;
+        Assert.That(_world.TryLiftOff(_ship), Is.EqualTo(StationDockingResult.LiftedOff));
+        Assert.That(_ship.ShipRuntime.Shield.Current, Is.EqualTo(_ship.ShipRuntime.Shield.Capacity));
+        Assert.That(_ship.ShipRuntime.Energy.Current, Is.EqualTo(energy));
+        Assert.That(_ship.Docking.ControlsLocked, Is.False);
+        Assert.That(_ship.Docking.HasPermission, Is.False);
+    }
+
+    [Test]
+    public void LandingAtDeadlineIsRejectedAndControlTransferReleasesHub()
+    {
+        _world.RequestLandingPermission(_ship, _station.Id, 0);
+        _ship.Position = Hub;
+        Assert.That(_world.TryLand(_ship, 3000), Is.EqualTo(StationDockingResult.InvalidState));
+        _world.RequestLandingPermission(_ship, _station.Id, 3001);
+        _world.Players[1].AssignShip(null);
+        Assert.That(_ship.Docking.HasPermission, Is.False);
+    }
+
+    [Test]
+    public void ShipMovementMaskExcludesStationsButHitscanRetainsThem()
+    {
+        Assert.That(_ship.CollisionMask & CollisionLayers.Structure, Is.Zero);
+        Assert.That(CollisionLayers.Hitscan & CollisionLayers.Structure, Is.Not.Zero);
+    }
+
+    [Test]
+    public void DockedEnergyReceivesProductionWithoutEquipmentConsumption()
+    {
+        using var runtime = ShipRuntimeFixture.WithCombatSystems();
+        runtime.SetStationDocking(true, true, _station.Runtime);
+        for (var tick = 0; tick < 60; tick++) runtime.AdvanceResources(tick);
+        Assert.That(runtime.Energy.Current, Is.EqualTo(runtime.ResolvedShipStats.EnergyProduction).Within(.00001));
+        Assert.That(runtime.TrySpendEnergy(1), Is.False);
+        runtime.SetStationDocking(false, false, null);
+        for (var tick = 60; tick < 120; tick++) runtime.AdvanceResources(tick);
+        Assert.That(runtime.Energy.Current, Is.EqualTo(2 * runtime.ResolvedShipStats.EnergyProduction -
+            runtime.ResolvedShipStats.EnergyConsumption).Within(.00001));
+    }
+
+    [Test]
+    public void StaleMovementCannotMoveDockedShipOrRestoreItsInput()
+    {
+        Dock();
+        var hub = Hub;
+        _ship.Restore(hub + new Vector2(100, 100), 2, Vector2.One * 100,
+            new ShipInputState(Vector2.One, 1, true, true, true, false));
+        _ship.Simulate(1d / 60);
+        Assert.That(_ship.Position, Is.EqualTo(hub));
+        Assert.That(_ship.Velocity, Is.EqualTo(Vector2.Zero));
+        Assert.That(_ship.ShipInputState.Direction, Is.EqualTo(Vector2.Zero));
+    }
+}

@@ -6,6 +6,31 @@ namespace sMPGWM.Tests.UiSystem;
 [TestFixture]
 public class PlayerInputPolicyTests
 {
+    [Test]
+    public void DockedContextKeepsDepartureAvailableWhileFlightIsLocked()
+    {
+        var policy = new PlayerInputPolicy();
+        policy.SetSessionActive(true);
+        Assert.That(policy.IsContextAvailable(InputContext.StationControls), Is.True);
+        Assert.That(policy.IsContextAvailable(InputContext.Docked), Is.False);
+        policy.SetDockingState(true, false);
+        Assert.That(policy.CanControlPlayer, Is.False);
+        Assert.That(policy.IsContextAvailable(InputContext.Docked), Is.False);
+        policy.SetDockingState(true, true);
+        policy.SetHasBlockingWindow(true);
+        Assert.That(policy.IsContextAvailable(InputContext.Docked), Is.True);
+        Assert.That(policy.IsContextAvailable(InputContext.StationControls), Is.False);
+        Assert.That(policy.CanControlPlayer, Is.False);
+        policy.SetHasPendingAcknowledgement(true);
+        Assert.That(policy.IsContextAvailable(InputContext.Docked), Is.False);
+        policy.SetHasPendingAcknowledgement(false);
+        policy.SetDockingState(false, false);
+        Assert.That(policy.IsContextAvailable(InputContext.Docked), Is.False);
+        Assert.That(policy.CanControlPlayer, Is.False);
+        policy.SetHasBlockingWindow(false);
+        Assert.That(policy.CanControlPlayer, Is.True);
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void InventoryPreparationGatesEveryContextWithoutChangingSessionOrWindowState(bool sessionStoppedDuringPreparation)
@@ -25,7 +50,7 @@ public class PlayerInputPolicyTests
         if (sessionStoppedDuringPreparation) policy.SetSessionActive(false);
         policy.SetPresentationPreparing(false);
         foreach (var context in Enum.GetValues<InputContext>())
-            Assert.That(policy.IsContextAvailable(context), Is.EqualTo(!sessionStoppedDuringPreparation));
+            Assert.That(policy.IsContextAvailable(context), Is.EqualTo(!sessionStoppedDuringPreparation && context != InputContext.Docked));
         Assert.That(changes, Is.EqualTo(sessionStoppedDuringPreparation ? new[] { false } : new[] { false, true }));
     }
 

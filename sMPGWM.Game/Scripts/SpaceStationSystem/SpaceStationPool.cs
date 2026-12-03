@@ -19,7 +19,7 @@ public sealed class SpaceStationPool : IDisposable
             DefinitionIndex = definitionIndex;
             Body = new SpaceStationBody
             {
-                Name = "SpaceStation", Visible = false, CollisionLayer = 0, CollisionMask = 0,
+                Name = "SpaceStation", Visible = false, CollisionLayer = 0, CollisionMask = 0, ZIndex = -1,
                 ProcessMode = Node.ProcessModeEnum.Disabled, DisableMode = CollisionObject2D.DisableModeEnum.Remove
             };
             Shapes = new CollisionShape2D[assets.Shapes.Length];

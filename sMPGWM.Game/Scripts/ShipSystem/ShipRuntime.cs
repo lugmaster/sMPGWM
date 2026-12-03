@@ -38,7 +38,7 @@ public sealed partial class ShipRuntime : IDisposable
     public bool AfterburnerActive { get; private set; }
     public double EnergyConsumption => ResolvedShipStats.GetEnergyConsumption(AfterburnerActive) + ToolEnergyConsumption;
     public bool PoweredSystemsAvailable => IsAlive && !EnergyDepleted && !_conditions.Contains("disrupted");
-    public bool WeaponsAvailable => PoweredSystemsAvailable && InstalledShipConfiguration.HasWeaponFixture;
+    public bool WeaponsAvailable => !DockingControlsLocked && PoweredSystemsAvailable && InstalledShipConfiguration.HasWeaponFixture;
     public bool MovementAvailable => InstalledShipConfiguration.HasEngine && PoweredSystemsAvailable;
     public bool ShieldProtectionAvailable => ShieldSystem.ShieldSystem.ProtectionAvailable(InstalledShipConfiguration.HasShieldGenerator, PoweredSystemsAvailable,
         _shieldSystem.Current, AuthoritativeTick, ShieldDowntimeDeadline);
@@ -264,7 +264,7 @@ public sealed partial class ShipRuntime : IDisposable
         var beforeDepleted = EnergyDepleted;
         var beforeMovement = MovementAvailable;
         var previousDeadline = ShieldDowntimeDeadline;
-        _energySystem.Advance(ResolvedShipStats.EnergyStorage, ResolvedShipStats.EnergyProduction, EnergyConsumption, step);
+        _energySystem.Advance(ResolvedShipStats.EnergyStorage, ResolvedShipStats.EnergyProduction, StationDocked ? 0 : EnergyConsumption, step);
         RefreshPower();
         _shieldSystem.Advance(ResolvedShipStats, InstalledShipConfiguration.HasShieldGenerator, PoweredSystemsAvailable, step);
         if (beforeMovement != MovementAvailable) ConfigurationRevision = checked(ConfigurationRevision + 1);
@@ -279,6 +279,7 @@ public sealed partial class ShipRuntime : IDisposable
     public bool TrySpendEnergy(double cost)
     {
         if (!double.IsFinite(cost) || cost < 0) throw new ArgumentOutOfRangeException(nameof(cost));
+        if (DockingControlsLocked) return false;
         if (_disposed || !IsAlive || !PoweredSystemsAvailable || !_energySystem.CanSpend(cost)) return false;
         if (cost == 0) return true;
         ValidateReloadCancellation();
@@ -372,6 +373,7 @@ public sealed partial class ShipRuntime : IDisposable
     public CombatSystem.DamageResult ResolveDamage(double amount)
     {
         if (!double.IsFinite(amount) || amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
+        if (StationProtectionAvailable) return new(0, 0, true, false);
         var protectedByShield = ShieldProtectionAvailable;
         if (!IsAlive || ResolvedShipStats.HealthCapacity == 0 || amount == 0) return new(0, 0, protectedByShield, false);
         var absorbed = _shieldSystem.AbsorbedDamage(amount, protectedByShield);

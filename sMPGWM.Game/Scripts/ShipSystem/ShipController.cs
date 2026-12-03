@@ -36,7 +36,11 @@ public partial class ShipController : CharacterBody2D
         {
             if (value == null)
             {
-                if (_owner is PlayerSession) _owner = null;
+                if (_owner is PlayerSession)
+                {
+                    ReleaseStationDocking();
+                    _owner = null;
+                }
                 return;
             }
             _owner = value;
@@ -154,9 +158,10 @@ public partial class ShipController : CharacterBody2D
     }
     public void Restore(Vector2 position, float rotation, Vector2 velocity, ShipInputState input)
     {
-        GlobalPosition = position; GlobalRotation = rotation;
-        Velocity = ShipRuntime.IsAlive ? velocity : Vector2.Zero;
-        if (ShipRuntime.IsAlive) _input = input;
+        GlobalPosition = Docking.IsDocked ? DockedPosition : position;
+        if (!Docking.IsDocked) GlobalRotation = rotation;
+        Velocity = ShipRuntime.IsAlive && !Docking.ControlsLocked ? velocity : Vector2.Zero;
+        if (ShipRuntime.IsAlive && !Docking.ControlsLocked) _input = input;
         else ClearInput();
     }
     public bool LocallyControlled { get; private set; }
@@ -169,13 +174,14 @@ public partial class ShipController : CharacterBody2D
     }
     public void SetInput(ShipInputState input)
     {
-        if (ShipRuntime.IsAlive) _input = input;
+        if (ShipRuntime.IsAlive && !Docking.ControlsLocked) _input = input;
         else ClearInput();
     }
     private void OnRuntimeChanged()
     {
         if (ShipRuntime.ConfigurationRevision > MovementConfigurationRevision) RefreshMovementConfiguration();
         if (ShipRuntime.IsAlive) return;
+        ReleaseStationDocking();
         ClearInput();
         Velocity = Vector2.Zero;
         AppliedMovementFlags = 0;
@@ -192,7 +198,15 @@ public partial class ShipController : CharacterBody2D
     // The session coordinator owns tick ordering; ships do not tick independently.
     public void Simulate(double delta)
     {
-
+        if (Docking.ControlsLocked)
+        {
+            if (Docking.IsDocked) GlobalPosition = DockedPosition;
+            ClearInput();
+            Velocity = Vector2.Zero;
+            AppliedMovementFlags = 0;
+            PresentedMovementFlags = 0;
+            return;
+        }
         if (!ShipRuntime.IsAlive)
         {
             OnRuntimeChanged();

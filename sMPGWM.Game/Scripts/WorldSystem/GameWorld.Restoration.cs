@@ -56,7 +56,7 @@ public partial class GameWorld
         var ships = new RestoredShipState[_entities.Count];
         var index = 0;
         foreach (var ship in _entities.Values)
-            ships[index++] = ship.CaptureRestorationState();
+            ships[index++] = ship.CaptureRestorationState() with { Docking = ship.Docking };
         var players = new RestoredPlayerState[_players.Count];
         index = 0;
         foreach (var owner in _players.Values)
@@ -121,6 +121,7 @@ public partial class GameWorld
         for (var i = 0; i < entities.Length; i++)
         {
             var saved = state.Ships[i] ?? throw new ArgumentException("Missing restored ship.");
+            if (!saved.Docking.IsValid) throw new ArgumentException("Invalid restored docking state.");
             entities[i] = saved.Entity;
             if (saved.Entity == null || saved.Runtime == null || saved.Runtime.Behaviours == null ||
                 saved.Runtime.AuthoritativeTick > state.CompletedTick)
@@ -252,6 +253,7 @@ public partial class GameWorld
         foreach (var ship in ships.Values) WireEntityLifetime(ship);
         foreach (var agent in agents) RegisterAgent(agent);
         _players = players;
+        RestoreStationDocking(state);
         _records = records;
         _spawnIndex = state.NextSpawnIndex;
         InitialCompletedTick = state.CompletedTick;
@@ -260,5 +262,30 @@ public partial class GameWorld
         foreach (var owner in players.Values) owner.ControlledShipChanged += TrackBinding;
         foreach (var ship in ships.Values) EntitySpawned?.Invoke(ship);
         SetLocalParticipant(players.GetValueOrDefault(_localPeer));
+    }
+
+    private void RestoreStationDocking(RestoredWorldState state)
+    {
+        var occupied = new HashSet<(long Station, int Hub)>();
+        foreach (var saved in state.Ships)
+        {
+            var ship = _entities[saved.Entity.EntityId];
+            var docking = saved.Docking;
+            var valid = ValidateDockingState(ship, docking);
+            if (docking.HasPermission)
+            {
+                valid &= docking.PermissionExpiresTick - StationDockingRules.PermissionDurationTicks <= state.CompletedTick &&
+                    docking.LandingStartTick <= state.CompletedTick &&
+                    (docking.ControlsLocked || docking.PermissionExpiresTick > state.CompletedTick);
+                if (valid) valid = occupied.Add((docking.StationId, docking.HubIndex));
+            }
+            if (!valid)
+                docking = new StationDockingState
+                {
+                    Revision = Math.Min(docking.Revision + 1, long.MaxValue - 1),
+                    ReservationId = docking.ReservationId
+                };
+            ApplyDockingState(ship, docking);
+        }
     }
 }

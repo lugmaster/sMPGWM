@@ -14,7 +14,7 @@ public sealed class RemoteMovementPresentation
     public void Remove(int peer) => _buffers.Remove(peer);
     public void Apply(int peer, ShipController ship, long tick, MovementSample sample, bool baseline)
     {
-        if (!ship.ShipRuntime.IsAlive)
+        if (!ship.ShipRuntime.IsAlive || ship.Docking.IsDocked)
         {
             MovementStateAdapter.Restore(ship, sample);
             _buffers.Remove(peer);
@@ -40,7 +40,7 @@ public sealed class RemoteMovementPresentation
         foreach (var (peer, buffer) in _buffers)
         {
             if (buffer.Count == 0 || !owners.TryGetValue(peer, out var owner) || owner.ControlledShip == null) continue;
-            if (!owner.ControlledShip.ShipRuntime.IsAlive)
+            if (!owner.ControlledShip.ShipRuntime.IsAlive || owner.ControlledShip.Docking.IsDocked)
             {
                 buffer.Clear();
                 owner.ControlledShip.ShipPresentation.MovementFlags = 0;
@@ -64,7 +64,7 @@ public sealed class RemoteMovementPresentation
         foreach (var (peer, buffer) in _buffers)
         {
             if (buffer.Count == 0 || !entities.TryGetValue(buffer[^1].State.Entity, out var ship)) continue;
-            if (!ship.ShipRuntime.IsAlive)
+            if (!ship.ShipRuntime.IsAlive || ship.Docking.IsDocked)
             {
                 buffer.Clear();
                 ship.ShipPresentation.MovementFlags = 0;

@@ -82,6 +82,7 @@ public partial class NetworkManager
         if (!IsHost() || tick % 2 != 0) return;
         PublishWorldResources();
         PublishWorldTopology();
+        PublishStationDocking();
         PublishItemChanges();
         PublishWeaponStates(tick);
         PublishGameplayDeltas();

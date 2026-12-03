@@ -2,6 +2,7 @@ using Godot;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.SensorSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.SpaceStationSystem;
 
 namespace sMPGWM.Scripts.UiSystem.HudSystem;
 
@@ -13,6 +14,16 @@ public partial class TargetBracketControl : Control
     private readonly ShipController?[] _ships = new ShipController?[WorldTopology.MaxEntities];
     private readonly Sprite2D?[] _sprites = new Sprite2D?[WorldTopology.MaxEntities];
     private int _cachedCount;
+    private static readonly Vector2[] RangeCircle = CreateRangeCircle();
+    private readonly Vector2[] _rangePoints = new Vector2[97];
+
+    private static Vector2[] CreateRangeCircle()
+    {
+        var points = new Vector2[97];
+        for (var i = 0; i < points.Length; i++)
+            points[i] = Vector2.FromAngle(Mathf.Tau * i / 96) * StationDockingRules.CommunicationsRadius;
+        return points;
+    }
 
     public override void _Ready() { MouseFilter = MouseFilterEnum.Ignore; ClipContents = true; }
     public override void _Process(double delta) => QueueRedraw();
@@ -58,13 +69,23 @@ public partial class TargetBracketControl : Control
             var bounds = TargetIndicatorGeometry.ProjectBounds(new Rect2(-stationSize * .5f, stationSize).Grow(4), stationTransform, _corners);
             if (viewport.Intersects(bounds, true)) DrawBrackets(SensorPalette.Station);
             else DrawIndicator(worldToHud * station.Position, viewport, SensorPalette.Station, true);
-            var hubs = station.Definition.HubPoints;
-            for (var hubIndex = 0; hubIndex < hubs.Count; hubIndex++)
+            for (var point = 0; point < _rangePoints.Length; point++)
+                _rangePoints[point] = stationTransform * RangeCircle[point];
+            DrawPolyline(_rangePoints, new Color(.55f, .55f, .55f, .65f), 1);
+        }
+
+        var docking = observer.Docking;
+        if (docking.HasPermission && !docking.IsDocked &&
+            sensors.World.TryGetSpaceStation(docking.StationId, out var assignedStation) &&
+            !assignedStation.Runtime.Destroyed && docking.HubIndex < assignedStation.Definition.HubPoints.Count)
+        {
+            var point = worldToHud * (assignedStation.Position + assignedStation.Definition.HubPoints[docking.HubIndex]);
+            if (StationHubIndicatorGeometry.WriteTriangle(point, viewport, _triangle))
             {
-                var point = stationTransform * hubs[hubIndex];
-                if (!StationHubIndicatorGeometry.WriteTriangle(point, viewport, _triangle)) continue;
                 DrawColoredPolygon(_triangle, SensorPalette.StationHub);
+                DrawArc(point, 12, 0, Mathf.Tau, 24, SensorPalette.StationHub, 1);
             }
+            else DrawIndicator(point, viewport.Grow(-18), SensorPalette.StationHub, true);
         }
 
         if (sensors.SelectedTarget?.Asteroid is not { } asteroid || sensors.World.AsteroidAssets is not { } assets) return;

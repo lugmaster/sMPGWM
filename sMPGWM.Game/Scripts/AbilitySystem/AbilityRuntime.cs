@@ -63,7 +63,7 @@ public sealed class AbilityRuntime : IDisposable
         bool sourceValidated, Action? commitSource = null)
     {
         if (_disposed) return AbilityActivationResult.SessionEnded;
-        if (!context.Caster.AbilityAdmissionAvailable) return AbilityActivationResult.AbilityNotGranted;
+        if (!context.Caster.AbilityAdmissionAvailable || context.Caster.DockingControlsLocked) return AbilityActivationResult.AbilityNotGranted;
         if (!GameplayCatalogues.AbilityDefinitions.TryGetPlan(abilityId, out var plan))
             return GameplayCatalogues.AbilityDefinitions.TryGetById(abilityId, out _) ? AbilityActivationResult.UnsupportedAbility : AbilityActivationResult.AbilityNotGranted;
         if (!sourceValidated && !AbilityAdmissionSystem.Allows(plan.Definition, context.Caster.AbilityGrants))

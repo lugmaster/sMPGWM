@@ -18,7 +18,7 @@ public partial class NetworkManager
             RejectJoin(peer, "World resource state send failed.");
             return false;
         }
-        return true;
+        return SendStationDockingBaseline(peer);
     }
 
     private void PublishWorldResources()

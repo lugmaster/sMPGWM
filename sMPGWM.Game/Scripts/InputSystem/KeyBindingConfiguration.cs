@@ -13,7 +13,8 @@ internal sealed class KeyBindingConfiguration
         "Forwards", "Backwards", "StrafeLeft", "StrafeRight", "AfterBurner", "Break", "EnableAutoBreaking",
         "Action", "PrimaryFire", "SecondaryFire", "RotateShip", "TargetEnemySwitch", "TargetNearestEnemySwitch",
         "TargetUnhostileSwitch", "TargetNearestUnhostileSwitch", "MainMenu", "InventoryMenu",
-        "MapMenu", "MessageMenu", "ReloadWeapons", "SwitchFixture", "SelectTarget"
+        "MapMenu", "MessageMenu", "ReloadWeapons", "SwitchFixture", "SelectTarget",
+        "Communications", "LandStation", "LiftOff", "BoardStation", "CommunicationsOption1", "CommunicationsOption2"
     ];
 
     public KeyBindingDefinition[] Actions { get; }

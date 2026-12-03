@@ -87,7 +87,7 @@ public sealed class KeyBindingConfigurationTests
             menu = GD.Load<PackedScene>("res://scenes/ui/menu/shared_menu/keybinding/keybinding_menu_container.tscn").Instantiate<KeyBindingMenuController>();
             ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(menu);
             var sections = menu.GetNode<VBoxContainer>("MenuContainer/ScrollContainer/MarginContainer/SectionsContainer");
-            Assert.That(sections.GetChildCount(), Is.EqualTo(3));
+            Assert.That(sections.GetChildCount(), Is.EqualTo(6));
             foreach (var section in sections.GetChildren())
                 Assert.That(section.GetNode<Label>("SectionHeader/SectionLabel").Text, Is.EqualTo("Controls"));
             Assert.That(sections.GetChild(0).HasNode("RowsContainer/PrimaryFire"), Is.True);

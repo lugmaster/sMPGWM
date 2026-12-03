@@ -44,9 +44,16 @@ public partial class InputController : AbstractSingleton<InputController>
     
     private bool _gameplayInputEnabled;
     private bool _wasInputAvailable;
+    private bool _movementWaitingForRelease;
     private Func<bool> _isPointerOverUi = () => false;
 
     public bool IsGameplayInputAvailable => _gameplayInputEnabled && IsWindowFocused;
+
+    internal void RequireMovementRelease()
+    {
+        _movementWaitingForRelease = true;
+        Direction = Vector2.Zero;
+    }
 
     public void SetPointerInputFilter(Func<bool> isPointerOverUi) => _isPointerOverUi = isPointerOverUi;
 
@@ -112,7 +119,9 @@ public partial class InputController : AbstractSingleton<InputController>
             _inputModes[index].Update();
         }
 
-        Direction = Input.GetVector("Backwards", "Forwards", "StrafeLeft", "StrafeRight");
+        if (_movementWaitingForRelease && !Input.IsActionPressed("Backwards") && !Input.IsActionPressed("Forwards") &&
+            !Input.IsActionPressed("StrafeLeft") && !Input.IsActionPressed("StrafeRight")) _movementWaitingForRelease = false;
+        Direction = _movementWaitingForRelease ? Vector2.Zero : Input.GetVector("Backwards", "Forwards", "StrafeLeft", "StrafeRight");
         UpdateInputs();
         DetectTargetSwitchPressed();
     }

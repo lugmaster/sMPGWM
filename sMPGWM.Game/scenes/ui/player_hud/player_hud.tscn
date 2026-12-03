@@ -7,6 +7,8 @@
 [ext_resource type="PackedScene" uid="uid://cgn2pypx344h0" path="res://scenes/ui/player_hud/menu_toolbar.tscn" id="5_emtwj"]
 [ext_resource type="PackedScene" uid="uid://b5l7at35cg3pe" path="res://scenes/ui/player_hud/scanner_control.tscn" id="6_4hd2l"]
 
+[ext_resource type="PackedScene" path="res://scenes/ui/player_hud/station_communications.tscn" id="7_comms"]
+
 [node name="PlayerHud" type="Control" unique_id=530051118]
 layout_mode = 3
 anchors_preset = 15
@@ -113,3 +115,24 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+
+[node name="StationCommunications" parent="RadarAnchor" instance=ExtResource("7_comms")]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -320.0
+offset_top = -220.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="StationHint" type="Label" parent="RadarAnchor"]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -380.0
+offset_top = -16.0
+offset_bottom = 0.0
+horizontal_alignment = 2
+theme_override_font_sizes/font_size = 12
+mouse_filter = 2

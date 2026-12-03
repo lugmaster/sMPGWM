@@ -30,6 +30,7 @@ public partial class PlayerController : Node
     private bool _respawnViewSuspended;
     private bool _audio2DEnabled;
     private bool _audio3DEnabled;
+    private bool _dockingInputLocked;
 
     public void SuspendRespawnView()
     {
@@ -148,6 +149,10 @@ public partial class PlayerController : Node
     public void SampleMovementInput()
     {
         if (_shutdown) return;
+        var dockingLocked = _ship?.Docking.ControlsLocked == true;
+        if (_dockingInputLocked && !dockingLocked) InputController.RequireMovementRelease();
+        _dockingInputLocked = dockingLocked;
+        PlayerInputPolicy.SetDockingState(dockingLocked, _ship?.Docking.IsDocked == true);
         InputController.SampleInput();
         if (_ship == null || !_authorityReady || !IsMultiplayerAuthority()) return;
         if (InputController.IsGameplayInputAvailable && PlayerInputPolicy.IsContextAvailable(InputContext.Flight))

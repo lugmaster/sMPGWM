@@ -44,6 +44,7 @@ public partial class UiCanvas : CanvasLayer
 
     public override void _Process(double delta)
     {
+        UpdateStationPresentation();
         if (_feedbackSeconds <= 0) return;
         _feedbackSeconds -= delta;
         if (_feedbackSeconds <= 0 && _gameplayFeedback != null) _gameplayFeedback.Text = "";
@@ -125,7 +126,7 @@ public partial class UiCanvas : CanvasLayer
     private bool _hasApplicationFocus = true;
     private ItemHotbarController? _hotbar;
 
-    internal bool HasBlockingWindow => _windowManager.HasBlockingWindow;
+    internal bool HasBlockingWindow => _windowManager.HasBlockingWindow || _boardingMenu != null;
     internal event Action<bool>? BlockingChanged;
     internal event Action<int>? OnRequestHotbarAction;
     internal event Action<bool>? InventoryEditAvailabilityChanged;
@@ -140,6 +141,7 @@ public partial class UiCanvas : CanvasLayer
 
     public override void _Ready()
     {
+        InitializeStationPresentation();
         _playerHud.MenuRequested += ActivateMenu;
         _windowManager.MessagesActivated += SelectFirstUnread;
         _windowManager.MenuActivating += CancelItemInteraction;
@@ -151,6 +153,7 @@ public partial class UiCanvas : CanvasLayer
 
     public override void _ExitTree()
     {
+        EndStationPresentation();
         EndMessageSession();
         UnbindInventory();
         _mapMenu?.Bind(null);
@@ -333,6 +336,7 @@ public partial class UiCanvas : CanvasLayer
     private NetworkManager? _network;
     internal void BindGameplay(NetworkManager? network)
     {
+        BindStationNetwork(network);
         _network = network;
         _mapMenu?.Bind(network?.GameWorld);
         if (network == null && _gameplayFeedback != null) _gameplayFeedback.Text = "";
@@ -444,6 +448,7 @@ public partial class UiCanvas : CanvasLayer
 
     internal void SetNavigationEnabled(bool enabled)
     {
+        if (!enabled) CloseStationPresentation();
         if (_navigationEnabled && !enabled) _inventoryPreparation?.Cancel();
         _navigationEnabled = enabled;
         _windowManager.SetNavigationEnabled(enabled);
@@ -466,5 +471,5 @@ public partial class UiCanvas : CanvasLayer
         return hovered != null && IsAncestorOf(hovered);
     }
 
-    private void OnBlockingChanged(bool blocking) => BlockingChanged?.Invoke(blocking);
+    private void OnBlockingChanged(bool blocking) => BlockingChanged?.Invoke(blocking || _boardingMenu != null);
 }

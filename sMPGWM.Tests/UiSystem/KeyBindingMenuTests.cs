@@ -12,6 +12,30 @@ namespace sMPGWM.Tests.UiSystem;
 [Category("Godot")]
 public sealed class KeyBindingMenuTests
 {
+    [TestCase("CommunicationsOption1", "Forwards", false)]
+    [TestCase("CommunicationsOption1", "SecondaryFire", true)]
+    [TestCase("CommunicationsOption2", "Communications", false)]
+    [TestCase("Communications", "InventoryMenu", false)]
+    [TestCase("LiftOff", "MainMenu", false)]
+    public void StationBindingsRejectConcurrentContextsIncludingPolledModifiedKeys(string stationAction, string otherAction, bool shifted)
+    {
+        var bindings = KeyBindingSettings.CreateDefaultBindings();
+        var source = bindings[FindAction(otherAction), 0]!;
+        var replacement = (InputEvent)source.Duplicate();
+        if (shifted) ((InputEventWithModifiers)replacement).ShiftPressed = true;
+        bindings[FindAction(stationAction), 0] = replacement;
+        Assert.That(KeyBindingSettings.IsValid(bindings), Is.False);
+    }
+
+    [Test]
+    public void DockedBindingsCanShareFlightKeysBecauseContextsAreExclusive()
+    {
+        var bindings = KeyBindingSettings.CreateDefaultBindings();
+        Assert.That(KeyBindingSettings.SameBinding(bindings[FindAction("BoardStation"), 0], bindings[FindAction("EnableAutoBreaking"), 0]), Is.True);
+        Assert.That(KeyBindingSettings.SameBinding(bindings[FindAction("LiftOff"), 0], bindings[FindAction("LandStation"), 0]), Is.True);
+        Assert.That(KeyBindingSettings.IsValid(bindings), Is.True);
+    }
+
     [Test]
     public void BindingUniquenessIsEnforcedWithinEachContextIncludingSecondarySlots()
     {
@@ -123,7 +147,7 @@ public sealed class KeyBindingMenuTests
             Assert.That(settings.GetTabTitle(3), Is.EqualTo("Game"));
             var menu = settings.GetNode<KeyBindingMenuController>("Keybindings");
             var sections = menu.GetNode<VBoxContainer>("MenuContainer/ScrollContainer/MarginContainer/SectionsContainer");
-            Assert.That(sections.GetChildCount(), Is.EqualTo(3));
+            Assert.That(sections.GetChildCount(), Is.EqualTo(6));
             Assert.That(sections.GetChild(0).GetNode<Label>("SectionHeader/SectionLabel").Text, Is.EqualTo("Flight"));
             Assert.That(sections.GetChild(1).GetNode<Label>("SectionHeader/SectionLabel").Text, Is.EqualTo("Ability Targeting"));
             Assert.That(sections.GetChild(2).GetNode<Label>("SectionHeader/SectionLabel").Text, Is.EqualTo("Menu Shortcuts"));

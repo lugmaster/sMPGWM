@@ -14,8 +14,10 @@ public sealed class PlayerInputPolicy
     private bool _abilityWaitingForRelease;
     private bool _inventoryInteractionAvailable;
     private bool _presentationPreparing;
+    private bool _dockingLocked;
+    private bool _docked;
     private bool SessionAvailable => _sessionIsActive && !_presentationPreparing;
-    public bool CanControlPlayer => SessionAvailable && _shipActive && !_hasBlockingWindow && !_hasPendingAcknowledgement;
+    public bool CanControlPlayer => SessionAvailable && _shipActive && !_dockingLocked && !_hasBlockingWindow && !_hasPendingAcknowledgement;
 
     // Contexts overlap: targeting captures flight pointer actions while movement remains available.
     public bool IsContextAvailable(InputContext context) => context switch
@@ -25,6 +27,9 @@ public sealed class PlayerInputPolicy
         InputContext.MenuShortcuts => SessionAvailable && !_hasPendingAcknowledgement,
         InputContext.MenuInteraction => SessionAvailable,
         InputContext.InventoryInteraction => SessionAvailable && _shipActive && !_hasPendingAcknowledgement && _inventoryInteractionAvailable,
+        InputContext.StationControls => CanControlPlayer,
+        InputContext.Communications => SessionAvailable && _shipActive && !_hasBlockingWindow && !_hasPendingAcknowledgement,
+        InputContext.Docked => SessionAvailable && _shipActive && _docked && !_hasPendingAcknowledgement,
         _ => false
     };
 
@@ -38,6 +43,14 @@ public sealed class PlayerInputPolicy
     }
 
     public void SetInventoryInteractionAvailable(bool available) => _inventoryInteractionAvailable = available;
+
+    public void SetDockingState(bool locked, bool docked)
+    {
+        var wasAllowed = CanControlPlayer;
+        _dockingLocked = locked;
+        _docked = docked;
+        NotifyChanged(wasAllowed);
+    }
 
     // UI restrictions are evaluated at the input event, avoiding a second copy of focus/capture state.
     public static bool AllowsMenuShortcut(InputRestriction restrictions, bool isMainMenu) =>

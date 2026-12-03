@@ -91,6 +91,7 @@ public partial class GameWorld
         station.Revision = checked(station.Revision + 1);
         if (station.Runtime.Destroyed)
         {
+            ReleaseStationShips(id);
             station.Active = false;
             _stationPool?.Suppress(id);
             QueueStationReconcile();
@@ -107,7 +108,8 @@ public partial class GameWorld
         foreach (var station in _spaceStations)
         {
             var runtime = station.Runtime;
-            var active = !runtime.Destroyed && UniverseChunks.CachedChunks.Contains(UniverseChunkCoordinator.ChunkAt(station.Position));
+            var active = !runtime.Destroyed && (StationHasDockedShips(station.Id) ||
+                UniverseChunks.CachedChunks.Contains(UniverseChunkCoordinator.ChunkAt(station.Position)));
             var changed = active != station.Active;
             if (active || station.Active)
             {
@@ -223,6 +225,8 @@ public partial class GameWorld
 
     internal void ClearSpaceStations()
     {
+        foreach (var ship in Ships) ship.ReleaseStationDocking();
+        StationPermissionExpired = null;
         if (_stationReconcileTree != null)
         {
             _stationReconcileTree.ProcessFrame -= ReconcileSpaceStations;

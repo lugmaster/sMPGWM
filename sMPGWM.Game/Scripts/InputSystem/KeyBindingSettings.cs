@@ -163,13 +163,32 @@ public static class KeyBindingSettings
             if (binding == null) continue;
             for (var other = action; other < actions.Length; other++)
             {
-                if (actions[action].SectionId != actions[other].SectionId) continue;
+                var left = actions[action].Context;
+                var right = actions[other].Context;
+                if (!ConflictingContexts(left, right)) continue;
                 for (var otherSlot = other == action ? slot + 1 : 0; otherSlot < SlotCount; otherSlot++)
-                    if (SameBinding(binding, bindings[other, otherSlot]))
-                        return $"{Format(binding)} is assigned to both {actions[action].Label} and {actions[other].Label} in {actions[action].SectionDisplayName}. Change or clear one before saving.";
+                {
+                    var otherBinding = bindings[other, otherSlot];
+                    var polledOverlap = left != right && (left is InputContext.Flight or InputContext.AbilityTargeting ||
+                        right is InputContext.Flight or InputContext.AbilityTargeting) &&
+                        otherBinding != null && (binding.IsMatch(otherBinding, false) || otherBinding.IsMatch(binding, false));
+                    if (SameBinding(binding, otherBinding) || polledOverlap)
+                        return $"{Format(binding)} is assigned to both {actions[action].Label} and {actions[other].Label} in overlapping input contexts. Change or clear one before saving.";
+                }
             }
         }
         return null;
+    }
+
+    private static bool ConflictingContexts(InputContext left, InputContext right)
+    {
+        if (left == right) return true;
+        if (left is InputContext.StationControls or InputContext.Communications)
+            return right is InputContext.Flight or InputContext.AbilityTargeting or InputContext.MenuShortcuts or InputContext.StationControls or InputContext.Communications;
+        if (right is InputContext.StationControls or InputContext.Communications)
+            return left is InputContext.Flight or InputContext.AbilityTargeting or InputContext.MenuShortcuts;
+        return left == InputContext.Docked && right == InputContext.MenuShortcuts ||
+            right == InputContext.Docked && left == InputContext.MenuShortcuts;
     }
 
     public static Dictionary Serialize(InputEvent?[,] bindings)

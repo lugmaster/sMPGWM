@@ -78,7 +78,7 @@ public sealed class ToolSimulation(GameWorld world) : IDisposable
     private static bool WantsTools(ShipController ship)
     {
         var input = ship.ShipInputState;
-        if (!ship.ShipRuntime.IsAlive || input.ActiveFixture != FixtureKind.Tools || input.FireMask == 0 ||
+        if (ship.Docking.ControlsLocked || !ship.ShipRuntime.IsAlive || input.ActiveFixture != FixtureKind.Tools || input.FireMask == 0 ||
             input.WeaponRevision != ship.EquipmentController.Revision) return false;
         var slots = ship.EquipmentController.EquipmentSnapshot.Slots;
         for (var i = 0; i < slots.Count; i++)

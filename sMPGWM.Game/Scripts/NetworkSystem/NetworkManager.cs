@@ -41,6 +41,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         _joins = new HostJoinProtocol(NetworkStartupData.ConnectionTimeoutMs);
         _clientJoin = new ClientJoinProtocol(NetworkStartupData.ConnectionTimeoutMs);
         GameWorld.EntitySpawned += PrepareGameplayReplication;
+        GameWorld.StationPermissionExpired += OnStationPermissionExpired;
         foreach (var ship in GameWorld.Ships) PrepareGameplayReplication(ship);
         // The composition root explicitly starts networking after gameplay initialization.
     }
@@ -286,7 +287,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
             GameWorld.LocalParticipant is not { } owner || owner.ControlledShip is not { } ship ||
             entity <= 0 || ResolveNetworkEntity(entity) != ship.EntityId ||
-            generation != owner.ControlGeneration || !_hasItemBaseline || !_hasWeaponMap || !_hasAsteroidBaseline || !_hasResourceBaseline || !_clientJoin.Complete(Time.GetTicksMsec())) return;
+            generation != owner.ControlGeneration || !_hasItemBaseline || !_hasWeaponMap || !_hasAsteroidBaseline || !_hasResourceBaseline || !_hasDockingBaseline || !_clientJoin.Complete(Time.GetTicksMsec())) return;
         _heartbeat!.ActivateClient();
         Logger.Info("NET local spawn complete; entering game");
         SessionReady?.Invoke();
@@ -346,6 +347,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (Array.IndexOf(Multiplayer.GetPeers(), peer) >= 0)
             ((SceneMultiplayer)Multiplayer).DisconnectPeer(peer);
         _abilityResults.Remove(peer);
+        _stationCommands.Remove(peer);
         RemovePeerAsteroids(peer);
         _hostScans.Remove(peer);
         _simulation?.RemovePeer(peer);
@@ -502,6 +504,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         _stopped = true;
         if (GameWorld != null) GameWorld.EntitySpawned -= PrepareGameplayReplication;
         ClearReloads();
+        ClearStationDocking();
         ClearScanner();
         ClearGameplay();
         ClearWeapons();

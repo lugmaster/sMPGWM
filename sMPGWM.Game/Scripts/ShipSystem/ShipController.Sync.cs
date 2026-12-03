@@ -73,7 +73,7 @@ public partial class ShipController
         if (!ShipRuntime.IsAlive && sample.ConfigurationRevision < ShipRuntime.ConfigurationRevision) return;
         InstallMovementConfiguration(sample.ConfigurationRevision, sample.Configuration);
         Restore(sample.Position, sample.Rotation, sample.Velocity, sample.Input);
-        RestoreMovementMetadata(sample.Revision, ShipRuntime.IsAlive ? sample.AppliedFlags : (byte)0);
+        RestoreMovementMetadata(sample.Revision, ShipRuntime.IsAlive && !Docking.ControlsLocked ? sample.AppliedFlags : (byte)0);
     }
 
     internal long EquipmentSyncRevision => EquipmentController.Revision;
