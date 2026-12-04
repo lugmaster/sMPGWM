@@ -52,7 +52,7 @@ public partial class NetworkManager
             request.Source.InventoryAddress ?? -1, request.Source.EquipmentSlotKey ?? "", checked((long)request.SourceEntity.Value),
             request.Destination.InventoryAddress ?? -1, request.Destination.EquipmentSlotKey ?? "",
             request.DestinationEntity is { } target ? checked((long)target.Value) : 0L,
-            request.InventoryRevision, request.EquipmentRevision);
+            request.InventoryRevision, request.EquipmentRevision, request.Quantity ?? 0);
         if (result == Error.Ok) return TransferResult.Pending;
         _pendingItemRequest = 0;
         return TransferResult.InvalidSession;
@@ -60,7 +60,7 @@ public partial class NetworkManager
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void TransferItems(string session, long request, int entity, long generation, int sourceIndex, string sourceSlot, long sourceId,
-        int targetIndex, string targetSlot, long targetId, long inventoryRevision, long equipmentRevision)
+        int targetIndex, string targetSlot, long targetId, long inventoryRevision, long equipmentRevision, int quantity)
     {
         var peer = Multiplayer.GetRemoteSenderId();
         if (!IsHost() || !MovementReady(peer) || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
@@ -76,12 +76,12 @@ public partial class NetworkManager
         if (!_itemRequests.TryGetValue(peer, out var previous) || request > previous)
         {
             _itemRequests[peer] = request;
-            if (sourceId <= 0 || targetId < 0 || !ValidCell(sourceIndex, sourceSlot) || !ValidCell(targetIndex, targetSlot))
+            if (sourceId <= 0 || targetId < 0 || quantity < 0 || !ValidCell(sourceIndex, sourceSlot) || !ValidCell(targetIndex, targetSlot))
                 result = TransferResult.InvalidLocation;
             else
             {
                 var transfer = new TransferRequest(0, Cell(sourceIndex, sourceSlot), ItemEntityId.FromNetwork(sourceId),
-                    Cell(targetIndex, targetSlot), targetId == 0 ? null : ItemEntityId.FromNetwork(targetId), inventoryRevision, equipmentRevision);
+                    Cell(targetIndex, targetSlot), targetId == 0 ? null : ItemEntityId.FromNetwork(targetId), inventoryRevision, equipmentRevision, quantity == 0 ? null : quantity);
                 if (GameplaySimulation.QueueTransfer(peer, entityName, generation, transfer,
                     outcome => ReplyItemTransfer(peer, request, outcome, entity, generation))) return;
                 result = TransferResult.PublicationInProgress;

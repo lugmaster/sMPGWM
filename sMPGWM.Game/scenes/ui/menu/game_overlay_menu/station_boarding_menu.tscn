@@ -33,22 +33,6 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="QuantityRow" type="HBoxContainer" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Trading"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="QuantityLabel" type="Label" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Trading/QuantityRow"]
-layout_mode = 2
-text = "Trade quantity"
-
-[node name="Quantity" type="LineEdit" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Trading/QuantityRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(140, 0)
-layout_mode = 2
-text = "1"
-placeholder_text = "Quantity"
-max_length = 19
-
 [node name="Totals" type="Label" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Trading"]
 unique_name_in_owner = true
 layout_mode = 2

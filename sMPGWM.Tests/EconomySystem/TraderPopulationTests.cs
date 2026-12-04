@@ -10,6 +10,29 @@ namespace sMPGWM.Tests.EconomySystem;
 public sealed class TraderPopulationTests
 {
     [Test]
+    public void OneHundredResourcesWithLimitTwentyFiveCreateFourRealStacks()
+    {
+        var resource = new ResourceItemDefinition("ore", "Ore", "resource", "", true, 25, null!) { BaseValue = 1, Mass = 1 };
+        var definitions = new DefinitionSet<ItemDefinition>([resource], "fixture");
+        var store = new ItemStore();
+        var trader = new TraderState(store, 1, "basic", [0], 100, new CurrencyAccount(1, 1000), 300, 300, definitions);
+        try
+        {
+            var snapshot = trader.Inventory.InventorySnapshot;
+            Assert.That(snapshot.Occupied.Count, Is.EqualTo(4));
+            var ids = new HashSet<ItemEntityId>();
+            foreach (var slot in snapshot.Occupied)
+            {
+                Assert.That(slot.Entity.Count, Is.EqualTo(25));
+                Assert.That(ids.Add(slot.Entity.Id), Is.True);
+                Assert.That(store.GetLocation(slot.Entity.Id).ContainerId, Is.EqualTo(trader.Inventory.ItemContainer.Id));
+            }
+            Assert.That(trader.Stock[0], Is.EqualTo(100));
+        }
+        finally { trader.Inventory.Dispose(); }
+    }
+
+    [Test]
     public void CatalogueIncludesPlanetsAndMoonsOnceButExcludesSunsAndOtherSystems()
     {
         var definitions = GameplayTestData.Load();
@@ -34,7 +57,7 @@ public sealed class TraderPopulationTests
         SpaceStationInstance[] stations = [new(1, 0, 1, Vector2.Zero, stationDefinition, 0),
             new(2, 0, 1, Vector2.Zero, stationDefinition, 0)];
         long nextAccount = 0;
-        var traders = TraderPopulationService.Populate(manifest, stations, definitions,
+        var traders = TraderPopulationService.Populate(new ItemStore(), manifest, stations, definitions,
             balance => new CurrencyAccount(++nextAccount, balance), 123);
         var loadout = definitions.StationLoadouts.GetById(loadoutId);
         Assert.Multiple(() =>
@@ -45,7 +68,7 @@ public sealed class TraderPopulationTests
             Assert.That(traders[0].Catalogue, Is.EqualTo(traders[1].Catalogue));
             Assert.That(traders[0].Account, Is.Not.SameAs(traders[1].Account));
             Assert.That(traders[0].Stock, Is.Not.SameAs(traders[1].Stock));
-            Assert.That(traders[0].Stock, Has.All.EqualTo(loadout.StockCapacityPerItem));
+            Assert.That(traders[0].Stock, Has.All.EqualTo(loadout.RestockTargetPerItem));
         });
     }
 

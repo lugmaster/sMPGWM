@@ -1,5 +1,6 @@
 using Godot;
 using sMPGWM.Scripts.AsteroidSystem;
+using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 
 namespace sMPGWM.Tests.UiSystem;
 
@@ -23,9 +24,12 @@ internal static class TradingGestureInputTests
             using var fixture = new StationBoardingMenuTests.TradingMenuFixture(host);
             for (var frame = 0; frame < 3; frame++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
             viewport.NotifyMouseEntered();
-            fixture.Quantity("2");
             var source = fixture.Offer;
-            var target = fixture.Cargo.Cells[0];
+            var target = StationBoardingMenuTests.Empty(fixture.Cargo);
+            var purchased = ((ItemCellBinding)source.Binding!).Entity!.Count;
+            fixture.Vendor.GetNode<ScrollContainer>("%ItemGrid").EnsureControlVisible(source);
+            fixture.Cargo.GetNode<ScrollContainer>("%ItemGrid").EnsureControlVisible(target);
+            for (var frame = 0; frame < 3; frame++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
             var origin = source.GetGlobalRect().GetCenter();
             var destination = target.GetGlobalRect().GetCenter();
             Assert.That(origin.X, Is.LessThan(destination.X));
@@ -41,14 +45,15 @@ internal static class TradingGestureInputTests
                 "Releasing the native drag over ship cargo must submit the purchase.");
             Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo));
             fixture.Step();
-            Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + 2));
+            Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + purchased));
             Assert.That(fixture.Network.TradePending, Is.False);
 
-            fixture.Quantity("1");
+            var sold = ((ItemCellBinding)fixture.CargoCell.Binding!).Entity!.Count;
             fixture.Cargo.GetNode<ScrollContainer>("%ItemGrid").EnsureControlVisible(fixture.CargoCell);
+            fixture.Vendor.GetNode<ScrollContainer>("%ItemGrid").EnsureControlVisible(StationBoardingMenuTests.Empty(fixture.Vendor));
             for (var frame = 0; frame < 3; frame++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
             var saleSource = fixture.CargoCell.GetGlobalRect().GetCenter();
-            var saleTarget = fixture.Vendor.Cells[0].GetGlobalRect().GetCenter();
+            var saleTarget = StationBoardingMenuTests.Empty(fixture.Vendor).GetGlobalRect().GetCenter();
             Motion(viewport, saleSource, saleSource - destination, false);
             Button(viewport, saleSource, true);
             Motion(viewport, saleSource + new Vector2(-24, 0), new Vector2(-24, 0), true);
@@ -58,7 +63,7 @@ internal static class TradingGestureInputTests
             Assert.That(fixture.Network.TradePending, Is.True,
                 "Releasing the native cargo drag over the vendor must submit the sale.");
             fixture.Step();
-            Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + 1));
+            Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + purchased - sold));
             Assert.That(fixture.Context.Failures, Is.Empty);
         }
         finally

@@ -43,7 +43,7 @@ public class GameSessionFactoryTests
                     new NetworkStartupData(failure == "network" ? (NetworkRole)999 : NetworkRole.Host,
                         NetworkType.Lan, 10, 100, Port: 0), coordinator);
                 AssertUnboundPresentation(session, canvas);
-                Assert.That(session.NetworkManager.GameWorld.ItemStore.IsEmpty, Is.True, "Presentation startup must not allocate gameplay containers.");
+                AssertOnlyTraderStorage(session);
                 session.NetworkManager.CreateNetwork();
             });
             Assert.That(failures, Has.Count.EqualTo(1));
@@ -70,10 +70,11 @@ public class GameSessionFactoryTests
             Assert.That(fresh.State, Is.EqualTo(SessionState.Starting));
             Assert.That(session!.PlayerController.PlayerSession, Is.Null);
             AssertUnboundPresentation(session, canvas);
-            Assert.That(session.NetworkManager.GameWorld.ItemStore.IsEmpty, Is.True);
+            AssertOnlyTraderStorage(session);
             fresh.Stop();
             fresh.Stop();
             AssertUnboundPresentation(session, canvas);
+            Assert.That(session.NetworkManager.GameWorld.ItemStore.IsEmpty, Is.True);
             FreeQueuedChildren(parent);
             Assert.That(cleanupErrors, Is.Empty);
             Assert.That(failures, Has.Count.EqualTo(1));
@@ -129,7 +130,7 @@ public class GameSessionFactoryTests
                         new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port),
                         coordinator));
                     AssertUnboundPresentation(session!, canvas);
-                    Assert.That(session!.NetworkManager.GameWorld.ItemStore.IsEmpty, Is.True);
+                    AssertOnlyTraderStorage(session!);
                     session.NetworkManager.CreateNetwork();
                     Assert.That(failures, Is.Empty);
                     Assert.That(coordinator.State, Is.EqualTo(SessionState.Active));
@@ -202,6 +203,21 @@ public class GameSessionFactoryTests
 
     private static object? CanvasBinding(UiCanvas canvas, string field) =>
         typeof(UiCanvas).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(canvas);
+
+    private static void AssertOnlyTraderStorage(GameSession session)
+    {
+        var world = session.NetworkManager.GameWorld;
+        Assert.That(world.Players, Is.Empty);
+        Assert.That(world.Entities, Is.Empty, "Presentation startup must not spawn ships or allocate their inventories.");
+        var containers = (Dictionary<ItemContainerId, ItemContainer>)typeof(ItemStore)
+            .GetField("_containers", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(world.ItemStore)!;
+        Assert.That(containers.Count, Is.EqualTo(world.Traders.Count), "Only world-owned station inventories exist before gameplay starts.");
+        foreach (var trader in world.Traders.Values)
+        {
+            Assert.That(trader.Inventory.ItemStore, Is.SameAs(world.ItemStore));
+            Assert.That(containers[trader.Inventory.ItemContainer.Id], Is.SameAs(trader.Inventory.ItemContainer));
+        }
+    }
 
     private static void AssertUnboundPresentation(GameSession session, UiCanvas canvas)
     {

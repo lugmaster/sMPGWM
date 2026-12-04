@@ -14,7 +14,7 @@ public sealed class EconomyCatalogueTests
         {
             var station = data.StationLoadouts.GetById(id);
             Assert.That(station.ReplenishmentIntervalTicks, Is.EqualTo(station.ReplenishmentIntervalSeconds * 60));
-            Assert.That(station.StockCapacityPerItem, Is.GreaterThan(0));
+            Assert.That(station.RestockTargetPerItem, Is.GreaterThan(0));
         }
         foreach (var item in data.Items.All)
             if (item is ResourceItemDefinition resource)
@@ -37,7 +37,7 @@ public sealed class EconomyCatalogueTests
             if (file == "resources.yml") ((JObject)document["Items"]![0]!).Remove("BaseValue");
         }));
 
-    [TestCase("StockCapacityPerItem", 0L)]
+    [TestCase("RestockTargetPerItem", 0L)]
     [TestCase("StartingCurrency", -1L)]
     [TestCase("ReplenishmentIntervalSeconds", 153722867280912931L)]
     public void InvalidStationTuningFailsStartup(string field, long value) =>

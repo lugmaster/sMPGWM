@@ -6,6 +6,7 @@ using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.UiSystem.HudSystem;
+using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 
@@ -58,15 +59,17 @@ public static class StationUiRenderingTests
             foreach (var resource in definitions)
                 if (resource is ResourceItemDefinition) count++;
             var resourceIndices = new int[count];
-            var stock = new long[count];
+            using var vendorInventory = new InventoryController();
             var next = 0;
             for (var index = 0; index < definitions.Count; index++)
                 if (definitions[index] is ResourceItemDefinition)
                 {
                     resourceIndices[next] = index;
-                    stock[next++] = definitions[index].Id == "iron_ore" ? 0 : 100;
+                    next++;
+                    if (definitions[index].Id != "iron_ore")
+                        vendorInventory.ItemStore.CreateItems(vendorInventory.ItemContainer, definitions[index].Id, 100);
                 }
-            var view = new TraderView(1, 1, 0, 5000, 100, resourceIndices, stock);
+            var view = new TraderView(1, 1, 5000, 100, resourceIndices, vendorInventory.InventorySnapshot);
             typeof(NetworkManager).GetProperty("CurrentTrader")!.SetValue(network, view);
             typeof(NetworkManager).GetProperty("TradeFeedback")!.SetValue(network, "");
             typeof(StationBoardingMenu).GetMethod("RefreshTrading", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(boarding, null);
@@ -76,8 +79,9 @@ public static class StationUiRenderingTests
             Assert.That(vendor.GetNode<LineEdit>("FilterToolbar/LineEdit").Visible, Is.True);
             foreach (var cell in vendor.Cells)
             {
-                Assert.That(cell.Binding, Is.TypeOf<VendorOfferBinding>());
-                Assert.That(cell.TooltipText, Does.Contain("Buy").And.Contain("Sell"));
+                Assert.That(cell.Binding, Is.TypeOf<ItemCellBinding>());
+                if (cell.Binding is ItemCellBinding { Entity: not null })
+                    Assert.That(cell.TooltipText, Does.Contain("Buy").And.Contain("Sell"));
             }
             Assert.That(boarding.FindChildren("Buy", "Button", true, false).Count, Is.Zero);
             await DrawFrame(tree);
@@ -92,6 +96,23 @@ public static class StationUiRenderingTests
             AssertGridPixels(viewport, boarding.GetNode<InventoryContainer>("%PlayerInventory/InventoryContainer")
                 .GetNode<Control>("%ItemGrid").GetGlobalRect());
             Capture(viewport, "boarding");
+            foreach (var cell in vendor.Cells)
+            {
+                if (cell.Binding is not ItemCellBinding { Entity.Count: > 1 }) continue;
+                using var split = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, ShiftPressed = true };
+                cell._GuiInput(split);
+                break;
+            }
+            var splitDialog = boarding.GetNode<StackSplitDialog>("StackSplitDialog");
+            Assert.That(splitDialog.Visible, Is.True);
+            await DrawFrame(tree);
+            var splitContent = splitDialog.GetNode<Control>("Content").GetGlobalRect();
+            Assert.That(bounds.Encloses(splitContent), Is.True);
+            Assert.That(splitContent.Size.X, Is.InRange(250, 400));
+            Assert.That(splitContent.GetCenter().DistanceTo(bounds.GetCenter()), Is.LessThan(2));
+            AssertPixels(viewport, splitContent);
+            Capture(viewport, "stack-split");
+            splitDialog.EmitSignal(StackSplitDialog.SignalName.Canceled);
         }
         finally { viewport.Free(); network.Free(); world.Free(); }
         await UiSystem.TradingGestureInputTests.Verify(tree);

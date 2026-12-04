@@ -1,74 +1,87 @@
 using System;
 using System.Collections.Generic;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.InventorySystem;
+using sMPGWM.Scripts.ItemSystem;
 
 namespace sMPGWM.Scripts.EconomySystem;
 
 public sealed class TraderState
 {
     private readonly int[] _catalogue;
+    private readonly ResourceItemDefinition[] _resources;
     private readonly long[] _stock;
+    private readonly IReadOnlyList<long> _stockView;
+    private ItemEntity?[]? _stockEntities;
     public long StationId { get; }
     public string LoadoutId { get; }
     public IReadOnlyList<int> Catalogue { get; }
-    public IReadOnlyList<long> Stock { get; }
-    public long StockCapacity { get; }
+    public InventoryController Inventory { get; }
+    public IReadOnlyList<long> Stock
+    {
+        get
+        {
+            var entities = Inventory.ItemContainer.Entities;
+            if (!ReferenceEquals(_stockEntities, entities))
+            {
+                Array.Clear(_stock);
+                foreach (var item in entities)
+                    if (item != null)
+                        for (var index = 0; index < _resources.Length; index++)
+                            if (item.DefinitionId == _resources[index].Id) { _stock[index] += item.Count; break; }
+                _stockEntities = entities;
+            }
+            return _stockView;
+        }
+    }
+    public long RestockTarget { get; }
     public CurrencyAccount Account { get; }
-    public long Revision { get; private set; }
+    public long Revision => Inventory.ItemContainer.Revision;
     public long ReplenishmentIntervalTicks { get; }
     public long NextReplenishmentTick { get; private set; }
     public event Action? Changed;
 
-    public TraderState(long stationId, string loadoutId, int[] definitionIndices, long stockCapacity,
-        CurrencyAccount account, long replenishmentIntervalTicks, long nextReplenishmentTick)
+    public TraderState(ItemStore store, long stationId, string loadoutId, int[] definitionIndices, long restockTarget,
+        CurrencyAccount account, long replenishmentIntervalTicks, long nextReplenishmentTick,
+        DefinitionSet<ItemDefinition>? definitions = null)
     {
-        if (stationId <= 0 || string.IsNullOrWhiteSpace(loadoutId) || stockCapacity <= 0 ||
+        if (stationId <= 0 || string.IsNullOrWhiteSpace(loadoutId) || restockTarget <= 0 ||
             replenishmentIntervalTicks <= 0 || nextReplenishmentTick < 0)
             throw new ArgumentOutOfRangeException(nameof(stationId));
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(definitionIndices);
+        definitions ??= GameplayDefinitions.Current.Items;
         _catalogue = (int[])definitionIndices.Clone();
+        _resources = new ResourceItemDefinition[_catalogue.Length];
         _stock = new long[_catalogue.Length];
+        _stockView = Array.AsReadOnly(_stock);
         for (var index = 0; index < _catalogue.Length; index++)
         {
-            if (_catalogue[index] < 0 || index > 0 && _catalogue[index] <= _catalogue[index - 1])
-                throw new ArgumentException("Trader catalogue must contain sorted unique definition indices.");
-            _stock[index] = stockCapacity;
+            var definition = _catalogue[index];
+            if (definition < 0 || definition >= definitions.All.Count || index > 0 && definition <= _catalogue[index - 1] ||
+                definitions.All[definition] is not ResourceItemDefinition resource)
+                throw new ArgumentException("Trader catalogue must contain sorted unique resource definition indices.");
+            _resources[index] = resource;
         }
         Catalogue = Array.AsReadOnly(_catalogue);
-        Stock = Array.AsReadOnly(_stock);
-        StationId = stationId; LoadoutId = loadoutId; StockCapacity = stockCapacity; Account = account;
+        Inventory = new InventoryController(store);
+        try
+        {
+            if (!store.TryPrepareResourceRestock(Inventory.ItemContainer, _resources, restockTarget, out var initial))
+                throw new ArgumentException("Trader restock target exceeds inventory capacity.");
+            initial!.Install();
+            Inventory.ItemContainer.Revision = 0;
+        }
+        catch { Inventory.Dispose(); throw; }
+        StationId = stationId; LoadoutId = loadoutId; RestockTarget = restockTarget; Account = account;
         ReplenishmentIntervalTicks = replenishmentIntervalTicks; NextReplenishmentTick = nextReplenishmentTick;
     }
 
     public int FindResource(int definitionIndex) => Array.BinarySearch(_catalogue, definitionIndex);
 
-    public bool CanApply(long[] stock, long balance, long accountRevision, long revision)
-    {
-        if (stock.Length != _stock.Length || revision < Revision || revision == long.MaxValue || !Account.CanApply(balance, accountRevision)) return false;
-        for (var index = 0; index < stock.Length; index++)
-            if (stock[index] < 0 || stock[index] > StockCapacity || revision == Revision && stock[index] != _stock[index]) return false;
-        return true;
-    }
+    internal bool TryPrepareRestock(out ItemStore.PreparedResourceChange? prepared) =>
+        Inventory.ItemStore.TryPrepareResourceRestock(Inventory.ItemContainer, _resources, RestockTarget, out prepared);
 
-    internal void InstallReplica(long[] stock, long balance, long accountRevision, long revision)
-    {
-        Array.Copy(stock, _stock, _stock.Length);
-        Account.InstallReplica(balance, accountRevision);
-        Revision = revision;
-    }
-
-    internal void InstallStock(int index, long quantity, long revision)
-    {
-        _stock[index] = quantity;
-        Revision = revision;
-    }
-
-    internal void Refill(long nextTick, long revision)
-    {
-        Array.Fill(_stock, StockCapacity);
-        NextReplenishmentTick = nextTick;
-        Revision = revision;
-    }
-
+    internal void SetReplenishmentDeadline(long nextTick) => NextReplenishmentTick = nextTick;
     internal void Publish() => Changed?.Invoke();
 }

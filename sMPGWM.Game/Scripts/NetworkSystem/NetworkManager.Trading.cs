@@ -118,13 +118,43 @@ public partial class NetworkManager
         if (IsHost() && SynchronizationCoordinator?.SessionWireIdentity == epoch) _tradingSessions.Remove(Multiplayer.GetRemoteSenderId());
     }
 
-    public bool RequestTrade(int definition, long quantity, bool purchase)
+    public bool RequestTrade(int definition, ItemEntityId sourceItem, long quantity, bool purchase, int destinationSlot = -1) =>
+        RequestTradeCommand(definition, sourceItem, quantity, purchase ? TradeAction.Purchase : TradeAction.Sale, destinationSlot, null);
+
+    public bool RequestTraderTransfer(ItemEntityId source, int destinationSlot, ItemEntityId? target, int quantity)
     {
-        if (_stopped || TradePending || CurrentTrader is not { } trader || quantity <= 0 ||
+        if (CurrentTrader is not { } trader) return false;
+        foreach (var item in trader.InventorySnapshot.Slots)
+        {
+            if (item?.Id != source) continue;
+            EnsureTradeDefinitionIndices();
+            return RequestTradeCommand(_tradeDefinitionIndices[item.DefinitionId], source, quantity,
+                TradeAction.RearrangeTrader, destinationSlot, target);
+        }
+        return false;
+    }
+
+    private static readonly Dictionary<string, int> _tradeDefinitionIndices = new(StringComparer.Ordinal);
+    private static DefinitionSet<ItemDefinition>? _tradeDefinitions;
+    private static void EnsureTradeDefinitionIndices()
+    {
+        var definitions = GameplayDefinitions.Current.Items;
+        if (ReferenceEquals(definitions, _tradeDefinitions)) return;
+        _tradeDefinitionIndices.Clear();
+        for (var index = 0; index < definitions.All.Count; index++) _tradeDefinitionIndices.Add(definitions.All[index].Id, index);
+        _tradeDefinitions = definitions;
+    }
+
+    private bool RequestTradeCommand(int definition, ItemEntityId sourceItem, long quantity, TradeAction action,
+        int destinationSlot, ItemEntityId? target)
+    {
+        if (_stopped || TradePending || CurrentTrader is not { } trader || quantity is <= 0 or > int.MaxValue ||
+            sourceItem.Value == 0 || sourceItem.Value >= long.MaxValue || destinationSlot < -1 || destinationSlot >= ItemContainer.MaxCapacity ||
             GameWorld.LocalParticipant is not { ControlledShip: { } ship, Account: { } account } owner || SynchronizationCoordinator == null) return false;
         var command = new TradeCommand(SynchronizationCoordinator.SessionWireIdentity, GetWeaponEntityIndex(ship.EntityId),
-            owner.ControlGeneration, trader.Token, checked(++_nextTradeRequest), purchase, trader.Station,
-            definition, quantity, account.Revision, ship.InventorySyncRevision, trader.Revision);
+            owner.ControlGeneration, trader.Token, checked(++_nextTradeRequest), action, trader.Station,
+            definition, (long)sourceItem.Value, quantity, account.Revision, ship.InventorySyncRevision, trader.Revision,
+            destinationSlot, target.HasValue ? checked((long)target.Value.Value) : 0);
         _pendingTrade = command.Request;
         _pendingTradeCommand = command;
         _lastTradeSend = Time.GetTicksMsec();
@@ -166,11 +196,53 @@ public partial class NetworkManager
             owner.ControlledShip!.Docking.Revision != session.DockingRevision ||
             !GameWorld.Traders.TryGetValue(command.Station, out var trader))
         { CompleteTrade(peer, command, history, "Trading access lost."); return; }
+        if (command.Action == TradeAction.RearrangeTrader)
+        {
+            CompleteTrade(peer, command, history, RearrangeTrader(owner, trader, command));
+            return;
+        }
         var result = GameWorld.Trading.Execute(owner.Account!, owner.ControlledShip!.InventoryController.ItemContainer, trader,
-            command.Definition, command.Quantity, command.Purchase, command.AccountRevision, command.InventoryRevision, command.TraderRevision,
+            command.Definition, ItemEntityId.FromNetwork(command.SourceItem), command.Quantity, command.Action == TradeAction.Purchase,
+            command.AccountRevision, command.InventoryRevision, command.TraderRevision, command.DestinationSlot,
             committed: _ => { history.Completed = true; history.Result = "Trade completed.";
                 SendTradingState(peer, command.Request, history.Result); });
         CompleteTrade(peer, command, history, result == TradeResult.Success ? "Trade completed." : result.ToString());
+    }
+
+    private string RearrangeTrader(PlayerSession owner, TraderState trader, TradeCommand command)
+    {
+        if (owner.Account!.Revision != command.AccountRevision || owner.ControlledShip!.InventorySyncRevision != command.InventoryRevision ||
+            trader.Revision != command.TraderRevision) return TradeResult.StaleState.ToString();
+        var container = trader.Inventory.ItemContainer;
+        var slots = trader.Inventory.InventorySnapshot.Slots;
+        var sourceSlot = -1;
+        for (var index = 0; index < slots.Count; index++)
+            if (slots[index]?.Id.Value == (ulong)command.SourceItem) { sourceSlot = index; break; }
+        if (sourceSlot < 0 || command.DestinationSlot < 0 || command.DestinationSlot >= slots.Count) return TradeResult.StaleState.ToString();
+        var source = slots[sourceSlot]!;
+        var definitions = GameplayDefinitions.Current.Items.All;
+        if (command.Definition < 0 || command.Definition >= definitions.Count || source.DefinitionId != definitions[command.Definition].Id)
+            return TradeResult.UnknownResource.ToString();
+        var revision = trader.Revision;
+        TransferResult result;
+        try
+        {
+            result = GameWorld.ItemStore.TransferItem(source.Id, new ItemLocation(container.Id, sourceSlot),
+                new ItemLocation(container.Id, command.DestinationSlot), revision, revision,
+                command.TargetItem == 0 ? null : ItemEntityId.FromNetwork(command.TargetItem), quantity: (int)command.Quantity);
+        }
+        catch (Exception) when (trader.Revision > revision)
+        {
+            // Publication happens after installation; a failed observer must not make a committed split replayable.
+            result = TransferResult.Success;
+        }
+        return result switch
+        {
+            TransferResult.Success or TransferResult.NoChange => "Stack moved.",
+            TransferResult.StaleRevision or TransferResult.StaleEntity => TradeResult.StaleState.ToString(),
+            TransferResult.CapacityExceeded => "Not enough room for this stack.",
+            _ => "This stack cannot be placed there."
+        };
     }
 
     private void CompleteTrade(int peer, TradeCommand command, TradeHistory history, string result)

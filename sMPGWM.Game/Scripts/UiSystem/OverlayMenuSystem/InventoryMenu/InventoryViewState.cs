@@ -11,6 +11,7 @@ internal sealed class InventoryViewState
     private readonly HashSet<ItemEntityId> _known = new();
     private readonly List<InventoryEntry> _sorted = new();
     private InventorySnapshot? _reconciled;
+    private PendingPlacement? _pendingPlacement;
     internal List<InventoryEntry> ProjectionMatches { get; } = new();
     internal Dictionary<ItemEntityId, InventoryEntry> ProjectionEntries { get; } = new();
     internal string SearchText { get; set; } = "";
@@ -35,9 +36,21 @@ internal sealed class InventoryViewState
     internal List<ItemEntityId?> Layout { get; } = new();
     internal bool CanArrange => SelectedTab == 0 && string.IsNullOrWhiteSpace(SearchText);
 
+    internal void ExpectPlacement(long expectedRevision, int destinationAddress, int visualSlot,
+        string definitionId, int quantity, ItemEntityId? expectedId = null)
+    {
+        _pendingPlacement = _reconciled is { } before && before.Revision == expectedRevision &&
+            expectedRevision >= 0 && expectedRevision < long.MaxValue && destinationAddress >= 0 && destinationAddress < before.Capacity &&
+            visualSlot >= 0 && visualSlot < Layout.Count && quantity > 0
+            ? new PendingPlacement(before, destinationAddress, visualSlot, definitionId, quantity, expectedId) : null;
+    }
+
+    internal void ClearPendingPlacement() => _pendingPlacement = null;
+
     internal void Reconcile(InventorySnapshot snapshot)
     {
         if (ReferenceEquals(_reconciled, snapshot) && !SortRequested) return;
+        if (SortRequested) ClearPendingPlacement();
         var initial = Layout.Count == 0;
         _reconciled = snapshot;
         if ((initial || SortRequested) && AllSort != 2)
@@ -71,12 +84,45 @@ internal sealed class InventoryViewState
                 }
         }
         SortRequested = false;
+        ApplyPendingPlacement(snapshot);
+    }
+
+    private void ApplyPendingPlacement(InventorySnapshot snapshot)
+    {
+        if (_pendingPlacement is not { } pending || snapshot.Revision == pending.Before.Revision) return;
+        _pendingPlacement = null;
+        if (!CanArrange || snapshot.Revision != pending.Before.Revision + 1 ||
+            pending.Address >= snapshot.Capacity || pending.VisualSlot >= Layout.Count ||
+            snapshot.Slots[pending.Address] is not { } placed || placed.DefinitionId != pending.DefinitionId ||
+            placed.Count != pending.Quantity) return;
+        if (pending.ExpectedId is { } expected)
+        {
+            if (placed.Id != expected) return;
+        }
+        else
+        {
+            foreach (var item in pending.Before.Slots)
+                if (item?.Id == placed.Id) return;
+        }
+        Place(placed.Id, pending.VisualSlot);
+    }
+
+    internal sealed class PendingPlacement(InventorySnapshot before, int address, int visualSlot,
+        string definitionId, int quantity, ItemEntityId? expectedId)
+    {
+        internal InventorySnapshot Before { get; } = before;
+        internal int Address { get; } = address;
+        internal int VisualSlot { get; } = visualSlot;
+        internal string DefinitionId { get; } = definitionId;
+        internal int Quantity { get; } = quantity;
+        internal ItemEntityId? ExpectedId { get; } = expectedId;
     }
 
     private int CompareEntries(InventoryEntry left, InventoryEntry right) => InventoryProjection.Compare(left, right, AllSort);
 
     internal void Place(ItemEntityId source, int destination)
     {
+        ClearPendingPlacement();
         var origin = Layout.IndexOf(source);
         if (origin < 0 || origin == destination) return;
         (Layout[origin], Layout[destination]) = (Layout[destination], Layout[origin]);

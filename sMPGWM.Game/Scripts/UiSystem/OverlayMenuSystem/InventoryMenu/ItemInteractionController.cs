@@ -12,6 +12,7 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
 
     internal Func<ItemCellBinding, ItemCellBinding, bool, TransferResult?>? Placement { get; set; }
     internal Action<ItemCellBinding, ItemCellBinding>? Placed { get; set; }
+    internal Action<TransferResult>? PlacementCompleted { get; set; }
     private ulong _session;
     private long _inventoryRevision;
     private long _equipmentRevision;
@@ -22,6 +23,7 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
 
     internal ItemCellBinding? Source { get; private set; }
     internal PlacementMode Mode { get; private set; }
+    internal int Quantity { get; private set; }
     internal bool IsCarrying => Mode != PlacementMode.Idle;
     internal bool OwnsDrag(ulong token) => token != 0UL && token == _dragToken && Mode == PlacementMode.NativeDrag;
     internal TransferResult? Feedback { get; private set; }
@@ -41,15 +43,17 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
     internal void Cancel()
     {
         Source = null;
+        Quantity = 0;
         Mode = PlacementMode.Idle;
         Feedback = null;
         _dragToken = 0UL;
     }
 
-    internal ulong BeginDrag(ItemCellBinding source, long inventoryRevision, long equipmentRevision, long mappingVersion)
+    internal ulong BeginDrag(ItemCellBinding source, long inventoryRevision, long equipmentRevision, long mappingVersion, int? quantity = null)
     {
+        var selected = Source == source && IsCarrying ? Quantity : quantity;
         Cancel();
-        Click(source, inventoryRevision, equipmentRevision, mappingVersion);
+        Click(source, inventoryRevision, equipmentRevision, mappingVersion, selected);
         if (!IsCarrying) return 0UL;
         Mode = PlacementMode.NativeDrag;
         return _dragToken = RuntimeIds.Next();
@@ -71,7 +75,7 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
             _mappingVersion != mappingVersion || _hotbarRevision != (_hotbar?.Revision ?? 0))) Cancel();
     }
 
-    internal void Click(ItemCellBinding target, long inventoryRevision, long equipmentRevision, long mappingVersion)
+    internal void Click(ItemCellBinding target, long inventoryRevision, long equipmentRevision, long mappingVersion, int? quantity = null)
     {
         var wasCarrying = IsCarrying;
         Refresh(inventoryRevision, equipmentRevision, mappingVersion);
@@ -85,7 +89,9 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
             }
             else if (target.Entity == null || target.Revision !=
                 (target.Location.InventoryAddress.HasValue ? inventoryRevision : equipmentRevision)) return;
+            if (!target.IsHotbar && (quantity is <= 0 || quantity > target.Entity!.Count)) return;
             Source = target;
+            Quantity = quantity ?? target.Entity?.Count ?? 0;
             Mode = PlacementMode.Click;
             _inventoryRevision = inventoryRevision;
             _equipmentRevision = equipmentRevision;
@@ -126,6 +132,7 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
             var placement = Placement?.Invoke(source, target, commit);
             if (placement.HasValue) return placement.Value;
             var result = commit ? transfers.Transfer(Request(target)) : transferValidation;
+            if (commit) PlacementCompleted?.Invoke(result);
             if (commit && result == TransferResult.Success) Placed?.Invoke(source, target);
             return result;
         }
@@ -144,7 +151,8 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
     private TransferRequest Request(ItemCellBinding target) => new(_session, Source!.Location, Source.Entity!.Id,
         target.Location, target.Entity?.Id,
         target.Location.InventoryAddress.HasValue ? target.Revision : _inventoryRevision,
-        target.Location.EquipmentSlotKey != null ? target.Revision : _equipmentRevision);
+        target.Location.EquipmentSlotKey != null ? target.Revision : _equipmentRevision,
+        Quantity < Source.Entity.Count ? Quantity : null);
 
     private static TransferResult Convert(HotbarResult result) => result switch
     {

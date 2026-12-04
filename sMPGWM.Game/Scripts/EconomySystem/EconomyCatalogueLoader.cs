@@ -14,7 +14,7 @@ internal static class EconomyCatalogueLoader
     {
         var definitions = new DefinitionSet<StationLoadoutDefinition>(CatalogueParser.Load(
             new Catalogue<StationLoadoutDefinition>(StationLoadoutSource, row => new((string)row["Id"]!,
-                (long)row["StockCapacityPerItem"]!, (long)row["ReplenishmentIntervalSeconds"]!, (long)row["StartingCurrency"]!)), read),
+                (long)row["RestockTargetPerItem"]!, (long)row["ReplenishmentIntervalSeconds"]!, (long)row["StartingCurrency"]!)), read),
             StationLoadoutSource);
         return CatalogueParser.WithSource(StationLoadoutSource, () =>
         {

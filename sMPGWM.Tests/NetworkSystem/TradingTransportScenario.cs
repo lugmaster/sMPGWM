@@ -6,6 +6,8 @@ using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.UiSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -50,18 +52,24 @@ public static class TradingTransportScenario
         await session.Until(() => Exists(output, "bought-sold"), "remote buy/sell");
         await session.Until(() => network.CurrentTrader!.Revision == trader.Revision, "host quote after remote sale");
         var definition = trader.Catalogue[slot];
-        var stock = trader.Stock[slot];
-        Require(network.RequestTrade(definition, stock - 1, true), "host drain request");
-        await session.Until(() => !network.TradePending, "host drain result");
+        while (trader.Stock[slot] > 1)
+        {
+            var stack = FindStack(network.CurrentTrader!.InventorySnapshot, definition);
+            var quantity = Math.Min(stack.Count, trader.Stock[slot] - 1);
+            Require(network.RequestTrade(definition, stack.Id, quantity, true), "host drain request");
+            await session.Until(() => !network.TradePending, "host drain result");
+            Require(network.TradeFeedback == "Trade completed.", "Host stack drain failed: " + network.TradeFeedback);
+        }
+        var lastStack = FindStack(network.CurrentTrader!.InventorySnapshot, definition).Id;
         Require(trader.Stock[slot] == 1, $"Host must leave exactly one item: {network.TradeFeedback}; stock={trader.Stock[slot]}, balance={world.LocalParticipant!.Account!.Balance}");
         Mark(output, "one-left");
         await session.Until(() => Exists(output, "compete"), "competing request");
-        Require(network.RequestTrade(definition, 1, true), "host competing request");
+        Require(network.RequestTrade(definition, lastStack, 1, true), "host competing request");
         await session.Until(() => !network.TradePending && Exists(output, "competition.done"), "competing results");
         Require(trader.Stock[slot] == 0, "Exactly one last-item purchase must commit.");
         var money = trader.Account.Balance;
         world.StepTraders(trader.NextReplenishmentTick);
-        Require(trader.Stock[slot] == trader.StockCapacity && trader.Account.Balance == money, "Refill changed money or missed stock.");
+        Require(trader.Stock[slot] == trader.RestockTarget && trader.Account.Balance == money, "Refill changed money or missed stock.");
         Mark(output, "refilled");
         await session.Until(() => Exists(output, "reconnect.start"), "reconnect start");
         await session.Until(() => world.Players.Count == 1, "disconnect cleanup");
@@ -95,21 +103,21 @@ public static class TradingTransportScenario
             var prices = GameplayDefinitions.Current.TradingPolicy;
             var buy = ResourcePricing.PurchaseUnitPrice(resource, prices);
             var sell = ResourcePricing.SaleUnitPrice(resource, prices);
-            Require(network.RequestTrade(definition, 2, true), "client purchase request");
+            Require(network.RequestTrade(definition, FindStack(network.CurrentTrader!.InventorySnapshot, definition).Id, 2, true), "client purchase request");
             await session.Until(() => !network.TradePending, "client purchase result");
             Require(owner.Account.Balance == 10000 - buy * 2 && network.CurrentTrader!.Stock[slot] == originalStock - 2,
                 "Purchase aggregate did not converge.");
-            Require(network.RequestTrade(definition, 1, false), "client sale request");
+            Require(network.RequestTrade(definition, FindStack(owner.ControlledShip!.InventoryController.InventorySnapshot, definition).Id, 1, false), "client sale request");
             await session.Until(() => !network.TradePending, "client sale result");
             Require(owner.Account.Balance == 10000 - buy * 2 + sell && network.CurrentTrader!.Stock[slot] == originalStock - 1,
                 "Sale aggregate did not converge.");
             Mark(output, "bought-sold");
             await session.Until(() => Exists(output, "one-left") && network.CurrentTrader!.Stock[slot] == 1, "last-item quote");
-            Require(network.RequestTrade(definition, 1, true), "client competing request");
+            Require(network.RequestTrade(definition, FindStack(network.CurrentTrader!.InventorySnapshot, definition).Id, 1, true), "client competing request");
             Mark(output, "compete");
             await session.Until(() => !network.TradePending && network.CurrentTrader!.Stock[slot] == 0, "last-item convergence");
             Mark(output, "competition.done");
-            await session.Until(() => Exists(output, "refilled") && network.CurrentTrader!.Stock[slot] == network.CurrentTrader.Capacity,
+            await session.Until(() => Exists(output, "refilled") && network.CurrentTrader!.Stock[slot] == network.CurrentTrader.RestockTarget,
                 "remote replenishment");
             balance = owner.Account.Balance;
             Mark(output, "reconnect.start");
@@ -148,6 +156,13 @@ public static class TradingTransportScenario
             foreach (var owner in world.Players.Values) if (!owner.ControlledShip!.Docking.IsDocked) return false;
             return true;
         }, "host docking");
+    }
+
+    private static ItemEntity FindStack(InventorySnapshot inventory, int definition)
+    {
+        var id = GameplayDefinitions.Current.Items.All[definition].Id;
+        foreach (var item in inventory.Slots) if (item?.DefinitionId == id) return item;
+        throw new InvalidOperationException("Missing resource stack.");
     }
 
     private static int Cheapest(IReadOnlyList<int> catalogue)

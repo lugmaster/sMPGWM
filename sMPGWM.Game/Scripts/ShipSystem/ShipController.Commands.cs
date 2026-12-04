@@ -39,6 +39,6 @@ public partial class ShipController
             !ItemCellResolver.TryResolve(request.Destination, inventory, equipment, out var to)) return TransferResult.InvalidLocation;
         return inventory.ItemStore.TransferItem(request.SourceEntity, from, to,
             request.Source.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision,
-            request.Destination.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision, request.DestinationEntity);
+            request.Destination.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision, request.DestinationEntity, quantity: request.Quantity);
     }
 }

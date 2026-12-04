@@ -234,7 +234,7 @@ public sealed partial class ItemStore
     }
 
     public TransferResult TransferItem(ItemEntityId itemId, ItemLocation expectedSource, ItemLocation destination,
-        long sourceRevision, long destinationRevision, ItemEntityId? expectedDestination = null, bool commit = true)
+        long sourceRevision, long destinationRevision, ItemEntityId? expectedDestination = null, bool commit = true, int? quantity = null)
     {
         // Multiplayer: request this transfer from the host and apply its confirmed result on clients.
         if (Publishing) return TransferResult.PublicationInProgress;
@@ -250,13 +250,24 @@ public sealed partial class ItemStore
             return TransferResult.StaleEntity;
         if (expectedSource == destination) return TransferResult.NoChange;
         var source = _items[itemId];
+        if (quantity is <= 0 || quantity > source.Count) return TransferResult.IncompatiblePlacement;
+        var requested = quantity ?? source.Count;
+        var split = requested < source.Count;
+        if (split && target != null && target.DefinitionId != source.DefinitionId) return TransferResult.IncompatiblePlacement;
         ItemEntity? nextSource = target;
         var nextTarget = source;
         var sourceCount = target?.Count ?? 0;
         var targetCount = source.Count;
+        if (split && target == null)
+        {
+            nextSource = source;
+            sourceCount = source.Count - requested;
+            targetCount = requested;
+        }
         if (target is not null && target.DefinitionId == source.DefinitionId && source.ItemDefinition.CanStack)
         {
-            var moved = Math.Min(source.Count, target.ItemDefinition.StackLimit - target.Count);
+            var moved = Math.Min(requested, target.ItemDefinition.StackLimit - target.Count);
+            if (quantity.HasValue && moved != requested) return TransferResult.CapacityExceeded;
             if (moved == 0) return TransferResult.NoChange;
             sourceCount = source.Count - moved;
             targetCount = target.Count + moved;
@@ -275,6 +286,7 @@ public sealed partial class ItemStore
         PreparedTransaction transaction;
         try
         {
+            if (split && target == null) nextTarget = new ItemEntity(ItemEntityId.Create(), source.ItemDefinition, requested);
             if (nextSource is not null && nextSource.Count != sourceCount)
                 nextSource = new ItemEntity(nextSource.Id, nextSource.ItemDefinition, sourceCount);
             if (nextTarget.Count != targetCount)

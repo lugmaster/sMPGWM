@@ -1,14 +1,14 @@
-Version: "1.0.0"
+Version: "2.0.0"
 StationLoadouts:
   - Id: basic
-    StockCapacityPerItem: 100
+    RestockTargetPerItem: 100
     ReplenishmentIntervalSeconds: 300
     StartingCurrency: 5000
   - Id: advanced
-    StockCapacityPerItem: 250
+    RestockTargetPerItem: 250
     ReplenishmentIntervalSeconds: 180
     StartingCurrency: 15000
   - Id: superior
-    StockCapacityPerItem: 500
+    RestockTargetPerItem: 500
     ReplenishmentIntervalSeconds: 120
     StartingCurrency: 50000

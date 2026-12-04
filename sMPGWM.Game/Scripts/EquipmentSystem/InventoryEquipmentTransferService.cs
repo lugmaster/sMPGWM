@@ -78,7 +78,7 @@ public sealed class InventoryEquipmentTransferService : IDisposable, IItemTransf
         var sourceRevision = request.Source.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision;
         var destinationRevision = request.Destination.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision;
         return _inventory.ItemStore.TransferItem(request.SourceEntity, source, destination,
-            sourceRevision, destinationRevision, request.DestinationEntity, commit);
+            sourceRevision, destinationRevision, request.DestinationEntity, commit, request.Quantity);
     }
 
     public void Dispose() { RevokeEditSession(); _disposed = true; }

@@ -15,6 +15,25 @@ namespace sMPGWM.Tests.NetworkSystem;
 [Category("Godot")]
 public sealed class TradingStateReplicationTests
 {
+    [TestCase(101L)]
+    [TestCase(150L)]
+    public void AggregateAcceptsStockAboveRestockTarget(long stock)
+    {
+        using var fixture = new Fixture();
+        using (var baseline = fixture.State(1, 0, 1000, 0, 100, 5000)) fixture.Apply(baseline);
+        using (var sale = fixture.State(1, 1, 1014, 1, stock, 4986)) fixture.Apply(sale);
+        Assert.That(fixture.Network.CurrentTrader!.Stock[0], Is.EqualTo(stock));
+        Assert.That(fixture.Network.CurrentTrader.RestockTarget, Is.EqualTo(100));
+        Assert.That(fixture.TargetPlayer.Account!.Balance, Is.EqualTo(1014));
+        using (var invalid = fixture.State(1, 2, 1028, 2, 100, 4972))
+        {
+            invalid[TradeStateCodec.Slots].AsGodotArray()[0].AsGodotArray()[2] = -1;
+            fixture.Apply(invalid);
+        }
+        Assert.That(fixture.Network.CurrentTrader.Stock[0], Is.EqualTo(stock));
+        Assert.That(fixture.TargetPlayer.Account.Balance, Is.EqualTo(1014));
+    }
+
     [Test]
     public void AggregatePublishesFinalCargoWalletAndTraderTogetherAndIgnoresDelayedState()
     {
@@ -66,6 +85,64 @@ public sealed class TradingStateReplicationTests
         Assert.That(fixture.TargetPlayer.InventoryController.InventorySnapshot.Occupied, Is.Empty);
     }
 
+    [Test]
+    public void WholeStackIdentityMovesFromVendorToCargoInOneAggregate()
+    {
+        using var fixture = new Fixture();
+        using var baseline = fixture.State(1, 0, 1000, 0, 100, 5000);
+        var identity = baseline[TradeStateCodec.Slots].AsGodotArray()[0].AsGodotArray()[0].AsInt64();
+        fixture.Apply(baseline);
+        Assert.That(fixture.Source.ItemStore.CreateItems(fixture.SourcePlayer.InventoryController!.ItemContainer,
+            "iron_ore", 25), Is.EqualTo(InventoryResult.Success));
+        using var purchase = fixture.State(1, 1, 500, 1, 100, 5500);
+        purchase[TradeStateCodec.Slots].AsGodotArray()[0] = new Array();
+        purchase[TradeStateCodec.Items].AsGodotArray()[7].AsGodotArray()[0].AsGodotArray()[0] = identity;
+        fixture.Apply(purchase);
+        Assert.That(fixture.Network.CurrentTrader!.Stock[0], Is.EqualTo(75));
+        Assert.That(fixture.Network.CurrentTrader.InventorySnapshot.Slots[0], Is.Null);
+        var cargo = fixture.TargetPlayer.InventoryController!.InventorySnapshot.Occupied[0].Entity;
+        Assert.That(cargo.Id.Value, Is.EqualTo((ulong)identity));
+        Assert.That(cargo.Count, Is.EqualTo(25));
+        Assert.That(fixture.TargetPlayer.Account!.Balance, Is.EqualTo(500));
+    }
+
+    [Test]
+    public void SameRevisionCannotChangeVendorStackIdentityEvenWhenTotalsMatch()
+    {
+        using var fixture = new Fixture();
+        using (var baseline = fixture.State(1, 0, 1000, 0, 100, 5000)) fixture.Apply(baseline);
+        var identity = fixture.Network.CurrentTrader!.InventorySnapshot.Slots[0]!.Id;
+        using var conflicting = fixture.State(1, 0, 1014, 1, 100, 5000);
+        conflicting[TradeStateCodec.Slots].AsGodotArray()[0].AsGodotArray()[0] = (long)ItemEntityId.Create().Value;
+        fixture.Apply(conflicting);
+        Assert.That(fixture.Network.CurrentTrader.InventorySnapshot.Slots[0]!.Id, Is.EqualTo(identity));
+        Assert.That(fixture.TargetPlayer.Account!.Balance, Is.EqualTo(1000));
+    }
+
+    [TestCase("oversized")]
+    [TestCase("duplicate")]
+    [TestCase("unknown")]
+    [TestCase("cargo-overlap")]
+    public void MalformedVendorStacksCannotInstallAggregate(string malformed)
+    {
+        using var fixture = new Fixture();
+        using (var baseline = fixture.State(1, 0, 1000, 0, 100, 5000)) fixture.Apply(baseline);
+        Assert.That(fixture.Source.ItemStore.CreateItems(fixture.SourcePlayer.InventoryController!.ItemContainer,
+            "iron_ore", 2), Is.EqualTo(InventoryResult.Success));
+        using var state = fixture.State(1, 1, 900, 1, 99, 5020);
+        using var slots = state[TradeStateCodec.Slots].AsGodotArray();
+        using var first = slots[0].AsGodotArray();
+        if (malformed == "oversized") first[2] = 26;
+        else if (malformed == "duplicate") slots[1].AsGodotArray()[0] = first[0];
+        else if (malformed == "unknown") first[1] = int.MaxValue;
+        else first[0] = (long)fixture.SourcePlayer.InventoryController.InventorySnapshot.Occupied[0].Entity.Id.Value;
+        fixture.Apply(state);
+        Assert.That(fixture.Network.CurrentTrader!.Revision, Is.Zero);
+        Assert.That(fixture.Network.CurrentTrader.InventorySnapshot.Occupied.Count, Is.EqualTo(4));
+        Assert.That(fixture.TargetPlayer.Account!.Balance, Is.EqualTo(1000));
+        Assert.That(fixture.TargetPlayer.InventoryController!.InventorySnapshot.Occupied, Is.Empty);
+    }
+
     private sealed class Fixture : IDisposable
     {
         internal readonly GameWorld Source = new() { AuthoritativeItems = true };
@@ -74,9 +151,11 @@ public sealed class TradingStateReplicationTests
         internal PlayerSession SourcePlayer => Source.Players[2];
         internal PlayerSession TargetPlayer => Target.Players[2];
         private readonly int _definition;
+        private readonly ItemEntityId[] _stockIds = new ItemEntityId[InventoryController.InitialCapacity];
 
         internal Fixture()
         {
+            for (var index = 0; index < _stockIds.Length; index++) _stockIds[index] = ItemEntityId.Create();
             var record = new ShipSpawnRecord(2, Guid.NewGuid().ToString("N"), "fighter", Vector2.Zero, 0, Vector2.Zero);
             Source.Spawn(record); Target.Spawn(record); Target.BindLocalPeer(2);
             TargetPlayer.Account = new CurrencyAccount(1, 1000);
@@ -96,8 +175,17 @@ public sealed class TradingStateReplicationTests
         internal Array State(long token, long revision, long wallet, long walletRevision, long stock, long traderBalance)
         {
             var items = TradeStateCodec.EncodeItems(SourcePlayer, 1);
+            using var stacks = new Array();
+            var limit = GameplayDefinitions.Current.Items.All[_definition].StackLimit;
+            for (var index = 0; index < InventoryController.InitialCapacity; index++)
+            {
+                var count = (int)Math.Min(stock, limit);
+                using var stack = count == 0 ? new Array() : new Array { (long)_stockIds[index].Value, _definition, count };
+                stacks.Add(stack);
+                stock -= count;
+            }
             return new Array { 1L, token, revision, traderBalance, 100L, new Array { _definition },
-                new Array { stock }, 1L, wallet, walletRevision, items };
+                stacks, 1L, wallet, walletRevision, items };
         }
 
         internal void Apply(Array state) => typeof(NetworkManager).GetMethod("ApplyTradingState",

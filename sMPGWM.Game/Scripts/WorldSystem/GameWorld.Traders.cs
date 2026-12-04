@@ -14,7 +14,7 @@ public partial class GameWorld
     private void PopulateTraders()
     {
         if (!AuthoritativeItems || Universe == null || _traders.Count != 0) return;
-        var traders = TraderPopulationService.Populate(Universe, _spaceStations, GameplayDefinitions.Current,
+        var traders = TraderPopulationService.Populate(ItemStore, Universe, _spaceStations, GameplayDefinitions.Current,
             CreateTraderAccount, 0);
         foreach (var trader in traders) _traders.Add(trader.StationId, trader);
     }
@@ -29,6 +29,7 @@ public partial class GameWorld
 
     private void ClearTraders()
     {
+        foreach (var trader in _traders.Values) trader.Inventory.Dispose();
         _traders.Clear();
         _trading = null;
     }

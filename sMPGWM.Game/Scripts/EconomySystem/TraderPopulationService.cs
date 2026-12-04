@@ -17,7 +17,7 @@ public static class TraderPopulationService
         _ => throw new ArgumentOutOfRangeException(nameof(size))
     };
 
-    public static TraderState[] Populate(UniverseManifest universe, IReadOnlyList<SpaceStationInstance> stations,
+    public static TraderState[] Populate(ItemStore store, UniverseManifest universe, IReadOnlyList<SpaceStationInstance> stations,
         GameplayCatalogues definitions, Func<long, CurrencyAccount> createAccount, long tick)
     {
         ArgumentNullException.ThrowIfNull(universe);
@@ -46,8 +46,8 @@ public static class TraderPopulationService
             }
             var loadout = definitions.StationLoadouts.GetById(LoadoutId(system.Size));
             var deadline = checked(tick + loadout.ReplenishmentIntervalTicks);
-            result[index] = new TraderState(station.Id, loadout.Id, catalogue, loadout.StockCapacityPerItem,
-                createAccount(loadout.StartingCurrency), loadout.ReplenishmentIntervalTicks, deadline);
+            result[index] = new TraderState(store, station.Id, loadout.Id, catalogue, loadout.RestockTargetPerItem,
+                createAccount(loadout.StartingCurrency), loadout.ReplenishmentIntervalTicks, deadline, definitions.Items);
         }
         return result;
     }

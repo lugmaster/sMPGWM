@@ -51,6 +51,52 @@ public class ItemInteractionControllerTests
         _controller.Click(target, _inventory.Revision, _equipment.Revision, mapping);
 
     [Test]
+    public void SplitPickupPreservesSourceUntilPlacedAndCreatesDistinctStack()
+    {
+        Seed(("mock_standard_consumable", 7));
+        var source = Bag(0);
+        var before = _inventory.InventorySnapshot;
+        _controller.Click(source, _inventory.Revision, _equipment.Revision, 0, StackGesture.Half(7));
+        Assert.That(_controller.Quantity, Is.EqualTo(3));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(before));
+        Assert.That(_controller.Validate(Bag(1)), Is.EqualTo(TransferResult.Success));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(before));
+        Click(Bag(1));
+        Assert.That(_inventory.InventorySnapshot.Slots[0]!.Count, Is.EqualTo(4));
+        Assert.That(_inventory.InventorySnapshot.Slots[0]!.Id, Is.EqualTo(source.Entity!.Id));
+        Assert.That(_inventory.InventorySnapshot.Slots[1]!.Count, Is.EqualTo(3));
+        Assert.That(_inventory.InventorySnapshot.Slots[1]!.Id, Is.Not.EqualTo(source.Entity.Id));
+        Assert.That(_controller.IsCarrying, Is.False);
+    }
+
+    [Test]
+    public void CancellingSplitPickupDoesNotMutateSourceOrAllocateAnotherStack()
+    {
+        Seed(("mock_standard_consumable", 7));
+        var before = _inventory.InventorySnapshot;
+        _controller.Click(Bag(0), _inventory.Revision, _equipment.Revision, 0, 3);
+        _controller.Cancel();
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(before));
+        Assert.That(_inventory.InventorySnapshot.Occupied.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void DragRetainsSelectedSplitQuantityAndRejectsPartialFitOrSwap()
+    {
+        Seed(("mock_standard_consumable", 7), ("mock_standard_consumable", 8), ("ion_thruster", 1));
+        var source = Bag(0);
+        _controller.Click(source, _inventory.Revision, _equipment.Revision, 0, 3);
+        var token = _controller.BeginDrag(source, _inventory.Revision, _equipment.Revision, 0);
+        Assert.That(_controller.Quantity, Is.EqualTo(3));
+        Assert.That(_controller.ValidateDrag(token, Bag(1)), Is.EqualTo(TransferResult.CapacityExceeded));
+        Assert.That(_controller.ValidateDrag(token, Bag(2)), Is.EqualTo(TransferResult.IncompatiblePlacement));
+        Assert.That(_controller.Drop(token, Bag(3)), Is.EqualTo(TransferResult.Success));
+        Assert.That(_inventory.InventorySnapshot.Slots[0]!.Count, Is.EqualTo(4));
+        Assert.That(_inventory.InventorySnapshot.Slots[1]!.Count, Is.EqualTo(8));
+        Assert.That(_inventory.InventorySnapshot.Slots[3]!.Count, Is.EqualTo(3));
+    }
+
+    [Test]
     public void NativeDrag_HoverIsReadOnlyAndTokenCommitsOnlyOnce()
     {
         Seed(("ion_thruster", 1));

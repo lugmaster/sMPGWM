@@ -16,8 +16,8 @@ public sealed class TradingService(ItemStore store, TradingPolicyDefinition poli
     internal Action<int>? InstallationStage { get; set; }
 
     public TradeResult Execute(CurrencyAccount account, ItemContainer cargo, TraderState trader,
-        int definitionIndex, long quantity, bool purchase, long accountRevision, long inventoryRevision,
-        long traderRevision, Action<TradeReceipt>? committed = null)
+        int definitionIndex, ItemEntityId sourceItem, long quantity, bool purchase, long accountRevision, long inventoryRevision,
+        long traderRevision, int destinationSlot = -1, Action<TradeReceipt>? committed = null)
     {
         if (store.Publishing) return TradeResult.Busy;
         LastPublicationError = null;
@@ -29,15 +29,13 @@ public sealed class TradingService(ItemStore store, TradingPolicyDefinition poli
         var definitions = GameplayDefinitions.Current.Items.All;
         if (index < 0 || definitionIndex < 0 || definitionIndex >= definitions.Count ||
             definitions[definitionIndex] is not ResourceItemDefinition definition) return TradeResult.UnknownResource;
-        if (purchase && trader.Stock[index] < quantity) return TradeResult.InsufficientStock;
-        if (!purchase && quantity > trader.StockCapacity - trader.Stock[index]) return TradeResult.TraderCapacityReached;
-        if (!purchase)
-        {
-            long available = 0;
-            foreach (var item in cargo.Entities)
-                if (item?.DefinitionId == definition.Id) available += item.Count;
-            if (available < quantity) return TradeResult.InsufficientCargo;
-        }
+        var source = purchase ? trader.Inventory.ItemContainer : cargo;
+        var destination = purchase ? cargo : trader.Inventory.ItemContainer;
+        ItemEntity? item = null;
+        foreach (var candidate in source.Entities)
+            if (candidate?.Id == sourceItem) { item = candidate; break; }
+        if (item == null || item.DefinitionId != definition.Id || quantity > item.Count)
+            return purchase ? TradeResult.InsufficientStock : TradeResult.InsufficientCargo;
         long total;
         long nextTraderRevision;
         try
@@ -55,8 +53,8 @@ public sealed class TradingService(ItemStore store, TradingPolicyDefinition poli
         TradeReceipt receipt;
         try
         {
-            if (!store.TryPrepareResourceChange(cargo, definition, quantity, purchase, out items))
-                return purchase ? TradeResult.CargoFull : TradeResult.InsufficientCargo;
+            if (!store.TryPrepareResourceTransfer(source, destination, sourceItem, (int)quantity, destinationSlot, out items))
+                return purchase ? TradeResult.CargoFull : TradeResult.TraderInventoryFull;
             receipt = new TradeReceipt(account.RuntimeId, trader.StationId, definitionIndex, quantity, purchase, total,
                 purchase ? account.Balance - total : account.Balance + total, checked(account.Revision + 1),
                 purchase ? trader.Account.Balance + total : trader.Account.Balance - total, checked(trader.Account.Revision + 1),
@@ -68,8 +66,6 @@ public sealed class TradingService(ItemStore store, TradingPolicyDefinition poli
         catch (OutOfMemoryException) { return TradeResult.CargoFull; }
         catch (ArgumentException) { return TradeResult.CargoFull; }
         catch (InvalidOperationException) { return TradeResult.CargoFull; }
-        var previousStock = trader.Stock[index];
-        var previousTraderRevision = trader.Revision;
         if (!store.TryEnterAggregateMutation()) return TradeResult.Busy;
         try
         {
@@ -79,12 +75,10 @@ public sealed class TradingService(ItemStore store, TradingPolicyDefinition poli
                 InstallationStage?.Invoke(1);
                 transfer.Install();
                 InstallationStage?.Invoke(2);
-                trader.InstallStock(index, receipt.Stock, nextTraderRevision);
                 InstallationStage?.Invoke(3);
             }
             catch
             {
-                trader.InstallStock(index, previousStock, previousTraderRevision);
                 transfer.Rollback();
                 items!.Rollback();
                 return TradeResult.InstallationFailed;
@@ -92,7 +86,8 @@ public sealed class TradingService(ItemStore store, TradingPolicyDefinition poli
             // Reserved queue storage makes this the nonthrowing commit boundary, before any observer runs.
             _committed.Enqueue(receipt);
             if (committed != null) Notify(() => committed(receipt));
-            Notify(items!.Publish);
+            Notify(cargo.Publish);
+            Notify(trader.Inventory.ItemContainer.Publish);
             Notify(account.Publish);
             Notify(trader.Account.Publish);
             Notify(trader.Publish);
@@ -108,10 +103,24 @@ public sealed class TradingService(ItemStore store, TradingPolicyDefinition poli
         var remainder = elapsed % trader.ReplenishmentIntervalTicks;
         var advance = trader.ReplenishmentIntervalTicks - remainder;
         if (tick > long.MaxValue - advance) return false;
+        ItemStore.PreparedResourceChange? items;
+        try
+        {
+            if (!ReferenceEquals(store, trader.Inventory.ItemStore)) return false;
+            if (!trader.TryPrepareRestock(out items))
+            {
+                trader.SetReplenishmentDeadline(tick + advance);
+                return false;
+            }
+        }
+        catch (OverflowException) { return false; }
+        catch (OutOfMemoryException) { return false; }
         if (!store.TryEnterAggregateMutation()) return false;
         try
         {
-            trader.Refill(tick + advance, trader.Revision + 1);
+            items!.Install();
+            trader.SetReplenishmentDeadline(tick + advance);
+            Notify(trader.Inventory.ItemContainer.Publish);
             Notify(trader.Publish);
             return true;
         }

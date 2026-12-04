@@ -8,6 +8,7 @@ using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
+using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using sMPGWM.Scripts.WorldSystem;
@@ -19,186 +20,183 @@ namespace sMPGWM.Tests.UiSystem;
 public sealed class StationBoardingMenuTests
 {
     [Test]
-    public void VendorReusesInventoryTabsSearchFiltersAndSortWithSoldOutPricesInTooltips()
+    public void VendorUsesRealStackLimitedSlotsAndSharedSearchSortAndTooltips()
     {
-        var root = ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests");
-        var world = new GameWorld();
-        root.AddChild(world);
-        world.BindLocalPeer(1);
-        world.ApproveSpawn(1, new("fighter"));
-        world.LocalParticipant!.Account = new CurrencyAccount(1, 1000);
-        var network = new NetworkManager { GameWorld = world };
-        using var inventory = new InventoryController();
-        inventory.ItemStore.CreateItems(inventory.ItemContainer, "iron_ore", 30);
-        var menu = CreateMenu();
-        try
+        using var fixture = new TradingMenuFixture();
+        long quantity = 0;
+        var stacks = 0;
+        foreach (var cell in fixture.Vendor.Cells)
         {
-            menu.Bind(inventory, "Trading Station", network, 1);
-            var iron = DefinitionIndex("iron_ore");
-            var graphite = DefinitionIndex("graphite_raw");
-            var indices = new[] { iron, graphite };
-            System.Array.Sort(indices);
-            var stock = new long[2];
-            for (var index = 0; index < 2; index++) stock[index] = indices[index] == iron ? 0 : 100;
-            SetView(network, menu, new TraderView(1, 1, 0, 5000, 100, indices, stock));
-            var vendor = menu.GetNode<InventoryContainer>("%StationInventory/InventoryContainer");
-            var cargo = menu.GetNode<InventoryContainer>("%PlayerInventory/InventoryContainer");
-            Assert.That(vendor.Cells.Count, Is.EqualTo(2));
-            foreach (var cell in vendor.Cells) Assert.That(cell.Binding, Is.TypeOf<VendorOfferBinding>());
-            var offer = FindOffer(vendor, iron);
-            Assert.That(((VendorOfferBinding)offer.Binding!).Quantity, Is.Zero);
-            Assert.That(offer.TooltipText, Does.Contain("20").And.Contain("14"));
-            Assert.That(offer.TooltipText, Does.Contain("Buy").And.Contain("Sell"));
-            Assert.That(menu.FindChildren("Buy", "Button", true, false).Count, Is.Zero);
-            Assert.That(menu.FindChildren("Sell", "Button", true, false).Count, Is.Zero);
-            var sort = vendor.GetNode<OptionButton>("FilterToolbar/SortSelector");
-            Assert.That(sort.IsItemDisabled(2), Is.True, "Vendor stock must not expose a custom arrangement.");
-            sort.Select(1); sort.EmitSignal(OptionButton.SignalName.ItemSelected, 1L);
-            Assert.That(((VendorOfferBinding)vendor.Cells[0].Binding!).DefinitionIndex, Is.EqualTo(iron));
-            Search(vendor, "iron");
-            Assert.That(vendor.Cells.Count, Is.EqualTo(1));
-            Assert.That(((VendorOfferBinding)vendor.Cells[0].Binding!).Quantity, Is.Zero);
-            Assert.That(sort.Disabled, Is.True);
-            Search(vendor, "");
-            var tabs = vendor.GetNode<TabBar>("%CategoryTabs");
-            var weaponTab = FindTab(tabs, "weapons");
-            tabs.CurrentTab = weaponTab;
-            tabs.EmitSignal(TabBar.SignalName.TabChanged, (long)weaponTab);
-            Assert.That(vendor.Cells.Count, Is.Zero);
-            var filter = vendor.GetNode<MenuButton>("FilterToolbar/WeaponFilter");
-            Assert.That(filter.Visible, Is.True);
-            filter.GetPopup().EmitSignal(PopupMenu.SignalName.IdPressed, 2L);
-            Assert.That(vendor.Cells.Count, Is.Zero);
-            tabs.CurrentTab = 0; tabs.EmitSignal(TabBar.SignalName.TabChanged, 0L);
-            Assert.That(vendor.Cells.Count, Is.EqualTo(2));
-            Search(cargo, "nothing matches");
-            Assert.That(cargo.Cells.Count, Is.EqualTo(inventory.InventorySnapshot.EmptyAddresses.Count));
-            Assert.That(vendor.Cells.Count, Is.EqualTo(2), "Both participants keep independent view state.");
-            Assert.That(menu.GetNode<Label>("%Balances").Text, Does.Contain("1000").And.Contain("5000"));
+            Assert.That(cell.Binding, Is.TypeOf<ItemCellBinding>());
+            if (cell.Binding is not ItemCellBinding { Entity: { } item } || item.DefinitionId != fixture.Resource.Id) continue;
+            stacks++;
+            quantity += item.Count;
+            Assert.That(item.Count, Is.InRange(1, fixture.Resource.StackLimit));
+            Assert.That(cell.TooltipText, Does.Contain("Buy").And.Contain("Sell"));
         }
-        finally { menu.Free(); network.Free(); world.Free(); }
+        Assert.That(quantity, Is.EqualTo(fixture.Trader.RestockTarget));
+        Assert.That(stacks, Is.EqualTo((quantity + fixture.Resource.StackLimit - 1) / fixture.Resource.StackLimit));
+        Assert.That(fixture.Vendor.GetNode<OptionButton>("FilterToolbar/SortSelector").IsItemDisabled(2), Is.False);
+        Search(fixture.Vendor, fixture.Resource.DisplayName);
+        foreach (var cell in fixture.Vendor.Cells)
+            if (cell.Binding is ItemCellBinding { Entity: { } item }) Assert.That(item.DefinitionId, Is.EqualTo(fixture.Resource.Id));
+        Assert.That(fixture.Menu.FindChild("QuantityRow", true, false), Is.Null);
     }
 
     [Test]
-    public void ControlClickBuysAndSellsChosenQuantityOnlyAfterAuthoritativeSimulation()
+    public void ControlClickBuysAndSellsEntireSourceStackOnlyAfterHostSimulation()
     {
         using var fixture = new TradingMenuFixture();
-        fixture.Quantity("3");
-        var startingBalance = fixture.Account.Balance;
-        var startingStock = fixture.Trader.Stock[fixture.ResourceSlot];
-        var unitBuy = ResourcePricing.PurchaseUnitPrice(fixture.Resource, GameplayDefinitions.Current.TradingPolicy);
-        var unitSell = ResourcePricing.SaleUnitPrice(fixture.Resource, GameplayDefinitions.Current.TradingPolicy);
-        var offer = fixture.Offer;
-        Click(offer, control: true);
+        var buyCount = ((ItemCellBinding)fixture.Offer.Binding!).Entity!.Count;
+        var balance = fixture.Account.Balance;
+        var stock = fixture.Trader.Stock[fixture.ResourceSlot];
+        var buyPrice = ResourcePricing.PurchaseUnitPrice(fixture.Resource, GameplayDefinitions.Current.TradingPolicy);
+        var sellPrice = ResourcePricing.SaleUnitPrice(fixture.Resource, GameplayDefinitions.Current.TradingPolicy);
+        Click(fixture.Offer, control: true);
         Assert.That(fixture.Network.TradePending, Is.True);
-        Assert.That(fixture.Account.Balance, Is.EqualTo(startingBalance));
-        Click(offer, control: true);
+        Assert.That(fixture.Account.Balance, Is.EqualTo(balance));
         fixture.Step();
-        Assert.That(fixture.Account.Balance, Is.EqualTo(startingBalance - 3 * unitBuy));
-        Assert.That(fixture.Trader.Stock[fixture.ResourceSlot], Is.EqualTo(startingStock - 3));
-        Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + 3));
-        fixture.Quantity("2");
-        var cargo = fixture.CargoCell;
-        Assert.That(cargo.TooltipText, Does.Contain("Sell").And.Contain(unitSell.ToString()));
-        Click(cargo, control: true);
-        Assert.That(fixture.Network.TradePending, Is.True);
+        Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + buyCount));
+        Assert.That(fixture.Trader.Stock[fixture.ResourceSlot], Is.EqualTo(stock - buyCount));
+        var source = ((ItemCellBinding)fixture.CargoCell.Binding!).Entity!;
+        Click(fixture.CargoCell, control: true);
         fixture.Step();
-        Assert.That(fixture.Account.Balance, Is.EqualTo(startingBalance - 3 * unitBuy + 2 * unitSell));
-        Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + 1));
-        Assert.That(fixture.Trader.Stock[fixture.ResourceSlot], Is.EqualTo(startingStock - 1));
+        Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + buyCount - source.Count));
+        Assert.That(fixture.Account.Balance, Is.EqualTo(balance - buyCount * buyPrice + source.Count * sellPrice));
         Assert.That(fixture.Context.Failures, Is.Empty);
     }
 
     [Test]
-    public void NativeDragTradesAcrossParticipantsAndNeverRearrangesVendorStock()
+    public void SellingAStackAboveTargetLeavesOtherCargoStacksUntouched()
     {
         using var fixture = new TradingMenuFixture();
-        fixture.Quantity("2");
-        var initialBalance = fixture.Account.Balance;
+        var inventory = fixture.Context.GameWorld.LocalParticipant!.InventoryController!;
+        Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, fixture.Resource.Id, fixture.Resource.StackLimit + 3), Is.EqualTo(InventoryResult.Success));
+        var source = ((ItemCellBinding)fixture.CargoCell.Binding!).Entity!;
+        var other = new Dictionary<ItemEntityId, int>();
+        foreach (var entry in inventory.InventorySnapshot.Occupied)
+            if (entry.Entity.Id != source.Id) other.Add(entry.Entity.Id, entry.Entity.Count);
+        Click(fixture.CargoCell, control: true);
+        fixture.Step();
+        Assert.That(fixture.Trader.Stock[fixture.ResourceSlot], Is.EqualTo(fixture.Trader.RestockTarget + source.Count));
+        foreach (var entry in inventory.InventorySnapshot.Occupied)
+        {
+            Assert.That(entry.Entity.Id, Is.Not.EqualTo(source.Id));
+            Assert.That(entry.Entity.Count, Is.EqualTo(other[entry.Entity.Id]));
+            other.Remove(entry.Entity.Id);
+        }
+        Assert.That(other, Is.Empty);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ShiftRightSplitsHalfIntoAnEmptySlotOnEitherSideWithoutCurrency(bool vendor)
+    {
+        using var fixture = new TradingMenuFixture();
+        if (!vendor)
+        {
+            var inventory = fixture.Context.GameWorld.LocalParticipant!.InventoryController!;
+            inventory.ItemStore.CreateItems(inventory.ItemContainer, fixture.Resource.Id, 7);
+        }
+        var cell = vendor ? fixture.Offer : fixture.CargoCell;
+        var source = ((ItemCellBinding)cell.Binding!).Entity!;
+        var quantity = source.Count / 2;
+        var account = fixture.Account.Balance;
+        var traderBalance = fixture.Trader.Account.Balance;
+        var target = Empty(vendor ? fixture.Vendor : fixture.Cargo, 4);
+        Click(cell, shift: true, right: true);
+        Click(target);
+        fixture.Step();
+        var inventorySnapshot = vendor ? fixture.Trader.Inventory.InventorySnapshot : fixture.Context.GameWorld.LocalParticipant!.InventoryController!.InventorySnapshot;
+        var foundSource = false;
+        var foundSplit = false;
+        foreach (var entry in inventorySnapshot.Occupied)
+        {
+            if (entry.Entity.Id == source.Id) { Assert.That(entry.Entity.Count, Is.EqualTo(source.Count - quantity)); foundSource = true; }
+            else if (entry.Entity.DefinitionId == source.DefinitionId && entry.Entity.Count == quantity) foundSplit = true;
+        }
+        Assert.That(foundSource && foundSplit, Is.True);
+        Assert.That(((ItemCellBinding)target.Binding!).Entity?.Count, Is.EqualTo(quantity), "The split must stay in the selected visual slot.");
+        Assert.That(fixture.Account.Balance, Is.EqualTo(account));
+        Assert.That(fixture.Trader.Account.Balance, Is.EqualTo(traderBalance));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void CrossInventoryDropPreservesChosenEmptyVisualSlot(bool purchase)
+    {
+        using var fixture = new TradingMenuFixture();
+        if (!purchase)
+        {
+            var cargo = fixture.Context.GameWorld.LocalParticipant!.InventoryController!;
+            cargo.ItemStore.CreateItems(cargo.ItemContainer, fixture.Resource.Id, 7);
+        }
+        var source = purchase ? fixture.Offer : fixture.CargoCell;
+        var item = ((ItemCellBinding)source.Binding!).Entity!;
+        var target = Empty(purchase ? fixture.Cargo : fixture.Vendor, 4);
+        Click(source);
+        Click(target);
+        fixture.Step();
+        Assert.That(((ItemCellBinding)target.Binding!).Entity?.Id, Is.EqualTo(item.Id));
+        Assert.That(((ItemCellBinding)target.Binding!).Entity?.Count, Is.EqualTo(item.Count));
+    }
+
+    [Test]
+    public void SplitDialogDefaultsToHalfAndOneItemCanBeBoughtByPickingOne()
+    {
+        using var fixture = new TradingMenuFixture();
+        var count = ((ItemCellBinding)fixture.Offer.Binding!).Entity!.Count;
+        Click(fixture.Offer, shift: true);
+        var dialog = fixture.Menu.GetNode<StackSplitDialog>("StackSplitDialog");
+        Assert.That(dialog.Visible, Is.True);
+        var slider = (HSlider)dialog.FindChild("QuantitySlider", true, false);
+        var amount = (SpinBox)dialog.FindChild("Quantity", true, false);
+        Assert.That(slider.Value, Is.EqualTo(count / 2));
+        Assert.That(slider.MaxValue, Is.EqualTo(count - 1));
+        amount.Value = 1;
+        dialog.EmitSignal(StackSplitDialog.SignalName.Confirmed);
+        Click(Empty(fixture.Cargo));
+        fixture.Step();
+        Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + 1));
+    }
+
+    [Test]
+    public void CancelledOrStaleSplitDialogCannotTrade()
+    {
+        using var fixture = new TradingMenuFixture();
         var stock = fixture.Trader.Stock[fixture.ResourceSlot];
+        Click(fixture.Offer, shift: true);
+        var dialog = fixture.Menu.GetNode<StackSplitDialog>("StackSplitDialog");
+        dialog.EmitSignal(StackSplitDialog.SignalName.Canceled);
+        Click(Empty(fixture.Cargo));
+        Assert.That(fixture.Network.TradePending, Is.False);
+        Click(fixture.Offer, shift: true);
+        fixture.Network.OpenTrading(fixture.Trader.StationId);
+        Assert.That(dialog.Visible, Is.False);
+        dialog.EmitSignal(StackSplitDialog.SignalName.Confirmed);
+        Click(Empty(fixture.Cargo));
+        Assert.That(fixture.Network.TradePending, Is.False);
+        Assert.That(fixture.Trader.Stock[fixture.ResourceSlot], Is.EqualTo(stock));
+    }
+
+    [Test]
+    public void NativeDragTransfersTheWholeStackAndViewChangesInvalidateIt()
+    {
+        using var fixture = new TradingMenuFixture();
         var offer = fixture.Offer;
+        var quantity = ((ItemCellBinding)offer.Binding!).Entity!.Count;
         Click(offer);
         using var drag = offer._GetDragData(Vector2.Zero);
-        Assert.That(drag.VariantType, Is.EqualTo(Variant.Type.String));
-        Assert.That(ulong.TryParse(drag.AsString(), out var token) && token > 0, Is.True);
-        Assert.That(offer._CanDropData(Vector2.Zero, drag), Is.False);
-        var vendor = fixture.Vendor;
-        Assert.That(vendor._CanDropData(Vector2.Zero, drag), Is.False);
-        var emptyCargo = fixture.Cargo.Cells[0];
-        Assert.That(emptyCargo._CanDropData(Vector2.Zero, drag), Is.True);
-        emptyCargo._DropData(Vector2.Zero, drag);
-        Assert.That(fixture.Account.Balance, Is.EqualTo(initialBalance));
+        var target = Empty(fixture.Cargo);
+        Assert.That(target._CanDropData(Vector2.Zero, drag), Is.True);
+        target._DropData(Vector2.Zero, drag);
         fixture.Step();
-        Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + 2));
-        Assert.That(fixture.Trader.Stock[fixture.ResourceSlot], Is.EqualTo(stock - 2));
-        fixture.Quantity("1");
-        Click(fixture.CargoCell);
-        using var sale = fixture.CargoCell._GetDragData(Vector2.Zero);
-        Assert.That(fixture.Cargo._CanDropData(Vector2.Zero, sale), Is.False);
-        Assert.That(vendor._CanDropData(Vector2.Zero, sale), Is.True);
-        vendor._DropData(Vector2.Zero, sale);
-        fixture.Step();
-        Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + 1));
-        Assert.That(fixture.Trader.Stock[fixture.ResourceSlot], Is.EqualTo(stock - 1));
-    }
-
-    [Test]
-    public void PickUpAndDropClicksTradeButViewChangesAndInvalidQuantitiesCancelCarriedOffers()
-    {
-        using var fixture = new TradingMenuFixture();
-        var stock = fixture.Trader.Stock[fixture.ResourceSlot];
+        Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + quantity));
         Click(fixture.Offer);
-        Click(fixture.Cargo.Cells[0]);
-        Assert.That(fixture.Network.TradePending, Is.True);
-        fixture.Step();
-        Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + 1));
-        var offer = fixture.Offer;
-        Click(offer);
-        using var staleDrag = offer._GetDragData(Vector2.Zero);
+        using var stale = fixture.Offer._GetDragData(Vector2.Zero);
         Search(fixture.Vendor, fixture.Resource.DisplayName);
-        Assert.That(fixture.Cargo._CanDropData(Vector2.Zero, staleDrag), Is.False);
-        fixture.Cargo._DropData(Vector2.Zero, staleDrag);
-        Assert.That(fixture.Network.TradePending, Is.False);
-        fixture.Quantity("1.5");
-        Click(fixture.Offer, control: true);
-        Assert.That(fixture.Network.TradePending, Is.False);
-        Assert.That(fixture.Menu.GetNode<Label>("%Totals").Text, Does.Contain("positive whole"));
-        fixture.Quantity("0");
-        Click(fixture.CargoCell, control: true);
-        Assert.That(fixture.Network.TradePending, Is.False);
-        Assert.That(fixture.Trader.Stock[fixture.ResourceSlot], Is.EqualTo(stock - 1));
-    }
-
-    [Test]
-    public void CargoArrangementDoesNotTradeAndARefreshedSessionInvalidatesCarriedQuotes()
-    {
-        using var fixture = new TradingMenuFixture();
-        Click(fixture.Offer, control: true);
-        fixture.Step();
-        var balance = fixture.Account.Balance;
-        var stock = fixture.Trader.Stock[fixture.ResourceSlot];
-        var source = fixture.CargoCell;
-        var sourceId = ((ItemCellBinding)source.Binding!).Entity!.Id;
-        ClickableIcon? destination = null;
-        foreach (var cell in fixture.Cargo.Cells)
-            if (cell.Binding is ItemCellBinding { Entity: null }) { destination = cell; break; }
-        Assert.That(destination, Is.Not.Null);
-        Click(source);
-        using var arrangement = source._GetDragData(Vector2.Zero);
-        Assert.That(destination!._CanDropData(Vector2.Zero, arrangement), Is.True);
-        destination._DropData(Vector2.Zero, arrangement);
-        Assert.That(((ItemCellBinding)destination.Binding!).Entity!.Id, Is.EqualTo(sourceId));
-        Assert.That(fixture.Network.TradePending, Is.False);
-        Assert.That(fixture.Account.Balance, Is.EqualTo(balance));
-        Assert.That(fixture.Trader.Stock[fixture.ResourceSlot], Is.EqualTo(stock));
-        var offer = fixture.Offer;
-        Click(offer);
-        using var quote = offer._GetDragData(Vector2.Zero);
-        fixture.Network.OpenTrading(fixture.Trader.StationId);
-        Assert.That(fixture.Cargo._CanDropData(Vector2.Zero, quote), Is.False);
-        fixture.Cargo._DropData(Vector2.Zero, quote);
-        Assert.That(fixture.Network.TradePending, Is.False);
-        Assert.That(fixture.Account.Balance, Is.EqualTo(balance));
+        Assert.That(fixture.Cargo._CanDropData(Vector2.Zero, stale), Is.False);
+        Assert.That(fixture.Context.Failures, Is.Empty);
     }
 
     [Test]
@@ -208,7 +206,7 @@ public sealed class StationBoardingMenuTests
         var offer = fixture.Offer;
         Click(offer);
         using var drag = offer._GetDragData(Vector2.Zero);
-        var target = fixture.Cargo.Cells[0];
+        var target = Empty(fixture.Cargo);
         fixture.Menu.Unbind();
         Assert.That(offer.DragRequested, Is.Null);
         Assert.That(offer.DropRequested, Is.Null);
@@ -216,6 +214,13 @@ public sealed class StationBoardingMenuTests
         Assert.That(target._CanDropData(Vector2.Zero, drag), Is.False);
         Click(offer, control: true);
         Assert.That(fixture.Network.TradePending, Is.False);
+    }
+
+    internal static ClickableIcon Empty(InventoryContainer inventory, int skip = 0)
+    {
+        foreach (var cell in inventory.Cells)
+            if (cell.Binding is ItemCellBinding { Entity: null } && skip-- == 0) return cell;
+        throw new AssertionException("Missing empty inventory slot.");
     }
 
     private static StationBoardingMenu CreateMenu(Node? parent = null)
@@ -235,7 +240,7 @@ public sealed class StationBoardingMenuTests
     private static ClickableIcon FindOffer(InventoryContainer vendor, int definition)
     {
         foreach (var cell in vendor.Cells)
-            if (cell.Binding is VendorOfferBinding offer && offer.DefinitionIndex == definition) return cell;
+            if (cell.Binding is ItemCellBinding { Entity: { } item } && item.DefinitionId == GameplayDefinitions.Current.Items.All[definition].Id) return cell;
         throw new AssertionException("Missing vendor cell.");
     }
 
@@ -252,9 +257,9 @@ public sealed class StationBoardingMenuTests
         search.EmitSignal(LineEdit.SignalName.TextChanged, value);
     }
 
-    private static void Click(ClickableIcon cell, bool control = false)
+    private static void Click(ClickableIcon cell, bool control = false, bool shift = false, bool right = false)
     {
-        using var pressed = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, CtrlPressed = control };
+        using var pressed = new InputEventMouseButton { ButtonIndex = right ? MouseButton.Right : MouseButton.Left, Pressed = true, CtrlPressed = control, ShiftPressed = shift };
         cell._GuiInput(pressed);
     }
 
@@ -322,13 +327,6 @@ public sealed class StationBoardingMenuTests
             Menu = CreateMenu(menuParent);
             Menu.Bind(ship.InventoryController, station.Definition.DisplayName, Network, station.Id);
             Assert.That(Network.CurrentTrader, Is.Not.Null);
-        }
-
-        internal void Quantity(string text)
-        {
-            var quantity = Menu.GetNode<LineEdit>("%Quantity");
-            quantity.Text = text;
-            quantity.EmitSignal(LineEdit.SignalName.TextChanged, text);
         }
 
         internal void Step() => Network.GameplaySimulation.Step(++_tick, _ => true, (_, _, _) => { });

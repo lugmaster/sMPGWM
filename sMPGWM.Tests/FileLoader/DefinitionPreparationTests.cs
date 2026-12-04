@@ -30,7 +30,7 @@ public class DefinitionPreparationTests
         Assert.That(inputs, Has.Count.EqualTo(67));
         foreach (var file in new[] { "loadouts.yml", "loadouts.schema.yml", "starting_inventories.yml", "starting_inventories.schema.yml", "station_loadout.yml", "station_loadout.schema.yml", "trading_policy.yml", "trading_policy.schema.yml", "space_station_definitions.yml", "space_station_schema.yml" })
             Assert.That(inputs.ContainsKey(file), Is.True, file);
-        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("12:resource-trading"));
+        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("14:stack-trading"));
         Assert.That(inputs.ContainsKey("item_schema.yml"), Is.False);
         Assert.That(inputs.ContainsKey("ItemDefinitions.yml"), Is.False);
         Assert.That(GameConfig.GameDataChecksum, Is.EqualTo(ChecksumGenerator.Compute(inputs)));

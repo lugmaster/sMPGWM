@@ -29,6 +29,7 @@ public partial class InventoryMenu : GameOverlayMenu
     private ItemInteractionController? _interaction;
     private ItemHotbarController? _hotbar;
     private ItemPointerOverlay? _pointerOverlay;
+    private StackSplitDialog _splitDialog = null!;
     private ClickableIcon? _sourceIcon;
     private Texture2D? _carriedTexture;
     private ClickableIcon? _hoverIcon;
@@ -94,22 +95,31 @@ public partial class InventoryMenu : GameOverlayMenu
         if (_interaction != null)
         {
             _interaction.Placement = PlaceVisual;
-            _interaction.Placed = (source, target) =>
+            _interaction.PlacementCompleted = result =>
             {
-                if (source.Address < 0 && target.VisualSlot is { } slot && _viewState.CanArrange)
-                {
-                    _viewState.Reconcile(_inventory!.InventorySnapshot);
-                    _viewState.Place(source.Entity!.Id, slot);
-                    RefreshView();
-                }
+                if (result is not (TransferResult.Success or TransferResult.Pending)) _viewState.ClearPendingPlacement();
             };
         }
     }
 
     private TransferResult? PlaceVisual(ItemCellBinding source, ItemCellBinding target, bool commit)
     {
-        if (source.Address < 0 || target.Address < 0) return null;
+        if (target.Address < 0) return null;
+        if (source.Address < 0)
+        {
+            if (commit && _viewState.CanArrange && target.Entity == null && target.VisualSlot is { } equipmentSlot)
+                _viewState.ExpectPlacement(target.Revision, target.Address, equipmentSlot, source.Entity!.DefinitionId,
+                    source.Entity.Count, source.Entity.Id);
+            return null;
+        }
         if (!_viewState.CanArrange || target.VisualSlot == null) return TransferResult.IncompatiblePlacement;
+        if (_interaction!.Quantity < source.Entity!.Count)
+        {
+            if (commit && target.Entity == null)
+                _viewState.ExpectPlacement(target.Revision, target.Address, target.VisualSlot.Value,
+                    source.Entity.DefinitionId, _interaction.Quantity);
+            return null;
+        }
         if (target.Entity != null && source.Entity!.DefinitionId == target.Entity.DefinitionId && source.Entity.ItemDefinition.CanStack)
             return null;
         if (commit)
@@ -188,6 +198,8 @@ public partial class InventoryMenu : GameOverlayMenu
     protected override void OnReady()
     {
         base.OnReady();
+        _splitDialog = new StackSplitDialog { Name = "StackSplitDialog" };
+        AddChild(_splitDialog);
         _inventoryView = GetNode<InventoryContainer>("%PlayerInventory/%InventoryContainer");
         _equipmentView = GetNode<EquipmentContainer>("%EquipmentSection/%EquipmentContainer");
         if (_inventory == null) return;
@@ -201,8 +213,8 @@ public partial class InventoryMenu : GameOverlayMenu
         _inventoryView.Bind(_viewState);
         _inventoryView.CellCreated += RegisterCell;
         _equipmentView.CellCreated += RegisterCell;
-        _equipmentView.ViewChanging += OnViewChanging;
-        _inventoryView.ViewChanging += OnViewChanging;
+        _equipmentView.ViewChanging += OnUserViewChanging;
+        _inventoryView.ViewChanging += OnUserViewChanging;
         _inventoryView.CellsRemapping += OnCellsRemapping;
         _inventoryView.ViewChanged += RefreshView;
     }
@@ -213,7 +225,11 @@ public partial class InventoryMenu : GameOverlayMenu
         _subscribed = true;
         _inventory!.Changed += RefreshInventory;
         _equipment!.Changed += RefreshEquipment;
-        if (NetworkManager != null) NetworkManager.WeaponGroupRequestFinished += RefreshGroups;
+        if (NetworkManager != null)
+        {
+            NetworkManager.WeaponGroupRequestFinished += RefreshGroups;
+            NetworkManager.ItemFeedback += ItemTransferRejected;
+        }
     }
 
     private void RefreshGroups() { if (_equipment != null) RefreshEquipment(_equipment.EquipmentSnapshot); }
@@ -221,11 +237,16 @@ public partial class InventoryMenu : GameOverlayMenu
     internal void Suspend()
     {
         DismissTooltips();
+        _viewState?.ClearPendingPlacement();
         SetInteraction(null, 0UL);
         UnbindHotbar();
         if (_subscribed)
         {
-            if (NetworkManager != null) NetworkManager.WeaponGroupRequestFinished -= RefreshGroups;
+            if (NetworkManager != null)
+            {
+                NetworkManager.WeaponGroupRequestFinished -= RefreshGroups;
+                NetworkManager.ItemFeedback -= ItemTransferRejected;
+            }
             if (_inventory != null) _inventory.Changed -= RefreshInventory;
             if (_equipment != null) _equipment.Changed -= RefreshEquipment;
             _subscribed = false;
@@ -248,8 +269,8 @@ public partial class InventoryMenu : GameOverlayMenu
         {
             _inventoryView.CellCreated -= RegisterCell;
             _equipmentView.CellCreated -= RegisterCell;
-            _equipmentView.ViewChanging -= OnViewChanging;
-            _inventoryView.ViewChanging -= OnViewChanging;
+            _equipmentView.ViewChanging -= OnUserViewChanging;
+            _inventoryView.ViewChanging -= OnUserViewChanging;
             _inventoryView.CellsRemapping -= OnCellsRemapping;
             _inventoryView.ViewChanged -= RefreshView;
             _inventoryView.Unbind();
@@ -339,6 +360,8 @@ public partial class InventoryMenu : GameOverlayMenu
     }
     private void RefreshView() => RenderInventory(_inventory!.InventorySnapshot);
     private void OnViewChanging() { _mappingVersion++; CancelInteraction(); }
+    private void OnUserViewChanging() { _viewState.ClearPendingPlacement(); OnViewChanging(); }
+    private void ItemTransferRejected(string _) => _viewState.ClearPendingPlacement();
 
     private void OnCellsRemapping()
     {
@@ -391,7 +414,9 @@ public partial class InventoryMenu : GameOverlayMenu
 
     internal void CancelInteraction()
     {
+        RestoreSourceDisplay();
         _interaction?.Cancel();
+        if (IsInstanceValid(_splitDialog)) _splitDialog.Cancel();
         // Button focus outlives the carried item unless explicitly released.
         // Leave toolbar focus alone (for example, when typing in search).
         if (IsInsideTree() && GetViewport().GuiGetFocusOwner() is ClickableIcon focused && _cells.Contains(focused))
@@ -414,7 +439,7 @@ public partial class InventoryMenu : GameOverlayMenu
 
     public override void _Input(InputEvent @event)
     {
-        if (_interaction == null || @event is not InputEventMouseButton mouse || !mouse.Pressed) return;
+        if (_interaction == null || _splitDialog.Visible || @event is not InputEventMouseButton mouse || !mouse.Pressed) return;
         if (_nativeDrag)
         {
             if (mouse.ButtonIndex == MouseButton.Right) { CancelInteraction(); GetViewport().SetInputAsHandled(); }
@@ -436,8 +461,35 @@ public partial class InventoryMenu : GameOverlayMenu
 
     private void OnCellInput(ClickableIcon icon, InputEvent @event)
     {
-        if (_interaction == null || _inventory == null || _equipment == null ||
+        if (_interaction == null || _inventory == null || _equipment == null || _splitDialog.Visible ||
             @event is not InputEventMouseButton mouse || icon.Binding is not ItemCellBinding binding) return;
+        if (mouse.Pressed && !binding.IsHotbar && binding.Entity is { } stack && !IsCarrying)
+        {
+            var gesture = StackGesture.Classify(mouse, stack.Count);
+            if (gesture == StackGestureAction.SplitDialog)
+            {
+                CancelInteraction();
+                var inventoryRevision = _inventory.InventorySnapshot.Revision;
+                var equipmentRevision = _equipment.EquipmentSnapshot.Revision;
+                var mapping = _mappingVersion;
+                _splitDialog.ShowFor(stack.Count, quantity =>
+                {
+                    if (_inventory?.InventorySnapshot.Revision != inventoryRevision ||
+                        _equipment?.EquipmentSnapshot.Revision != equipmentRevision || _mappingVersion != mapping ||
+                        !IsInstanceValid(icon) || !ReferenceEquals(icon.Binding, binding)) return;
+                    PickUpQuantity(icon, binding, quantity);
+                });
+                icon.AcceptEvent();
+                return;
+            }
+            if (gesture == StackGestureAction.PickHalf)
+            {
+                CancelInteraction();
+                PickUpQuantity(icon, binding, StackGesture.Half(stack.Count));
+                icon.AcceptEvent();
+                return;
+            }
+        }
         if (mouse.ButtonIndex == MouseButton.Right)
         {
             if (mouse.Pressed)
@@ -474,6 +526,30 @@ public partial class InventoryMenu : GameOverlayMenu
         icon.AcceptEvent();
     }
 
+    private void PickUpQuantity(ClickableIcon icon, ItemCellBinding binding, int quantity)
+    {
+        _interaction!.Click(binding, _inventory!.InventorySnapshot.Revision, _equipment!.EquipmentSnapshot.Revision, _mappingVersion, quantity);
+        if (!IsCarrying) return;
+        _sourceIcon = icon;
+        _carriedTexture = icon.IconTexture;
+        DismissTooltips();
+        UpdateFeedback(icon);
+    }
+
+    private void PreviewSourceDisplay()
+    {
+        if (!IsInstanceValid(_sourceIcon) || _interaction?.Source is not { Entity: { } source } binding ||
+            !ReferenceEquals(_sourceIcon!.Binding, binding)) return;
+        _sourceIcon.SetDisplay(_sourceIcon.IconTexture,
+            ItemDisplayFormatter.Create(source.DefinitionId, source.Count - _interaction.Quantity));
+    }
+
+    private void RestoreSourceDisplay()
+    {
+        if (IsInstanceValid(_sourceIcon) && _sourceIcon!.Binding is ItemCellBinding binding)
+            _visuals?.Apply(_sourceIcon, binding.Entity);
+    }
+
     private void OnCellHoverChanged(ClickableIcon icon, bool entered) => UpdateFeedback(entered ? icon : null);
 
     private void UpdateFeedback(ClickableIcon? hovered)
@@ -505,6 +581,8 @@ public partial class InventoryMenu : GameOverlayMenu
             null => "Choose a slot - Right-click to cancel",
             _ => "Placement unavailable"
         };
-        _pointerOverlay.UpdateDisplay(_carriedTexture, feedback, !_nativeDrag);
+        PreviewSourceDisplay();
+        var count = _interaction!.Source?.Entity == null ? "" : $"{_interaction.Quantity} x {_interaction.Source.Entity.ItemDefinition.DisplayName}: ";
+        _pointerOverlay.UpdateDisplay(_carriedTexture, count + feedback, !_nativeDrag);
     }
 }
