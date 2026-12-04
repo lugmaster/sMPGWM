@@ -8,7 +8,7 @@ required:
 properties:
   Version:
     type: string
-    const: 3.0.0
+    const: 4.0.0
   Items:
     type: array
     items:
@@ -893,11 +893,13 @@ definitions:
     - Description
     - CategoryId
     - Mass
+    - BaseValue
     not:
       required:
       - CanStack
       - StackLimit
     properties:
+      BaseValue: {type: integer, minimum: 1, maximum: 922337203685477}
       Id:
         type: string
         pattern: \S

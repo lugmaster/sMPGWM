@@ -105,12 +105,16 @@ public partial class ShipController
     }
 
     internal bool ApplyItemSyncState(ItemEntity?[] inventory, long inventoryRevision,
-        ItemEntity?[] equipment, long equipmentRevision, WeaponGroupConfiguration groups)
+        ItemEntity?[] equipment, long equipmentRevision, WeaponGroupConfiguration groups, Action? installAggregate = null)
     {
-        if (inventoryRevision < InventoryController.Revision || equipmentRevision < EquipmentController.Revision) return true;
+        if (inventoryRevision < InventoryController.Revision || equipmentRevision < EquipmentController.Revision) return installAggregate == null;
         if (!PrepareEquipmentSyncState(equipment, equipmentRevision, groups, out var confirmation, out var install)) return false;
         return EquipmentController.ItemStore.Confirm(new[] {
-            new ItemContainerConfirmation(InventoryController.ItemContainer, inventory, inventoryRevision), confirmation }, install);
+            new ItemContainerConfirmation(InventoryController.ItemContainer, inventory, inventoryRevision), confirmation }, () =>
+            {
+                install?.Invoke();
+                installAggregate?.Invoke();
+            });
     }
 
     internal bool ApplyEquipmentSyncState(ItemEntity?[] equipment, long revision, WeaponGroupConfiguration groups)

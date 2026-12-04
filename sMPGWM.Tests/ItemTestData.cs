@@ -40,8 +40,8 @@ internal static class ItemTestData
         foreach (var property in document.Properties())
             if (property.Name != "Version" && property.Name != source.RootKey)
                 throw new ArgumentException($"{source.FileName}: unexpected field '{property.Name}'.");
-        if (document["Version"]?.Type != JTokenType.String || (string?)document["Version"] != "3.0.0")
-            throw new ArgumentException("Version must be 3.0.0; migrate legacy item data.");
+        if (document["Version"]?.Type != JTokenType.String || (string?)document["Version"] != "4.0.0")
+            throw new ArgumentException("Version must be 4.0.0; migrate legacy item data.");
         if (source.RootKey == "Categories" && document[source.RootKey] is JArray { Count: 0 })
             throw new ArgumentException("Categories: expected at least one category.");
     }

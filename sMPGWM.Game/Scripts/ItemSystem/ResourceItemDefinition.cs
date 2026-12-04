@@ -6,4 +6,5 @@ public sealed record ResourceItemDefinition(string id, string displayName, strin
     bool canStack, int stackLimit, IconDefinition icon)
     : ItemDefinition(id, displayName, categoryName, description, canStack, stackLimit, icon)
 {
+    public required long BaseValue { get; init; }
 }

@@ -45,7 +45,7 @@ public sealed class AbilityArchitectureTests
         GameplayCatalogueValidator.ValidateItems(data, all);
         Assert.That(items["graphite_raw"].BehaviourGrants[0], Is.EqualTo(new ItemBehaviourGrant("infection", BehaviourGrantWhile.Carried, BehaviourGrantLifetime.WhileSourceActive)));
         var invalidItem = new ResourceItemDefinition("invalid", "Invalid", "Resource", "", false, 1, null!)
-        {
+        { BaseValue = 20,
             CategoryId = "resource", Mass = 1,
             BehaviourGrants = new[] { new ItemBehaviourGrant("missing", BehaviourGrantWhile.Carried, BehaviourGrantLifetime.WhileSourceActive) }
         };

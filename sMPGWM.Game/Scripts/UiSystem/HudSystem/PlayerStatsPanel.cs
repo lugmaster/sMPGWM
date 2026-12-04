@@ -8,6 +8,10 @@ namespace sMPGWM.Scripts.UiSystem.HudSystem;
 public partial class PlayerStatsPanel : PanelContainer
 {
     private NetworkManager? _network;
+    private Label _currency = null!;
+    private long _displayedCurrency;
+    private bool _currencyKnown;
+    private bool _currencyInitialized;
     private StatBar _shield = null!;
     private StatBar _energy = null!;
     private StatBar _health = null!;
@@ -33,6 +37,12 @@ public partial class PlayerStatsPanel : PanelContainer
         AddValue(grid, 1, "Hull", IconsOne.Travel.SpaceshipJetShooter);
         AddValue(grid, 2, "Net energy production per second", IconsOne.Software.BatteryPowerLevelCharging);
         AddValue(grid, 3, "Mass", IconsOne.Sports.FitnessKettlebellWeight);
+        var currency = HudProvider.CreateIconWithLabel();
+        currency.Name = "Currency";
+        currency.TooltipText = "Credits";
+        grid.AddChild(currency);
+        currency.GetNode<TextureRect>("Icon").Texture = IconsTwo.Delapouite.MoneyStack.IconTexture;
+        _currency = currency.GetNode<Label>("Value");
         Refresh();
     }
 
@@ -74,7 +84,18 @@ public partial class PlayerStatsPanel : PanelContainer
     private void Refresh()
     {
         if (_shield == null) return;
-        var ship = _network?.GameWorld.LocalParticipant?.ControlledShip;
+        var participant = _network?.GameWorld.LocalParticipant;
+        var account = participant?.Account;
+        var known = account != null;
+        var balance = account?.Balance ?? 0;
+        if (!_currencyInitialized || known != _currencyKnown || known && balance != _displayedCurrency)
+        {
+            _currency.Text = known ? balance.ToString(System.Globalization.CultureInfo.InvariantCulture) : "...";
+            _displayedCurrency = balance;
+            _currencyKnown = known;
+            _currencyInitialized = true;
+        }
+        var ship = participant?.ControlledShip;
         var state = ship?.ShipRuntime;
         UpdateBar(_health, state?.Health.Current ?? 0, state?.Health.Capacity ?? 0,
             ref _healthCurrent, ref _healthCapacity);

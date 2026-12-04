@@ -80,8 +80,8 @@ public class ItemRegistryTests
         foreach (var category in new[] { false, true })
         {
             var schema = category ? "items/item_category_schema.yml" : "items/item_schema.yml";
-            var yaml = "Version: 3.0.0\n" + (category ? "Categories" : "Items") + ":\n  - Id: resource\n    DisplayName: Test\n    Description: Test\n" +
-                (category ? "    TabCategoryId: resource\n" : "    CategoryId: resource\n    Mass: 1\n") + "    " + setting;
+            var yaml = "Version: 4.0.0\n" + (category ? "Categories" : "Items") + ":\n  - Id: resource\n    DisplayName: Test\n    Description: Test\n" +
+                (category ? "    TabCategoryId: resource\n" : "    CategoryId: resource\n    BaseValue: 20\n    Mass: 1\n") + "    " + setting;
             var result = YamlParser.ValidateAndReturn(yaml, File.ReadAllText(Path.Combine(directory, schema)), "test", schema);
             Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
             Assert.That(result.IsSuccess, Is.EqualTo(valid), yaml);
@@ -96,9 +96,9 @@ public class ItemRegistryTests
         {
             string? iconKey = null;
             var categories = ItemTestData.ParseCategories((JObject)YamlParser.ParseToken(
-                "Version: 3.0.0\nCategories:\n  - Id: resource\n    DisplayName: Test\n    Description: Resource category\n    TabCategoryId: resource\n    " + categorySetting, "test").Value!, key => { iconKey = key; return null!; });
+                "Version: 4.0.0\nCategories:\n  - Id: resource\n    DisplayName: Test\n    Description: Resource category\n    TabCategoryId: resource\n    " + categorySetting, "test").Value!, key => { iconKey = key; return null!; });
             var items = ItemTestData.ParseItems((JObject)YamlParser.ParseToken(
-                "Version: 3.0.0\nItems:\n  - Id: test\n    DisplayName: Test\n    Description: Resource item\n    CategoryId: resource\n    Mass: 1\n    " + itemSetting, "test").Value!, categories, _ => null!);
+                "Version: 4.0.0\nItems:\n  - Id: test\n    DisplayName: Test\n    Description: Resource item\n    CategoryId: resource\n    BaseValue: 20\n    Mass: 1\n    " + itemSetting, "test").Value!, categories, _ => null!);
             var expected = itemSetting switch
             {
                 "CanStack: false" => 1,

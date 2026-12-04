@@ -15,6 +15,7 @@ public sealed class GameplaySimulation : IDisposable
     private const int MaxTransfers = 32;
     private readonly GameWorld _world;
     private readonly AbilityRuntime _abilities;
+    private readonly Queue<Action> _trades = new(MaxTransfers);
     private readonly Queue<PendingTransfer> _transfers = new(MaxTransfers);
     private readonly PendingTransfer[] _completedTransfers = new PendingTransfer[MaxTransfers];
     private readonly TransferResult[] _transferResults = new TransferResult[MaxTransfers];
@@ -45,6 +46,14 @@ public sealed class GameplaySimulation : IDisposable
         return _world.CaptureState(completedTick, _abilities.CaptureSequence(), localHotbar);
     }
 
+    internal bool QueueTrade(Action execute)
+    {
+        if (_disposed || _trades.Count >= MaxTransfers) return false;
+        ArgumentNullException.ThrowIfNull(execute);
+        _trades.Enqueue(execute);
+        return true;
+    }
+
     public bool QueueTransfer(int peer, string entity, long generation, TransferRequest request,
         Action<TransferResult> completed)
     {
@@ -66,6 +75,9 @@ public sealed class GameplaySimulation : IDisposable
         {
             _world.StepAgentSpawners(step.DeltaSeconds);
             _world.StepStationDocking(step);
+            _world.StepTraders(tick);
+            var tradeCount = _trades.Count;
+            for (var i = 0; i < tradeCount; i++) _trades.Dequeue()();
             var count = _transfers.Count;
             for (var i = 0; i < count; i++)
             {
@@ -140,6 +152,7 @@ public sealed class GameplaySimulation : IDisposable
         _disposed = true;
         _world.ReleaseCelestialAreaSimulation();
         _transfers.Clear();
+        _trades.Clear();
         Array.Clear(_completedTransfers);
         AbilityCommandProcessor.Clear();
         WeaponSimulation.Dispose();

@@ -34,6 +34,11 @@ public partial class ItemGrid : ScrollContainer
     internal int LogicalCount => _logicalCount;
     internal event Action<ClickableIcon>? CellCreated;
     internal event Action? MappingChanging;
+    internal Func<Variant, bool>? DropValidated { get; set; }
+    internal Action<Variant>? DropRequested { get; set; }
+
+    public override bool _CanDropData(Vector2 atPosition, Variant data) => DropValidated?.Invoke(data) == true;
+    public override void _DropData(Vector2 atPosition, Variant data) => DropRequested?.Invoke(data);
 
     public override void _Ready()
     {

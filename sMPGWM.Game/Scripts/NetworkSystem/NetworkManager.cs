@@ -134,6 +134,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             Logger.Info("Network Host: Listening");
             try
             {
+                EnrollEconomyPlayer(1, "");
                 if (!GameWorld.Players.ContainsKey(1)) GameWorld.ApproveSpawn(1, _startup.PlayerStartupData);
                 SessionReady?.Invoke();
             }
@@ -154,7 +155,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (!IsHost() || !Guid.TryParseExact(token, "N", out _) ||
             Array.IndexOf(Multiplayer.GetPeers(), sender) < 0 ||
             !_joins.Advance(sender, PeerJoinPhase.Connected, PeerJoinPhase.Verified, Time.GetTicksMsec())) return;
-        var result = RpcId(sender, nameof(HelloReply), token);
+        var result = RpcId(sender, nameof(HelloReply), token, GameWorld.EconomyWorldIdentity);
         if (result != Error.Ok)
         {
             Logger.Warning($"Hello reply failed for peer {sender}: {result}");
@@ -163,17 +164,19 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void HelloReply(string token)
+    private void HelloReply(string token, string world)
     {
         if (!IsHostMessage() || !_clientJoin.AcceptHello(token, Time.GetTicksMsec())) return;
+        if (!Guid.TryParseExact(world, "N", out _)) { FailSession("Invalid account world identity."); return; }
+        _economyWorld = world;
         Logger.Info("Network Client: host round trip complete");
         Logger.Info($"NET spawn_request message='{_startup!.PlayerStartupData.ShipId}'");
-        if (RpcId(1, nameof(RequestSpawn), _startup.PlayerStartupData.ToVariant()) != Error.Ok)
+        if (RpcId(1, nameof(RequestSpawn), _startup.PlayerStartupData.ToVariant(), _startup.Type == NetworkType.Lan ? LanReconnectCredentials.Get(world) : "") != Error.Ok)
             FailSession("Spawn request failed.");
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void RequestSpawn(Variant payload)
+    private void RequestSpawn(Variant payload, string credential)
     {
         var peer = Multiplayer.GetRemoteSenderId();
         if (!IsHost() || !_joins.Is(peer, PeerJoinPhase.Verified)) return;
@@ -189,6 +192,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         }
         try
         {
+            EnrollEconomyPlayer(peer, credential);
             GameWorld.ApproveSpawn(peer, data);
             using var snapshot = WorldTopologyCodec.Encode(GameWorld.CaptureTopology(), GetWeaponEntityIndex);
             if (!SendUniverse(peer)) { RejectJoin(peer, "Universe manifest send failed."); return; }
@@ -199,7 +203,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
                 RejectJoin(peer, "Initial spawn send failed.");
                 return;
             }
-            if (!SendAsteroidBaseline(peer) || !SendItems(peer)) return;
+            if (!SendAsteroidBaseline(peer) || !SendItems(peer) || !SendWallet(peer)) return;
             if (!_joins.Advance(peer, PeerJoinPhase.Verified, PeerJoinPhase.Spawning, Time.GetTicksMsec()))
             {
                 RejectJoin(peer, "Player join timed out.");
@@ -211,7 +215,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
                     if (RpcId(other.Key, nameof(ReceiveWorldTopology), SynchronizationCoordinator!.SessionWireIdentity, snapshot) != Error.Ok)
                         RejectJoin(other.Key, "Spawn announcement failed.");
         }
-        catch (Exception e) { FailSession($"Spawning failed: {e.Message}"); }
+        catch (Exception e) { RejectJoin(peer, $"Spawning failed: {e.Message}"); }
     }
 
     private bool IsHostMessage() => !_stopped && _startup?.Role == NetworkRole.Client &&
@@ -321,6 +325,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         FlushAbilitySelection();
         MaintainScanner();
         var now = Time.GetTicksMsec();
+        MaintainTradeRequest(now);
         if (_clientJoin.Expired(now))
             FailSession(_clientJoin.Phase == ClientJoinPhase.AwaitingHello ? "Host reply timed out." : "Player spawning timed out.");
         if (!IsHost()) return;
@@ -353,6 +358,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         _simulation?.RemovePeer(peer);
         _baselineRequests.Remove(peer); _timingRequests.Remove(peer);
         RemovePlayerItems(peer);
+        RemoveEconomyPeer(peer);
         GameWorld.Despawn(peer);
         PublishWorldTopology();
         if (!wasReady) return;
@@ -504,6 +510,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         _stopped = true;
         if (GameWorld != null) GameWorld.EntitySpawned -= PrepareGameplayReplication;
         ClearReloads();
+        ClearTrading();
         ClearStationDocking();
         ClearScanner();
         ClearGameplay();

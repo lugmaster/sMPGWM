@@ -12,6 +12,7 @@ public static class ItemDefinitionParser
         ["Id", "DisplayName", "CategoryId", "Description", "Icon", "CanStack", "StackLimit", "Mass", "AbilityIds", "BehaviourGrants"];
     private static readonly string[] CategoryFields = ["Id", "DisplayName", "Description", "Icon", "CanStack", "StackLimit", "TabCategoryId"];
     private static readonly string[] TabFields = ["Id", "DisplayName", "Description", "Icon"];
+    private static readonly string[] ResourceFields = ["BaseValue"];
     private static readonly string[] EngineFields = ["Speed", "AfterBurnerSpeed", "RotationSpeed", "Acceleration", "AfterBurnerAcceleration", "EnergyConsumption"];
     private static readonly string[] HullFields = ["Armor"];
     private static readonly string[] ShieldFields = ["ShieldCapacity", "RechargeTime", "DownTime", "EnergyConsumption"];
@@ -130,7 +131,7 @@ public static class ItemDefinitionParser
                 EnergyConsumption = Number(row, "EnergyConsumption"), Supply = ReadSupply(row)
             },
             "consumable" => new ConsumableItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
-            "resource" => new ResourceItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
+            "resource" => new ResourceItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass, BaseValue = ReadBaseValue(row) },
             "material" => new MaterialItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
             _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
         };
@@ -154,9 +155,18 @@ public static class ItemDefinitionParser
         "mining_lasers" => MiningFields,
         "repairing_lasers" => RepairingFields,
         "light_weapon" or "medium_weapon" or "heavy_weapon" => WeaponFields,
-        "consumable" or "resource" or "material" => Array.Empty<string>(),
+        "resource" => ResourceFields,
+        "consumable" or "material" => Array.Empty<string>(),
         _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
     };
+
+    private static long ReadBaseValue(JToken row)
+    {
+        var value = Number(row, "BaseValue", positive: true);
+        if (value != Math.Truncate(value) || value > EconomySystem.ResourcePricing.MaxBaseValue)
+            throw new ArgumentException("BaseValue: exceeds supported pricing bounds.");
+        return checked((long)value);
+    }
 
     private static double ReadPulseInterval(JToken row, string archetype)
     {

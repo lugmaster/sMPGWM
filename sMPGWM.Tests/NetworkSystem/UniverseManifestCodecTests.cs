@@ -32,13 +32,32 @@ public sealed class UniverseManifestCodecTests
     {
         var source = UniverseGenerator.GenerateDefault();
         using var wire = UniverseManifestCodec.Encode(source);
-        Assert.That(wire[0].AsInt32(), Is.EqualTo(4));
+        Assert.That(wire[0].AsInt32(), Is.EqualTo(5));
         var row = wire[9].AsGodotArray()[0].AsGodotArray();
         Assert.That(row.Count, Is.EqualTo(14));
         wire[0] = 2;
         Assert.That(UniverseManifestCodec.TryRead(wire, source, out _), Is.False);
-        wire[0] = 4;
+        wire[0] = 5;
         row.Insert(7, source.Bodies[0].Radius);
+        Assert.That(UniverseManifestCodec.TryRead(wire, source, out _), Is.False);
+    }
+
+    [TestCase(-1)]
+    [TestCase(3)]
+    public void InvalidSystemSizeIsRejected(int size)
+    {
+        var source = UniverseGenerator.GenerateDefault();
+        using var wire = UniverseManifestCodec.Encode(source);
+        wire[8].AsGodotArray()[0].AsGodotArray()[5] = size;
+        Assert.That(UniverseManifestCodec.TryRead(wire, source, out _), Is.False);
+    }
+
+    [Test]
+    public void MismatchedSystemSizeIsRejected()
+    {
+        var source = UniverseGenerator.GenerateDefault();
+        using var wire = UniverseManifestCodec.Encode(source);
+        wire[8].AsGodotArray()[0].AsGodotArray()[5] = ((int)source.Systems[0].Size + 1) % 3;
         Assert.That(UniverseManifestCodec.TryRead(wire, source, out _), Is.False);
     }
 

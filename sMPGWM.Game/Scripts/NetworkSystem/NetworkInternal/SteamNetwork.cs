@@ -11,6 +11,9 @@ namespace sMPGWM.Scripts.NetworkSystem.NetworkInternal;
 public partial class SteamNetwork : BaseNetwork
 {
     private SteamMultiplayerPeer _steamPeer = null!;
+    private readonly System.Collections.Generic.Dictionary<int, ulong> _verifiedIdentities = new();
+    public override ulong VerifiedSteamIdentity(int peer) => peer == 1 && Hosting
+        ? SteamworksHelper.Api.GetSteamId() : (_verifiedIdentities.TryGetValue(peer, out var identity) ? identity : 0);
     private ulong _lobbyId;
     private long _hostId;
     private bool Hosting => NetworkStartupData.Role == NetworkRole.Host;
@@ -102,7 +105,11 @@ public partial class SteamNetwork : BaseNetwork
             for (var i = 0; i < SteamworksHelper.Api.GetNumLobbyMembers(checked((long)_lobbyId)); i++)
                 if (SteamworksHelper.Api.GetLobbyMemberByIndex(checked((long)_lobbyId), i) == steamId) member = true;
             if (steamId > 0 && member && _steamPeer.GetPeerIdForSteamId(steamId) == peer &&
-                (Hosting || (peer == 1 && steamId == _hostId))) return;
+                (Hosting || (peer == 1 && steamId == _hostId)))
+            {
+                _verifiedIdentities[checked((int)peer)] = checked((ulong)steamId);
+                return;
+            }
         }
         catch (Exception e) { Logger.Warning($"Steam peer identity failed: {e.Message}"); }
         ((SceneMultiplayer)Multiplayer).DisconnectPeer(checked((int)peer));
@@ -123,6 +130,7 @@ public partial class SteamNetwork : BaseNetwork
 
     protected override void ReleaseResources()
     {
+        _verifiedIdentities.Clear();
         SteamworksHelper.Instance?.CancelLobbyOperations(LobbyResult);
         if (_lobbyId == 0) return;
         try

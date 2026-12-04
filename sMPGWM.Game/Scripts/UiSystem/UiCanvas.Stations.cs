@@ -223,7 +223,7 @@ public partial class UiCanvas
         var menu = GD.Load<PackedScene>("res://scenes/ui/menu/game_overlay_menu/station_boarding_menu.tscn").Instantiate<StationBoardingMenu>();
         _boardingMenu = menu;
         host.AddChild(menu);
-        menu.Bind(ship.InventoryController, station.Definition.DisplayName);
+        menu.Bind(ship.InventoryController, station.Definition.DisplayName, _network, station.Id);
         menu.OnMenuClosed += RequestStationLiftoff;
         _windowManager.StationBoardingOpen = true;
         BlockingChanged?.Invoke(true);
@@ -234,6 +234,7 @@ public partial class UiCanvas
     {
         if (_boardingMenu == null) return;
         _boardingMenu.OnMenuClosed -= RequestStationLiftoff;
+        _boardingMenu.Unbind();
         _boardingMenu = null;
         _boardingHost!.Hide();
         _boardingHost.QueueFree();

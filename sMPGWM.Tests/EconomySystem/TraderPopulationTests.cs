@@ -1,0 +1,92 @@
+using Godot;
+using sMPGWM.Scripts.EconomySystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.SpaceStationSystem;
+using sMPGWM.Scripts.UniverseSystem;
+
+namespace sMPGWM.Tests.EconomySystem;
+
+public sealed class TraderPopulationTests
+{
+    [Test]
+    public void CatalogueIncludesPlanetsAndMoonsOnceButExcludesSunsAndOtherSystems()
+    {
+        var definitions = GameplayTestData.Load();
+        var manifest = Manifest();
+        var indices = TraderPopulationService.BuildCatalogue(manifest, 0, definitions.Items);
+        var ids = new string[indices.Length];
+        for (var i = 0; i < indices.Length; i++) ids[i] = definitions.Items.All[indices[i]].Id;
+        Assert.That(ids, Is.EquivalentTo(new[] { "iron_ore", "lithium_ore" }));
+        for (var i = 1; i < indices.Length; i++) Assert.That(indices[i], Is.GreaterThan(indices[i - 1]));
+        Assert.That(TraderPopulationService.BuildCatalogue(manifest, 42, definitions.Items), Is.Empty);
+    }
+
+    [TestCase(UniverseSystemSize.Small, "basic")]
+    [TestCase(UniverseSystemSize.Medium, "advanced")]
+    [TestCase(UniverseSystemSize.Large, "superior")]
+    public void PopulationUsesExplicitSystemSizeAndIndependentStationStock(UniverseSystemSize size, string loadoutId)
+    {
+        var definitions = GameplayTestData.Load();
+        var manifest = Manifest();
+        manifest.Systems[0] = manifest.Systems[0] with { Size = size };
+        var stationDefinition = definitions.SpaceStations.GetById("trading_station");
+        SpaceStationInstance[] stations = [new(1, 0, 1, Vector2.Zero, stationDefinition, 0),
+            new(2, 0, 1, Vector2.Zero, stationDefinition, 0)];
+        long nextAccount = 0;
+        var traders = TraderPopulationService.Populate(manifest, stations, definitions,
+            balance => new CurrencyAccount(++nextAccount, balance), 123);
+        var loadout = definitions.StationLoadouts.GetById(loadoutId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(traders[0].LoadoutId, Is.EqualTo(loadoutId));
+            Assert.That(traders[0].Account.Balance, Is.EqualTo(loadout.StartingCurrency));
+            Assert.That(traders[0].NextReplenishmentTick, Is.EqualTo(123 + loadout.ReplenishmentIntervalTicks));
+            Assert.That(traders[0].Catalogue, Is.EqualTo(traders[1].Catalogue));
+            Assert.That(traders[0].Account, Is.Not.SameAs(traders[1].Account));
+            Assert.That(traders[0].Stock, Is.Not.SameAs(traders[1].Stock));
+            Assert.That(traders[0].Stock, Has.All.EqualTo(loadout.StockCapacityPerItem));
+        });
+    }
+
+    [Test]
+    public void ResourceMappingToEquipmentFailsRatherThanCreatingAnOffer()
+    {
+        var definitions = GameplayTestData.Load();
+        var manifest = Manifest();
+        var resources = CelestialResourceCatalogue.Parse("Version: 1\nCelestials:\n- GameType: planet\n  Resources: [ion_thruster]",
+            manifest.Celestials, new Dictionary<string, string> { ["ion_thruster"] = "Engine" });
+        Assert.Throws<ArgumentException>(() => TraderPopulationService.BuildCatalogue(
+            manifest with { Resources = resources }, 0, definitions.Items));
+    }
+
+    private static UniverseManifest Manifest()
+    {
+        UniverseCelestialDefinition[] celestials = [Definition("planet"), Definition("moon"), Definition("sun"), Definition("foreign")];
+        var resources = CelestialResourceCatalogue.Parse("""
+            Version: 1
+            Celestials:
+              - GameType: planet
+                Resources: [iron_ore]
+              - GameType: moon
+                Resources: [iron_ore, lithium_ore]
+              - GameType: sun
+                Resources: [sun_only]
+              - GameType: foreign
+                Resources: [foreign_only]
+            """, celestials, new Dictionary<string, string>
+            {
+                ["iron_ore"] = "Iron", ["lithium_ore"] = "Lithium", ["sun_only"] = "Sun", ["foreign_only"] = "Foreign"
+            });
+        UniverseBody[] bodies = [Body(0, 0, UniverseBodyRole.Sun, 2), Body(1, 0, UniverseBodyRole.Planet, 0),
+            Body(2, 0, UniverseBodyRole.Moon, 1), Body(3, 1, UniverseBodyRole.Planet, 3)];
+        return new(1, "fixture", Vector2.One * 10000, Vector2.Zero, 1, bodies,
+            [new(0, 0, Vector2.Zero, 1000, UniverseSystemSize.Small)], celestials) { Resources = resources, Size = "large" };
+    }
+
+    private static UniverseBody Body(int id, int system, UniverseBodyRole role, int celestial) =>
+        new(id, -1, system, role, Vector2.Zero, 100, celestial, 1, 0, 0, Vector2.One, false);
+
+    private static UniverseCelestialDefinition Definition(string gameType) =>
+        new(gameType, "ice", "", false, 4096, new(), [], [], [], [], 1) { Name = gameType, GameType = gameType };
+}

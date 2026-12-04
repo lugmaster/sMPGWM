@@ -13,6 +13,7 @@ public class DefinitionLoadout : ILoadout
     private readonly LoadoutDefinition? _loadout;
     private readonly StartingInventoryDefinition? _inventory;
     public string LoadoutId { get; }
+    public long StartingCurrency => Definition.StartingCurrency;
     public string InventoryId => Definition.StartingInventoryId;
     private LoadoutDefinition Definition => _loadout ?? GameplayDefinitions.Current.Loadouts.GetById(LoadoutId);
     private StartingInventoryDefinition Inventory => _inventory ?? GameplayDefinitions.Current.StartingInventories.GetById(InventoryId);

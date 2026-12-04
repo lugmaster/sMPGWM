@@ -31,6 +31,8 @@ public sealed class ItemContainer
         Accepts = accepts ?? ((_, _, _) => true);
     }
 
+    internal PreparedState CapturePreparedState() => new(this, Entities, Slots, Revision);
+
     internal PreparedState Prepare(ItemEntity?[] entities)
     {
         var ids = new ItemEntityId?[entities.Length];

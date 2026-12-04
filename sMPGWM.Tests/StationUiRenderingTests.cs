@@ -1,7 +1,13 @@
 using Godot;
+using sMPGWM.Scripts.EconomySystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.UiSystem.HudSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
+using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 
 namespace sMPGWM.Tests;
 
@@ -9,15 +15,24 @@ public static class StationUiRenderingTests
 {
     public static async Task Verify(SceneTree tree)
     {
-        var viewport = new SubViewport { Size = new Vector2I(1280, 720), TransparentBg = true,
+        var viewport = new SubViewport { Size = new Vector2I(1920, 1080), TransparentBg = true,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
         using var inventory = new InventoryController();
+        var world = new GameWorld();
+        tree.Root.GetNode("Tests").AddChild(world);
+        world.BindLocalPeer(1);
+        world.ApproveSpawn(1, new("fighter"));
+        world.LocalParticipant!.Account = new CurrencyAccount(1, 1000);
+        world.LocalParticipant.ControlledShip!.Position = new Vector2(10000000, 10000000);
+        var network = new NetworkManager { GameWorld = world };
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "iron_ore", 30);
         try
         {
             var hud = GD.Load<PackedScene>("res://scenes/ui/player_hud/player_hud.tscn").Instantiate<PlayerHud>();
             viewport.AddChild(hud);
             tree.Root.GetNode("Tests").AddChild(viewport);
             hud.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            hud.GetNode<PlayerStatsPanel>("StatsAnchor/PlayerStatsPanel").Bind(network);
             var communications = hud.GetNode<StationCommunications>("RadarAnchor/StationCommunications");
             communications.Open(1, "Trading Station");
             communications.SetAnswer("Granted");
@@ -37,17 +52,49 @@ public static class StationUiRenderingTests
             var boarding = GD.Load<PackedScene>("res://scenes/ui/menu/game_overlay_menu/station_boarding_menu.tscn")
                 .Instantiate<StationBoardingMenu>();
             host.AddChild(boarding);
-            boarding.Bind(inventory, "Trading Station");
+            boarding.Bind(inventory, "Trading Station", network, 1);
+            var definitions = GameplayDefinitions.Current.Items.All;
+            var count = 0;
+            foreach (var resource in definitions)
+                if (resource is ResourceItemDefinition) count++;
+            var resourceIndices = new int[count];
+            var stock = new long[count];
+            var next = 0;
+            for (var index = 0; index < definitions.Count; index++)
+                if (definitions[index] is ResourceItemDefinition)
+                {
+                    resourceIndices[next] = index;
+                    stock[next++] = definitions[index].Id == "iron_ore" ? 0 : 100;
+                }
+            var view = new TraderView(1, 1, 0, 5000, 100, resourceIndices, stock);
+            typeof(NetworkManager).GetProperty("CurrentTrader")!.SetValue(network, view);
+            typeof(NetworkManager).GetProperty("TradeFeedback")!.SetValue(network, "");
+            typeof(StationBoardingMenu).GetMethod("RefreshTrading", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(boarding, null);
+            var vendor = boarding.GetNode<InventoryContainer>("%StationInventory/InventoryContainer");
+            Assert.That(vendor.Cells.Count, Is.GreaterThan(0));
+            Assert.That(vendor.GetNode<TabBar>("%CategoryTabs").TabCount, Is.GreaterThan(1));
+            Assert.That(vendor.GetNode<LineEdit>("FilterToolbar/LineEdit").Visible, Is.True);
+            foreach (var cell in vendor.Cells)
+            {
+                Assert.That(cell.Binding, Is.TypeOf<VendorOfferBinding>());
+                Assert.That(cell.TooltipText, Does.Contain("Buy").And.Contain("Sell"));
+            }
+            Assert.That(boarding.FindChildren("Buy", "Button", true, false).Count, Is.Zero);
             await DrawFrame(tree);
             var panel = boarding.GetNode<Control>("CenterContainer/MenuPanel").GetGlobalRect();
             var station = boarding.GetNode<Control>("%StationInventory").GetGlobalRect();
             var cargo = boarding.GetNode<Control>("%PlayerInventory").GetGlobalRect();
             Assert.That(bounds.Encloses(panel), Is.True, "Boarding must fit inside the viewport.");
             Assert.That(station.End.X, Is.LessThan(cargo.Position.X), "Station inventory must be left of player cargo.");
+            Assert.That(boarding.IsVisibleInTree(), Is.True);
             AssertPixels(viewport, panel);
+            AssertGridPixels(viewport, vendor.GetNode<Control>("%ItemGrid").GetGlobalRect());
+            AssertGridPixels(viewport, boarding.GetNode<InventoryContainer>("%PlayerInventory/InventoryContainer")
+                .GetNode<Control>("%ItemGrid").GetGlobalRect());
             Capture(viewport, "boarding");
         }
-        finally { viewport.Free(); }
+        finally { viewport.Free(); network.Free(); world.Free(); }
+        await UiSystem.TradingGestureInputTests.Verify(tree);
     }
 
     private static async Task DrawFrame(SceneTree tree)
@@ -64,6 +111,21 @@ public static class StationUiRenderingTests
             for (var x = (int)rect.Position.X; x < (int)rect.End.X; x += 4)
                 if (image.GetPixel(x, y).A > .1f) visible++;
         Assert.That(visible, Is.GreaterThan(100), "The station UI must produce visible pixels.");
+    }
+
+    private static void AssertGridPixels(SubViewport viewport, Rect2 rect)
+    {
+        Assert.That(rect.Size.X, Is.GreaterThan(250));
+        Assert.That(rect.Size.Y, Is.GreaterThan(150));
+        using var image = viewport.GetTexture().GetImage();
+        var foreground = 0;
+        for (var y = (int)rect.Position.Y; y < (int)rect.End.Y; y += 2)
+            for (var x = (int)rect.Position.X; x < (int)rect.End.X; x += 2)
+            {
+                var pixel = image.GetPixel(x, y);
+                if (pixel.A > .1f && Math.Max(pixel.R, Math.Max(pixel.G, pixel.B)) > .4f) foreground++;
+            }
+        Assert.That(foreground, Is.GreaterThan(20), "Each inventory grid must render its item icons inside the capture.");
     }
 
     private static void Capture(SubViewport viewport, string name)

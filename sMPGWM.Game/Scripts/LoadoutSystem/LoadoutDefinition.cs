@@ -7,6 +7,7 @@ namespace sMPGWM.Scripts.LoadoutSystem;
 
 public sealed record LoadoutDefinition : GameplayDefinition
 {
+    public required long StartingCurrency { get; init; }
     public required string StartingInventoryId { get; init; }
     public IReadOnlyList<LoadoutEquipmentEntry> Equipment { get; }
     public IReadOnlyList<string> PrimaryWeapons { get; }

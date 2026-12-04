@@ -3,7 +3,7 @@ type: object
 additionalProperties: false
 required: [Version, Loadouts]
 properties:
-  Version: {type: string, const: '1.0.0'}
+  Version: {type: string, const: '2.0.0'}
   Loadouts:
     type: array
     minItems: 1
@@ -11,9 +11,10 @@ properties:
     items:
       type: object
       additionalProperties: false
-      required: [Id, DisplayName, Description, StartingInventoryId, Equipment, PrimaryWeapons, SecondaryWeapons, SelectedAbilities]
+      required: [Id, DisplayName, Description, StartingCurrency, StartingInventoryId, Equipment, PrimaryWeapons, SecondaryWeapons, SelectedAbilities]
       properties:
         Id: {$ref: '#/definitions/id'}
+        StartingCurrency: {type: integer, minimum: 0, maximum: 9223372036854775807}
         StartingInventoryId: {$ref: '#/definitions/id'}
         DisplayName: {type: string, minLength: 1, maxLength: 128, pattern: '\S'}
         Description: {type: string, minLength: 1, maxLength: 1024, pattern: '\S'}

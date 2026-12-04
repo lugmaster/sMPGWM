@@ -184,6 +184,7 @@ public partial class GameWorld
             station.Revision = snapshot.Revision;
             if (!station.Active) _stationPool?.Suppress(station.Id);
         }
+        if (baseline) PopulateTraders();
         QueueStationReconcile();
         return true;
     }
@@ -225,6 +226,7 @@ public partial class GameWorld
 
     internal void ClearSpaceStations()
     {
+        ClearTraders();
         foreach (var ship in Ships) ship.ReleaseStationDocking();
         StationPermissionExpired = null;
         if (_stationReconcileTree != null)

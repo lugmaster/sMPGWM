@@ -28,6 +28,7 @@ public sealed class UniverseSizeCatalogTests
             {
                 var category = Array.IndexOf(new[] { 1448f, 1773.5f, 2048f }, body.Radius);
                 Assert.That(category, Is.InRange(0, 2));
+                Assert.That(manifest.Systems[body.SystemId].Size, Is.EqualTo((UniverseSystemSize)category));
                 systemCounts[category]++;
             }
             else if (body.Role == UniverseBodyRole.Planet)
@@ -56,7 +57,7 @@ public sealed class UniverseSizeCatalogTests
     {
         var preset = Read("small");
         Assert.That(preset.Name, Is.EqualTo("small_1.1"));
-        Assert.That(preset.Identity, Is.EqualTo("65f59f68153b564fce66113c827953674028a47e3bca5e5292908239b507ca97"));
+        Assert.That(preset.Identity, Is.EqualTo("d7c75ac35de39d3051c4ed27128c13b435ac993aa922aedc7108dd032abcbbcd"));
     }
 
     [Test]

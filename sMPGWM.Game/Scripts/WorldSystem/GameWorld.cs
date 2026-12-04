@@ -89,7 +89,7 @@ public partial class GameWorld : Node
         try
         {
             participant = new PlayerSession() { ControllingPeerId = record.PeerId,
-                SpawnOrigin = record.Position, SpawnRotation = record.Rotation };
+                SpawnOrigin = record.Position, SpawnRotation = record.Rotation, Account = AccountForPeer(record.PeerId) };
             ship = SpawnEntity(EntitySpawnRecord.From(record), announce: false, initialize: created =>
             {
                 created.ShipRuntime.SetFaction(1);
@@ -133,6 +133,7 @@ public partial class GameWorld : Node
             controller.Dispose();
         }
         _records.Remove(peerId);
+        ReleaseAccountBinding(peerId);
     }
 
     internal ShipSpawnRecord CaptureConstructionRecord(int peer)
@@ -297,6 +298,7 @@ public partial class GameWorld : Node
 
     public void Clear()
     {
+        ClearPlayerAccounts();
         ClearSpaceStations();
         ClearCelestials();
         Universe = null;

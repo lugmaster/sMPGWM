@@ -61,7 +61,7 @@ public sealed class ItemCatalogueLoadingTests
         var error = Assert.Throws<CatalogueLoadException>(() => ItemCatalogueLoader.LoadItems(source =>
         {
             var document = Read(source);
-            if (source.FileName == "hull.yml") document["Version"] = "4.0.0";
+            if (source.FileName == "hull.yml") document["Version"] = "unsupported";
             return document;
         }, categories, _ => null!));
         Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("hull.yml"));

@@ -146,7 +146,7 @@ public partial class NetworkManager
 
     private void TryConfirmSpawnReady()
     {
-        if (_stopped || _spawnReadySent || !_hasAsteroidBaseline || !_hasResourceBaseline || !_hasDockingBaseline || !_hasItemBaseline || !_hasWeaponMap ||
+        if (_stopped || _spawnReadySent || !_hasAsteroidBaseline || !_hasResourceBaseline || !_hasDockingBaseline || !_hasItemBaseline || !_hasWeaponMap || !_hasWalletBaseline ||
             _clientJoin.Phase != ClientJoinPhase.AwaitingCompletion || _clientJoin.Expired(Time.GetTicksMsec()) ||
             GameWorld.LocalParticipant is not { } owner) return;
         _spawnReadySent = true;

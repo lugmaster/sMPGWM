@@ -133,7 +133,7 @@ public static class UniverseGenerator
         for (var i = 0; i < systemResult.Length; i++)
         {
             var s = systems[i];
-            systemResult[i] = new UniverseSystemDefinition(i, s.Sun, new Vector2((float)(s.X - left), (float)(s.Y - top)), (float)s.Radius);
+            systemResult[i] = new UniverseSystemDefinition(i, s.Sun, new Vector2((float)(s.X - left), (float)(s.Y - top)), (float)s.Radius, (UniverseSystemSize)sizes[i]);
         }
         return new UniverseManifest(preset.Seed, preset.Identity, bounds, result[spawnBody].Position, spawnBody, result, systemResult, preset.Celestials)
             { Size = preset.Size, Layout = preset.Layout, Resources = preset.Resources };

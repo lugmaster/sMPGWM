@@ -91,6 +91,7 @@ public sealed class PlayerStatsPanelTests
             world.BindLocalPeer(1);
             world.ApproveSpawn(1, new("fighter"));
             var owner = world.Players[1];
+            owner.Account = new sMPGWM.Scripts.EconomySystem.CurrencyAccount(1, 9007199254740993);
             var ship = owner.ControlledShip!;
             ship.ShipRuntime.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 3000, 0, 0, 0) { HealthCapacity = ship.Definition.Health }, 0);
             ship.ShipRuntime.InitializeResources();
@@ -98,6 +99,7 @@ public sealed class PlayerStatsPanelTests
             if (bindBeforeReady) panel.Bind(network);
             parent.AddChild(panel);
             if (!bindBeforeReady) panel.Bind(network);
+            Assert.That(panel.GetNode<Label>("%GridContainer/Currency/Value").Text, Is.EqualTo("9007199254740993"));
             var bar = panel.GetNode<StatBar>("%BarContainer/ShieldBar");
             var value = bar.GetNode<Label>("%ValueLabel");
             var progress = bar.GetNode<ProgressBar>("%ProgressBar");
@@ -105,7 +107,7 @@ public sealed class PlayerStatsPanelTests
             var healthValue = healthBar.GetNode<Label>("%ValueLabel");
             var healthProgress = healthBar.GetNode<ProgressBar>("%ProgressBar");
             Assert.That(panel.GetNode<Container>("%BarContainer").GetChildCount(), Is.EqualTo(3));
-            Assert.That(panel.GetNode<Container>("%GridContainer").GetChildCount(), Is.EqualTo(4));
+            Assert.That(panel.GetNode<Container>("%GridContainer").GetChildCount(), Is.EqualTo(5));
             Assert.That(healthBar.Title, Is.EqualTo("Health"));
             Assert.That(healthValue.Text, Is.EqualTo("150/150"));
             Assert.That(healthProgress.Value, Is.EqualTo(150));
@@ -160,6 +162,7 @@ public sealed class PlayerStatsPanelTests
             Assert.That(idleBytes, Is.Zero);
 
             panel.Bind(null);
+            Assert.That(panel.GetNode<Label>("%GridContainer/Currency/Value").Text, Is.EqualTo("..."));
             Assert.That(healthValue.Text, Is.EqualTo("0/0"));
             Assert.That(value.Text, Is.EqualTo("0/0"));
             ship.ShipRuntime.SetShieldCurrent(9);
@@ -179,6 +182,7 @@ public sealed class PlayerStatsPanelTests
             panel.Bind(network);
             owner.AssignShip(null);
             panel._Process(1d / 60);
+            Assert.That(panel.GetNode<Label>("%GridContainer/Currency/Value").Text, Is.EqualTo("9007199254740993"));
             Assert.That(value.Text, Is.EqualTo("0/0"));
             Assert.That(progress.Value, Is.Zero);
             Assert.That(progress.MaxValue, Is.Zero);

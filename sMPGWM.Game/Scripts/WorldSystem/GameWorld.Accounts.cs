@@ -1,0 +1,61 @@
+using System;
+using System.Collections.Generic;
+using sMPGWM.Scripts.EconomySystem;
+
+namespace sMPGWM.Scripts.WorldSystem;
+
+public partial class GameWorld
+{
+    private readonly Dictionary<string, CurrencyAccount> _accounts = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, CurrencyAccount> _accountBindings = new();
+    private readonly Dictionary<string, string> _reconnectIdentities = new(StringComparer.Ordinal);
+    internal CurrencyAccount CreateTraderAccount(long startingBalance) => new(checked(++_nextAccountId), startingBalance);
+    internal string ResolveLanAccount(string credential, out string issuedCredential)
+    {
+        if (credential.Length != 0)
+        {
+            if (!_reconnectIdentities.TryGetValue(credential, out var identity))
+                throw new InvalidOperationException("Invalid reconnect credential.");
+            issuedCredential = credential;
+            return identity;
+        }
+        issuedCredential = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        var created = "lan:" + Guid.NewGuid().ToString("N");
+        _reconnectIdentities.Add(issuedCredential, created);
+        return created;
+    }
+    private long _nextAccountId;
+    public string EconomyWorldIdentity { get; private set; } = Guid.NewGuid().ToString("N");
+
+    internal void EnrollPlayer(int peer, string verifiedIdentity)
+    {
+        if (!AuthoritativeItems || string.IsNullOrEmpty(verifiedIdentity))
+            throw new InvalidOperationException("Account enrollment requires an authenticated host identity.");
+        if (_accountBindings.TryGetValue(peer, out var bound))
+        {
+            if (_accounts.TryGetValue(verifiedIdentity, out var existing) && ReferenceEquals(bound, existing)) return;
+            throw new InvalidOperationException("Peer is already bound to another account.");
+        }
+        if (!_accounts.TryGetValue(verifiedIdentity, out var account))
+        {
+            var loadout = Population?.PlayerLoadout(_spawnIndex) ?? Loadout;
+            account = new CurrencyAccount(checked(++_nextAccountId), loadout?.StartingCurrency ?? 0);
+            _accounts.Add(verifiedIdentity, account);
+        }
+        foreach (var binding in _accountBindings.Values)
+            if (ReferenceEquals(binding, account)) throw new InvalidOperationException("Account already has a live session.");
+        _accountBindings.Add(peer, account);
+        if (_players.TryGetValue(peer, out var player)) player.Account = account;
+    }
+
+    private CurrencyAccount? AccountForPeer(int peer) => _accountBindings.GetValueOrDefault(peer);
+    private void ReleaseAccountBinding(int peer) => _accountBindings.Remove(peer);
+    private void ClearPlayerAccounts()
+    {
+        _reconnectIdentities.Clear();
+        _accounts.Clear();
+        _accountBindings.Clear();
+        _nextAccountId = 0;
+        EconomyWorldIdentity = Guid.NewGuid().ToString("N");
+    }
+}

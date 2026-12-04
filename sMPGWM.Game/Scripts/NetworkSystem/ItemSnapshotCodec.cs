@@ -45,7 +45,7 @@ internal static class ItemSnapshotCodec
         return rows;
     }
 
-    internal static bool Apply(Array rows, PlayerSession player)
+    internal static bool Apply(Array rows, PlayerSession player, System.Action? installAggregate = null)
     {
         if (rows.Count != 10) return false;
         for (var i = 0; i < 7; i++)
@@ -71,6 +71,7 @@ internal static class ItemSnapshotCodec
             if (inventoryIdentity != 0 || equipmentIdentity != 0 || inventoryRevision != 0 || equipmentRevision != 0 ||
                 inventoryRows.Count != 0 || equipmentRows.Count != 0 ||
                 !WeaponGroupSnapshotCodec.TryDecode(groupRows, out var emptyGroups) || emptyGroups.Bindings.Count != 0) return false;
+            installAggregate?.Invoke();
             player.ReplicaInventoryIdentity = 0;
             player.ReplicaEquipmentIdentity = 0;
             player.ReplicaGeneration = player.ControlGeneration;
@@ -83,7 +84,7 @@ internal static class ItemSnapshotCodec
         if (!DecodeSlots(inventoryRows, identities, out var inventorySlots) ||
             !DecodeSlots(equipmentRows, identities, out var equipmentSlots) ||
             !WeaponGroupSnapshotCodec.TryDecode(groupRows, out var groups)) return false;
-        if (!ship.ApplyItemSyncState(inventorySlots, inventoryRevision, equipmentSlots, equipmentRevision, groups)) return false;
+        if (!ship.ApplyItemSyncState(inventorySlots, inventoryRevision, equipmentSlots, equipmentRevision, groups, installAggregate)) return false;
         player.ReplicaInventoryIdentity = inventoryIdentity;
         player.ReplicaEquipmentIdentity = equipmentIdentity;
         player.ReplicaGeneration = player.ControlGeneration;

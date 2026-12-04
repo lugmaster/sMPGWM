@@ -1,0 +1,311 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using sMPGWM.Scripts.EconomySystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.NetworkSystem.NetworkInternal;
+using sMPGWM.Scripts.WorldSystem;
+using Array = Godot.Collections.Array;
+
+namespace sMPGWM.Scripts.NetworkSystem;
+
+public partial class NetworkManager
+{
+    private string _economyWorld = "";
+    private bool _hasWalletBaseline;
+    private readonly Dictionary<int, string> _issuedCredentials = new();
+    private readonly Dictionary<int, TradingSession> _tradingSessions = new();
+    private readonly Dictionary<int, TradeHistory> _tradeHistories = new();
+    private long _nextTradingToken;
+    private long _minimumTradingToken;
+    private long _nextTradeRequest;
+    private long _pendingTrade;
+    private TradeCommand _pendingTradeCommand;
+    private ulong _lastTradeSend;
+    public bool TradePending => _pendingTrade != 0;
+    public TraderView? CurrentTrader { get; private set; }
+    public string TradeFeedback { get; private set; } = "";
+    public event Action? TradingChanged;
+
+    private void EnrollEconomyPlayer(int peer, string credential)
+    {
+        if (credential.Length > 64) throw new InvalidOperationException("Invalid reconnect credential.");
+        string identity;
+        if (_activeNetwork is SteamNetwork)
+        {
+            var steam = _activeNetwork.VerifiedSteamIdentity(peer);
+            if (steam == 0) throw new InvalidOperationException("Steam identity is not verified.");
+            identity = "steam:" + steam;
+        }
+        else if (peer == 1) identity = "local-host";
+        else
+        {
+            identity = GameWorld.ResolveLanAccount(credential, out var issued);
+            _issuedCredentials[peer] = issued;
+        }
+        GameWorld.EnrollPlayer(peer, identity);
+    }
+
+    private bool SendWallet(int peer)
+    {
+        if (!GameWorld.Players.TryGetValue(peer, out var player) || player.Account is not { } account) return false;
+        return RpcId(peer, nameof(ReceiveWallet), SynchronizationCoordinator!.SessionWireIdentity,
+            GameWorld.EconomyWorldIdentity, _issuedCredentials.GetValueOrDefault(peer, ""),
+            account.RuntimeId, account.Balance, account.Revision) == Error.Ok;
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveWallet(string epoch, string world, string credential, long accountId, long balance, long revision)
+    {
+        if (!IsHostMessage() || SynchronizationCoordinator?.SessionWireIdentity != epoch || world != _economyWorld ||
+            GameWorld.LocalParticipant is not { } player || accountId <= 0 || accountId == long.MaxValue ||
+            balance < 0 || revision < 0 || revision == long.MaxValue || credential.Length is not (0 or 64)) return;
+        if (player.Account == null) player.Account = new CurrencyAccount(accountId, balance);
+        if (player.Account.RuntimeId != accountId || !player.Account.CanApply(balance, revision)) return;
+        player.Account.InstallReplica(balance, revision);
+        if (credential.Length != 0) LanReconnectCredentials.Remember(world, credential);
+        _hasWalletBaseline = true;
+        TryConfirmSpawnReady();
+    }
+
+    public void OpenTrading(long station)
+    {
+        if (CurrentTrader != null) _minimumTradingToken = checked(CurrentTrader.Token + 1);
+        CurrentTrader = null;
+        TradeFeedback = "Loading offers...";
+        if (GameWorld.LocalParticipant is not { ControlledShip: { } ship } owner || SynchronizationCoordinator == null) return;
+        if (IsHost()) OpenTradingFor(1, SynchronizationCoordinator.SessionWireIdentity, GetWeaponEntityIndex(ship.EntityId), owner.ControlGeneration, station);
+        else RpcId(1, nameof(ReceiveOpenTrading), SynchronizationCoordinator.SessionWireIdentity, GetWeaponEntityIndex(ship.EntityId), owner.ControlGeneration, station);
+        NotifyTradingChanged();
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveOpenTrading(string epoch, int entity, long generation, long station) =>
+        OpenTradingFor(Multiplayer.GetRemoteSenderId(), epoch, entity, generation, station);
+
+    private bool TradingAccess(int peer, int entity, long generation, long station, out PlayerSession owner)
+    {
+        owner = null!;
+        return MovementReady(peer) && GameWorld.Players.TryGetValue(peer, out owner!) && owner.Account != null &&
+            owner.ControlGeneration == generation && owner.ControlledShip is { } ship &&
+            ResolveNetworkEntity(entity) == ship.EntityId && ship.ShipRuntime.IsAlive && ship.Docking.IsDocked &&
+            ship.Docking.StationId == station && GameWorld.TryGetSpaceStation(station, out var target) && !target.Runtime.Destroyed;
+    }
+
+    private void OpenTradingFor(int peer, string epoch, int entity, long generation, long station)
+    {
+        if (!IsHost() || SynchronizationCoordinator?.SessionWireIdentity != epoch ||
+            !TradingAccess(peer, entity, generation, station, out _) || !GameWorld.Traders.ContainsKey(station)) return;
+        var session = new TradingSession(entity, generation, station, checked(++_nextTradingToken),
+            checked(Math.Max(0, SynchronizationCoordinator.CompletedTick) + 3600),
+            GameWorld.Players[peer].ControlledShip!.Docking.Revision);
+        _tradingSessions[peer] = session;
+        SendTradingState(peer, 0, "");
+    }
+
+    public void CloseTrading()
+    {
+        CurrentTrader = null;
+        if (IsHost()) _tradingSessions.Remove(1);
+        else if (!_stopped && SynchronizationCoordinator != null)
+            RpcId(1, nameof(ReceiveCloseTrading), SynchronizationCoordinator.SessionWireIdentity);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveCloseTrading(string epoch)
+    {
+        if (IsHost() && SynchronizationCoordinator?.SessionWireIdentity == epoch) _tradingSessions.Remove(Multiplayer.GetRemoteSenderId());
+    }
+
+    public bool RequestTrade(int definition, long quantity, bool purchase)
+    {
+        if (_stopped || TradePending || CurrentTrader is not { } trader || quantity <= 0 ||
+            GameWorld.LocalParticipant is not { ControlledShip: { } ship, Account: { } account } owner || SynchronizationCoordinator == null) return false;
+        var command = new TradeCommand(SynchronizationCoordinator.SessionWireIdentity, GetWeaponEntityIndex(ship.EntityId),
+            owner.ControlGeneration, trader.Token, checked(++_nextTradeRequest), purchase, trader.Station,
+            definition, quantity, account.Revision, ship.InventorySyncRevision, trader.Revision);
+        _pendingTrade = command.Request;
+        _pendingTradeCommand = command;
+        _lastTradeSend = Time.GetTicksMsec();
+        TradeFeedback = "Trading...";
+        using var payload = TradeCommandCodec.Encode(command);
+        if (IsHost()) HandleTrade(1, payload);
+        else if (RpcId(1, nameof(ReceiveTrade), payload) != Error.Ok)
+        { _pendingTrade = 0; TradeFeedback = "Trade request could not be sent."; }
+        NotifyTradingChanged();
+        return _pendingTrade != 0;
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveTrade(Array payload) => HandleTrade(Multiplayer.GetRemoteSenderId(), payload);
+
+    private void HandleTrade(int peer, Array payload)
+    {
+        if (!IsHost() || !MovementReady(peer) || !TradeCommandCodec.TryDecode(payload, out var command) ||
+            command.Epoch != SynchronizationCoordinator?.SessionWireIdentity) return;
+        if (!_tradeHistories.TryGetValue(peer, out var history)) _tradeHistories.Add(peer, history = new());
+        if (command.Request <= history.HighWater)
+        {
+            if (command == history.Command && history.Completed) SendTradingState(peer, command.Request, history.Result);
+            else if (command != history.Command) SendTradingState(peer, command.Request, "Request identity was already used.");
+            return;
+        }
+        if (!history.Completed && history.HighWater != 0) { SendTradingState(peer, command.Request, "Another trade is pending."); return; }
+        history.HighWater = command.Request; history.Command = command; history.Completed = false;
+        if (!GameplaySimulation.QueueTrade(() => ExecuteTrade(peer, command, history)))
+            CompleteTrade(peer, command, history, "Trade queue is full.");
+    }
+
+    private void ExecuteTrade(int peer, TradeCommand command, TradeHistory history)
+    {
+        if (!_tradingSessions.TryGetValue(peer, out var session) || session.Token != command.Token ||
+            session.Entity != command.Ship || session.Generation != command.Generation || session.Station != command.Station ||
+            SynchronizationCoordinator!.CompletedTick >= session.Deadline ||
+            !TradingAccess(peer, command.Ship, command.Generation, command.Station, out var owner) ||
+            owner.ControlledShip!.Docking.Revision != session.DockingRevision ||
+            !GameWorld.Traders.TryGetValue(command.Station, out var trader))
+        { CompleteTrade(peer, command, history, "Trading access lost."); return; }
+        var result = GameWorld.Trading.Execute(owner.Account!, owner.ControlledShip!.InventoryController.ItemContainer, trader,
+            command.Definition, command.Quantity, command.Purchase, command.AccountRevision, command.InventoryRevision, command.TraderRevision,
+            committed: _ => { history.Completed = true; history.Result = "Trade completed.";
+                SendTradingState(peer, command.Request, history.Result); });
+        CompleteTrade(peer, command, history, result == TradeResult.Success ? "Trade completed." : result.ToString());
+    }
+
+    private void CompleteTrade(int peer, TradeCommand command, TradeHistory history, string result)
+    {
+        history.Completed = true; history.Result = result;
+        SendTradingState(peer, command.Request, result);
+    }
+
+    private void SendTradingState(int peer, long request, string feedback)
+    {
+        if (!GameWorld.Players.TryGetValue(peer, out var owner) || owner.Account is not { } account) return;
+        _tradingSessions.TryGetValue(peer, out var session);
+        var access = session != null && TradingAccess(peer, session.Entity, session.Generation, session.Station, out _) &&
+            owner.ControlledShip!.Docking.Revision == session.DockingRevision;
+        if (!access)
+        {
+            _tradingSessions.Remove(peer);
+            if (request > 0 && _tradeHistories.TryGetValue(peer, out var history) && history.Command.Request == request &&
+                owner.ControlGeneration == history.Command.Generation && owner.ControlledShip is { } controlled &&
+                ResolveNetworkEntity(history.Command.Ship) == controlled.EntityId)
+                session = new TradingSession(history.Command.Ship, history.Command.Generation, history.Command.Station,
+                    history.Command.Token, long.MaxValue, controlled.Docking.Revision);
+            else session = null;
+        }
+        if (session == null || !GameWorld.Traders.TryGetValue(session.Station, out var trader))
+        {
+            if (peer == 1) { _pendingTrade = 0; CurrentTrader = null; TradeFeedback = feedback; NotifyTradingChanged(); }
+            else
+            {
+                SendWallet(peer);
+                RpcId(peer, nameof(ReceiveTradeUnavailable), SynchronizationCoordinator!.SessionWireIdentity, request, feedback);
+            }
+            return;
+        }
+        if (SynchronizationCoordinator!.CompletedTick >= session.Deadline)
+        {
+            session.Token = checked(++_nextTradingToken);
+            session.Deadline = checked(SynchronizationCoordinator.CompletedTick + 3600);
+        }
+        using var items = TradeStateCodec.EncodeItems(owner, session.Entity);
+        using var state = TradeStateCodec.Encode(trader, session.Token, account, items);
+        if (peer == 1) ApplyTradingState(request, feedback, state, true);
+        else RpcId(peer, nameof(ReceiveTradingState), SynchronizationCoordinator!.SessionWireIdentity, request, feedback, state);
+        session.PublishedRevision = trader.Revision;
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveTradeUnavailable(string epoch, long request, string feedback)
+    {
+        if (!IsHostMessage() || epoch != SynchronizationCoordinator?.SessionWireIdentity) return;
+        if (request != 0 && request != _pendingTrade) return;
+        if (request == _pendingTrade) _pendingTrade = 0;
+        CurrentTrader = null; TradeFeedback = feedback; NotifyTradingChanged();
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveTradingState(string epoch, long request, string feedback, Array state)
+    {
+        if (IsHostMessage() && epoch == SynchronizationCoordinator?.SessionWireIdentity) ApplyTradingState(request, feedback, state, false);
+    }
+
+    private void ApplyTradingState(long request, string feedback, Array state, bool local)
+    {
+        if (GameWorld.LocalParticipant is not { Account: { } account } owner ||
+            !TradeStateCodec.TryDecodeView(state, out var view, out var accountId, out var walletBalance, out var walletRevision) ||
+            view.Token < _minimumTradingToken || accountId != account.RuntimeId || !account.CanApply(walletBalance, walletRevision) ||
+            owner.ControlledShip is not { } ship ||
+            (!ship.Docking.IsDocked || ship.Docking.StationId != view.Station) && request != _pendingTrade ||
+            CurrentTrader is { } previous && !TradeStateCodec.IsConsistent(previous, view)) return;
+        using var items = state[TradeStateCodec.Items].AsGodotArray();
+        void Install()
+        {
+            if (!local) account.InstallReplica(walletBalance, walletRevision);
+            CurrentTrader = ship.Docking.IsDocked && ship.Docking.StationId == view.Station ? view : null;
+        }
+        if (local) Install();
+        else
+        {
+            if (!TradeStateCodec.DecodeItemReferences(items) || ResolveNetworkEntity(items[2].AsInt32()) != ship.EntityId) return;
+            items[2] = ship.EntityId;
+            if (!ItemSnapshotCodec.Apply(items, owner, Install)) return;
+        }
+        if (request == _pendingTrade) _pendingTrade = 0;
+        if (request != 0 || !TradePending) TradeFeedback = feedback;
+        NotifyTradingChanged();
+    }
+
+    private void PublishTrading()
+    {
+        Span<int> recipients = stackalloc int[64];
+        var count = 0;
+        foreach (var (peer, session) in _tradingSessions)
+            if (!TradingAccess(peer, session.Entity, session.Generation, session.Station, out var owner) ||
+                owner.ControlledShip!.Docking.Revision != session.DockingRevision ||
+                GameWorld.Traders.TryGetValue(session.Station, out var trader) && trader.Revision != session.PublishedRevision)
+                recipients[count++] = peer;
+        for (var index = 0; index < count; index++) SendTradingState(recipients[index], 0, "Offers refreshed.");
+        while (GameWorld.Trading.TryDequeueCommitted(out _)) { }
+    }
+
+    private void NotifyTradingChanged()
+    {
+        if (TradingChanged == null) return;
+        foreach (Action observer in TradingChanged.GetInvocationList())
+            try { observer(); }
+            catch (Exception exception) { LoggingSystem.Logger.Warning("Trading presentation failed: " + exception.Message); }
+    }
+
+    private void MaintainTradeRequest(ulong now)
+    {
+        if (IsHost() || _pendingTrade == 0 || now - _lastTradeSend < 2000 || _clientJoin.Phase != ClientJoinPhase.Ready) return;
+        _lastTradeSend = now;
+        using var payload = TradeCommandCodec.Encode(_pendingTradeCommand);
+        RpcId(1, nameof(ReceiveTrade), payload);
+    }
+
+    private void RemoveEconomyPeer(int peer)
+    { _issuedCredentials.Remove(peer); _tradingSessions.Remove(peer); _tradeHistories.Remove(peer); }
+    private void ClearTrading()
+    {
+        _issuedCredentials.Clear(); _tradingSessions.Clear(); _tradeHistories.Clear();
+        CurrentTrader = null; _pendingTrade = 0; _hasWalletBaseline = false; TradingChanged = null;
+    }
+    private sealed class TradingSession(int entity, long generation, long station, long token, long deadline, long dockingRevision)
+    {
+        internal readonly int Entity = entity;
+        internal readonly long Generation = generation, Station = station, DockingRevision = dockingRevision;
+        internal long Token = token, Deadline = deadline;
+        internal long PublishedRevision = -1;
+    }
+    private sealed class TradeHistory
+    {
+        internal long HighWater;
+        internal TradeCommand Command;
+        internal bool Completed;
+        internal string Result = "";
+    }
+}

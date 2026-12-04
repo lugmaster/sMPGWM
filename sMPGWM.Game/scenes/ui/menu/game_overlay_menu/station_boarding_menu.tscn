@@ -1,28 +1,70 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/ui/base/game_overlay_menu.tscn" id="1"]
 [ext_resource type="Script" path="res://Scripts/UiSystem/OverlayMenuSystem/StationBoardingMenu.cs" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/menu/game_overlay_menu/player_inventory.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/ui/base/item_pointer_overlay.tscn" id="4"]
 
 [node name="StationBoardingMenu" instance=ExtResource("1")]
 script = ExtResource("2")
 
-[node name="Inventories" type="HBoxContainer" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer" index="0"]
+[node name="Trading" type="VBoxContainer" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer" index="0"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Balances" type="Label" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Trading"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Your credits: ...  |  Trader credits: ..."
+horizontal_alignment = 1
+
+[node name="Inventories" type="HBoxContainer" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Trading"]
 layout_mode = 2
 theme_override_constants/separation = 20
 
-[node name="StationInventory" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Inventories" index="0" instance=ExtResource("3")]
+[node name="StationInventory" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Trading/Inventories" instance=ExtResource("3")]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="Divider" type="VSeparator" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Inventories" index="1"]
+[node name="Divider" type="VSeparator" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Trading/Inventories"]
 layout_mode = 2
 
-[node name="PlayerInventory" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Inventories" index="2" instance=ExtResource("3")]
+[node name="PlayerInventory" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Trading/Inventories" instance=ExtResource("3")]
 unique_name_in_owner = true
 layout_mode = 2
+
+[node name="QuantityRow" type="HBoxContainer" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Trading"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="QuantityLabel" type="Label" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Trading/QuantityRow"]
+layout_mode = 2
+text = "Trade quantity"
+
+[node name="Quantity" type="LineEdit" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Trading/QuantityRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "1"
+placeholder_text = "Quantity"
+max_length = 19
+
+[node name="Totals" type="Label" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Trading"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Pick up an item or Ctrl+left-click. Prices are in item tooltips."
+autowrap_mode = 2
+
+[node name="TradeStatus" type="Label" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/Trading"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+text = "Loading offers..."
+autowrap_mode = 2
 
 [node name="DepartureHint" type="Label" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/FooterContainer" index="0"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Close to lift off"
+text = "Drag between inventories or Ctrl+left-click to trade"
+
+[node name="TradePointer" parent="." instance=ExtResource("4")]

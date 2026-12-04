@@ -116,7 +116,7 @@ public sealed class GameplayBoundaryTests
     {
         var catalogue = GameplayTestData.Load();
         var item = new ResourceItemDefinition("passive", "Passive", "Resource", "", false, 1, null!)
-        {
+        { BaseValue = 20,
             CategoryId = "resource", Mass = 1,
             AbilityIds = new[] { "delayedExplosion" },
             BehaviourGrants = new[] { new ItemBehaviourGrant("infection", BehaviourGrantWhile.Carried, BehaviourGrantLifetime.WhileSourceActive) }

@@ -167,7 +167,7 @@ public sealed class UniversePreset
         layoutDefinition.Remove("CelestialVersion");
         foreach (JObject celestial in (JArray)layoutDefinition["Celestials"]!) celestial.Remove("Name");
         var layoutSeed = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(layoutDefinition.ToString(Formatting.None)))).ToLowerInvariant();
-        var identity = new JArray("universe-generator-v5", canonical);
+        var identity = new JArray("universe-generator-v6", canonical);
         return new UniversePreset
         {
             Name = name, Seed = (long)seed, LayoutSeed = layoutSeed, Layout = layout, Margin = margin,

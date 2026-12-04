@@ -11,6 +11,7 @@ namespace sMPGWM.Scripts.LoadoutSystem;
 
 public abstract class LoadoutBase(string name) : ILoadout
 {
+    public abstract long StartingCurrency { get; }
     protected string Name { get; } = name;
     public virtual IReadOnlyList<AbilitySelectionEntry> SelectedAbilities => Array.Empty<AbilitySelectionEntry>();
 

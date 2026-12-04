@@ -7,7 +7,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class UniverseManifestCodec
 {
-    private const int Version = 4;
+    private const int Version = 5;
     private const int MaximumBodies = UniversePreset.MaximumBodies;
     private const float MaximumCoordinate = 100_000_000;
 
@@ -15,7 +15,7 @@ internal static class UniverseManifestCodec
     {
         var systems = new Array();
         foreach (var system in manifest.Systems)
-            systems.Add(new Array { system.Id, system.SunId, system.Position.X, system.Position.Y, system.Radius });
+            systems.Add(new Array { system.Id, system.SunId, system.Position.X, system.Position.Y, system.Radius, (int)system.Size });
         var bodies = new Array();
         foreach (var body in manifest.Bodies)
             bodies.Add(new Array { body.Id, body.ParentId, body.SystemId, (int)body.Role,
@@ -70,11 +70,11 @@ internal static class UniverseManifestCodec
         {
             if (systemRows[i].VariantType != Variant.Type.Array) return false;
             var row = systemRows[i].AsGodotArray();
-            if (row.Count != 5 || !Integer(row[0], i, i, out _) || !Integer(row[1], 0, bodies.Length - 1, out var sun) ||
+            if (row.Count != 6 || !Integer(row[0], i, i, out _) || !Integer(row[1], 0, bodies.Length - 1, out var sun) ||
                 !Number(row[2], out var x) || !Number(row[3], out var y) || !Number(row[4], out var radius) || radius <= 0 ||
-                !Inside(new Vector2(x, y), bounds)) return false;
-            systems[i] = new UniverseSystemDefinition(i, sun, new Vector2(x, y), radius);
-            if (sun != local.Systems[i].SunId || radius != local.Systems[i].Radius) return false;
+                !Inside(new Vector2(x, y), bounds) || !Integer(row[5], 0, 2, out var size)) return false;
+            systems[i] = new UniverseSystemDefinition(i, sun, new Vector2(x, y), radius, (UniverseSystemSize)size);
+            if (sun != local.Systems[i].SunId || radius != local.Systems[i].Radius || systems[i].Size != local.Systems[i].Size) return false;
         }
         for (var i = 0; i < bodies.Length; i++)
         {

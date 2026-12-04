@@ -12,8 +12,9 @@ public sealed class GameplayDefinitionSchemaTests
         foreach (var source in GameplayCatalogueLoader.Sources)
         {
             var document = GameplayTestData.Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
+            if (document[source.RootKey] is not JArray rows) continue;
             var shapes = new HashSet<string>();
-            foreach (JObject row in (JArray)document[source.RootKey]!)
+            foreach (JObject row in rows)
             {
                 if (!shapes.Add((string?)row["Kind"] ?? "")) continue;
                 var original = (string)row["Id"]!;
@@ -67,11 +68,13 @@ public sealed class GameplayDefinitionSchemaTests
         foreach (var source in GameplayCatalogueLoader.Sources)
         {
             var document = GameplayTestData.Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
+            if (document[source.RootKey] is not JArray rows) continue;
             var shapes = new HashSet<string>();
-            foreach (JObject row in (JArray)document[source.RootKey]!)
+            foreach (JObject row in rows)
             {
                 if (!shapes.Add((string?)row["Kind"] ?? "")) continue;
-                var original = row[field]!.DeepClone();
+                if (row[field] is not { } text) continue;
+                var original = text.DeepClone();
                 row[field] = " \t\r\n";
                 AssertSchema(document, source.DefaultDirectory + source.SchemaName, false);
                 row[field] = original;

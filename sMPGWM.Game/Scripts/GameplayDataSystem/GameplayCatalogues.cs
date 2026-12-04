@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using sMPGWM.Scripts.EconomySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.AbilitySystem;
@@ -12,6 +13,8 @@ namespace sMPGWM.Scripts.GameplayDataSystem;
 
 public sealed class GameplayCatalogues
 {
+    public DefinitionSet<StationLoadoutDefinition> StationLoadouts { get; internal init; } = null!;
+    public TradingPolicyDefinition TradingPolicy { get; internal init; } = null!;
     public DefinitionSet<sMPGWM.Scripts.SpaceStationSystem.SpaceStationDefinition> SpaceStations { get; internal init; } = null!;
     public DefinitionSet<LoadoutDefinition> Loadouts { get; internal init; } = null!;
     public DefinitionSet<StartingInventoryDefinition> StartingInventories { get; internal init; } = null!;

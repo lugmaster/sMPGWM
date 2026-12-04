@@ -30,6 +30,7 @@ internal static class LoadoutCatalogueLoader
         return new((string)row["Id"]!, (string)row["DisplayName"]!, equipment,
             Strings((JArray)row["PrimaryWeapons"]!), Strings((JArray)row["SecondaryWeapons"]!), abilities)
             {
+                StartingCurrency = (long)row["StartingCurrency"]!,
                 Description = (string)row["Description"]!, StartingInventoryId = (string)row["StartingInventoryId"]!,
                 PrimaryTools = row["PrimaryTools"] is JArray primaryTools ? Array.AsReadOnly(Strings(primaryTools)) : Array.Empty<string>(),
                 SecondaryTools = row["SecondaryTools"] is JArray secondaryTools ? Array.AsReadOnly(Strings(secondaryTools)) : Array.Empty<string>()

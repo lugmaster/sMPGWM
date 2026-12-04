@@ -11,6 +11,7 @@ internal static class LoadoutDefinitionValidator
 {
     internal static void Validate(LoadoutDefinition loadout, DefinitionSet<ItemDefinition> items)
     {
+        if (loadout.StartingCurrency < 0) throw new ArgumentException($"{loadout.DisplayName} loadout: starting currency must be nonnegative.");
         var slots = new HashSet<string>(StringComparer.Ordinal);
         var capacity = 0;
         var used = 0;

@@ -14,6 +14,7 @@ public sealed class LoadoutCatalogueTests
             if (file == "loadouts.yml")
             {
                 var starter = GameplayTestData.Find((JArray)document["Loadouts"]!, "starter");
+                starter["StartingCurrency"] = 4321;
                 starter["StartingInventoryId"] = "development";
                 starter["Equipment"]![0]!["ItemId"] = "impuls_thruster";
                 starter["SelectedAbilities"] = new JArray(new JObject
@@ -28,6 +29,7 @@ public sealed class LoadoutCatalogueTests
         Assert.Multiple(() =>
         {
             Assert.That(catalogues.Loadouts.GetById("starter").Equipment[0].ItemId, Is.EqualTo("impuls_thruster"));
+            Assert.That(loadout.StartingCurrency, Is.EqualTo(4321));
             Assert.That(loadout.InventoryId, Is.EqualTo("development"));
             Assert.That(catalogues.StartingInventories.GetById(definition.StartingInventoryId).Items[0].Quantity, Is.EqualTo(42));
             Assert.That(loadout.SelectedAbilities[0].AbilityId, Is.EqualTo("shieldCapacityBoost"));
@@ -52,6 +54,20 @@ public sealed class LoadoutCatalogueTests
             if (file == "loadouts.yml") ((JObject)document["Loadouts"]![0]!).Remove("StartingInventoryId");
         }));
         Assert.That(error!.Message, Does.Contain("StartingInventoryId"));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void MissingOrNegativeStartingCurrencyIsRejected(bool missing)
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "loadouts.yml") return;
+            var row = (JObject)document["Loadouts"]![0]!;
+            if (missing) row.Remove("StartingCurrency");
+            else row["StartingCurrency"] = -1;
+        }));
+        Assert.That(error!.Message, Does.Contain("StartingCurrency"));
     }
 
     [Test]

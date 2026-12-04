@@ -1,6 +1,22 @@
 # Resource trading vertical slice
 
-Status: implementation plan; no gameplay changes implemented.
+Status: implemented; automated and two-process ENet checks passed. Steam and larger-session acceptance remain unverified.
+
+## Implementation verification (2026-12-04)
+
+Implemented authored starting currency and resource prices, station loadouts and pricing policy, world-owned accounts and traders, explicit system sizes, prepared exact-quantity transactions with rollback, simulation replenishment, reliable trading requests and aggregate confirmations, reconnect credentials, boarding controls, and the independent wallet HUD.
+
+- `python tools/run_tests.py`: passed all three groups (70, 56, and 1194 tests); the nested Godot run passed 877 cases.
+- Transaction coverage includes rollback at each install stage, publication failures, exact stack operations through 4096 slots, overflow and rejection cases, competing buyers, and replenishment.
+- Protocol coverage includes host queued purchases/sales, request replay and changed duplicates, liftoff before execution, and malformed/stale aggregate state with no partial installation.
+- Account coverage includes zero-balance reconnect, distinct identities, conflicting live bindings, ship destruction, and world-scoped credential invalidation.
+- Grid interaction coverage includes exact Ctrl+left-click trades, cross-inventory native drag/drop, click pickup/drop, vendor rearrangement rejection, player-side visual arrangement, search/tab filtering, stale-carry cancellation, pending guards, and unbinding. A graphical input test drives real mouse press/motion/release through Godot for purchases and sales.
+- Inspected the rendered boarding menu and wallet HUD at 1920x1080. Capture: `sMPGWM.Tests/TestResults/trading-grid-ui/boarding.png`.
+- `python tools/run_trading_transport.py`: passed a separate-process ENet host/client journey through grant, docking, remote buy/sell, last-item competition, replenishment, and same-process reconnect with a changed peer ID and retained account/balance. Report: `sMPGWM.Tests/TestResults/trading-transport/20261204-220531-715635/summary.json`. The fixture arranges docking positions and advances the replenishment deadline explicitly; it uses production population, transactions, RPCs, and readiness. The competing sends are not guaranteed to use the same revision; deterministic same-revision conflict coverage is provided by the transaction tests. Headless runs emit existing DisplayServer key-label warnings.
+- Steam transport acceptance, five-player trading cadence smoke test, and ten-player trading admission scenario remain unverified. Host-only and replica tests are not evidence for those transport scenarios.
+
+Protocol/data identities advance directly: gameplay protocol 25, universe manifest 5, item catalogues 4.0.0, player loadouts 2.0.0. Persistence remains out of scope.
+
 
 ## Playable outcome
 
@@ -127,7 +143,7 @@ Quality, modifiers, equipment pricing, and dynamic markets are deferred. Put val
 - Add an explicit system-size enum/value to `UniverseSystemDefinition` and populate it from the generator's chosen size. Update manifest encoding, validation, identity/version inputs, constructors, and fixtures directly. Do not infer size from orbital radius or overall universe size.
 - Resolve a station's system through `SpaceStationInstance.PlanetId -> UniverseBody.SystemId`. Build a deterministic, deduplicated resource catalogue from all that system's planets and moons. Use stable catalogue ordering and numeric definition indices at runtime/on the wire.
 - Keep trader state world-owned by stable station ID, separate from pooled physical station nodes. Store loadout reference, ordered catalogue, stock array, currency account, revision, and next replenishment tick.
-- Resource stock is an array of quantities, not a second set of item entities. Buying materializes resource items in cargo; selling consumes them into stock. The trading UI must not invent item entity identities for catalogue rows.
+- Resource stock is an array of quantities, not a second set of item entities. Buying materializes resource items in cargo; selling consumes them into stock. The trading UI must not invent item entity identities for catalogue cells.
 - Keep catalogue membership even when quantity is zero. Empty catalogues are valid and show an explicit no-resources state; unresolved or non-resource references are definition errors.
 - Share immutable system catalogues where useful, but allocate independent mutable stock and balances per station.
 - Fixtures and production generation call the same trader population service. Fixture data may simplify the world, but must not supply a separate implementation of pricing, account creation, or stock rules.
@@ -171,10 +187,10 @@ The guarantee is in-memory atomicity during the running game. Process-crash dura
 
 Extend the existing boarding menu and `station_boarding_menu.tscn` rather than adding a second docking flow:
 
-- Show station catalogue entries, available quantity, unit buy price, unit sell price, player balance, and trader balance. Keep zero-stock entries visible.
-- Let the player select a resource and positive integer quantity, show the total, and choose Buy or Sell. Show matching cargo quantity for sales. Aggregate matching cargo stacks for the chosen resource and remove from them deterministically.
-- Reuse item icons, tooltips, and cargo presentation. Catalogue rows represent offers, not draggable inventory entities. Explicit Buy/Sell controls are sufficient for this slice.
-- Disable actions while the baseline is loading or a request is pending. Local eligibility checks improve feedback but never substitute for host validation.
+- Show the station catalogue in the same inventory grid used for player cargo, with reusable tabs, search, filters, and name sorting. Show available quantity on the cells and unit buy/sell prices in item tooltips. Show player and trader balances, and keep zero-stock entries visible.
+- Let the player choose an explicit positive integer quantity (default 1), then buy or sell by picking up an offer/cargo resource and dropping it onto the other participant's inventory, or by Ctrl+left-clicking the source cell. Show the total and matching cargo quantity. Both gestures use the chosen quantity with no automatic partial sizing. Aggregate matching cargo stacks for sales and remove from them deterministically.
+- Reuse item icons, tooltips, and cargo presentation through shared inventory scenes. Vendor cells bind numeric resource offers, never invented item entities. Offer pickup is trade intent only: stock is unchanged until the host commits, and drops/rearrangement within the vendor are forbidden. Same-participant drops do not buy or sell. No separate Buy/Sell buttons or offer list are needed.
+- Disable trade gestures while the baseline is loading or a request is pending. Cancel carried offers on view remapping, quantity changes, stale snapshots, access loss, and closure. Local eligibility checks improve feedback but never substitute for host validation.
 - Show concrete rejection reasons: insufficient player/trader funds, insufficient stock/cargo, trader capacity reached, cargo full, stale state, or trading access lost. Preserve the selection where useful after refresh.
 - Closing boarding retains current liftoff behavior. A committed request remains committed if its UI closes before the reply; an uncommitted command must still pass host access checks.
 
@@ -185,7 +201,7 @@ In `PlayerStatsPanel`, add a currency entry using `IconsTwo.Delapouite.MoneyStac
 These tasks follow the playable journey and are not independently completed feature releases:
 
 1. **Enter a generated world and approach an appropriate trader.** Wire authored loadouts/prices, player enrollment and wallet baseline/HUD, explicit system size, shared trader population, and boarding baseline together. A host and client can inspect real station offers and their own starting balances.
-2. **Buy and sell a chosen quantity.** Add prepared resource changes, coordinated currency/stock commit and rollback, host requests/results, client aggregate confirmation, and Buy/Sell controls. Exercise the entire path with two peers, not just service-level calls.
+2. **Buy and sell a chosen quantity.** Add prepared resource changes, coordinated currency/stock commit and rollback, host requests/results, client aggregate confirmation, and cross-inventory pickup/drop plus Ctrl+left-click trade gestures. Exercise the entire path with two peers, not just service-level calls.
 3. **Keep trading while the world changes.** Integrate replenishment, concurrent buyers, stale/duplicate requests, liftoff/destruction, death/control changes, and same-world account reconnect behavior. Include visible recovery from rejected requests.
 4. **Prove the complete journey.** Run the acceptance scenarios below against generated worlds and deterministic fixtures using the same population and trade services. Complete all regressions and manual UI checks before declaring the slice done.
 

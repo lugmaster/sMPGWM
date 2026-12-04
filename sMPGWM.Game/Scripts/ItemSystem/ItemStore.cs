@@ -6,7 +6,7 @@ using sMPGWM.Scripts.UtilitySystem;
 namespace sMPGWM.Scripts.ItemSystem;
 
 /// <summary>Item identity, storage and movement. Commands run on the game thread.</summary>
-public sealed class ItemStore
+public sealed partial class ItemStore
 {
     private readonly Dictionary<ItemEntityId, ItemEntity> _items = new();
     private readonly Dictionary<ItemEntityId, ItemLocation> _locations = new();

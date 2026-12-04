@@ -7,7 +7,7 @@ required:
 properties:
   Version:
     type: string
-    const: 3.0.0
+    const: 4.0.0
   Categories:
     type: array
     minItems: 1

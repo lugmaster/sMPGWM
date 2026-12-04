@@ -17,12 +17,7 @@ internal static class InventoryProjection
         foreach (var entry in snapshot.Occupied)
         {
             var definition = entry.Entity.ItemDefinition;
-            if ((category == null || (category == "weapons"
-                    ? (definition.CategoryId == "light_weapon" && state.WeaponFilter is 0 or 1) ||
-                      (definition.CategoryId == "medium_weapon" && state.WeaponFilter is 0 or 2) ||
-                      (definition.CategoryId == "heavy_weapon" && state.WeaponFilter is 0 or 3)
-                    : GameplayDefinitions.Current.ItemCategories.GetById(definition.CategoryId).TabCategoryId == category)) &&
-                definition.DisplayName.Contains(search, StringComparison.OrdinalIgnoreCase)) matches.Add(entry);
+            if (InventoryFilter.Matches(definition, category, state.WeaponFilter, search)) matches.Add(entry);
         }
         state.Reconcile(snapshot);
         if (state.SelectedTab == 0)

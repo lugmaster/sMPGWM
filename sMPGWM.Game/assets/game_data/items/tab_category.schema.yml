@@ -4,7 +4,7 @@ additionalProperties: false
 required: [Version, Tabs]
 properties:
   Version:
-    const: 3.0.0
+    const: 4.0.0
   Tabs:
     type: array
     minItems: 1

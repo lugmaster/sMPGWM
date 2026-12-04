@@ -6,6 +6,7 @@ namespace sMPGWM.Scripts.NetworkSystem.NetworkInternal;
 
 public abstract partial class BaseNetwork : Node
 {
+    public virtual ulong VerifiedSteamIdentity(int peer) => 0;
     public event Action? TransportReady;
     public event Action<string>? Failed;
     public NetworkStartupData NetworkStartupData { get; init; } = null!;

@@ -1,4 +1,5 @@
 using sMPGWM.Scripts.FileLoadingSystem;
+using sMPGWM.Scripts.EconomySystem;
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
@@ -75,7 +76,8 @@ public static class GameplayCatalogueLoader
     {
         Abilities.Source, Effects.Source, Behaviours.Source, Targeting.Source, Classifications.Source,
         Stats.Source, Conditions.Source, Projectiles.Source, DamageSources.Source,
-        LoadoutCatalogueLoader.LoadoutSource, LoadoutCatalogueLoader.InventorySource
+        LoadoutCatalogueLoader.LoadoutSource, LoadoutCatalogueLoader.InventorySource,
+        EconomyCatalogueLoader.StationLoadoutSource, EconomyCatalogueLoader.TradingPolicySource
     });
 
     // The reader validates each document against its schema before returning it.
@@ -109,11 +111,21 @@ public static class GameplayCatalogueLoader
             SpaceStations = new DefinitionSet<sMPGWM.Scripts.SpaceStationSystem.SpaceStationDefinition>(
                 CatalogueParser.Load(new Catalogue<sMPGWM.Scripts.SpaceStationSystem.SpaceStationDefinition>(SpaceStationSource,
                     row => sMPGWM.Scripts.SpaceStationSystem.SpaceStationDefinitionParser.Parse(row, resolveIcon, textureAvailable)), read), SpaceStationSource),
+            StationLoadouts = EconomyCatalogueLoader.LoadStationLoadouts(read),
+            TradingPolicy = EconomyCatalogueLoader.LoadTradingPolicy(read),
             ItemTabs = tabs,
             Loadouts = loadouts,
             StartingInventories = inventories
         };
         catalogues.ValidateLoadouts();
+        CatalogueParser.WithSource(EconomyCatalogueLoader.TradingPolicySource, () =>
+        {
+            foreach (var item in items.All)
+                if (item is ResourceItemDefinition resource &&
+                    ResourcePricing.SaleUnitPrice(resource, catalogues.TradingPolicy) > ResourcePricing.PurchaseUnitPrice(resource, catalogues.TradingPolicy))
+                    throw new ArgumentException($"Resource {item.Id}: sale price exceeds purchase price.");
+            return true;
+        });
         return catalogues;
     }
 
