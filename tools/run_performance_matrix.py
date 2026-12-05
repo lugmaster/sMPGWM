@@ -2,6 +2,7 @@
 from pathlib import Path # TEST-SUPPORT: PERF-RUN-002 | Tests: sMPGWM.Tests.PerformanceProcessTests
 import argparse, hashlib, json, os, re, shutil, socket, subprocess, tempfile, time, zipfile, platform # TEST-SUPPORT: PERF-RUN-003 | Tests: sMPGWM.Tests.PerformanceProcessTests
 ROOT = Path(__file__).resolve().parents[1] # TEST-SUPPORT: PERF-RUN-004 | Tests: sMPGWM.Tests.PerformanceProcessTests
+from performance_sources import import_project_if_needed, select_source_root, source_identity, stage_project
 import heapq, random, selectors, threading # TEST-SUPPORT: PERF-PROXY-001 | Tests: sMPGWM.Tests.PerformanceProcessTests
 
 class DatagramProxy: # TEST-SUPPORT: PERF-PROXY-002 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -88,6 +89,8 @@ class DatagramProxy: # TEST-SUPPORT: PERF-PROXY-002 | Tests: sMPGWM.Tests.Perfor
 
 TEST = "sMPGWM.Tests.PerformanceProcessTests" # TEST-SUPPORT: PERF-RUN-005 | Tests: sMPGWM.Tests.PerformanceProcessTests
 parser = argparse.ArgumentParser() # TEST-SUPPORT: PERF-RUN-006 | Tests: sMPGWM.Tests.PerformanceProcessTests
+parser.add_argument("--source-root", help="Production source checkout/archive; instrumentation and fixtures come from this harness.")
+parser.add_argument("--source-revision", help="Revision label for an archived source root; staged hashes remain authoritative.")
 parser.add_argument("--output", required=True) # TEST-SUPPORT: PERF-RUN-007 | Tests: sMPGWM.Tests.PerformanceProcessTests
 parser.add_argument("--players", type=int, nargs="+", default=[5,10]) # TEST-SUPPORT: PERF-RUN-008 | Tests: sMPGWM.Tests.PerformanceProcessTests
 parser.add_argument("--repeats", type=int, default=3) # TEST-SUPPORT: PERF-RUN-009 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -109,6 +112,9 @@ parser.add_argument("--field-separated", action="store_true", help="Place peers 
 args = parser.parse_args() # TEST-SUPPORT: PERF-RUN-016 | Tests: sMPGWM.Tests.PerformanceProcessTests
 if args.render_host and args.render_client:
     parser.error("Choose either --render-host or --render-client.")
+source_root = select_source_root(ROOT, args.source_root)
+source_metadata, source_patch = source_identity(source_root, args.source_revision)
+harness_metadata, harness_patch = source_identity(ROOT)
 rendered_peer = 1 if args.render_client else 0 if args.render_host else -1
 output = Path(args.output).resolve() # TEST-SUPPORT: PERF-RUN-017 | Tests: sMPGWM.Tests.PerformanceProcessTests
 output.mkdir(parents=True, exist_ok=True)
@@ -116,11 +122,7 @@ if (output / "manifest.json").exists():
     raise RuntimeError("Refusing to overwrite existing measurement evidence: " + str(output)) # TEST-SUPPORT: PERF-RUN-018 | Tests: sMPGWM.Tests.PerformanceProcessTests
 project = Path(tempfile.mkdtemp(prefix="smpgwm-performance-")) / "project" # TEST-SUPPORT: PERF-RUN-019 | Tests: sMPGWM.Tests.PerformanceProcessTests
 engine = os.environ.get("GODOT_BIN", str(Path.home() / "godot_engine/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe")) # TEST-SUPPORT: PERF-RUN-020 | Tests: sMPGWM.Tests.PerformanceProcessTests
-shutil.copytree(ROOT / "sMPGWM.Game", project, ignore=shutil.ignore_patterns("shader_cache","editor","obj")) # TEST-SUPPORT: PERF-RUN-021 | Tests: sMPGWM.Tests.PerformanceProcessTests
-verification = project / "Scripts/Verification" # TEST-SUPPORT: PERF-RUN-022 | Tests: sMPGWM.Tests.PerformanceProcessTests
-verification.mkdir(parents=True, exist_ok=True) # TEST-SUPPORT: PERF-RUN-023 | Tests: sMPGWM.Tests.PerformanceProcessTests
-for name in ("PerformanceVerification", "PerformanceRecorder", "AllocationRecorder", "AsteroidPerformanceWorkload"): # TEST-SUPPORT: PERF-RUN-024 | Tests: sMPGWM.Tests.PerformanceProcessTests
-    shutil.copyfile(ROOT / "tools/fixtures" / (name + ".cs.txt"), verification / (name + ".cs")) # TEST-SUPPORT: PERF-RUN-025 | Tests: sMPGWM.Tests.PerformanceProcessTests
+verification = stage_project(source_root, ROOT, project)
 settings = project / "project.godot" # TEST-SUPPORT: PERF-RUN-026 | Tests: sMPGWM.Tests.PerformanceProcessTests
 settings.write_text(settings.read_text(encoding="utf-8").replace("[autoload]", '[autoload]\nPerformanceVerification="*res://Scripts/Verification/PerformanceVerification.cs"'), encoding="utf-8") # TEST-SUPPORT: PERF-RUN-027 | Tests: sMPGWM.Tests.PerformanceProcessTests
 config = project / "config/config.cfg" # TEST-SUPPORT: PERF-RUN-028 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -248,23 +250,26 @@ if not args.uninstrumented:
         instrument_scope("Scripts/NetworkSystem/NetworkManager.Asteroids.cs", "private bool SendAsteroidBaseline(int peer)", 10)
 for relative, anchor, label in [("Scripts/GamePlaySystem/SessionInitialization.cs", "            prepare();", "definitions"), ("Scripts/GamePlaySystem/SessionInitialization.cs", "        construct();", "construction"), ("Scripts/GamePlaySystem/SessionInitialization.cs", "            bindAndActivate();", "binding"), ("Scripts/ShipSystem/ShipFactory.cs", "            ship = GamePlayProvider.CreateShip();", "ship_resource_instance"), ("Scripts/ShipSystem/ShipFactory.cs", "            ship.ConfigureEquipment(store, authoritative);", "loadout")]: # TEST-SUPPORT: PERF-PHASE-1 | Tests: sMPGWM.Tests.PerformanceProcessTests
     replace(project / relative, anchor, cs('        sMPGWM.Scripts.Verification.PerformanceRecorder.Mark("phase_' + label + '_start");') + anchor + "\n" + cs('        sMPGWM.Scripts.Verification.PerformanceRecorder.Mark("phase_' + label + '_end");')) # TEST-SUPPORT: PERF-PHASE-2 | Tests: sMPGWM.Tests.PerformanceProcessTests
-manifest = dict(revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(), arguments=vars(args), project=str(project), engine=engine, startedUtc=time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()), placement="one rendered 1280x720 client and headless host/other clients on one machine" if args.render_client else "one rendered 1280x720 host and headless clients on one machine" if args.render_host else "all headless peers on one machine", profiler="bounded in-process raw recorder" if not args.uninstrumented else "disabled recorder") # TEST-SUPPORT: PERF-RUN-047 | Tests: sMPGWM.Tests.PerformanceProcessTests
+manifest = dict(revision=source_metadata["revision"], source=source_metadata, harness=harness_metadata, arguments=vars(args), project=str(project), engine=engine, startedUtc=time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()), placement="one rendered 1280x720 client and headless host/other clients on one machine" if args.render_client else "one rendered 1280x720 host and headless clients on one machine" if args.render_host else "all headless peers on one machine", profiler="bounded in-process raw recorder" if not args.uninstrumented else "disabled recorder") # TEST-SUPPORT: PERF-RUN-047 | Tests: sMPGWM.Tests.PerformanceProcessTests
 manifest["hashes"] = {str(p.relative_to(project)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(project.rglob("*")) if p.is_file() and (p.suffix in (".cs",".yml",".json",".cfg") and ".godot" not in p.parts)} # TEST-SUPPORT: PERF-RUN-048 | Tests: sMPGWM.Tests.PerformanceProcessTests
 manifest["environment"] = dict(machine=platform.node(), cpu=os.environ.get("PROCESSOR_IDENTIFIER", platform.processor()), os=platform.platform(), logicalProcessors=os.cpu_count(), engineVersion=subprocess.check_output([engine, "--version"], text=True).strip(), dotnetVersion=subprocess.check_output(["dotnet", "--version"], text=True).strip())
-manifest["sourceState"] = subprocess.check_output(["git", "status", "--short"], cwd=ROOT, text=True)
+manifest["sourceState"] = source_metadata["gitStatus"]
 # Retain copied executable source, including untracked files and instrumentation.
 with zipfile.ZipFile(output / "source.zip", "w", zipfile.ZIP_DEFLATED) as archive:
     for path in sorted(project.rglob("*")):
         if path.is_file() and ".godot" not in path.parts and (path.suffix in (".cs", ".csproj", ".yml", ".json", ".cfg", ".tscn") or path.name == "project.godot"):
             archive.write(path, str(path.relative_to(project)))
 (output / "manifest.json").write_text(json.dumps(manifest,indent=2)) # TEST-SUPPORT: PERF-RUN-049 | Tests: sMPGWM.Tests.PerformanceProcessTests
-(output / "initial.patch").write_bytes(subprocess.check_output(["git","diff","--binary"],cwd=ROOT)) # TEST-SUPPORT: PERF-RUN-050 | Tests: sMPGWM.Tests.PerformanceProcessTests
+(output / "initial.patch").write_bytes(source_patch)
+(output / "harness.patch").write_bytes(harness_patch) # TEST-SUPPORT: PERF-RUN-050 | Tests: sMPGWM.Tests.PerformanceProcessTests
 shutil.copyfile(config,output / "config.cfg") # TEST-SUPPORT: PERF-RUN-051 | Tests: sMPGWM.Tests.PerformanceProcessTests
 shutil.copytree(project / "assets/game_data", output / "definitions", dirs_exist_ok=True) # TEST-SUPPORT: PERF-RUN-052 | Tests: sMPGWM.Tests.PerformanceProcessTests
 with (output / "build.log").open("w") as log: # TEST-SUPPORT: PERF-RUN-053 | Tests: sMPGWM.Tests.PerformanceProcessTests
     subprocess.run(["dotnet","build",str(project / "sMPGWM.csproj"),"-c",args.configuration],check=True,stdout=log,stderr=subprocess.STDOUT) # TEST-SUPPORT: PERF-RUN-054 | Tests: sMPGWM.Tests.PerformanceProcessTests
 if args.configuration == "Release": # TEST-SUPPORT: PERF-RUN-055 | Tests: sMPGWM.Tests.PerformanceProcessTests
     shutil.copytree(project / ".godot/mono/temp/bin/Release",project / ".godot/mono/temp/bin/Debug",dirs_exist_ok=True) # TEST-SUPPORT: PERF-RUN-056 | Tests: sMPGWM.Tests.PerformanceProcessTests
+import_project_if_needed(project, engine, output / "import.log",
+                         dict(os.environ, APPDATA=str(output / "import-userdata")))
 if args.prepare_only:
     print("PREPARED", str(project), flush=True)
     raise SystemExit(0)

@@ -20,24 +20,45 @@ public sealed class AsteroidFieldAdmissionHistoryTests
     public void DelayedBeginCannotRecreateFieldAfterLeave()
     {
         var history = new AsteroidFieldAdmissionHistory();
-        Assert.That(history.TryBegin(7, 1, 10), Is.True);
+        Assert.That(history.TryBegin(7, 1, 10, 0, true), Is.True);
         history.Leave(7, 12);
-        Assert.That(history.TryBegin(7, 1, 10), Is.False);
-        Assert.That(history.TryBegin(7, 1, 11), Is.False);
-        Assert.That(history.TryBegin(7, 1, 13), Is.True);
+        Assert.That(history.TryBegin(7, 1, 10, 0, true), Is.False);
+        Assert.That(history.TryBegin(7, 1, 11, 0, true), Is.False);
+        Assert.That(history.TryBegin(7, 1, 13, 0, true), Is.True);
     }
 
     [Test]
     public void ReplacementRejectsOldGenerationEvenWithNewerEpoch()
     {
         var history = new AsteroidFieldAdmissionHistory();
-        Assert.That(history.TryBegin(7, 2, 10), Is.True);
-        Assert.That(history.TryBegin(7, 2, 10), Is.False);
-        Assert.That(history.TryBegin(7, 1, 11), Is.False);
+        Assert.That(history.TryBegin(7, 2, 10, 0, true), Is.True);
+        Assert.That(history.TryBegin(7, 2, 10, 0, true), Is.False);
+        Assert.That(history.TryBegin(7, 1, 11, 0, true), Is.False);
         history.Leave(7, 12);
-        Assert.That(history.TryBegin(7, 1, 13), Is.False);
-        Assert.That(history.TryBegin(7, 2, 13), Is.True);
+        Assert.That(history.TryBegin(7, 1, 13, 0, true), Is.False);
+        Assert.That(history.TryBegin(7, 2, 13, 0, true), Is.True);
         history.Clear();
-        Assert.That(history.TryBegin(7, 1, 1), Is.True);
+        Assert.That(history.TryBegin(7, 1, 1, 0, true), Is.True);
     }
+
+    [Test]
+    public void DelayedFirstBeginCannotRecreateFieldExcludedByNewerInterest()
+    {
+        var history = new AsteroidFieldAdmissionHistory();
+        Assert.That(history.TryBegin(7, 1, 10, 12, false), Is.False);
+        Assert.That(history.TryBegin(7, 1, 12, 12, false), Is.False);
+        Assert.That(history.TryBegin(7, 1, 13, 12, false), Is.True,
+            "A new admission can precede its interest declaration.");
+    }
+
+    [Test]
+    public void ExpectedFieldCanArriveAfterItsInterestDeclaration()
+    {
+        var history = new AsteroidFieldAdmissionHistory();
+        Assert.That(history.TryBegin(7, 1, 10, 12, true), Is.True);
+        history.Leave(7, 14);
+        Assert.That(history.TryBegin(7, 1, 10, 16, true), Is.False);
+        Assert.That(history.TryBegin(7, 1, 15, 16, true), Is.True);
+    }
+
 }

@@ -202,7 +202,7 @@ public partial class ScannerControl : Control
         var record = _target!.Asteroid!;
         var world = _sensors!.World;
         if (world.AsteroidAssets is not { } assets ||
-            !world.AsteroidMiningStates.TryGetValue(record.InstanceId, out var mining) ||
+            !world.TryGetAsteroidMiningState(record.InstanceId, out var mining) ||
             !mining.Snapshot.Active || mining.Snapshot.Generation != _target.AsteroidGeneration)
         {
             ClearDisplay();

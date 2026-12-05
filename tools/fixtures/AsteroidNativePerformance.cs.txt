@@ -20,8 +20,8 @@ public partial class AsteroidNativePerformance : Node
     private int _samples, _tick, _shapeCapacity, _fieldCount = 10, _observers = 10, _fieldsPerRegion = 1, _perField;
     private bool _ready;
     private long _beforeMemory, _afterMemory, _beforeNative, _afterNative;
-    private readonly double[] _frame = new double[1200], _step = new double[1200], _physics = new double[1200];
-    private readonly long[] _allocation = new long[1200];
+    private double[] _frame = Array.Empty<double>(), _wallFrame = Array.Empty<double>(), _step = Array.Empty<double>(), _physics = Array.Empty<double>();
+    private long[] _allocation = Array.Empty<long>();
     private readonly Stopwatch _startup = new();
     private string _report = "";
     private double _readySeconds;
@@ -30,6 +30,11 @@ public partial class AsteroidNativePerformance : Node
     private double _cycleMaximumFrame, _cycleMaximumWallFrame, _cycleMaximumStep;
     private long _cycleStarted, _lastProcessTimestamp;
     private readonly System.Collections.Generic.List<object> _reuse = new();
+    private object[] _preparationNativePhases = Array.Empty<object>(), _steadyNativePhases = Array.Empty<object>();
+    private bool _steadyCaptured;
+    private int _durationSeconds = 180, _warmupSeconds = 10;
+    private long _warmupStarted, _samplingStarted;
+    private double _sampledSeconds;
 
     public override async void _Ready()
     {
@@ -38,6 +43,12 @@ public partial class AsteroidNativePerformance : Node
         if (OS.GetCmdlineUserArgs().Length > 1) _observers = int.Parse(OS.GetCmdlineUserArgs()[1]);
         if (OS.GetCmdlineUserArgs().Length > 2) _fieldsPerRegion = int.Parse(OS.GetCmdlineUserArgs()[2]);
         if (OS.GetCmdlineUserArgs().Length > 3) _cycles = int.Parse(OS.GetCmdlineUserArgs()[3]);
+        if (OS.GetCmdlineUserArgs().Length > 4) _durationSeconds = int.Parse(OS.GetCmdlineUserArgs()[4]);
+        if (OS.GetCmdlineUserArgs().Length > 5) _warmupSeconds = int.Parse(OS.GetCmdlineUserArgs()[5]);
+        Engine.MaxFps = 60;
+        var capacity = checked((_durationSeconds + 1) * 120);
+        _frame = new double[capacity]; _wallFrame = new double[capacity];
+        _step = new double[capacity]; _physics = new double[capacity]; _allocation = new long[capacity];
         _fieldCount = _observers * _fieldsPerRegion;
         try
         {
@@ -107,16 +118,34 @@ public partial class AsteroidNativePerformance : Node
                 _readySeconds = _startup.Elapsed.TotalSeconds;
                 _afterMemory = Process.GetCurrentProcess().WorkingSet64;
                 _afterNative = (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic);
+                _preparationNativePhases = AsteroidNativeMetrics.CaptureAndReset();
+                _warmupStarted = Stopwatch.GetTimestamp();
             }
-            if (_samples < 1200)
+            if (_samplingStarted == 0)
             {
+                if (Stopwatch.GetElapsedTime(_warmupStarted).TotalSeconds < _warmupSeconds) return;
+                AsteroidNativeMetrics.CaptureAndReset();
+                _samplingStarted = Stopwatch.GetTimestamp();
+                return;
+            }
+            if (!_steadyCaptured) _sampledSeconds = Stopwatch.GetElapsedTime(_samplingStarted).TotalSeconds;
+            if (!_steadyCaptured && _sampledSeconds < _durationSeconds)
+            {
+                if (_samples == _frame.Length) throw new InvalidOperationException("Native sampling exceeded its 120 Hz capacity.");
                 _frame[_samples] = delta * 1000;
+                _wallFrame[_samples] = wallFrame;
                 _step[_samples] = step;
                 _physics[_samples] = Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000;
                 _allocation[_samples++] = allocated;
                 return;
             }
             var pool = _world.GetNode<Node2D>("AsteroidPool");
+            if (!_steadyCaptured)
+            {
+                _steadyNativePhases = AsteroidNativeMetrics.CaptureAndReset();
+                _steadyCaptured = true;
+                _sampledSeconds = Stopwatch.GetElapsedTime(_samplingStarted).TotalSeconds;
+            }
             if (_reuse.Count < _cycles)
             {
                 if (!_cycleRunning)
@@ -147,7 +176,8 @@ public partial class AsteroidNativePerformance : Node
                 _reuse.Add(new { cycle = _reuse.Count + 1, maximumFrameMs = _cycleMaximumFrame,
                     maximumWallFrameMs = _cycleMaximumWallFrame, maximumStepMs = _cycleMaximumStep,
                     elapsedSeconds = Stopwatch.GetElapsedTime(_cycleStarted).TotalSeconds, bodies = pool.GetChildCount(),
-                    shapeNodes = CountShapeNodes(pool), nativeBytes = (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic) });
+                    shapeNodes = CountShapeNodes(pool), nativeBytes = (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic),
+                    nativePhases = AsteroidNativeMetrics.CaptureAndReset() });
                 _cycleRunning = false;
                 return;
             }
@@ -155,14 +185,20 @@ public partial class AsteroidNativePerformance : Node
             var shapeNodes = CountShapeNodes(pool);
             long allocatedTotal = 0;
             foreach (var value in _allocation) allocatedTotal += value;
-            Array.Sort(_frame); Array.Sort(_step); Array.Sort(_physics);
-            var report = new { scenario = "native-field-residency", limitation = "Headless component benchmark; no transport, weapon workload or rendered frame acceptance.",
-                configuration = "Debug", sampling = "1200 process frames after every demanded field reports ready", seed = 1042, players = _observers, fields = _fieldCount, asteroids = _fieldCount * _perField,
+            Array.Sort(_frame, 0, _samples); Array.Sort(_wallFrame, 0, _samples);
+            Array.Sort(_step, 0, _samples); Array.Sort(_physics, 0, _samples);
+            var report = new { scenario = "native-field-residency", limitation = "Headless component benchmark at preset single-layer maximum; no transport, sustained weapon workload or rendered frame acceptance.",
+                configuration = "Debug", sampling = "wall-clock duration after every demanded field reports ready and warmup completes",
+                requestedSeconds = _durationSeconds, warmupSeconds = _warmupSeconds, sampledSeconds = _sampledSeconds,
+                seed = 1042, players = _observers, fields = _fieldCount, asteroids = _fieldCount * _perField,
                 bodies = count, shapeCapacityPerBody = _shapeCapacity, shapeNodes,
                 preparationSeconds = _readySeconds, preparationBudgetMs = sMPGWM.Scripts.GameConfigSystem.GameConfig.AsteroidPreparationBudgetMs,
                 workingSetDeltaBytes = _afterMemory - _beforeMemory, nativeStaticDeltaBytes = _afterNative - _beforeNative,
-                frame = Stats(_frame), runtimeStep = Stats(_step), nativePhysics = Stats(_physics), idleRuntimeAllocatedBytes = allocatedTotal,
-                frameMeasurement = "frame uses Godot delta, which can clamp long stalls; reuse also reports Stopwatch wall-frame intervals and synchronous runtime-step cost",
+                frame = Stats(_frame), wallFrame = Stats(_wallFrame), runtimeStep = Stats(_step), cachedNativePhysics = Stats(_physics), idleRuntimeAllocatedBytes = allocatedTotal,
+                allocationMeasurement = "current-thread allocations inside StepAsteroids only; excludes deferred lifecycle work and other engine callbacks",
+                frameMeasurement = "wallFrame uses Stopwatch callback intervals; frame uses Godot delta, which can clamp long stalls; cachedNativePhysics is not an independent per-step duration",
+                nativePhaseMeasurement = "instrumented pool method wall time, includes stopwatch overhead; excludes world validation and queue waiting",
+                preparationNativePhases = _preparationNativePhases, steadyNativePhases = _steadyNativePhases,
                 reuse = _reuse,
                 samples = _samples, processor = System.Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER"),
                 engine = Engine.GetVersionInfo()["string"].AsString(), os = OS.GetName() };
@@ -186,6 +222,6 @@ public partial class AsteroidNativePerformance : Node
         return count;
     }
 
-    private static object Stats(double[] values) => new { median = values[values.Length / 2], p95 = values[(int)(values.Length * .95)],
-        p99 = values[(int)(values.Length * .99)], maximum = values[^1] };
+    private object Stats(double[] values) => new { median = values[_samples / 2], p95 = values[(int)(_samples * .95)],
+        p99 = values[(int)(_samples * .99)], maximum = values[_samples - 1] };
 }

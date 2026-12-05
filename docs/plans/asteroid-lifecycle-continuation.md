@@ -1,6 +1,6 @@
 # Asteroid lifecycle continuation: 8.1–8.6
 
-Status: implementation plan, not implemented. Prepared 2026-12-05 for a fresh context.
+Status: core lifecycle refactor implemented and regression-validated; stage 8.6 full mixed/rendered performance acceptance remains open. See final evidence below. Prepared 2026-12-05.
 
 ## Objective and authority
 
@@ -226,3 +226,115 @@ For each completed stage, record its implementation, affected ownership contract
 Suggested fresh-context prompt:
 
 > Implement the high-priority asteroid lifecycle refactor in `docs/plans/asteroid-lifecycle-continuation.md`, stages 8.1–8.6. Read `AGENTS.md` and the current working tree first. Identify and use the user's commit containing the completed fixes for review items 1–7 as the baseline, and preserve any later uncommitted changes. Start with lifecycle invariants and active/pending generation ownership, then migrate the world coordinator and separate peer admission state. Complete the documented regression/performance checks and keep the plan updated with progress and evidence.
+
+
+## Implementation progress ? 2026-12-05
+
+Baseline: `0e921273f65683b130b4f671c00a823c2ebd6312` (`asteroid rework clean up`), initially clean working tree. Stages 8.1?8.6 remain incomplete.
+
+Implemented a narrow ownership correction in client admission: continuation and cleanup require both the captured pool and the exact installed field object to remain current. Removal during a yielded installation now cancels the obsolete continuation, and obsolete cleanup cannot remove a replacement field in the same pool. `RemovedAdmissionCannotResumePublication` verifies removal during publication and subsequent successful readmission.
+
+Validation: test project builds with zero errors and one existing nullable warning in GameSessionFactoryTests.cs:151. Focused GodotIntegrationTests run with AsteroidRestorationTests and UniverseWorldTests selected passed all three wrapper tests (18 seconds). These results do not establish full regression or performance acceptance.
+
+### Universe applicability review
+
+- UniverseGenerator.Generate builds local collections and returns a complete manifest synchronously. Its local staging already follows the pending/active separation principle; asteroid regeneration buffers and peer admission phases do not directly apply to this one-shot generator.
+- GameWorld.InstallUniverse previously assigned Universe before constructing celestial runtimes and indexes. It now prepares those arrays and the spatial index locally before publishing them together. Replacement remains explicitly prohibited; no migration or compatibility behavior was introduced.
+- HostUniverseSetup.Refresh generates previews synchronously on seed/option changes. Cooperative preparation or background computation could improve responsiveness for large universes, but needs measured generation/packing costs, deterministic output checks, and an ownership epoch if asynchronous preview work is introduced. No asynchronous preview change was made.
+- Universe runtime residency already uses a dedicated UniverseChunkCoordinator and cached residency arrays. Shared frame budgeting should be considered for costly native admission, rather than automatically applying asteroid pool states to logical celestial residency.
+
+Next action: finish the writer/transition inventory for 8.1, then replace the three asteroid instance dictionaries with a stable field/slot ownership index and introduce coherent active/pending generation storage. The existing per-row regeneration dictionary rewrites remain and must be removed before claiming 8.2 complete. Coordinator migration, protocol transition models, instrumentation repair, full regressions, and comparable performance workloads remain outstanding. Current uncommitted changes belong to this implementation attempt: GameWorld.AsteroidAdmission.cs, GameWorld.Universe.cs, AsteroidRestorationTests.cs, and this plan.
+
+
+## Continuation implementation ? 2026-12-05
+
+### Ownership and transition inventory (8.1)
+
+| Trigger / authority | Required ownership | Boundary | Transition owner and resources | Completion / cancellation |
+| --- | --- | --- | --- | --- |
+| Initial host population | Validated descriptor, slot-stable bank | Startup idle | PublishAsteroidField owns field registry, instance-owner index, chunk membership, owned deadline entries | Logical generation installed; rollback removes only its index entries |
+| Host demand / startup preload | Current field object; unique native lease | Shared idle-frame budget | GameWorld.AsteroidLifecycle: request queue, BeginAsteroidPreparation, pool bindings | CompleteAsteroidPreparation publishes canvas and native residency; release cancels queued preparation |
+| Client baseline installation | World epoch, pending per-field operation ID, cancellation from session/subscription owner; pool and field identity after publication | Validation/index/native rows share idle budget | InstallAsteroidFieldAsync owns pending operation and staged arrays; native transition methods own residency | LogicalInstalled gates readers until full identity installation; native completion precedes peer barrier; remove/clear invalidates operation |
+| First depletion / host | Current field and generation | Mining step; hide-only callback then idle release | Active mining state/revision/deadline; priority queue carries field object | Deadline is first depletion; removed/reused numeric field cannot inherit old deadline |
+| Deadline / host replacement | Current field object and preallocated pending generation | One row per scheduler dispatch, constant-time commit | BeginReplacement, PendingGeneration, AdvanceReplacement, CommitReplacement | Active reference switches only after all pending rows; stale queued field is discarded |
+| Residency expiry / removal | Field object and native lease | Hide immediately; owned release at idle | ReleaseAsteroidField plus retirement queue | Every release checks lease; removed IDs can be reused without old retirement releasing new bindings |
+| World clear | World epoch invalidation | Existing world teardown boundary | ClearAsteroids owns pool disposal and all derived indexes/queues | All older async validation/install/capacity continuations reject old epoch or pool |
+| Outgoing peer admission | Peer/session + field/generation/subscription epoch | 30 Hz transfer budget | AdmissionProgress phase model, immutable baseline arrangement and dirty set | Queued ? Transmitting ? AwaitingInstallation ? CatchingUp ? AwaitingSynchronization ? Ready; cancellation terminal |
+| Incoming peer admission | Captured incoming object/session/generation/epoch | RPC collection; idle installation and barrier | IncomingAdmission phase model and world cancellation token | Collecting ? Queued ? Installing ? AwaitingBarrier ? Synchronizing ? Ready; duplicates cannot advance or reopen cancelled state |
+
+Readiness remains `Resident && Synchronized`, independent of logical installation and pending generation work. Prepared colliders precede residency; retirement releases colliders incrementally. Snapshot APIs copy active mining values; trusted baseline arrangements borrow immutable bank arrays. Selected targets retain generation as well as object identity because both mining buffers and arrangements are reused.
+
+### Implementation (8.2?8.5)
+
+- `AsteroidGenerationState` owns coherent arrangement/mining/generation/revision/deadline/variant state. Each authoritative field preallocates two states and mining buffers. Pending row preparation never modifies active indexes. Commit swaps two references, without a field-sized dictionary rebuild. Arrangement bank construction enforces slot identity across variants.
+- One `Dictionary<long, AsteroidInstanceOwner>` replaces independent record/mining/slot dictionaries. Read APIs are `GetAsteroidMiningState`, `TryGetAsteroidMiningState`, `AsteroidInstanceCount`, existing generation-qualified identity APIs and snapshot capture. Sensors, scanner, networking, tests, and mining fixture were migrated directly. Removed unused NextVariant generation argument.
+- `GameWorld.AsteroidLifecycle` is the world-owned native coordinator partial, not a second scheduler or standalone framework. NativeState replaces independently writable Resident/Retiring flags. Retirement, regeneration, and admission rotate per row, including within-class field queues; speculative prewarming runs only when no lifecycle work can progress. One engine-frame budget remains shared by callbacks. Outside-tree preparation retains its existing call-scoped behavior.
+- Peer state is separate from native residency. Premature acknowledgements, duplicate barriers, stale interest/begins and obsolete async completion are rejected. Timeout starts with an outstanding acknowledgement and dirty sends cannot renew it. Wire protocol stays 30.
+- Pending client index entries remain private until LogicalInstalled. Removal during validation invalidates an operation before field publication; world clear invalidates its epoch. Cancellation uses owned retirement rather than an independent cleanup loop over arbitrary native IDs.
+- Native publication remains a single field canvas toggle. Pool body/shape hierarchy and native IDs remain unchanged.
+
+### Additional universe findings
+
+The universe chunk coordinator now stages all input chunk coordinates before committing its position history. An invalid later observer can no longer poison change detection for the next valid update; regression coverage exercises valid ? invalid ? valid. Existing asteroid universe-layout generation already builds local arrays and checks cancellation before return; GameFlowManager checks navigation/session ownership after await. Synchronous Compose/Distribute/record materialization, preview packing, and client universe regeneration remain candidates for profiling and bounded work. Manifest arrays also deserve a separate immutable ownership contract; this change does not redesign the manifest wire format or preview UI.
+
+### Validation in progress / limits
+
+Initial focused integration and protocol checks passed (28 .NET wrapper/unit tests). The full suite, final focused checks, ENet/mining scripts and repaired benchmark are being run; final results below supersede these intermediate numbers. The previous progress section is historical and does not describe the current implementation.
+
+Logical removal still performs a field-sized managed identity-index removal; native cleanup is sliced and ownership checked. The coordinator is a GameWorld partial and public mining state objects retain the preexisting mutable state API; only lifecycle transitions are centralized. These limits must not be described as a hard per-frame time guarantee. Performance acceptance requires measured evidence, not the structural refactor alone.
+
+
+### Regression evidence
+
+- `dotnet build sMPGWM.Tests/sMPGWM.Tests.csproj --verbosity quiet`: success; preexisting CS8602 warning in GameSessionFactoryTests.cs:151.
+- `python tools/run_tests.py --no-build`: all groups passed, 70 + 56 + 1,259 = 1,385 .NET cases. Its engine run passed 986 Godot cases in 89.4 seconds, and rendered asteroid publication passed. This run preceded the final cancellation/validation audit adjustments.
+- After those adjustments: 35 focused .NET wrapper/unit cases passed (including rendering), then the final restoration/lifecycle run passed 26 engine cases after bank mismatch validation; a separate same-ID replacement/obsolete-cleanup engine regression passed after being added. Full-suite historical XML was overwritten by focused wrappers; `TestResults/remaining/results.trx` retains the full wrapper result.
+- `python -m unittest discover -s tools -p 'test_run_asteroid_performance.py'`: harness checks pass (five cases after the evidence-overwrite guard was added).
+- Five-player ENet slice passed initial and late join, records/digests, active colliders, regeneration, reentry and teardown: `sMPGWM.Tests/TestResults/asteroid-lifecycle-5.json`.
+
+Regression additions include generation-buffer reuse and warmed allocation checks, complete ordinary lookups at regeneration cursors, invalid bank/active arrangement rejection, phase-specific cancellation, validation/capacity removal and world-clear cancellation, partial preparation failure recovery, unrelated admission during large retirement, and sparse/reordered same-ID replacement while an obsolete installer is suspended.
+
+- Ten-player ENet slice passed the same join/collider/regeneration/reentry/teardown checks: `sMPGWM.Tests/TestResults/asteroid-lifecycle-10.json`. Both reports record isolated small-universe settings and three-second regeneration; production configuration was not changed.
+- `python tools/run_mining_loop.py`: PASS, 65 ore, both beam colors, initial/late replication, automatic pickup, ownership, whole-field regeneration, and stale-generation rejection. Logs: `C:/Users/lober/AppData/Local/Temp/mining-loop-j014ddsb`.
+- Final same-ID replacement regression passed inside Godot after its addition. Final production build succeeded; no production changes followed the functional network runs.
+
+### Final writer audit
+
+The instance owner index is written only on logical installation/removal/clear, never during regeneration. Active state ownership switches only in CommitReplacement. NativeState and NativeLease are written by field transition methods called through the lifecycle coordinator. Its preparation/resident/retirement collections are derived indexes. Native release checks the binding lease. Deadlines retain field object identity; stale removed fields cannot regenerate a replacement with the same numeric ID. Pending client admission IDs are inserted before the first yield and removed only by their owner or explicit removal/clear. Protocol transitions do not write native residency, and native completion does not imply peer acknowledgement. No old record/mining/slot dictionaries or independently writable Resident/Retiring flags remain.
+
+
+### Native benchmark evidence (component scope)
+
+Repaired `run_asteroid_performance.py` instruments narrow pool methods with exact-match assertions and value-type timing scopes. It supports explicit warmup/duration, archived baseline roots, fresh evidence directories, and source/configuration SHA256 manifests plus ZIP snapshots. Frame intervals use Stopwatch; cached Godot monitors are separately labelled. `summarize_performance.py` now bases the 180-second completion flag on measured ready-gated duration, covered by eight passing Python tests.
+
+The comparison is Debug, headless, one field per observer at a preset single-layer maximum of 750 asteroids per field, 10-second warmup, 180-second steady sample, and one regeneration cycle. Baseline is archived commit `0e921273f65683b130b4f671c00a823c2ebd6312`; current is a frozen source snapshot. Workloads run sequentially after functional tests finish. The user's preexisting editor remains running; no claim of an otherwise idle machine is made. Exploratory smoke and an interrupted overlapping run are excluded.
+
+Before inspecting current results, diagnostic tolerances were recorded in `TestResults/asteroid-lifecycle-native-comparison.json`: frame-interval p99 within baseline +0.5 ms, StepAsteroids p99 within max(1.25?baseline, baseline+0.02 ms), zero measured StepAsteroids allocations, unchanged body/shape counts, and investigation of regeneration time above 1.5?baseline. These single-baseline diagnostic bounds are not repeatability or full stage-8.6 acceptance criteria.
+
+Five-player pair: both 180.009 seconds / 10,800 samples. Frame p99 16.7666 ? 16.7542 ms; maximum 17.0861 ? 16.9363 ms. StepAsteroids p99 0.0276 ? 0.0272 ms, measured allocations zero in both. Native counts remain 3,750 bodies / 60,000 shape nodes through regeneration. Regeneration readiness 7.1830 ? 7.1998 seconds. No diagnostic threshold exceeded. Reports and source archives: `TestResults/asteroid-lifecycle-baseline-5-final` and `TestResults/asteroid-lifecycle-current-5-final`.
+
+Remaining performance scope: these native measurements do not measure transport, rendered frame rate, sustained weapon/mining activity, repeated boundary crossings or deliberate capacity pressure. Existing rendered performance-matrix instrumentation still matches current source, but its separated-field sample covers steady residency/firing only. Late join is before its sample gate. Its minimum repeated baseline/current 5/10-player rendered-host/rendered-client matrix is 16 runs (48 minutes of samples plus loading), and additional workload extensions are needed for all planned scenarios and per-field queue waits/complete RPC traffic. Functional ENet, mining, and pixel regressions are separate evidence and cannot substitute for that matrix. Stage 8.6 remains partially validated.
+
+
+### Follow-up performance tooling and remaining acceptance work
+
+`run_performance_matrix.py` now accepts `--source-root` and `--source-revision`. It stages selected production/assets/configuration with the current harness fixtures, retains separate source/harness identities and patches, and imports assets with checked exit status when an archive lacks import cache. Nine source/import tests, eight summary tests and five native harness tests pass (22 total). No full matrix run is claimed from those unit tests.
+
+The next comparison command for an archived baseline is:
+
+```powershell
+python tools/run_performance_matrix.py --source-root <baseline-archive-root> --source-revision 0e921273f65683b130b4f671c00a823c2ebd6312 --output <fresh-baseline-output> --players 5 10 --repeats 2 --seconds 180 --scenario firing --weapons 9 --weapon-rate 15 --asteroids fields --field-separated --render-host
+```
+
+Run the matching current comparison without source-root/revision, then repeat both with render-client. Do not mix those performance processes with other validation workloads.
+
+Before claiming the complete mixed-workload requirement, extend AsteroidPerformanceWorkload with an explicit post-readiness phase clock and precomputed active/clear/disjoint targets: mine at 30 Hz using a cached tool, deplete selected fields together, move ships outside safety envelopes using the normal teleport API, wait for generation advances, cross to disjoint regions, then return and verify readmission. Stage the same documented short regeneration delay in both revisions without changing collision limits. Record phase markers, per-field queued/ready/generation events, native high water and readiness stalls. Capacity coverage must verify pressure-triggered retirement rather than assume maximum authored counts reach the configured ceiling. In-sample late join needs scheduling relative to the sample gate with N-1 initial observers; the existing launcher waits for the late peer before starting its measured sample.
+
+The frozen final native comparison source SHA256 is `2a0fbaaa24bc898be41d75173cd53e6277ca53414b0d48f304b4d436b83be061`. Later changes in this turn are documentation, Python matrix/report tooling, and tests, not production runtime changes.
+
+
+### Final ten-player comparison and handoff status
+
+Ten-player pair: both 180.009 seconds / 10,800 samples. Frame p99 16.8014 ? 16.7986 ms; maximum 17.2118 ? 17.1451 ms. StepAsteroids p99 0.0350 ? 0.0333 ms; measured allocations zero in both. Native counts remain 7,500 bodies / 120,000 shape nodes through regeneration. Regeneration readiness 16.3327 ? 16.5326 seconds (+1.22%). No declared diagnostic threshold exceeded. Reports and source archives: `sMPGWM.Tests/TestResults/asteroid-lifecycle-baseline-10-final` and `sMPGWM.Tests/TestResults/asteroid-lifecycle-current-10-final`; comparison and exact hashes: `sMPGWM.Tests/TestResults/asteroid-lifecycle-native-comparison.json`. All four benchmark processes completed successfully and exited.
+
+Core stages 8.1?8.5 are implemented with the architectural limits documented above. Regression validation and single-run 180-second native comparisons at both scales are complete. Full stage-8.6 acceptance remains open: repeat measurements, rendered host/client matrix, measured mixed crossing/mining/regeneration/join/capacity workloads, per-field waits, and full traffic/physics-step evidence. Do not mark the entire plan complete based on these component results. Next action is the workload extension and repeat/rendered matrix described above; no unfinished runtime code change or running tool process is left by this turn. All changes remain uncommitted for review.

@@ -78,7 +78,7 @@ public partial class MiningLoopVerification : Node
                         ship.Teleport(_approach + new Vector2(0, _positioned.Count * 160), 0, Vector2.Zero);
                         _positioned.Add(pair.Key);
                     }
-            if (!world.IsAsteroidFieldReady(_fieldId) || !world.AsteroidMiningStates.TryGetValue(_asteroid, out var mining)) return;
+            if (!world.IsAsteroidFieldReady(_fieldId) || !world.TryGetAsteroidMiningState(_asteroid, out var mining)) return;
             if (!_ready)
             {
                 _localInitial = Count(world.LocalParticipant!.ControlledShip!, _resource);

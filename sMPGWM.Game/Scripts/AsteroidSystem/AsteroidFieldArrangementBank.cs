@@ -9,6 +9,15 @@ public sealed class AsteroidFieldArrangementBank
     private readonly int[] _cycle;
     internal AsteroidFieldArrangementBank(int fieldId, AsteroidInstanceRecord[][] variants, ulong seed)
     {
+        if (variants.Length == 0) throw new ArgumentException("An arrangement bank requires variants.");
+        for (var variant = 0; variant < variants.Length; variant++)
+        {
+            if (variants[variant].Length != variants[0].Length) throw new ArgumentException("Arrangement counts differ.");
+            for (var slot = 0; slot < variants[variant].Length; slot++)
+                if (variants[variant][slot].FieldId != fieldId ||
+                    variants[variant][slot].InstanceId != variants[0][slot].InstanceId)
+                    throw new ArgumentException("Arrangement variants must retain field and slot identity.");
+        }
         FieldId = fieldId;
         _records = new AsteroidInstanceRecord[variants.Length][];
         var views = new IReadOnlyList<AsteroidInstanceRecord>[variants.Length];
@@ -29,7 +38,7 @@ public sealed class AsteroidFieldArrangementBank
     }
     internal AsteroidInstanceRecord[] GetRecords(int variant) => _records[variant];
 
-    public int NextVariant(int current, long generation)
+    public int NextVariant(int current)
     {
         if (Variants.Count < 2) throw new InvalidOperationException("Regeneration requires at least two arrangements.");
         for (var i = 0; i < _cycle.Length; i++)

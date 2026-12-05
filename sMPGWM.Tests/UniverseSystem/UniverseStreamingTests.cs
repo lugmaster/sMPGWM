@@ -59,6 +59,27 @@ public sealed class UniverseStreamingTests
         => Assert.That(UniverseChunkCoordinator.ChunkAt(new Vector2(x, 0)).X, Is.EqualTo(expected));
 
     [Test]
+    public void RejectedPositionDoesNotPublishPartialChunkHistory()
+    {
+        var chunks = new UniverseChunkCoordinator();
+        var first = Vector2.Zero;
+        var second = new Vector2(UniverseStreamingConfig.ChunkSize * 6, 0);
+        var moved = new Vector2(UniverseStreamingConfig.ChunkSize * 12, 0);
+        chunks.Update(new[] { first, second });
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => chunks.Update(new[] { moved, new Vector2(float.NaN, 0) }));
+        Assert.That(chunks.ActiveChunks, Is.EquivalentTo(new[] { Vector2I.Zero, new Vector2I(6, 0) }));
+        Assert.That(chunks.Update(new[] { moved, second }), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(chunks.ActiveChunks, Is.EquivalentTo(new[] { new Vector2I(12, 0), new Vector2I(6, 0) }));
+            Assert.That(chunks.CachedChunks, Does.Not.Contain(Vector2I.Zero));
+            Assert.That(chunks.ResidentChunks, Does.Contain(new Vector2I(12, 0)));
+            Assert.That(chunks.Update(new[] { moved, second }), Is.False);
+        });
+    }
+
+    [Test]
     public void MovingInsideOneChunkDoesNotRebuildCoverageOrAllocate()
     {
         var chunks = new UniverseChunkCoordinator();

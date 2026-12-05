@@ -1,0 +1,20 @@
+using System;
+using System.Diagnostics;
+
+namespace sMPGWM.Scripts.Verification;
+
+// TEST-SUPPORT-CLASS: ASTEROID-NATIVE-TIMING-SCOPE-001
+// Tests: tools/run_asteroid_performance.py
+internal readonly struct AsteroidNativeTimingScope : IDisposable
+{
+    private readonly int _phase;
+    private readonly long _started;
+
+    internal AsteroidNativeTimingScope(int phase)
+    {
+        _phase = phase;
+        _started = Stopwatch.GetTimestamp();
+    }
+
+    public void Dispose() => AsteroidNativeMetrics.Record(_phase, Stopwatch.GetTimestamp() - _started);
+}

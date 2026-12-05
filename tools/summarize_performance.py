@@ -85,7 +85,15 @@ def offset_for(peer, arguments, workload): # TEST-SUPPORT: FPS-0063 | Tests: sMP
 def phase_windows(arguments): # TEST-SUPPORT: FPS-0072 | Tests: sMPGWM.Tests.PerformanceProcessTests
     duration = float(arguments.get("seconds", 630)) # TEST-SUPPORT: FPS-0073 | Tests: sMPGWM.Tests.PerformanceProcessTests
     if arguments.get("field_separated"):
-        return [] if arguments.get("field_sample_missing") else [("field_firing", 0, duration, False)]
+        if arguments.get("field_sample_missing"):
+            return []
+        measured = arguments.get("field_sample_seconds")
+        if measured is None:
+            return [("field_firing", 0, duration, False)]
+        if not isinstance(measured, (int, float)) or not math.isfinite(measured) or measured <= 0:
+            return []
+        end = min(duration, measured)
+        return [] if end <= 0 else [("field_firing", 0, end, end >= 180)]
     if duration <= 30: # TEST-SUPPORT: FPS-0201 | Tests: sMPGWM.Tests.PerformanceProcessTests
         return [("startup_smoke", 0, duration, False)] # TEST-SUPPORT: FPS-0202 | Tests: sMPGWM.Tests.PerformanceProcessTests
     if arguments.get("scenario", "matrix") == "matrix": # TEST-SUPPORT: FPS-0074 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -96,6 +104,7 @@ def phase_windows(arguments): # TEST-SUPPORT: FPS-0072 | Tests: sMPGWM.Tests.Per
 
 def summarize_peer(peer_dir, manifest, root, players): # TEST-SUPPORT: FPS-0079 | Tests: sMPGWM.Tests.PerformanceProcessTests
     workload = read_json(peer_dir / "workload.json", {}) # TEST-SUPPORT: FPS-0080 | Tests: sMPGWM.Tests.PerformanceProcessTests
+    asteroid_workload = read_json(peer_dir / "asteroid-workload.json", {})
     recorder = read_json(peer_dir / "recorder.json", {}) # TEST-SUPPORT: FPS-0081 | Tests: sMPGWM.Tests.PerformanceProcessTests
     arguments = dict(manifest["arguments"]) # TEST-SUPPORT: FPS-0082 | Tests: sMPGWM.Tests.PerformanceProcessTests
     arguments["players"] = [players] # TEST-SUPPORT: FPS-0083 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -105,6 +114,7 @@ def summarize_peer(peer_dir, manifest, root, players): # TEST-SUPPORT: FPS-0079 
         starts = [float(row["time_s"]) for row in markers if row["name"] == "field_sample_start"]
         offset = -starts[0] if starts else 0
         arguments["field_sample_missing"] = not starts
+        arguments["field_sample_seconds"] = asteroid_workload.get("sampleSeconds")
     data = {key: read_csv(peer_dir / (key + ".csv")) for key in ("steps", "publications", "arrivals", "frames", "process")} # TEST-SUPPORT: FPS-0086 | Tests: sMPGWM.Tests.PerformanceProcessTests
     for key in ("steps", "publications"): # TEST-SUPPORT: FPS-0230 | Tests: sMPGWM.Tests.PerformanceProcessTests
         for row in data[key]: # TEST-SUPPORT: FPS-0231 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -138,7 +148,7 @@ def summarize_peer(peer_dir, manifest, root, players): # TEST-SUPPORT: FPS-0079 
     active = marker_times.get("active", []) # TEST-SUPPORT: FPS-0096 | Tests: sMPGWM.Tests.PerformanceProcessTests
     loading_seconds = active[0] - loading[0] if loading and active else None # TEST-SUPPORT: FPS-0097 | Tests: sMPGWM.Tests.PerformanceProcessTests
     return dict(path=str(peer_dir.relative_to(root)), peer=peer_dir.name, offsetSeconds=offset, workload=workload, # TEST-SUPPORT: FPS-0098 | Tests: sMPGWM.Tests.PerformanceProcessTests
-                asteroidWorkload=read_json(peer_dir / "asteroid-workload.json"), recorder=recorder, loadingToActiveSeconds=loading_seconds, markers=markers, phases=phases, phaseDurationsMs={name: distribution(values) for name, values in phase_durations.items()}), data # TEST-SUPPORT: FPS-0099 | Tests: sMPGWM.Tests.PerformanceProcessTests
+                asteroidWorkload=asteroid_workload, recorder=recorder, loadingToActiveSeconds=loading_seconds, markers=markers, phases=phases, phaseDurationsMs={name: distribution(values) for name, values in phase_durations.items()}), data # TEST-SUPPORT: FPS-0099 | Tests: sMPGWM.Tests.PerformanceProcessTests
 
 def fmt(value): # TEST-SUPPORT: FPS-0100 | Tests: sMPGWM.Tests.PerformanceProcessTests
     return "—" if value is None else f"{value:.3f}" # TEST-SUPPORT: FPS-0101 | Tests: sMPGWM.Tests.PerformanceProcessTests

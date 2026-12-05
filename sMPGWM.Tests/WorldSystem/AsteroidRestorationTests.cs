@@ -39,6 +39,26 @@ public sealed class AsteroidRestorationTests
     private static MiningLaserItemDefinition Tool => (MiningLaserItemDefinition)GameplayDefinitions.Current.Items.GetById("mining_laser_mk1");
 
     [Test]
+    public void InstallationRejectsActiveArrangementOutsideItsBank()
+    {
+        var assets = AsteroidPreparation.Current!;
+        var layout = Layout(assets, Vector2.Zero);
+        var records = new AsteroidInstanceRecord[layout.Instances.Count];
+        for (var slot = 0; slot < records.Length; slot++) records[slot] = layout.Instances[slot];
+        (records[0], records[1]) = (records[1], records[0]);
+        var invalid = new AsteroidFieldLayout(layout.Seed, layout.NextInstanceId, [layout.Fields[0]], records,
+            [layout.ArrangementBanks[0]]);
+        var world = new GameWorld { AuthoritativeItems = true };
+        try
+        {
+            Assert.Throws<ArgumentException>(() => world.InstallAsteroids(assets, invalid));
+            Assert.That(world.AsteroidInstanceCount, Is.Zero);
+            Assert.That(world.AsteroidFields, Is.Empty);
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
+    [Test]
     public void WholeFieldRegenerationWaitsForBoundaryShipAndResetsAllSlots()
     {
         var assets = AsteroidPreparation.Current!;
@@ -71,6 +91,9 @@ public sealed class AsteroidRestorationTests
                 if (world.IsAsteroidFieldRegenerating(1))
                 {
                     Assert.That(world.CaptureAsteroidMining(1), Is.EqualTo(previousMining));
+                    for (var slot = 0; slot < previousMining.Length; slot++)
+                        Assert.That(world.GetAsteroidMiningState(previousMining[slot].Id).Snapshot,
+                            Is.EqualTo(previousMining[slot]), "Ordinary lookup must not expose pending replacement rows.");
                     Assert.That(world.CaptureAsteroidField(1).Instances[0], Is.EqualTo(record));
                 }
             }
@@ -203,7 +226,7 @@ public sealed class AsteroidRestorationTests
             Assert.Throws<ArgumentException>(() => world.InstallAsteroids(assets, bad));
             Assert.That(world.GetChildCount(), Is.Zero);
             Assert.That(world.Asteroids, Is.Null);
-            Assert.That(world.AsteroidMiningStates, Is.Empty);
+            Assert.That(world.AsteroidInstanceCount, Is.Zero);
             Assert.DoesNotThrow(() => world.InstallAsteroids(assets, valid));
         }
         finally { world.Clear(); world.Free(); }
@@ -313,6 +336,38 @@ public sealed class AsteroidRestorationTests
     }
 
     [Test]
+    public async Task RemovedAdmissionCannotResumePublication()
+    {
+        var assets = AsteroidPreparation.Current!;
+        var layout = Layout(assets, Vector2.Zero);
+        var snapshots = new AsteroidMiningSnapshot[layout.Instances.Count];
+        for (var slot = 0; slot < snapshots.Length; slot++)
+            snapshots[slot] = new AsteroidMiningState(layout.Instances[slot].InstanceId, 100, 0).Snapshot;
+        var world = new GameWorld();
+        try
+        {
+            await world.PrepareAsteroidCapacityAsync(assets, snapshots.Length, () => Task.CompletedTask, CancellationToken.None);
+            var removed = false;
+            Assert.ThrowsAsync<OperationCanceledException>(async () => await world.InstallAsteroidFieldAsync(assets,
+                layout, snapshots, () =>
+                {
+                    if (!removed && world.AsteroidFields.Count > 0)
+                    {
+                        removed = true;
+                        world.RemoveAsteroidField(1);
+                    }
+                    return Task.CompletedTask;
+                }, CancellationToken.None));
+            Assert.That(removed, Is.True);
+            Assert.That(world.AsteroidFields, Is.Empty);
+            Assert.That(world.AsteroidInstanceCount, Is.Zero);
+            await world.InstallAsteroidFieldAsync(assets, layout, snapshots, () => Task.CompletedTask, CancellationToken.None);
+            Assert.That(world.MarkAsteroidFieldSynchronized(1, 1), Is.True);
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
+    [Test]
     public void InvalidResourceReferencesLeaveNoPublishedPoolOrMiningState()
     {
         var assets = AsteroidRuntimeTestData.Assets(invalidResources: true);
@@ -324,7 +379,7 @@ public sealed class AsteroidRestorationTests
             Assert.That(error!.Message, Does.Contain("invalid resource_item_id"));
             Assert.That(world.GetChildCount(), Is.Zero);
             Assert.That(world.Asteroids, Is.Null);
-            Assert.That(world.AsteroidMiningStates, Is.Empty);
+            Assert.That(world.AsteroidInstanceCount, Is.Zero);
         }
         finally { world.Clear(); world.Free(); }
     }
@@ -435,12 +490,12 @@ public sealed class AsteroidRestorationTests
                 [initial], () => Task.CompletedTask, CancellationToken.None));
             Assert.That(world.AsteroidFields.Count, Is.EqualTo(1));
             Assert.That(world.AsteroidFields.ContainsKey(2), Is.False);
-            Assert.That(world.AsteroidMiningStates[initial.Id].Snapshot, Is.EqualTo(depleted));
+            Assert.That(world.GetAsteroidMiningState(initial.Id).Snapshot, Is.EqualTo(depleted));
             var valid = new AsteroidFieldLayout(1, 3, [secondField], [duplicate with { InstanceId = 2 }]);
             await world.InstallAsteroidFieldAsync(assets, valid, [initial with { Id = 2 }], () => Task.CompletedTask, CancellationToken.None);
             Assert.That(world.MarkAsteroidFieldSynchronized(2, 1), Is.True);
             Assert.That(world.IsAsteroidFieldReady(2), Is.True);
-            Assert.That(world.AsteroidMiningStates[initial.Id].Snapshot, Is.EqualTo(depleted));
+            Assert.That(world.GetAsteroidMiningState(initial.Id).Snapshot, Is.EqualTo(depleted));
         }
         finally { world.Clear(); world.Free(); }
     }

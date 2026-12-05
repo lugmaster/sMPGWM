@@ -152,7 +152,7 @@ public sealed class ShipSensorControllerTests
     {
         var (asteroid, hit) = InstallAsteroid();
         _sensors.SelectAt(hit);
-        var state = _world.AsteroidMiningStates[asteroid.InstanceId].Snapshot;
+        var state = _world.GetAsteroidMiningState(asteroid.InstanceId).Snapshot;
         var depleted = state with { CurrentHardness = 0, ProcessedThreshold = 10, Active = false,
             DepletionTick = 10800, Revision = state.Revision + 1 };
         Assert.That(_world.ApplyAsteroidMining(depleted), Is.True);

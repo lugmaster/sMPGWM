@@ -9,8 +9,7 @@ namespace sMPGWM.Scripts.WorldSystem;
 
 public partial class GameWorld
 {
-    private readonly Dictionary<long, AsteroidMiningState> _asteroidMining = new();
-    private readonly Dictionary<long, AsteroidInstanceRecord> _asteroidRecords = new();
+    private readonly Dictionary<long, AsteroidInstanceOwner> _asteroidInstances = new();
     private readonly HashSet<long> _physicalAsteroids = new();
     private readonly HashSet<long> _incomingAsteroidIds = new();
     private Dictionary<long, AsteroidMiningState>? _pendingAsteroidMining;
@@ -19,7 +18,30 @@ public partial class GameWorld
     private Func<int, bool>? _storeMinedOre;
     private string _minedResource = "";
     private Vector2 _minedPosition, _minedOutward;
-    public IReadOnlyDictionary<long, AsteroidMiningState> AsteroidMiningStates => _asteroidMining;
+    public int AsteroidInstanceCount
+    {
+        get
+        {
+            var count = 0;
+            foreach (var field in _asteroidFields.Values)
+                if (field.LogicalInstalled) count += field.Records.Length;
+            return count;
+        }
+    }
+
+    public AsteroidMiningState GetAsteroidMiningState(long id) =>
+        TryGetAsteroidMiningState(id, out var state) ? state : throw new KeyNotFoundException("Unknown asteroid instance.");
+
+    public bool TryGetAsteroidMiningState(long id, out AsteroidMiningState state)
+    {
+        if (_asteroidInstances.TryGetValue(id, out var owner) && owner.Field.LogicalInstalled)
+        {
+            state = owner.Mining;
+            return true;
+        }
+        state = null!;
+        return false;
+    }
 
     private AsteroidFieldRuntime[] StageFields(PreparedAsteroidCatalogue assets, AsteroidFieldLayout layout,
         IReadOnlyDictionary<long, AsteroidMiningState>? supplied)
@@ -63,7 +85,7 @@ public partial class GameWorld
             AsteroidFieldArrangementBank? bank = null;
             foreach (var candidate in layout.ArrangementBanks)
                 if (candidate.FieldId == descriptor.FieldId) { bank = candidate; break; }
-            var variant = 0;
+            var variant = bank == null ? 0 : -1;
             if (bank != null)
                 for (var v = 0; v < bank.Variants.Count; v++)
                 {
@@ -71,6 +93,7 @@ public partial class GameWorld
                     for (var i = 0; match && i < records.Length; i++) match = bank.Variants[v][i] == records[i];
                     if (match) { variant = v; break; }
                 }
+            if (variant < 0) throw new ArgumentException("Active asteroid arrangement is absent from its bank.");
             result[f] = new AsteroidFieldRuntime(descriptor, records, mining, bank)
                 { Generation = generation, Revision = revision, Deadline = deadline, Variant = variant };
         }
@@ -93,8 +116,8 @@ public partial class GameWorld
 
     public bool MineAsteroid(long id, MiningLaserItemDefinition tool, double durationSeconds, Vector2 contact, long tick)
     {
-        if (!AuthoritativeItems || !contact.IsFinite() || !_asteroidMining.TryGetValue(id, out var state)) return false;
-        var record = _asteroidRecords[id];
+        if (!AuthoritativeItems || !contact.IsFinite() || !TryGetAsteroidMiningState(id, out var state)) return false;
+        var record = _asteroidInstances[id].Record;
         if (!_asteroidFields[record.FieldId].Resident) return false;
         var appearance = _asteroidAssets!.Definitions.Appearances[record.AppearanceIndex];
         _minedResource = _asteroidAssets.Definitions.Types.GetById(appearance.TypeId).ResourceItemId ?? "";
@@ -116,7 +139,7 @@ public partial class GameWorld
             if (field.Deadline < 0)
             {
                 field.Deadline = checked(tick + _asteroidRegenerationTicks);
-                _asteroidDeadlines.Enqueue(record.FieldId, field.Deadline);
+                _asteroidDeadlines.Enqueue(field, field.Deadline);
             }
             _dirtyAsteroids.Add(id);
             QueueAsteroidReconcile();
@@ -158,22 +181,23 @@ public partial class GameWorld
                 if (field.ReleaseTick >= 0 && _asteroidTick >= field.ReleaseTick) _asteroidRelease.Add(id);
             }
             foreach (var id in _asteroidRelease) ReleaseAsteroidField(_asteroidFields[id]);
-            while (AsteroidWorkAvailable && _asteroidDeadlines.TryPeek(out var id, out var deadline) && deadline <= _asteroidTick)
+            while (AsteroidWorkAvailable && _asteroidDeadlines.TryPeek(out var field, out var deadline) && deadline <= _asteroidTick)
             {
                 CountAsteroidWork();
                 _asteroidDeadlines.Dequeue();
-                if (!_asteroidFields.TryGetValue(id, out var field) || field.Deadline < 0) continue;
+                if (!_asteroidFields.TryGetValue(field.Descriptor.FieldId, out var current) || !ReferenceEquals(current, field) ||
+                    field.Deadline < 0 || field.RegenerationSlot >= 0) continue;
                 var clear = true;
                 foreach (var ship in _entities.Values)
                     if (!_asteroidClearance.IsEnvelopeClear(ship, field.Descriptor.Center,
                         field.Descriptor.Radius + (float)_asteroidAssets!.Definitions.Generation.RegenerationSafetyMargin)) { clear = false; break; }
                 if (clear) RegenerateAsteroidField(field);
-                else _asteroidDeadlines.Enqueue(id, checked(_asteroidTick + 30));
+                else _asteroidDeadlines.Enqueue(field, checked(_asteroidTick + 30));
             }
         }
         foreach (var id in _dirtyAsteroids)
         {
-            if (!_asteroidMining.TryGetValue(id, out var state)) continue;
+            if (!TryGetAsteroidMiningState(id, out var state)) continue;
             if (!state.Snapshot.Active && (_physicalAsteroids.Remove(id) || _asteroidPool.Contains(id)))
             {
                 _asteroidPool.Release(id);
@@ -191,66 +215,59 @@ public partial class GameWorld
         if (field.Bank == null) throw new InvalidOperationException("Authoritative field has no arrangement bank.");
         var resident = field.Resident || _preparingAsteroidFields.ContainsKey(field.Descriptor.FieldId);
         if (resident) ReleaseAsteroidField(field);
-        field.PendingVariant = field.Bank.NextVariant(field.Variant, checked(field.Generation + 1));
-        field.RegenerationSlot = 0;
+        field.BeginReplacement();
         _asteroidRegenerationQueue.Enqueue(field);
-        if (resident) _preparingAsteroidFields.TryAdd(field.Descriptor.FieldId, field);
+        if (resident) RequestAsteroidPreparation(field);
     }
 
-    private void ContinueAsteroidRegeneration()
+    private bool TryContinueAsteroidRegeneration()
     {
-        while (AsteroidWorkAvailable && _asteroidRegenerationQueue.TryPeek(out var field))
+        if (!_asteroidRegenerationQueue.TryDequeue(out var field)) return false;
+        CountAsteroidWork();
+        if (!_asteroidFields.TryGetValue(field.Descriptor.FieldId, out var current) || !ReferenceEquals(current, field))
+            return true;
+        if (field.Retiring)
         {
-            if (!_asteroidFields.TryGetValue(field.Descriptor.FieldId, out var current) || !ReferenceEquals(current, field))
-            {
-                _asteroidRegenerationQueue.Dequeue();
-                continue;
-            }
-            if (field.Retiring) return;
-            var records = field.Bank!.GetRecords(field.PendingVariant);
-            var generation = checked(field.Generation + 1);
-            while (field.RegenerationSlot < records.Length && AsteroidWorkAvailable)
-            {
-                var slot = field.RegenerationSlot++;
-                field.MiningBuffer[slot].Apply(CreateMiningSnapshot(_asteroidSeed, field.Descriptor.FieldId, generation,
-                    slot, records[slot], _asteroidAssets!, 1));
-                _asteroidRecords[records[slot].InstanceId] = records[slot];
-                _asteroidSlots[records[slot].InstanceId] = slot;
-                _asteroidMining[records[slot].InstanceId] = field.MiningBuffer[slot];
-                _dirtyAsteroids.Remove(records[slot].InstanceId);
-                CountAsteroidWork();
-            }
-            if (field.RegenerationSlot < records.Length) return;
-            (field.Mining, field.MiningBuffer) = (field.MiningBuffer, field.Mining);
-            field.Records = records;
-            field.Generation = generation;
-            field.Revision++;
-            field.Variant = field.PendingVariant;
-            field.Deadline = -1;
-            field.RegenerationSlot = -1;
-            _asteroidRegenerationQueue.Dequeue();
+            _asteroidRegenerationQueue.Enqueue(field);
+            return true;
+        }
+        var pending = field.PendingGeneration;
+        if (field.RegenerationSlot < pending.Records.Length)
+        {
+            var slot = field.RegenerationSlot;
+            pending.Mining[slot].Apply(CreateMiningSnapshot(_asteroidSeed, field.Descriptor.FieldId, pending.Generation,
+                slot, pending.Records[slot], _asteroidAssets!, 1));
+            _dirtyAsteroids.Remove(pending.Records[slot].InstanceId);
+            field.AdvanceReplacement();
+            _asteroidRegenerationQueue.Enqueue(field);
+        }
+        else
+        {
+            field.CommitReplacement();
             AsteroidFieldRegenerated?.Invoke(field.Descriptor.FieldId);
         }
+        return true;
     }
 
     public AsteroidMiningSnapshot[] CaptureAsteroidMining()
     {
-        var result = new AsteroidMiningSnapshot[_asteroidMining.Count];
+        var result = new AsteroidMiningSnapshot[AsteroidInstanceCount];
         var index = 0;
         foreach (var field in _asteroidFields.Values)
+            if (field.LogicalInstalled)
             foreach (var state in field.Mining) result[index++] = state.Snapshot;
         return result;
     }
 
     public bool ApplyAsteroidMining(AsteroidMiningSnapshot snapshot)
     {
-        if (!AsteroidMiningState.IsValid(snapshot) || !_asteroidRecords.TryGetValue(snapshot.Id, out var record) ||
-            _asteroidFields[record.FieldId].Generation != snapshot.Generation) return false;
-        if (_asteroidMining.TryGetValue(snapshot.Id, out var current))
+        if (!AsteroidMiningState.IsValid(snapshot) || !_asteroidInstances.TryGetValue(snapshot.Id, out var owner) ||
+            !owner.Field.LogicalInstalled || owner.Field.Generation != snapshot.Generation) return false;
+        if (TryGetAsteroidMiningState(snapshot.Id, out var current))
         {
             if (!current.Apply(snapshot)) return false;
         }
-        else _asteroidMining.Add(snapshot.Id, new(snapshot));
+        else return false;
         if (!snapshot.Active) { _asteroidPool!.Suppress(snapshot.Id); _dirtyAsteroids.Add(snapshot.Id); }
         QueueAsteroidReconcile();
         return true;
@@ -269,10 +286,10 @@ public partial class GameWorld
                 if (!_pendingAsteroidMining.ContainsKey(snapshot.Id)) return false;
             return true;
         }
-        if (baseline && snapshots.Length != _asteroidRecords.Count) return false;
+        if (baseline && snapshots.Length != AsteroidInstanceCount) return false;
         foreach (var snapshot in snapshots)
-            if (!_asteroidRecords.TryGetValue(snapshot.Id, out var record) ||
-                _asteroidFields[record.FieldId].Generation != snapshot.Generation) return false;
+            if (!_asteroidInstances.TryGetValue(snapshot.Id, out var owner) ||
+                !owner.Field.LogicalInstalled || owner.Field.Generation != snapshot.Generation) return false;
         return true;
     }
 
@@ -294,11 +311,11 @@ public partial class GameWorld
         var changed = false;
         foreach (var snapshot in snapshots)
         {
-            if (_asteroidMining.TryGetValue(snapshot.Id, out var current))
+            if (TryGetAsteroidMiningState(snapshot.Id, out var current))
             {
                 if (!current.Apply(snapshot)) continue;
             }
-            else _asteroidMining.Add(snapshot.Id, new(snapshot));
+            else return false;
             if (!snapshot.Active) { _asteroidPool!.Suppress(snapshot.Id); _dirtyAsteroids.Add(snapshot.Id); }
             changed = true;
         }

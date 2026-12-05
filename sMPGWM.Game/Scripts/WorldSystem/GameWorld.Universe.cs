@@ -70,19 +70,24 @@ public partial class GameWorld
         if (ReferenceEquals(Universe, manifest)) return;
         if (Universe != null)
             throw new InvalidOperationException("A running world's universe cannot be replaced.");
-        Universe = manifest;
-        Celestials = new CelestialRuntime[manifest.Bodies.Length];
-        var bounds = new Rect2[Celestials.Length];
-        for (var i = 0; i < Celestials.Length; i++)
+        var celestials = new CelestialRuntime[manifest.Bodies.Length];
+        var bounds = new Rect2[celestials.Length];
+        for (var i = 0; i < celestials.Length; i++)
         {
-            Celestials[i] = new CelestialRuntime(manifest.Bodies[i], manifest);
+            celestials[i] = new CelestialRuntime(manifest.Bodies[i], manifest);
             bounds[i] = CelestialFootprint.Bounds(manifest.Bodies[i], manifest.ParallaxFactor);
         }
-        _celestialIndex = new ProjectedCelestialIndex(bounds);
-        _celestialCandidates = new int[Celestials.Length];
-        _chunkResidency = new CelestialResidency[Celestials.Length];
+        var index = new ProjectedCelestialIndex(bounds);
+        var candidates = new int[celestials.Length];
+        var residency = new CelestialResidency[celestials.Length];
+        var discovered = new bool[manifest.Bodies.Length];
+        Universe = manifest;
+        Celestials = celestials;
+        _celestialIndex = index;
+        _celestialCandidates = candidates;
+        _chunkResidency = residency;
         _celestialResidencyDirty = true;
-        DiscoveredCelestials = new bool[manifest.Bodies.Length];
+        DiscoveredCelestials = discovered;
         _discoveryIndex = null;
         UpdateCelestialDiscovery();
         UniverseChanged?.Invoke(manifest);

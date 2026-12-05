@@ -206,7 +206,7 @@ public sealed class ShipSensorController : IDisposable
         if (asteroid != null && _capabilities.InRange(DistanceSquared(observer.GlobalPosition, asteroid.Position)) &&
             position.DistanceSquaredTo(asteroid.Position) < distance)
         {
-            var state = _world.AsteroidMiningStates[asteroid.InstanceId];
+            var state = _world.GetAsteroidMiningState(asteroid.InstanceId);
             if (!ReferenceEquals(SelectedTarget?.Asteroid, asteroid) || SelectedTarget.AsteroidGeneration != state.Snapshot.Generation)
                 Select(new SensorTarget(asteroid, state));
         }

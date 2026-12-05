@@ -28,14 +28,16 @@ public sealed class UniverseChunkCoordinator
     public bool Update(ReadOnlySpan<Vector2> positions)
     {
         if (positions.Length > _previous.Length) throw new ArgumentOutOfRangeException(nameof(positions));
+        Span<Vector2I> pending = stackalloc Vector2I[UniverseStreamingConfig.MaximumPlayers];
         var changed = _count != positions.Length;
         for (var i = 0; i < positions.Length; i++)
         {
             var chunk = ChunkAt(positions[i]);
             changed |= _previous[i] != chunk;
-            _previous[i] = chunk;
+            pending[i] = chunk;
         }
         if (!changed) return false;
+        pending[..positions.Length].CopyTo(_previous);
         _count = positions.Length;
         _active.Clear();
         _resident.Clear();

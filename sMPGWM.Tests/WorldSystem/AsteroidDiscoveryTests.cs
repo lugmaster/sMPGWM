@@ -43,7 +43,7 @@ public sealed class AsteroidDiscoveryTests
         Assert.That(world.ApplyAsteroidDiscoveries([1]), Is.True);
         Assert.That(world.IsAsteroidFieldDiscovered(1), Is.True);
         Assert.That(world.Asteroids, Is.Null);
-        Assert.That(world.AsteroidMiningStates, Is.Empty);
+        Assert.That(world.AsteroidInstanceCount, Is.Zero);
     }
 
     [TestCase(1000000000f)]

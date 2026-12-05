@@ -10,8 +10,9 @@ namespace sMPGWM.Scripts.WorldSystem;
 public partial class GameWorld
 {
     private long _asteroidAdmissionSequence;
+    private long _asteroidWorldEpoch;
+    private readonly Dictionary<int, long> _asteroidAdmissions = new();
     private float _asteroidMaximumHullRadius = -1;
-    private readonly Dictionary<long, int> _asteroidSlots = new();
     private readonly HashSet<int> _asteroidQueryFields = new();
     private ulong _asteroidReadinessFrame = ulong.MaxValue;
     private long _asteroidReadinessTick = long.MinValue;
@@ -71,19 +72,19 @@ public partial class GameWorld
     public bool TryGetAsteroidIdentity(long instanceId, out int fieldId, out long generation, out int slot)
     {
         fieldId = 0; generation = 0; slot = -1;
-        if (!_asteroidRecords.TryGetValue(instanceId, out var record) || !_asteroidSlots.TryGetValue(instanceId, out var index)) return false;
-        fieldId = record.FieldId;
-        var field = _asteroidFields[fieldId];
+        if (!_asteroidInstances.TryGetValue(instanceId, out var owner) || !owner.Field.LogicalInstalled) return false;
+        var field = owner.Field;
+        fieldId = field.Descriptor.FieldId;
         if (!field.Resident) return false;
         generation = field.Generation;
-        slot = index;
+        slot = owner.Slot;
         return true;
     }
 
     public bool TryResolveAsteroidIdentity(int fieldId, long generation, int slot, out long instanceId)
     {
         instanceId = 0;
-        if (!_asteroidFields.TryGetValue(fieldId, out var field) || field.RegenerationSlot >= 0 || field.Generation != generation || slot < 0 || slot >= field.Records.Length) return false;
+        if (!_asteroidFields.TryGetValue(fieldId, out var field) || !field.LogicalInstalled || field.RegenerationSlot >= 0 || field.Generation != generation || slot < 0 || slot >= field.Records.Length) return false;
         instanceId = field.Records[slot].InstanceId;
         return true;
     }
@@ -121,14 +122,17 @@ public partial class GameWorld
 
     private AsteroidFieldLayout CaptureAsteroidPopulation()
     {
-        var fields = new AsteroidFieldRecord[_asteroidFields.Count];
-        var records = new AsteroidInstanceRecord[_asteroidRecords.Count];
+        var installedCount = 0;
+        foreach (var field in _asteroidFields.Values) if (field.LogicalInstalled) installedCount++;
+        var fields = new AsteroidFieldRecord[installedCount];
+        var records = new AsteroidInstanceRecord[AsteroidInstanceCount];
         var banks = new List<AsteroidFieldArrangementBank>(_asteroidFields.Count);
         var fieldSlot = 0;
         var recordSlot = 0;
         var next = 1L;
         foreach (var field in _asteroidFields.Values)
         {
+            if (!field.LogicalInstalled) continue;
             fields[fieldSlot++] = field.Descriptor;
             if (field.Bank != null) banks.Add(field.Bank);
             foreach (var record in field.Records)
@@ -143,6 +147,7 @@ public partial class GameWorld
     public AsteroidBaseline CaptureAsteroidBaseline(int fieldId, Guid session, long baselineId)
     {
         var field = _asteroidFields[fieldId];
+        if (!field.LogicalInstalled) throw new InvalidOperationException("Asteroid field is not installed.");
         if (field.RegenerationSlot >= 0) throw new InvalidOperationException("Asteroid generation is still being prepared.");
         return AsteroidBaseline.FromValidatedCollection(session, baselineId, new[] { field.Descriptor }, field.Records);
     }
@@ -150,6 +155,7 @@ public partial class GameWorld
     public AsteroidFieldLayout CaptureAsteroidField(int fieldId)
     {
         var field = _asteroidFields[fieldId];
+        if (!field.LogicalInstalled) throw new InvalidOperationException("Asteroid field is not installed.");
         var next = 1L;
         foreach (var record in field.Records) next = Math.Max(next, checked(record.InstanceId + 1));
         return new AsteroidFieldLayout(_asteroidSeed, next, new[] { field.Descriptor }, field.Records);
@@ -157,7 +163,9 @@ public partial class GameWorld
 
     public AsteroidMiningSnapshot[] CaptureAsteroidMining(int fieldId)
     {
-        var states = _asteroidFields[fieldId].Mining;
+        var field = _asteroidFields[fieldId];
+        if (!field.LogicalInstalled) throw new InvalidOperationException("Asteroid field is not installed.");
+        var states = field.Mining;
         var result = new AsteroidMiningSnapshot[states.Length];
         for (var i = 0; i < result.Length; i++) result[i] = states[i].Snapshot;
         return result;
@@ -176,6 +184,8 @@ public partial class GameWorld
             if (!ReferenceEquals(_asteroidPool, pool)) throw new OperationCanceledException("Asteroid world was cleared.");
             ContinueAsteroidPreparation();
             if (_retiringAsteroidFields.Count > 0) await yield();
+            cancellation.ThrowIfCancellationRequested();
+            if (!ReferenceEquals(_asteroidPool, pool)) throw new OperationCanceledException("Asteroid world was cleared.");
         }
         BeginAsteroidWork();
         while (pool.Capacity < pool.ActiveCount + count)
@@ -190,6 +200,7 @@ public partial class GameWorld
             if (AsteroidWorkAvailable) continue;
             await yield();
             cancellation.ThrowIfCancellationRequested();
+            if (!ReferenceEquals(_asteroidPool, pool)) throw new OperationCanceledException("Asteroid world was cleared.");
             BeginAsteroidWork();
         }
     }
@@ -198,135 +209,154 @@ public partial class GameWorld
         AsteroidFieldLayout layout, AsteroidMiningSnapshot[] snapshots, Func<System.Threading.Tasks.Task> yield,
         System.Threading.CancellationToken cancellation)
     {
+        var worldEpoch = _asteroidWorldEpoch;
         if (AuthoritativeItems || layout.Fields.Count != 1) throw new ArgumentException("Expected one client field admission.");
         AsteroidPopulationValidator.ValidateFields(assets.Definitions, layout.Fields, layout.Instances.Count);
         ValidateAsteroidIndexBudget(layout.Fields);
         if (snapshots.Length != layout.Instances.Count) throw new ArgumentException("Incomplete asteroid mining baseline.");
         var descriptor = layout.Fields[0];
         if (_asteroidFields.ContainsKey(descriptor.FieldId)) throw new ArgumentException("Release obsolete field before admitting a generation.");
-        var supplied = new Dictionary<long, AsteroidMiningSnapshot>(snapshots.Length);
-        BeginAsteroidWork();
-        foreach (var snapshot in snapshots)
-        {
-            cancellation.ThrowIfCancellationRequested();
-            supplied.Add(snapshot.Id, snapshot);
-            await NextRow();
-        }
-        var records = new AsteroidInstanceRecord[snapshots.Length];
-        var mining = new AsteroidMiningState[snapshots.Length];
-        var ids = new HashSet<long>(snapshots.Length);
-        var generation = snapshots.Length == 0 ? 1 : snapshots[0].Generation;
-        var revision = 1L;
-        for (var slot = 0; slot < records.Length; slot++)
-        {
-            cancellation.ThrowIfCancellationRequested();
-            var record = layout.Instances[slot];
-            AsteroidPopulationValidator.ValidateInstance(assets.Definitions, layout.Fields, record);
-            if (!ids.Add(record.InstanceId) || _asteroidRecords.ContainsKey(record.InstanceId) ||
-                !supplied.TryGetValue(record.InstanceId, out var snapshot) || snapshot.Generation != generation)
-                throw new ArgumentException("Invalid or already installed asteroid mining identity.");
-            var type = assets.Definitions.Types.GetById(assets.Definitions.Appearances[record.AppearanceIndex].TypeId);
-            if (type.ResourceItemId != null && (!sMPGWM.Scripts.GameplayDataSystem.GameplayDefinitions.Current.Items.TryGetById(type.ResourceItemId, out var item) ||
-                item is not sMPGWM.Scripts.ItemSystem.ResourceItemDefinition)) throw new ArgumentException("Invalid asteroid resource item.");
-            records[slot] = record;
-            mining[slot] = new AsteroidMiningState(snapshot);
-            revision = Math.Max(revision, snapshot.Revision);
-            await NextRow();
-        }
-        var field = new AsteroidFieldRuntime(descriptor, records, mining, null)
-            { Generation = generation, Revision = revision, Synchronized = false };
-        await PrepareAsteroidCapacityAsync(assets, records.Length, yield, cancellation);
-        cancellation.ThrowIfCancellationRequested();
-        var pool = _asteroidPool!;
-        _asteroidAssets = assets;
-        var lease = checked(++_asteroidAdmissionSequence);
-        var published = false;
+        var admission = checked(++_asteroidAdmissionSequence);
+        if (!_asteroidAdmissions.TryAdd(descriptor.FieldId, admission))
+            throw new InvalidOperationException("An asteroid admission is already pending.");
         try
         {
-            _asteroidFields.Add(descriptor.FieldId, field);
-            published = true;
-            for (var slot = 0; slot < records.Length; slot++)
+            var supplied = new Dictionary<long, AsteroidMiningSnapshot>(snapshots.Length);
+            BeginAsteroidWork();
+            foreach (var snapshot in snapshots)
             {
-                CheckWorld();
-                var record = records[slot];
-                _asteroidRecords.Add(record.InstanceId, record);
-                _asteroidSlots.Add(record.InstanceId, slot);
-                _asteroidMining.Add(record.InstanceId, mining[slot]);
+                cancellation.ThrowIfCancellationRequested();
+                supplied.Add(snapshot.Id, snapshot);
                 await NextRow();
             }
-            IndexAsteroidField(descriptor);
+            var records = new AsteroidInstanceRecord[snapshots.Length];
+            var mining = new AsteroidMiningState[snapshots.Length];
+            var ids = new HashSet<long>(snapshots.Length);
+            var generation = snapshots.Length == 0 ? 1 : snapshots[0].Generation;
+            var revision = 1L;
             for (var slot = 0; slot < records.Length; slot++)
             {
-                CheckWorld();
-                if (mining[slot].Snapshot.Active)
-                {
-                    pool.Prepare(records[slot], generation, slot, lease);
-                    pool.Commit(records[slot].InstanceId);
-                    _physicalAsteroids.Add(records[slot].InstanceId);
-                }
-                field.PreparedSlots++;
+                cancellation.ThrowIfCancellationRequested();
+                var record = layout.Instances[slot];
+                AsteroidPopulationValidator.ValidateInstance(assets.Definitions, layout.Fields, record);
+                if (!ids.Add(record.InstanceId) || _asteroidInstances.ContainsKey(record.InstanceId) ||
+                    !supplied.TryGetValue(record.InstanceId, out var snapshot) || snapshot.Generation != generation)
+                    throw new ArgumentException("Invalid or already installed asteroid mining identity.");
+                var type = assets.Definitions.Types.GetById(assets.Definitions.Appearances[record.AppearanceIndex].TypeId);
+                if (type.ResourceItemId != null && (!sMPGWM.Scripts.GameplayDataSystem.GameplayDefinitions.Current.Items.TryGetById(type.ResourceItemId, out var item) ||
+                    item is not sMPGWM.Scripts.ItemSystem.ResourceItemDefinition)) throw new ArgumentException("Invalid asteroid resource item.");
+                records[slot] = record;
+                mining[slot] = new AsteroidMiningState(snapshot);
+                revision = Math.Max(revision, snapshot.Revision);
                 await NextRow();
             }
-            CheckWorld();
-            pool.PublishField(descriptor.FieldId);
-            field.PreparedSlots = 0;
-            field.Resident = true;
-            _residentAsteroidFields.Add(descriptor.FieldId);
-        }
-        catch
-        {
-            if (published && ReferenceEquals(_asteroidPool, pool))
+            var field = new AsteroidFieldRuntime(descriptor, records, mining, null)
+                { Generation = generation, Revision = revision, Synchronized = false, LogicalInstalled = false };
+            CheckAdmission();
+            await PrepareAsteroidCapacityAsync(assets, records.Length, YieldAdmission, cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            CheckAdmission();
+            if (worldEpoch != _asteroidWorldEpoch) throw new OperationCanceledException("Asteroid world was cleared.");
+            var pool = _asteroidPool!;
+            _asteroidAssets = assets;
+            var lease = BeginAsteroidPreparation(field);
+            var published = false;
+            try
             {
-                pool.HideField(descriptor.FieldId);
+                _asteroidFields.Add(descriptor.FieldId, field);
+                published = true;
                 for (var slot = 0; slot < records.Length; slot++)
                 {
-                    if (!ReferenceEquals(_asteroidPool, pool)) break;
+                    CheckWorld();
                     var record = records[slot];
-                    if (pool.Contains(record.InstanceId)) pool.Release(record.InstanceId);
-                    _physicalAsteroids.Remove(record.InstanceId);
-                    _asteroidRecords.Remove(record.InstanceId);
-                    _asteroidSlots.Remove(record.InstanceId);
-                    _asteroidMining.Remove(record.InstanceId);
-                    CountAsteroidWork();
-                    if (!AsteroidWorkAvailable) { await yield(); BeginAsteroidWork(); }
+                    _asteroidInstances.Add(record.InstanceId, new AsteroidInstanceOwner(field, slot));
+                    await NextRow();
                 }
-                if (ReferenceEquals(_asteroidPool, pool))
+                CheckWorld();
+                field.LogicalInstalled = true;
+                IndexAsteroidField(descriptor);
+                for (var slot = 0; slot < records.Length; slot++)
                 {
-                    _asteroidFields.Remove(descriptor.FieldId);
-                    UnindexAsteroidField(descriptor);
+                    CheckWorld();
+                    if (mining[slot].Snapshot.Active)
+                    {
+                        pool.Prepare(records[slot], generation, slot, lease);
+                        pool.Commit(records[slot].InstanceId);
+                        _physicalAsteroids.Add(records[slot].InstanceId);
+                    }
+                    field.PreparedSlots++;
+                    await NextRow();
+                }
+                CheckWorld();
+                CompleteAsteroidPreparation(field);
+            }
+            catch
+            {
+                if (published && OwnsField())
+                {
+                    RemoveAsteroidField(descriptor.FieldId);
+                    while (ReferenceEquals(_asteroidPool, pool) && field.Retiring)
+                    {
+                        ContinueAsteroidPreparation();
+                        if (field.Retiring) await yield();
+                    }
+                }
+                throw;
+            }
+
+            bool OwnsField() => worldEpoch == _asteroidWorldEpoch && ReferenceEquals(_asteroidPool, pool) &&
+                _asteroidFields.TryGetValue(descriptor.FieldId, out var current) && ReferenceEquals(current, field);
+
+            void CheckWorld()
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (!OwnsField()) throw new OperationCanceledException("Asteroid admission was replaced or removed.");
+            }
+
+            async System.Threading.Tasks.Task NextRow()
+            {
+                CountAsteroidWork();
+                while (!AsteroidWorkAvailable)
+                {
+                    await yield();
+                    cancellation.ThrowIfCancellationRequested();
+                    CheckAdmission();
+                    BeginAsteroidWork();
                 }
             }
-            throw;
-        }
 
-        void CheckWorld()
-        {
-            cancellation.ThrowIfCancellationRequested();
-            if (!ReferenceEquals(_asteroidPool, pool)) throw new OperationCanceledException("Asteroid world was cleared.");
-        }
-
-        async System.Threading.Tasks.Task NextRow()
-        {
-            CountAsteroidWork();
-            while (!AsteroidWorkAvailable)
+            async System.Threading.Tasks.Task YieldAdmission()
             {
                 await yield();
                 cancellation.ThrowIfCancellationRequested();
-                BeginAsteroidWork();
+                CheckAdmission();
             }
+
+            void CheckAdmission()
+            {
+                if (worldEpoch != _asteroidWorldEpoch || !_asteroidAdmissions.TryGetValue(descriptor.FieldId, out var current) || current != admission)
+                    throw new OperationCanceledException("Asteroid admission was removed or replaced.");
+            }
+        }
+        finally
+        {
+            if (_asteroidAdmissions.TryGetValue(descriptor.FieldId, out var current) && current == admission)
+                _asteroidAdmissions.Remove(descriptor.FieldId);
         }
     }
 
     public void RemoveAsteroidField(int fieldId)
     {
+        _asteroidAdmissions.Remove(fieldId);
         if (!_asteroidFields.TryGetValue(fieldId, out var field)) return;
         ReleaseAsteroidField(field);
         foreach (var record in field.Records)
         {
-            _asteroidMining.Remove(record.InstanceId);
-            _asteroidRecords.Remove(record.InstanceId);
-            _asteroidSlots.Remove(record.InstanceId);
-            _dirtyAsteroids.Remove(record.InstanceId);
+            if (_asteroidInstances.TryGetValue(record.InstanceId, out var owner) && ReferenceEquals(owner.Field, field))
+            {
+                _asteroidInstances.Remove(record.InstanceId);
+                _dirtyAsteroids.Remove(record.InstanceId);
+            }
         }
         _asteroidFields.Remove(fieldId);
         _preparingAsteroidFields.Remove(fieldId);
@@ -351,7 +381,8 @@ public partial class GameWorld
 
     private void ResetAsteroidQueries()
     {
-        _asteroidSlots.Clear();
+        _asteroidWorldEpoch++;
+        _asteroidAdmissions.Clear();
         _asteroidQueryFields.Clear();
         _asteroidMaximumHullRadius = -1;
         _asteroidReadinessFrame = ulong.MaxValue;

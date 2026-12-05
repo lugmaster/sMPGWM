@@ -1,0 +1,34 @@
+using System;
+using System.Diagnostics;
+
+namespace sMPGWM.Scripts.Verification;
+
+// TEST-SUPPORT-CLASS: ASTEROID-NATIVE-METRICS-001
+// Tests: tools/run_asteroid_performance.py
+internal static class AsteroidNativeMetrics
+{
+    private static readonly string[] Names = ["capacity", "prepare", "commit", "publish", "release"];
+    private static readonly long[] Calls = new long[Names.Length];
+    private static readonly long[] Total = new long[Names.Length];
+    private static readonly long[] Maximum = new long[Names.Length];
+
+    internal static void Record(int phase, long elapsed)
+    {
+        Calls[phase]++;
+        Total[phase] += elapsed;
+        Maximum[phase] = Math.Max(Maximum[phase], elapsed);
+    }
+
+    internal static object[] CaptureAndReset()
+    {
+        var result = new object[Names.Length];
+        for (var phase = 0; phase < result.Length; phase++)
+        {
+            result[phase] = new { phase = Names[phase], calls = Calls[phase],
+                totalMs = Total[phase] * 1000d / Stopwatch.Frequency,
+                maximumMs = Maximum[phase] * 1000d / Stopwatch.Frequency };
+            Calls[phase] = Total[phase] = Maximum[phase] = 0;
+        }
+        return result;
+    }
+}

@@ -79,7 +79,7 @@ public sealed class AsteroidFieldGeneratorTests
             Assert.That(field.InstanceCount, Is.InRange(rule.AsteroidCount.Min * catalogue.Generation.Layers, rule.AsteroidCount.Max * catalogue.Generation.Layers));
             Assert.That(field.Radius, Is.GreaterThan(0));
             var bank = result.ArrangementBanks[f];
-            Assert.That(bank.NextVariant(0, 1), Is.EqualTo(1));
+            Assert.That(bank.NextVariant(0), Is.EqualTo(1));
             var session = Guid.NewGuid();
             var collector = new AsteroidBaselineCollector(session, catalogue);
             var chunkCount = AsteroidBaselineProtocol.ChunkCount(field.InstanceCount);
@@ -282,7 +282,7 @@ public sealed class AsteroidFieldGeneratorTests
             var seen = new HashSet<int> { current };
             for (var generation = 1; generation <= 12; generation++)
             {
-                var next = bank.NextVariant(current, generation);
+                var next = bank.NextVariant(current);
                 Assert.That(next, Is.Not.EqualTo(current));
                 if (generation < 4) Assert.That(seen.Add(next), Is.True);
                 current = next;

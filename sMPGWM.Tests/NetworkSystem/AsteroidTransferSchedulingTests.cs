@@ -32,7 +32,10 @@ public sealed class AsteroidTransferSchedulingTests
                 if (id == 1)
                 {
                     Set(field, "NextChunk", 3);
-                    Get<AsteroidFieldAdmissionProgress>(field, "Admission").AcknowledgeInstallation();
+                    var completed = Get<AsteroidFieldAdmissionProgress>(field, "Admission");
+                    completed.BeginTransmission();
+                    completed.CompleteTransmission(0);
+                    completed.AcknowledgeInstallation();
                     Get<HashSet<long>>(field, "Dirty").Add(1000);
                 }
                 fields.Add(id, field);
@@ -50,7 +53,13 @@ public sealed class AsteroidTransferSchedulingTests
                     Assert.That(select.Invoke(network, args), Is.True);
                     var selected = args[1]!;
                     if (Get<AsteroidBaseline>(selected, "Baseline").Fields[0].FieldId != 1)
-                        Set(selected, "NextChunk", Get<int>(selected, "NextChunk") + 1);
+                    {
+                        var progress = Get<AsteroidFieldAdmissionProgress>(selected, "Admission");
+                        progress.BeginTransmission();
+                        var next = Get<int>(selected, "NextChunk") + 1;
+                        Set(selected, "NextChunk", next);
+                        if (next == 3) progress.CompleteTransmission(0);
+                    }
                 }
             for (var id = 2; id <= 4; id++) Assert.That(Get<int>(fields[id]!, "NextChunk"), Is.EqualTo(3));
             Assert.That(timeout.Invoke(null, new object[] { fields[2]!, ulong.MaxValue / 2, 60000 }), Is.True,
@@ -59,7 +68,7 @@ public sealed class AsteroidTransferSchedulingTests
             admission.AcknowledgeInstallation();
             Assert.That(timeout.Invoke(null, new object[] { fields[2]!, ulong.MaxValue / 2, 60000 }), Is.False,
                 "Waiting for host readiness or catch-up is not an outstanding acknowledgement.");
-            admission.TrySendSynchronization(0);
+            admission.TrySendSynchronization(0, 0);
             Assert.That(timeout.Invoke(null, new object[] { fields[2]!, ulong.MaxValue / 2, 60000 }), Is.True);
             Get<HashSet<long>>(fields[1]!, "Dirty").Clear();
             Assert.That(select.Invoke(network, args), Is.False);
