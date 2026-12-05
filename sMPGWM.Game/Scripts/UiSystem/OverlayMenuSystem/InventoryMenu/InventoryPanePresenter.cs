@@ -11,8 +11,13 @@ namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 internal sealed class InventoryPanePresenter
 {
     private InventorySnapshot? _snapshot;
+    private long _viewRevision;
 
-    internal void Invalidate() => _snapshot = null;
+    internal void Invalidate()
+    {
+        _snapshot = null;
+        _viewRevision++;
+    }
 
     internal bool IsCurrent(InventorySnapshot snapshot)
     {
@@ -34,8 +39,9 @@ internal sealed class InventoryPanePresenter
         ItemVisuals visuals, Func<Task> yield, Action<ClickableIcon, ItemCellBinding>? render = null)
     {
         if (IsCurrent(snapshot)) return;
+        var revision = _viewRevision;
         await view.PrepareAsync(snapshot, state, visuals, yield, render);
-        _snapshot = snapshot;
+        if (revision == _viewRevision) _snapshot = snapshot;
     }
 
     internal static bool SameItems(IReadOnlyList<ItemEntity?> left, IReadOnlyList<ItemEntity?> right)

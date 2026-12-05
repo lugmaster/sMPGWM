@@ -85,6 +85,8 @@ public partial class StationBoardingMenu : GameOverlayMenu
         RefreshBindings();
         MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Inherited;
         FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Inherited;
+        _stationView.SetGridInteractionEnabled(true);
+        _playerView.SetGridInteractionEnabled(true);
         foreach (var cell in _stationView.Cells) RegisterVendor(cell);
         foreach (var cell in _playerView.Cells) RegisterCargo(cell);
         _inventory = inventory;
@@ -205,8 +207,8 @@ public partial class StationBoardingMenu : GameOverlayMenu
     private async Task PrepareVendorAsync()
     {
         _preparingVendor = true;
-        MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Disabled;
-        FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+        _stationView.SetGridInteractionEnabled(false);
+        _playerView.SetGridInteractionEnabled(false);
         CancelCarry();
         var generation = _bindingGeneration;
         try
@@ -239,8 +241,8 @@ public partial class StationBoardingMenu : GameOverlayMenu
                 _preparingVendor = false;
                 if (_bound)
                 {
-                    MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Inherited;
-                    FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Inherited;
+                    _stationView.SetGridInteractionEnabled(true);
+                    _playerView.SetGridInteractionEnabled(true);
                     RefreshTrading();
                 }
             }

@@ -111,5 +111,5 @@ public sealed class TraderPopulationTests
         new(id, -1, system, role, Vector2.Zero, 100, celestial, 1, 0, 0, Vector2.One, false);
 
     private static UniverseCelestialDefinition Definition(string gameType) =>
-        new(gameType, "ice", "", false, 4096, new(), [], [], [], [], 1) { Name = gameType, GameType = gameType };
+        new(gameType, "ice", "", false, 4096, new(), [], [], [], [], 1) { Name = gameType, GameType = gameType, SupportsSpaceStation = false };
 }

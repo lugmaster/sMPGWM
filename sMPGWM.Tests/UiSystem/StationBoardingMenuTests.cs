@@ -265,6 +265,52 @@ public sealed class StationBoardingMenuTests
         foreach (var cell in fixture.Vendor.Cells) Assert.That(cell.DragRequested, Is.Null);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void PreparedSearchRetainsFocusCaretAndSelectionAcrossTypingAndTraderRefresh(bool vendor)
+    {
+        using var fixture = new TradingMenuFixture();
+        var inventory = fixture.Context.GameWorld.LocalParticipant!.InventoryController!;
+        fixture.Menu.PrepareAsync(inventory, () => Task.CompletedTask).GetAwaiter().GetResult();
+        fixture.Menu.Bind(inventory, "Prepared trader", fixture.Network, fixture.Trader.StationId);
+        var pane = vendor ? fixture.Vendor : fixture.Cargo;
+        var search = pane.GetNode<LineEdit>("FilterToolbar/LineEdit");
+        search.GrabFocus();
+        Assert.That(search.HasFocus(), Is.True);
+        var focusLosses = 0;
+        search.FocusExited += () => focusLosses++;
+
+        foreach (var text in new[] { "No matching resource", "No matching resources", "No matching resources!" })
+        {
+            search.Text = text;
+            search.CaretColumn = text.Length;
+            search.EmitSignal(LineEdit.SignalName.TextChanged, text);
+            Assert.That(search.HasFocus(), Is.True, "Filtering must allow the next character without clicking again.");
+            Assert.That(search.CaretColumn, Is.EqualTo(text.Length));
+            Assert.That(search.Text, Is.EqualTo(text));
+        }
+
+        search.CaretColumn = 7;
+        search.Select(3, 7);
+        var baseline = fixture.Network.CurrentTrader!;
+        var definitions = new int[baseline.Definitions.Count];
+        for (var index = 0; index < definitions.Length; index++) definitions[index] = baseline.Definitions[index];
+        var slots = new ItemEntity?[baseline.InventorySnapshot.Capacity];
+        for (var index = 0; index < slots.Length; index++) slots[index] = baseline.InventorySnapshot.Slots[index];
+        var changed = baseline.InventorySnapshot.Occupied[0];
+        slots[changed.Address] = changed.Entity.Count == 1 ? null :
+            new ItemEntity(changed.Entity.Id, changed.Entity.ItemDefinition, changed.Entity.Count - 1);
+        SetView(fixture.Network, fixture.Menu, new TraderView(baseline.Station, baseline.Token, baseline.Balance,
+            baseline.RestockTarget, definitions, new InventorySnapshot(baseline.Revision + 1, slots)));
+
+        Assert.That(search.HasFocus(), Is.True);
+        Assert.That(search.Text, Is.EqualTo("No matching resources!"));
+        Assert.That(search.CaretColumn, Is.EqualTo(7));
+        Assert.That(search.GetSelectedText(), Is.EqualTo("matc"));
+        Assert.That(focusLosses, Is.Zero, "Refreshing must preserve focus continuously rather than reclaiming it afterward.");
+        Assert.That(fixture.Context.Failures, Is.Empty);
+    }
+
     [Test]
     public void EquivalentTraderRefreshPreservesCarriedStackAndSplitDialog()
     {

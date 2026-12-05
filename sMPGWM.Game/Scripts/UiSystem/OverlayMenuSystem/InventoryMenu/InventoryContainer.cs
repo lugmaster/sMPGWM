@@ -129,7 +129,13 @@ public partial class InventoryContainer : VBoxContainer
         _grid.Render(cells, render ?? ((icon, binding) => visuals.Apply(icon, binding.Entity)));
     }
 
-    internal bool NeedsPreparation(InventorySnapshot snapshot) => _grid.NeedsPreparation(snapshot.Capacity);
+    internal bool NeedsPreparation(InventorySnapshot snapshot) => _grid.NeedsPreparation(InventoryProjection.Count(snapshot, _viewState));
+
+    internal void SetGridInteractionEnabled(bool enabled)
+    {
+        _grid.MouseBehaviorRecursive = enabled ? MouseBehaviorRecursiveEnum.Inherited : MouseBehaviorRecursiveEnum.Disabled;
+        _grid.FocusBehaviorRecursive = enabled ? FocusBehaviorRecursiveEnum.Inherited : FocusBehaviorRecursiveEnum.Disabled;
+    }
 
     internal void Clear() => _grid.Render(Array.Empty<ItemCellBinding>(), (_, _) => { });
 

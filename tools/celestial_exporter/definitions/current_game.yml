@@ -1,8 +1,9 @@
 Name: Current Game
-Version: 1.1
+Version: 1.2
 Celestials:
   - Id: "dark_celestial"
     GameType: dark
+    SupportsSpaceStation: false
     Name: "Dark Celestial"
     SceneType: "lava"
     Scene: "res://assets/world/celestial/PixelPlanets/Planets/LavaWorld/LavaWorld.tscn"
@@ -31,6 +32,7 @@ Celestials:
     Weight: 3
   - Id: "ice_celestial"
     GameType: ice
+    SupportsSpaceStation: true
     Name: "Ice Celestial"
     SceneType: "ice"
     Scene: "res://assets/world/celestial/PixelPlanets/Planets/IceWorld/IceWorld.tscn"
@@ -59,6 +61,7 @@ Celestials:
     Weight: 5
   - Id: "sun_two"
     GameType: sun
+    SupportsSpaceStation: false
     Name: "Sun II"
     SceneType: "star"
     Scene: "res://assets/world/celestial/PixelPlanets/Planets/Star/Star.tscn"
@@ -77,6 +80,7 @@ Celestials:
     Weight: 1
   - Id: "desert_celestial"
     GameType: desert
+    SupportsSpaceStation: true
     Name: "Desert Celestial"
     SceneType: "terran_dry"
     Scene: "res://assets/world/celestial/PixelPlanets/Planets/DryTerran/DryTerran.tscn"
@@ -95,6 +99,7 @@ Celestials:
     Weight: 5
   - Id: "terra_like_celestial_two"
     GameType: terran
+    SupportsSpaceStation: true
     Name: "Terra Like Celestial II"
     SceneType: "terran_wet"
     Scene: "res://assets/world/celestial/PixelPlanets/Planets/Rivers/Rivers.tscn"
@@ -118,6 +123,7 @@ Celestials:
     Weight: 3
   - Id: "terra_like_celestial_one"
     GameType: terran
+    SupportsSpaceStation: true
     Name: "Terra Like Celestial I"
     SceneType: "islands"
     Scene: "res://assets/world/celestial/PixelPlanets/Planets/LandMasses/LandMasses.tscn"
@@ -146,6 +152,7 @@ Celestials:
     Weight: 3
   - Id: "sun_one"
     GameType: sun
+    SupportsSpaceStation: false
     Name: "Sun I"
     SceneType: "star"
     Scene: "res://assets/world/celestial/PixelPlanets/Planets/Star/Star.tscn"
@@ -164,6 +171,7 @@ Celestials:
     Weight: 1
   - Id: "gas_celestial"
     GameType: gas
+    SupportsSpaceStation: true
     Name: "Gas Celestial"
     SceneType: "gas_giant_1"
     Scene: "res://assets/world/celestial/PixelPlanets/Planets/GasPlanet/GasPlanet.tscn"
@@ -187,6 +195,7 @@ Celestials:
     Weight: 5
   - Id: "terra_like_celestial_three"
     GameType: terran
+    SupportsSpaceStation: true
     Name: "Terra Like Celestial III"
     SceneType: "islands"
     Scene: "res://assets/world/celestial/PixelPlanets/Planets/LandMasses/LandMasses.tscn"
@@ -215,6 +224,7 @@ Celestials:
     Weight: 3
   - Id: "rock_celestial"
     GameType: rock
+    SupportsSpaceStation: true
     Name: "Rock Celestial"
     SceneType: "no_atmosphere"
     Scene: "res://assets/world/celestial/PixelPlanets/Planets/NoAtmosphere/NoAtmosphere.tscn"
@@ -238,6 +248,7 @@ Celestials:
     Weight: 4
   - Id: "lava_celestial"
     GameType: lava
+    SupportsSpaceStation: false
     Name: "Lava Celestial"
     SceneType: "terran_dry"
     Scene: "res://assets/world/celestial/PixelPlanets/Planets/DryTerran/DryTerran.tscn"

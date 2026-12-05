@@ -6,9 +6,9 @@ Install dependencies with `python -m pip install -r requirements.txt`, then run 
 
 ## Authoring
 
-**Current Game** starts with the game's authored v1.1 catalogue and its 11 celestial recipes. Choose a saved definition or create a new one. Each definition is a complete catalogue, with its own name, positive numeric version, and celestial entries. Use Save As to create a separate catalogue; Save replaces the selected catalogue. Definition names determine snake_case filenames under `definitions/`.
+**Current Game** starts with the game's authored v1.2 catalogue and its 11 celestial recipes. Choose a saved definition or create a new one. Each definition is a complete catalogue, with its own name, positive numeric version, and celestial entries. Use Save As to create a separate catalogue; Save replaces the selected catalogue. Definition names determine snake_case filenames under `definitions/`.
 
-Edit celestials directly in the catalogue. Each entry has an explicit ID and display name, scene type, layer visibility, dither, palette, roles, sizes, occurrence weight, and source resolution. IDs are not regenerated when names change: `sun_two` and `Sun II` remain independent. An empty sizes selection disables that entry's size eligibility. Version numbers are numeric data labels, not semantic-version strings; `1.10` and `1.1` represent the same number.
+Edit celestials directly in the catalogue. Each entry has an explicit ID and display name, scene type, layer visibility, dither, palette, roles, sizes, station eligibility, occurrence weight, and source resolution. IDs are not regenerated when names change: `sun_two` and `Sun II` remain independent. An empty sizes selection disables that entry's size eligibility. Version numbers are numeric data labels, not semantic-version strings; `1.10` and `1.1` represent the same number.
 
 There are no revisions, member pins, or separate celestial libraries. Saved definitions contain only `name`, `version`, and `celestials`.
 
@@ -32,4 +32,4 @@ Run `python -m unittest discover -s tools/celestial_exporter -p "test_*.py"` fro
 
 Planet artwork and shaders: PixelPlanets by Deep-Fold, MIT, copyright 2020 Deep-Fold. The adapter license is included in `rendering/godot_adapter/LICENSE.PixelPlanets`.
 
-YAML fields use PascalCase. Each celestial requires a lowercase `GameType`; definitions may share a type. Resource mappings and required planets reference this type rather than a visual definition ID.
+YAML fields use PascalCase. Each celestial requires a lowercase `GameType`; definitions may share a type. Resource mappings and required planets reference this type rather than a visual definition ID. Each entry also requires the boolean `SupportsSpaceStation`: eligible planets receive a station, while suns and moons never do. This setting is independent of `GameType` and does not change celestial layout or visual variation.

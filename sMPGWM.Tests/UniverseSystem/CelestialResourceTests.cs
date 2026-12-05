@@ -111,7 +111,7 @@ public sealed class CelestialResourceTests
         new(id, -1, 0, UniverseBodyRole.Planet, Vector2.Zero, 600, definition, 1, 0, 0, Vector2.One * .5f, false);
 
     private static UniverseCelestialDefinition Definition(string id) =>
-        new(id, "ice", "", false, 4096, new(), [], [], [], [], 1) { Name = id, GameType = id.Split('_')[0] };
+        new(id, "ice", "", false, 4096, new(), [], [], [], [], 1) { Name = id, GameType = id.Split('_')[0], SupportsSpaceStation = false };
 
     private static string RepositoryRoot()
     {

@@ -14,7 +14,7 @@ import yaml
 ROLES = ("suns", "planets", "moons")
 SIZES = ("large", "medium", "small")
 SCENE_PREFIX = "res://assets/world/celestial/PixelPlanets/Planets/"
-CELESTIAL_FIELDS = {"id", "name", "game_type", "scene_type", "scene", "dither", "source_resolution",
+CELESTIAL_FIELDS = {"id", "name", "game_type", "supports_space_station", "scene_type", "scene", "dither", "source_resolution",
                     "layers", "palette_groups", "colors", "roles", "sizes", "weight"}
 
 YAML_FIELDS = {key: "".join(part.capitalize() for part in key.split("_"))
@@ -95,6 +95,8 @@ def validate_celestial(value):
         raise ValueError("Celestial IDs must contain lowercase letters, digits, or underscores")
     if not re.fullmatch(r"[a-z0-9_]+", require_text(value["game_type"], "Game type")):
         raise ValueError("Game types must contain lowercase letters, digits, or underscores")
+    if type(value["supports_space_station"]) is not bool:
+        raise ValueError("SupportsSpaceStation must be a boolean")
     require_text(value["name"], "Celestial name")
     require_text(value["scene_type"], "Scene type")
     scene = require_text(value["scene"], "Scene")

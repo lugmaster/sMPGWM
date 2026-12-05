@@ -8,6 +8,16 @@ namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 
 internal static class InventoryProjection
 {
+    internal static int Count(InventorySnapshot snapshot, InventoryViewState state)
+    {
+        var category = state.SelectedCategoryId;
+        var search = state.SearchText.Trim();
+        var count = snapshot.EmptyAddresses.Count;
+        foreach (var entry in snapshot.Occupied)
+            if (InventoryFilter.Matches(entry.Entity.ItemDefinition, category, state.WeaponFilter, search)) count++;
+        return count;
+    }
+
     internal static IReadOnlyList<ItemCellBinding> Create(InventorySnapshot snapshot, InventoryViewState state)
     {
         var category = state.SelectedCategoryId;

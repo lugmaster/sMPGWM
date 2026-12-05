@@ -332,6 +332,55 @@ public sealed class UniverseGenerationTests
         });
     }
 
+    [Test]
+    public void StationEligibilityChangesCompatibilityWithoutChangingCelestialGeneration()
+    {
+        var document = PresetDocument();
+        var original = UniversePreset.Parse(document.ToString());
+        foreach (JObject celestial in (JArray)document["Celestials"]!)
+            celestial["SupportsSpaceStation"] = !(bool)celestial["SupportsSpaceStation"]!;
+        var changed = UniversePreset.Parse(document.ToString());
+        var first = UniverseGenerator.Generate(original);
+        var second = UniverseGenerator.Generate(changed);
+        Assert.Multiple(() =>
+        {
+            Assert.That(changed.Identity, Is.Not.EqualTo(original.Identity));
+            Assert.That(changed.LayoutSeed, Is.EqualTo(original.LayoutSeed));
+            Assert.That(second.Bodies, Is.EqualTo(first.Bodies));
+            Assert.That(second.Systems, Is.EqualTo(first.Systems));
+            Assert.That(second.Bounds, Is.EqualTo(first.Bounds));
+            Assert.That(second.SpawnBodyId, Is.EqualTo(first.SpawnBodyId));
+        });
+        for (var i = 0; i < original.Celestials.Length; i++)
+            Assert.That(changed.Celestials[i].SupportsSpaceStation, Is.EqualTo(!original.Celestials[i].SupportsSpaceStation));
+    }
+
+    [TestCase("missing")]
+    [TestCase("string")]
+    [TestCase("number")]
+    [TestCase("null")]
+    public void StationEligibilityRequiresAnExplicitBoolean(string invalid)
+    {
+        var document = PresetDocument();
+        var celestial = (JObject)document["Celestials"]![0]!;
+        if (invalid == "missing") celestial.Remove("SupportsSpaceStation");
+        else celestial["SupportsSpaceStation"] = invalid switch
+        {
+            "string" => new JValue("true"),
+            "number" => new JValue(1),
+            _ => JValue.CreateNull()
+        };
+        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
+    }
+
+    [Test]
+    public void BundledStationEligibilityPreservesTheAuthoredPlanetSelection()
+    {
+        var preset = UniversePreset.Parse(PresetText());
+        foreach (var celestial in preset.Celestials)
+            Assert.That(celestial.SupportsSpaceStation, Is.EqualTo(celestial.GameType is not ("dark" or "lava" or "sun")), celestial.Id);
+    }
+
     [TestCase("\neditor_name: unexpected\n")]
     [TestCase("\npreview: {}\n")]
     public void RuntimePresetRejectsUnconsumedMetadata(string extra)

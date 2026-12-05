@@ -184,6 +184,7 @@ function renderMember() {
   if (!member) return;
   $("celestial-name").value = member.name;
   $("game-type").value = member.game_type;
+  $("supports-space-station").checked = member.supports_space_station;
   $("celestial-id").value = member.id;
   $("scene-type").replaceChildren(...bootstrap.types.map(item => option(item.id, item.name)));
   if (!scene()) $("scene-type").append(option(member.scene_type, title(member.scene_type)));
@@ -386,6 +387,7 @@ for (const [id, key, numeric] of [["game-type", "game_type", false], ["celestial
     if (key === "name" || key === "id") renderMembers();
   });
 }
+$("supports-space-station").addEventListener("change", () => { celestial().supports_space_station = $("supports-space-station").checked; markDirty(); });
 $("dither").addEventListener("change", () => { celestial().dither = $("dither").checked; markDirty(); });
 $("scene-type").addEventListener("change", () => {
   const member = celestial();
@@ -414,7 +416,7 @@ action("load-definition", async () => {
 });
 action("new-definition", () => {
   if (!discardChanges()) return;
-  installCatalogue({ key: null, name: "New Definition", version: 1.1, celestials: [] }, true);
+  installCatalogue({ key: null, name: "New Definition", version: 1.2, celestials: [] }, true);
   $("definition-name").focus();
 });
 action("save-definition", () => save());
@@ -424,11 +426,11 @@ action("delete-definition", async () => {
   await api("/api/definitions/delete", { key: catalogue.key });
   await refreshDefinitions();
   if (bootstrap.definitions.length) installCatalogue(await api(`/api/definitions/${encodeURIComponent(bootstrap.definitions[0].key)}`));
-  else installCatalogue({ key: null, name: "New Definition", version: 1.1, celestials: [] }, true);
+  else installCatalogue({ key: null, name: "New Definition", version: 1.2, celestials: [] }, true);
 });
 action("add-celestial", () => {
   const type = bootstrap.types.find(item => item.id === "terran_dry") || bootstrap.types[0];
-  const member = { id: uniqueId("New Celestial"), name: "New Celestial", game_type: "terran", source_resolution: 4096, dither: false, roles: ["planets"], sizes: [...bootstrap.sizes], weight: 1 };
+  const member = { id: uniqueId("New Celestial"), name: "New Celestial", game_type: "terran", supports_space_station: true, source_resolution: 4096, dither: false, roles: ["planets"], sizes: [...bootstrap.sizes], weight: 1 };
   applyType(member, type);
   catalogue.celestials.push(member);
   selectMember(catalogue.celestials.length - 1);
@@ -500,7 +502,7 @@ async function start() {
     await refreshDefinitions();
     const initial = bootstrap.definitions.find(item => item.key === "current_game") || bootstrap.definitions[0];
     if (initial) installCatalogue(await api(`/api/definitions/${encodeURIComponent(initial.key)}`));
-    else installCatalogue({ key: null, name: "New Definition", version: 1.1, celestials: [] }, true);
+    else installCatalogue({ key: null, name: "New Definition", version: 1.2, celestials: [] }, true);
   } catch (error) { showError(error); }
   finally { busy = false; availability(); }
 }

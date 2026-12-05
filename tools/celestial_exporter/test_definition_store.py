@@ -11,7 +11,7 @@ from definition_store import DefinitionStore, validate_celestial, validate_defin
 
 def catalogue(name="Current Game", version=1.1):
     return {"name": name, "version": version, "celestials": [{
-        "id": "sun_two", "name": "Sun II", "game_type": "sun", "scene_type": "star",
+        "id": "sun_two", "name": "Sun II", "game_type": "sun", "supports_space_station": False, "scene_type": "star",
         "scene": "res://assets/world/celestial/PixelPlanets/Planets/Star/Star.tscn",
         "dither": False, "source_resolution": 4096, "layers": {"Star": True},
         "palette_groups": [{"node": "Star", "uniform": "colors", "offset": 0, "count": 4}],
@@ -93,6 +93,17 @@ class DefinitionStoreTests(unittest.TestCase):
             self.store.export("current_game")
         self.assertEqual(output.read_bytes(), previous)
 
+    def test_station_eligibility_survives_save_reload_and_export(self):
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled):
+                document = catalogue()
+                document["celestials"][0]["supports_space_station"] = enabled
+                self.save(document, "current_game" if enabled else None)
+                self.assertIs(self.store.load("current_game")["celestials"][0]["supports_space_station"], enabled)
+                result = self.store.export("current_game")
+                exported = yaml.safe_load((self.root / result["path"]).read_text())
+                self.assertIs(exported["Celestials"][0]["SupportsSpaceStation"], enabled)
+
     def test_failed_replace_preserves_previous_export_and_cleans_temporary(self):
         self.save()
         self.store.export("current_game")
@@ -132,6 +143,18 @@ class DefinitionStoreTests(unittest.TestCase):
 
 
 class DefinitionValidationTests(unittest.TestCase):
+    def test_station_eligibility_requires_an_explicit_boolean(self):
+        for value in (None, "false", "true", 0, 1, [], {}):
+            with self.subTest(value=value):
+                document = catalogue()
+                document["celestials"][0]["supports_space_station"] = value
+                with self.assertRaisesRegex(ValueError, "SupportsSpaceStation must be a boolean"):
+                    validate_definition(document)
+        document = catalogue()
+        del document["celestials"][0]["supports_space_station"]
+        with self.assertRaisesRegex(ValueError, "missing fields"):
+            validate_definition(document)
+
     def test_positive_finite_manual_versions_only(self):
         for version in (1, 1.1, 2.8, 999):
             validate_definition(catalogue(version=version))

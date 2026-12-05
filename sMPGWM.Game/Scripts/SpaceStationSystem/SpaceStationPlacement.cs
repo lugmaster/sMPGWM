@@ -16,7 +16,7 @@ public static class SpaceStationPlacement
         var planets = new List<UniverseBody>();
         foreach (var body in universe.Bodies)
             if (body.Role == UniverseBodyRole.Planet &&
-                universe.Celestials[body.CelestialIndex].GameType is not ("dark" or "lava" or "sun")) planets.Add(body);
+                universe.Celestials[body.CelestialIndex].SupportsSpaceStation) planets.Add(body);
         if (planets.Count > SpaceStationSnapshot.MaxStations) throw new ArgumentException("Too many stations.");
         planets.Sort(static (left, right) => left.Id.CompareTo(right.Id));
         var result = new SpaceStationInstance[planets.Count];

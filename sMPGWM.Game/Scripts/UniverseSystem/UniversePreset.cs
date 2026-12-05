@@ -82,11 +82,13 @@ public sealed class UniversePreset
         for (var i = 0; i < celestials.Length; i++)
         {
             if (rows[i] is not JObject row) throw new ArgumentException("Expected an celestial object.");
-            RequireKeys(row, "Id", "Name", "GameType", "SceneType", "Scene", "Dither", "SourceResolution", "Layers", "PaletteGroups", "Colors", "Roles", "Sizes", "Weight");
+            RequireKeys(row, "Id", "Name", "GameType", "SupportsSpaceStation", "SceneType", "Scene", "Dither", "SourceResolution", "Layers", "PaletteGroups", "Colors", "Roles", "Sizes", "Weight");
             var id = String(row, "Id");
             if (!IsIdentifier(id) || !ids.Add(id)) throw new ArgumentException("Celestial IDs must be unique lowercase identifiers containing letters, digits, or underscores.");
             var gameType = String(row, "GameType");
             if (!IsIdentifier(gameType)) throw new ArgumentException("Game types must be lowercase identifiers.");
+            if (row["SupportsSpaceStation"]?.Type != JTokenType.Boolean)
+                throw new ArgumentException("Expected boolean SupportsSpaceStation setting.");
             var scene = String(row, "Scene");
             if (!scene.StartsWith("res://assets/world/celestial/PixelPlanets/Planets/", StringComparison.Ordinal) ||
                 !scene.EndsWith(".tscn", StringComparison.Ordinal) || scene.Contains("..", StringComparison.Ordinal))
@@ -134,7 +136,7 @@ public sealed class UniversePreset
             };
             celestials[i] = new UniverseCelestialDefinition(id, String(row, "SceneType"), scene, (bool)row["Dither"]!, sourceResolution,
                 layers, palette, colors, roles, SizeList(row["Sizes"], allowEmpty: true), Number(row, "Weight", double.Epsilon, 1000000))
-                { Name = String(row, "Name"), GameType = gameType };
+                { Name = String(row, "Name"), GameType = gameType, SupportsSpaceStation = (bool)row["SupportsSpaceStation"]! };
         }
         Array.Sort(celestials, (a, b) => string.CompareOrdinal(a.Id, b.Id));
         var requiredPlanets = new[] { "", "", "" };
@@ -163,9 +165,13 @@ public sealed class UniversePreset
         }
         var canonical = Canonical(document);
         var layoutDefinition = (JObject)canonical.DeepClone();
-        // Catalogue versions and authored names affect compatibility, but not placement or visual variation.
+        // Catalogue metadata and station eligibility affect compatibility, not celestial generation.
         layoutDefinition.Remove("CelestialVersion");
-        foreach (JObject celestial in (JArray)layoutDefinition["Celestials"]!) celestial.Remove("Name");
+        foreach (JObject celestial in (JArray)layoutDefinition["Celestials"]!)
+        {
+            celestial.Remove("Name");
+            celestial.Remove("SupportsSpaceStation");
+        }
         var layoutSeed = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(layoutDefinition.ToString(Formatting.None)))).ToLowerInvariant();
         var identity = new JArray("universe-generator-v6", canonical);
         return new UniversePreset

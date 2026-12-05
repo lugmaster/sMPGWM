@@ -57,7 +57,7 @@ public sealed class UniverseSizeCatalogTests
     {
         var preset = Read("small");
         Assert.That(preset.Name, Is.EqualTo("small_1.1"));
-        Assert.That(preset.Identity, Is.EqualTo("d7c75ac35de39d3051c4ed27128c13b435ac993aa922aedc7108dd032abcbbcd"));
+        Assert.That(preset.Identity, Is.EqualTo("b7d5cc55ba1aa75d3ce01a01af8688421eb8d12df38be4628489aca3c97cbac9"));
     }
 
     [Test]
@@ -152,17 +152,17 @@ public sealed class UniverseSizeCatalogTests
     [TestCase("1e309")]
     public void CelestialVersionsMustBePositiveFiniteNumbers(string version)
     {
-        var text = ReadFile("celestial_definitions.yml").Replace("Version: 1.1", "Version: " + version);
+        var text = ReadCelestialsWithVersion(version);
         Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), text, "small"));
     }
 
     [TestCase("1")]
-    [TestCase("1.2")]
+    [TestCase("2.8")]
     [TestCase("999")]
     public void DesignerVersionsChangeCompatibilityWithoutChangingGeneratedWorld(string version)
     {
         var original = Read("small");
-        var text = ReadFile("celestial_definitions.yml").Replace("Version: 1.1", "Version: " + version);
+        var text = ReadCelestialsWithVersion(version);
         var changed = UniverseSizeCatalog.Parse(ReadFile("universe.yml"), text, "small");
         var first = UniverseGenerator.Generate(original);
         var second = UniverseGenerator.Generate(changed);
@@ -228,6 +228,13 @@ public sealed class UniverseSizeCatalogTests
 
     private static UniversePreset Read(string size)
         => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), ReadFile("celestial_definitions.yml"), size);
+
+    private static string ReadCelestialsWithVersion(string version)
+    {
+        var text = ReadFile("celestial_definitions.yml");
+        Assert.That(text, Does.StartWith("Version:"));
+        return "Version: " + version + text[text.IndexOf('\n')..];
+    }
 
     private static string ReadFile(string name)
     {
