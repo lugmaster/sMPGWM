@@ -12,6 +12,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 public partial class NetworkManager
 {
+    private const long TradingSessionDuration = 3600;
     private string _economyWorld = "";
     private bool _hasWalletBaseline;
     private readonly Dictionary<int, string> _issuedCredentials = new();
@@ -22,11 +23,20 @@ public partial class NetworkManager
     private long _nextTradeRequest;
     private long _pendingTrade;
     private TradeCommand _pendingTradeCommand;
+    private (TraderView View, HashSet<long> Identities)? _deferredTraderView;
     private ulong _lastTradeSend;
     public bool TradePending => _pendingTrade != 0;
     public TraderView? CurrentTrader { get; private set; }
     public string TradeFeedback { get; private set; } = "";
     public event Action? TradingChanged;
+
+    // TEST-SUPPORT: TRADING-CLOSURE-EXECUTION-GATE-1
+    // Tests: sMPGWM.Tests.NetworkSystem.TradingClosureTransportScenario
+    internal Func<int, TradeCommand, bool>? HoldTradeExecution { get; set; }
+
+    // TEST-SUPPORT: TRADING-CLOSURE-REPLY-TRANSPORT-1
+    // Tests: sMPGWM.Tests.NetworkSystem.TradingClosureTransportScenario
+    internal Func<int, long, string, Array, Error>? TradingStateSender { get; set; }
 
     private void EnrollEconomyPlayer(int peer, string credential)
     {
@@ -71,6 +81,7 @@ public partial class NetworkManager
 
     public void OpenTrading(long station)
     {
+        _deferredTraderView = null;
         if (CurrentTrader != null) _minimumTradingToken = checked(CurrentTrader.Token + 1);
         CurrentTrader = null;
         TradeFeedback = "Loading offers...";
@@ -98,7 +109,7 @@ public partial class NetworkManager
         if (!IsHost() || SynchronizationCoordinator?.SessionWireIdentity != epoch ||
             !TradingAccess(peer, entity, generation, station, out _) || !GameWorld.Traders.ContainsKey(station)) return;
         var session = new TradingSession(entity, generation, station, checked(++_nextTradingToken),
-            checked(Math.Max(0, SynchronizationCoordinator.CompletedTick) + 3600),
+            checked(Math.Max(0, SynchronizationCoordinator.CompletedTick) + TradingSessionDuration),
             GameWorld.Players[peer].ControlledShip!.Docking.Revision);
         _tradingSessions[peer] = session;
         SendTradingState(peer, 0, "");
@@ -106,6 +117,7 @@ public partial class NetworkManager
 
     public void CloseTrading()
     {
+        _deferredTraderView = null;
         CurrentTrader = null;
         if (IsHost()) _tradingSessions.Remove(1);
         else if (!_stopped && SynchronizationCoordinator != null)
@@ -189,6 +201,14 @@ public partial class NetworkManager
 
     private void ExecuteTrade(int peer, TradeCommand command, TradeHistory history)
     {
+        // TEST-SUPPORT: TRADING-CLOSURE-QUEUED-EXECUTION-1
+        // Tests: sMPGWM.Tests.NetworkSystem.TradingClosureTransportScenario
+        if (HoldTradeExecution?.Invoke(peer, command) == true)
+        {
+            if (!GameplaySimulation.QueueTrade(() => ExecuteTrade(peer, command, history)))
+                CompleteTrade(peer, command, history, "Trade queue is full.");
+            return;
+        }
         if (!_tradingSessions.TryGetValue(peer, out var session) || session.Token != command.Token ||
             session.Entity != command.Ship || session.Generation != command.Generation || session.Station != command.Station ||
             SynchronizationCoordinator!.CompletedTick >= session.Deadline ||
@@ -206,7 +226,7 @@ public partial class NetworkManager
             command.AccountRevision, command.InventoryRevision, command.TraderRevision, command.DestinationSlot,
             committed: _ => { history.Completed = true; history.Result = "Trade completed.";
                 SendTradingState(peer, command.Request, history.Result); });
-        CompleteTrade(peer, command, history, result == TradeResult.Success ? "Trade completed." : result.ToString());
+        if (result != TradeResult.Success) CompleteTrade(peer, command, history, result.ToString());
     }
 
     private string RearrangeTrader(PlayerSession owner, TraderState trader, TradeCommand command)
@@ -278,14 +298,20 @@ public partial class NetworkManager
             return;
         }
         if (SynchronizationCoordinator!.CompletedTick >= session.Deadline)
-        {
-            session.Token = checked(++_nextTradingToken);
-            session.Deadline = checked(SynchronizationCoordinator.CompletedTick + 3600);
-        }
+            session.Deadline = checked(SynchronizationCoordinator.CompletedTick + TradingSessionDuration);
         using var items = TradeStateCodec.EncodeItems(owner, session.Entity);
         using var state = TradeStateCodec.Encode(trader, session.Token, account, items);
         if (peer == 1) ApplyTradingState(request, feedback, state, true);
-        else RpcId(peer, nameof(ReceiveTradingState), SynchronizationCoordinator!.SessionWireIdentity, request, feedback, state);
+        else
+        {
+            // TEST-SUPPORT: TRADING-CLOSURE-DELAYED-SEND-1
+            // Tests: sMPGWM.Tests.NetworkSystem.TradingClosureTransportScenario
+            var result = TradingStateSender?.Invoke(peer, request, feedback, state) ??
+                RpcId(peer, nameof(ReceiveTradingState), SynchronizationCoordinator!.SessionWireIdentity, request, feedback, state);
+            if (result != Error.Ok) return;
+            _publishedItemRevisions[peer] = (owner.ControlGeneration, owner.ControlledShip!.InventorySyncRevision,
+                owner.ControlledShip.EquipmentSyncRevision);
+        }
         session.PublishedRevision = trader.Revision;
     }
 
@@ -295,6 +321,7 @@ public partial class NetworkManager
         if (!IsHostMessage() || epoch != SynchronizationCoordinator?.SessionWireIdentity) return;
         if (request != 0 && request != _pendingTrade) return;
         if (request == _pendingTrade) _pendingTrade = 0;
+        _deferredTraderView = null;
         CurrentTrader = null; TradeFeedback = feedback; NotifyTradingChanged();
     }
 
@@ -326,6 +353,11 @@ public partial class NetworkManager
             if (!ItemSnapshotCodec.Apply(items, owner, Install)) return;
         }
         if (request == _pendingTrade) _pendingTrade = 0;
+        if (!TradePending && _deferredTraderView is { } deferred)
+        {
+            _deferredTraderView = null;
+            TryInstallTraderView(deferred.View, deferred.Identities);
+        }
         if (request != 0 || !TradePending) TradeFeedback = feedback;
         NotifyTradingChanged();
     }
@@ -335,12 +367,76 @@ public partial class NetworkManager
         Span<int> recipients = stackalloc int[64];
         var count = 0;
         foreach (var (peer, session) in _tradingSessions)
+        {
             if (!TradingAccess(peer, session.Entity, session.Generation, session.Station, out var owner) ||
-                owner.ControlledShip!.Docking.Revision != session.DockingRevision ||
-                GameWorld.Traders.TryGetValue(session.Station, out var trader) && trader.Revision != session.PublishedRevision)
+                owner.ControlledShip!.Docking.Revision != session.DockingRevision)
+            {
                 recipients[count++] = peer;
-        for (var index = 0; index < count; index++) SendTradingState(recipients[index], 0, "Offers refreshed.");
+                continue;
+            }
+            // Keep the access lease alive without invalidating commands already in transit.
+            var tick = SynchronizationCoordinator!.CompletedTick;
+            if (tick >= session.Deadline - TradingSessionDuration / 2)
+                session.Deadline = checked(tick + TradingSessionDuration);
+            if (GameWorld.Traders.TryGetValue(session.Station, out var trader) && trader.Revision != session.PublishedRevision)
+                recipients[count++] = peer;
+        }
+        for (var index = 0; index < count; index++) SendTraderView(recipients[index]);
         while (GameWorld.Trading.TryDequeueCommitted(out _)) { }
+    }
+
+    private void SendTraderView(int peer)
+    {
+        if (!_tradingSessions.TryGetValue(peer, out var session) ||
+            !TradingAccess(peer, session.Entity, session.Generation, session.Station, out var owner) ||
+            owner.ControlledShip!.Docking.Revision != session.DockingRevision ||
+            !GameWorld.Traders.TryGetValue(session.Station, out var trader))
+        {
+            SendTradingState(peer, 0, "Trading access lost.");
+            return;
+        }
+        using var state = TradeStateCodec.EncodeView(trader, session.Token);
+        if (peer == 1) ApplyTraderView(state);
+        else if (RpcId(peer, nameof(ReceiveTraderView), SynchronizationCoordinator!.SessionWireIdentity, state) != Error.Ok) return;
+        session.PublishedRevision = trader.Revision;
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveTraderView(string epoch, Array state)
+    {
+        if (IsHostMessage() && epoch == SynchronizationCoordinator?.SessionWireIdentity) ApplyTraderView(state);
+    }
+
+    private void ApplyTraderView(Array state)
+    {
+        // The terminal aggregate refreshes both participants; an observer update must not overtake it.
+        if (CurrentTrader is not { } previous ||
+            !TradeStateCodec.TryDecodeObserverView(state, out var view, out var identities) ||
+            view.Station != previous.Station || view.Token != previous.Token ||
+            !TradeStateCodec.IsConsistent(previous, view)) return;
+        if (TradePending)
+        {
+            if (_deferredTraderView is not { } deferred || TradeStateCodec.IsConsistent(deferred.View, view))
+                _deferredTraderView = (view, identities);
+            return;
+        }
+        if (!TryInstallTraderView(view, identities)) return;
+        TradeFeedback = "Offers refreshed.";
+        NotifyTradingChanged();
+    }
+
+    private bool TryInstallTraderView(TraderView view, HashSet<long> identities)
+    {
+        if (CurrentTrader is not { } previous ||
+            GameWorld.LocalParticipant?.ControlledShip is not { } ship || !ship.Docking.IsDocked ||
+            view.Station != ship.Docking.StationId || view.Station != previous.Station || view.Token != previous.Token ||
+            !TradeStateCodec.IsConsistent(previous, view)) return false;
+        foreach (var item in ship.InventoryController.InventorySnapshot.Slots)
+            if (item != null && identities.Contains((long)item.Id.Value)) return false;
+        foreach (var item in ship.EquipmentController.EquipmentSnapshot.Slots)
+            if (item != null && identities.Contains((long)item.Id.Value)) return false;
+        CurrentTrader = view;
+        return true;
     }
 
     private void NotifyTradingChanged()
@@ -364,7 +460,7 @@ public partial class NetworkManager
     private void ClearTrading()
     {
         _issuedCredentials.Clear(); _tradingSessions.Clear(); _tradeHistories.Clear();
-        CurrentTrader = null; _pendingTrade = 0; _hasWalletBaseline = false; TradingChanged = null;
+        CurrentTrader = null; _pendingTrade = 0; _deferredTraderView = null; _hasWalletBaseline = false; TradingChanged = null;
     }
     private sealed class TradingSession(int entity, long generation, long station, long token, long deadline, long dockingRevision)
     {

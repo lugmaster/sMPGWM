@@ -118,16 +118,8 @@ public partial class ItemGrid : ScrollContainer
         _preparing = true;
         try
         {
-            var count = bindings.Count;
-            if (count > DenseSlotLimit || _extent != null)
-            {
-                if (_cells.Count == 0 && count > 0) CreateCell();
-                var stride = _cells.Count > 0
-                    ? _cells[0].GetCombinedMinimumSize().Y + _slotGrid.GetThemeConstant("v_separation")
-                    : IconSize.Compact.Pixels() + _slotGrid.GetThemeConstant("v_separation");
-                var rows = Math.Max(1, (int)Math.Ceiling(Math.Max(Size.Y, CustomMinimumSize.Y) / stride));
-                count = Math.Min(count, (rows + OverscanRows * 2) * _slotGrid.Columns);
-            }
+            if (_cells.Count == 0 && bindings.Count > 0) CreateCell();
+            var count = PreparedCellCount(bindings.Count);
             var slice = Stopwatch.GetTimestamp();
             while (_cells.Count < count)
             {
@@ -141,6 +133,18 @@ public partial class ItemGrid : ScrollContainer
         Render(bindings, render);
     }
 
+    internal bool NeedsPreparation(int count) => _cells.Count < PreparedCellCount(count);
+
+    private int PreparedCellCount(int count)
+    {
+        if (count <= DenseSlotLimit && _extent == null) return count;
+        var stride = _cells.Count > 0
+            ? _cells[0].GetCombinedMinimumSize().Y + _slotGrid.GetThemeConstant("v_separation")
+            : IconSize.Compact.Pixels() + _slotGrid.GetThemeConstant("v_separation");
+        var rows = Math.Max(1, (int)Math.Ceiling(Math.Max(Size.Y, CustomMinimumSize.Y) / stride));
+        return Math.Min(count, (rows + OverscanRows * 2) * _slotGrid.Columns);
+    }
+
     private void CreateCell()
     {
         var cell = HudProvider.CreateClickableIcon();
@@ -151,6 +155,7 @@ public partial class ItemGrid : ScrollContainer
     }
 
     // TEST-SUPPORT: INVENTORY-GRID-SCROLL-TO-INDEX-1
+    // Tests: sMPGWM.Tests.UiSystem.BoardingInventoryScaleTests
     // Tests: sMPGWM.Tests.UiSystem.InventoryPreparationPerformanceTests
     // Tests: sMPGWM.Tests.UiSystem.ItemGridVirtualizationTests
     internal void ScrollToIndex(int index)

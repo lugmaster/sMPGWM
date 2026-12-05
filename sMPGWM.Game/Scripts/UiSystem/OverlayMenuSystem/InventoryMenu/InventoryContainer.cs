@@ -102,31 +102,34 @@ public partial class InventoryContainer : VBoxContainer
         _tabs.TabChanged -= OnTabChanged;
         _sort.ItemSelected -= OnSortChanged;
         _weaponFilter.GetPopup().IdPressed -= OnWeaponFilterChanged;
-        _sort.GetPopup().Hide();
-        _weaponFilter.GetPopup().Hide();
+        DismissPopups();
         _viewState = null!;
     }
 
+    internal void DismissPopups()
+    {
+        _sort?.GetPopup().Hide();
+        _weaponFilter?.GetPopup().Hide();
+    }
+
     internal async Task PrepareAsync(InventorySnapshot snapshot, InventoryViewState state, ItemVisuals visuals,
-        Func<Task> yield)
+        Func<Task> yield, Action<ClickableIcon, ItemCellBinding>? render = null)
     {
         if (!ReferenceEquals(_viewState, state)) Bind(state);
         RefreshFilterControls();
         var cells = InventoryProjection.Create(snapshot, state);
-        await _grid.PrepareAsync(cells, (icon, binding) => visuals.Apply(icon, binding.Entity), yield);
+        await _grid.PrepareAsync(cells, render ?? ((icon, binding) => visuals.Apply(icon, binding.Entity)), yield);
     }
 
     internal void Render(InventorySnapshot snapshot, ItemVisuals visuals,
-        Action<ClickableIcon, ItemCellBinding>? customise = null)
+        Action<ClickableIcon, ItemCellBinding>? render = null)
     {
         RefreshFilterControls();
         var cells = InventoryProjection.Create(snapshot, _viewState);
-        _grid.Render(cells, (icon, binding) =>
-        {
-            visuals.Apply(icon, binding.Entity);
-            customise?.Invoke(icon, binding);
-        });
+        _grid.Render(cells, render ?? ((icon, binding) => visuals.Apply(icon, binding.Entity)));
     }
+
+    internal bool NeedsPreparation(InventorySnapshot snapshot) => _grid.NeedsPreparation(snapshot.Capacity);
 
     internal void Clear() => _grid.Render(Array.Empty<ItemCellBinding>(), (_, _) => { });
 

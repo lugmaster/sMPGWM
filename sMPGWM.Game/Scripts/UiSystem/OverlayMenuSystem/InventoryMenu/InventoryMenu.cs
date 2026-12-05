@@ -41,7 +41,7 @@ public partial class InventoryMenu : GameOverlayMenu
     private bool _dropping;
     private bool _presentationOnly;
     private bool _subscribed;
-    private InventorySnapshot? _inventorySnapshot;
+    private readonly InventoryPanePresenter _inventoryPresentation = new();
     private EquipmentSnapshot? _equipmentSnapshot;
     private readonly Action<ClickableIcon, InputEvent> _cellInput;
     private readonly Action<ClickableIcon, bool> _cellHover;
@@ -162,11 +162,7 @@ public partial class InventoryMenu : GameOverlayMenu
         Suspend();
         await yield();
         var snapshot = inventory.InventorySnapshot;
-        if (!ReferenceEquals(_inventorySnapshot, snapshot))
-        {
-            await _inventoryView.PrepareAsync(snapshot, state, _visuals, yield);
-            _inventorySnapshot = snapshot;
-        }
+        await _inventoryPresentation.PrepareAsync(_inventoryView, snapshot, state, _visuals, yield);
         await yield();
         var equipmentSnapshot = equipment.EquipmentSnapshot;
         if (!ReferenceEquals(_equipmentSnapshot, equipmentSnapshot))
@@ -252,11 +248,7 @@ public partial class InventoryMenu : GameOverlayMenu
             _subscribed = false;
         }
         foreach (var cell in new List<ClickableIcon>(_cells)) UnregisterCell(cell);
-        if (_inventoryView != null)
-        {
-            _inventoryView.GetNode<OptionButton>("FilterToolbar/SortSelector").GetPopup().Hide();
-            _inventoryView.GetNodeOrNull<MenuButton>("FilterToolbar/WeaponFilter")?.GetPopup().Hide();
-        }
+        _inventoryView?.DismissPopups();
         _presentationOnly = true;
         MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Disabled;
         FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
@@ -277,7 +269,7 @@ public partial class InventoryMenu : GameOverlayMenu
         }
         _inventory = null;
         _equipment = null;
-        _inventorySnapshot = null;
+        _inventoryPresentation.Invalidate();
         _equipmentSnapshot = null;
     }
 
@@ -309,30 +301,15 @@ public partial class InventoryMenu : GameOverlayMenu
     }
 
     public override void _ExitTree() { Unbind(); base._ExitTree(); }
-    private bool InventoryCurrent(InventorySnapshot snapshot)
-    {
-        if (ReferenceEquals(_inventorySnapshot, snapshot)) return true;
-        if (_inventorySnapshot == null || _inventorySnapshot.Revision != snapshot.Revision ||
-            !SameItems(_inventorySnapshot.Slots, snapshot.Slots)) return false;
-        _inventorySnapshot = snapshot;
-        return true;
-    }
+    private bool InventoryCurrent(InventorySnapshot snapshot) => _inventoryPresentation.IsCurrent(snapshot);
 
     private bool EquipmentCurrent(EquipmentSnapshot snapshot)
     {
         if (ReferenceEquals(_equipmentSnapshot, snapshot)) return true;
         if (_equipmentSnapshot == null || _equipmentSnapshot.Revision != snapshot.Revision ||
             !_equipmentSnapshot.WeaponGroupConfiguration.SameAs(snapshot.WeaponGroupConfiguration) ||
-            !SameItems(_equipmentSnapshot.Slots, snapshot.Slots)) return false;
+            !InventoryPanePresenter.SameItems(_equipmentSnapshot.Slots, snapshot.Slots)) return false;
         _equipmentSnapshot = snapshot;
-        return true;
-    }
-
-    private static bool SameItems(IReadOnlyList<ItemEntity?> left, IReadOnlyList<ItemEntity?> right)
-    {
-        if (left.Count != right.Count) return false;
-        for (var index = 0; index < left.Count; index++)
-            if (left[index] != right[index]) return false;
         return true;
     }
 
@@ -344,8 +321,8 @@ public partial class InventoryMenu : GameOverlayMenu
     private void RenderInventory(InventorySnapshot snapshot)
     {
         OnViewChanging();
-        _inventoryView.Render(snapshot, _visuals);
-        _inventorySnapshot = snapshot;
+        _inventoryPresentation.Invalidate();
+        _inventoryPresentation.Render(_inventoryView, snapshot, _visuals);
     }
 
     private void RefreshEquipment(EquipmentSnapshot snapshot)

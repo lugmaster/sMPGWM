@@ -1,6 +1,6 @@
 # Resource trading vertical slice
 
-Status: stack-container and shared-gesture update implemented; validation of this update is in progress. Earlier validation results are recorded below as historical evidence. Steam and larger-session acceptance remain unverified.
+Status: stack-container, shared-gesture, and inventory/station review updates implemented, with regression and ENet verification recorded below. Earlier validation results are retained as historical evidence. Steam and larger-session acceptance remain unverified.
 
 ## Historical implementation verification (2026-12-04)
 
@@ -26,7 +26,50 @@ Traders now own ordinary item containers in the world's `ItemStore`. Their stock
 - `python tools/run_trading_transport.py --no-build`: passed the separate-process ENet journey with stack-based requests and snapshots. Report: `sMPGWM.Tests/TestResults/trading-transport/20261204-233511-243362/summary.json`. The fixture limitations from the original transport run still apply; Steam was not exercised.
 - Inspected updated 1920x1080 boarding and split-dialog rendering. Captures: `sMPGWM.Tests/TestResults/trading-grid-ui/boarding.png` and `sMPGWM.Tests/TestResults/trading-grid-ui/stack-split.png`. Both click pickup/drop and native drag/drop remain supported.
 
-Protocol/data identities advance directly: gameplay protocol 27, universe manifest 5, item catalogues 4.0.0, player loadouts 2.0.0, station loadouts 2.0.0. Persistence remains out of scope.
+Protocol/data identities advance directly: gameplay protocol 28, universe manifest 5, item catalogues 4.0.0, player loadouts 2.0.0, station loadouts 2.0.0. Persistence remains out of scope.
+
+## Inventory and station review follow-up
+
+The six inventory/trading review findings are addressed in this follow-up:
+
+- Successful trades publish one aggregate confirmation, recording their terminal outcome before publication. Duplicate requests can still recover that outcome without repeating the transaction.
+- Other viewers receive a separate positional trader-only snapshot, without their unchanged cargo, equipment, or wallet. Observer updates received during a pending trade are deferred until its aggregate confirmation has installed; stale and inconsistent views remain rejected.
+- Valid open trading sessions renew their access deadline during publication without changing tokens or invalidating in-flight commands. Docking, ownership, and station access remain authoritative checks.
+- Boarding controls are prepared behind the inventory loading cover, retained across closing/reopening, and detached from model/input subscriptions while closed. Binding/session teardown discards them. Additional trader controls use batched preparation when needed.
+- Ordinary inventory and both boarding panes use `InventoryPanePresenter` for equivalent-snapshot suppression and preparation. Feedback-only updates do not rebuild projections or rebind cells. Filters, layout changes, and changed content still invalidate presentation.
+- `TradingItemVisuals` owns indexed definition/offer lookup and cached price text. Each trading cell is formatted once per required render instead of performing both ordinary and decorated formatting.
+
+Validation (2026-12-05):
+
+- `python tools/run_tests.py`: all groups passed (70, 56, and 1195 tests), including 938 nested Godot cases and the graphical station/input scenario. Build retains the existing nullable warning in `GameSessionFactoryTests.cs:134`.
+- `python tools/run_trading_transport.py --no-build`: both ENet peers passed the grant/docking/buy/sell/competition/replenishment/reconnect journey. Report: `sMPGWM.Tests/TestResults/trading-transport/20261205-000408-514821/summary.json`. The fixture limitations recorded above still apply.
+- After final retained-window popup/tooltip cleanup, the focused UI run passed 46 nested Godot tests (no skips): `InventoryOpeningTests`, `StationBoardingLifecycleTests`, `StationBoardingMenuTests`, and `BoardingInventoryScaleTests`. Log: `sMPGWM.Tests/TestResults/boarding-popup-test.log`.
+
+The 4,000-stack boarding test checks retained bindings and access to all 4,032 allocated slots on both sides; it is a correctness/structural optimization check, not a rendered frame-time benchmark. Steam and larger-session performance acceptance remain outside this follow-up.
+
+## Concurrent boarding closure ENet scenario
+
+Run the four-process scenario with:
+
+```powershell
+python tools/run_trading_transport.py --scenario closure
+```
+
+The host, closing client, trading client, and observer join the same generated station. The scenario drives the production boarding close button (liftoff and unbind) while another participant trades and the observer remains aboard. Test-only execution and outgoing-reply gates enforce the relevant orderings rather than relying on scheduler timing:
+
+- A received trade remains queued while its participant closes boarding and undocks. On release it must reject without changing that participant's wallet or cargo; another participant's trade can still commit.
+- A committed trade's original serialized reply is held until its participant closes boarding and its client naturally retries after two seconds. The host also closes boarding while another buyer trades. The delayed reply must finish the pending request without reopening the UI or duplicating the transaction; an explicit duplicate command and duplicate original reply are checked afterward.
+- Remaining viewers must converge on authoritative trader state without changes to the observer's private wallet/cargo; reopening must obtain a current baseline while reusing retained controls.
+
+The gates are marked `TEST-SUPPORT` in `NetworkManager.Trading.cs`. Commands, authoritative validation, transactions, liftoff, and released replies still use the production ENet paths. Headless UI signals are used; this does not measure rendered input latency or establish Steam/five-/ten-player performance acceptance.
+
+Validation (2026-12-05):
+
+- `python tools/run_trading_transport.py --scenario closure --timeout 300`: all four participants passed. Report: `sMPGWM.Tests/TestResults/trading-transport/20261205-001731-232886/summary.json`; per-role JSON files in that directory record stage/tick, wallet, cargo, docking, pending request, menu state, and trader view evidence.
+- The queued purchase rejected without mutation while the other buyer committed. The later committed purchase remained pending through closure and a natural retry; delivering its original reply cleared pending without reopening boarding. Duplicate command/reply delivery did not repeat the transaction. Reopening reused menu/cell identities and obtained current stock.
+- Final authoritative deltas: closing client +1 item / -7 credits; trading client +3 items / -21 credits; station -4 items / +28 credits. Observer wallet/cargo and host wallet remained unchanged. Host remained closed; the observer and trading client remained aboard.
+- `python tools/run_trading_transport.py --scenario journey --no-build`: original two-peer journey also passed after sharing its session helpers and extending the runner. Report: `sMPGWM.Tests/TestResults/trading-transport/20261205-001758-364939/summary.json`.
+- Final closure logs contain the existing headless key-label messages, with no ENet send error. An initial passing run exposed a fixture-only teardown race; removing its extra post-completion host frames resolved it in the final run. Build retains the existing nullable warning in `GameSessionFactoryTests.cs:134`.
 
 ## Playable outcome
 

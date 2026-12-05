@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading.Tasks;
 using Godot;
 using sMPGWM.Scripts.EconomySystem;
 using sMPGWM.Scripts.EquipmentSystem;
@@ -20,10 +21,18 @@ public partial class StationBoardingMenu : GameOverlayMenu
 {
     protected override string ScreenTitle => "Station Trading";
     private readonly ItemVisuals _visuals = new();
+    private readonly TradingItemVisuals _tradingVisuals = new();
+    private readonly InventoryPanePresenter _cargoPresentation = new();
+    private readonly InventoryPanePresenter _vendorPresentation = new();
+    private static readonly InventorySnapshot EmptyVendor = new(0, new ItemEntity?[InventoryController.InitialCapacity]);
+    private bool _bound, _prepared, _preparingVendor, _vendorPreparationFailed;
+    private long _bindingGeneration;
     private readonly InventoryViewState _cargoState = new();
     private readonly InventoryViewState _vendorState = new();
     private readonly Dictionary<ClickableIcon, bool> _cells = new();
     private IInventoryView? _inventory;
+    private IInventoryView? _preparedInventory;
+    private long _splitToken, _splitTraderRevision, _splitCargoRevision, _splitWalletRevision;
     private NetworkManager? _network;
     private InventoryContainer _stationView = null!, _playerView = null!;
     private ItemPointerOverlay _pointer = null!;
@@ -55,22 +64,27 @@ public partial class StationBoardingMenu : GameOverlayMenu
         _playerView.ViewChanging += ViewChanging;
         _stationView.CellsRemapping += CancelCarry;
         _playerView.CellsRemapping += CancelCarry;
-        _stationView.ViewChanged += RefreshVendor;
-        _playerView.ViewChanged += RefreshPlayer;
+        _stationView.ViewChanged += RefreshVendorView;
+        _playerView.ViewChanged += RefreshPlayerView;
         _stationView.DropValidated = data => CanDrop(true, data);
         _playerView.DropValidated = data => CanDrop(false, data);
         _stationView.DropRequested = data => Drop(true, data);
         _playerView.DropRequested = data => Drop(false, data);
         _stationView.GetNode<ItemGrid>("%ItemGrid").GuiInput += VendorPanelInput;
         _playerView.GetNode<ItemGrid>("%ItemGrid").GuiInput += CargoPanelInput;
-        KeyBindingSettings.BindingsChanged += RefreshBindings;
         RefreshBindings();
-        RefreshTrading();
+        _tradingVisuals.Refresh(null);
     }
 
     internal void Bind(IInventoryView inventory, string stationName, NetworkManager? network, long stationId)
     {
         Unbind();
+        _bound = true;
+        _vendorPreparationFailed = false;
+        KeyBindingSettings.BindingsChanged += RefreshBindings;
+        RefreshBindings();
+        MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Inherited;
+        FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Inherited;
         foreach (var cell in _stationView.Cells) RegisterVendor(cell);
         foreach (var cell in _playerView.Cells) RegisterCargo(cell);
         _inventory = inventory;
@@ -87,10 +101,48 @@ public partial class StationBoardingMenu : GameOverlayMenu
         RefreshTrading();
     }
 
+    internal async Task PrepareAsync(IInventoryView inventory, Func<Task> yield)
+    {
+        Unbind();
+        _preparedInventory = inventory;
+        var generation = _bindingGeneration;
+        async Task Yield()
+        {
+            await yield();
+            if (!IsInstanceValid(this) || generation != _bindingGeneration) throw new OperationCanceledException();
+        }
+        await _vendorPresentation.PrepareAsync(_stationView, EmptyVendor, _vendorState, _visuals, Yield, DecorateVendor);
+        do
+        {
+            await _cargoPresentation.PrepareAsync(_playerView, inventory.InventorySnapshot, _cargoState, _visuals, Yield, DecorateCargo);
+            await Yield();
+        } while (!_cargoPresentation.IsCurrent(inventory.InventorySnapshot));
+        _prepared = true;
+    }
+
+    internal bool RefreshPrepared()
+    {
+        if (_preparedInventory == null || _cargoPresentation.IsCurrent(_preparedInventory.InventorySnapshot)) return false;
+        RefreshInventory(_preparedInventory.InventorySnapshot);
+        return true;
+    }
+
     internal void Unbind()
     {
+        KeyBindingSettings.BindingsChanged -= RefreshBindings;
+        _bound = false;
+        _bindingGeneration++;
+        _preparingVendor = false;
+        MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Disabled;
+        FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
         ViewChanging();
-        foreach (var cell in new List<ClickableIcon>(_cells.Keys)) Unregister(cell);
+        _stationView?.DismissPopups();
+        _playerView?.DismissPopups();
+        foreach (var cell in new List<ClickableIcon>(_cells.Keys))
+        {
+            cell.DismissTooltip();
+            Unregister(cell);
+        }
         if (_inventory != null) _inventory.Changed -= RefreshInventory;
         _inventory = null;
         if (_network != null)
@@ -109,7 +161,15 @@ public partial class StationBoardingMenu : GameOverlayMenu
     private void RefreshTrading()
     {
         if (_stationView == null) return;
-        CancelCarry();
+        if (_carried != null && !CarryCurrent() || _splitDialog.Visible &&
+            (_network?.CurrentTrader is not { } splitView || splitView.Token != _splitToken || splitView.Revision != _splitTraderRevision ||
+             _inventory?.InventorySnapshot.Revision != _splitCargoRevision ||
+             _network.GameWorld.LocalParticipant?.Account?.Revision != _splitWalletRevision)) CancelCarry();
+        if (_tradingVisuals.Refresh(_network?.CurrentTrader))
+        {
+            _cargoPresentation.Invalidate();
+            _vendorPresentation.Invalidate();
+        }
         if (_network is { TradePending: false } && _network.TradeFeedback is not ("" or "Trade completed." or "Stack moved." or "Offers refreshed."))
         {
             _cargoState.ClearPendingPlacement();
@@ -119,15 +179,72 @@ public partial class StationBoardingMenu : GameOverlayMenu
         RefreshPlayer();
         var account = _network?.GameWorld.LocalParticipant?.Account;
         _balances.Text = $"Your credits: {(account == null ? "..." : account.Balance.ToString(CultureInfo.InvariantCulture))}  |  Trader credits: {(_network?.CurrentTrader is { } view ? view.Balance.ToString(CultureInfo.InvariantCulture) : "...")}";
-        _status.Text = _network?.CurrentTrader is { Definitions.Count: 0 } ? "This system has no resources to trade." :
+        _status.Text = _vendorPreparationFailed ? "Inventory preparation failed. Reopen boarding to try again." :
+            _preparingVendor ? "Preparing station inventory..." :
+            _network?.CurrentTrader is { Definitions.Count: 0 } ? "This system has no resources to trade." :
             Feedback(_network?.TradeFeedback ?? "Loading offers...");
-        RefreshHint();
+        if (_carried == null) RefreshHint();
     }
+
+    private void RefreshVendorView() { _vendorPresentation.Invalidate(); RefreshVendor(); }
+    private void RefreshPlayerView() { _cargoPresentation.Invalidate(); RefreshPlayer(); }
 
     private void RefreshVendor()
     {
-        if (_network?.CurrentTrader is { } view) _stationView.Render(view.InventorySnapshot, _visuals, DecorateVendor);
-        else _stationView.Clear();
+        if (_preparingVendor || _vendorPreparationFailed) return;
+        var snapshot = _network?.CurrentTrader?.InventorySnapshot ?? EmptyVendor;
+        if (_vendorPresentation.IsCurrent(snapshot)) return;
+        if (_prepared && _stationView.NeedsPreparation(snapshot))
+        {
+            _ = PrepareVendorAsync();
+            return;
+        }
+        _vendorPresentation.Render(_stationView, snapshot, _visuals, DecorateVendor);
+    }
+
+    private async Task PrepareVendorAsync()
+    {
+        _preparingVendor = true;
+        MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Disabled;
+        FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+        CancelCarry();
+        var generation = _bindingGeneration;
+        try
+        {
+            async Task Yield()
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (!IsInstanceValid(this) || generation != _bindingGeneration || !_bound) throw new OperationCanceledException();
+            }
+            while (true)
+            {
+                var snapshot = _network?.CurrentTrader?.InventorySnapshot ?? EmptyVendor;
+                if (_vendorPresentation.IsCurrent(snapshot)) break;
+                await _vendorPresentation.PrepareAsync(_stationView, snapshot, _vendorState, _visuals, Yield, DecorateVendor);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception exception)
+        {
+            if (IsInstanceValid(this) && generation == _bindingGeneration)
+            {
+                _vendorPreparationFailed = true;
+                sMPGWM.Scripts.LoggingSystem.Logger.Warning("Station inventory preparation failed: " + exception.Message);
+            }
+        }
+        finally
+        {
+            if (IsInstanceValid(this) && generation == _bindingGeneration)
+            {
+                _preparingVendor = false;
+                if (_bound)
+                {
+                    MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Inherited;
+                    FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Inherited;
+                    RefreshTrading();
+                }
+            }
+        }
     }
 
     private void RefreshPlayer()
@@ -137,50 +254,22 @@ public partial class StationBoardingMenu : GameOverlayMenu
 
     private void RefreshInventory(InventorySnapshot snapshot)
     {
+        if (_cargoPresentation.IsCurrent(snapshot)) return;
         CancelCarry();
-        _playerView.Render(snapshot, _visuals, DecorateCargo);
+        _cargoPresentation.Render(_playerView, snapshot, _visuals, DecorateCargo);
     }
 
     private void DecorateVendor(ClickableIcon icon, ItemCellBinding binding) => DecorateItem(icon, binding, true);
     private void DecorateCargo(ClickableIcon icon, ItemCellBinding binding) => DecorateItem(icon, binding, false);
-
-    private void DecorateItem(ClickableIcon icon, ItemCellBinding binding, bool vendor)
-    {
-        if (binding.Entity is not { } item) return;
-        var display = ItemDisplayFormatter.Create(item);
-        var index = DefinitionIndex(item.DefinitionId);
-        var offer = OfferIndex(index);
-        var tooltip = display.Tooltip;
-        if (offer >= 0 && item.ItemDefinition is ResourceItemDefinition resource)
-        {
-            var policy = GameplayDefinitions.Current.TradingPolicy;
-            tooltip += $"\nBuy: {ResourcePricing.PurchaseUnitPrice(resource, policy)} credits each" +
-                $"\nSell: {ResourcePricing.SaleUnitPrice(resource, policy)} credits each" +
-                (vendor ? "\nDrop in cargo or Ctrl+left-click to buy this stack." : "\nDrop in trader inventory or Ctrl+left-click to sell this stack.");
-        }
-        else tooltip += "\nThis trader does not buy this item.";
-        icon.SetDisplay(ItemIconResolver.Item(item.ItemDefinition), display with { Tooltip = tooltip });
-    }
-
-    private static int DefinitionIndex(string id)
-    {
-        var definitions = GameplayDefinitions.Current.Items.All;
-        for (var index = 0; index < definitions.Count; index++) if (definitions[index].Id == id) return index;
-        return -1;
-    }
-
-    private int OfferIndex(int definition)
-    {
-        if (_network?.CurrentTrader is not { } view) return -1;
-        for (var index = 0; index < view.Definitions.Count; index++) if (view.Definitions[index] == definition) return index;
-        return -1;
-    }
+    private void DecorateItem(ClickableIcon icon, ItemCellBinding binding, bool vendor) => _tradingVisuals.Apply(icon, binding.Entity, vendor);
+    private int DefinitionIndex(string id) => _tradingVisuals.DefinitionIndex(id);
+    private int OfferIndex(int definition) => _tradingVisuals.OfferIndex(definition);
 
     private void RegisterVendor(ClickableIcon icon) => Register(icon, true);
     private void RegisterCargo(ClickableIcon icon) => Register(icon, false);
     private void Register(ClickableIcon icon, bool vendor)
     {
-        if (!_cells.TryAdd(icon, vendor)) return;
+        if (!_bound || !_cells.TryAdd(icon, vendor)) return;
         icon.InputReceived += CellInput;
         icon.HoverChanged += CellHover;
         icon.Exiting += Unregister;
@@ -214,10 +303,15 @@ public partial class StationBoardingMenu : GameOverlayMenu
                 if (_network?.TradePending != false || _network.CurrentTrader is not { } view || _inventory == null) return;
                 var binding = icon.Binding;
                 var inventoryRevision = _inventory.InventorySnapshot.Revision;
+                _splitToken = view.Token;
+                _splitTraderRevision = view.Revision;
+                _splitCargoRevision = inventoryRevision;
+                _splitWalletRevision = _network.GameWorld.LocalParticipant?.Account?.Revision ?? -1;
                 _splitDialog.ShowFor(item.Count, quantity =>
                 {
                     if (!IsInstanceValid(icon) || !ReferenceEquals(icon.Binding, binding) ||
-                        !ReferenceEquals(_network?.CurrentTrader, view) || _inventory?.InventorySnapshot.Revision != inventoryRevision) return;
+                        _network?.CurrentTrader is not { } current || current.Token != view.Token || current.Revision != view.Revision ||
+                        _inventory?.InventorySnapshot.Revision != inventoryRevision) return;
                     PickUp(icon, vendor, quantity);
                 });
             }
@@ -241,7 +335,7 @@ public partial class StationBoardingMenu : GameOverlayMenu
 
     private bool PickUp(ClickableIcon icon, bool vendor, int? quantity = null)
     {
-        if (_network == null || _network.TradePending || _network.WeaponGroupRequestPending || _network.CurrentTrader is not { } view ||
+        if (_preparingVendor || _vendorPreparationFailed || _network == null || _network.TradePending || _network.WeaponGroupRequestPending || _network.CurrentTrader is not { } view ||
             _network.GameWorld.LocalParticipant is not { Account: { } account } player || _inventory == null ||
             icon.Binding is not ItemCellBinding { Entity: { } item } binding) return false;
         var definition = DefinitionIndex(item.DefinitionId);
@@ -362,7 +456,7 @@ public partial class StationBoardingMenu : GameOverlayMenu
         {
             state.Place(source.Id, binding.VisualSlot!.Value);
             CancelCarry();
-            if (vendor) RefreshVendor(); else RefreshPlayer();
+            if (vendor) RefreshVendorView(); else RefreshPlayerView();
             return;
         }
         var quantity = carry.Quantity == source.Count && binding.Entity != null && binding.Entity.DefinitionId == source.DefinitionId
@@ -473,7 +567,6 @@ public partial class StationBoardingMenu : GameOverlayMenu
         if (IsInstanceValid(_splitDialog) && _splitDialog.Visible) _splitDialog.Cancel();
         if (IsInstanceValid(sourceIcon) && sourceIcon!.Binding is ItemCellBinding original)
         {
-            _visuals.Apply(sourceIcon, original.Entity);
             DecorateItem(sourceIcon, original, vendor);
             sourceIcon.Modulate = sourceIcon.DisplayModulate;
         }
@@ -526,14 +619,14 @@ public partial class StationBoardingMenu : GameOverlayMenu
         if (_stationView != null)
         {
             _stationView.CellCreated -= RegisterVendor; _stationView.ViewChanging -= ViewChanging;
-            _stationView.CellsRemapping -= CancelCarry; _stationView.ViewChanged -= RefreshVendor;
+            _stationView.CellsRemapping -= CancelCarry; _stationView.ViewChanged -= RefreshVendorView;
             _stationView.GetNode<ItemGrid>("%ItemGrid").GuiInput -= VendorPanelInput;
             _stationView.DropValidated = null; _stationView.DropRequested = null; _stationView.Unbind();
         }
         if (_playerView != null)
         {
             _playerView.CellCreated -= RegisterCargo; _playerView.ViewChanging -= ViewChanging;
-            _playerView.CellsRemapping -= CancelCarry; _playerView.ViewChanged -= RefreshPlayer;
+            _playerView.CellsRemapping -= CancelCarry; _playerView.ViewChanged -= RefreshPlayerView;
             _playerView.GetNode<ItemGrid>("%ItemGrid").GuiInput -= CargoPanelInput;
             _playerView.DropValidated = null; _playerView.DropRequested = null; _playerView.Unbind();
         }

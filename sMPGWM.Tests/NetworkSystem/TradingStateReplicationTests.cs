@@ -15,6 +15,67 @@ namespace sMPGWM.Tests.NetworkSystem;
 [Category("Godot")]
 public sealed class TradingStateReplicationTests
 {
+    [Test]
+    public void ObserverUpdateChangesOnlyTraderAndRejectsOldOrMalformedViews()
+    {
+        using var fixture = new Fixture();
+        using (var baseline = fixture.State(1, 0, 1000, 0, 100, 5000)) fixture.Apply(baseline);
+        var cargo = fixture.TargetPlayer.InventoryController!.InventorySnapshot;
+        var equipment = fixture.TargetPlayer.ControlledShip!.EquipmentController.EquipmentSnapshot;
+        var notifications = 0;
+        fixture.TargetPlayer.InventoryController.Changed += _ => notifications++;
+        using (var observer = fixture.Observer(1, 1, 99, 5020)) fixture.Observe(observer);
+        Assert.That(fixture.Network.CurrentTrader!.Stock[0], Is.EqualTo(99));
+        Assert.That(fixture.TargetPlayer.Account!.Balance, Is.EqualTo(1000));
+        Assert.That(fixture.TargetPlayer.InventoryController.InventorySnapshot, Is.SameAs(cargo));
+        Assert.That(fixture.TargetPlayer.ControlledShip.EquipmentController.EquipmentSnapshot, Is.SameAs(equipment));
+        Assert.That(notifications, Is.Zero);
+        using (var delayed = fixture.Observer(1, 0, 100, 5000)) fixture.Observe(delayed);
+        using (var wrongSession = fixture.Observer(2, 2, 98, 5040)) fixture.Observe(wrongSession);
+        using (var malformed = fixture.Observer(1, 2, 98, 5040))
+        {
+            malformed[TradeStateCodec.Slots].AsGodotArray()[0].AsGodotArray()[2] = 26;
+            fixture.Observe(malformed);
+        }
+        Assert.That(fixture.Network.CurrentTrader.Revision, Is.EqualTo(1));
+        Assert.That(fixture.TargetPlayer.Account.Balance, Is.EqualTo(1000));
+    }
+
+    [Test]
+    public void ObserverCannotOvertakePendingAggregateAndLatestViewAppliesAfterConfirmation()
+    {
+        using var fixture = new Fixture();
+        using (var baseline = fixture.State(1, 0, 1000, 0, 100, 5000)) fixture.Apply(baseline);
+        typeof(NetworkManager).GetField("_pendingTrade", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(fixture.Network, 7L);
+        using (var observer = fixture.Observer(1, 2, 97, 5060)) fixture.Observe(observer);
+        Assert.That(fixture.Network.CurrentTrader!.Revision, Is.Zero);
+        Assert.That(fixture.Source.ItemStore.CreateItems(fixture.SourcePlayer.InventoryController!.ItemContainer,
+            "iron_ore", 2), Is.EqualTo(InventoryResult.Success));
+        using (var confirmation = fixture.State(1, 1, 960, 1, 98, 5040)) fixture.Apply(confirmation, 7);
+        Assert.That(fixture.Network.TradePending, Is.False);
+        Assert.That(fixture.TargetPlayer.Account!.Balance, Is.EqualTo(960));
+        Assert.That(fixture.TargetPlayer.InventoryController!.InventorySnapshot.Occupied[0].Entity.Count, Is.EqualTo(2));
+        Assert.That(fixture.Network.CurrentTrader!.Revision, Is.EqualTo(2));
+        Assert.That(fixture.Network.CurrentTrader.Stock[0], Is.EqualTo(97));
+    }
+
+    [Test]
+    public void ObserverCannotDuplicateAnItemAlreadyInCargoOrOpenAClosedView()
+    {
+        using var fixture = new Fixture();
+        Assert.That(fixture.Source.ItemStore.CreateItems(fixture.SourcePlayer.InventoryController!.ItemContainer,
+            "iron_ore", 2), Is.EqualTo(InventoryResult.Success));
+        using (var baseline = fixture.State(1, 0, 1000, 0, 100, 5000)) fixture.Apply(baseline);
+        using var observer = fixture.Observer(1, 1, 99, 5020);
+        observer[TradeStateCodec.Slots].AsGodotArray()[0].AsGodotArray()[0] =
+            (long)fixture.TargetPlayer.InventoryController!.InventorySnapshot.Occupied[0].Entity.Id.Value;
+        fixture.Observe(observer);
+        Assert.That(fixture.Network.CurrentTrader!.Revision, Is.Zero);
+        typeof(NetworkManager).GetProperty(nameof(NetworkManager.CurrentTrader))!.SetValue(fixture.Network, null);
+        fixture.Observe(observer);
+        Assert.That(fixture.Network.CurrentTrader, Is.Null);
+    }
+
     [TestCase(101L)]
     [TestCase(150L)]
     public void AggregateAcceptsStockAboveRestockTarget(long stock)
@@ -188,8 +249,18 @@ public sealed class TradingStateReplicationTests
                 stacks, 1L, wallet, walletRevision, items };
         }
 
-        internal void Apply(Array state) => typeof(NetworkManager).GetMethod("ApplyTradingState",
-            BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Network, [0L, "", state, false]);
+        internal Array Observer(long token, long revision, long stock, long balance)
+        {
+            var state = State(token, revision, 1000, 0, stock, balance);
+            state.Resize(TradeStateCodec.ViewCount);
+            return state;
+        }
+
+        internal void Observe(Array state) => typeof(NetworkManager).GetMethod("ApplyTraderView",
+            BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Network, [state]);
+
+        internal void Apply(Array state, long request = 0) => typeof(NetworkManager).GetMethod("ApplyTradingState",
+            BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Network, [request, "", state, false]);
 
         public void Dispose()
         {

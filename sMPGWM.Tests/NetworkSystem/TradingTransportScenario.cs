@@ -134,7 +134,7 @@ public static class TradingTransportScenario
         }
     }
 
-    private static async Task DockAll(Session session, SpaceStationInstance station)
+    internal static async Task DockAll(Session session, SpaceStationInstance station)
     {
         var world = session.Network.GameWorld;
         foreach (var owner in world.Players.Values)
@@ -158,14 +158,14 @@ public static class TradingTransportScenario
         }, "host docking");
     }
 
-    private static ItemEntity FindStack(InventorySnapshot inventory, int definition)
+    internal static ItemEntity FindStack(InventorySnapshot inventory, int definition)
     {
         var id = GameplayDefinitions.Current.Items.All[definition].Id;
         foreach (var item in inventory.Slots) if (item?.DefinitionId == id) return item;
         throw new InvalidOperationException("Missing resource stack.");
     }
 
-    private static int Cheapest(IReadOnlyList<int> catalogue)
+    internal static int Cheapest(IReadOnlyList<int> catalogue)
     {
         var selected = 0;
         var price = long.MaxValue;
@@ -191,7 +191,7 @@ public static class TradingTransportScenario
         }
     }
 
-    private sealed class Session : IDisposable
+    internal sealed class Session : IDisposable
     {
         private readonly Node _host;
         private readonly Control _parent;
@@ -201,6 +201,7 @@ public static class TradingTransportScenario
         private readonly List<string> _errors = new();
         private GameSession _session = null!;
         internal NetworkManager Network => _session.NetworkManager;
+        internal UiCanvas Canvas => _canvas;
 
         private Session(Node host)
         {

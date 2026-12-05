@@ -216,6 +216,95 @@ public sealed class StationBoardingMenuTests
         Assert.That(fixture.Network.TradePending, Is.False);
     }
 
+    [TestCase(true, true)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(false, false)]
+    public void ClosingRetainedBoardingDismissesPanePopup(bool vendor, bool weapons)
+    {
+        using var fixture = new TradingMenuFixture();
+        var pane = vendor ? fixture.Vendor : fixture.Cargo;
+        var popup = weapons ? pane.GetNode<MenuButton>("FilterToolbar/WeaponFilter").GetPopup()
+            : pane.GetNode<OptionButton>("FilterToolbar/SortSelector").GetPopup();
+        popup.Popup();
+        Assert.That(popup.Visible, Is.True);
+        fixture.Menu.Unbind();
+        Assert.That(popup.Visible, Is.False);
+    }
+
+    [Test]
+    public void ClosingRetainedBoardingDismissesHoveredTooltipAndReopeningRestoresIt()
+    {
+        using var fixture = new TradingMenuFixture();
+        var cell = fixture.Offer;
+        var tooltipText = cell.TooltipText;
+        cell._Notification((int)Control.NotificationMouseEnter);
+        Assert.That(cell.TooltipText, Is.Not.Empty);
+        fixture.Menu.Unbind();
+        Assert.That(cell.TooltipText, Is.Empty);
+        var inventory = fixture.Context.GameWorld.LocalParticipant!.InventoryController!;
+        fixture.Menu.Bind(inventory, "Retained trader", fixture.Network, fixture.Trader.StationId);
+        Assert.That(fixture.Offer, Is.SameAs(cell));
+        cell._Notification((int)Control.NotificationMouseEnter);
+        Assert.That(cell.TooltipText, Is.EqualTo(tooltipText));
+    }
+
+    [Test]
+    public void PreparedFilteredVendorCanRefreshAndLoseItsBaseline()
+    {
+        using var fixture = new TradingMenuFixture();
+        var inventory = fixture.Context.GameWorld.LocalParticipant!.InventoryController!;
+        fixture.Menu.PrepareAsync(inventory, () => Task.CompletedTask).GetAwaiter().GetResult();
+        fixture.Menu.Bind(inventory, "Prepared trader", fixture.Network, fixture.Trader.StationId);
+        Search(fixture.Vendor, "No matching resource");
+        var refresh = typeof(StationBoardingMenu).GetMethod("RefreshTrading", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        refresh.Invoke(fixture.Menu, null);
+        typeof(NetworkManager).GetProperty("CurrentTrader")!.SetValue(fixture.Network, null);
+        refresh.Invoke(fixture.Menu, null);
+        fixture.Menu.Unbind();
+        foreach (var cell in fixture.Vendor.Cells) Assert.That(cell.DragRequested, Is.Null);
+    }
+
+    [Test]
+    public void EquivalentTraderRefreshPreservesCarriedStackAndSplitDialog()
+    {
+        using var fixture = new TradingMenuFixture();
+        var baseline = fixture.Network.CurrentTrader!;
+        var definitions = new int[baseline.Definitions.Count];
+        for (var index = 0; index < definitions.Length; index++) definitions[index] = baseline.Definitions[index];
+        var slots = new ItemEntity?[baseline.InventorySnapshot.Capacity];
+        for (var index = 0; index < slots.Length; index++) slots[index] = baseline.InventorySnapshot.Slots[index];
+        TraderView Equivalent() => new(baseline.Station, baseline.Token, baseline.Balance, baseline.RestockTarget,
+            definitions, new InventorySnapshot(baseline.Revision, slots));
+        Click(fixture.Offer);
+        using var drag = fixture.Offer._GetDragData(Vector2.Zero);
+        SetView(fixture.Network, fixture.Menu, Equivalent());
+        Assert.That(Empty(fixture.Cargo)._CanDropData(Vector2.Zero, drag), Is.True);
+        fixture.Menu._Notification((int)Control.NotificationDragEnd);
+        Click(fixture.Offer, shift: true);
+        var dialog = fixture.Menu.GetNode<StackSplitDialog>("StackSplitDialog");
+        SetView(fixture.Network, fixture.Menu, Equivalent());
+        Assert.That(dialog.Visible, Is.True);
+        dialog.EmitSignal(StackSplitDialog.SignalName.Confirmed);
+        Click(Empty(fixture.Cargo));
+        Assert.That(fixture.Network.TradePending, Is.True);
+    }
+
+    [Test]
+    public void ChangedCatalogueRefreshesCargoTooltipWithoutChangingCargoRevision()
+    {
+        using var fixture = new TradingMenuFixture();
+        var cargo = fixture.Context.GameWorld.LocalParticipant!.InventoryController!;
+        cargo.ItemStore.CreateItems(cargo.ItemContainer, fixture.Resource.Id, 1);
+        var revision = cargo.InventorySnapshot.Revision;
+        Assert.That(fixture.CargoCell.TooltipText, Does.Contain("Sell:"));
+        var baseline = fixture.Network.CurrentTrader!;
+        SetView(fixture.Network, fixture.Menu, new TraderView(baseline.Station, baseline.Token, baseline.Balance,
+            baseline.RestockTarget, Array.Empty<int>(), baseline.InventorySnapshot));
+        Assert.That(cargo.InventorySnapshot.Revision, Is.EqualTo(revision));
+        Assert.That(fixture.CargoCell.TooltipText, Does.Contain("does not buy").And.Not.Contain("Sell:"));
+    }
+
     internal static ClickableIcon Empty(InventoryContainer inventory, int skip = 0)
     {
         foreach (var cell in inventory.Cells)

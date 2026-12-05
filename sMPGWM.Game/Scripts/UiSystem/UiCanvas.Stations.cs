@@ -1,4 +1,7 @@
+using System;
+using System.Threading.Tasks;
 using Godot;
+using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.InputSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -12,6 +15,7 @@ public partial class UiCanvas
 {
     private StationCommunications _communications = null!;
     private StationBoardingMenu? _boardingMenu;
+    private StationBoardingMenu? _retainedBoardingMenu;
     private Control? _boardingHost;
     private ShipController? _stationShip;
     private Label _stationHint = null!;
@@ -36,6 +40,7 @@ public partial class UiCanvas
             _network.StationPermissionExpired -= StationPermissionExpired;
         }
         CloseStationPresentation();
+        DiscardBoarding();
         if (network != null)
         {
             network.StationRequestFinished += StationRequestFinished;
@@ -216,13 +221,10 @@ public partial class UiCanvas
             !_network.GameWorld.TryGetSpaceStation(ship.Docking.StationId, out var station)) return;
         _communications.Close();
         _windowManager.CloseAll();
-        var host = new CenterContainer { Name = "StationBoardingHost", MouseFilter = Control.MouseFilterEnum.Stop };
-        _boardingHost = host;
-        GetNode<Control>("Root").AddChild(host);
-        host.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        var menu = GD.Load<PackedScene>("res://scenes/ui/menu/game_overlay_menu/station_boarding_menu.tscn").Instantiate<StationBoardingMenu>();
+        var menu = RetainBoardingMenu();
         _boardingMenu = menu;
-        host.AddChild(menu);
+        _boardingHost!.ProcessMode = ProcessModeEnum.Inherit;
+        _boardingHost.Show();
         menu.Bind(ship.InventoryController, station.Definition.DisplayName, _network, station.Id);
         menu.OnMenuClosed += RequestStationLiftoff;
         _windowManager.StationBoardingOpen = true;
@@ -237,9 +239,46 @@ public partial class UiCanvas
         _boardingMenu.Unbind();
         _boardingMenu = null;
         _boardingHost!.Hide();
-        _boardingHost.QueueFree();
-        _boardingHost = null;
+        _boardingHost.ProcessMode = ProcessModeEnum.Disabled;
         _windowManager.StationBoardingOpen = false;
         BlockingChanged?.Invoke(_windowManager.HasBlockingWindow);
+    }
+
+    private StationBoardingMenu RetainBoardingMenu()
+    {
+        if (_retainedBoardingMenu != null) return _retainedBoardingMenu;
+        var host = new CenterContainer
+        {
+            Name = "StationBoardingHost", Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Stop, ProcessMode = ProcessModeEnum.Disabled
+        };
+        _boardingHost = host;
+        GetNode<Control>("Root").AddChild(host);
+        host.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var menu = GD.Load<PackedScene>("res://scenes/ui/menu/game_overlay_menu/station_boarding_menu.tscn").Instantiate<StationBoardingMenu>();
+        _retainedBoardingMenu = menu;
+        host.AddChild(menu);
+        return menu;
+    }
+
+    private async Task PrepareBoardingPresentationAsync(IInventoryView inventory, Func<Task> yield)
+    {
+        var menu = RetainBoardingMenu();
+        await menu.PrepareAsync(inventory, yield);
+    }
+
+    private void SetBoardingWarmupVisible(bool visible)
+    {
+        if (_boardingHost != null && _boardingMenu == null) _boardingHost.Visible = visible;
+    }
+
+    private void DiscardBoarding()
+    {
+        ReleaseBoarding();
+        if (_boardingHost == null) return;
+        _boardingHost.GetParent().RemoveChild(_boardingHost);
+        _boardingHost.QueueFree();
+        _boardingHost = null;
+        _retainedBoardingMenu = null;
     }
 }

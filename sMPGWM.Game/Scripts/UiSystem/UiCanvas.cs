@@ -186,6 +186,7 @@ public partial class UiCanvas : CanvasLayer
 
     // TEST-SUPPORT: INVENTORY-PREPARATION-CONTROLLED-YIELD-1
     // Tests: sMPGWM.Tests.UiSystem.InventoryOpeningTests
+    // Tests: sMPGWM.Tests.UiSystem.StationBoardingLifecycleTests
     internal Task PrepareInventoryPresentationAsync(CancellationToken cancellation, Func<Task> yield) =>
         PrepareInventoryPresentationCoreAsync(cancellation, yield);
 
@@ -239,10 +240,12 @@ public partial class UiCanvas : CanvasLayer
             menu.NetworkManager = _network;
             await Yield();
             await menu.PrepareAsync(inventory, equipment, _inventoryViewState, Yield);
+            await PrepareBoardingPresentationAsync(inventory, Yield);
             Verify();
             if (!headless)
             {
                 _windowManager.SetInventoryWarmupVisible(true);
+                SetBoardingWarmupVisible(true);
                 var equipmentView = menu.GetNode<EquipmentContainer>("%EquipmentSection/%EquipmentContainer");
                 var selectedTab = equipmentView.CurrentTab;
                 for (var tab = 0; tab < equipmentView.GetTabCount(); tab++)
@@ -255,6 +258,7 @@ public partial class UiCanvas : CanvasLayer
                         Verify();
                     }
                     menu.RefreshPrepared();
+                    _retainedBoardingMenu?.RefreshPrepared();
                 }
                 equipmentView.CurrentTab = selectedTab;
             }
@@ -267,7 +271,8 @@ public partial class UiCanvas : CanvasLayer
                     await PostDraw().WaitAsync(TimeSpan.FromSeconds(30), lifetime.Token);
                     Verify();
                 }
-                settled = menu.RefreshPrepared() ? 0 : settled + 1;
+                var boardingChanged = _retainedBoardingMenu?.RefreshPrepared() == true;
+                settled = menu.RefreshPrepared() || boardingChanged ? 0 : settled + 1;
             }
             completed = true;
         }
@@ -278,8 +283,13 @@ public partial class UiCanvas : CanvasLayer
                 if (IsInstanceValid(_windowManager))
                 {
                     _windowManager.SetInventoryWarmupVisible(false);
+                    SetBoardingWarmupVisible(false);
                     _windowManager.InventoryPreparationPending = false;
-                    if (!completed) _windowManager.DiscardClosedInventory();
+                    if (!completed)
+                    {
+                        _windowManager.DiscardClosedInventory();
+                        DiscardBoarding();
+                    }
                 }
                 _inventoryPreparation = null;
                 InventoryPreparationChanged?.Invoke(false);
@@ -306,6 +316,7 @@ public partial class UiCanvas : CanvasLayer
     {
         _inventoryBindingGeneration++;
         _inventoryPreparation?.Cancel();
+        DiscardBoarding();
         _windowManager.Close(UiWindowId.InventoryMenu);
         InventoryEditAvailabilityChanged?.Invoke(false);
         _inventoryMenu?.Unbind();
@@ -449,7 +460,11 @@ public partial class UiCanvas : CanvasLayer
     internal void SetNavigationEnabled(bool enabled)
     {
         if (!enabled) CloseStationPresentation();
-        if (_navigationEnabled && !enabled) _inventoryPreparation?.Cancel();
+        if (_navigationEnabled && !enabled)
+        {
+            _inventoryPreparation?.Cancel();
+            DiscardBoarding();
+        }
         _navigationEnabled = enabled;
         _windowManager.SetNavigationEnabled(enabled);
         _playerHud.SetNavigationEnabled(enabled);

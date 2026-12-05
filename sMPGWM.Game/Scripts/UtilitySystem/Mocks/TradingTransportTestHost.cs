@@ -24,7 +24,9 @@ public partial class TradingTransportTestHost : Node
                 return File.Exists(path) ? context.LoadFromAssemblyPath(path) : null;
             };
             var assembly = context.LoadFromAssemblyPath(args[0]);
-            result = await (Task<int>)assembly.GetType("sMPGWM.Tests.NetworkSystem.TradingTransportScenario")!
+            var scenario = OS.GetEnvironment("SMPGWM_TRADING_SCENARIO") == "closure"
+                ? "TradingClosureTransportScenario" : "TradingTransportScenario";
+            result = await (Task<int>)assembly.GetType("sMPGWM.Tests.NetworkSystem." + scenario)!
                 .GetMethod("Run")!.Invoke(null, new object[] { this, args[1], args[2], int.Parse(args[3]) })!;
         }
         catch (Exception error) { GD.PushError(error.ToString()); }
