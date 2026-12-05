@@ -16,12 +16,15 @@ using sMPGWM.Scripts.NetworkSystem; // TEST-SUPPORT: PERF-WORKLOAD-0014 | Tests:
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.VfxSystem;
 using sMPGWM.Scripts.InventorySystem;
+using sMPGWM.Scripts.UiSystem;
+using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 using sMPGWM.Scripts.WorldSystem; // TEST-SUPPORT: PERF-WORKLOAD-0015 | Tests: sMPGWM.Tests.PerformanceProcessTests
 
 namespace sMPGWM.Scripts.Verification; // TEST-SUPPORT: PERF-WORKLOAD-0016 | Tests: sMPGWM.Tests.PerformanceProcessTests
 
 // TEST-SUPPORT-CLASS: PERF-COMBAT-VERIFICATION
 // Tests: sMPGWM.Tests.PerformanceProcessTests
+// Tests: tools/run_performance_matrix.py
 public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLOAD-0017 | Tests: sMPGWM.Tests.PerformanceProcessTests
 { // TEST-SUPPORT: PERF-WORKLOAD-0018 | Tests: sMPGWM.Tests.PerformanceProcessTests
     private readonly Stopwatch _clock = new(); // TEST-SUPPORT: PERF-WORKLOAD-0019 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -33,7 +36,11 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
     private bool _host; // TEST-SUPPORT: PERF-WORKLOAD-0024 | Tests: sMPGWM.Tests.PerformanceProcessTests
     private bool _started; // TEST-SUPPORT: PERF-WORKLOAD-0025 | Tests: sMPGWM.Tests.PerformanceProcessTests
     private bool _renderHost, _capturedFrame;
+    private bool _openedMap, _capturedMapOverview, _capturedMapField;
+    private AsteroidPerformanceWorkload? _fieldWorkload;
     private bool _finished; // TEST-SUPPORT: PERF-WORKLOAD-0026 | Tests: sMPGWM.Tests.PerformanceProcessTests
+    private int _exitCode;
+    private double _teardownStarted;
     private bool _activeSeen; // TEST-SUPPORT: PERF-WORKLOAD-0027 | Tests: sMPGWM.Tests.PerformanceProcessTests
     private bool _restoreStarted; // TEST-SUPPORT: PERF-WORKLOAD-0028 | Tests: sMPGWM.Tests.PerformanceProcessTests
     private bool _restoreVerified; // TEST-SUPPORT: PERF-WORKLOAD-0029 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -76,6 +83,7 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
         _seconds = double.Parse(System.Environment.GetEnvironmentVariable("PERF_SECONDS") ?? "630", System.Globalization.CultureInfo.InvariantCulture); // TEST-SUPPORT: PERF-WORKLOAD-0054 | Tests: sMPGWM.Tests.PerformanceProcessTests
         _offset = double.Parse(System.Environment.GetEnvironmentVariable("PERF_OFFSET") ?? "0", System.Globalization.CultureInfo.InvariantCulture); // TEST-SUPPORT: PERF-WORKLOAD-OFFSET-2 | Tests: sMPGWM.Tests.PerformanceProcessTests
         _expectedPeers = int.Parse(System.Environment.GetEnvironmentVariable("PERF_PLAYERS") ?? "1"); // TEST-SUPPORT: PERF-WORKLOAD-VERIFY-4 | Tests: sMPGWM.Tests.PerformanceProcessTests
+        if (System.Environment.GetEnvironmentVariable("PERF_FIELD_SEPARATED") == "1") _fieldWorkload = new AsteroidPerformanceWorkload(_output, _expectedPeers, _host);
         Directory.CreateDirectory(_output); // TEST-SUPPORT: PERF-WORKLOAD-0055 | Tests: sMPGWM.Tests.PerformanceProcessTests
         _clock.Start(); // TEST-SUPPORT: PERF-WORKLOAD-0056 | Tests: sMPGWM.Tests.PerformanceProcessTests
         PerformanceRecorder.Mark("process_ready"); // TEST-SUPPORT: PERF-WORKLOAD-0057 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -83,16 +91,32 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
 
     public override void _Process(double delta) // TEST-SUPPORT: PERF-WORKLOAD-0059 | Tests: sMPGWM.Tests.PerformanceProcessTests
     { // TEST-SUPPORT: PERF-WORKLOAD-0060 | Tests: sMPGWM.Tests.PerformanceProcessTests
-        if (_finished) return; // TEST-SUPPORT: PERF-WORKLOAD-0061 | Tests: sMPGWM.Tests.PerformanceProcessTests
+        if (_finished)
+        {
+            if (GameFlowManager.Instance.GameFlowState != GameFlowState.StartMenu)
+            {
+                if (_clock.Elapsed.TotalSeconds - _teardownStarted <= 30) return;
+                GD.PrintErr("PERFORMANCE_CLEAN failed: session teardown timed out.");
+                GetTree().Quit(2); SetProcess(false); return;
+            }
+            _boundNetwork = null; _effects = null; _restored = null; _fieldWorkload = null;
+            GC.Collect(); GC.WaitForPendingFinalizers();
+            GC.Collect(); GC.WaitForPendingFinalizers();
+            GD.Print("PERFORMANCE_CLEAN");
+            GetTree().Quit(_exitCode); SetProcess(false); return;
+        } // TEST-SUPPORT: PERF-WORKLOAD-0061 | Tests: sMPGWM.Tests.PerformanceProcessTests
         PerformanceRecorder.Frame(delta); // TEST-SUPPORT: PERF-WORKLOAD-0062 | Tests: sMPGWM.Tests.PerformanceProcessTests
         var elapsed = _clock.Elapsed.TotalSeconds;
-        if (_renderHost && !_capturedFrame && elapsed >= 20)
+        if (_renderHost && !_capturedFrame && (_fieldWorkload == null ? elapsed >= 20 : _fieldWorkload.SampleSeconds >= _seconds - 2))
         {
             _capturedFrame = true;
+            PerformanceRecorder.Mark("render_capture_start");
             using var frame = GetViewport().GetTexture().GetImage();
             if (frame.SavePng(Path.Combine(_output, "rendered-frame.png")) != Error.Ok)
                 throw new InvalidOperationException("Could not save rendered verification frame.");
+            PerformanceRecorder.Mark("render_capture_end");
         } // TEST-SUPPORT: PERF-WORKLOAD-0063 | Tests: sMPGWM.Tests.PerformanceProcessTests
+        if (_renderHost && _fieldWorkload?.Started == true) CaptureFieldMap();
         if (!_started && elapsed >= 1) // TEST-SUPPORT: PERF-WORKLOAD-0064 | Tests: sMPGWM.Tests.PerformanceProcessTests
         { // TEST-SUPPORT: PERF-WORKLOAD-0065 | Tests: sMPGWM.Tests.PerformanceProcessTests
             _started = true; // TEST-SUPPORT: PERF-WORKLOAD-0066 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -167,6 +191,13 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
                     target.ShipRuntime.SetShieldCurrent(target.ShipRuntime.Shield.Capacity);
                 }
             }
+            _fieldWorkload?.Step(network, elapsed);
+            if (_fieldWorkload != null && !_fieldWorkload.Started)
+            {
+                Input.ActionRelease("Forwards"); Input.ActionRelease("Backwards");
+                Input.ActionRelease("PrimaryFire"); Input.ActionRelease("SecondaryFire");
+                return;
+            }
             var phaseTime = elapsed + _offset; // TEST-SUPPORT: PERF-WORKLOAD-OFFSET-3 | Tests: sMPGWM.Tests.PerformanceProcessTests
             if (_scenario is "firing" or "combat") // TEST-SUPPORT: PERF-FIRE-004 | Tests: sMPGWM.Tests.PerformanceProcessTests
             { // TEST-SUPPORT: PERF-FIRE-005 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -235,8 +266,63 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
                 } // TEST-SUPPORT: PERF-WORKLOAD-0159 | Tests: sMPGWM.Tests.PerformanceProcessTests
             } // TEST-SUPPORT: PERF-WORKLOAD-0160 | Tests: sMPGWM.Tests.PerformanceProcessTests
         } // TEST-SUPPORT: PERF-WORKLOAD-0161 | Tests: sMPGWM.Tests.PerformanceProcessTests
-        if (elapsed >= _seconds) Finish(); // TEST-SUPPORT: PERF-WORKLOAD-0162 | Tests: sMPGWM.Tests.PerformanceProcessTests
+        if (_fieldWorkload == null ? elapsed >= _seconds : _fieldWorkload.SampleSeconds >= _seconds) Finish(); // TEST-SUPPORT: PERF-WORKLOAD-0162 | Tests: sMPGWM.Tests.PerformanceProcessTests
     } // TEST-SUPPORT: PERF-WORKLOAD-0163 | Tests: sMPGWM.Tests.PerformanceProcessTests
+
+    private void CaptureFieldMap()
+    {
+        var sample = _fieldWorkload!.SampleSeconds;
+        if (sample < _seconds - 1.7 || _capturedMapField) return;
+        if (!_openedMap)
+        {
+            var canvas = GetTree().Root.FindChild("UiCanvas", true, false) as UiCanvas
+                ?? throw new InvalidOperationException("Rendered field workload has no UI canvas.");
+            canvas.OpenMenu(UiWindowId.MapMenu);
+            PerformanceRecorder.Mark("field_map_open");
+            _openedMap = true;
+            return;
+        }
+        if (sample < _seconds - 1.2) return;
+        if (!_capturedMapOverview)
+        {
+            SaveMap("rendered-map-overview.png");
+            var world = _boundNetwork!.GameWorld;
+            var local = world.LocalParticipant!;
+            var map = (UniverseMapView)GetTree().Root.FindChild("UniverseMap", true, false);
+            var plot = map.GetNode<UniverseMapPlot>("Plot");
+            var projection = new UniverseMapProjection(new Rect2(Vector2.Zero, world.Universe!.Bounds), plot.Size, 18);
+            using var wheel = new InputEventMouseButton
+            {
+                ButtonIndex = MouseButton.WheelUp, Pressed = true, Factor = 18,
+                Position = projection.Project(local.ControlledShip!.Position)
+            };
+            plot._GuiInput(wheel);
+            var discoveries = world.CaptureAsteroidDiscoveries(local.ControllingPeerId);
+            if (_host && discoveries.Length == 0)
+                throw new InvalidOperationException("Near-field travel did not earn any asteroid map discovery.");
+            File.WriteAllText(Path.Combine(_output, "map-capture.json"), JsonConvert.SerializeObject(new
+            {
+                seconds = sample, descriptorCount = world.AsteroidFieldDescriptors.Count,
+                earnedFieldIds = discoveries, development = GameConfig.Development,
+                developerReveal = GameConfig.UseDevAsteroidReveal,
+                note = "Overview then mouse-wheel zoom around the local ship. Both captures occur after the measured weapon sample."
+            }, Formatting.Indented));
+            _capturedMapOverview = true;
+            return;
+        }
+        if (sample < _seconds - .5) return;
+        SaveMap("rendered-map-field.png");
+        _capturedMapField = true;
+
+        void SaveMap(string name)
+        {
+            PerformanceRecorder.Mark("field_map_capture_start");
+            using var image = GetViewport().GetTexture().GetImage();
+            if (image.SavePng(Path.Combine(_output, name)) != Error.Ok)
+                throw new InvalidOperationException("Could not save field map verification frame.");
+            PerformanceRecorder.Mark("field_map_capture_end");
+        }
+    }
 
     private void Start(RestoredWorldState? state) // TEST-SUPPORT: PERF-WORKLOAD-0164 | Tests: sMPGWM.Tests.PerformanceProcessTests
     { // TEST-SUPPORT: PERF-WORKLOAD-0165 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -295,12 +381,11 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
         var asteroidCount = _boundNetwork?.GameWorld.Asteroids?.Instances.Count ?? -1;
         var asteroidValid = asteroidMode switch
         {
-            "empty" => asteroidCount == 0,
-            "fixture" => asteroidCount is >= 54 and <= 64,
-            "stress256" => asteroidCount == 256,
+            "fields" or "maximum" => !_host || asteroidCount >= 150,
             _ => true
         };
-        var success = asteroidValid && _activeSeen && _maxPeers == _expectedPeers && GameFlowManager.Instance.GameFlowState == GameFlowState.InGame && // TEST-SUPPORT: PERF-WORKLOAD-0207 | Tests: sMPGWM.Tests.PerformanceProcessTests
+        var mapComplete = !_renderHost || _fieldWorkload == null || _capturedMapField;
+        var success = mapComplete && (_fieldWorkload?.Complete ?? true) && asteroidValid && _activeSeen && _maxPeers == _expectedPeers && GameFlowManager.Instance.GameFlowState == GameFlowState.InGame && // TEST-SUPPORT: PERF-WORKLOAD-0207 | Tests: sMPGWM.Tests.PerformanceProcessTests
             (!verifyActivity || _scenario == "combat" || _distance > 1 && _accepted > 0) && // TEST-SUPPORT: PERF-WORKLOAD-VERIFY-MOVEMENT-ABILITIES | Tests: sMPGWM.Tests.PerformanceProcessTests
             (_scenario is not ("firing" or "combat") || _receivedShots > 0 && (!_host || _acceptedShots > 0)) &&
             (_scenario != "combat" || _shieldHits > 0) && // TEST-SUPPORT: PERF-FIRE-020 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -311,7 +396,11 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
             offset = _offset, distanceTravelled = _distance, expectedPeers = _expectedPeers, // TEST-SUPPORT: PERF-WORKLOAD-VERIFY-8 | Tests: sMPGWM.Tests.PerformanceProcessTests
             // TEST-SUPPORT: ASTEROID-PERFORMANCE-REPORT-001
             // Tests: tools/run_performance_matrix.py
-            asteroidMode, asteroidCount,
+            asteroidMode, asteroidCount, mapComplete,
+            universeSeed = _boundNetwork?.GameWorld.Universe?.Seed,
+            universeSize = _boundNetwork?.GameWorld.Universe?.Size,
+            universeBounds = _boundNetwork?.GameWorld.Universe?.Bounds,
+            totalAsteroidFields = _boundNetwork?.GameWorld.AsteroidFieldDescriptors.Count,
             asteroidPreparation = sMPGWM.Scripts.AsteroidSystem.AsteroidPreparation.Current?.Metrics,
             asteroidContentChecksum = sMPGWM.Scripts.AsteroidSystem.AsteroidPreparation.Current?.Checksum,
             assemblyConfiguration = typeof(PerformanceVerification).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration, // TEST-SUPPORT: PERF-WORKLOAD-VERIFY-9 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -329,10 +418,12 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
             shotDedupCapacityDrops = _boundNetwork?.ShotDedupCapacityDrops, shotDedupHighWater = _boundNetwork?.ShotDedupHighWater, // TEST-SUPPORT: PERF-FIRE-023 | Tests: sMPGWM.Tests.PerformanceProcessTests
             restored = _restoreVerified, dataChecksum = GameConfig.GameDataChecksum, configChecksum = GameConfig.ConfigDataChecksum // TEST-SUPPORT: PERF-WORKLOAD-0215 | Tests: sMPGWM.Tests.PerformanceProcessTests
         }, Formatting.Indented)); // TEST-SUPPORT: PERF-WORKLOAD-0216 | Tests: sMPGWM.Tests.PerformanceProcessTests
+        _fieldWorkload?.Flush();
         PerformanceRecorder.Flush(_output); // TEST-SUPPORT: PERF-WORKLOAD-0217 | Tests: sMPGWM.Tests.PerformanceProcessTests
         GD.Print("PERFORMANCE_COMPLETE success=" + success); // TEST-SUPPORT: PERF-WORKLOAD-0218 | Tests: sMPGWM.Tests.PerformanceProcessTests
+        _exitCode = success ? 0 : 2;
+        _teardownStarted = _clock.Elapsed.TotalSeconds;
         GameFlowManager.Instance.QuitToStartMenu(); // TEST-SUPPORT: PERF-WORKLOAD-0219 | Tests: sMPGWM.Tests.PerformanceProcessTests
-        GetTree().Quit(success ? 0 : 2); // TEST-SUPPORT: PERF-WORKLOAD-0220 | Tests: sMPGWM.Tests.PerformanceProcessTests
     } // TEST-SUPPORT: PERF-WORKLOAD-0221 | Tests: sMPGWM.Tests.PerformanceProcessTests
 } // TEST-SUPPORT: PERF-WORKLOAD-0222 | Tests: sMPGWM.Tests.PerformanceProcessTests
 

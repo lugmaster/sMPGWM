@@ -59,12 +59,18 @@ internal static class GameSessionFactory
         if (startup.Role == NetworkRole.Host)
             gameWorld.InstallPopulation(startup.Population ?? UniversePopulation.AtSpawn(DevelopmentWorldFixture.Create(
                 GameConfigSystem.GameConfig.UseDevLoadout, GameConfigSystem.GameConfig.UseDevSpawningFixture,
-                false, asteroidAssets.Definitions, GameplayDefinitions.Current.Ships.All, 0), gameWorld.Universe!.SpawnPosition));
+                0), gameWorld.Universe!.SpawnPosition));
+        if (startup.Role == NetworkRole.Host && startup.RestoredWorldState == null)
+        {
+            if (startup.Stations is { } stations)
+            {
+                if (!gameWorld.ApplySpaceStations(stations, true)) throw new InvalidOperationException("Invalid prepared station population.");
+            }
+            else gameWorld.GenerateSpaceStations();
+        }
         if (startup.Role == NetworkRole.Host && gameWorld.Asteroids == null)
             gameWorld.InstallAsteroids(asteroidAssets, startup.AsteroidLayout ??
-                new AsteroidFieldLayout(0, 1, Array.Empty<AsteroidFieldRecord>(), Array.Empty<AsteroidInstanceRecord>()));
-        if (startup.Role == NetworkRole.Host && startup.RestoredWorldState == null)
-            gameWorld.GenerateSpaceStations();
+                throw new InvalidOperationException("Host startup requires a prepared asteroid layout. Generate the universe asteroid fields before creating the session."));
         var transfers = scope.Own(new InventoryEquipmentTransferService());
         var hotbar = scope.Own(new ItemHotbarController(transfers,
             error => Logger.Error($"Hotbar observer failed: {error}")) { SupportsAbility = id => abilities.GameplayCatalogues.AbilityDefinitions.IsSupported(id, out _) });
@@ -127,9 +133,6 @@ internal static class GameSessionFactory
         world.AddChild(gameWorld);
         gameWorld.AddChild(new CelestialDiscoveryUpdater(gameWorld));
         var network = new NetworkManager { Name = nameof(NetworkManager), NetworkStartupData = startup, GameWorld = gameWorld, AbilityRuntime = abilities, GameplaySimulation = scope.Own(new GameplaySimulation(gameWorld, abilities)) };
-        network.AsteroidFields = gameWorld.Asteroids?.Fields ?? Array.Empty<AsteroidFieldRecord>();
-        network.AsteroidInstances = gameWorld.Asteroids?.Instances ?? Array.Empty<AsteroidInstanceRecord>();
-        network.InstallAsteroids = baseline => gameWorld.InstallAsteroids(asteroidAssets, baseline);
         var sensors = scope.Own(new SensorSystem.ShipSensorController(gameWorld));
         player.ShipSensorController = sensors;
         network.LocalScanTarget = () => sensors.ScanTarget;

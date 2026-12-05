@@ -177,6 +177,8 @@ public partial class SynchronizationCoordinator : Node
             return;
         }
         if (_clock.TryProbe(out var token)) NetworkManager.SendTimingProbe(token);
+        if (PlayerController.PlayerSession?.ControlledShip is { } preparingShip &&
+            !GameWorld.AreAsteroidsReadyAt(preparingShip.Position)) return;
         var local = PlayerController.PlayerSession?.ControlledShip;
         if (local == null) { _client.FinishWarmup(); return; }
         if (_prediction.AtCapacity || Math.Abs(PredictionTick - HostEstimate) > 32) { Recover(); return; }

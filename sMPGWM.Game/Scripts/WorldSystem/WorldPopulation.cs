@@ -70,28 +70,4 @@ public sealed class WorldPopulation
         _agentsActivated = true;
     }
 
-    public static Task<AsteroidFieldLayout> GenerateAsteroidsAsync(WorldPopulationDefinition definition,
-        AsteroidCatalogue catalogue, long nextInstanceId, Func<Task> yieldToFrame, CancellationToken cancellation = default) =>
-        AsteroidFieldGenerator.GenerateAsync(catalogue, definition.Seed, CreateAsteroidRequests(definition.Asteroids, catalogue),
-            nextInstanceId, yieldToFrame, cancellation);
-
-    internal static AsteroidFieldRequest[] CreateAsteroidRequests(
-        System.Collections.Generic.IReadOnlyList<AsteroidSpawnerDefinition> spawners, AsteroidCatalogue catalogue)
-    {
-        var requests = new AsteroidFieldRequest[spawners.Count];
-        for (var i = 0; i < requests.Length; i++)
-        {
-            var spawner = spawners[i];
-            requests[i] = new AsteroidFieldRequest(spawner.FieldId,
-                FindAsteroidPreset(catalogue, spawner.PresetId).CatalogueIndex, spawner.Position);
-        }
-        return requests;
-    }
-
-    internal static AsteroidFieldDefinition FindAsteroidPreset(AsteroidCatalogue catalogue, string id)
-    {
-        foreach (var field in catalogue.Fields)
-            if (field.Id == id) return field;
-        throw new ArgumentException($"Unknown asteroid field preset '{id}'.");
-    }
 }

@@ -231,8 +231,8 @@ public static class TradingTransportScenario
                 var startup = new NetworkStartupData(client ? NetworkRole.Client : NetworkRole.Host, NetworkType.Lan,
                     10, 30000, Address: client ? "127.0.0.1" : "", Port: port)
                 {
-                    Population = DevelopmentWorldFixture.Create(true, false, false, AsteroidPreparation.Current!.Definitions,
-                        GameplayDefinitions.Current.Ships.All, 0)
+                    Population = DevelopmentWorldFixture.Create(true, false, 0),
+                    AsteroidLayout = new AsteroidFieldLayout(0, 1, [], [])
                 };
                 session._coordinator.Start(scope => session._session = GameSessionFactory.Create(scope, session._parent,
                     session._canvas, session._world, startup, session._coordinator));

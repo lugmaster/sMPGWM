@@ -54,20 +54,22 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
         await session.SessionInitialization.PrepareAsteroidAssets(async (progress, cancellation) =>
         {
             async Task YieldFrame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            var assets = await AsteroidPreparation.PrepareAsync(YieldFrame, progress, cancellation);
+            var assets = await AsteroidPreparation.PrepareAsync(YieldFrame,
+                (completed, total) => progress(completed, total * 2), cancellation);
             if (_pendingStartupData is { RestoredWorldState: null, Role: NetworkRole.Host } startup)
             {
-                var resources = DevelopmentResourceFixture.IsEnabled(true);
                 var universe = startup.Universe ?? UniverseGenerator.GenerateDefault();
                 var population = startup.Population ?? DevelopmentWorldFixture.Create(GameConfig.UseDevLoadout,
-                    GameConfig.UseDevSpawningFixture, resources, assets.Definitions,
-                    GameplayDataSystem.GameplayDefinitions.Current.Ships.All,
-                    resources ? DevelopmentResourceFixture.CreateSeed() : 0);
+                    GameConfig.UseDevSpawningFixture, unchecked((ulong)universe.Seed));
                 if (startup.Population == null) population = UniversePopulation.AtSpawn(population, universe.SpawnPosition);
-                var layout = startup.AsteroidLayout ?? await WorldPopulation.GenerateAsteroidsAsync(population, assets.Definitions,
-                    1, YieldFrame, cancellation);
+                SpaceStationSystem.SpaceStationPreparation.Prepare(GameplayDataSystem.GameplayDefinitions.Current.SpaceStations.All);
+                var stations = WorldStationPopulation.Generate(universe, population);
+                var reservations = AsteroidWorldReservations.Create(assets.Definitions, population, stations);
+                var layout = startup.AsteroidLayout ?? await AsteroidFieldGenerator.GenerateUniverseAsync(assets.Definitions,
+                    universe, reservations, GameConfig.AsteroidLayoutVariantCount, GameConfig.AsteroidLayoutMemoryBytes,
+                    YieldFrame, cancellation, progress: (completed, total) => progress(total + completed, total * 2));
                 cancellation.ThrowIfCancellationRequested();
-                _pendingStartupData = startup with { Population = population, AsteroidLayout = layout, Universe = universe };
+                _pendingStartupData = startup with { Population = population, AsteroidLayout = layout, Universe = universe, Stations = stations };
             }
         });
         if (!IsInsideTree() || generation != _navigationGeneration || session.State == SessionState.Stopped) return;

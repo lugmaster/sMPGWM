@@ -25,38 +25,8 @@ public partial class GameWorld
     {
         if (!AuthoritativeItems || Universe == null || _spaceStations.Count != 0)
             throw new InvalidOperationException("Station generation requires a new authoritative universe.");
-        var assets = SpaceStationPreparation.Current ?? throw new InvalidOperationException("Station assets are not ready.");
-        var definitions = GameplayDefinitions.Current.SpaceStations.All;
-        var definitionIndex = -1;
-        for (var i = 0; i < definitions.Count; i++)
-            if (definitions[i].Id == "trading_station") { definitionIndex = i; break; }
-        if (definitionIndex < 0) throw new InvalidOperationException("Missing trading_station definition.");
-        var radius = assets.Get(definitionIndex).Radius;
-        var instances = SpaceStationPlacement.Generate(Universe, definitions[definitionIndex], definitionIndex, radius,
-            StationPlacementClear);
-        var snapshots = new SpaceStationSnapshot[instances.Length];
-        for (var i = 0; i < instances.Length; i++) snapshots[i] = SpaceStationSnapshot.Capture(instances[i]);
+        var snapshots = WorldStationPopulation.Generate(Universe, Population?.Definition);
         if (!ApplySpaceStations(snapshots, true)) throw new InvalidOperationException("Invalid generated stations.");
-    }
-
-    private bool StationPlacementClear(Vector2 position, float radius)
-    {
-        if (Asteroids != null && _asteroidAssets != null)
-            foreach (var asteroid in Asteroids.Instances)
-            {
-                var asteroidRadius = _asteroidAssets.Appearances[asteroid.AppearanceIndex].Texture.GetSize().Length() * .5f;
-                var separation = radius + asteroidRadius + 64;
-                if (position.DistanceSquaredTo(asteroid.Position) < separation * separation) return false;
-            }
-        if (Population is { } population)
-        {
-            foreach (var player in population.Definition.Players)
-                for (var i = 0; i < 10; i++)
-                    if (position.DistanceSquaredTo(player.Position(i)) < (radius + 256) * (radius + 256)) return false;
-            foreach (var agent in population.Definition.Agents)
-                if (position.DistanceSquaredTo(agent.Position) < (radius + agent.Radius + 256) * (radius + agent.Radius + 256)) return false;
-        }
-        return true;
     }
 
     public bool IsSelectableSpaceStation(SpaceStationInstance station) => station.Active && !station.Runtime.Destroyed &&

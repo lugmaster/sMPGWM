@@ -1,0 +1,39 @@
+{
+  "scenario": "ENet mining, loot, late join and whole-field regeneration",
+  "date": "2026-12-05",
+  "configuration": "Debug",
+  "engine": "Godot 4.7.2",
+  "players": 3,
+  "headless": true,
+  "universeSize": "small",
+  "regenerationDelaySeconds": 3,
+  "result": "PASS",
+  "command": "python tools/run_mining_loop.py",
+  "sourceLogs": "C:\\Users\\lober\\AppData\\Local\\Temp\\mining-loop-wzh6mlbq",
+  "limitations": "Beam event replication verified; rendered pixel checks require --rendered. This is a functional smoke test, not a frame-time benchmark.",
+  "peers": {
+    "host": [
+      "MINING_LOOP READY field=1 asteroid=3",
+      "MINING_LOOP DEPLETED total=65 generation=1",
+      "MINING_LOOP BEAM Mining",
+      "MINING_LOOP BEAM Repairing",
+      "MINING_LOOP COLLECTED inventoryDelta=65",
+      "MINING_LOOP REGENERATED staleRejected=true field=1"
+    ],
+    "client": [
+      "MINING_LOOP READY field=1 asteroid=3",
+      "MINING_LOOP DEPLETED total=65 generation=1",
+      "MINING_LOOP BEAM Mining",
+      "MINING_LOOP BEAM Repairing",
+      "MINING_LOOP COLLECTED inventoryDelta=65",
+      "MINING_LOOP REGENERATED field=1"
+    ],
+    "late": [
+      "MINING_LOOP READY field=1 asteroid=3",
+      "MINING_LOOP DEPLETED total=65 generation=1",
+      "MINING_LOOP BEAM Mining",
+      "MINING_LOOP BEAM Repairing",
+      "MINING_LOOP REGENERATED field=1"
+    ]
+  }
+}

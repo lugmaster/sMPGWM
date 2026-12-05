@@ -64,7 +64,8 @@ public sealed class ToolSimulation(GameWorld world) : IDisposable
                 {
                     world.MineAsteroid(hit.AsteroidInstanceId, mining,
                         durationTicks / (double)GamePlaySystem.SimulationTiming.StepsPerSecond, hit.Position, tick);
-                    MiningHit?.Invoke(new(tick, ship.EntityId, item.Id.Value, state.Sequence, hit.AsteroidInstanceId));
+                    if (world.TryGetAsteroidIdentity(hit.AsteroidInstanceId, out var field, out var generation, out var slot))
+                        MiningHit?.Invoke(new(tick, ship.EntityId, item.Id.Value, state.Sequence, field, generation, slot));
                 }
                 else if (tool is RepairingLaserItemDefinition repair && hit.Target is { } target)
                     target.ShipRuntime.Repair(repair.Repaired * ((state.NextPulseTick - tick) / (double)GamePlaySystem.SimulationTiming.StepsPerSecond));

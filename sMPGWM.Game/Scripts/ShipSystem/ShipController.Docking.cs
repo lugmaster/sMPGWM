@@ -12,6 +12,7 @@ public partial class ShipController
 
     internal void InstallDockingState(StationDockingState state, SpaceStationInstance? station)
     {
+        var relocated = state.IsDocked && (!Docking.IsDocked || Docking.StationId != state.StationId || Docking.HubIndex != state.HubIndex);
         Docking = state;
         _dockingStationInstance = station;
         ShipRuntime.SetStationDocking(state.ControlsLocked, state.IsDocked, station?.Runtime);
@@ -21,7 +22,10 @@ public partial class ShipController
         AppliedMovementFlags = 0;
         PresentedMovementFlags = 0;
         if (state.IsDocked && station != null)
+        {
             GlobalPosition = station.Position + station.Runtime.Definition.HubPoints[state.HubIndex];
+            if (relocated) ResetKinematicTransform();
+        }
     }
 
     internal void ReleaseStationDocking()

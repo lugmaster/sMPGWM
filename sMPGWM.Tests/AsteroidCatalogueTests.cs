@@ -156,10 +156,10 @@ public sealed class AsteroidCatalogueTests
     [TestCase("unknown_archetype")]
     [TestCase("missing_plain")]
     [TestCase("duplicate_family")]
-    [TestCase("negative_weight")]
-    [TestCase("infinite_weight")]
-    [TestCase("infinite_radius")]
-    [TestCase("reversed_overlap")]
+    [TestCase("negative_coverage")]
+    [TestCase("infinite_coverage")]
+    [TestCase("infinite_extent")]
+    [TestCase("invalid_extent")]
     [TestCase("population_limit")]
     [TestCase("reversed_count")]
     public void InvalidFieldReportsPreset(string mutation)
@@ -175,16 +175,16 @@ public sealed class AsteroidCatalogueTests
                 case "unknown_archetype": field["ArchetypeId"] = "green_c"; break;
                 case "missing_plain": families.RemoveAt(0); break;
                 case "duplicate_family": families.Add(families[0].DeepClone()); break;
-                case "negative_weight": families[0]["Weight"] = -1; break;
-                case "infinite_weight": families[0]["Weight"] = double.PositiveInfinity; break;
-                case "infinite_radius": field["Placement"]!["Radius"] = double.PositiveInfinity; break;
-                case "reversed_overlap": field["Placement"]!["MaxPairOverlapRatio"] = 0.9; break;
-                case "population_limit": field["AsteroidCount"]!["Max"] = 257; break;
-                case "reversed_count": field["AsteroidCount"]!["Min"] = 33; break;
+                case "negative_coverage": field["Coverage"] = -1; break;
+                case "infinite_coverage": field["Coverage"] = double.PositiveInfinity; break;
+                case "infinite_extent": field["ExtentScale"] = double.PositiveInfinity; break;
+                case "invalid_extent": field["ExtentScale"] = 0; break;
+                case "population_limit": field["AsteroidCount"]!["Max"] = 4097; break;
+                case "reversed_count": field["AsteroidCount"]!["Min"] = 301; break;
             }
             return document;
         }, ImageSize));
-        Assert.That(error!.Message, Does.Contain("asteroid_field.yml").And.Contain("development_resources"));
+        Assert.That(error!.Message, Does.Contain("asteroid_fields.yml").And.Contain("in_system"));
     }
 
     [Test]

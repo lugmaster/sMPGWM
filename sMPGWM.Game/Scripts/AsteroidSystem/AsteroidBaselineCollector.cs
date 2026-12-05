@@ -21,17 +21,8 @@ internal sealed class AsteroidBaselineCollector(Guid session, AsteroidCatalogue 
             total < 0 || total > AsteroidBaselineProtocol.MaxInstances || chunks != AsteroidBaselineProtocol.ChunkCount(total) ||
             fields.Count > AsteroidBaselineProtocol.MaxFields || (total == 0) != (fields.Count == 0))
             return Reject("Invalid asteroid baseline envelope.");
-        var count = 0;
-        var fieldIds = new HashSet<int>();
-        foreach (var field in fields)
-        {
-            if (field == null || field.FieldId <= 0 || !fieldIds.Add(field.FieldId) || !field.Center.IsFinite() ||
-                field.PresetIndex < 0 || field.PresetIndex >= catalogue.Fields.Count || field.InstanceCount < 2 ||
-                field.InstanceCount > AsteroidBaselineProtocol.MaxInstances)
-                return Reject("Invalid or duplicate asteroid field.");
-            count += field.InstanceCount;
-        }
-        if (count != total) return Reject("Asteroid field counts do not match the baseline total.");
+        try { AsteroidPopulationValidator.ValidateFields(catalogue, fields, total); }
+        catch (ArgumentException error) { return Reject(error.Message); }
         if (baseline == _baseline && _fields != null)
         {
             if (total != _total || fields.Count != _fields.Length) return Reject("Conflicting asteroid baseline begin.");
@@ -70,57 +61,20 @@ internal sealed class AsteroidBaselineCollector(Guid session, AsteroidCatalogue 
         for (var i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
-            if (row == null || row.InstanceId <= 0 || row.InstanceId == long.MaxValue || !row.Position.IsFinite() ||
-                !float.IsFinite(row.Rotation) || row.AppearanceIndex < 0 || row.AppearanceIndex >= catalogue.Appearances.Count)
-                return Reject("Invalid asteroid instance identity, appearance or transform.");
-            var field = FindField(row.FieldId);
-            if (field == null || !BelongsToPreset(row.AppearanceIndex, field.PresetIndex))
-                return Reject("Asteroid instance references an unknown field or incompatible family.");
+            try { AsteroidPopulationValidator.ValidateInstance(catalogue, _fields, row); }
+            catch (ArgumentException error) { return Reject(error.Message); }
             copy[i] = row;
         }
         _chunks[chunk] = copy;
         if (++_received != _chunks.Length) return AsteroidBaselineAdmission.Accepted;
         var all = new AsteroidInstanceRecord[_total];
-        var ids = new HashSet<long>();
-        var counts = new int[_fields.Length];
-        var hasPlain = new bool[_fields.Length];
-        var hasResource = new bool[_fields.Length];
         var next = 0;
         foreach (var part in _chunks)
-            foreach (var row in part!)
-            {
-                if (!ids.Add(row.InstanceId)) return Reject("Duplicate asteroid instance identity.");
-                all[next++] = row;
-                for (var i = 0; i < _fields.Length; i++)
-                    if (row.FieldId == _fields[i].FieldId)
-                    {
-                        counts[i]++;
-                        if (catalogue.Appearances[row.AppearanceIndex].TypeId == "plain") hasPlain[i] = true;
-                        else hasResource[i] = true;
-                        break;
-                    }
-            }
-        for (var i = 0; i < counts.Length; i++)
-            if (counts[i] != _fields[i].InstanceCount) return Reject("Asteroid instance counts do not match their fields.");
-            else if (!hasPlain[i] || !hasResource[i]) return Reject("Each asteroid field requires plain and resource instances.");
+            foreach (var row in part!) all[next++] = row;
+        try { AsteroidPopulationValidator.Validate(catalogue, _fields, all); }
+        catch (ArgumentException error) { return Reject(error.Message); }
         Completed = new AsteroidBaseline(session, baseline, _fields, all);
         return AsteroidBaselineAdmission.Complete;
-    }
-
-    private AsteroidFieldRecord? FindField(int id)
-    {
-        foreach (var field in _fields!) if (field.FieldId == id) return field;
-        return null;
-    }
-
-    private bool BelongsToPreset(int appearanceIndex, int presetIndex)
-    {
-        var appearance = catalogue.Appearances[appearanceIndex];
-        var preset = catalogue.Fields[presetIndex];
-        if (appearance.AtlasId != preset.AtlasId || appearance.ArchetypeId != preset.ArchetypeId) return false;
-        foreach (var member in preset.Families)
-            if (catalogue.Families[member.FamilyIndex].TypeId == appearance.TypeId) return true;
-        return false;
     }
 
     private AsteroidBaselineAdmission Reject(string reason)

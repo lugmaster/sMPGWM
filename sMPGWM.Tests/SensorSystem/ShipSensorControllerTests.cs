@@ -73,7 +73,7 @@ public sealed class ShipSensorControllerTests
 
     private (AsteroidInstanceRecord Record, Vector2 Hit) InstallAsteroid()
     {
-        var assets = AsteroidPreparation.Current!;
+        var assets = AsteroidRuntimeTestData.Assets();
         var preset = assets.Definitions.Fields[0];
         var appearanceIndex = -1;
         var resourceIndex = -1;
@@ -86,8 +86,10 @@ public sealed class ShipSensorControllerTests
         Assert.That(appearanceIndex, Is.GreaterThanOrEqualTo(0));
         var record = new AsteroidInstanceRecord(1, 1, appearanceIndex, new(500, 0), 0.7f);
         _world.InstallAsteroids(assets, new AsteroidFieldLayout(1, 3,
-            [new AsteroidFieldRecord(1, 0, record.Position, 2)],
+            [new AsteroidFieldRecord(1, 0, record.Position, 2) { Radius = 1500 }],
             [record, new AsteroidInstanceRecord(2, 1, resourceIndex, new(800, 0), 0)]));
+        for (var i = 0; i < 100 && !_world.IsAsteroidFieldReady(1); i++) _world._Process(0);
+        Assert.That(_world.IsAsteroidFieldReady(1), Is.True);
         var points = assets.Appearances[appearanceIndex].Shapes[0].Points;
         var hit = Vector2.Zero;
         foreach (var point in points) hit += point;
@@ -149,26 +151,28 @@ public sealed class ShipSensorControllerTests
         _sensors.SelectAt(hit);
         var state = _world.AsteroidMiningStates[asteroid.InstanceId].Snapshot;
         var depleted = state with { CurrentHardness = 0, ProcessedThreshold = 10, Active = false,
-            RespawnTick = 10800, Revision = state.Revision + 1 };
+            DepletionTick = 10800, Revision = state.Revision + 1 };
         Assert.That(_world.ApplyAsteroidMining(depleted), Is.True);
         _sensors.Refresh();
         Assert.That(_sensors.SelectedTarget, Is.Null);
         _sensors.SelectAt(hit);
         Assert.That(_sensors.SelectedTarget, Is.Null);
-        _world.StepAsteroids(10800);
+        var records = _world.CaptureAsteroidField(1);
+        var snapshots = _world.CaptureAsteroidMining(1);
+        for (var i = 0; i < snapshots.Length; i++)
+            snapshots[i] = snapshots[i] with { Generation = state.Generation + 1, Revision = 1,
+                CurrentHardness = snapshots[i].InitialHardness, Active = true, ProcessedThreshold = 0, DepletionTick = -1 };
+        _world.ClearAsteroids();
+        _world.AuthoritativeItems = false;
+        _world.InstallAsteroidFieldAsync(AsteroidRuntimeTestData.Assets(), records, snapshots,
+            () => Task.CompletedTask, CancellationToken.None).GetAwaiter().GetResult();
+        Assert.That(_world.MarkAsteroidFieldSynchronized(1, snapshots[0].Generation), Is.True);
         _sensors.Refresh();
         Assert.That(_sensors.SelectedTarget, Is.Null);
         _sensors.SelectAt(hit);
         Assert.That(_sensors.SelectedTarget?.AsteroidGeneration, Is.EqualTo(state.Generation + 1));
-        // A complete lifecycle between refreshes must not retain the old selection.
-        state = _world.AsteroidMiningStates[asteroid.InstanceId].Snapshot;
-        Assert.That(_world.ApplyAsteroidMining(depleted with { Generation = state.Generation, Revision = state.Revision + 1 }), Is.True);
-        _world.StepAsteroids(10800);
-        _sensors.Refresh();
-        Assert.That(_sensors.SelectedTarget, Is.Null);
-        _sensors.SelectAt(hit);
         var assets = _world.AsteroidAssets!;
-        var layout = _world.Asteroids!;
+        var layout = _world.CaptureAsteroidField(1);
         _world.ClearAsteroids();
         _world.InstallAsteroids(assets, layout);
         _sensors.Refresh();

@@ -104,19 +104,16 @@ public sealed class AsteroidMiningTests
     }
 
     [Test]
-    public void RestorationRetainsDeadlineAndRespawnRejectsOldLifecycle()
+    public void RestorationRetainsDepletionAndRejectsOldFieldGeneration()
     {
         var source = new AsteroidMiningState(1, 100, 100);
         source.Mine(1000, 0.5, 65, 40, _ => true);
         var saved = source.Snapshot;
         var restored = new AsteroidMiningState(saved);
-        Assert.That(restored.Respawn(10839), Is.False);
-        Assert.That(restored.Respawn(10840), Is.True);
-        Assert.That(restored.Snapshot.Generation, Is.EqualTo(2));
-        Assert.That(restored.Snapshot.CurrentHardness, Is.EqualTo(100));
-        Assert.That(restored.Snapshot.InitialResourceAmount, Is.EqualTo(100));
-        Assert.That(restored.Snapshot.ProcessedThreshold, Is.Zero);
-        Assert.That(restored.Snapshot.YieldRemainder, Is.Zero);
+        Assert.That(restored.Snapshot.DepletionTick, Is.EqualTo(40));
+        var replacement = new AsteroidMiningState(1, 120, 80).Snapshot with { Generation = 2 };
+        Assert.That(restored.Apply(replacement), Is.True);
+        Assert.That(restored.Snapshot.CurrentHardness, Is.EqualTo(120));
         Assert.That(restored.Apply(saved with { Revision = 999 }), Is.False);
         Assert.That(restored.Apply(restored.Snapshot), Is.False);
     }

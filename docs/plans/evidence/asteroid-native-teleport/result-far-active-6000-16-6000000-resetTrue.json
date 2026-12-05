@@ -1,0 +1,16 @@
+{
+  "mode": "active",
+  "bodies": 6000,
+  "pieces": 16,
+  "target": "far",
+  "distance": 6000000,
+  "resetMode": true,
+  "collisionRestored": true,
+  "samples": 180,
+  "maximumWallFrameMs": 16.8654,
+  "p99WallFrameMs": 16.8108,
+  "medianWallFrameMs": 16.6694,
+  "maximumPhysicsIntervalMs": 16.7221,
+  "engine": "4.7.2-stable (official)",
+  "limitation": "Bare CharacterBody2D controls with copied fighter hull; no game world, transport, stations, celestial areas or renderer assets."
+}

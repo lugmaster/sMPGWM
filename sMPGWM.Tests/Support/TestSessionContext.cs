@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.NetworkSystem;
@@ -42,7 +43,7 @@ internal sealed class TestSessionContext : IDisposable
             coordinator.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
             coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             GameSession = GameSessionFactory.Create(_scope, _parent, UiCanvas, SceneWorld,
-                new(NetworkRole.Host, NetworkType.Lan, 10, 100), coordinator);
+                new(NetworkRole.Host, NetworkType.Lan, 10, 100) { AsteroidLayout = new AsteroidFieldLayout(0, 1, [], []) }, coordinator);
             GameWorld.BindLocalPeer(_multiplayer.GetUniqueId());
         }
         catch

@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using Godot;
 using sMPGWM.Scripts.GameFlowSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
@@ -27,10 +26,19 @@ public static class GameConfig
     public static string UniverseSize { get; private set; } = "small";
     public static bool ReloadConfigOnStart { get; private set; }
     public static bool UseDevSpawningFixture { get; private set; }
-    public static bool UseDevResourceFixture { get; private set; }
-    public static ulong? DevResourceFixtureSeed { get; private set; }
     public static bool UseDevLoadout { get; private set; }
     public static bool UseDevMapReveal { get; private set; }
+    public static bool UseDevAsteroidReveal { get; private set; }
+    public static double AsteroidRegenerationDelaySeconds { get; private set; } = 600;
+    public static int AsteroidLayoutVariantCount { get; private set; } = 4;
+    public static double AsteroidPreparationBudgetMs { get; private set; } = 1;
+    public static double AsteroidPoolRetentionSeconds { get; private set; } = 3;
+    public static int AsteroidMaxBodies { get; private set; } = 24576;
+    public static int AsteroidMaxShapes { get; private set; } = 393216;
+    public static long AsteroidLayoutMemoryBytes { get; private set; } = 268435456;
+    public static int AsteroidAdmissionRowsPerFrame { get; private set; } = 128;
+    public static int AsteroidTransferChunksPerTick { get; private set; } = 2;
+
     public static bool Development { get; private set; }
     public static string GameDataChecksum => GameplayDefinitions.Checksum;
     public static string ConfigDataChecksum { get; private set; } = string.Empty;
@@ -59,13 +67,17 @@ public static class GameConfig
             ReloadConfigOnStart = GetConfigValue("config", "reload_config_on_start").AsBool();
             UseDevLoadout = GetConfigValue("general", "use_dev_loadout").AsBool();
             UseDevMapReveal = GetConfigValue("general", "use_dev_map_reveal").AsBool();
+            UseDevAsteroidReveal = GetConfigValue("general", "use_dev_ateroid_reveal").AsBool();
+            AsteroidRegenerationDelaySeconds = AsteroidNumber("regeneration_delay_seconds", 1, 86400);
+            AsteroidLayoutVariantCount = AsteroidInteger("layout_variant_count", 2, 32);
+            AsteroidPreparationBudgetMs = AsteroidNumber("preparation_budget_ms", 0.1, 16);
+            AsteroidPoolRetentionSeconds = AsteroidNumber("pool_retention_seconds", 0, 60);
+            AsteroidMaxBodies = AsteroidInteger("max_bodies", 1, 1000000);
+            AsteroidMaxShapes = AsteroidInteger("max_shapes", 1, 4000000);
+            AsteroidLayoutMemoryBytes = AsteroidInteger("layout_memory_bytes", 1024, 1073741824);
+            AsteroidAdmissionRowsPerFrame = AsteroidInteger("admission_rows_per_frame", 1, 4096);
+            AsteroidTransferChunksPerTick = AsteroidInteger("transfer_chunks_per_tick", 1, 32);
             UseDevSpawningFixture = GetConfigValue("general", "use_dev_spawning_fixture").AsBool();
-            UseDevResourceFixture = GetConfigValue("general", "use_dev_resource_fixture").AsBool();
-            var resourceSeed = GetConfigValue("general", "dev_resource_fixture_seed").AsString();
-            if (resourceSeed.Length == 0) DevResourceFixtureSeed = null;
-            else if (ulong.TryParse(resourceSeed, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedSeed))
-                DevResourceFixtureSeed = parsedSeed;
-            else throw new InvalidOperationException("dev_resource_fixture_seed must be empty or an unsigned 64-bit decimal integer string.");
             Development = GetConfigValue("general", "development").AsBool();
             LobbyGameId = GetConfigValue("general", "lobby_game_id").AsString();
             MaxPlayers = GetConfigValue("general", "max_players").AsInt32();
@@ -113,6 +125,21 @@ public static class GameConfig
         if (value is not ("small" or "medium" or "large"))
             throw new InvalidOperationException("[universe] size must be small, medium, or large.");
         return value;
+    }
+
+    private static double AsteroidNumber(string key, double minimum, double maximum)
+    {
+        var value = GetConfigValue("asteroids", key).AsDouble();
+        if (!double.IsFinite(value) || value < minimum || value > maximum)
+            throw new InvalidOperationException($"[asteroids] {key} must be within {minimum}..{maximum}.");
+        return value;
+    }
+
+    private static int AsteroidInteger(string key, int minimum, int maximum)
+    {
+        var value = AsteroidNumber(key, minimum, maximum);
+        if (value != Math.Truncate(value)) throw new InvalidOperationException($"[asteroids] {key} must be an integer.");
+        return (int)value;
     }
 
     private static Variant GetConfigValue(string section, string key)

@@ -27,7 +27,7 @@ def main():
     config = project / "config/config.cfg"
     content = config.read_text(encoding="utf-8")
     for key, value in (("port", str(port)), ("use_dev_spawning_fixture", "false"),
-                       ("use_dev_resource_fixture", "false"), ("use_dev_loadout", "true")):
+                       ("use_dev_loadout", "true"), ("size", '"small"')):
         content, count = re.subn(rf"(?m)^{key}\s*=.*$", f"{key}={value}", content)
         if count != 1:
             raise RuntimeError(f"Expected one configuration key: {key}")
@@ -63,11 +63,11 @@ def main():
         client, client_log = launch("client")
         wait_for(host_log, "TOOL_NETWORK SENT_AND_REPAIRED", host)
         wait_for(client_log, "TOOL_NETWORK REPAIR_REPLICATED", client)
-        wait_for(client_log, "Mining laser hit asteroid 988:", client)
+        wait_for(client_log, "Mining laser hit asteroid 1/1/1:", client)
         for log in (host_log, client_log):
             text = log.read_text(encoding="utf-8", errors="replace")
-            hits = re.findall(r"Mining laser hit asteroid (\d+):", text)
-            if hits != ["987", "988"]:
+            hits = re.findall(r"Mining laser hit asteroid (\d+/\d+/\d+):", text)
+            if hits != ["1/1/0", "1/1/1"]:
                 raise RuntimeError(f"Expected exactly two ordered hits, got {hits}; see {log}")
             if "ERROR:" in text or "TOOL_NETWORK FAIL" in text:
                 raise RuntimeError(f"Unexpected engine errors; see {log}")

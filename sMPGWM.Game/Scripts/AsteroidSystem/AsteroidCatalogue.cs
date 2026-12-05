@@ -10,11 +10,13 @@ public sealed class AsteroidCatalogue
     public IReadOnlyList<AsteroidAppearanceDefinition> Appearances { get; }
     public IReadOnlyList<AsteroidFamilyDefinition> Families { get; }
     public IReadOnlyList<AsteroidFieldDefinition> Fields { get; }
+    public AsteroidGenerationDefinition Generation { get; }
 
     internal AsteroidCatalogue(DefinitionSet<AsteroidTypeDefinition> types, AsteroidAppearanceDefinition[] appearances,
-        AsteroidFamilyDefinition[] families, AsteroidFieldDefinition[] fields)
+        AsteroidFamilyDefinition[] families, AsteroidFieldDefinition[] fields, AsteroidGenerationDefinition generation)
     {
         Types = types;
+        Generation = generation;
         Appearances = Array.AsReadOnly((AsteroidAppearanceDefinition[])appearances.Clone());
         Families = Array.AsReadOnly((AsteroidFamilyDefinition[])families.Clone());
         Fields = Array.AsReadOnly((AsteroidFieldDefinition[])fields.Clone());

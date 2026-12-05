@@ -5,7 +5,6 @@ using BeginFields = sMPGWM.Scripts.AsteroidSystem.AsteroidBaselineProtocol.Begin
 using FieldFields = sMPGWM.Scripts.AsteroidSystem.AsteroidBaselineProtocol.Field;
 using ChunkFields = sMPGWM.Scripts.AsteroidSystem.AsteroidBaselineProtocol.Chunk;
 using InstanceFields = sMPGWM.Scripts.AsteroidSystem.AsteroidBaselineProtocol.Instance;
-using ReadyFields = sMPGWM.Scripts.AsteroidSystem.AsteroidBaselineProtocol.Ready;
 
 namespace sMPGWM.Scripts.AsteroidSystem;
 
@@ -16,7 +15,7 @@ internal static class AsteroidBaselineCodec
         using var fields = new Array();
         foreach (var field in baseline.Fields)
         {
-            using var row = new Array { field.FieldId, field.PresetIndex, field.Center.X, field.Center.Y, field.InstanceCount };
+            using var row = new Array { field.FieldId, field.PresetIndex, field.Center.X, field.Center.Y, field.InstanceCount, field.Radius, field.SystemId };
             fields.Add(row);
         }
         return new Array { AsteroidBaselineProtocol.Version, baseline.Session.ToString("N"), baseline.BaselineId,
@@ -32,14 +31,15 @@ internal static class AsteroidBaselineCodec
         for (var i = chunkIndex * AsteroidBaselineProtocol.RowsPerChunk; i < end; i++)
         {
             var instance = baseline.Instances[i];
+            var center = Vector2.Zero;
+            foreach (var field in baseline.Fields) if (field.FieldId == instance.FieldId) { center = field.Center; break; }
+            var local = instance.Position - center;
             using var row = new Array { instance.InstanceId, instance.FieldId, instance.AppearanceIndex,
-                instance.Position.X, instance.Position.Y, instance.Rotation };
+                local.X, local.Y, instance.Rotation };
             rows.Add(row);
         }
         return new Array { baseline.Session.ToString("N"), baseline.BaselineId, chunkIndex, rows };
     }
-
-    public static Array EncodeReady(Guid session, long baselineId) => new() { session.ToString("N"), baselineId };
 
     public static bool TryReadBegin(Array payload, out Guid session, out long baseline, out int total,
         out int chunks, out AsteroidFieldRecord[] fields)
@@ -68,14 +68,16 @@ internal static class AsteroidBaselineCodec
             if (row.Count != FieldFields.Length || !Integer(row[FieldFields.Id], 1, int.MaxValue, out var id) ||
                 !Integer(row[FieldFields.Preset], 0, int.MaxValue, out var preset) ||
                 !Integer(row[FieldFields.Count], 2, AsteroidBaselineProtocol.MaxInstances, out var count) ||
-                !Number(row[FieldFields.X], out var x) || !Number(row[FieldFields.Y], out var y)) return false;
-            result[i] = new AsteroidFieldRecord((int)id, (int)preset, new Vector2(x, y), (int)count);
+                !Number(row[FieldFields.X], out var x) || !Number(row[FieldFields.Y], out var y) ||
+                !Number(row[FieldFields.Radius], out var radius) || radius <= 0 ||
+                !Integer(row[FieldFields.System], -1, int.MaxValue, out var system)) return false;
+            result[i] = new AsteroidFieldRecord((int)id, (int)preset, new Vector2(x, y), (int)count) { Radius = radius, SystemId = (int)system };
         }
         fields = result;
         return true;
     }
 
-    public static bool TryReadChunk(Array payload, out Guid session, out long baseline, out int index,
+    public static bool TryReadChunk(Array payload, Vector2 fieldCenter, out Guid session, out long baseline, out int index,
         out AsteroidInstanceRecord[] instances)
     {
         session = Guid.Empty;
@@ -99,18 +101,10 @@ internal static class AsteroidBaselineCodec
                 !Integer(row[InstanceFields.Appearance], 0, int.MaxValue, out var appearance) ||
                 !Number(row[InstanceFields.X], out var x) || !Number(row[InstanceFields.Y], out var y) ||
                 !Number(row[InstanceFields.Rotation], out var rotation)) return false;
-            result[i] = new AsteroidInstanceRecord(id, (int)field, (int)appearance, new Vector2(x, y), rotation);
+            result[i] = new AsteroidInstanceRecord(id, (int)field, (int)appearance, new Vector2(x, y) + fieldCenter, rotation);
         }
         instances = result;
         return true;
-    }
-
-    public static bool TryReadReady(Array payload, out Guid session, out long baseline)
-    {
-        session = Guid.Empty;
-        baseline = 0;
-        return payload.Count == ReadyFields.Length && Session(payload[ReadyFields.Session], out session) &&
-            Integer(payload[ReadyFields.Baseline], 1, long.MaxValue, out baseline);
     }
 
     private static bool Session(Variant value, out Guid session)

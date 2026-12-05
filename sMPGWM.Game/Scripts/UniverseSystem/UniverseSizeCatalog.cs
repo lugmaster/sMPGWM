@@ -26,6 +26,7 @@ public static class UniverseSizeCatalog
 
     // TEST-SUPPORT: UNIVERSE-CATALOG-COMPOSITION-001
     // Tests: sMPGWM.Tests.UniverseSystem.UniverseGenerationTests
+    // Tests: sMPGWM.Tests.AsteroidFieldGeneratorTests
     // Tests: sMPGWM.Tests.UniverseSystem.ProjectedCelestialIndexTests
     // Tests: sMPGWM.Tests.UniverseSystem.CelestialOverlapTests
     // Tests: sMPGWM.Tests.UniverseSystem.UniverseScaleExplorationTests

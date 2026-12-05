@@ -1,5 +1,6 @@
 using Godot;
 using System.Reflection;
+using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InventorySystem;
@@ -18,6 +19,22 @@ namespace sMPGWM.Tests.GamePlaySystem;
 [Category("Godot")]
 public class GameSessionFactoryTests
 {
+    [Test]
+    public void HostWithoutPreparedAsteroidLayoutFailsExplicitly()
+    {
+        var cleanupErrors = new List<Exception>();
+        var coordinator = new SessionCoordinator(() => { }, _ => Assert.Fail(), cleanupErrors.Add);
+        coordinator.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
+        coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
+        using (var scope = new SessionScope(cleanupErrors.Add))
+        {
+            var error = Assert.Throws<InvalidOperationException>(() => GameSessionFactory.Create(scope, null!, null!, null!,
+                new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 100), coordinator));
+            Assert.That(error!.Message, Does.Contain("requires a prepared asteroid layout"));
+        }
+        Assert.That(cleanupErrors, Is.Empty);
+    }
+
     [TestCase("network")]
     [TestCase("endpoint")]
     public void FailedStartupReleasesBindingsAndAllowsFreshConstruction(string failure)
@@ -41,7 +58,7 @@ public class GameSessionFactoryTests
             {
                 session = GameSessionFactory.Create(scope, parent, canvas, world,
                     new NetworkStartupData(failure == "network" ? (NetworkRole)999 : NetworkRole.Host,
-                        NetworkType.Lan, 10, 100, Port: 0), coordinator);
+                        NetworkType.Lan, 10, 100, Port: 0) { AsteroidLayout = new AsteroidFieldLayout(0, 1, [], []) }, coordinator);
                 AssertUnboundPresentation(session, canvas);
                 AssertOnlyTraderStorage(session);
                 session.NetworkManager.CreateNetwork();
@@ -66,7 +83,7 @@ public class GameSessionFactoryTests
             fresh.SessionInitialization.PrepareDefinitions(sMPGWM.Scripts.GameConfigSystem.GameConfig.EnsureCompatibilityData);
             fresh.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             fresh.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
-                new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 100), fresh));
+                new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 100) { AsteroidLayout = new AsteroidFieldLayout(0, 1, [], []) }, fresh));
             Assert.That(fresh.State, Is.EqualTo(SessionState.Starting));
             Assert.That(session!.PlayerController.PlayerSession, Is.Null);
             AssertUnboundPresentation(session, canvas);
@@ -127,7 +144,7 @@ public class GameSessionFactoryTests
                     coordinator.SessionInitialization.PrepareDefinitions(sMPGWM.Scripts.GameConfigSystem.GameConfig.EnsureCompatibilityData);
                     coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
                     coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
-                        new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port),
+                        new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port) { AsteroidLayout = new AsteroidFieldLayout(0, 1, [], []) },
                         coordinator));
                     AssertUnboundPresentation(session!, canvas);
                     AssertOnlyTraderStorage(session!);

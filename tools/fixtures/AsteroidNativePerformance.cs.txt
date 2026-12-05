@@ -1,0 +1,179 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading.Tasks;
+using Godot;
+using Newtonsoft.Json;
+using sMPGWM.Scripts.AsteroidSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Scripts.ShipSystem;
+
+namespace sMPGWM.Scripts.Verification;
+
+// TEST-SUPPORT-CLASS: ASTEROID-NATIVE-PERFORMANCE-001
+// Tests: tools/run_asteroid_performance.py
+public partial class AsteroidNativePerformance : Node
+{
+    private GameWorld? _world;
+    private int _samples, _tick, _shapeCapacity, _fieldCount = 10, _observers = 10, _fieldsPerRegion = 1, _perField;
+    private bool _ready;
+    private long _beforeMemory, _afterMemory, _beforeNative, _afterNative;
+    private readonly double[] _frame = new double[1200], _step = new double[1200], _physics = new double[1200];
+    private readonly long[] _allocation = new long[1200];
+    private readonly Stopwatch _startup = new();
+    private string _report = "";
+    private double _readySeconds;
+    private int _cycles;
+    private bool _cycleRunning;
+    private double _cycleMaximumFrame, _cycleMaximumWallFrame, _cycleMaximumStep;
+    private long _cycleStarted, _lastProcessTimestamp;
+    private readonly System.Collections.Generic.List<object> _reuse = new();
+
+    public override async void _Ready()
+    {
+        SetProcess(false);
+        _report = OS.GetCmdlineUserArgs()[0];
+        if (OS.GetCmdlineUserArgs().Length > 1) _observers = int.Parse(OS.GetCmdlineUserArgs()[1]);
+        if (OS.GetCmdlineUserArgs().Length > 2) _fieldsPerRegion = int.Parse(OS.GetCmdlineUserArgs()[2]);
+        if (OS.GetCmdlineUserArgs().Length > 3) _cycles = int.Parse(OS.GetCmdlineUserArgs()[3]);
+        _fieldCount = _observers * _fieldsPerRegion;
+        try
+        {
+            var assets = await AsteroidPreparation.PrepareAsync(Yield, (_, _) => { });
+            _shapeCapacity = 0;
+            foreach (var asset in assets.Appearances) _shapeCapacity = Math.Max(_shapeCapacity, asset.Shapes.Count);
+            var preset = assets.Definitions.Fields[1];
+            _perField = preset.AsteroidCount.Max;
+            var eligible = new System.Collections.Generic.List<int>();
+            foreach (var family in preset.Families)
+                foreach (var index in assets.Definitions.Families[family.FamilyIndex].AppearanceIndices) eligible.Add(index);
+            var fields = new AsteroidFieldRecord[_fieldCount];
+            var records = new AsteroidInstanceRecord[_fieldCount * _perField];
+            var banks = new AsteroidFieldArrangementBank[_fieldCount];
+            _world = new GameWorld { AuthoritativeItems = true };
+            AddChild(_world);
+            for (var f = 0; f < _fieldCount; f++)
+            {
+                var center = new Vector2(100000 * (f / _fieldsPerRegion) + 50000 + (f % _fieldsPerRegion - _fieldsPerRegion / 2) * 16000, 50000);
+                fields[f] = new AsteroidFieldRecord(f + 1, 1, center, _perField) { Radius = 8000, SystemId = -1 };
+                var first = new AsteroidInstanceRecord[_perField];
+                var second = new AsteroidInstanceRecord[_perField];
+                for (var slot = 0; slot < _perField; slot++)
+                {
+                    var record = new AsteroidInstanceRecord(f * _perField + slot + 1, f + 1,
+                        eligible[slot % eligible.Count], center + new Vector2((slot % 30 - 15) * 250, (slot / 30 - 12) * 250), 0);
+                    first[slot] = records[f * _perField + slot] = record;
+                    second[slot] = record with { Position = record.Position + new Vector2(100, 100) };
+                }
+                banks[f] = new AsteroidFieldArrangementBank(f + 1, [first, second], 1042);
+                if (f % _fieldsPerRegion == _fieldsPerRegion / 2)
+                    _world.SpawnEntity(new EntitySpawnRecord("native-" + f, "fighter", center + new Vector2(0, 14000), 0, Vector2.Zero));
+            }
+            _beforeMemory = Process.GetCurrentProcess().WorkingSet64;
+            _beforeNative = (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic);
+            _startup.Start();
+            _world.InstallAsteroids(assets, new AsteroidFieldLayout(1042, records.Length + 1, fields, records, banks));
+            SetProcess(true);
+        }
+        catch (Exception error) { GD.PrintErr(error); GetTree().Quit(1); }
+    }
+
+    private async Task Yield() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+    public override void _Process(double delta)
+    {
+        try
+        {
+            if (_world == null) return;
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var started = Stopwatch.GetTimestamp();
+            var wallFrame = _lastProcessTimestamp == 0 ? 0 : Stopwatch.GetElapsedTime(_lastProcessTimestamp, started).TotalMilliseconds;
+            _lastProcessTimestamp = started;
+            _world.StepAsteroids(_tick++);
+            var step = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            if (!_ready)
+            {
+                var ready = true;
+                for (var id = 1; id <= _fieldCount; id++) ready &= _world.IsAsteroidFieldReady(id);
+                if (!ready)
+                {
+                    if (_startup.Elapsed.TotalSeconds > 180) throw new InvalidOperationException("Native preparation exceeded 180 seconds.");
+                    return;
+                }
+                _ready = true;
+                _readySeconds = _startup.Elapsed.TotalSeconds;
+                _afterMemory = Process.GetCurrentProcess().WorkingSet64;
+                _afterNative = (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic);
+            }
+            if (_samples < 1200)
+            {
+                _frame[_samples] = delta * 1000;
+                _step[_samples] = step;
+                _physics[_samples] = Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000;
+                _allocation[_samples++] = allocated;
+                return;
+            }
+            var pool = _world.GetNode<Node2D>("AsteroidPool");
+            if (_reuse.Count < _cycles)
+            {
+                if (!_cycleRunning)
+                {
+                    _cycleRunning = true;
+                    _cycleStarted = Stopwatch.GetTimestamp();
+                    _cycleMaximumFrame = _cycleMaximumWallFrame = _cycleMaximumStep = 0;
+                    var tool = (MiningLaserItemDefinition)GameplayDefinitions.Current.Items.GetById("mining_laser_mk1");
+                    tool = tool with { Impact = 1000000000 };
+                    var deadline = (long)_tick;
+                    foreach (var field in _world.AsteroidFields.Values)
+                    {
+                        var asteroid = field.Records[0];
+                        if (!_world.MineAsteroid(asteroid.InstanceId, tool, 1, asteroid.Position + Vector2.Right * 200, _tick))
+                            throw new InvalidOperationException("Regeneration benchmark mining was rejected.");
+                        deadline = Math.Max(deadline, _world.GetAsteroidFieldDeadline(field.Descriptor.FieldId));
+                    }
+                    _tick = checked((int)deadline);
+                    return;
+                }
+                _cycleMaximumFrame = Math.Max(_cycleMaximumFrame, delta * 1000);
+                _cycleMaximumWallFrame = Math.Max(_cycleMaximumWallFrame, wallFrame);
+                _cycleMaximumStep = Math.Max(_cycleMaximumStep, step);
+                var ready = true;
+                foreach (var field in _world.AsteroidFields.Values)
+                    ready &= field.Generation == _reuse.Count + 2 && _world.IsAsteroidFieldReady(field.Descriptor.FieldId);
+                if (!ready) return;
+                _reuse.Add(new { cycle = _reuse.Count + 1, maximumFrameMs = _cycleMaximumFrame,
+                    maximumWallFrameMs = _cycleMaximumWallFrame, maximumStepMs = _cycleMaximumStep,
+                    elapsedSeconds = Stopwatch.GetElapsedTime(_cycleStarted).TotalSeconds, bodies = pool.GetChildCount(),
+                    shapeNodes = pool.GetChildCount() * _shapeCapacity, nativeBytes = (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic) });
+                _cycleRunning = false;
+                return;
+            }
+            var count = pool.GetChildCount();
+            var maxShapes = count * _shapeCapacity;
+            long allocatedTotal = 0;
+            foreach (var value in _allocation) allocatedTotal += value;
+            Array.Sort(_frame); Array.Sort(_step); Array.Sort(_physics);
+            var report = new { scenario = "native-field-residency", limitation = "Headless component benchmark; no transport, weapon workload or rendered frame acceptance.",
+                configuration = "Debug", sampling = "1200 process frames after every demanded field reports ready", seed = 1042, players = _observers, fields = _fieldCount, asteroids = _fieldCount * _perField,
+                bodies = count, shapeCapacityPerBody = _shapeCapacity, shapeNodes = maxShapes,
+                preparationSeconds = _readySeconds, preparationBudgetMs = sMPGWM.Scripts.GameConfigSystem.GameConfig.AsteroidPreparationBudgetMs,
+                workingSetDeltaBytes = _afterMemory - _beforeMemory, nativeStaticDeltaBytes = _afterNative - _beforeNative,
+                frame = Stats(_frame), runtimeStep = Stats(_step), nativePhysics = Stats(_physics), idleRuntimeAllocatedBytes = allocatedTotal,
+                frameMeasurement = "frame uses Godot delta, which can clamp long stalls; reuse also reports Stopwatch wall-frame intervals and synchronous runtime-step cost",
+                reuse = _reuse,
+                samples = _samples, processor = System.Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER"),
+                engine = Engine.GetVersionInfo()["string"].AsString(), os = OS.GetName() };
+            File.WriteAllText(_report, JsonConvert.SerializeObject(report, Formatting.Indented));
+            GD.Print("ASTEROID_NATIVE_RESULT " + _report);
+            _world.Clear();
+            GetTree().Quit(); SetProcess(false);
+        }
+        catch (Exception error) { GD.PrintErr(error); GetTree().Quit(1); }
+    }
+
+    private static object Stats(double[] values) => new { median = values[values.Length / 2], p95 = values[(int)(values.Length * .95)],
+        p99 = values[(int)(values.Length * .99)], maximum = values[^1] };
+}

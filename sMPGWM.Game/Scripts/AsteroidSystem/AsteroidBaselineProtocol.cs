@@ -2,11 +2,11 @@ namespace sMPGWM.Scripts.AsteroidSystem;
 
 public static class AsteroidBaselineProtocol
 {
-    public const int Version = 1;
-    public const int MaxInstances = 256;
-    public const int MaxFields = 128;
+    public const int Version = 2;
+    public const int MaxInstances = 4096;
+    public const int MaxFields = 4096;
     public const int RowsPerChunk = 32;
-    public const int MaxChunks = 8;
+    public const int MaxChunks = MaxInstances / RowsPerChunk;
 
     internal static class Begin
     {
@@ -15,7 +15,7 @@ public static class AsteroidBaselineProtocol
 
     internal static class Field
     {
-        internal const int Id = 0, Preset = 1, X = 2, Y = 3, Count = 4, Length = 5;
+        internal const int Id = 0, Preset = 1, X = 2, Y = 3, Count = 4, Radius = 5, System = 6, Length = 7;
     }
 
     internal static class Chunk
@@ -26,11 +26,6 @@ public static class AsteroidBaselineProtocol
     internal static class Instance
     {
         internal const int Id = 0, Field = 1, Appearance = 2, X = 3, Y = 4, Rotation = 5, Length = 6;
-    }
-
-    internal static class Ready
-    {
-        internal const int Session = 0, Baseline = 1, Length = 2;
     }
 
     public static int ChunkCount(int instances) => (instances + RowsPerChunk - 1) / RowsPerChunk;

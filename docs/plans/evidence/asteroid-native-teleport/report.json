@@ -1,0 +1,175 @@
+{
+  "date": "2026-12-05",
+  "engine": "4.7.2.stable.mono.official.ed1daf0bf",
+  "configuration": "Debug",
+  "ships": 10,
+  "fighterHull": "Copied exact20-point fighter hull from game_data/ship_definitions.yml",
+  "nativePopulation": {
+    "activeBodies": 6000,
+    "shapePiecesPerBody": 16,
+    "nativeShapes": 96000
+  },
+  "controls": [
+    {
+      "mode": "active",
+      "bodies": 6000,
+      "pieces": 16,
+      "target": "far",
+      "distance": 6000000,
+      "resetMode": true,
+      "collisionRestored": true,
+      "samples": 180,
+      "maximumWallFrameMs": 16.8654,
+      "p99WallFrameMs": 16.8108,
+      "medianWallFrameMs": 16.6694,
+      "maximumPhysicsIntervalMs": 16.7221,
+      "engine": "4.7.2-stable (official)",
+      "limitation": "Bare CharacterBody2D controls with copied fighter hull; no game world, transport, stations, celestial areas or renderer assets.",
+      "file": "result-far-active-6000-16-6000000-resetTrue.json",
+      "intermediateMode": "Static"
+    },
+    {
+      "mode": "empty",
+      "bodies": 0,
+      "pieces": 1,
+      "target": "far",
+      "distance": 6000000,
+      "samples": 180,
+      "maximumWallFrameMs": 16.7476,
+      "p99WallFrameMs": 16.7405,
+      "medianWallFrameMs": 16.6648,
+      "maximumPhysicsIntervalMs": 16.7179,
+      "engine": "4.7.2-stable (official)",
+      "limitation": "Bare CharacterBody2D controls with copied fighter hull; no game world, transport, stations, celestial areas or renderer assets.",
+      "file": "result-far-empty-0-1.json"
+    },
+    {
+      "mode": "active",
+      "bodies": 6000,
+      "pieces": 16,
+      "target": "origin",
+      "distance": 600000,
+      "resetMode": true,
+      "collisionRestored": true,
+      "samples": 180,
+      "maximumWallFrameMs": 16.837,
+      "p99WallFrameMs": 16.8357,
+      "medianWallFrameMs": 16.6645,
+      "maximumPhysicsIntervalMs": 16.7153,
+      "engine": "4.7.2-stable (official)",
+      "limitation": "Bare CharacterBody2D controls with copied fighter hull; no game world, transport, stations, celestial areas or renderer assets.",
+      "file": "result-origin-active-6000-16-600000-resetTrue.json",
+      "intermediateMode": "Static"
+    },
+    {
+      "mode": "active",
+      "bodies": 6000,
+      "pieces": 16,
+      "target": "origin",
+      "distance": 6000000,
+      "resetMode": true,
+      "collisionRestored": true,
+      "samples": 180,
+      "maximumWallFrameMs": 16.7532,
+      "p99WallFrameMs": 16.75,
+      "medianWallFrameMs": 16.6671,
+      "maximumPhysicsIntervalMs": 16.7213,
+      "engine": "4.7.2-stable (official)",
+      "limitation": "Bare CharacterBody2D controls with copied fighter hull; no game world, transport, stations, celestial areas or renderer assets.",
+      "file": "result-origin-active-6000-16-6000000-resetTrue.json",
+      "intermediateMode": "Static"
+    },
+    {
+      "mode": "empty",
+      "bodies": 0,
+      "pieces": 1,
+      "target": "origin",
+      "distance": 6000000,
+      "samples": 180,
+      "maximumWallFrameMs": 16.7026,
+      "p99WallFrameMs": 16.7022,
+      "medianWallFrameMs": 16.6667,
+      "maximumPhysicsIntervalMs": 16.6906,
+      "engine": "4.7.2-stable (official)",
+      "limitation": "Bare CharacterBody2D controls with copied fighter hull; no game world, transport, stations, celestial areas or renderer assets.",
+      "file": "result-origin-empty-0-1.json"
+    },
+    {
+      "mode": "inactive",
+      "bodies": 6000,
+      "pieces": 16,
+      "target": "origin",
+      "distance": 6000000,
+      "samples": 180,
+      "maximumWallFrameMs": 16.8964,
+      "p99WallFrameMs": 16.8027,
+      "medianWallFrameMs": 16.6671,
+      "maximumPhysicsIntervalMs": 16.8995,
+      "engine": "4.7.2-stable (official)",
+      "limitation": "Bare CharacterBody2D controls with copied fighter hull; no game world, transport, stations, celestial areas or renderer assets.",
+      "file": "result-origin-inactive-6000-16.json"
+    },
+    {
+      "mode": "active",
+      "bodies": 6000,
+      "pieces": 16,
+      "target": "origin",
+      "distance": 600000,
+      "resetMode": true,
+      "intermediateMode": "Rigid",
+      "collisionRestored": true,
+      "samples": 180,
+      "maximumWallFrameMs": 16.8151,
+      "p99WallFrameMs": 16.806,
+      "medianWallFrameMs": 16.6696,
+      "maximumPhysicsIntervalMs": 16.7095,
+      "engine": "4.7.2-stable (official)",
+      "limitation": "Bare CharacterBody2D controls with copied fighter hull; no game world, transport, stations, celestial areas or renderer assets.",
+      "file": "result-origin-active-6000-16-600000-rigid-reset.json"
+    }
+  ],
+  "untreatedFailures": [
+    {
+      "log": "control-origin-active-6000-16.log",
+      "noProcessObservedAtLeastMs": 45235,
+      "result": "STALLED",
+      "termination": "Diagnostic watchdog invoked System.Environment.Exit after45s without Process; resulting CLR shutdown assertion is a timeout artifact, not the original failure."
+    },
+    {
+      "log": "control-far-active-6000-16-distance6000000.log",
+      "noProcessObservedAtLeastMs": 45719,
+      "result": "STALLED",
+      "termination": "Diagnostic watchdog invoked System.Environment.Exit after45s without Process; resulting CLR shutdown assertion is a timeout artifact, not the original failure."
+    },
+    {
+      "log": "control-origin-active-6000-16-distance600000.log",
+      "noProcessObservedAtLeastMs": 45188,
+      "result": "STALLED",
+      "termination": "Diagnostic watchdog invoked System.Environment.Exit after45s without Process; resulting CLR shutdown assertion is a timeout artifact, not the original failure."
+    }
+  ],
+  "conclusion": "Bare ships and inactive bodies pass. Active-body origin and equally distant non-origin jumps both stall, including a 600000 source-coordinate test. Initial Static-to-Kinematic reset proved transform-history causality but triggered extra native area exit/re-entry notifications. Final Rigid-to-Kinematic reset preserves broadphase classification; its active-body control and all 22 focused movement, teleport, and celestial area checks pass.",
+  "nativeCauseEvidence": {
+    "bodySource": "https://github.com/godotengine/godot/blob/ed1daf0bf/modules/godot_physics_2d/godot_body_2d.cpp#L531",
+    "transformSource": "https://github.com/godotengine/godot/blob/ed1daf0bf/modules/godot_physics_2d/godot_body_2d.cpp#L286",
+    "explanation": "This exact revision unconditionally sets do_motion=true for kinematic bodies at line 541 and expands shape bounds at line 578. Entering Kinematic from another mode resets first_time_kinematic; subsequent body transform state sets both current and next native transforms. Rigid and Kinematic retain the same non-static broadphase classification, avoiding artificial contact replacement.",
+    "correction": "Earlier audit incorrectly used current master CCD-conditional behavior for this binary. In ed1daf0bf, kinematic expansion is unconditional despite CCDDisabled."
+  },
+  "limitations": "Synthetic native scene: no transport, game-world lifecycle, station/celestial effects, or renderer assets. Reports are controlled regression evidence, not full-game performance acceptance. Final real10-peer origin run required.",
+  "sourceSha256": {
+    "baseline": "b1d62dae30bb53561735ed0a455884ec0e01dd5ef0061f31137cfeca045988e0",
+    "initialStaticReset": "5c8ee60abdfaa3d06cda2987f37c76fbe1c2d7044c88fedc43c37b40df797c99",
+    "finalRigidReset": "15ed1c9640635d2f300259b49554669f85e3606a2963d934b96b76c3dde128af"
+  },
+  "finalModeFocusedRegression": {
+    "result": "PASS",
+    "passed": 22,
+    "failed": 0,
+    "coverage": [
+      "14 celestial area scenarios including continuous membership across an in-area teleport",
+      "6 client discontinuity scenarios",
+      "2 real-frame teleport, area, collision, pre-tree, and respawn scenarios"
+    ],
+    "command": "$env:SMPGWM_GODOT_FIXTURES='sMPGWM.Tests.MovementSystem.MovementDiscontinuityTests;sMPGWM.Tests.MovementSystem.ShipTeleportPhysicsTests;sMPGWM.Tests.CelestialAreaSimulationTests'; dotnet test sMPGWM.Tests/sMPGWM.Tests.csproj --no-build --filter 'FullyQualifiedName~GodotIntegrationTests.RegistryInventoryEquipmentHotbarAndPresentation_RunInsideGodot' --verbosity minimal"
+  }
+}

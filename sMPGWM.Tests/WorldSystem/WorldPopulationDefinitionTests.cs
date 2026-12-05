@@ -22,17 +22,13 @@ public sealed class WorldPopulationDefinitionTests
     {
         var players = new[] { DevelopmentWorldFixture.DefaultPlayerSpawner };
         var agents = new[] { new AgentSpawnerDefinition("alien_fighter", new Vector2(10, 20), 0, 2, 1, "alien_fighter", 2, 1000, 20) };
-        var asteroids = new[] { new AsteroidSpawnerDefinition(1, "development_resources", new Vector2(3000, 0)) };
-        var definition = new WorldPopulationDefinition(42, players, agents, asteroids);
+        var definition = new WorldPopulationDefinition(42, players, agents);
         var originalPlayer = players[0];
         var originalAgent = agents[0];
-        var originalAsteroid = asteroids[0];
         players[0] = players[0] with { Origin = Vector2.Zero };
         agents[0] = agents[0] with { Position = Vector2.Zero };
-        asteroids[0] = asteroids[0] with { Position = Vector2.Zero };
         Assert.That(definition.Players[0], Is.EqualTo(originalPlayer));
         Assert.That(definition.Agents[0], Is.EqualTo(originalAgent));
-        Assert.That(definition.Asteroids[0], Is.EqualTo(originalAsteroid));
     }
 
     [TestCase(0, 140, 0)]
@@ -43,7 +39,7 @@ public sealed class WorldPopulationDefinitionTests
     {
         var spawner = DevelopmentWorldFixture.DefaultPlayerSpawner with
         { Columns = columns, Spacing = spacing, Rotation = rotation };
-        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [spawner], [], []));
+        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [spawner], []));
     }
 
     [TestCase(-1, 1000, 10)]
@@ -56,58 +52,17 @@ public sealed class WorldPopulationDefinitionTests
         var spawner = new AgentSpawnerDefinition("alien_fighter", Vector2.Zero, 0, 2, 1,
             "alien_fighter", maximum, interval, radius);
         Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1,
-            [DevelopmentWorldFixture.DefaultPlayerSpawner], [spawner], []));
-    }
-
-    [Test]
-    public void DuplicateAsteroidFieldIdentityIsRejectedBeforeGeneration()
-    {
-        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1,
-            [DevelopmentWorldFixture.DefaultPlayerSpawner], [],
-            [new AsteroidSpawnerDefinition(7, "development_resources", Vector2.Zero),
-                new AsteroidSpawnerDefinition(7, "development_resources_green_b", new Vector2(3000, 0))]));
-    }
-
-    [Test]
-    public async Task SharedPopulationResolvesPresetIdsAndReproducesSeededFields()
-    {
-        var catalogue = Catalogue();
-        var position = new Vector2(3000, -2000);
-        var definition = new WorldPopulationDefinition(42, [DevelopmentWorldFixture.DefaultPlayerSpawner], [],
-            [new AsteroidSpawnerDefinition(7, "development_resources_green_b", position)]);
-        var first = await WorldPopulation.GenerateAsteroidsAsync(definition, catalogue, 31, () => Task.CompletedTask);
-        var second = await WorldPopulation.GenerateAsteroidsAsync(definition, catalogue, 31, () => Task.CompletedTask);
-        Assert.That(first.Seed, Is.EqualTo(42));
-        Assert.That(first.Fields, Has.Count.EqualTo(1));
-        Assert.That(first.Fields[0].FieldId, Is.EqualTo(7));
-        Assert.That(first.Fields[0].Center, Is.EqualTo(position));
-        Assert.That(catalogue.Fields[first.Fields[0].PresetIndex].Id, Is.EqualTo("development_resources_green_b"));
-        Assert.That(first.Instances[0].InstanceId, Is.EqualTo(31));
-        Assert.That(first.Instances, Is.EqualTo(second.Instances));
-        Assert.That(first.NextInstanceId, Is.EqualTo(31 + first.Instances.Count));
-    }
-
-    [Test]
-    public void SharedPopulationRejectsUnknownAsteroidPreset()
-    {
-        var definition = new WorldPopulationDefinition(42, [DevelopmentWorldFixture.DefaultPlayerSpawner], [],
-            [new AsteroidSpawnerDefinition(1, "missing", Vector2.Zero)]);
-        Assert.ThrowsAsync<ArgumentException>(async () =>
-            await WorldPopulation.GenerateAsteroidsAsync(definition, Catalogue(), 1, () => Task.CompletedTask));
+            [DevelopmentWorldFixture.DefaultPlayerSpawner], [spawner]));
     }
 
     [Test]
     public void DevelopmentFixtureTogglesContentWithoutChangingPlayerPlacement()
     {
-        var catalogue = Catalogue();
         var catalogues = GameplayTestData.Load();
-        var ships = catalogues.Ships.All;
-        var empty = DevelopmentWorldFixture.Create(false, false, false, catalogue, ships, 42);
-        var complete = DevelopmentWorldFixture.Create(true, true, true, catalogue, ships, 42);
+        var empty = DevelopmentWorldFixture.Create(false, false, 42);
+        var complete = DevelopmentWorldFixture.Create(true, true, 42);
         Assert.That(empty.Agents, Is.Empty);
-        Assert.That(empty.Asteroids, Is.Empty);
         Assert.That(complete.Agents, Has.Count.EqualTo(1));
-        Assert.That(complete.Asteroids, Has.Count.EqualTo(2));
         Assert.That(complete.Players[0].Origin, Is.EqualTo(empty.Players[0].Origin));
         Assert.That(complete.Players[0].LoadoutId, Is.Not.EqualTo(empty.Players[0].LoadoutId));
         Assert.That(catalogues.Loadouts.GetById(complete.Players[0].LoadoutId).StartingInventoryId,

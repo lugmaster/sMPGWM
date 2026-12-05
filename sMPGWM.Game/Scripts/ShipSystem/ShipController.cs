@@ -193,6 +193,7 @@ public partial class ShipController : CharacterBody2D
     public void Teleport(Vector2 position, float rotation, Vector2 velocity)
     {
         GlobalPosition = position; GlobalRotation = rotation; Velocity = velocity;
+        ResetKinematicTransform();
         checked { DiscontinuityRevision++; } Teleported?.Invoke();
     }
     // The session coordinator owns tick ordering; ships do not tick independently.

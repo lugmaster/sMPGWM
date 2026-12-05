@@ -1,0 +1,10 @@
+{
+  "slots": 10000,
+  "variants": 4,
+  "retainedManagedBytes": 2234632,
+  "estimatedBytes": 2560000,
+  "bytesPerRecordWithArrayReference": 55.8658,
+  "pointerBytes": 8,
+  "runtime": ".NET 8.0.28",
+  "includes": "Bank records, arrays, readonly views, shuffled cycle; excludes temporary construction arrays and active world dictionaries."
+}

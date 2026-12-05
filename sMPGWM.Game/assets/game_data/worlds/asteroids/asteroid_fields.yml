@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=./asteroid_fields.schema.yml
+Format: smpgwm_asteroid_fields
+SchemaVersion: 1
+Generation:
+  SystemFieldCount:
+    Min: 3
+    Max: 6
+  OpenSpaceFieldsPerSystem: 0.5
+  FieldSeparation: 500
+  WorldBorderMargin: 500
+  CelestialMargin: 500
+  SpawnClearance: 2000
+  StationClearance: 1000
+  DiscoveryDistance: 2500
+  RegenerationSafetyMargin: 200
+  DistributionAttempts: 4096
+  CandidatesPerInstance: 8192
+  PlacementAttempts: 4
+  MinimumSpacing: 8
+  WarpFrequency: 2.0
+  WarpAmplitude: 0.08
+  NoiseFrequency: 3.0
+  NoiseOctaves: 3
+  Ridged: false
+  PowerExponent: 2.5
+  CoreRadius: 0.5
+  ArmCount: 3
+  ArmWidth: 0.4
+  ArmWinding: 3.5
+  OuterDensity: 0.1
+  NoiseFloor: 0.5
+Fields:
+- Id: in_system
+  AtlasId: asteroid_atlas_01
+  ArchetypeId: green_a
+  AsteroidCount:
+    Min: 150
+    Max: 300
+  Coverage: 0.04
+  ExtentScale: 1
+  Families:
+  - TypeId: plain
+  - TypeId: ore_iron
+  - TypeId: ore_coal
+  - TypeId: ore_titanium
+  - TypeId: ore_organic
+  - TypeId: crystal_uranium
+  - TypeId: crystal_red
+  - TypeId: crystal_purple
+- Id: open_space
+  AtlasId: asteroid_atlas_01
+  ArchetypeId: green_b
+  AsteroidCount:
+    Min: 250
+    Max: 750
+  Coverage: 0.04
+  ExtentScale: 1.35
+  Families:
+  - TypeId: plain
+  - TypeId: ore_iron
+  - TypeId: ore_coal
+  - TypeId: ore_titanium
+  - TypeId: ore_organic
+  - TypeId: crystal_uranium
+  - TypeId: crystal_red
+  - TypeId: crystal_purple

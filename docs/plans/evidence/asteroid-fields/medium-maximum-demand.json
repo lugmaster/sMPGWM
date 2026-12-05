@@ -1,0 +1,111 @@
+{
+  "size": "medium",
+  "Seed": 1,
+  "systems": 11,
+  "fields": 72,
+  "asteroids": 24300,
+  "observers": 10,
+  "residentRadius": 1,
+  "cacheRadius": 2,
+  "resident": {
+    "TotalBodies": 24300,
+    "MaximumRegionBodies": 1500,
+    "ConservativeBodies": 14400,
+    "GreedyBodies": 11850,
+    "CandidateRegions": 577
+  },
+  "cached": {
+    "TotalBodies": 24300,
+    "MaximumRegionBodies": 2250,
+    "ConservativeBodies": 20250,
+    "GreedyBodies": 17700,
+    "CandidateRegions": 907
+  },
+  "greedyResidentCenters": [
+    [
+      30,
+      3
+    ],
+    [
+      4,
+      15
+    ],
+    [
+      13,
+      29
+    ],
+    [
+      24,
+      2
+    ],
+    [
+      16,
+      8
+    ],
+    [
+      15,
+      18
+    ],
+    [
+      9,
+      25
+    ],
+    [
+      20,
+      9
+    ],
+    [
+      1,
+      19
+    ],
+    [
+      29,
+      21
+    ]
+  ],
+  "greedyCachedCenters": [
+    [
+      11,
+      29
+    ],
+    [
+      15,
+      7
+    ],
+    [
+      28,
+      20
+    ],
+    [
+      26,
+      2
+    ],
+    [
+      5,
+      15
+    ],
+    [
+      18,
+      17
+    ],
+    [
+      2,
+      20
+    ],
+    [
+      29,
+      2
+    ],
+    [
+      27,
+      12
+    ],
+    [
+      19,
+      8
+    ]
+  ],
+  "uniformShellShapeCapacity": 16,
+  "residentConservativeShapeNodes": 230400,
+  "cachedConservativeShapeNodes": 324000
+}

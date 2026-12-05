@@ -10,25 +10,24 @@ public sealed class AsteroidPool : IDisposable
     private sealed class Entry
     {
         internal readonly AsteroidBody Body;
+        internal readonly Sprite2D Sprite;
         internal readonly CollisionShape2D[] Shapes;
-        internal readonly int Appearance;
         internal long InstanceId;
+        internal long Lease;
+        internal int ShapeCount;
 
-        internal Entry(int appearance, PreparedAsteroidAppearance asset)
+        internal Entry(int shapeCapacity)
         {
-            Appearance = appearance;
-            Body = new AsteroidBody
-            {
-                Name = "Asteroid", Visible = false, CollisionLayer = 0, CollisionMask = 0,
-                ProcessMode = Node.ProcessModeEnum.Disabled, DisableMode = CollisionObject2D.DisableModeEnum.Remove
-            };
+            Body = new AsteroidBody { Name = "Asteroid", Visible = false, CollisionLayer = 0, CollisionMask = 0,
+                ProcessMode = Node.ProcessModeEnum.Disabled, DisableMode = CollisionObject2D.DisableModeEnum.Remove };
+            Sprite = new Sprite2D { Centered = true };
+            Shapes = new CollisionShape2D[shapeCapacity];
             try
             {
-                Body.AddChild(new Sprite2D { Texture = asset.Texture, Centered = true });
-                Shapes = new CollisionShape2D[asset.Shapes.Count];
+                Body.AddChild(Sprite);
                 for (var i = 0; i < Shapes.Length; i++)
                 {
-                    Shapes[i] = new CollisionShape2D { Shape = asset.Shapes[i], Disabled = true };
+                    Shapes[i] = new CollisionShape2D { Disabled = true, Visible = false };
                     Body.AddChild(Shapes[i]);
                 }
             }
@@ -40,125 +39,125 @@ public sealed class AsteroidPool : IDisposable
             Body.Visible = false;
             Body.CollisionLayer = 0;
             Body.CollisionMask = 0;
-            foreach (var shape in Shapes) shape.Disabled = true;
             Body.ProcessMode = Node.ProcessModeEnum.Disabled;
-            Body.Transform = Transform2D.Identity;
+            for (var i = 0; i < ShapeCount; i++) Shapes[i].Disabled = true;
             InstanceId = 0;
+            Lease = 0;
             Body.AsteroidInstanceId = 0;
+            Body.FieldId = 0;
+            Body.Generation = 0;
+            Body.Slot = -1;
         }
-    }
-
-    private sealed class Bucket(int capacity)
-    {
-        internal readonly Entry[] Free = new Entry[capacity];
-        internal int Count;
     }
 
     private readonly Node2D _root;
-    private readonly Bucket[] _buckets;
-    private readonly Entry[] _active;
+    private readonly PreparedAsteroidCatalogue _assets;
+    private readonly Stack<Entry> _free = new();
+    private readonly Dictionary<long, Entry> _active = new();
+    private readonly int _shapeCapacity;
+    private readonly int _maximumBodies;
     private bool _disposed;
-    public int Capacity { get; }
-    public int ActiveCount { get; private set; }
+    public int Capacity { get; private set; }
+    public int ActiveCount => _active.Count;
+    public int ShapeCapacity => _shapeCapacity;
+    public bool Contains(long instanceId) => _active.ContainsKey(instanceId);
+    public bool Contains(long instanceId, long lease) => _active.TryGetValue(instanceId, out var entry) && entry.Lease == lease;
 
+    // TEST-SUPPORT: ASTEROID-POOL-FIXTURE-CAPACITY-001
+    // Tests: sMPGWM.Tests.AsteroidPoolTests
+    // Tests: sMPGWM.Tests.AsteroidShipCollisionTests
     public AsteroidPool(Node parent, PreparedAsteroidCatalogue assets, IReadOnlyList<AsteroidInstanceRecord> population)
+        : this(parent, assets, population.Count, population.Count) { }
+
+    public AsteroidPool(Node parent, PreparedAsteroidCatalogue assets, int initialCapacity, int maximumBodies)
     {
         RequireSafeBoundary();
-        if (population.Count > AsteroidBaselineProtocol.MaxInstances)
-            throw new ArgumentException("Asteroid pool population exceeds 256 instances.");
-        var counts = new int[assets.Appearances.Count];
-        var ids = new HashSet<long>();
-        foreach (var record in population)
-        {
-            Validate(record, counts.Length);
-            if (!ids.Add(record.InstanceId)) throw new ArgumentException("Duplicate asteroid instance identity.");
-            counts[record.AppearanceIndex]++;
-        }
-        Capacity = population.Count;
-        _active = new Entry[Capacity];
-        _buckets = new Bucket[counts.Length];
+        _assets = assets;
+        _maximumBodies = maximumBodies;
+        foreach (var asset in assets.Appearances) _shapeCapacity = Math.Max(_shapeCapacity, asset.Shapes.Count);
         _root = new Node2D { Name = "AsteroidPool" };
         try
         {
-            for (var i = 0; i < counts.Length; i++)
-            {
-                var bucket = new Bucket(counts[i]);
-                _buckets[i] = bucket;
-                for (var j = 0; j < counts[i]; j++)
-                {
-                    var entry = new Entry(i, assets.Appearances[i]);
-                    bucket.Free[bucket.Count++] = entry;
-                    _root.AddChild(entry.Body);
-                }
-            }
             parent.AddChild(_root);
-            if (_root.GetParent() != parent)
-                throw new InvalidOperationException("Asteroid pool parent is not ready to accept nodes.");
+            if (_root.GetParent() != parent) throw new InvalidOperationException("Asteroid pool parent is not ready.");
+            EnsureCapacity(initialCapacity);
         }
         catch { _root.Free(); throw; }
     }
 
-    public StaticBody2D Activate(AsteroidInstanceRecord record)
+    public void EnsureCapacity(int capacity)
     {
         RequireAvailable();
-        Validate(record, _buckets.Length);
-        for (var i = 0; i < ActiveCount; i++)
-            if (_active[i].InstanceId == record.InstanceId)
-                throw new InvalidOperationException("Asteroid instance is already active.");
-        var bucket = _buckets[record.AppearanceIndex];
-        if (bucket.Count == 0) throw new InvalidOperationException("Asteroid pool exhausted; instances must be prewarmed before activation.");
-        var entry = bucket.Free[--bucket.Count];
-        bucket.Free[bucket.Count] = null!;
+        if (capacity > _maximumBodies) throw new InvalidOperationException($"Asteroid native body budget exceeded: {capacity} > {_maximumBodies}.");
+        while (Capacity < capacity)
+        {
+            var entry = new Entry(_shapeCapacity);
+            _root.AddChild(entry.Body);
+            _free.Push(entry);
+            Capacity++;
+        }
+    }
+
+    // TEST-SUPPORT: ASTEROID-POOL-IMMEDIATE-ACTIVATION-001
+    // Tests: sMPGWM.Tests.AsteroidPoolTests
+    // Tests: sMPGWM.Tests.AsteroidShipCollisionTests
+    public StaticBody2D Activate(AsteroidInstanceRecord record, long generation = 1, int slot = 0) => Bind(record, generation, slot, true, 0);
+
+    public void Prepare(AsteroidInstanceRecord record, long generation, int slot, long lease = 0) => Bind(record, generation, slot, false, lease);
+
+    public void Commit(long instanceId)
+    {
+        RequireAvailable();
+        var entry = _active[instanceId];
+        entry.Lease = 0;
+        entry.Body.Visible = true;
+    }
+
+    private StaticBody2D Bind(AsteroidInstanceRecord record, long generation, int slot, bool publish, long lease)
+    {
+        RequireAvailable();
+        if (record.InstanceId <= 0 || record.FieldId <= 0 || record.AppearanceIndex < 0 ||
+            record.AppearanceIndex >= _assets.Appearances.Count || !record.Position.IsFinite() || !float.IsFinite(record.Rotation))
+            throw new ArgumentException("Invalid asteroid instance record.");
+        if (_active.ContainsKey(record.InstanceId)) throw new InvalidOperationException("Asteroid instance is already active.");
+        if (_free.Count == 0) throw new InvalidOperationException("Asteroid pool exhausted; prepare capacity before activation.");
+        var entry = _free.Pop();
+        var asset = _assets.Appearances[record.AppearanceIndex];
         entry.InstanceId = record.InstanceId;
+        entry.Lease = lease;
         entry.Body.AsteroidInstanceId = record.InstanceId;
+        entry.Body.FieldId = record.FieldId;
+        entry.Body.Generation = generation;
+        entry.Body.Slot = slot;
+        entry.Sprite.Texture = asset.Texture;
+        entry.ShapeCount = asset.Shapes.Count;
         entry.Body.Transform = new Transform2D(record.Rotation, record.Position);
+        for (var i = 0; i < asset.Shapes.Count; i++) { entry.Shapes[i].Shape = asset.Shapes[i]; entry.Shapes[i].Disabled = false; }
         entry.Body.ProcessMode = Node.ProcessModeEnum.Inherit;
         entry.Body.CollisionLayer = CollisionLayers.Asteroid;
-        foreach (var shape in entry.Shapes) shape.Disabled = false;
-        entry.Body.Visible = true;
-        _active[ActiveCount++] = entry;
+        entry.Body.Visible = publish;
+        _active.Add(record.InstanceId, entry);
         return entry.Body;
     }
 
     public void Release(long instanceId)
     {
         RequireAvailable();
-        for (var i = 0; i < ActiveCount; i++)
-        {
-            var entry = _active[i];
-            if (entry.InstanceId != instanceId) continue;
-            entry.Reset();
-            var bucket = _buckets[entry.Appearance];
-            bucket.Free[bucket.Count++] = entry;
-            _active[i] = _active[--ActiveCount];
-            _active[ActiveCount] = null!;
-            return;
-        }
-        throw new InvalidOperationException("Asteroid instance is not active.");
+        if (!_active.Remove(instanceId, out var entry)) throw new InvalidOperationException("Asteroid instance is not active.");
+        entry.Reset();
+        _free.Push(entry);
     }
 
     public void Suppress(long instanceId)
     {
-        for (var i = 0; i < ActiveCount; i++)
-            if (_active[i].InstanceId == instanceId)
-            {
-                _active[i].Body.CollisionLayer = 0;
-                _active[i].Body.Visible = false;
-                return;
-            }
+        if (_active.TryGetValue(instanceId, out var entry)) { entry.Body.CollisionLayer = 0; entry.Body.Visible = false; }
     }
 
     public void ReleaseAll()
     {
         RequireAvailable();
-        while (ActiveCount > 0) Release(_active[ActiveCount - 1].InstanceId);
-    }
-
-    private static void Validate(AsteroidInstanceRecord record, int appearances)
-    {
-        if (record == null || record.InstanceId <= 0 || record.InstanceId == long.MaxValue || record.FieldId <= 0 ||
-            record.AppearanceIndex < 0 || record.AppearanceIndex >= appearances || !record.Position.IsFinite() || !float.IsFinite(record.Rotation))
-            throw new ArgumentException("Invalid asteroid instance record.");
+        foreach (var entry in _active.Values) { entry.Reset(); _free.Push(entry); }
+        _active.Clear();
     }
 
     private void RequireAvailable()
@@ -169,20 +168,18 @@ public sealed class AsteroidPool : IDisposable
 
     private static void RequireSafeBoundary()
     {
-        if (Engine.IsInPhysicsFrame())
-            throw new InvalidOperationException("Apply asteroid pool changes at a deferred idle boundary before gameplay activation.");
+        if (Engine.IsInPhysicsFrame()) throw new InvalidOperationException("Apply asteroid pool changes at a deferred idle boundary.");
     }
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-        ActiveCount = 0;
+        _active.Clear();
+        _free.Clear();
         if (!GodotObject.IsInstanceValid(_root)) return;
         _root.Visible = false;
         if (Engine.IsInPhysicsFrame()) _root.QueueFree();
         else _root.Free();
-        System.Array.Clear(_active);
-        foreach (var bucket in _buckets) System.Array.Clear(bucket.Free);
     }
 }

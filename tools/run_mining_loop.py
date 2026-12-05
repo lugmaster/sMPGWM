@@ -1,4 +1,4 @@
-"""Exercise mining, loot, late joining, pickup and accelerated respawn over real ENet."""
+"""Exercise mining, loot, late joining, pickup and whole-field regeneration over real ENet."""
 import argparse
 import os
 from pathlib import Path
@@ -51,8 +51,7 @@ def main():
     config = project / "config/config.cfg"
     content = config.read_text(encoding="utf-8")
     for key, value in (("port", str(port)), ("use_dev_spawning_fixture", "false"),
-                       ("use_dev_resource_fixture", "true"), ("use_dev_loadout", "true"),
-                       ("dev_resource_fixture_seed", '"1042"')):
+                       ("use_dev_loadout", "true"), ("regeneration_delay_seconds", "3"), ("size", '"small"')):
         content, count = re.subn(rf"(?m)^{key}\s*=.*$", f"{key}={value}", content)
         if count != 1:
             raise RuntimeError(f"Expected one configuration key: {key}")
@@ -62,7 +61,7 @@ def main():
 
     def wait_for(entry, marker):
         process, _, log = entry
-        deadline = time.monotonic() + 100
+        deadline = time.monotonic() + 600
         while time.monotonic() < deadline:
             text = log.read_text(encoding="utf-8", errors="replace")
             if marker in text:
@@ -109,11 +108,11 @@ def main():
         wait_for(host, "MINING_LOOP COLLECTED inventoryDelta=65")
         wait_for(client, "MINING_LOOP COLLECTED inventoryDelta=65")
         for entry in (host, client, late):
-            wait_for(entry, "MINING_LOOP RESPAWNED")
+            wait_for(entry, "MINING_LOOP REGENERATED")
             text = entry[2].read_text(encoding="utf-8", errors="replace")
             if "ERROR:" in text or "MINING_LOOP FAIL" in text:
                 raise RuntimeError(f"Engine errors; see {entry[2]}")
-        print("MINING_LOOP PASS: 65 ore, both beam colors, initial/late replication, automatic pickup, ownership, respawn and stale lifecycle rejection", flush=True)
+        print("MINING_LOOP PASS: 65 ore, both beam colors, initial/late replication, automatic pickup, ownership, whole-field regeneration and stale-generation rejection", flush=True)
     finally:
         for process, stream, _ in processes:
             if process.poll() is None:

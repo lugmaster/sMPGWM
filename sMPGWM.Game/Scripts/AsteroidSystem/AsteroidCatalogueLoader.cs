@@ -9,7 +9,7 @@ namespace sMPGWM.Scripts.AsteroidSystem;
 public static class AsteroidCatalogueLoader
 {
     public const int MaximumAppearances = 4096;
-    public const int MaximumInstances = 256;
+    public const int MaximumInstances = 4096;
     public const int MaximumImageSide = 8192;
     public const int MaximumImagePixels = 16777216;
 
@@ -18,7 +18,7 @@ public static class AsteroidCatalogueLoader
         new CatalogueSource("asteroid_families.yml", "asteroid_families.schema.yml", "Archetypes",
             IdentityField: "ArchetypeId", DefaultDirectory: "worlds/asteroids/", UserDirectory: "asteroids/")
     });
-    public static CatalogueSource FieldSource { get; } = new("asteroid_field.yml", "asteroid_field.schema.yml",
+    public static CatalogueSource FieldSource { get; } = new("asteroid_fields.yml", "asteroid_fields.schema.yml",
         "Fields", IdentityField: "Id", DefaultDirectory: "worlds/asteroids/", UserDirectory: "asteroids/");
 
     // The reader applies the JSON schema before returning each document.
@@ -61,8 +61,10 @@ public static class AsteroidCatalogueLoader
             lookup.Add((first.AtlasId, first.ArchetypeId, first.TypeId), families.Count);
             families.Add(new AsteroidFamilyDefinition(families.Count, first.AtlasId, first.ArchetypeId, first.TypeId, indices));
         }
-        var fields = CatalogueParser.WithSource(FieldSource, () => ReadFields(read(FieldSource), lookup));
-        return new AsteroidCatalogue(types, appearances, families.ToArray(), fields);
+        var document = read(FieldSource);
+        var fields = CatalogueParser.WithSource(FieldSource, () => ReadFields(document, lookup));
+        var generation = CatalogueParser.WithSource(FieldSource, () => ReadGeneration(document));
+        return new AsteroidCatalogue(types, appearances, families.ToArray(), fields, generation);
     }
 
     private static void ReadAtlas(JObject document, DefinitionSet<AsteroidTypeDefinition> types,
@@ -166,54 +168,78 @@ public static class AsteroidCatalogueLoader
     private static AsteroidFieldDefinition[] ReadFields(JObject document,
         Dictionary<(string Atlas, string Archetype, string Type), int> lookup)
     {
-        Header(document, "smpgwm_asteroid_field");
+        Header(document, "smpgwm_asteroid_fields");
         var rows = Rows(document, "Fields");
+        if (rows.Count != 2) throw new ArgumentException("Exactly in_system and open_space environment rules are required.");
         var ordered = new JToken[rows.Count];
         for (var i = 0; i < rows.Count; i++) ordered[i] = rows[i];
         Array.Sort(ordered, (left, right) => StringComparer.Ordinal.Compare(Id(left, "Id"), Id(right, "Id")));
-        var result = new AsteroidFieldDefinition[rows.Count];
-        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var result = new AsteroidFieldDefinition[2];
         for (var i = 0; i < result.Length; i++)
         {
             var row = ordered[i];
             var id = Id(row, "Id");
             try
             {
-                if (!ids.Add(id)) throw new ArgumentException("Duplicate field ID.");
+                if (id != (i == 0 ? "in_system" : "open_space")) throw new ArgumentException("Invalid environment rule.");
                 var atlas = Id(row, "AtlasId");
                 var archetype = Id(row, "ArchetypeId");
                 var count = row["AsteroidCount"] ?? throw new ArgumentException("Missing AsteroidCount.");
                 var range = new AsteroidIntegerRange(Integer(count, "Min"), Integer(count, "Max"));
-                if (range.Min < 2 || range.Max > MaximumInstances) throw new ArgumentException("AsteroidCount must be within 2..256.");
-                if ((string?)row["AppearanceSelection"] != "uniform") throw new ArgumentException("AppearanceSelection must be uniform.");
-                var placement = row["Placement"] ?? throw new ArgumentException("Missing placement.");
-                var radius = Number(placement, "Radius");
-                var pair = Number(placement, "MaxPairOverlapRatio");
-                var total = Number(placement, "MaxTotalOverlapRatio");
-                if (radius <= 0 || radius > float.MaxValue || pair < 0 || total < pair || total >= 1)
-                    throw new ArgumentException("Invalid radius or overlap limits; require 0 <= pair <= total < 1.");
+                if (range.Min < 1 || range.Max > MaximumInstances) throw new ArgumentException("AsteroidCount must be within 1..4096.");
+                var coverage = Number(row, "Coverage");
+                var extentScale = Number(row, "ExtentScale");
+                if (coverage <= 0 || coverage > 0.5 || extentScale < 1 || extentScale > 16)
+                    throw new ArgumentException("Invalid Coverage or ExtentScale.");
                 var familyRows = Rows(row, "Families");
                 var families = new AsteroidFieldFamily[familyRows.Count];
                 var familyIds = new HashSet<string>(StringComparer.Ordinal);
-                var weightTotal = 0.0;
                 for (var f = 0; f < families.Length; f++)
                 {
                     var type = Id(familyRows[f], "TypeId");
                     if (!familyIds.Add(type)) throw new ArgumentException($"Duplicate family '{type}'.");
                     if (!lookup.TryGetValue((atlas, archetype, type), out var index))
                         throw new ArgumentException($"Unknown family '{atlas}/{archetype}/{type}'.");
-                    var weight = Number(familyRows[f], "Weight");
-                    weightTotal += weight;
-                    if (weight <= 0 || !double.IsFinite(weightTotal)) throw new ArgumentException($"Invalid family weight '{type}'.");
-                    families[f] = new AsteroidFieldFamily(index, weight);
+                    families[f] = new AsteroidFieldFamily(index);
                 }
                 if (familyIds.Count < 2 || !familyIds.Contains("plain")) throw new ArgumentException("Requires plain and a resource family.");
                 Array.Sort(families, (left, right) => left.FamilyIndex.CompareTo(right.FamilyIndex));
-                result[i] = new AsteroidFieldDefinition(i, id, atlas, archetype, range, radius, pair, total, families);
+                result[i] = new AsteroidFieldDefinition(i, id, atlas, archetype, range, coverage, extentScale, families);
             }
             catch (ArgumentException error) { throw new ArgumentException($"Field '{id}': {error.Message}", error); }
         }
+        if (result[1].ExtentScale <= result[0].ExtentScale)
+            throw new ArgumentException("Open-space ExtentScale must exceed in-system ExtentScale.");
         return result;
+    }
+
+    private static AsteroidGenerationDefinition ReadGeneration(JObject document)
+    {
+        var row = document["Generation"] ?? throw new ArgumentException("Missing Generation.");
+        var range = row["SystemFieldCount"] ?? throw new ArgumentException("Missing SystemFieldCount.");
+        var counts = new AsteroidIntegerRange(Integer(range, "Min"), Integer(range, "Max"));
+        if (counts.Min < 1 || counts.Max > 32) throw new ArgumentException("SystemFieldCount must be within 1..32.");
+        double Bounded(string key, double min, double max)
+        {
+            var value = Number(row, key);
+            if (value < min || value > max) throw new ArgumentException($"Generation.{key} must be within {min}..{max}.");
+            return value;
+        }
+        int Count(string key, int min, int max)
+        {
+            var value = Integer(row, key);
+            if (value < min || value > max) throw new ArgumentException($"Generation.{key} must be within {min}..{max}.");
+            return value;
+        }
+        if (row["Ridged"]?.Type != JTokenType.Boolean) throw new ArgumentException("Generation.Ridged must be boolean.");
+        return new AsteroidGenerationDefinition(counts, Bounded("OpenSpaceFieldsPerSystem", 0, 8),
+            Bounded("FieldSeparation", 0, 100000), Bounded("WorldBorderMargin", 0, 100000), Bounded("CelestialMargin", 0, 100000),
+            Bounded("SpawnClearance", 1, 100000), Bounded("StationClearance", 1, 100000), Bounded("DiscoveryDistance", 1, 100000),
+            Bounded("RegenerationSafetyMargin", 0, 100000), Count("DistributionAttempts", 1, 100000), Count("CandidatesPerInstance", 1, 100000),
+            Count("PlacementAttempts", 1, 32), Bounded("MinimumSpacing", 0, 1024), Bounded("WarpFrequency", 0.01, 100),
+            Bounded("WarpAmplitude", 0, 1), Bounded("NoiseFrequency", 0.01, 100), Count("NoiseOctaves", 1, 8), (bool)row["Ridged"]!,
+            Bounded("PowerExponent", 0.1, 8), Bounded("CoreRadius", 0.05, 0.8), Count("ArmCount", 1, 8),
+            Bounded("ArmWidth", 0.01, 0.5), Bounded("ArmWinding", 0, 16), Bounded("OuterDensity", 0, 1), Bounded("NoiseFloor", 0, 1));
     }
 
     private static bool SameFamily(AsteroidAppearanceDefinition left, AsteroidAppearanceDefinition right) =>

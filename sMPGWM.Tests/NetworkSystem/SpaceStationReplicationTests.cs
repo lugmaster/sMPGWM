@@ -26,7 +26,7 @@ public sealed class SpaceStationReplicationTests
             loot[1] = loot[1] with { Items = loot[0].Items };
             var mining = new AsteroidMiningSnapshot(1, 100, 100, 0, 0, 0, true, 1, 1, -1);
             var replication = new WorldResourceReplication();
-            Assert.That(replication.Apply(new(1, true, 0, 1, [mining], loot, [], [station]), world),
+            Assert.That(replication.Apply(new(1, true, 0, 1, loot, [], [station]), world),
                 Is.EqualTo(WorldResourceAdmission.Rejected));
             Assert.That(world.SpaceStations, Is.Empty);
             Assert.That(world.Loot.Drops, Is.Empty);
@@ -58,15 +58,15 @@ public sealed class SpaceStationReplicationTests
         {
             var initial = InstallUniverse(world);
             InstallUniverse(lateJoiner);
-            Assert.That(replication.Apply(new(1, true, 0, 1, [], [], [], [initial]), world),
+            Assert.That(replication.Apply(new(1, true, 0, 1, [], [], [initial]), world),
                 Is.EqualTo(WorldResourceAdmission.Complete));
             var destroyed = initial with { Health = 0, Destroyed = true, Revision = 2 };
-            Assert.That(replication.Apply(new(2, false, 0, 1, [], [], [], [destroyed]), world),
+            Assert.That(replication.Apply(new(2, false, 0, 1, [], [], [destroyed]), world),
                 Is.EqualTo(WorldResourceAdmission.Complete));
-            Assert.That(replication.Apply(new(3, false, 0, 1, [], [], [], [initial]), world),
+            Assert.That(replication.Apply(new(3, false, 0, 1, [], [], [initial]), world),
                 Is.EqualTo(WorldResourceAdmission.Complete));
             Assert.That(world.SpaceStations[0].Runtime.Destroyed, Is.True);
-            Assert.That(replication.Apply(new(4, false, 0, 1, [], [], [], [initial with { Revision = 3 }]), world),
+            Assert.That(replication.Apply(new(4, false, 0, 1, [], [], [initial with { Revision = 3 }]), world),
                 Is.EqualTo(WorldResourceAdmission.Rejected));
             var publisher = new WorldResourceReplication();
             publisher.PrepareBaseline(world);
@@ -86,9 +86,9 @@ public sealed class SpaceStationReplicationTests
         try
         {
             var initial = InstallUniverse(world);
-            Assert.That(replication.Apply(new(1, true, 0, 2, [], [], [], [initial]), world),
+            Assert.That(replication.Apply(new(1, true, 0, 2, [], [], [initial]), world),
                 Is.EqualTo(WorldResourceAdmission.Pending));
-            Assert.That(replication.Apply(new(1, true, 1, 2, [], [], [], [initial]), world),
+            Assert.That(replication.Apply(new(1, true, 1, 2, [], [], [initial]), world),
                 Is.EqualTo(WorldResourceAdmission.Rejected));
             Assert.That(world.SpaceStations, Is.Empty);
             Assert.That(replication.HasBaseline, Is.False);

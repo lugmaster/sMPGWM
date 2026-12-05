@@ -75,8 +75,8 @@ public partial class NetworkManager
     public void StageMiningHit(MiningHit hit)
     {
         if (!IsHost() || SynchronizationCoordinator == null || SynchronizationCoordinator.Session == Guid.Empty) return;
-        var value = new MiningHitEvent(hit.Tick, GetWeaponEntityIndex(hit.Shooter), hit.Item, hit.Sequence, hit.Asteroid);
-        if (!MiningHitCodec.IsValid(value)) return;
+        var value = new MiningHitEvent(hit.Tick, GetWeaponEntityIndex(hit.Shooter), hit.Item, hit.Sequence, hit.Field, hit.Generation, hit.Slot);
+        if (!MiningHitCodec.IsValid(value) || !GameWorld.TryResolveAsteroidIdentity(hit.Field, hit.Generation, hit.Slot, out _)) return;
         LogMiningHit(value);
         if (_miningHitCount == _miningHits.Length) PublishMiningHits();
         _miningHits[_miningHitCount++] = value;
@@ -108,11 +108,13 @@ public partial class NetworkManager
             session != SynchronizationCoordinator.Session || batch <= _receivedMiningBatch) return;
         _receivedMiningBatch = batch;
         for (var i = 0; i < count; i++)
-            if (_decodedMiningHits[i].Tick > WeaponBaselineCutoff) LogMiningHit(_decodedMiningHits[i]);
+            if (_decodedMiningHits[i].Tick > WeaponBaselineCutoff && GameWorld.TryResolveAsteroidIdentity(
+                _decodedMiningHits[i].Field, _decodedMiningHits[i].Generation, _decodedMiningHits[i].Slot, out _))
+                LogMiningHit(_decodedMiningHits[i]);
     }
 
     private static void LogMiningHit(MiningHitEvent hit) =>
-        Logger.Info($"Mining laser hit asteroid {hit.Asteroid}: ship {hit.Shooter}, tool {hit.Item}, pulse {hit.Sequence}, tick {hit.Tick}.");
+        Logger.Info($"Mining laser hit asteroid {hit.Field}/{hit.Generation}/{hit.Slot}: ship {hit.Shooter}, tool {hit.Item}, pulse {hit.Sequence}, tick {hit.Tick}.");
 
     private void ClearMiningHits(bool newSession)
     {

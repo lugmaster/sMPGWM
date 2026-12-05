@@ -1,0 +1,26 @@
+{
+  "transport": "ENet",
+  "players": 10,
+  "passed": false,
+  "diagnostic_only": true,
+  "exit_mode": "origin",
+  "celestial_areas_enabled": false,
+  "asteroid_collisions_enabled": true,
+  "logs": "C:/Users/lober/AppData/Local/Temp/asteroid-network-iwgyfdxp",
+  "completed": [
+    "initial join",
+    "late join",
+    "matching field arrangements",
+    "whole-field regeneration"
+  ],
+  "failure": "Host stopped processing frames after the origin teleport; clients reached movement recovery timeout.",
+  "watchdog_stage": "movement publication done",
+  "conclusion": "Suppressing native celestial area activation did not remove the origin stall. This is diagnostic evidence and is excluded from normal collider acceptance.",
+  "subsequent_resolution": {
+    "status": "resolved",
+    "cause": "The installed Godot build expands kinematic swept bounds across teleport distances; reproduced with bare ships and active native asteroid-shaped bodies without GameWorld, networking, celestial areas or stations.",
+    "fix": "Rigid-to-kinematic native history reset only at explicit host/client movement discontinuities.",
+    "acceptance_report": "asteroid-fields-enet-10-origin-final.json",
+    "native_control_evidence": "asteroid-native-teleport"
+  }
+}

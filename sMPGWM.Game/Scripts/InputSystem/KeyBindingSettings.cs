@@ -119,7 +119,7 @@ public static class KeyBindingSettings
         if (binding is InputEventKey key)
         {
             var code = key.PhysicalKeycode != Key.None
-                ? DisplayServer.KeyboardGetKeycodeFromPhysical(key.PhysicalKeycode)
+                ? DisplayServer.GetName() == "headless" ? key.PhysicalKeycode : DisplayServer.KeyboardGetKeycodeFromPhysical(key.PhysicalKeycode)
                 : key.Keycode;
             if (code == Key.None) code = key.PhysicalKeycode;
             return prefix + OS.GetKeycodeString(code);

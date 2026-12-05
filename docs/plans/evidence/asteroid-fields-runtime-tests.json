@@ -1,0 +1,71 @@
+{
+  "scenario": "Focused Godot runtime regression verification",
+  "configuration": "Debug",
+  "result": "PASS",
+  "buildCommand": "dotnet build sMPGWM.Tests/sMPGWM.Tests.csproj --no-restore -v minimal",
+  "testCommand": "dotnet test sMPGWM.Tests/sMPGWM.Tests.csproj --no-build --filter 'FullyQualifiedName~GodotIntegrationTests.RegistryInventoryEquipmentHotbarAndPresentation_RunInsideGodot' --verbosity minimal",
+  "startedAtUtc": "2026-12-05T03:28:29.4990795Z",
+  "finishedAtUtc": "2026-12-05T03:29:24.8822889Z",
+  "internalDurationSeconds": 55.383188,
+  "outerWrappers": {
+    "headless": {
+      "executed": 1,
+      "passed": 1
+    },
+    "graphical": {
+      "executed": 0,
+      "reason": "Excluded by exact focused filter; parent final full suite must cover PooledStationRendersAfterPhysicsActivationAndCacheReentry."
+    }
+  },
+  "internalTests": {
+    "total": 961,
+    "passed": 961,
+    "failed": 0,
+    "skipped": 0
+  },
+  "buildWarnings": [
+    "Existing CS8602 in GameSessionFactoryTests.cs:151"
+  ],
+  "earlierFullSuite": {
+    "schemaPassed": 70,
+    "boundsPassed": 56,
+    "remainingPassed": 1225,
+    "remainingFailed": 1,
+    "failure": "Headless Godot wrapper: InvalidShipGeometryBlocksDueReplacement used stale cached geometry. Fixed native shape identity invalidation; regression now passed in this focused run."
+  },
+  "sourceStatus": {
+    "commit": "fd19dd98102bcd821c0c38e1d4cdabe955e550c4",
+    "workingTree": "Uncommitted asteroid-fields implementation; runtime retirement, cache invalidation, and transform parking changes included. Recorded hashes identify focused source files, not unrelated subsequent edits.",
+    "sha256": {
+      "sMPGWM.Game/Scripts/AsteroidSystem/AsteroidPool.cs": "6296c8ea86d2359ee1003d0541d4f9602c581e770761b1979773e70eb2315a12",
+      "sMPGWM.Game/Scripts/AsteroidSystem/AsteroidShipClearance.cs": "7e5e8fbd8a2ee782472baad87dfe17128a16d280e94df91012aaade8e7262188",
+      "sMPGWM.Game/Scripts/AsteroidSystem/AsteroidFieldRuntime.cs": "bf4b069fbd5b7a50b607b1ff6f6bb5b413d4e2be8cc820caa4aec8230fdf3da5",
+      "sMPGWM.Game/Scripts/WorldSystem/GameWorld.Asteroids.cs": "f78ede9b6036cc8fdd1cfec8c3c65f4b71909c374e18656936c6fea5c04baa02",
+      "sMPGWM.Game/Scripts/WorldSystem/GameWorld.AsteroidAdmission.cs": "851710702aeaf838b526926e19c8b48d261631a55a36d4f26319404b85feb249",
+      "sMPGWM.Tests/WorldSystem/AsteroidRestorationTests.cs": "03f355af93430b4c5a1b848fd0cb0a95d1139d82cb532b86b804a6f4c3b35412",
+      "sMPGWM.Tests/AsteroidPoolTests.cs": "6fc41d46ad23bb272dfda04cd4710e86678f806c1ca51e93c971d23b854678d1"
+    }
+  },
+  "specificRegressions": [
+    {
+      "name": "sMPGWM.Tests.AsteroidPoolTests.SharedShellsDisableCollisionAndOverwriteTransformOnReuse",
+      "result": "Passed"
+    },
+    {
+      "name": "sMPGWM.Tests.WorldSystem.AsteroidRestorationTests.CancellationReleasesOnlyStagedBindingsBeforeRetry",
+      "result": "Passed"
+    },
+    {
+      "name": "sMPGWM.Tests.WorldSystem.AsteroidRestorationTests.ClearanceCacheTracksHullEditsWithoutWarmedPolygonAllocations",
+      "result": "Passed"
+    },
+    {
+      "name": "sMPGWM.Tests.WorldSystem.AsteroidRestorationTests.ClientRemovalRetiresAcrossFramesAndReadmissionReusesEveryShell",
+      "result": "Passed"
+    },
+    {
+      "name": "sMPGWM.Tests.WorldSystem.AsteroidRestorationTests.InvalidShipGeometryBlocksDueReplacement",
+      "result": "Passed"
+    }
+  ]
+}

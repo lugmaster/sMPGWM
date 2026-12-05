@@ -71,7 +71,7 @@ public sealed class ToolSimulationTests
     }
 
     [Test]
-    public void MiningStopsAtFirstShipAndReportsAsteroidIdentityWithoutDamage()
+    public void MiningStopsAtFirstShipAndRejectsAnUnregisteredAsteroid()
     {
         var world = CreateWorld();
         using var tools = new ToolSimulation(world);
@@ -110,10 +110,7 @@ public sealed class ToolSimulationTests
             Assert.That(target.ShipRuntime.Shield.Current, Is.EqualTo(shield));
             PhysicsServer2D.BodySetCollisionLayer(blocker, 0);
             tools.Step(31, _ => true);
-            Assert.That(hits.Count, Is.EqualTo(1));
-            Assert.That(hits[0].Asteroid, Is.EqualTo(27));
-            Assert.That(hits[0].Sequence, Is.EqualTo(2));
-            Assert.That(hits[0].Shooter, Is.EqualTo(ship.EntityId));
+            Assert.That(hits, Is.Empty, "An unregistered collider cannot produce an authoritative mining identity.");
             Assert.That(pulses[1].Endpoint.X, Is.EqualTo(ship.GlobalPosition.X + 190).Within(.01));
             PhysicsServer2D.BodySetCollisionLayer(body, 0);
             tools.Step(61, _ => true);

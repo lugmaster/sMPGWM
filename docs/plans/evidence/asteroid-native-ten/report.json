@@ -1,0 +1,40 @@
+{
+  "scenario": "native-field-residency",
+  "limitation": "Headless component benchmark; no transport, weapon workload or rendered frame acceptance.",
+  "seed": 1042,
+  "players": 10,
+  "fields": 10,
+  "asteroids": 7500,
+  "bodies": 7500,
+  "shapeCapacityPerBody": 16,
+  "shapeNodes": 120000,
+  "preparationSeconds": 8.9482887,
+  "preparationBudgetMs": 1.0,
+  "workingSetDeltaBytes": 491597824,
+  "nativeStaticDeltaBytes": 419057680,
+  "frame": {
+    "median": 6.8999999999999995,
+    "p95": 6.944444444444445,
+    "p99": 6.944444444444445,
+    "maximum": 149.9463333333334
+  },
+  "runtimeStep": {
+    "median": 0.0083,
+    "p95": 0.016,
+    "p99": 0.0254,
+    "maximum": 0.0379
+  },
+  "nativePhysics": {
+    "median": 0.289,
+    "p95": 1.06,
+    "p99": 1.06,
+    "maximum": 1.06
+  },
+  "idleRuntimeAllocatedBytes": 0,
+  "samples": 1200,
+  "processor": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
+  "engine": "4.7.2-stable (official)",
+  "os": "Windows",
+  "configuration": "Debug",
+  "sampling": "1200 process frames after every demanded field reports ready"
+}

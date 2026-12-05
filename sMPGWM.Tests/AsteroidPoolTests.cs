@@ -20,7 +20,7 @@ public sealed class AsteroidPoolTests
     }
 
     [Test]
-    public void ExactBucketsReuseSharedAssetsAndResetCollisionAndTransform()
+    public void SharedShellsDisableCollisionAndOverwriteTransformOnReuse()
     {
         using var assets = Assets();
         var parent = new Node2D();
@@ -34,7 +34,7 @@ public sealed class AsteroidPoolTests
             Assert.That(root.GetChildCount(), Is.EqualTo(1));
             var body = root.GetChild<StaticBody2D>(0);
             var shape = body.GetChild<CollisionShape2D>(1);
-            var texture = body.GetChild<Sprite2D>(0).Texture;
+            var texture = assets.Appearances[0].Texture;
             Assert.That(body.Visible, Is.False);
             Assert.That(shape.Disabled, Is.True);
             Assert.That(PhysicsServer2D.BodyGetSpace(body.GetRid()).IsValid, Is.False);
@@ -62,11 +62,13 @@ public sealed class AsteroidPoolTests
             Assert.That(pool.ActiveCount, Is.Zero);
             Assert.That(body.Visible, Is.False);
             Assert.That(shape.Disabled, Is.True);
-            Assert.That(body.Transform, Is.EqualTo(Transform2D.Identity));
+            Assert.That(body.Transform, Is.EqualTo(new Transform2D(record.Rotation, record.Position)));
             Assert.That(PhysicsServer2D.BodyGetSpace(body.GetRid()).IsValid, Is.False);
             for (var i = 2; i <= 25; i++)
             {
-                Assert.That(pool.Activate(record with { InstanceId = i, Position = new(i, -i), Rotation = i * 0.02f }), Is.SameAs(body));
+                var replacement = record with { InstanceId = i, Position = new(i, -i), Rotation = i * 0.02f };
+                Assert.That(pool.Activate(replacement), Is.SameAs(body));
+                Assert.That(body.Transform, Is.EqualTo(new Transform2D(replacement.Rotation, replacement.Position)));
                 Assert.That(shape.Shape, Is.SameAs(assets.Appearances[0].Shapes[0]));
                 Assert.That(body.GetChild<Sprite2D>(0).Texture, Is.SameAs(texture));
                 pool.Release(i);

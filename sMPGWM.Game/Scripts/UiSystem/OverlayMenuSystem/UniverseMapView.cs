@@ -82,7 +82,7 @@ public partial class UniverseMapView : HBoxContainer
         roster.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
         _summary = new Label { Name = "Summary", Text = "Waiting for universe…" };
         roster.AddChild(_summary);
-        roster.AddChild(new Label { Text = "Gold · Suns\nBlue · Planets\nGrey · Moons\n+ · Starting position" });
+        roster.AddChild(new Label { Text = "Gold · Suns\nBlue · Planets\nGrey · Moons\nBrown · Asteroid fields\n+ · Starting position" });
         var orbits = new CheckButton { Text = "Show orbits", ButtonPressed = true };
         orbits.Toggled += enabled => { _plot.ShowOrbits = enabled; _plot.QueueRedraw(); };
         roster.AddChild(orbits);

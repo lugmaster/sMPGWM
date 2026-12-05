@@ -1,0 +1,18 @@
+{
+  "build": "Debug .NET 8 pure C# generator; Godot physics/rendering excluded",
+  "os": "Windows-11-10.0.26200-SP0",
+  "processor": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
+  "seed": 1,
+  "parallaxFactor": 0.6,
+  "variants": 4,
+  "stationReservationsIncluded": false,
+  "definitionSha256": "cd80004916fafd429967a2c5103b4e516f2f76d44d86f73e94554ab19e39aa97",
+  "notes": "Generation-only evidence. Timings are local test observations, not native runtime or multiplayer acceptance. SVG polygons show conservative authored footprint cells, not sprite alpha or native collision polygons.",
+  "maximumDemandMethod": "Maximum bundled field/asteroid counts, actual field envelope AABB chunk coverage expanded by resident/cache radius. Conservative bound sums largest ten regional populations capped by total; greedy union provides reproducible lower bound and observer chunk coordinates. Station reservations excluded; actual installation recomputes demand for its generated layout.",
+  "poolLimits": {
+    "bodies": 24576,
+    "shapeNodes": 393216,
+    "shapeSlotsPerSharedShell": 16,
+    "basis": "Measured worst ten-player cache-ring conservative bound20,250 plus headroom. Allocation grows incrementally; limits are not preallocated at startup."
+  }
+}

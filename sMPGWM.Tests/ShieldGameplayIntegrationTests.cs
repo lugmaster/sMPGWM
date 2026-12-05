@@ -1,6 +1,7 @@
 using Godot;
 using System.Reflection;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
@@ -39,7 +40,7 @@ public sealed class ShieldGameplayIntegrationTests
             coordinator.SessionInitialization.PrepareDefinitions(sMPGWM.Scripts.GameConfigSystem.GameConfig.EnsureCompatibilityData);
             coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
-                new(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port), coordinator));
+                new(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port) { AsteroidLayout = new AsteroidFieldLayout(0, 1, [], []) }, coordinator));
             session!.NetworkManager.CreateNetwork();
             Assert.That(errors, Is.Empty);
             session.PlayerController.SetSessionActive(true);

@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using GameConfigSystem = sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InputSystem;
@@ -84,7 +85,7 @@ public sealed class LocalBindingIntegrationTests
             coordinator.SessionInitialization.PrepareDefinitions(GameConfigSystem.GameConfig.EnsureCompatibilityData);
             coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
-                new(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port), coordinator));
+                new(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port) { AsteroidLayout = new AsteroidFieldLayout(0, 1, [], []) }, coordinator));
             session!.NetworkManager.CreateNetwork();
             Assert.That(errors, Is.Empty);
             session.PlayerController.SetSessionActive(true);

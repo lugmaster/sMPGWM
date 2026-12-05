@@ -106,13 +106,13 @@ public partial class RadarControl : Control
     private void DrawFields(Vector2 center, float radius)
     {
         if (_sensors?.Observer is not { } observer || !_sensors.IsAvailable || _sensors.Range <= 0 ||
-            _sensors.World.Asteroids is not { } layout || _sensors.World.AsteroidAssets is not { } assets) return;
+            _sensors.World.AsteroidFieldDescriptors.Count == 0) return;
         var origin = observer.DisplayedPosition;
         var scale = radius / _sensors.Range;
-        for (var i = 0; i < layout.Fields.Count; i++)
+        for (var i = 0; i < _sensors.World.AsteroidFieldDescriptors.Count; i++)
         {
-            var field = layout.Fields[i];
-            var fieldRadius = assets.Definitions.Fields[field.PresetIndex].Radius;
+            var field = _sensors.World.AsteroidFieldDescriptors[i];
+            var fieldRadius = field.Radius;
             var x = (double)field.Center.X - origin.X;
             var y = (double)field.Center.Y - origin.Y;
             var reach = _sensors.Range + fieldRadius;

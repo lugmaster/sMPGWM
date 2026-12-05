@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using Godot;
 using sMPGWM.Scripts.AsteroidSystem;
@@ -16,14 +18,16 @@ namespace sMPGWM.Scripts.Verification;
 // Tests: tools/run_mining_loop.py
 public partial class MiningLoopVerification : Node
 {
-    private bool _host, _ready, _depleted, _collected, _respawned, _captured;
+    private bool _host, _ready, _selected, _depleted, _collected, _regenerated, _captured, _pulseSubscribed;
     private string _control = "", _image = "", _resource = "";
     private double _elapsed, _lastPulse, _depletedTime;
     private long _asteroid, _sequence;
-    private int _stage, _localInitial, _ownerInitial;
-    private Vector2 _contact;
+    private int _fieldId, _stage, _localInitial, _ownerInitial;
+    private Vector2 _contact, _approach;
     private ShipController? _owner;
     private AsteroidMiningSnapshot _destroyed;
+    private AsteroidFieldRecord? _descriptor;
+    private readonly HashSet<int> _positioned = new();
 
     public override void _Ready() => CallDeferred(nameof(Start));
 
@@ -43,63 +47,69 @@ public partial class MiningLoopVerification : Node
         _elapsed += delta;
         try
         {
-            if (_elapsed > 150) throw new InvalidOperationException("Mining loop timed out.");
+            if (_elapsed > 600) throw new InvalidOperationException("Mining loop timed out.");
             if (GameFlowManager.Instance.GameFlowState != GameFlowState.InGame) return;
             var network = NetworkManager.Instance;
             var world = network.GameWorld;
+            if (!_pulseSubscribed)
+            {
+                network.ToolPulseReceived += pulse => GD.Print("MINING_LOOP BEAM " + pulse.Kind);
+                _pulseSubscribed = true;
+            }
+            if (!_selected)
+            {
+                if (_host) SelectHostTarget(world);
+                else
+                {
+                    var metadata = _control + ".target";
+                    if (!File.Exists(metadata)) return;
+                    var parts = File.ReadAllLines(metadata);
+                    if (parts.Length != 3) throw new InvalidOperationException("Invalid mining target metadata.");
+                    _fieldId = int.Parse(parts[0], CultureInfo.InvariantCulture);
+                    _asteroid = long.Parse(parts[1], CultureInfo.InvariantCulture);
+                    _resource = parts[2];
+                }
+                _selected = true;
+            }
+            if (_host)
+                foreach (var pair in world.Players)
+                    if (!_positioned.Contains(pair.Key) && pair.Value.ControlledShip is { } ship)
+                    {
+                        ship.Teleport(_approach + new Vector2(0, _positioned.Count * 160), 0, Vector2.Zero);
+                        _positioned.Add(pair.Key);
+                    }
+            if (!world.IsAsteroidFieldReady(_fieldId) || !world.AsteroidMiningStates.TryGetValue(_asteroid, out var mining)) return;
             if (!_ready)
             {
-                foreach (var record in world.Asteroids!.Instances)
-                {
-                    var definitions = AsteroidPreparation.Current!.Definitions;
-                    var type = definitions.Types.GetById(definitions.Appearances[record.AppearanceIndex].TypeId);
-                    if (type.ResourceItemId != "iron_ore") continue;
-                    _asteroid = record.InstanceId;
-                    _resource = type.ResourceItemId;
-                    _contact = record.Position + Vector2.Left * 120;
-                    break;
-                }
-                if (_asteroid == 0) throw new InvalidOperationException("Missing iron asteroid.");
                 _localInitial = Count(world.LocalParticipant!.ControlledShip!, _resource);
-                network.ToolPulseReceived += pulse => GD.Print("MINING_LOOP BEAM " + pulse.Kind);
-                GD.Print("MINING_LOOP READY");
+                GD.Print($"MINING_LOOP READY field={_fieldId} asteroid={_asteroid}");
                 _ready = true;
             }
-            var state = world.AsteroidMiningStates[_asteroid].Snapshot;
+            var state = mining.Snapshot;
             if (!_host)
             {
-                if (!state.Active && !_depleted)
-                {
-                    if (Total(world) != 65) return;
-                    _depleted = true;
-                    GD.Print("MINING_LOOP DEPLETED total=65 generation=" + state.Generation);
-                }
+                if (!state.Active && !_depleted && Total(world) == 65)
+                { _depleted = true; GD.Print("MINING_LOOP DEPLETED total=65 generation=" + state.Generation); }
                 if (_depleted && !_collected && world.Loot.Drops.Count == 0)
                 {
                     var added = Count(world.LocalParticipant!.ControlledShip!, _resource) - _localInitial;
-                    if (added == 65)
-                    {
-                        _collected = true;
-                        GD.Print("MINING_LOOP COLLECTED inventoryDelta=" + added);
-                    }
+                    if (added == 65) { _collected = true; GD.Print("MINING_LOOP COLLECTED inventoryDelta=65"); }
                 }
-                if (_depleted && state.Active && state.Generation == 2 && !_respawned)
-                {
-                    _respawned = true;
-                    GD.Print("MINING_LOOP RESPAWNED");
-                }
+                if (_depleted && state.Active && world.GetAsteroidFieldGeneration(_fieldId) == 2 && !_regenerated)
+                { _regenerated = true; GD.Print("MINING_LOOP REGENERATED field=" + _fieldId); }
                 return;
             }
             if (world.Players.Count < 2) return;
             if (_stage == 0)
             {
                 foreach (var player in world.Participants)
-                    if (player.ControllingPeerId != 1) { _owner = player.ControlledShip; break; }
+                    if (player.ControllingPeerId != 1 && network.MovementReady(player.ControllingPeerId))
+                    { _owner = player.ControlledShip; break; }
                 if (_owner == null) return;
                 _ownerInitial = Count(_owner, _resource);
-                world.ApplyAsteroidMining(new(_asteroid, 30, 30, 100, 0, 0, true, 1, state.Revision + 1, -1));
-                _stage = 1;
-                _lastPulse = _elapsed;
+                if (!world.ApplyAsteroidMining(new(_asteroid, 30, 30, 100, 0, 0, true, 1, state.Revision + 1, -1)))
+                    throw new InvalidOperationException("Could not seed the mining fixture state.");
+                _stage = 1; _lastPulse = _elapsed;
                 return;
             }
             if (_stage == 1 && _elapsed - _lastPulse >= .5)
@@ -108,19 +118,18 @@ public partial class MiningLoopVerification : Node
                 var tool = (MiningLaserItemDefinition)GameplayDefinitions.Current.Items.GetById("mining_laser_mk1");
                 if (!world.MineAsteroid(_asteroid, tool with { Impact = 6, EfficiencyPercent = 65 }, .5, _contact,
                     network.SynchronizationCoordinator!.CompletedTick)) throw new InvalidOperationException("Mining pulse rejected.");
-                if (!world.AsteroidMiningStates[_asteroid].Snapshot.Active)
+                if (!mining.Snapshot.Active)
                 {
-                    _destroyed = world.AsteroidMiningStates[_asteroid].Snapshot;
+                    _destroyed = mining.Snapshot;
                     if (Total(world) != 65) throw new InvalidOperationException("Full harvest did not yield 65.");
                     _contact = world.Loot.Drops[0].Position;
+                    HoldFieldOccupied(world);
                     if (_image != "")
                     {
                         var camera = new Camera2D { Position = _contact, PositionSmoothingEnabled = false };
-                        world.AddChild(camera);
-                        camera.MakeCurrent();
+                        world.AddChild(camera); camera.MakeCurrent();
                     }
-                    _stage = 2;
-                    _depletedTime = _elapsed;
+                    _stage = 2; _depletedTime = _elapsed;
                     GD.Print("MINING_LOOP DEPLETED total=65 generation=1");
                 }
             }
@@ -140,41 +149,68 @@ public partial class MiningLoopVerification : Node
                 {
                     using var image = GetViewport().GetTexture().GetImage();
                     if (image.SavePng(_image) != Error.Ok) throw new InvalidOperationException("Screenshot failed.");
-                    _captured = true;
-                    GD.Print("MINING_LOOP IMAGE " + _image);
+                    _captured = true; GD.Print("MINING_LOOP IMAGE " + _image);
                 }
                 if (!File.Exists(_control)) return;
-                for (var i = world.Loot.Drops.Count - 1; i >= 0; i--)
+                while (world.Loot.Drops.Count > 0)
                 {
-                    _owner!.GlobalPosition = world.Loot.Drops[i].Position;
-                    world.StepLoot(0, _ => true);
-                    i = Math.Min(i, world.Loot.Drops.Count);
+                    var before = world.Loot.Drops.Count;
+                    _owner!.Teleport(world.Loot.Drops[^1].Position, 0, Vector2.Zero);
+                    world.StepLoot(0, peer => peer == _owner.ControllingPlayer!.ControllingPeerId);
+                    if (world.Loot.Drops.Count >= before) throw new InvalidOperationException("Loot collection made no progress.");
                 }
-                if (world.Loot.Drops.Count != 0 || Count(_owner!, _resource) - _ownerInitial != 65)
-                    throw new InvalidOperationException("Pickup conservation failed.");
+                if (Count(_owner!, _resource) - _ownerInitial != 65) throw new InvalidOperationException("Pickup conservation failed.");
+                foreach (var pair in world.Players) pair.Value.ControlledShip!.Teleport(_approach + new Vector2(0, pair.Key % 5 * 160), 0, Vector2.Zero);
                 _stage = 3;
-                _lastPulse = _elapsed;
                 GD.Print("MINING_LOOP COLLECTED inventoryDelta=65");
             }
-            if (_stage == 3 && _elapsed - _lastPulse > 2)
-            {
-                world.StepAsteroids(_destroyed.RespawnTick);
-                _stage = 4;
-            }
-            if (_stage == 4 && state.Active && state.Generation == 2)
+            if (_stage == 3 && world.GetAsteroidFieldGeneration(_fieldId) == 2)
             {
                 if (world.ApplyAsteroidMining(_destroyed with { Revision = state.Revision + 100 }))
-                    throw new InvalidOperationException("Old lifecycle accepted after respawn.");
-                _stage = 5;
-                GD.Print("MINING_LOOP RESPAWNED staleRejected=true");
+                    throw new InvalidOperationException("Old field generation accepted after replacement.");
+                foreach (var replacement in world.CaptureAsteroidMining(_fieldId))
+                    if (!replacement.Active || replacement.Generation != 2) throw new InvalidOperationException("Incomplete whole-field replacement.");
+                _stage = 4; GD.Print("MINING_LOOP REGENERATED staleRejected=true field=" + _fieldId);
             }
         }
         catch (Exception error)
         {
             GD.PrintErr("MINING_LOOP FAIL " + error);
-            GetTree().Quit(1);
-            SetProcess(false);
+            GetTree().Quit(1); SetProcess(false);
         }
+    }
+
+    private void SelectHostTarget(GameWorld world)
+    {
+        var definitions = AsteroidPreparation.Current!.Definitions;
+        foreach (var descriptor in world.AsteroidFieldDescriptors)
+            foreach (var record in world.CaptureAsteroidField(descriptor.FieldId).Instances)
+            {
+                var type = definitions.Types.GetById(definitions.Appearances[record.AppearanceIndex].TypeId);
+                if (type.ResourceItemId != "iron_ore") continue;
+                _descriptor = descriptor; _fieldId = descriptor.FieldId; _asteroid = record.InstanceId;
+                _resource = type.ResourceItemId; _contact = record.Position + Vector2.Left * 120;
+                _approach = descriptor.Center + Vector2.Right * (descriptor.Radius + 1024);
+                File.WriteAllLines(_control + ".target", [_fieldId.ToString(CultureInfo.InvariantCulture),
+                    _asteroid.ToString(CultureInfo.InvariantCulture), _resource]);
+                return;
+            }
+        throw new InvalidOperationException("Missing iron asteroid.");
+    }
+
+    private void HoldFieldOccupied(GameWorld world)
+    {
+        var ship = world.Players[1].ControlledShip!;
+        var previous = ship.Position;
+        for (var i = 0; i < 32; i++)
+        {
+            var position = _descriptor!.Center + Vector2.FromAngle(i * Mathf.Tau / 32) * (_descriptor.Radius - 40);
+            ship.Position = position;
+            try { world.ValidateAsteroidClearance(ship); ship.Position = previous; ship.Teleport(position, 0, Vector2.Zero); return; }
+            catch (ArgumentException) { }
+        }
+        ship.Position = previous;
+        throw new InvalidOperationException("Could not reserve a clear occupied point inside the field.");
     }
 
     private static int Count(ShipController ship, string resource)

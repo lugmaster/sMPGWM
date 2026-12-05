@@ -81,6 +81,7 @@ public partial class NetworkManager
     {
         if (!IsHost() || tick % 2 != 0) return;
         PublishWorldResources();
+        PublishAsteroidDiscovery();
         PublishWorldTopology();
         PublishStationDocking();
         PublishTrading();

@@ -4,10 +4,10 @@ namespace sMPGWM.Tests;
 
 public sealed class AsteroidNetworkProcessTests
 {
-    [TestCase(false)]
-    [TestCase(true)]
+    [TestCase(5)]
+    [TestCase(10)]
     [Explicit("Builds an isolated project and runs a host, initial client and late joiner.")]
-    public async Task PeersInstallIdenticalObstaclesBeforeActivationAndReleaseThem(bool empty)
+    public async Task PeersInstallIdenticalObstaclesBeforeActivationAndReleaseThem(int players)
     {
         var root = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../.."));
         var start = new ProcessStartInfo("python")
@@ -16,11 +16,12 @@ public sealed class AsteroidNetworkProcessTests
             RedirectStandardOutput = true, RedirectStandardError = true
         };
         start.ArgumentList.Add("tools/run_asteroid_slice.py");
-        if (empty) start.ArgumentList.Add("--empty");
+        start.ArgumentList.Add("--players");
+        start.ArgumentList.Add(players.ToString());
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var errors = process.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(7));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(20));
         try { await process.WaitForExitAsync(timeout.Token); }
         catch (OperationCanceledException)
         {

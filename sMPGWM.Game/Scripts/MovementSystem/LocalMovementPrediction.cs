@@ -20,7 +20,7 @@ public sealed class LocalMovementPrediction
     public void ApplyBaseline(long tick, MovementSample state, ShipController ship)
     {
         Reset(tick); _identity = state;
-        MovementStateAdapter.Restore(ship, state); ship.ShipPresentation.Snap();
+        MovementStateAdapter.Restore(ship, state, true); ship.ShipPresentation.Snap();
     }
     public void Step(int peer, PlayerSession owner)
     {
@@ -63,7 +63,7 @@ public sealed class LocalMovementPrediction
             var ship = owner.ControlledShip!;
             var displayed = ship.ShipPresentation.Position;
             float angle = ship.ShipPresentation.Rotation;
-            MovementStateAdapter.Restore(ship, authoritative);
+            MovementStateAdapter.Restore(ship, authoritative, true);
             for (long t = tick + 1; t <= Tick; t++)
             {
                 var saved = _history[(int)(t % Capacity)];

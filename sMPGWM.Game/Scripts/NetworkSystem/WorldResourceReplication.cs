@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using Array = Godot.Collections.Array;
@@ -14,14 +13,11 @@ internal sealed class WorldResourceReplication
     private readonly List<SpaceStationSnapshot> _stations = new();
     private readonly List<SpaceStationSnapshot> _incomingStations = new();
     private readonly Dictionary<long, SpaceStationSnapshot> _receivedStations = new();
-    private readonly Dictionary<long, long> _publishedMining = new();
     private readonly Dictionary<long, long> _publishedLoot = new();
     private readonly Dictionary<long, long> _receivedLoot = new();
-    private readonly List<AsteroidMiningSnapshot> _mining = new();
     private readonly List<WorldLootSnapshot> _loot = new();
     private readonly List<long> _removed = new();
     private readonly HashSet<long> _currentLoot = new();
-    private readonly List<AsteroidMiningSnapshot> _incomingMining = new();
     private readonly List<WorldLootSnapshot> _incomingLoot = new();
     private readonly List<long> _incomingRemoved = new();
     private readonly HashSet<long> _incomingIds = new();
@@ -34,7 +30,6 @@ internal sealed class WorldResourceReplication
     public void PrepareBaseline(GameWorld world)
     {
         ClearOutgoing();
-        foreach (var state in world.AsteroidMiningStates.Values) _mining.Add(state.Snapshot);
         foreach (var drop in world.Loot.Drops) _loot.Add(drop.Capture(world.ItemStore));
         for (var i = 0; i < world.SpaceStations.Count; i++) _stations.Add(SpaceStationSnapshot.Capture(world.SpaceStations[i]));
         BeginPublication(true);
@@ -43,13 +38,6 @@ internal sealed class WorldResourceReplication
     public bool PrepareChanges(GameWorld world)
     {
         ClearOutgoing();
-        foreach (var pair in world.AsteroidMiningStates)
-        {
-            var state = pair.Value.Snapshot;
-            if (_publishedMining.TryGetValue(state.Id, out var revision) && revision == state.Revision) continue;
-            _mining.Add(state);
-            _publishedMining[state.Id] = state.Revision;
-        }
         if (_publishedLootRevision != world.Loot.Revision)
         {
             _currentLoot.Clear();
@@ -72,7 +60,7 @@ internal sealed class WorldResourceReplication
             _stations.Add(SpaceStationSnapshot.Capture(station));
             _publishedStations[station.Id] = station.Revision;
         }
-        if (_mining.Count == 0 && _loot.Count == 0 && _removed.Count == 0 && _stations.Count == 0) return false;
+        if (_loot.Count == 0 && _removed.Count == 0 && _stations.Count == 0) return false;
         BeginPublication(false);
         return true;
     }
@@ -81,19 +69,18 @@ internal sealed class WorldResourceReplication
     {
         _batch = checked(_batch + 1);
         _baseline = baseline;
-        var rows = Math.Max(_stations.Count, Math.Max(_mining.Count, Math.Max(_loot.Count, _removed.Count)));
+        var rows = Math.Max(_stations.Count, Math.Max(_loot.Count, _removed.Count));
         ChunkCount = Math.Max(1, (rows + WorldResourceCodec.RowsPerChunk - 1) / WorldResourceCodec.RowsPerChunk);
     }
 
     public Array EncodeChunk(string session, int index) => WorldResourceCodec.Encode(session, _batch, _baseline,
-        index, ChunkCount, _mining, _loot, _removed, _stations);
+        index, ChunkCount, _loot, _removed, _stations);
 
     public WorldResourceAdmission Apply(WorldResourcePacket packet, GameWorld world)
     {
         var admission = _cursor.Admit(packet.Batch, packet.Baseline, packet.Index, packet.Chunks);
         if (admission is WorldResourceAdmission.Ignored or WorldResourceAdmission.Rejected) return admission;
         if (packet.Index == 0) ClearIncoming();
-        _incomingMining.AddRange(packet.Asteroids);
         _incomingLoot.AddRange(packet.Loot);
         _incomingRemoved.AddRange(packet.Removed);
         _incomingStations.AddRange(packet.Stations);
@@ -109,7 +96,7 @@ internal sealed class WorldResourceReplication
 
     private bool ApplyCompleted(GameWorld world, bool baseline)
     {
-        if (!baseline && !HasBaseline || _incomingMining.Count > AsteroidBaselineProtocol.MaxInstances ||
+        if (!baseline && !HasBaseline ||
             _incomingLoot.Count > WorldResourceCodec.MaxDrops || _incomingRemoved.Count > WorldResourceCodec.MaxDrops ||
             _incomingStations.Count > SpaceStationSnapshot.MaxStations) return false;
         _incomingIds.Clear();
@@ -127,7 +114,6 @@ internal sealed class WorldResourceReplication
                 if (_receivedStations.TryGetValue(_incomingStations[i].Id, out var previous) &&
                     _incomingStations[i].Revision <= previous.Revision) _incomingStations.RemoveAt(i);
         if (!world.ValidateSpaceStations(CollectionsMarshal.AsSpan(_incomingStations), baseline)) return false;
-        if (!world.ValidateAsteroidMiningStates(CollectionsMarshal.AsSpan(_incomingMining), baseline)) return false;
         if (baseline)
         {
             if (!world.Loot.ApplySnapshot(_incomingLoot)) return false;
@@ -141,7 +127,6 @@ internal sealed class WorldResourceReplication
             if ((_incomingLoot.Count > 0 || _incomingRemoved.Count > 0) &&
                 !world.Loot.ApplyChanges(_incomingLoot, _incomingRemoved)) return false;
         }
-        if (!world.ApplyAsteroidMiningStates(CollectionsMarshal.AsSpan(_incomingMining), baseline)) return false;
         if (!world.ApplySpaceStations(CollectionsMarshal.AsSpan(_incomingStations), baseline)) return false;
         if (baseline) _receivedStations.Clear();
         foreach (var row in _incomingStations) _receivedStations[row.Id] = row;
@@ -153,18 +138,18 @@ internal sealed class WorldResourceReplication
 
     private void ClearOutgoing()
     {
-        _mining.Clear(); _loot.Clear(); _removed.Clear(); _stations.Clear();
+        _loot.Clear(); _removed.Clear(); _stations.Clear();
         ChunkCount = 0;
     }
 
     private void ClearIncoming()
     {
-        _incomingMining.Clear(); _incomingLoot.Clear(); _incomingRemoved.Clear(); _incomingIds.Clear(); _incomingStations.Clear();
+        _incomingLoot.Clear(); _incomingRemoved.Clear(); _incomingIds.Clear(); _incomingStations.Clear();
     }
 
     public void Reset()
     {
-        _publishedMining.Clear(); _publishedLoot.Clear(); _receivedLoot.Clear(); _currentLoot.Clear();
+        _publishedLoot.Clear(); _receivedLoot.Clear(); _currentLoot.Clear();
         _publishedStations.Clear(); _receivedStations.Clear();
         ClearOutgoing(); ClearIncoming();
         _batch = 0;

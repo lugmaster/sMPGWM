@@ -68,11 +68,12 @@ public partial class ShipController
         new(peer, EntityId, generation, DiscontinuityRevision, GlobalPosition, GlobalRotation, Velocity,
             ShipInputState, arrival, AppliedMovementFlags, MovementConfigurationRevision, MovementConfiguration);
 
-    internal void ApplyMovementSyncState(MovementSample sample)
+    internal void ApplyMovementSyncState(MovementSample sample, bool discontinuity = false)
     {
         if (!ShipRuntime.IsAlive && sample.ConfigurationRevision < ShipRuntime.ConfigurationRevision) return;
         InstallMovementConfiguration(sample.ConfigurationRevision, sample.Configuration);
         Restore(sample.Position, sample.Rotation, sample.Velocity, sample.Input);
+        if (discontinuity || sample.Revision != DiscontinuityRevision) ResetKinematicTransform();
         RestoreMovementMetadata(sample.Revision, ShipRuntime.IsAlive && !Docking.ControlsLocked ? sample.AppliedFlags : (byte)0);
     }
 
@@ -224,6 +225,7 @@ public partial class ShipController
     internal void ApplySpawnSyncState(EntitySpawnRecord record)
     {
         Restore(record.Position, record.Rotation, record.Velocity, default);
+        ResetKinematicTransform();
         ShipPresentation.Snap();
     }
 

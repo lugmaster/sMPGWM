@@ -88,13 +88,23 @@ public partial class UniverseMapPlot : Control
             if (atPosition.DistanceSquaredTo(projection.Project(body.Position)) <= radius * radius)
                 return CelestialTooltip.Format(body, universe);
         }
+        if (_preview == null && _world != null)
+            foreach (var field in _world.AsteroidFieldDescriptors)
+            {
+                if (!_world.IsAsteroidFieldDiscovered(field.FieldId)) continue;
+                var radius = Math.Max(6, field.Radius * projection.Scale);
+                if (atPosition.DistanceSquaredTo(projection.Project(field.Center)) <= radius * radius)
+                    return "Asteroid field";
+            }
         return "";
     }
 
     internal void Bind(GameWorld? world)
     {
         if (!ReferenceEquals(_world, world)) { _zoom = 1; _panned = false; _dragging = false; }
+        if (_world != null) _world.AsteroidDiscoveryChanged -= QueueRedraw;
         _world = world;
+        if (_world != null) _world.AsteroidDiscoveryChanged += QueueRedraw;
         QueueRedraw();
     }
 
@@ -108,7 +118,7 @@ public partial class UniverseMapPlot : Control
         QueueRedraw();
     }
 
-    public override void _ExitTree() => BindSensors(null);
+    public override void _ExitTree() { BindSensors(null); Bind(null); }
 
     public override void _Ready()
     {
@@ -200,7 +210,18 @@ public partial class UniverseMapPlot : Control
             nearest = distance;
         }
         if (selected >= 0) _sensors.SetCelestialWaypoint(selected);
-        else _sensors.SetWaypoint(projection.Unproject(position));
+        else
+        {
+            foreach (var field in _world.AsteroidFieldDescriptors)
+            {
+                if (!_world.IsAsteroidFieldDiscovered(field.FieldId)) continue;
+                var radius = Math.Max(6, field.Radius * projection.Scale);
+                if (position.DistanceSquaredTo(projection.Project(field.Center)) > radius * radius) continue;
+                _sensors.SetWaypoint(field.Center);
+                return;
+            }
+            _sensors.SetWaypoint(projection.Unproject(position));
+        }
     }
 
     private bool TryGetProjection(out UniverseMapProjection projection)
@@ -279,6 +300,15 @@ public partial class UniverseMapPlot : Control
         DrawLine(spawn - new Vector2(0, 5), spawn + new Vector2(0, 5), spawnColor);
 
         if (_world == null) return;
+        if (_preview == null)
+            foreach (var field in _world.AsteroidFieldDescriptors)
+            {
+                if (!_world.IsAsteroidFieldDiscovered(field.FieldId)) continue;
+                var marker = projection.Project(field.Center);
+                var radius = Math.Max(3, field.Radius * projection.Scale);
+                DrawCircle(marker, radius, new Color(.65f, .52f, .3f, .22f));
+                DrawArc(marker, radius, 0, Mathf.Tau, 48, new Color(.75f, .63f, .4f, .8f), 1, true);
+            }
         if (_preview == null && ReferenceEquals(_sensors?.World, _world) && _sensors?.Waypoint is { } waypoint)
         {
             var marker = projection.Project(waypoint.Position);

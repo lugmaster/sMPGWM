@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using Godot;
+using Newtonsoft.Json;
+using sMPGWM.Scripts.AsteroidSystem;
+using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.SpaceStationSystem;
+using sMPGWM.Scripts.UniverseSystem;
+using sMPGWM.Scripts.WorldSystem;
+namespace sMPGWM.Scripts.Verification;
+
+// TEST-SUPPORT-CLASS: ASTEROID-PERFORMANCE-SEPARATED-001
+// Tests: tools/run_performance_matrix.py
+internal sealed class AsteroidPerformanceWorkload
+{
+    private static readonly FieldInfo PoolField = typeof(GameWorld).GetField("_asteroidPool", BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static readonly FieldInfo PrewarmField = typeof(GameWorld).GetField("_asteroidPrewarmCapacity", BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private readonly Dictionary<int, Vector2> _positions = new();
+    private readonly List<object> _samples = new();
+    private readonly List<int> _relevant = new();
+    private readonly string _output;
+    private readonly string _gate;
+    private readonly int _players;
+    private readonly bool _host;
+    private Vector2I[]? _regions;
+    private double _readyAt = -1;
+    private long _sampleOrigin;
+    private double _nextSample, _nextDiagnostic;
+    public double SampleSeconds => _sampleOrigin == 0 ? -1 : Stopwatch.GetElapsedTime(_sampleOrigin).TotalSeconds;
+    public bool Started => _sampleOrigin != 0;
+    public int PeakBodies { get; private set; }
+    public int PeakFields { get; private set; }
+    public int PeakShapes { get; private set; }
+    public bool Complete => Started && PeakBodies > 0 && (!_host || _positions.Count == _players);
+
+    internal AsteroidPerformanceWorkload(string output, int players, bool host)
+    {
+        _output = output; _players = players; _host = host;
+        _gate = Path.Combine(Directory.GetParent(output)!.FullName, "field-sample-start.txt");
+    }
+
+    internal void Step(NetworkManager network, double elapsed)
+    {
+        var world = network.GameWorld;
+        if (_host && !Started)
+        {
+            _regions ??= SelectRegions(world, _players);
+            foreach (var pair in world.Players)
+            {
+                if (_positions.ContainsKey(pair.Key) || pair.Value.ControlledShip is not { } ship) continue;
+                if (_positions.Count >= _regions.Length) throw new InvalidOperationException("Not enough separate field regions for the requested peers.");
+                var target = FindPosition(world, ship, _regions[_positions.Count]);
+                _positions.Add(pair.Key, target);
+                ship.Teleport(target, 0, Vector2.Zero);
+                PerformanceRecorder.Mark("field_teleport_" + pair.Key);
+            }
+            var preparingPool = (AsteroidPool?)PoolField.GetValue(world);
+            var prewarm = (int)PrewarmField.GetValue(world)!;
+            var ready = _positions.Count == _players && world.Players.Count == _players && network.VerificationFieldAdmissionsReady()
+                && preparingPool != null && preparingPool.Capacity >= prewarm;
+            foreach (var pair in world.Players)
+            {
+                if (pair.Value.ControlledShip is not { } ship || !network.MovementReady(pair.Key)) { ready = false; break; }
+                world.GetRelevantAsteroidFields(ship.Position, _relevant);
+                foreach (var id in _relevant) if (!world.IsAsteroidFieldReady(id)) ready = false;
+            }
+            if (elapsed >= _nextDiagnostic)
+            {
+                _nextDiagnostic = elapsed + 5;
+                var preparingResident = 0;
+                foreach (var field in world.AsteroidFields.Values) if (field.Resident) preparingResident++;
+                GD.Print($"FIELD_PERF preparing assigned={_positions.Count}/{_players} resident={preparingResident} admissions={network.VerificationFieldAdmissionsReady()} capacity={preparingPool?.Capacity}/{prewarm} ready={ready}");
+            }
+            if (!ready) _readyAt = -1;
+            else if (_readyAt < 0) _readyAt = elapsed;
+            else if (_sampleOrigin == 0 && elapsed - _readyAt >= 5)
+            {
+                File.WriteAllText(_gate + ".tmp", DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture));
+                File.Move(_gate + ".tmp", _gate);
+            }
+        }
+        if (_sampleOrigin == 0 && File.Exists(_gate))
+        {
+            var utc = long.Parse(File.ReadAllText(_gate), CultureInfo.InvariantCulture);
+            var since = Math.Max(0, (DateTime.UtcNow.Ticks - utc) / (double)TimeSpan.TicksPerSecond);
+            _sampleOrigin = Stopwatch.GetTimestamp() - (long)(since * Stopwatch.Frequency);
+            PerformanceRecorder.Mark("field_sample_start");
+        }
+        if (!Started || SampleSeconds < _nextSample) return;
+        _nextSample = SampleSeconds + 1;
+        var pool = (AsteroidPool?)PoolField.GetValue(world);
+        var resident = 0;
+        foreach (var field in world.AsteroidFields.Values) if (field.Resident) resident++;
+        var bodies = pool?.ActiveCount ?? 0;
+        var shapes = (pool?.Capacity ?? 0) * (pool?.ShapeCapacity ?? 0);
+        PeakBodies = Math.Max(PeakBodies, bodies); PeakFields = Math.Max(PeakFields, resident); PeakShapes = Math.Max(PeakShapes, shapes);
+        _samples.Add(new { seconds = SampleSeconds, residentFields = resident, activeBodies = bodies,
+            poolCapacity = pool?.Capacity ?? 0, nativeShapeNodeCapacity = shapes,
+            preparationError = world.AsteroidPreparationError,
+            localX = world.LocalParticipant?.ControlledShip?.Position.X,
+            localY = world.LocalParticipant?.ControlledShip?.Position.Y });
+    }
+
+    internal void Flush()
+    {
+        File.WriteAllText(Path.Combine(_output, "asteroid-workload.json"), JsonConvert.SerializeObject(new
+        {
+            complete = Complete, sampleSeconds = SampleSeconds, peakBodies = PeakBodies, peakFields = PeakFields,
+            peakNativeShapeNodes = PeakShapes, assignedPositions = _positions, samples = _samples,
+            note = "Greedy regional demand restricted to chunks containing asteroid geometry, with centers at least three chunks apart; collision-clear points near asteroids. Five-second readiness warmup precedes sample. Ordinary movement and nine-weapon firing run during sample."
+        }, Formatting.Indented));
+    }
+
+    private static Vector2I[] SelectRegions(GameWorld world, int players)
+    {
+        var occupied = new HashSet<Vector2I>();
+        foreach (var field in world.AsteroidFields.Values)
+            foreach (var record in field.Records) occupied.Add(UniverseChunkCoordinator.ChunkAt(record.Position));
+        var chunks = new Vector2I[occupied.Count]; occupied.CopyTo(chunks);
+        Array.Sort(chunks, static (a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X));
+        var candidates = new List<(Vector2I Center, int[] Fields)>();
+        var relevant = new List<int>();
+        foreach (var chunk in chunks)
+        {
+            world.GetRelevantAsteroidFields(((Vector2)chunk + Vector2.One * 0.5f) * UniverseStreamingConfig.ChunkSize, relevant);
+            candidates.Add((chunk, relevant.ToArray()));
+        }
+        var selected = new List<Vector2I>();
+        var covered = new HashSet<int>();
+        while (selected.Count < players)
+        {
+            var best = -1; var gain = 0;
+            for (var c = 0; c < candidates.Count; c++)
+            {
+                var candidate = candidates[c];
+                var separated = true;
+                foreach (var other in selected)
+                    if (Math.Abs(other.X - candidate.Center.X) < 3 && Math.Abs(other.Y - candidate.Center.Y) < 3) { separated = false; break; }
+                if (!separated) continue;
+                var count = 0;
+                foreach (var field in candidate.Fields) if (!covered.Contains(field)) count += world.AsteroidFields[field].Records.Length;
+                if (count > gain) { gain = count; best = c; }
+            }
+            if (best < 0) throw new InvalidOperationException("Insufficient disjoint asteroid regions for the performance workload.");
+            selected.Add(candidates[best].Center);
+            foreach (var field in candidates[best].Fields) covered.Add(field);
+        }
+        return selected.ToArray();
+    }
+
+    private static Vector2 FindPosition(GameWorld world, ShipController ship, Vector2I region)
+    {
+        var assets = world.AsteroidAssets!;
+        var shipRadius = 0f;
+        foreach (var point in ship.Definition.ColliderPoints) shipRadius = Math.Max(shipRadius, point.Length());
+        var bounds = new Rect2((Vector2)region * UniverseStreamingConfig.ChunkSize, Vector2.One * UniverseStreamingConfig.ChunkSize);
+        var reach = shipRadius + 128;
+        foreach (var field in world.AsteroidFields.Values)
+        foreach (var record in field.Records)
+        {
+            if (!bounds.HasPoint(record.Position)) continue;
+            for (var angle = 0; angle < 24; angle++)
+            {
+                var point = record.Position + Vector2.FromAngle(angle * MathF.Tau / 24) * (reach + 128);
+                if (!bounds.HasPoint(point) || !Clear(point)) continue;
+                return point;
+            }
+        }
+        for (var y = 256; y < UniverseStreamingConfig.ChunkSize; y += 512)
+        for (var x = 256; x < UniverseStreamingConfig.ChunkSize; x += 512)
+        {
+            var point = bounds.Position + new Vector2(x, y);
+            if (Clear(point)) return point;
+        }
+        throw new InvalidOperationException($"No collision-clear position in field region {region}.");
+
+        bool Clear(Vector2 point)
+        {
+            var universe = world.Universe!;
+            if (point.X < reach || point.Y < reach || point.X > universe.Bounds.X - reach || point.Y > universe.Bounds.Y - reach) return false;
+            foreach (var body in universe.Bodies)
+            {
+                var radius = CelestialFootprint.Radius(body, universe.ParallaxFactor) + reach;
+                if (point.DistanceSquaredTo(body.Position) < radius * radius) return false;
+            }
+            foreach (var station in world.SpaceStations)
+            {
+                var radius = SpaceStationPreparation.Current!.Get(station.DefinitionIndex).Radius + reach;
+                if (point.DistanceSquaredTo(station.Position) < radius * radius) return false;
+            }
+            foreach (var field in world.AsteroidFields.Values)
+            {
+                if (point.DistanceTo(field.Descriptor.Center) > field.Descriptor.Radius + reach) continue;
+                foreach (var asteroid in field.Records)
+                {
+                    var radius = reach + assets.Appearances[asteroid.AppearanceIndex].Radius;
+                    if (point.DistanceSquaredTo(asteroid.Position) < radius * radius) return false;
+                }
+            }
+            return true;
+        }
+    }
+}

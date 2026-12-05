@@ -1,0 +1,93 @@
+{
+  "scenario": "Final full repository regression suite after asteroid fields and native teleport history fix",
+  "command": "python tools/run_tests.py",
+  "logCapture": "python tools/run_tests.py *> docs/plans/evidence/asteroid-fields-final-suite.log",
+  "configuration": "Debug",
+  "result": "PASS",
+  "exitCode": 0,
+  "recordedAtUtc": "2026-12-05T04:27:52.084452+00:00",
+  "groups": [
+    {
+      "name": "item-schema",
+      "passed": 70,
+      "failed": 0,
+      "executed": 70,
+      "discovered": 70,
+      "startedAtUtc": "2026-12-05T04:23:29.293893+00:00",
+      "finishedAtUtc": "2026-12-05T04:23:31.209743+00:00"
+    },
+    {
+      "name": "item-bounds",
+      "passed": 56,
+      "failed": 0,
+      "executed": 56,
+      "discovered": 56,
+      "startedAtUtc": "2026-12-05T04:23:32.020601+00:00",
+      "finishedAtUtc": "2026-12-05T04:23:34.710188+00:00"
+    },
+    {
+      "name": "remaining",
+      "passed": 1226,
+      "failed": 0,
+      "executed": 1226,
+      "discovered": 1234,
+      "startedAtUtc": "2026-12-05T04:23:35.512900+00:00",
+      "finishedAtUtc": "2026-12-05T04:26:47.455096+00:00"
+    }
+  ],
+  "outerExecutedTotal": 1352,
+  "outerPassedTotal": 1352,
+  "explicitWorkloadsExcluded": 8,
+  "excludedWorkloadNote": "Explicit network and performance scenarios are excluded by the default runner and reported in their separate acceptance artifacts. These are not claimed as executed here.",
+  "godotWrappers": [
+    {
+      "name": "RegistryInventoryEquipmentHotbarAndPresentation_RunInsideGodot",
+      "result": "Passed",
+      "duration": "00:01:10.6052890"
+    },
+    {
+      "name": "PooledStationRendersAfterPhysicsActivationAndCacheReentry",
+      "result": "Passed",
+      "duration": "00:00:07.7101930"
+    }
+  ],
+  "godotInternalTests": {
+    "headless": {
+      "total": 969,
+      "passed": 969,
+      "failed": 0
+    },
+    "graphical": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "priorAttempts": [
+    {
+      "result": "Harness timeout",
+      "reason": "Async NUnit cases awaited Godot frames while the synchronous NUnit engine occupied the main thread. Six client assertions were made synchronous; two real-frame cases moved into the existing asynchronous post-NUnit phase."
+    },
+    {
+      "result": "One existing area regression failed",
+      "reason": "Static-to-Kinematic history reset caused artificial area exit/re-entry for an in-area teleport. Final Rigid-to-Kinematic reset preserves broadphase classification; all area assertions now pass unchanged."
+    }
+  ],
+  "sourceStatus": {
+    "commit": "fd19dd98102bcd821c0c38e1d4cdabe955e550c4",
+    "workingTree": "Uncommitted shared asteroid-fields implementation. Final Rigid-to-Kinematic helper and all client discontinuity callers included; no production edits after this run.",
+    "sha256": {
+      "sMPGWM.Game/Scripts/ShipSystem/ShipController.cs": "58240dd6a52687c9383b1076c938923403b2ecd7beaee93cf66a0c0e92fb8bdd",
+      "sMPGWM.Game/Scripts/ShipSystem/ShipController.Simulation.cs": "8dbb277736904e8928fa7811f289587c6f8d57daa73c60a742acad01dd236a3f",
+      "sMPGWM.Game/Scripts/ShipSystem/ShipController.Sync.cs": "4c874483dcc04bdba8fe2ad2d47b0336dd40e19822fb7a9d316496a97b9b089c",
+      "sMPGWM.Game/Scripts/ShipSystem/ShipController.Docking.cs": "8bff74bf953f4398dc5ef86bf5d7993297d5d092e3518cbff061d24f1ee2c527",
+      "sMPGWM.Game/Scripts/MovementSystem/MovementStateAdapter.cs": "20397033e65619912be9034369d9e923dff29e7756ac11b0f7798e51625a4eca",
+      "sMPGWM.Game/Scripts/MovementSystem/RemoteMovementPresentation.cs": "e63857f34891acb5535b056f6fe4c7b44b78f631627808f794589336a7d2da3e",
+      "sMPGWM.Game/Scripts/MovementSystem/LocalMovementPrediction.cs": "82dcb7d4e06cf974cb7781b569673e1a344196764cb3685e002e87b1c3029d36",
+      "sMPGWM.Tests/MovementSystem/MovementDiscontinuityTests.cs": "fd5f95c81099688705986f0ab13ae1c9a09969f3ce94485ac2d48c7771a81a0d",
+      "sMPGWM.Tests/MovementSystem/ShipTeleportPhysicsTests.cs": "8d76a3c129cf1f49afa47efa88417fc51e14ee08862f024b0223478d32b182d6",
+      "sMPGWM.Tests/GodotTestRunner.cs": "92bac877493a1aa780a5bd2e9eae5308dc2552646fab69c93aa9451f4b7a3c97"
+    }
+  },
+  "portableResults": "asteroid-fields-final-test-results.zip"
+}

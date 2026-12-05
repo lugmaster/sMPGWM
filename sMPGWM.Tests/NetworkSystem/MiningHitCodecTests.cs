@@ -9,7 +9,7 @@ public sealed class MiningHitCodecTests
     public void RoundTripRetainsSessionBatchAndNumericHitIdentitiesWithoutAllocations()
     {
         var session = Guid.NewGuid();
-        var hits = new[] { new MiningHitEvent(300, 2, 4, 5, 6), new MiningHitEvent(330, 2, 4, 6, 7) };
+        var hits = new[] { new MiningHitEvent(300, 2, 4, 5, 6, 2, 9), new MiningHitEvent(330, 2, 4, 6, 7, 3, 10) };
         var decoded = new MiningHitEvent[hits.Length];
         var bytes = new byte[MiningHitCodec.HeaderBytes + hits.Length * MiningHitCodec.EventBytes];
         var valid = true;
@@ -32,7 +32,7 @@ public sealed class MiningHitCodecTests
     [Test]
     public void RejectsTruncatedAndMalformedEventsBeforeReturningAnyHits()
     {
-        var hits = new[] { new MiningHitEvent(30, 2, 4, 5, 6) };
+        var hits = new[] { new MiningHitEvent(30, 2, 4, 5, 6, 2, 9) };
         var bytes = new byte[MiningHitCodec.HeaderBytes + MiningHitCodec.EventBytes];
         MiningHitCodec.EncodeInto(Guid.NewGuid(), 1, hits, bytes);
         for (var length = 0; length < bytes.Length; length++)

@@ -61,6 +61,9 @@ public partial class UniverseNetworkVerification : Node
             {
                 if (flow.GameFlowState != GameFlowState.StartMenu) return;
                 if (GodotObject.IsInstanceValid(_world)) throw new InvalidOperationException("World survived teardown.");
+                _world = null; _manifest = null;
+                GC.Collect(); GC.WaitForPendingFinalizers();
+                GC.Collect(); GC.WaitForPendingFinalizers();
                 GD.Print("UNIVERSE_CHECK CLEAN");
                 GetTree().Quit();
                 SetProcess(false);
@@ -209,28 +212,41 @@ public partial class UniverseNetworkVerification : Node
 
     private void VerifyPopulation()
     {
-        var layout = _world!.Asteroids ?? throw new InvalidOperationException("Missing starting asteroid baseline.");
-        if (layout.Fields.Count != 2 || layout.Instances.Count == 0)
-            throw new InvalidOperationException("Starting asteroid fields are missing.");
+        var fields = _world!.AsteroidFieldDescriptors;
+        if (!NetworkManager.Instance.AsteroidBaselineReady || fields.Count == 0)
+            throw new InvalidOperationException("Generated asteroid field descriptors are missing.");
         var assets = AsteroidPreparation.Current ?? throw new InvalidOperationException("Asteroid assets are unavailable.");
-        var original = DevelopmentWorldFixture.CreateAsteroidSpawners(assets.Definitions, GameplayDefinitions.Current.Ships.All);
-        var offset = _manifest!.SpawnPosition - DevelopmentWorldFixture.DefaultPlayerSpawner.Origin;
-        for (var i = 0; i < original.Length; i++)
+        var settings = assets.Definitions.Generation;
+        var systems = new int[_manifest!.Systems.Length];
+        var openFields = 0;
+        var asteroids = 0;
+        foreach (var field in fields)
         {
-            var expected = original[i].Position + offset;
-            if (layout.Fields[i].FieldId != original[i].FieldId || layout.Fields[i].Center.DistanceTo(expected) > .05f)
-                throw new InvalidOperationException("Asteroid field did not preserve its offset from the relocated player spawn.");
-            if (layout.Fields[i].Center.DistanceTo(_manifest.SpawnPosition) >= UniverseStreamingConfig.ChunkSize)
-                throw new InvalidOperationException("Asteroid field is not near the starting area.");
+            if (field.SystemId < 0) openFields++;
+            else if (field.SystemId < systems.Length) systems[field.SystemId]++;
+            else throw new InvalidOperationException("Asteroid field references an unknown system.");
+            var definition = assets.Definitions.Fields[field.PresetIndex];
+            if (field.InstanceCount < definition.AsteroidCount.Min || field.InstanceCount > definition.AsteroidCount.Max ||
+                field.Center.DistanceTo(_manifest.SpawnPosition) <= field.Radius + settings.SpawnClearance)
+                throw new InvalidOperationException("Asteroid field violates its authored population or spawn clearance.");
+            asteroids += field.InstanceCount;
         }
+        foreach (var count in systems)
+            if (count < settings.SystemFieldCount.Min || count > settings.SystemFieldCount.Max)
+                throw new InvalidOperationException("A system has an invalid number of asteroid fields.");
+        if (openFields != (int)Math.Ceiling(systems.Length * settings.OpenSpaceFieldsPerSystem))
+            throw new InvalidOperationException("Invalid open-space asteroid field population.");
         if (_host)
         {
+            var layout = _world.Asteroids ?? throw new InvalidOperationException("Missing authoritative asteroid population.");
+            if (layout.Fields.Count != fields.Count || layout.Instances.Count != asteroids)
+                throw new InvalidOperationException("Host asteroid records disagree with their descriptors.");
             var definition = _world.Population?.Definition ?? throw new InvalidOperationException("Missing host population.");
             if (definition.Players[0].Origin.DistanceTo(_manifest.SpawnPosition) > .05f || definition.Agents.Count != 1 ||
                 definition.Agents[0].Position.DistanceTo(_manifest.SpawnPosition + new Vector2(0, -160)) > .05f)
                 throw new InvalidOperationException("Player and agent spawners did not move together.");
         }
-        GD.Print($"UNIVERSE_CHECK POPULATION fields={layout.Fields.Count} asteroids={layout.Instances.Count}");
+        GD.Print($"UNIVERSE_CHECK POPULATION fields={fields.Count} asteroids={asteroids}");
     }
 
     private void VerifyAgents()

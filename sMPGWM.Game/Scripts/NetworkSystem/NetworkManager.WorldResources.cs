@@ -23,6 +23,7 @@ public partial class NetworkManager
 
     private void PublishWorldResources()
     {
+        PublishAsteroidFields();
         if (!IsHost() || SynchronizationCoordinator == null || !_worldResources.PrepareChanges(GameWorld)) return;
         var recipients = _joins.Snapshot();
         for (var index = 0; index < _worldResources.ChunkCount; index++)
@@ -51,7 +52,6 @@ public partial class NetworkManager
         if (admission == WorldResourceAdmission.Rejected)
         { FailSession("Invalid world resource state or chunk order."); return; }
         if (admission != WorldResourceAdmission.Complete) return;
-        if (packet.Baseline) QueueAsteroidInstallation();
         TryConfirmSpawnReady();
     }
 

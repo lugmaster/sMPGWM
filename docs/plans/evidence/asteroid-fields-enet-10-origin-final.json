@@ -1,0 +1,97 @@
+{
+  "transport": "ENet",
+  "players": 10,
+  "passed": true,
+  "utc": "2026-12-05T04:29:18.080752+00:00",
+  "machine": "Windows-11-10.0.26200-SP0",
+  "processor": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
+  "logs": "C:\\Users\\lober\\AppData\\Local\\Temp\\asteroid-network-or78ck8m",
+  "descriptor_count": 28,
+  "descriptor_digest": "EB2336F4496C2047243D37D8A5811678FCB2A09A79FE7C2D1528C7FE180773AC",
+  "seed": 1,
+  "universe_size": "small",
+  "asteroid_content": "1d54ffc3f674ea5a8ffb30eac5e6d0687589de79604d5e6cdd8b474c3d84bc34",
+  "regeneration_delay_seconds": 3,
+  "layout_variant_count": 4,
+  "regenerated_fields": 10,
+  "exit_mode": "origin",
+  "celestial_areas_enabled": true,
+  "checks": [
+    "initial join",
+    "late join",
+    "separated field admissions",
+    "matching arrangements",
+    "native colliders",
+    "whole-field regeneration",
+    "leave/re-entry",
+    "teardown"
+  ],
+  "log_archive": "asteroid-fields-enet-10-origin-final.zip",
+  "clients_with_verified_reentry": [
+    "initial-1",
+    "initial-2",
+    "initial-3",
+    "initial-4",
+    "initial-5",
+    "initial-6",
+    "initial-7",
+    "initial-8",
+    "late"
+  ],
+  "clean_peer_teardowns": 10,
+  "travel": [
+    {
+      "peer": 1,
+      "distance": 347428.06,
+      "ccd": "Disabled"
+    },
+    {
+      "peer": 308859002,
+      "distance": 360300.25,
+      "ccd": "Disabled"
+    },
+    {
+      "peer": 373096614,
+      "distance": 420149.12,
+      "ccd": "Disabled"
+    },
+    {
+      "peer": 50773600,
+      "distance": 319731.16,
+      "ccd": "Disabled"
+    },
+    {
+      "peer": 77467981,
+      "distance": 333095.8,
+      "ccd": "Disabled"
+    },
+    {
+      "peer": 64543248,
+      "distance": 278970.28,
+      "ccd": "Disabled"
+    },
+    {
+      "peer": 1410203186,
+      "distance": 335114.66,
+      "ccd": "Disabled"
+    },
+    {
+      "peer": 166025095,
+      "distance": 307710.22,
+      "ccd": "Disabled"
+    },
+    {
+      "peer": 1017816925,
+      "distance": 282551.3,
+      "ccd": "Disabled"
+    },
+    {
+      "peer": 220775174,
+      "distance": 263513.47,
+      "ccd": "Disabled"
+    }
+  ],
+  "teleport_fix": "Rigid-to-kinematic native history reset only at explicit host/client movement discontinuities.",
+  "diagnostic_subsystems_disabled": false,
+  "debugger_attached": false
+}

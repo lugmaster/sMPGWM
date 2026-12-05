@@ -1,0 +1,177 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Asteroid field generation
+type: object
+additionalProperties: false
+required:
+- Format
+- SchemaVersion
+- Generation
+- Fields
+properties:
+  Format:
+    const: smpgwm_asteroid_fields
+  SchemaVersion:
+    const: 1
+  Generation:
+    type: object
+    additionalProperties: false
+    required:
+    - SystemFieldCount
+    - OpenSpaceFieldsPerSystem
+    - FieldSeparation
+    - WorldBorderMargin
+    - CelestialMargin
+    - SpawnClearance
+    - StationClearance
+    - DiscoveryDistance
+    - RegenerationSafetyMargin
+    - DistributionAttempts
+    - CandidatesPerInstance
+    - PlacementAttempts
+    - MinimumSpacing
+    - WarpFrequency
+    - WarpAmplitude
+    - NoiseFrequency
+    - NoiseOctaves
+    - Ridged
+    - PowerExponent
+    - CoreRadius
+    - ArmCount
+    - ArmWidth
+    - ArmWinding
+    - OuterDensity
+    - NoiseFloor
+    properties:
+      SystemFieldCount:
+        $ref: '#/definitions/range'
+      OpenSpaceFieldsPerSystem:
+        type: number
+        minimum: 0
+      FieldSeparation:
+        type: integer
+        minimum: 0
+      WorldBorderMargin:
+        type: integer
+        minimum: 0
+      CelestialMargin:
+        type: integer
+        minimum: 0
+      SpawnClearance:
+        type: integer
+        minimum: 0
+      StationClearance:
+        type: integer
+        minimum: 0
+      DiscoveryDistance:
+        type: integer
+        minimum: 0
+      RegenerationSafetyMargin:
+        type: integer
+        minimum: 0
+      DistributionAttempts:
+        type: integer
+        minimum: 0
+      CandidatesPerInstance:
+        type: integer
+        minimum: 0
+      PlacementAttempts:
+        type: integer
+        minimum: 0
+      MinimumSpacing:
+        type: integer
+        minimum: 0
+      WarpFrequency:
+        type: number
+        minimum: 0
+      WarpAmplitude:
+        type: number
+        minimum: 0
+      NoiseFrequency:
+        type: number
+        minimum: 0
+      NoiseOctaves:
+        type: integer
+        minimum: 0
+      Ridged:
+        type: boolean
+      PowerExponent:
+        type: number
+        minimum: 0
+      CoreRadius:
+        type: number
+        minimum: 0
+      ArmCount:
+        type: integer
+        minimum: 0
+      ArmWidth:
+        type: number
+        minimum: 0
+      ArmWinding:
+        type: number
+        minimum: 0
+      OuterDensity:
+        type: number
+        minimum: 0
+        maximum: 1
+      NoiseFloor:
+        type: number
+        minimum: 0
+        maximum: 1
+  Fields:
+    type: array
+    minItems: 2
+    maxItems: 2
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - Id
+      - AtlasId
+      - ArchetypeId
+      - AsteroidCount
+      - Coverage
+      - ExtentScale
+      - Families
+      properties:
+        Id:
+          enum:
+          - in_system
+          - open_space
+        AtlasId:
+          type: string
+        ArchetypeId:
+          type: string
+        AsteroidCount:
+          $ref: '#/definitions/range'
+        Coverage:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 0.5
+        ExtentScale:
+          type: number
+          minimum: 1
+        Families:
+          type: array
+          minItems: 2
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - TypeId
+            properties:
+              TypeId:
+                type: string
+definitions:
+  range:
+    type: object
+    additionalProperties: false
+    required:
+    - Min
+    - Max
+    properties:
+      Min:
+        type: integer
+        minimum: 1
+      Max:
+        type: integer
+        minimum: 1

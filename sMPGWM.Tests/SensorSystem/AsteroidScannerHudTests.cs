@@ -34,7 +34,7 @@ public sealed class AsteroidScannerHudTests
         Equip(world, observer, "basic_tool_fixture", "tool_fixture");
         Equip(world, observer, "mining_laser_mk1", "tool_1");
 
-        var assets = AsteroidPreparation.Current!;
+        var assets = AsteroidRuntimeTestData.Assets();
         var preset = assets.Definitions.Fields[0];
         var oreIndex = -1;
         var plainIndex = -1;
@@ -49,7 +49,9 @@ public sealed class AsteroidScannerHudTests
         var ore = new AsteroidInstanceRecord(1, 1, oreIndex, new(500, 0), .7f);
         var plain = new AsteroidInstanceRecord(2, 1, plainIndex, new(900, 0), 0);
         world.InstallAsteroids(assets, new AsteroidFieldLayout(1, 3,
-            [new AsteroidFieldRecord(1, 0, new(700, 0), 2)], [ore, plain]));
+            [new AsteroidFieldRecord(1, 0, new(700, 0), 2) { Radius = 1500 }], [ore, plain]));
+        for (var i = 0; i < 100 && !world.IsAsteroidFieldReady(1); i++) world._Process(0);
+        Assert.That(world.IsAsteroidFieldReady(1), Is.True);
         var state = new AsteroidMiningState(ore.InstanceId, 100, 100);
         Assert.That(world.ApplyAsteroidMining(state.Snapshot with { Revision = 2 }), Is.True);
         var points = assets.Appearances[oreIndex].Shapes[0].Points;

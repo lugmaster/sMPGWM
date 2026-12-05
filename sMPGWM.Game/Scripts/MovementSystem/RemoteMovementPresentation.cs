@@ -16,7 +16,7 @@ public sealed class RemoteMovementPresentation
     {
         if (!ship.ShipRuntime.IsAlive || ship.Docking.IsDocked)
         {
-            MovementStateAdapter.Restore(ship, sample);
+            MovementStateAdapter.Restore(ship, sample, baseline);
             _buffers.Remove(peer);
             ship.ShipPresentation.MovementFlags = 0;
             ship.ShipPresentation.Snap();
@@ -24,10 +24,10 @@ public sealed class RemoteMovementPresentation
         }
         var oldPosition = ship.ShipPresentation.Position;
         float oldAngle = ship.ShipPresentation.Rotation;
-        MovementStateAdapter.Restore(ship, sample);
         if (!_buffers.TryGetValue(peer, out var buffer)) _buffers[peer] = buffer = new(65);
         bool reset = baseline || buffer.Count == 0 || buffer[^1].State.Revision != sample.Revision ||
             buffer[^1].State.Generation != sample.Generation || buffer[^1].State.Entity != sample.Entity;
+        MovementStateAdapter.Restore(ship, sample, reset);
         if (reset) buffer.Clear();
         buffer.Add((tick, sample));
         if (buffer.Count > 64) buffer.RemoveAt(0);

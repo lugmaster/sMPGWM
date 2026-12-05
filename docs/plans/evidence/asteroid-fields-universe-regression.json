@@ -1,0 +1,58 @@
+{
+  "command": "python tools/run_universe_slice.py --players 3 --population-fixtures",
+  "result": "PASS",
+  "configuration": "Debug",
+  "dateUtc": "2026-12-05T03:56:20.785204+00:00",
+  "buildWarnings": 0,
+  "buildErrors": 0,
+  "transport": "ENet",
+  "players": 3,
+  "checks": [
+    "Generated field descriptors and authored system/open-space counts",
+    "Spawn clearance instead of obsolete spawn-relative asteroid fixtures",
+    "Authoritative population totals match descriptors",
+    "Development player and agent spawn relocation",
+    "Live agent spawner",
+    "Exact universe manifest replication",
+    "Uninterrupted ship chunk crossing",
+    "Late join",
+    "Separated player positions and map roster",
+    "All peers exit0 with clean session teardown"
+  ],
+  "sourceFixtureSha256": "2c7d6b39fa15eb6e7136034d846dd63d9695c1bd6db296380ee75a77203e0c1b",
+  "sourceDriverSha256": "8cb6989c02e4b6bbd9aed4e38933b61c3e1cb1057415705aef49379f2729b001",
+  "stagedProject": "C:\\Users\\lober\\AppData\\Local\\Temp\\universe-network-ppbpj3yg\\project",
+  "peers": [
+    {
+      "name": "host",
+      "celestialBodies": 328,
+      "universeDigest": "A0860D4FA7DD1B34BCBA5DFB4DC9EAB0D80A688A09E60AE00892061DEE15A72F",
+      "fieldDescriptors": 83,
+      "totalDescribedAsteroids": 19961,
+      "mapVerified": true,
+      "cleanTeardown": true,
+      "errors": false
+    },
+    {
+      "name": "initial",
+      "celestialBodies": 328,
+      "universeDigest": "A0860D4FA7DD1B34BCBA5DFB4DC9EAB0D80A688A09E60AE00892061DEE15A72F",
+      "fieldDescriptors": 83,
+      "totalDescribedAsteroids": 19961,
+      "mapVerified": true,
+      "cleanTeardown": true,
+      "errors": false
+    },
+    {
+      "name": "late-1",
+      "celestialBodies": 328,
+      "universeDigest": "A0860D4FA7DD1B34BCBA5DFB4DC9EAB0D80A688A09E60AE00892061DEE15A72F",
+      "fieldDescriptors": 83,
+      "totalDescribedAsteroids": 19961,
+      "mapVerified": true,
+      "cleanTeardown": true,
+      "errors": false
+    }
+  ],
+  "limitation": "Focused correctness check; no frame-time or Steam acceptance claim."
+}

@@ -38,6 +38,8 @@ public partial class GameWorld
 
     public override void _Process(double delta)
     {
+        if (_asteroidReconcileQueued) ReconcileAsteroids();
+        ContinueAsteroidPreparation();
         if (_loot == null) return;
         if (_lootPresentation == null)
         {

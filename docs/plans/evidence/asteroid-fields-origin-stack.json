@@ -1,0 +1,46 @@
+{
+  "diagnostic_only": true,
+  "transport": "ENet",
+  "players": 10,
+  "passed": false,
+  "scenario": "Simultaneous long-distance teleports from separated fields toward positions near the universe origin",
+  "logs": "C:/Users/lober/AppData/Local/Temp/asteroid-network-_gwx1a_m",
+  "stack_file": "asteroid-fields-origin-managed-stack.txt",
+  "stack_tool": "dotnet-stack 10.0.750501, isolated temporary tool installation",
+  "stack_capture_utc": "2026-12-05T03:57:57Z",
+  "stack_completed_utc": "2026-12-05T03:57:58Z",
+  "debugger_attached": false,
+  "watchdog_stage": "movement publication done",
+  "watchdog_elapsed_ms": [
+    1828,
+    2828,
+    3828,
+    4828,
+    5828,
+    6828,
+    7828,
+    8828,
+    9828
+  ],
+  "observations": [
+    "All ten peers joined and regenerated fields before the travel step.",
+    "Managed gameplay and movement publication returned before the recorded gap.",
+    "The deferred station reconciliation callback and its native activate/release calls were instrumented; none was the active watchdog stage during this gap.",
+    "Automatic capture ran during the gap and recorded CLR timer, gate and idle worker threads, without managed main-thread frames.",
+    "Clients reached movement recovery timeout; the host later continued processing frames."
+  ],
+  "limitations": [
+    "The exact blocking native routine remains unidentified; absence of managed main-thread frames alone does not identify a native subsystem.",
+    "LLDB inspected a separate diagnostic run but exposed only one unsymbolized frame; no native engine PDB/sym/debug files are present in the installed engine directory.",
+    "The successful default clear-chunk travel run changes both destination and travel distance, so those factors are not yet isolated.",
+    "Retaining released asteroid transforms and suppressing native celestial area activation did not remove the failure in separate controls.",
+    "This diagnostic is excluded from normal collider acceptance and performance measurements."
+  ],
+  "subsequent_resolution": {
+    "status": "resolved",
+    "cause": "The installed Godot build expands kinematic swept bounds across teleport distances; reproduced with bare ships and active native asteroid-shaped bodies without GameWorld, networking, celestial areas or stations.",
+    "fix": "Rigid-to-kinematic native history reset only at explicit host/client movement discontinuities.",
+    "acceptance_report": "asteroid-fields-enet-10-origin-final.json",
+    "native_control_evidence": "asteroid-native-teleport"
+  }
+}

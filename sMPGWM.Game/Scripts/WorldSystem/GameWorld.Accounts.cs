@@ -45,11 +45,12 @@ public partial class GameWorld
         foreach (var binding in _accountBindings.Values)
             if (ReferenceEquals(binding, account)) throw new InvalidOperationException("Account already has a live session.");
         _accountBindings.Add(peer, account);
+        _discoveryAccounts.Add(peer, verifiedIdentity);
         if (_players.TryGetValue(peer, out var player)) player.Account = account;
     }
 
     private CurrencyAccount? AccountForPeer(int peer) => _accountBindings.GetValueOrDefault(peer);
-    private void ReleaseAccountBinding(int peer) => _accountBindings.Remove(peer);
+    private void ReleaseAccountBinding(int peer) { _accountBindings.Remove(peer); _discoveryAccounts.Remove(peer); }
     private void ClearPlayerAccounts()
     {
         _reconnectIdentities.Clear();

@@ -13,5 +13,6 @@ internal partial class CelestialDiscoveryUpdater(GameWorld world) : Node
         if (_elapsed < .1) return;
         _elapsed %= .1;
         world.UpdateCelestialDiscovery();
+        world.UpdateAsteroidDiscovery();
     }
 }

@@ -115,8 +115,8 @@ internal sealed class InventorySessionPreparationBenchmark : IDisposable
             NetworkType.Lan, 10, 30000, Address: _client ? "127.0.0.1" : "", Port: port)
         {
             RestoredWorldState = saved,
-            Population = DevelopmentWorldFixture.Create(true, false, false, AsteroidPreparation.Current!.Definitions,
-                GameplayDefinitions.Current.Ships.All, 0)
+            AsteroidLayout = new AsteroidFieldLayout(0, 1, [], []),
+            Population = DevelopmentWorldFixture.Create(true, false, 0)
         };
         _coordinator.Start(scope =>
         {

@@ -67,7 +67,7 @@ public partial class GameWorld
                 RespawnDeadlineTick = owner.RespawnDeadlineTick
             };
         return new RestoredWorldState(completedTick, abilitySequence, _spawnIndex, ships, players, localHotbar,
-            Asteroids == null ? null : new RestoredAsteroidState(_asteroidAssets!.Checksum, Asteroids, CaptureAsteroidMining()), _loot?.Capture(),
+            Asteroids == null ? null : new RestoredAsteroidState(_asteroidAssets!.Checksum, CaptureAsteroidPopulation(), CaptureAsteroidMining()), _loot?.Capture(),
             SpaceStations.Count == 0 ? null : new RestoredSpaceStationState(SpaceStationPreparation.Checksum, CaptureSpaceStations()))
             { Universe = Universe };
     }
@@ -105,7 +105,7 @@ public partial class GameWorld
             asteroidAssets = AsteroidPreparation.Current ?? throw new InvalidOperationException("Prepare asteroid assets before restoring asteroid state.");
             if (asteroids.ContentChecksum != asteroidAssets.Checksum)
                 throw new ArgumentException("Restored asteroid content is incompatible with the prepared catalogue; restart with matching content.");
-            ValidateAsteroidLayout(asteroidAssets, asteroids.Layout);
+            AsteroidPopulationValidator.Validate(asteroidAssets.Definitions, asteroids.Layout.Fields, asteroids.Layout.Instances);
             foreach (var saved in state.Ships)
             {
                 if (saved?.Entity == null || !saved.Entity.Position.IsFinite() || !float.IsFinite(saved.Entity.Rotation))
@@ -113,8 +113,8 @@ public partial class GameWorld
                 var definition = GameplayDefinitions.Current.Ships.GetById(saved.Entity.ShipId);
                 var polygon = new Vector2[definition.ColliderPoints.Count];
                 var transform = new Transform2D(saved.Entity.Rotation, saved.Entity.Position);
-                for (var i = 0; i < polygon.Length; i++) polygon[i] = transform * definition.ColliderPoints[i];
-                ValidateAsteroidClearance(polygon, saved.Entity.EntityId, asteroidAssets, asteroids.Layout, asteroids.MiningById);
+                for (var i = 0; i < polygon.Length; i++) polygon[i] = definition.ColliderPoints[i];
+                AsteroidShipClearance.Validate(polygon, transform, asteroidAssets, asteroids.Layout, asteroids.MiningById);
             }
         }
         var entities = new EntitySpawnRecord[state.Ships.Count];

@@ -1,0 +1,29 @@
+[
+  {
+    "run": "5-players-run-1",
+    "exitCodes": {
+      "host": 0,
+      "client-1": 0,
+      "client-2": 0,
+      "client-3": 0,
+      "client-4": 0
+    },
+    "seconds": 81.52881930000149
+  },
+  {
+    "run": "10-players-run-1",
+    "exitCodes": {
+      "host": 0,
+      "client-1": 0,
+      "client-2": 0,
+      "client-3": 0,
+      "client-4": 0,
+      "client-5": 0,
+      "client-6": 0,
+      "client-7": 0,
+      "client-8": 0,
+      "client-9": 0
+    },
+    "seconds": 96.09721680000075
+  }
+]

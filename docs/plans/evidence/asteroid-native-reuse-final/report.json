@@ -1,0 +1,73 @@
+{
+  "scenario": "native-field-residency",
+  "limitation": "Headless component benchmark; no transport, weapon workload or rendered frame acceptance.",
+  "configuration": "Debug",
+  "sampling": "1200 process frames after every demanded field reports ready",
+  "seed": 1042,
+  "players": 10,
+  "fields": 30,
+  "asteroids": 22500,
+  "bodies": 22500,
+  "shapeCapacityPerBody": 16,
+  "shapeNodes": 360000,
+  "preparationSeconds": 26.7825224,
+  "preparationBudgetMs": 1.0,
+  "workingSetDeltaBytes": 1432907776,
+  "nativeStaticDeltaBytes": 1236352032,
+  "frame": {
+    "median": 6.896,
+    "p95": 6.944444444444445,
+    "p99": 6.944444444444445,
+    "maximum": 6.944444444444445
+  },
+  "runtimeStep": {
+    "median": 0.0098,
+    "p95": 0.0174,
+    "p99": 0.0227,
+    "maximum": 0.0557
+  },
+  "nativePhysics": {
+    "median": 0.707,
+    "p95": 0.8180000000000001,
+    "p99": 0.8180000000000001,
+    "maximum": 0.8180000000000001
+  },
+  "idleRuntimeAllocatedBytes": 0,
+  "frameMeasurement": "frame uses Godot delta, which can clamp long stalls; reuse also reports Stopwatch wall-frame intervals and synchronous runtime-step cost",
+  "reuse": [
+    {
+      "cycle": 1,
+      "maximumFrameMs": 12.306222222222223,
+      "maximumWallFrameMs": 16.5246,
+      "maximumStepMs": 9.4002,
+      "elapsedSeconds": 15.7871002,
+      "bodies": 22500,
+      "shapeNodes": 360000,
+      "nativeBytes": 1368520058
+    },
+    {
+      "cycle": 2,
+      "maximumFrameMs": 6.944444444444445,
+      "maximumWallFrameMs": 11.6903,
+      "maximumStepMs": 8.1031,
+      "elapsedSeconds": 15.2440638,
+      "bodies": 22500,
+      "shapeNodes": 360000,
+      "nativeBytes": 1368943210
+    },
+    {
+      "cycle": 3,
+      "maximumFrameMs": 9.559222222220372,
+      "maximumWallFrameMs": 18.9583,
+      "maximumStepMs": 5.5432,
+      "elapsedSeconds": 15.5278461,
+      "bodies": 22500,
+      "shapeNodes": 360000,
+      "nativeBytes": 1369343010
+    }
+  ],
+  "samples": 1200,
+  "processor": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
+  "engine": "4.7.2-stable (official)",
+  "os": "Windows"
+}

@@ -4,7 +4,6 @@ namespace sMPGWM.Scripts.AsteroidSystem;
 
 public sealed class AsteroidMiningState
 {
-    public const long RespawnDelayTicks = 10800;
     public AsteroidMiningSnapshot Snapshot { get; private set; }
 
     public AsteroidMiningState(long id, double hardness, int resources)
@@ -21,8 +20,8 @@ public sealed class AsteroidMiningState
         s.CurrentHardness >= 0 && s.CurrentHardness <= s.InitialHardness && s.InitialResourceAmount >= 0 &&
         s.ProcessedThreshold is >= 0 and <= 10 && s.YieldRemainder is >= 0 and < 5500 &&
         s.Generation > 0 && s.Generation < long.MaxValue && s.Revision > 0 && s.Revision < long.MaxValue &&
-        (s.Active ? s.CurrentHardness > 0 && s.RespawnTick == -1 && s.ProcessedThreshold < 10 :
-            s.CurrentHardness == 0 && s.ProcessedThreshold == 10 && s.RespawnTick >= 0) &&
+        (s.Active ? s.CurrentHardness > 0 && s.DepletionTick == -1 && s.ProcessedThreshold < 10 :
+            s.CurrentHardness == 0 && s.ProcessedThreshold == 10 && s.DepletionTick >= 0) &&
         s.ProcessedThreshold == CrossedThresholds(s.InitialHardness, s.CurrentHardness);
 
     private static int CrossedThresholds(double initial, double remaining)
@@ -36,7 +35,7 @@ public sealed class AsteroidMiningState
     {
         var before = Snapshot;
         if (!before.Active || !double.IsFinite(impact) || impact <= 0 || !double.IsFinite(duration) || duration <= 0 ||
-            !double.IsFinite(efficiency) || efficiency is < 0 or > 100 || tick < 0 || tick > long.MaxValue - RespawnDelayTicks)
+            !double.IsFinite(efficiency) || efficiency is < 0 or > 100 || tick < 0)
             return false;
         var hardness = Math.Max(0, before.CurrentHardness - impact * duration);
         var threshold = CrossedThresholds(before.InitialHardness, hardness);
@@ -52,23 +51,14 @@ public sealed class AsteroidMiningState
         if (quantity > 0 && !storeOre(quantity)) return false;
         Snapshot = before with { CurrentHardness = hardness, ProcessedThreshold = threshold, YieldRemainder = remainder,
             Active = hardness > 0, Revision = checked(before.Revision + 1),
-            RespawnTick = hardness > 0 ? -1 : checked(tick + RespawnDelayTicks) };
-        return true;
-    }
-
-    public bool Respawn(long tick)
-    {
-        var before = Snapshot;
-        if (before.Active || tick < before.RespawnTick) return false;
-        Snapshot = before with { CurrentHardness = before.InitialHardness, ProcessedThreshold = 0, YieldRemainder = 0,
-            Active = true, Generation = checked(before.Generation + 1), Revision = checked(before.Revision + 1), RespawnTick = -1 };
+            DepletionTick = hardness > 0 ? -1 : tick };
         return true;
     }
 
     public bool Apply(AsteroidMiningSnapshot incoming)
     {
         if (!IsValid(incoming) || incoming.Id != Snapshot.Id || incoming.Generation < Snapshot.Generation ||
-            incoming.Revision <= Snapshot.Revision) return false;
+            incoming.Generation == Snapshot.Generation && incoming.Revision <= Snapshot.Revision) return false;
         Snapshot = incoming;
         return true;
     }

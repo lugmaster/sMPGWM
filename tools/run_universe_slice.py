@@ -14,7 +14,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--players", type=int, choices=range(3, 11), default=3)
     parser.add_argument("--graphics-host", action="store_true", help="Render the host offscreen with OpenGL and capture gameplay and the map.")
-    parser.add_argument("--population-fixtures", action="store_true", help="Enable and verify the normal asteroid fields and agent spawners at the universe spawn.")
+    parser.add_argument("--population-fixtures", action="store_true", help="Verify generated asteroid field descriptors and enable the development agent spawner at the universe spawn.")
     options = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     engine = os.environ.get("GODOT_BIN", str(Path.home() / "godot_engine/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe"))
@@ -33,7 +33,7 @@ def main():
     config = project / "config/config.cfg"
     content = config.read_text(encoding="utf-8")
     fixtures = "true" if options.population_fixtures else "false"
-    for key, value in (("port", str(port)), ("use_dev_spawning_fixture", fixtures), ("use_dev_resource_fixture", fixtures)):
+    for key, value in (("port", str(port)), ("use_dev_spawning_fixture", fixtures)):
         content, count = re.subn(rf"(?m)^{key}\s*=.*$", f"{key}={value}", content)
         if count != 1:
             raise RuntimeError(f"Expected one configuration key: {key}")
@@ -78,7 +78,7 @@ def main():
         ready = wait_for(entry, r"UNIVERSE_CHECK READY bodies=(\d+) digest=([A-F0-9]+)")
         print(f"{name}: ready bodies={ready[1]} digest={ready[2]}", flush=True)
         if options.population_fixtures:
-            wait_for(entry, r"UNIVERSE_CHECK POPULATION fields=2 asteroids=\d+")
+            wait_for(entry, r"UNIVERSE_CHECK POPULATION fields=\d+ asteroids=\d+")
         if graphical:
             wait_for(entry, r"UNIVERSE_CHECK CAPTURE gameplay.png")
         return entry, ready.groups()
@@ -102,7 +102,7 @@ def main():
             print(f"{entry[0]}: replicated positions and map verified", flush=True)
         if options.population_fixtures:
             wait_for(host, r"UNIVERSE_CHECK AGENTS count=\d+")
-            print("Starting asteroid fields and live agent spawner verified", flush=True)
+            print("Generated asteroid field descriptors and live agent spawner verified", flush=True)
         if options.graphics_host:
             wait_for(host, r"UNIVERSE_CHECK CAPTURE map.png")
             artifacts = root / "artifacts/universe"

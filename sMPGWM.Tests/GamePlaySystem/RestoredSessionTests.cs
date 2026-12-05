@@ -1,5 +1,6 @@
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
@@ -40,7 +41,11 @@ public class RestoredSessionTests
                 coordinator.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
                 coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
                 coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
-                    new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port) { RestoredWorldState = saved },
+                    new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port)
+                    {
+                        RestoredWorldState = saved,
+                        AsteroidLayout = new AsteroidFieldLayout(0, 1, [], [])
+                    },
                     coordinator));
                 session!.NetworkManager.CreateNetwork();
                 Assert.That(errors, Is.Empty);
@@ -130,7 +135,11 @@ public class RestoredSessionTests
         coordinator.SessionInitialization.PrepareDefinitions(() => { });
         coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         coordinator.Start(scope => GameSessionFactory.Create(scope, null!, null!, null!,
-            new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000) { RestoredWorldState = saved },
+            new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000)
+            {
+                RestoredWorldState = saved,
+                AsteroidLayout = new AsteroidFieldLayout(0, 1, [], [])
+            },
             coordinator));
         Assert.That(coordinator.State, Is.EqualTo(SessionState.Stopped));
         Assert.That(failures, Has.Count.EqualTo(1));

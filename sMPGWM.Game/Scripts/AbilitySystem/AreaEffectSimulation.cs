@@ -159,6 +159,7 @@ public sealed class AreaEffectSimulation : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var slot = _sourceSlots[sourceId];
+        if (_areas[slot].Active == active) return;
         _areas[slot].SetActive(active);
         if (!active)
         {

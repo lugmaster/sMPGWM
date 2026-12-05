@@ -1,0 +1,29 @@
+{
+  "transport": "ENet",
+  "players": 10,
+  "passed": true,
+  "utc": "2026-12-05T03:43:47.397432+00:00",
+  "machine": "Windows-11-10.0.26200-SP0",
+  "processor": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
+  "logs": "C:\\Users\\lober\\AppData\\Local\\Temp\\asteroid-network-v36skg5m",
+  "descriptor_count": 28,
+  "descriptor_digest": "EB2336F4496C2047243D37D8A5811678FCB2A09A79FE7C2D1528C7FE180773AC",
+  "seed": 1,
+  "universe_size": "small",
+  "asteroid_content": "1d54ffc3f674ea5a8ffb30eac5e6d0687589de79604d5e6cdd8b474c3d84bc34",
+  "regeneration_delay_seconds": 3,
+  "layout_variant_count": 4,
+  "regenerated_fields": 10,
+  "exit_mode": "clear_chunks",
+  "celestial_areas_enabled": true,
+  "checks": [
+    "initial join",
+    "late join",
+    "separated field admissions",
+    "matching arrangements",
+    "native colliders",
+    "whole-field regeneration",
+    "leave/re-entry",
+    "teardown"
+  ]
+}

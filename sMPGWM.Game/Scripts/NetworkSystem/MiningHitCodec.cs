@@ -5,7 +5,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 public static class MiningHitCodec
 {
-    public const int HeaderBytes = 25, EventBytes = 36, MaxEvents = 32;
+    public const int HeaderBytes = 25, EventBytes = 44, MaxEvents = 32;
 
     public static void EncodeInto(Guid session, long batch, ReadOnlySpan<MiningHitEvent> hits, Span<byte> bytes)
     {
@@ -17,7 +17,7 @@ public static class MiningHitCodec
         {
             if (!IsValid(hit)) throw new ArgumentException("Invalid mining hit.");
             writer.Long(hit.Tick); writer.Int(hit.Shooter); writer.Long((long)hit.Item);
-            writer.Long(hit.Sequence); writer.Long(hit.Asteroid);
+            writer.Long(hit.Sequence); writer.Int(hit.Field); writer.Long(hit.Generation); writer.Int(hit.Slot);
         }
     }
 
@@ -31,7 +31,7 @@ public static class MiningHitCodec
             bytes.Length != HeaderBytes + length * EventBytes) return false;
         for (var i = 0; i < length; i++)
         {
-            var hit = new MiningHitEvent(reader.Long(), reader.Int(), unchecked((ulong)reader.Long()), reader.Long(), reader.Long());
+            var hit = new MiningHitEvent(reader.Long(), reader.Int(), unchecked((ulong)reader.Long()), reader.Long(), reader.Int(), reader.Long(), reader.Int());
             if (!IsValid(hit)) return false;
             hits[i] = hit;
         }
@@ -40,5 +40,5 @@ public static class MiningHitCodec
     }
 
     public static bool IsValid(MiningHitEvent hit) => hit.Tick is >= 0 and <= SnapshotEnvelope.MaxTick && hit.Shooter > 0 &&
-        hit.Item is > 0 and <= long.MaxValue && hit.Sequence is > 0 and < long.MaxValue && hit.Asteroid is > 0 and < long.MaxValue;
+        hit.Item is > 0 and <= long.MaxValue && hit.Sequence is > 0 and < long.MaxValue && hit.Field > 0 && hit.Generation is > 0 and < long.MaxValue && hit.Slot is >= 0 and < AsteroidSystem.AsteroidBaselineProtocol.MaxInstances;
 }

@@ -1,0 +1,5086 @@
+{
+  "status": "All five peers completed the timed gameplay workload; client2 crashed after session stop during immediate engine shutdown. Matrix aborted before ten-player run.",
+  "cause": "Native FATAL _instance_binding_free_callback at modules/mono/csharp_script.cpp:1220 after PERFORMANCE_COMPLETE success=True. Exit0xC000001D. Test harness called GetTree.Quit immediately after deferred QuitToStartMenu.",
+  "fixtureFix": "Wait for StartMenu teardown, release held scene references, and collect/wait for pending finalizers twice before engine Quit, matching the existing asteroid network fixture. No gameplay or production change.",
+  "limitations": [
+    "Single 30-second ready-state local ENet sample; background user Godot editor and editor-launched game remained open.",
+    "Screenshots and map interactions after sample 30 seconds do not contribute to measured gameplay statistics.",
+    "The failed shutdown is retained as a failure; timed results do not imply clean process completion."
+  ],
+  "sourceRevision": "fd19dd98102bcd821c0c38e1d4cdabe955e550c4",
+  "environment": {
+    "machine": "Kistl",
+    "cpu": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
+    "os": "Windows-11-10.0.26200-SP0",
+    "logicalProcessors": 16,
+    "engineVersion": "4.7.2.stable.mono.official.ed1daf0bf",
+    "dotnetVersion": "10.0.100"
+  },
+  "arguments": {
+    "output": "C:/Users/lober/AppData/Local/Temp/smpgwm-fields-rendered-final-20261205",
+    "players": [
+      5,
+      10
+    ],
+    "repeats": 1,
+    "seconds": 30.0,
+    "scenario": "firing",
+    "weapons": 9,
+    "weapon_rate": 15,
+    "configuration": "Release",
+    "diagnostic": false,
+    "uninstrumented": false,
+    "latejoin": false,
+    "impairment": "none",
+    "render_host": true,
+    "render_client": false,
+    "show_collider_canvas": false,
+    "asteroids": "maximum",
+    "prepare_only": false,
+    "field_separated": true
+  },
+  "runs": [
+    {
+      "path": "5-players-run-1",
+      "players": 5,
+      "configuration": "Release",
+      "arguments": {
+        "output": "C:/Users/lober/AppData/Local/Temp/smpgwm-fields-rendered-final-20261205",
+        "players": [
+          5,
+          10
+        ],
+        "repeats": 1,
+        "seconds": 30.0,
+        "scenario": "firing",
+        "weapons": 9,
+        "weapon_rate": 15,
+        "configuration": "Release",
+        "diagnostic": false,
+        "uninstrumented": false,
+        "latejoin": false,
+        "impairment": "none",
+        "render_host": true,
+        "render_client": false,
+        "show_collider_canvas": false,
+        "asteroids": "maximum",
+        "prepare_only": false,
+        "field_separated": true
+      },
+      "peers": [
+        {
+          "path": "5-players-run-1\\client-1",
+          "peer": "client-1",
+          "offsetSeconds": -43.9109352,
+          "workload": {
+            "success": true,
+            "role": "client",
+            "scenario": "firing",
+            "duration": 73.9131212,
+            "offset": 3.0,
+            "distanceTravelled": 531657.4424920082,
+            "expectedPeers": 5,
+            "asteroidMode": "maximum",
+            "asteroidCount": -1,
+            "mapComplete": true,
+            "asteroidPreparation": {
+              "ElapsedMilliseconds": 4229.5455,
+              "LongestAppearanceMilliseconds": 41.6729,
+              "TextureBytes": 5767168,
+              "PeakAccountedBufferBytes": 13852269,
+              "CacheHits": 0,
+              "ConvexPieces": 2837,
+              "ConvexVertices": 13033,
+              "LongestSliceMilliseconds": 61.4781,
+              "DefinitionMilliseconds": 60.748,
+              "LongestDecodeMilliseconds": 10.2548
+            },
+            "asteroidContentChecksum": "1872c5078609c049fb68b6d12793831fe471660281d463eea384a8c03c0a27cc",
+            "assemblyConfiguration": "Release",
+            "jitOptimizerDisabled": false,
+            "firstActiveSeconds": 22.2389464,
+            "maxPeers": 5,
+            "acceptedAbilities": 30,
+            "rejectedAbilities": 0,
+            "transferAttempts": 0,
+            "staleAttempts": 0,
+            "itemRejections": 0,
+            "inventoryRevisionChanges": 1,
+            "acceptedShots": 0,
+            "receivedShots": 14607,
+            "hitShots": 6296,
+            "shieldHits": 0,
+            "effectQueueDrops": 0,
+            "effectQueueHighWater": 36,
+            "audioDrops": 12348,
+            "effectIdentityDrops": 0,
+            "muzzleMetrics": {
+              "Capacity": 192,
+              "Active": 27,
+              "HighWater": 36,
+              "Dropped": 0
+            },
+            "tracerMetrics": {
+              "Capacity": 224,
+              "Active": 45,
+              "HighWater": 45,
+              "Dropped": 0
+            },
+            "impactMetrics": {
+              "Capacity": 416,
+              "Active": 67,
+              "HighWater": 86,
+              "Dropped": 0
+            },
+            "shieldMetrics": {
+              "Capacity": 320,
+              "Active": 0,
+              "HighWater": 0,
+              "Dropped": 0
+            },
+            "shotBytesPublished": 0,
+            "shotStagingHighWater": 0,
+            "shotStagingDrops": 0,
+            "pendingShotHighWater": 72,
+            "pendingShotDrops": 0,
+            "shotDedupCapacityDrops": 0,
+            "shotDedupHighWater": 45,
+            "restored": false,
+            "dataChecksum": "eae594eb62bb790429873b7af59694d44df956239352f855508447a00688ee32",
+            "configChecksum": "64549f7b77866c15ea974774d2b7ded158a48425fc6ff8b98eefc70ec0dee1b4"
+          },
+          "asteroidWorkload": {
+            "complete": true,
+            "sampleSeconds": 30.0248298,
+            "peakBodies": 1200,
+            "peakFields": 4,
+            "peakNativeShapeNodes": 19200,
+            "assignedPositions": {},
+            "samples": [
+              {
+                "seconds": 0.007918,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644565.5,
+                "localY": 656990.94
+              },
+              {
+                "seconds": 1.0239954,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644775.5,
+                "localY": 656990.94
+              },
+              {
+                "seconds": 2.0240405,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 3.040936,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 4.0573376,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 5.0741048,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 6.0741439,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 7.0904109,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 8.0904722,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 9.1074508,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 10.107476,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 11.1236646,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 12.1407417,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 13.1571938,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 14.1738327,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 15.1902007,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 16.2070451,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 17.2070666,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 18.2234192,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 19.240294,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 20.256612,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 21.2567154,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 22.273583,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 23.2898911,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 24.3070174,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 25.3070527,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 26.3230543,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 27.3230356,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 28.3398949,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              },
+              {
+                "seconds": 29.3565701,
+                "residentFields": 4,
+                "activeBodies": 1200,
+                "poolCapacity": 1200,
+                "nativeShapeNodeCapacity": 19200,
+                "preparationError": null,
+                "localX": 644784.7,
+                "localY": 656990.8
+              }
+            ],
+            "note": "Greedy regional demand restricted to chunks containing asteroid geometry, with centers at least three chunks apart; collision-clear points near asteroids. Five-second readiness warmup precedes sample. Ordinary movement and nine-weapon firing run during sample."
+          },
+          "recorder": {
+            "enabled": true,
+            "durationSeconds": 73.9363357,
+            "allocatedBytes": 155016080,
+            "cpuMs": 15515.625,
+            "collections": [
+              7,
+              3,
+              1
+            ],
+            "totalGcPauseMs": 64.211,
+            "stopwatchFrequency": 10000000,
+            "steps": 4074,
+            "publications": 0,
+            "arrivals": 1548,
+            "frames": 4288,
+            "samples": 74,
+            "dropped": {
+              "steps": 0,
+              "publications": 0,
+              "arrivals": 0,
+              "frames": 0,
+              "samples": 0,
+              "markers": 0
+            },
+            "note": "Bounded recorder; Godot work monitors may report the preceding engine frame. Heap figures update at collections. Process allocation totals include recorder 1 Hz sampling; CSV/JSON output occurs after cutoff. GC pause column is cumulative, not individual pause durations."
+          },
+          "loadingToActiveSeconds": 21.2294824,
+          "markers": [
+            {
+              "time_s": "0.000015100",
+              "name": "process_ready"
+            },
+            {
+              "time_s": "1.010070200",
+              "name": "loading_start"
+            },
+            {
+              "time_s": "1.054119100",
+              "name": "phase_definitions_start"
+            },
+            {
+              "time_s": "1.054183100",
+              "name": "phase_definitions_end"
+            },
+            {
+              "time_s": "5.396981900",
+              "name": "phase_construction_start"
+            },
+            {
+              "time_s": "5.607068900",
+              "name": "phase_construction_end"
+            },
+            {
+              "time_s": "21.426567500",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "21.427959200",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "21.431074700",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "21.432885400",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "21.435569100",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "21.435601400",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "21.435606500",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "21.435610000",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "22.223543500",
+              "name": "phase_binding_start"
+            },
+            {
+              "time_s": "22.223577400",
+              "name": "phase_binding_end"
+            },
+            {
+              "time_s": "22.239552600",
+              "name": "active"
+            },
+            {
+              "time_s": "22.246099400",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "22.246154300",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "22.246167700",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "22.246179100",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "22.344962800",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "22.345027300",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "22.345041900",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "22.345053800",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "22.878280000",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "22.878347100",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "22.878364000",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "22.878387400",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "37.877660500",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "37.877744300",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "37.877761800",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "37.877775100",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "43.910935200",
+              "name": "field_sample_start"
+            },
+            {
+              "time_s": "43.911377100",
+              "name": "phase_firing"
+            },
+            {
+              "time_s": "52.877329500",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "52.877384400",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "52.877399900",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "52.877411500",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "73.911443900",
+              "name": "finished"
+            }
+          ],
+          "phases": [
+            {
+              "name": "field_firing",
+              "startSeconds": 0,
+              "endSeconds": 30.0,
+              "nominalComplete180Seconds": false,
+              "statistics": {
+                "stepMs": {
+                  "count": 1800,
+                  "mean": 0.1959581111111111,
+                  "p50": 0.1873,
+                  "p95": 0.2623,
+                  "p99": 0.366,
+                  "maximum": 6.4841,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "publicationStepMs": null,
+                "nonPublicationStepMs": null,
+                "stepAllocationBytes": {
+                  "count": 1800,
+                  "mean": 3917.36,
+                  "p50": 2040.0,
+                  "p95": 2152.0,
+                  "p99": 2152.0,
+                  "maximum": 3304176.0
+                },
+                "publicationIntervalMs": null,
+                "publicationIntervalsAbove40Ms": 0,
+                "publicationIntervalsAbove50Ms": 0,
+                "publicationDeviationMs": null,
+                "publicationBytes": null,
+                "arrivalIntervalMs": {
+                  "count": 900,
+                  "mean": 33.33239222222222,
+                  "p50": 33.3342,
+                  "p95": 33.7168,
+                  "p99": 33.9357,
+                  "maximum": 49.9109,
+                  "budget": 33.333333333333336,
+                  "overBudgetCount": 457,
+                  "overBudgetTimeMs": 15327.5735,
+                  "excessTimeMs": 94.24016666666554
+                },
+                "frameIntervalMs": {
+                  "count": 1800,
+                  "mean": 16.666667,
+                  "p50": 16.666667,
+                  "p95": 16.666667,
+                  "p99": 16.666667,
+                  "maximum": 16.666667,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 1800,
+                  "overBudgetTimeMs": 30000.0006,
+                  "excessTimeMs": 0.0005999999984851456
+                },
+                "wallFrameIntervalMs": {
+                  "count": 1800,
+                  "mean": 16.666204888888892,
+                  "p50": 16.67060000001186,
+                  "p95": 17.1444000000065,
+                  "p99": 17.35800000000154,
+                  "maximum": 22.67880000000133,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 907,
+                  "overBudgetTimeMs": 15347.509899999906,
+                  "excessTimeMs": 230.8432333332385
+                },
+                "frameWorkMs": {
+                  "count": 1800,
+                  "mean": 5.233619444444444,
+                  "p50": 4.726,
+                  "p95": 6.935,
+                  "p99": 7.039,
+                  "maximum": 7.039,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "physicsWorkMs": {
+                  "count": 1800,
+                  "mean": 1.029498888888889,
+                  "p50": 0.813,
+                  "p95": 1.284,
+                  "p99": 6.7,
+                  "maximum": 6.7,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "process": {
+                  "sampleDurationSeconds": 29.265526499999993,
+                  "allocationBytesPerSecond": 374903.35258448205,
+                  "allocatedBytes": 10971744,
+                  "collections": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "gcPauseMs": 0.0,
+                  "cpuPercentOneCore": 15.69679602381321,
+                  "workingSetBytes": {
+                    "count": 30,
+                    "mean": 619648750.9333333,
+                    "p50": 620834816.0,
+                    "p95": 623251456.0,
+                    "p99": 623751168.0,
+                    "maximum": 623751168.0
+                  },
+                  "workingSetChangeBytes": 8884224,
+                  "heapBytes": {
+                    "count": 30,
+                    "mean": 71751496.0,
+                    "p50": 71751496.0,
+                    "p95": 71751496.0,
+                    "p99": 71751496.0,
+                    "maximum": 71751496.0
+                  },
+                  "committedBytes": {
+                    "count": 30,
+                    "mean": 92106752.0,
+                    "p50": 92106752.0,
+                    "p95": 92106752.0,
+                    "p99": 92106752.0,
+                    "maximum": 92106752.0
+                  },
+                  "rttMs": {
+                    "count": 30,
+                    "mean": 16.86616666666667,
+                    "p50": 16.849,
+                    "p95": 17.097,
+                    "p99": 17.121000000000002,
+                    "maximum": 17.121000000000002
+                  },
+                  "jitterMs": {
+                    "count": 30,
+                    "mean": 0.31153333333333333,
+                    "p50": 0.308,
+                    "p95": 0.42000000000000004,
+                    "p99": 0.432,
+                    "maximum": 0.432
+                  }
+                },
+                "worstSteps": [
+                  {
+                    "start_s": "57.393257900",
+                    "end_s": "57.399742000",
+                    "tick": "2298",
+                    "work_ms": "6.484100",
+                    "allocated_bytes": "3304176",
+                    "host": "0",
+                    "sourcePeer": "client-1"
+                  },
+                  {
+                    "start_s": "44.977045200",
+                    "end_s": "44.977788700",
+                    "tick": "1552",
+                    "work_ms": "0.743500",
+                    "allocated_bytes": "3496",
+                    "host": "0",
+                    "sourcePeer": "client-1"
+                  },
+                  {
+                    "start_s": "51.910247300",
+                    "end_s": "51.910766700",
+                    "tick": "1968",
+                    "work_ms": "0.519400",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-1"
+                  },
+                  {
+                    "start_s": "52.176811600",
+                    "end_s": "52.177253800",
+                    "tick": "1984",
+                    "work_ms": "0.442200",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-1"
+                  },
+                  {
+                    "start_s": "71.176147000",
+                    "end_s": "71.176577200",
+                    "tick": "3124",
+                    "work_ms": "0.430200",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-1"
+                  },
+                  {
+                    "start_s": "68.976162800",
+                    "end_s": "68.976589600",
+                    "tick": "2992",
+                    "work_ms": "0.426800",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-1"
+                  },
+                  {
+                    "start_s": "43.927085400",
+                    "end_s": "43.927511500",
+                    "tick": "1490",
+                    "work_ms": "0.426100",
+                    "allocated_bytes": "2304",
+                    "host": "0",
+                    "sourcePeer": "client-1"
+                  },
+                  {
+                    "start_s": "52.077360400",
+                    "end_s": "52.077783000",
+                    "tick": "1978",
+                    "work_ms": "0.422600",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-1"
+                  },
+                  {
+                    "start_s": "53.043492800",
+                    "end_s": "53.043913200",
+                    "tick": "2036",
+                    "work_ms": "0.420400",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-1"
+                  },
+                  {
+                    "start_s": "71.076092500",
+                    "end_s": "71.076512300",
+                    "tick": "3118",
+                    "work_ms": "0.419800",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-1"
+                  }
+                ],
+                "stepOverruns": [],
+                "worstPublicationIntervals": [],
+                "publicationRateHz": 0.0,
+                "physicsStepRateHz": 60.0
+              }
+            }
+          ],
+          "phaseDurationsMs": {
+            "phase_definitions": {
+              "count": 1,
+              "mean": 0.06399999999984196,
+              "p50": 0.06399999999984196,
+              "p95": 0.06399999999984196,
+              "p99": 0.06399999999984196,
+              "maximum": 0.06399999999984196
+            },
+            "phase_construction": {
+              "count": 1,
+              "mean": 210.0869999999997,
+              "p50": 210.0869999999997,
+              "p95": 210.0869999999997,
+              "p99": 210.0869999999997,
+              "maximum": 210.0869999999997
+            },
+            "phase_ship_resource_instance": {
+              "count": 7,
+              "mean": 0.24988571428607997,
+              "p50": 0.06450000000057798,
+              "p95": 1.3916999999992186,
+              "p99": 1.3916999999992186,
+              "maximum": 1.3916999999992186
+            },
+            "phase_loadout": {
+              "count": 7,
+              "mean": 0.2694000000000228,
+              "p50": 0.011900000000508726,
+              "p95": 1.810700000000054,
+              "p99": 1.810700000000054,
+              "maximum": 1.810700000000054
+            },
+            "phase_binding": {
+              "count": 1,
+              "mean": 0.03389999999825477,
+              "p50": 0.03389999999825477,
+              "p95": 0.03389999999825477,
+              "p99": 0.03389999999825477,
+              "maximum": 0.03389999999825477
+            }
+          }
+        },
+        {
+          "path": "5-players-run-1\\client-2",
+          "peer": "client-2",
+          "offsetSeconds": -43.4194678,
+          "workload": {
+            "success": true,
+            "role": "client",
+            "scenario": "firing",
+            "duration": 73.4216946,
+            "offset": 3.5,
+            "distanceTravelled": 779395.34375,
+            "expectedPeers": 5,
+            "asteroidMode": "maximum",
+            "asteroidCount": -1,
+            "mapComplete": true,
+            "asteroidPreparation": {
+              "ElapsedMilliseconds": 4299.9765,
+              "LongestAppearanceMilliseconds": 45.4235,
+              "TextureBytes": 5767168,
+              "PeakAccountedBufferBytes": 13852269,
+              "CacheHits": 0,
+              "ConvexPieces": 2837,
+              "ConvexVertices": 13033,
+              "LongestSliceMilliseconds": 62.5298,
+              "DefinitionMilliseconds": 61.9654,
+              "LongestDecodeMilliseconds": 10.1476
+            },
+            "asteroidContentChecksum": "1872c5078609c049fb68b6d12793831fe471660281d463eea384a8c03c0a27cc",
+            "assemblyConfiguration": "Release",
+            "jitOptimizerDisabled": false,
+            "firstActiveSeconds": 22.2801028,
+            "maxPeers": 5,
+            "acceptedAbilities": 30,
+            "rejectedAbilities": 0,
+            "transferAttempts": 0,
+            "staleAttempts": 0,
+            "itemRejections": 0,
+            "inventoryRevisionChanges": 1,
+            "acceptedShots": 0,
+            "receivedShots": 13885,
+            "hitShots": 6010,
+            "shieldHits": 0,
+            "effectQueueDrops": 0,
+            "effectQueueHighWater": 36,
+            "audioDrops": 11648,
+            "effectIdentityDrops": 0,
+            "muzzleMetrics": {
+              "Capacity": 192,
+              "Active": 9,
+              "HighWater": 45,
+              "Dropped": 0
+            },
+            "tracerMetrics": {
+              "Capacity": 224,
+              "Active": 45,
+              "HighWater": 54,
+              "Dropped": 0
+            },
+            "impactMetrics": {
+              "Capacity": 416,
+              "Active": 68,
+              "HighWater": 89,
+              "Dropped": 0
+            },
+            "shieldMetrics": {
+              "Capacity": 320,
+              "Active": 0,
+              "HighWater": 0,
+              "Dropped": 0
+            },
+            "shotBytesPublished": 0,
+            "shotStagingHighWater": 0,
+            "shotStagingDrops": 0,
+            "pendingShotHighWater": 72,
+            "pendingShotDrops": 0,
+            "shotDedupCapacityDrops": 0,
+            "shotDedupHighWater": 45,
+            "restored": false,
+            "dataChecksum": "eae594eb62bb790429873b7af59694d44df956239352f855508447a00688ee32",
+            "configChecksum": "64549f7b77866c15ea974774d2b7ded158a48425fc6ff8b98eefc70ec0dee1b4"
+          },
+          "asteroidWorkload": {
+            "complete": true,
+            "sampleSeconds": 30.034851,
+            "peakBodies": 900,
+            "peakFields": 3,
+            "peakNativeShapeNodes": 14400,
+            "assignedPositions": {},
+            "samples": [
+              {
+                "seconds": 0.016659,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 276950.97,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 1.0328692,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277161.2,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 2.0329427,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277523.62,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 3.0500462,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277621.28,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 4.0662269,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277621.28,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 5.0830477,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277621.28,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 6.0994754,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277621.28,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 7.1163256,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277621.28,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 8.132576,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277411.06,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 9.1327676,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277048.62,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 10.1498548,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 276649.4,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 11.1658427,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 276244.1,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 12.1827401,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 275838.06,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 13.1990337,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 275812.97,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 14.2158861,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 275812.97,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 15.2160704,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 275812.97,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 16.2161988,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 275812.97,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 17.2322525,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 275812.97,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 18.2493864,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 276023.22,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 19.2654878,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 276392.06,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 20.2656048,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 276784.88,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 21.2823823,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277190.2,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 22.2985536,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277596.22,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 23.2987286,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277621.28,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 24.315618,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277621.28,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 25.3156253,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277621.28,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 26.3321153,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277621.28,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 27.3488778,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277621.28,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 28.3650244,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277411.06,
+                "localY": 73482.6
+              },
+              {
+                "seconds": 29.3651321,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 277048.62,
+                "localY": 73482.6
+              }
+            ],
+            "note": "Greedy regional demand restricted to chunks containing asteroid geometry, with centers at least three chunks apart; collision-clear points near asteroids. Five-second readiness warmup precedes sample. Ordinary movement and nine-weapon firing run during sample."
+          },
+          "recorder": {
+            "enabled": true,
+            "durationSeconds": 73.4460849,
+            "allocatedBytes": 162087872,
+            "cpuMs": 15359.375,
+            "collections": [
+              7,
+              3,
+              1
+            ],
+            "totalGcPauseMs": 64.593,
+            "stopwatchFrequency": 10000000,
+            "steps": 4039,
+            "publications": 0,
+            "arrivals": 1464,
+            "frames": 4252,
+            "samples": 73,
+            "dropped": {
+              "steps": 0,
+              "publications": 0,
+              "arrivals": 0,
+              "frames": 0,
+              "samples": 0,
+              "markers": 0
+            },
+            "note": "Bounded recorder; Godot work monitors may report the preceding engine frame. Heap figures update at collections. Process allocation totals include recorder 1 Hz sampling; CSV/JSON output occurs after cutoff. GC pause column is cumulative, not individual pause durations."
+          },
+          "loadingToActiveSeconds": 21.279458299999998,
+          "markers": [
+            {
+              "time_s": "0.000013800",
+              "name": "process_ready"
+            },
+            {
+              "time_s": "1.001428900",
+              "name": "loading_start"
+            },
+            {
+              "time_s": "1.045685100",
+              "name": "phase_definitions_start"
+            },
+            {
+              "time_s": "1.045753000",
+              "name": "phase_definitions_end"
+            },
+            {
+              "time_s": "5.460657100",
+              "name": "phase_construction_start"
+            },
+            {
+              "time_s": "5.617917900",
+              "name": "phase_construction_end"
+            },
+            {
+              "time_s": "21.450304900",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "21.451791500",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "21.456222500",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "21.458767500",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "21.462463800",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "21.462519500",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "21.462528300",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "21.462535000",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "21.462920800",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "21.462953000",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "21.462958800",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "21.462964800",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "22.261637900",
+              "name": "phase_binding_start"
+            },
+            {
+              "time_s": "22.261669700",
+              "name": "phase_binding_end"
+            },
+            {
+              "time_s": "22.280887200",
+              "name": "active"
+            },
+            {
+              "time_s": "22.288179200",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "22.288234800",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "22.288247500",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "22.288258600",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "22.370224600",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "22.370289600",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "22.370303500",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "22.370314900",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "37.386343800",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "37.386430800",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "37.386448300",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "37.386469300",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "43.419467800",
+              "name": "field_sample_start"
+            },
+            {
+              "time_s": "43.419823000",
+              "name": "phase_firing"
+            },
+            {
+              "time_s": "52.385924000",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "52.385998100",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "52.386015900",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "52.386029700",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "73.420275600",
+              "name": "finished"
+            }
+          ],
+          "phases": [
+            {
+              "name": "field_firing",
+              "startSeconds": 0,
+              "endSeconds": 30.0,
+              "nominalComplete180Seconds": false,
+              "statistics": {
+                "stepMs": {
+                  "count": 1800,
+                  "mean": 0.16030655555555556,
+                  "p50": 0.1383,
+                  "p95": 0.2808,
+                  "p99": 0.3717,
+                  "maximum": 7.2395,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "publicationStepMs": null,
+                "nonPublicationStepMs": null,
+                "stepAllocationBytes": {
+                  "count": 1800,
+                  "mean": 3683.0622222222223,
+                  "p50": 1744.0,
+                  "p95": 2152.0,
+                  "p99": 2152.0,
+                  "maximum": 3228016.0
+                },
+                "publicationIntervalMs": null,
+                "publicationIntervalsAbove40Ms": 0,
+                "publicationIntervalsAbove50Ms": 0,
+                "publicationDeviationMs": null,
+                "publicationBytes": null,
+                "arrivalIntervalMs": {
+                  "count": 855,
+                  "mean": 35.086661754385965,
+                  "p50": 33.3455,
+                  "p95": 42.7975,
+                  "p99": 66.9425,
+                  "maximum": 100.2871,
+                  "budget": 33.333333333333336,
+                  "overBudgetCount": 450,
+                  "overBudgetTimeMs": 16628.3753,
+                  "excessTimeMs": 1628.375299999999
+                },
+                "frameIntervalMs": {
+                  "count": 1800,
+                  "mean": 16.666,
+                  "p50": 16.666,
+                  "p95": 16.666,
+                  "p99": 16.666,
+                  "maximum": 16.666,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "wallFrameIntervalMs": {
+                  "count": 1800,
+                  "mean": 16.66618016666667,
+                  "p50": 16.664499999997417,
+                  "p95": 17.234999999999445,
+                  "p99": 17.4977999999939,
+                  "maximum": 23.770499999997696,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 891,
+                  "overBudgetTimeMs": 15093.342699999894,
+                  "excessTimeMs": 243.34269999989326
+                },
+                "frameWorkMs": {
+                  "count": 1800,
+                  "mean": 5.618666111111112,
+                  "p50": 5.587,
+                  "p95": 6.848,
+                  "p99": 7.28,
+                  "maximum": 7.28,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "physicsWorkMs": {
+                  "count": 1800,
+                  "mean": 1.0451016666666666,
+                  "p50": 0.779,
+                  "p95": 1.231,
+                  "p99": 7.44,
+                  "maximum": 7.44,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "process": {
+                  "sampleDurationSeconds": 29.28195519999999,
+                  "allocationBytesPerSecond": 631130.2600449305,
+                  "allocatedBytes": 18480728,
+                  "collections": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "gcPauseMs": 0.0,
+                  "cpuPercentOneCore": 17.02200200074072,
+                  "workingSetBytes": {
+                    "count": 30,
+                    "mean": 613801847.4666667,
+                    "p50": 618631168.0,
+                    "p95": 621105152.0,
+                    "p99": 621133824.0,
+                    "maximum": 621133824.0
+                  },
+                  "workingSetChangeBytes": 23728128,
+                  "heapBytes": {
+                    "count": 30,
+                    "mean": 75100824.0,
+                    "p50": 75100824.0,
+                    "p95": 75100824.0,
+                    "p99": 75100824.0,
+                    "maximum": 75100824.0
+                  },
+                  "committedBytes": {
+                    "count": 30,
+                    "mean": 95625216.0,
+                    "p50": 95625216.0,
+                    "p95": 95625216.0,
+                    "p99": 95625216.0,
+                    "maximum": 95625216.0
+                  },
+                  "rttMs": {
+                    "count": 30,
+                    "mean": 17.073933333333333,
+                    "p50": 17.070999999999998,
+                    "p95": 17.277,
+                    "p99": 17.347,
+                    "maximum": 17.347
+                  },
+                  "jitterMs": {
+                    "count": 30,
+                    "mean": 0.6656,
+                    "p50": 0.579,
+                    "p95": 1.57,
+                    "p99": 1.957,
+                    "maximum": 1.957
+                  }
+                },
+                "worstSteps": [
+                  {
+                    "start_s": "60.168358800",
+                    "end_s": "60.175598300",
+                    "tick": "2494",
+                    "work_ms": "7.239500",
+                    "allocated_bytes": "3228016",
+                    "host": "0",
+                    "sourcePeer": "client-2"
+                  },
+                  {
+                    "start_s": "45.702308700",
+                    "end_s": "45.703266400",
+                    "tick": "1626",
+                    "work_ms": "0.957700",
+                    "allocated_bytes": "3384",
+                    "host": "0",
+                    "sourcePeer": "client-2"
+                  },
+                  {
+                    "start_s": "51.418814800",
+                    "end_s": "51.419315500",
+                    "tick": "1966",
+                    "work_ms": "0.500700",
+                    "allocated_bytes": "1744",
+                    "host": "0",
+                    "sourcePeer": "client-2"
+                  },
+                  {
+                    "start_s": "46.352297600",
+                    "end_s": "46.352772600",
+                    "tick": "1664",
+                    "work_ms": "0.475000",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-2"
+                  },
+                  {
+                    "start_s": "70.584704300",
+                    "end_s": "70.585170000",
+                    "tick": "3118",
+                    "work_ms": "0.465700",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-2"
+                  },
+                  {
+                    "start_s": "43.435675400",
+                    "end_s": "43.436133100",
+                    "tick": "1490",
+                    "work_ms": "0.457700",
+                    "allocated_bytes": "2304",
+                    "host": "0",
+                    "sourcePeer": "client-2"
+                  },
+                  {
+                    "start_s": "65.818243300",
+                    "end_s": "65.818664100",
+                    "tick": "2832",
+                    "work_ms": "0.420800",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-2"
+                  },
+                  {
+                    "start_s": "69.784668600",
+                    "end_s": "69.785084800",
+                    "tick": "3070",
+                    "work_ms": "0.416200",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-2"
+                  },
+                  {
+                    "start_s": "62.385200200",
+                    "end_s": "62.385614300",
+                    "tick": "2626",
+                    "work_ms": "0.414100",
+                    "allocated_bytes": "1744",
+                    "host": "0",
+                    "sourcePeer": "client-2"
+                  },
+                  {
+                    "start_s": "67.284744400",
+                    "end_s": "67.285156300",
+                    "tick": "2920",
+                    "work_ms": "0.411900",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-2"
+                  }
+                ],
+                "stepOverruns": [],
+                "worstPublicationIntervals": [],
+                "publicationRateHz": 0.0,
+                "physicsStepRateHz": 60.0
+              }
+            }
+          ],
+          "phaseDurationsMs": {
+            "phase_definitions": {
+              "count": 1,
+              "mean": 0.0678999999998986,
+              "p50": 0.0678999999998986,
+              "p95": 0.0678999999998986,
+              "p99": 0.0678999999998986,
+              "maximum": 0.0678999999998986
+            },
+            "phase_construction": {
+              "count": 1,
+              "mean": 157.26080000000042,
+              "p50": 157.26080000000042,
+              "p95": 157.26080000000042,
+              "p99": 157.26080000000042,
+              "maximum": 157.26080000000042
+            },
+            "phase_ship_resource_instance": {
+              "count": 7,
+              "mean": 0.26517142857177384,
+              "p50": 0.0649999999993156,
+              "p95": 1.4865999999997825,
+              "p99": 1.4865999999997825,
+              "maximum": 1.4865999999997825
+            },
+            "phase_loadout": {
+              "count": 7,
+              "mean": 0.37357142857327325,
+              "p50": 0.011400000001771105,
+              "p95": 2.5450000000013517,
+              "p99": 2.5450000000013517,
+              "maximum": 2.5450000000013517
+            },
+            "phase_binding": {
+              "count": 1,
+              "mean": 0.03179999999858296,
+              "p50": 0.03179999999858296,
+              "p95": 0.03179999999858296,
+              "p99": 0.03179999999858296,
+              "maximum": 0.03179999999858296
+            }
+          }
+        },
+        {
+          "path": "5-players-run-1\\client-3",
+          "peer": "client-3",
+          "offsetSeconds": -42.90422,
+          "workload": {
+            "success": true,
+            "role": "client",
+            "scenario": "firing",
+            "duration": 72.9006652,
+            "offset": 4.0,
+            "distanceTravelled": 581537.59375,
+            "expectedPeers": 5,
+            "asteroidMode": "maximum",
+            "asteroidCount": -1,
+            "mapComplete": true,
+            "asteroidPreparation": {
+              "ElapsedMilliseconds": 4256.7339,
+              "LongestAppearanceMilliseconds": 45.6989,
+              "TextureBytes": 5767168,
+              "PeakAccountedBufferBytes": 13852269,
+              "CacheHits": 0,
+              "ConvexPieces": 2837,
+              "ConvexVertices": 13033,
+              "LongestSliceMilliseconds": 63.551,
+              "DefinitionMilliseconds": 62.8446,
+              "LongestDecodeMilliseconds": 10.5572
+            },
+            "asteroidContentChecksum": "1872c5078609c049fb68b6d12793831fe471660281d463eea384a8c03c0a27cc",
+            "assemblyConfiguration": "Release",
+            "jitOptimizerDisabled": false,
+            "firstActiveSeconds": 22.2371493,
+            "maxPeers": 5,
+            "acceptedAbilities": 30,
+            "rejectedAbilities": 0,
+            "transferAttempts": 0,
+            "staleAttempts": 0,
+            "itemRejections": 0,
+            "inventoryRevisionChanges": 1,
+            "acceptedShots": 0,
+            "receivedShots": 14598,
+            "hitShots": 6287,
+            "shieldHits": 0,
+            "effectQueueDrops": 0,
+            "effectQueueHighWater": 36,
+            "audioDrops": 12348,
+            "effectIdentityDrops": 0,
+            "muzzleMetrics": {
+              "Capacity": 192,
+              "Active": 9,
+              "HighWater": 45,
+              "Dropped": 0
+            },
+            "tracerMetrics": {
+              "Capacity": 224,
+              "Active": 45,
+              "HighWater": 63,
+              "Dropped": 0
+            },
+            "impactMetrics": {
+              "Capacity": 416,
+              "Active": 63,
+              "HighWater": 88,
+              "Dropped": 0
+            },
+            "shieldMetrics": {
+              "Capacity": 320,
+              "Active": 0,
+              "HighWater": 0,
+              "Dropped": 0
+            },
+            "shotBytesPublished": 0,
+            "shotStagingHighWater": 0,
+            "shotStagingDrops": 0,
+            "pendingShotHighWater": 72,
+            "pendingShotDrops": 0,
+            "shotDedupCapacityDrops": 0,
+            "shotDedupHighWater": 45,
+            "restored": false,
+            "dataChecksum": "eae594eb62bb790429873b7af59694d44df956239352f855508447a00688ee32",
+            "configChecksum": "64549f7b77866c15ea974774d2b7ded158a48425fc6ff8b98eefc70ec0dee1b4"
+          },
+          "asteroidWorkload": {
+            "complete": true,
+            "sampleSeconds": 30.0179403,
+            "peakBodies": 900,
+            "peakFields": 3,
+            "peakNativeShapeNodes": 14400,
+            "assignedPositions": {},
+            "samples": [
+              {
+                "seconds": 0.0075668,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 318766.34,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 1.0183189,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 318976.56,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 2.0353101,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319345.4,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 3.0516678,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319744.84,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 4.0518258,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319885.16,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 5.0687096,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319885.16,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 6.0849478,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319885.16,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 7.0851083,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319885.16,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 8.0851138,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319885.16,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 9.1016436,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319790.78,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 10.1180361,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319455.6,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 11.1348774,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319062.66,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 12.1511353,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 318658.53,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 13.1516352,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 318529.1,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 14.1683951,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 318529.1,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 15.1843631,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 318529.1,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 16.1844585,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 318529.1,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 17.1848131,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 318529.3,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 18.2011184,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 318744.75,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 19.2175877,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319114.62,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 20.234584,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319514.25,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 21.2348732,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319885.16,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 22.2512821,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319885.16,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 23.2679149,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319885.16,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 24.2680874,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319885.16,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 25.2843489,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319885.16,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 26.3009813,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319885.16,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 27.3011398,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319885.16,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 28.3171545,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319795.03,
+                "localY": 286230.12
+              },
+              {
+                "seconds": 29.334294,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 319461.78,
+                "localY": 286230.12
+              }
+            ],
+            "note": "Greedy regional demand restricted to chunks containing asteroid geometry, with centers at least three chunks apart; collision-clear points near asteroids. Five-second readiness warmup precedes sample. Ordinary movement and nine-weapon firing run during sample."
+          },
+          "recorder": {
+            "enabled": true,
+            "durationSeconds": 72.9226449,
+            "allocatedBytes": 157933264,
+            "cpuMs": 14578.125,
+            "collections": [
+              7,
+              3,
+              1
+            ],
+            "totalGcPauseMs": 64.44500000000001,
+            "stopwatchFrequency": 10000000,
+            "steps": 4009,
+            "publications": 0,
+            "arrivals": 1521,
+            "frames": 4223,
+            "samples": 73,
+            "dropped": {
+              "steps": 0,
+              "publications": 0,
+              "arrivals": 0,
+              "frames": 0,
+              "samples": 0,
+              "markers": 0
+            },
+            "note": "Bounded recorder; Godot work monitors may report the preceding engine frame. Heap figures update at collections. Process allocation totals include recorder 1 Hz sampling; CSV/JSON output occurs after cutoff. GC pause column is cumulative, not individual pause durations."
+          },
+          "loadingToActiveSeconds": 21.2328494,
+          "markers": [
+            {
+              "time_s": "0.000012700",
+              "name": "process_ready"
+            },
+            {
+              "time_s": "1.005340700",
+              "name": "loading_start"
+            },
+            {
+              "time_s": "1.049360800",
+              "name": "phase_definitions_start"
+            },
+            {
+              "time_s": "1.049430600",
+              "name": "phase_definitions_end"
+            },
+            {
+              "time_s": "5.420930400",
+              "name": "phase_construction_start"
+            },
+            {
+              "time_s": "5.586743500",
+              "name": "phase_construction_end"
+            },
+            {
+              "time_s": "21.429051600",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "21.430811200",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "21.434993500",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "21.437349800",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "21.440619300",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "21.440677700",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "21.440685100",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "21.440690700",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "21.441055400",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "21.441075800",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "21.441080300",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "21.441083300",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "21.441149800",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "21.441161400",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "21.441165700",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "21.441168500",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "22.221729900",
+              "name": "phase_binding_start"
+            },
+            {
+              "time_s": "22.221766900",
+              "name": "phase_binding_end"
+            },
+            {
+              "time_s": "22.238190100",
+              "name": "active"
+            },
+            {
+              "time_s": "22.246746400",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "22.246808400",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "22.246820000",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "22.246831400",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "36.865554300",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "36.865615000",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "36.865631300",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "36.865650700",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "42.904220000",
+              "name": "field_sample_start"
+            },
+            {
+              "time_s": "42.904689000",
+              "name": "phase_firing"
+            },
+            {
+              "time_s": "51.865096200",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "51.865183900",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "51.865197200",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "51.865208100",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "72.899366100",
+              "name": "finished"
+            }
+          ],
+          "phases": [
+            {
+              "name": "field_firing",
+              "startSeconds": 0,
+              "endSeconds": 30.0,
+              "nominalComplete180Seconds": false,
+              "statistics": {
+                "stepMs": {
+                  "count": 1800,
+                  "mean": 0.23158166666666666,
+                  "p50": 0.1462,
+                  "p95": 0.4816,
+                  "p99": 0.5653,
+                  "maximum": 0.9706,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "publicationStepMs": null,
+                "nonPublicationStepMs": null,
+                "stepAllocationBytes": {
+                  "count": 1800,
+                  "mean": 2384.9866666666667,
+                  "p50": 2040.0,
+                  "p95": 3376.0,
+                  "p99": 3376.0,
+                  "maximum": 4608.0
+                },
+                "publicationIntervalMs": null,
+                "publicationIntervalsAbove40Ms": 0,
+                "publicationIntervalsAbove50Ms": 0,
+                "publicationDeviationMs": null,
+                "publicationBytes": null,
+                "arrivalIntervalMs": {
+                  "count": 900,
+                  "mean": 33.332090666666666,
+                  "p50": 33.3282,
+                  "p95": 33.8155,
+                  "p99": 34.0748,
+                  "maximum": 49.9213,
+                  "budget": 33.333333333333336,
+                  "overBudgetCount": 446,
+                  "overBudgetTimeMs": 14989.9411,
+                  "excessTimeMs": 123.27443333333224
+                },
+                "frameIntervalMs": {
+                  "count": 1800,
+                  "mean": 16.666667,
+                  "p50": 16.666667,
+                  "p95": 16.666667,
+                  "p99": 16.666667,
+                  "maximum": 16.666667,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 1800,
+                  "overBudgetTimeMs": 30000.0006,
+                  "excessTimeMs": 0.0005999999984851456
+                },
+                "wallFrameIntervalMs": {
+                  "count": 1800,
+                  "mean": 16.66604861111111,
+                  "p50": 16.66259999999653,
+                  "p95": 17.215999999997678,
+                  "p99": 17.509599999996794,
+                  "maximum": 24.569499999998357,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 895,
+                  "overBudgetTimeMs": 15173.903399999857,
+                  "excessTimeMs": 257.23673333319056
+                },
+                "frameWorkMs": {
+                  "count": 1800,
+                  "mean": 6.22931,
+                  "p50": 5.967,
+                  "p95": 9.561,
+                  "p99": 13.541,
+                  "maximum": 13.541,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "physicsWorkMs": {
+                  "count": 1800,
+                  "mean": 0.9245,
+                  "p50": 0.861,
+                  "p95": 1.244,
+                  "p99": 1.387,
+                  "maximum": 1.387,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "process": {
+                  "sampleDurationSeconds": 29.298786599999993,
+                  "allocationBytesPerSecond": 564851.2419964861,
+                  "allocatedBytes": 16549456,
+                  "collections": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "gcPauseMs": 0.0,
+                  "cpuPercentOneCore": 14.505720178869117,
+                  "workingSetBytes": {
+                    "count": 30,
+                    "mean": 607146803.2,
+                    "p50": 608190464.0,
+                    "p95": 610656256.0,
+                    "p99": 611012608.0,
+                    "maximum": 611012608.0
+                  },
+                  "workingSetChangeBytes": 13414400,
+                  "heapBytes": {
+                    "count": 30,
+                    "mean": 74407368.0,
+                    "p50": 74407368.0,
+                    "p95": 74407368.0,
+                    "p99": 74407368.0,
+                    "maximum": 74407368.0
+                  },
+                  "committedBytes": {
+                    "count": 30,
+                    "mean": 94236672.0,
+                    "p50": 94236672.0,
+                    "p95": 94236672.0,
+                    "p99": 94236672.0,
+                    "maximum": 94236672.0
+                  },
+                  "rttMs": {
+                    "count": 30,
+                    "mean": 17.030866666666665,
+                    "p50": 17.027,
+                    "p95": 17.221,
+                    "p99": 17.276,
+                    "maximum": 17.276
+                  },
+                  "jitterMs": {
+                    "count": 30,
+                    "mean": 0.4421333333333333,
+                    "p50": 0.434,
+                    "p95": 0.587,
+                    "p99": 0.7020000000000001,
+                    "maximum": 0.7020000000000001
+                  }
+                },
+                "worstSteps": [
+                  {
+                    "start_s": "46.314901700",
+                    "end_s": "46.315872300",
+                    "tick": "1694",
+                    "work_ms": "0.970600",
+                    "allocated_bytes": "4608",
+                    "host": "0",
+                    "sourcePeer": "client-3"
+                  },
+                  {
+                    "start_s": "64.114227800",
+                    "end_s": "64.114997100",
+                    "tick": "2762",
+                    "work_ms": "0.769300",
+                    "allocated_bytes": "3264",
+                    "host": "0",
+                    "sourcePeer": "client-3"
+                  },
+                  {
+                    "start_s": "70.130675300",
+                    "end_s": "70.131380900",
+                    "tick": "3122",
+                    "work_ms": "0.705600",
+                    "allocated_bytes": "3376",
+                    "host": "0",
+                    "sourcePeer": "client-3"
+                  },
+                  {
+                    "start_s": "65.364182800",
+                    "end_s": "65.364851900",
+                    "tick": "2836",
+                    "work_ms": "0.669100",
+                    "allocated_bytes": "3376",
+                    "host": "0",
+                    "sourcePeer": "client-3"
+                  },
+                  {
+                    "start_s": "67.914104600",
+                    "end_s": "67.914763000",
+                    "tick": "2990",
+                    "work_ms": "0.658400",
+                    "allocated_bytes": "3264",
+                    "host": "0",
+                    "sourcePeer": "client-3"
+                  },
+                  {
+                    "start_s": "49.531731600",
+                    "end_s": "49.532388800",
+                    "tick": "1886",
+                    "work_ms": "0.657200",
+                    "allocated_bytes": "3376",
+                    "host": "0",
+                    "sourcePeer": "client-3"
+                  },
+                  {
+                    "start_s": "69.597367300",
+                    "end_s": "69.598021000",
+                    "tick": "3090",
+                    "work_ms": "0.653700",
+                    "allocated_bytes": "3376",
+                    "host": "0",
+                    "sourcePeer": "client-3"
+                  },
+                  {
+                    "start_s": "66.131089000",
+                    "end_s": "66.131708500",
+                    "tick": "2882",
+                    "work_ms": "0.619500",
+                    "allocated_bytes": "3376",
+                    "host": "0",
+                    "sourcePeer": "client-3"
+                  },
+                  {
+                    "start_s": "47.631573400",
+                    "end_s": "47.632179400",
+                    "tick": "1772",
+                    "work_ms": "0.606000",
+                    "allocated_bytes": "3376",
+                    "host": "0",
+                    "sourcePeer": "client-3"
+                  },
+                  {
+                    "start_s": "53.797959800",
+                    "end_s": "53.798564200",
+                    "tick": "2142",
+                    "work_ms": "0.604400",
+                    "allocated_bytes": "1744",
+                    "host": "0",
+                    "sourcePeer": "client-3"
+                  }
+                ],
+                "stepOverruns": [],
+                "worstPublicationIntervals": [],
+                "publicationRateHz": 0.0,
+                "physicsStepRateHz": 60.0
+              }
+            }
+          ],
+          "phaseDurationsMs": {
+            "phase_definitions": {
+              "count": 1,
+              "mean": 0.06979999999989772,
+              "p50": 0.06979999999989772,
+              "p95": 0.06979999999989772,
+              "p99": 0.06979999999989772,
+              "maximum": 0.06979999999989772
+            },
+            "phase_construction": {
+              "count": 1,
+              "mean": 165.81310000000028,
+              "p50": 165.81310000000028,
+              "p95": 165.81310000000028,
+              "p99": 165.81310000000028,
+              "maximum": 165.81310000000028
+            },
+            "phase_ship_resource_instance": {
+              "count": 7,
+              "mean": 0.29434285714101194,
+              "p50": 0.06069999999880338,
+              "p95": 1.7595999999997503,
+              "p99": 1.7595999999997503,
+              "maximum": 1.7595999999997503
+            },
+            "phase_loadout": {
+              "count": 7,
+              "mean": 0.3442000000011904,
+              "p50": 0.01089999999948077,
+              "p95": 2.3562999999988676,
+              "p99": 2.3562999999988676,
+              "maximum": 2.3562999999988676
+            },
+            "phase_binding": {
+              "count": 1,
+              "mean": 0.036999999998954536,
+              "p50": 0.036999999998954536,
+              "p95": 0.036999999998954536,
+              "p99": 0.036999999998954536,
+              "maximum": 0.036999999998954536
+            }
+          }
+        },
+        {
+          "path": "5-players-run-1\\client-4",
+          "peer": "client-4",
+          "offsetSeconds": -42.385196,
+          "workload": {
+            "success": true,
+            "role": "client",
+            "scenario": "firing",
+            "duration": 72.3888032,
+            "offset": 4.5,
+            "distanceTravelled": 6406.0625,
+            "expectedPeers": 5,
+            "asteroidMode": "maximum",
+            "asteroidCount": -1,
+            "mapComplete": true,
+            "asteroidPreparation": {
+              "ElapsedMilliseconds": 4253.5668,
+              "LongestAppearanceMilliseconds": 43.1397,
+              "TextureBytes": 5767168,
+              "PeakAccountedBufferBytes": 13852269,
+              "CacheHits": 0,
+              "ConvexPieces": 2837,
+              "ConvexVertices": 13033,
+              "LongestSliceMilliseconds": 59.8814,
+              "DefinitionMilliseconds": 59.2854,
+              "LongestDecodeMilliseconds": 10.4299
+            },
+            "asteroidContentChecksum": "1872c5078609c049fb68b6d12793831fe471660281d463eea384a8c03c0a27cc",
+            "assemblyConfiguration": "Release",
+            "jitOptimizerDisabled": false,
+            "firstActiveSeconds": 36.1445699,
+            "maxPeers": 5,
+            "acceptedAbilities": 30,
+            "rejectedAbilities": 0,
+            "transferAttempts": 0,
+            "staleAttempts": 0,
+            "itemRejections": 0,
+            "inventoryRevisionChanges": 1,
+            "acceptedShots": 0,
+            "receivedShots": 14607,
+            "hitShots": 6287,
+            "shieldHits": 0,
+            "effectQueueDrops": 0,
+            "effectQueueHighWater": 36,
+            "audioDrops": 12348,
+            "effectIdentityDrops": 0,
+            "muzzleMetrics": {
+              "Capacity": 192,
+              "Active": 9,
+              "HighWater": 45,
+              "Dropped": 0
+            },
+            "tracerMetrics": {
+              "Capacity": 224,
+              "Active": 45,
+              "HighWater": 54,
+              "Dropped": 0
+            },
+            "impactMetrics": {
+              "Capacity": 416,
+              "Active": 67,
+              "HighWater": 93,
+              "Dropped": 0
+            },
+            "shieldMetrics": {
+              "Capacity": 320,
+              "Active": 0,
+              "HighWater": 0,
+              "Dropped": 0
+            },
+            "shotBytesPublished": 0,
+            "shotStagingHighWater": 0,
+            "shotStagingDrops": 0,
+            "pendingShotHighWater": 72,
+            "pendingShotDrops": 0,
+            "shotDedupCapacityDrops": 0,
+            "shotDedupHighWater": 45,
+            "restored": false,
+            "dataChecksum": "eae594eb62bb790429873b7af59694d44df956239352f855508447a00688ee32",
+            "configChecksum": "64549f7b77866c15ea974774d2b7ded158a48425fc6ff8b98eefc70ec0dee1b4"
+          },
+          "asteroidWorkload": {
+            "complete": true,
+            "sampleSeconds": 30.0342956,
+            "peakBodies": 900,
+            "peakFields": 3,
+            "peakNativeShapeNodes": 14400,
+            "assignedPositions": {},
+            "samples": [
+              {
+                "seconds": 0.0141755,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682639.3,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 1.0141471,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682843.94,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 2.0303298,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 683218.25,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 3.0471661,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 683617.7,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 4.0636399,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 684022.1,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 5.0803681,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 684430.06,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 6.0805364,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 684831.3,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 7.0967707,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 685239.25,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 8.0968305,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 685640.5,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 9.0968701,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 685631.2,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 10.1134476,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 685302.1,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 11.1299423,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 684910.3,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 12.130221,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 684513.44,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 13.1465496,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 684106.9,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 14.1469769,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 683705.6,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 15.1631169,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 683297.7,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 16.1631355,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682896.44,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 17.1632027,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682495.2,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 18.1799178,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682380.75,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 19.1964248,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682380.75,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 20.2133487,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682380.75,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 21.2134021,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682380.75,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 22.2295934,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682380.75,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 23.2470508,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682380.75,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 24.2629333,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682380.75,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 25.2803134,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682380.75,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 26.2964047,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682380.75,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 27.3128555,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682380.75,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 28.3130518,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682380.75,
+                "localY": 376865.0
+              },
+              {
+                "seconds": 29.329433,
+                "residentFields": 3,
+                "activeBodies": 900,
+                "poolCapacity": 900,
+                "nativeShapeNodeCapacity": 14400,
+                "preparationError": null,
+                "localX": 682380.75,
+                "localY": 376865.0
+              }
+            ],
+            "note": "Greedy regional demand restricted to chunks containing asteroid geometry, with centers at least three chunks apart; collision-clear points near asteroids. Five-second readiness warmup precedes sample. Ordinary movement and nine-weapon firing run during sample."
+          },
+          "recorder": {
+            "enabled": true,
+            "durationSeconds": 72.4134593,
+            "allocatedBytes": 161341792,
+            "cpuMs": 14015.625,
+            "collections": [
+              7,
+              3,
+              1
+            ],
+            "totalGcPauseMs": 65.334,
+            "stopwatchFrequency": 10000000,
+            "steps": 3985,
+            "publications": 0,
+            "arrivals": 1348,
+            "frames": 4197,
+            "samples": 72,
+            "dropped": {
+              "steps": 0,
+              "publications": 0,
+              "arrivals": 0,
+              "frames": 0,
+              "samples": 0,
+              "markers": 0
+            },
+            "note": "Bounded recorder; Godot work monitors may report the preceding engine frame. Heap figures update at collections. Process allocation totals include recorder 1 Hz sampling; CSV/JSON output occurs after cutoff. GC pause column is cumulative, not individual pause durations."
+          },
+          "loadingToActiveSeconds": 35.147979400000004,
+          "markers": [
+            {
+              "time_s": "0.000017400",
+              "name": "process_ready"
+            },
+            {
+              "time_s": "0.999762800",
+              "name": "loading_start"
+            },
+            {
+              "time_s": "1.045881300",
+              "name": "phase_definitions_start"
+            },
+            {
+              "time_s": "1.045953400",
+              "name": "phase_definitions_end"
+            },
+            {
+              "time_s": "5.408724200",
+              "name": "phase_construction_start"
+            },
+            {
+              "time_s": "5.558168700",
+              "name": "phase_construction_end"
+            },
+            {
+              "time_s": "21.440930100",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "21.442847900",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "21.446732900",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "21.449208400",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "21.452592500",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "21.452639700",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "21.452646300",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "21.452652500",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "21.453021000",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "21.453055600",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "21.453060800",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "21.453065200",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "21.453177900",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "21.453206500",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "21.453214900",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "21.453219000",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "21.453316000",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "21.453365500",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "21.453369900",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "21.453373400",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "36.132799800",
+              "name": "phase_binding_start"
+            },
+            {
+              "time_s": "36.132824400",
+              "name": "phase_binding_end"
+            },
+            {
+              "time_s": "36.147742200",
+              "name": "active"
+            },
+            {
+              "time_s": "36.351927800",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "36.351978000",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "36.351990500",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "36.352000900",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "42.385196000",
+              "name": "field_sample_start"
+            },
+            {
+              "time_s": "42.385530100",
+              "name": "phase_firing"
+            },
+            {
+              "time_s": "51.351906500",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "51.351995100",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "51.352009100",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "51.352023100",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "72.387028400",
+              "name": "finished"
+            }
+          ],
+          "phases": [
+            {
+              "name": "field_firing",
+              "startSeconds": 0,
+              "endSeconds": 30.0,
+              "nominalComplete180Seconds": false,
+              "statistics": {
+                "stepMs": {
+                  "count": 1800,
+                  "mean": 0.14277155555555557,
+                  "p50": 0.1223,
+                  "p95": 0.2398,
+                  "p99": 0.3367,
+                  "maximum": 14.2195,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "publicationStepMs": null,
+                "nonPublicationStepMs": null,
+                "stepAllocationBytes": {
+                  "count": 1800,
+                  "mean": 3688.7644444444445,
+                  "p50": 1744.0,
+                  "p95": 2152.0,
+                  "p99": 2152.0,
+                  "maximum": 3294288.0
+                },
+                "publicationIntervalMs": null,
+                "publicationIntervalsAbove40Ms": 0,
+                "publicationIntervalsAbove50Ms": 0,
+                "publicationDeviationMs": null,
+                "publicationBytes": null,
+                "arrivalIntervalMs": {
+                  "count": 900,
+                  "mean": 33.33221066666667,
+                  "p50": 33.3419,
+                  "p95": 33.8103,
+                  "p99": 34.0982,
+                  "maximum": 50.1497,
+                  "budget": 33.333333333333336,
+                  "overBudgetCount": 466,
+                  "overBudgetTimeMs": 15674.6705,
+                  "excessTimeMs": 141.3371666666655
+                },
+                "frameIntervalMs": {
+                  "count": 1800,
+                  "mean": 16.666667,
+                  "p50": 16.666667,
+                  "p95": 16.666667,
+                  "p99": 16.666667,
+                  "maximum": 16.666667,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 1800,
+                  "overBudgetTimeMs": 30000.0006,
+                  "excessTimeMs": 0.0005999999984851456
+                },
+                "wallFrameIntervalMs": {
+                  "count": 1800,
+                  "mean": 16.666116277777782,
+                  "p50": 16.664200000001017,
+                  "p95": 17.14940000000098,
+                  "p99": 17.421200000001136,
+                  "maximum": 31.14150000000393,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 893,
+                  "overBudgetTimeMs": 15096.678000000104,
+                  "excessTimeMs": 213.34466666676934
+                },
+                "frameWorkMs": {
+                  "count": 1800,
+                  "mean": 5.6893472222222226,
+                  "p50": 5.682,
+                  "p95": 6.863,
+                  "p99": 7.506,
+                  "maximum": 7.506,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "physicsWorkMs": {
+                  "count": 1800,
+                  "mean": 1.2219788888888887,
+                  "p50": 0.731,
+                  "p95": 1.262,
+                  "p99": 14.406,
+                  "maximum": 14.406,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "process": {
+                  "sampleDurationSeconds": 28.399240500000005,
+                  "allocationBytesPerSecond": 786130.6009222323,
+                  "allocatedBytes": 22325512,
+                  "collections": [
+                    1,
+                    0,
+                    0
+                  ],
+                  "gcPauseMs": 13.982999999999997,
+                  "cpuPercentOneCore": 14.139902790710192,
+                  "workingSetBytes": {
+                    "count": 29,
+                    "mean": 613901276.6896552,
+                    "p50": 616230912.0,
+                    "p95": 620834816.0,
+                    "p99": 621047808.0,
+                    "maximum": 621047808.0
+                  },
+                  "workingSetChangeBytes": 29773824,
+                  "heapBytes": {
+                    "count": 29,
+                    "mean": 69130841.65517241,
+                    "p50": 70710152.0,
+                    "p95": 70710152.0,
+                    "p99": 70710152.0,
+                    "maximum": 70710152.0
+                  },
+                  "committedBytes": {
+                    "count": 29,
+                    "mean": 89010034.7586207,
+                    "p50": 90316800.0,
+                    "p95": 90316800.0,
+                    "p99": 90316800.0,
+                    "maximum": 90316800.0
+                  },
+                  "rttMs": {
+                    "count": 29,
+                    "mean": 17.437793103448275,
+                    "p50": 17.291999999999998,
+                    "p95": 19.566,
+                    "p99": 19.958,
+                    "maximum": 19.958
+                  },
+                  "jitterMs": {
+                    "count": 29,
+                    "mean": 1.3942413793103448,
+                    "p50": 0.964,
+                    "p95": 3.32,
+                    "p99": 3.66,
+                    "maximum": 3.66
+                  }
+                },
+                "worstSteps": [
+                  {
+                    "start_s": "44.151376400",
+                    "end_s": "44.165595900",
+                    "tick": "1594",
+                    "work_ms": "14.219500",
+                    "allocated_bytes": "1744",
+                    "host": "0",
+                    "sourcePeer": "client-4"
+                  },
+                  {
+                    "start_s": "72.266939500",
+                    "end_s": "72.274086200",
+                    "tick": "3282",
+                    "work_ms": "7.146700",
+                    "allocated_bytes": "3294288",
+                    "host": "0",
+                    "sourcePeer": "client-4"
+                  },
+                  {
+                    "start_s": "70.967004000",
+                    "end_s": "70.967720800",
+                    "tick": "3204",
+                    "work_ms": "0.716800",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-4"
+                  },
+                  {
+                    "start_s": "59.834170700",
+                    "end_s": "59.834883300",
+                    "tick": "2536",
+                    "work_ms": "0.712600",
+                    "allocated_bytes": "3496",
+                    "host": "0",
+                    "sourcePeer": "client-4"
+                  },
+                  {
+                    "start_s": "42.401442900",
+                    "end_s": "42.402076500",
+                    "tick": "1490",
+                    "work_ms": "0.633600",
+                    "allocated_bytes": "2304",
+                    "host": "0",
+                    "sourcePeer": "client-4"
+                  },
+                  {
+                    "start_s": "71.067054800",
+                    "end_s": "71.067545800",
+                    "tick": "3210",
+                    "work_ms": "0.491000",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-4"
+                  },
+                  {
+                    "start_s": "69.533794100",
+                    "end_s": "69.534200900",
+                    "tick": "3118",
+                    "work_ms": "0.406800",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-4"
+                  },
+                  {
+                    "start_s": "68.867073000",
+                    "end_s": "68.867479000",
+                    "tick": "3078",
+                    "work_ms": "0.406000",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-4"
+                  },
+                  {
+                    "start_s": "44.301433900",
+                    "end_s": "44.301812700",
+                    "tick": "1604",
+                    "work_ms": "0.378800",
+                    "allocated_bytes": "1744",
+                    "host": "0",
+                    "sourcePeer": "client-4"
+                  },
+                  {
+                    "start_s": "69.633709200",
+                    "end_s": "69.634086300",
+                    "tick": "3124",
+                    "work_ms": "0.377100",
+                    "allocated_bytes": "2152",
+                    "host": "0",
+                    "sourcePeer": "client-4"
+                  }
+                ],
+                "stepOverruns": [],
+                "worstPublicationIntervals": [],
+                "publicationRateHz": 0.0,
+                "physicsStepRateHz": 60.0
+              }
+            }
+          ],
+          "phaseDurationsMs": {
+            "phase_definitions": {
+              "count": 1,
+              "mean": 0.07209999999990835,
+              "p50": 0.07209999999990835,
+              "p95": 0.07209999999990835,
+              "p99": 0.07209999999990835,
+              "maximum": 0.07209999999990835
+            },
+            "phase_construction": {
+              "count": 1,
+              "mean": 149.44450000000043,
+              "p50": 149.44450000000043,
+              "p95": 149.44450000000043,
+              "p99": 149.44450000000043,
+              "maximum": 149.44450000000043
+            },
+            "phase_ship_resource_instance": {
+              "count": 7,
+              "mean": 0.3166428571437864,
+              "p50": 0.04949999999936949,
+              "p95": 1.9178000000010798,
+              "p99": 1.9178000000010798,
+              "maximum": 1.9178000000010798
+            },
+            "phase_loadout": {
+              "count": 7,
+              "mean": 0.35972857142902676,
+              "p50": 0.006199999997846817,
+              "p95": 2.4754999999991867,
+              "p99": 2.4754999999991867,
+              "maximum": 2.4754999999991867
+            },
+            "phase_binding": {
+              "count": 1,
+              "mean": 0.024599999996155475,
+              "p50": 0.024599999996155475,
+              "p95": 0.024599999996155475,
+              "p99": 0.024599999996155475,
+              "maximum": 0.024599999996155475
+            }
+          }
+        },
+        {
+          "path": "5-players-run-1\\host",
+          "peer": "host",
+          "offsetSeconds": -44.907471,
+          "workload": {
+            "success": true,
+            "role": "host",
+            "scenario": "firing",
+            "duration": 77.9181108,
+            "offset": 0.0,
+            "distanceTravelled": 376258.59375,
+            "expectedPeers": 5,
+            "asteroidMode": "maximum",
+            "asteroidCount": 37350,
+            "mapComplete": true,
+            "asteroidPreparation": {
+              "ElapsedMilliseconds": 4166.7132,
+              "LongestAppearanceMilliseconds": 40.8632,
+              "TextureBytes": 5767168,
+              "PeakAccountedBufferBytes": 13852269,
+              "CacheHits": 0,
+              "ConvexPieces": 2837,
+              "ConvexVertices": 13033,
+              "LongestSliceMilliseconds": 69.5563,
+              "DefinitionMilliseconds": 68.9784,
+              "LongestDecodeMilliseconds": 9.7347
+            },
+            "asteroidContentChecksum": "1872c5078609c049fb68b6d12793831fe471660281d463eea384a8c03c0a27cc",
+            "assemblyConfiguration": "Release",
+            "jitOptimizerDisabled": false,
+            "firstActiveSeconds": 23.8607488,
+            "maxPeers": 5,
+            "acceptedAbilities": 33,
+            "rejectedAbilities": 0,
+            "transferAttempts": 0,
+            "staleAttempts": 0,
+            "itemRejections": 0,
+            "inventoryRevisionChanges": 1,
+            "acceptedShots": 14850,
+            "receivedShots": 14850,
+            "hitShots": 6444,
+            "shieldHits": 0,
+            "effectQueueDrops": 0,
+            "effectQueueHighWater": 36,
+            "audioDrops": 12501,
+            "effectIdentityDrops": 0,
+            "muzzleMetrics": {
+              "Capacity": 192,
+              "Active": 0,
+              "HighWater": 45,
+              "Dropped": 0
+            },
+            "tracerMetrics": {
+              "Capacity": 224,
+              "Active": 0,
+              "HighWater": 45,
+              "Dropped": 0
+            },
+            "impactMetrics": {
+              "Capacity": 416,
+              "Active": 0,
+              "HighWater": 88,
+              "Dropped": 0
+            },
+            "shieldMetrics": {
+              "Capacity": 320,
+              "Active": 0,
+              "HighWater": 0,
+              "Dropped": 0
+            },
+            "shotBytesPublished": 3973229,
+            "shotStagingHighWater": 36,
+            "shotStagingDrops": 0,
+            "pendingShotHighWater": 0,
+            "pendingShotDrops": 0,
+            "shotDedupCapacityDrops": 0,
+            "shotDedupHighWater": 0,
+            "restored": false,
+            "dataChecksum": "eae594eb62bb790429873b7af59694d44df956239352f855508447a00688ee32",
+            "configChecksum": "64549f7b77866c15ea974774d2b7ded158a48425fc6ff8b98eefc70ec0dee1b4"
+          },
+          "asteroidWorkload": {
+            "complete": true,
+            "sampleSeconds": 33.0257814,
+            "peakBodies": 5100,
+            "peakFields": 17,
+            "peakNativeShapeNodes": 96000,
+            "assignedPositions": {
+              "1": {
+                "X": 337576.44,
+                "Y": 516473.62
+              },
+              "2107014919": {
+                "X": 644565.5,
+                "Y": 656990.94
+              },
+              "1082527395": {
+                "X": 276950.97,
+                "Y": 73482.6
+              },
+              "2142664533": {
+                "X": 318766.34,
+                "Y": 286230.12
+              },
+              "724606982": {
+                "X": 682639.3,
+                "Y": 376865.0
+              }
+            },
+            "samples": [
+              {
+                "seconds": 0.0072605,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337576.44,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 1.0172874,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337786.66,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 2.0342172,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 338006.8,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 3.0503103,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 338006.8,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 4.0507438,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 338006.8,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 5.0667279,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 338006.8,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 6.0672915,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 338006.6,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 7.0844211,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337791.16,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 8.1010453,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337421.28,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 9.1174431,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337328.97,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 10.133101,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337328.97,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 11.1332562,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337328.97,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 12.1333542,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337328.97,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 13.1424664,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337328.97,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 14.1495864,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337328.97,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 15.1499825,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337328.97,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 16.1666084,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337539.2,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 17.1828551,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337908.03,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 18.1998761,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 338006.8,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 19.216401,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 338006.8,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 20.2329581,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 338006.8,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 21.23332,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 338006.8,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 22.2492892,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 338006.8,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 23.2499804,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 338006.8,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 24.2665637,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 338006.8,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 25.2830106,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 338006.8,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 26.2998244,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337796.56,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 27.3162173,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337427.72,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 28.3328151,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337328.97,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 29.3491585,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337328.97,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 30.3654791,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337328.97,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 31.3981458,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337328.97,
+                "localY": 516473.62
+              },
+              {
+                "seconds": 32.4035136,
+                "residentFields": 17,
+                "activeBodies": 5100,
+                "poolCapacity": 6000,
+                "nativeShapeNodeCapacity": 96000,
+                "preparationError": null,
+                "localX": 337328.97,
+                "localY": 516473.62
+              }
+            ],
+            "note": "Greedy regional demand restricted to chunks containing asteroid geometry, with centers at least three chunks apart; collision-clear points near asteroids. Five-second readiness warmup precedes sample. Ordinary movement and nine-weapon firing run during sample."
+          },
+          "recorder": {
+            "enabled": true,
+            "durationSeconds": 77.9325198,
+            "allocatedBytes": 310431552,
+            "cpuMs": 38765.625,
+            "collections": [
+              17,
+              9,
+              4
+            ],
+            "totalGcPauseMs": 109.809,
+            "stopwatchFrequency": 10000000,
+            "steps": 3472,
+            "publications": 1736,
+            "arrivals": 0,
+            "frames": 4512,
+            "samples": 78,
+            "dropped": {
+              "steps": 0,
+              "publications": 0,
+              "arrivals": 0,
+              "frames": 0,
+              "samples": 0,
+              "markers": 0
+            },
+            "note": "Bounded recorder; Godot work monitors may report the preceding engine frame. Heap figures update at collections. Process allocation totals include recorder 1 Hz sampling; CSV/JSON output occurs after cutoff. GC pause column is cumulative, not individual pause durations."
+          },
+          "loadingToActiveSeconds": 22.856829299999998,
+          "markers": [
+            {
+              "time_s": "0.000013600",
+              "name": "process_ready"
+            },
+            {
+              "time_s": "1.004605300",
+              "name": "loading_start"
+            },
+            {
+              "time_s": "1.064749000",
+              "name": "phase_definitions_start"
+            },
+            {
+              "time_s": "1.064831800",
+              "name": "phase_definitions_end"
+            },
+            {
+              "time_s": "19.502245100",
+              "name": "phase_construction_start"
+            },
+            {
+              "time_s": "20.104673900",
+              "name": "phase_construction_end"
+            },
+            {
+              "time_s": "20.168908000",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "20.169478100",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "20.172692400",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "20.176776700",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "22.313551700",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "22.313617100",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "22.313633400",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "22.313682600",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "22.835676700",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "22.835737000",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "22.835748900",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "22.835782700",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "23.318944800",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "23.318999300",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "23.319013400",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "23.319048300",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "23.836495100",
+              "name": "phase_binding_start"
+            },
+            {
+              "time_s": "23.836903900",
+              "name": "phase_binding_end"
+            },
+            {
+              "time_s": "23.850767400",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "23.850813300",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "23.850824700",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "23.850869000",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "23.861434600",
+              "name": "active"
+            },
+            {
+              "time_s": "23.873457100",
+              "name": "field_teleport_1"
+            },
+            {
+              "time_s": "23.875176800",
+              "name": "field_teleport_2107014919"
+            },
+            {
+              "time_s": "23.876326400",
+              "name": "field_teleport_1082527395"
+            },
+            {
+              "time_s": "23.876579000",
+              "name": "field_teleport_2142664533"
+            },
+            {
+              "time_s": "23.876707400",
+              "name": "field_teleport_724606982"
+            },
+            {
+              "time_s": "38.850806000",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "38.850902100",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "38.850916400",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "38.850963300",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "44.907471000",
+              "name": "field_sample_start"
+            },
+            {
+              "time_s": "44.907640700",
+              "name": "phase_firing"
+            },
+            {
+              "time_s": "53.866038300",
+              "name": "phase_ship_resource_instance_start"
+            },
+            {
+              "time_s": "53.866103400",
+              "name": "phase_ship_resource_instance_end"
+            },
+            {
+              "time_s": "53.866118300",
+              "name": "phase_loadout_start"
+            },
+            {
+              "time_s": "53.866154400",
+              "name": "phase_loadout_end"
+            },
+            {
+              "time_s": "75.915414700",
+              "name": "render_capture_start"
+            },
+            {
+              "time_s": "76.004310200",
+              "name": "render_capture_end"
+            },
+            {
+              "time_s": "76.226726300",
+              "name": "field_map_open"
+            },
+            {
+              "time_s": "76.714718800",
+              "name": "field_map_capture_start"
+            },
+            {
+              "time_s": "76.778438400",
+              "name": "field_map_capture_end"
+            },
+            {
+              "time_s": "77.403769200",
+              "name": "field_map_capture_start"
+            },
+            {
+              "time_s": "77.460463300",
+              "name": "field_map_capture_end"
+            },
+            {
+              "time_s": "77.916773500",
+              "name": "finished"
+            }
+          ],
+          "phases": [
+            {
+              "name": "field_firing",
+              "startSeconds": 0,
+              "endSeconds": 30.0,
+              "nominalComplete180Seconds": false,
+              "statistics": {
+                "stepMs": {
+                  "count": 1800,
+                  "mean": 0.6842340555555556,
+                  "p50": 0.6506,
+                  "p95": 1.0634,
+                  "p99": 1.2723,
+                  "maximum": 26.3125,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 1,
+                  "overBudgetTimeMs": 26.3125,
+                  "excessTimeMs": 9.645833333333332
+                },
+                "publicationStepMs": {
+                  "count": 900,
+                  "mean": 0.7891915555555555,
+                  "p50": 0.7743,
+                  "p95": 1.1304,
+                  "p99": 1.3036,
+                  "maximum": 1.7009,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "nonPublicationStepMs": {
+                  "count": 900,
+                  "mean": 0.5792765555555555,
+                  "p50": 0.5283,
+                  "p95": 0.8422,
+                  "p99": 1.017,
+                  "maximum": 26.3125,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 1,
+                  "overBudgetTimeMs": 26.3125,
+                  "excessTimeMs": 9.645833333333332
+                },
+                "stepAllocationBytes": {
+                  "count": 1800,
+                  "mean": 6334.333333333333,
+                  "p50": 4424.0,
+                  "p95": 8112.0,
+                  "p99": 9488.0,
+                  "maximum": 3189520.0
+                },
+                "publicationIntervalMs": {
+                  "count": 900,
+                  "mean": 33.332269777777775,
+                  "p50": 33.3406,
+                  "p95": 33.7402,
+                  "p99": 34.0257,
+                  "maximum": 48.5944,
+                  "budget": 33.333333333333336,
+                  "overBudgetCount": 464,
+                  "overBudgetTimeMs": 15568.5798,
+                  "excessTimeMs": 101.91313333333224
+                },
+                "publicationIntervalsAbove40Ms": 1,
+                "publicationIntervalsAbove50Ms": 0,
+                "publicationDeviationMs": {
+                  "count": 900,
+                  "mean": 0.22753718518518512,
+                  "p50": 0.15063333333333873,
+                  "p95": 0.520933333333339,
+                  "p99": 0.8283333333333331,
+                  "maximum": 15.261066666666665
+                },
+                "publicationBytes": {
+                  "count": 900,
+                  "mean": 748.84,
+                  "p50": 781.0,
+                  "p95": 781.0,
+                  "p99": 781.0,
+                  "maximum": 781.0
+                },
+                "arrivalIntervalMs": null,
+                "frameIntervalMs": {
+                  "count": 1800,
+                  "mean": 16.666,
+                  "p50": 16.666,
+                  "p95": 16.666,
+                  "p99": 16.666,
+                  "maximum": 16.666,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "wallFrameIntervalMs": {
+                  "count": 1800,
+                  "mean": 16.666172055555553,
+                  "p50": 16.67150000000106,
+                  "p95": 17.21650000000352,
+                  "p99": 17.584499999998116,
+                  "maximum": 42.65099999999933,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 909,
+                  "overBudgetTimeMs": 15422.320999999898,
+                  "excessTimeMs": 272.32099999989606
+                },
+                "frameWorkMs": {
+                  "count": 1800,
+                  "mean": 10.506876666666667,
+                  "p50": 9.682,
+                  "p95": 14.991,
+                  "p99": 15.793,
+                  "maximum": 15.793,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 0,
+                  "overBudgetTimeMs": 0,
+                  "excessTimeMs": 0
+                },
+                "physicsWorkMs": {
+                  "count": 1800,
+                  "mean": 2.4771666666666663,
+                  "p50": 1.56,
+                  "p95": 4.24,
+                  "p99": 26.748,
+                  "maximum": 26.748,
+                  "budget": 16.666666666666668,
+                  "overBudgetCount": 60,
+                  "overBudgetTimeMs": 1604.88,
+                  "excessTimeMs": 604.88
+                },
+                "process": {
+                  "sampleDurationSeconds": 29.315264999999997,
+                  "allocationBytesPerSecond": 521036.94099302875,
+                  "allocatedBytes": 15274336,
+                  "collections": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "gcPauseMs": 21.545,
+                  "cpuPercentOneCore": 44.61199651444392,
+                  "workingSetBytes": {
+                    "count": 30,
+                    "mean": 1232742126.9333334,
+                    "p50": 1234042880.0,
+                    "p95": 1239187456.0,
+                    "p99": 1239597056.0,
+                    "maximum": 1239597056.0
+                  },
+                  "workingSetChangeBytes": 14929920,
+                  "heapBytes": {
+                    "count": 30,
+                    "mean": 81060467.2,
+                    "p50": 90573264.0,
+                    "p95": 90573264.0,
+                    "p99": 90573264.0,
+                    "maximum": 90573264.0
+                  },
+                  "committedBytes": {
+                    "count": 30,
+                    "mean": 121082948.26666667,
+                    "p50": 127160320.0,
+                    "p95": 127160320.0,
+                    "p99": 127160320.0,
+                    "maximum": 127160320.0
+                  },
+                  "rttMs": {
+                    "count": 30,
+                    "mean": 0.0,
+                    "p50": 0.0,
+                    "p95": 0.0,
+                    "p99": 0.0,
+                    "maximum": 0.0
+                  },
+                  "jitterMs": {
+                    "count": 30,
+                    "mean": 0.0,
+                    "p50": 0.0,
+                    "p95": 0.0,
+                    "p99": 0.0,
+                    "maximum": 0.0
+                  }
+                },
+                "worstSteps": [
+                  {
+                    "start_s": "58.016021400",
+                    "end_s": "58.042333900",
+                    "tick": "2277",
+                    "work_ms": "26.312500",
+                    "allocated_bytes": "3189520",
+                    "host": "1",
+                    "sourcePeer": "host",
+                    "gcBucketCorrelation": {
+                      "startSeconds": 57.6174202,
+                      "endSeconds": 58.6342764,
+                      "collections": [
+                        1,
+                        1,
+                        0
+                      ],
+                      "pauseMs": 21.545
+                    }
+                  },
+                  {
+                    "start_s": "44.916285400",
+                    "end_s": "44.920209000",
+                    "tick": "1491",
+                    "work_ms": "3.923600",
+                    "allocated_bytes": "1792",
+                    "host": "1",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "start_s": "53.865963700",
+                    "end_s": "53.867664600",
+                    "tick": "2028",
+                    "work_ms": "1.700900",
+                    "allocated_bytes": "105040",
+                    "host": "1",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "start_s": "69.765416300",
+                    "end_s": "69.767047600",
+                    "tick": "2982",
+                    "work_ms": "1.631300",
+                    "allocated_bytes": "9488",
+                    "host": "1",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "start_s": "46.032944600",
+                    "end_s": "46.034527700",
+                    "tick": "1558",
+                    "work_ms": "1.583100",
+                    "allocated_bytes": "4840",
+                    "host": "1",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "start_s": "68.898761900",
+                    "end_s": "68.900252600",
+                    "tick": "2930",
+                    "work_ms": "1.490700",
+                    "allocated_bytes": "9488",
+                    "host": "1",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "start_s": "52.499362100",
+                    "end_s": "52.500821000",
+                    "tick": "1946",
+                    "work_ms": "1.458900",
+                    "allocated_bytes": "5240",
+                    "host": "1",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "start_s": "51.466085900",
+                    "end_s": "51.467518900",
+                    "tick": "1884",
+                    "work_ms": "1.433000",
+                    "allocated_bytes": "8112",
+                    "host": "1",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "start_s": "69.815408600",
+                    "end_s": "69.816825000",
+                    "tick": "2985",
+                    "work_ms": "1.416400",
+                    "allocated_bytes": "4896",
+                    "host": "1",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "start_s": "70.865304500",
+                    "end_s": "70.866672400",
+                    "tick": "3048",
+                    "work_ms": "1.367900",
+                    "allocated_bytes": "6056",
+                    "host": "1",
+                    "sourcePeer": "host"
+                  }
+                ],
+                "stepOverruns": [
+                  {
+                    "start_s": "58.016021400",
+                    "end_s": "58.042333900",
+                    "tick": "2277",
+                    "work_ms": "26.312500",
+                    "allocated_bytes": "3189520",
+                    "host": "1",
+                    "sourcePeer": "host",
+                    "gcBucketCorrelation": {
+                      "startSeconds": 57.6174202,
+                      "endSeconds": 58.6342764,
+                      "collections": [
+                        1,
+                        1,
+                        0
+                      ],
+                      "pauseMs": 21.545
+                    }
+                  }
+                ],
+                "worstPublicationIntervals": [
+                  {
+                    "time_s": "58.048351700",
+                    "tick": "2278",
+                    "bytes": "781",
+                    "interval_ms": "48.594400",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "time_s": "53.867634500",
+                    "tick": "2028",
+                    "bytes": "781",
+                    "interval_ms": "34.231200",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "time_s": "49.934342400",
+                    "tick": "1792",
+                    "bytes": "673",
+                    "interval_ms": "34.185200",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "time_s": "45.000847000",
+                    "tick": "1496",
+                    "bytes": "673",
+                    "interval_ms": "34.164400",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "time_s": "46.600955900",
+                    "tick": "1592",
+                    "bytes": "673",
+                    "interval_ms": "34.137000",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "time_s": "46.034489800",
+                    "tick": "1558",
+                    "bytes": "673",
+                    "interval_ms": "34.111500",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "time_s": "69.766944800",
+                    "tick": "2982",
+                    "bytes": "781",
+                    "interval_ms": "34.063000",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "time_s": "49.534176400",
+                    "tick": "1768",
+                    "bytes": "673",
+                    "interval_ms": "34.061800",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "time_s": "46.334062900",
+                    "tick": "1576",
+                    "bytes": "673",
+                    "interval_ms": "34.029400",
+                    "sourcePeer": "host"
+                  },
+                  {
+                    "time_s": "60.200374500",
+                    "tick": "2408",
+                    "bytes": "781",
+                    "interval_ms": "34.025700",
+                    "sourcePeer": "host"
+                  }
+                ],
+                "publicationRateHz": 30.0,
+                "physicsStepRateHz": 60.0
+              }
+            }
+          ],
+          "phaseDurationsMs": {
+            "phase_definitions": {
+              "count": 1,
+              "mean": 0.08280000000016052,
+              "p50": 0.08280000000016052,
+              "p95": 0.08280000000016052,
+              "p99": 0.08280000000016052,
+              "maximum": 0.08280000000016052
+            },
+            "phase_construction": {
+              "count": 1,
+              "mean": 602.428800000002,
+              "p50": 602.428800000002,
+              "p95": 602.428800000002,
+              "p99": 602.428800000002,
+              "maximum": 602.428800000002
+            },
+            "phase_ship_resource_instance": {
+              "count": 7,
+              "mean": 0.13677142857153918,
+              "p50": 0.06510000000048421,
+              "p95": 0.570100000000906,
+              "p99": 0.570100000000906,
+              "maximum": 0.570100000000906
+            },
+            "phase_loadout": {
+              "count": 7,
+              "mean": 0.6184999999996015,
+              "p50": 0.04429999999899792,
+              "p95": 4.084300000002372,
+              "p99": 4.084300000002372,
+              "maximum": 4.084300000002372
+            },
+            "phase_binding": {
+              "count": 1,
+              "mean": 0.40879999999887673,
+              "p50": 0.40879999999887673,
+              "p95": 0.40879999999887673,
+              "p99": 0.40879999999887673,
+              "maximum": 0.40879999999887673
+            },
+            "render_capture": {
+              "count": 1,
+              "mean": 88.89550000000668,
+              "p50": 88.89550000000668,
+              "p95": 88.89550000000668,
+              "p99": 88.89550000000668,
+              "maximum": 88.89550000000668
+            },
+            "field_map_capture": {
+              "count": 2,
+              "mean": 60.206850000000145,
+              "p50": 56.69410000000141,
+              "p95": 63.71959999999888,
+              "p99": 63.71959999999888,
+              "maximum": 63.71959999999888
+            }
+          }
+        }
+      ],
+      "clientAggregates": [
+        {
+          "name": "field_firing",
+          "statistics": {
+            "stepMs": {
+              "count": 7200,
+              "mean": 0.18265447222222223,
+              "p50": 0.1542,
+              "p95": 0.4116,
+              "p99": 0.4946,
+              "maximum": 14.2195,
+              "budget": 16.666666666666668,
+              "overBudgetCount": 0,
+              "overBudgetTimeMs": 0,
+              "excessTimeMs": 0
+            },
+            "publicationStepMs": null,
+            "nonPublicationStepMs": null,
+            "stepAllocationBytes": {
+              "count": 7200,
+              "mean": 3418.5433333333335,
+              "p50": 2040.0,
+              "p95": 3264.0,
+              "p99": 3376.0,
+              "maximum": 3304176.0
+            },
+            "publicationIntervalMs": null,
+            "publicationIntervalsAbove40Ms": 0,
+            "publicationIntervalsAbove50Ms": 0,
+            "publicationDeviationMs": null,
+            "publicationBytes": null,
+            "arrivalIntervalMs": {
+              "count": 3555,
+              "mean": 33.75418284106892,
+              "p50": 33.339,
+              "p95": 33.8215,
+              "p99": 66.4591,
+              "maximum": 100.2871,
+              "budget": 33.333333333333336,
+              "overBudgetCount": 1819,
+              "overBudgetTimeMs": 62620.5604,
+              "excessTimeMs": 1987.2270666666623
+            },
+            "frameIntervalMs": {
+              "count": 7200,
+              "mean": 16.66650025,
+              "p50": 16.666667,
+              "p95": 16.666667,
+              "p99": 16.666667,
+              "maximum": 16.666667,
+              "budget": 16.666666666666668,
+              "overBudgetCount": 5400,
+              "overBudgetTimeMs": 90000.0018,
+              "excessTimeMs": 0.0017999999954554369
+            },
+            "wallFrameIntervalMs": {
+              "count": 7200,
+              "mean": 16.66613748611111,
+              "p50": 16.66500000000326,
+              "p95": 17.18879999999956,
+              "p99": 17.467299999999852,
+              "maximum": 31.14150000000393,
+              "budget": 16.666666666666668,
+              "overBudgetCount": 3586,
+              "overBudgetTimeMs": 60711.43399999976,
+              "excessTimeMs": 944.7673333330916
+            },
+            "frameWorkMs": {
+              "count": 7200,
+              "mean": 5.692735694444444,
+              "p50": 5.587,
+              "p95": 7.385,
+              "p99": 9.561,
+              "maximum": 13.541,
+              "budget": 16.666666666666668,
+              "overBudgetCount": 0,
+              "overBudgetTimeMs": 0,
+              "excessTimeMs": 0
+            },
+            "physicsWorkMs": {
+              "count": 7200,
+              "mean": 1.055269861111111,
+              "p50": 0.797,
+              "p95": 1.244,
+              "p99": 7.44,
+              "maximum": 14.406,
+              "budget": 16.666666666666668,
+              "overBudgetCount": 0,
+              "overBudgetTimeMs": 0,
+              "excessTimeMs": 0
+            },
+            "process": null,
+            "worstSteps": [
+              {
+                "start_s": "44.151376400",
+                "end_s": "44.165595900",
+                "tick": "1594",
+                "work_ms": "14.219500",
+                "allocated_bytes": "1744",
+                "host": "0",
+                "sourcePeer": "client-4"
+              },
+              {
+                "start_s": "60.168358800",
+                "end_s": "60.175598300",
+                "tick": "2494",
+                "work_ms": "7.239500",
+                "allocated_bytes": "3228016",
+                "host": "0",
+                "sourcePeer": "client-2"
+              },
+              {
+                "start_s": "72.266939500",
+                "end_s": "72.274086200",
+                "tick": "3282",
+                "work_ms": "7.146700",
+                "allocated_bytes": "3294288",
+                "host": "0",
+                "sourcePeer": "client-4"
+              },
+              {
+                "start_s": "57.393257900",
+                "end_s": "57.399742000",
+                "tick": "2298",
+                "work_ms": "6.484100",
+                "allocated_bytes": "3304176",
+                "host": "0",
+                "sourcePeer": "client-1"
+              },
+              {
+                "start_s": "46.314901700",
+                "end_s": "46.315872300",
+                "tick": "1694",
+                "work_ms": "0.970600",
+                "allocated_bytes": "4608",
+                "host": "0",
+                "sourcePeer": "client-3"
+              },
+              {
+                "start_s": "45.702308700",
+                "end_s": "45.703266400",
+                "tick": "1626",
+                "work_ms": "0.957700",
+                "allocated_bytes": "3384",
+                "host": "0",
+                "sourcePeer": "client-2"
+              },
+              {
+                "start_s": "64.114227800",
+                "end_s": "64.114997100",
+                "tick": "2762",
+                "work_ms": "0.769300",
+                "allocated_bytes": "3264",
+                "host": "0",
+                "sourcePeer": "client-3"
+              },
+              {
+                "start_s": "44.977045200",
+                "end_s": "44.977788700",
+                "tick": "1552",
+                "work_ms": "0.743500",
+                "allocated_bytes": "3496",
+                "host": "0",
+                "sourcePeer": "client-1"
+              },
+              {
+                "start_s": "70.967004000",
+                "end_s": "70.967720800",
+                "tick": "3204",
+                "work_ms": "0.716800",
+                "allocated_bytes": "2152",
+                "host": "0",
+                "sourcePeer": "client-4"
+              },
+              {
+                "start_s": "59.834170700",
+                "end_s": "59.834883300",
+                "tick": "2536",
+                "work_ms": "0.712600",
+                "allocated_bytes": "3496",
+                "host": "0",
+                "sourcePeer": "client-4"
+              }
+            ],
+            "stepOverruns": [],
+            "worstPublicationIntervals": []
+          },
+          "allocationBytesPerSecondSum": 2357015.455548131,
+          "maximumRttP99Ms": 19.958,
+          "processSummaries": [
+            {
+              "sampleDurationSeconds": 29.265526499999993,
+              "allocationBytesPerSecond": 374903.35258448205,
+              "allocatedBytes": 10971744,
+              "collections": [
+                0,
+                0,
+                0
+              ],
+              "gcPauseMs": 0.0,
+              "cpuPercentOneCore": 15.69679602381321,
+              "workingSetBytes": {
+                "count": 30,
+                "mean": 619648750.9333333,
+                "p50": 620834816.0,
+                "p95": 623251456.0,
+                "p99": 623751168.0,
+                "maximum": 623751168.0
+              },
+              "workingSetChangeBytes": 8884224,
+              "heapBytes": {
+                "count": 30,
+                "mean": 71751496.0,
+                "p50": 71751496.0,
+                "p95": 71751496.0,
+                "p99": 71751496.0,
+                "maximum": 71751496.0
+              },
+              "committedBytes": {
+                "count": 30,
+                "mean": 92106752.0,
+                "p50": 92106752.0,
+                "p95": 92106752.0,
+                "p99": 92106752.0,
+                "maximum": 92106752.0
+              },
+              "rttMs": {
+                "count": 30,
+                "mean": 16.86616666666667,
+                "p50": 16.849,
+                "p95": 17.097,
+                "p99": 17.121000000000002,
+                "maximum": 17.121000000000002
+              },
+              "jitterMs": {
+                "count": 30,
+                "mean": 0.31153333333333333,
+                "p50": 0.308,
+                "p95": 0.42000000000000004,
+                "p99": 0.432,
+                "maximum": 0.432
+              }
+            },
+            {
+              "sampleDurationSeconds": 29.28195519999999,
+              "allocationBytesPerSecond": 631130.2600449305,
+              "allocatedBytes": 18480728,
+              "collections": [
+                0,
+                0,
+                0
+              ],
+              "gcPauseMs": 0.0,
+              "cpuPercentOneCore": 17.02200200074072,
+              "workingSetBytes": {
+                "count": 30,
+                "mean": 613801847.4666667,
+                "p50": 618631168.0,
+                "p95": 621105152.0,
+                "p99": 621133824.0,
+                "maximum": 621133824.0
+              },
+              "workingSetChangeBytes": 23728128,
+              "heapBytes": {
+                "count": 30,
+                "mean": 75100824.0,
+                "p50": 75100824.0,
+                "p95": 75100824.0,
+                "p99": 75100824.0,
+                "maximum": 75100824.0
+              },
+              "committedBytes": {
+                "count": 30,
+                "mean": 95625216.0,
+                "p50": 95625216.0,
+                "p95": 95625216.0,
+                "p99": 95625216.0,
+                "maximum": 95625216.0
+              },
+              "rttMs": {
+                "count": 30,
+                "mean": 17.073933333333333,
+                "p50": 17.070999999999998,
+                "p95": 17.277,
+                "p99": 17.347,
+                "maximum": 17.347
+              },
+              "jitterMs": {
+                "count": 30,
+                "mean": 0.6656,
+                "p50": 0.579,
+                "p95": 1.57,
+                "p99": 1.957,
+                "maximum": 1.957
+              }
+            },
+            {
+              "sampleDurationSeconds": 29.298786599999993,
+              "allocationBytesPerSecond": 564851.2419964861,
+              "allocatedBytes": 16549456,
+              "collections": [
+                0,
+                0,
+                0
+              ],
+              "gcPauseMs": 0.0,
+              "cpuPercentOneCore": 14.505720178869117,
+              "workingSetBytes": {
+                "count": 30,
+                "mean": 607146803.2,
+                "p50": 608190464.0,
+                "p95": 610656256.0,
+                "p99": 611012608.0,
+                "maximum": 611012608.0
+              },
+              "workingSetChangeBytes": 13414400,
+              "heapBytes": {
+                "count": 30,
+                "mean": 74407368.0,
+                "p50": 74407368.0,
+                "p95": 74407368.0,
+                "p99": 74407368.0,
+                "maximum": 74407368.0
+              },
+              "committedBytes": {
+                "count": 30,
+                "mean": 94236672.0,
+                "p50": 94236672.0,
+                "p95": 94236672.0,
+                "p99": 94236672.0,
+                "maximum": 94236672.0
+              },
+              "rttMs": {
+                "count": 30,
+                "mean": 17.030866666666665,
+                "p50": 17.027,
+                "p95": 17.221,
+                "p99": 17.276,
+                "maximum": 17.276
+              },
+              "jitterMs": {
+                "count": 30,
+                "mean": 0.4421333333333333,
+                "p50": 0.434,
+                "p95": 0.587,
+                "p99": 0.7020000000000001,
+                "maximum": 0.7020000000000001
+              }
+            },
+            {
+              "sampleDurationSeconds": 28.399240500000005,
+              "allocationBytesPerSecond": 786130.6009222323,
+              "allocatedBytes": 22325512,
+              "collections": [
+                1,
+                0,
+                0
+              ],
+              "gcPauseMs": 13.982999999999997,
+              "cpuPercentOneCore": 14.139902790710192,
+              "workingSetBytes": {
+                "count": 29,
+                "mean": 613901276.6896552,
+                "p50": 616230912.0,
+                "p95": 620834816.0,
+                "p99": 621047808.0,
+                "maximum": 621047808.0
+              },
+              "workingSetChangeBytes": 29773824,
+              "heapBytes": {
+                "count": 29,
+                "mean": 69130841.65517241,
+                "p50": 70710152.0,
+                "p95": 70710152.0,
+                "p99": 70710152.0,
+                "maximum": 70710152.0
+              },
+              "committedBytes": {
+                "count": 29,
+                "mean": 89010034.7586207,
+                "p50": 90316800.0,
+                "p95": 90316800.0,
+                "p99": 90316800.0,
+                "maximum": 90316800.0
+              },
+              "rttMs": {
+                "count": 29,
+                "mean": 17.437793103448275,
+                "p50": 17.291999999999998,
+                "p95": 19.566,
+                "p99": 19.958,
+                "maximum": 19.958
+              },
+              "jitterMs": {
+                "count": 29,
+                "mean": 1.3942413793103448,
+                "p50": 0.964,
+                "p95": 3.32,
+                "p99": 3.66,
+                "maximum": 3.66
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -41,6 +41,17 @@ public static class GodotTestRunner
             physicsFailed = (int)physics.Attribute("failed")!;
             report.Add(physics);
         }
+        var teleportSelected = string.IsNullOrWhiteSpace(fixtures);
+        if (!teleportSelected)
+            foreach (var fixture in fixtures!.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                teleportSelected |= fixture == typeof(MovementSystem.ShipTeleportPhysicsTests).FullName;
+        if (teleportSelected)
+        {
+            var teleports = await MovementSystem.ShipTeleportPhysicsTests.Run();
+            physicsPassed += (int)teleports.Attribute("passed")!;
+            physicsFailed += (int)teleports.Attribute("failed")!;
+            report.Add(teleports);
+        }
         report.SetAttributeValue("passed", result.PassCount + physicsPassed);
         report.SetAttributeValue("failed", result.FailCount + physicsFailed);
         report.SetAttributeValue("total", result.TotalCount + physicsPassed + physicsFailed);

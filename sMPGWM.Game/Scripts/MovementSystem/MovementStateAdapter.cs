@@ -8,5 +8,6 @@ internal static class MovementStateAdapter
     public static MovementSample Capture(int peer, PlayerSession owner, long arrival) =>
         owner.ControlledShip!.CaptureMovementSyncState(peer, owner.ControlGeneration, arrival);
 
-    public static void Restore(ShipController ship, MovementSample sample) => ship.ApplyMovementSyncState(sample);
+    public static void Restore(ShipController ship, MovementSample sample, bool discontinuity = false) =>
+        ship.ApplyMovementSyncState(sample, discontinuity);
 }

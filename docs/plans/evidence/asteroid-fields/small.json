@@ -1,0 +1,12 @@
+{
+  "size": "small",
+  "Seed": 1,
+  "systems": 5,
+  "fields": 28,
+  "asteroids": 6654,
+  "minRadius": 2922.1794,
+  "maxRadius": 8423.791,
+  "generationMilliseconds": 2742.4291,
+  "managedAllocatedBytes": 9841568,
+  "arrangementEstimatedBytes": 1703424
+}

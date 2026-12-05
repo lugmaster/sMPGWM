@@ -203,7 +203,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
                 RejectJoin(peer, "Initial spawn send failed.");
                 return;
             }
-            if (!SendAsteroidBaseline(peer) || !SendItems(peer) || !SendWallet(peer)) return;
+            if (!SendAsteroidDiscovery(peer, true) || !SendAsteroidBaseline(peer) || !SendItems(peer) || !SendWallet(peer)) return;
             if (!_joins.Advance(peer, PeerJoinPhase.Verified, PeerJoinPhase.Spawning, Time.GetTicksMsec()))
             {
                 RejectJoin(peer, "Player join timed out.");
@@ -260,6 +260,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         }
         // A joining client may have received topology changes since its initial snapshot.
         PublishWorldResources();
+        if (!_asteroidReadyPeers.Contains(peer)) return;
         using var topology = WorldTopologyCodec.Encode(GameWorld.CaptureTopology(), GetWeaponEntityIndex);
         if (RpcId(peer, nameof(ReceiveWeaponEntityMap), session, WeaponEntityMap()) != Error.Ok ||
             RpcId(peer, nameof(ReceiveWorldTopology), session, topology) != Error.Ok ||
@@ -310,6 +311,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (!_joins.Reject(peer, Time.GetTicksMsec())) return;
         _heartbeat?.Remove(peer);
         RemovePeerAsteroids(peer);
+        _sentDiscoveryRevision.Remove(peer);
         RpcId(peer, nameof(JoinRejected), reason);
     }
 
@@ -354,6 +356,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         _abilityResults.Remove(peer);
         _stationCommands.Remove(peer);
         RemovePeerAsteroids(peer);
+        _sentDiscoveryRevision.Remove(peer);
         _hostScans.Remove(peer);
         _simulation?.RemovePeer(peer);
         _baselineRequests.Remove(peer); _timingRequests.Remove(peer);
@@ -418,7 +421,10 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         catch (Exception error) { FailSession($"Applying world topology failed: {error.Message}"); }
     }
 
-    public bool MovementReady(int peer) => peer == 1 || _joins.Is(peer, PeerJoinPhase.Ready);
+    public bool MovementReady(int peer) =>
+        (peer == 1 || _joins.Is(peer, PeerJoinPhase.Ready) && AreAsteroidFieldsReady(peer)) &&
+        (!GameWorld.Players.TryGetValue(peer, out var player) || player.ControlledShip == null ||
+            GameWorld.AreAsteroidsReadyAt(player.ControlledShip.Position));
 
     private bool CanSendToPeer(int peer) => Multiplayer.MultiplayerPeer is not ENetMultiplayerPeer enet ||
         enet.GetPeer(peer)?.GetState() == ENetPacketPeer.PeerState.Connected;
@@ -470,7 +476,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     private void TimingProbe(long token)
     {
         int peer = Multiplayer.GetRemoteSenderId();
-        if (IsHost() && MovementReady(peer) && AllowRequest(_timingRequests, peer, 500))
+        if (IsHost() && _joins.Is(peer, PeerJoinPhase.Ready) && AllowRequest(_timingRequests, peer, 500))
             RpcId(peer, MethodName.TimingResponse, (ReadOnlySpan<Variant>)[token, SynchronizationCoordinator!.CompletedTick]);
     }
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable)]
@@ -482,7 +488,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     private void RequestBaseline(string session, long request)
     {
         int peer = Multiplayer.GetRemoteSenderId();
-        if (IsHost() && session == SynchronizationCoordinator!.SessionWireIdentity && MovementReady(peer) && request > 0 && AllowRequest(_baselineRequests, peer, 500))
+        if (IsHost() && session == SynchronizationCoordinator!.SessionWireIdentity && _joins.Is(peer, PeerJoinPhase.Ready) && request > 0 && AllowRequest(_baselineRequests, peer, 500))
         {
             PublishWorldTopology();
             SynchronizationCoordinator!.ResetCommandsForRecovery(peer);
@@ -517,6 +523,9 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         ClearWeapons();
         ClearItems();
         ClearAsteroids();
+        _sentDiscoveryRevision.Clear();
+        _pendingFieldDescriptors.Clear();
+        _expectedFieldDescriptors = -1;
         SynchronizationCoordinator?.Stop();
         _baselineRequests.Clear(); _timingRequests.Clear();
         if (_heartbeat != null)

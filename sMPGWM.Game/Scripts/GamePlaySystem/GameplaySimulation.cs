@@ -105,9 +105,10 @@ public sealed class GameplaySimulation : IDisposable
             foreach (var ship in _world.Ships)
                 if (_world.AuthoritativeItems && ship.ControllingPlayer == null) ship.Agent?.Step(_world, _abilities, tick);
             WeaponSimulation.MaintainReloads(tick, ready);
-            foreach (var player in _world.Participants) player.ControlledShip?.Simulate(step);
+            foreach (var player in _world.Participants)
+                if (ready(player.ControllingPeerId)) player.ControlledShip?.Simulate(step);
             foreach (var ship in _world.Ships)
-                if (_world.AuthoritativeItems && ship.ControllingPlayer == null && ship.Agent != null) ship.Simulate(step);
+                if (_world.AuthoritativeItems && ship.ControllingPlayer == null && ship.Agent != null && _world.AreAsteroidsReadyAt(ship.Position)) ship.Simulate(step);
             _world.StepCelestialAreas(_abilities, step);
             _world.StepSpaceStations(step);
             WeaponSimulation.Step(tick, ready);

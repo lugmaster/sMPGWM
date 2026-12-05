@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
@@ -7,7 +8,10 @@ using Godot;
 using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.CollisionSystem;
 using sMPGWM.Scripts.GameFlowSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.UniverseSystem;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.Verification;
@@ -17,21 +21,27 @@ namespace sMPGWM.Scripts.Verification;
 // Tests: tools/run_asteroid_slice.py
 public partial class AsteroidNetworkVerification : Node
 {
-    private bool _host, _empty, _ready, _quitting, _sawAll;
-    private int _expectedPlayers = 3, _lastPlayerCount;
-    private ulong _started;
+    private bool _host, _ready, _quitting, _sawAll, _sawFieldLeave, _reentered;
+    private bool _originExits;
+    private int _observedField;
+    private long _observedGeneration;
+    private int _expectedPlayers = 5, _lastPlayerCount, _stage;
+    private ulong _started, _phaseStarted;
     private string _stopFile = string.Empty;
     private Node2D? _pool;
     private GameWorld? _world;
+    private readonly Dictionary<int, int> _assigned = new();
+    private readonly Dictionary<int, Vector2> _exitPositions = new();
+    private readonly Dictionary<int, long> _reported = new();
+    private readonly List<int> _relevant = new();
 
     public override void _Ready() => CallDeferred(nameof(Start));
-
     private void Start()
     {
         foreach (var argument in OS.GetCmdlineUserArgs())
         {
             if (argument == "--asteroid-host") _host = true;
-            if (argument == "--asteroid-empty") _empty = true;
+            if (argument == "--asteroid-origin-exits") _originExits = true;
             if (argument.StartsWith("--asteroid-stop=", StringComparison.Ordinal)) _stopFile = argument[16..];
             if (argument.StartsWith("--asteroid-players=", StringComparison.Ordinal)) _expectedPlayers = int.Parse(argument[19..], CultureInfo.InvariantCulture);
         }
@@ -50,76 +60,218 @@ public partial class AsteroidNetworkVerification : Node
             {
                 if (flow.GameFlowState != GameFlowState.StartMenu) return;
                 if (GodotObject.IsInstanceValid(_pool)) throw new InvalidOperationException("Asteroid pool survived session teardown.");
+                _world = null; _pool = null;
+                GC.Collect(); GC.WaitForPendingFinalizers();
+                GC.Collect(); GC.WaitForPendingFinalizers();
                 GD.Print("ASTEROID_CHECK CLEAN");
-                GetTree().Quit();
-                SetProcess(false);
-                return;
+                GetTree().Quit(); SetProcess(false); return;
             }
             if (flow.GameFlowState == GameFlowState.Disconnecting) throw new InvalidOperationException("Session failed before verification finished.");
             if (!_ready && flow.GameFlowState == GameFlowState.InGame)
             {
                 var network = NetworkManager.Instance;
                 _world = network.GameWorld;
-                if (!network.AsteroidBaselineReady || _world.Asteroids is not { } layout)
-                    throw new InvalidOperationException("Gameplay activated before the asteroid baseline.");
-                if (_empty ? layout.Fields.Count != 0 || layout.Instances.Count != 0
-                    : layout.Fields.Count != 2 || layout.Instances.Count < 54 || layout.Instances.Count > 64)
-                    throw new InvalidOperationException("Unexpected asteroid fixture population.");
-                _pool = _world.GetNode<Node2D>("AsteroidPool");
-                VerifyBodies(_pool, layout);
+                if (!network.AsteroidBaselineReady || _world.AsteroidFieldDescriptors.Count == 0)
+                    throw new InvalidOperationException("Gameplay activated before field admission/descriptors.");
                 var text = new StringBuilder();
-                foreach (var field in layout.Fields)
-                    text.Append(CultureInfo.InvariantCulture, $"F:{field.FieldId},{field.PresetIndex},{field.Center.X:R},{field.Center.Y:R},{field.InstanceCount};");
-                foreach (var instance in layout.Instances)
-                    text.Append(CultureInfo.InvariantCulture, $"I:{instance.InstanceId},{instance.FieldId},{instance.AppearanceIndex},{instance.Position.X:R},{instance.Position.Y:R},{instance.Rotation:R};");
-                var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
-                GD.Print($"ASTEROID_CHECK READY count={layout.Instances.Count} digest={digest}");
+                foreach (var field in _world.AsteroidFieldDescriptors)
+                    text.Append(CultureInfo.InvariantCulture, $"F:{field.FieldId},{field.Center.X:R},{field.Center.Y:R},{field.Radius:R},{field.InstanceCount};");
+                GD.Print($"ASTEROID_CHECK WORLD seed={_world.Universe!.Seed} size={_world.Universe.Size} assets={AsteroidPreparation.Current!.Checksum}");
+                GD.Print($"ASTEROID_CHECK READY count={_world.AsteroidFieldDescriptors.Count} digest={Digest(text)}");
                 _ready = true;
             }
             if (!_ready) return;
+            _pool ??= _world!.GetNodeOrNull<Node2D>("AsteroidPool");
             if (_world!.Players.Count == _expectedPlayers) _sawAll = true;
-            if (_host && _world.Players.Count != _lastPlayerCount)
+            if (_host)
             {
-                _lastPlayerCount = _world.Players.Count;
-                GD.Print($"ASTEROID_CHECK PEERS count={_lastPlayerCount}");
+                if (_world.Players.Count != _lastPlayerCount)
+                {
+                    _lastPlayerCount = _world.Players.Count;
+                    GD.Print($"ASTEROID_CHECK PEERS count={_lastPlayerCount}");
+                }
+                StepHost();
+            }
+            ReportFields();
+            if (!_host && _observedField != 0)
+            {
+                if (!_world.IsAsteroidFieldReady(_observedField))
+                {
+                    if (_observedGeneration >= 2) _sawFieldLeave = true;
+                }
+                else if (_sawFieldLeave && !_reentered && NetworkManager.Instance.AsteroidBaselineReady)
+                {
+                    _reentered = true;
+                    VerifyBodies(_observedField, _world.GetAsteroidFieldGeneration(_observedField), _world.CaptureAsteroidField(_observedField));
+                    GD.Print("ASTEROID_CHECK REENTERED");
+                }
+                else _observedGeneration = _world.GetAsteroidFieldGeneration(_observedField);
             }
             if (!File.Exists(_stopFile) || _host && (!_sawAll || _world.Players.Count != 1)) return;
             _quitting = true;
             flow.QuitToStartMenu("", 0);
         }
-        catch (Exception error)
+        catch (Exception error) { GD.PrintErr("ASTEROID_CHECK FAIL " + error); GetTree().Quit(1); SetProcess(false); }
+    }
+
+    private void StepHost()
+    {
+        var world = _world!;
+        foreach (var pair in world.Players)
         {
-            GD.PrintErr("ASTEROID_CHECK FAIL " + error);
-            GetTree().Quit(1);
-            SetProcess(false);
+            if (_assigned.ContainsKey(pair.Key) || pair.Value.ControlledShip is not { } ship) continue;
+            var index = _assigned.Count % world.AsteroidFieldDescriptors.Count;
+            _assigned.Add(pair.Key, index);
+            var field = world.AsteroidFieldDescriptors[index];
+            _exitPositions.Add(pair.Key, FindClearExit(field, index));
+            ship.Teleport(field.Center + Vector2.Right * (field.Radius + 1024), 0, Vector2.Zero);
+        }
+        if (!_sawAll) return;
+        if (_stage == 0)
+        {
+            foreach (var index in _assigned.Values)
+                if (!world.IsAsteroidFieldReady(world.AsteroidFieldDescriptors[index].FieldId)) return;
+            foreach (var pair in world.Players)
+                if (pair.Key != 1 && !NetworkManager.Instance.MovementReady(pair.Key)) return;
+            var tool = (MiningLaserItemDefinition)GameplayDefinitions.Current.Items.GetById("mining_laser_mk1");
+            foreach (var index in _assigned.Values)
+            {
+                var field = world.AsteroidFieldDescriptors[index];
+                var layout = world.CaptureAsteroidField(field.FieldId);
+                var asteroid = layout.Instances[0];
+                if (!world.MineAsteroid(asteroid.InstanceId, tool with { Impact = 1000000000, EfficiencyPercent = 0 },
+                        1, asteroid.Position, NetworkManager.Instance.SynchronizationCoordinator!.CompletedTick))
+                    throw new InvalidOperationException("Mining transaction failed.");
+            }
+            _stage = 1;
+            GD.Print("ASTEROID_CHECK MINED");
+        }
+        if (_stage == 1)
+        {
+            foreach (var index in _assigned.Values)
+            {
+                var id = world.AsteroidFieldDescriptors[index].FieldId;
+                if (world.GetAsteroidFieldGeneration(id) < 2 || !world.IsAsteroidFieldReady(id)) return;
+            }
+            _stage = 2; _phaseStarted = Time.GetTicksMsec();
+            GD.Print("ASTEROID_CHECK REGENERATED");
+        }
+        if (_stage == 2 && Time.GetTicksMsec() - _phaseStarted > 5000)
+        {
+            foreach (var pair in world.Players)
+            {
+                var ship = pair.Value.ControlledShip!;
+                var destination = _originExits ? new Vector2(_assigned[pair.Key] * 1000, 0) : _exitPositions[pair.Key];
+                GD.Print($"ASTEROID_CHECK TRAVEL peer={pair.Key} from={ship.Position} to={destination} distance={ship.Position.DistanceTo(destination):R} ccd={PhysicsServer2D.BodyGetContinuousCollisionDetectionMode(ship.GetRid())}");
+                ship.Teleport(destination, 0, Vector2.Zero);
+            }
+            _stage = 3; _phaseStarted = Time.GetTicksMsec();
+            GD.Print("ASTEROID_CHECK LEFT");
+        }
+        if (_stage == 3 && Time.GetTicksMsec() - _phaseStarted > 5000)
+        {
+            foreach (var pair in world.Players)
+            {
+                var field = world.AsteroidFieldDescriptors[_assigned[pair.Key]];
+                pair.Value.ControlledShip!.Teleport(field.Center + Vector2.Right * (field.Radius + 1024), 0, Vector2.Zero);
+            }
+            _stage = 4; _phaseStarted = Time.GetTicksMsec();
+            GD.Print("ASTEROID_CHECK RETURNING");
+        }
+        if (_stage == 4 && Time.GetTicksMsec() - _phaseStarted > 5000)
+        {
+            foreach (var pair in world.Players)
+                if (pair.Key != 1 && !NetworkManager.Instance.MovementReady(pair.Key)) return;
+            _stage = 5; GD.Print("ASTEROID_CHECK STREAMED");
         }
     }
 
-    private static void VerifyBodies(Node2D pool, AsteroidFieldLayout layout)
+    private Vector2 FindClearExit(AsteroidFieldRecord field, int offset)
     {
-        if (pool.GetChildCount() != layout.Instances.Count) throw new InvalidOperationException("Pool capacity differs from installed population.");
-        var matched = new bool[layout.Instances.Count];
-        foreach (var child in pool.GetChildren())
+        var world = _world!;
+        var universe = world.Universe!;
+        var center = UniverseChunkCoordinator.ChunkAt(field.Center);
+        Vector2I[] directions = [new(1, 0), new(1, 1), new(0, 1), new(-1, 1),
+            new(-1, 0), new(-1, -1), new(0, -1), new(1, -1)];
+        for (var ring = UniverseStreamingConfig.ResidentRadius + 2; ring < 64; ring++)
+        for (var direction = 0; direction < directions.Length; direction++)
         {
-            if (child is not StaticBody2D body || !body.Visible || body.CollisionLayer != CollisionLayers.Asteroid ||
-                (body.CollisionMask & CollisionLayers.Asteroid) != 0 || !body.Scale.IsEqualApprox(Vector2.One))
-                throw new InvalidOperationException("Inactive or incorrectly configured asteroid body at readiness.");
-            var found = false;
-            for (var i = 0; i < layout.Instances.Count; i++)
+            var chunk = center + directions[(direction + offset) % directions.Length] * ring;
+            var position = ((Vector2)chunk + Vector2.One * .5f) * UniverseStreamingConfig.ChunkSize;
+            const float clearance = 2048;
+            if (position.X < clearance || position.Y < clearance ||
+                position.X > universe.Bounds.X - clearance || position.Y > universe.Bounds.Y - clearance) continue;
+            world.GetRelevantAsteroidFields(position, _relevant);
+            if (_relevant.Count != 0 || !Clear()) continue;
+            GD.Print($"ASTEROID_CHECK EXIT field={field.FieldId} x={position.X:R} y={position.Y:R}");
+            return position;
+
+            bool Clear()
             {
-                var record = layout.Instances[i];
-                if (matched[i] || !body.Position.IsEqualApprox(record.Position) ||
-                    Math.Abs(Mathf.AngleDifference(body.Rotation, record.Rotation)) > 0.0001) continue;
-                var asset = AsteroidPreparation.Current!.Appearances[record.AppearanceIndex];
-                if (body.GetChildCount() != asset.Shapes.Count + 1 || body.GetChild<Sprite2D>(0).Texture != asset.Texture)
-                    throw new InvalidOperationException("Asteroid visual differs from authoritative appearance.");
-                for (var shape = 0; shape < asset.Shapes.Count; shape++)
-                    if (body.GetChild<CollisionShape2D>(shape + 1) is not { Disabled: false } collision || collision.Shape != asset.Shapes[shape])
-                        throw new InvalidOperationException("Asteroid collider differs from authoritative appearance.");
-                matched[i] = found = true;
-                break;
+                var bounds = new Rect2(position - Vector2.One * clearance, Vector2.One * clearance * 2);
+                foreach (var body in universe.Bodies)
+                    if (CelestialFootprint.Intersects(body, universe.ParallaxFactor, bounds)) return false;
+                foreach (var other in _exitPositions.Values)
+                    if (position.DistanceSquaredTo(other) < clearance * clearance * 4) return false;
+                foreach (var station in world.SpaceStations)
+                {
+                    var radius = 0f;
+                    foreach (var polygon in world.StationAssets!.Get(station.DefinitionIndex).Polygons)
+                        foreach (var point in polygon) radius = Math.Max(radius, point.Length());
+                    if (position.DistanceSquaredTo(station.Position) < (radius + clearance) * (radius + clearance)) return false;
+                }
+                return position.DistanceSquaredTo(universe.SpawnPosition) > clearance * clearance * 4;
             }
-            if (!found) throw new InvalidOperationException("Asteroid body transform has no authoritative record.");
+        }
+        throw new InvalidOperationException($"No clear exit chunk for field {field.FieldId}.");
+    }
+
+    private void ReportFields()
+    {
+        var world = _world!;
+        if (_host)
+        {
+            _relevant.Clear();
+            foreach (var index in _assigned.Values) _relevant.Add(world.AsteroidFieldDescriptors[index].FieldId);
+        }
+        else if (world.LocalParticipant?.ControlledShip is { } ship) world.GetRelevantAsteroidFields(ship.Position, _relevant);
+        foreach (var id in _relevant)
+        {
+            if (!world.IsAsteroidFieldReady(id)) continue;
+            var generation = world.GetAsteroidFieldGeneration(id);
+            if (!_host && (_observedField == 0 || _observedGeneration < 2 && generation >= 2))
+            {
+                _observedField = id;
+                _observedGeneration = generation;
+            }
+            if (_reported.TryGetValue(id, out var previous) && previous == generation) continue;
+            var layout = world.CaptureAsteroidField(id);
+            var text = new StringBuilder();
+            foreach (var instance in layout.Instances)
+                text.Append(CultureInfo.InvariantCulture, $"{instance.InstanceId},{instance.AppearanceIndex},{instance.Position.X:R},{instance.Position.Y:R},{instance.Rotation:R};");
+            VerifyBodies(id, generation, layout);
+            GD.Print($"ASTEROID_CHECK FIELD id={id} generation={generation} digest={Digest(text)}");
+            _reported[id] = generation;
         }
     }
+
+    private void VerifyBodies(int id, long generation, AsteroidFieldLayout layout)
+    {
+        if (_pool == null) throw new InvalidOperationException("Ready field has no native pool.");
+        var count = 0;
+        foreach (var child in _pool.GetChildren())
+        {
+            if (child is not AsteroidBody body || body.FieldId != id || body.Generation != generation || !body.Visible) continue;
+            if (body.CollisionLayer != CollisionLayers.Asteroid || body.Slot < 0 || body.Slot >= layout.Instances.Count)
+                throw new InvalidOperationException("Incorrect resident asteroid identity/collision layer.");
+            var record = layout.Instances[body.Slot];
+            if (!body.Position.IsEqualApprox(record.Position)) throw new InvalidOperationException("Collider and layout disagree.");
+            count++;
+        }
+        var active = 0;
+        foreach (var state in _world!.CaptureAsteroidMining(id)) if (state.Active) active++;
+        if (count != active) throw new InvalidOperationException($"Expected {active} active colliders, found {count}.");
+    }
+
+    private static string Digest(StringBuilder text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
 }
