@@ -7,24 +7,25 @@ using sMPGWM.Scripts.UniverseSystem;
 namespace sMPGWM.Scripts.AsteroidSystem;
 public static class AsteroidFieldGenerator
 {
-    public const string Algorithm = "fields-v2;splitmix64-identity-streams;warped-value-noise-arms;disc-clearance";
+    public const string Algorithm = "fields-v3;two-overlapping-layers;splitmix64-identity-streams;warped-value-noise-arms;disc-clearance";
 
     public static async Task<AsteroidFieldLayout> GenerateUniverseAsync(AsteroidCatalogue catalogue,
         UniverseManifest universe, IReadOnlyList<AsteroidFieldExclusion> reservations, int variantCount,
         long memoryLimitBytes, Func<Task> yieldToFrame, CancellationToken cancellation = default,
-        IAsteroidFieldPlacement? placement = null, Action<int, int>? progress = null)
+        IAsteroidFieldPlacement? placement = null, Action<int, int>? progress = null, int frequency = 1)
     {
         if (variantCount is < 2 or > 32 || memoryLimitBytes <= 0) throw new ArgumentException("Invalid arrangement bank limits.");
         var seed = unchecked((ulong)universe.Seed);
         var settings = catalogue.Generation;
+        var multiplier = frequency switch { 0 => settings.FewFrequency, 1 => settings.NormalFrequency, 2 => settings.ManyFrequency, _ => throw new ArgumentOutOfRangeException(nameof(frequency)) };
         var requests = new List<(int Preset, UniverseSystemDefinition? System)>();
         foreach (var system in universe.Systems)
         {
             var random = new AsteroidRandom(AsteroidSeed.Derive(seed, system.Id, 0, 1));
-            var count = random.Range(settings.SystemFieldCount);
+            var count = (int)Math.Round(random.Range(settings.SystemFieldCount) * multiplier, MidpointRounding.AwayFromZero);
             for (var i = 0; i < count; i++) requests.Add((0, system));
         }
-        var openCount = (int)Math.Ceiling(universe.Systems.Length * settings.OpenSpaceFieldsPerSystem);
+        var openCount = (int)Math.Ceiling(universe.Systems.Length * settings.OpenSpaceFieldsPerSystem * multiplier);
         for (var i = 0; i < openCount; i++) requests.Add((1, null));
         var exclusions = new List<AsteroidFieldExclusion>(reservations);
         exclusions.Add(new AsteroidFieldExclusion(universe.SpawnPosition, (float)settings.SpawnClearance, "spawn"));
@@ -43,7 +44,9 @@ public static class AsteroidFieldGenerator
             var fieldId = f + 1;
             var request = requests[f];
             var definition = catalogue.Fields[request.Preset];
-            var count = new AsteroidRandom(AsteroidSeed.Derive(seed, fieldId, 0, 2)).Range(definition.AsteroidCount);
+            var count = new AsteroidRandom(AsteroidSeed.Derive(seed, fieldId, 0, 2)).Range(definition.AsteroidCount) * settings.Layers;
+            if (count > GameConfigSystem.GameConfig.AsteroidMaxInstancesPerField)
+                throw new InvalidOperationException($"Asteroid field {fieldId} requires {count} instances; exceeds [asteroids] max_instances_per_field ({GameConfigSystem.GameConfig.AsteroidMaxInstancesPerField}) in config.cfg.");
             bytes = checked(bytes + (long)count * variantCount * 64);
             if (bytes > memoryLimitBytes) throw new InvalidOperationException($"Asteroid arrangement memory budget exceeded: seed={seed}, field={fieldId}, required={bytes}, limit={memoryLimitBytes}.");
             var planned = new AsteroidPlannedInstance[variantCount][];
@@ -60,7 +63,7 @@ public static class AsteroidFieldGenerator
                 }
                 maxArea = Math.Max(maxArea, area);
             }
-            var radius = (float)(Math.Sqrt(maxArea / (Math.PI * definition.Coverage)) * definition.ExtentScale + maxReach);
+            var radius = (float)(Math.Sqrt(maxArea / settings.Layers / (Math.PI * definition.Coverage)) * definition.ExtentScale + maxReach);
             var center = Distribute(fieldId, radius, request.System, universe, fields, f, exclusions, settings, seed);
             fields[f] = new AsteroidFieldRecord(fieldId, request.Preset, center, count) { Radius = radius, SystemId = request.System?.Id ?? -1 };
             var variants = new AsteroidInstanceRecord[variantCount][];

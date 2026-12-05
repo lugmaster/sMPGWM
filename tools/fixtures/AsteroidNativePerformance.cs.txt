@@ -147,18 +147,18 @@ public partial class AsteroidNativePerformance : Node
                 _reuse.Add(new { cycle = _reuse.Count + 1, maximumFrameMs = _cycleMaximumFrame,
                     maximumWallFrameMs = _cycleMaximumWallFrame, maximumStepMs = _cycleMaximumStep,
                     elapsedSeconds = Stopwatch.GetElapsedTime(_cycleStarted).TotalSeconds, bodies = pool.GetChildCount(),
-                    shapeNodes = pool.GetChildCount() * _shapeCapacity, nativeBytes = (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic) });
+                    shapeNodes = CountShapeNodes(pool), nativeBytes = (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic) });
                 _cycleRunning = false;
                 return;
             }
             var count = pool.GetChildCount();
-            var maxShapes = count * _shapeCapacity;
+            var shapeNodes = CountShapeNodes(pool);
             long allocatedTotal = 0;
             foreach (var value in _allocation) allocatedTotal += value;
             Array.Sort(_frame); Array.Sort(_step); Array.Sort(_physics);
             var report = new { scenario = "native-field-residency", limitation = "Headless component benchmark; no transport, weapon workload or rendered frame acceptance.",
                 configuration = "Debug", sampling = "1200 process frames after every demanded field reports ready", seed = 1042, players = _observers, fields = _fieldCount, asteroids = _fieldCount * _perField,
-                bodies = count, shapeCapacityPerBody = _shapeCapacity, shapeNodes = maxShapes,
+                bodies = count, shapeCapacityPerBody = _shapeCapacity, shapeNodes,
                 preparationSeconds = _readySeconds, preparationBudgetMs = sMPGWM.Scripts.GameConfigSystem.GameConfig.AsteroidPreparationBudgetMs,
                 workingSetDeltaBytes = _afterMemory - _beforeMemory, nativeStaticDeltaBytes = _afterNative - _beforeNative,
                 frame = Stats(_frame), runtimeStep = Stats(_step), nativePhysics = Stats(_physics), idleRuntimeAllocatedBytes = allocatedTotal,
@@ -172,6 +172,18 @@ public partial class AsteroidNativePerformance : Node
             GetTree().Quit(); SetProcess(false);
         }
         catch (Exception error) { GD.PrintErr(error); GetTree().Quit(1); }
+    }
+
+    private static int CountShapeNodes(Node pool)
+    {
+        var count = 0;
+        for (var body = 0; body < pool.GetChildCount(); body++)
+        {
+            var entry = pool.GetChild(body);
+            for (var child = 0; child < entry.GetChildCount(); child++)
+                if (entry.GetChild(child) is CollisionShape2D) count++;
+        }
+        return count;
     }
 
     private static object Stats(double[] values) => new { median = values[values.Length / 2], p95 = values[(int)(values.Length * .95)],

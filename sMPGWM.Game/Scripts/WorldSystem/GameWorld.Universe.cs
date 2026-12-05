@@ -1,6 +1,5 @@
 using System;
 using Godot;
-using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.UniverseSystem;
 using sMPGWM.Scripts.AbilitySystem;
@@ -86,8 +85,6 @@ public partial class GameWorld
         DiscoveredCelestials = new bool[manifest.Bodies.Length];
         _discoveryIndex = null;
         UpdateCelestialDiscovery();
-        if (GameConfig.Development && GameConfig.UseDevMapReveal)
-            Array.Fill(DiscoveredCelestials, true);
         UniverseChanged?.Invoke(manifest);
     }
 

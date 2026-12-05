@@ -23,7 +23,7 @@ public sealed class AsteroidBaselineCollectorTests
                 new List<AsteroidFieldFamily>(field.Families).ToArray());
         }
         _catalogue = new(_catalogue.Types, new List<AsteroidAppearanceDefinition>(_catalogue.Appearances).ToArray(),
-            new List<AsteroidFamilyDefinition>(_catalogue.Families).ToArray(), fields, _catalogue.Generation);
+            new List<AsteroidFamilyDefinition>(_catalogue.Families).ToArray(), fields, _catalogue.Generation with { Layers = 1 });
         _appearance = _catalogue.Families[_catalogue.Fields[0].Families[0].FamilyIndex].AppearanceIndices[0];
         foreach (var member in _catalogue.Fields[0].Families)
             if (_catalogue.Families[member.FamilyIndex].TypeId == "plain")

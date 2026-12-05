@@ -37,7 +37,8 @@ public sealed class HostUniversePreviewTests
 
             var discovered = (bool[])typeof(UniverseMapPlot)
                 .GetField("_previewDiscovered", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(plot)!;
-            Assert.That(discovered, Is.EqualTo(world.DiscoveredCelestials));
+            for (var i = 0; i < discovered.Length; i++)
+                Assert.That(discovered[i], Is.EqualTo(development && reveal || world.DiscoveredCelestials[i]));
             var hidden = 0;
             for (var i = 0; i < discovered.Length; i++)
                 if (!discovered[i]) hidden++;

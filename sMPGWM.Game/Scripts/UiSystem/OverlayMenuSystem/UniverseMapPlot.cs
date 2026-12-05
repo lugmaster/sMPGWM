@@ -63,7 +63,8 @@ public partial class UniverseMapPlot : Control
     }
 
     private bool IsDiscovered(int index) => _preview != null
-        ? _previewDiscovered[index] : _world!.DiscoveredCelestials[index];
+        ? _previewDiscovered[index] : GameConfigSystem.GameConfig.Development && GameConfigSystem.GameConfig.UseDevMapReveal ||
+            _world!.DiscoveredCelestials[index];
 
     internal CelestialPresenter? CelestialPresentation { get; set; }
     private UniverseManifest? _shownUniverse;

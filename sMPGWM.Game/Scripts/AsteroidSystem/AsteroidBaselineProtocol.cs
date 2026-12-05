@@ -3,10 +3,10 @@ namespace sMPGWM.Scripts.AsteroidSystem;
 public static class AsteroidBaselineProtocol
 {
     public const int Version = 2;
-    public const int MaxInstances = 4096;
+    public static int MaxInstances => GameConfigSystem.GameConfig.AsteroidMaxInstancesPerField;
     public const int MaxFields = 4096;
     public const int RowsPerChunk = 32;
-    public const int MaxChunks = MaxInstances / RowsPerChunk;
+    public static int MaxChunks => ChunkCount(MaxInstances);
 
     internal static class Begin
     {

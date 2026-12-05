@@ -14,8 +14,13 @@ public sealed class AsteroidPoolTests
         using var image = Image.CreateEmpty(8, 8, false, Image.Format.Rgba8);
         image.Fill(Colors.White);
         Vector2[][] polygons = [[new(-4, -4), new(4, -4), new(4, 4), new(-4, 4)]];
+        Vector2[][] complexPolygons = [
+            [new(-4, -4), new(4, -4), new(0, 0)],
+            [new(4, -4), new(4, 4), new(0, 0)],
+            [new(4, 4), new(-4, 4), new(-4, -4)]
+        ];
         return new PreparedAsteroidCatalogue(definitions,
-            [new PreparedAsteroidAppearance(image, polygons), new PreparedAsteroidAppearance(image, polygons)],
+            [new PreparedAsteroidAppearance(image, polygons), new PreparedAsteroidAppearance(image, complexPolygons)],
             "fixture", new(0, 0, 512, 512, 0, 2, 8), 0.3f);
     }
 
@@ -33,12 +38,13 @@ public sealed class AsteroidPoolTests
             var root = parent.GetChild<Node2D>(0);
             Assert.That(root.GetChildCount(), Is.EqualTo(1));
             var body = root.GetChild<StaticBody2D>(0);
-            var shape = body.GetChild<CollisionShape2D>(1);
             var texture = assets.Appearances[0].Texture;
             Assert.That(body.Visible, Is.False);
-            Assert.That(shape.Disabled, Is.True);
+            Assert.That(body.GetChildCount(), Is.EqualTo(1));
+            Assert.That(pool.ShapeNodeCount, Is.Zero);
             Assert.That(PhysicsServer2D.BodyGetSpace(body.GetRid()).IsValid, Is.False);
             Assert.That(pool.Activate(record), Is.SameAs(body));
+            var shape = body.GetChild<CollisionShape2D>(1);
             Assert.That(body.CollisionLayer, Is.EqualTo(CollisionLayers.Asteroid));
             Assert.That(body.CollisionMask & CollisionLayers.Asteroid, Is.Zero);
             Assert.That(body.Position, Is.EqualTo(record.Position));
@@ -76,6 +82,60 @@ public sealed class AsteroidPoolTests
             Assert.That(root.GetChildCount(), Is.EqualTo(1));
             pool.Dispose();
             Assert.That(GodotObject.IsInstanceValid(body), Is.False);
+        }
+        finally { parent.Free(); }
+    }
+
+    [Test]
+    public void PrewarmAndMixedAppearanceReuseOnlyAllocateShapesWhenNeeded()
+    {
+        using var assets = Assets();
+        var parent = new Node2D();
+        try
+        {
+            using var pool = new AsteroidPool(parent, assets, 2, 4);
+            var root = parent.GetChild<Node2D>(0);
+            Assert.That(pool.ShapeCapacity, Is.EqualTo(3));
+            Assert.That(pool.ShapeNodeCount, Is.Zero);
+            for (var i = 0; i < root.GetChildCount(); i++)
+                Assert.That(root.GetChild(i).GetChildCount(), Is.EqualTo(1), "An unused shell contains only its sprite.");
+            var record = new AsteroidInstanceRecord(1, 1, 0, Vector2.Zero, 0);
+            var body = pool.Activate(record);
+            var first = body.GetChild<CollisionShape2D>(1);
+            Assert.That(pool.ShapeNodeCount, Is.EqualTo(1));
+            Assert.That(body.GetChildCount(), Is.EqualTo(2));
+            pool.Release(1);
+            Assert.That(first.Disabled, Is.True);
+
+            var complex = record with { InstanceId = 2, AppearanceIndex = 1 };
+            Assert.That(pool.Activate(complex), Is.SameAs(body));
+            Assert.That(body.GetChild<CollisionShape2D>(1), Is.SameAs(first));
+            Assert.That(pool.ShapeNodeCount, Is.EqualTo(3));
+            var shapes = new CollisionShape2D[3];
+            for (var i = 0; i < shapes.Length; i++)
+            {
+                shapes[i] = body.GetChild<CollisionShape2D>(i + 1);
+                Assert.That(shapes[i].Disabled, Is.False);
+                Assert.That(shapes[i].Shape, Is.SameAs(assets.Appearances[1].Shapes[i]));
+            }
+            pool.Release(2);
+            foreach (var shape in shapes) Assert.That(shape.Disabled, Is.True);
+
+            for (var id = 3; id < 15; id++)
+            {
+                var appearance = id % 2 == 0 ? 1 : 0;
+                Assert.That(pool.Activate(record with { InstanceId = id, AppearanceIndex = appearance }), Is.SameAs(body));
+                Assert.That(pool.ShapeNodeCount, Is.EqualTo(3));
+                Assert.That(body.GetChildCount(), Is.EqualTo(4));
+                for (var i = 0; i < shapes.Length; i++)
+                {
+                    Assert.That(body.GetChild<CollisionShape2D>(i + 1), Is.SameAs(shapes[i]));
+                    Assert.That(shapes[i].Disabled, Is.EqualTo(i >= assets.Appearances[appearance].Shapes.Count));
+                }
+                pool.Release(id);
+            }
+            pool.EnsureCapacity(4);
+            Assert.That(pool.ShapeNodeCount, Is.EqualTo(3), "More empty shells must not allocate collision nodes.");
         }
         finally { parent.Free(); }
     }

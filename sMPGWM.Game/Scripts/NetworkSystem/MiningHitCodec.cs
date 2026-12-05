@@ -40,5 +40,5 @@ public static class MiningHitCodec
     }
 
     public static bool IsValid(MiningHitEvent hit) => hit.Tick is >= 0 and <= SnapshotEnvelope.MaxTick && hit.Shooter > 0 &&
-        hit.Item is > 0 and <= long.MaxValue && hit.Sequence is > 0 and < long.MaxValue && hit.Field > 0 && hit.Generation is > 0 and < long.MaxValue && hit.Slot is >= 0 and < AsteroidSystem.AsteroidBaselineProtocol.MaxInstances;
+        hit.Item is > 0 and <= long.MaxValue && hit.Sequence is > 0 and < long.MaxValue && hit.Field > 0 && hit.Generation is > 0 and < long.MaxValue && hit.Slot >= 0 && hit.Slot < AsteroidSystem.AsteroidBaselineProtocol.MaxInstances;
 }

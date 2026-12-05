@@ -5,7 +5,13 @@ Generation:
   SystemFieldCount:
     Min: 3
     Max: 6
-  OpenSpaceFieldsPerSystem: 0.5
+  OpenSpaceFieldsPerSystem: 1.5
+  FewFrequency: 0.5
+  NormalFrequency: 1
+  ManyFrequency: 2
+  Layers: 2
+  LayerShift: 0.04
+  LayerRotation: 0.2
   FieldSeparation: 500
   WorldBorderMargin: 500
   CelestialMargin: 500

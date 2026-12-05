@@ -17,6 +17,7 @@ public partial class HostUniverseSetup : VBoxContainer
     private LineEdit _seed = null!;
     private OptionButton _size = null!;
     private OptionButton _layout = null!;
+    private OptionButton _frequency = null!;
     private Label _error = null!;
     private UniverseMapPlot _plot = null!;
     private Button? _host;
@@ -42,6 +43,13 @@ public partial class HostUniverseSetup : VBoxContainer
         _layout = new OptionButton { Name = "Layout", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         options.AddChild(_layout);
         foreach (var layout in Layouts) _layout.AddItem(CultureInfo.InvariantCulture.TextInfo.ToTitleCase(layout));
+        var frequencyRow = new HBoxContainer();
+        AddChild(frequencyRow);
+        frequencyRow.AddChild(new Label { Text = "Asteroid field frequency" });
+        _frequency = new OptionButton { Name = "AsteroidFrequency", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        frequencyRow.AddChild(_frequency);
+        foreach (var frequency in new[] { "Few", "Normal", "Many" }) _frequency.AddItem(frequency);
+        _frequency.Select(1);
         _error = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         AddChild(_error);
         _plot = new UniverseMapPlot { CustomMinimumSize = new Vector2(520, 260), SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -97,6 +105,6 @@ public partial class HostUniverseSetup : VBoxContainer
         if (_universe == null) return;
         GameFlowManager.Instance.StartNetworkGame(new NetworkStartupData(NetworkRole.Host, type,
             GameConfig.MaxPlayers, GameConfig.ConnectionTimeout, GameConfig.ServerIpAddress, GameConfig.Port)
-            { Universe = _universe });
+            { Universe = _universe, AsteroidFrequency = _frequency.Selected });
     }
 }

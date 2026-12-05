@@ -4,6 +4,52 @@ using sMPGWM.Scripts.UniverseSystem;
 namespace sMPGWM.Tests;
 public sealed class AsteroidFieldGeneratorTests
 {
+    [TestCase("small", 0)]
+    [TestCase("small", 1)]
+    [TestCase("small", 2)]
+    [TestCase("medium", 0)]
+    [TestCase("medium", 1)]
+    [TestCase("medium", 2)]
+    [TestCase("large", 0)]
+    [TestCase("large", 1)]
+    [TestCase("large", 2)]
+    public void BundledNativeBudgetsFitEntireMaximumPopulation(string size, int frequency)
+    {
+        var preset = UniversePreset.Parse(UniverseSystem.UniverseTestData.ReadPreset(size));
+        var catalogue = Load();
+        var generation = catalogue.Generation;
+        var multiplier = frequency switch { 0 => generation.FewFrequency, 1 => generation.NormalFrequency, _ => generation.ManyFrequency };
+        var systems = 0;
+        foreach (var range in preset.Systems) systems += range[1];
+        var systemFields = systems * (int)Math.Round(generation.SystemFieldCount.Max * multiplier, MidpointRounding.AwayFromZero);
+        var openFields = (int)Math.Ceiling(systems * generation.OpenSpaceFieldsPerSystem * multiplier);
+        var maximumBodies = (long)generation.Layers * (systemFields * catalogue.Fields[0].AsteroidCount.Max +
+            openFields * catalogue.Fields[1].AsteroidCount.Max);
+        var maximumShapes = maximumBodies * 16;
+        var configuration = File.ReadAllLines(Path.Combine(GameplayTestData.DirectoryPath, "../../config/config.cfg"));
+        int Budget(string key)
+        {
+            var inAsteroids = false;
+            foreach (var line in configuration)
+            {
+                var text = line.Trim();
+                if (text.StartsWith('[')) { inAsteroids = text == "[asteroids]"; continue; }
+                if (!inAsteroids) continue;
+                var parts = text.Split('=', 2);
+                if (parts.Length == 2 && parts[0].Trim() == key) return int.Parse(parts[1].Trim(), System.Globalization.CultureInfo.InvariantCulture);
+            }
+            throw new InvalidOperationException($"Missing [asteroids] {key}.");
+        }
+        TestContext.Out.WriteLine($"{size}, frequency={frequency}: at most {maximumBodies} bodies / {maximumShapes} shape nodes, independent of seed, layout and observer positions.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Budget("max_bodies"), Is.GreaterThanOrEqualTo(maximumBodies));
+            Assert.That(Budget("max_shapes"), Is.GreaterThanOrEqualTo(maximumShapes));
+            Assert.That(sMPGWM.Scripts.GameConfigSystem.GameConfig.AsteroidMaxBodies, Is.EqualTo(Budget("max_bodies")));
+            Assert.That(sMPGWM.Scripts.GameConfigSystem.GameConfig.AsteroidMaxShapes, Is.EqualTo(Budget("max_shapes")));
+        });
+    }
+
     private static AsteroidCatalogue Load(Action<Newtonsoft.Json.Linq.JObject>? edit = null) => AsteroidCatalogueLoader.Load(source =>
     {
         var document = GameplayTestData.Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
@@ -23,16 +69,31 @@ public sealed class AsteroidFieldGeneratorTests
         var universe = Universe(seed);
         var result = await AsteroidFieldGenerator.GenerateUniverseAsync(catalogue, universe, Array.Empty<AsteroidFieldExclusion>(), 2,
             64 * 1024 * 1024, () => Task.CompletedTask);
-        Assert.That(result.Fields.Count, Is.InRange(4, 7));
+        Assert.DoesNotThrow(() => AsteroidPopulationValidator.Validate(catalogue, result.Fields, result.Instances));
+        Assert.That(result.Fields.Count, Is.InRange(5, 8));
         Assert.That(result.ArrangementBanks.Count, Is.EqualTo(result.Fields.Count));
         for (var f = 0; f < result.Fields.Count; f++)
         {
             var field = result.Fields[f];
             var rule = catalogue.Fields[field.PresetIndex];
-            Assert.That(field.InstanceCount, Is.InRange(rule.AsteroidCount.Min, rule.AsteroidCount.Max));
+            Assert.That(field.InstanceCount, Is.InRange(rule.AsteroidCount.Min * catalogue.Generation.Layers, rule.AsteroidCount.Max * catalogue.Generation.Layers));
             Assert.That(field.Radius, Is.GreaterThan(0));
             var bank = result.ArrangementBanks[f];
             Assert.That(bank.NextVariant(0, 1), Is.EqualTo(1));
+            var session = Guid.NewGuid();
+            var collector = new AsteroidBaselineCollector(session, catalogue);
+            var chunkCount = AsteroidBaselineProtocol.ChunkCount(field.InstanceCount);
+            Assert.That(collector.Begin(1, AsteroidBaselineProtocol.Version, session, 1, field.InstanceCount, chunkCount, [field]),
+                Is.EqualTo(AsteroidBaselineAdmission.Accepted));
+            for (var chunk = 0; chunk < chunkCount; chunk++)
+            {
+                var offset = chunk * AsteroidBaselineProtocol.RowsPerChunk;
+                var rows = new AsteroidInstanceRecord[Math.Min(AsteroidBaselineProtocol.RowsPerChunk, field.InstanceCount - offset)];
+                for (var i = 0; i < rows.Length; i++) rows[i] = bank.Variants[0][offset + i];
+                Assert.That(collector.Chunk(1, session, 1, chunk, rows), Is.EqualTo(chunk == chunkCount - 1
+                    ? AsteroidBaselineAdmission.Complete : AsteroidBaselineAdmission.Accepted));
+            }
+            Assert.That(collector.Completed!.Instances, Is.EqualTo(bank.Variants[0]));
             foreach (var variant in bank.Variants)
                 for (var i = 0; i < variant.Count; i++)
                 {
@@ -41,6 +102,7 @@ public sealed class AsteroidFieldGeneratorTests
                     Assert.That(AsteroidFootprintGeometry.InsideDisc(footprint, record.Position - field.Center, Vector2.Zero, field.Radius), Is.True);
                     for (var j = 0; j < i; j++)
                     {
+                        if (i % catalogue.Generation.Layers != j % catalogue.Generation.Layers) continue;
                         var other = variant[j];
                         if (record.Position.DistanceSquaredTo(other.Position) > 40000) continue;
                         var otherFootprint = AsteroidFootprintGeometry.RotatedCells(catalogue.Appearances[other.AppearanceIndex], other.Rotation);
@@ -97,7 +159,7 @@ public sealed class AsteroidFieldGeneratorTests
         svg.Append("</svg>");
         File.WriteAllText(Path.Combine(evidence, size + ".svg"), svg.ToString());
         TestContext.Out.WriteLine($"{size}: {layout.Fields.Count} fields, {layout.Instances.Count} asteroids, radii={min}..{max}, {elapsed:F1}ms, {bytes} allocated bytes; {evidence}");
-        Assert.That(layout.Fields.Count, Is.InRange(universe.Systems.Length * 3 + (int)Math.Ceiling(universe.Systems.Length / 2d), universe.Systems.Length * 6 + (int)Math.Ceiling(universe.Systems.Length / 2d)));
+        Assert.That(layout.Fields.Count, Is.InRange(universe.Systems.Length * 3 + (int)Math.Ceiling(universe.Systems.Length * catalogue.Generation.OpenSpaceFieldsPerSystem), universe.Systems.Length * 6 + (int)Math.Ceiling(universe.Systems.Length * catalogue.Generation.OpenSpaceFieldsPerSystem)));
     }
 
     [TestCase(0L)]

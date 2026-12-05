@@ -1,16 +1,42 @@
 using Godot;
 using sMPGWM.Scripts.AsteroidSystem;
+using sMPGWM.Scripts.GameConfigSystem;
 
 namespace sMPGWM.Tests;
 
 [Category("Godot")]
 public sealed class AsteroidBaselineCodecTests
 {
-    private static AsteroidBaseline Baseline()
+    private static AsteroidBaseline Baseline(int count = 33)
     {
-        var instances = new AsteroidInstanceRecord[33];
+        var instances = new AsteroidInstanceRecord[count];
         for (var i = 0; i < instances.Length; i++) instances[i] = new(i + 1, 1, 0, new(i * 2, -i), i * 0.05f);
-        return new(Guid.NewGuid(), 7, [new(1, 0, new(120, 360), 33) { Radius = 1000 }], instances);
+        return new(Guid.NewGuid(), 7, [new(1, 0, new(120, 360), count) { Radius = 1000 }], instances);
+    }
+
+    [Test]
+    public void ConfiguredLimitControlsAdmissionAndPartialFinalChunk()
+    {
+        var original = GameConfig.AsteroidMaxInstancesPerField;
+        var property = typeof(GameConfig).GetProperty(nameof(GameConfig.AsteroidMaxInstancesPerField))!;
+        try
+        {
+            property.SetValue(null, 4101);
+            var baseline = Baseline(4101);
+            using var begin = AsteroidBaselineCodec.EncodeBegin(baseline);
+            Assert.That(AsteroidBaselineCodec.TryReadBegin(begin, out _, out _, out var total, out var chunks, out _), Is.True);
+            Assert.That(total, Is.EqualTo(4101));
+            Assert.That(chunks, Is.EqualTo(129));
+            using var last = AsteroidBaselineCodec.EncodeChunk(baseline, chunks - 1);
+            Assert.That(AsteroidBaselineCodec.TryReadChunk(last, baseline.Fields[0].Center, out _, out _, out var index, out var rows), Is.True);
+            Assert.That(index, Is.EqualTo(128));
+            Assert.That(rows.Length, Is.EqualTo(5));
+            Assert.That(rows[4], Is.EqualTo(baseline.Instances[4100]));
+            property.SetValue(null, 4096);
+            Assert.That(AsteroidBaselineCodec.TryReadBegin(begin, out _, out _, out _, out _, out _), Is.False);
+            Assert.That(AsteroidBaselineCodec.TryReadChunk(last, baseline.Fields[0].Center, out _, out _, out _, out _), Is.False);
+        }
+        finally { property.SetValue(null, original); }
     }
 
     [Test]

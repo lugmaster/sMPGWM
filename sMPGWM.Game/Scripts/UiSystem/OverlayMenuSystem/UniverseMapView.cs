@@ -2,6 +2,7 @@ using System;
 using Godot;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Scripts.SensorSystem;
+using sMPGWM.Scripts.GameConfigSystem;
 
 namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 
@@ -86,6 +87,15 @@ public partial class UniverseMapView : HBoxContainer
         var orbits = new CheckButton { Text = "Show orbits", ButtonPressed = true };
         orbits.Toggled += enabled => { _plot.ShowOrbits = enabled; _plot.QueueRedraw(); };
         roster.AddChild(orbits);
+        if (GameConfig.Development)
+        {
+            var mapReveal = new CheckButton { Name = "DevMapReveal", Text = "Dev map reveal", ButtonPressed = GameConfig.UseDevMapReveal };
+            mapReveal.Toggled += enabled => { GameConfig.UseDevMapReveal = enabled; _plot.QueueRedraw(); };
+            roster.AddChild(mapReveal);
+            var asteroidReveal = new CheckButton { Name = "DevAsteroidReveal", Text = "Dev asteroid reveal", ButtonPressed = GameConfig.UseDevAsteroidReveal };
+            asteroidReveal.Toggled += enabled => { GameConfig.UseDevAsteroidReveal = enabled; _plot.QueueRedraw(); };
+            roster.AddChild(asteroidReveal);
+        }
         roster.AddChild(new Label { Text = "Mouse wheel: zoom\nLeft drag: pan\nLeft click: mark waypoint\nRight click: clear waypoint" });
         _waypointStatus = new Label
         {

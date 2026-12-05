@@ -4,6 +4,7 @@ using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 using sMPGWM.Scripts.UniverseSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.SensorSystem;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.UiSystem;
@@ -15,29 +16,35 @@ public sealed class UniverseMapViewTests
     [TestCase(true)]
     public void MapTooltipIdentifiesTheAuthoredPresetName(bool preview)
     {
-        using var context = new TestWorldContext();
-        var world = context.GameWorld;
-        var universe = UniverseGenerator.GenerateDefault();
-        var plot = new UniverseMapPlot { Size = new Vector2(900, 600) };
-        if (preview) plot.SetPreview(universe);
-        else
+        var originalReveal = GameConfig.UseDevMapReveal;
+        try
         {
-            world.InstallUniverse(universe);
-            Array.Fill(world.DiscoveredCelestials, true);
-            plot.Bind(world);
+            GameConfig.UseDevMapReveal = false;
+            using var context = new TestWorldContext();
+            var world = context.GameWorld;
+            var universe = UniverseGenerator.GenerateDefault();
+            var plot = new UniverseMapPlot { Size = new Vector2(900, 600) };
+            if (preview) plot.SetPreview(universe);
+            else
+            {
+                world.InstallUniverse(universe);
+                Array.Fill(world.DiscoveredCelestials, true);
+                plot.Bind(world);
+            }
+            world.AddChild(plot);
+            var celestial = universe.Celestials[universe.Bodies[universe.SpawnBodyId].CelestialIndex];
+            var tooltip = plot._GetTooltip(Projection(plot).Project(universe.SpawnPosition));
+            Assert.That(tooltip, Does.StartWith(celestial.Name + " (Planet)"));
+            Assert.That(tooltip, Does.Not.StartWith(celestial.SceneType + " ("));
+            foreach (var resource in universe.Resources.GetResources(celestial.GameType))
+                Assert.That(tooltip, Does.Contain(universe.Resources.ResourceDisplayName(resource)));
+            if (!preview)
+            {
+                Array.Clear(world.DiscoveredCelestials);
+                Assert.That(plot._GetTooltip(Projection(plot).Project(universe.SpawnPosition)), Is.Empty);
+            }
         }
-        world.AddChild(plot);
-        var celestial = universe.Celestials[universe.Bodies[universe.SpawnBodyId].CelestialIndex];
-        var tooltip = plot._GetTooltip(Projection(plot).Project(universe.SpawnPosition));
-        Assert.That(tooltip, Does.StartWith(celestial.Name + " (Planet)"));
-        Assert.That(tooltip, Does.Not.StartWith(celestial.SceneType + " ("));
-        foreach (var resource in universe.Resources.GetResources(celestial.GameType))
-            Assert.That(tooltip, Does.Contain(universe.Resources.ResourceDisplayName(resource)));
-        if (!preview)
-        {
-            Array.Clear(world.DiscoveredCelestials);
-            Assert.That(plot._GetTooltip(Projection(plot).Project(universe.SpawnPosition)), Is.Empty);
-        }
+        finally { GameConfig.UseDevMapReveal = originalReveal; }
     }
 
     [TestCase(false)]

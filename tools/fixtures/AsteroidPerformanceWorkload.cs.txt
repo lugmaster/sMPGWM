@@ -97,7 +97,7 @@ internal sealed class AsteroidPerformanceWorkload
         var resident = 0;
         foreach (var field in world.AsteroidFields.Values) if (field.Resident) resident++;
         var bodies = pool?.ActiveCount ?? 0;
-        var shapes = (pool?.Capacity ?? 0) * (pool?.ShapeCapacity ?? 0);
+        var shapes = pool?.ShapeNodeCount ?? 0;
         PeakBodies = Math.Max(PeakBodies, bodies); PeakFields = Math.Max(PeakFields, resident); PeakShapes = Math.Max(PeakShapes, shapes);
         _samples.Add(new { seconds = SampleSeconds, residentFields = resident, activeBodies = bodies,
             poolCapacity = pool?.Capacity ?? 0, nativeShapeNodeCapacity = shapes,

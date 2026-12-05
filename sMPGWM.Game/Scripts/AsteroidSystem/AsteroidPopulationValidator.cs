@@ -42,8 +42,12 @@ public static class AsteroidPopulationValidator
                 !float.IsFinite(field.Radius) || field.Radius <= 0 || field.SystemId < -1)
                 throw new ArgumentException("Invalid or duplicate asteroid field.");
             var definition = catalogue.Fields[field.PresetIndex];
-            if (field.InstanceCount < definition.AsteroidCount.Min || field.InstanceCount > definition.AsteroidCount.Max)
-                throw new ArgumentException("Asteroid field count exceeds its authored range.");
+            var minimum = (long)definition.AsteroidCount.Min * catalogue.Generation.Layers;
+            var maximum = (long)definition.AsteroidCount.Max * catalogue.Generation.Layers;
+            if (field.InstanceCount < minimum || field.InstanceCount > maximum)
+                throw new ArgumentException($"Asteroid field {field.FieldId} has {field.InstanceCount} instances; expected {minimum}..{maximum} from asteroid_fields.yml AsteroidCount * Generation.Layers.");
+            if (field.InstanceCount > GameConfigSystem.GameConfig.AsteroidMaxInstancesPerField)
+                throw new ArgumentException($"Asteroid field {field.FieldId} has {field.InstanceCount} instances; exceeds [asteroids] max_instances_per_field ({GameConfigSystem.GameConfig.AsteroidMaxInstancesPerField}) in config.cfg.");
             count += field.InstanceCount;
         }
         if (count != total) throw new ArgumentException("Asteroid field counts do not match the population.");

@@ -28,7 +28,8 @@ internal static class AsteroidRuntimeTestData
         for (var i = 0; i < families.Length; i++) families[i] = catalogue.Families[i];
         for (var i = 0; i < types.Length; i++) types[i] = invalidResources
             ? catalogue.Types.All[i] with { ResourceItemId = "missing-test-resource" } : catalogue.Types.All[i];
-        var changed = new AsteroidCatalogue(new DefinitionSet<AsteroidTypeDefinition>(types, "test"), definitions, families, fields, catalogue.Generation);
+        var changed = new AsteroidCatalogue(new DefinitionSet<AsteroidTypeDefinition>(types, "test"), definitions, families, fields,
+            catalogue.Generation with { Layers = 1 });
         return new PreparedAsteroidCatalogue(changed, appearances, source.Checksum, source.Metrics, source.AllowedContactPenetration);
     }
 }

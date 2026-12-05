@@ -17,7 +17,7 @@ public sealed class WarpedAsteroidFieldPlacement : IAsteroidFieldPlacement
         Array.Sort(order, (a, b) => instances[b].Radius != instances[a].Radius
             ? instances[b].Radius.CompareTo(instances[a].Radius) : a.CompareTo(b));
         var cell = maximumRadius * 2 + settings.MinimumSpacing;
-        var buckets = new Dictionary<(int, int), List<int>>();
+        var buckets = new Dictionary<(int, int, int), List<int>>();
         var slice = Stopwatch.StartNew();
         for (var attempt = 0; attempt < settings.PlacementAttempts; attempt++)
         {
@@ -35,7 +35,11 @@ public sealed class WarpedAsteroidFieldPlacement : IAsteroidFieldPlacement
                     var angle = random.Unit() * Math.Tau;
                     var x = r * Math.Cos(angle);
                     var y = r * Math.Sin(angle);
-                    if (random.Unit() > Density(x, y, seed, settings)) continue;
+                    var layer = slot % settings.Layers;
+                    var rotation = layer * settings.LayerRotation;
+                    var dxMask = (x - layer * settings.LayerShift) * Math.Cos(rotation) + y * Math.Sin(rotation);
+                    var dyMask = -(x - layer * settings.LayerShift) * Math.Sin(rotation) + y * Math.Cos(rotation);
+                    if (random.Unit() > Density(dxMask, dyMask, seed, settings)) continue;
                     var position = new Vector2((float)(x * radius), (float)(y * radius));
                     if (r * radius + instances[slot].Radius > radius) continue;
                     var gx = (int)Math.Floor(position.X / cell);
@@ -43,7 +47,7 @@ public sealed class WarpedAsteroidFieldPlacement : IAsteroidFieldPlacement
                     var clear = true;
                     for (var iy = gy - 1; iy <= gy + 1 && clear; iy++)
                         for (var ix = gx - 1; ix <= gx + 1 && clear; ix++)
-                            if (buckets.TryGetValue((ix, iy), out var neighbors))
+                            if (buckets.TryGetValue((ix, iy, layer), out var neighbors))
                                 foreach (var other in neighbors)
                                 {
                                     var separation = instances[slot].Radius + instances[other].Radius + settings.MinimumSpacing;
@@ -53,7 +57,7 @@ public sealed class WarpedAsteroidFieldPlacement : IAsteroidFieldPlacement
                                 }
                     if (!clear) continue;
                     result[slot] = position;
-                    if (!buckets.TryGetValue((gx, gy), out var bucket)) buckets.Add((gx, gy), bucket = new List<int>());
+                    if (!buckets.TryGetValue((gx, gy, layer), out var bucket)) buckets.Add((gx, gy, layer), bucket = new List<int>());
                     bucket.Add(slot);
                     accepted = true;
                     break;

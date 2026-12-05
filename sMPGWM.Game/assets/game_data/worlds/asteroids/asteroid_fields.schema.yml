@@ -17,6 +17,12 @@ properties:
     additionalProperties: false
     required:
     - SystemFieldCount
+    - FewFrequency
+    - NormalFrequency
+    - ManyFrequency
+    - Layers
+    - LayerShift
+    - LayerRotation
     - OpenSpaceFieldsPerSystem
     - FieldSeparation
     - WorldBorderMargin
@@ -44,6 +50,30 @@ properties:
     properties:
       SystemFieldCount:
         $ref: '#/definitions/range'
+      FewFrequency:
+        type: number
+        minimum: 0.1
+        maximum: 4
+      NormalFrequency:
+        type: number
+        minimum: 0.1
+        maximum: 4
+      ManyFrequency:
+        type: number
+        minimum: 0.1
+        maximum: 4
+      Layers:
+        type: integer
+        minimum: 1
+        maximum: 2
+      LayerShift:
+        type: number
+        minimum: 0
+        maximum: 0.2
+      LayerRotation:
+        type: number
+        minimum: 0
+        maximum: 1
       OpenSpaceFieldsPerSystem:
         type: number
         minimum: 0

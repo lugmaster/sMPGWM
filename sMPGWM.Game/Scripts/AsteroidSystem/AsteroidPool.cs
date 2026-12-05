@@ -22,16 +22,24 @@ public sealed class AsteroidPool : IDisposable
                 ProcessMode = Node.ProcessModeEnum.Disabled, DisableMode = CollisionObject2D.DisableModeEnum.Remove };
             Sprite = new Sprite2D { Centered = true };
             Shapes = new CollisionShape2D[shapeCapacity];
-            try
-            {
-                Body.AddChild(Sprite);
-                for (var i = 0; i < Shapes.Length; i++)
-                {
-                    Shapes[i] = new CollisionShape2D { Disabled = true, Visible = false };
-                    Body.AddChild(Shapes[i]);
-                }
-            }
+            try { Body.AddChild(Sprite); }
             catch { Body.Free(); throw; }
+        }
+
+        internal void EnsureShapes(int count)
+        {
+            if (count > Shapes.Length) throw new InvalidOperationException("Asteroid appearance exceeds its shell shape capacity.");
+            while (ShapeCount < count)
+            {
+                var shape = new CollisionShape2D { Disabled = true, Visible = false };
+                try
+                {
+                    Body.AddChild(shape);
+                    if (shape.GetParent() != Body) throw new InvalidOperationException("Asteroid shape parent is not ready.");
+                    Shapes[ShapeCount++] = shape;
+                }
+                catch { shape.Free(); throw; }
+            }
         }
 
         internal void Reset()
@@ -60,6 +68,7 @@ public sealed class AsteroidPool : IDisposable
     public int Capacity { get; private set; }
     public int ActiveCount => _active.Count;
     public int ShapeCapacity => _shapeCapacity;
+    public int ShapeNodeCount { get; private set; }
     public bool Contains(long instanceId) => _active.ContainsKey(instanceId);
     public bool Contains(long instanceId, long lease) => _active.TryGetValue(instanceId, out var entry) && entry.Lease == lease;
 
@@ -92,9 +101,14 @@ public sealed class AsteroidPool : IDisposable
         while (Capacity < capacity)
         {
             var entry = new Entry(_shapeCapacity);
-            _root.AddChild(entry.Body);
-            _free.Push(entry);
-            Capacity++;
+            try
+            {
+                _root.AddChild(entry.Body);
+                if (entry.Body.GetParent() != _root) throw new InvalidOperationException("Asteroid body parent is not ready.");
+                _free.Push(entry);
+                Capacity++;
+            }
+            catch { entry.Body.Free(); throw; }
         }
     }
 
@@ -123,21 +137,35 @@ public sealed class AsteroidPool : IDisposable
         if (_free.Count == 0) throw new InvalidOperationException("Asteroid pool exhausted; prepare capacity before activation.");
         var entry = _free.Pop();
         var asset = _assets.Appearances[record.AppearanceIndex];
-        entry.InstanceId = record.InstanceId;
-        entry.Lease = lease;
-        entry.Body.AsteroidInstanceId = record.InstanceId;
-        entry.Body.FieldId = record.FieldId;
-        entry.Body.Generation = generation;
-        entry.Body.Slot = slot;
-        entry.Sprite.Texture = asset.Texture;
-        entry.ShapeCount = asset.Shapes.Count;
-        entry.Body.Transform = new Transform2D(record.Rotation, record.Position);
-        for (var i = 0; i < asset.Shapes.Count; i++) { entry.Shapes[i].Shape = asset.Shapes[i]; entry.Shapes[i].Disabled = false; }
-        entry.Body.ProcessMode = Node.ProcessModeEnum.Inherit;
-        entry.Body.CollisionLayer = CollisionLayers.Asteroid;
-        entry.Body.Visible = publish;
-        _active.Add(record.InstanceId, entry);
-        return entry.Body;
+        var previousShapeCount = entry.ShapeCount;
+        var registered = false;
+        try
+        {
+            entry.EnsureShapes(asset.Shapes.Count);
+            entry.InstanceId = record.InstanceId;
+            entry.Lease = lease;
+            entry.Body.AsteroidInstanceId = record.InstanceId;
+            entry.Body.FieldId = record.FieldId;
+            entry.Body.Generation = generation;
+            entry.Body.Slot = slot;
+            entry.Sprite.Texture = asset.Texture;
+            entry.Body.Transform = new Transform2D(record.Rotation, record.Position);
+            for (var i = 0; i < asset.Shapes.Count; i++) { entry.Shapes[i].Shape = asset.Shapes[i]; entry.Shapes[i].Disabled = false; }
+            _active.Add(record.InstanceId, entry);
+            registered = true;
+            entry.Body.ProcessMode = Node.ProcessModeEnum.Inherit;
+            entry.Body.CollisionLayer = CollisionLayers.Asteroid;
+            entry.Body.Visible = publish;
+            return entry.Body;
+        }
+        catch
+        {
+            if (registered) _active.Remove(record.InstanceId);
+            try { entry.Reset(); }
+            finally { _free.Push(entry); }
+            throw;
+        }
+        finally { ShapeNodeCount += entry.ShapeCount - previousShapeCount; }
     }
 
     public void Release(long instanceId)
@@ -177,6 +205,7 @@ public sealed class AsteroidPool : IDisposable
         _disposed = true;
         _active.Clear();
         _free.Clear();
+        ShapeNodeCount = 0;
         if (!GodotObject.IsInstanceValid(_root)) return;
         _root.Visible = false;
         if (Engine.IsInPhysicsFrame()) _root.QueueFree();

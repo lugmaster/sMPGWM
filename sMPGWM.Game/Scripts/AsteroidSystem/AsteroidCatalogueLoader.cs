@@ -9,7 +9,6 @@ namespace sMPGWM.Scripts.AsteroidSystem;
 public static class AsteroidCatalogueLoader
 {
     public const int MaximumAppearances = 4096;
-    public const int MaximumInstances = 4096;
     public const int MaximumImageSide = 8192;
     public const int MaximumImagePixels = 16777216;
 
@@ -62,8 +61,8 @@ public static class AsteroidCatalogueLoader
             families.Add(new AsteroidFamilyDefinition(families.Count, first.AtlasId, first.ArchetypeId, first.TypeId, indices));
         }
         var document = read(FieldSource);
-        var fields = CatalogueParser.WithSource(FieldSource, () => ReadFields(document, lookup));
         var generation = CatalogueParser.WithSource(FieldSource, () => ReadGeneration(document));
+        var fields = CatalogueParser.WithSource(FieldSource, () => ReadFields(document, lookup, generation.Layers));
         return new AsteroidCatalogue(types, appearances, families.ToArray(), fields, generation);
     }
 
@@ -166,7 +165,7 @@ public static class AsteroidCatalogueLoader
     }
 
     private static AsteroidFieldDefinition[] ReadFields(JObject document,
-        Dictionary<(string Atlas, string Archetype, string Type), int> lookup)
+        Dictionary<(string Atlas, string Archetype, string Type), int> lookup, int layers)
     {
         Header(document, "smpgwm_asteroid_fields");
         var rows = Rows(document, "Fields");
@@ -186,7 +185,9 @@ public static class AsteroidCatalogueLoader
                 var archetype = Id(row, "ArchetypeId");
                 var count = row["AsteroidCount"] ?? throw new ArgumentException("Missing AsteroidCount.");
                 var range = new AsteroidIntegerRange(Integer(count, "Min"), Integer(count, "Max"));
-                if (range.Min < 1 || range.Max > MaximumInstances) throw new ArgumentException("AsteroidCount must be within 1..4096.");
+                var maximum = GameConfigSystem.GameConfig.AsteroidMaxInstancesPerField;
+                if (range.Min < 1 || (long)range.Max * layers > maximum)
+                    throw new ArgumentException($"AsteroidCount must be positive and AsteroidCount.Max ({range.Max}) * Generation.Layers ({layers}) must not exceed [asteroids] max_instances_per_field ({maximum}) in config.cfg.");
                 var coverage = Number(row, "Coverage");
                 var extentScale = Number(row, "ExtentScale");
                 if (coverage <= 0 || coverage > 0.5 || extentScale < 1 || extentScale > 16)
@@ -239,7 +240,8 @@ public static class AsteroidCatalogueLoader
             Count("PlacementAttempts", 1, 32), Bounded("MinimumSpacing", 0, 1024), Bounded("WarpFrequency", 0.01, 100),
             Bounded("WarpAmplitude", 0, 1), Bounded("NoiseFrequency", 0.01, 100), Count("NoiseOctaves", 1, 8), (bool)row["Ridged"]!,
             Bounded("PowerExponent", 0.1, 8), Bounded("CoreRadius", 0.05, 0.8), Count("ArmCount", 1, 8),
-            Bounded("ArmWidth", 0.01, 0.5), Bounded("ArmWinding", 0, 16), Bounded("OuterDensity", 0, 1), Bounded("NoiseFloor", 0, 1));
+            Bounded("ArmWidth", 0.01, 0.5), Bounded("ArmWinding", 0, 16), Bounded("OuterDensity", 0, 1), Bounded("NoiseFloor", 0, 1), Bounded("FewFrequency", 0.1, 4), Bounded("NormalFrequency", 0.1, 4),
+            Bounded("ManyFrequency", 0.1, 4), Bounded("LayerShift", 0, 0.2), Bounded("LayerRotation", 0, 1), Count("Layers", 1, 2));
     }
 
     private static bool SameFamily(AsteroidAppearanceDefinition left, AsteroidAppearanceDefinition right) =>

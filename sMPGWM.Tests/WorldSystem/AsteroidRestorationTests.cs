@@ -15,11 +15,12 @@ public sealed class AsteroidRestorationTests
     {
         var preset = assets.Definitions.Fields[0];
         var appearance = assets.Definitions.Families[preset.Families[0].FamilyIndex].AppearanceIndices[0];
-        var records = new AsteroidInstanceRecord[preset.AsteroidCount.Min];
+        var records = new AsteroidInstanceRecord[preset.AsteroidCount.Min * assets.Definitions.Generation.Layers];
         var next = new AsteroidInstanceRecord[records.Length];
+        var columns = (int)Math.Ceiling(Math.Sqrt(records.Length));
         for (var i = 0; i < records.Length; i++)
         {
-            var position = center + new Vector2((i % 15 - 7) * 600, (i / 15 - 5) * 600);
+            var position = center + new Vector2((i % columns - columns / 2) * 600, (i / columns - columns / 2) * 600);
             records[i] = new AsteroidInstanceRecord(i + 1, 1, appearance, position, 0);
             next[i] = records[i] with { Position = position + new Vector2(0, 100), Rotation = 0.1f };
         }
@@ -277,39 +278,47 @@ public sealed class AsteroidRestorationTests
     [Test]
     public void LoadingBudgetIncludesAgentsThatHaveNotSpawnedYet()
     {
-        var assets = AsteroidPreparation.Current!;
-        var shapeCapacity = 1;
-        foreach (var appearance in assets.Appearances) shapeCapacity = Math.Max(shapeCapacity, appearance.Shapes.Count);
-        var limit = Math.Min(GameConfig.AsteroidMaxBodies, GameConfig.AsteroidMaxShapes / shapeCapacity);
-        var count = assets.Definitions.Fields[1].AsteroidCount.Max;
-        var fieldCount = limit / count + 1;
-        Assert.That(fieldCount, Is.LessThanOrEqualTo(sMPGWM.Scripts.NetworkSystem.WorldTopology.MaxEntities));
-        var appearanceIndex = assets.Definitions.Families[assets.Definitions.Fields[1].Families[0].FamilyIndex].AppearanceIndices[0];
-        var fields = new AsteroidFieldRecord[fieldCount];
-        var records = new AsteroidInstanceRecord[fieldCount * count];
-        for (var field = 0; field < fieldCount; field++)
-        {
-            var center = new Vector2(field * 100000, 0);
-            fields[field] = new AsteroidFieldRecord(field + 1, 1, center, count) { Radius = 8000, SystemId = -1 };
-            for (var slot = 0; slot < count; slot++)
-                records[field * count + slot] = new AsteroidInstanceRecord(field * count + slot + 1, field + 1, appearanceIndex,
-                    center + new Vector2((slot % 30 - 15) * 250, (slot / 30 - 12) * 250), 0);
-        }
-        var layout = new AsteroidFieldLayout(1042, records.Length + 1, fields, records);
-        var playersOnly = new GameWorld { AuthoritativeItems = true };
-        var withAgents = new GameWorld { AuthoritativeItems = true };
+        var previousBodies = GameConfig.AsteroidMaxBodies;
+        var bodiesProperty = typeof(GameConfig).GetProperty(nameof(GameConfig.AsteroidMaxBodies))!;
+        bodiesProperty.SetValue(null, 24576);
         try
         {
-            Assert.DoesNotThrow(() => playersOnly.InstallAsteroids(assets, layout));
-            withAgents.InstallPopulation(new WorldPopulationDefinition(1042, [DevelopmentWorldFixture.DefaultPlayerSpawner],
-                [new AgentSpawnerDefinition("alien_fighter", Vector2.Zero, 0, 2, 1, "alien_fighter", fieldCount, 1000, 100)]));
-            var error = Assert.Throws<InvalidOperationException>(() => withAgents.InstallAsteroids(assets, layout));
-            Assert.That(error!.Message, Does.Contain("native budget"));
-            Assert.That(withAgents.Entities, Is.Empty);
-            Assert.That(withAgents.GetChildCount(), Is.Zero);
-            Assert.That(withAgents.AsteroidFields, Is.Empty);
+            var assets = AsteroidPreparation.Current!;
+            var shapeCapacity = 1;
+            foreach (var appearance in assets.Appearances) shapeCapacity = Math.Max(shapeCapacity, appearance.Shapes.Count);
+            var limit = Math.Min(GameConfig.AsteroidMaxBodies, GameConfig.AsteroidMaxShapes / shapeCapacity);
+            var count = assets.Definitions.Fields[1].AsteroidCount.Max * assets.Definitions.Generation.Layers;
+            var columns = (int)Math.Ceiling(Math.Sqrt(count));
+            var fieldCount = limit / count + 1;
+            Assert.That(fieldCount, Is.LessThanOrEqualTo(sMPGWM.Scripts.NetworkSystem.WorldTopology.MaxEntities));
+            var appearanceIndex = assets.Definitions.Families[assets.Definitions.Fields[1].Families[0].FamilyIndex].AppearanceIndices[0];
+            var fields = new AsteroidFieldRecord[fieldCount];
+            var records = new AsteroidInstanceRecord[fieldCount * count];
+            for (var field = 0; field < fieldCount; field++)
+            {
+                var center = new Vector2(field * 100000, 0);
+                fields[field] = new AsteroidFieldRecord(field + 1, 1, center, count) { Radius = 8000, SystemId = -1 };
+                for (var slot = 0; slot < count; slot++)
+                    records[field * count + slot] = new AsteroidInstanceRecord(field * count + slot + 1, field + 1, appearanceIndex,
+                        center + new Vector2((slot % columns - columns / 2) * 250, (slot / columns - columns / 2) * 250), 0);
+            }
+            var layout = new AsteroidFieldLayout(1042, records.Length + 1, fields, records);
+            var playersOnly = new GameWorld { AuthoritativeItems = true };
+            var withAgents = new GameWorld { AuthoritativeItems = true };
+            try
+            {
+                Assert.DoesNotThrow(() => playersOnly.InstallAsteroids(assets, layout));
+                withAgents.InstallPopulation(new WorldPopulationDefinition(1042, [DevelopmentWorldFixture.DefaultPlayerSpawner],
+                    [new AgentSpawnerDefinition("alien_fighter", Vector2.Zero, 0, 2, 1, "alien_fighter", fieldCount, 1000, 100)]));
+                var error = Assert.Throws<InvalidOperationException>(() => withAgents.InstallAsteroids(assets, layout));
+                Assert.That(error!.Message, Does.Contain("native budget"));
+                Assert.That(withAgents.Entities, Is.Empty);
+                Assert.That(withAgents.GetChildCount(), Is.Zero);
+                Assert.That(withAgents.AsteroidFields, Is.Empty);
+            }
+            finally { playersOnly.Clear(); playersOnly.Free(); withAgents.Clear(); withAgents.Free(); }
         }
-        finally { playersOnly.Clear(); playersOnly.Free(); withAgents.Clear(); withAgents.Free(); }
+        finally { bodiesProperty.SetValue(null, previousBodies); }
     }
 
     [Test]

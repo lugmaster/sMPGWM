@@ -27,14 +27,15 @@ public static class GameConfig
     public static bool ReloadConfigOnStart { get; private set; }
     public static bool UseDevSpawningFixture { get; private set; }
     public static bool UseDevLoadout { get; private set; }
-    public static bool UseDevMapReveal { get; private set; }
-    public static bool UseDevAsteroidReveal { get; private set; }
+    public static bool UseDevMapReveal { get; internal set; }
+    public static bool UseDevAsteroidReveal { get; internal set; }
     public static double AsteroidRegenerationDelaySeconds { get; private set; } = 600;
     public static int AsteroidLayoutVariantCount { get; private set; } = 4;
     public static double AsteroidPreparationBudgetMs { get; private set; } = 1;
     public static double AsteroidPoolRetentionSeconds { get; private set; } = 3;
-    public static int AsteroidMaxBodies { get; private set; } = 24576;
-    public static int AsteroidMaxShapes { get; private set; } = 393216;
+    public static int AsteroidMaxBodies { get; private set; } = 212992;
+    public static int AsteroidMaxInstancesPerField { get; private set; } = 4096;
+    public static int AsteroidMaxShapes { get; private set; } = 3407872;
     public static long AsteroidLayoutMemoryBytes { get; private set; } = 268435456;
     public static int AsteroidAdmissionRowsPerFrame { get; private set; } = 128;
     public static int AsteroidTransferChunksPerTick { get; private set; } = 2;
@@ -67,12 +68,13 @@ public static class GameConfig
             ReloadConfigOnStart = GetConfigValue("config", "reload_config_on_start").AsBool();
             UseDevLoadout = GetConfigValue("general", "use_dev_loadout").AsBool();
             UseDevMapReveal = GetConfigValue("general", "use_dev_map_reveal").AsBool();
-            UseDevAsteroidReveal = GetConfigValue("general", "use_dev_ateroid_reveal").AsBool();
+            UseDevAsteroidReveal = GetConfigValue("general", "use_dev_asteroid_reveal").AsBool();
             AsteroidRegenerationDelaySeconds = AsteroidNumber("regeneration_delay_seconds", 1, 86400);
             AsteroidLayoutVariantCount = AsteroidInteger("layout_variant_count", 2, 32);
             AsteroidPreparationBudgetMs = AsteroidNumber("preparation_budget_ms", 0.1, 16);
             AsteroidPoolRetentionSeconds = AsteroidNumber("pool_retention_seconds", 0, 60);
             AsteroidMaxBodies = AsteroidInteger("max_bodies", 1, 1000000);
+            AsteroidMaxInstancesPerField = AsteroidInteger("max_instances_per_field", 2, 1000000);
             AsteroidMaxShapes = AsteroidInteger("max_shapes", 1, 4000000);
             AsteroidLayoutMemoryBytes = AsteroidInteger("layout_memory_bytes", 1024, 1073741824);
             AsteroidAdmissionRowsPerFrame = AsteroidInteger("admission_rows_per_frame", 1, 4096);
