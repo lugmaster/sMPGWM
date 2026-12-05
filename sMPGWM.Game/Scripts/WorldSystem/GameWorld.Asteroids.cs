@@ -27,6 +27,7 @@ public partial class GameWorld
     private readonly List<int> _asteroidRelease = new();
     private readonly AsteroidShipClearance _asteroidClearance = new();
     private readonly PriorityQueue<int, long> _asteroidDeadlines = new();
+    private readonly Queue<AsteroidFieldRuntime> _asteroidRegenerationQueue = new();
     private readonly HashSet<long> _dirtyAsteroids = new();
     private long _asteroidRegenerationTicks;
     private long _asteroidRetentionTicks;
@@ -158,6 +159,7 @@ public partial class GameWorld
             {
                 var record = field.Records[i];
                 _asteroidRecords.Add(record.InstanceId, record);
+                _asteroidSlots.Add(record.InstanceId, i);
                 _asteroidMining.Add(record.InstanceId, field.Mining[i]);
             }
             IndexAsteroidField(field.Descriptor);
@@ -171,12 +173,12 @@ public partial class GameWorld
                 {
                     var record = field.Records[i];
                     if (_asteroidRecords.TryGetValue(record.InstanceId, out var current) && ReferenceEquals(current, record))
-                        _asteroidRecords.Remove(record.InstanceId);
+                        { _asteroidRecords.Remove(record.InstanceId); _asteroidSlots.Remove(record.InstanceId); }
                     if (_asteroidMining.TryGetValue(record.InstanceId, out var state) && ReferenceEquals(state, field.Mining[i]))
                         _asteroidMining.Remove(record.InstanceId);
                 }
                 _asteroidFields.Remove(field.Descriptor.FieldId);
-                foreach (var ids in _asteroidChunks.Values) ids.Remove(field.Descriptor.FieldId);
+                UnindexAsteroidField(field.Descriptor);
             }
             throw;
         }
@@ -184,6 +186,7 @@ public partial class GameWorld
 
     private void IndexAsteroidField(AsteroidFieldRecord field)
     {
+        AsteroidFieldIndexRevision++;
         var radius = Vector2.One * field.Radius;
         var first = UniverseChunkCoordinator.ChunkAt(field.Center - radius);
         var last = UniverseChunkCoordinator.ChunkAt(field.Center + radius);
@@ -243,8 +246,8 @@ public partial class GameWorld
     private void ContinueAsteroidPreparation()
     {
         if (_asteroidPool == null) return;
-        var start = System.Diagnostics.Stopwatch.GetTimestamp();
-        var prepared = 0;
+        BeginAsteroidWork();
+        if (!AsteroidWorkAvailable) return;
         while (_asteroidRetirementQueue.TryPeek(out var retiring))
         {
             while (retiring.RetirementSlot < retiring.Records.Length)
@@ -252,13 +255,15 @@ public partial class GameWorld
                 var id = retiring.Records[retiring.RetirementSlot++].InstanceId;
                 _physicalAsteroids.Remove(id);
                 if (_asteroidPool.Contains(id)) _asteroidPool.Release(id);
-                if (++prepared >= GameConfig.AsteroidAdmissionRowsPerFrame ||
-                    System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds >= GameConfig.AsteroidPreparationBudgetMs) return;
+                CountAsteroidWork();
+                if (!AsteroidWorkAvailable) return;
             }
             retiring.Retiring = false;
             _asteroidRetirementQueue.Dequeue();
             _retiringAsteroidFields.Remove(retiring.Descriptor.FieldId);
         }
+        ContinueAsteroidRegeneration();
+        if (!AsteroidWorkAvailable) return;
         while (_preparingAsteroidFields.Count > 0)
         {
             using var iterator = _preparingAsteroidFields.GetEnumerator();
@@ -270,7 +275,7 @@ public partial class GameWorld
                 _preparingAsteroidFields.Remove(field.Descriptor.FieldId);
                 return;
             }
-            if (field.Retiring) return;
+            if (field.Retiring || field.RegenerationSlot >= 0) return;
             var required = _asteroidPool.ActiveCount + field.Records.Length - field.PreparedSlots;
             var limit = Math.Min(GameConfig.AsteroidMaxBodies, GameConfig.AsteroidMaxShapes / _asteroidPool.ShapeCapacity);
             if (required > limit)
@@ -296,38 +301,42 @@ public partial class GameWorld
             else if (field.PreparedSlots < field.Records.Length)
             {
                 var slot = field.PreparedSlots;
-                if (slot == 0)
-                    foreach (var ship in _entities.Values) ValidateAsteroidClearance(ship, field.Records, field.Mining);
-                if (field.Mining[slot].Snapshot.Active) _asteroidPool.Prepare(field.Records[slot], field.Generation, slot);
-                field.PreparedSlots++;
-                prepared++;
-            }
-            else
-            {
-                foreach (var ship in _entities.Values) ValidateAsteroidClearance(ship, field.Records, field.Mining);
-                for (var slot = 0; slot < field.Records.Length; slot++)
+                if (field.Mining[slot].Snapshot.Active)
                 {
-                    if (!field.Mining[slot].Snapshot.Active) continue;
+                    foreach (var ship in _entities.Values)
+                    {
+                        var geometry = _asteroidClearance.Prepare(ship);
+                        if (!_asteroidClearance.IsClear(geometry, field.Records[slot], _asteroidAssets!, _asteroidAssets!.AllowedContactPenetration))
+                            throw new ArgumentException($"Ship '{ship.EntityId}' overlaps asteroid {field.Records[slot].InstanceId}.");
+                    }
+                    _asteroidPool.Prepare(field.Records[slot], field.Generation, slot);
                     _asteroidPool.Commit(field.Records[slot].InstanceId);
                     _physicalAsteroids.Add(field.Records[slot].InstanceId);
                 }
+                field.PreparedSlots++;
+            }
+            else
+            {
+                _asteroidPool.PublishField(field.Descriptor.FieldId);
                 field.Resident = true;
                 field.PreparedSlots = 0;
                 _residentAsteroidFields.Add(field.Descriptor.FieldId);
                 _preparingAsteroidFields.Remove(field.Descriptor.FieldId);
             }
-            if (prepared >= GameConfig.AsteroidAdmissionRowsPerFrame ||
-                System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds >= GameConfig.AsteroidPreparationBudgetMs) return;
+            CountAsteroidWork();
+            if (!AsteroidWorkAvailable) return;
         }
         while (_asteroidPool.Capacity < _asteroidPrewarmCapacity)
         {
             _asteroidPool.EnsureCapacity(_asteroidPool.Capacity + 1);
-            if (System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds >= GameConfig.AsteroidPreparationBudgetMs) break;
+            CountAsteroidWork();
+            if (!AsteroidWorkAvailable) break;
         }
     }
 
     private void ReleaseAsteroidField(AsteroidFieldRuntime field)
     {
+        _asteroidPool?.HideField(field.Descriptor.FieldId);
         field.Resident = false;
         field.PreparedSlots = 0;
         field.ReleaseTick = -1;
@@ -350,6 +359,9 @@ public partial class GameWorld
         _preparingAsteroidFields.Clear();
         _retiringAsteroidFields.Clear();
         _asteroidRetirementQueue.Clear();
+        _asteroidRegenerationQueue.Clear();
+        ResetAsteroidQueries();
+        _asteroidWorkFrame = ulong.MaxValue;
         _asteroidFields.Clear(); _asteroidChunks.Clear(); _residentAsteroidFields.Clear(); _asteroidDeadlines.Clear();
         _asteroidCacheDemand.Clear(); _asteroidPrewarmCapacity = 0;
         _asteroidDemand.Clear(); _asteroidDemandChunks.Clear(); _nextAsteroidDemandChunks.Clear(); _dirtyAsteroids.Clear();
@@ -377,19 +389,13 @@ public partial class GameWorld
             foreach (var id in ids)
             {
                 var field = _asteroidFields[id];
-                for (var i = 0; i < field.Records.Length; i++)
-                    if (field.Mining[i].Snapshot.Active && !_asteroidClearance.IsClear(geometry, field.Records[i],
+                var records = field.RegenerationSlot >= 0 ? field.Bank!.GetRecords(field.PendingVariant) : field.Records;
+                for (var i = 0; i < records.Length; i++)
+                    if ((field.RegenerationSlot >= 0 || field.Mining[i].Snapshot.Active) && !_asteroidClearance.IsClear(geometry, records[i],
                         _asteroidAssets, _asteroidAssets.AllowedContactPenetration))
-                        throw new ArgumentException($"Ship '{ship.EntityId}' overlaps asteroid {field.Records[i].InstanceId}.");
+                        throw new ArgumentException($"Ship '{ship.EntityId}' overlaps asteroid {records[i].InstanceId}.");
             }
         }
     }
 
-    private void ValidateAsteroidClearance(ShipController ship, AsteroidInstanceRecord[] records, AsteroidMiningState[] mining)
-    {
-        var geometry = _asteroidClearance.Prepare(ship);
-        for (var i = 0; i < records.Length; i++)
-            if (mining[i].Snapshot.Active && !_asteroidClearance.IsClear(geometry, records[i], _asteroidAssets!, _asteroidAssets!.AllowedContactPenetration))
-                throw new ArgumentException($"Ship '{ship.EntityId}' overlaps asteroid {records[i].InstanceId} or has invalid collision geometry.");
-    }
 }

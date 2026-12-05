@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Threading;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.EquipmentSystem;
@@ -194,6 +195,8 @@ internal static class GameSessionFactory
         network.Failed += coordinator.Fail;
         var sessionReleased = false;
         scope.Defer(() => sessionReleased = true);
+        var asteroidStartupCancellation = scope.Own(new CancellationTokenSource());
+        scope.Defer(asteroidStartupCancellation.Cancel);
         network.SessionReady += async () =>
         {
             try
@@ -202,6 +205,10 @@ internal static class GameSessionFactory
                 bindings.InitializeAbilitySelection(startup.RestoredWorldState?.LocalHotbar);
                 foreach (var ship in gameWorld.Ships) ship.ShipWeaponController.Refresh();
                 synchronization.Activate();
+                await gameWorld.PrepareInitialAsteroidCapacityAsync(
+                    async () => await parent.ToSignal(parent.GetTree(), SceneTree.SignalName.ProcessFrame),
+                    asteroidStartupCancellation.Token);
+                if (sessionReleased) return;
                 if (DisplayServer.GetName() != "headless")
                 {
                     var tree = parent.GetTree();

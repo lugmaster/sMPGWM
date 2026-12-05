@@ -6,7 +6,10 @@ namespace sMPGWM.Scripts.AsteroidSystem;
 internal sealed class AsteroidBaselineCollector(Guid session, AsteroidCatalogue catalogue)
 {
     private AsteroidFieldRecord[]? _fields;
-    private AsteroidInstanceRecord[]?[]? _chunks;
+    private AsteroidInstanceRecord[]? _records;
+    private bool[]? _chunks;
+    private HashSet<long>? _identities;
+    private Dictionary<int, int>? _remaining;
     private int _total;
     private int _received;
     private long _baseline;
@@ -37,9 +40,13 @@ internal sealed class AsteroidBaselineCollector(Guid session, AsteroidCatalogue 
         Error = string.Empty;
         _fields = new AsteroidFieldRecord[fields.Count];
         for (var i = 0; i < fields.Count; i++) _fields[i] = fields[i];
-        _chunks = new AsteroidInstanceRecord[chunks][];
+        _records = new AsteroidInstanceRecord[total];
+        _chunks = new bool[chunks];
+        _identities = new HashSet<long>(total);
+        _remaining = new Dictionary<int, int>(fields.Count);
+        foreach (var field in _fields) _remaining.Add(field.FieldId, field.InstanceCount);
         if (total != 0) return AsteroidBaselineAdmission.Accepted;
-        Completed = new AsteroidBaseline(session, baseline, _fields, Array.Empty<AsteroidInstanceRecord>());
+        Completed = AsteroidBaseline.FromValidatedCollection(session, baseline, _fields, _records);
         return AsteroidBaselineAdmission.Complete;
     }
 
@@ -51,29 +58,27 @@ internal sealed class AsteroidBaselineCollector(Guid session, AsteroidCatalogue 
         if (chunk < 0 || chunk >= _chunks.Length || rows.Count != Math.Min(AsteroidBaselineProtocol.RowsPerChunk,
                 _total - chunk * AsteroidBaselineProtocol.RowsPerChunk))
             return Reject("Invalid asteroid chunk index or row count.");
-        if (_chunks[chunk] is { } previous)
+        var offset = chunk * AsteroidBaselineProtocol.RowsPerChunk;
+        if (_chunks[chunk])
         {
             for (var i = 0; i < rows.Count; i++)
-                if (rows[i] != previous[i]) return Reject("Conflicting duplicate asteroid chunk.");
+                if (rows[i] != _records![offset + i]) return Reject("Conflicting duplicate asteroid chunk.");
             return Completed == null ? AsteroidBaselineAdmission.Accepted : AsteroidBaselineAdmission.Complete;
         }
-        var copy = new AsteroidInstanceRecord[rows.Count];
         for (var i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
             try { AsteroidPopulationValidator.ValidateInstance(catalogue, _fields, row); }
             catch (ArgumentException error) { return Reject(error.Message); }
-            copy[i] = row;
+            if (!_identities!.Add(row.InstanceId)) return Reject("Duplicate asteroid instance identity.");
+            var remaining = _remaining![row.FieldId] - 1;
+            if (remaining < 0) return Reject("Asteroid field count exceeds its declaration.");
+            _remaining[row.FieldId] = remaining;
+            _records![offset + i] = row;
         }
-        _chunks[chunk] = copy;
+        _chunks[chunk] = true;
         if (++_received != _chunks.Length) return AsteroidBaselineAdmission.Accepted;
-        var all = new AsteroidInstanceRecord[_total];
-        var next = 0;
-        foreach (var part in _chunks)
-            foreach (var row in part!) all[next++] = row;
-        try { AsteroidPopulationValidator.Validate(catalogue, _fields, all); }
-        catch (ArgumentException error) { return Reject(error.Message); }
-        Completed = new AsteroidBaseline(session, baseline, _fields, all);
+        Completed = AsteroidBaseline.FromValidatedCollection(session, baseline, _fields, _records!);
         return AsteroidBaselineAdmission.Complete;
     }
 
@@ -88,6 +93,9 @@ internal sealed class AsteroidBaselineCollector(Guid session, AsteroidCatalogue 
     {
         _fields = null;
         _chunks = null;
+        _records = null;
+        _identities = null;
+        _remaining = null;
         Completed = null;
         _total = _received = 0;
         Error = string.Empty;

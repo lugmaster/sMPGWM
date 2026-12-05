@@ -10,6 +10,21 @@ public sealed class AsteroidBaseline
     public IReadOnlyList<AsteroidFieldRecord> Fields { get; }
     public IReadOnlyList<AsteroidInstanceRecord> Instances { get; }
 
+    // Inputs must already be validated and remain immutable for this baseline's lifetime.
+    internal static AsteroidBaseline FromValidatedCollection(Guid session, long baselineId,
+        AsteroidFieldRecord[] fields, AsteroidInstanceRecord[] instances) =>
+        new(session, baselineId, Array.AsReadOnly(fields), Array.AsReadOnly(instances));
+
+    private AsteroidBaseline(Guid session, long baselineId,
+        System.Collections.ObjectModel.ReadOnlyCollection<AsteroidFieldRecord> fields,
+        System.Collections.ObjectModel.ReadOnlyCollection<AsteroidInstanceRecord> instances)
+    {
+        Session = session;
+        BaselineId = baselineId;
+        Fields = fields;
+        Instances = instances;
+    }
+
     public AsteroidBaseline(Guid session, long baselineId, IReadOnlyList<AsteroidFieldRecord> fields,
         IReadOnlyList<AsteroidInstanceRecord> instances)
     {

@@ -5,6 +5,7 @@ internal sealed class AsteroidFieldAdmissionProgress
     internal bool Installed { get; private set; }
     internal bool Ready { get; private set; }
     private bool _synchronizationSent;
+    internal bool AwaitingAcknowledgement => !Installed || _synchronizationSent && !Ready;
 
     internal void AcknowledgeInstallation() => Installed = true;
 

@@ -10,6 +10,8 @@ public static class GodotTestRunner
     {
         if (Environment.GetEnvironmentVariable("SMPGWM_STATION_RENDER") == "1")
             return await SpaceStationRenderingTests.Run(reportPath);
+        if (Environment.GetEnvironmentVariable("SMPGWM_ASTEROID_RENDER") == "1")
+            return await AsteroidRenderingTests.Run(reportPath);
         sMPGWM.Scripts.AsteroidSystem.AsteroidPreparation.PrepareAsync(() => Task.CompletedTask, (_, _) => { }).GetAwaiter().GetResult();
         var runner = new NUnitTestAssemblyRunner(new DefaultTestAssemblyBuilder());
         runner.Load(typeof(GodotTestRunner).Assembly, new Dictionary<string, object>
@@ -26,7 +28,7 @@ public static class GodotTestRunner
                 selected.Append("<class>").Append(System.Security.SecurityElement.Escape(fixture)).Append("</class>");
             filter = selected.Append("</or></and></filter>").ToString();
         }
-        var result = runner.Run(TestListener.NULL, TestFilter.FromXml(filter));
+        var result = runner.Run(new GodotTestProgressListener(reportPath + ".progress"), TestFilter.FromXml(filter));
         var report = XElement.Parse(result.ToXml(true).OuterXml);
         var physicsSelected = string.IsNullOrWhiteSpace(fixtures);
         if (!physicsSelected)

@@ -17,6 +17,7 @@ public sealed class AsteroidScannerHudTests
     [Test]
     public void AsteroidPreviewUsesReplicatedMiningValuesAndClearsWhenSwitchingTargets()
     {
+        using var preparation = new SynchronousAsteroidPreparation();
         using var context = new TestWorldContext(new DevelopmentLoadout());
         var world = context.GameWorld;
         world.ApproveSpawn(1, PlayerStartupData.Create());

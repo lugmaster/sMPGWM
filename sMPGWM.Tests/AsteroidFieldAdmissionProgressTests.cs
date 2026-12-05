@@ -8,18 +8,22 @@ public sealed class AsteroidFieldAdmissionProgressTests
     public void MiningDuringAdmissionMustDrainBeforeMovementBecomesReady()
     {
         var admission = new AsteroidFieldAdmissionProgress();
+        Assert.That(admission.AwaitingAcknowledgement, Is.True);
         Assert.That(admission.TrySendSynchronization(0), Is.False);
         admission.AcknowledgeSynchronization();
         Assert.That(admission.Ready, Is.False);
         admission.AcknowledgeInstallation();
+        Assert.That(admission.AwaitingAcknowledgement, Is.False);
         Assert.That(admission.TrySendSynchronization(65), Is.False);
         Assert.That(admission.TrySendSynchronization(33), Is.False);
         Assert.That(admission.TrySendSynchronization(1), Is.False);
         Assert.That(admission.Ready, Is.False);
         Assert.That(admission.TrySendSynchronization(0), Is.True);
+        Assert.That(admission.AwaitingAcknowledgement, Is.True);
         Assert.That(admission.Ready, Is.False);
         admission.AcknowledgeSynchronization();
         Assert.That(admission.Ready, Is.True);
+        Assert.That(admission.AwaitingAcknowledgement, Is.False);
         Assert.That(admission.TrySendSynchronization(0), Is.False);
     }
 

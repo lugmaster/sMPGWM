@@ -60,7 +60,20 @@ public sealed class AsteroidRestorationTests
             world.StepAsteroids(deadline);
             Assert.That(world.GetAsteroidFieldGeneration(1), Is.EqualTo(1));
             ship.Position = center + new Vector2(20000, 20000);
+            var previousMining = world.CaptureAsteroidMining(1);
             world.StepAsteroids(deadline + 30);
+            Assert.That(world.IsAsteroidFieldRegenerating(1), Is.True);
+            Assert.That(world.IsAsteroidFieldReady(1), Is.False);
+            Assert.That(world.CaptureAsteroidMining(), Is.EqualTo(previousMining), "Save snapshots stay on the complete old generation.");
+            for (var step = 1; step < 1000 && world.IsAsteroidFieldRegenerating(1); step++)
+            {
+                world.StepAsteroids(deadline + 30 + step);
+                if (world.IsAsteroidFieldRegenerating(1))
+                {
+                    Assert.That(world.CaptureAsteroidMining(1), Is.EqualTo(previousMining));
+                    Assert.That(world.CaptureAsteroidField(1).Instances[0], Is.EqualTo(record));
+                }
+            }
             Assert.That(world.GetAsteroidFieldGeneration(1), Is.EqualTo(2));
             Assert.That(world.GetAsteroidFieldDeadline(1), Is.EqualTo(-1));
             Assert.That(world.CaptureAsteroidField(1).Instances[0].Position, Is.Not.EqualTo(record.Position));
@@ -72,6 +85,36 @@ public sealed class AsteroidRestorationTests
             }
         }
         finally { world.Clear(); world.Free(); }
+    }
+
+    [Test]
+    public void RepeatedIdleCallbacksShareOneFramePreparationBudget()
+    {
+        var rowsProperty = typeof(GameConfig).GetProperty(nameof(GameConfig.AsteroidAdmissionRowsPerFrame))!;
+        var timeProperty = typeof(GameConfig).GetProperty(nameof(GameConfig.AsteroidPreparationBudgetMs))!;
+        var oldRows = GameConfig.AsteroidAdmissionRowsPerFrame;
+        var oldTime = GameConfig.AsteroidPreparationBudgetMs;
+        var world = new GameWorld { AuthoritativeItems = true };
+        var root = ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests");
+        try
+        {
+            rowsProperty.SetValue(null, 2);
+            timeProperty.SetValue(null, 10000d);
+            var assets = AsteroidPreparation.Current!;
+            world.SpawnEntity(new EntitySpawnRecord("budget-observer", "fighter", new(9000, 0), 0, Vector2.Zero));
+            world.InstallAsteroids(assets, Layout(assets, Vector2.Zero));
+            root.AddChild(world);
+            for (var callback = 0; callback < 10; callback++) world._Process(0);
+            Assert.That(world.GetNode<Node2D>("AsteroidPool").GetChildCount(), Is.EqualTo(2));
+            Assert.That(world.IsAsteroidFieldReady(1), Is.False);
+        }
+        finally
+        {
+            if (world.GetParent() != null) root.RemoveChild(world);
+            world.Clear(); world.Free();
+            rowsProperty.SetValue(null, oldRows);
+            timeProperty.SetValue(null, oldTime);
+        }
     }
 
     [Test]
@@ -230,8 +273,10 @@ public sealed class AsteroidRestorationTests
         finally { world.Clear(); world.Free(); }
     }
 
-    [Test]
-    public async Task CancellationReleasesOnlyStagedBindingsBeforeRetry()
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(2)]
+    public async Task CancellationReleasesOnlyStagedBindingsBeforeRetry(int phase)
     {
         var assets = AsteroidPreparation.Current!;
         var layout = Layout(assets, Vector2.Zero);
@@ -245,7 +290,16 @@ public sealed class AsteroidRestorationTests
             await world.PrepareAsteroidCapacityAsync(assets, snapshots.Length, () => Task.CompletedTask, CancellationToken.None);
             var yields = 0;
             Assert.ThrowsAsync<OperationCanceledException>(async () => await world.InstallAsteroidFieldAsync(assets, layout,
-                snapshots, () => { yields++; cancellation.Cancel(); return Task.CompletedTask; }, cancellation.Token));
+                snapshots, () =>
+                {
+                    yields++;
+                    var cancel = phase == 0 || phase == 1 && world.AsteroidFields.Count > 0;
+                    if (phase == 2)
+                        foreach (var child in world.GetNode<Node2D>("AsteroidPool").GetChildren())
+                            if (((AsteroidBody)child).AsteroidInstanceId != 0) { cancel = true; break; }
+                    if (cancel) cancellation.Cancel();
+                    return Task.CompletedTask;
+                }, cancellation.Token));
             Assert.That(yields, Is.GreaterThan(0));
             Assert.That(world.AsteroidFields, Is.Empty);
             var pool = world.GetNode<Node2D>("AsteroidPool");

@@ -52,6 +52,7 @@ public partial class GameWorld
         }
         _fieldDiscoveryChunks = chunks;
         _descriptorIds = ids;
+        _asteroidQueryFields.EnsureCapacity(copy.Length);
         AsteroidFieldDescriptors = Array.AsReadOnly(copy);
         AsteroidDiscoveryChanged?.Invoke();
     }

@@ -19,9 +19,11 @@ public sealed class ShipSensorControllerTests
     private GameWorld _world = null!;
     private ShipController _observer = null!;
     private ShipSensorController _sensors = null!;
+    private SynchronousAsteroidPreparation _asteroidPreparation = null!;
     [SetUp]
     public void SetUp()
     {
+        _asteroidPreparation = new SynchronousAsteroidPreparation();
         _context = new TestWorldContext(new DevelopmentLoadout());
         _world = _context.GameWorld;
         try
@@ -39,6 +41,7 @@ public sealed class ShipSensorControllerTests
         {
             _sensors?.Dispose();
             _context.Dispose();
+            _asteroidPreparation.Dispose();
             throw;
         }
     }
@@ -47,7 +50,7 @@ public sealed class ShipSensorControllerTests
     public void TearDown()
     {
         try { _sensors.Dispose(); }
-        finally { _context.Dispose(); }
+        finally { _context.Dispose(); _asteroidPreparation.Dispose(); }
     }
 
     private int SensorSlot => _observer.EquipmentController.FindSlot("radar_scanner");

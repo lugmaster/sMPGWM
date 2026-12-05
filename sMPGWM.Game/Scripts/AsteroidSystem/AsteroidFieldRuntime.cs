@@ -18,8 +18,15 @@ public sealed class AsteroidFieldRuntime
     internal int PreparedSlots;
     internal int RetirementSlot;
     internal bool Retiring;
+    internal int RegenerationSlot = -1;
+    internal int PendingVariant;
+    internal AsteroidMiningState[] MiningBuffer;
 
     internal AsteroidFieldRuntime(AsteroidFieldRecord descriptor, AsteroidInstanceRecord[] records,
         AsteroidMiningState[] mining, AsteroidFieldArrangementBank? bank)
-    { Descriptor = descriptor; Records = records; Mining = mining; Bank = bank; }
+    {
+        Descriptor = descriptor; Records = records; Mining = mining; Bank = bank;
+        MiningBuffer = bank == null ? Array.Empty<AsteroidMiningState>() : new AsteroidMiningState[mining.Length];
+        for (var i = 0; i < MiningBuffer.Length; i++) MiningBuffer[i] = new AsteroidMiningState(mining[i].Snapshot);
+    }
 }

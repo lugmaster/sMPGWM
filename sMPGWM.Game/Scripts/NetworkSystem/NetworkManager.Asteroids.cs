@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Godot;
 using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.GameConfigSystem;
+using sMPGWM.Scripts.UniverseSystem;
 using FieldBegin = sMPGWM.Scripts.AsteroidSystem.AsteroidFieldProtocol.Begin;
 using FieldChunk = sMPGWM.Scripts.AsteroidSystem.AsteroidFieldProtocol.Chunk;
 using FieldDelta = sMPGWM.Scripts.AsteroidSystem.AsteroidFieldProtocol.Delta;
@@ -26,20 +27,25 @@ public partial class NetworkManager
     private long _lastAsteroidPublicationTick = -1;
     private bool _hasAsteroidBaseline, _spawnReadySent, _asteroidEventsBound;
 
+    private Godot.Collections.Array? _asteroidMiningWire, _asteroidDeltaWire;
+
     private sealed class PeerAsteroidInterest
     {
         internal readonly Dictionary<int, OutgoingAsteroidField> Fields = new();
         internal readonly List<int> Relevant = new();
         internal long Epoch;
+        internal int NextField;
+        internal Vector2I Chunk;
+        internal long IndexRevision = -1;
+        internal bool HasShip;
     }
 
     private sealed class OutgoingAsteroidField
     {
         internal required AsteroidBaseline Baseline;
-        internal required AsteroidMiningSnapshot[] Mining;
         internal required long Generation;
         internal required long Deadline;
-        internal ulong StartedAt;
+        internal ulong AcknowledgementStartedAt;
         internal int NextChunk;
         internal readonly AsteroidFieldAdmissionProgress Admission = new();
         internal readonly HashSet<long> Dirty = new();
@@ -96,45 +102,81 @@ public partial class NetworkManager
         {
             if (!CanSendToPeer(pair.Key)) continue;
             if (!UpdateAsteroidInterest(pair.Key, pair.Value, false)) return;
-            var budget = GameConfig.AsteroidTransferChunksPerTick;
-            foreach (var field in pair.Value.Fields.Values)
+            var interest = pair.Value;
+            var now = Time.GetTicksMsec();
+            foreach (var field in interest.Fields.Values)
             {
-                if (!field.Admission.Ready && Time.GetTicksMsec() - field.StartedAt > (ulong)NetworkStartupData.ConnectionTimeoutMs)
-                { RejectJoin(pair.Key, "Asteroid field admission timed out."); return; }
+                if (GameWorld.IsAsteroidFieldRegenerating(field.Baseline.Fields[0].FieldId)) continue;
+                if (HasAsteroidAdmissionTimedOut(field, now, NetworkStartupData.ConnectionTimeoutMs))
+                { RejectJoin(pair.Key, "Asteroid field admission stalled."); return; }
+            }
+            var budget = GameConfig.AsteroidTransferChunksPerTick;
+            while (budget-- > 0 && TrySelectAsteroidTransfer(interest, out var field))
+            {
                 var chunks = AsteroidBaselineProtocol.ChunkCount(field.Baseline.Instances.Count);
-                while (budget > 0 && field.NextChunk < chunks)
+                if (field.NextChunk < chunks)
                 {
                     var index = field.NextChunk++;
                     using var layout = AsteroidBaselineCodec.EncodeChunk(field.Baseline, index);
-                    using var mining = new Godot.Collections.Array();
-                    var end = Math.Min(field.Mining.Length, (index + 1) * AsteroidBaselineProtocol.RowsPerChunk);
-                    for (var i = index * AsteroidBaselineProtocol.RowsPerChunk; i < end; i++)
-                    {
-                        using var row = AsteroidMiningCodec.Encode(field.Mining[i]);
-                        mining.Add(row);
-                    }
+                    var mining = _asteroidMiningWire ??= new Godot.Collections.Array();
+                    var first = index * AsteroidBaselineProtocol.RowsPerChunk;
+                    var count = Math.Min(field.Baseline.Instances.Count - first, AsteroidBaselineProtocol.RowsPerChunk);
+                    mining.Resize(count * AsteroidMiningCodec.Stride);
+                    for (var i = 0; i < count; i++)
+                        AsteroidMiningCodec.Write(mining, i * AsteroidMiningCodec.Stride,
+                            GameWorld.AsteroidMiningStates[field.Baseline.Instances[first + i].InstanceId].Snapshot);
                     using var packet = new Godot.Collections.Array { field.Baseline.Fields[0].FieldId,
                         field.Generation, layout, mining };
                     if (RpcId(pair.Key, nameof(ReceiveAsteroidFieldChunk), packet) != Error.Ok)
                     { RejectJoin(pair.Key, "Asteroid field transfer failed."); return; }
-                    budget--;
+                    if (field.NextChunk == chunks) field.AcknowledgementStartedAt = now;
                 }
-                if (field.Admission.Installed && field.Dirty.Count > 0 && !SendAsteroidFieldChanges(pair.Key, field, ref budget)) return;
-                if (GameWorld.IsAsteroidFieldReady(field.Baseline.Fields[0].FieldId) &&
-                    field.Admission.TrySendSynchronization(field.Dirty.Count) &&
-                    RpcId(pair.Key, nameof(ReceiveAsteroidFieldSynchronized), SynchronizationCoordinator.SessionWireIdentity,
-                        field.Baseline.Fields[0].FieldId, field.Generation, field.Baseline.BaselineId) != Error.Ok)
-                { RejectJoin(pair.Key, "Asteroid catch-up barrier failed."); return; }
-                if (budget == 0) break;
+                else if (!SendAsteroidFieldChanges(pair.Key, field)) return;
             }
+            foreach (var field in interest.Fields.Values)
+                if (!GameWorld.IsAsteroidFieldRegenerating(field.Baseline.Fields[0].FieldId) &&
+                    GameWorld.IsAsteroidFieldReady(field.Baseline.Fields[0].FieldId) &&
+                    field.Admission.TrySendSynchronization(field.Dirty.Count))
+                {
+                    field.AcknowledgementStartedAt = now;
+                    if (RpcId(pair.Key, nameof(ReceiveAsteroidFieldSynchronized), SynchronizationCoordinator.SessionWireIdentity,
+                            field.Baseline.Fields[0].FieldId, field.Generation, field.Baseline.BaselineId) != Error.Ok)
+                    { RejectJoin(pair.Key, "Asteroid catch-up barrier failed."); return; }
+                }
         }
+    }
+
+    private static bool HasAsteroidAdmissionTimedOut(OutgoingAsteroidField field, ulong now, int timeoutMilliseconds) =>
+        field.NextChunk == AsteroidBaselineProtocol.ChunkCount(field.Baseline.Instances.Count) &&
+        field.Admission.AwaitingAcknowledgement &&
+        now - field.AcknowledgementStartedAt > (ulong)timeoutMilliseconds;
+
+    private bool TrySelectAsteroidTransfer(PeerAsteroidInterest interest, out OutgoingAsteroidField field)
+    {
+        for (var visited = 0; visited < interest.Relevant.Count; visited++)
+        {
+            if (interest.NextField >= interest.Relevant.Count) interest.NextField = 0;
+            var id = interest.Relevant[interest.NextField++];
+            if (!interest.Fields.TryGetValue(id, out field!) || GameWorld.IsAsteroidFieldRegenerating(id)) continue;
+            if (field.NextChunk < AsteroidBaselineProtocol.ChunkCount(field.Baseline.Instances.Count) ||
+                field.Admission.Installed && field.Dirty.Count > 0) return true;
+        }
+        field = null!;
+        return false;
     }
 
     private bool UpdateAsteroidInterest(int peer, PeerAsteroidInterest interest, bool initial)
     {
+        var ship = GameWorld.Players.TryGetValue(peer, out var owner) ? owner.ControlledShip : null;
+        var hasShip = ship != null;
+        var chunk = hasShip ? UniverseChunkCoordinator.ChunkAt(ship!.Position) : default;
+        if (!initial && interest.HasShip == hasShip && interest.Chunk == chunk &&
+            interest.IndexRevision == GameWorld.AsteroidFieldIndexRevision) return true;
+        interest.HasShip = hasShip;
+        interest.Chunk = chunk;
+        interest.IndexRevision = GameWorld.AsteroidFieldIndexRevision;
         interest.Relevant.Clear();
-        if (GameWorld.Players.TryGetValue(peer, out var owner) && owner.ControlledShip is { } ship)
-            GameWorld.GetRelevantAsteroidFields(ship.Position, interest.Relevant);
+        if (hasShip) GameWorld.GetRelevantAsteroidFields(ship!.Position, interest.Relevant);
         var changed = initial;
         _fieldRemovals.Clear();
         foreach (var id in interest.Fields.Keys)
@@ -143,6 +185,7 @@ public partial class NetworkManager
         foreach (var id in interest.Relevant)
             if (!interest.Fields.ContainsKey(id))
             {
+                if (GameWorld.IsAsteroidFieldRegenerating(id)) { interest.IndexRevision = -1; continue; }
                 if (!BeginAsteroidField(peer, interest, id)) return false;
                 changed = true;
             }
@@ -159,12 +202,10 @@ public partial class NetworkManager
 
     private bool BeginAsteroidField(int peer, PeerAsteroidInterest interest, int id)
     {
-        var layout = GameWorld.CaptureAsteroidField(id);
         var generation = GameWorld.GetAsteroidFieldGeneration(id);
-        var baseline = new AsteroidBaseline(SynchronizationCoordinator!.Session, checked(++_nextAsteroidEpoch),
-            layout.Fields, layout.Instances);
-        var field = new OutgoingAsteroidField { Baseline = baseline, Mining = GameWorld.CaptureAsteroidMining(id),
-            Generation = generation, Deadline = GameWorld.GetAsteroidFieldDeadline(id), StartedAt = Time.GetTicksMsec() };
+        var baseline = GameWorld.CaptureAsteroidBaseline(id, SynchronizationCoordinator!.Session, checked(++_nextAsteroidEpoch));
+        var field = new OutgoingAsteroidField { Baseline = baseline,
+            Generation = generation, Deadline = GameWorld.GetAsteroidFieldDeadline(id) };
         interest.Fields[id] = field;
         _asteroidReadyPeers.Remove(peer);
         using var begin = AsteroidBaselineCodec.EncodeBegin(baseline);
@@ -188,38 +229,36 @@ public partial class NetworkManager
             if (peer.Fields.TryGetValue(fieldId, out var field)) field.Dirty.Add(asteroidId);
     }
 
-    private bool SendAsteroidFieldChanges(int peer, OutgoingAsteroidField field, ref int budget)
+    private bool SendAsteroidFieldChanges(int peer, OutgoingAsteroidField field)
     {
-        if (budget <= 0) return true;
-        using var rows = new Godot.Collections.Array();
+        var rows = _asteroidMiningWire ??= new Godot.Collections.Array();
+        var count = Math.Min(field.Dirty.Count, AsteroidBaselineProtocol.RowsPerChunk);
+        rows.Resize(count * AsteroidMiningCodec.Stride);
         field.SentDirty.Clear();
         foreach (var id in field.Dirty)
         {
-            using var row = AsteroidMiningCodec.Encode(GameWorld.AsteroidMiningStates[id].Snapshot);
-            rows.Add(row);
+            AsteroidMiningCodec.Write(rows, field.SentDirty.Count * AsteroidMiningCodec.Stride, GameWorld.AsteroidMiningStates[id].Snapshot);
             field.SentDirty.Add(id);
-            if (rows.Count != AsteroidBaselineProtocol.RowsPerChunk) continue;
-            if (!Send()) return false;
-            rows.Clear();
-            if (--budget == 0) break;
+            if (field.SentDirty.Count == count) break;
         }
-        if (rows.Count > 0)
+        var packet = _asteroidDeltaWire;
+        if (packet == null)
         {
-            if (!Send()) return false;
-            budget--;
+            packet = new Godot.Collections.Array();
+            packet.Resize(FieldDelta.Length);
+            packet[FieldDelta.Session] = SynchronizationCoordinator!.SessionWireIdentity;
+            packet[FieldDelta.Mining] = rows;
+            _asteroidDeltaWire = packet;
         }
+        packet[FieldDelta.Field] = field.Baseline.Fields[0].FieldId;
+        packet[FieldDelta.Generation] = field.Generation;
+        packet[FieldDelta.Epoch] = field.Baseline.BaselineId;
+        packet[FieldDelta.Deadline] = GameWorld.GetAsteroidFieldDeadline(field.Baseline.Fields[0].FieldId);
+        if (RpcId(peer, nameof(ReceiveAsteroidFieldChanges), packet) != Error.Ok)
+        { RejectJoin(peer, "Asteroid mining update failed."); return false; }
         foreach (var id in field.SentDirty) field.Dirty.Remove(id);
         field.SentDirty.Clear();
         return true;
-        bool Send()
-        {
-            using var packet = new Godot.Collections.Array { SynchronizationCoordinator!.SessionWireIdentity,
-                field.Baseline.Fields[0].FieldId, field.Generation, field.Baseline.BaselineId,
-                GameWorld.GetAsteroidFieldDeadline(field.Baseline.Fields[0].FieldId), rows };
-            if (RpcId(peer, nameof(ReceiveAsteroidFieldChanges), packet) == Error.Ok) return true;
-            RejectJoin(peer, "Asteroid mining update failed.");
-            return false;
-        }
     }
 
     private bool IsObsoleteAsteroidSession(Godot.Collections.Array packet, int sessionIndex) =>
@@ -305,13 +344,12 @@ public partial class NetworkManager
         if (session != SynchronizationCoordinator!.Session ||
             generation != field.Generation || epoch != field.Epoch || field.Installed || field.Installing) return;
         using var mining = packet[FieldChunk.Mining].AsGodotArray();
-        if (mining.Count != instances.Length || index * AsteroidBaselineProtocol.RowsPerChunk + mining.Count > field.Mining.Length)
+        if (mining.Count != instances.Length * AsteroidMiningCodec.Stride ||
+            index * AsteroidBaselineProtocol.RowsPerChunk + instances.Length > field.Mining.Length)
         { FailSession("Incomplete asteroid mining chunk."); return; }
-        for (var i = 0; i < mining.Count; i++)
+        for (var i = 0; i < instances.Length; i++)
         {
-            if (mining[i].VariantType != Variant.Type.Array) { FailSession("Invalid mining row."); return; }
-            using var row = mining[i].AsGodotArray();
-            if (!AsteroidMiningCodec.TryDecode(row, out var state) || state.Id != instances[i].InstanceId || state.Generation != generation)
+            if (!AsteroidMiningCodec.TryDecode(mining, i * AsteroidMiningCodec.Stride, out var state) || state.Id != instances[i].InstanceId || state.Generation != generation)
             { FailSession("Invalid mining identity or generation."); return; }
             var slot = index * AsteroidBaselineProtocol.RowsPerChunk + i;
             if (field.Mining[slot].Id != 0 && field.Mining[slot] != state)
@@ -347,13 +385,18 @@ public partial class NetworkManager
         try
         {
             var next = 1L;
-            foreach (var instance in baseline.Instances) next = Math.Max(next, checked(instance.InstanceId + 1));
-            var fields = new AsteroidFieldRecord[baseline.Fields.Count];
-            var instances = new AsteroidInstanceRecord[baseline.Instances.Count];
-            for (var i = 0; i < fields.Length; i++) fields[i] = baseline.Fields[i];
-            for (var i = 0; i < instances.Length; i++) instances[i] = baseline.Instances[i];
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            for (var i = 0; i < baseline.Instances.Count; i++)
+            {
+                next = Math.Max(next, checked(baseline.Instances[i].InstanceId + 1));
+                if ((i + 1) % GameConfig.AsteroidAdmissionRowsPerFrame != 0 &&
+                    System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds < GameConfig.AsteroidPreparationBudgetMs) continue;
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                field.Cancellation.Token.ThrowIfCancellationRequested();
+                start = System.Diagnostics.Stopwatch.GetTimestamp();
+            }
             var assets = AsteroidPreparation.Current!;
-            await GameWorld.InstallAsteroidFieldAsync(assets, new AsteroidFieldLayout(0, next, fields, instances), field.Mining,
+            await GameWorld.InstallAsteroidFieldAsync(assets, AsteroidFieldLayout.FromBaseline(baseline, next), field.Mining,
                 async () => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame), field.Cancellation.Token);
             if (_stopped || !_incomingFields.TryGetValue(id, out current) || !ReferenceEquals(current, field) ||
                 baseline.Session != SynchronizationCoordinator?.Session) return;
@@ -380,19 +423,19 @@ public partial class NetworkManager
         if (packet[FieldDelta.Session].AsString() != SynchronizationCoordinator!.SessionWireIdentity || !_incomingFields.TryGetValue((int)id, out var field) ||
             field.Generation != generation || field.Epoch != epoch || !field.Installed) return;
         using var rows = packet[FieldDelta.Mining].AsGodotArray();
-        if (rows.Count > AsteroidBaselineProtocol.RowsPerChunk) { FailSession("Oversized asteroid update."); return; }
-        for (var i = 0; i < rows.Count; i++)
+        if (rows.Count % AsteroidMiningCodec.Stride != 0 || rows.Count > AsteroidBaselineProtocol.RowsPerChunk * AsteroidMiningCodec.Stride)
+        { FailSession("Invalid asteroid update length."); return; }
+        var count = rows.Count / AsteroidMiningCodec.Stride;
+        for (var i = 0; i < count; i++)
         {
-            if (rows[i].VariantType != Variant.Type.Array) { FailSession("Invalid asteroid update row."); return; }
-            using var row = rows[i].AsGodotArray();
-            if (!AsteroidMiningCodec.TryDecode(row, out var state) || state.Generation != generation ||
+            if (!AsteroidMiningCodec.TryDecode(rows, i * AsteroidMiningCodec.Stride, out var state) || state.Generation != generation ||
                 !GameWorld.TryGetAsteroidIdentity(state.Id, out var stateField, out var stateGeneration, out _) ||
                 stateField != id || stateGeneration != generation) { FailSession("Invalid asteroid mining state."); return; }
             for (var previous = 0; previous < i; previous++)
                 if (field.Delta[previous].Id == state.Id) { FailSession("Duplicate asteroid update slot."); return; }
             field.Delta[i] = state;
         }
-        for (var i = 0; i < rows.Count; i++) GameWorld.ApplyAsteroidMining(field.Delta[i]);
+        for (var i = 0; i < count; i++) GameWorld.ApplyAsteroidMining(field.Delta[i]);
         GameWorld.SetAsteroidFieldDeadline((int)id, deadline);
     }
 
@@ -469,6 +512,9 @@ public partial class NetworkManager
     private void ClearAsteroids()
     {
         ClearWorldResources();
+        _asteroidDeltaWire?.Dispose();
+        _asteroidMiningWire?.Dispose();
+        _asteroidDeltaWire = _asteroidMiningWire = null;
         if (_asteroidEventsBound)
         {
             GameWorld.AsteroidFieldRegenerated -= OnAsteroidFieldRegenerated;

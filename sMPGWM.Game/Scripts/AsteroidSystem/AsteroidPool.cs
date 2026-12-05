@@ -15,6 +15,7 @@ public sealed class AsteroidPool : IDisposable
         internal long InstanceId;
         internal long Lease;
         internal int ShapeCount;
+        internal int BoundShapeCount;
 
         internal Entry(int shapeCapacity)
         {
@@ -48,13 +49,15 @@ public sealed class AsteroidPool : IDisposable
             Body.CollisionLayer = 0;
             Body.CollisionMask = 0;
             Body.ProcessMode = Node.ProcessModeEnum.Disabled;
-            for (var i = 0; i < ShapeCount; i++) Shapes[i].Disabled = true;
+            for (var i = 0; i < BoundShapeCount; i++) Shapes[i].Disabled = true;
+            BoundShapeCount = 0;
             InstanceId = 0;
             Lease = 0;
             Body.AsteroidInstanceId = 0;
             Body.FieldId = 0;
             Body.Generation = 0;
             Body.Slot = -1;
+            Body.FieldCanvas = default;
         }
     }
 
@@ -62,6 +65,7 @@ public sealed class AsteroidPool : IDisposable
     private readonly PreparedAsteroidCatalogue _assets;
     private readonly Stack<Entry> _free = new();
     private readonly Dictionary<long, Entry> _active = new();
+    private readonly Dictionary<int, Rid> _fieldCanvases = new();
     private readonly int _shapeCapacity;
     private readonly int _maximumBodies;
     private bool _disposed;
@@ -98,6 +102,8 @@ public sealed class AsteroidPool : IDisposable
     {
         RequireAvailable();
         if (capacity > _maximumBodies) throw new InvalidOperationException($"Asteroid native body budget exceeded: {capacity} > {_maximumBodies}.");
+        _free.EnsureCapacity(capacity);
+        _active.EnsureCapacity(capacity);
         while (Capacity < capacity)
         {
             var entry = new Entry(_shapeCapacity);
@@ -105,8 +111,10 @@ public sealed class AsteroidPool : IDisposable
             {
                 _root.AddChild(entry.Body);
                 if (entry.Body.GetParent() != _root) throw new InvalidOperationException("Asteroid body parent is not ready.");
+                entry.EnsureShapes(_shapeCapacity);
                 _free.Push(entry);
                 Capacity++;
+                ShapeNodeCount += entry.ShapeCount;
             }
             catch { entry.Body.Free(); throw; }
         }
@@ -123,8 +131,33 @@ public sealed class AsteroidPool : IDisposable
     {
         RequireAvailable();
         var entry = _active[instanceId];
-        entry.Lease = 0;
         entry.Body.Visible = true;
+    }
+
+    public void PublishField(int fieldId)
+    {
+        RequireAvailable();
+        if (_fieldCanvases.TryGetValue(fieldId, out var canvas)) RenderingServer.CanvasItemSetVisible(canvas, true);
+    }
+
+    public void HideField(int fieldId)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_fieldCanvases.TryGetValue(fieldId, out var canvas)) RenderingServer.CanvasItemSetVisible(canvas, false);
+    }
+
+    private Rid GetFieldCanvas(int fieldId)
+    {
+        if (_fieldCanvases.TryGetValue(fieldId, out var canvas)) return canvas;
+        canvas = RenderingServer.CanvasItemCreate();
+        try
+        {
+            RenderingServer.CanvasItemSetParent(canvas, _root.GetCanvasItem());
+            RenderingServer.CanvasItemSetVisible(canvas, false);
+            _fieldCanvases.Add(fieldId, canvas);
+            return canvas;
+        }
+        catch { RenderingServer.FreeRid(canvas); throw; }
     }
 
     private StaticBody2D Bind(AsteroidInstanceRecord record, long generation, int slot, bool publish, long lease)
@@ -137,11 +170,14 @@ public sealed class AsteroidPool : IDisposable
         if (_free.Count == 0) throw new InvalidOperationException("Asteroid pool exhausted; prepare capacity before activation.");
         var entry = _free.Pop();
         var asset = _assets.Appearances[record.AppearanceIndex];
-        var previousShapeCount = entry.ShapeCount;
         var registered = false;
         try
         {
-            entry.EnsureShapes(asset.Shapes.Count);
+            var canvas = GetFieldCanvas(record.FieldId);
+            RenderingServer.CanvasItemSetVisible(canvas, publish);
+            // Keep pooled body nodes in place; one server ancestor publishes the field without recursive visibility updates.
+            entry.Body.FieldCanvas = canvas;
+            RenderingServer.CanvasItemSetParent(entry.Body.GetCanvasItem(), canvas);
             entry.InstanceId = record.InstanceId;
             entry.Lease = lease;
             entry.Body.AsteroidInstanceId = record.InstanceId;
@@ -150,6 +186,7 @@ public sealed class AsteroidPool : IDisposable
             entry.Body.Slot = slot;
             entry.Sprite.Texture = asset.Texture;
             entry.Body.Transform = new Transform2D(record.Rotation, record.Position);
+            entry.BoundShapeCount = asset.Shapes.Count;
             for (var i = 0; i < asset.Shapes.Count; i++) { entry.Shapes[i].Shape = asset.Shapes[i]; entry.Shapes[i].Disabled = false; }
             _active.Add(record.InstanceId, entry);
             registered = true;
@@ -165,7 +202,6 @@ public sealed class AsteroidPool : IDisposable
             finally { _free.Push(entry); }
             throw;
         }
-        finally { ShapeNodeCount += entry.ShapeCount - previousShapeCount; }
     }
 
     public void Release(long instanceId)
@@ -186,6 +222,7 @@ public sealed class AsteroidPool : IDisposable
         RequireAvailable();
         foreach (var entry in _active.Values) { entry.Reset(); _free.Push(entry); }
         _active.Clear();
+        foreach (var canvas in _fieldCanvases.Values) RenderingServer.CanvasItemSetVisible(canvas, false);
     }
 
     private void RequireAvailable()
@@ -206,6 +243,8 @@ public sealed class AsteroidPool : IDisposable
         _active.Clear();
         _free.Clear();
         ShapeNodeCount = 0;
+        foreach (var canvas in _fieldCanvases.Values) RenderingServer.FreeRid(canvas);
+        _fieldCanvases.Clear();
         if (!GodotObject.IsInstanceValid(_root)) return;
         _root.Visible = false;
         if (Engine.IsInPhysicsFrame()) _root.QueueFree();

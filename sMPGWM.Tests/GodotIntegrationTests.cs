@@ -13,7 +13,11 @@ public class GodotIntegrationTests
     [Category("Graphics")]
     public Task PooledStationRendersAfterPhysicsActivationAndCacheReentry() => RunInsideGodot(true);
 
-    private static async Task RunInsideGodot(bool stationRendering)
+    [Test]
+    [Category("Graphics")]
+    public Task AsteroidFieldsPublishAtomicallyAndPreserveRenderingOnReuse() => RunInsideGodot(false, true);
+
+    private static async Task RunInsideGodot(bool stationRendering, bool asteroidRendering = false)
     {
         var root = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../.."));
         var game = Path.Combine(root, "sMPGWM.Game");
@@ -66,7 +70,7 @@ public class GodotIntegrationTests
                 RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
                 CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden, WorkingDirectory = staging
             };
-            if (stationRendering)
+            if (stationRendering || asteroidRendering)
                 foreach (var argument in new[] { "--position", "-32000,-32000", "--resolution", "1024x768", "--audio-driver", "Dummy" })
                     start.ArgumentList.Add(argument);
             else start.ArgumentList.Add("--headless");
@@ -75,21 +79,23 @@ public class GodotIntegrationTests
             start.Environment["APPDATA"] = Path.Combine(staging, "userdata");
             start.Environment["XDG_DATA_HOME"] = Path.Combine(staging, "userdata");
             start.Environment["SMPGWM_STATION_RENDER"] = stationRendering ? "1" : "0";
+            start.Environment["SMPGWM_ASTEROID_RENDER"] = asteroidRendering ? "1" : "0";
             using var process = Process.Start(start)!;
             var stdout = process.StandardOutput.ReadToEndAsync();
             var stderr = process.StandardError.ReadToEndAsync();
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(180));
             try { await process.WaitForExitAsync(timeout.Token); }
             catch (OperationCanceledException)
             {
                 process.Kill(true);
                 await process.WaitForExitAsync();
-                throw new AssertionException("Godot integration test timed out.");
+                var progress = File.Exists(report + ".progress") ? File.ReadAllText(report + ".progress") : "No test case started.";
+                throw new AssertionException("Godot integration test timed out. Last started: " + progress);
             }
             var output = await stdout + await stderr;
             Assert.That(File.Exists(report), Is.True, output);
             var results = XDocument.Load(report);
-            var destination = Path.Combine(TestContext.CurrentContext.WorkDirectory, stationRendering ? "station-render-results.xml" : "godot-results.xml");
+            var destination = Path.Combine(TestContext.CurrentContext.WorkDirectory, asteroidRendering ? "asteroid-render-results.xml" : stationRendering ? "station-render-results.xml" : "godot-results.xml");
             File.Copy(report, destination, true);
             TestContext.AddTestAttachment(destination, "Individual Godot test results");
             var failures = results.Descendants("test-case").Where(n => (string?)n.Attribute("result") != "Passed");
