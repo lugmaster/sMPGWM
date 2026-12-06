@@ -18,6 +18,7 @@ internal static class CraftingCatalogueLoader
             {
                 var recipe = Parse(row);
                 CraftingRecipeValidator.Validate(recipe, items, categories);
+                recipe.PrepareDisplay(items, categories);
                 return recipe;
             }), read), Source);
 

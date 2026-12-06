@@ -34,6 +34,8 @@ public sealed class StationCraftingMenuTests
             fixture.GiveGas(25);
             fixture.Reopen();
             fixture.Crafting.GetNode<HSlider>("%AmountSlider").Value = 5;
+            fixture.Craft.EmitSignal(Button.SignalName.Pressed);
+            fixture.Step();
             for (var index = 0; index < 5; index++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
             await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             var rect = fixture.Menu.GetGlobalRect();
@@ -103,6 +105,73 @@ public sealed class StationCraftingMenuTests
     }
 
     [Test]
+    public void SearchKeepsUnavailableRecipesSelectableAndRestoresTheirAvailability()
+    {
+        using var fixture = new Fixture();
+        var store = fixture.Inventory.ItemStore;
+        var removed = store.CreateContainer(fixture.Inventory.InventorySnapshot.Capacity);
+        foreach (var item in fixture.Inventory.InventorySnapshot.Slots)
+            if (item?.DefinitionId == "mixed_gases") Assert.That(store.CollectItem(item.Id, removed), Is.EqualTo(item.Count));
+        store.DestroyContainer(removed);
+        var recipes = fixture.Crafting.GetNode<Tree>("%Recipes");
+        var group = recipes.GetRoot().GetFirstChild();
+        var hydrogen = group.GetFirstChild();
+        var search = fixture.Crafting.GetNode<LineEdit>("%RecipeSearch");
+        search.Text = "  HYDROGEN  ";
+        search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
+        Assert.That(group.Visible, Is.True);
+        Assert.That(hydrogen.Visible, Is.True);
+        Assert.That(hydrogen.IsSelectable(0), Is.True);
+        Assert.That(hydrogen.GetCustomColor(0), Is.EqualTo(Colors.Gray));
+        for (var entry = hydrogen.GetNext(); entry != null; entry = entry.GetNext())
+            Assert.That(entry.Visible, Is.False);
+        hydrogen.Select(0);
+        Assert.That(fixture.Craft.Disabled, Is.True);
+        var input = fixture.Crafting.GetNode<HFlowContainer>("%InputComponents").GetChild<IconWithLabel>(0);
+        Assert.That(input.GetNode<Label>("Value").Text, Is.EqualTo("1 / 0"));
+        fixture.GiveGas(1);
+        Assert.That(hydrogen.GetCustomColor(0), Is.Not.EqualTo(Colors.Gray));
+        Assert.That(fixture.Craft.Disabled, Is.False);
+        search.Text = "no recipe has this name";
+        search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
+        Assert.That(group.Visible, Is.False);
+        search.Text = "";
+        search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
+        Assert.That(group.Visible, Is.True);
+        for (var entry = hydrogen; entry != null; entry = entry.GetNext()) Assert.That(entry.Visible, Is.True);
+        Assert.That(fixture.Context.Failures, Is.Empty);
+    }
+
+    [Test]
+    public void RecipeSelectionReusesPreparedControlsAndShowsFullItemTooltips()
+    {
+        using var fixture = new Fixture();
+        var recipes = fixture.Crafting.GetNode<Tree>("%Recipes");
+        var first = recipes.GetRoot().GetFirstChild().GetFirstChild();
+        var inputs = fixture.Crafting.GetNode<HFlowContainer>("%InputComponents");
+        var input = inputs.GetChild<IconWithLabel>(0);
+        var output = fixture.Crafting.GetNode<VBoxContainer>("%Output").GetChild<IconWithLabel>(1);
+        var inputId = input.GetInstanceId();
+        var outputId = output.GetInstanceId();
+        var childCount = inputs.GetChildCount();
+        var recipe = GameplayDefinitions.Current.CraftingRecipes.GetById("hydrogen_recipe");
+        Assert.That(input.MouseFilter, Is.EqualTo(Control.MouseFilterEnum.Stop));
+        Assert.That(input.TooltipText, Does.Contain(recipe.ComponentDefinitions[0].DisplayName));
+        Assert.That(input.TooltipText, Does.Contain("Mass"));
+        Assert.That(output.TooltipText, Does.Contain(recipe.OutputDefinition.DisplayName));
+        Assert.That(output.MouseFilter, Is.EqualTo(Control.MouseFilterEnum.Stop));
+        first.GetNext().Select(0);
+        Assert.That(inputs.GetChild(0).GetInstanceId(), Is.EqualTo(inputId));
+        Assert.That(inputs.GetChildCount(), Is.EqualTo(childCount));
+        Assert.That(output.GetInstanceId(), Is.EqualTo(outputId));
+        Assert.That(output.TooltipText, Does.Contain(GameplayDefinitions.Current.Items.GetById("oxygen").DisplayName));
+        first.Select(0);
+        Assert.That(output.TooltipText, Does.Contain(recipe.OutputDefinition.DisplayName));
+        Assert.That(input.IsQueuedForDeletion(), Is.False);
+        Assert.That(fixture.Context.Failures, Is.Empty);
+    }
+
+    [Test]
     public void CraftAndCancelWaitForHostAndLeaveCurrentExecutionRunning()
     {
         using var fixture = new Fixture();
@@ -122,6 +191,52 @@ public sealed class StationCraftingMenuTests
         Assert.That(fixture.Queue.TotalExecutions, Is.EqualTo(1));
         Assert.That(fixture.Gas, Is.EqualTo(gas - 1));
         Assert.That(fixture.Cancel.Disabled, Is.True);
+        Assert.That(fixture.Context.Failures, Is.Empty);
+    }
+
+    [Test]
+    public void ProductionBarShowsCurrentRunTimeAndCountIncludingActiveExecution()
+    {
+        using var fixture = new Fixture();
+        var progress = fixture.Crafting.GetNode<ProgressBar>("%ProductionProgress");
+        var status = fixture.Crafting.GetNode<Label>("%ProductionStatus");
+        Assert.That(progress.Value, Is.Zero);
+        Assert.That(status.Text, Is.EqualTo("No production running."));
+        Assert.That(status.GetParent(), Is.SameAs(progress));
+        Assert.That(status.HorizontalAlignment, Is.EqualTo(HorizontalAlignment.Center));
+        Assert.That(status.VerticalAlignment, Is.EqualTo(VerticalAlignment.Center));
+        Assert.That(progress.ShowPercentage, Is.False);
+
+        fixture.GiveGas(5);
+        fixture.Crafting.GetNode<HSlider>("%AmountSlider").Value = 5;
+        fixture.Craft.EmitSignal(Button.SignalName.Pressed);
+        fixture.Step();
+        var recipe = GameplayDefinitions.Current.CraftingRecipes.GetById("hydrogen_recipe");
+        var duration = (long)Math.Ceiling(recipe.ProductionTime * CraftingService.TicksPerSecond);
+        Assert.That(progress.MaxValue, Is.EqualTo(duration));
+        Assert.That(progress.Value, Is.EqualTo(duration));
+        Assert.That(status.Text, Is.EqualTo("5 (2.0 s)"));
+        Assert.That(progress.TooltipText, Does.Contain(recipe.OutputDefinition.DisplayName));
+
+        fixture.StepTo(fixture.Queue.ActiveDeadlineTick);
+        fixture.Reopen();
+        Assert.That(status.Text, Is.EqualTo("4 (2.0 s)"));
+        Assert.That(progress.Value, Is.EqualTo(duration));
+        fixture.StepTo(fixture.Queue.ActiveDeadlineTick - duration / 2);
+        fixture.Reopen();
+        Assert.That(status.Text, Is.EqualTo("4 (1.0 s)"));
+        Assert.That(progress.Value, Is.EqualTo(duration / 2));
+        Assert.That(progress.MaxValue, Is.EqualTo(duration), "The bar represents one execution, not the entire queued batch.");
+
+        fixture.Cancel.EmitSignal(Button.SignalName.Pressed);
+        fixture.Step();
+        Assert.That(status.Text, Is.EqualTo("1 (1.0 s)"));
+        Assert.That(progress.Value, Is.EqualTo(duration / 2 - 1));
+        Assert.That(fixture.Cancel.Disabled, Is.True);
+        fixture.StepTo(fixture.Queue.ActiveDeadlineTick);
+        fixture.Reopen();
+        Assert.That(progress.Value, Is.Zero);
+        Assert.That(status.Text, Is.EqualTo("No production running."));
         Assert.That(fixture.Context.Failures, Is.Empty);
     }
 
@@ -252,14 +367,18 @@ public sealed class StationCraftingMenuTests
         internal void Reopen() => Menu.Bind(Inventory, _station.Definition.DisplayName, Network, _station.Id);
         internal void GiveGas(int amount) => Assert.That(Inventory.ItemStore.CreateItems(Inventory.ItemContainer, "mixed_gases", amount), Is.EqualTo(InventoryResult.Success));
         internal void Step() => Network.GameplaySimulation.Step(++_tick, _ => true, (_, _, _) => { });
+        internal void StepTo(long tick)
+        {
+            _tick = tick - 1;
+            Step();
+        }
         internal void ProduceOne()
         {
             GiveGas(1);
             Crafting.GetNode<HSlider>("%AmountSlider").Value = 1;
             Craft.EmitSignal(Button.SignalName.Pressed);
             Step();
-            _tick = Queue.ActiveDeadlineTick - 1;
-            Step();
+            StepTo(Queue.ActiveDeadlineTick);
             Assert.That(Queue.Collection.InventorySnapshot.Occupied.Count, Is.EqualTo(1));
             Reopen();
         }

@@ -9,10 +9,22 @@ public sealed class ItemContainer
 {
     public const int MaxCapacity = 4096;
     public ItemContainerId Id { get; internal set; } = new(RuntimeIds.Next());
-    public int Capacity => Slots.Count;
+    public int Capacity => Entities.Length;
     public long Revision { get; internal set; }
-    public IReadOnlyList<ItemEntityId?> Slots { get; private set; }
+    private IReadOnlyList<ItemEntityId?>? _slots;
+    public IReadOnlyList<ItemEntityId?> Slots
+    {
+        get
+        {
+            if (_slots != null) return _slots;
+            var ids = new ItemEntityId?[Entities.Length];
+            for (var index = 0; index < ids.Length; index++) ids[index] = Entities[index]?.Id;
+            return _slots = Array.AsReadOnly(ids);
+        }
+    }
     internal ItemEntity?[] Entities { get; private set; }
+    internal ItemEntity?[] PreparationBuffer = [];
+    internal ItemEntity?[] SecondaryPreparationBuffer = [];
     internal int GrowthChunk { get; }
     internal Func<int, ItemDefinition, int, bool> Accepts { get; }
     internal bool Disposed { get; set; }
@@ -26,12 +38,12 @@ public sealed class ItemContainer
     internal ItemContainer(int capacity, int growthChunk, Func<int, ItemDefinition, int, bool>? accepts)
     {
         Entities = new ItemEntity?[capacity];
-        Slots = Array.AsReadOnly(new ItemEntityId?[capacity]);
+
         GrowthChunk = growthChunk;
         Accepts = accepts ?? ((_, _, _) => true);
     }
 
-    internal PreparedState CapturePreparedState() => new(this, Entities, Slots, Revision);
+    internal PreparedState CapturePreparedState() => new(this, Entities, _slots, Revision);
 
     internal PreparedState Prepare(ItemEntity?[] entities)
     {
@@ -43,13 +55,13 @@ public sealed class ItemContainer
     }
 
     internal readonly struct PreparedState(ItemContainer container, ItemEntity?[] entities,
-        IReadOnlyList<ItemEntityId?> slots, long revision)
+        IReadOnlyList<ItemEntityId?>? slots, long revision)
     {
         internal ItemContainer Container => container;
         internal void Install()
         {
             container.Entities = entities;
-            container.Slots = slots;
+            container._slots = slots;
             container.Revision = revision;
         }
     }
@@ -60,7 +72,9 @@ public sealed class ItemContainer
     {
         Disposed = true;
         Entities = Array.Empty<ItemEntity?>();
-        Slots = Array.Empty<ItemEntityId?>();
+        PreparationBuffer = [];
+        SecondaryPreparationBuffer = [];
+        _slots = Array.Empty<ItemEntityId?>();
         Changed = null;
         PrepareChange = null;
         PublishDomainChange = null;

@@ -48,12 +48,12 @@ public sealed class TradingService(ItemStore store, TradingPolicyDefinition poli
         var payer = purchase ? account : trader.Account;
         var receiver = purchase ? trader.Account : account;
         if (payer.Balance < total) return purchase ? TradeResult.InsufficientPlayerFunds : TradeResult.InsufficientTraderFunds;
-        if (!CurrencyTransferService.TryPrepare(payer, receiver, total, out var transfer)) return TradeResult.Overflow;
-        ItemStore.PreparedResourceChange? items;
+        if (!CurrencyTransferService.TryPrepare(payer, receiver, total, out var debit, out var credit)) return TradeResult.Overflow;
+        ItemStore.PreparedItemChange? items;
         TradeReceipt receipt;
         try
         {
-            if (!store.TryPrepareResourceTransfer(source, destination, sourceItem, (int)quantity, destinationSlot, out items))
+            if (!store.TryPrepareItemTransfer(source, destination, sourceItem, (int)quantity, destinationSlot, out items))
                 return purchase ? TradeResult.CargoFull : TradeResult.TraderInventoryFull;
             receipt = new TradeReceipt(account.RuntimeId, trader.StationId, definitionIndex, quantity, purchase, total,
                 purchase ? account.Balance - total : account.Balance + total, checked(account.Revision + 1),
@@ -66,34 +66,21 @@ public sealed class TradingService(ItemStore store, TradingPolicyDefinition poli
         catch (OutOfMemoryException) { return TradeResult.CargoFull; }
         catch (ArgumentException) { return TradeResult.CargoFull; }
         catch (InvalidOperationException) { return TradeResult.CargoFull; }
-        if (!store.TryEnterAggregateMutation()) return TradeResult.Busy;
+        if (!EconomyTransaction.TryBegin(store, out var transaction)) return TradeResult.Busy;
         try
         {
-            try
-            {
-                items!.Install();
-                InstallationStage?.Invoke(1);
-                transfer.Install();
-                InstallationStage?.Invoke(2);
-                InstallationStage?.Invoke(3);
-            }
-            catch
-            {
-                transfer.Rollback();
-                items!.Rollback();
-                return TradeResult.InstallationFailed;
-            }
+            if (!transaction.TryInstall(items, debit, credit, InstallationStage)) return TradeResult.InstallationFailed;
             // Reserved queue storage makes this the nonthrowing commit boundary, before any observer runs.
             _committed.Enqueue(receipt);
-            if (committed != null) Notify(() => committed(receipt));
-            Notify(cargo.Publish);
-            Notify(trader.Inventory.ItemContainer.Publish);
-            Notify(account.Publish);
-            Notify(trader.Account.Publish);
-            Notify(trader.Publish);
+            transaction.Notify(committed, receipt);
+            transaction.Notify(static value => value.Publish(), cargo);
+            transaction.Notify(static value => value.Publish(), trader.Inventory.ItemContainer);
+            transaction.Notify(static value => value.Publish(), account);
+            transaction.Notify(static value => value.Publish(), trader.Account);
+            transaction.Notify(static value => value.Publish(), trader);
             return TradeResult.Success;
         }
-        finally { store.ExitAggregateMutation(); }
+        finally { LastPublicationError ??= transaction.PublicationError; transaction.Dispose(); }
     }
 
     public bool Replenish(TraderState trader, long tick)
@@ -103,7 +90,7 @@ public sealed class TradingService(ItemStore store, TradingPolicyDefinition poli
         var remainder = elapsed % trader.ReplenishmentIntervalTicks;
         var advance = trader.ReplenishmentIntervalTicks - remainder;
         if (tick > long.MaxValue - advance) return false;
-        ItemStore.PreparedResourceChange? items;
+        ItemStore.PreparedItemChange? items;
         try
         {
             if (!ReferenceEquals(store, trader.Inventory.ItemStore)) return false;
@@ -115,21 +102,16 @@ public sealed class TradingService(ItemStore store, TradingPolicyDefinition poli
         }
         catch (OverflowException) { return false; }
         catch (OutOfMemoryException) { return false; }
-        if (!store.TryEnterAggregateMutation()) return false;
+        if (!EconomyTransaction.TryBegin(store, out var transaction)) return false;
         try
         {
-            items!.Install();
+            if (!transaction.TryInstall(items)) return false;
             trader.SetReplenishmentDeadline(tick + advance);
-            Notify(trader.Inventory.ItemContainer.Publish);
-            Notify(trader.Publish);
+            transaction.Notify(static value => value.Publish(), trader.Inventory.ItemContainer);
+            transaction.Notify(static value => value.Publish(), trader);
             return true;
         }
-        finally { store.ExitAggregateMutation(); }
+        finally { LastPublicationError ??= transaction.PublicationError; transaction.Dispose(); }
     }
 
-    private void Notify(Action notification)
-    {
-        try { notification(); }
-        catch (Exception exception) { LastPublicationError ??= exception; }
-    }
 }

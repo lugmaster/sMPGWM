@@ -55,4 +55,21 @@ public sealed class CurrencyTransferTests
         Assert.That(account.CanApply(1000, 0), Is.False);
         Assert.That(account.CanApply(1000, 1), Is.False);
     }
+    [Test]
+    public void ObserverFailureKeepsCommittedBalancesAndPublishesTheOtherAccount()
+    {
+        var service = new CurrencyTransferService(new ItemStore());
+        var payer = new CurrencyAccount(1, 25);
+        var receiver = new CurrencyAccount(2, 0);
+        var observed = false;
+        payer.Changed += () => throw new InvalidOperationException("Observer failure");
+        receiver.Changed += () => observed = true;
+        Assert.Throws<InvalidOperationException>(() => service.Transfer(payer, receiver, 10));
+        Assert.That(observed, Is.True);
+        Assert.That(payer.Balance, Is.EqualTo(15));
+        Assert.That(receiver.Balance, Is.EqualTo(10));
+        Assert.That(payer.Revision, Is.EqualTo(1));
+        Assert.That(receiver.Revision, Is.EqualTo(1));
+    }
+
 }

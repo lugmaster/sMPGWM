@@ -11,24 +11,26 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 public partial class NetworkManager
 {
-    private readonly Dictionary<int, CraftingSession> _craftingSessions = new();
-    private readonly Dictionary<int, CraftingHistory> _craftingHistories = new();
+    private readonly Dictionary<int, StationServiceSession> _craftingSessions = new();
+    private readonly Dictionary<int, StationRequestHistory<CraftingCommand>> _craftingHistories = new();
     private readonly Dictionary<int, long> _craftingOpenGenerations = new();
     private long _nextCraftingToken, _minimumCraftingToken, _nextCraftingRequest, _pendingCrafting, _craftingOpenStation;
     private long _nextCraftingOpen, _craftingOpenGeneration;
     private CraftingCommand _pendingCraftingCommand;
     private ulong _lastCraftingSend;
+    private (CraftingView View, HashSet<long> Identities)? _deferredCraftingView;
     public CraftingView? CurrentCrafting { get; private set; }
     public bool CraftingPending => _pendingCrafting != 0;
     public string CraftingFeedback { get; private set; } = "";
     public event Action? CraftingChanged;
 
     // TEST-SUPPORT: CRAFTING-STATE-DELIVERY-1
-    // Tests: sMPGWM.Tests.NetworkSystem.CraftingSessionSafetyTests
+    // Tests: sMPGWM.Tests.NetworkSystem.StationServiceSessionSafetyTests
     internal Func<int, long, string, Array, Error>? CraftingStateSender { get; set; }
 
     public void OpenCrafting(long station)
     {
+        _deferredCraftingView = null;
         if (_stopped || SynchronizationCoordinator == null ||
             GameWorld.LocalParticipant is not { ControlledShip: { } ship } owner) return;
         if (CurrentCrafting != null) _minimumCraftingToken = checked(CurrentCrafting.Token + 1);
@@ -56,8 +58,8 @@ public partial class NetworkManager
     {
         if (!IsHost() || SynchronizationCoordinator?.SessionWireIdentity != epoch ||
             openGeneration is <= 0 or long.MaxValue ||
-            !TradingAccess(peer, entity, generation, station, out var owner) ||
-            !GameWorld.TryGetSpaceStation(station, out var target) || target.Definition.CraftingRecipeIds.Count == 0) return;
+            !StationAccess(peer, entity, generation, station, out var owner) ||
+            !GameWorld.TryGetSpaceStation(station, out var target) || target.Definition.CraftingRecipeIndices.Count == 0) return;
         if (_craftingOpenGenerations.TryGetValue(peer, out var previous) && openGeneration <= previous)
         {
             if (openGeneration == previous && _craftingSessions.TryGetValue(peer, out var current) &&
@@ -75,6 +77,7 @@ public partial class NetworkManager
 
     public void CloseCrafting()
     {
+        _deferredCraftingView = null;
         if (CurrentCrafting != null) _minimumCraftingToken = checked(CurrentCrafting.Token + 1);
         CurrentCrafting = null;
         _craftingOpenStation = 0;
@@ -134,27 +137,25 @@ public partial class NetworkManager
         if (!IsHost() || !MovementReady(peer) || !CraftingCommandCodec.TryDecode(payload, out var command) ||
             command.Epoch != SynchronizationCoordinator?.SessionWireIdentity) return;
         if (!_craftingHistories.TryGetValue(peer, out var history)) _craftingHistories.Add(peer, history = new());
-        if (command.Request <= history.HighWater)
+        switch (history.Admit(command.Request, command))
         {
-            if (command == history.Command && history.Completed) SendCraftingState(peer, command.Request, history.Result);
-            else if (command != history.Command) SendCraftingState(peer, command.Request, "Request identity was already used.");
-            return;
+            case StationRequestAdmission.Replay: SendCraftingState(peer, command.Request, history.Result); return;
+            case StationRequestAdmission.Conflict: SendCraftingState(peer, command.Request, "Request identity was already used."); return;
+            case StationRequestAdmission.Pending: SendCraftingState(peer, command.Request, "Another station request is pending."); return;
+            case StationRequestAdmission.Ignore: return;
         }
-        if (!history.Completed && history.HighWater != 0)
-        { SendCraftingState(peer, command.Request, "Another crafting request is pending."); return; }
-        history.HighWater = command.Request; history.Command = command; history.Completed = false;
         history.OpenGeneration = _craftingSessions.TryGetValue(peer, out var session) && session.Token == command.Token
             ? session.OpenGeneration : 0;
-        if (!GameplaySimulation.QueueEconomyTransaction(() => ExecuteCrafting(peer, command, history)))
+        if (!GameplaySimulation.QueueEconomyTransaction(new PendingEconomyCommand(this, peer, command, history)))
             CompleteCrafting(peer, command, history, "Transaction queue is full.");
     }
 
-    private void ExecuteCrafting(int peer, CraftingCommand command, CraftingHistory history)
+    internal void ExecuteCrafting(int peer, CraftingCommand command, StationRequestHistory<CraftingCommand> history)
     {
         if (!_craftingHistories.TryGetValue(peer, out var current) || !ReferenceEquals(current, history)) return;
         if (!_craftingSessions.TryGetValue(peer, out var session) || session.Token != command.Token ||
             session.Entity != command.Ship || session.Generation != command.Generation || session.Station != command.Station ||
-            !TradingAccess(peer, command.Ship, command.Generation, command.Station, out var owner) ||
+            !StationAccess(peer, command.Ship, command.Generation, command.Station, out var owner) ||
             owner.ControlledShip!.Docking.Revision != session.DockingRevision ||
             !GameWorld.TryGetSpaceStation(command.Station, out var station) ||
             !GameWorld.Crafting.TryGet(command.Station, owner.Account!.RuntimeId, out var queue))
@@ -176,10 +177,7 @@ public partial class NetworkManager
             if (command.Recipe < 0 || command.Recipe >= recipes.Count)
             { CompleteCrafting(peer, command, history, "Unknown recipe."); return; }
             var recipe = recipes[command.Recipe];
-            var allowed = false;
-            foreach (var id in station.Definition.CraftingRecipeIds)
-                if (id == recipe.Id) { allowed = true; break; }
-            if (!allowed) { CompleteCrafting(peer, command, history, "Recipe is unavailable at this station."); return; }
+            if (!station.Definition.AllowsCraftingRecipe(command.Recipe)) { CompleteCrafting(peer, command, history, "Recipe is unavailable at this station."); return; }
             result = GameWorld.Crafting.Enqueue(queue, cargo, recipe, command.Quantity,
                 Math.Max(0, GameplaySimulation.TransactionTick), Committed);
         }
@@ -190,7 +188,7 @@ public partial class NetworkManager
         if (result != CraftingResult.Success) CompleteCrafting(peer, command, history, result.ToString());
     }
 
-    private void CompleteCrafting(int peer, CraftingCommand command, CraftingHistory history, string feedback)
+    private void CompleteCrafting(int peer, CraftingCommand command, StationRequestHistory<CraftingCommand> history, string feedback)
     {
         if (!_craftingHistories.TryGetValue(peer, out var current) || !ReferenceEquals(current, history)) return;
         history.Completed = true;
@@ -204,14 +202,14 @@ public partial class NetworkManager
             owner.ControlledShip is not { } ship || SynchronizationCoordinator == null) return;
         _craftingSessions.TryGetValue(peer, out var session);
         CraftingQueueState? queue = null;
-        if (session != null && TradingAccess(peer, session.Entity, session.Generation, session.Station, out _) &&
+        if (session != null && StationAccess(peer, session.Entity, session.Generation, session.Station, out _) &&
             ship.Docking.Revision == session.DockingRevision)
             GameWorld.Crafting.TryGet(session.Station, account.RuntimeId, out queue);
         else { _craftingSessions.Remove(peer); session = null; }
         var openGeneration = session?.OpenGeneration ??
             (request != 0 && _craftingHistories.TryGetValue(peer, out var history) && history.Command.Request == request
                 ? history.OpenGeneration : _craftingOpenGenerations.GetValueOrDefault(peer));
-        using var items = TradeStateCodec.EncodeItems(owner, GetWeaponEntityIndex(ship.EntityId));
+        using var items = StationItemCodec.EncodeItems(owner, GetWeaponEntityIndex(ship.EntityId));
         using var state = CraftingStateCodec.Encode(queue, session?.Token ?? 0,
             Math.Max(0, Math.Max(SynchronizationCoordinator.CompletedTick, GameplaySimulation.TransactionTick)), account, items, openGeneration);
         if (CraftingStateSender is { } send)
@@ -229,6 +227,7 @@ public partial class NetworkManager
             session.PublishedRevision = queue?.Revision ?? -1;
             session.PublishedWalletRevision = account.Revision;
             session.PublishedInventoryRevision = ship.InventorySyncRevision;
+            session.PublishedEquipmentRevision = ship.EquipmentSyncRevision;
         }
     }
 
@@ -257,14 +256,17 @@ public partial class NetworkManager
         if (local) Install();
         else
         {
-            if (!TradeStateCodec.DecodeItemReferences(items) || ResolveNetworkEntity(items[2].AsInt32()) != ship.EntityId) return;
+            if (!StationItemCodec.DecodeItemReferences(items) || ResolveNetworkEntity(items[2].AsInt32()) != ship.EntityId) return;
             items[2] = ship.EntityId;
             if (!ItemSnapshotCodec.Apply(items, owner, Install)) return;
         }
         var completesPending = request != 0 && request == _pendingCrafting;
         if (completesPending) _pendingCrafting = 0;
+        FlushCraftingView();
+        var traderChanged = FlushTraderView();
         if (currentOpen && !CraftingPending || completesPending) CraftingFeedback = feedback;
         NotifyCraftingChanged();
+        if (traderChanged) NotifyTradingChanged();
     }
 
     private void PublishCrafting()
@@ -273,14 +275,80 @@ public partial class NetworkManager
         var count = 0;
         foreach (var (peer, session) in _craftingSessions)
         {
-            if (!TradingAccess(peer, session.Entity, session.Generation, session.Station, out var owner) ||
+            if (!StationAccess(peer, session.Entity, session.Generation, session.Station, out var owner) ||
                 owner.ControlledShip!.Docking.Revision != session.DockingRevision ||
                 !GameWorld.Crafting.TryGet(session.Station, owner.Account!.RuntimeId, out var queue) ||
                 queue.Revision != session.PublishedRevision || owner.Account.Revision != session.PublishedWalletRevision ||
-                owner.ControlledShip.InventorySyncRevision != session.PublishedInventoryRevision)
+                owner.ControlledShip.InventorySyncRevision != session.PublishedInventoryRevision ||
+                owner.ControlledShip.EquipmentSyncRevision != session.PublishedEquipmentRevision)
                 recipients[count++] = peer;
         }
-        for (var index = 0; index < count; index++) SendCraftingState(recipients[index], 0, "");
+        for (var index = 0; index < count; index++) SendCraftingUpdate(recipients[index]);
+    }
+
+    private void SendCraftingUpdate(int peer)
+    {
+        if (!_craftingSessions.TryGetValue(peer, out var session) || session.PublishedRevision < 0 ||
+            !StationAccess(peer, session.Entity, session.Generation, session.Station, out var owner) ||
+            owner.ControlledShip!.Docking.Revision != session.DockingRevision ||
+            owner.Account!.Revision != session.PublishedWalletRevision ||
+            owner.ControlledShip.InventorySyncRevision != session.PublishedInventoryRevision ||
+            owner.ControlledShip.EquipmentSyncRevision != session.PublishedEquipmentRevision ||
+            !GameWorld.Crafting.TryGet(session.Station, owner.Account.RuntimeId, out var queue))
+        {
+            SendCraftingState(peer, 0, "");
+            return;
+        }
+        using var state = CraftingStateCodec.EncodeView(queue, session.Token,
+            Math.Max(0, Math.Max(SynchronizationCoordinator!.CompletedTick, GameplaySimulation.TransactionTick)));
+        if (peer == 1) ApplyCraftingView(session.OpenGeneration, state);
+        else if (RpcId(peer, nameof(ReceiveCraftingView), SynchronizationCoordinator.SessionWireIdentity,
+                     session.OpenGeneration, state) != Error.Ok) return;
+        session.PublishedRevision = queue.Revision;
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveCraftingView(string epoch, long openGeneration, Array state)
+    {
+        if (IsHostMessage() && epoch == SynchronizationCoordinator?.SessionWireIdentity)
+            ApplyCraftingView(openGeneration, state);
+    }
+
+    private void ApplyCraftingView(long openGeneration, Array state)
+    {
+        if (_craftingOpenGeneration == 0 || openGeneration != _craftingOpenGeneration ||
+            CurrentCrafting is not { } previous ||
+            !CraftingStateCodec.TryDecodeObserverView(state, out var view, out var identities) || view == null ||
+            view.Station != previous.Station || view.Token != previous.Token ||
+            !CraftingStateCodec.IsConsistent(previous, view)) return;
+        if (CraftingPending || TradePending)
+        {
+            if (_deferredCraftingView is not { } deferred || CraftingStateCodec.IsConsistent(deferred.View, view))
+                _deferredCraftingView = (view, identities);
+            return;
+        }
+        if (TryInstallCraftingView(view, identities)) NotifyCraftingChanged();
+    }
+
+    private bool TryInstallCraftingView(CraftingView view, HashSet<long> identities)
+    {
+        if (CurrentCrafting is not { } previous ||
+            GameWorld.LocalParticipant?.ControlledShip is not { } ship || !ship.Docking.IsDocked ||
+            view.Station != ship.Docking.StationId || view.Station != previous.Station || view.Token != previous.Token ||
+            !CraftingStateCodec.IsConsistent(previous, view)) return false;
+        foreach (var item in ship.InventoryController.InventorySnapshot.Slots)
+            if (item != null && identities.Contains((long)item.Id.Value)) return false;
+        foreach (var item in ship.EquipmentController.EquipmentSnapshot.Slots)
+            if (item != null && identities.Contains((long)item.Id.Value)) return false;
+        CurrentCrafting = view;
+        return true;
+    }
+
+    private bool FlushCraftingView()
+    {
+        if (CraftingPending || TradePending || _deferredCraftingView is not { } deferred) return false;
+        _deferredCraftingView = null;
+        return TryInstallCraftingView(deferred.View, deferred.Identities);
     }
 
     private void MaintainCraftingRequest(ulong now)
@@ -305,23 +373,7 @@ public partial class NetworkManager
     private void ClearCraftingNetwork()
     {
         _craftingSessions.Clear(); _craftingHistories.Clear(); _craftingOpenGenerations.Clear();
-        CurrentCrafting = null; _pendingCrafting = 0; _craftingOpenStation = 0; _craftingOpenGeneration = 0; CraftingChanged = null;
+        _deferredCraftingView = null; CurrentCrafting = null; _pendingCrafting = 0; _craftingOpenStation = 0; _craftingOpenGeneration = 0; CraftingChanged = null;
     }
 
-    private sealed class CraftingSession(int entity, long generation, long station, long token, long dockingRevision, long openGeneration)
-    {
-        internal readonly int Entity = entity;
-        internal readonly long Generation = generation, Station = station, Token = token, DockingRevision = dockingRevision;
-        internal readonly long OpenGeneration = openGeneration;
-        internal long PublishedRevision = -1, PublishedWalletRevision = -1, PublishedInventoryRevision = -1;
-    }
-
-    private sealed class CraftingHistory
-    {
-        internal long HighWater;
-        internal long OpenGeneration;
-        internal CraftingCommand Command;
-        internal bool Completed;
-        internal string Result = "";
-    }
 }

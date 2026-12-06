@@ -18,6 +18,21 @@ public sealed record SpaceStationDefinition : GameplayDefinition
     public double RechargeTime { get; }
     public double DownTime { get; }
     public IReadOnlyList<string> CraftingRecipeIds { get; }
+    public IReadOnlyList<int> CraftingRecipeIndices { get; private set; } = Array.Empty<int>();
+    private int[] _sortedRecipeIndices = [];
+
+    public bool AllowsCraftingRecipe(int index) => Array.BinarySearch(_sortedRecipeIndices, index) >= 0;
+
+    internal void PrepareCraftingRecipes(IReadOnlyDictionary<string, int> indices)
+    {
+        var ordered = new int[CraftingRecipeIds.Count];
+        for (var index = 0; index < ordered.Length; index++)
+            if (!indices.TryGetValue(CraftingRecipeIds[index], out ordered[index]))
+                throw new ArgumentException($"Station '{Id}' CraftingRecipeIds references unknown recipe '{CraftingRecipeIds[index]}'.");
+        CraftingRecipeIndices = Array.AsReadOnly(ordered);
+        _sortedRecipeIndices = (int[])ordered.Clone();
+        Array.Sort(_sortedRecipeIndices);
+    }
 
     internal SpaceStationDefinition(string id, string name, string description, IconDefinition icon,
         string texturePath, Vector2[] hubs, double mass, double health, double regeneration,

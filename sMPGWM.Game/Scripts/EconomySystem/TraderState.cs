@@ -13,6 +13,7 @@ public sealed class TraderState
     private readonly long[] _stock;
     private readonly IReadOnlyList<long> _stockView;
     private ItemEntity?[]? _stockEntities;
+    private long _stockRevision = -1;
     public long StationId { get; }
     public string LoadoutId { get; }
     public IReadOnlyList<int> Catalogue { get; }
@@ -22,7 +23,7 @@ public sealed class TraderState
         get
         {
             var entities = Inventory.ItemContainer.Entities;
-            if (!ReferenceEquals(_stockEntities, entities))
+            if (_stockRevision != Revision || !ReferenceEquals(_stockEntities, entities))
             {
                 Array.Clear(_stock);
                 foreach (var item in entities)
@@ -30,6 +31,7 @@ public sealed class TraderState
                         for (var index = 0; index < _resources.Length; index++)
                             if (item.DefinitionId == _resources[index].Id) { _stock[index] += item.Count; break; }
                 _stockEntities = entities;
+                _stockRevision = Revision;
             }
             return _stockView;
         }
@@ -79,7 +81,7 @@ public sealed class TraderState
 
     public int FindResource(int definitionIndex) => Array.BinarySearch(_catalogue, definitionIndex);
 
-    internal bool TryPrepareRestock(out ItemStore.PreparedResourceChange? prepared) =>
+    internal bool TryPrepareRestock(out ItemStore.PreparedItemChange? prepared) =>
         Inventory.ItemStore.TryPrepareResourceRestock(Inventory.ItemContainer, _resources, RestockTarget, out prepared);
 
     internal void SetReplenishmentDeadline(long nextTick) => NextReplenishmentTick = nextTick;

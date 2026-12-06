@@ -301,4 +301,105 @@ public sealed class CraftingServiceTests
         Assert.That(_account.Balance, Is.EqualTo(1000));
         Assert.That(_state.TotalExecutions, Is.Zero);
     }
+    [Test]
+    public void CatchupSharesItsBudgetAndPreservesDeadlinesUntilAllDueWorkCompletes()
+    {
+        var amount = CraftingService.MaxCompletionsPerAdvance + 2;
+        var other = _service.GetOrCreate(11, new CurrencyAccount(2, 1000));
+        Seed("mixed_gases", amount * 2);
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, amount, 0), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_service.Enqueue(other, _cargo, _recipe, amount, 0), Is.EqualTo(CraftingResult.Success));
+        var tick = Duration * amount;
+        _service.Advance(tick);
+        var firstCount = Count(_state.Collection.ItemContainer, "hydrogen");
+        var otherCount = Count(other.Collection.ItemContainer, "hydrogen");
+        Assert.That(firstCount + otherCount, Is.EqualTo(CraftingService.MaxCompletionsPerAdvance));
+        Assert.That(Math.Abs(firstCount - otherCount), Is.LessThanOrEqualTo(1));
+        Assert.That(_state.ActiveDeadlineTick, Is.EqualTo((firstCount + 1) * Duration));
+        var balance = _account.Balance;
+        Assert.That(_service.CancelPending(_state, _cargo), Is.EqualTo(CraftingResult.Busy));
+        Assert.That(_account.Balance, Is.EqualTo(balance));
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, 1, tick), Is.EqualTo(CraftingResult.Busy));
+        _service.Advance(tick + 1);
+        _service.Advance(tick + 2);
+        Assert.That(_state.TotalExecutions, Is.Zero);
+        Assert.That(other.TotalExecutions, Is.Zero);
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(amount));
+        Assert.That(Count(other.Collection.ItemContainer, "hydrogen"), Is.EqualTo(amount));
+        Assert.That(_service.CancelPending(_state, _cargo), Is.EqualTo(CraftingResult.NothingToCancel));
+    }
+
+    [Test]
+    public void ExhaustedAndDestroyedQueuesLeaveTheSchedulerAndCanBeReactivated()
+    {
+        var other = _service.GetOrCreate(11, new CurrencyAccount(2, 1000));
+        Seed("mixed_gases", 4);
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, 1, 0), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_service.Enqueue(other, _cargo, _recipe, 1, 0), Is.EqualTo(CraftingResult.Success));
+        _service.DestroyStation(10);
+        _service.Advance(Duration);
+        Assert.That(other.TotalExecutions, Is.Zero);
+        Assert.That(Count(other.Collection.ItemContainer, "hydrogen"), Is.EqualTo(1));
+        Assert.That(_service.Enqueue(other, _cargo, _recipe, 1, Duration), Is.EqualTo(CraftingResult.Success));
+        _service.Advance(Duration * 2);
+        Assert.That(Count(other.Collection.ItemContainer, "hydrogen"), Is.EqualTo(2));
+        _service.Clear();
+        var replacement = _service.GetOrCreate(12, _account);
+        Assert.That(_service.Enqueue(replacement, _cargo, _recipe, 1, 0), Is.EqualTo(CraftingResult.Success));
+        _service.Advance(Duration);
+        Assert.That(Count(replacement.Collection.ItemContainer, "hydrogen"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void FailedCompletionRollsBackAndDoesNotStarveOtherQueues()
+    {
+        var other = _service.GetOrCreate(11, new CurrencyAccount(2, 1000));
+        Seed("mixed_gases", 2);
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, 1, 0), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_service.Enqueue(other, _cargo, _recipe, 1, 0), Is.EqualTo(CraftingResult.Success));
+        var revision = _state.Revision;
+        _service.InstallationStage = _ =>
+        {
+            if (Count(_state.Collection.ItemContainer, "hydrogen") != 0)
+                throw new InvalidOperationException("Injected completion failure");
+        };
+        _service.Advance(Duration);
+        Assert.That(_state.Revision, Is.EqualTo(revision));
+        Assert.That(_state.TotalExecutions, Is.EqualTo(1));
+        Assert.That(Count(_state.Reserved, "mixed_gases"), Is.EqualTo(1));
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.Zero);
+        Assert.That(other.TotalExecutions, Is.Zero);
+        _service.InstallationStage = null;
+        _service.Advance(Duration + 1);
+        Assert.That(_state.TotalExecutions, Is.Zero);
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void WaitingAndIdleQueuesDoNotAllocateDuringAdvance()
+    {
+        Seed("mixed_gases", 1);
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, 1, 0), Is.EqualTo(CraftingResult.Success));
+        for (var index = 0; index < 100; index++) _service.GetOrCreate(100 + index, _account);
+        for (var index = 0; index < 100; index++) _service.Advance(0);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var index = 0; index < 1000; index++) _service.Advance(0);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.That(allocated, Is.Zero);
+        Assert.That(_state.TotalExecutions, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void CatchupRetainsFirstPublicationFailureAndContinuesCommitting()
+    {
+        Seed("mixed_gases", 2);
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, 2, 0), Is.EqualTo(CraftingResult.Success));
+        var failure = new InvalidOperationException("First completion observer failed");
+        _state.Changed += () => { if (_state.TotalExecutions == 1) throw failure; };
+        _service.Advance(Duration * 2);
+        Assert.That(_state.TotalExecutions, Is.Zero);
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(2));
+        Assert.That(_service.LastPublicationError, Is.SameAs(failure));
+    }
+
 }

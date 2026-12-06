@@ -105,6 +105,57 @@ public sealed class CraftingStateReplicationTests
         Assert.That(fixture.Network.CurrentCrafting, Is.SameAs(previous));
     }
 
+    [Test]
+    public void ObserverDefersUntilTerminalAggregateAndDoesNotMutateCargoOrWallet()
+    {
+        using var fixture = new Fixture();
+        Assert.That(fixture.Source.Crafting.Enqueue(fixture.Queue, fixture.SourcePlayer.InventoryController!.ItemContainer,
+            fixture.Recipe, 1, 0), Is.EqualTo(CraftingResult.Success));
+        using (var baseline = fixture.State()) fixture.Apply(baseline);
+        var previous = fixture.Network.CurrentCrafting;
+        var cargo = fixture.TargetPlayer.InventoryController!.InventorySnapshot;
+        var balance = fixture.TargetPlayer.Account!.Balance;
+        typeof(NetworkManager).GetField("_pendingCrafting", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(fixture.Network, 7L);
+        var tick = fixture.Queue.ActiveDeadlineTick;
+        fixture.Source.Crafting.Advance(tick);
+        using (var observer = CraftingStateCodec.EncodeView(fixture.Queue, 1, tick))
+        {
+            Assert.That(observer.Count, Is.EqualTo(CraftingStateCodec.ViewCount));
+            typeof(NetworkManager).GetMethod("ApplyCraftingView", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(fixture.Network, [1L, observer]);
+        }
+        Assert.That(fixture.Network.CurrentCrafting, Is.SameAs(previous));
+        Assert.That(fixture.TargetPlayer.InventoryController.InventorySnapshot, Is.SameAs(cargo));
+        using (var terminal = fixture.State())
+            typeof(NetworkManager).GetMethod("ApplyCraftingState", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(fixture.Network, [7L, "", terminal, false]);
+        Assert.That(fixture.Network.CraftingPending, Is.False);
+        Assert.That(fixture.Network.CurrentCrafting!.TotalExecutions, Is.Zero);
+        Assert.That(fixture.Network.CurrentCrafting.InventorySnapshot.Occupied.Count, Is.EqualTo(1));
+        Assert.That(fixture.TargetPlayer.InventoryController.InventorySnapshot.Revision, Is.EqualTo(cargo.Revision));
+        Assert.That(fixture.TargetPlayer.InventoryController.InventorySnapshot.Slots, Is.EqualTo(cargo.Slots));
+        Assert.That(fixture.TargetPlayer.Account.Balance, Is.EqualTo(balance));
+    }
+
+    [Test]
+    public void ObserverRejectsDuplicateOwnershipAndStaleOpenGeneration()
+    {
+        using var fixture = new Fixture();
+        using (var baseline = fixture.State()) fixture.Apply(baseline);
+        var previous = fixture.Network.CurrentCrafting;
+        fixture.Source.ItemStore.CreateItems(fixture.Queue.Collection.ItemContainer, "hydrogen", 1);
+        fixture.Queue.Revision++;
+        using var observer = CraftingStateCodec.EncodeView(fixture.Queue, 1, 1);
+        var apply = typeof(NetworkManager).GetMethod("ApplyCraftingView", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        apply.Invoke(fixture.Network, [2L, observer]);
+        Assert.That(fixture.Network.CurrentCrafting, Is.SameAs(previous));
+        using var slots = observer[CraftingStateCodec.Slots].AsGodotArray();
+        using var item = slots[0].AsGodotArray();
+        item[0] = (long)fixture.TargetPlayer.InventoryController!.InventorySnapshot.Occupied[0].Entity.Id.Value;
+        apply.Invoke(fixture.Network, [1L, observer]);
+        Assert.That(fixture.Network.CurrentCrafting, Is.SameAs(previous));
+    }
+
     internal sealed class Fixture : IDisposable
     {
         internal readonly GameWorld Source = new() { AuthoritativeItems = true };
@@ -137,7 +188,7 @@ public sealed class CraftingStateReplicationTests
 
         internal Array State()
         {
-            using var items = TradeStateCodec.EncodeItems(SourcePlayer, 1);
+            using var items = StationItemCodec.EncodeItems(SourcePlayer, 1);
             return CraftingStateCodec.Encode(Queue, 1, 0, SourcePlayer.Account!, items, 1);
         }
 

@@ -1,6 +1,5 @@
 using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Threading.Tasks;
 using Godot;
@@ -13,7 +12,6 @@ using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
-using sMPGWM.Scripts.UtilitySystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
 namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
@@ -31,32 +29,26 @@ public partial class StationTradingMenu : VBoxContainer
     private long _bindingGeneration;
     private readonly InventoryViewState _cargoState = new();
     private readonly InventoryViewState _vendorState = new();
-    private readonly Dictionary<ClickableIcon, bool> _cells = new();
     private IInventoryView? _inventory;
     private IInventoryView? _preparedInventory;
     private long _splitToken, _splitTraderRevision, _splitCargoRevision, _splitWalletRevision;
     private NetworkManager? _network;
     private InventoryContainer _stationView = null!, _playerView = null!;
     private ItemPointerOverlay _pointer = null!;
-    private StackSplitDialog _splitDialog = null!;
+    private StationInventoryGestures _gestures = null!;
     private Label _balances = null!, _totals = null!, _status = null!;
     private TradingCarryState? _carried;
-    private ClickableIcon? _sourceIcon;
-    private ulong _dragToken;
-    private bool _nativeDrag, _dropping;
 
     public override void _Ready()
     {
         _stationView = GetNode<InventoryContainer>("%Inventories/StationInventory/InventoryContainer");
         _playerView = GetNode<InventoryContainer>("%Inventories/PlayerInventory/InventoryContainer");
-        _splitDialog = new StackSplitDialog { Name = "StackSplitDialog" };
-        AddChild(_splitDialog);
-        _splitDialog.Canceled += CancelCarry;
-        _splitDialog.CloseRequested += CancelCarry;
         _balances = GetNode<Label>("%Balances");
         _totals = GetNode<Label>("%Totals");
         _status = GetNode<Label>("%TradeStatus");
         _pointer = GetNode<ItemPointerOverlay>("TradePointer");
+        _gestures = new StationInventoryGestures(this, _stationView, _playerView, _pointer, CancelCarry,
+            CellInput, BeginDrag, CanDropOnCell, DropOnCell, ConfirmSplit, CellHover);
         _stationView.Bind(_vendorState);
         _playerView.Bind(_cargoState);
         _stationView.CellCreated += RegisterVendor;
@@ -141,11 +133,7 @@ public partial class StationTradingMenu : VBoxContainer
         ViewChanging();
         _stationView?.DismissPopups();
         _playerView?.DismissPopups();
-        foreach (var cell in new List<ClickableIcon>(_cells.Keys))
-        {
-            cell.DismissTooltip();
-            Unregister(cell);
-        }
+        _gestures?.ClearCells();
         if (_inventory != null) _inventory.Changed -= RefreshInventory;
         _inventory = null;
         if (_network != null)
@@ -164,7 +152,7 @@ public partial class StationTradingMenu : VBoxContainer
     private void RefreshTrading()
     {
         if (_stationView == null) return;
-        if (_carried != null && !CarryCurrent() || _splitDialog.Visible &&
+        if (_carried != null && !CarryCurrent() || _gestures.SplitVisible &&
             (_network?.CurrentTrader is not { } splitView || splitView.Token != _splitToken || splitView.Revision != _splitTraderRevision ||
              _inventory?.InventorySnapshot.Revision != _splitCargoRevision ||
              _network.GameWorld.LocalParticipant?.Account?.Revision != _splitWalletRevision)) CancelCarry();
@@ -272,31 +260,29 @@ public partial class StationTradingMenu : VBoxContainer
     private void RegisterCargo(ClickableIcon icon) => Register(icon, false);
     private void Register(ClickableIcon icon, bool vendor)
     {
-        if (!_bound || !_cells.TryAdd(icon, vendor)) return;
-        icon.InputReceived += CellInput;
-        icon.HoverChanged += CellHover;
-        icon.Exiting += Unregister;
-        icon.DragRequested = BeginDrag;
-        icon.DropValidated = (target, data) => _cells.TryGetValue(target, out var side) && CanDrop(side, data, target);
-        icon.DropRequested = (target, data) => { if (_cells.TryGetValue(target, out var side)) Drop(side, data, target); };
+        if (_bound) _gestures.Register(icon, vendor);
     }
 
-    private void Unregister(ClickableIcon icon)
+    private bool CanDropOnCell(ClickableIcon target, Variant data) =>
+        _gestures.TryGetSide(target, out var vendor) && CanDrop(vendor, data, target);
+
+    private void DropOnCell(ClickableIcon target, Variant data)
     {
-        if (!_cells.Remove(icon)) return;
-        if (_sourceIcon == icon) CancelCarry();
-        icon.InputReceived -= CellInput;
-        icon.HoverChanged -= CellHover;
-        icon.Exiting -= Unregister;
-        icon.DragRequested = null;
-        icon.DropValidated = null;
-        icon.DropRequested = null;
+        if (_gestures.TryGetSide(target, out var vendor)) Drop(vendor, data, target);
+    }
+
+    private void ConfirmSplit(ClickableIcon icon, bool vendor, int quantity)
+    {
+        if (_network?.CurrentTrader is not { } view || view.Token != _splitToken || view.Revision != _splitTraderRevision ||
+            _inventory?.InventorySnapshot.Revision != _splitCargoRevision ||
+            _network.GameWorld.LocalParticipant?.Account?.Revision != _splitWalletRevision) return;
+        PickUp(icon, vendor, quantity);
     }
 
     private void CellInput(ClickableIcon icon, InputEvent input)
     {
-        if (input is not InputEventMouseButton { Pressed: true } mouse || !_cells.TryGetValue(icon, out var vendor) ||
-            _splitDialog.Visible || _nativeDrag) return;
+        if (input is not InputEventMouseButton { Pressed: true } mouse || !_gestures.TryGetSide(icon, out var vendor) ||
+            _gestures.SplitVisible || _gestures.NativeDrag) return;
         var item = (icon.Binding as ItemCellBinding)?.Entity;
         var gesture = StackGesture.Classify(mouse, item?.Count ?? 0);
         if (_carried == null && item != null && gesture is StackGestureAction.SplitDialog or StackGestureAction.PickHalf)
@@ -304,19 +290,12 @@ public partial class StationTradingMenu : VBoxContainer
             if (gesture == StackGestureAction.SplitDialog)
             {
                 if (_network?.TradePending != false || _network.CurrentTrader is not { } view || _inventory == null) return;
-                var binding = icon.Binding;
                 var inventoryRevision = _inventory.InventorySnapshot.Revision;
                 _splitToken = view.Token;
                 _splitTraderRevision = view.Revision;
                 _splitCargoRevision = inventoryRevision;
                 _splitWalletRevision = _network.GameWorld.LocalParticipant?.Account?.Revision ?? -1;
-                _splitDialog.ShowFor(item.Count, quantity =>
-                {
-                    if (!IsInstanceValid(icon) || !ReferenceEquals(icon.Binding, binding) ||
-                        _network?.CurrentTrader is not { } current || current.Token != view.Token || current.Revision != view.Revision ||
-                        _inventory?.InventorySnapshot.Revision != inventoryRevision) return;
-                    PickUp(icon, vendor, quantity);
-                });
+                _gestures.ShowSplit(icon, item.Count);
             }
             else PickUp(icon, vendor, StackGesture.Half(item.Count));
         }
@@ -329,7 +308,7 @@ public partial class StationTradingMenu : VBoxContainer
         }
         else if (_carried != null)
         {
-            if (icon == _sourceIcon) CancelCarry();
+            if (icon == _gestures.Source) CancelCarry();
             else Place(vendor, icon);
         }
         else PickUp(icon, vendor);
@@ -345,7 +324,7 @@ public partial class StationTradingMenu : VBoxContainer
         if (definition < 0) return false;
         _carried = new(definition, quantity ?? item.Count, vendor, account.RuntimeId, account.Revision,
             _inventory.InventorySnapshot.Revision, view.Revision, view.Token, player.ControlGeneration, item.Id, binding.Address);
-        _sourceIcon = icon;
+        _gestures.Source = icon;
         icon.DismissTooltip();
         icon.Modulate = new Color(1f, 0.85f, 0.4f);
         UpdateCarryDisplay();
@@ -402,17 +381,14 @@ public partial class StationTradingMenu : VBoxContainer
 
     private Variant BeginDrag(ClickableIcon icon)
     {
-        if (_splitDialog.Visible || _sourceIcon != icon || !CarryCurrent()) return default;
-        _nativeDrag = true;
-        _dragToken = RuntimeIds.Next();
-        _pointer.SetDragPreviewFor(icon, icon.IconTexture);
+        if (_gestures.SplitVisible || _gestures.Source != icon || !CarryCurrent()) return default;
+        var data = _gestures.BeginDrag(icon);
         UpdateCarryDisplay();
-        return _dragToken.ToString(CultureInfo.InvariantCulture);
+        return data;
     }
 
     private bool CanDrop(bool vendor, Variant data, ClickableIcon? target = null) =>
-        data.VariantType == Variant.Type.String && ulong.TryParse(data.AsString(), out var token) && token != 0 &&
-        token == _dragToken && _nativeDrag && CanPlace(vendor, target);
+        _gestures.MatchesDrag(data) && CanPlace(vendor, target);
 
     private bool CanPlace(bool vendor, ClickableIcon? target)
     {
@@ -512,16 +488,16 @@ public partial class StationTradingMenu : VBoxContainer
     private void Drop(bool vendor, Variant data, ClickableIcon? target = null)
     {
         if (!CanDrop(vendor, data, target)) return;
-        _dropping = true;
+        _gestures.Dropping = true;
         try { Place(vendor, target); }
-        finally { CancelCarry(); _dropping = false; }
+        finally { CancelCarry(); _gestures.Dropping = false; }
     }
 
     private void VendorPanelInput(InputEvent input) => PanelInput(true, input);
     private void CargoPanelInput(InputEvent input) => PanelInput(false, input);
     private void PanelInput(bool vendor, InputEvent input)
     {
-        if (_carried != null && !_nativeDrag && input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+        if (_carried != null && !_gestures.NativeDrag && input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
         { Place(vendor); (vendor ? _stationView : _playerView).AcceptEvent(); }
     }
 
@@ -534,10 +510,10 @@ public partial class StationTradingMenu : VBoxContainer
     {
         if (_carried is not { } carry) return;
         var definition = GameplayDefinitions.Current.Items.All[carry.Definition];
-        if (_sourceIcon != null && SourceItem() is { } source)
+        if (_gestures.Source != null && SourceItem() is { } source)
         {
             var display = ItemDisplayFormatter.Create(source);
-            _sourceIcon.SetDisplay(ItemIconResolver.Item(definition), display with { Quantity = source.Count - carry.Quantity });
+            _gestures.Source.SetDisplay(ItemIconResolver.Item(definition), display with { Quantity = source.Count - carry.Quantity });
         }
         var rejection = Rejection();
         var action = carry.Purchase ? "Buy" : "Sell";
@@ -555,48 +531,28 @@ public partial class StationTradingMenu : VBoxContainer
             foreach (var item in _inventory.InventorySnapshot.Slots)
                 if (item?.DefinitionId == definition.Id) cargo += item.Count;
         _totals.Text = $"{action} {carry.Quantity} x {definition.DisplayName}{total} | In cargo: {cargo}";
-        _pointer.UpdateDisplay(_sourceIcon?.IconTexture, rejection ?? $"{action} {carry.Quantity}: drop in {(carry.Purchase ? "ship cargo" : "trader inventory")}", !_nativeDrag);
+        _pointer.UpdateDisplay(_gestures.Source?.IconTexture, rejection ?? $"{action} {carry.Quantity}: drop in {(carry.Purchase ? "ship cargo" : "trader inventory")}", !_gestures.NativeDrag);
     }
 
     private void CancelCarry()
     {
-        var sourceIcon = _sourceIcon;
+        var sourceIcon = _gestures?.Source;
         var vendor = _carried?.Purchase ?? false;
-        _sourceIcon = null;
         _carried = null;
-        _dragToken = 0;
-        var cancelDrag = _nativeDrag && !_dropping && IsInsideTree();
-        _nativeDrag = false;
-        if (IsInstanceValid(_splitDialog) && _splitDialog.Visible) _splitDialog.Cancel();
+        _gestures?.Reset();
         if (IsInstanceValid(sourceIcon) && sourceIcon!.Binding is ItemCellBinding original)
         {
             DecorateItem(sourceIcon, original, vendor);
             sourceIcon.Modulate = sourceIcon.DisplayModulate;
         }
-        if (IsInstanceValid(_pointer)) _pointer.Clear();
-        if (cancelDrag) GetViewport().GuiCancelDrag();
         if (_totals != null) RefreshHint();
     }
 
     private void RefreshHint() => _totals.Text = "Move a stack to trade. Shift+click to split; Shift+right-click to pick up half.";
 
-    public override void _Notification(int what)
-    {
-        if (what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut || what == NotificationDragEnd && _nativeDrag)
-            CancelCarry();
-    }
+    public override void _Notification(int what) => _gestures?.Notification(what);
 
-    public override void _Input(InputEvent input)
-    {
-        if (_splitDialog.Visible || _carried == null || input is not InputEventMouseButton { Pressed: true } mouse) return;
-        if (mouse.ButtonIndex == MouseButton.Right) { CancelCarry(); GetViewport().SetInputAsHandled(); }
-        else if (mouse.ButtonIndex == MouseButton.Left)
-        {
-            var hovered = GetViewport().GuiGetHoveredControl();
-            if (hovered == null || !_stationView.IsAncestorOf(hovered) && !_playerView.IsAncestorOf(hovered) &&
-                hovered != _stationView && hovered != _playerView) CancelCarry();
-        }
-    }
+    public override void _Input(InputEvent input) => _gestures.Input(input, _carried != null);
 
     private static string Feedback(string message) => message switch
     {
@@ -618,7 +574,6 @@ public partial class StationTradingMenu : VBoxContainer
     {
         Unbind();
         KeyBindingSettings.BindingsChanged -= RefreshBindings;
-        foreach (var cell in new List<ClickableIcon>(_cells.Keys)) Unregister(cell);
         if (_stationView != null)
         {
             _stationView.CellCreated -= RegisterVendor; _stationView.ViewChanging -= ViewChanging;

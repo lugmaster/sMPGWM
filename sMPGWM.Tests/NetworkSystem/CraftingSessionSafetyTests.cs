@@ -128,7 +128,7 @@ public sealed class CraftingSessionSafetyTests
     private static Array State(CraftingCommandTests.Fixture fixture, long generation, bool includeView)
     {
         var player = fixture.Context.GameWorld.Players[1];
-        using var items = TradeStateCodec.EncodeItems(player, fixture.Network.GetWeaponEntityIndex(player.ControlledShip!.EntityId));
+        using var items = StationItemCodec.EncodeItems(player, fixture.Network.GetWeaponEntityIndex(player.ControlledShip!.EntityId));
         return CraftingStateCodec.Encode(includeView ? fixture.Queue : null, fixture.Network.CurrentCrafting?.Token ?? 0,
             fixture.Tick, player.Account!, items, generation);
     }

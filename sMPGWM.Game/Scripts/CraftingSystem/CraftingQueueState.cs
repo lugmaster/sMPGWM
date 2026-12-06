@@ -19,6 +19,8 @@ public sealed class CraftingQueueState
     public bool Destroyed { get; internal set; }
     public event Action? Changed;
 
+    internal CraftingQueueState? NextActive { get; set; }
+    internal CraftingQueueState? PreviousActive { get; set; }
     internal CurrencyAccount Account { get; }
     internal ItemContainer Reserved { get; }
     internal List<Batch> Batches { get; } = new();

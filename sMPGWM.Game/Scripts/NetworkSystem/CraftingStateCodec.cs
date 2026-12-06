@@ -15,9 +15,6 @@ internal static class CraftingStateCodec
     internal const int Account = 0, Balance = 1, WalletRevision = 2, Items = 3, View = 4, OpenGeneration = 5, Count = 6;
     internal const int Station = 0, Token = 1, Revision = 2, CollectionRevision = 3, Slots = 4,
         ActiveRecipe = 5, RemainingTicks = 6, Pending = 7, Total = 8, Tick = 9, ViewCount = 10;
-    private static DefinitionSet<ItemDefinition>? _definitions;
-    private static readonly Dictionary<string, int> DefinitionIndices = new(StringComparer.Ordinal);
-
     internal static Array Encode(CraftingQueueState? queue, long token, long tick, CurrencyAccount account, Array items,
         long openGeneration = 0)
     {
@@ -25,26 +22,17 @@ internal static class CraftingStateCodec
         return new Array { account.RuntimeId, account.Balance, account.Revision, items, view, openGeneration };
     }
 
-    private static Array EncodeView(CraftingQueueState queue, long token, long tick)
+    internal static Array EncodeView(CraftingQueueState queue, long token, long tick)
     {
-        var definitions = GameplayDefinitions.Current.Items;
-        if (!ReferenceEquals(_definitions, definitions))
-        {
-            DefinitionIndices.Clear();
-            for (var index = 0; index < definitions.All.Count; index++) DefinitionIndices.Add(definitions.All[index].Id, index);
-            _definitions = definitions;
-        }
         var inventory = queue.Collection.InventorySnapshot;
         using var slots = ItemSnapshotCodec.EncodeSlots(inventory.Slots);
         foreach (var value in slots)
         {
             using var item = value.AsGodotArray();
-            if (item.Count != 0) item[1] = DefinitionIndices[item[1].AsString()];
+            if (item.Count != 0) item[1] = GameplayDefinitions.Current.Items.GetIndexById(item[1].AsString());
         }
-        var recipeIndex = -1;
-        var recipes = GameplayDefinitions.Current.CraftingRecipes.All;
-        for (var index = 0; index < recipes.Count; index++)
-            if (recipes[index].Id == queue.ActiveRecipeId) { recipeIndex = index; break; }
+        var recipeIndex = queue.ActiveRecipeId.Length == 0 ? -1 :
+            GameplayDefinitions.Current.CraftingRecipes.GetIndexById(queue.ActiveRecipeId);
         return new Array { queue.StationId, token, queue.Revision, inventory.Revision, slots,
             recipeIndex, queue.ActiveRemainingTicks(tick), queue.PendingExecutions, queue.TotalExecutions, tick };
     }
@@ -78,6 +66,12 @@ internal static class CraftingStateCodec
             }
         }
         return true;
+    }
+
+    internal static bool TryDecodeObserverView(Array state, out CraftingView? view, out HashSet<long> identities)
+    {
+        identities = new HashSet<long>();
+        return TryDecodeView(state, identities, out view);
     }
 
     private static bool TryDecodeView(Array row, HashSet<long> identities, out CraftingView? view)

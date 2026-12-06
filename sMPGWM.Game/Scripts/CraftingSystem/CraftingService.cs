@@ -11,6 +11,10 @@ public sealed class CraftingService(ItemStore store)
 {
     public const int TicksPerSecond = SimulationTiming.StepsPerSecond;
     public const int MaxQueuedExecutions = 4096;
+    public const int MaxCompletionsPerAdvance = 32;
+    private CraftingQueueState? _nextActive;
+    private int _activeCount;
+    private long _currentTick = -1;
     private readonly Dictionary<(long Station, long Account), CraftingQueueState> _queues = new();
     private readonly List<(long Station, long Account)> _removed = new();
     public Exception? LastPublicationError { get; private set; }
@@ -43,10 +47,11 @@ public sealed class CraftingService(ItemStore store)
         LastPublicationError = null;
         if (!Owns(state) || cargo.Disposed || ReferenceEquals(cargo, state.Reserved) ||
             ReferenceEquals(cargo, state.Collection.ItemContainer)) return CraftingResult.InvalidState;
+        if (IsCatchingUp(state)) return CraftingResult.Busy;
         if (amount <= 0 || amount > MaxQueuedExecutions - state.TotalExecutions || tick < 0)
             return CraftingResult.InvalidQuantity;
         if (state.Revision >= long.MaxValue - 1 || state.Account.Revision >= long.MaxValue - 1) return CraftingResult.Overflow;
-        ItemStore.PreparedResourceChange? items;
+        ItemStore.PreparedItemChange? items;
         CraftingQueueState.Batch batch;
         long balance, fee, duration, outputSlots, queuedDuration, deadline;
         try
@@ -79,37 +84,26 @@ public sealed class CraftingService(ItemStore store)
         catch (OutOfMemoryException) { return CraftingResult.CapacityExceeded; }
         catch (ArgumentException) { return CraftingResult.InvalidState; }
         catch (InvalidOperationException) { return CraftingResult.InvalidState; }
-        if (!store.TryEnterAggregateMutation()) return CraftingResult.Busy;
-        var previousBalance = state.Account.Balance;
-        var previousRevision = state.Account.Revision;
+        var accountChange = new PreparedAccountChange(state.Account, balance);
+        if (!EconomyTransaction.TryBegin(store, out var transaction)) return CraftingResult.Busy;
         try
         {
-            try
-            {
-                items!.Install();
-                InstallationStage?.Invoke(1);
-                state.Account.Install(balance, previousRevision + 1);
-                InstallationStage?.Invoke(2);
-            }
-            catch
-            {
-                state.Account.Install(previousBalance, previousRevision);
-                items!.Rollback();
+            if (!transaction.TryInstall(items, accountChange, installationStage: InstallationStage))
                 return CraftingResult.InstallationFailed;
-            }
+            if (state.TotalExecutions == 0) Activate(state);
             state.Batches.Add(batch);
             state.TotalExecutions += amount;
             state.OutputSlotBudget += outputSlots * amount;
             state.QueuedDurationTicks = queuedDuration;
             state.ActiveDeadlineTick = deadline;
             state.Revision++;
-            if (committed != null) Notify(committed);
-            Notify(cargo.Publish);
-            Notify(state.Account.Publish);
-            Publish(state);
+            transaction.Notify(committed);
+            transaction.Notify(static value => value.Publish(), cargo);
+            transaction.Notify(static value => value.Publish(), state.Account);
+            Publish(ref transaction, state);
             return CraftingResult.Success;
         }
-        finally { store.ExitAggregateMutation(); }
+        finally { LastPublicationError ??= transaction.PublicationError; transaction.Dispose(); }
     }
 
     public CraftingResult CancelPending(CraftingQueueState state, ItemContainer cargo, Action? committed = null)
@@ -117,10 +111,11 @@ public sealed class CraftingService(ItemStore store)
         if (store.Publishing) return CraftingResult.Busy;
         LastPublicationError = null;
         if (!Owns(state) || cargo.Disposed || ReferenceEquals(cargo, state.Collection.ItemContainer)) return CraftingResult.InvalidState;
+        if (IsCatchingUp(state)) return CraftingResult.Busy;
         if (state.TotalExecutions <= 1) return CraftingResult.NothingToCancel;
         if (state.Revision >= long.MaxValue - 1 || state.Account.Revision >= long.MaxValue - 1) return CraftingResult.Overflow;
         var active = state.Batches[0];
-        ItemStore.PreparedResourceChange? items;
+        ItemStore.PreparedItemChange? items;
         long balance;
         try
         {
@@ -138,38 +133,26 @@ public sealed class CraftingService(ItemStore store)
         catch (OutOfMemoryException) { return CraftingResult.CapacityExceeded; }
         catch (ArgumentException) { return CraftingResult.InvalidState; }
         catch (InvalidOperationException) { return CraftingResult.InvalidState; }
-        if (!store.TryEnterAggregateMutation()) return CraftingResult.Busy;
-        var previousBalance = state.Account.Balance;
-        var previousRevision = state.Account.Revision;
+        var accountChange = new PreparedAccountChange(state.Account, balance);
+        if (!EconomyTransaction.TryBegin(store, out var transaction)) return CraftingResult.Busy;
         try
         {
-            try
-            {
-                items!.Install();
-                InstallationStage?.Invoke(1);
-                state.Account.Install(balance, previousRevision + 1);
-                InstallationStage?.Invoke(2);
-            }
-            catch
-            {
-                state.Account.Install(previousBalance, previousRevision);
-                items!.Rollback();
+            if (!transaction.TryInstall(items, accountChange, installationStage: InstallationStage))
                 return CraftingResult.InstallationFailed;
-            }
             active.Remaining = 1;
             state.Batches.RemoveRange(1, state.Batches.Count - 1);
             state.TotalExecutions = 1;
             state.OutputSlotBudget = active.OutputSlots;
             state.QueuedDurationTicks = active.DurationTicks;
             state.Revision++;
-            if (committed != null) Notify(committed);
-            Notify(cargo.Publish);
-            Notify(state.Collection.ItemContainer.Publish);
-            Notify(state.Account.Publish);
-            Publish(state);
+            transaction.Notify(committed);
+            transaction.Notify(static value => value.Publish(), cargo);
+            transaction.Notify(static value => value.Publish(), state.Collection.ItemContainer);
+            transaction.Notify(static value => value.Publish(), state.Account);
+            Publish(ref transaction, state);
             return CraftingResult.Success;
         }
-        finally { store.ExitAggregateMutation(); }
+        finally { LastPublicationError ??= transaction.PublicationError; transaction.Dispose(); }
     }
 
     public CraftingResult Pickup(CraftingQueueState state, ItemContainer cargo, ItemEntityId source,
@@ -184,48 +167,86 @@ public sealed class CraftingService(ItemStore store)
         foreach (var item in state.Collection.ItemContainer.Entities)
             if (item?.Id == source) { found = quantity <= item.Count; break; }
         if (!found) return CraftingResult.UnknownItem;
-        ItemStore.PreparedResourceChange? items;
+        ItemStore.PreparedItemChange? items;
         try
         {
-            if (!store.TryPrepareCraftingPickup(state.Collection.ItemContainer, cargo, source, quantity,
+            if (!store.TryPrepareItemTransfer(state.Collection.ItemContainer, cargo, source, quantity,
                     destinationSlot, out items)) return CraftingResult.CapacityExceeded;
         }
         catch (OverflowException) { return CraftingResult.Overflow; }
         catch (OutOfMemoryException) { return CraftingResult.CapacityExceeded; }
         catch (ArgumentException) { return CraftingResult.InvalidState; }
         catch (InvalidOperationException) { return CraftingResult.InvalidState; }
-        if (!store.TryEnterAggregateMutation()) return CraftingResult.Busy;
+        if (!EconomyTransaction.TryBegin(store, out var transaction)) return CraftingResult.Busy;
         try
         {
-            try
-            {
-                items!.Install();
-                InstallationStage?.Invoke(1);
-            }
-            catch { items!.Rollback(); return CraftingResult.InstallationFailed; }
+            if (!transaction.TryInstall(items, installationStage: InstallationStage)) return CraftingResult.InstallationFailed;
             state.Revision++;
-            if (committed != null) Notify(committed);
-            Notify(cargo.Publish);
-            Notify(state.Collection.ItemContainer.Publish);
-            Publish(state);
+            transaction.Notify(committed);
+            transaction.Notify(static value => value.Publish(), cargo);
+            transaction.Notify(static value => value.Publish(), state.Collection.ItemContainer);
+            Publish(ref transaction, state);
             return CraftingResult.Success;
         }
-        finally { store.ExitAggregateMutation(); }
+        finally { LastPublicationError ??= transaction.PublicationError; transaction.Dispose(); }
     }
 
     public void Advance(long tick)
     {
-        if (store.Publishing || tick < 0) return;
-        foreach (var state in _queues.Values)
-            while (state.TotalExecutions > 0 && tick >= state.ActiveDeadlineTick)
-                if (!CompleteExecution(state)) break;
+        if (store.Publishing || tick < _currentTick || tick < 0) return;
+        _currentTick = tick;
+        var attempts = 0;
+        var skipped = 0;
+        while (_nextActive is { } state && attempts < MaxCompletionsPerAdvance && skipped < _activeCount)
+        {
+            _nextActive = state.NextActive;
+            if (tick < state.ActiveDeadlineTick) { skipped++; continue; }
+            attempts++;
+            if (CompleteExecution(state)) skipped = 0;
+            else skipped++;
+        }
+    }
+
+    private bool IsCatchingUp(CraftingQueueState state) =>
+        state.TotalExecutions > 0 && state.ActiveDeadlineTick <= _currentTick;
+
+    private void Activate(CraftingQueueState state)
+    {
+        if (_nextActive == null)
+        {
+            state.NextActive = state;
+            state.PreviousActive = state;
+            _nextActive = state;
+        }
+        else
+        {
+            state.NextActive = _nextActive;
+            state.PreviousActive = _nextActive.PreviousActive;
+            state.PreviousActive!.NextActive = state;
+            _nextActive.PreviousActive = state;
+        }
+        _activeCount++;
+    }
+
+    private void Deactivate(CraftingQueueState state)
+    {
+        if (state.NextActive == null) return;
+        if (--_activeCount == 0) _nextActive = null;
+        else
+        {
+            state.PreviousActive!.NextActive = state.NextActive;
+            state.NextActive.PreviousActive = state.PreviousActive;
+            if (ReferenceEquals(_nextActive, state)) _nextActive = state.NextActive;
+        }
+        state.NextActive = null;
+        state.PreviousActive = null;
     }
 
     private bool CompleteExecution(CraftingQueueState state)
     {
         if (state.Revision >= long.MaxValue - 1) return false;
         var batch = state.Batches[0];
-        ItemStore.PreparedResourceChange? items;
+        ItemStore.PreparedItemChange? items;
         long deadline;
         try
         {
@@ -237,27 +258,23 @@ public sealed class CraftingService(ItemStore store)
         catch (OutOfMemoryException) { return false; }
         catch (ArgumentException) { return false; }
         catch (InvalidOperationException) { return false; }
-        if (!store.TryEnterAggregateMutation()) return false;
+        if (!EconomyTransaction.TryBegin(store, out var transaction)) return false;
         try
         {
-            try
-            {
-                items!.Install();
-                InstallationStage?.Invoke(1);
-            }
-            catch { items!.Rollback(); return false; }
+            if (!transaction.TryInstall(items, installationStage: InstallationStage)) return false;
             batch.Remaining--;
             if (batch.Remaining == 0) state.Batches.RemoveAt(0);
             state.TotalExecutions--;
+            if (state.TotalExecutions == 0) Deactivate(state);
             state.OutputSlotBudget -= batch.OutputSlots;
             state.QueuedDurationTicks -= batch.DurationTicks;
             state.ActiveDeadlineTick = deadline;
             state.Revision++;
-            Notify(state.Collection.ItemContainer.Publish);
-            Publish(state);
+            transaction.Notify(static value => value.Publish(), state.Collection.ItemContainer);
+            Publish(ref transaction, state);
             return true;
         }
-        finally { store.ExitAggregateMutation(); }
+        finally { LastPublicationError ??= transaction.PublicationError; transaction.Dispose(); }
     }
 
     public void DestroyStation(long stationId)
@@ -279,10 +296,12 @@ public sealed class CraftingService(ItemStore store)
         if (store.Publishing) throw new InvalidOperationException("Cannot clear crafting storage during publication.");
         foreach (var state in _queues.Values) Destroy(state);
         _queues.Clear();
+        _currentTick = -1;
     }
 
     private void Destroy(CraftingQueueState state)
     {
+        Deactivate(state);
         state.Collection.Dispose();
         store.DestroyContainer(state.Reserved);
         state.Batches.Clear();
@@ -296,15 +315,9 @@ public sealed class CraftingService(ItemStore store)
     private bool Owns(CraftingQueueState state) => !state.Destroyed &&
         _queues.TryGetValue((state.StationId, state.AccountId), out var registered) && ReferenceEquals(state, registered);
 
-    private void Publish(CraftingQueueState state)
+    private void Publish(ref EconomyTransaction transaction, CraftingQueueState state)
     {
-        Notify(state.Publish);
-        if (Changed != null) Notify(() => Changed(state));
-    }
-
-    private void Notify(Action notification)
-    {
-        try { notification(); }
-        catch (Exception exception) { LastPublicationError ??= exception; }
+        transaction.Notify(static value => value.Publish(), state);
+        transaction.Notify(Changed, state);
     }
 }

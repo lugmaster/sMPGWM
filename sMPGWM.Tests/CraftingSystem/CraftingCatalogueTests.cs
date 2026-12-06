@@ -9,6 +9,29 @@ namespace sMPGWM.Tests.CraftingSystem;
 public sealed class CraftingCatalogueTests
 {
     [Test]
+    public void StationRecipeIndicesPreserveAuthoredOrderAndResolveDisplayDefinitions()
+    {
+        var data = GameplayTestData.Load();
+        foreach (var station in data.SpaceStations.All)
+        {
+            Assert.That(station.CraftingRecipeIndices.Count, Is.EqualTo(station.CraftingRecipeIds.Count));
+            for (var index = 0; index < station.CraftingRecipeIndices.Count; index++)
+            {
+                var recipeIndex = station.CraftingRecipeIndices[index];
+                var recipe = data.CraftingRecipes.All[recipeIndex];
+                Assert.That(recipe.Id, Is.EqualTo(station.CraftingRecipeIds[index]));
+                Assert.That(station.AllowsCraftingRecipe(recipeIndex), Is.True);
+                Assert.That(recipe.OutputDefinition, Is.SameAs(data.Items.GetById(recipe.Output.ItemId)));
+                Assert.That(recipe.OutputCategory, Is.SameAs(data.ItemCategories.GetById(recipe.CategoryId)));
+                for (var component = 0; component < recipe.RequiredComponents.Count; component++)
+                    Assert.That(recipe.ComponentDefinitions[component], Is.SameAs(data.Items.GetById(recipe.RequiredComponents[component].ItemId)));
+            }
+            Assert.That(station.AllowsCraftingRecipe(-1), Is.False);
+            Assert.That(station.AllowsCraftingRecipe(data.CraftingRecipes.All.Count), Is.False);
+        }
+    }
+
+    [Test]
     public void AuthoredRecipesAreSeparateFromInventoryAndResolveTheirItems()
     {
         var data = GameplayTestData.Load();

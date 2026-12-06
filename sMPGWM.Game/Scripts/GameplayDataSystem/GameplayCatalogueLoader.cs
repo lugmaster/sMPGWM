@@ -122,10 +122,10 @@ public static class GameplayCatalogueLoader
         catalogues.ValidateLoadouts();
         CatalogueParser.WithSource(SpaceStationSource, () =>
         {
-            foreach (var station in catalogues.SpaceStations.All)
-                foreach (var recipeId in station.CraftingRecipeIds)
-                    if (!catalogues.CraftingRecipes.TryGetById(recipeId, out _))
-                        throw new ArgumentException($"Station '{station.Id}' CraftingRecipeIds references unknown recipe '{recipeId}'.");
+            var recipeIndices = new Dictionary<string, int>(catalogues.CraftingRecipes.All.Count, StringComparer.Ordinal);
+            for (var index = 0; index < catalogues.CraftingRecipes.All.Count; index++)
+                recipeIndices.Add(catalogues.CraftingRecipes.All[index].Id, index);
+            foreach (var station in catalogues.SpaceStations.All) station.PrepareCraftingRecipes(recipeIndices);
             return true;
         });
         CatalogueParser.WithSource(EconomyCatalogueLoader.TradingPolicySource, () =>

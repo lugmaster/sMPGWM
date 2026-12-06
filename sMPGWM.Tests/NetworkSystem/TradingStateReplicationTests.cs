@@ -226,6 +226,8 @@ public sealed class TradingStateReplicationTests
                 Vector2.Zero, TargetPlayer.ControlGeneration);
             TargetPlayer.ControlledShip!.InstallDockingState(docking, station);
             Network = new NetworkManager { GameWorld = Target };
+            typeof(NetworkManager).GetField("_tradingOpenGeneration", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(Network, 1L);
+            typeof(NetworkManager).GetField("_tradingOpenStation", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(Network, 1L);
             var map = (Dictionary<int, string>)typeof(NetworkManager).GetField("_weaponEntityNames",
                 BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Network)!;
             map.Add(1, record.EntityId);
@@ -235,7 +237,7 @@ public sealed class TradingStateReplicationTests
 
         internal Array State(long token, long revision, long wallet, long walletRevision, long stock, long traderBalance)
         {
-            var items = TradeStateCodec.EncodeItems(SourcePlayer, 1);
+            var items = StationItemCodec.EncodeItems(SourcePlayer, 1);
             using var stacks = new Array();
             var limit = GameplayDefinitions.Current.Items.All[_definition].StackLimit;
             for (var index = 0; index < InventoryController.InitialCapacity; index++)
@@ -246,7 +248,7 @@ public sealed class TradingStateReplicationTests
                 stock -= count;
             }
             return new Array { 1L, token, revision, traderBalance, 100L, new Array { _definition },
-                stacks, 1L, wallet, walletRevision, items };
+                stacks, 1L, wallet, walletRevision, items, 1L };
         }
 
         internal Array Observer(long token, long revision, long stock, long balance)

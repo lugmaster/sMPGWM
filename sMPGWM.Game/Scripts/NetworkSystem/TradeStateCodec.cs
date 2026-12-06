@@ -13,94 +13,35 @@ namespace sMPGWM.Scripts.NetworkSystem;
 internal static class TradeStateCodec
 {
     internal const int Station = 0, Token = 1, Revision = 2, TraderBalance = 3, RestockTarget = 4,
-        Definitions = 5, Slots = 6, ViewCount = 7, Account = 7, WalletBalance = 8, WalletRevision = 9, Items = 10, Count = 11;
+        Definitions = 5, Slots = 6, ViewCount = 7, Account = 7, WalletBalance = 8, WalletRevision = 9, Items = 10, OpenGeneration = 11, Count = 12;
     private const int StackIdentity = 0, StackDefinition = 1, StackQuantity = 2, StackFields = 3;
     private const int ItemShip = 2, InventorySlots = 7, EquipmentSlots = 8, ItemDefinition = 1;
-    private static DefinitionSet<ItemDefinition>? _indexedDefinitions;
-    private static readonly Dictionary<string, int> DefinitionIndices = new(StringComparer.Ordinal);
 
-    internal static Array Encode(TraderState trader, long token, CurrencyAccount account, Array items)
+    internal static Array Encode(TraderState trader, long token, CurrencyAccount account, Array items, long openGeneration)
     {
         var state = EncodeView(trader, token);
         state.Add(account.RuntimeId);
         state.Add(account.Balance);
         state.Add(account.Revision);
         state.Add(items);
+        state.Add(openGeneration);
         return state;
     }
 
     internal static Array EncodeView(TraderState trader, long token)
     {
-        EnsureDefinitionIndices();
         using var definitions = new Array();
         using var slots = new Array();
         foreach (var definition in trader.Catalogue) definitions.Add(definition);
         foreach (var item in trader.Inventory.InventorySnapshot.Slots)
         {
-            using var stack = item == null ? new Array() : new Array { checked((long)item.Id.Value), DefinitionIndices[item.DefinitionId], item.Count };
+            using var stack = item == null ? new Array() : new Array { checked((long)item.Id.Value), GameplayDefinitions.Current.Items.GetIndexById(item.DefinitionId), item.Count };
             slots.Add(stack);
         }
         return new Array { trader.StationId, token, trader.Revision, trader.Account.Balance,
             trader.RestockTarget, definitions, slots };
     }
 
-    private static void EnsureDefinitionIndices()
-    {
-        var definitions = GameplayDefinitions.Current.Items;
-        if (ReferenceEquals(_indexedDefinitions, definitions)) return;
-        DefinitionIndices.Clear();
-        for (var index = 0; index < definitions.All.Count; index++) DefinitionIndices.Add(definitions.All[index].Id, index);
-        _indexedDefinitions = definitions;
-    }
-
-    internal static Array EncodeItems(PlayerSession player, int entity)
-    {
-        EnsureDefinitionIndices();
-        var items = ItemSnapshotCodec.Encode(player);
-        items[ItemShip] = entity;
-        for (var field = InventorySlots; field <= EquipmentSlots; field++)
-        {
-            using var slots = items[field].AsGodotArray();
-            foreach (var value in slots)
-            {
-                using var item = value.AsGodotArray();
-                if (item.Count != 0) item[ItemDefinition] = DefinitionIndices[item[ItemDefinition].AsString()];
-            }
-        }
-        return items;
-    }
-
-    internal static bool DecodeItemReferences(Array items)
-    {
-        if (items.Count != 10 || items[ItemShip].VariantType != Variant.Type.Int ||
-            items[ItemShip].AsInt64() is <= 0 or > int.MaxValue) return false;
-        var definitions = GameplayDefinitions.Current.Items.All;
-        // Validate every reference before rewriting the packet for the shared item confirmation codec.
-        for (var field = InventorySlots; field <= EquipmentSlots; field++)
-        {
-            if (items[field].VariantType != Variant.Type.Array) return false;
-            using var slots = items[field].AsGodotArray();
-            if (slots.Count > ItemContainer.MaxCapacity) return false;
-            foreach (var value in slots)
-            {
-                if (value.VariantType != Variant.Type.Array) return false;
-                using var item = value.AsGodotArray();
-                if (item.Count == 0) continue;
-                if (item.Count != 10 || item[ItemDefinition].VariantType != Variant.Type.Int ||
-                    item[ItemDefinition].AsInt64() < 0 || item[ItemDefinition].AsInt64() >= definitions.Count) return false;
-            }
-        }
-        for (var field = InventorySlots; field <= EquipmentSlots; field++)
-        {
-            using var slots = items[field].AsGodotArray();
-            foreach (var value in slots)
-            {
-                using var item = value.AsGodotArray();
-                if (item.Count != 0) item[ItemDefinition] = definitions[item[ItemDefinition].AsInt32()].Id;
-            }
-        }
-        return true;
-    }
 
     internal static bool TryDecodeView(Array state, out TraderView view, out long accountId,
         out long walletBalance, out long walletRevision)
@@ -112,6 +53,7 @@ internal static class TradeStateCodec
             if (state[index].VariantType != (index is Definitions or Slots or Items ? Variant.Type.Array : Variant.Type.Int)) return false;
         accountId = state[Account].AsInt64(); walletBalance = state[WalletBalance].AsInt64(); walletRevision = state[WalletRevision].AsInt64();
         if (accountId is <= 0 or long.MaxValue || walletBalance < 0 || walletRevision is < 0 or long.MaxValue ||
+            state[OpenGeneration].AsInt64() is <= 0 or long.MaxValue ||
             !TryDecodeTrader(state, out var decoded, out var identities)) return false;
         // A stack cannot simultaneously belong to the trader and the player's confirmed inventory/equipment.
         using var items = state[Items].AsGodotArray();

@@ -27,6 +27,12 @@ layout_mode = 2
 layout_mode = 2
 text = "Craftables"
 
+[node name="RecipeSearch" type="LineEdit" parent="Crafting/Craftables"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Search craftables..."
+clear_button_enabled = true
+
 [node name="Recipes" type="Tree" parent="Crafting/Craftables"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -129,11 +135,25 @@ size_flags_horizontal = 3
 text = "Fee: 0 credits
 Time: 0 s"
 
-[node name="ProductionStatus" type="Label" parent="Crafting/Details"]
+[node name="ProductionProgress" type="ProgressBar" parent="Crafting/Details"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
+step = 0.0
+show_percentage = false
+
+[node name="ProductionStatus" type="Label" parent="Crafting/Details/ProductionProgress"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 text = "No production running."
-autowrap_mode = 2
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Actions" type="HBoxContainer" parent="Crafting/Details"]
 layout_mode = 2

@@ -1,4 +1,4 @@
-using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.NetworkSystem;
 using System;
 using System.Collections.Generic;
 using sMPGWM.Scripts.AbilitySystem;
@@ -15,7 +15,8 @@ public sealed class GameplaySimulation : IDisposable
     private const int MaxTransfers = 32;
     private readonly GameWorld _world;
     private readonly AbilityRuntime _abilities;
-    private readonly Queue<Action> _economyTransactions = new(MaxTransfers);
+    private readonly Queue<PendingEconomyCommand> _economyTransactions = new(MaxTransfers);
+    private readonly PendingEconomyCommand[] _executingEconomyCommands = new PendingEconomyCommand[MaxTransfers];
     private readonly Queue<PendingTransfer> _transfers = new(MaxTransfers);
     private readonly PendingTransfer[] _completedTransfers = new PendingTransfer[MaxTransfers];
     private readonly TransferResult[] _transferResults = new TransferResult[MaxTransfers];
@@ -47,11 +48,10 @@ public sealed class GameplaySimulation : IDisposable
         return _world.CaptureState(completedTick, _abilities.CaptureSequence(), localHotbar);
     }
 
-    internal bool QueueEconomyTransaction(Action execute)
+    internal bool QueueEconomyTransaction(PendingEconomyCommand transaction)
     {
         if (_disposed || _economyTransactions.Count >= MaxTransfers) return false;
-        ArgumentNullException.ThrowIfNull(execute);
-        _economyTransactions.Enqueue(execute);
+        _economyTransactions.Enqueue(transaction);
         return true;
     }
 
@@ -80,7 +80,13 @@ public sealed class GameplaySimulation : IDisposable
             _world.StepTraders(tick);
             _world.StepCrafting(tick);
             var transactionCount = _economyTransactions.Count;
-            for (var i = 0; i < transactionCount; i++) _economyTransactions.Dequeue()();
+            for (var i = 0; i < transactionCount; i++) _executingEconomyCommands[i] = _economyTransactions.Dequeue();
+            for (var i = 0; i < transactionCount; i++)
+            {
+                var command = _executingEconomyCommands[i];
+                _executingEconomyCommands[i] = default;
+                command.Execute();
+            }
             var count = _transfers.Count;
             for (var i = 0; i < count; i++)
             {
@@ -132,7 +138,11 @@ public sealed class GameplaySimulation : IDisposable
                 completed(result.Peer, result.Request, result.Result);
             }
         }
-        finally { _stepping = false; }
+        finally
+        {
+            Array.Clear(_executingEconomyCommands);
+            _stepping = false;
+        }
     }
 
     private void RecordAbility(int peer, long request, AbilityActivationResult result) =>
@@ -142,6 +152,14 @@ public sealed class GameplaySimulation : IDisposable
     {
         AbilityCommandProcessor.RemovePeer(peer);
         WeaponSimulation.ReloadCommandProcessor.RemovePeer(peer);
+        for (var i = 0; i < _executingEconomyCommands.Length; i++)
+            if (_executingEconomyCommands[i].Peer == peer) _executingEconomyCommands[i] = default;
+        var economyCount = _economyTransactions.Count;
+        for (var i = 0; i < economyCount; i++)
+        {
+            var transaction = _economyTransactions.Dequeue();
+            if (transaction.Peer != peer) _economyTransactions.Enqueue(transaction);
+        }
         var count = _transfers.Count;
         for (var i = 0; i < count; i++)
         {
@@ -157,6 +175,7 @@ public sealed class GameplaySimulation : IDisposable
         _world.ReleaseCelestialAreaSimulation();
         _transfers.Clear();
         _economyTransactions.Clear();
+        Array.Clear(_executingEconomyCommands);
         Array.Clear(_completedTransfers);
         AbilityCommandProcessor.Clear();
         WeaponSimulation.Dispose();
