@@ -14,10 +14,19 @@ public partial class ShipController
 {
     internal void CaptureGameplaySyncState(ShipGameplaySyncState destination) => ShipRuntime.CaptureSyncState(destination);
 
-    internal bool ApplyGameplaySyncState(GameplaySnapshotEntry entry) => ShipRuntime.Confirm(entry.Revision,
-        entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent,
-        entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption);
+    internal bool ApplyGameplaySyncState(GameplaySnapshotEntry entry, bool presentDestruction = true)
+    {
+        _suppressDestruction = !presentDestruction;
+        try
+        {
+            return ShipRuntime.Confirm(entry.Revision,
+                entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent,
+                entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
+                entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent,
+                entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption);
+        }
+        finally { _suppressDestruction = false; }
+    }
 
     internal bool ApplyGameplaySyncState(ShipGameplaySyncState entry) => ShipRuntime.Confirm(entry.Revision,
         entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.ResolvedShipStats, entry.EnergyCurrent,
@@ -246,8 +255,13 @@ public partial class ShipController
 
     internal void ApplyRestorationState(RestoredShipState saved)
     {
-        ShipRuntime.RestoreState(saved.Runtime, GameplayDefinitions.Current);
-        AbilitySelection.Replace(saved.AbilitySelection);
-        RestoreMovementState(saved.Movement);
+        _suppressDestruction = true;
+        try
+        {
+            ShipRuntime.RestoreState(saved.Runtime, GameplayDefinitions.Current);
+            AbilitySelection.Replace(saved.AbilitySelection);
+            RestoreMovementState(saved.Movement);
+        }
+        finally { _suppressDestruction = false; }
     }
 }

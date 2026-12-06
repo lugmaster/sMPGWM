@@ -107,9 +107,12 @@ parser.add_argument("--render-host", action="store_true", help="Render the host 
 parser.add_argument("--render-client", action="store_true", help="Render client1 with a headless host to distinguish host-wide residency rendering cost.")
 parser.add_argument("--show-collider-canvas", action="store_true", help="Controlled staging experiment: restore collision-shape CanvasItem rendering for comparison.")
 parser.add_argument("--asteroids", choices=["fields", "maximum"], help="Stage an asteroid population comparison without editing production content.")
+parser.add_argument("--ready-sample", action="store_true", help="Wait for host readiness before connecting clients; begin warmup/sample only after every peer enters the game.")
 parser.add_argument("--prepare-only", action="store_true", help="Stage and build the isolated workload without launching peers.")
 parser.add_argument("--field-separated", action="store_true", help="Place peers near asteroids in separate high-demand regions; seconds measures the ready-state sample.")
 args = parser.parse_args() # TEST-SUPPORT: PERF-RUN-016 | Tests: sMPGWM.Tests.PerformanceProcessTests
+if args.ready_sample and (args.field_separated or args.latejoin or args.scenario in ("matrix", "restored")):
+    parser.error("--ready-sample requires one steady scenario without late joining or field separation.")
 if args.render_host and args.render_client:
     parser.error("Choose either --render-host or --render-client.")
 source_root = select_source_root(ROOT, args.source_root)
@@ -273,6 +276,21 @@ import_project_if_needed(project, engine, output / "import.log",
 if args.prepare_only:
     print("PREPARED", str(project), flush=True)
     raise SystemExit(0)
+def wait_for_game(processes, run, timeout=120):
+    deadline = time.monotonic() + timeout
+    while True:
+        ready = True
+        for name, process, _ in processes:
+            if process.poll() is not None:
+                raise RuntimeError(f"{name} exited before readiness: {process.returncode}")
+            log = run / name / "engine.log"
+            ready &= log.exists() and "Game flow: InGame" in log.read_text(encoding="utf-8", errors="replace")
+        if ready:
+            return
+        if time.monotonic() >= deadline:
+            raise TimeoutError("Peers did not reach InGame before the readiness deadline.")
+        time.sleep(.1)
+
 results = [] # TEST-SUPPORT: PERF-RUN-057 | Tests: sMPGWM.Tests.PerformanceProcessTests
 for players in args.players: # TEST-SUPPORT: PERF-RUN-058 | Tests: sMPGWM.Tests.PerformanceProcessTests
     for repeat in range(1,args.repeats+1): # TEST-SUPPORT: PERF-RUN-059 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -285,18 +303,26 @@ for players in args.players: # TEST-SUPPORT: PERF-RUN-058 | Tests: sMPGWM.Tests.
         proxy = DatagramProxy(port,args.impairment) if args.impairment != "none" else None # TEST-SUPPORT: PERF-PROXY-START | Tests: sMPGWM.Tests.PerformanceProcessTests
         started = time.monotonic() # TEST-SUPPORT: PERF-RUN-066 | Tests: sMPGWM.Tests.PerformanceProcessTests
         print("RUN",run.name,"port",port,flush=True) # TEST-SUPPORT: PERF-RUN-067 | Tests: sMPGWM.Tests.PerformanceProcessTests
+        client_start = 0.0
+        sample_gate = run / "sample.ready"
         try: # TEST-SUPPORT: PERF-RUN-068 | Tests: sMPGWM.Tests.PerformanceProcessTests
             for index in range(players): # TEST-SUPPORT: PERF-RUN-069 | Tests: sMPGWM.Tests.PerformanceProcessTests
                 name = "host" if index == 0 else "client-" + str(index) # TEST-SUPPORT: PERF-RUN-070 | Tests: sMPGWM.Tests.PerformanceProcessTests
+                if args.ready_sample and index == 1:
+                    wait_for_game(processes, run)
+                    client_start = time.monotonic() - started
                 delay = 0 if index == 0 else (10 if args.scenario == "restored" else 3) + (index-1)*0.5 # TEST-SUPPORT: PERF-RUN-071 | Tests: sMPGWM.Tests.PerformanceProcessTests
+                if args.ready_sample and index > 0:
+                    delay = client_start + (index - 1) * .5
                 if args.latejoin and index == players-1: # TEST-SUPPORT: PERF-RUN-072 | Tests: sMPGWM.Tests.PerformanceProcessTests
                     delay = 60 # TEST-SUPPORT: PERF-RUN-073 | Tests: sMPGWM.Tests.PerformanceProcessTests
                 time.sleep(max(0,started+delay-time.monotonic())) # TEST-SUPPORT: PERF-RUN-074 | Tests: sMPGWM.Tests.PerformanceProcessTests
                 peer = run / name # TEST-SUPPORT: PERF-RUN-075 | Tests: sMPGWM.Tests.PerformanceProcessTests
                 peer.mkdir(exist_ok=True) # TEST-SUPPORT: PERF-RUN-076 | Tests: sMPGWM.Tests.PerformanceProcessTests
                 stream = (peer / "engine.log").open("w",encoding="utf-8") # TEST-SUPPORT: PERF-RUN-077 | Tests: sMPGWM.Tests.PerformanceProcessTests
-                seconds = args.seconds + (3 if index == 0 or index == rendered_peer else 0) - (0 if args.field_separated else delay) # TEST-SUPPORT: PERF-RUN-078 | Tests: sMPGWM.Tests.PerformanceProcessTests
+                seconds = args.seconds + (3 if index == 0 or index == rendered_peer else 0) - (0 if args.field_separated or args.ready_sample else delay) # TEST-SUPPORT: PERF-RUN-078 | Tests: sMPGWM.Tests.PerformanceProcessTests
                 env = dict(os.environ,APPDATA=str(peer / "userdata"),PERF_ROLE="host" if index == 0 else "client",PERF_PORT=str(port),PERF_SECONDS=str(seconds),PERF_SCENARIO=args.scenario,PERF_OUTPUT=str(peer),PERF_OFFSET=str(delay),PERF_PLAYERS=str(players)) # TEST-SUPPORT: PERF-RUN-079 | Tests: sMPGWM.Tests.PerformanceProcessTests
+                if args.ready_sample: env["PERF_SAMPLE_GATE"] = str(sample_gate)
                 env["PERF_RENDER_HOST"] = "1" if index == rendered_peer else "0" # TEST-SUPPORT: PERF-RENDER-HOST-ENV | Tests: sMPGWM.Tests.PerformanceProcessTests
                 env["PERF_COLLECT"] = "0" if args.uninstrumented else "1" # TEST-SUPPORT: PERF-COLLECT-1 | Tests: sMPGWM.Tests.PerformanceProcessTests
                 if args.asteroids: env["PERF_ASTEROIDS"] = args.asteroids
@@ -306,10 +332,14 @@ for players in args.players: # TEST-SUPPORT: PERF-RUN-058 | Tests: sMPGWM.Tests.
                 display = ["--windowed", "--resolution", "1280x720"] if index == rendered_peer else ["--headless"] # TEST-SUPPORT: PERF-RENDER-HOST-DISPLAY | Tests: sMPGWM.Tests.PerformanceProcessTests
                 process = subprocess.Popen([engine,*display,"--max-fps","60","--path",str(project)],stdout=stream,stderr=subprocess.STDOUT,env=env) # TEST-SUPPORT: PERF-RUN-080 | Tests: sMPGWM.Tests.PerformanceProcessTests
                 processes.append((name,process,stream)) # TEST-SUPPORT: PERF-RUN-081 | Tests: sMPGWM.Tests.PerformanceProcessTests
+            if args.ready_sample:
+                wait_for_game(processes, run)
+                sample_gate.write_text("All peers entered InGame; each recorder marks sample_start before warmup.")
+                print("READY", run.name, "starting warmup/sample", flush=True)
             while any(p.poll() is None for _,p,_ in processes): # TEST-SUPPORT: PERF-RUN-082 | Tests: sMPGWM.Tests.PerformanceProcessTests
                 if proxy is not None and proxy.error is not None: # TEST-SUPPORT: PERF-PROXY-FAIL-1 | Tests: sMPGWM.Tests.PerformanceProcessTests
                     raise RuntimeError("Impairment proxy failed: " + proxy.error) # TEST-SUPPORT: PERF-PROXY-FAIL-2 | Tests: sMPGWM.Tests.PerformanceProcessTests
-                if time.monotonic()-started > args.seconds + (300 if args.field_separated else 60): # TEST-SUPPORT: PERF-RUN-083 | Tests: sMPGWM.Tests.PerformanceProcessTests
+                if time.monotonic()-started > args.seconds + (300 if args.field_separated or args.ready_sample else 60): # TEST-SUPPORT: PERF-RUN-083 | Tests: sMPGWM.Tests.PerformanceProcessTests
                     raise TimeoutError("Performance run timed out") # TEST-SUPPORT: PERF-RUN-084 | Tests: sMPGWM.Tests.PerformanceProcessTests
                 time.sleep(1) # TEST-SUPPORT: PERF-RUN-085 | Tests: sMPGWM.Tests.PerformanceProcessTests
             codes = {name:p.returncode for name,p,_ in processes} # TEST-SUPPORT: PERF-RUN-086 | Tests: sMPGWM.Tests.PerformanceProcessTests

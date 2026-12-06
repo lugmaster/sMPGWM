@@ -146,6 +146,11 @@ internal static class GameSessionFactory
         world.AddChild(effects);
         effects.Initialize();
         scope.Defer(() => effects.Clear(long.MaxValue));
+        var explosions = new VfxSystem.ExplosionPresentationController { Name = "ExplosionEffects" };
+        scope.Defer(() => ReleaseNode(explosions));
+        world.AddChild(explosions);
+        explosions.Initialize();
+        scope.Own(new VfxSystem.ExplosionPresentationBinding(gameWorld, network, explosions));
         var weaponPresentation = new VfxSystem.WeaponPresentationBinding { Name = "WeaponPresentation" };
         scope.Defer(() => ReleaseNode(weaponPresentation));
         world.AddChild(weaponPresentation);

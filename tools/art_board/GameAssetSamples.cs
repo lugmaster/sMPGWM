@@ -41,12 +41,12 @@ public static class GameAssetSamples
                 Save(directory, samples, image, "Items / " + item.CategoryName, item.DisplayName,
                     item.Id, "Gameplay catalogue / " + item.Id);
             }
+            ExportWeaponEffects(directory, samples, new VfxAssetProvider(catalogues.Ships.All, catalogues.SpaceStations.All));
         }
         finally
         {
             ownedIcons?.Free();
         }
-        ExportWeaponEffects(directory, samples);
         ExportBackgroundLayers(directory, samples);
     }
 
@@ -88,11 +88,11 @@ public static class GameAssetSamples
         }
     }
 
-    private static void ExportWeaponEffects(string directory, List<ArtBoardSample> samples)
+    private static void ExportWeaponEffects(string directory, List<ArtBoardSample> samples, VfxAssetProvider assets)
     {
         for (var index = 0; index < WeaponPresentationProfiles.Count; index++)
         {
-            var profile = new WeaponPresentationProfile(WeaponPresentationProfiles.GetId(index));
+            var profile = assets.GetWeaponProfile(index);
             ExportAnimation(directory, samples, profile.Id, "Muzzle", profile.Muzzle);
             ExportAnimation(directory, samples, profile.Id, "Impact", profile.Impact);
             var node = profile.Tracer.Instantiate<Node2D>();

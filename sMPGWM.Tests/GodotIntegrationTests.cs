@@ -27,7 +27,7 @@ public class GodotIntegrationTests
         try
         {
             // Copy only what these integration tests use. The actual game configuration and user data stay untouched.
-            CopyTree(Path.Combine(game, ".godot/mono/temp/bin", configuration), Path.Combine(staging, ".godot/mono/temp/bin", configuration));
+            CopyTree(Path.Combine(game, ".godot/mono/temp/bin", configuration), Path.Combine(staging, ".godot/mono/temp/bin/Debug"));
             CopyTree(Path.Combine(game, "Scripts"), Path.Combine(staging, "Scripts"));
             CopyTree(Path.Combine(game, "assets/ui/cursors"), Path.Combine(staging, "assets/ui/cursors"));
             CopyTree(Path.Combine(game, "assets/game_data"), Path.Combine(staging, "assets/game_data"));

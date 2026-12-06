@@ -61,7 +61,8 @@ public partial class GameWorld
         station.Revision = checked(station.Revision + 1);
         if (station.Runtime.Destroyed)
         {
-            sMPGWM.Scripts.VfxSystem.ExplosionEffect.Play(this, station.Position, station.Runtime.Definition.Explosion);
+            if (station.Runtime.Definition.Explosion is { } explosion)
+                ExplosionRequested?.Invoke(station.Position, explosion);
             ReleaseStationShips(id);
             station.Active = false;
             _stationPool?.Suppress(id);
@@ -150,8 +151,8 @@ public partial class GameWorld
                 _stationById.Add(station.Id, station);
                 _spaceStations.Add(station);
             }
-            if (!baseline && !station.Runtime.Destroyed && snapshot.Destroyed)
-                sMPGWM.Scripts.VfxSystem.ExplosionEffect.Play(this, station.Position, station.Runtime.Definition.Explosion);
+            if (!baseline && !station.Runtime.Destroyed && snapshot.Destroyed && station.Runtime.Definition.Explosion is { } explosion)
+                ExplosionRequested?.Invoke(station.Position, explosion);
             station.Runtime.Restore(snapshot.Health, snapshot.Shield, snapshot.ShieldDowntimeRemaining, snapshot.LastRefreshTime);
             station.Active = snapshot.Active;
             station.Revision = snapshot.Revision;

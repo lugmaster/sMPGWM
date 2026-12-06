@@ -136,7 +136,7 @@ public partial class NetworkManager
             if (GameWorld.Entities.TryGetValue(entry.Entity, out var candidate) && !candidate.ValidateGameplaySyncState(entry)) return false;
         foreach (var entry in entries)
             if (GameWorld.Entities.TryGetValue(entry.Entity, out var ship))
-                ship.ApplyGameplaySyncState(entry);
+                ship.ApplyGameplaySyncState(entry, presentDestruction: !requireComplete);
         SeedGameplayDeltas(entries);
         return true;
     }

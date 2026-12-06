@@ -44,6 +44,8 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
     private bool _activeSeen; // TEST-SUPPORT: PERF-WORKLOAD-0027 | Tests: sMPGWM.Tests.PerformanceProcessTests
     private bool _restoreStarted; // TEST-SUPPORT: PERF-WORKLOAD-0028 | Tests: sMPGWM.Tests.PerformanceProcessTests
     private bool _restoreVerified; // TEST-SUPPORT: PERF-WORKLOAD-0029 | Tests: sMPGWM.Tests.PerformanceProcessTests
+    private string? _sampleGate;
+    private double _sampleStart = -1;
     private double _seconds; // TEST-SUPPORT: PERF-WORKLOAD-0030 | Tests: sMPGWM.Tests.PerformanceProcessTests
     private double _offset; // TEST-SUPPORT: PERF-WORKLOAD-OFFSET-1 | Tests: sMPGWM.Tests.PerformanceProcessTests
     private double _firstActive = -1; // TEST-SUPPORT: PERF-WORKLOAD-0031 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -75,6 +77,7 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
 
     public override void _Ready() // TEST-SUPPORT: PERF-WORKLOAD-0048 | Tests: sMPGWM.Tests.PerformanceProcessTests
     { // TEST-SUPPORT: PERF-WORKLOAD-0049 | Tests: sMPGWM.Tests.PerformanceProcessTests
+        _sampleGate = System.Environment.GetEnvironmentVariable("PERF_SAMPLE_GATE");
         _renderHost = System.Environment.GetEnvironmentVariable("PERF_RENDER_HOST") == "1";
         _host = System.Environment.GetEnvironmentVariable("PERF_ROLE") == "host"; // TEST-SUPPORT: PERF-WORKLOAD-0050 | Tests: sMPGWM.Tests.PerformanceProcessTests
         _scenario = System.Environment.GetEnvironmentVariable("PERF_SCENARIO") ?? "matrix"; // TEST-SUPPORT: PERF-WORKLOAD-0051 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -107,7 +110,13 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
         } // TEST-SUPPORT: PERF-WORKLOAD-0061 | Tests: sMPGWM.Tests.PerformanceProcessTests
         PerformanceRecorder.Frame(delta); // TEST-SUPPORT: PERF-WORKLOAD-0062 | Tests: sMPGWM.Tests.PerformanceProcessTests
         var elapsed = _clock.Elapsed.TotalSeconds;
-        if (_renderHost && !_capturedFrame && (_fieldWorkload == null ? elapsed >= 20 : _fieldWorkload.SampleSeconds >= _seconds - 2))
+        if (_sampleGate != null && _sampleStart < 0 && File.Exists(_sampleGate))
+        {
+            _sampleStart = elapsed;
+            PerformanceRecorder.Mark("sample_start");
+        }
+        var sampleElapsed = _sampleGate == null ? elapsed : _sampleStart < 0 ? -1 : elapsed - _sampleStart;
+        if (_renderHost && !_capturedFrame && (_fieldWorkload == null ? sampleElapsed >= 20 : _fieldWorkload.SampleSeconds >= _seconds - 2))
         {
             _capturedFrame = true;
             PerformanceRecorder.Mark("render_capture_start");
@@ -266,7 +275,7 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
                 } // TEST-SUPPORT: PERF-WORKLOAD-0159 | Tests: sMPGWM.Tests.PerformanceProcessTests
             } // TEST-SUPPORT: PERF-WORKLOAD-0160 | Tests: sMPGWM.Tests.PerformanceProcessTests
         } // TEST-SUPPORT: PERF-WORKLOAD-0161 | Tests: sMPGWM.Tests.PerformanceProcessTests
-        if (_fieldWorkload == null ? elapsed >= _seconds : _fieldWorkload.SampleSeconds >= _seconds) Finish(); // TEST-SUPPORT: PERF-WORKLOAD-0162 | Tests: sMPGWM.Tests.PerformanceProcessTests
+        if (_fieldWorkload == null ? sampleElapsed >= _seconds : _fieldWorkload.SampleSeconds >= _seconds) Finish(); // TEST-SUPPORT: PERF-WORKLOAD-0162 | Tests: sMPGWM.Tests.PerformanceProcessTests
     } // TEST-SUPPORT: PERF-WORKLOAD-0163 | Tests: sMPGWM.Tests.PerformanceProcessTests
 
     private void CaptureFieldMap()

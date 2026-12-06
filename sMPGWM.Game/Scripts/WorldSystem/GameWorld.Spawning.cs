@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Godot;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Scripts.WorldSystem;
 
@@ -11,6 +13,7 @@ public partial class GameWorld
     public AgentSpawner AgentSpawner => _spawning ??= new(this);
     private readonly HashSet<HostileShipAgent> _agents = new();
     internal event Action<ShipController>? EntityInactivated;
+    public event Action<Vector2, ExplosionDefinition>? ExplosionRequested;
     internal SquadMembershipIndex SquadMembershipIndex { get; } = new();
 
     internal void RegisterAgent(HostileShipAgent agent)
@@ -37,17 +40,29 @@ public partial class GameWorld
         EntityInactivated?.Invoke(ship);
         if (ship.Agent is { } agent) SquadMembershipIndex.Remove(agent);
         ship.Releasing -= OnShipReleasing;
+        ship.Destroyed -= OnShipDestroyed;
         ship.ClearInput();
         ship.Velocity = Godot.Vector2.Zero;
         ship.Hide();
         ship.ProcessMode = Godot.Node.ProcessModeEnum.Disabled;
     }
 
-    internal void WireEntityLifetime(ShipController ship) => ship.Releasing += OnShipReleasing;
+    internal void WireEntityLifetime(ShipController ship)
+    {
+        ship.Releasing += OnShipReleasing;
+        ship.Destroyed += OnShipDestroyed;
+    }
+
+    private void OnShipDestroyed(ShipController ship)
+    {
+        if (ship.Definition.Explosion is { } definition)
+            ExplosionRequested?.Invoke(ship.DisplayedPosition, definition);
+    }
 
     private void OnShipReleasing(ShipController ship)
     {
         ship.Releasing -= OnShipReleasing;
+        ship.Destroyed -= OnShipDestroyed;
         ReleaseAgent(ship.Agent);
         if (_entities.TryGetValue(ship.EntityId, out var registered) && ReferenceEquals(registered, ship))
             _entities.Remove(ship.EntityId);

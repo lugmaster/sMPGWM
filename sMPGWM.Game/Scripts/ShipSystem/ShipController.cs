@@ -16,6 +16,7 @@ public partial class ShipController : CharacterBody2D
     private object? _owner;
     private bool _released;
     internal event Action<ShipController>? Releasing;
+    internal event Action<ShipController>? Destroyed;
     internal GamePlaySystem.HostileShipAgent? Agent
     {
         get => _owner as GamePlaySystem.HostileShipAgent;
@@ -79,6 +80,7 @@ public partial class ShipController : CharacterBody2D
         finally
         {
             Releasing = null;
+            Destroyed = null;
             try
             {
                 Agent?.AssignShip(null);
@@ -178,6 +180,7 @@ public partial class ShipController : CharacterBody2D
         else ClearInput();
     }
     private bool _explosionPlayed;
+    private bool _suppressDestruction;
     private void OnRuntimeChanged()
     {
         if (ShipRuntime.ConfigurationRevision > MovementConfigurationRevision) RefreshMovementConfiguration();
@@ -185,8 +188,7 @@ public partial class ShipController : CharacterBody2D
         if (!_explosionPlayed)
         {
             _explosionPlayed = true;
-            if (GetParent() is { } parent)
-                sMPGWM.Scripts.VfxSystem.ExplosionEffect.Play(parent, GlobalPosition, Definition.Explosion);
+            if (!_suppressDestruction) Destroyed?.Invoke(this);
         }
         ReleaseStationDocking();
         ClearInput();

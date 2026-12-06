@@ -13,7 +13,7 @@ public partial class ShotPresentationController : Node2D
     private readonly NodePath _shipVisualPath = new("ShipVisuals");
     private readonly Pending[] _pending = new Pending[QueueCapacity];
     private readonly ShotSequenceWindow _dedup = new();
-    private readonly Pool[] _pools = new Pool[7];
+    private readonly VfxEffectPool[] _pools = new VfxEffectPool[7];
     private readonly AudioStreamPlayer2D[] _voices = new AudioStreamPlayer2D[24];
     private readonly double[] _voiceTicks = new double[24];
     private WeaponPresentationProfile[] _profiles = [];
@@ -52,7 +52,7 @@ public partial class ShotPresentationController : Node2D
     {
         if (_initialized) throw new InvalidOperationException("Weapon presentation is already initialized.");
         _profiles = new WeaponPresentationProfile[WeaponPresentationProfiles.Count];
-        for (var i = 0; i < _profiles.Length; i++) _profiles[i] = new(WeaponPresentationProfiles.GetId(i));
+        for (var i = 0; i < _profiles.Length; i++) _profiles[i] = VfxAssetProvider.Current.GetWeaponProfile(i);
         // ceil(90 weapons * profile rate * lifetime) + one synchronized 90-shot burst, rounded up.
         var capacities = new[] { 192, 224, 416, 128, 128, 224, 320 };
         for (var i = 0; i < _pools.Length; i++)
@@ -64,19 +64,8 @@ public partial class ShotPresentationController : Node2D
             var ends = kind switch { 0 => _profiles[profile].MuzzleFrameEnds, 2 => _profiles[profile].ImpactFrameEnds, _ => null };
             var duration = kind switch { 0 => _profiles[profile].MuzzleDuration, 1 => TracerDuration,
                 2 => _profiles[profile].ImpactDuration, _ => ShieldDuration };
-            var pool = _pools[i] = new(capacities[i], kind, duration, ends);
-            for (var slot = 0; slot < pool.Effects.Length; slot++)
-            {
-                var node = scene == null ? new ShieldFlash() : scene.Instantiate<Node2D>();
-                node.Name = "Effect" + i + "_" + slot;
-                node.Visible = false;
-                node.ProcessMode = ProcessModeEnum.Disabled;
-                node.ZIndex = kind == 3 ? 11 : 10;
-                AddChild(node);
-                var sprite = node.GetNodeOrNull<AnimatedSprite2D>("Visual");
-                sprite?.Stop();
-                pool.Effects[slot] = new(node, sprite);
-            }
+            _pools[i] = new VfxEffectPool(this, capacities[i], (VfxEffectKind)kind, duration,
+                scene, ends, namePrefix: "Effect" + i + "_", zIndex: kind == 3 ? 11 : 10);
         }
         for (var i = 0; i < _voices.Length; i++)
         {
@@ -107,7 +96,7 @@ public partial class ShotPresentationController : Node2D
         _localTick = Math.Max(_localTick, localTick);
         _remoteTick = Math.Max(_remoteTick, remoteTick);
         // Release expired slots before accepting this frame's simultaneous burst.
-        for (var i = 0; i < _pools.Length; i++) UpdatePool(_pools[i]);
+        for (var i = 0; i < _pools.Length; i++) _pools[i].Advance(_localTick / 60, _remoteTick / 60);
         for (var i = 0; i < _pendingCount;)
         {
             var pending = _pending[i];
@@ -134,7 +123,7 @@ public partial class ShotPresentationController : Node2D
             {
                 muzzle.Owner = shooter.GetNodeOrNull<Node2D>(_shipVisualPath);
                 muzzle.Offset = shooter.ShipRuntime.WeaponFixturePoints[shot.Muzzle];
-                UpdateEffect(_pools[shot.Profile * 3], muzzle, now);
+                _pools[shot.Profile * 3].Refresh(muzzle, now / 60);
             }
         }
         var tracerPool = _pools[shot.Profile * 3 + 1];
@@ -143,7 +132,7 @@ public partial class ShotPresentationController : Node2D
         {
             tracer.Origin = shot.Origin;
             tracer.Endpoint = shot.Endpoint;
-            UpdateEffect(tracerPool, tracer, now);
+            tracerPool.Refresh(tracer, now / 60);
         }
         if (shot.Hit)
             Acquire(_pools[shot.Profile * 3 + 2], shot.Tick, now, pending.Local, shot.Endpoint, shot.Normal.Angle());
@@ -166,83 +155,8 @@ public partial class ShotPresentationController : Node2D
     private void PlayShieldContact(long tick, double now, bool local, Vector2 position, Vector2 normal) =>
         Acquire(_pools[6], tick, now, local, position, normal.Angle());
 
-    private static Effect? Acquire(Pool pool, long startTick, double now, bool local, Vector2 position, float angle)
-    {
-        if (now - startTick + 1e-9 >= pool.Duration * 60) return null;
-        if (pool.FreeCount == 0) { pool.Dropped++; return null; }
-        var index = pool.Free[--pool.FreeCount];
-        pool.Active[pool.ActiveCount++] = index;
-        pool.HighWater = Math.Max(pool.HighWater, pool.ActiveCount);
-        var effect = pool.Effects[index];
-        effect.StartTick = startTick;
-        effect.Local = local;
-        effect.Owner = null;
-        effect.Offset = Vector2.Zero;
-        effect.Origin = position;
-        effect.Endpoint = position;
-        effect.Node.Transform = Transform2D.Identity;
-        effect.Node.GlobalPosition = position;
-        effect.Node.GlobalRotation = angle;
-        effect.Node.Modulate = Colors.White;
-        effect.Node.SelfModulate = Colors.White;
-        effect.Node.Visible = true;
-        if (effect.Animation != null)
-        {
-            effect.Animation.Stop();
-            effect.Animation.SpeedScale = 1;
-            effect.Animation.SetFrameAndProgress(0, 0);
-        }
-        UpdateEffect(pool, effect, now);
-        return effect;
-    }
-
-    private void UpdatePool(Pool pool)
-    {
-        for (var i = 0; i < pool.ActiveCount;)
-        {
-            var index = pool.Active[i];
-            var effect = pool.Effects[index];
-            var now = effect.Local ? _localTick : _remoteTick;
-            if (now - effect.StartTick + 1e-9 >= pool.Duration * 60)
-            {
-                Release(effect);
-                pool.Active[i] = pool.Active[--pool.ActiveCount];
-                pool.Free[pool.FreeCount++] = index;
-            }
-            else { UpdateEffect(pool, effect, now); i++; }
-        }
-    }
-
-    private static void UpdateEffect(Pool pool, Effect effect, double now)
-    {
-        var age = Math.Max(0, (now - effect.StartTick) / 60);
-        if (pool.Kind == 0 && GodotObject.IsInstanceValid(effect.Owner))
-        {
-            effect.Node.GlobalPosition = effect.Owner!.GlobalTransform * effect.Offset;
-            effect.Node.GlobalRotation = effect.Owner.GlobalRotation;
-        }
-        else if (pool.Kind == 1)
-            effect.Node.GlobalPosition = effect.Origin.Lerp(effect.Endpoint, (float)Math.Clamp(age / pool.Duration, 0, 1));
-        if (effect.Animation != null && pool.FrameEnds != null)
-        {
-            var frame = 0;
-            while (frame < pool.FrameEnds.Length - 1 && age + 1e-9 >= pool.FrameEnds[frame]) frame++;
-            var start = frame == 0 ? 0 : pool.FrameEnds[frame - 1];
-            effect.Animation.SetFrameAndProgress(frame, (float)Math.Clamp((age - start) / (pool.FrameEnds[frame] - start), 0, 1));
-        }
-        if (pool.Kind == 3) effect.Node.Modulate = new Color(1, 1, 1, (float)(1 - age / pool.Duration));
-    }
-
-    private static void Release(Effect effect)
-    {
-        effect.Node.Visible = false;
-        effect.Owner = null;
-        effect.Offset = Vector2.Zero;
-        effect.Origin = Vector2.Zero;
-        effect.Endpoint = Vector2.Zero;
-        effect.StartTick = 0;
-        effect.Animation?.Stop();
-    }
+    private static VfxEffectInstance? Acquire(VfxEffectPool pool, long startTick, double now, bool local, Vector2 position, float angle) =>
+        pool.Acquire(startTick / 60d, now / 60, local, position, angle);
 
     public void Clear(long cutoffTick, Guid session = default)
     {
@@ -253,14 +167,7 @@ public partial class ShotPresentationController : Node2D
         _pendingCount = 0;
         _dedup.Clear();
         if (!_initialized) return;
-        for (var i = 0; i < _pools.Length; i++)
-        {
-            var pool = _pools[i];
-            for (var j = 0; j < pool.ActiveCount; j++) Release(pool.Effects[pool.Active[j]]);
-            pool.ActiveCount = 0;
-            pool.FreeCount = pool.Free.Length;
-            for (var j = 0; j < pool.Free.Length; j++) pool.Free[j] = j;
-        }
+        for (var i = 0; i < _pools.Length; i++) _pools[i].Clear();
         for (var i = 0; i < _voices.Length; i++) { _voices[i].Stop(); _voices[i].Stream = null; _voiceTicks[i] = 0; }
     }
 
@@ -273,42 +180,4 @@ public partial class ShotPresentationController : Node2D
         public bool Local;
     }
 
-    internal sealed class Pool
-    {
-        public readonly Effect[] Effects;
-        public readonly int[] Free;
-        public readonly int[] Active;
-        public readonly int Kind;
-        public readonly double Duration;
-        public readonly double[]? FrameEnds;
-        public int FreeCount;
-        public int ActiveCount;
-        public int HighWater;
-        public long Dropped;
-        public EffectPoolMetrics Metrics => new(Effects.Length, ActiveCount, HighWater, Dropped);
-
-        public Pool(int capacity, int kind, double duration, double[]? frameEnds)
-        {
-            Effects = new Effect[capacity];
-            Free = new int[capacity];
-            Active = new int[capacity];
-            Kind = kind;
-            Duration = duration;
-            FrameEnds = frameEnds;
-            FreeCount = capacity;
-            for (var i = 0; i < capacity; i++) Free[i] = i;
-        }
-    }
-
-    internal sealed class Effect(Node2D node, AnimatedSprite2D? animation)
-    {
-        public readonly Node2D Node = node;
-        public readonly AnimatedSprite2D? Animation = animation;
-        public long StartTick;
-        public bool Local;
-        public Vector2 Origin;
-        public Vector2 Endpoint;
-        public Vector2 Offset;
-        public Node2D? Owner;
-    }
 }

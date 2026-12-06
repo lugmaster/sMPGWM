@@ -14,6 +14,7 @@ public partial class DefinitionStartup : Node
             GameplayDefinitions.Initialize();
             ShipSystem.ShipPreparation.Prepare(GameplayDefinitions.Current.Ships.All);
             SpaceStationSystem.SpaceStationPreparation.Prepare(GameplayDefinitions.Current.SpaceStations.All);
+            VfxSystem.VfxAssetProvider.Prepare(GameplayDefinitions.Current.Ships.All, GameplayDefinitions.Current.SpaceStations.All);
         }
         catch (Exception error)
         {

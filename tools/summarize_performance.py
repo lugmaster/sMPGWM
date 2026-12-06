@@ -94,6 +94,8 @@ def phase_windows(arguments): # TEST-SUPPORT: FPS-0072 | Tests: sMPGWM.Tests.Per
             return []
         end = min(duration, measured)
         return [] if end <= 0 else [("field_firing", 0, end, end >= 180)]
+    if arguments.get("ready_sample_missing"):
+        return []
     if duration <= 30: # TEST-SUPPORT: FPS-0201 | Tests: sMPGWM.Tests.PerformanceProcessTests
         return [("startup_smoke", 0, duration, False)] # TEST-SUPPORT: FPS-0202 | Tests: sMPGWM.Tests.PerformanceProcessTests
     if arguments.get("scenario", "matrix") == "matrix": # TEST-SUPPORT: FPS-0074 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -110,6 +112,10 @@ def summarize_peer(peer_dir, manifest, root, players): # TEST-SUPPORT: FPS-0079 
     arguments["players"] = [players] # TEST-SUPPORT: FPS-0083 | Tests: sMPGWM.Tests.PerformanceProcessTests
     offset = offset_for(peer_dir.name, arguments, workload) # TEST-SUPPORT: FPS-0084 | Tests: sMPGWM.Tests.PerformanceProcessTests
     markers = read_csv(peer_dir / "markers.csv") # TEST-SUPPORT: FPS-0085 | Tests: sMPGWM.Tests.PerformanceProcessTests
+    if arguments.get("ready_sample"):
+        starts = [float(row["time_s"]) for row in markers if row["name"] == "sample_start"]
+        offset = -starts[0] if starts else 0
+        arguments["ready_sample_missing"] = not starts
     if arguments.get("field_separated"):
         starts = [float(row["time_s"]) for row in markers if row["name"] == "field_sample_start"]
         offset = -starts[0] if starts else 0

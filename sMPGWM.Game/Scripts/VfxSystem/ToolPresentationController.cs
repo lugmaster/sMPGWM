@@ -8,28 +8,20 @@ namespace sMPGWM.Scripts.VfxSystem;
 public partial class ToolPresentationController : Node2D
 {
     public const int Capacity = 192;
-    private readonly ToolBeamEffect[] _effects = new ToolBeamEffect[Capacity];
-    private readonly AcceptedToolPulse[] _pulses = new AcceptedToolPulse[Capacity];
-    private readonly bool[] _local = new bool[Capacity];
+    private VfxEffectPool? _pool;
     private readonly NetworkSystem.ShotSequenceWindow _sequences = new();
     private Guid _session;
     private double _localTick, _remoteTick;
     private bool _initialized;
-    public long CapacityDrops { get; private set; }
-    public int ActiveCount { get; private set; }
+    public long CapacityDrops => _pool?.Metrics.Dropped ?? 0;
+    public int ActiveCount => _pool?.ActiveCount ?? 0;
+    public EffectPoolMetrics Metrics => _pool?.Metrics ?? default;
 
     public void Initialize()
     {
         if (_initialized) throw new InvalidOperationException("Tool presentation already initialized.");
-        var scene = GD.Load<PackedScene>("res://scenes/vfx/ToolBeam.tscn");
-        for (var i = 0; i < Capacity; i++)
-        {
-            var effect = _effects[i] = scene.Instantiate<ToolBeamEffect>();
-            effect.Visible = false;
-            effect.ProcessMode = ProcessModeEnum.Disabled;
-            AddChild(effect);
-            effect.Initialize();
-        }
+        _pool = new VfxEffectPool(this, Capacity, VfxEffectKind.ToolBeam, 1,
+            VfxAssetProvider.Current.ToolBeam, namePrefix: "ToolEffect");
         _initialized = true;
     }
 
@@ -39,15 +31,11 @@ public partial class ToolPresentationController : Node2D
         var now = local ? _localTick : _remoteTick;
         if (now >= pulse.Tick + pulse.DurationTicks ||
             !_sequences.Accept(pulse.Session, pulse.Item, pulse.Sequence, pulse.Tick, (long)now)) return;
-        for (var i = 0; i < Capacity; i++)
-        {
-            if (_pulses[i].Item != 0) continue;
-            _pulses[i] = pulse;
-            _local[i] = local;
-            ActiveCount++;
-            return;
-        }
-        CapacityDrops++;
+        var effect = _pool!.Acquire(pulse.Tick / 60d, now / 60, local, pulse.Origin,
+            (pulse.Endpoint - pulse.Origin).Angle(), pulse.DurationTicks / 60d);
+        if (effect == null) return;
+        ((ToolBeamEffect)effect.Node).SetPulse(pulse);
+        _pool.Refresh(effect, now / 60);
     }
 
     public void Advance(double localTick, double remoteTick)
@@ -55,22 +43,7 @@ public partial class ToolPresentationController : Node2D
         if (!_initialized || !double.IsFinite(localTick) || !double.IsFinite(remoteTick)) return;
         _localTick = Math.Max(_localTick, localTick);
         _remoteTick = Math.Max(_remoteTick, remoteTick);
-        for (var i = 0; i < Capacity; i++)
-        {
-            var pulse = _pulses[i];
-            if (pulse.Item == 0) continue;
-            var now = _local[i] ? _localTick : _remoteTick;
-            if (now < pulse.Tick) continue;
-            if (now >= pulse.Tick + pulse.DurationTicks)
-            {
-                _effects[i].Visible = false;
-                _pulses[i] = default;
-                ActiveCount--;
-                continue;
-            }
-            if (!_effects[i].Visible) _effects[i].SetPulse(pulse);
-            _effects[i].SetPhase((float)((now - pulse.Tick) / pulse.DurationTicks));
-        }
+        _pool!.Advance(_localTick / 60, _remoteTick / 60);
     }
 
     public void Clear(long cutoff, Guid session)
@@ -78,9 +51,7 @@ public partial class ToolPresentationController : Node2D
         _session = session;
         _localTick = _remoteTick = cutoff;
         _sequences.Clear(session, cutoff);
-        Array.Clear(_pulses);
-        ActiveCount = 0;
-        if (_initialized) for (var i = 0; i < Capacity; i++) _effects[i].Visible = false;
+        _pool?.Clear();
     }
 
     public override void _ExitTree() => Clear(long.MaxValue, Guid.Empty);

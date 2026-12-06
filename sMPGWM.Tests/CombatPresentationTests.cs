@@ -61,8 +61,8 @@ public sealed class CombatPresentationTests
         var effects = Create(session);
         try
         {
-            var smg = new WeaponPresentationProfile("smg_standard");
-            var laser = new WeaponPresentationProfile("laser_standard");
+            var smg = VfxAssetProvider.Current.GetWeaponProfile(0);
+            var laser = VfxAssetProvider.Current.GetWeaponProfile(1);
             Assert.That(smg.MuzzleDuration, Is.EqualTo(.05).Within(.00001));
             Assert.That(smg.ImpactDuration, Is.EqualTo(.225).Within(.00001));
             Assert.That(laser.MuzzleDuration, Is.EqualTo(.1).Within(.00001));

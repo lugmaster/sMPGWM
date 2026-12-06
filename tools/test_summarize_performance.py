@@ -65,5 +65,33 @@ class FieldPerformanceSummaryTests(unittest.TestCase):
                          [("idle", 30, 210, True), ("active", 240, 420, True), ("burst", 450, 630, True)])
 
 
+class ReadyPerformanceSummaryTests(unittest.TestCase):
+    def summarize(self, gate):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            peer = root / "client-1"
+            peer.mkdir()
+            (peer / "workload.json").write_text(json.dumps({"offset": 25}))
+            (peer / "recorder.json").write_text(json.dumps({"enabled": True}))
+            (peer / "markers.csv").write_text("time_s,name\n" + ("50,sample_start\n" if gate else ""))
+            (peer / "frames.csv").write_text(
+                "time_s,delta_ms,process_work_ms,physics_work_ms\n"
+                "10,100,50,50\n60,100,50,50\n80,16,1,1\n169,16,1,1\n170,100,50,50\n")
+            manifest = {"arguments": {"seconds": 120, "ready_sample": True, "scenario": "combat"}}
+            result, _ = summarize_peer(peer, manifest, root, 5)
+            return result
+
+    def test_ready_gate_excludes_startup_warmup_and_teardown(self):
+        result = self.summarize(True)
+        phase = result["phases"][0]
+        self.assertEqual(result["offsetSeconds"], -50)
+        self.assertEqual((phase["startSeconds"], phase["endSeconds"]), (30, 120))
+        self.assertEqual(phase["statistics"]["frameIntervalMs"]["count"], 2)
+        self.assertEqual(phase["statistics"]["frameIntervalMs"]["maximum"], 16)
+
+    def test_missing_gate_cannot_be_reported_as_ready_measurement(self):
+        self.assertEqual(self.summarize(False)["phases"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
