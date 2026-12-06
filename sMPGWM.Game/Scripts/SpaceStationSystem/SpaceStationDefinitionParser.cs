@@ -12,7 +12,7 @@ internal static class SpaceStationDefinitionParser
     {
         if (token is not JObject row) throw new ArgumentException("Expected station object.");
         foreach (var property in row.Properties())
-            if (property.Name is not ("Id" or "Name" or "Description" or "TexturePath" or "Icon" or
+            if (property.Name is not ("Id" or "Name" or "Description" or "TexturePath" or "Explosion" or "Icon" or
                 "HubPoints" or "Collider" or "Mass" or "Health" or "HealthRegeneration" or
                 "ShieldCapacity" or "RechargeTime" or "DownTime"))
                 throw new ArgumentException("Unknown station field: " + property.Name);
@@ -52,6 +52,7 @@ internal static class SpaceStationDefinitionParser
         if (health <= 0 || shield > 0 && recharge <= 0) throw new ArgumentException("Invalid station capacity or recharge time.");
         return new SpaceStationDefinition(Text("Id"), Text("Name"), Text("Description"), resolveIcon(Text("Icon")),
             texture, hubs, Number(row["Mass"], "Mass"), health,
-            Number(row["HealthRegeneration"], "HealthRegeneration"), shield, recharge, Number(row["DownTime"], "DownTime"));
+            Number(row["HealthRegeneration"], "HealthRegeneration"), shield, recharge, Number(row["DownTime"], "DownTime"))
+        { Explosion = sMPGWM.Scripts.VfxSystem.ExplosionDefinition.Parse(row["Explosion"], textureAvailable) };
     }
 }

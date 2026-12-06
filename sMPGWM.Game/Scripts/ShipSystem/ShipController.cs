@@ -177,10 +177,17 @@ public partial class ShipController : CharacterBody2D
         if (ShipRuntime.IsAlive && !Docking.ControlsLocked) _input = input;
         else ClearInput();
     }
+    private bool _explosionPlayed;
     private void OnRuntimeChanged()
     {
         if (ShipRuntime.ConfigurationRevision > MovementConfigurationRevision) RefreshMovementConfiguration();
-        if (ShipRuntime.IsAlive) return;
+        if (ShipRuntime.IsAlive) { _explosionPlayed = false; return; }
+        if (!_explosionPlayed)
+        {
+            _explosionPlayed = true;
+            if (GetParent() is { } parent)
+                sMPGWM.Scripts.VfxSystem.ExplosionEffect.Play(parent, GlobalPosition, Definition.Explosion);
+        }
         ReleaseStationDocking();
         ClearInput();
         Velocity = Vector2.Zero;

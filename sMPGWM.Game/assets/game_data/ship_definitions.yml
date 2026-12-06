@@ -3,6 +3,13 @@ Ships:
   - Name: "fighter"
     Description: "An agile combat ship with bonuses to speed, acceleration, and handling."
     TexturePath: "res://assets/mocks/ship_fighter_reference.png"
+    Explosion:
+      TexturePath: res://assets/vfx/explosions/explosion_large_red.png
+      Columns: 12
+      Rows: 1
+      FrameCount: 12
+      FramesPerSecond: 20
+      Scale: 1
     ToolFixturePoint: [15, 0]
     WeaponFixturePoints:
       - [1, -15]
@@ -39,6 +46,13 @@ Ships:
   - Name: "alien_fighter"
     Description: "An agile combat ship with bonuses to speed, acceleration, and handling."
     TexturePath: "res://assets/mocks/ship_hostile_reference.png"
+    Explosion:
+      TexturePath: res://assets/vfx/explosions/explosion_large_red.png
+      Columns: 12
+      Rows: 1
+      FrameCount: 12
+      FramesPerSecond: 20
+      Scale: 1
     ToolFixturePoint: [15, 0]
     WeaponFixturePoints:
       - [1, -15]

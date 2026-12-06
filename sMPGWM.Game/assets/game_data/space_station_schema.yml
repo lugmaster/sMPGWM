@@ -99,6 +99,49 @@
                 "maximum": 3.4028234663852886e+38
               }
             }
+          },
+          "Explosion": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "TexturePath",
+              "Columns",
+              "Rows",
+              "FrameCount",
+              "FramesPerSecond",
+              "Scale"
+            ],
+            "properties": {
+              "TexturePath": {
+                "type": "string",
+                "pattern": "^res://.+"
+              },
+              "Columns": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 4096
+              },
+              "Rows": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 4096
+              },
+              "FrameCount": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 16777216
+              },
+              "FramesPerSecond": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000
+              },
+              "Scale": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000
+              }
+            }
           }
         },
         "allOf": [

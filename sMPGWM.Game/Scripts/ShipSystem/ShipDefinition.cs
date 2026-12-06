@@ -8,6 +8,7 @@ namespace sMPGWM.Scripts.ShipSystem;
 public sealed record ShipDefinition : GameplayDefinition
 {
     public string Name { get; }
+    public sMPGWM.Scripts.VfxSystem.ExplosionDefinition? Explosion { get; init; }
     public string TexturePath { get; }
     public IReadOnlyList<Vector2> ColliderPoints { get; }
     public IReadOnlyList<Vector2> WeaponFixturePoints { get; }

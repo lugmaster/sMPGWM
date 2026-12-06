@@ -8,6 +8,7 @@ namespace sMPGWM.Scripts.SpaceStationSystem;
 
 public sealed record SpaceStationDefinition : GameplayDefinition
 {
+    public sMPGWM.Scripts.VfxSystem.ExplosionDefinition? Explosion { get; init; }
     public string TexturePath { get; }
     public IReadOnlyList<Vector2> HubPoints { get; }
     public double Mass { get; }

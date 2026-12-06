@@ -40,7 +40,7 @@ internal static class ShipDefinitionParser
             return points;
         }
         foreach (var property in ((JObject)row).Properties())
-            Require(property.Name is "Name" or "Description" or "TexturePath" or "ColliderPoints" or
+            Require(property.Name is "Name" or "Description" or "TexturePath" or "Explosion" or "ColliderPoints" or
                 "WeaponFixturePoints" or "ToolFixturePoint" or "Mass" or "Health" or "StatModifiers", property.Name);
         name = Text("Name");
         var description = Text("Description");
@@ -72,7 +72,7 @@ internal static class ShipDefinitionParser
             EnergyProduction = Modifier("EnergyProduction"), EnergyStorage = Modifier("EnergyStorage")
         };
         return new ShipDefinition(name, description, texturePath, colliderPoints, weaponFixturePoints, stats, mass, health)
-        { ToolFixturePoint = toolFixturePoint };
+        { ToolFixturePoint = toolFixturePoint, Explosion = sMPGWM.Scripts.VfxSystem.ExplosionDefinition.Parse(row["Explosion"], textureAvailable) };
     }
 
     internal static bool IsUsablePolygon(Vector2[] points)
