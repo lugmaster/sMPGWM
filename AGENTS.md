@@ -25,7 +25,8 @@ sMPGWM is a **2D top-down coop multiplayer space shooter** developed in **Godot 
 - Match namespaces to the directory structure and name files after their primary type.
 - Keep the 60 FPS game loop and 30 Hz network tick fast: avoid unnecessary per-frame and per-tick allocations and reuse buffers where practical.
 - Network payloads must contain only arrays and scalar values (numbers, booleans, and strings), using a predefined positional schema and numeric indices for game-object references; do not encode field names or key-value mappings.
-
+- Use C# Events/Actions instead of Godot Signals
+- Prioritize Godot built-in features except Signals over custom implementations
 ## Traceability of test-support code
 
 - Mark test-support code in `sMPGWM.Game` so reviewers can identify non-production code and review it for removal or exclusion before shipping. No markers are needed inside `sMPGWM.Tests`.
