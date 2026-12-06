@@ -3,19 +3,19 @@ using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using sMPGWM.Scripts.GameConfigSystem;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 
 namespace sMPGWM.Scripts.FileLoadingSystem;
 
 public static class FileLoader
 {
+    private static readonly ContextLogger Log = new(nameof(FileLoader));
     public static JObject LoadYamlBounded(string userPath, string defaultPath, string schemaPath, int maximumBytes)
     {
         if (maximumBytes <= 0) throw new ArgumentOutOfRangeException(nameof(maximumBytes));
         var reloadConfig = GameConfig.ReloadConfigOnStart;
         if (reloadConfig || !AtomicTextFile.Exists(ProjectSettings.GlobalizePath(userPath)))
         {
-            Logger.Info($"{(reloadConfig ? "Forced reload" : "Missing file")} — copying default from {defaultPath} to {userPath}");
             var defaults = ReadBoundedTextFile(defaultPath, maximumBytes);
             var directory = userPath.GetBaseDir();
             var error = DirAccess.MakeDirRecursiveAbsolute(directory);
@@ -27,7 +27,7 @@ public static class FileLoader
                 throw new InvalidOperationException(new DataLoadError("User file could not be written",
                     failure.Message, userPath, Exception: failure).ToDisplayString(), failure);
             }
-            Logger.Info($"Copied default YAML file to {userPath}");
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Copied default YAML: source={defaultPath}, destination={userPath}, forced={reloadConfig}.");
         }
         var document = ReadBoundedTextFile(userPath, maximumBytes);
         var schema = ReadBoundedTextFile(schemaPath, maximumBytes);
@@ -68,15 +68,16 @@ public static class FileLoader
 
     public static JObject LoadYaml(string userPath, string defaultPath, string schemaPath)
     {
-        return LoadYaml(userPath, defaultPath, schemaPath, null);
+        return LoadYaml(userPath, defaultPath, schemaPath, null, out _);
     }
 
     internal static JObject LoadYaml(string userPath, string defaultPath, string schemaPath,
-        Dictionary<string, string>? capture)
+        Dictionary<string, string>? capture, out bool copiedDefault)
     {
         var filesResult = PrepareAndReadFiles(userPath, defaultPath, schemaPath, "YAML", "YAML schema");
         if (!filesResult.IsSuccess) throw new InvalidOperationException(filesResult.Error!.ToDisplayString());
         var files = filesResult.Value!;
+        copiedDefault = files.CopiedDefault;
         var result = YamlParser.ValidateAndReturn(files.DefinitionText, files.SchemaText, userPath, schemaPath);
         if (!result.IsSuccess) throw new InvalidOperationException(result.Error!.ToDisplayString());
         if (capture != null)
@@ -84,6 +85,8 @@ public static class FileLoader
             capture[defaultPath.GetFile()] = files.DefinitionText;
             capture[schemaPath.GetFile()] = files.SchemaText;
         }
+        else if (copiedDefault && Log.IsEnabled(LogLevel.Debug))
+            Log.Debug($"Copied default YAML: source={defaultPath}, destination={userPath}, forced={GameConfig.ReloadConfigOnStart}.");
         return (JObject)result.Value!;
     }
 
@@ -97,16 +100,14 @@ public static class FileLoader
         string schemaFormat)
     {
         var reloadConfig = GameConfig.ReloadConfigOnStart;
+        var copiedDefault = false;
 
         if (reloadConfig || !AtomicTextFile.Exists(ProjectSettings.GlobalizePath(userPath)))
         {
-            Logger.Info(
-                $"{(reloadConfig ? "Forced reload" : "Missing file")} — " +
-                $"copying default from {defaultPath} to {userPath}");
-
             var copyResult = CopyDefaultFile(defaultPath, userPath, dataFormat);
             if (!copyResult.IsSuccess)
                 return LoadResult<DefinitionFileContents>.Failure(copyResult.Error!);
+            copiedDefault = true;
         }
 
         var definitionResult = ReadTextFile(userPath, $"{dataFormat} definition file");
@@ -118,7 +119,7 @@ public static class FileLoader
             return LoadResult<DefinitionFileContents>.Failure(schemaResult.Error!);
 
         return LoadResult<DefinitionFileContents>.Success(
-            new DefinitionFileContents(definitionResult.Value!, schemaResult.Value!));
+            new DefinitionFileContents(definitionResult.Value!, schemaResult.Value!, copiedDefault));
     }
 
     private static LoadResult<bool> CopyDefaultFile(
@@ -182,7 +183,6 @@ public static class FileLoader
                 error.Message, userPath, Exception: error));
         }
 
-        Logger.Info($"Copied default {dataFormat} file to {userPath}");
         return LoadResult<bool>.Success(true);
     }
 
@@ -232,5 +232,6 @@ public static class FileLoader
 
     private sealed record DefinitionFileContents(
         string DefinitionText,
-        string SchemaText);
+        string SchemaText,
+        bool CopiedDefault);
 }

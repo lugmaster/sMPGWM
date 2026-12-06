@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Log = preload("res://addons/godot_advanced_logger/gdscript/GodotLogger.gd")
+
 # Run with use_dev_spawning_fixture=true and --headless --script <this file>.
 func _initialize() -> void:
     run.call_deferred()
@@ -22,21 +24,21 @@ func run() -> void:
             aliens += 1
             var near_spawn: bool = child.global_position.distance_to(Vector2(640, 100)) < 64 or child.global_position.distance_to(Vector2(640, 300)) < 64
             if not sprite.is_visible_in_tree() or not near_spawn:
-                push_error("Alien is hidden or incorrectly placed")
+                Log.error("Alien is hidden or incorrectly placed", {}, "enemy_spawning_smoke")
                 quit(1)
                 return
             if child.get_node("CollisionPolygon2D").polygon.size() != 35:
-                push_error("Alien collider does not have 35 points")
+                Log.error("Alien collider does not have 35 points", {}, "enemy_spawning_smoke")
                 quit(1)
                 return
         if aliens != 2:
-            push_error("Expected exactly two aliens in the active host session, found %d" % aliens)
+            Log.error("Expected exactly two aliens in the active host session, found %d" % aliens, {}, "enemy_spawning_smoke")
             quit(1)
             return
-        print("ENEMY_SPAWNING_SMOKE passed: active host has two visible aliens at separated positions")
+        Log.info("ENEMY_SPAWNING_SMOKE passed: active host has two visible aliens at separated positions", {}, "enemy_spawning_smoke")
         flow.QuitToStartMenu("", 0)
         await create_timer(0.2).timeout
         quit(0)
         return
-    push_error("Enemy spawning smoke timed out before entering gameplay")
+    Log.error("Enemy spawning smoke timed out before entering gameplay", {}, "enemy_spawning_smoke")
     quit(1)

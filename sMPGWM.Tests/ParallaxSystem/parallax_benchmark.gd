@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Log = preload("res://addons/godot_advanced_logger/gdscript/GodotLogger.gd")
+
 var sample_count := 240
 var build_configuration := "Debug"
 var output_directory := "res://measurements"
@@ -34,7 +36,7 @@ func run() -> void:
         "build": build_configuration,
         "scope": "Isolated background only; no gameplay or networking; one run per phase"
     }
-    print("PARALLAX_BENCH hardware: ", JSON.stringify(report))
+    Log.info(str("PARALLAX_BENCH hardware: ") + str(JSON.stringify(report)), {}, "parallax_benchmark")
     world = Node2D.new()
     root.add_child(world)
     camera = Camera2D.new()
@@ -55,7 +57,7 @@ func run() -> void:
         var initialized_at := Time.get_ticks_usec()
         background = load("res://Scripts/ParallaxSystem/ParallaxMotion.cs").new()
         world.add_child(background)
-        print("PARALLAX_BENCH coarse_startup_ms: ", (Time.get_ticks_usec() - initialized_at) / 1000.0)
+        Log.info(str("PARALLAX_BENCH coarse_startup_ms: ") + str((Time.get_ticks_usec() - initialized_at) / 1000.0), {}, "parallax_benchmark")
         if not await settle():
             return
         await warm_frames(60)
@@ -64,7 +66,7 @@ func run() -> void:
         var capture := output_directory.path_join("parallax_%dx%d.png" % [dimensions.x, dimensions.y])
         var screenshot := root.get_texture().get_image()
         if screenshot.save_png(capture) != OK:
-            push_error("Could not save benchmark capture")
+            Log.error("Could not save benchmark capture", {}, "parallax_benchmark")
             quit(1)
             return
         await measure("panning", dimensions, 1)
@@ -75,7 +77,7 @@ func run() -> void:
     file.close()
     background.queue_free()
     await process_frame
-    print("PARALLAX_BENCH passed")
+    Log.info("PARALLAX_BENCH passed", {}, "parallax_benchmark")
     quit(0)
 
 func warm_frames(count: int) -> void:
@@ -88,7 +90,7 @@ func settle() -> bool:
     while stable_frames < 10:
         await process_frame
         if Time.get_ticks_msec() >= deadline:
-            push_error("Background did not settle before benchmark")
+            Log.error("Background did not settle before benchmark", {}, "parallax_benchmark")
             quit(1)
             return false
         if background.get("IsCoverageReady") and background.get("PendingBakeCount") == 0:
@@ -139,7 +141,7 @@ func measure(label: String, dimensions: Vector2i, motion: int) -> void:
         "max_cached_texture_bytes": max_bytes, "retained_previous_view_frames": uncovered_frames
     }
     scenarios.append(result)
-    print("PARALLAX_BENCH ", JSON.stringify(result))
+    Log.info(str("PARALLAX_BENCH ") + str(JSON.stringify(result)), {}, "parallax_benchmark")
 
 func summarize(values: Array[float]) -> Dictionary:
     var total := 0.0

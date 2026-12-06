@@ -1,4 +1,5 @@
-﻿using System;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
@@ -7,6 +8,8 @@ namespace sMPGWM.Scripts.ParallaxSystem;
 
 public partial class ParallaxMotion : Node2D
 {
+    private static readonly ContextLogger Log = new(nameof(ParallaxMotion));
+
     public ParallaxMotionConfig Config
     {
         get => _settings;
@@ -100,6 +103,7 @@ public partial class ParallaxMotion : Node2D
         _tiles = new Tile[_config.MaxResidentTiles];
         for (var index = 0; index < _tiles.Length; index++) _tiles[index] = new Tile();
         _initialized = true;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Background initialized: seed={_seed}, layers={_views.Length}, tileCapacity={_tiles.Length}.");
         UpdateCoverage();
         // Initial coarse coverage is prepared during scene loading, never during flight.
         foreach (var tile in _tiles)
@@ -127,6 +131,9 @@ public partial class ParallaxMotion : Node2D
         CompleteBakes();
         PresentCoverage();
         StartBakes();
+#if DEBUG
+        if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"Background frame={_clock}, residentTiles={ResidentTileCount}, pendingBakes={PendingBakeCount}, textureBytes={CachedTextureBytes}, coverageReady={IsCoverageReady}.");
+#endif
     }
 
     private void UpdateCoverage()
@@ -228,7 +235,7 @@ public partial class ParallaxMotion : Node2D
     {
         IsCoverageReady = false;
         _coverageChanged = true;
-        if (!_warnedCoverage) GD.PushWarning("Parallax view exceeds configured coordinate/cache limits; retaining the last complete background.");
+        if (!_warnedCoverage) Log.Warning("Parallax view exceeds configured coordinate/cache limits; retaining the last complete background.");
         _warnedCoverage = true;
     }
 
@@ -282,7 +289,7 @@ public partial class ParallaxMotion : Node2D
             else if (job.IsFaulted)
             {
                 tile.Failed = true;
-                GD.PushError($"Background bake failed: {job.Exception!.GetBaseException().Message}");
+                Log.Error($"Background bake failed: layer={tile.Layer}, tile=({tile.X},{tile.Y}), resolution={tile.JobResolution}.", job.Exception!.GetBaseException());
             }
             tile.Job = null;
             tile.Cancellation!.Dispose();

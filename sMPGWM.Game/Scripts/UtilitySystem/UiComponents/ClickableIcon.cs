@@ -1,11 +1,13 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using Godot;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 namespace sMPGWM.Scripts.UtilitySystem.UiComponents;
 
 public partial class ClickableIcon : Button
 {
+    private static readonly ContextLogger Log = new(nameof(ClickableIcon));
+
     internal object? Binding { get; set; }
     internal Color DisplayModulate { get; set; } = Colors.White;
     internal event Action<ClickableIcon, InputEvent>? InputReceived;
@@ -103,7 +105,6 @@ public partial class ClickableIcon : Button
 
     public override void _Ready()
     {
-        Logger.Trace($"{nameof(ClickableIcon)}.{nameof(_Ready)} called.");
         if (_iconTexture == null && Icon != null)
             _iconTexture = Icon;
 

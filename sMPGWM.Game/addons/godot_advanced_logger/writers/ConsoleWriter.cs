@@ -8,7 +8,7 @@ namespace GodotAdvancedLogger.addons.godot_advanced_logger.writers;
 /// Writes log entries to the Godot output console using rich text colors.
 /// </summary>
 /// <remarks>
-/// Warnings and errors are additionally pushed through <c>GD.PushWarning</c> /
+/// Warnings are additionally pushed through <c>GD.PushWarning</c>; errors use only
 /// <c>GD.PushError</c> so they appear in the editor's <b>Debugger -&gt; Errors</b> tab
 /// with a Godot stack trace, instead of scrolling past unnoticed in Output.
 /// </remarks>
@@ -17,9 +17,7 @@ public class ConsoleWriter : ILogWriter
     private readonly bool _useGodotErrorStream;
 
     /// <param name="useGodotErrorStream">
-    /// When <c>true</c> (default), <see cref="core.LogLevel.Warning"/> and
-    /// <see cref="core.LogLevel.Error"/> entries are also reported to Godot's
-    /// error stream. Set to <c>false</c> if you find the Debugger panel noisy.
+    /// Reports warnings to Godot's error stream when true. Errors always use that stream.
     /// </param>
     public ConsoleWriter(bool useGodotErrorStream = true)
     {
@@ -31,6 +29,11 @@ public class ConsoleWriter : ILogWriter
 
     public void Write(in core.LogEntry entry)
     {
+        if (entry.Level == core.LogLevel.Error)
+        {
+            WriteError(in entry);
+            return;
+        }
         string color = GetColor(entry.Level);
         string time = entry.Timestamp.ToString("HH:mm:ss");
         string callerInfo = FormatCaller(entry);
@@ -59,14 +62,14 @@ public class ConsoleWriter : ILogWriter
 
         switch (entry.Level)
         {
-            case core.LogLevel.Error:
-                GD.PushError(FormatPlain(entry, callerInfo));
-                break;
             case core.LogLevel.Warning:
                 GD.PushWarning(FormatPlain(entry, callerInfo));
                 break;
         }
     }
+
+    internal static void WriteError(in core.LogEntry entry)
+        => GD.PushError(FormatPlain(entry, FormatCaller(entry)));
 
     /// <summary>
     /// Builds the plain, BBCode-free rendering handed to Godot's error stream.
@@ -119,6 +122,7 @@ public class ConsoleWriter : ILogWriter
     {
         return level switch
         {
+            core.LogLevel.Trace => "gray",
             core.LogLevel.Info => "green",
             core.LogLevel.Warning => "yellow",
             core.LogLevel.Error => "red",

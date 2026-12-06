@@ -1,9 +1,11 @@
 using System;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 
 namespace sMPGWM.Scripts.SteamSystem;
 
 public sealed class PendingLobbyOperation
 {
+    private static readonly ContextLogger Log = new(nameof(PendingLobbyOperation));
     private Action<long, ulong>? _completion;
     public bool Pending { get; private set; }
     public ulong Target { get; private set; }
@@ -32,6 +34,7 @@ public sealed class PendingLobbyOperation
         Pending = true;
         Target = target;
         _completion = completion;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Lobby operation started: target={target}.");
         return true;
     }
 
@@ -47,6 +50,7 @@ public sealed class PendingLobbyOperation
         _completion = null;
         Pending = false;
         Target = 0;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Lobby operation completed: result={result} lobby={lobby} canceled={completion == null}.");
         if (completion == null)
         {
             if (result == 1) leave(lobby);

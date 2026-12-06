@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
@@ -10,6 +11,8 @@ namespace sMPGWM.Scripts.PlayerControllerSystem;
 
 public partial class PlayerController : Node
 {
+    private static readonly ContextLogger Log = new(nameof(PlayerController));
+
     public PlayerInputPolicy PlayerInputPolicy { get; } = new();
     public PlayerSession? PlayerSession { get; private set; }
     public event Action<PlayerSession?>? ParticipantChanged;
@@ -83,6 +86,7 @@ public partial class PlayerController : Node
         _camera.SetMultiplayerAuthority(participant.ControllingPeerId);
         _authorityReady = true;
         PlayerSession = participant;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Bound local participant: peer={participant.ControllingPeerId}, generation={participant.ControlGeneration}.");
         ParticipantChanged?.Invoke(participant);
         participant.ControlledShipChanged += ShipChanged;
         ShipChanged(null, participant.ControlledShip);
@@ -117,6 +121,7 @@ public partial class PlayerController : Node
             _camera.ResetSmoothing();
         }
         _ship = next;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Controlled ship changed: previous={previous?.EntityId}, next={next?.EntityId}.");
         _activeFixture = next?.ShipInputState.ActiveFixture ?? FixtureKind.Weapons;
         InputController.SetGameplayInputEnabled(false);
         if (next != null)
@@ -190,6 +195,7 @@ public partial class PlayerController : Node
     }
     public void SetSessionActive(bool active)
     {
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Session input active={active}.");
         _active = active;
         if (!active) SetInventoryEditing(false);
         PlayerInputPolicy.SetSessionActive(active);

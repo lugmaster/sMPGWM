@@ -1,23 +1,25 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using sMPGWM.Scripts.MessageSystem;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 namespace sMPGWM.Scripts.GamePlaySystem;
 
 internal sealed class SessionNotifications(MessageController messages)
 {
+    private static readonly ContextLogger Log = new(nameof(SessionNotifications));
+
     public void MembershipChanged(int peer, bool joined, string reason)
     {
         var text = $"Player {peer} {(joined ? "joined" : "left")}" +
                    (string.IsNullOrEmpty(reason) ? "." : $": {reason}");
-        Logger.Info($"NET membership {text}");
+        Log.Debug(text);
         Receive(Guid.NewGuid().ToString("N"), text);
     }
 
     public void LocalJoined(string gameName)
     {
         var text = string.IsNullOrWhiteSpace(gameName) ? "You joined the game." : $"You joined game {gameName}.";
-        Logger.Info($"NET local_join {text}");
+        Log.Debug(text);
         Receive("network-local-join", text);
     }
 

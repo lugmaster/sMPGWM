@@ -17,9 +17,9 @@ public sealed class ConcurrentStartupTests
         Directory.CreateDirectory(staging);
         try
         {
-            foreach (var directory in new[] { ".godot/mono/temp/bin/" + configuration, "Scripts", "assets/game_data",
-                         "assets/ui/cursors", "assets/ui/icons/atlases", "assets/mocks", "scenes/game/game_objects", ".godot/imported" })
-                CopyTree(Path.Combine(game, directory), Path.Combine(staging, directory));
+            foreach (var directory in new[] { ".godot/mono/temp/bin/" + configuration, "Scripts",
+                         "addons/godot_advanced_logger", "assets", "scenes", ".godot/imported" })
+                CopyTree(Path.Combine(game, directory), Path.Combine(staging, directory == ".godot/mono/temp/bin/" + configuration ? ".godot/mono/temp/bin/Debug" : directory));
             Directory.CreateDirectory(Path.Combine(staging, "config"));
             var config = File.ReadAllText(Path.Combine(game, "config/config.cfg"));
             config = System.Text.RegularExpressions.Regex.Replace(config, @"reload_config_on_start\s*=\s*(true|false)",
@@ -31,6 +31,7 @@ public sealed class ConcurrentStartupTests
                 config/name="sMPGWM concurrent startup tests"
                 run/main_scene="res://startup.tscn"
                 [autoload]
+                LogManager="*res://addons/godot_advanced_logger/core/LogManager.cs"
                 StartupGate="*res://startup_gate.gd"
                 GameFlowManager="*res://Scripts/GameFlowSystem/GameFlowManager.cs"
                 ConfigLoader="*res://Scripts/GameConfigSystem/ConfigLoader.cs"
@@ -133,7 +134,8 @@ public sealed class ConcurrentStartupTests
                 await processes[index]!.WaitForExitAsync(timeout.Token);
                 var output = await outputs[index] + await errors[index];
                 Assert.That(processes[index]!.ExitCode, Is.Zero, $"Round {round}, instance {index}:\n{output}");
-                Assert.That(output, Does.Contain("Compatibility development="), output);
+                Assert.That(output, Does.Contain("Gameplay definitions ready: catalogues="), output);
+                Assert.That(output, Does.Not.Contain("Compatibility hashes:"), output);
                 Assert.That(output, Does.Not.Contain("Failed to prepare definitions"), output);
             }
         }

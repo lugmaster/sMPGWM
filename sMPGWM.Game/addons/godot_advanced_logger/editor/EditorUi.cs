@@ -72,6 +72,7 @@ internal sealed class EditorUi
 
     public Color LevelColor(LogLevel level) => level switch
     {
+        LogLevel.Trace => Subtle.Darkened(0.2f),
         LogLevel.Debug => Subtle,
         LogLevel.Info => Accent,
         LogLevel.Warning => Warning,

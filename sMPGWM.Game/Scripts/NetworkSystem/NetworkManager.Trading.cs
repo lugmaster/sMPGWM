@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using Godot;
@@ -444,7 +445,7 @@ public partial class NetworkManager
         if (TradingChanged == null) return;
         foreach (Action observer in TradingChanged.GetInvocationList())
             try { observer(); }
-            catch (Exception exception) { LoggingSystem.Logger.Warning("Trading presentation failed: " + exception.Message); }
+            catch (Exception exception) { Log.Error("Trading presentation failed.", exception); }
     }
 
     private void MaintainTradeRequest(ulong now)

@@ -1,9 +1,11 @@
 using System;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 
 namespace sMPGWM.Scripts.NetworkSystem;
 
 internal sealed class ClientJoinProtocol
 {
+    private static readonly ContextLogger Log = new(nameof(ClientJoinProtocol));
     private readonly ulong _timeout;
     private string? _token;
     private ulong _deadline;
@@ -20,6 +22,7 @@ internal sealed class ClientJoinProtocol
         _token = token;
         _deadline = now + _timeout;
         Phase = ClientJoinPhase.AwaitingHello;
+        Log.Debug("Transport connected; awaiting host handshake.");
         return true;
     }
 
@@ -29,6 +32,7 @@ internal sealed class ClientJoinProtocol
         _token = null;
         _deadline = now + _timeout;
         Phase = ClientJoinPhase.AwaitingSnapshot;
+        Log.Debug("Host handshake accepted; awaiting world snapshot.");
         return true;
     }
 
@@ -36,6 +40,7 @@ internal sealed class ClientJoinProtocol
     {
         if (Phase != ClientJoinPhase.AwaitingSnapshot || Expired(now)) return false;
         Phase = ClientJoinPhase.AwaitingItems;
+        Log.Debug("World snapshot applied; awaiting item state.");
         return true;
     }
 
@@ -43,6 +48,7 @@ internal sealed class ClientJoinProtocol
     {
         if (Phase != ClientJoinPhase.AwaitingItems || Expired(now)) return false;
         Phase = ClientJoinPhase.AwaitingCompletion;
+        Log.Debug("Item state applied; awaiting join completion.");
         return true;
     }
 
@@ -50,6 +56,7 @@ internal sealed class ClientJoinProtocol
     {
         if (Phase != ClientJoinPhase.AwaitingCompletion || Expired(now)) return false;
         Phase = ClientJoinPhase.Ready;
+        Log.Debug("Join protocol completed.");
         _deadline = 0;
         return true;
     }

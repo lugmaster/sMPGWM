@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using sMPGWM.Scripts.FileLoadingSystem;
 using Dictionary = Godot.Collections.Dictionary;
 
@@ -7,6 +8,7 @@ namespace sMPGWM.Scripts.InputSystem;
 
 public static class KeyBindingSettings
 {
+    private static readonly ContextLogger Log = new(nameof(KeyBindingSettings));
     internal static event Action? BindingsChanged;
     public const string ConfigSection = "keybindings";
     public const string ConfigKey = "bindings";
@@ -41,6 +43,7 @@ public static class KeyBindingSettings
         _configuration = configured.Values;
         _defaults = defaultBindings;
         Apply(configured.Bindings);
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Keybindings loaded: source={effectiveSource} actions={configured.Actions.Length}.");
     }
 
     private static KeyBindingConfiguration UpgradeReload(KeyBindingConfiguration shipped, Variant effective, string source)

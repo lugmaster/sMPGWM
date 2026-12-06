@@ -1,10 +1,12 @@
 using System;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 
 namespace sMPGWM.Scripts.SteamSystem;
 
 // The native list signal has no request ID. Drain canceled searches before reusing it.
 internal sealed class PendingLobbySearch
 {
+    private static readonly ContextLogger Log = new(nameof(PendingLobbySearch));
     private Action<long[]>? _completion;
     internal bool Pending { get; private set; }
 
@@ -13,6 +15,7 @@ internal sealed class PendingLobbySearch
         if (Pending) return false;
         Pending = true;
         _completion = completion;
+        Log.Debug("Lobby search submitted.");
         try { request(); }
         catch
         {
@@ -35,5 +38,6 @@ internal sealed class PendingLobbySearch
         Pending = false;
         _completion = null;
         completion?.Invoke(lobbies);
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Lobby search completed: matches={lobbies.Length} canceled={completion == null}.");
     }
 }

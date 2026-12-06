@@ -8,7 +8,7 @@ public class SessionCoordinatorTests
     public void ResourceAcquiredDuringCancellationIsImmediatelyReleased()
     {
         var released = false;
-        var coordinator = new SessionCoordinator(() => Assert.Fail(), _ => Assert.Fail(), _ => Assert.Fail());
+        var coordinator = new SessionCoordinator(() => Assert.Fail(), _ => Assert.Fail(), _ => Assert.Fail(), (_, _) => { });
         coordinator.SessionInitialization.PrepareDefinitions(() => { });
         coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         coordinator.Start(scope =>
@@ -28,8 +28,9 @@ public class SessionCoordinatorTests
     {
         var disposed = new List<int>();
         var failures = new List<string>();
+        var errors = new List<Exception>();
         var coordinator = new SessionCoordinator(() => Assert.Fail("Activated failed startup"), failures.Add,
-            _ => Assert.Fail("Unexpected cleanup error"));
+            _ => Assert.Fail("Unexpected cleanup error"), (_, error) => errors.Add(error));
         coordinator.SessionInitialization.PrepareDefinitions(() => { });
         coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         coordinator.Start(scope =>
@@ -47,6 +48,9 @@ public class SessionCoordinatorTests
         coordinator.SessionInitialization.Synchronize(() => { });
         Assert.That(disposed, Is.EqualTo(Enumerable.Range(0, acquired).Reverse()));
         Assert.That(failures, Has.Count.EqualTo(1));
+        Assert.That(errors, Has.Count.EqualTo(1));
+        Assert.That(errors[0], Is.TypeOf<InvalidOperationException>());
+        Assert.That(errors[0].Message, Is.EqualTo("initialization failure"));
         Assert.That(coordinator.State, Is.EqualTo(SessionState.Stopped));
     }
 
@@ -56,7 +60,7 @@ public class SessionCoordinatorTests
         var events = new List<string>();
         SessionCoordinator coordinator = null!;
         coordinator = new SessionCoordinator(() => events.Add("ready"), reason => events.Add(reason),
-            error => events.Add(error.Message));
+            error => events.Add(error.Message), (_, _) => { });
         coordinator.SessionInitialization.PrepareDefinitions(() => { });
         coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         coordinator.Start(scope =>
@@ -78,14 +82,14 @@ public class SessionCoordinatorTests
     {
         var activations = 0;
         var cleanups = 0;
-        var old = new SessionCoordinator(() => activations++, _ => Assert.Fail("Cancellation is not failure"), _ => { });
+        var old = new SessionCoordinator(() => activations++, _ => Assert.Fail("Cancellation is not failure"), _ => { }, (_, _) => { });
         old.SessionInitialization.PrepareDefinitions(() => { });
         old.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         old.Start(scope => scope.Defer(() => cleanups++));
         old.Stop();
         old.SessionInitialization.Synchronize(() => { });
         old.Start(_ => Assert.Fail("Cannot restart a disposed scope"));
-        var fresh = new SessionCoordinator(() => activations++, _ => Assert.Fail(), _ => { });
+        var fresh = new SessionCoordinator(() => activations++, _ => Assert.Fail(), _ => { }, (_, _) => { });
         fresh.SessionInitialization.PrepareDefinitions(() => { });
         fresh.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         fresh.Start(scope => scope.Defer(() => cleanups++));

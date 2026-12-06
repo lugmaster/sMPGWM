@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.LoadoutSystem;
@@ -11,6 +12,7 @@ namespace sMPGWM.Scripts.WorldSystem;
 
 public sealed class AgentSpawner(GameWorld world)
 {
+    private static readonly ContextLogger Log = new(nameof(AgentSpawner));
     private readonly List<ShipController> _pool = new();
     private double _elapsed;
     public HostileSpawnRequest? Request { get; set; }
@@ -54,6 +56,7 @@ public sealed class AgentSpawner(GameWorld world)
             recycled.Show();
             recycled.ProcessMode = Node.ProcessModeEnum.Inherit;
             world.PublishEntity(recycled);
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Agent recycled: entity={recycled.EntityId} definition={request.DefinitionId} faction={request.Faction}.");
         }
         _elapsed = 0;
     }
@@ -93,6 +96,7 @@ public sealed class AgentSpawner(GameWorld world)
                     agent.AssignShip(created);
                 });
             world.PublishEntity(ship);
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Agent spawned: entity={ship.EntityId} definition={request.DefinitionId} faction={request.Faction}.");
             return ship;
         }
         catch

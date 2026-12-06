@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.InputSystem;
@@ -11,6 +12,8 @@ namespace sMPGWM.Scripts.AbilitySystem;
 
 public partial class AbilityTargetingController : Node
 {
+    private static readonly ContextLogger Log = new(nameof(AbilityTargetingController));
+
     private readonly NetworkManager _network;
     private readonly PlayerController _player;
     private readonly UiCanvas _canvas;
@@ -83,6 +86,7 @@ public partial class AbilityTargetingController : Node
             return;
         }
         _ability = abilityId;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Targeting started: ability={abilityId}, caster={ship.EntityId}.");
         _source = source;
         _caster = ship.EntityId;
         _generation = _player.PlayerSession.ControlGeneration;
@@ -96,6 +100,7 @@ public partial class AbilityTargetingController : Node
     public void Cancel()
     {
         if (_ability == null) return;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Targeting ended: ability={_ability}, caster={_caster}.");
         _ability = null;
         _waitForRelease = Input.IsMouseButtonPressed(MouseButton.Left) || Input.IsMouseButtonPressed(MouseButton.Right);
         PublishInputState();
@@ -147,7 +152,11 @@ public partial class AbilityTargetingController : Node
         var context = new AbilityActivationContext(caster.ShipRuntime, target.ShipRuntime,
             caster.GlobalPosition.DistanceSquaredTo(target.GlobalPosition));
         if (AbilityEligibility.Rejection(ability, targeting, context) is { } rejection)
-        { _canvas.ShowGameplayFeedback(AbilityActivationResultText.Format(rejection)); return; }
+        {
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Target rejected: ability={_ability}, target={target.EntityId}, reason={rejection}.");
+            _canvas.ShowGameplayFeedback(AbilityActivationResultText.Format(rejection));
+            return;
+        }
         var abilityId = _ability!;
         var source = _source;
         Cancel();

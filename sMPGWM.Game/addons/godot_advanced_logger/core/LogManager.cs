@@ -45,6 +45,7 @@ public partial class LogManager : Node
 
         LoadSettings();
         InitializeWriters();
+        Debug($"Logging initialized; minimum level={_minLogLevel}, muted channels={_mutedChannels.Count}.", channel: nameof(LogManager));
     }
 
     private void InitializeWriters()
@@ -83,12 +84,6 @@ public partial class LogManager : Node
             AddWriter(new writers.DebugScreenWriter());
         }
 
-        if (!isDebugBuild)
-        {
-            GD.Print(overlayAvailable
-                ? "[GodotAdvancedLogger] Release build detected. Seq is hard-disabled; the in-game overlay is enabled by project setting."
-                : "[GodotAdvancedLogger] Release build detected. Dev-Tools (Seq, InGameUI) are hard-disabled.");
-        }
     }
 
     private void LoadSettings()
@@ -100,16 +95,10 @@ public partial class LogManager : Node
             MuteChannel(channel);
         }
 
-        if (_mutedChannels.Count > 0)
-        {
-            GD.Print($"[LogManager] Loaded muted channels: {string.Join(", ", _mutedChannels)}");
-        }
-
         // Falls back to the schema default when the setting is absent, which is the normal
         // case in exports: Godot does not write default values into project.godot.
         _minLogLevel = LoggerSettings.GetMinLogLevel(isDebug);
 
-        GD.Print($"[LogManager] Configured for {(isDebug ? "Debug" : "Release")}. Min Level: {_minLogLevel}");
     }
 
     public override void _ExitTree()
@@ -124,7 +113,20 @@ public partial class LogManager : Node
     {
         if (writer == null) return;
 
-        writer.Initialize();
+        try
+        {
+            writer.Initialize();
+        }
+        catch (Exception exception)
+        {
+            try { writer.Shutdown(); }
+            catch (Exception cleanupException)
+            {
+                GD.PushError($"[LogManager] Writer {writer.GetType().Name} failed to clean up: {cleanupException}");
+            }
+            Error($"Log writer {writer.GetType().Name} failed to initialize.", exception, channel: nameof(LogManager));
+            return;
+        }
 
         lock (_writersLock)
         {
@@ -147,7 +149,14 @@ public partial class LogManager : Node
             _writerSnapshot = _writers.ToArray();
         }
 
-        writer.Shutdown();
+        try
+        {
+            writer.Shutdown();
+        }
+        catch (Exception exception)
+        {
+            GD.PushError($"[LogManager] Writer {writer.GetType().Name} failed to shut down: {exception}");
+        }
         return true;
     }
 
@@ -169,6 +178,10 @@ public partial class LogManager : Node
 
     public static bool IsLevelEnabled(LogLevel level, string channel)
     {
+        if (level == LogLevel.Error) return true;
+#if !DEBUG
+        if (level < LogLevel.Info) return false;
+#endif
         if (Instance == null || !Instance.IsGlobalEnabled) return false;
         if (level < Instance._minLogLevel) return false;
         if (Instance._mutedChannels.Contains(channel)) return false;
@@ -204,8 +217,6 @@ public partial class LogManager : Node
         if (!IsLevelEnabled(level, channel)) return;
 
         var instance = Instance;
-        if (instance == null) return;
-
         var entry = new LogEntry(
             DateTime.Now,
             level,
@@ -219,16 +230,39 @@ public partial class LogManager : Node
 
         // Read the snapshot once: AddWriter/RemoveWriter swap in a new array rather
         // than mutating this one, so the loop below is safe even if it races with them.
-        var snapshot = instance._writerSnapshot;
+        var snapshot = instance?._writerSnapshot ?? Array.Empty<writers.ILogWriter>();
+        var consoleWritten = false;
         for (int i = 0; i < snapshot.Length; i++)
         {
-            snapshot[i].Write(in entry);
+            try
+            {
+                snapshot[i].Write(in entry);
+                consoleWritten |= snapshot[i] is writers.ConsoleWriter;
+            }
+            catch (Exception exception)
+            {
+                if (instance != null && instance.RemoveWriter(snapshot[i]))
+                    GD.PushError($"[LogManager] Disabled failed writer {snapshot[i].GetType().Name}: {exception}");
+            }
         }
+        if (level == LogLevel.Error && !consoleWritten)
+            writers.ConsoleWriter.WriteError(in entry);
     }
 
     // ---------------------------------------------------------------------
     // Convenience helpers
     // ---------------------------------------------------------------------
+
+    [Conditional("DEBUG")]
+    public static void Trace(
+        string message,
+        Dictionary<string, object>? context = null,
+        string channel = DefaultChannel,
+        [CallerFilePath] string callerFilePath = "",
+        [CallerMemberName] string callerMemberName = "",
+        [CallerLineNumber] int callerLineNumber = 0)
+        => Write(LogLevel.Trace, channel, message, context, null, callerFilePath, callerMemberName, callerLineNumber);
+
 
     /// <summary>Logs at <see cref="LogLevel.Info"/>.</summary>
     public static void Info(
@@ -276,22 +310,6 @@ public partial class LogManager : Node
         [CallerLineNumber] int callerLineNumber = 0)
         => Write(LogLevel.Debug, channel, message, context, null, callerFilePath, callerMemberName, callerLineNumber);
 
-    // ---------------------------------------------------------------------
-    // Deprecated
-    // ---------------------------------------------------------------------
-
-    [Obsolete("Use LogManager.Write(level, channel, message, context, ex) or the Info/Warning/Error/Debug helpers. " +
-              "This overload places the [Caller*] parameters before 'context', which makes 'context' impossible to pass positionally.")]
-    public static void Log(
-        LogLevel level,
-        string channel,
-        string message,
-        [CallerFilePath] string callerFilePath = "",
-        [CallerMemberName] string callerMemberName = "",
-        [CallerLineNumber] int callerLineNumber = 0,
-        Dictionary<string, object>? context = null,
-        Exception? ex = null)
-        => Write(level, channel, message, context, ex, callerFilePath, callerMemberName, callerLineNumber);
 #nullable restore
 
     // ---------------------------------------------------------------------

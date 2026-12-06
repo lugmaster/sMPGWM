@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
@@ -33,7 +34,7 @@ public static class TradingClosureTransportScenario
         catch (Exception error)
         {
             Write(output, mode + ".json", new { passed = false, transport = "ENet", scenario = "closure", error = error.ToString(), evidence });
-            GD.PrintErr(error);
+            LogManager.Error("Scenario failed.", error, channel: "TradingClosureTransportScenario");
             return 1;
         }
     }

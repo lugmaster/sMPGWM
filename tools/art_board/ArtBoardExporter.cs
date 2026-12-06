@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -12,6 +13,7 @@ public partial class ArtBoardExporter : Node
 {
     public override async void _Ready()
     {
+        AddChild(new LogManager());
         try
         {
             if (DisplayServer.GetName() == "headless")
@@ -26,12 +28,12 @@ public partial class ArtBoardExporter : Node
             GameAssetSamples.Export(directory, samples);
             System.IO.File.WriteAllText(Path.Combine(directory, "manifest.json"),
                 JsonConvert.SerializeObject(samples, Formatting.Indented));
-            GD.Print($"ART_BOARD_EXPORTED {samples.Count} samples");
+            LogManager.Info($"ART_BOARD_EXPORTED {samples.Count} samples", channel: "ArtBoardExporter");
             GetTree().Quit();
         }
         catch (Exception error)
         {
-            GD.PrintErr(error);
+            LogManager.Error("Scenario failed.", error, channel: "ArtBoardExporter");
             GetTree().Quit(1);
         }
     }
@@ -62,7 +64,7 @@ public partial class ArtBoardExporter : Node
                 samples.Add(new ArtBoardSample("Celestial presets", celestial.Name,
                     $"{celestial.SceneType} / {(fullLight ? "sun lighting" : "directional lighting")} / seed 1 / frame 0",
                     UniversePreset.DefaultPath + "#" + celestial.Id, filename, celestial.Colors));
-                GD.Print("Celestial: " + celestial.Name);
+                LogManager.Debug("Celestial: " + celestial.Name, channel: "ArtBoardExporter");
             }
         }
     }

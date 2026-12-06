@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Log = preload("res://addons/godot_advanced_logger/gdscript/GodotLogger.gd")
+
 var fixture: Node
 var presenter: Node
 var camera: Camera2D
@@ -52,7 +54,7 @@ func run() -> void:
             if root.get_texture().get_image().save_png(spawn_capture) != OK:
                 fail("Spawn screenshot save failed")
                 return
-    print("CELESTIAL_SPAWN visible at generated gameplay spawn: %s" % camera.position)
+    Log.info("CELESTIAL_SPAWN visible at generated gameplay spawn: %s" % camera.position, {}, "celestial_smoke")
     for index in range(bodies):
         camera.position = fixture.call("BodyPosition", index)
         camera.force_update_scroll()
@@ -169,7 +171,7 @@ func run() -> void:
 
     fixture.queue_free()
     await process_frame
-    print("CELESTIAL_SMOKE passed: %d bodies rendered, %d geometry checks, generated spawn, zoom, rotation, resize, bounded cache, flight, release" % [bodies, checked_bodies])
+    Log.info("CELESTIAL_SMOKE passed: %d bodies rendered, %d geometry checks, generated spawn, zoom, rotation, resize, bounded cache, flight, release" % [bodies, checked_bodies], {}, "celestial_smoke")
     quit(0)
 
 func wait_for_coverage() -> bool:
@@ -240,7 +242,7 @@ func check_spawn_pixels() -> bool:
     if visible_samples == 0:
         fail("Generated spawn planet contributes no visible framebuffer pixels")
         return false
-    print("CELESTIAL_SPAWN framebuffer contribution: %d sampled pixels" % visible_samples)
+    Log.info("CELESTIAL_SPAWN framebuffer contribution: %d sampled pixels" % visible_samples, {}, "celestial_smoke")
     return true
 
 func check_body(index: int, centered := false) -> bool:
@@ -278,5 +280,5 @@ func check_body(index: int, centered := false) -> bool:
     return true
 
 func fail(message: String) -> void:
-    push_error(message)
+    Log.error(message, {}, "celestial_smoke")
     quit(1)

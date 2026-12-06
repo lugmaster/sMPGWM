@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Log = preload("res://addons/godot_advanced_logger/gdscript/GodotLogger.gd")
+
 var failures := 0
 var ticks := 0
 
@@ -14,7 +16,7 @@ func _initialize() -> void:
 func expect(condition: bool, message: String) -> void:
     if not condition:
         failures += 1
-        push_error(message)
+        Log.error(message, {}, "message_menu_smoke")
 
 func settle() -> void:
     for frame in range(8):
@@ -326,5 +328,5 @@ func run() -> void:
         game.queue_free()
         await settle()
         fixture = null
-    print("Message smoke failures: ", failures)
+    Log.info(str("Message smoke failures: ") + str(failures), {}, "message_menu_smoke")
     quit(1 if failures else 0)

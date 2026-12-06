@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using Godot;
 using sMPGWM.Scripts.GameConfigSystem;
@@ -10,6 +11,8 @@ namespace sMPGWM.Scripts.PlayerControllerSystem;
 
 internal sealed class PlayerRespawnController : IDisposable
 {
+    private static readonly ContextLogger Log = new(nameof(PlayerRespawnController));
+
     private readonly PlayerController _player;
     private readonly NetworkManager _network;
     private PlayerSession? _owner;
@@ -63,7 +66,11 @@ internal sealed class PlayerRespawnController : IDisposable
         if (!_ship.ShipRuntime.IsAlive)
         {
             _player.PlayerInputPolicy.SetShipActive(false);
-            if (_deadGeneration < 0) _deadGeneration = _owner.ControlGeneration;
+            if (_deadGeneration < 0)
+            {
+                _deadGeneration = _owner.ControlGeneration;
+                if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Ship destroyed: entity={_ship.EntityId}, generation={_deadGeneration}.");
+            }
             if (!_pending && _alert == null)
                 _alert = ModalController.Instance.ShowActionAlert(null!, "Ship destroyed",
                     $"Your ship will automatically respawn after {GameConfig.RespawnInterval / 1000:0.##} seconds.",
@@ -74,6 +81,7 @@ internal sealed class PlayerRespawnController : IDisposable
         if (!_network.ItemBaselineReady || !_ship.ShipRuntime.IsInitialized ||
             _pending && _owner.ControlGeneration <= _deadGeneration) return;
         DismissAlert();
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Respawn bindings ready: entity={_ship.EntityId}, generation={_owner.ControlGeneration}.");
         _deadGeneration = -1;
         _pending = false;
         _player.ResumeRespawnView();
@@ -86,6 +94,7 @@ internal sealed class PlayerRespawnController : IDisposable
         _alert = null;
         BeginRespawn();
         if (_network.Respawn()) return;
+        Log.Debug("Respawn request was not accepted; restoring the death prompt.");
         _pending = false;
         _player.ResumeRespawnView();
         Refresh();
@@ -93,6 +102,7 @@ internal sealed class PlayerRespawnController : IDisposable
 
     private void BeginRespawn()
     {
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Waiting for respawn: generation={_deadGeneration}.");
         _pending = true;
         DismissAlert();
         _player.SuspendRespawnView();

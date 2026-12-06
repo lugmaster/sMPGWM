@@ -1,14 +1,15 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using Godot;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GameFlowSystem;
 using sMPGWM.Scripts.UtilitySystem;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 namespace sMPGWM.Scripts.SteamSystem;
 
 public partial class SteamworksHelper : AbstractSingleton<SteamworksHelper>
 {
+    private static readonly ContextLogger Log = new(nameof(SteamworksHelper));
     public static GDExtension.Wrappers.Steam Api { get; private set; } = null!;
     private const uint SteamAppId = 480;
     private readonly PendingLobbyOperation _create = new();
@@ -115,7 +116,7 @@ public partial class SteamworksHelper : AbstractSingleton<SteamworksHelper>
     private static void LeaveLateLobby(ulong lobby)
     {
         Api.LeaveLobby(checked((long)lobby));
-        Logger.Info("Canceled Steam lobby membership drained.");
+        Log.Debug("Canceled Steam lobby membership drained.");
     }
 
     protected override void OnExitTree()
@@ -127,7 +128,7 @@ public partial class SteamworksHelper : AbstractSingleton<SteamworksHelper>
     {
         Api = GDExtension.Wrappers.Steam.GetSingleton();
         ProcessMode = ProcessModeEnum.Always;
-        Logger.Debug("Setting Steam app id");
+        Log.Debug("Setting Steam app id");
         OS.SetEnvironment("SteamAppId", SteamAppId.ToString());
         OS.SetEnvironment("SteamGameId", SteamAppId.ToString());
     }
@@ -136,16 +137,16 @@ public partial class SteamworksHelper : AbstractSingleton<SteamworksHelper>
     {
         try
         {
-            Logger.Debug(Api.IsSteamRunning() ? "Steam is running" : "Steam is not running");
+            Log.Debug(Api.IsSteamRunning() ? "Steam is running" : "Steam is not running");
 
             if (GameConfig.RunSteamEx)
             {
-                Logger.Debug("Using Steam.SteamInitEx().");
+                Log.Debug("Using Steam.SteamInitEx().");
                 InitializeSteamEx();
             }
             else
             {
-                Logger.Debug("Using Steam.SteamInit().");
+                Log.Debug("Using Steam.SteamInit().");
                 InitializeSteam();
             }
         }
@@ -162,7 +163,7 @@ public partial class SteamworksHelper : AbstractSingleton<SteamworksHelper>
 
     public static void ShutdownSteam()
     {
-        Logger.Debug("Exiting Steam");
+        Log.Debug("Exiting Steam");
 
         try
         {
@@ -178,12 +179,12 @@ public partial class SteamworksHelper : AbstractSingleton<SteamworksHelper>
     {
         var initializeResponse = Api.SteamInitEx(SteamAppId, false);
 
-        Logger.Debug($"SteamAPI.InitEx() response: {initializeResponse}");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"SteamAPI.InitEx() response: {initializeResponse}");
         if (!initializeResponse.ContainsKey("status") ||
             initializeResponse["status"].As<long>() != (long)GDExtension.Wrappers.Steam.SteamApiInitResult.Ok)
             QuitWithOsError($"Failed to initialize SteamEX: {initializeResponse}");
 
-        Logger.Debug("Steam initialized successfully with SteamInitEx.");
+        Log.Debug("Steam initialized successfully with SteamInitEx.");
     }
 
     private static void InitializeSteam()
@@ -193,7 +194,7 @@ public partial class SteamworksHelper : AbstractSingleton<SteamworksHelper>
         if (!initializeResponse)
             QuitWithOsError("Failed to initialize Steam.");
 
-        Logger.Debug("Steam initialized successfully with SteamInit.");
+        Log.Debug("Steam initialized successfully with SteamInit.");
     }
 
     private static void QuitWithOsError(string reason)

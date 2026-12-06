@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using Godot;
 using System;
 using System.Threading;
@@ -13,12 +14,13 @@ using sMPGWM.Scripts.PlayerControllerSystem;
 using sMPGWM.Scripts.UiSystem;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Scripts.UniverseSystem;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 namespace sMPGWM.Scripts.GamePlaySystem;
 
 internal static class GameSessionFactory
 {
+    private static readonly ContextLogger Log = new(nameof(GameSessionFactory));
+
     public static GameSession Create(SessionScope scope, Node parent, UiCanvas canvas, Node world,
         NetworkStartupData startup, SessionCoordinator coordinator)
     {
@@ -89,11 +91,11 @@ internal static class GameSessionFactory
         initialization.Report(67, "Player: preparing controls, inventory transfers and hotbar");
         var transfers = scope.Own(new InventoryEquipmentTransferService());
         var hotbar = scope.Own(new ItemHotbarController(transfers,
-            error => Logger.Error($"Hotbar observer failed: {error}")) { SupportsAbility = id => abilities.GameplayCatalogues.AbilityDefinitions.IsSupported(id, out _) });
+            error => Log.Error("Hotbar observer failed.", error)) { SupportsAbility = id => abilities.GameplayCatalogues.AbilityDefinitions.IsSupported(id, out _) });
         var player = new PlayerController { Name = "PlayerController" };
         scope.Defer(() => ReleaseNode(player));
         scope.Defer(player.Shutdown);
-        var messages = scope.Own(new MessageController(error => Logger.Error($"Message observer failed: {error}")));
+        var messages = scope.Own(new MessageController(error => Log.Error("Message observer failed.", error)));
         scope.Own(new MessagePresentationBinding(messages, canvas, player.PlayerInputPolicy));
         scope.Defer(() =>
         {
@@ -109,7 +111,7 @@ internal static class GameSessionFactory
             {
                 if (request.Binding is EquipmentAbilityHotbarBinding binding) targeting?.Begin(binding);
                 else if (request.Binding is ConsumableHotbarBinding consumable) targeting?.Begin(consumable);
-                else Logger.Info($"Item hotbar activation requested: {request}");
+                else if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Item hotbar activation has no handler: {request}");
             }), world);
         parent.AddChild(player);
         player.SetSessionActive(false);
@@ -270,7 +272,11 @@ internal static class GameSessionFactory
             }
             catch (Exception error)
             {
-                if (!sessionReleased) coordinator.Fail($"Session readiness failed: {error.Message}");
+                if (!sessionReleased)
+                {
+                    Log.Error("Session readiness failed.", error);
+                    coordinator.Fail($"Session readiness failed: {error.Message}");
+                }
             }
         };
         scope.Own(new PlayerRespawnController(player, network));

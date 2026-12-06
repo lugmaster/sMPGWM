@@ -8,7 +8,7 @@ public class MessageControllerTests
 {
     private static MessageController Create()
     {
-        var controller = new MessageController();
+        var controller = new MessageController(error => Assert.Fail(error.ToString()));
         controller.RegisterSender(new MessageSender("a", "Sender"));
         controller.RegisterSender(new MessageSender("b", "Sender"));
         return controller;

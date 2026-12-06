@@ -36,12 +36,12 @@ internal sealed class LevelsPage : SettingsPage
         var notes = Ui.Section(root, "Good to know");
 
         var stripping = Ui.Card(out var strippingBody, Ui.Accent);
-        strippingBody.AddChild(Ui.Heading("Debug entries do not exist in release exports", 1.0f));
+        strippingBody.AddChild(Ui.Heading("Trace and Debug entries do not exist in release exports", 1.0f));
         strippingBody.AddChild(Ui.Rich(
-            "[code]LogManager.Debug(...)[/code] and [code]ContextLogger.Debug(...)[/code] carry " +
+            "[code]Trace(...)[/code] and [code]Debug(...)[/code] on LogManager and ContextLogger carry " +
             "[code][Conditional(\"DEBUG\")][/code], so the compiler removes the call, including its arguments, from release builds. " +
-            "[code]GodotLogger.debug(...)[/code] returns immediately when [code]OS.is_debug_build()[/code] is false. " +
-            "A release minimum of [b]Debug[/b] therefore behaves exactly like [b]Info[/b].", subtle: true));
+            "[code]GodotLogger.trace(...)[/code] and [code]GodotLogger.debug(...)[/code] return immediately when [code]OS.is_debug_build()[/code] is false. " +
+            "A release minimum of [b]Trace[/b] or [b]Debug[/b] therefore behaves exactly like [b]Info[/b].", subtle: true));
         notes.AddChild(stripping);
 
         var runtime = Ui.Card(out var runtimeBody);
@@ -84,16 +84,16 @@ internal sealed class LevelsPage : SettingsPage
         {
             var min = (LogLevel)Store.GetInt(setting);
             var all = Enum.GetValues(typeof(LogLevel)).Cast<LogLevel>().ToList();
-            var kept = all.Where(l => l >= min && !(release && l == LogLevel.Debug)).ToList();
+            var kept = all.Where(l => l >= min && !(release && l < LogLevel.Info)).ToList();
             var dropped = all.Except(kept).ToList();
 
             string text = dropped.Count == 0
                 ? "Everything is kept."
                 : $"Keeps [b]{string.Join(", ", kept)}[/b]; drops {string.Join(", ", dropped)}.";
 
-            if (release && min == LogLevel.Debug)
+            if (release && min < LogLevel.Info)
             {
-                text += " [color={warning}]Debug is compiled out of release builds, so this is the same as Info.[/color]";
+                text += " [color={warning}]Trace and Debug are compiled out of release builds, so this is the same as Info.[/color]";
             }
 
             Ui.SetRichText(sentence, text);

@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using sMPGWM.Scripts.LoadoutSystem;
 using System; // TEST-SUPPORT: PERF-WORKLOAD-0001 | Tests: sMPGWM.Tests.PerformanceProcessTests
 using System.Diagnostics; // TEST-SUPPORT: PERF-WORKLOAD-0002 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -99,13 +100,13 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
             if (GameFlowManager.Instance.GameFlowState != GameFlowState.StartMenu)
             {
                 if (_clock.Elapsed.TotalSeconds - _teardownStarted <= 30) return;
-                GD.PrintErr("PERFORMANCE_CLEAN failed: session teardown timed out.");
+                LogManager.Error("PERFORMANCE_CLEAN failed: session teardown timed out.", channel: "PerformanceVerification");
                 GetTree().Quit(2); SetProcess(false); return;
             }
             _boundNetwork = null; _effects = null; _restored = null; _fieldWorkload = null;
             GC.Collect(); GC.WaitForPendingFinalizers();
             GC.Collect(); GC.WaitForPendingFinalizers();
-            GD.Print("PERFORMANCE_CLEAN");
+            LogManager.Info("PERFORMANCE_CLEAN", channel: "PerformanceVerification");
             GetTree().Quit(_exitCode); SetProcess(false); return;
         } // TEST-SUPPORT: PERF-WORKLOAD-0061 | Tests: sMPGWM.Tests.PerformanceProcessTests
         PerformanceRecorder.Frame(delta); // TEST-SUPPORT: PERF-WORKLOAD-0062 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -154,6 +155,7 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
                 network.ShotReceived += (shot, _, _) => { _receivedShots++; if (shot.Hit) _hits++; if (shot.ShieldContact) _shieldHits++; };
                 _effects = GetTree().Root.FindChild("WeaponEffects", true, false) as ShotPresentationController; // TEST-SUPPORT: PERF-FIRE-003 | Tests: sMPGWM.Tests.PerformanceProcessTests
                 _focus.SetValue(null, FocusedValue); // TEST-SUPPORT: PERF-WORKLOAD-0088 | Tests: sMPGWM.Tests.PerformanceProcessTests
+                System.IO.File.WriteAllText(Path.Combine(_output, "game.ready"), "Session active");
                 _activeSeen = true; // TEST-SUPPORT: PERF-WORKLOAD-0089 | Tests: sMPGWM.Tests.PerformanceProcessTests
                 if (_firstActive < 0) _firstActive = elapsed; // TEST-SUPPORT: PERF-WORKLOAD-0090 | Tests: sMPGWM.Tests.PerformanceProcessTests
                 PerformanceRecorder.Mark(_restoreStarted ? "restored_active" : "active"); // TEST-SUPPORT: PERF-WORKLOAD-0091 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -429,7 +431,7 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
         }, Formatting.Indented)); // TEST-SUPPORT: PERF-WORKLOAD-0216 | Tests: sMPGWM.Tests.PerformanceProcessTests
         _fieldWorkload?.Flush();
         PerformanceRecorder.Flush(_output); // TEST-SUPPORT: PERF-WORKLOAD-0217 | Tests: sMPGWM.Tests.PerformanceProcessTests
-        GD.Print("PERFORMANCE_COMPLETE success=" + success); // TEST-SUPPORT: PERF-WORKLOAD-0218 | Tests: sMPGWM.Tests.PerformanceProcessTests
+        LogManager.Info("PERFORMANCE_COMPLETE success=" + success, channel: "PerformanceVerification"); // TEST-SUPPORT: PERF-WORKLOAD-0218 | Tests: sMPGWM.Tests.PerformanceProcessTests
         _exitCode = success ? 0 : 2;
         _teardownStarted = _clock.Elapsed.TotalSeconds;
         GameFlowManager.Instance.QuitToStartMenu(); // TEST-SUPPORT: PERF-WORKLOAD-0219 | Tests: sMPGWM.Tests.PerformanceProcessTests

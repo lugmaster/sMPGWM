@@ -1,13 +1,14 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.UtilitySystem;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 namespace sMPGWM.Scripts.InputSystem;
 
 public partial class InputController : AbstractSingleton<InputController>
 {
+    private static readonly ContextLogger Log = new(nameof(InputController));
     public event Action<Vector2>? TargetSelectionRequested;
     public Vector2 Direction { get; private set; } = Vector2.Zero;
     
@@ -68,9 +69,8 @@ public partial class InputController : AbstractSingleton<InputController>
 
     protected override void OnReady()
     {
-        // TODO impose proper load order and remove null check. 
-        Logger.Debug(
-            $"{nameof(InputController)}.{nameof(OnReady)} setting up for authority {GetMultiplayerAuthority()} on peer {(Multiplayer.HasMultiplayerPeer() ? Multiplayer.GetUniqueId() : 0)}.");
+        if (Log.IsEnabled(LogLevel.Debug))
+            Log.Debug($"Input initialized: authority={GetMultiplayerAuthority()} peer={(Multiplayer.HasMultiplayerPeer() ? Multiplayer.GetUniqueId() : 0)}.");
         _inputModes.Add(_enableAutoBreaking);
         _inputModes.Add(_actionInput);
         _inputModes.Add(_primaryFireInput);
@@ -86,6 +86,8 @@ public partial class InputController : AbstractSingleton<InputController>
 
     public void SetGameplayInputEnabled(bool enabled)
     {
+        if (_gameplayInputEnabled != enabled && Log.IsEnabled(LogLevel.Debug))
+            Log.Debug($"Gameplay input availability changed: enabled={enabled} focused={IsWindowFocused}.");
         _gameplayInputEnabled = enabled;
         if (!enabled)
         {
@@ -124,6 +126,8 @@ public partial class InputController : AbstractSingleton<InputController>
         Direction = _movementWaitingForRelease ? Vector2.Zero : Input.GetVector("Backwards", "Forwards", "StrafeLeft", "StrafeRight");
         UpdateInputs();
         DetectTargetSwitchPressed();
+        if (Log.IsEnabled(LogLevel.Trace))
+            Log.Trace($"Input sampled: direction={Direction} primary={PrimaryFirePressed} secondary={SecondaryFirePressed} pointerBlocked={pointerBlocked}.");
     }
 
     private void UpdateInputs()
@@ -179,6 +183,7 @@ public partial class InputController : AbstractSingleton<InputController>
         if (what is notificationWmFocusIn or notificationWmFocusOut)
         {
             IsWindowFocused = DisplayServer.WindowIsFocused();
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Window focus changed: focused={IsWindowFocused}.");
             if (!IsWindowFocused)
             {
                 ResetInputState();

@@ -1,7 +1,7 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using Godot;
 using sMPGWM.Scripts.ToolSystem;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 namespace sMPGWM.Scripts.NetworkSystem;
 
@@ -113,8 +113,11 @@ public partial class NetworkManager
                 LogMiningHit(_decodedMiningHits[i]);
     }
 
-    private static void LogMiningHit(MiningHitEvent hit) =>
-        Logger.Info($"Mining laser hit asteroid {hit.Field}/{hit.Generation}/{hit.Slot}: ship {hit.Shooter}, tool {hit.Item}, pulse {hit.Sequence}, tick {hit.Tick}.");
+    [System.Diagnostics.Conditional("DEBUG")]
+    private static void LogMiningHit(MiningHitEvent hit)
+    {
+        if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"Mining laser hit asteroid {hit.Field}/{hit.Generation}/{hit.Slot}: ship {hit.Shooter}, tool {hit.Item}, pulse {hit.Sequence}, tick {hit.Tick}.");
+    }
 
     private void ClearMiningHits(bool newSession)
     {

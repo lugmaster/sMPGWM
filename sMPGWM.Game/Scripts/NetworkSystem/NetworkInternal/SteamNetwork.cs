@@ -1,15 +1,16 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using GDExtension.Wrappers;
 using Godot;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.SteamSystem;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 using SteamworksHelper = sMPGWM.Scripts.SteamSystem.SteamworksHelper;
 
 namespace sMPGWM.Scripts.NetworkSystem.NetworkInternal;
 
 public partial class SteamNetwork : BaseNetwork
 {
+    private static readonly ContextLogger Log = new(nameof(SteamNetwork));
     private SteamMultiplayerPeer _steamPeer = null!;
     private readonly System.Collections.Generic.Dictionary<int, ulong> _verifiedIdentities = new();
     public override ulong VerifiedSteamIdentity(int peer) => peer == 1 && Hosting
@@ -71,7 +72,7 @@ public partial class SteamNetwork : BaseNetwork
             {
                 SetData("state", "ready");
                 SetJoinable(true);
-                Logger.Info($"Steam lobby ready: {lobby}");
+                if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Steam lobby ready: {lobby}");
                 ReadyTransport();
             }
         }
@@ -111,7 +112,7 @@ public partial class SteamNetwork : BaseNetwork
                 return;
             }
         }
-        catch (Exception e) { Logger.Warning($"Steam peer identity failed: {e.Message}"); }
+        catch (Exception e) { Log.Error($"Steam peer identity lookup failed: peer={peer}.", e); }
         ((SceneMultiplayer)Multiplayer).DisconnectPeer(checked((int)peer));
     }
 
@@ -137,7 +138,7 @@ public partial class SteamNetwork : BaseNetwork
         {
             if (Hosting) SetJoinable(false);
         }
-        catch (Exception e) { Logger.Warning($"Cannot close Steam lobby: {e.Message}"); }
+        catch (Exception e) { Log.Error("Failed to disable Steam lobby joining during shutdown.", e); }
         finally
         {
             SteamworksHelper.Api.LeaveLobby(checked((long)_lobbyId));

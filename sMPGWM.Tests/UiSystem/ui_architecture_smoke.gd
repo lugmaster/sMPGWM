@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Log = preload("res://addons/godot_advanced_logger/gdscript/GodotLogger.gd")
+
 var failures := 0
 
 class ReleaseConsumer extends Control:
@@ -16,7 +18,7 @@ func _initialize() -> void:
 func expect(condition: bool, message: String) -> void:
     if not condition:
         failures += 1
-        push_error(message)
+        Log.error(message, {}, "ui_architecture_smoke")
 
 func settle() -> void:
     await process_frame
@@ -394,5 +396,5 @@ func run() -> void:
         await settle()
 
     if failures == 0:
-        print("UI architecture smoke checks passed (two scene lifecycles).")
+        Log.info("UI architecture smoke checks passed (two scene lifecycles).", {}, "ui_architecture_smoke")
     quit(0 if failures == 0 else 1)

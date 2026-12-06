@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using sMPGWM.Scripts.GameplayDataSystem;
 using System;
 using System.Collections.Generic;
@@ -7,12 +8,12 @@ using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 namespace sMPGWM.Scripts.WorldSystem;
 
 public partial class GameWorld : Node
 {
+    private static readonly ContextLogger Log = new(nameof(GameWorld));
     public ItemStore ItemStore { get; private set; } = new();
     public bool AuthoritativeItems { get; set; }
     public ILoadout? Loadout { get; set; }
@@ -105,7 +106,7 @@ public partial class GameWorld : Node
             _records.Add(record.PeerId, record);
             EntitySpawned?.Invoke(ship);
             if (record.PeerId == _localPeer) SetLocalParticipant(participant);
-            Logger.Info($"NET spawn peer={record.PeerId} ship={record.ShipId} entity={record.EntityId}");
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Player ship spawned: peer={record.PeerId} ship={record.ShipId} entity={record.EntityId}.");
         }
         catch
         {
@@ -125,6 +126,7 @@ public partial class GameWorld : Node
     {
         if (_players.Remove(peerId, out var controller))
         {
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Player despawned: peer={peerId} entity={controller.ControlledShip?.EntityId}.");
             if (LocalParticipant == controller) SetLocalParticipant(null);
             var ship = controller.ControlledShip;
             controller.AssignShip(null);

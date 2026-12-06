@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Globalization;
 using System.IO;
@@ -64,7 +65,7 @@ public partial class UniverseNetworkVerification : Node
                 _world = null; _manifest = null;
                 GC.Collect(); GC.WaitForPendingFinalizers();
                 GC.Collect(); GC.WaitForPendingFinalizers();
-                GD.Print("UNIVERSE_CHECK CLEAN");
+                LogManager.Info("UNIVERSE_CHECK CLEAN", channel: "UniverseNetworkVerification");
                 GetTree().Quit();
                 SetProcess(false);
                 return;
@@ -88,7 +89,7 @@ public partial class UniverseNetworkVerification : Node
                     if (!presenter.IsCoverageReady) throw new InvalidOperationException("Gameplay activated before initial visible celestial coverage.");
                     ScheduleCapture("gameplay.png");
                 }
-                GD.Print($"UNIVERSE_CHECK READY bodies={_manifest.Bodies.Length} digest={Digest(_manifest)}");
+                LogManager.Info($"UNIVERSE_CHECK READY bodies={_manifest.Bodies.Length} digest={Digest(_manifest)}", channel: "UniverseNetworkVerification");
                 _ready = true;
             }
             if (!_ready) return;
@@ -104,7 +105,7 @@ public partial class UniverseNetworkVerification : Node
         }
         catch (Exception error)
         {
-            GD.PrintErr("UNIVERSE_CHECK FAIL " + error);
+            LogManager.Error("UNIVERSE_CHECK FAIL " + error, channel: "UniverseNetworkVerification");
             GetTree().Quit(1);
             SetProcess(false);
         }
@@ -140,7 +141,7 @@ public partial class UniverseNetworkVerification : Node
             if (!_world.UniverseChunks.ActiveChunks.Contains(UniverseChunkCoordinator.ChunkAt(ship.Position)))
                 throw new InvalidOperationException("Host did not activate the entered chunk.");
             File.WriteAllText(Path.Combine(_directory, "traveled"), string.Create(CultureInfo.InvariantCulture, $"{ship.Position.X:R},{ship.Position.Y:R}"));
-            GD.Print("UNIVERSE_CHECK TRAVERSED");
+            LogManager.Info("UNIVERSE_CHECK TRAVERSED", channel: "UniverseNetworkVerification");
             _travelStage = 3;
         }
     }
@@ -205,7 +206,7 @@ public partial class UniverseNetworkVerification : Node
         }
         if (localLabels != 1) throw new InvalidOperationException("Map must identify exactly one local player.");
         if (_host && _world.UniverseChunks.ActiveChunks.Count != _expectedPlayers) throw new InvalidOperationException("Separated players do not activate distinct chunks.");
-        GD.Print($"UNIVERSE_CHECK VERIFIED players={index} digest={Digest(_manifest!)}");
+        LogManager.Info($"UNIVERSE_CHECK VERIFIED players={index} digest={Digest(_manifest!)}", channel: "UniverseNetworkVerification");
         if (_capturePath != "") ScheduleCapture("map.png");
         _verified = true;
     }
@@ -246,7 +247,7 @@ public partial class UniverseNetworkVerification : Node
                 definition.Agents[0].Position.DistanceTo(_manifest.SpawnPosition + new Vector2(0, -160)) > .05f)
                 throw new InvalidOperationException("Player and agent spawners did not move together.");
         }
-        GD.Print($"UNIVERSE_CHECK POPULATION fields={fields.Count} asteroids={asteroids}");
+        LogManager.Info($"UNIVERSE_CHECK POPULATION fields={fields.Count} asteroids={asteroids}", channel: "UniverseNetworkVerification");
     }
 
     private void VerifyAgents()
@@ -260,7 +261,7 @@ public partial class UniverseNetworkVerification : Node
             count++;
         }
         if (count == 0) return;
-        GD.Print($"UNIVERSE_CHECK AGENTS count={count}");
+        LogManager.Info($"UNIVERSE_CHECK AGENTS count={count}", channel: "UniverseNetworkVerification");
         _agentsVerified = true;
     }
 
@@ -279,11 +280,11 @@ public partial class UniverseNetworkVerification : Node
             using var image = GetViewport().GetTexture().GetImage();
             if (image.IsEmpty() || image.SavePng(Path.Combine(_capturePath, _captureName)) != Error.Ok)
                 throw new InvalidOperationException("Unable to save graphical verification frame.");
-            GD.Print("UNIVERSE_CHECK CAPTURE " + _captureName);
+            LogManager.Info("UNIVERSE_CHECK CAPTURE " + _captureName, channel: "UniverseNetworkVerification");
         }
         catch (Exception error)
         {
-            GD.PrintErr("UNIVERSE_CHECK FAIL " + error);
+            LogManager.Error("UNIVERSE_CHECK FAIL " + error, channel: "UniverseNetworkVerification");
             GetTree().Quit(1);
         }
     }

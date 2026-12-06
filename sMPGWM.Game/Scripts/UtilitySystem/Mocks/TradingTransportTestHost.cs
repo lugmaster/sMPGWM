@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.IO;
 using System.Runtime.Loader;
@@ -29,7 +30,7 @@ public partial class TradingTransportTestHost : Node
             result = await (Task<int>)assembly.GetType("sMPGWM.Tests.NetworkSystem." + scenario)!
                 .GetMethod("Run")!.Invoke(null, new object[] { this, args[1], args[2], int.Parse(args[3]) })!;
         }
-        catch (Exception error) { GD.PushError(error.ToString()); }
+        catch (Exception error) { LogManager.Error("Headless scenario failed.", error, channel: nameof(TradingTransportTestHost)); }
         GetTree().Quit(result);
     }
 }

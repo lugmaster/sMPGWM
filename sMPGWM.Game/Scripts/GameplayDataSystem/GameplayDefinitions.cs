@@ -1,17 +1,19 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Text;
 using Godot;
 using sMPGWM.Scripts.FileLoadingSystem;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GameFlowSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 
 namespace sMPGWM.Scripts.GameplayDataSystem;
 
 public static class GameplayDefinitions
 {
+    private static readonly ContextLogger Log = new(nameof(GameplayDefinitions));
     private sealed record PreparedData(GameplayCatalogues Catalogues, string Checksum,
         IReadOnlyDictionary<string, string> Inputs);
 
@@ -28,6 +30,7 @@ public static class GameplayDefinitions
             throw new InvalidOperationException("Configuration is not loaded.");
         var inputs = new Dictionary<string, string>(StringComparer.Ordinal);
         var preparedCatalogues = new List<string>();
+        var copiedDefaults = 0;
         try
         {
             if (Godot.FileAccess.FileExists("user://config/ships/Ships.yml"))
@@ -35,7 +38,8 @@ public static class GameplayDefinitions
                     "Move custom definitions to user://config/ships/ship_definitions.yml and remove the legacy file before starting.");
             var result = GameplayCatalogueLoader.TryLoad(source =>
             {
-                var document = FileLoader.LoadYaml(source.UserPath, source.DefaultPath, source.SchemaPath, inputs);
+                var document = FileLoader.LoadYaml(source.UserPath, source.DefaultPath, source.SchemaPath, inputs, out var copiedDefault);
+                if (copiedDefault) copiedDefaults++;
                 preparedCatalogues.Add(System.Text.RegularExpressions.Regex.Replace(source.RootKey, "(?<=[a-z])(?=[A-Z])", " "));
                 return document;
             }, IconReferences.Get,
@@ -45,9 +49,21 @@ public static class GameplayDefinitions
             var catalogues = result.Value!;
             inputs.Add("GameplayProtocol", "14:stack-trading");
             var checksum = ChecksumGenerator.Compute(inputs);
-            foreach (var diagnostic in catalogues.SupportDiagnostics) Logger.Warning(diagnostic);
-            foreach (var input in inputs) Logger.Info($"Compatibility file={input.Key} hash={ChecksumGenerator.Hash(input.Value)}");
-            Logger.Info($"Compatibility development={GameConfig.Development} config={GameConfig.ConfigDataChecksum} data={checksum}");
+            foreach (var diagnostic in catalogues.SupportDiagnostics) Log.Warning(diagnostic);
+            if (Log.IsEnabled(LogLevel.Debug))
+                Log.Debug($"Gameplay definitions ready: catalogues={preparedCatalogues.Count}, copiedDefaults={copiedDefaults}, " +
+                    $"reused={preparedCatalogues.Count - copiedDefaults}, compatibilityInputs={inputs.Count}.");
+#if DEBUG
+            if (Log.IsEnabled(LogLevel.Trace))
+            {
+                var report = new StringBuilder();
+                report.Append("Compatibility hashes: development=").Append(GameConfig.Development)
+                    .Append(", config=").Append(GameConfig.ConfigDataChecksum).Append(", data=").Append(checksum);
+                foreach (var input in inputs)
+                    report.Append('\n').Append(input.Key).Append('=').Append(ChecksumGenerator.Hash(input.Value));
+                Log.Trace(report.ToString());
+            }
+#endif
             PreparedCatalogues = preparedCatalogues.AsReadOnly();
             Data = new PreparedData(catalogues, checksum, new ReadOnlyDictionary<string, string>(inputs));
         }

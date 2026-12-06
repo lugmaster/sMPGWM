@@ -49,7 +49,8 @@ public partial class NetworkManager
         if (!_hasResourceBaseline) ReportInitialization("Network: applying initial stations and world resources");
         WorldResourceAdmission admission;
         try { admission = _worldResources.Apply(packet, GameWorld); }
-        catch (Exception error) { FailSession("World resource state failed: " + error.Message); return; }
+        catch (ArgumentException error) { FailSession("Rejected host state: " + error.Message); return; }
+        catch (Exception error) { Log.Error("World resource state failed.", error); FailSession("World resource state failed: " + error.Message); return; }
         if (admission == WorldResourceAdmission.Rejected)
         { FailSession("Invalid world resource state or chunk order."); return; }
         if (admission != WorldResourceAdmission.Complete) return;

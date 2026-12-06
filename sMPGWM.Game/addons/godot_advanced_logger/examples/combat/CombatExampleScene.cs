@@ -14,7 +14,7 @@ public partial class CombatExampleScene : Node
 
     public override void _Ready()
     {
-        GD.Print("--- Starting Combat Logger Example ---");
+        _uiLog.Debug("--- Starting Combat Logger Example ---");
         
         _combatLog.LogAttack("Hero", "Slime", 15);
         _combatLog.LogAttack("Hero", "Boss", 999, isCritical: true);
@@ -29,6 +29,6 @@ public partial class CombatExampleScene : Node
             { "Resolution", "1920x1080" }
         });
         
-        GD.Print("--- End of Combat Logger Example ---");
+        _uiLog.Debug("--- End of Combat Logger Example ---");
     }
 }

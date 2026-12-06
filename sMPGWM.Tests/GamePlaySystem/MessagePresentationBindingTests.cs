@@ -17,7 +17,7 @@ public sealed class MessagePresentationBindingTests
         host.AddChild(canvas);
         try
         {
-            using var messages = new MessageController();
+            using var messages = new MessageController(error => Assert.Fail(error.ToString()));
             var input = new PlayerInputPolicy();
             input.SetSessionActive(true);
             using var binding = new MessagePresentationBinding(messages, canvas, input);

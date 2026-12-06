@@ -7,7 +7,7 @@ public class SessionInitializationTests
     [Test]
     public void ReportsUpdateDetailsAndRetainDistinctStepsInExecutionOrder()
     {
-        var initialization = new SessionInitialization(() => { }, Assert.Fail);
+        var initialization = new SessionInitialization(() => { }, Assert.Fail, (_, _) => { });
         initialization.Report(10, "Asteroid appearances", "Loading collider cache: 1/208");
         initialization.Report(20, "Asteroid appearances", "Loading collider cache: 208/208");
         Assert.That(initialization.LoadingSteps, Has.Count.EqualTo(1));
@@ -25,7 +25,7 @@ public class SessionInitializationTests
     [Test]
     public void ReportsClampProgressAndBoundHistoryToRecentSteps()
     {
-        var initialization = new SessionInitialization(() => { }, Assert.Fail);
+        var initialization = new SessionInitialization(() => { }, Assert.Fail, (_, _) => { });
         initialization.Report(-5, "Starting");
         Assert.That(initialization.Progress.Percent, Is.Zero);
         for (var step = 0; step < 140; step++) initialization.Report(step, $"Step {step}");
@@ -38,7 +38,7 @@ public class SessionInitializationTests
     [Test]
     public void FastConstructionStepsRemainReadableAfterConstructionReturns()
     {
-        var initialization = new SessionInitialization(() => { }, Assert.Fail);
+        var initialization = new SessionInitialization(() => { }, Assert.Fail, (_, _) => { });
         initialization.PrepareDefinitions(() => { });
         initialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         initialization.Construct(() =>
@@ -154,7 +154,7 @@ public class SessionInitializationTests
 
     private static SessionCoordinator StartSession(Action complete, Action<string> fail, Action<SessionScope>? construct = null)
     {
-        var coordinator = new SessionCoordinator(complete, fail, error => Assert.Fail(error.Message));
+        var coordinator = new SessionCoordinator(complete, fail, error => Assert.Fail(error.Message), (_, _) => { });
         coordinator.SessionInitialization.PrepareDefinitions(() => { });
         coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         coordinator.Start(construct ?? (_ => { }));
@@ -165,7 +165,7 @@ public class SessionInitializationTests
     public async Task StoppedPreparationCannotPublishReadiness()
     {
         var completion = new TaskCompletionSource();
-        var coordinator = new SessionCoordinator(() => Assert.Fail("Stopped preparation activated"), Assert.Fail, _ => { });
+        var coordinator = new SessionCoordinator(() => Assert.Fail("Stopped preparation activated"), Assert.Fail, _ => { }, (_, _) => { });
         coordinator.SessionInitialization.PrepareDefinitions(() => { });
         var token = default(System.Threading.CancellationToken);
         var preparation = coordinator.SessionInitialization.PrepareAsteroidAssets((progress, cancellation) =>
@@ -187,7 +187,7 @@ public class SessionInitializationTests
     public void ConstructionRequiresPreparedAsteroidAssets()
     {
         var failures = new List<string>();
-        var coordinator = new SessionCoordinator(() => { }, failures.Add, _ => { });
+        var coordinator = new SessionCoordinator(() => { }, failures.Add, _ => { }, (_, _) => { });
         coordinator.SessionInitialization.PrepareDefinitions(() => { });
         coordinator.Start(_ => Assert.Fail("World constructed before asteroid readiness"));
         Assert.That(failures, Has.Count.EqualTo(1));
@@ -198,7 +198,7 @@ public class SessionInitializationTests
     public void ActivationRequiresDefinitionsConstructionAndLocalBindings()
     {
         var activations = 0;
-        var coordinator = new SessionCoordinator(() => activations++, Assert.Fail, error => Assert.Fail(error.Message));
+        var coordinator = new SessionCoordinator(() => activations++, Assert.Fail, error => Assert.Fail(error.Message), (_, _) => { });
         coordinator.CompleteLoading();
         coordinator.SessionInitialization.Synchronize(() => Assert.Fail("Early network report must be ignored"));
         coordinator.SessionInitialization.PrepareDefinitions(() => { });
@@ -222,7 +222,7 @@ public class SessionInitializationTests
     public void FailedPreparationStopsAndNewAttemptCanSucceed()
     {
         var failures = new List<string>();
-        var failed = new SessionCoordinator(() => Assert.Fail("Failed preparation activated"), failures.Add, _ => { });
+        var failed = new SessionCoordinator(() => Assert.Fail("Failed preparation activated"), failures.Add, _ => { }, (_, _) => { });
         failed.SessionInitialization.PrepareDefinitions(() => throw new ArgumentException("Invalid item reference"));
         failed.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         failed.Start(_ => Assert.Fail("Failed attempt constructed a world"));
@@ -230,7 +230,7 @@ public class SessionInitializationTests
         Assert.That(failures, Has.Count.EqualTo(1));
         Assert.That(failures[0], Does.Contain("Invalid item reference"));
         Assert.That(failed.State, Is.EqualTo(SessionState.Stopped));
-        var fresh = new SessionCoordinator(() => { }, Assert.Fail, _ => { });
+        var fresh = new SessionCoordinator(() => { }, Assert.Fail, _ => { }, (_, _) => { });
         fresh.SessionInitialization.PrepareDefinitions(() => { });
         fresh.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         fresh.Start(_ => { });
@@ -246,7 +246,7 @@ public class SessionInitializationTests
     {
         var failures = new List<string>();
         var disposed = 0;
-        var coordinator = new SessionCoordinator(() => Assert.Fail("Incomplete bindings activated"), failures.Add, _ => { });
+        var coordinator = new SessionCoordinator(() => Assert.Fail("Incomplete bindings activated"), failures.Add, _ => { }, (_, _) => { });
         coordinator.SessionInitialization.PrepareDefinitions(() => { });
         coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         coordinator.Start(scope => scope.Defer(() => disposed++));

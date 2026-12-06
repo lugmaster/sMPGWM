@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
@@ -12,6 +13,7 @@ namespace sMPGWM.Scripts.WorldSystem;
 
 public sealed class WorldPopulation
 {
+    private static readonly ContextLogger Log = new(nameof(WorldPopulation));
     private readonly GameWorld _world;
     private readonly ILoadout[] _playerLoadouts;
     private readonly ILoadout[] _agentLoadouts;
@@ -68,6 +70,7 @@ public sealed class WorldPopulation
                 definition.Rotation, definition.Faction, _agentLoadouts[i]) { SquadId = definition.SquadId };
         }
         _agentsActivated = true;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"World population activated: agentSpawners={Definition.Agents.Count} playerSpawners={Definition.Players.Count}.");
     }
 
 }

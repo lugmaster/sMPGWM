@@ -4,12 +4,14 @@ using sMPGWM.Scripts.FileLoadingSystem;
 using sMPGWM.Scripts.GameFlowSystem;
 using sMPGWM.Scripts.InputSystem;
 using sMPGWM.Scripts.UtilitySystem;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 
 namespace sMPGWM.Scripts.GameConfigSystem;
 
 public partial class ConfigLoader : AbstractSingleton<ConfigLoader>
 {
+    private static readonly ContextLogger Log = new(nameof(ConfigLoader));
+    private string _loadFailure = string.Empty;
     private const string ConfigSection = "config";
     private const string ReloadConfigOnStartKey = "reload_config_on_start";
 
@@ -21,35 +23,35 @@ public partial class ConfigLoader : AbstractSingleton<ConfigLoader>
         var (error, source) = Load();
         if (error != Error.Ok)
         {
-            var message = $"Failed to load config on startup: {error}";
-            Logger.Error(message);
+            var message = $"Failed to load config on startup: {error}. {_loadFailure}";
             GameFlowManager.Instance.QuitWithOsError(message);
             return;
         }
 
-        Logger.Info($"Config startup load completed from {source}.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Config startup load completed from {source}.");
         GameConfig.Load();
     }
 
     public (Error error, ConfigSource source) Load()
     {
-        Logger.Info("Loading config files...");
+        _loadFailure = string.Empty;
+        Log.Debug("Loading config files...");
         
         // Load default config
         if (!FileAccess.FileExists(FilePaths.SystemConfigPath))
         {
-            Logger.Error($"Default config missing at {FilePaths.SystemConfigPath}");
+            _loadFailure = $"Default config missing at {FilePaths.SystemConfigPath}";
             return (Error.CantOpen, ConfigSource.None);
         }
         
         var defaultError = _defaultConfig.Load(FilePaths.SystemConfigPath);
         if (defaultError != Error.Ok)
         {
-            Logger.Error($"Failed to load default config: {defaultError}");
+            _loadFailure = $"Failed to load {FilePaths.SystemConfigPath}: {defaultError}";
             return (defaultError, ConfigSource.None);
         }
         
-        Logger.Info("Default config loaded.");
+        Log.Debug("Default config loaded.");
         
         // Check for reload_config_on_start
         var reloadOnStart = false;
@@ -60,14 +62,14 @@ public partial class ConfigLoader : AbstractSingleton<ConfigLoader>
         
         if (reloadOnStart)
         {
-            Logger.Info("reload_config_on_start = true - resetting user config to default.");
+            Log.Debug("reload_config_on_start = true - resetting user config to default.");
             return CopyDefaultToUserConfig();
         }
         
         // If user config doesn't exist, copy from default
         if (!AtomicTextFile.Exists(ProjectSettings.GlobalizePath(FilePaths.UserConfigPath)))
         {
-            Logger.Info("User config not found. Copying default to user://");
+            Log.Debug("User config not found. Copying default to user://");
             return CopyDefaultToUserConfig();
         }
         
@@ -75,13 +77,13 @@ public partial class ConfigLoader : AbstractSingleton<ConfigLoader>
         var userError = LoadUserConfig();
         if (userError != Error.Ok)
         {
-            Logger.Error($"Failed to load user config: {userError}");
+            if (_loadFailure.Length == 0) _loadFailure = $"Failed to parse {FilePaths.UserConfigPath}: {userError}";
             return (userError, ConfigSource.None);
         }
         
         ValidateUserKeys();
         
-        Logger.Info("User config loaded successfully.");
+        Log.Debug("User config loaded successfully.");
         return (Error.Ok, ConfigSource.User);
     }
 
@@ -97,16 +99,16 @@ public partial class ConfigLoader : AbstractSingleton<ConfigLoader>
             var loaded = LoadUserConfig();
             if (loaded != Error.Ok)
             {
-                Logger.Error($"Failed to load copied user config: {loaded}");
+                if (_loadFailure.Length == 0) _loadFailure = $"Failed to parse copied config at {FilePaths.UserConfigPath}: {loaded}";
                 return (loaded, ConfigSource.CopiedDefaultToUser);
             }
             
-            Logger.Info("Copied and loaded default config into user://");
+            Log.Debug("Copied and loaded default config into user://");
             return (Error.Ok, ConfigSource.CopiedDefaultToUser);
         }
         catch (Exception e)
         {
-            Logger.Error($"Error copying default config: {e.Message}");
+            _loadFailure = $"Failed to copy default config: {e}";
             return (Error.CantOpen, ConfigSource.None);
         }
     }
@@ -121,9 +123,22 @@ public partial class ConfigLoader : AbstractSingleton<ConfigLoader>
         }
         catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
         {
-            Logger.Error($"Failed to read {FilePaths.UserConfigPath}: {error.Message}");
+            _loadFailure = $"Failed to read {FilePaths.UserConfigPath}: {error}";
             return Error.CantOpen;
         }
+    }
+
+    internal void ApplyLogLevel()
+    {
+        var value = GetValue("general", "log_level_value");
+        var name = value.VariantType == Variant.Type.String ? value.AsString().Trim() : string.Empty;
+        if (!Enum.TryParse<LogLevel>(name, true, out var level) || !Enum.IsDefined(level) ||
+            !string.Equals(level.ToString(), name, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("[general] log_level_value must be Trace, Debug, Info, Warning, or Error.");
+
+        if (LogManager.Instance == null)
+            throw new InvalidOperationException("The logging autoload must initialize before game configuration.");
+        LogManager.Instance.MinLogLevel = level;
     }
 
     internal System.Collections.Generic.Dictionary<string, string> CaptureValues()
@@ -136,6 +151,8 @@ public partial class ConfigLoader : AbstractSingleton<ConfigLoader>
                 if (section == KeyBindingSettings.ConfigSection) continue;
                 foreach (var key in config.GetSectionKeys(section))
                 {
+                    // Verbosity is local diagnostics, not multiplayer gameplay configuration.
+                    if (section == "general" && key == "log_level_value") continue;
                     // The host synchronizes generated records; its seed override is a local preference.
                     // The host supplies the session's celestial projection in the universe manifest.
                     if (section == "universe" && key == "celestial_parallax_factor") continue;
@@ -155,7 +172,7 @@ public partial class ConfigLoader : AbstractSingleton<ConfigLoader>
         
         if (_defaultConfig.HasSectionKey(section, key))
         {
-            Logger.Warning($"[WARNING] Missing key in user config: [{section}] {key} - using default value.");
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Missing key in user config: [{section}] {key} - using default value.");
             return _defaultConfig.GetValue(section, key);
         }
         
@@ -204,12 +221,12 @@ public partial class ConfigLoader : AbstractSingleton<ConfigLoader>
         try
         {
             AtomicTextFile.WriteAllText(ProjectSettings.GlobalizePath(FilePaths.UserConfigPath), _userConfig.EncodeToText());
-            Logger.Info($"Config saved to {FilePaths.UserConfigPath}");
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Config saved to {FilePaths.UserConfigPath}");
             return Error.Ok;
         }
         catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
         {
-            Logger.Error($"Failed to save config to {FilePaths.UserConfigPath}: {error.Message}");
+            Log.Error($"Failed to save config to {FilePaths.UserConfigPath}.", error);
             return Error.FileCantWrite;
         }
     }
@@ -222,8 +239,8 @@ public partial class ConfigLoader : AbstractSingleton<ConfigLoader>
             {
                 if (!_defaultConfig.HasSectionKey(section, key))
                 {
-                    Logger.Warning(
-                        $"[WARNING] Unknown key in user config: [{section}] {key} - not present in default config.");
+                    Log.Warning(
+                        $"Unknown key in user config: [{section}] {key} - not present in default config.");
                 }
             }
         }

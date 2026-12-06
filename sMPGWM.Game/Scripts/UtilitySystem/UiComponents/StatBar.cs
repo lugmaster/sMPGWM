@@ -1,11 +1,13 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using Godot;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 namespace sMPGWM.Scripts.UtilitySystem.UiComponents;
 
 public partial class StatBar : Control
 {
+    private static readonly ContextLogger Log = new(nameof(StatBar));
+
     // public StatType Type { get; private set; }
 
     private ProgressBar _progressBar = null!;
@@ -16,15 +18,10 @@ public partial class StatBar : Control
 
     public override void _EnterTree()
     {
-        Logger.Trace($"{nameof(StatBar)}.{nameof(_EnterTree)} called.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Resolving scene controls.");
         _progressBar = GetNode<ProgressBar>("%ProgressBar");
         _nameLabel = GetNode<Label>("%NameLabel");
         _valueLabel = GetNode<Label>("%ValueLabel");
-    }
-
-    public override void _Ready()
-    {
-        Logger.Trace($"{nameof(StatBar)}.{nameof(_Ready)} called.");
     }
 
     // public void Configure(StatType type, string title)
@@ -45,7 +42,7 @@ public partial class StatBar : Control
     {
         if (!double.IsFinite(maximum) || !double.IsFinite(current) || maximum < 0 || current < 0 || current > maximum)
         {
-            Logger.Error($"{nameof(StatBar)}.{nameof(Setup)} received invalid {nameof(maximum)}={maximum}.");
+            Log.Error($"Cannot display resource values: current={current}, maximum={maximum}.");
             throw new ArgumentOutOfRangeException(nameof(maximum), "Resource values must be finite and within capacity.");
         }
 

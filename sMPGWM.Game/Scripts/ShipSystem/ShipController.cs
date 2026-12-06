@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using sMPGWM.Scripts.StatSystem;
 using System;
 using Godot;
@@ -9,6 +10,8 @@ using sMPGWM.Scripts.WorldSystem;
 namespace sMPGWM.Scripts.ShipSystem;
 public partial class ShipController : CharacterBody2D
 {
+    private static readonly ContextLogger Log = new(nameof(ShipController));
+
     private static double RotationMassFactor => GameConfig.RotationMassFactor;
     private static double FrictionMassFactor => GameConfig.FrictionMassFactor;
     
@@ -76,6 +79,7 @@ public partial class ShipController : CharacterBody2D
     {
         if (_released) return;
         _released = true;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Releasing ship: entity={EntityId}.");
         try { Releasing?.Invoke(this); }
         finally
         {
@@ -172,6 +176,7 @@ public partial class ShipController : CharacterBody2D
     public void SetLocalControl(bool enabled)
     {
         LocallyControlled = enabled;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Local control changed: entity={EntityId}, enabled={enabled}.");
         ClearInput();
     }
     public void SetInput(ShipInputState input)
@@ -201,6 +206,7 @@ public partial class ShipController : CharacterBody2D
     public void ClearInput() => _input = new(Vector2.Zero, 0, false, false, false, _input.AutomaticBraking) { ActiveFixture = _input.ActiveFixture };
     public void Teleport(Vector2 position, float rotation, Vector2 velocity)
     {
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Teleporting ship: entity={EntityId}, destination={position}, rotation={rotation}.");
         GlobalPosition = position; GlobalRotation = rotation; Velocity = velocity;
         ResetKinematicTransform();
         checked { DiscontinuityRevision++; } Teleported?.Invoke();
@@ -208,6 +214,9 @@ public partial class ShipController : CharacterBody2D
     // The session coordinator owns tick ordering; ships do not tick independently.
     public void Simulate(double delta)
     {
+#if DEBUG
+        if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"Movement step: entity={EntityId}, position={GlobalPosition}, velocity={Velocity}, delta={delta}.");
+#endif
         if (Docking.ControlsLocked)
         {
             if (Docking.IsDocked) GlobalPosition = DockedPosition;

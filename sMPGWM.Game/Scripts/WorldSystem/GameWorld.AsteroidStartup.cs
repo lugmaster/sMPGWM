@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 
 namespace sMPGWM.Scripts.WorldSystem;
 
@@ -20,7 +21,11 @@ public partial class GameWorld
             var ready = pool.Capacity >= _asteroidPrewarmCapacity;
             foreach (var id in _asteroidDemand)
                 if (!_asteroidFields[id].Resident) { ready = false; break; }
-            if (ready) return;
+            if (ready)
+            {
+                if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Initial asteroid capacity prepared: capacity={pool.Capacity} fields={_asteroidDemand.Count}.");
+                return;
+            }
             ContinueAsteroidPreparation();
             await yield();
         }

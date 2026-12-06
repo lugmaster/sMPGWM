@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System.Diagnostics;
 using System.Text.Json;
 using Godot;
@@ -287,8 +288,8 @@ public static class InventoryPreparationPerformanceTests
             limitations = new[] { mode is "host" or "restored-session" or "client-session" ? "LAN transport; Steam transport not exercised" : "No network session startup or world rendering load", "Full-bind count inferred from binding identity; no direct counter", "Preparation slices not instrumented separately from frame intervals" },
             failures, passed = failures.Count == 0 };
         File.WriteAllText(output, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
-        GD.Print($"Inventory benchmark: {samples.Count} samples; {failures.Count} failures; {output}");
-        foreach (var failure in failures) GD.PrintErr(failure);
+        LogManager.Info($"Inventory benchmark: {samples.Count} samples; {failures.Count} failures; {output}", channel: "InventoryPreparationPerformanceTests");
+        foreach (var failure in failures) LogManager.Error(failure, channel: "InventoryPreparationPerformanceTests");
         return failures.Count == 0 ? 0 : 1;
 
         void Check(bool condition, string message) { if (!condition) failures.Add(message); }

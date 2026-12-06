@@ -55,7 +55,7 @@ internal static class ConfigurationAnalyzer
         {
             issues.Add(new ConfigIssue(IssueSeverity.Error, OutputsPage.PageId,
                 "No output is enabled",
-                "Every entry is discarded. Enable at least one output.",
+                "Only errors reach the console. Enable an output for other levels.",
                 "Enable console",
                 () => store.SetBool(LoggerSettings.EnableConsole, true)));
             return;
@@ -65,7 +65,7 @@ internal static class ConfigurationAnalyzer
         if (!releaseHasOutput)
         {
             issues.Add(new ConfigIssue(IssueSeverity.Warning, OutputsPage.PageId,
-                "Release exports log nowhere",
+                "Release exports only print errors",
                 "Seq and the in-game overlay are debug-only, so a release export has no active output. " +
                 "Enable the console or a file output if you want logs from shipped builds."));
         }
@@ -97,12 +97,12 @@ internal static class ConfigurationAnalyzer
     {
         var release = (LogLevel)store.GetInt(LoggerSettings.MinLogLevelRelease);
 
-        if (release == LogLevel.Debug)
+        if (release < LogLevel.Info)
         {
             issues.Add(new ConfigIssue(IssueSeverity.Info, LevelsPage.PageId,
-                "Release level \"Debug\" behaves like \"Info\"",
-                "Debug calls are compiled out of release exports (C#) or return early (GDScript), " +
-                "so no Debug entry can reach the logger there.",
+                "Release diagnostic levels behave like Info",
+                "Trace and Debug calls are compiled out of release exports (C#) or return early (GDScript), " +
+                "so no Trace or Debug entry can reach the logger there.",
                 "Set to Info",
                 () => store.SetInt(LoggerSettings.MinLogLevelRelease, (int)LogLevel.Info)));
         }
@@ -157,7 +157,7 @@ internal static class ConfigurationAnalyzer
         {
             issues.Add(new ConfigIssue(IssueSeverity.Info, ChannelsPage.PageId,
                 $"The default channel \"{LogManager.DefaultChannel}\" is muted",
-                "Every entry logged without an explicit channel is dropped."));
+                "Non-error entries logged without an explicit channel are dropped."));
         }
     }
 }

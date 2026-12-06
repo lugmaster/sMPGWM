@@ -3,13 +3,13 @@ using Godot;
 using sMPGWM.Scripts.GameFlowSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.InputSystem;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 
 namespace sMPGWM.Scripts.GameConfigSystem;
 
 public static class GameConfig
 {
-    public static string LogLevelValue { get; private set; } = string.Empty;
+    private static readonly ContextLogger Log = new(nameof(GameConfig));
     public static bool RunSteamEx { get; private set; }
     public static string LobbyName { get; private set; } = string.Empty;
     public static string LobbyMode { get; private set; } = string.Empty;
@@ -49,13 +49,13 @@ public static class GameConfig
     
     public static void Load()
     {
-        Logger.Info("Loading game config values.");
         try
         {
+            ConfigLoader.Instance.ApplyLogLevel();
+            Log.Debug("Loading game config values.");
             LobbyName = GetConfigValue("general", "lobby_name").AsString();
             LobbyMode = GetConfigValue("general", "lobby_mode").AsString();
             Port = GetConfigValue("general", "port").AsInt32();
-            LogLevelValue = GetConfigValue("general", "log_level_value").AsString();
             Version = GetConfigValue("general", "version").AsString();
             ConnectionTimeout = GetConfigValue("general", "connection_timeout").AsInt32();
             RespawnInterval = GetConfigValue("general", "respawn_interval").AsDouble();
@@ -90,11 +90,11 @@ public static class GameConfig
                 GetConfigValue(KeyBindingSettings.ConfigSection, KeyBindingSettings.ConfigKey),
                 ConfigLoader.Instance.GetValueSource(KeyBindingSettings.ConfigSection, KeyBindingSettings.ConfigKey));
             ConfigDataChecksum = ChecksumGenerator.Compute(ConfigLoader.Instance.CaptureValues());
-            Logger.Info("Successfully loaded config values.");
+            Log.Debug("Successfully loaded config values.");
         }
         catch (Exception ex)
         {
-            GameFlowManager.Instance.QuitWithOsError($"Error while loading configuration values: {ex.Message}");
+            GameFlowManager.Instance.QuitWithOsError($"Error while loading configuration values: {ex.Message}", ex);
         }
     }
     

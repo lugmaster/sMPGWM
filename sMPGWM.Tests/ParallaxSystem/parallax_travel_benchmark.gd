@@ -1,5 +1,7 @@
 ﻿extends SceneTree
 
+const Log = preload("res://addons/godot_advanced_logger/gdscript/GodotLogger.gd")
+
 var output_directory := "res://measurements"
 var travel_samples := 1800
 var cruise_speed := 500.0
@@ -47,10 +49,10 @@ func run() -> void:
             update_method = method
             break
     if update_method.is_empty():
-        push_error("No explicit background process binding")
+        Log.error("No explicit background process binding", {}, "parallax_travel_benchmark")
         quit(1)
         return
-    print("PARALLAX_TRAVEL process_method=", update_method)
+    Log.info(str("PARALLAX_TRAVEL process_method=") + str(update_method), {}, "parallax_travel_benchmark")
     await measure("afterburner_cold", travel_samples * 2, cruise_speed)
     await measure("fast_cold_cache_pressure", travel_samples, cruise_speed * 4)
     await measure("reverse", travel_samples, -cruise_speed * 4)
@@ -66,7 +68,7 @@ func run() -> void:
     file.close()
     background.queue_free()
     await process_frame
-    print("PARALLAX_TRAVEL passed")
+    Log.info("PARALLAX_TRAVEL passed", {}, "parallax_travel_benchmark")
     quit(0)
 
 func measure(label: String, samples: int, speed: float) -> void:
@@ -120,7 +122,7 @@ func measure(label: String, samples: int, speed: float) -> void:
         "gpu_ms": summarize(gpu_ms), "held_frames": held,
         "max_pending": max_pending, "max_resident": max_resident, "max_texture_bytes": max_bytes}
     scenarios.append(result)
-    print("PARALLAX_TRAVEL ", JSON.stringify(result))
+    Log.info(str("PARALLAX_TRAVEL ") + str(JSON.stringify(result)), {}, "parallax_travel_benchmark")
 
 func summarize(values: Array[float]) -> Dictionary:
     var total := 0.0

@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Log = preload("res://addons/godot_advanced_logger/gdscript/GodotLogger.gd")
+
 var failures := 0
 
 func _initialize() -> void:
@@ -8,7 +10,7 @@ func _initialize() -> void:
 func expect(condition: bool, message: String) -> void:
     if not condition:
         failures += 1
-        push_error(message)
+        Log.error(message, {}, "icon_sizing_smoke")
 
 func settle() -> void:
     for frame in range(6):
@@ -73,5 +75,5 @@ func run() -> void:
         game.queue_free()
         await settle()
     if failures == 0:
-        print("Icon sizing smoke checks passed (16/64/256-pixel, rectangular, and empty textures; both resolutions).")
+        Log.info("Icon sizing smoke checks passed (16/64/256-pixel, rectangular, and empty textures; both resolutions).", {}, "icon_sizing_smoke")
     quit(0 if failures == 0 else 1)

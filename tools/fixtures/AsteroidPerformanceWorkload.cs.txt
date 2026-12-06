@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -74,7 +75,7 @@ internal sealed class AsteroidPerformanceWorkload
                 _nextDiagnostic = elapsed + 5;
                 var preparingResident = 0;
                 foreach (var field in world.AsteroidFields.Values) if (field.Resident) preparingResident++;
-                GD.Print($"FIELD_PERF preparing assigned={_positions.Count}/{_players} resident={preparingResident} admissions={network.VerificationFieldAdmissionsReady()} capacity={preparingPool?.Capacity}/{prewarm} ready={ready}");
+                LogManager.Info($"FIELD_PERF preparing assigned={_positions.Count}/{_players} resident={preparingResident} admissions={network.VerificationFieldAdmissionsReady()} capacity={preparingPool?.Capacity}/{prewarm} ready={ready}", channel: "AsteroidPerformanceWorkload");
             }
             if (!ready) _readyAt = -1;
             else if (_readyAt < 0) _readyAt = elapsed;

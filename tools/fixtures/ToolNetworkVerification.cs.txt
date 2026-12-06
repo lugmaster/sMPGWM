@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
@@ -35,7 +36,7 @@ public partial class ToolNetworkVerification : Node
             if (_elapsed > 60) throw new InvalidOperationException("Tool network smoke timed out.");
             if (GameFlowManager.Instance.GameFlowState != GameFlowState.InGame) return;
             var network = NetworkManager.Instance;
-            if (!_ready) { GD.Print("TOOL_NETWORK READY"); _ready = true; }
+            if (!_ready) { LogManager.Info("TOOL_NETWORK READY", channel: "ToolNetworkVerification"); _ready = true; }
             if (!_host)
             {
                 var local = network.GameWorld.LocalParticipant?.ControlledShip;
@@ -44,11 +45,13 @@ public partial class ToolNetworkVerification : Node
                 if (_damaged && local.ShipRuntime.Health.Current == 53 && _stage == 0)
                 {
                     _stage = 1;
-                    GD.Print("TOOL_NETWORK REPAIR_REPLICATED");
+                    LogManager.Info("TOOL_NETWORK REPAIR_REPLICATED", channel: "ToolNetworkVerification");
                 }
                 return;
             }
             if (network.GameWorld.Players.Count != 2) return;
+            foreach (var player in network.GameWorld.Participants)
+                if (!network.MovementReady(player.ControllingPeerId)) return;
             if (_stage == 0)
             {
                 var field = network.GameWorld.AsteroidFieldDescriptors[0];
@@ -86,13 +89,13 @@ public partial class ToolNetworkVerification : Node
                 if (_target!.ShipRuntime.Repair(3) != 3) throw new InvalidOperationException("Host repair was rejected.");
                 network.StageMiningHit(new(sync.CompletedTick, shooter.EntityId, _item, 2, 1, 1, 1));
                 network.PublishMiningHits();
-                GD.Print("TOOL_NETWORK SENT_AND_REPAIRED");
+                LogManager.Info("TOOL_NETWORK SENT_AND_REPAIRED", channel: "ToolNetworkVerification");
                 _stage = 3;
             }
         }
         catch (Exception error)
         {
-            GD.PrintErr("TOOL_NETWORK FAIL " + error);
+            LogManager.Error("TOOL_NETWORK FAIL " + error, channel: "ToolNetworkVerification");
             GetTree().Quit(1);
             SetProcess(false);
         }

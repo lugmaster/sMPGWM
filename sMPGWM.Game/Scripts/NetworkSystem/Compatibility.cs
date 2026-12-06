@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
@@ -5,12 +6,12 @@ using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.GameFlowSystem;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class Compatibility
 {
+    private static readonly ContextLogger Log = new(nameof(Compatibility));
     private static readonly string[] Fields = ["handshake", "protocol", "game_id", "mode", "version", "development", "config", "data", "build"];
     internal static Dictionary<string, string> Capture()
     {
@@ -41,7 +42,7 @@ internal static class Compatibility
     }
 
     internal static bool Matches(Func<string, string> remote)
-        => Matches(Capture(), remote, message => Logger.Info(message));
+        => Matches(Capture(), remote, Log.IsEnabled(LogLevel.Debug) ? message => Log.Debug(message) : null);
 
     internal static bool Matches(Dictionary<string, string> local, Func<string, string> remote, Action<string>? log = null)
     {

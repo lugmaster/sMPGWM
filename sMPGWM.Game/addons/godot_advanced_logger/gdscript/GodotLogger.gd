@@ -19,10 +19,11 @@ extends RefCounted
 
 ## Severity levels, mirroring the C# [code]LogLevel[/code] enum.
 enum Level {
-	DEBUG = 0,
-	INFO = 1,
-	WARNING = 2,
-	ERROR = 3,
+	TRACE = 0,
+	DEBUG = 1,
+	INFO = 2,
+	WARNING = 3,
+	ERROR = 4,
 }
 
 const _DEFAULT_CHANNEL := "General"
@@ -63,6 +64,13 @@ static var _warned_stale := false
 # Logging
 # ---------------------------------------------------------------------------
 
+## Logs recurring frame/tick diagnostics only in debug builds.
+static func trace(message: String, context: Dictionary = {}, channel: String = _DEFAULT_CHANNEL) -> void:
+	if not OS.is_debug_build():
+		return
+	_write(Level.TRACE, message, context, channel)
+
+
 ## Logs at [code]Level.DEBUG[/code].
 ##
 ## Returns immediately in release builds. The C# API strips [code]Debug()[/code] calls at
@@ -98,6 +106,10 @@ static func error(message: String, context: Dictionary = {}, channel: String = _
 ##     GodotLogger.debug("Contacts", {"bodies": _collect_bodies()})
 ## [/codeblock]
 static func is_enabled(level: Level, channel: String = _DEFAULT_CHANNEL) -> bool:
+	if level == Level.ERROR:
+		return true
+	if level < Level.INFO and not OS.is_debug_build():
+		return false
 	var manager := _get_manager()
 	if manager == null:
 		return false
@@ -128,7 +140,7 @@ static func set_min_level(level: Level) -> void:
 		manager.call(_M_SET_MIN_LEVEL, level)
 
 
-## Silences a channel until [method unmute_channel] is called.
+## Silences non-error diagnostics on a channel until [method unmute_channel] is called.
 static func mute_channel(channel: String) -> void:
 	var manager := _get_manager()
 	if manager != null:
@@ -225,6 +237,8 @@ static func unwatch(label: String) -> void:
 static func _write(level: Level, message: String, context: Dictionary, channel: String) -> void:
 	var manager := _get_manager()
 	if manager == null:
+		if level == Level.ERROR:
+			push_error("[%s] %s | %s" % [channel, message, context])
 		return
 
 	# Gate before walking the stack: get_stack() is not free, and an entry that will be
@@ -267,7 +281,7 @@ static func _get_manager() -> Node:
 			_warned_missing = true
 			push_warning(
 				"GodotLogger: '%s' not found. Enable the Godot Advanced Logger plugin and build " % _MANAGER_PATH
-				+ "the C# solution (Project -> Tools -> C# -> Build). Log calls are ignored until then."
+				+ "the C# solution (Project -> Tools -> C# -> Build). Non-error log calls are ignored until then."
 			)
 		return null
 

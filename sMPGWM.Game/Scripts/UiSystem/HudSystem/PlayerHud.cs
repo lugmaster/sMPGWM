@@ -1,15 +1,17 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using HotbarControl = sMPGWM.Scripts.UiSystem.HudSystem.Hotbar.HotbarControl;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 namespace sMPGWM.Scripts.UiSystem.HudSystem;
 
 public partial class PlayerHud : Control
 {
+    private static readonly ContextLogger Log = new(nameof(PlayerHud));
+
     internal event Action<int>? HotbarSlotPressed;
     internal event Action<UiWindowId>? MenuRequested;
     private MenuToolbarControl _toolbar = null!;
@@ -32,7 +34,7 @@ public partial class PlayerHud : Control
 
     public override void _EnterTree()
     {
-        Logger.Trace($"{nameof(PlayerHud)}.{nameof(_EnterTree)} called.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Resolving scene controls.");
         _toolbar = GetNode<MenuToolbarControl>("%MenuToolbar");
         _hotbarControl = GetNode<HotbarControl>("%HotbarControl");
         _brackets = new TargetBracketControl { Name = "TargetBrackets", MouseFilter = MouseFilterEnum.Ignore };
@@ -43,19 +45,18 @@ public partial class PlayerHud : Control
 
     public override void _Ready()
     {
-        Logger.Trace($"{nameof(PlayerHud)}.{nameof(_Ready)} called.");
         _toolbar.MenuRequested += RequestMenu;
         _hotbarControl.SlotPressed += OnHotbarSlotPressed;
         _hotbarControl.Resized += ApplyLayout;
 
         GetViewport().SizeChanged += ApplyLayout;
         ApplyLayout();
-        Logger.Debug($"{nameof(PlayerHud)}.{nameof(_Ready)} loaded.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Interface ready.");
     }
 
     public override void _ExitTree()
     {
-        Logger.Trace($"{nameof(PlayerHud)}.{nameof(_ExitTree)} called.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Releasing interface bindings.");
         _toolbar.MenuRequested -= RequestMenu;
         if (_hotbarControl != null)
         {
@@ -91,16 +92,10 @@ public partial class PlayerHud : Control
         HotbarSlotPressed?.Invoke(slotIndex);
     }
 
-    // public void Bind(Object state // LivingintEntitityState
-    //     , IReadOnlyCollection<StatType> visibleStats)
-    // {
-    //     Logger.Debug($"{nameof(PlayerHud)}.{nameof(Bind)} called.");
-    // }
-
     internal void SetHotbarIcons(IReadOnlyList<IconDefinition> iconDefinitions)
     {
-        Logger.Debug(
-            $"{nameof(PlayerHud)}.{nameof(SetHotbarIcons)} called with {nameof(iconDefinitions)} count={iconDefinitions.Count}.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug(
+            $"Updating hotbar icons: count={iconDefinitions.Count}.");
         _hotbarControl.SetIcons(iconDefinitions);
     }
 

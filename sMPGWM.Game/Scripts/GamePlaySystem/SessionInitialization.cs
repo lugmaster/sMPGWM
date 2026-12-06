@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -5,8 +6,10 @@ using System.Threading.Tasks;
 
 namespace sMPGWM.Scripts.GamePlaySystem;
 
-internal sealed class SessionInitialization(Action complete, Action<string> fail)
+internal sealed class SessionInitialization(Action complete, Action<string> fail, Action<string, Exception> reportError)
 {
+    private static readonly ContextLogger Log = new(nameof(SessionInitialization));
+
     private readonly CancellationTokenSource _cancellation = new();
     private readonly List<string> _loadingSteps = new();
     private readonly List<string> _stepNames = new();
@@ -37,6 +40,7 @@ internal sealed class SessionInitialization(Action complete, Action<string> fail
             _stepNames.Add(step);
             _loadingSteps.Add(text);
             _lastStep = step;
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Loading {Progress.Percent}%: {text}");
         }
     }
 
@@ -51,7 +55,11 @@ internal sealed class SessionInitialization(Action complete, Action<string> fail
             if (Stage == SessionInitializationStage.PreparingDefinitions)
                 Stage = SessionInitializationStage.DefinitionsReady;
         }
-        catch (Exception error) { fail($"Definition preparation failed: {error.Message}"); }
+        catch (Exception error)
+        {
+            reportError("Definition preparation failed.", error);
+            fail($"Definition preparation failed: {error.Message}");
+        }
     }
 
     public void Construct(Action construct)
@@ -84,7 +92,12 @@ internal sealed class SessionInitialization(Action complete, Action<string> fail
                 Stage = SessionInitializationStage.AsteroidAssetsReady;
         }
         catch (OperationCanceledException) when (_cancellation.IsCancellationRequested) { }
-        catch (Exception error) { if (Stage != SessionInitializationStage.Stopped) fail($"World asset preparation failed: {error.Message}"); }
+        catch (Exception error)
+        {
+            if (Stage == SessionInitializationStage.Stopped) return;
+            reportError("World asset preparation failed.", error);
+            fail($"World asset preparation failed: {error.Message}");
+        }
     }
 
     public async Task PrepareInventory(Func<CancellationToken, Task> prepare)
@@ -102,8 +115,9 @@ internal sealed class SessionInitialization(Action complete, Action<string> fail
         catch (OperationCanceledException) when (_cancellation.IsCancellationRequested) { }
         catch (Exception error)
         {
-            if (Stage != SessionInitializationStage.Stopped)
-                fail($"Inventory preparation failed: {error.Message}");
+            if (Stage == SessionInitializationStage.Stopped) return;
+            reportError("Inventory preparation failed.", error);
+            fail($"Inventory preparation failed: {error.Message}");
         }
     }
 
@@ -120,11 +134,16 @@ internal sealed class SessionInitialization(Action complete, Action<string> fail
             Stage = SessionInitializationStage.Ready;
             complete();
         }
-        catch (Exception error) { fail($"Session readiness failed: {error.Message}"); }
+        catch (Exception error)
+        {
+            reportError("Session readiness failed.", error);
+            fail($"Session readiness failed: {error.Message}");
+        }
     }
 
     public void Stop()
     {
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Canceling initialization at stage={Stage}.");
         Stage = SessionInitializationStage.Stopped;
         _cancellation.Cancel();
     }

@@ -39,7 +39,7 @@ internal sealed class ChannelsPage : SettingsPage
     {
         root.AddChild(Ui.Rich(
             "Every entry belongs to a channel, e.g. [code]Combat[/code], [code]AI[/code] or [code]Netcode[/code]. " +
-            "Entries on a muted channel are dropped before they reach any output, at every level. " +
+            "Muted channels drop Trace, Debug, Info and Warning entries. Errors always reach the outputs. " +
             "Matching ignores case, so [code]physics[/code] also mutes [code]Physics[/code]."));
 
         BuildMutedSection(root);

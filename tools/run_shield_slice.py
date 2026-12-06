@@ -29,7 +29,7 @@ parser.add_argument("--evidence-prefix", default="", help="Prefix output evidenc
 options = parser.parse_args() # TEST-SUPPORT: SHIELD-PROCESS-019 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 players = options.players # TEST-SUPPORT: SHIELD-PROCESS-020 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 project = logs / 'project' # TEST-SUPPORT: EQUIP-STAGE-001 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-shutil.copytree(root / 'sMPGWM.Game', project, ignore=shutil.ignore_patterns('shader_cache', 'editor', 'obj')) # TEST-SUPPORT: EQUIP-STAGE-002 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+shutil.copytree(root / 'sMPGWM.Game', project, ignore=lambda directory, names: [name for name in names if name in ("shader_cache", "obj") or (name == "editor" and Path(directory).name == ".godot")]) # TEST-SUPPORT: EQUIP-STAGE-002 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 if options.baseline: # TEST-SUPPORT: SIM-BASELINE-STAGE-0 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     import io # TEST-SUPPORT: SIM-BASELINE-STAGE-1 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     import zipfile # TEST-SUPPORT: SIM-BASELINE-STAGE-2 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
@@ -180,7 +180,7 @@ try: # TEST-SUPPORT: SHIELD-PROCESS-065 | Tests: sMPGWM.Tests.AbilityGameplayPro
         for name, _, _ in processes: # TEST-SUPPORT: SHIELD-PROCESS-084 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             report.write(name + '\n') # TEST-SUPPORT: SHIELD-PROCESS-085 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
             for line in (logs / (name + '.log')).read_text(encoding='utf-8').splitlines(): # TEST-SUPPORT: SHIELD-PROCESS-086 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-                if 'SHIELD_CHECK' in line or 'ERROR:' in line or 'NET join_ready' in line: # TEST-SUPPORT: SHIELD-PROCESS-087 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+                if 'SHIELD_CHECK' in line or 'ERROR:' in line or 'Player joined: peer=' in line: # TEST-SUPPORT: SHIELD-PROCESS-087 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
                     report.write(line + '\n') # TEST-SUPPORT: SHIELD-PROCESS-088 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     host_content = (logs / 'host.log').read_text(encoding='utf-8') # TEST-SUPPORT: SIM-METRIC-EXECUTED-0 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     metric = re.search(r'performance steps=(\d+) meanStepMs=([^ ]+) maxStepMs=([^ ]+) publicationMeanMs=([^ ]+) maxMovementBytes=(\d+)', host_content) # TEST-SUPPORT: SIM-METRIC-EXECUTED-1 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests

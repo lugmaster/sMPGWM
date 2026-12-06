@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using sMPGWM.Scripts.AsteroidSystem;
@@ -154,7 +155,7 @@ public partial class GameWorld
                     if (_retiringAsteroidFields.Count == 0 && AsteroidPreparationError == null)
                     {
                         AsteroidPreparationError = $"Asteroid field {fieldId} requires {required} concurrent bodies; configured capacity is {limit}. Entry remains blocked.";
-                        sMPGWM.Scripts.LoggingSystem.Logger.Error(AsteroidPreparationError);
+                        Log.Error(AsteroidPreparationError);
                     }
                     CountAsteroidWork();
                     return true;

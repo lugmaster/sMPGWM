@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using Godot;
 using sMPGWM.Scripts.ParallaxSystem;
@@ -6,6 +7,8 @@ namespace sMPGWM.Scripts.UniverseSystem;
 
 public partial class CelestialPresenter : Node
 {
+    private static readonly ContextLogger Log = new(nameof(CelestialPresenter));
+
     private const int MapBakeBatchSize = 4;
     public SpaceLayerOrder LayerOrder { get; init; } = SpaceLayerOrder.Default;
     public bool MapOnly { get; init; }
@@ -51,6 +54,7 @@ public partial class CelestialPresenter : Node
         if (ReferenceEquals(_manifest, manifest)) return;
         ReleaseTextures();
         _manifest = manifest;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Configuring celestial presentation: bodies={manifest.Bodies.Length}, mapOnly={MapOnly}.");
         _headless = DisplayServer.GetName() == "headless";
         MapTextures = new Texture2D?[manifest.Bodies.Length];
         _mapResolution = manifest.Bodies.Length * 64L * 64 * 4 <= UniverseStreamingConfig.MapTextureBudgetBytes ? 64 : 32;
@@ -287,7 +291,7 @@ public partial class CelestialPresenter : Node
     {
         _failed = true;
         IsCoverageReady = false;
-        GD.PushError(message);
+        Log.Error(message);
         Failed?.Invoke(message);
     }
 

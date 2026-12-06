@@ -1,4 +1,5 @@
 using System;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using Godot;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.UniverseSystem;
@@ -91,6 +92,7 @@ public partial class GameWorld
         _discoveryIndex = null;
         UpdateCelestialDiscovery();
         UniverseChanged?.Invoke(manifest);
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Universe installed: identity={manifest.Identity} celestials={manifest.Bodies.Length}.");
     }
 
     internal void UpdateUniverseChunks()

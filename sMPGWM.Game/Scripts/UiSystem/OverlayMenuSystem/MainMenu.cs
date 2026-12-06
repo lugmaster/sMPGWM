@@ -1,14 +1,16 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using Godot;
 using sMPGWM.Scripts.GameFlowSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using GameOverlayMenu = sMPGWM.Scripts.UtilitySystem.UiComponents.GameOverlayMenu;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 
 namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 
 public partial class MainMenu : GameOverlayMenu
 {
+    private static readonly ContextLogger Log = new(nameof(MainMenu));
+
     internal event System.Action? SettingsRequested;
     private void RequestSettings() => SettingsRequested?.Invoke();
     protected override string ScreenTitle => "Main Menu";
@@ -30,7 +32,7 @@ public partial class MainMenu : GameOverlayMenu
 
     public override void _ExitTree()
     {
-        Logger.Trace($"{nameof(MainMenu)}.{nameof(_ExitTree)} called.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Releasing interface bindings.");
         if (_quitGameButton != null)
             _quitGameButton.Pressed -= OnQuitGameButtonOnPressed;
 

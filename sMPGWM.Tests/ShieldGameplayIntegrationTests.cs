@@ -30,7 +30,7 @@ public sealed class ShieldGameplayIntegrationTests
         parent.AddChild(world);
         parent.AddChild(canvas);
         var errors = new List<string>();
-        var coordinator = new SessionCoordinator(() => { }, errors.Add, e => errors.Add(e.Message));
+        var coordinator = new SessionCoordinator(() => { }, errors.Add, e => errors.Add(e.Message), (_, _) => { });
         GameSession? session = null;
         using var socket = new System.Net.Sockets.UdpClient(0);
         var port = ((System.Net.IPEndPoint)socket.Client.LocalEndPoint!).Port;

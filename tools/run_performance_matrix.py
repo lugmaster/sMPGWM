@@ -130,7 +130,10 @@ settings = project / "project.godot" # TEST-SUPPORT: PERF-RUN-026 | Tests: sMPGW
 settings.write_text(settings.read_text(encoding="utf-8").replace("[autoload]", '[autoload]\nPerformanceVerification="*res://Scripts/Verification/PerformanceVerification.cs"'), encoding="utf-8") # TEST-SUPPORT: PERF-RUN-027 | Tests: sMPGWM.Tests.PerformanceProcessTests
 config = project / "config/config.cfg" # TEST-SUPPORT: PERF-RUN-028 | Tests: sMPGWM.Tests.PerformanceProcessTests
 if not args.diagnostic: # TEST-SUPPORT: PERF-RUN-029 | Tests: sMPGWM.Tests.PerformanceProcessTests
-    config.write_text(config.read_text().replace('log_level_value = "Debug"', 'log_level_value = "Info"').replace("development = true","development = false")) # TEST-SUPPORT: PERF-RUN-030 | Tests: sMPGWM.Tests.PerformanceProcessTests
+    content, count = re.subn(r"(?m)^log_level_value\s*=.*$", 'log_level_value = "Info"', config.read_text(encoding="utf-8"))
+    if count != 1:
+        raise RuntimeError("Expected one configuration key: log_level_value")
+    config.write_text(content.replace("development = true", "development = false"), encoding="utf-8") # TEST-SUPPORT: PERF-RUN-030 | Tests: sMPGWM.Tests.PerformanceProcessTests
 counter = 0 # TEST-SUPPORT: PERF-RUN-031 | Tests: sMPGWM.Tests.PerformanceProcessTests
 def cs(line): # TEST-SUPPORT: PERF-RUN-032 | Tests: sMPGWM.Tests.PerformanceProcessTests
     global counter # TEST-SUPPORT: PERF-RUN-033 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -283,8 +286,7 @@ def wait_for_game(processes, run, timeout=120):
         for name, process, _ in processes:
             if process.poll() is not None:
                 raise RuntimeError(f"{name} exited before readiness: {process.returncode}")
-            log = run / name / "engine.log"
-            ready &= log.exists() and "Game flow: InGame" in log.read_text(encoding="utf-8", errors="replace")
+            ready &= (run / name / "game.ready").is_file()
         if ready:
             return
         if time.monotonic() >= deadline:

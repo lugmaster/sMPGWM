@@ -77,7 +77,7 @@ public partial class DebugScreen : CanvasLayer
     {
         if (Instance != null)
         {
-            GD.PushWarning("DebugScreen: Instance already exists!");
+            _logger.Warning("Duplicate debug overlay discarded.");
             QueueFree();
             return;
         }
@@ -93,8 +93,6 @@ public partial class DebugScreen : CanvasLayer
 
         if (!_uiEnabled)
         {
-            GD.Print("[DebugScreen] Release build: overlay disabled. Enable it with " +
-                     "'Project -> Tools -> Advanced Logger Settings... -> In-Game Overlay -> Allow in release exports'.");
             return;
         }
 
@@ -285,7 +283,7 @@ public partial class DebugScreen : CanvasLayer
             string key = $"{panel.PanelName}.{callbackName}";
             if (!_reportedPanelFaults.Add(key)) return;
 
-            GD.PushError($"[DebugScreen] Panel '{panel.PanelName}' threw from {callbackName}: {e}");
+            _logger.Error($"Panel {panel.PanelName} failed during {callbackName}.", e);
         }
     }
 

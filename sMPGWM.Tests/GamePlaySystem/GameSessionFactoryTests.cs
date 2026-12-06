@@ -23,7 +23,7 @@ public class GameSessionFactoryTests
     public void HostWithoutPreparedAsteroidLayoutFailsExplicitly()
     {
         var cleanupErrors = new List<Exception>();
-        var coordinator = new SessionCoordinator(() => { }, _ => Assert.Fail(), cleanupErrors.Add);
+        var coordinator = new SessionCoordinator(() => { }, _ => Assert.Fail(), cleanupErrors.Add, (_, _) => { });
         coordinator.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
         coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
         using (var scope = new SessionScope(cleanupErrors.Add))
@@ -48,7 +48,7 @@ public class GameSessionFactoryTests
         parent.AddChild(canvas);
         var failures = new List<string>();
         var cleanupErrors = new List<Exception>();
-        var coordinator = new SessionCoordinator(() => Assert.Fail("Failed session activated"), failures.Add, cleanupErrors.Add);
+        var coordinator = new SessionCoordinator(() => Assert.Fail("Failed session activated"), failures.Add, cleanupErrors.Add, (_, _) => { });
         GameSession? session = null;
         try
         {
@@ -79,7 +79,7 @@ public class GameSessionFactoryTests
             FreeQueuedChildren(parent);
             Assert.That(NetworkManager.Instance, Is.Null);
             Assert.That(world.GetChildCount(), Is.Zero);
-            var fresh = new SessionCoordinator(() => { }, failures.Add, cleanupErrors.Add);
+            var fresh = new SessionCoordinator(() => { }, failures.Add, cleanupErrors.Add, (_, _) => { });
             fresh.SessionInitialization.PrepareDefinitions(sMPGWM.Scripts.GameConfigSystem.GameConfig.EnsureCompatibilityData);
             fresh.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             fresh.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
@@ -134,7 +134,7 @@ public class GameSessionFactoryTests
                 {
                     AssertPreparedInventory(canvas);
                     activations++;
-                }, failures.Add, cleanupErrors.Add);
+                }, failures.Add, cleanupErrors.Add, (_, _) => { });
                 GameSession? session = null;
                 int port;
                 using (var reservation = new System.Net.Sockets.UdpClient(0))

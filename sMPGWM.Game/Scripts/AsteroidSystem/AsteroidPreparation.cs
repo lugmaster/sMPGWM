@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -12,6 +13,8 @@ namespace sMPGWM.Scripts.AsteroidSystem;
 
 public static class AsteroidPreparation
 {
+    private static readonly ContextLogger Log = new(nameof(AsteroidPreparation));
+
     // Bump the extraction revision when image isolation or local coordinates change.
     private const string Profile = "asteroid-assets-v1;coordinates1;local-convex-merge1;" + AsteroidColliderBuilder.ProfileVersion;
     private static bool _preparing;
@@ -26,6 +29,7 @@ public static class AsteroidPreparation
         if (Current is { } current) { status?.Invoke("Asteroid appearances: reusing prepared textures and colliders", $"{current.Appearances.Count} appearances"); progress(current.Appearances.Count, current.Appearances.Count); return current; }
         if (_preparing) throw new InvalidOperationException("An asteroid preparation pipeline is already running.");
         _preparing = true;
+        Log.Debug("Preparing asteroid textures and collision catalogue.");
         using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         _preparationCancellation = linkedCancellation;
         try
@@ -33,6 +37,7 @@ public static class AsteroidPreparation
             var result = await BuildAsync(yieldToFrame, progress, linkedCancellation.Token, status: status);
             if (linkedCancellation.IsCancellationRequested) { result.Dispose(); linkedCancellation.Token.ThrowIfCancellationRequested(); }
             Current = result;
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Asteroid catalogue ready: appearances={result.Appearances.Count}.");
             return result;
         }
         finally { _preparationCancellation = null; _preparing = false; }
@@ -167,6 +172,7 @@ public static class AsteroidPreparation
 
     public static void Shutdown()
     {
+        Log.Debug("Releasing prepared asteroid assets.");
         _preparationCancellation?.Cancel();
         Current?.Dispose();
         Current = null;

@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -19,6 +20,8 @@ namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 
 public partial class StationBoardingMenu : GameOverlayMenu
 {
+    private static readonly ContextLogger Log = new(nameof(StationBoardingMenu));
+
     protected override string ScreenTitle => "Station Trading";
     private readonly ItemVisuals _visuals = new();
     private readonly TradingItemVisuals _tradingVisuals = new();
@@ -231,7 +234,7 @@ public partial class StationBoardingMenu : GameOverlayMenu
             if (IsInstanceValid(this) && generation == _bindingGeneration)
             {
                 _vendorPreparationFailed = true;
-                sMPGWM.Scripts.LoggingSystem.Logger.Warning("Station inventory preparation failed: " + exception.Message);
+                Log.Error("Station inventory preparation failed.", exception);
             }
         }
         finally

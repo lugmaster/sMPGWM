@@ -22,10 +22,11 @@ public partial class NetworkManager
         {
             ReportInitialization("Universe: reconstructing host celestial layout and resources");
             if (!UniverseManifestCodec.TryReadSelection(payload, out var manifest))
-                throw new InvalidOperationException("Invalid or incompatible universe manifest.");
+                { FailSession("Invalid or incompatible universe manifest."); return; }
             GameWorld.InstallUniverse(manifest);
             _universeReceived = true;
         }
-        catch (Exception error) { FailSession($"Universe synchronization failed: {error.Message}"); }
+        catch (ArgumentException error) { FailSession("Rejected host state: " + error.Message); }
+        catch (Exception error) { Log.Error("Universe synchronization failed.", error); FailSession($"Universe synchronization failed: {error.Message}"); }
     }
 }

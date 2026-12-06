@@ -31,7 +31,7 @@ def main():
     staging = Path(tempfile.mkdtemp(prefix="asteroid-network-"))
     project = staging / "project"
     print(f"Asteroid network evidence: {staging}", flush=True)
-    shutil.copytree(root / "sMPGWM.Game", project, ignore=shutil.ignore_patterns("shader_cache", "editor", "obj"))
+    shutil.copytree(root / "sMPGWM.Game", project, ignore=lambda directory, names: [name for name in names if name in ("shader_cache", "obj") or (name == "editor" and Path(directory).name == ".godot")])
     fixture = project / "Scripts/Verification/AsteroidNetworkVerification.cs"
     fixture.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(root / "tools/fixtures/AsteroidNetworkVerification.cs.txt", fixture)
@@ -47,6 +47,10 @@ def main():
         content, count = re.subn(rf"(?m)^{key}\s*=.*$", f"{key}={value}", content)
         if count != 1:
             raise RuntimeError(f"Expected one configuration key: {key}")
+    if options.trace_recovery:
+        content, count = re.subn(r"(?m)^log_level_value\s*=.*$", 'log_level_value = "Trace"', content)
+        if count != 1:
+            raise RuntimeError("Expected one configuration key: log_level_value")
     config.write_text(content, encoding="utf-8")
     if options.disable_celestial_areas:
         areas = project / "Scripts/AbilitySystem/NativeCircularArea.cs"
@@ -56,24 +60,24 @@ def main():
         network = project / "Scripts/NetworkSystem/NetworkManager.cs"
         source = network.read_text(encoding="utf-8")
         source = source.replace('private void RequestBaseline(string session, long request)\n    {',
-            'private void RequestBaseline(string session, long request)\n    {\n        GD.Print($"RECOVERY HOST request={request} peer={Multiplayer.GetRemoteSenderId()} ready={_joins.Is(Multiplayer.GetRemoteSenderId(), PeerJoinPhase.Ready)} session={session == SynchronizationCoordinator!.SessionWireIdentity}");')
+            'private void RequestBaseline(string session, long request)\n    {\n        if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"RECOVERY HOST request={request} peer={Multiplayer.GetRemoteSenderId()} ready={_joins.Is(Multiplayer.GetRemoteSenderId(), PeerJoinPhase.Ready)} session={session == SynchronizationCoordinator!.SessionWireIdentity}");')
         source = source.replace('SynchronizationCoordinator?.Receive(payload, true, request);',
-            'GD.Print($"RECOVERY CLIENT request={request} accepted={SynchronizationCoordinator?.Receive(payload, true, request)} bytes={payload.Length}");')
+            '{ var accepted = SynchronizationCoordinator?.Receive(payload, true, request); if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"RECOVERY CLIENT request={request} accepted={accepted} bytes={payload.Length}"); }')
         source = source.replace('RpcId(peer, nameof(ReceiveBaseline), request, SynchronizationCoordinator.Baseline());',
-            'GD.Print($"RECOVERY HOST response={request} peer={peer} tick={SynchronizationCoordinator.CompletedTick} result={RpcId(peer, nameof(ReceiveBaseline), request, SynchronizationCoordinator.Baseline())}");')
+            'var response = RpcId(peer, nameof(ReceiveBaseline), request, SynchronizationCoordinator.Baseline()); if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"RECOVERY HOST response={request} peer={peer} tick={SynchronizationCoordinator.CompletedTick} result={response}");')
         network.write_text(source, encoding="utf-8")
         synchronization = project / "Scripts/NetworkSystem/SynchronizationCoordinator.cs"
         source = synchronization.read_text(encoding="utf-8")
         source = source.replace('if (!MovementWire.ReadSnapshot(bytes, _resolveEntity ??= NetworkManager.ResolveNetworkEntity, samples, out var session, out var tick)) return false;',
-            'if (!MovementWire.ReadSnapshot(bytes, _resolveEntity ??= NetworkManager.ResolveNetworkEntity, samples, out var session, out var tick)) { if (baseline) GD.Print($"RECOVERY REJECT decode bytes={bytes.Length}"); return false; }')
+            'if (!MovementWire.ReadSnapshot(bytes, _resolveEntity ??= NetworkManager.ResolveNetworkEntity, samples, out var session, out var tick)) { if (baseline) if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"RECOVERY REJECT decode bytes={bytes.Length}"); return false; }')
         source = source.replace('if (!_client.AcceptsBaseline(session, request)) return false;',
-            'if (!_client.AcceptsBaseline(session, request)) { GD.Print($"RECOVERY REJECT identity session={session == Session} request={request}/{_client.Request}"); return false; }')
+            'if (!_client.AcceptsBaseline(session, request)) { if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"RECOVERY REJECT identity session={session == Session} request={request}/{_client.Request}"); return false; }')
         source = source.replace('if (samples.Count != expected) return false;',
-            'if (samples.Count != expected) { GD.Print($"RECOVERY REJECT topology count={samples.Count}/{expected}"); return false; }')
+            'if (samples.Count != expected) { if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"RECOVERY REJECT topology count={samples.Count}/{expected}"); return false; }')
         source = source.replace('                return false;\n        if (baseline)',
-            '                { if (baseline) GD.Print($"RECOVERY REJECT configuration entity={sample.Entity} revision={sample.ConfigurationRevision}/{ship.MovementConfigurationRevision} enabled={sample.MovementEnabled}/{ship.MovementEnabled}"); return false; }\n        if (baseline)')
+            '                { if (baseline) if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"RECOVERY REJECT configuration entity={sample.Entity} revision={sample.ConfigurationRevision}/{ship.MovementConfigurationRevision} enabled={sample.MovementEnabled}/{ship.MovementEnabled}"); return false; }\n        if (baseline)')
         source = source.replace('owner.ControlGeneration != sample.Generation) return false;',
-            'owner.ControlGeneration != sample.Generation) { GD.Print($"RECOVERY REJECT binding peer={sample.Peer} entity={sample.Entity} generation={sample.Generation}"); return false; }')
+            'owner.ControlGeneration != sample.Generation) { if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"RECOVERY REJECT binding peer={sample.Peer} entity={sample.Entity} generation={sample.Generation}"); return false; }')
         mark = "sMPGWM.Scripts.Verification.AsteroidNetworkVerification.Mark"
         for statement, stage in (("NetworkManager.PublishWorldTopology();", "topology"),
                                  ("NetworkManager.PublishGameplay(tick);", "gameplay publication"),
@@ -94,7 +98,7 @@ def main():
             _watchdog = new System.Threading.Timer(_ =>
             {
                 var elapsed = System.Environment.TickCount64 - System.Threading.Interlocked.Read(ref _traceStamp);
-                if (elapsed > 1500) Console.WriteLine($"RECOVERY STALL stage={System.Threading.Volatile.Read(ref _traceStage)} elapsed_ms={elapsed}");
+                if (elapsed > 1500) LogManager.Warning($"RECOVERY STALL stage={System.Threading.Volatile.Read(ref _traceStage)} elapsed_ms={elapsed}", channel: "AsteroidNetworkVerification");
             }, null, 1000, 1000);''')
         fixture.write_text(source, encoding="utf-8")
         gameplay = project / "Scripts/GamePlaySystem/GameplaySimulation.cs"

@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -88,7 +89,7 @@ public partial class AsteroidNativePerformance : Node
             _world.InstallAsteroids(assets, new AsteroidFieldLayout(1042, records.Length + 1, fields, records, banks));
             SetProcess(true);
         }
-        catch (Exception error) { GD.PrintErr(error); GetTree().Quit(1); }
+        catch (Exception error) { LogManager.Error("Scenario failed.", error, channel: "AsteroidNativePerformance"); GetTree().Quit(1); }
     }
 
     private async Task Yield() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -203,11 +204,11 @@ public partial class AsteroidNativePerformance : Node
                 samples = _samples, processor = System.Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER"),
                 engine = Engine.GetVersionInfo()["string"].AsString(), os = OS.GetName() };
             File.WriteAllText(_report, JsonConvert.SerializeObject(report, Formatting.Indented));
-            GD.Print("ASTEROID_NATIVE_RESULT " + _report);
+            LogManager.Info("ASTEROID_NATIVE_RESULT " + _report, channel: "AsteroidNativePerformance");
             _world.Clear();
             GetTree().Quit(); SetProcess(false);
         }
-        catch (Exception error) { GD.PrintErr(error); GetTree().Quit(1); }
+        catch (Exception error) { LogManager.Error("Scenario failed.", error, channel: "AsteroidNativePerformance"); GetTree().Quit(1); }
     }
 
     private static int CountShapeNodes(Node pool)

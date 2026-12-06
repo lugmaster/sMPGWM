@@ -22,8 +22,8 @@ public sealed class CelestialProcessTests
         Directory.CreateDirectory(staging);
         try
         {
-            foreach (var directory in new[] { ".godot/mono/temp/bin/" + configuration, "Scripts/UniverseSystem", "assets/world/celestial" })
-                CopyTree(Path.Combine(game, directory), Path.Combine(staging, directory));
+            foreach (var directory in new[] { ".godot/mono/temp/bin/" + configuration, "Scripts/UniverseSystem", "addons/godot_advanced_logger", "assets/world/celestial" })
+                CopyTree(Path.Combine(game, directory), Path.Combine(staging, directory == ".godot/mono/temp/bin/" + configuration ? ".godot/mono/temp/bin/Debug" : directory));
             Directory.CreateDirectory(Path.Combine(staging, "assets/game_data/worlds"));
             File.Copy(Path.Combine(game, "assets/game_data/worlds/celestial_definitions.yml"), Path.Combine(staging, "assets/game_data/worlds/celestial_definitions.yml"));
             File.Copy(Path.Combine(game, "assets/game_data/worlds/universe.yml"), Path.Combine(staging, "assets/game_data/worlds/universe.yml"));
@@ -45,6 +45,8 @@ public sealed class CelestialProcessTests
                 [application]
                 config/name="sMPGWM celestial smoke"
                 run/max_fps=120
+                [autoload]
+                LogManager="*res://addons/godot_advanced_logger/core/LogManager.cs"
                 [dotnet]
                 project/assembly_name="sMPGWM"
                 [rendering]

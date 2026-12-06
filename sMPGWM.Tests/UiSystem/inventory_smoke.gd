@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Log = preload("res://addons/godot_advanced_logger/gdscript/GodotLogger.gd")
+
 var failures := 0
 const SLOT_LABELS := [["Engine", "Hull", "Shield Generator", "Reactor", "Battery", "Weapon Fixture"], ["Weapon 1", "Weapon 2", "Weapon 3", "Weapon 4", "Weapon 5", "Weapon 6", "Weapon 7", "Weapon 8", "Weapon 9"], []]
 
@@ -9,7 +11,7 @@ func _initialize() -> void:
 func expect(condition: bool, message: String) -> void:
     if not condition:
         failures += 1
-        push_error(message)
+        Log.error(message, {}, "inventory_smoke")
 
 func settle() -> void:
     for frame in range(6):
@@ -166,5 +168,5 @@ func run() -> void:
         game.queue_free()
         await settle()
     if failures == 0:
-        print("Inventory slot smoke checks passed (1920x1080 and 2560x1440 UI, 1280x720 world, two game lifetimes).")
+        Log.info("Inventory slot smoke checks passed (1920x1080 and 2560x1440 UI, 1280x720 world, two game lifetimes).", {}, "inventory_smoke")
     quit(0 if failures == 0 else 1)

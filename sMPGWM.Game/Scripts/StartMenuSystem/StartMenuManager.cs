@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using Godot;
@@ -6,54 +7,55 @@ using sMPGWM.Scripts.GameFlowSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.SteamSystem;
 using sMPGWM.Scripts.UtilitySystem;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 using SteamworksHelper = sMPGWM.Scripts.SteamSystem.SteamworksHelper;
 
 namespace sMPGWM.Scripts.StartMenuSystem;
 
 public partial class StartMenuManager : AbstractSingleton<StartMenuManager>
 {
+    private static readonly ContextLogger Log = new(nameof(StartMenuManager));
+
     public void ShowJoinGameMenu()
     {
-        Logger.Debug($"{nameof(StartMenuManager)}.{nameof(ShowJoinGameMenu)} requested.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Opening join game menu.");
         NavigateTo(StartMenuProvider.CreateJoinGameMenu());
     }
     
     public void ShowJoinLanGameMenu()
     {
-        Logger.Debug($"{nameof(StartMenuManager)}.{nameof(ShowJoinLanGameMenu)} requested.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Opening join lan game menu.");
         NavigateTo(StartMenuProvider.CreateJoinLanGameMenu());
     }
     
     public void ShowJoinSteamGameMenu()
     {
-        Logger.Debug($"{nameof(StartMenuManager)}.{nameof(ShowJoinSteamGameMenu)} requested.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Opening join steam game menu.");
         SteamworksHelper.Instance.SubscribeLobbyEvents();
         NavigateTo(StartMenuProvider.CreateJoinSteamGameMenu());
     }
     
     public void ShowHostGameMenu()
     {
-        Logger.Debug($"{nameof(StartMenuManager)}.{nameof(ShowHostGameMenu)} requested.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Opening host game menu.");
         NavigateTo(StartMenuProvider.CreateHostGameMenu());
     }
     
     public void ShowHostLanGameMenu()
     {
-        Logger.Debug($"{nameof(StartMenuManager)}.{nameof(ShowHostLanGameMenu)} requested.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Opening host lan game menu.");
         NavigateTo(StartMenuProvider.CreateHostLanGameMenu());
     }
     
     public void ShowHostSteamGameMenu()
     {
-        Logger.Debug($"{nameof(StartMenuManager)}.{nameof(ShowHostSteamGameMenu)} requested.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Opening host steam game menu.");
         SteamworksHelper.Instance.SubscribeLobbyEvents();
         NavigateTo(StartMenuProvider.CreateHostSteamGameMenu());
     }
 
     public void ShowSettingsMenu()
     {
-        Logger.Debug($"{nameof(StartMenuManager)}.{nameof(ShowSettingsMenu)} requested.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Opening settings menu.");
         NavigateTo(StartMenuProvider.CreateSettingsMenu());
     }
 
@@ -79,14 +81,14 @@ public partial class StartMenuManager : AbstractSingleton<StartMenuManager>
 
         if (_currentScreen != null)
         {
-            Logger.Error($"{nameof(StartMenuManager)}.{nameof(RegisterInitialScreen)} reached duplicate initial screen.");
+            Log.Error("Cannot register the initial screen twice.");
             throw new InvalidOperationException("Initial screen is already registered.");
         }
 
         _currentScreen = screen;
         _currentScreen.Visible = true;
 
-        Logger.Debug($"{nameof(StartMenuManager)}.{nameof(RegisterInitialScreen)} registered initial screen {screen.Name}.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Initial screen ready: {screen.Name}.");
     }
 
     public void NavigateTo(Control nextScreen)
@@ -95,7 +97,7 @@ public partial class StartMenuManager : AbstractSingleton<StartMenuManager>
 
         if (_currentScreen == null)
         {
-            Logger.Error($"{nameof(StartMenuManager)}.{nameof(NavigateTo)} reached missing current screen.");
+            Log.Error("Cannot navigate: no current screen is registered.");
             throw new InvalidOperationException("No current screen registered.");
         }
 
@@ -103,7 +105,7 @@ public partial class StartMenuManager : AbstractSingleton<StartMenuManager>
 
         if (parent == null)
         {
-            Logger.Error($"{nameof(StartMenuManager)}.{nameof(NavigateTo)} found no parent for current screen {_currentScreen.Name}.");
+            Log.Error($"Cannot navigate: current screen {_currentScreen.Name} has no parent.");
             throw new InvalidOperationException(
                 $"Current screen '{_currentScreen.Name}' has no parent.");
         }
@@ -116,20 +118,20 @@ public partial class StartMenuManager : AbstractSingleton<StartMenuManager>
         nextScreen.Visible = true;
         _currentScreen = nextScreen;
 
-        Logger.Debug($"{nameof(StartMenuManager)}.{nameof(NavigateTo)} navigated to screen {nextScreen.Name}.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Opened screen {nextScreen.Name}; history depth={_screenHistory.Count}.");
     }
 
     public void GoBack()
     {
         if (_currentScreen == null)
         {
-            Logger.Error($"{nameof(StartMenuManager)}.{nameof(GoBack)} reached missing current screen.");
+            Log.Error("Cannot navigate back: no current screen is registered.");
             throw new InvalidOperationException("No current screen registered.");
         }
 
         if (_screenHistory.Count == 0)
         {
-            Logger.Warning($"{nameof(StartMenuManager)}.{nameof(GoBack)} cannot go back because screen history is empty.");
+            Log.Debug("Back navigation ignored: already at the initial screen.");
             return;
         }
 
@@ -141,7 +143,7 @@ public partial class StartMenuManager : AbstractSingleton<StartMenuManager>
 
         oldScreen.QueueFree();
 
-        Logger.Debug($"{nameof(StartMenuManager)}.{nameof(GoBack)} returned to screen {_currentScreen.Name}.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Returned to screen {_currentScreen.Name}; history depth={_screenHistory.Count}.");
     }
 
     private bool CanGoBack()
@@ -178,7 +180,7 @@ public partial class StartMenuManager : AbstractSingleton<StartMenuManager>
         catch (ObjectDisposedException e)
         {
             // Scene transitions can dispose nodes before the manager clears stale wrappers.
-            Logger.Debug($"{nameof(StartMenuManager)}.{nameof(ObjectDisposedException)}: {e}");
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Screen was already disposed during navigation cleanup: {e.Message}");
         }
     }
 }

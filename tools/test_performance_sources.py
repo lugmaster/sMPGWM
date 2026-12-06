@@ -40,6 +40,10 @@ class PerformanceSourceTests(unittest.TestCase):
             baseline = self.make_source(archive, "baseline production")
             (baseline / "obj").mkdir()
             (baseline / "obj/generated.cs").write_text("must not stage")
+            (baseline / "addons/godot_advanced_logger/editor").mkdir(parents=True)
+            (baseline / "addons/godot_advanced_logger/editor/EditorUi.cs").write_text("required plugin source")
+            (baseline / ".godot/editor").mkdir(parents=True)
+            (baseline / ".godot/editor/cache").write_text("must not stage")
             for source, value in ((harness, "current fixture"), (archive, "obsolete fixture")):
                 fixtures = source / "tools/fixtures"
                 fixtures.mkdir(parents=True)
@@ -49,6 +53,8 @@ class PerformanceSourceTests(unittest.TestCase):
             self.assertEqual((staged / "Game.cs").read_text(), "baseline production")
             self.assertEqual((staged / "config.cfg").read_text(), "baseline production configuration")
             self.assertFalse((staged / "obj").exists())
+            self.assertFalse((staged / ".godot/editor").exists())
+            self.assertEqual((staged / "addons/godot_advanced_logger/editor/EditorUi.cs").read_text(), "required plugin source")
             for name in FIXTURES:
                 self.assertEqual((verification / (name + ".cs")).read_text(), "current fixture " + name)
 

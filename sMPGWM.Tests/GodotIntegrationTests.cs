@@ -28,6 +28,7 @@ public class GodotIntegrationTests
         {
             // Copy only what these integration tests use. The actual game configuration and user data stay untouched.
             CopyTree(Path.Combine(game, ".godot/mono/temp/bin", configuration), Path.Combine(staging, ".godot/mono/temp/bin/Debug"));
+            CopyTree(Path.Combine(game, "addons/godot_advanced_logger"), Path.Combine(staging, "addons/godot_advanced_logger"));
             CopyTree(Path.Combine(game, "Scripts"), Path.Combine(staging, "Scripts"));
             CopyTree(Path.Combine(game, "assets/ui/cursors"), Path.Combine(staging, "assets/ui/cursors"));
             CopyTree(Path.Combine(game, "assets/loadingscreen"), Path.Combine(staging, "assets/loadingscreen"));
@@ -50,6 +51,7 @@ public class GodotIntegrationTests
                 config/name="sMPGWM integration tests"
                 run/main_scene="res://tests.tscn"
                 [autoload]
+                LogManager="*res://addons/godot_advanced_logger/core/LogManager.cs"
                 ConfigLoader="*res://Scripts/GameConfigSystem/ConfigLoader.cs"
                 IconDefinitions="*res://Scripts/UtilitySystem/UiComponents/IconDefinitions.cs"
                 ModalController="*res://Scripts/UtilitySystem/UiComponents/ModalController.cs"

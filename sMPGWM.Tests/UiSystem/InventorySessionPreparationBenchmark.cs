@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json;
@@ -72,7 +73,7 @@ internal sealed class InventorySessionPreparationBenchmark : IDisposable
             _session!.PlayerController.SetSessionActive(true);
             _session.MessageController.SetActive(true);
             ModalController.Instance.HideLoadingScreen();
-        }, _errors.Add, error => _errors.Add(error.ToString()));
+        }, _errors.Add, error => _errors.Add(error.ToString()), (_, _) => { });
     }
 
     internal static async Task<InventorySessionPreparationBenchmark> StartAsync(Node host, string mode)
@@ -242,7 +243,7 @@ internal sealed class InventorySessionPreparationBenchmark : IDisposable
         catch (Exception error)
         {
             File.WriteAllText(output, JsonSerializer.Serialize(new { passed = false, error = error.ToString() }));
-            GD.PrintErr(error);
+            LogManager.Error("Scenario failed.", error, channel: "InventorySessionPreparationBenchmark");
             return 1;
         }
     }

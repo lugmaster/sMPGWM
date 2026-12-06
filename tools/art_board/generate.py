@@ -66,7 +66,7 @@ def main():
         print("Building exporter against the current game...", flush=True)
         run(["dotnet", "build", str(TOOL / "sMPGWM.ArtBoard.csproj"), "--nologo", "-v", "minimal"],
             output.with_suffix(".build.log"))
-        for name in ("assets", "Scripts", "scenes"):
+        for name in ("assets", "Scripts", "scenes", "addons/godot_advanced_logger"):
             shutil.copytree(GAME / name, staging / name,
                             ignore=shutil.ignore_patterns("*.import", "*.uid"))
         for name in ("project.godot", "export.gd", "ArtBoardExporter.cs"):

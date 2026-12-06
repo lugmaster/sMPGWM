@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,6 +11,8 @@ namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 
 public partial class UiWindowManager : Control
 {
+    private static readonly ContextLogger Log = new(nameof(UiWindowManager));
+
     private static readonly Dictionary<UiWindowId, StringName> MenuActions =
         Enum.GetValues<UiWindowId>().ToDictionary(action => action, action => new StringName(action.ToString()));
     private readonly HashSet<UiWindowId> _pressedMenuActions = new();
@@ -101,6 +104,7 @@ public partial class UiWindowManager : Control
     {
         if (_navigationEnabled == enabled) return;
         _navigationEnabled = enabled;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Window navigation enabled={enabled}.");
         if (!enabled)
         {
             _pressedMenuActions.Clear();
@@ -163,6 +167,7 @@ public partial class UiWindowManager : Control
         else _windowRow.MoveChild(window, -1);
         window.Show();
         _registry.Open(id);
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Opened window={id}, openCount={_windows.Count}.");
         _modalBlocker.Visible = _requiredMessage;
         window.ReleaseExternalFocus();
         QueueEnsureFocusedWindowVisible();
@@ -177,6 +182,7 @@ public partial class UiWindowManager : Control
         _closeHandlers.Remove(id);
         ReleaseWindow(id, window);
         _registry.Close(id);
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Closed window={id}, openCount={_windows.Count}.");
         _modalBlocker.Visible = _requiredMessage;
         WindowClosed?.Invoke(id);
         _scrollContainer.Visible = _windows.Count > 0;

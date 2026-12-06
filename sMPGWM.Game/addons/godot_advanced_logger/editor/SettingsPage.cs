@@ -162,13 +162,13 @@ internal abstract class SettingsPage
             foreach (var (level, button) in buttons)
             {
                 bool selected = level == min;
-                bool stripped = debugStripped && level == LogLevel.Debug;
+                bool stripped = debugStripped && level < LogLevel.Info;
                 bool kept = level >= min && !stripped;
                 var color = Ui.LevelColor(level);
 
                 button.SetPressedNoSignal(selected);
                 button.TooltipText = stripped
-                    ? "Debug calls are compiled out of release builds, so Debug never reaches the logger here"
+                    ? "Trace and Debug calls are compiled out of release builds"
                     : kept ? $"{level} entries are kept" : $"{level} entries are dropped. Click to keep {level} and above";
 
                 StyleBoxFlat normal, hover, pressed;
@@ -210,7 +210,7 @@ internal abstract class SettingsPage
     private void ApplySegmentCorners(LogLevel level, params StyleBoxFlat[] boxes)
     {
         int radius = Ui.S(6);
-        bool first = level == LogLevel.Debug;
+        bool first = level == LogLevel.Trace;
         bool last = level == LogLevel.Error;
 
         foreach (var box in boxes)

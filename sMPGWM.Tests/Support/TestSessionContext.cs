@@ -39,7 +39,7 @@ internal sealed class TestSessionContext : IDisposable
             _parent.AddChild(SceneWorld);
             UiCanvas = GD.Load<PackedScene>("res://scenes/game/ui_canvas.tscn").Instantiate<UiCanvas>();
             _parent.AddChild(UiCanvas);
-            var coordinator = new SessionCoordinator(() => { }, _failures.Add, _errors.Add);
+            var coordinator = new SessionCoordinator(() => { }, _failures.Add, _errors.Add, (_, _) => { });
             coordinator.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
             coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             GameSession = GameSessionFactory.Create(_scope, _parent, UiCanvas, SceneWorld,

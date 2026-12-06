@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -63,7 +64,7 @@ public partial class AsteroidNetworkVerification : Node
                 _world = null; _pool = null;
                 GC.Collect(); GC.WaitForPendingFinalizers();
                 GC.Collect(); GC.WaitForPendingFinalizers();
-                GD.Print("ASTEROID_CHECK CLEAN");
+                LogManager.Info("ASTEROID_CHECK CLEAN", channel: "AsteroidNetworkVerification");
                 GetTree().Quit(); SetProcess(false); return;
             }
             if (flow.GameFlowState == GameFlowState.Disconnecting) throw new InvalidOperationException("Session failed before verification finished.");
@@ -76,8 +77,8 @@ public partial class AsteroidNetworkVerification : Node
                 var text = new StringBuilder();
                 foreach (var field in _world.AsteroidFieldDescriptors)
                     text.Append(CultureInfo.InvariantCulture, $"F:{field.FieldId},{field.Center.X:R},{field.Center.Y:R},{field.Radius:R},{field.InstanceCount};");
-                GD.Print($"ASTEROID_CHECK WORLD seed={_world.Universe!.Seed} size={_world.Universe.Size} assets={AsteroidPreparation.Current!.Checksum}");
-                GD.Print($"ASTEROID_CHECK READY count={_world.AsteroidFieldDescriptors.Count} digest={Digest(text)}");
+                LogManager.Info($"ASTEROID_CHECK WORLD seed={_world.Universe!.Seed} size={_world.Universe.Size} assets={AsteroidPreparation.Current!.Checksum}", channel: "AsteroidNetworkVerification");
+                LogManager.Info($"ASTEROID_CHECK READY count={_world.AsteroidFieldDescriptors.Count} digest={Digest(text)}", channel: "AsteroidNetworkVerification");
                 _ready = true;
             }
             if (!_ready) return;
@@ -88,7 +89,7 @@ public partial class AsteroidNetworkVerification : Node
                 if (_world.Players.Count != _lastPlayerCount)
                 {
                     _lastPlayerCount = _world.Players.Count;
-                    GD.Print($"ASTEROID_CHECK PEERS count={_lastPlayerCount}");
+                    LogManager.Info($"ASTEROID_CHECK PEERS count={_lastPlayerCount}", channel: "AsteroidNetworkVerification");
                 }
                 StepHost();
             }
@@ -103,7 +104,7 @@ public partial class AsteroidNetworkVerification : Node
                 {
                     _reentered = true;
                     VerifyBodies(_observedField, _world.GetAsteroidFieldGeneration(_observedField), _world.CaptureAsteroidField(_observedField));
-                    GD.Print("ASTEROID_CHECK REENTERED");
+                    LogManager.Info("ASTEROID_CHECK REENTERED", channel: "AsteroidNetworkVerification");
                 }
                 else _observedGeneration = _world.GetAsteroidFieldGeneration(_observedField);
             }
@@ -111,7 +112,7 @@ public partial class AsteroidNetworkVerification : Node
             _quitting = true;
             flow.QuitToStartMenu("", 0);
         }
-        catch (Exception error) { GD.PrintErr("ASTEROID_CHECK FAIL " + error); GetTree().Quit(1); SetProcess(false); }
+        catch (Exception error) { LogManager.Error("ASTEROID_CHECK FAIL " + error, channel: "AsteroidNetworkVerification"); GetTree().Quit(1); SetProcess(false); }
     }
 
     private void StepHost()
@@ -144,7 +145,7 @@ public partial class AsteroidNetworkVerification : Node
                     throw new InvalidOperationException("Mining transaction failed.");
             }
             _stage = 1;
-            GD.Print("ASTEROID_CHECK MINED");
+            LogManager.Info("ASTEROID_CHECK MINED", channel: "AsteroidNetworkVerification");
         }
         if (_stage == 1)
         {
@@ -154,7 +155,7 @@ public partial class AsteroidNetworkVerification : Node
                 if (world.GetAsteroidFieldGeneration(id) < 2 || !world.IsAsteroidFieldReady(id)) return;
             }
             _stage = 2; _phaseStarted = Time.GetTicksMsec();
-            GD.Print("ASTEROID_CHECK REGENERATED");
+            LogManager.Info("ASTEROID_CHECK REGENERATED", channel: "AsteroidNetworkVerification");
         }
         if (_stage == 2 && Time.GetTicksMsec() - _phaseStarted > 5000)
         {
@@ -162,11 +163,11 @@ public partial class AsteroidNetworkVerification : Node
             {
                 var ship = pair.Value.ControlledShip!;
                 var destination = _originExits ? new Vector2(_assigned[pair.Key] * 1000, 0) : _exitPositions[pair.Key];
-                GD.Print($"ASTEROID_CHECK TRAVEL peer={pair.Key} from={ship.Position} to={destination} distance={ship.Position.DistanceTo(destination):R} ccd={PhysicsServer2D.BodyGetContinuousCollisionDetectionMode(ship.GetRid())}");
+                LogManager.Info($"ASTEROID_CHECK TRAVEL peer={pair.Key} from={ship.Position} to={destination} distance={ship.Position.DistanceTo(destination):R} ccd={PhysicsServer2D.BodyGetContinuousCollisionDetectionMode(ship.GetRid())}", channel: "AsteroidNetworkVerification");
                 ship.Teleport(destination, 0, Vector2.Zero);
             }
             _stage = 3; _phaseStarted = Time.GetTicksMsec();
-            GD.Print("ASTEROID_CHECK LEFT");
+            LogManager.Info("ASTEROID_CHECK LEFT", channel: "AsteroidNetworkVerification");
         }
         if (_stage == 3 && Time.GetTicksMsec() - _phaseStarted > 5000)
         {
@@ -176,13 +177,13 @@ public partial class AsteroidNetworkVerification : Node
                 pair.Value.ControlledShip!.Teleport(field.Center + Vector2.Right * (field.Radius + 1024), 0, Vector2.Zero);
             }
             _stage = 4; _phaseStarted = Time.GetTicksMsec();
-            GD.Print("ASTEROID_CHECK RETURNING");
+            LogManager.Info("ASTEROID_CHECK RETURNING", channel: "AsteroidNetworkVerification");
         }
         if (_stage == 4 && Time.GetTicksMsec() - _phaseStarted > 5000)
         {
             foreach (var pair in world.Players)
                 if (pair.Key != 1 && !NetworkManager.Instance.MovementReady(pair.Key)) return;
-            _stage = 5; GD.Print("ASTEROID_CHECK STREAMED");
+            _stage = 5; LogManager.Info("ASTEROID_CHECK STREAMED", channel: "AsteroidNetworkVerification");
         }
     }
 
@@ -203,7 +204,7 @@ public partial class AsteroidNetworkVerification : Node
                 position.X > universe.Bounds.X - clearance || position.Y > universe.Bounds.Y - clearance) continue;
             world.GetRelevantAsteroidFields(position, _relevant);
             if (_relevant.Count != 0 || !Clear()) continue;
-            GD.Print($"ASTEROID_CHECK EXIT field={field.FieldId} x={position.X:R} y={position.Y:R}");
+            LogManager.Info($"ASTEROID_CHECK EXIT field={field.FieldId} x={position.X:R} y={position.Y:R}", channel: "AsteroidNetworkVerification");
             return position;
 
             bool Clear()
@@ -250,7 +251,7 @@ public partial class AsteroidNetworkVerification : Node
             foreach (var instance in layout.Instances)
                 text.Append(CultureInfo.InvariantCulture, $"{instance.InstanceId},{instance.AppearanceIndex},{instance.Position.X:R},{instance.Position.Y:R},{instance.Rotation:R};");
             VerifyBodies(id, generation, layout);
-            GD.Print($"ASTEROID_CHECK FIELD id={id} generation={generation} digest={Digest(text)}");
+            LogManager.Info($"ASTEROID_CHECK FIELD id={id} generation={generation} digest={Digest(text)}", channel: "AsteroidNetworkVerification");
             _reported[id] = generation;
         }
     }

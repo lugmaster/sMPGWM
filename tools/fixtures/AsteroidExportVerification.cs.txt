@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -72,12 +73,12 @@ public partial class AsteroidExportVerification : Node
                 if (argument.StartsWith("--asteroid-overlays=", StringComparison.Ordinal))
                     System.IO.File.WriteAllText(argument["--asteroid-overlays=".Length..], overlays.ToString());
             if (documents != 3 || count != 208) throw new InvalidOperationException("Incomplete exported asteroid catalogue.");
-            GD.Print($"ASTEROID_EXPORT PASS engine={Engine.GetVersionInfo()["string"]} documents={documents} schemas={documents} images={images.Count} appearances={count} convex_pieces={pieces} raw_png_absent=true");
+            LogManager.Info($"ASTEROID_EXPORT PASS engine={Engine.GetVersionInfo()["string"]} documents={documents} schemas={documents} images={images.Count} appearances={count} convex_pieces={pieces} raw_png_absent=true", channel: "AsteroidExportVerification");
             GetTree().Quit();
         }
         catch (Exception error)
         {
-            GD.PrintErr("ASTEROID_EXPORT FAIL " + error);
+            LogManager.Error("ASTEROID_EXPORT FAIL " + error, channel: "AsteroidExportVerification");
             GetTree().Quit(1);
         }
         finally { foreach (var image in images.Values) image.Dispose(); }

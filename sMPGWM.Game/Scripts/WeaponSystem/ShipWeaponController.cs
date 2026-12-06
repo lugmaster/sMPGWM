@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -6,6 +7,8 @@ namespace sMPGWM.Scripts.WeaponSystem;
 
 public sealed class ShipWeaponController(ShipController ship)
 {
+    private static readonly ContextLogger Log = new(nameof(ShipWeaponController));
+
     public static void ValidateDefinition(ItemDefinition definition) => WeaponDefinitionCompiler.Prepare(definition);
 
     private EquipmentSnapshot? _snapshot;
@@ -50,6 +53,7 @@ public sealed class ShipWeaponController(ShipController ship)
             if (Count == _bindings.Length) throw new System.InvalidOperationException("Weapon binding capacity exceeded.");
             _bindings[Count++] = new(item, weapon, _values[group.Slot], profile, (byte)((group.Primary ? 1 : 0) | (group.Secondary ? 2 : 0)));
         }
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Weapon bindings rebuilt: entity={ship.EntityId}, equipmentRevision={snapshot.Revision}, modifierRevision={modifiers}, weapons={Count}.");
     }
 
     internal readonly record struct Binding(ItemEntity Item, WeaponItemDefinition Definition, EffectiveWeaponValues Values, int Profile, byte Groups);

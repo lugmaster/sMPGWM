@@ -13,10 +13,10 @@ public partial class DebugScreenExampleScene : Node
 
     public override void _Ready()
     {
-        GD.Print("--- Debug Screen Test started ---");
-        GD.Print("Press 'F12' or the key you set in the settings to open up the Debug Screen.");
-        GD.Print("Press 'Space' to generate some random logs from different channels.");
-        GD.Print("-----------------------------------");
+        _uiLog.Debug("--- Debug Screen Test started ---");
+        _uiLog.Debug("Press 'F12' or the key you set in the settings to open up the Debug Screen.");
+        _uiLog.Debug("Press 'Space' to generate some random logs from different channels.");
+        _uiLog.Debug("-----------------------------------");
         
         // Initial Log Entries to show up in the Debug Screen when opening it for the first time
         _uiLog.Info("Test-Scene loaded");

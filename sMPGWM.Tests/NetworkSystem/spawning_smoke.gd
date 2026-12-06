@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Log = preload("res://addons/godot_advanced_logger/gdscript/GodotLogger.gd")
+
 # Run one host and then two clients using --script <this file> -- host|client.
 func _initialize() -> void:
     run.call_deferred()
@@ -36,24 +38,24 @@ func run() -> void:
             if OS.get_cmdline_user_args().has("pause"):
                 paused = true
         if OS.get_cmdline_user_args().has("silent-host") and not host and flow.get("GameFlowState") == 3:
-            print("HEARTBEAT_SMOKE host loss: verify blocking alert")
+            Log.info("HEARTBEAT_SMOKE host loss: verify blocking alert", {}, "spawning_smoke")
             quit(0)
             return
         # InGame must always have the local ship ready.
         if flow.get("GameFlowState") == 2 and manager.get_child_count() == 0:
-            push_error("Entered InGame before spawning")
+            Log.error("Entered InGame before spawning", {}, "spawning_smoke")
             quit(1)
             return
         if manager.get_child_count() == 3:
             saw_three = true
         if saw_three and not host and flow.get("GameFlowState") == 2 and active_since > 0 and Time.get_ticks_msec() - active_since > 30000 and not OS.get_cmdline_user_args().has("silent-client") and not OS.get_cmdline_user_args().has("silent-host"):
             await create_timer(1.0).timeout
-            print("SPAWN_SMOKE client passed")
+            Log.info("SPAWN_SMOKE client passed", {}, "spawning_smoke")
             quit(0)
             return
         if host and saw_three and manager.get_child_count() == 1:
-            print("SPAWN_SMOKE host passed: late join and disconnect cleanup")
+            Log.info("SPAWN_SMOKE host passed: late join and disconnect cleanup", {}, "spawning_smoke")
             quit(0)
             return
-    push_error("SPAWN_SMOKE timed out")
+    Log.error("SPAWN_SMOKE timed out", {}, "spawning_smoke")
     quit(1)

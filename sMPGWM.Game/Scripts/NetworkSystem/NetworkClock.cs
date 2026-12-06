@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using sMPGWM.Scripts.MovementSystem;
 
 namespace sMPGWM.Scripts.NetworkSystem;
@@ -7,6 +8,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 /// <summary>Monotonic host-time estimate and bounded RTT probes; time is supplied by the session.</summary>
 public sealed class NetworkClock(Func<ulong> now)
 {
+    private static readonly ContextLogger Log = new(nameof(NetworkClock));
     private readonly Dictionary<long, ulong> _probes = new();
     private double _hostAtReceipt;
     private ulong _receivedAt, _lastProbe;
@@ -35,11 +37,16 @@ public sealed class NetworkClock(Func<ulong> now)
     {
         if (!_probes.Remove(token, out var sent) || hostTick < 0 || hostTick > MovementWire.MaxTick) return true;
         double measured = (now() - sent) / 1000.0;
-        if (measured > 2) return false;
+        if (measured > 2)
+        {
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Timing probe exceeded supported latency: seconds={measured} hostTick={hostTick}.");
+            return false;
+        }
         Jitter += (Math.Abs(measured - Rtt) - Jitter) * .2;
         Rtt = Rtt == 0 ? measured : Rtt + (measured - Rtt) * .2;
         _hostAtReceipt = HostEstimate + Math.Clamp(hostTick + measured * 30 - HostEstimate, -1, 1);
         _receivedAt = now();
+        if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"Clock synchronized: hostTick={hostTick} rttSeconds={Rtt} jitterSeconds={Jitter} leadTicks={Lead}.");
         return true;
     }
     public void ClearProbes() { _probes.Clear(); _lastProbe = now(); }

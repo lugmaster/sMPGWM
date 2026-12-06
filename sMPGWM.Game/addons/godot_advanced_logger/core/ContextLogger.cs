@@ -21,6 +21,11 @@ public class ContextLogger(string channelName)
     /// </summary>
     public bool IsEnabled(LogLevel level) => LogManager.IsLevelEnabled(level, ChannelName);
 
+    [Conditional("DEBUG")]
+    public void Trace(string message, Dictionary<string, object> context = null,
+        [CallerFilePath] string file = "", [CallerMemberName] string member = "", [CallerLineNumber] int line = 0)
+        => LogManager.Write(LogLevel.Trace, ChannelName, message, context, null, file, member, line);
+
     public void Info(string message, Dictionary<string, object> context = null,
         [CallerFilePath] string file = "", [CallerMemberName] string member = "", [CallerLineNumber] int line = 0)
         => LogManager.Write(LogLevel.Info, ChannelName, message, context, null, file, member, line);

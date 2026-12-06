@@ -31,7 +31,7 @@ public class RestoredSessionTests
             parent.AddChild(world);
             parent.AddChild(canvas);
             var coordinator = new SessionCoordinator(() => GameSessionFactoryTests.AssertPreparedInventory(canvas),
-                errors.Add, error => errors.Add(error.Message));
+                errors.Add, error => errors.Add(error.Message), (_, _) => { });
             GameSession? session = null;
             int port;
             using (var reservation = new System.Net.Sockets.UdpClient(0))
@@ -129,7 +129,7 @@ public class RestoredSessionTests
     public void SavedRemotePeerBindingsCannotClaimNewTransportPeers()
     {
         var failures = new List<string>();
-        var coordinator = new SessionCoordinator(() => Assert.Fail("Invalid restore activated"), failures.Add, _ => Assert.Fail());
+        var coordinator = new SessionCoordinator(() => Assert.Fail("Invalid restore activated"), failures.Add, _ => Assert.Fail(), (_, _) => { });
         var saved = new RestoredWorldState(0, 0, 0, Array.Empty<RestoredShipState>(),
             new[] { new RestoredPlayerState(new ParticipantBinding(2, 0, "")) });
         coordinator.SessionInitialization.PrepareDefinitions(() => { });

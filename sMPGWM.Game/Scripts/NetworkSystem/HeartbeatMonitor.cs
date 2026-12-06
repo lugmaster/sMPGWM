@@ -1,12 +1,13 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.UtilitySystem;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 namespace sMPGWM.Scripts.NetworkSystem;
 
 public partial class HeartbeatMonitor : AbstractSingleton<HeartbeatMonitor>
 {
+    private static readonly ContextLogger Log = new(nameof(HeartbeatMonitor));
     public event Action<string>? Failed;
     public event Action<int, string>? PeerTimedOut;
     [Export] public double RequestIntervalSeconds { get; set; } = 5;
@@ -29,12 +30,14 @@ public partial class HeartbeatMonitor : AbstractSingleton<HeartbeatMonitor>
         _host = host;
         _running = true;
         ProcessMode = ProcessModeEnum.Always;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Heartbeat monitoring started: host={host} intervalSeconds={RequestIntervalSeconds} timeoutSeconds={SilenceTimeoutSeconds}.");
     }
     public void Track(int id)
     {
         if (!_running || !_host || id <= 1 || _peers.ContainsKey(id)) return;
         _peers.Add(id, new Peer { Seen = Now, Next = Now + Math.Max(.1, RequestIntervalSeconds) });
         if (_peerIds.Length < _peers.Count) Array.Resize(ref _peerIds, _peers.Count);
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Heartbeat peer tracked: peer={id}.");
     }
     public void ActivateClient() { if (_running && !_host && !_active) { _active = true; _seen = Now; } }
     public void Remove(int id) => _peers.Remove(id);
@@ -49,7 +52,7 @@ public partial class HeartbeatMonitor : AbstractSingleton<HeartbeatMonitor>
             if (_active && now - _seen >= timeout)
             {
                 Stop();
-                Logger.Warning("HB host timeout");
+                Log.Warning("Host heartbeat timed out; ending session.");
                 Failed?.Invoke("Host stopped responding");
             }
             return;
@@ -63,7 +66,7 @@ public partial class HeartbeatMonitor : AbstractSingleton<HeartbeatMonitor>
             if (now - peer.Seen >= timeout)
             {
                 _peers.Remove(id);
-                Logger.Warning($"HB timeout peer={id}");
+                if (Log.IsEnabled(LogLevel.Warning)) Log.Warning($"Peer heartbeat timed out: peer={id}");
                 PeerTimedOut?.Invoke(id, "Heartbeat timeout");
                 continue;
             }
@@ -77,8 +80,8 @@ public partial class HeartbeatMonitor : AbstractSingleton<HeartbeatMonitor>
             var sequence = ++_sequence;
             peer.Pending.Add(sequence, now + timeout);
             var result = RpcId(id, MethodName.HeartbeatRequest, (ReadOnlySpan<Variant>)[sequence]);
-            if (Logger.MinimumLevel <= sMPGWM.Scripts.LoggingSystem.LogLevel.Info)
-                Logger.Info($"HB request peer={id} sequence={sequence} result={result}");
+            if (Log.IsEnabled(LogLevel.Trace))
+                Log.Trace($"Heartbeat sent: peer={id} sequence={sequence} result={result}");
         }
     }
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
@@ -88,8 +91,8 @@ public partial class HeartbeatMonitor : AbstractSingleton<HeartbeatMonitor>
         _received = sequence;
         _seen = Now;
         var result = RpcId(1, MethodName.HeartbeatResponse, (ReadOnlySpan<Variant>)[sequence]);
-        if (Logger.MinimumLevel <= sMPGWM.Scripts.LoggingSystem.LogLevel.Info)
-            Logger.Info($"HB response host=1 sequence={sequence} result={result}");
+        if (Log.IsEnabled(LogLevel.Trace))
+            Log.Trace($"Heartbeat response sent: host=1 sequence={sequence} result={result}");
     }
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void HeartbeatResponse(long sequence)
@@ -98,8 +101,8 @@ public partial class HeartbeatMonitor : AbstractSingleton<HeartbeatMonitor>
         if (!_running || !_host || !_peers.TryGetValue(id, out var peer) ||
             !peer.Pending.Remove(sequence, out var expires) || Now >= expires) return;
         peer.Seen = Now;
-        if (Logger.MinimumLevel <= sMPGWM.Scripts.LoggingSystem.LogLevel.Info)
-            Logger.Info($"HB accepted peer={id} sequence={sequence}");
+        if (Log.IsEnabled(LogLevel.Trace))
+            Log.Trace($"Heartbeat response accepted: peer={id} sequence={sequence}");
     }
     protected override void OnExitTree() => Stop();
 }

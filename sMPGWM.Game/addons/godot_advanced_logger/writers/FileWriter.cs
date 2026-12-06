@@ -41,31 +41,20 @@ public class FileWriter : ILogWriter
 
     public void Initialize()
     {
-        try
-        {
-            if (!Directory.Exists(_logDirectory))
-                Directory.CreateDirectory(_logDirectory);
-
-            string filename = $"log_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.txt";
-            _currentFilePath = Path.Combine(_logDirectory, filename);
-
-            var fileStream = new FileStream(_currentFilePath, FileMode.Create, System.IO.FileAccess.Write, FileShare.Read);
-            
-            _writer = new StreamWriter(fileStream, Encoding.UTF8) { AutoFlush = false };
-
-            _cts = new CancellationTokenSource();
-            _loggingTask = Task.Run(() => ProcessQueue(_cts.Token), _cts.Token);
-
-            LogFileRetention.Apply(_logDirectory, FilePattern, _maxFiles, nameof(FileWriter));
-        }
-        catch (Exception e)
-        {
-            GD.PrintErr($"[FileWriter] Failed to init: {e.Message}");
-        }
+        Directory.CreateDirectory(_logDirectory);
+        var filename = $"log_{DateTime.Now:yyyy-MM-dd_HH-mm-ss-fff}_{System.Environment.ProcessId}_{Guid.NewGuid():N}.txt";
+        _currentFilePath = Path.Combine(_logDirectory, filename);
+        var fileStream = new FileStream(_currentFilePath, FileMode.CreateNew, System.IO.FileAccess.Write, FileShare.Read);
+        _writer = new StreamWriter(fileStream, Encoding.UTF8) { AutoFlush = false };
+        _cts = new CancellationTokenSource();
+        _loggingTask = Task.Run(() => ProcessQueue(_cts.Token), _cts.Token);
+        LogFileRetention.Apply(_logDirectory, FilePattern, _maxFiles, nameof(FileWriter));
     }
 
     public void Write(in core.LogEntry entry)
     {
+        if (_writer == null) throw new InvalidOperationException("Log file writer is not initialized.");
+        if (_loggingTask is { IsFaulted: true }) _loggingTask.GetAwaiter().GetResult();
         _logQueue.Enqueue(entry);
     }
 

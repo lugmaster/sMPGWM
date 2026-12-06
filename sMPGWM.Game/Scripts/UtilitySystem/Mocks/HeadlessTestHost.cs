@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.IO;
 using System.Runtime.Loader;
@@ -34,7 +35,7 @@ public partial class HeadlessTestHost : Node
         }
         catch (Exception exception)
         {
-            GD.PushError(exception.ToString());
+            LogManager.Error("Headless scenario failed.", exception, channel: nameof(HeadlessTestHost));
         }
         SetProcess(true);
     }

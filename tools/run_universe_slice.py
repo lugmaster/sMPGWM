@@ -21,7 +21,7 @@ def main():
     staging = Path(tempfile.mkdtemp(prefix="universe-network-"))
     project = staging / "project"
     print(f"Universe network evidence: {staging}", flush=True)
-    shutil.copytree(root / "sMPGWM.Game", project, ignore=shutil.ignore_patterns("shader_cache", "editor", "obj"))
+    shutil.copytree(root / "sMPGWM.Game", project, ignore=lambda directory, names: [name for name in names if name in ("shader_cache", "obj") or (name == "editor" and Path(directory).name == ".godot")])
     fixture = project / "Scripts/Verification/UniverseNetworkVerification.cs"
     fixture.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(root / "tools/fixtures/UniverseNetworkVerification.cs.txt", fixture)

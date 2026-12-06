@@ -373,7 +373,7 @@ internal sealed class SeqPage : SettingsPage
         AddRow("GameVersion", "application/config/version from Project Settings");
         AddRow("Channel", "The entry's channel");
         AddRow("Caller", "File:line (member) the entry was logged from");
-        AddRow("@Level", "Debug, Information, Warning or Error");
+        AddRow("@Level", "Verbose (Trace), Debug, Information, Warning or Error");
         AddRow("@Exception", "Full exception text, when one was passed to Error()");
         body.AddChild(grid);
 

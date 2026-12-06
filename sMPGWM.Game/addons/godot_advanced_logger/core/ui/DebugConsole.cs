@@ -217,7 +217,7 @@ public static class DebugConsole
         }, "Closes the game");
 
         Register("loglevel", LogLevelCommand,
-            "Shows or sets the minimum log level", "loglevel [Debug|Info|Warning|Error]");
+            "Shows or sets the minimum log level", "loglevel [Trace|Debug|Info|Warning|Error]");
 
         Register("mute", args =>
         {
@@ -272,6 +272,7 @@ public static class DebugConsole
         Register("logtest", _ =>
         {
             var logger = new ContextLogger("ConsoleTest");
+            logger.Trace("Trace test message");
             logger.Debug("Debug test message");
             logger.Info("Info test message", new Dictionary<string, object> { { "Source", "console" } });
             logger.Warning("Warning test message");
@@ -322,7 +323,7 @@ public static class DebugConsole
             return $"Minimum log level is {manager.MinLogLevel}.";
         }
 
-        if (!Enum.TryParse(args[0], true, out LogLevel level))
+        if (!Enum.TryParse(args[0], true, out LogLevel level) || !Enum.IsDefined(level))
         {
             return $"'{args[0]}' is not a log level. Expected one of: {string.Join(", ", Enum.GetNames<LogLevel>())}.";
         }

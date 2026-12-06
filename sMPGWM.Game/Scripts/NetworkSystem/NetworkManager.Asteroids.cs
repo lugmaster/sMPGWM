@@ -419,7 +419,11 @@ public partial class NetworkManager
         catch (OperationCanceledException) { }
         catch (Exception error)
         {
-            if (OwnsIncomingAsteroidField(id, field)) FailSession("Asteroid field installation failed: " + error.Message);
+            if (OwnsIncomingAsteroidField(id, field))
+            {
+                Log.Error($"Asteroid field installation failed: field={id}.", error);
+                FailSession("Asteroid field installation failed: " + error.Message);
+            }
         }
     }
 

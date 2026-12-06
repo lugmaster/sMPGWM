@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -53,7 +54,7 @@ public partial class MiningLoopVerification : Node
             var world = network.GameWorld;
             if (!_pulseSubscribed)
             {
-                network.ToolPulseReceived += pulse => GD.Print("MINING_LOOP BEAM " + pulse.Kind);
+                network.ToolPulseReceived += pulse => LogManager.Info("MINING_LOOP BEAM " + pulse.Kind, channel: "MiningLoopVerification");
                 _pulseSubscribed = true;
             }
             if (!_selected)
@@ -82,21 +83,21 @@ public partial class MiningLoopVerification : Node
             if (!_ready)
             {
                 _localInitial = Count(world.LocalParticipant!.ControlledShip!, _resource);
-                GD.Print($"MINING_LOOP READY field={_fieldId} asteroid={_asteroid}");
+                LogManager.Info($"MINING_LOOP READY field={_fieldId} asteroid={_asteroid}", channel: "MiningLoopVerification");
                 _ready = true;
             }
             var state = mining.Snapshot;
             if (!_host)
             {
                 if (!state.Active && !_depleted && Total(world) == 65)
-                { _depleted = true; GD.Print("MINING_LOOP DEPLETED total=65 generation=" + state.Generation); }
+                { _depleted = true; LogManager.Info("MINING_LOOP DEPLETED total=65 generation=" + state.Generation, channel: "MiningLoopVerification"); }
                 if (_depleted && !_collected && world.Loot.Drops.Count == 0)
                 {
                     var added = Count(world.LocalParticipant!.ControlledShip!, _resource) - _localInitial;
-                    if (added == 65) { _collected = true; GD.Print("MINING_LOOP COLLECTED inventoryDelta=65"); }
+                    if (added == 65) { _collected = true; LogManager.Info("MINING_LOOP COLLECTED inventoryDelta=65", channel: "MiningLoopVerification"); }
                 }
                 if (_depleted && state.Active && world.GetAsteroidFieldGeneration(_fieldId) == 2 && !_regenerated)
-                { _regenerated = true; GD.Print("MINING_LOOP REGENERATED field=" + _fieldId); }
+                { _regenerated = true; LogManager.Info("MINING_LOOP REGENERATED field=" + _fieldId, channel: "MiningLoopVerification"); }
                 return;
             }
             if (world.Players.Count < 2) return;
@@ -130,7 +131,7 @@ public partial class MiningLoopVerification : Node
                         world.AddChild(camera); camera.MakeCurrent();
                     }
                     _stage = 2; _depletedTime = _elapsed;
-                    GD.Print("MINING_LOOP DEPLETED total=65 generation=1");
+                    LogManager.Info("MINING_LOOP DEPLETED total=65 generation=1", channel: "MiningLoopVerification");
                 }
             }
             if (_stage == 2)
@@ -149,7 +150,7 @@ public partial class MiningLoopVerification : Node
                 {
                     using var image = GetViewport().GetTexture().GetImage();
                     if (image.SavePng(_image) != Error.Ok) throw new InvalidOperationException("Screenshot failed.");
-                    _captured = true; GD.Print("MINING_LOOP IMAGE " + _image);
+                    _captured = true; LogManager.Info("MINING_LOOP IMAGE " + _image, channel: "MiningLoopVerification");
                 }
                 if (!File.Exists(_control)) return;
                 while (world.Loot.Drops.Count > 0)
@@ -162,7 +163,7 @@ public partial class MiningLoopVerification : Node
                 if (Count(_owner!, _resource) - _ownerInitial != 65) throw new InvalidOperationException("Pickup conservation failed.");
                 foreach (var pair in world.Players) pair.Value.ControlledShip!.Teleport(_approach + new Vector2(0, pair.Key % 5 * 160), 0, Vector2.Zero);
                 _stage = 3;
-                GD.Print("MINING_LOOP COLLECTED inventoryDelta=65");
+                LogManager.Info("MINING_LOOP COLLECTED inventoryDelta=65", channel: "MiningLoopVerification");
             }
             if (_stage == 3 && world.GetAsteroidFieldGeneration(_fieldId) == 2)
             {
@@ -170,12 +171,12 @@ public partial class MiningLoopVerification : Node
                     throw new InvalidOperationException("Old field generation accepted after replacement.");
                 foreach (var replacement in world.CaptureAsteroidMining(_fieldId))
                     if (!replacement.Active || replacement.Generation != 2) throw new InvalidOperationException("Incomplete whole-field replacement.");
-                _stage = 4; GD.Print("MINING_LOOP REGENERATED staleRejected=true field=" + _fieldId);
+                _stage = 4; LogManager.Info("MINING_LOOP REGENERATED staleRejected=true field=" + _fieldId, channel: "MiningLoopVerification");
             }
         }
         catch (Exception error)
         {
-            GD.PrintErr("MINING_LOOP FAIL " + error);
+            LogManager.Error("MINING_LOOP FAIL " + error, channel: "MiningLoopVerification");
             GetTree().Quit(1); SetProcess(false);
         }
     }

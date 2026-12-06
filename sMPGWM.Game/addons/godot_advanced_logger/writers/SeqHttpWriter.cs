@@ -263,6 +263,7 @@ public class SeqHttpWriter : ILogWriter
                 core.LogLevel.Info => "Information",
                 core.LogLevel.Warning => "Warning",
                 core.LogLevel.Error => "Error",
+                core.LogLevel.Trace => "Verbose",
                 core.LogLevel.Debug => "Debug",
                 _ => "Information"
             };

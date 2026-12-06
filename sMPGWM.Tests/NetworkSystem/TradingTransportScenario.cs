@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System.Text.Json;
 using Godot;
 using sMPGWM.Scripts.AsteroidSystem;
@@ -28,7 +29,7 @@ public static class TradingTransportScenario
         catch (Exception error)
         {
             File.WriteAllText(Path.Combine(output, mode + ".json"), JsonSerializer.Serialize(new { passed = false, error = error.ToString() }));
-            GD.PrintErr(error);
+            LogManager.Error("Scenario failed.", error, channel: "TradingTransportScenario");
             return 1;
         }
     }
@@ -217,7 +218,7 @@ public static class TradingTransportScenario
             _world = GD.Load<PackedScene>("res://scenes/game/world_scene.tscn").Instantiate<Node2D>();
             viewport.AddChild(_world);
             _coordinator = new SessionCoordinator(() => _session.PlayerController.SetSessionActive(true),
-                _errors.Add, error => _errors.Add(error.ToString()));
+                _errors.Add, error => _errors.Add(error.ToString()), (_, _) => { });
         }
 
         internal static async Task<Session> Start(Node host, bool client, int port)

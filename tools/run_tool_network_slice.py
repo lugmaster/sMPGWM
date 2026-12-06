@@ -15,7 +15,7 @@ def main():
     staging = Path(tempfile.mkdtemp(prefix="tool-network-"))
     project = staging / "project"
     print(f"Tool network evidence: {staging}", flush=True)
-    shutil.copytree(root / "sMPGWM.Game", project, ignore=shutil.ignore_patterns("shader_cache", "editor", "obj"))
+    shutil.copytree(root / "sMPGWM.Game", project, ignore=lambda directory, names: [name for name in names if name in ("shader_cache", "obj") or (name == "editor" and Path(directory).name == ".godot")])
     fixture = project / "Scripts/Verification/ToolNetworkVerification.cs"
     fixture.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(root / "tools/fixtures/ToolNetworkVerification.cs.txt", fixture)
@@ -27,7 +27,7 @@ def main():
     config = project / "config/config.cfg"
     content = config.read_text(encoding="utf-8")
     for key, value in (("port", str(port)), ("use_dev_spawning_fixture", "false"),
-                       ("use_dev_loadout", "true"), ("size", '"small"')):
+                       ("use_dev_loadout", "true"), ("size", '"small"'), ("log_level_value", '"Trace"')):
         content, count = re.subn(rf"(?m)^{key}\s*=.*$", f"{key}={value}", content)
         if count != 1:
             raise RuntimeError(f"Expected one configuration key: {key}")

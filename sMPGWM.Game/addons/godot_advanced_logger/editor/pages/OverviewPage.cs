@@ -175,8 +175,8 @@ internal sealed class OverviewPage : SettingsPage
 
         AddMatrixLabel("Minimum level", LevelsPage.PageId);
         AddLevelCell(debugLevel);
-        AddLevelCell(releaseLevel == LogLevel.Debug ? LogLevel.Info : releaseLevel,
-            releaseLevel == LogLevel.Debug ? "Set to Debug, which behaves like Info in release" : null);
+        AddLevelCell(releaseLevel < LogLevel.Info ? LogLevel.Info : releaseLevel,
+            releaseLevel < LogLevel.Info ? "Trace and Debug are disabled in release; effective minimum is Info" : null);
 
         bool overlayRelease = Store.GetBool(LoggerSettings.OverlayAllowInRelease);
 

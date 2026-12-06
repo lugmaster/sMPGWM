@@ -2,6 +2,7 @@ using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.AbilitySystem;
 using System;
 using System.Collections.Generic;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using Godot;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -13,6 +14,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 /// <summary>Orders input, fixed movement and completed-step publication; delegates client algorithms.</summary>
 public partial class SynchronizationCoordinator : Node
 {
+    private static readonly ContextLogger Log = new(nameof(SynchronizationCoordinator));
     public PlayerController PlayerController { get; init; } = null!;
     public GameWorld GameWorld { get; init; } = null!;
     public NetworkManager NetworkManager { get; set; } = null!;
@@ -74,7 +76,7 @@ public partial class SynchronizationCoordinator : Node
 
     public void Activate()
     {
-        if (Engine.PhysicsTicksPerSecond != SimulationTiming.StepsPerSecond) { NetworkManager.FailSession("Synchronization requires 60 Hz physics."); return; }
+        if (Engine.PhysicsTicksPerSecond != SimulationTiming.StepsPerSecond) { Log.Error("Synchronization requires 60 Hz physics."); NetworkManager.FailSession("Synchronization requires 60 Hz physics."); return; }
         if (NetworkManager.IsHost())
         {
             Session = Guid.NewGuid();
@@ -82,12 +84,13 @@ public partial class SynchronizationCoordinator : Node
             NetworkManager.ClearShotPresentation(Session, CompletedTick);
             foreach (var ship in GameWorld.Ships) NetworkManager.GetWeaponEntityIndex(ship.EntityId);
         }
-        else if (!_client.HasBaseline) { NetworkManager.FailSession("Missing movement baseline."); return; }
+        else if (!_client.HasBaseline) { Log.Error("Missing movement baseline."); NetworkManager.FailSession("Missing movement baseline."); return; }
         PlayerController.UsePredictionCamera(!NetworkManager.IsHost());
         if (NetworkManager.IsHost())
             foreach (var owner in GameWorld.Participants)
                 if (owner.ControlledShip != null) Queue(owner.ControllingPeerId, owner);
         _active = true; _client.Activate();
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Synchronization activated: host={NetworkManager.IsHost()} session={SessionWireIdentity} tick={CompletedTick}.");
     }
 
     public byte[] Baseline()
@@ -105,6 +108,7 @@ public partial class SynchronizationCoordinator : Node
                 _snapshotSamples.Add(ship.CaptureMovementSyncState(0, 0, CompletedTick));
         var bytes = _snapshotBuffers[_snapshotSamples.Count];
         MovementWire.SnapshotInto(Session, CompletedTick, _snapshotSamples, _entityIndex ??= NetworkManager.GetWeaponEntityIndex, bytes);
+        if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"Movement snapshot encoded: tick={CompletedTick} entities={_snapshotSamples.Count} bytes={bytes.Length}.");
         return bytes;
     }
 
@@ -119,6 +123,7 @@ public partial class SynchronizationCoordinator : Node
             owner.ControlledShip == null || NetworkManager.GetWeaponEntityIndex(owner.ControlledShip.EntityId) != entity || owner.ControlGeneration != generation) return;
         var queue = Queue(peer, owner);
         for (var i = 0; i < count; i++) queue.Accept(_receivedCommands[i], CompletedTick);
+        if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"Movement commands received: peer={peer} tick={CompletedTick} count={count}.");
     }
 
     private CommandQueue Queue(int peer, PlayerSession owner)
@@ -135,7 +140,7 @@ public partial class SynchronizationCoordinator : Node
     {
         if (!_active) return;
         if (CompletedTick >= MovementWire.MaxTick || PredictionTick >= MovementWire.MaxTick - 2)
-        { NetworkManager.FailSession("Movement tick range exhausted."); return; }
+        { Log.Error("Movement tick range exhausted."); NetworkManager.FailSession("Movement tick range exhausted."); return; }
         _departedPeers.Clear();
         foreach (var peer in _queues.Keys)
             if (!GameWorld.Players.TryGetValue(peer, out var owner) || owner.ControlledShip == null)
@@ -233,6 +238,7 @@ public partial class SynchronizationCoordinator : Node
             PlayerController.ResetFireInput();
             _client.ApplyBaseline(session, tick);
             _prediction.Reset(tick); _remote.Reset(tick); _clock.ClearProbes();
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Movement baseline applied: session={SessionWireIdentity} request={request} tick={tick} entities={samples.Count}.");
         }
         else if (!_client.ObserveSnapshot(session, tick)) return false;
         CompletedTick = tick;
@@ -245,6 +251,7 @@ public partial class SynchronizationCoordinator : Node
                 _remote.Apply(NetworkManager.GetWeaponEntityIndex(sample.Entity), ship, tick, sample, baseline);
         MovementSnapshotApplication.Apply(samples, GameWorld.Players,
             _applyRemote ??= ApplyRemoteSample, _applyLocal ??= ApplyLocalSample);
+        if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"Movement snapshot applied: tick={tick} entities={samples.Count} reconcile={reconcile}.");
         return true;
     }
 
@@ -272,6 +279,7 @@ public partial class SynchronizationCoordinator : Node
     private void Recover()
     {
         if (!_client.BeginRecovery()) return;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Movement recovery started: request={_client.Request} completed={CompletedTick} predicted={PredictionTick} hostEstimate={HostEstimate}.");
         _prediction.Reset(PredictionTick); _remote.Reset(CompletedTick); _clock.ClearProbes();
         PlayerController.PlayerSession?.ControlledShip?.ClearInput();
         PlayerController.ResetFireInput();
@@ -280,6 +288,7 @@ public partial class SynchronizationCoordinator : Node
     }
     public void BindingChanged(int peer)
     {
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Movement binding changed: peer={peer} tick={CompletedTick}.");
         NetworkManager.GameplaySimulation.RemovePeer(peer);
         ResetCommands(peer);
         if (peer == Multiplayer.GetUniqueId())
@@ -305,6 +314,7 @@ public partial class SynchronizationCoordinator : Node
     }
     public void Stop()
     {
+        if (_active) Log.Debug("Synchronization stopped; prediction and command queues cleared.");
         _active = false; ProcessMode = ProcessModeEnum.Disabled; _client.Stop();
         _queues.Clear(); _bindings.Clear(); _traffic.Clear();
         _prediction.Reset(PredictionTick); _remote.Reset(CompletedTick); _clock.ClearProbes();

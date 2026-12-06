@@ -74,7 +74,7 @@ def main(argv=None):
     output.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix="asteroid-native-"))
     project = staging / "project"
-    shutil.copytree(source_root / "sMPGWM.Game", project, ignore=shutil.ignore_patterns("shader_cache", "editor", "obj"))
+    shutil.copytree(source_root / "sMPGWM.Game", project, ignore=lambda directory, names: [name for name in names if name in ("shader_cache", "obj") or (name == "editor" and Path(directory).name == ".godot")])
     for name in ("AsteroidNativePerformance", "AsteroidNativeMetrics", "AsteroidNativeTimingScope"):
         fixture = project / f"Scripts/Verification/{name}.cs"
         fixture.parent.mkdir(parents=True, exist_ok=True)

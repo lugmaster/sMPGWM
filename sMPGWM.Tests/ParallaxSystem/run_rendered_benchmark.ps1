@@ -14,7 +14,7 @@ $measurementRoot = Join-Path $repository ('sMPGWM.Tests/TestResults/' + $runName
 $staging = Join-Path $repository ('artifacts/' + $runName + '/project')
 $output = Join-Path $measurementRoot 'measurements'
 New-Item -ItemType Directory -Path $staging, $output -Force | Out-Null
-foreach ($relative in @(".godot/mono/temp/bin/$Configuration", 'Scripts/ParallaxSystem', 'assets/world')) {
+foreach ($relative in @(".godot/mono/temp/bin/$Configuration", 'Scripts/ParallaxSystem', 'addons/godot_advanced_logger', 'assets/world')) {
     $destination = Join-Path $staging $relative
     New-Item -ItemType Directory -Path $destination -Force | Out-Null
     Copy-Item -Path (Join-Path (Join-Path $game $relative) '*') -Destination $destination -Recurse
@@ -26,6 +26,11 @@ config_version=5
 [application]
 config/name="sMPGWM rendered parallax benchmark"
 run/max_fps=60
+[autoload]
+LogManager="*res://addons/godot_advanced_logger/core/LogManager.cs"
+[addons]
+godot_advanced_logger/settings/min_log_level=2
+godot_advanced_logger/writers/enable_overlay=false
 [dotnet]
 project/assembly_name="sMPGWM"
 [rendering]

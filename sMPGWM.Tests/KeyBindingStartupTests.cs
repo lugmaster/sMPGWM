@@ -5,11 +5,13 @@ namespace sMPGWM.Tests;
 [TestFixture]
 public sealed class KeyBindingStartupTests
 {
-    [TestCase("valid", 0, "Successfully loaded config values.")]
+    [TestCase("valid", 0, "")]
     [TestCase("missing", 1, "missing required configuration key")]
     [TestCase("empty", 1, "[keybindings]")]
     [TestCase("missing_action", 1, "Forwards")]
     [TestCase("invalid_user", 1, "user://config/config.cfg")]
+    [TestCase("invalid_log_level", 1, "log_level_value must be")]
+    [TestCase("log_info", 0, "")]
     public async Task ConfigurationIsValidatedBeforeStartup(string scenario, int expectedExitCode, string diagnostic)
     {
         var repository = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../.."));
@@ -19,7 +21,8 @@ public sealed class KeyBindingStartupTests
         Directory.CreateDirectory(staging);
         try
         {
-            CopyTree(Path.Combine(game, ".godot/mono/temp/bin", configuration), Path.Combine(staging, ".godot/mono/temp/bin", configuration));
+            CopyTree(Path.Combine(game, ".godot/mono/temp/bin", configuration), Path.Combine(staging, ".godot/mono/temp/bin/Debug"));
+            CopyTree(Path.Combine(game, "addons/godot_advanced_logger"), Path.Combine(staging, "addons/godot_advanced_logger"));
             foreach (var script in new[] { "Scripts/GameFlowSystem/GameFlowManager.cs", "Scripts/GameConfigSystem/ConfigLoader.cs", "Scripts/UtilitySystem/AbstractSingleton.cs" })
                 Copy(Path.Combine(game, script), Path.Combine(staging, script));
             var config = File.ReadAllText(Path.Combine(game, "config/config.cfg")).Replace("reload_config_on_start = true", "reload_config_on_start = false", StringComparison.Ordinal);
@@ -28,6 +31,8 @@ public sealed class KeyBindingStartupTests
             if (scenario == "missing") config = config[..section];
             if (scenario == "empty") config = config[..section] + "[keybindings]\nbindings = {}\n";
             if (scenario == "missing_action") config = config.Replace("\"Forwards\"", "\"RemovedForwards\"", StringComparison.Ordinal);
+            if (scenario == "invalid_log_level") config = config.Replace("log_level_value = \"Debug\"", "log_level_value = \"Verbose\"", StringComparison.Ordinal);
+            if (scenario == "log_info") config = config.Replace("log_level_value = \"Debug\"", "log_level_value = \"Info\"", StringComparison.Ordinal);
             Directory.CreateDirectory(Path.Combine(staging, "config"));
             File.WriteAllText(Path.Combine(staging, "config/config.cfg"), config);
             File.WriteAllText(Path.Combine(staging, "project.godot"), string.Join("\n", new[]
@@ -37,6 +42,7 @@ public sealed class KeyBindingStartupTests
                 "config/name=\"sMPGWM configuration startup tests\"",
                 "run/main_scene=\"res://startup.tscn\"",
                 "[autoload]",
+                "LogManager=\"*res://addons/godot_advanced_logger/core/LogManager.cs\"",
                 "GameFlowManager=\"*res://Scripts/GameFlowSystem/GameFlowManager.cs\"",
                 "ConfigLoader=\"*res://Scripts/GameConfigSystem/ConfigLoader.cs\"",
                 "[dotnet]",
@@ -55,8 +61,9 @@ public sealed class KeyBindingStartupTests
             }
             var result = await RunGodot(staging);
             Assert.That(result.ExitCode, Is.EqualTo(expectedExitCode), result.Output);
-            Assert.That(result.Output, Does.Contain(diagnostic), result.Output);
-            if (expectedExitCode != 0)
+            if (diagnostic.Length > 0) Assert.That(result.Output, Does.Contain(diagnostic), result.Output);
+            else Assert.That(result.Output, Does.Not.Contain("ERROR:"), result.Output);
+            if (expectedExitCode != 0 || scenario == "log_info")
                 Assert.That(result.Output, Does.Not.Contain("Successfully loaded config values."), result.Output);
         }
         finally

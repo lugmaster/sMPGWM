@@ -27,7 +27,7 @@ public sealed class LocalBindingIntegrationTests
         parent.AddChild(world);
         parent.AddChild(canvas);
         var errors = new List<string>();
-        var coordinator = new SessionCoordinator(() => { }, errors.Add, error => errors.Add(error.Message));
+        var coordinator = new SessionCoordinator(() => { }, errors.Add, error => errors.Add(error.Message), (_, _) => { });
         GameSession? session = null;
         try
         {
@@ -75,7 +75,7 @@ public sealed class LocalBindingIntegrationTests
         parent.AddChild(world);
         parent.AddChild(canvas);
         var errors = new List<string>();
-        var coordinator = new SessionCoordinator(() => { }, errors.Add, e => errors.Add(e.Message));
+        var coordinator = new SessionCoordinator(() => { }, errors.Add, e => errors.Add(e.Message), (_, _) => { });
         using var socket = new UdpClient(0);
         var port = ((IPEndPoint)socket.Client.LocalEndPoint!).Port;
         socket.Close();

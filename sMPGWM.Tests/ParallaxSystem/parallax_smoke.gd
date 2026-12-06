@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Log = preload("res://addons/godot_advanced_logger/gdscript/GodotLogger.gd")
+
 var background: Node2D
 var camera: Camera2D
 var world: Node2D
@@ -85,7 +87,7 @@ func run() -> void:
                 fail("Screenshot save failed: %d" % result)
                 return
 
-    print("PARALLAX_SMOKE passed: native scrolling, flight, zoom, rotation, teleport, rebasing, bounded cache, and session replacement")
+    Log.info("PARALLAX_SMOKE passed: native scrolling, flight, zoom, rotation, teleport, rebasing, bounded cache, and session replacement", {}, "parallax_smoke")
     background.queue_free()
     await process_frame
     quit(0)
@@ -112,9 +114,9 @@ func wait_for_coverage(stage: String) -> bool:
         if not check_limits():
             return false
         await create_timer(0.01).timeout
-    print("PARALLAX_SMOKE %s: tiles=%s pending=%s texture_bytes=%s" % [
+    Log.info("PARALLAX_SMOKE %s: tiles=%s pending=%s texture_bytes=%s" % [
         stage, background.get("ResidentTileCount"), background.get("PendingBakeCount"),
-        background.get("CachedTextureBytes")])
+        background.get("CachedTextureBytes")], {}, "parallax_smoke")
     return check_limits()
 
 func check_limits() -> bool:
@@ -127,5 +129,5 @@ func check_limits() -> bool:
     return true
 
 func fail(message: String) -> void:
-    push_error(message)
+    Log.error(message, {}, "parallax_smoke")
     quit(1)

@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.IO;
 using System.Runtime.Loader;
@@ -27,7 +28,7 @@ public partial class VfxBenchmarkHost : Node
             exitCode = await (Task<int>)tests.GetType("sMPGWM.Tests.VfxSystem.VfxPerformanceBenchmark")!
                 .GetMethod("Run")!.Invoke(null, new object[] { this, args[1], args[2], int.Parse(args[3]), args[4], int.Parse(args[5]) })!;
         }
-        catch (Exception exception) { GD.PushError(exception.ToString()); }
+        catch (Exception exception) { LogManager.Error("Headless scenario failed.", exception, channel: nameof(VfxBenchmarkHost)); }
         GetTree().Quit(exitCode);
     }
 }

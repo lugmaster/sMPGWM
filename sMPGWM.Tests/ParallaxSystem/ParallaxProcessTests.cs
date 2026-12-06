@@ -14,14 +14,16 @@ public sealed class ParallaxProcessTests
         Directory.CreateDirectory(staging);
         try
         {
-            foreach (var directory in new[] { ".godot/mono/temp/bin/" + configuration, "Scripts/ParallaxSystem", "assets/world" })
-                CopyTree(Path.Combine(game, directory), Path.Combine(staging, directory));
+            foreach (var directory in new[] { ".godot/mono/temp/bin/" + configuration, "Scripts/ParallaxSystem", "addons/godot_advanced_logger", "assets/world" })
+                CopyTree(Path.Combine(game, directory), Path.Combine(staging, directory == ".godot/mono/temp/bin/" + configuration ? ".godot/mono/temp/bin/Debug" : directory));
             File.Copy(Path.Combine(repository, "sMPGWM.Tests/ParallaxSystem/parallax_smoke.gd"), Path.Combine(staging, "parallax_smoke.gd"));
             File.WriteAllText(Path.Combine(staging, "project.godot"), """
                 config_version=5
                 [application]
                 config/name="sMPGWM parallax smoke"
                 run/max_fps=120
+                [autoload]
+                LogManager="*res://addons/godot_advanced_logger/core/LogManager.cs"
                 [dotnet]
                 project/assembly_name="sMPGWM"
                 [rendering]

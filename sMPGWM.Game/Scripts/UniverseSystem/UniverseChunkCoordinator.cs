@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using Godot;
@@ -6,6 +7,8 @@ namespace sMPGWM.Scripts.UniverseSystem;
 
 public sealed class UniverseChunkCoordinator
 {
+    private static readonly ContextLogger Log = new(nameof(UniverseChunkCoordinator));
+
     private readonly HashSet<Vector2I> _active = new(10);
     private readonly HashSet<Vector2I> _resident = new(90);
     private readonly HashSet<Vector2I> _cached = new(250);
@@ -55,6 +58,7 @@ public sealed class UniverseChunkCoordinator
                     _resident.Add(chunk);
             }
         }
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Streaming demand changed: players={_count}, active={_active.Count}, resident={_resident.Count}, cached={_cached.Count}.");
         return true;
     }
 }

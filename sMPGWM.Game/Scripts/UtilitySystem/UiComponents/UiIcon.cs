@@ -1,11 +1,13 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using Godot;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 namespace sMPGWM.Scripts.UtilitySystem.UiComponents;
 
 [Tool]
 public partial class UiIcon : Control
 {
+    private static readonly ContextLogger Log = new(nameof(UiIcon));
+
     private TextureRect? _textureRect;
 
     private Texture2D? _iconTexture;
@@ -14,15 +16,14 @@ public partial class UiIcon : Control
 
     public override void _EnterTree()
     {
-        Logger.Trace($"{nameof(UiIcon)}.{nameof(_EnterTree)} called.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Resolving scene controls.");
         _textureRect = GetNodeOrNull<TextureRect>("IconTexture");
         if (_textureRect == null)
-            Logger.Warning($"{nameof(UiIcon)}.{nameof(_EnterTree)} could not find optional node {nameof(TextureRect)} IconTexture.");
+            Log.Debug("IconTexture is absent; using the scene without an icon texture.");
     }
 
     public override void _Ready()
     {
-        Logger.Trace($"{nameof(UiIcon)}.{nameof(_Ready)} called.");
         ApplySize();
         UpdateTexture();
     }

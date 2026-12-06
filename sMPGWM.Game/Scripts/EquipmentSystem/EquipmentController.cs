@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using sMPGWM.Scripts.GameplayDataSystem;
 using System;
 using System.Collections.Generic;
@@ -6,6 +7,8 @@ using sMPGWM.Scripts.ItemSystem;
 namespace sMPGWM.Scripts.EquipmentSystem;
 public sealed class EquipmentController : IDisposable, IEquipmentView
 {
+    private static readonly ContextLogger Log = new(nameof(EquipmentController));
+
     private bool _disposed;
     private WeaponGroupConfiguration _weaponGroups = WeaponGroupConfiguration.Empty;
     internal Func<ItemEntity?[], Action?>? PrepareShipChange { get; set; }
@@ -65,6 +68,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             ToolSlotPolicy.Used(slots) <= ToolSlotPolicy.Capacity(slots);
         ItemContainer.PrepareTransfer = PrepareTransfer;
         ItemContainer.Subscribe(NotifyObservers);
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Equipment container created: slots={Definitions.Count}.");
     }
 
     private Action PrepareEquipmentChange(ItemEntity?[] slots)
@@ -171,7 +175,9 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             var binding = _weaponGroups.Bindings[i];
             bindings[i] = binding.Slot == slot ? binding with { Primary = primary, Secondary = secondary } : binding;
         }
-        return ConfirmGroups(new WeaponGroupConfiguration(bindings)) ? TransferResult.Success : TransferResult.IncompatiblePlacement;
+        var result = ConfirmGroups(new WeaponGroupConfiguration(bindings)) ? TransferResult.Success : TransferResult.IncompatiblePlacement;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Fire group update: slot={slot}, item={identity}, revision={revision}, primary={primary}, secondary={secondary}, result={result}.");
+        return result;
     }
 
     public int FindSlot(string key)

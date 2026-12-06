@@ -40,7 +40,7 @@ public class CustomDebugPanelTemplate : IDebugPanel
     /// </summary>
     public void OnPanelShow()
     {
-        GD.Print($"[{PanelName}] panel will be shown");
+        LogManager.Debug($"[{PanelName}] panel will be shown");
         // TODO: Initialize necessary things
         // e.g. register listeners, load resources, ...
     }
@@ -51,7 +51,7 @@ public class CustomDebugPanelTemplate : IDebugPanel
     /// </summary>
     public void OnPanelHide()
     {
-        GD.Print($"[{PanelName}] panel will be hidden");
+        LogManager.Debug($"[{PanelName}] panel will be hidden");
         // TODO: Cleanup
         // e.g. remove listeners, cleanup resources
     }
@@ -122,7 +122,7 @@ public class CustomDebugPanelTemplate : IDebugPanel
     /// </summary>
     private void OnTestButtonPressed()
     {
-        GD.Print($"[{PanelName}] button has been pressed!");
+        LogManager.Debug($"[{PanelName}] button has been pressed!");
         UpdateUi($"Status: Button has been pressed at: {System.DateTime.Now:HH:mm:ss}");
     }
 

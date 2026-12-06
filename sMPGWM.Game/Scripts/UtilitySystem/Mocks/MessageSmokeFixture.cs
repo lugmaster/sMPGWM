@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using Godot;
 using sMPGWM.Scripts.GamePlaySystem;
@@ -50,7 +51,7 @@ public partial class MessageSmokeFixture : RefCounted
     }
     public void BindEmpty()
     {
-        var empty = new MessageController();
+        var empty = new MessageController(error => LogManager.Error("Message smoke observer failed.", error, channel: nameof(MessageSmokeFixture)));
         try { _game.GetNode<UiCanvas>("UiCanvas").BindMessages(empty); }
         catch { empty.Dispose(); throw; }
         _empty?.Dispose();

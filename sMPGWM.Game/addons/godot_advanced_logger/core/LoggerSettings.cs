@@ -52,7 +52,7 @@ public static class LoggerSettings
         Root + "/settings/muted_channels", Variant.Type.String, "",
         PropertyHint.PlaceholderText, "Comma separated list (e.g. Physics, AI)",
         "Muted channels",
-        "Entries on these channels are dropped before they reach any output.");
+        "Non-error entries on these channels are dropped before they reach any output.");
 
     public static readonly SettingDefinition OverlayHotkey = new(
         Root + "/settings/ingame_ui_hotkey", Variant.Type.String, "F12",
@@ -82,7 +82,7 @@ public static class LoggerSettings
         Root + "/writers/enable_console", Variant.Type.Bool, true,
         PropertyHint.None, "",
         "Godot console",
-        "Prints colored entries to the Output panel and the terminal.");
+        "Prints entries to the Output panel and terminal. Errors always reach the console.");
 
     public static readonly SettingDefinition EnableFile = new(
         Root + "/writers/enable_file", Variant.Type.Bool, false,

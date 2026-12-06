@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.AsteroidSystem;
 using System;
@@ -10,13 +11,14 @@ using sMPGWM.Scripts.UniverseSystem;
 using sMPGWM.Scripts.SteamSystem;
 using sMPGWM.Scripts.UtilitySystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 using ModalController = sMPGWM.Scripts.UtilitySystem.UiComponents.ModalController;
 
 namespace sMPGWM.Scripts.GameFlowSystem;
 
 public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
 {
+    private static readonly ContextLogger Log = new(nameof(GameFlowManager));
+
     private GameFlowState _gameFlowState = GameFlowState.StartMenu;
     private NetworkStartupData? _pendingStartupData;
     private long _navigationGeneration;
@@ -33,7 +35,8 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
     {
         if (_gameFlowState != GameFlowState.StartMenu) return;
         SessionCoordinator = new SessionCoordinator(CompleteLoading, PresentSessionFailure,
-            error => Logger.Error($"Session cleanup failed: {error}"));
+            error => Log.Error("Session cleanup failed.", error),
+            (message, error) => Log.Error(message, error));
         _pendingStartupData = startupData;
         BeginSessionLoading();
     }
@@ -98,7 +101,11 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
         if (!IsInsideTree() || generation != _navigationGeneration || session.State == SessionState.Stopped) return;
         session.SessionInitialization.Report(65, "Loading the game scene and player interface...");
         try { ChangeScene(GameFlowSceneProvider.MainGameScene, GameFlowState.Loading); }
-        catch (Exception error) { session.Fail($"Cannot load game: {error.Message}"); }
+        catch (Exception error)
+        {
+            Log.Error("Cannot load the game scene.", error);
+            session.Fail($"Cannot load game: {error.Message}");
+        }
     }
     
     public event Action<GameFlowState>? StateChanged;
@@ -113,7 +120,7 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
                 () => SessionCoordinator?.SessionInitialization.LoadingSteps ?? Array.Empty<string>());
         else
             ModalController.Instance.HideLoadingScreen();
-        Logger.Info($"Game flow: {state}");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Game flow changed to {state}.");
         StateChanged?.Invoke(state);
     }
 
@@ -148,8 +155,8 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
         
         if (!string.IsNullOrEmpty(reason))
         {
-            Logger.Debug(
-                $"{nameof(GameFlowManager)}.{nameof(QuitToStartMenu)} quit triggered with {nameof(reason)}={reason}.");
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug(
+                $"Returning to start menu: {reason}");
         }
 
         Instance.CallDeferred(nameof(Instance.StartQuitAsync), delayMs, ++_navigationGeneration);
@@ -172,22 +179,12 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
 
     private void PresentSessionResult(string reason, bool showAsError)
     {
-        Logger.Debug(
-            $"{nameof(GameFlowManager)}.{nameof(QuitToStartMenuBlocking)} graceful quit triggered with {nameof(reason)}={reason}.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug(
+            $"Session ended: reason={reason}, showError={showAsError}.");
 
         var combinedReason = showAsError
             ? $"Error: {reason}\nClick to return to Main Menu."
             : $"Success: {reason}\nClick to return to Main Menu.";
-        if (showAsError)
-        {
-            Logger.Error(combinedReason);
-        }
-        else
-        {
-            Logger.Debug(
-                $"{nameof(GameFlowManager)}.{nameof(QuitToStartMenuBlocking)} completed with {nameof(combinedReason)}={combinedReason}.");
-        }
-
         var generation = ++_navigationGeneration;
         ModalController.Instance.ShowAlert(
             // TODO use a proper Provider class
@@ -199,11 +196,11 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
 
     public void QuitGame(string reason)
     {
-        Logger.Debug($"{nameof(GameFlowManager)}.{nameof(QuitGame)} requested with {nameof(reason)}={reason}.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Application shutdown requested: {reason}");
         SetState(GameFlowState.Disconnecting);
         SessionCoordinator?.Stop();
         if (SteamworksHelper.Instance != null) SteamworksHelper.ShutdownSteam();
-        Logger.Debug($"{nameof(GameFlowManager)}.{nameof(QuitGame)} completed Steam shutdown.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Steam shutdown completed.");
         Instance.CallDeferred(nameof(QuitGameInternal));
     }
 
@@ -229,13 +226,13 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
     private void QuitToStartMenuInternal(long generation)
     {
         if (generation != _navigationGeneration) return;
-        Logger.Debug($"{nameof(GameFlowManager)}.{nameof(QuitToStartMenuInternal)} returning to start menu.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Loading start menu scene.");
         ChangeScene(GameFlowSceneProvider.StartMenuScene, GameFlowState.StartMenu);
     }
 
-    public void QuitWithOsError(string reason)
+    public void QuitWithOsError(string reason, Exception? exception = null)
     {
-        Logger.Error($"Error: {reason}");
+        Log.Error(reason, exception);
         if (DisplayServer.GetName() != "headless") OS.Alert($"Error: {reason}");
         if (!Engine.IsEditorHint())
         {
@@ -254,8 +251,8 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
         if (error != Error.Ok)
         {
             _pendingStartupData = null;
-            Logger.Error(
-                $"{nameof(GameFlowManager)} scene change failed with {nameof(error)}={error}."
+            Log.Error(
+                $"Scene change failed: scene={scene.ResourcePath}, result={error}."
             );
             if (targetState == GameFlowState.Loading) SessionCoordinator?.Fail($"Cannot load game: {error}");
             return;

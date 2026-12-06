@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 
 namespace sMPGWM.Scripts.NetworkSystem.NetworkInternal;
 
 public abstract partial class BaseNetwork : Node
 {
+    private static readonly ContextLogger Log = new(nameof(BaseNetwork));
     public virtual ulong VerifiedSteamIdentity(int peer) => 0;
     public event Action? TransportReady;
     public event Action<string>? Failed;
@@ -27,6 +29,7 @@ public abstract partial class BaseNetwork : Node
     {
         if (_started || Stopped) return;
         _started = true;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Transport starting: type={NetworkStartupData.Type} role={NetworkStartupData.Role} capacity={NetworkStartupData.MaxPlayers} timeoutMs={NetworkStartupData.ConnectionTimeoutMs}.");
         _deadline = Time.GetTicksMsec() + (ulong)Math.Max(1, NetworkStartupData.ConnectionTimeoutMs);
         if (NetworkStartupData.MaxPlayers is < 1 or > 10)
         {
@@ -42,12 +45,14 @@ public abstract partial class BaseNetwork : Node
     {
         if (!Starting) return;
         _deadline = 0;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Transport connected: type={NetworkStartupData.Type} role={NetworkStartupData.Role}.");
         TransportReady?.Invoke();
     }
 
     protected void FailTransport(string reason)
     {
         if (Stopped) return;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Transport ended: type={NetworkStartupData.Type} reason={reason}");
         Failed?.Invoke(reason);
         Cleanup();
     }
@@ -61,6 +66,7 @@ public abstract partial class BaseNetwork : Node
     {
         if (Stopped) return;
         Stopped = true;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Releasing transport resources: type={NetworkStartupData.Type}.");
         SetPhysicsProcess(false);
         TransportReady = null;
         Failed = null;

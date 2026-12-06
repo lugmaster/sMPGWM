@@ -32,7 +32,7 @@ public sealed class PlayerRespawnPresentationTests
         parent.AddChild(host);
         parent.AddChild(canvas);
         var failures = new List<string>();
-        var coordinator = new SessionCoordinator(() => { }, failures.Add, e => failures.Add(e.Message));
+        var coordinator = new SessionCoordinator(() => { }, failures.Add, e => failures.Add(e.Message), (_, _) => { });
         GameSession? session = null;
         PlayerRespawnController? presentation = null;
         try
@@ -103,7 +103,7 @@ public sealed class PlayerRespawnPresentationTests
         viewport.AudioListenerEnable2D = viewport.AudioListenerEnable3D = true;
         var errors = new List<Exception>();
         var failures = new List<string>();
-        var coordinator = new SessionCoordinator(() => { }, failures.Add, errors.Add);
+        var coordinator = new SessionCoordinator(() => { }, failures.Add, errors.Add, (_, _) => { });
         GameSession? session = null;
         try
         {

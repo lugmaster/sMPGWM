@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
 using Godot;
@@ -7,13 +8,14 @@ using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using ClickableIcon = sMPGWM.Scripts.UtilitySystem.UiComponents.ClickableIcon;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 
 namespace sMPGWM.Scripts.UiSystem.HudSystem.Hotbar;
 
 public partial class HotbarControl : PanelContainer
 {
+    private static readonly ContextLogger Log = new(nameof(HotbarControl));
+
     private HBoxContainer _buttonContainer = null!;
     private bool _isProcessingInput;
     private bool _canEdit;
@@ -26,21 +28,20 @@ public partial class HotbarControl : PanelContainer
 
     public override void _EnterTree()
     {
-        Logger.Trace($"{nameof(HotbarControl)}.{nameof(_EnterTree)} called.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Resolving scene controls.");
         _buttonContainer = GetNode<HBoxContainer>("%ButtonContainer");
     }
 
     public override void _Ready()
     {
-        Logger.Trace($"{nameof(HotbarControl)}.{nameof(_Ready)} called.");
         ClearButtons();
 
-        Logger.Debug($"{nameof(HotbarControl)}.{nameof(_Ready)} loaded.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Interface ready.");
     }
 
     internal void SetIcons(IReadOnlyList<IconDefinition> iconDefinitions)
     {
-        Logger.Debug($"{nameof(HotbarControl)}.{nameof(SetIcons)} called with {nameof(iconDefinitions)} count={iconDefinitions.Count}.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Rebuilding hotbar controls: icons={iconDefinitions.Count}.");
         ClearButtons();
 
         _icons = new ClickableIcon[_controller?.Entries.Count ?? iconDefinitions.Count];

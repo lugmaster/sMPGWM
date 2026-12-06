@@ -1,11 +1,13 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using Godot;
 using sMPGWM.Scripts.GameFlowSystem;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 namespace sMPGWM.Scripts.StartMenuSystem;
 
 public partial class StartMenu : BaseStartMenu
 {
+    private static readonly ContextLogger Log = new(nameof(StartMenu));
+
     protected override string ScreenTitle => "SettingsMenu";
     private Button _joinButton = null!;
     private Button _hostButton = null!;
@@ -32,6 +34,6 @@ public partial class StartMenu : BaseStartMenu
         _settingsButton.Pressed += StartMenuManager.Instance.ShowSettingsMenu;
         _quitButton.Pressed += () => GameFlowManager.Instance.QuitGame("Pressed QuitGameButton");
 
-        Logger.Debug($"{nameof(StartMenu)}.{nameof(OnReady)} loaded.");
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"{nameof(StartMenu)}.{nameof(OnReady)} loaded.");
     }
 }

@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 
 using System;
 using System.Collections.Generic;
@@ -6,9 +7,11 @@ namespace sMPGWM.Scripts.MessageSystem;
 
 public sealed class MessageController : IDisposable
 {
+    private static readonly ContextLogger Log = new(nameof(MessageController));
+
     private readonly Dictionary<string, MessageSender> _senders = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PlayerMessage> _messages = new(StringComparer.Ordinal);
-    private readonly Action<Exception>? _reportObserverError;
+    private readonly Action<Exception> _reportObserverError;
     private bool _publishing;
     private bool _disposed;
     private long _sequence;
@@ -43,7 +46,8 @@ public sealed class MessageController : IDisposable
     public MessageSnapshot MessageSnapshot { get; private set; } = new(Array.Empty<PlayerMessage>());
     public event Action<MessageSnapshot>? Changed;
 
-    public MessageController(Action<Exception>? reportObserverError = null) => _reportObserverError = reportObserverError;
+    public MessageController(Action<Exception> reportObserverError) =>
+        _reportObserverError = reportObserverError ?? throw new ArgumentNullException(nameof(reportObserverError));
 
     public bool RegisterSender(MessageSender sender)
     {
@@ -65,6 +69,7 @@ public sealed class MessageController : IDisposable
         if (_disposed || _publishing || _messages.ContainsKey(id)) return false;
         _messages.Add(id, new PlayerMessage(id, sender, subject, body, receivedAt ?? DateTimeOffset.UtcNow,
             ++_sequence, type, false, type == MessageType.Blocking));
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Message received: id={id}, sender={senderId}, type={type}.");
         Publish(acknowledgementChanged: type == MessageType.Blocking);
         return true;
     }
@@ -73,6 +78,7 @@ public sealed class MessageController : IDisposable
     {
         if (_disposed || _publishing || !_messages.TryGetValue(id, out var message) || message.IsRead) return false;
         _messages[id] = message with { IsRead = true };
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Message read: id={id}.");
         Publish();
         return true;
     }
@@ -91,8 +97,7 @@ public sealed class MessageController : IDisposable
                 try { observer(MessageSnapshot); }
                 catch (Exception exception)
                 {
-                    try { _reportObserverError?.Invoke(exception); }
-                    catch (Exception reportingError) { Console.Error.WriteLine($"Message observer error reporter failed: {reportingError}"); }
+                    _reportObserverError(exception);
                 }
         }
         finally { _publishing = false; }

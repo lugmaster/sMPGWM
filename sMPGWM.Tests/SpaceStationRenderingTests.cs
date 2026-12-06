@@ -1,3 +1,4 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System.Xml.Linq;
 using Godot;
 using sMPGWM.Scripts.GameplayDataSystem;
@@ -73,7 +74,7 @@ public static class SpaceStationRenderingTests
             for (var y = 456; y < 712; y++)
                 for (var x = 151; x < 407; x++)
                     if (image.GetPixel(x, y).A > .1f) visible++;
-            GD.Print($"STATION_RENDER visiblePixels={visible}, projected={projected}, canvas={sprite.GetCanvas()}, viewport={viewport.World2D.Canvas}");
+            LogManager.Info($"STATION_RENDER visiblePixels={visible}, projected={projected}, canvas={sprite.GetCanvas()}, viewport={viewport.World2D.Canvas}", channel: "SpaceStationRenderingTests");
             Assert.That(visible, Is.GreaterThan(5000), "The visible station must contribute pixels where its radar coordinates project.");
             var ship = world.Players[1].ControlledShip!;
             ship.Position = observer + new Vector2(100000, 0);

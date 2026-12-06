@@ -25,6 +25,9 @@ internal static class ChannelDiscovery
     /// <summary>C#: <c>new ContextLogger("Combat")</c>, <c>: ContextLogger("Combat")</c>, <c>channel: "Combat"</c>.</summary>
     private static readonly Regex[] CSharpPatterns =
     {
+        new(@"\bContextLogger\s+\w+\s*=\s*new\s*\(\s*nameof\s*\(\s*(?:\w+\.)*(\w+)", RegexOptions.Compiled),
+        new(@"\bContextLogger\s*\(\s*nameof\s*\(\s*(?:\w+\.)*(\w+)", RegexOptions.Compiled),
+        new(@"\bchannel\s*:\s*nameof\s*\(\s*(?:\w+\.)*(\w+)", RegexOptions.Compiled),
         new(@"\bContextLogger\s*\(\s*""((?:[^""\\]|\\.)+)""", RegexOptions.Compiled),
         new(@"\bchannel\s*:\s*""((?:[^""\\]|\\.)+)""", RegexOptions.Compiled),
     };
@@ -32,7 +35,7 @@ internal static class ChannelDiscovery
     /// <summary>GDScript: the trailing string argument of <c>GodotLogger.info("msg", {...}, "Combat")</c>, and <c>mute_channel("Combat")</c>.</summary>
     private static readonly Regex[] GdScriptPatterns =
     {
-        new(@"\bGodotLogger\s*\.\s*(?:debug|info|warning|error)\s*\(.+,\s*[""']([^""'\r\n]+)[""']\s*\)", RegexOptions.Compiled),
+        new(@"\bGodotLogger\s*\.\s*(?:trace|debug|info|warning|error)\s*\(.+,\s*[""']([^""'\r\n]+)[""']\s*\)", RegexOptions.Compiled),
         new(@"\bGodotLogger\s*\.\s*(?:un)?mute_channel\s*\(\s*[""']([^""'\r\n]+)[""']", RegexOptions.Compiled),
     };
 
@@ -43,7 +46,7 @@ internal static class ChannelDiscovery
     private static readonly Regex JsonChannel = new(@"""channel""\s*:\s*""((?:[^""\\]|\\.)*)""", RegexOptions.Compiled);
 
     private static readonly Regex TextChannel = new(
-        @"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\t(?:DEBUG|INFO|WARNING|ERROR)\t([^\t]+)\t",
+        @"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\t(?:TRACE|DEBUG|INFO|WARNING|ERROR)\t([^\t]+)\t",
         RegexOptions.Compiled);
 
     public sealed class ChannelInfo

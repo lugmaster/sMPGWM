@@ -45,7 +45,6 @@ public partial class GodotAdvancedLogger : EditorPlugin
         EditorInterface.Singleton.GetCommandPalette()
             .AddCommand("Open Advanced Logger Settings", CommandKey, Callable.From(OpenSettingsWindow));
 
-        GD.Print($"{AutoloadName} loaded and settings registered.");
     }
 
     public override void _ExitTree()
@@ -66,7 +65,6 @@ public partial class GodotAdvancedLogger : EditorPlugin
 
         RemoveAutoloadSingleton(AutoloadName);
         RemoveAutoloadSingleton(AutoloadNameOverlay);
-        GD.Print($"{AutoloadName} unloaded.");
     }
 
     /// <summary>Opens the settings window, creating it on first use.</summary>

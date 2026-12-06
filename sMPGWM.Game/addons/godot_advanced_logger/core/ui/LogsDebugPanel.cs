@@ -299,6 +299,7 @@ public class LogsDebugPanel : IDebugPanel
     {
         string colorCode = entry.Level switch
         {
+            LogLevel.Trace => "gray",
             LogLevel.Debug => "cyan",
             LogLevel.Info => "white",
             LogLevel.Warning => "yellow",

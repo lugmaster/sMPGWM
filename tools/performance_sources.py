@@ -16,7 +16,7 @@ def select_source_root(harness_root, requested=None):
 
 def stage_project(source_root, harness_root, project):
     shutil.copytree(source_root / "sMPGWM.Game", project,
-                    ignore=shutil.ignore_patterns("shader_cache", "editor", "obj"))
+                    ignore=lambda directory, names: [name for name in names if name in ("shader_cache", "obj") or (name == "editor" and Path(directory).name == ".godot")])
     verification = project / "Scripts/Verification"
     verification.mkdir(parents=True, exist_ok=True)
     for name in FIXTURES:

@@ -1,21 +1,23 @@
+using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using Godot;
-using Logger = sMPGWM.Scripts.LoggingSystem.Logger;
 
 namespace sMPGWM.Scripts.UtilitySystem;
 
 public abstract partial class AbstractSingleton<TSelf> : Node
     where TSelf : AbstractSingleton<TSelf>
 {
+    private static readonly ContextLogger LifecycleLog = new(typeof(TSelf).Name);
+
     public static TSelf Instance { get; private set; } = null!;
 
     public sealed override void _EnterTree()
     {
-        Logger.Trace($"{nameof(AbstractSingleton<TSelf>)}.{nameof(_EnterTree)} called for {typeof(TSelf).Name}.");
+        if (LifecycleLog.IsEnabled(LogLevel.Debug)) LifecycleLog.Debug("Registering autoload.");
 
         if (Instance != null)
         {
-            Logger.Error($"{nameof(AbstractSingleton<TSelf>)}.{nameof(_EnterTree)} reached duplicate singleton for {typeof(TSelf).Name}.");
+            LifecycleLog.Error($"Duplicate autoload instance: {typeof(TSelf).Name}.");
             throw new InvalidOperationException($"{typeof(TSelf).Name} autoload already exists.");
         }
 
@@ -25,13 +27,13 @@ public abstract partial class AbstractSingleton<TSelf> : Node
 
     public sealed override void _Ready()
     {
-        Logger.Trace($"{nameof(AbstractSingleton<TSelf>)}.{nameof(_Ready)} called for {typeof(TSelf).Name}.");
+        if (LifecycleLog.IsEnabled(LogLevel.Debug)) LifecycleLog.Debug("Initializing autoload.");
         OnReady();
     }
 
     public sealed override void _ExitTree()
     {
-        Logger.Trace($"{nameof(AbstractSingleton<TSelf>)}.{nameof(_ExitTree)} called for {typeof(TSelf).Name}.");
+        if (LifecycleLog.IsEnabled(LogLevel.Debug)) LifecycleLog.Debug("Releasing autoload.");
         OnExitTree();
 
         if (Instance == this)
