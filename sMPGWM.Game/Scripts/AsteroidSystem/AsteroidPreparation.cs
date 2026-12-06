@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
@@ -13,6 +12,7 @@ namespace sMPGWM.Scripts.AsteroidSystem;
 
 public static class AsteroidPreparation
 {
+    // Bump the extraction revision when image isolation or local coordinates change.
     private const string Profile = "asteroid-assets-v1;coordinates1;local-convex-merge1;" + AsteroidColliderBuilder.ProfileVersion;
     private static bool _preparing;
     private static CancellationTokenSource? _preparationCancellation;
@@ -124,9 +124,9 @@ public static class AsteroidPreparation
                     var single = Stopwatch.StartNew();
                     var entry = definitions.Appearances[index];
                     using var isolated = AsteroidImageExtractor.Extract(atlas, entry.Rect, entry.FootprintCells, entry.PackingRotationDegrees);
-                    var key = AppearanceKey(entry, imageHash, inputs["engine"]);
+                    var key = AsteroidColliderCache.ComputeKey(entry, imageHash, inputs["engine"], Profile);
                     var polygons = cache.Read(key);
-                    if (polygons != null && AsteroidColliderBuilder.Validate(isolated, polygons, out _)) hits++;
+                    if (polygons != null) hits++;
                     else
                     {
                         polygons = AsteroidColliderBuilder.Build(isolated, entry.Identity);
@@ -165,15 +165,5 @@ public static class AsteroidPreparation
         _preparationCancellation?.Cancel();
         Current?.Dispose();
         Current = null;
-    }
-
-    private static string AppearanceKey(AsteroidAppearanceDefinition entry, string imageHash, string engine)
-    {
-        var key = new StringBuilder(Profile).Append('|').Append(engine).Append('|').Append(imageHash).Append('|').Append(entry.Identity);
-        Append(entry.Rect.Position.X); Append(entry.Rect.Position.Y); Append(entry.Rect.Size.X); Append(entry.Rect.Size.Y);
-        Append(entry.PackingRotationDegrees);
-        foreach (var cell in entry.FootprintCells) { Append(cell.X); Append(cell.Y); }
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key.ToString())));
-        void Append(int value) => key.Append('|').Append(value.ToString(CultureInfo.InvariantCulture));
     }
 }

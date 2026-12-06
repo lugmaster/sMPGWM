@@ -26,6 +26,52 @@ public sealed class AsteroidCacheTests
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
     }
 
+    [Test]
+    public void InvalidGeometryIsRejectedAndCanBeReplaced()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "asteroid-cache-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var cache = new AsteroidColliderCache(directory);
+            var key = new string('b', 64);
+            Vector2[][] invalid =
+            [
+                [new(0, 0), new(10, 0), new(5, 2), new(10, 10), new(0, 10)],
+                [new(0, 0), new(5, 0), new(10, 0)],
+                [new(0, 0), new(10, 0), new(10, 0)],
+                [new(0, 0), new(10, 10), new(0, 10), new(10, 0)],
+                [new(0, 0), new(float.NaN, 0), new(0, 10)]
+            ];
+            foreach (var polygon in invalid)
+            {
+                cache.Write(key, [polygon]);
+                Assert.That(cache.Read(key), Is.Null);
+            }
+            Vector2[][] valid = [[new(0, 0), new(10, 0), new(0, 10)]];
+            cache.Write(key, valid);
+            Assert.That(cache.Read(key), Is.EqualTo(valid));
+        }
+        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+    }
+
+    [Test]
+    public void CacheKeyTracksGeometryInputs()
+    {
+        var entry = Appearance();
+        var key = AsteroidColliderCache.ComputeKey(entry, "image", "engine", "profile");
+        Assert.That(AsteroidColliderCache.ComputeKey(Appearance(), "image", "engine", "profile"), Is.EqualTo(key));
+        Assert.That(AsteroidColliderCache.ComputeKey(entry, "edited-image", "engine", "profile"), Is.Not.EqualTo(key));
+        Assert.That(AsteroidColliderCache.ComputeKey(entry, "image", "new-engine", "profile"), Is.Not.EqualTo(key));
+        Assert.That(AsteroidColliderCache.ComputeKey(entry, "image", "engine", "new-profile"), Is.Not.EqualTo(key));
+        Assert.That(AsteroidColliderCache.ComputeKey(Appearance(64), "image", "engine", "profile"), Is.Not.EqualTo(key));
+        Assert.That(AsteroidColliderCache.ComputeKey(Appearance(rotation: 90), "image", "engine", "profile"), Is.Not.EqualTo(key));
+        Assert.That(AsteroidColliderCache.ComputeKey(Appearance(cell: 1), "image", "engine", "profile"), Is.Not.EqualTo(key));
+    }
+
+    private static AsteroidAppearanceDefinition Appearance(int x = 0, int rotation = 0, int cell = 0) =>
+        new(0, "atlas", "archetype", "type", 0, "image.png", new Rect2I(x, 0, 128, 128),
+            [new Vector2I(cell, 0)], rotation);
+
     [TestCase(8192, 8192, false)]
     [TestCase(4096, 4096, true)]
     [TestCase(8193, 1, false)]

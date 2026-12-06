@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Globalization;
+using System.Text;
 using System.Security.Cryptography;
 using Godot;
 using FileAccess = System.IO.FileAccess;
@@ -40,6 +42,7 @@ internal sealed class AsteroidColliderCache(string root)
                     if (!point.IsFinite()) return null;
                     polygon[j] = point;
                 }
+                if (!AsteroidColliderBuilder.IsUsableConvexPiece(polygon)) return null;
                 pieces[i] = polygon;
             }
             return reader.BaseStream.Position == reader.BaseStream.Length ? pieces : null;
@@ -94,6 +97,16 @@ internal sealed class AsteroidColliderCache(string root)
         }
         writer.Flush();
         return stream.ToArray();
+    }
+
+    internal static string ComputeKey(AsteroidAppearanceDefinition entry, string imageHash, string engine, string profile)
+    {
+        var key = new StringBuilder(profile).Append('|').Append(engine).Append('|').Append(imageHash).Append('|').Append(entry.Identity);
+        Append(entry.Rect.Position.X); Append(entry.Rect.Position.Y); Append(entry.Rect.Size.X); Append(entry.Rect.Size.Y);
+        Append(entry.PackingRotationDegrees);
+        foreach (var cell in entry.FootprintCells) { Append(cell.X); Append(cell.Y); }
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key.ToString())));
+        void Append(int value) => key.Append('|').Append(value.ToString(CultureInfo.InvariantCulture));
     }
 
     private string PathFor(string key)

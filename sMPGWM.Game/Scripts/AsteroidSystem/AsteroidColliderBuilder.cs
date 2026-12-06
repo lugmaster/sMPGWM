@@ -6,6 +6,7 @@ namespace sMPGWM.Scripts.AsteroidSystem;
 
 public static class AsteroidColliderBuilder
 {
+    // Bump this revision whenever collider generation or validation rules change.
     public const string ProfileVersion = "alpha128-speck4-0.005-holefill-outline64-pieces16-vertices128-error3-added0.03-removed0.05-v1";
     private static readonly float[] Tolerances = { 1.5f, 2, 2.5f, 3, 1, 0.5f, 0 };
 
@@ -386,6 +387,8 @@ public static class AsteroidColliderBuilder
         var copy = (Vector2[])polygon.Clone();
         for (var i = 0; i < polygon.Length; i++) polygon[i] = copy[(i + first) % copy.Length];
     }
+
+    internal static bool IsUsableConvexPiece(Vector2[] polygon) => Simple(polygon) && Convex(polygon);
 
     private static bool Convex(Vector2[] polygon)
     {
