@@ -37,33 +37,28 @@ public sealed class AsteroidResidencyDemandTests
     public void ArrangementMemoryEstimateCoversRetainedManagedRecords()
     {
         const int slots = 10000;
-        const int variants = 4;
         var before = GC.GetTotalMemory(true);
-        var bank = CreateBank(slots, variants);
+        var arrangement = CreateArrangement(slots);
         var retained = GC.GetTotalMemory(true) - before;
-        var estimate = (long)slots * variants * 64;
+        var estimate = (long)slots * 64;
         var evidence = Path.Combine(TestContext.CurrentContext.WorkDirectory, "asteroid-field-evidence");
         Directory.CreateDirectory(evidence);
         File.WriteAllText(Path.Combine(evidence, "arrangement-memory.json"), System.Text.Json.JsonSerializer.Serialize(new
         {
-            slots, variants, retainedManagedBytes = retained, estimatedBytes = estimate,
-            bytesPerRecordWithArrayReference = (double)retained / (slots * variants),
+            slots, retainedManagedBytes = retained, estimatedBytes = estimate,
+            bytesPerRecordWithArrayReference = (double)retained / slots,
             pointerBytes = IntPtr.Size,
             runtime = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
-            includes = "Bank records, arrays, readonly views, shuffled cycle; excludes temporary construction arrays and active world dictionaries."
+            includes = "Arrangement records, array, readonly view; excludes temporary construction arrays and active world dictionaries."
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
         Assert.That(retained, Is.LessThanOrEqualTo(estimate));
-        GC.KeepAlive(bank);
+        GC.KeepAlive(arrangement);
     }
 
-    private static AsteroidFieldArrangementBank CreateBank(int slots, int count)
+    private static AsteroidFieldArrangement CreateArrangement(int slots)
     {
-        var variants = new AsteroidInstanceRecord[count][];
-        for (var variant = 0; variant < count; variant++)
-        {
-            variants[variant] = new AsteroidInstanceRecord[slots];
-            for (var slot = 0; slot < slots; slot++) variants[variant][slot] = new(slot + 1, 1, 0, Vector2.Zero, 0);
-        }
-        return new AsteroidFieldArrangementBank(1, variants, 42);
+        var records = new AsteroidInstanceRecord[slots];
+        for (var slot = 0; slot < slots; slot++) records[slot] = new(slot + 1, 1, 0, Vector2.Zero, 0);
+        return new AsteroidFieldArrangement(1, records);
     }
 }

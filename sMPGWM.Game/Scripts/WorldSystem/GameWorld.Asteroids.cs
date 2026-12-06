@@ -284,7 +284,7 @@ public partial class GameWorld
             foreach (var id in ids)
             {
                 var field = _asteroidFields[id];
-                var records = field.RegenerationSlot >= 0 ? field.Bank!.GetRecords(field.PendingVariant) : field.Records;
+                var records = field.RegenerationSlot >= 0 ? field.Arrangement!.GetRecords() : field.Records;
                 for (var i = 0; i < records.Length; i++)
                     if ((field.RegenerationSlot >= 0 || field.Mining[i].Snapshot.Active) && !_asteroidClearance.IsClear(geometry, records[i],
                         _asteroidAssets, _asteroidAssets.AllowedContactPenetration))

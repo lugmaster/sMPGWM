@@ -13,25 +13,20 @@ internal sealed class SessionInitialization(Action complete, Action<string> fail
     private readonly CancellationTokenSource _cancellation = new();
     private readonly List<string> _loadingSteps = new();
     private readonly List<string> _stepNames = new();
-    private string _lastStep = "";
     public SessionInitializationStage Stage { get; private set; }
     public (int Percent, string Text) Progress { get; private set; } = (0, "Loading session...");
     public IReadOnlyList<string> LoadingSteps => _loadingSteps;
 
-    public void Report(int percent, string step, string detail = "")
+    public void Report(int percent, string step, string detail = "", string? progressStep = null)
     {
         if (Stage is SessionInitializationStage.Stopped or SessionInitializationStage.Ready) return;
         var text = detail.Length == 0 ? step : $"{step} - {detail}";
-        Progress = (Math.Max(Progress.Percent, Math.Clamp(percent, 0, 100)), text);
-        if (_lastStep == step && _loadingSteps.Count > 0) _loadingSteps[^1] = text;
+        var progressText = progressStep == null ? text : detail.Length == 0 ? progressStep : $"{progressStep} - {detail}";
+        Progress = (Math.Max(Progress.Percent, Math.Clamp(percent, 0, 100)), progressText);
+        var previous = _stepNames.IndexOf(step);
+        if (previous >= 0) _loadingSteps[previous] = text;
         else
         {
-            var previous = _stepNames.IndexOf(step);
-            if (previous >= 0)
-            {
-                _stepNames.RemoveAt(previous);
-                _loadingSteps.RemoveAt(previous);
-            }
             if (_loadingSteps.Count == 128)
             {
                 _stepNames.RemoveAt(0);
@@ -39,7 +34,6 @@ internal sealed class SessionInitialization(Action complete, Action<string> fail
             }
             _stepNames.Add(step);
             _loadingSteps.Add(text);
-            _lastStep = step;
             if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Loading {Progress.Percent}%: {text}");
         }
     }

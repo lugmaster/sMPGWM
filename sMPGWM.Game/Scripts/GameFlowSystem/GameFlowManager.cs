@@ -89,9 +89,10 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
                 var reservations = AsteroidWorldReservations.Create(assets.Definitions, population, stations);
                 var fieldPercent = 40;
                 var layout = startup.AsteroidLayout ?? await AsteroidFieldGenerator.GenerateUniverseAsync(assets.Definitions,
-                    universe, reservations, GameConfig.AsteroidLayoutVariantCount, GameConfig.AsteroidLayoutMemoryBytes,
+                    universe, reservations, GameConfig.AsteroidLayoutMemoryBytes,
                     YieldFrame, cancellation, progress: (completed, total) => fieldPercent = 40 + (total == 0 ? 0 : 24 * completed / total),
-                    frequency: startup.AsteroidFrequency, status: (step, detail) => session.SessionInitialization.Report(fieldPercent, step, detail));
+                    frequency: startup.AsteroidFrequency, status: (step, detail) => session.SessionInitialization.Report(
+                        fieldPercent, step, detail, "Asteroid fields: generating and placing:"));
                 if (startup.AsteroidLayout != null)
                     session.SessionInitialization.Report(64, "Asteroid fields: using supplied arrangements");
                 cancellation.ThrowIfCancellationRequested();

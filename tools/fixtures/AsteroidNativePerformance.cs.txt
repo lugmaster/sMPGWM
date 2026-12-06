@@ -63,7 +63,7 @@ public partial class AsteroidNativePerformance : Node
                 foreach (var index in assets.Definitions.Families[family.FamilyIndex].AppearanceIndices) eligible.Add(index);
             var fields = new AsteroidFieldRecord[_fieldCount];
             var records = new AsteroidInstanceRecord[_fieldCount * _perField];
-            var banks = new AsteroidFieldArrangementBank[_fieldCount];
+            var arrangements = new AsteroidFieldArrangement[_fieldCount];
             _world = new GameWorld { AuthoritativeItems = true };
             AddChild(_world);
             for (var f = 0; f < _fieldCount; f++)
@@ -71,22 +71,20 @@ public partial class AsteroidNativePerformance : Node
                 var center = new Vector2(100000 * (f / _fieldsPerRegion) + 50000 + (f % _fieldsPerRegion - _fieldsPerRegion / 2) * 16000, 50000);
                 fields[f] = new AsteroidFieldRecord(f + 1, 1, center, _perField) { Radius = 8000, SystemId = -1 };
                 var first = new AsteroidInstanceRecord[_perField];
-                var second = new AsteroidInstanceRecord[_perField];
                 for (var slot = 0; slot < _perField; slot++)
                 {
                     var record = new AsteroidInstanceRecord(f * _perField + slot + 1, f + 1,
                         eligible[slot % eligible.Count], center + new Vector2((slot % 30 - 15) * 250, (slot / 30 - 12) * 250), 0);
                     first[slot] = records[f * _perField + slot] = record;
-                    second[slot] = record with { Position = record.Position + new Vector2(100, 100) };
                 }
-                banks[f] = new AsteroidFieldArrangementBank(f + 1, [first, second], 1042);
+                arrangements[f] = new AsteroidFieldArrangement(f + 1, first);
                 if (f % _fieldsPerRegion == _fieldsPerRegion / 2)
                     _world.SpawnEntity(new EntitySpawnRecord("native-" + f, "fighter", center + new Vector2(0, 14000), 0, Vector2.Zero));
             }
             _beforeMemory = Process.GetCurrentProcess().WorkingSet64;
             _beforeNative = (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic);
             _startup.Start();
-            _world.InstallAsteroids(assets, new AsteroidFieldLayout(1042, records.Length + 1, fields, records, banks));
+            _world.InstallAsteroids(assets, new AsteroidFieldLayout(1042, records.Length + 1, fields, records, arrangements));
             SetProcess(true);
         }
         catch (Exception error) { LogManager.Error("Scenario failed.", error, channel: "AsteroidNativePerformance"); GetTree().Quit(1); }

@@ -82,20 +82,17 @@ public partial class GameWorld
                 else mining[slot] = new AsteroidMiningState(CreateMiningSnapshot(layout.Seed, descriptor.FieldId, 1, slot, record, assets, 1));
                 slot++;
             }
-            AsteroidFieldArrangementBank? bank = null;
-            foreach (var candidate in layout.ArrangementBanks)
-                if (candidate.FieldId == descriptor.FieldId) { bank = candidate; break; }
-            var variant = bank == null ? 0 : -1;
-            if (bank != null)
-                for (var v = 0; v < bank.Variants.Count; v++)
-                {
-                    var match = bank.Variants[v].Count == records.Length;
-                    for (var i = 0; match && i < records.Length; i++) match = bank.Variants[v][i] == records[i];
-                    if (match) { variant = v; break; }
-                }
-            if (variant < 0) throw new ArgumentException("Active asteroid arrangement is absent from its bank.");
-            result[f] = new AsteroidFieldRuntime(descriptor, records, mining, bank)
-                { Generation = generation, Revision = revision, Deadline = deadline, Variant = variant };
+            AsteroidFieldArrangement? arrangement = null;
+            foreach (var candidate in layout.Arrangements)
+                if (candidate.FieldId == descriptor.FieldId) { arrangement = candidate; break; }
+            if (arrangement != null)
+            {
+                var match = arrangement.Records.Count == records.Length;
+                for (var i = 0; match && i < records.Length; i++) match = arrangement.Records[i] == records[i];
+                if (!match) throw new ArgumentException("Active asteroid records differ from the original arrangement.");
+            }
+            result[f] = new AsteroidFieldRuntime(descriptor, records, mining, arrangement)
+                { Generation = generation, Revision = revision, Deadline = deadline };
         }
         return result;
     }
@@ -105,9 +102,9 @@ public partial class GameWorld
     {
         var appearance = assets.Definitions.Appearances[record.AppearanceIndex];
         var type = assets.Definitions.Types.GetById(appearance.TypeId);
-        var fieldSeed = AsteroidSeed.Derive(seed, field, generation, 0x4D494E494E47UL);
-        var hardnessSeed = AsteroidSeed.Derive(fieldSeed, slot, generation, 1);
-        var resourceSeed = AsteroidSeed.Derive(fieldSeed, slot, generation, 2);
+        var fieldSeed = AsteroidSeed.Derive(seed, field, 1, 0x4D494E494E47UL);
+        var hardnessSeed = AsteroidSeed.Derive(fieldSeed, slot, 1, 1);
+        var resourceSeed = AsteroidSeed.Derive(fieldSeed, slot, 1, 2);
         var hardness = (double)type.Hardness.Min + hardnessSeed % ((ulong)type.Hardness.Max - (ulong)type.Hardness.Min + 1);
         var resources = type.ResourceAmount.Min + (int)(resourceSeed % ((ulong)type.ResourceAmount.Max - (ulong)type.ResourceAmount.Min + 1));
         return new AsteroidMiningSnapshot(record.InstanceId, hardness, hardness, resources, 0, 0,
@@ -212,7 +209,7 @@ public partial class GameWorld
 
     private void RegenerateAsteroidField(AsteroidFieldRuntime field)
     {
-        if (field.Bank == null) throw new InvalidOperationException("Authoritative field has no arrangement bank.");
+        if (field.Arrangement == null) throw new InvalidOperationException("Authoritative field has no original arrangement.");
         var resident = field.Resident || _preparingAsteroidFields.ContainsKey(field.Descriptor.FieldId);
         if (resident) ReleaseAsteroidField(field);
         field.BeginReplacement();

@@ -7,7 +7,6 @@ internal sealed class AsteroidGenerationState
     internal long Generation = 1;
     internal long Revision = 1;
     internal long Deadline = -1;
-    internal int Variant;
 
     internal AsteroidGenerationState(AsteroidInstanceRecord[] records, AsteroidMiningState[] mining)
     {

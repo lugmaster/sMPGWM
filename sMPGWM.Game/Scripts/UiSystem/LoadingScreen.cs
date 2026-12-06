@@ -20,6 +20,10 @@ public partial class LoadingScreen : TextureRect
         _statusLabel = GetNode<Label>("%LoadingStatusLabel");
         _statusLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _statusLabel.MaxLinesVisible = 3;
+        // Reserve all status lines so wrapping never shifts the centered progress bar.
+        _statusLabel.CustomMinimumSize = new Vector2(0,
+            _statusLabel.GetLineHeight() * _statusLabel.MaxLinesVisible +
+            _statusLabel.GetThemeConstant("line_spacing") * (_statusLabel.MaxLinesVisible - 1));
         _stepsPanel = new PanelContainer
         {
             Name = "LoadingSteps", AnchorLeft = 0.1f, AnchorTop = 0.15f,

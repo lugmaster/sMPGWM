@@ -5,7 +5,7 @@ namespace sMPGWM.Tests.GamePlaySystem;
 public class SessionInitializationTests
 {
     [Test]
-    public void ReportsUpdateDetailsAndRetainDistinctStepsInExecutionOrder()
+    public void ReportsUpdateDetailsAndRetainDistinctStepsInFirstSeenOrder()
     {
         var initialization = new SessionInitialization(() => { }, Assert.Fail, (_, _) => { });
         initialization.Report(10, "Asteroid appearances", "Loading collider cache: 1/208");
@@ -17,9 +17,28 @@ public class SessionInitializationTests
         Assert.That(initialization.Progress.Percent, Is.EqualTo(30));
         Assert.That(initialization.Progress.Text, Does.Contain("Checksum verified"));
         Assert.That(initialization.LoadingSteps, Has.Count.EqualTo(2));
-        Assert.That(initialization.LoadingSteps[0], Does.StartWith("Asteroid fields"));
-        Assert.That(initialization.LoadingSteps[1], Does.StartWith("Asteroid appearances"));
-        Assert.That(initialization.LoadingSteps[1], Does.Contain("Checksum verified"));
+        Assert.That(initialization.LoadingSteps[0], Does.StartWith("Asteroid appearances").And.Contain("Checksum verified"));
+        Assert.That(initialization.LoadingSteps[1], Does.StartWith("Asteroid fields"));
+    }
+
+    [Test]
+    public void RepeatedFieldStepsUpdateCountersWithoutMovingRows()
+    {
+        var initialization = new SessionInitialization(() => { }, Assert.Fail, (_, _) => { });
+        string[] steps = ["Generating populations", "Placing asteroids", "Enclosing fields", "Placing boundaries"];
+        for (var field = 1; field <= 10; field++)
+        {
+            for (var current = 0; current < steps.Length; current++)
+            {
+                initialization.Report(40 + field, steps[current], $"{field}/10");
+                Assert.That(initialization.LoadingSteps, Has.Count.EqualTo(field == 1 ? current + 1 : steps.Length));
+                for (var row = 0; row < initialization.LoadingSteps.Count; row++)
+                {
+                    var completed = row <= current ? field : field - 1;
+                    Assert.That(initialization.LoadingSteps[row], Is.EqualTo($"{steps[row]} - {completed}/10"));
+                }
+            }
+        }
     }
 
     [Test]

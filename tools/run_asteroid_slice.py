@@ -274,7 +274,7 @@ def main():
                   "processor": platform.processor(), "logs": str(staging), "descriptor_count": int(expected[0]),
                   "descriptor_digest": expected[1], "seed": int(world[1]) if world else None,
                   "universe_size": world[2] if world else None, "asteroid_content": world[3] if world else None,
-                  "regeneration_delay_seconds": 3, "layout_variant_count": 4, "regenerated_fields": sum(g == "2" for _,g in host_fields),
+                  "regeneration_delay_seconds": 3, "regenerated_fields": sum(g == "2" for _,g in host_fields),
                   "exit_mode": "origin" if options.origin_exits else "clear_chunks",
                   "celestial_areas_enabled": not options.disable_celestial_areas,
                   "checks": ["initial join", "late join", "separated field admissions", "matching arrangements",

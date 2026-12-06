@@ -30,7 +30,6 @@ public static class GameConfig
     public static bool UseDevMapReveal { get; internal set; }
     public static bool UseDevAsteroidReveal { get; internal set; }
     public static double AsteroidRegenerationDelaySeconds { get; private set; } = 600;
-    public static int AsteroidLayoutVariantCount { get; private set; } = 4;
     public static double AsteroidPreparationBudgetMs { get; private set; } = 1;
     public static double AsteroidPoolRetentionSeconds { get; private set; } = 3;
     public static int AsteroidMaxBodies { get; private set; } = 212992;
@@ -70,7 +69,6 @@ public static class GameConfig
             UseDevMapReveal = GetConfigValue("general", "use_dev_map_reveal").AsBool();
             UseDevAsteroidReveal = GetConfigValue("general", "use_dev_asteroid_reveal").AsBool();
             AsteroidRegenerationDelaySeconds = AsteroidNumber("regeneration_delay_seconds", 1, 86400);
-            AsteroidLayoutVariantCount = AsteroidInteger("layout_variant_count", 2, 32);
             AsteroidPreparationBudgetMs = AsteroidNumber("preparation_budget_ms", 0.1, 16);
             AsteroidPoolRetentionSeconds = AsteroidNumber("pool_retention_seconds", 0, 60);
             AsteroidMaxBodies = AsteroidInteger("max_bodies", 1, 1000000);

@@ -23,7 +23,7 @@ public sealed class AsteroidFieldReservationTests
         var population = UniversePopulation.AtSpawn(DevelopmentWorldFixture.Create(false, true, unchecked((ulong)universe.Seed)), universe.SpawnPosition);
         var stations = WorldStationPopulation.Generate(universe, population);
         var reservations = AsteroidWorldReservations.Create(catalogue, population, stations);
-        var layout = await AsteroidFieldGenerator.GenerateUniverseAsync(catalogue, universe, reservations, 4, 256 * 1024 * 1024, () => Task.CompletedTask);
+        var layout = await AsteroidFieldGenerator.GenerateUniverseAsync(catalogue, universe, reservations, 256 * 1024 * 1024, () => Task.CompletedTask);
         Assert.That(stations, Is.Not.Empty);
         Assert.That(layout.Fields, Is.Not.Empty);
         foreach (var field in layout.Fields)

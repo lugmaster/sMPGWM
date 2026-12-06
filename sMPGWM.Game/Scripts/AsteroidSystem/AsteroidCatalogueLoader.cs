@@ -237,7 +237,7 @@ public static class AsteroidCatalogueLoader
             Bounded("FieldSeparation", 0, 100000), Bounded("WorldBorderMargin", 0, 100000), Bounded("CelestialMargin", 0, 100000),
             Bounded("SpawnClearance", 1, 100000), Bounded("StationClearance", 1, 100000), Bounded("DiscoveryDistance", 1, 100000),
             Bounded("RegenerationSafetyMargin", 0, 100000), Count("DistributionAttempts", 1, 100000), Count("CandidatesPerInstance", 1, 100000),
-            Count("PlacementAttempts", 1, 32), Bounded("MinimumSpacing", 0, 1024), Bounded("WarpFrequency", 0.01, 100),
+            Bounded("WarpFrequency", 0.01, 100),
             Bounded("WarpAmplitude", 0, 1), Bounded("NoiseFrequency", 0.01, 100), Count("NoiseOctaves", 1, 8), (bool)row["Ridged"]!,
             Bounded("PowerExponent", 0.1, 8), Bounded("CoreRadius", 0.05, 0.8), Count("ArmCount", 1, 8),
             Bounded("ArmWidth", 0.01, 0.5), Bounded("ArmWinding", 0, 16), Bounded("OuterDensity", 0, 1), Bounded("NoiseFloor", 0, 1), Bounded("FewFrequency", 0.1, 4), Bounded("NormalFrequency", 0.1, 4),

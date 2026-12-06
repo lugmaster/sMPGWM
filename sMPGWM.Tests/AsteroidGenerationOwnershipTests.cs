@@ -9,10 +9,9 @@ public sealed class AsteroidGenerationOwnershipTests
     public void ReplacementKeepsActiveLookupsCompleteAndReusesBothBuffers()
     {
         AsteroidInstanceRecord[] first = [new(73, 1, 0, Vector2.Zero, 0), new(9, 1, 0, Vector2.One, 0)];
-        AsteroidInstanceRecord[] second = [first[0] with { Rotation = 1 }, first[1] with { Rotation = 1 }];
         var mining = new[] { new AsteroidMiningState(73, 100, 10), new AsteroidMiningState(9, 100, 10) };
         var field = new AsteroidFieldRuntime(new(1, 0, Vector2.Zero, 2), first, mining,
-            new AsteroidFieldArrangementBank(1, [first, second], 1));
+            new AsteroidFieldArrangement(1, first));
         var owner = new AsteroidInstanceOwner(field, 1);
         var old = owner.Mining;
         field.BeginReplacement();
@@ -28,7 +27,7 @@ public sealed class AsteroidGenerationOwnershipTests
         field.CommitReplacement();
         Assert.That(owner.Mining, Is.SameAs(pendingBuffer[1]));
         Assert.That(owner.Mining.Snapshot.Generation, Is.EqualTo(2));
-        Assert.That(owner.Record.Rotation, Is.EqualTo(1));
+        Assert.That(owner.Record, Is.SameAs(first[1]));
         field.BeginReplacement();
         Assert.That(field.PendingGeneration.Mining, Is.SameAs(mining));
         for (var slot = 0; slot < 2; slot++)
@@ -39,6 +38,7 @@ public sealed class AsteroidGenerationOwnershipTests
         field.CommitReplacement();
         Assert.That(owner.Mining, Is.SameAs(old));
         Assert.That(owner.Mining.Snapshot.Generation, Is.EqualTo(3), "Retained selections must also compare generation.");
+        Assert.That(owner.Record, Is.SameAs(first[1]));
     }
 
     [Test]
@@ -46,7 +46,7 @@ public sealed class AsteroidGenerationOwnershipTests
     {
         AsteroidInstanceRecord[] records = [new(1, 1, 0, Vector2.Zero, 0)];
         var field = new AsteroidFieldRuntime(new(1, 0, Vector2.Zero, 1), records,
-            [new AsteroidMiningState(1, 100, 10)], new AsteroidFieldArrangementBank(1, [records, records], 1));
+            [new AsteroidMiningState(1, 100, 10)], new AsteroidFieldArrangement(1, records));
         field.BeginReplacement();
         Assert.Throws<InvalidOperationException>(field.CommitReplacement);
         Complete();

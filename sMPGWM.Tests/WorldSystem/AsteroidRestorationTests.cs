@@ -16,17 +16,15 @@ public sealed class AsteroidRestorationTests
         var preset = assets.Definitions.Fields[0];
         var appearance = assets.Definitions.Families[preset.Families[0].FamilyIndex].AppearanceIndices[0];
         var records = new AsteroidInstanceRecord[preset.AsteroidCount.Min * assets.Definitions.Generation.Layers];
-        var next = new AsteroidInstanceRecord[records.Length];
         var columns = (int)Math.Ceiling(Math.Sqrt(records.Length));
         for (var i = 0; i < records.Length; i++)
         {
             var position = center + new Vector2((i % columns - columns / 2) * 600, (i / columns - columns / 2) * 600);
             records[i] = new AsteroidInstanceRecord(i + 1, 1, appearance, position, 0);
-            next[i] = records[i] with { Position = position + new Vector2(0, 100), Rotation = 0.1f };
         }
         var field = new AsteroidFieldRecord(1, 0, center, records.Length) { Radius = 8000 };
         return new AsteroidFieldLayout(98513, records.Length + 1, [field], records,
-            [new AsteroidFieldArrangementBank(1, [records, next], 98513)]);
+            [new AsteroidFieldArrangement(1, records)]);
     }
 
     private static void Warm(GameWorld world, Vector2 center)
@@ -39,7 +37,7 @@ public sealed class AsteroidRestorationTests
     private static MiningLaserItemDefinition Tool => (MiningLaserItemDefinition)GameplayDefinitions.Current.Items.GetById("mining_laser_mk1");
 
     [Test]
-    public void InstallationRejectsActiveArrangementOutsideItsBank()
+    public void InstallationRejectsRecordsDifferentFromOriginalArrangement()
     {
         var assets = AsteroidPreparation.Current!;
         var layout = Layout(assets, Vector2.Zero);
@@ -47,7 +45,7 @@ public sealed class AsteroidRestorationTests
         for (var slot = 0; slot < records.Length; slot++) records[slot] = layout.Instances[slot];
         (records[0], records[1]) = (records[1], records[0]);
         var invalid = new AsteroidFieldLayout(layout.Seed, layout.NextInstanceId, [layout.Fields[0]], records,
-            [layout.ArrangementBanks[0]]);
+            [layout.Arrangements[0]]);
         var world = new GameWorld { AuthoritativeItems = true };
         try
         {
@@ -70,6 +68,7 @@ public sealed class AsteroidRestorationTests
             world.InstallAsteroids(assets, layout);
             Warm(world, layout.Fields[0].Center);
             var record = layout.Instances[0];
+            var initialMining = world.CaptureAsteroidMining(1);
             Assert.That(world.MineAsteroid(record.InstanceId, Tool with { Impact = 1e9 }, 1, record.Position, 40), Is.True);
             var deadline = world.GetAsteroidFieldDeadline(1);
             Assert.That(deadline, Is.EqualTo(40 + (long)(GameConfig.AsteroidRegenerationDelaySeconds * 60)));
@@ -99,7 +98,13 @@ public sealed class AsteroidRestorationTests
             }
             Assert.That(world.GetAsteroidFieldGeneration(1), Is.EqualTo(2));
             Assert.That(world.GetAsteroidFieldDeadline(1), Is.EqualTo(-1));
-            Assert.That(world.CaptureAsteroidField(1).Instances[0].Position, Is.Not.EqualTo(record.Position));
+            Assert.That(world.CaptureAsteroidField(1).Instances, Is.EqualTo(layout.Instances));
+            var restoredMining = world.CaptureAsteroidMining(1);
+            for (var slot = 0; slot < restoredMining.Length; slot++)
+            {
+                Assert.That(restoredMining[slot].InitialHardness, Is.EqualTo(initialMining[slot].InitialHardness));
+                Assert.That(restoredMining[slot].InitialResourceAmount, Is.EqualTo(initialMining[slot].InitialResourceAmount));
+            }
             foreach (var snapshot in world.CaptureAsteroidMining(1))
             {
                 Assert.That(snapshot.Active, Is.True);

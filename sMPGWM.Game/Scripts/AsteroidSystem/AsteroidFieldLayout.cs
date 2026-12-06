@@ -9,7 +9,7 @@ public sealed class AsteroidFieldLayout
     public long NextInstanceId { get; }
     public IReadOnlyList<AsteroidFieldRecord> Fields { get; }
     public IReadOnlyList<AsteroidInstanceRecord> Instances { get; }
-    public IReadOnlyList<AsteroidFieldArrangementBank> ArrangementBanks { get; }
+    public IReadOnlyList<AsteroidFieldArrangement> Arrangements { get; }
 
     internal static AsteroidFieldLayout FromBaseline(AsteroidBaseline baseline, long nextInstanceId) =>
         new(baseline, nextInstanceId);
@@ -20,14 +20,14 @@ public sealed class AsteroidFieldLayout
         NextInstanceId = nextInstanceId;
         Fields = baseline.Fields;
         Instances = baseline.Instances;
-        ArrangementBanks = Array.Empty<AsteroidFieldArrangementBank>();
+        Arrangements = Array.Empty<AsteroidFieldArrangement>();
     }
 
     internal AsteroidFieldLayout(ulong seed, long nextInstanceId, AsteroidFieldRecord[] fields, AsteroidInstanceRecord[] instances,
-        AsteroidFieldArrangementBank[]? arrangementBanks = null)
+        AsteroidFieldArrangement[]? arrangements = null)
     {
         Seed = seed;
-        ArrangementBanks = Array.AsReadOnly(arrangementBanks ?? Array.Empty<AsteroidFieldArrangementBank>());
+        Arrangements = Array.AsReadOnly(arrangements ?? Array.Empty<AsteroidFieldArrangement>());
         NextInstanceId = nextInstanceId;
         Fields = Array.AsReadOnly((AsteroidFieldRecord[])fields.Clone());
         Instances = Array.AsReadOnly((AsteroidInstanceRecord[])instances.Clone());

@@ -21,8 +21,6 @@ Generation:
   RegenerationSafetyMargin: 200
   DistributionAttempts: 4096
   CandidatesPerInstance: 8192
-  PlacementAttempts: 4
-  MinimumSpacing: 8
   WarpFrequency: 2.0
   WarpAmplitude: 0.08
   NoiseFrequency: 3.0

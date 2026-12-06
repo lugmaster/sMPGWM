@@ -126,7 +126,7 @@ public partial class GameWorld
         foreach (var field in _asteroidFields.Values) if (field.LogicalInstalled) installedCount++;
         var fields = new AsteroidFieldRecord[installedCount];
         var records = new AsteroidInstanceRecord[AsteroidInstanceCount];
-        var banks = new List<AsteroidFieldArrangementBank>(_asteroidFields.Count);
+        var arrangements = new List<AsteroidFieldArrangement>(_asteroidFields.Count);
         var fieldSlot = 0;
         var recordSlot = 0;
         var next = 1L;
@@ -134,14 +134,14 @@ public partial class GameWorld
         {
             if (!field.LogicalInstalled) continue;
             fields[fieldSlot++] = field.Descriptor;
-            if (field.Bank != null) banks.Add(field.Bank);
+            if (field.Arrangement != null) arrangements.Add(field.Arrangement);
             foreach (var record in field.Records)
             {
                 records[recordSlot++] = record;
                 next = Math.Max(next, checked(record.InstanceId + 1));
             }
         }
-        return new AsteroidFieldLayout(_asteroidSeed, next, fields, records, banks.ToArray());
+        return new AsteroidFieldLayout(_asteroidSeed, next, fields, records, arrangements.ToArray());
     }
 
     public AsteroidBaseline CaptureAsteroidBaseline(int fieldId, Guid session, long baselineId)
