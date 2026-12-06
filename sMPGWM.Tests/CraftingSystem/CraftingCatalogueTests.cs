@@ -1,0 +1,218 @@
+using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.CraftingSystem;
+using sMPGWM.Scripts.FileLoadingSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
+
+namespace sMPGWM.Tests.CraftingSystem;
+
+public sealed class CraftingCatalogueTests
+{
+    [Test]
+    public void AuthoredRecipesAreSeparateFromInventoryAndResolveTheirItems()
+    {
+        var data = GameplayTestData.Load();
+        Assert.That(data.CraftingRecipes.All, Has.Count.EqualTo(29));
+        foreach (var recipe in data.CraftingRecipes.All)
+        {
+            Assert.That(data.Items.TryGetById(recipe.Id, out _), Is.False, recipe.Id);
+            var output = data.Items.GetById(recipe.Output.ItemId);
+            Assert.That(output, Is.Not.InstanceOf<ResourceItemDefinition>(), recipe.Id);
+            Assert.That(recipe.Output.Quantity, Is.EqualTo(1), recipe.Id);
+            Assert.That(recipe.RequiredComponents, Is.Not.Empty, recipe.Id);
+            foreach (var component in recipe.RequiredComponents)
+            {
+                Assert.That(data.Items.TryGetById(component.ItemId, out _), Is.True, recipe.Id);
+                Assert.That(component.Quantity, Is.EqualTo(1), recipe.Id);
+            }
+        }
+
+        var steel = data.CraftingRecipes.GetById("steel_recipe");
+        Assert.That(steel.Output.ItemId, Is.EqualTo("steel"));
+        Assert.That(steel.RequiredComponents, Is.EqualTo(new[]
+        {
+            new CraftingComponentDefinition("iron_ore", 1),
+            new CraftingComponentDefinition("graphite_raw", 1)
+        }));
+        var graphene = data.CraftingRecipes.GetById("graphene_recipe");
+        Assert.That(graphene.RequiredComponents, Is.EqualTo(new[] { new CraftingComponentDefinition("graphite", 1) }));
+        var replicator = data.CraftingRecipes.GetById("replicator_engine_recipe");
+        Assert.That(replicator.Output.ItemId, Is.EqualTo("replicator_engine"));
+        Assert.That(replicator.RequiredComponents, Is.EqualTo(new[]
+        {
+            new CraftingComponentDefinition("copper", 1),
+            new CraftingComponentDefinition("silicon_conductor", 1)
+        }));
+        var vulcan = data.CraftingRecipes.GetById("vulcan_mk1_recipe");
+        Assert.That(vulcan.Output.ItemId, Is.EqualTo("vulcan_mk1"));
+        Assert.That(vulcan.CategoryId, Is.EqualTo("light_weapon"));
+        Assert.That(data.Items.GetById(vulcan.Output.ItemId), Is.TypeOf<WeaponItemDefinition>());
+        Assert.That(vulcan.RequiredComponents, Is.EqualTo(new[]
+        {
+            new CraftingComponentDefinition("steel_chasis", 1),
+            new CraftingComponentDefinition("replicator_engine", 1)
+        }));
+    }
+
+    [Test]
+    public void RecipeIdentityDoesNotDetermineTheOutputItem()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != CraftingCatalogueLoader.Source.FileName) return;
+            var recipe = GameplayTestData.Find((JArray)document["CraftingRecipeDefinitions"]!, "hydrogen_recipe");
+            recipe["Id"] = "gas_separation";
+            recipe["Output"]!["Quantity"] = 3;
+            recipe["RequiredComponents"]![0]!["Quantity"] = 2;
+        });
+        var recipe = data.CraftingRecipes.GetById("gas_separation");
+        Assert.That(recipe.Output, Is.EqualTo(new CraftingComponentDefinition("hydrogen", 3)));
+        Assert.That(recipe.RequiredComponents[0], Is.EqualTo(new CraftingComponentDefinition("mixed_gases", 2)));
+    }
+
+    [TestCase("ingredient", "missing_ingredient")]
+    [TestCase("equipment_ingredient", "ion_thruster")]
+    [TestCase("output", "missing_output")]
+    [TestCase("category", "missing_category")]
+    [TestCase("mismatch", "CategoryId")]
+    [TestCase("resource", "mixed_gases")]
+    [TestCase("duplicate_component", "mixed_gases")]
+    [TestCase("self_component", "hydrogen")]
+    [TestCase("duplicate_recipe", "duplicate")]
+    public void InvalidRecipesReportTheirCatalogueAndDefinition(string mutation, string detail)
+    {
+        var source = CraftingCatalogueLoader.Source;
+        var result = GameplayCatalogueLoader.TryLoad(current =>
+        {
+            var document = Read(current);
+            if (current != source) return document;
+            var rows = (JArray)document[source.RootKey]!;
+            var row = GameplayTestData.Find(rows, "hydrogen_recipe");
+            switch (mutation)
+            {
+                case "ingredient": row["RequiredComponents"]![0]!["ItemId"] = "missing_ingredient"; break;
+                case "equipment_ingredient": row["RequiredComponents"]![0]!["ItemId"] = "ion_thruster"; break;
+                case "output": row["Output"]!["ItemId"] = "missing_output"; break;
+                case "category": row["CategoryId"] = "missing_category"; break;
+                case "mismatch": row["CategoryId"] = "product"; break;
+                case "resource":
+                    row["CategoryId"] = "resource";
+                    row["Output"]!["ItemId"] = "mixed_gases";
+                    row["RequiredComponents"]![0]!["ItemId"] = "hydrogen";
+                    break;
+                case "duplicate_component": ((JArray)row["RequiredComponents"]!).Add(row["RequiredComponents"]![0]!.DeepClone()); break;
+                case "self_component": row["RequiredComponents"]![0]!["ItemId"] = "hydrogen"; break;
+                case "duplicate_recipe": rows.Add(row.DeepClone()); break;
+            }
+            return document;
+        }, _ => null!, _ => true);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error!.SourcePath, Is.EqualTo("user://config/crafting/crafting_recipe_definitions.yml"));
+        Assert.That(result.Error.SchemaPath, Is.EqualTo("res://assets/game_data/crafting/crafting_recipe_definitions.schema.yml"));
+        Assert.That(result.Error.Message, Does.Contain("hydrogen_recipe").And.Contain(detail));
+    }
+
+    [Test]
+    public void RemovingAMaterialInvalidatesRecipesThatStillReferenceIt()
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "materials.yml")
+                GameplayTestData.Find((JArray)document["Items"]!, "copper").Remove();
+            if (file == CraftingCatalogueLoader.Source.FileName)
+                GameplayTestData.Find((JArray)document["CraftingRecipeDefinitions"]!, "copper_recipe").Remove();
+        }));
+        Assert.That(error!.CatalogueSource, Is.EqualTo(CraftingCatalogueLoader.Source));
+        Assert.That(error.Message, Does.Contain("silicon_conductor_recipe").And.Contain("copper"));
+    }
+
+    [Test]
+    public void ModAddedProductsCanBeRecipeOutputsAndIngredients()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "products.yml")
+            {
+                var products = (JArray)document["Items"]!;
+                var product = (JObject)products[0]!.DeepClone();
+                product["Id"] = "mod_conductor";
+                products.Add(product);
+            }
+            if (file != CraftingCatalogueLoader.Source.FileName) return;
+            var recipes = (JArray)document["CraftingRecipeDefinitions"]!;
+            var recipe = (JObject)GameplayTestData.Find(recipes, "silicon_conductor_recipe").DeepClone();
+            recipe["Id"] = "mod_conductor_recipe";
+            recipe["Output"]!["ItemId"] = "mod_conductor";
+            recipes.Add(recipe);
+            GameplayTestData.Find(recipes, "ion_converter_recipe")["RequiredComponents"]![0]!["ItemId"] = "mod_conductor";
+        });
+        Assert.That(data.Items.GetById("mod_conductor"), Is.TypeOf<ProductItemDefinition>());
+        Assert.That(data.CraftingRecipes.GetById("mod_conductor_recipe").Output.ItemId, Is.EqualTo("mod_conductor"));
+        Assert.That(data.CraftingRecipes.GetById("ion_converter_recipe").RequiredComponents[0].ItemId,
+            Is.EqualTo("mod_conductor"));
+    }
+
+    [TestCase("Output.Quantity")]
+    [TestCase("RequiredComponents[0].Quantity")]
+    public void AdjacentQuantityOverflowFailsCatalogueLoading(string path)
+    {
+        var source = CraftingCatalogueLoader.Source;
+        var result = GameplayCatalogueLoader.TryLoad(current =>
+        {
+            var document = Read(current);
+            if (current != source) return document;
+            var row = GameplayTestData.Find((JArray)document[source.RootKey]!, "hydrogen_recipe");
+            row.SelectToken(path)!.Replace(new JValue(9223372036854775808m));
+            var parsed = YamlParser.ParseToken(document.ToString(), source.UserPath, "YAML data");
+            Assert.That(parsed.IsSuccess, Is.True, parsed.Error?.ToDisplayString());
+            return (JObject)parsed.Value!;
+        }, _ => null!, _ => true);
+
+        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.Error!.SourcePath, Is.EqualTo(source.UserPath));
+        Assert.That(result.Error.SchemaPath, Is.EqualTo(source.SchemaPath));
+        Assert.That(result.Error.Message, Does.Contain("hydrogen_recipe"));
+    }
+
+    [TestCase("missing_output")]
+    [TestCase("missing_output_item")]
+    [TestCase("missing_quantity")]
+    [TestCase("zero_quantity")]
+    [TestCase("negative_quantity")]
+    [TestCase("fractional_quantity")]
+    [TestCase("overflow_quantity")]
+    [TestCase("zero_output_quantity")]
+    [TestCase("empty_components")]
+    [TestCase("unknown_field")]
+    [TestCase("invalid_item_id")]
+    public void SchemaRejectsMalformedRecipes(string mutation)
+    {
+        var source = CraftingCatalogueLoader.Source;
+        var document = Read(source);
+        var row = (JObject)document[source.RootKey]![0]!;
+        var component = (JObject)row["RequiredComponents"]![0]!;
+        switch (mutation)
+        {
+            case "missing_output": row.Remove("Output"); break;
+            case "missing_output_item": ((JObject)row["Output"]!).Remove("ItemId"); break;
+            case "missing_quantity": component.Remove("Quantity"); break;
+            case "zero_quantity": component["Quantity"] = 0; break;
+            case "negative_quantity": component["Quantity"] = -1; break;
+            case "fractional_quantity": component["Quantity"] = 1.5; break;
+            case "overflow_quantity": component["Quantity"] = 18446744073709551616m; break;
+            case "zero_output_quantity": row["Output"]!["Quantity"] = 0; break;
+            case "empty_components": row["RequiredComponents"] = new JArray(); break;
+            case "unknown_field": row["StackLimit"] = 5; break;
+            case "invalid_item_id": component["ItemId"] = "mixed_gases\n"; break;
+        }
+        var result = YamlParser.ValidateAndReturn(document.ToString(),
+            File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, source.DefaultDirectory + source.SchemaName)),
+            source.FileName, source.SchemaName);
+        Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
+        Assert.That(result.IsSuccess, Is.False, mutation);
+    }
+
+    private static JObject Read(CatalogueSource source) =>
+        GameplayTestData.Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
+}

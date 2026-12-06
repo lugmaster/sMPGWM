@@ -1,0 +1,32 @@
+Version: 4.0.0
+Items:
+  - Id: silicon_conductor
+    DisplayName: Silicon Conductor
+    Description: A Silicon Conductor to use in advanced Systems,Weaponry and tools.
+    CategoryId: product
+    StackLimit: 5
+    Mass: 1
+  - Id: steel_chasis
+    DisplayName: Steel Chasis
+    Description: A Steel Chasis to be used with physical weapons.
+    CategoryId: product
+    StackLimit: 5
+    Mass: 10
+  - Id: replicator_engine
+    DisplayName: Replicator Engine
+    Description: A Replicator Engine that is responsible for replenishing ammunition in physical weapons.
+    CategoryId: product
+    StackLimit: 5
+    Mass: 10
+  - Id: magnetic_emitter
+    DisplayName: Magnetic Emitter
+    Description: A Magnetic Emitter that bundles Ions into an energy beam used in enery weapons.
+    CategoryId: product
+    StackLimit: 5
+    Mass: 10
+  - Id: ion_converter
+    DisplayName: Ion Converter
+    Description: A ion converter that prepares and bunldes ions to be used in other components
+    CategoryId: product
+    StackLimit: 5
+    Mass: 10

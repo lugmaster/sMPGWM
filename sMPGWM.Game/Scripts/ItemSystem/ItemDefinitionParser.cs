@@ -133,6 +133,7 @@ public static class ItemDefinitionParser
             "consumable" => new ConsumableItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
             "resource" => new ResourceItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass, BaseValue = ReadBaseValue(row) },
             "material" => new MaterialItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
+            "product" => new ProductItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
             _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
         };
         if (item is ToolItemDefinition tool &&
@@ -156,7 +157,7 @@ public static class ItemDefinitionParser
         "repairing_lasers" => RepairingFields,
         "light_weapon" or "medium_weapon" or "heavy_weapon" => WeaponFields,
         "resource" => ResourceFields,
-        "consumable" or "material" => Array.Empty<string>(),
+        "consumable" or "material" or "product" => Array.Empty<string>(),
         _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
     };
 

@@ -7,6 +7,26 @@ namespace sMPGWM.Tests.ItemSystem;
 
 public sealed class ItemDefinitionSchemaTests
 {
+    [Test]
+    public void ProductsLoadAsTypedItemsThroughBothSchemas()
+    {
+        var document = GameplayTestData.Read("items/products.yml", "items/products.schema.yml");
+        var definitions = AssertAccepted(document, "products");
+        foreach (var definition in definitions.Values)
+            Assert.That(definition, Is.TypeOf<ProductItemDefinition>(), definition.Id);
+        Assert.That(definitions["replicator_engine"].CategoryId, Is.EqualTo("product"));
+        Assert.That(definitions["silicon_conductor"].StackLimit, Is.EqualTo(5));
+    }
+
+    [Test]
+    public void ProductComponentsBelongToRecipesAndAreRejectedOnItems()
+    {
+        var document = GameplayTestData.Read("items/products.yml", "items/products.schema.yml");
+        document["Items"]![0]!["RequiredComponents"] = new JArray(
+            new JObject { ["ItemId"] = "copper", ["Quantity"] = 1 });
+        AssertSchemaAndParser(document, "products", false);
+    }
+
     [TestCase(0)]
     [TestCase(-1)]
     [TestCase(int.MinValue)]

@@ -1,0 +1,304 @@
+Version: 1.0.0
+CraftingRecipeDefinitions:
+  - Id: hydrogen_recipe
+    DisplayName: Hydrogen Recipe
+    Description: Craft Hydrogen.
+    CategoryId: material
+    Output:
+      ItemId: hydrogen
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: mixed_gases
+        Quantity: 1
+  - Id: oxygen_recipe
+    DisplayName: Oxygen Recipe
+    Description: Craft Oxygen.
+    CategoryId: material
+    Output:
+      ItemId: oxygen
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: mixed_gases
+        Quantity: 1
+  - Id: nitrogen_recipe
+    DisplayName: Nitrogen Recipe
+    Description: Craft Nitrogen.
+    CategoryId: material
+    Output:
+      ItemId: nitrogen
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: mixed_gases
+        Quantity: 1
+  - Id: helium_recipe
+    DisplayName: Helium Recipe
+    Description: Craft Helium.
+    CategoryId: material
+    Output:
+      ItemId: helium
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: mixed_gases
+        Quantity: 1
+  - Id: titanium_recipe
+    DisplayName: Titanium Recipe
+    Description: Craft Titanium.
+    CategoryId: material
+    Output:
+      ItemId: titanium
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: titanium_ore
+        Quantity: 1
+  - Id: lithium_recipe
+    DisplayName: Lithium Recipe
+    Description: Craft Lithium.
+    CategoryId: material
+    Output:
+      ItemId: lithium
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: lithium_ore
+        Quantity: 1
+  - Id: aluminum_recipe
+    DisplayName: Aluminum Recipe
+    Description: Craft Aluminum.
+    CategoryId: material
+    Output:
+      ItemId: aluminum
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: aluminum_ore
+        Quantity: 1
+  - Id: steel_recipe
+    DisplayName: Steel Recipe
+    Description: Craft Steel.
+    CategoryId: material
+    Output:
+      ItemId: steel
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: iron_ore
+        Quantity: 1
+      - ItemId: graphite_raw
+        Quantity: 1
+  - Id: uranium_recipe
+    DisplayName: Uranium Recipe
+    Description: Craft Uranium.
+    CategoryId: material
+    Output:
+      ItemId: uranium
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: uranium_ore
+        Quantity: 1
+  - Id: rare_earth_elements_recipe
+    DisplayName: Rare Earth Elements Recipe
+    Description: Craft Rare Earth Elements.
+    CategoryId: material
+    Output:
+      ItemId: rare_earth_elements
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: rare_earth_ore
+        Quantity: 1
+  - Id: phosphate_recipe
+    DisplayName: Phosphate Recipe
+    Description: Craft Phosphate.
+    CategoryId: material
+    Output:
+      ItemId: phosphate
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: phosphate_rock
+        Quantity: 1
+  - Id: organic_soil_recipe
+    DisplayName: Organic Soil Recipe
+    Description: Craft Organic Soil.
+    CategoryId: material
+    Output:
+      ItemId: organic_soil
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: organic_regolith
+        Quantity: 1
+  - Id: copper_recipe
+    DisplayName: Copper Recipe
+    Description: Craft Copper.
+    CategoryId: material
+    Output:
+      ItemId: copper
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: copper_ore
+        Quantity: 1
+  - Id: silicon_recipe
+    DisplayName: Silicon Recipe
+    Description: Craft Silicon.
+    CategoryId: material
+    Output:
+      ItemId: silicon
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: quartz_rock
+        Quantity: 1
+  - Id: gallium_recipe
+    DisplayName: Gallium Recipe
+    Description: Craft Gallium.
+    CategoryId: material
+    Output:
+      ItemId: gallium
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: aluminum_ore
+        Quantity: 1
+  - Id: graphite_recipe
+    DisplayName: Graphite Recipe
+    Description: Craft Graphite.
+    CategoryId: material
+    Output:
+      ItemId: graphite
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: graphite_regolith
+        Quantity: 1
+  - Id: graphene_recipe
+    DisplayName: Graphene Recipe
+    Description: Craft Graphene.
+    CategoryId: material
+    Output:
+      ItemId: graphene
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: graphite
+        Quantity: 1
+  - Id: prismalith_recipe
+    DisplayName: Prismalith Recipe
+    Description: Craft Prismalith.
+    CategoryId: material
+    Output:
+      ItemId: prismalith
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: pale_cyan_crystal
+        Quantity: 1
+  - Id: luxorite_recipe
+    DisplayName: Luxorite Recipe
+    Description: Craft Luxorite.
+    CategoryId: material
+    Output:
+      ItemId: luxorite
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: cyan_white_crystal
+        Quantity: 1
+  - Id: nyxonite_recipe
+    DisplayName: Nyxonite Recipe
+    Description: Craft Nyxonite.
+    CategoryId: material
+    Output:
+      ItemId: nyxonite
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: pitch_violet_crystal
+        Quantity: 1
+  - Id: xenoglass_recipe
+    DisplayName: Xenoglass Recipe
+    Description: Craft Xenoglass.
+    CategoryId: material
+    Output:
+      ItemId: xenoglass
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: emerald_green_crystal
+        Quantity: 1
+  - Id: heliopax_recipe
+    DisplayName: Heliopax Recipe
+    Description: Craft Heliopax.
+    CategoryId: material
+    Output:
+      ItemId: heliopax
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: amber_gold_crystal
+        Quantity: 1
+  - Id: silicon_conductor_recipe
+    DisplayName: Silicon Conductor Recipe
+    Description: Craft Silicon Conductor.
+    CategoryId: product
+    Output:
+      ItemId: silicon_conductor
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: copper
+        Quantity: 1
+      - ItemId: silicon
+        Quantity: 1
+  - Id: steel_chasis_recipe
+    DisplayName: Steel Chasis Recipe
+    Description: Craft Steel Chasis.
+    CategoryId: product
+    Output:
+      ItemId: steel_chasis
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: steel
+        Quantity: 1
+  - Id: replicator_engine_recipe
+    DisplayName: Replicator Engine Recipe
+    Description: Craft Replicator Engine.
+    CategoryId: product
+    Output:
+      ItemId: replicator_engine
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: copper
+        Quantity: 1
+      - ItemId: silicon_conductor
+        Quantity: 1
+  - Id: magnetic_emitter_recipe
+    DisplayName: Magnetic Emitter Recipe
+    Description: Craft Magnetic Emitter.
+    CategoryId: product
+    Output:
+      ItemId: magnetic_emitter
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: steel
+        Quantity: 1
+  - Id: ion_converter_recipe
+    DisplayName: Ion Converter Recipe
+    Description: Craft Ion Converter.
+    CategoryId: product
+    Output:
+      ItemId: ion_converter
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: copper
+        Quantity: 1
+      - ItemId: hydrogen
+        Quantity: 1
+  - Id: vulcan_mk1_recipe
+    DisplayName: Vulcan Mk1 Recipe
+    Description: Craft a Vulcan Mk1.
+    CategoryId: light_weapon
+    Output:
+      ItemId: vulcan_mk1
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: steel_chasis
+        Quantity: 1
+      - ItemId: replicator_engine
+        Quantity: 1
+  - Id: laser_mk1_recipe
+    DisplayName: Laser Mk1 Recipe
+    Description: Craft a Laser Mk1.
+    CategoryId: light_weapon
+    Output:
+      ItemId: laser_mk1
+      Quantity: 1
+    RequiredComponents:
+      - ItemId: magnetic_emitter
+        Quantity: 1
+      - ItemId: ion_converter
+        Quantity: 1

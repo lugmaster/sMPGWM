@@ -31,7 +31,7 @@ public partial class EquipmentContainer : TabContainer
         _tools = GetNode<FixtureEquipmentPanel>("Tools");
         _weapons.Configure(false);
         _tools.Configure(true);
-        SetTabIcon(0, ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.GetById("hull")));
+        SetTabIcon(0, IconsOne.Travel.SpaceshipJetShooter.IconTexture);
         SetTabIcon(1, ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.GetById("light_weapon")));
         SetTabIcon(2, ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.GetById("mining_lasers")));
         SetTabIcon(3, IconsOne.Travel.PersonPeopleThree.IconTexture);

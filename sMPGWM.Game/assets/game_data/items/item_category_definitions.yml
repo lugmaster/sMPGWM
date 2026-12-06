@@ -1,42 +1,42 @@
 Version: 4.0.0
 Categories:
 - Id: engine
-  TabCategoryId: engine
+  TabCategoryId: modules
   DisplayName: Engines
   Icon: IconsOne.Travel.CarVeichleEngine
   Description: Engines move ships. Afterburner thrust increases engine energy consumption by 25%.
 - Id: hull
-  TabCategoryId: hull
+  TabCategoryId: defense
   DisplayName: Hulls
-  Icon: IconsOne.Travel.SpaceshipJetShooter
+  Icon: IconsTwo.Lorc.LayeredArmor
   Description: Provide protection against attacks. The better the hull, the better the protection
 - Id: shield_generator
-  TabCategoryId: shield_generator
+  TabCategoryId: defense
   DisplayName: Shield Generators
-  Icon: IconsOne.RPG.ItemStatShieldDefenseArmor
+  Icon: IconsTwo.Lorc.SpikyField
   Description: Provide protection against attacks. Shields consume Energy
 - Id: reactor
-  TabCategoryId: reactor
+  TabCategoryId: modules
   DisplayName: Reactors
   Icon: IconsOne.Weather.AtomicEnergyNuclearPowerPlant
   Description: Delivers the ships energy. Without energy no weapons, no shield, no moving
 - Id: battery
-  TabCategoryId: battery
+  TabCategoryId: modules
   DisplayName: Battery
   Icon: IconsOne.Software.BatteryPowerLevelCharging
   Description: A Battery can store overgenerated energy from a ships reactors
 - Id: radar_scanner
-  TabCategoryId: radar_scanner
+  TabCategoryId: modules
   DisplayName: Radar Scanners
   Icon: IconsTwo.Lorc.RadarDish
   Description: Detect ships and reveal information about the selected ship within a shared range.
 - Id: weapon_fixture
-  TabCategoryId: weapon_fixture
+  TabCategoryId: modules
   DisplayName: Weapon Fixture
   Icon: IconsTwo.Lorc.TeslaTurret
   Description: Provides shared weapon capacity. Light weapons use 1 slot, medium weapons 2, and heavy weapons 3.
 - Id: tool_fixture
-  TabCategoryId: tool_fixture
+  TabCategoryId: modules
   DisplayName: Tool Fixture
   Icon: IconsTwo.Delapouite.Lockpicks
   Description: Provides shared tool capacity. Each tool defines its own slot cost.
@@ -81,5 +81,11 @@ Categories:
   TabCategoryId: crafting
   CanStack: true
   DisplayName: Materials
-  Icon: IconsOne.Alchemy.Arsenic
+  Icon: IconsTwo.Delapouite.CargoCrate
   Description: Materials for crafting.
+- Id: product
+  TabCategoryId: crafting
+  CanStack: true
+  DisplayName: Products
+  Icon: IconsTwo.Delapouite.Cpu
+  Description: Products for crafting.

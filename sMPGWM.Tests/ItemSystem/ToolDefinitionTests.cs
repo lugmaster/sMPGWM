@@ -30,22 +30,26 @@ public sealed class ToolDefinitionTests
     }
 
     [Test]
-    public void InventoryTabsCombineWeaponsToolsAndCrafting()
+    public void InventoryTabsFollowAuthoredGroups()
     {
         var data = GameplayTestData.Load();
         foreach (var category in data.ItemCategories.All)
         {
             var expected = category.Id switch
             {
+                "engine" or "reactor" or "battery" or "radar_scanner" or "weapon_fixture" or "tool_fixture" => "modules",
+                "hull" or "shield_generator" => "defense",
                 "light_weapon" or "medium_weapon" or "heavy_weapon" => "weapons",
                 "mining_lasers" or "repairing_lasers" => "tools",
-                "resource" or "material" => "crafting",
+                "resource" or "material" or "product" => "crafting",
                 _ => category.Id
             };
             Assert.That(category.TabCategoryId, Is.EqualTo(expected));
             Assert.That(data.ItemTabs.TryGetById(expected, out _), Is.True);
         }
         Assert.That(data.ItemTabs.TryGetById("mounting_fixtures", out _), Is.False);
+        foreach (var removedTab in new[] { "engine", "reactor", "battery", "radar_scanner", "hull", "shield_generator", "weapon_fixture", "tool_fixture" })
+            Assert.That(data.ItemTabs.TryGetById(removedTab, out _), Is.False);
     }
 
     [Test]

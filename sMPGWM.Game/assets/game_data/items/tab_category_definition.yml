@@ -1,37 +1,13 @@
 Version: 4.0.0
 Tabs:
-  - Id: engine
-    DisplayName: Engines
-    Icon: IconsOne.Travel.CarVeichleEngine
-    Description: Show only engines.
-  - Id: hull
-    DisplayName: Hulls
+  - Id: modules
+    DisplayName: Modules
     Icon: IconsOne.Travel.SpaceshipJetShooter
-    Description: Show only Hulls.
-  - Id: shield_generator
-    DisplayName: Shield Generators
-    Icon: IconsOne.RPG.ItemStatShieldDefenseArmor
-    Description: Show only Shield Generators.
-  - Id: reactor
-    DisplayName: Reactors
-    Icon: IconsOne.Weather.AtomicEnergyNuclearPowerPlant
-    Description: Show only Reactors.
-  - Id: battery
-    DisplayName: Battery
-    Icon: IconsOne.Software.BatteryPowerLevelCharging
-    Description: Show only Batteries.
-  - Id: radar_scanner
-    DisplayName: Radar Scanners
-    Icon: IconsTwo.Lorc.RadarDish
-    Description: Show only radar scanners.
-  - Id: weapon_fixture
-    DisplayName: Weapon Fixtures
-    Icon: IconsTwo.Lorc.TeslaTurret
-    Description: Show only weapon fixtures.
-  - Id: tool_fixture
-    DisplayName: Tool Fixtures
-    Icon: IconsTwo.Delapouite.Lockpicks
-    Description: Show only tool fixtures.
+    Description: Show engines, reactors, batteries, radar scanners, weapon fixtures, and tool fixtures.
+  - Id: defense
+    DisplayName: Defense
+    Icon: IconsTwo.Delapouite.ArmorUpgrade
+    Description: Show hulls and shield generators.
   - Id: weapons
     DisplayName: Weapons
     Icon: IconsOne.Warfare.WeaponSniperRifleGun

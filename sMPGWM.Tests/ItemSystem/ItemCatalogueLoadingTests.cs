@@ -31,6 +31,7 @@ public sealed class ItemCatalogueLoadingTests
             "user://config/items/engine.yml", "user://config/items/hull.yml", "user://config/items/shield_generator.yml",
             "user://config/items/reactor.yml", "user://config/items/light_weapon.yml", "user://config/items/medium_weapon.yml",
             "user://config/items/heavy_weapon.yml", "user://config/items/consumable.yml", "user://config/items/resources.yml", "user://config/items/materials.yml",
+            "user://config/items/products.yml",
             "user://config/items/battery.yml", "user://config/items/weapon_fixture.yml",
             "user://config/items/radar_scanner.yml",
             "user://config/items/tool_fixture.yml", "user://config/items/mining_laser.yml", "user://config/items/repairing_laser.yml"
@@ -69,7 +70,7 @@ public sealed class ItemCatalogueLoadingTests
     }
 
     [Test]
-    public void CraftingContainsResourcesAndMaterials()
+    public void CraftingContainsResourcesMaterialsAndProducts()
     {
         var categories = ItemCatalogueLoader.LoadCategories(Read, _ => null!);
         var tabs = ItemCatalogueLoader.LoadTabs(Read, _ => null!);
@@ -77,11 +78,23 @@ public sealed class ItemCatalogueLoadingTests
         Assert.That(tabs.GetById("crafting").DisplayName, Is.EqualTo("Crafting"));
         Assert.That(categories.GetById("resource").TabCategoryId, Is.EqualTo("crafting"));
         Assert.That(categories.GetById("material").TabCategoryId, Is.EqualTo("crafting"));
+        Assert.That(categories.GetById("product").TabCategoryId, Is.EqualTo("crafting"));
         var resources = 0;
         var materials = 0;
+        var products = 0;
         foreach (var item in items.All)
         {
             if (item is ResourceItemDefinition) resources++;
+            if (item is ProductItemDefinition)
+            {
+                products++;
+                Assert.That(item.CanStack, Is.True);
+                Assert.That(item.StackLimit, Is.EqualTo(5));
+                Assert.That(item.Icon, Is.SameAs(categories.GetById("product").Icon));
+                Assert.That(item.CategoryId, Is.EqualTo("product"));
+                Assert.That(item.Mass, Is.GreaterThan(0));
+                Assert.That(items.SourceFor(item.Id)!.FileName, Is.EqualTo("products.yml"));
+            }
             if (item is MaterialItemDefinition)
             {
                 materials++;
@@ -91,6 +104,8 @@ public sealed class ItemCatalogueLoadingTests
         }
         Assert.That(resources, Is.EqualTo(18));
         Assert.That(materials, Is.EqualTo(22));
+        Assert.That(products, Is.EqualTo(5));
+        Assert.That(items.GetById("silicon_conductor").Mass, Is.EqualTo(1));
     }
 
     private static JObject Read(CatalogueSource source) =>

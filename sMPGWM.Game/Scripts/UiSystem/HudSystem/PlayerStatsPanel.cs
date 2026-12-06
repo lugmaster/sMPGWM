@@ -34,9 +34,9 @@ public partial class PlayerStatsPanel : PanelContainer
         _shield = AddBar(bars, "Shield");
         _energy = AddBar(bars, "Energy");
         AddValue(grid, 0, "Current velocity", IconsOne.Arrows.MediaControlsFastForward);
-        AddValue(grid, 1, "Hull", IconsOne.Travel.SpaceshipJetShooter);
+        AddValue(grid, 1, "Hull", IconsTwo.Lorc.Breastplate);
         AddValue(grid, 2, "Net energy production per second", IconsOne.Software.BatteryPowerLevelCharging);
-        AddValue(grid, 3, "Mass", IconsOne.Sports.FitnessKettlebellWeight);
+        AddValue(grid, 3, "Mass", IconsTwo.Sbed.WeightCrush);
         var currency = HudProvider.CreateIconWithLabel();
         currency.Name = "Currency";
         currency.TooltipText = "Credits";

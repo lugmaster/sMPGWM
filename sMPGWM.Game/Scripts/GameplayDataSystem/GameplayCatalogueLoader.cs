@@ -1,4 +1,5 @@
 using sMPGWM.Scripts.FileLoadingSystem;
+using sMPGWM.Scripts.CraftingSystem;
 using sMPGWM.Scripts.EconomySystem;
 using System;
 using System.Collections.Generic;
@@ -76,7 +77,7 @@ public static class GameplayCatalogueLoader
     {
         Abilities.Source, Effects.Source, Behaviours.Source, Targeting.Source, Classifications.Source,
         Stats.Source, Conditions.Source, Projectiles.Source, DamageSources.Source,
-        LoadoutCatalogueLoader.LoadoutSource, LoadoutCatalogueLoader.InventorySource,
+        LoadoutCatalogueLoader.LoadoutSource, LoadoutCatalogueLoader.InventorySource, CraftingCatalogueLoader.Source,
         EconomyCatalogueLoader.StationLoadoutSource, EconomyCatalogueLoader.TradingPolicySource
     });
 
@@ -108,6 +109,7 @@ public static class GameplayCatalogueLoader
             new DefinitionSet<ProjectileDefinition>(CatalogueParser.Load(Projectiles, read), Projectiles.Source),
             new DefinitionSet<DamageSourceDefinition>(CatalogueParser.Load(DamageSources, read), DamageSources.Source), categories, items, ships)
         {
+            CraftingRecipes = CraftingCatalogueLoader.Load(read, items, categories),
             SpaceStations = new DefinitionSet<sMPGWM.Scripts.SpaceStationSystem.SpaceStationDefinition>(
                 CatalogueParser.Load(new Catalogue<sMPGWM.Scripts.SpaceStationSystem.SpaceStationDefinition>(SpaceStationSource,
                     row => sMPGWM.Scripts.SpaceStationSystem.SpaceStationDefinitionParser.Parse(row, resolveIcon, textureAvailable)), read), SpaceStationSource),

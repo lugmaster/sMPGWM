@@ -23,6 +23,7 @@ CATALOGUES = {
     'conditions': ('conditions.yml', 'condition_schema.yml', 'Conditions'),
     'categories': ('items/item_category_definitions.yml', 'items/item_category_schema.yml', 'Categories'),
     'items': ('ItemDefinitions.yml', 'items/item_schema.yml', 'Items'),
+    'recipes': ('crafting/crafting_recipe_definitions.yml', 'crafting/crafting_recipe_definitions.schema.yml', 'CraftingRecipeDefinitions'),
     'ships': ('ship_definitions.yml', 'ship_schema.yml', 'Ships'), # TEST-SUPPORT: DATA-VALIDATOR-V2-26 | Tests: tools/validate_gameplay_data.py
     'damage': ('damage_sources.yml', 'damage_source_schema.yml', 'DamageSources'),
 }
@@ -48,7 +49,7 @@ UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, 
 def read(name):
     if name == 'ItemDefinitions.yml': # TEST-SUPPORT: ITEM-SPLIT-PY-001 | Tests: tools/validate_gameplay_data.py
         combined = None
-        for category in ['engine', 'hull', 'shield_generator', 'reactor', 'light_weapon', 'medium_weapon', 'heavy_weapon', 'consumable', 'resources', 'materials', 'battery', 'weapon_fixture', 'radar_scanner']:
+        for category in ['engine', 'hull', 'shield_generator', 'reactor', 'light_weapon', 'medium_weapon', 'heavy_weapon', 'consumable', 'resources', 'materials', 'products', 'battery', 'weapon_fixture', 'radar_scanner', 'tool_fixture', 'mining_laser', 'repairing_laser']:
             filename = 'items/' + category + '.yml'
             part = read(filename)
             if combined is None:
@@ -196,6 +197,30 @@ def validate(documents, schemas):
         for grant in item.get('BehaviourGrants', []):
             ref('behaviours', grant['BehaviourId'], owner)
 
+    for id, recipe in indices['recipes'].items():
+        owner = f'recipes:{id}'
+        output_id = recipe['Output']['ItemId']
+        ref('items', output_id, owner + '.Output')
+        ref('categories', recipe['CategoryId'], owner)
+        output = indices['items'].get(output_id)
+        if output is not None:
+            if output['CategoryId'] == 'resource':
+                errors.append(f'{owner}: resources cannot be crafted')
+            if output['CategoryId'] != recipe['CategoryId']:
+                errors.append(f'{owner}: CategoryId must match the output item category')
+        ingredients = set()
+        for component in recipe['RequiredComponents']:
+            item_id = component['ItemId']
+            ref('items', item_id, owner + '.RequiredComponents')
+            ingredient = indices['items'].get(item_id)
+            if ingredient is not None and ingredient['CategoryId'] not in {'resource', 'material', 'product'}:
+                errors.append(f'{owner}: required component {item_id} must be a resource, material, or product')
+            if item_id in ingredients:
+                errors.append(f'{owner}: duplicate required component {item_id}')
+            ingredients.add(item_id)
+            if item_id == output_id:
+                errors.append(f'{owner}: output item cannot be a required component')
+
     visiting, visited = set(), set()
 
     def visit(node):
@@ -217,6 +242,19 @@ def validate(documents, schemas):
 
 def negative_checks(documents, schemas):
     cases = [
+        ('missing recipe output', lambda d: d['recipes']['CraftingRecipeDefinitions'][0].pop('Output')),
+        ('unknown recipe output', lambda d: d['recipes']['CraftingRecipeDefinitions'][0]['Output'].update(ItemId='missing')),
+        ('zero recipe output quantity', lambda d: d['recipes']['CraftingRecipeDefinitions'][0]['Output'].update(Quantity=0)),
+        ('zero recipe ingredient quantity', lambda d: d['recipes']['CraftingRecipeDefinitions'][0]['RequiredComponents'][0].update(Quantity=0)),
+        ('fractional recipe quantity', lambda d: d['recipes']['CraftingRecipeDefinitions'][0]['RequiredComponents'][0].update(Quantity=1.5)),
+        ('empty recipe ingredients', lambda d: d['recipes']['CraftingRecipeDefinitions'][0].update(RequiredComponents=[])),
+        ('unknown recipe ingredient', lambda d: d['recipes']['CraftingRecipeDefinitions'][0]['RequiredComponents'][0].update(ItemId='missing')),
+        ('equipment recipe ingredient', lambda d: d['recipes']['CraftingRecipeDefinitions'][0]['RequiredComponents'][0].update(ItemId='ion_thruster')),
+        ('duplicate recipe ingredient', lambda d: d['recipes']['CraftingRecipeDefinitions'][0]['RequiredComponents'].append(copy.deepcopy(d['recipes']['CraftingRecipeDefinitions'][0]['RequiredComponents'][0]))),
+        ('self-consuming recipe', lambda d: d['recipes']['CraftingRecipeDefinitions'][0]['RequiredComponents'][0].update(ItemId=d['recipes']['CraftingRecipeDefinitions'][0]['Output']['ItemId'])),
+        ('resource recipe output', lambda d: d['recipes']['CraftingRecipeDefinitions'][0].update(CategoryId='resource', Output={'ItemId': 'titanium_ore', 'Quantity': 1})),
+        ('mismatched recipe category', lambda d: d['recipes']['CraftingRecipeDefinitions'][0].update(CategoryId='product')),
+        ('duplicate recipe ID', lambda d: d['recipes']['CraftingRecipeDefinitions'].append(copy.deepcopy(d['recipes']['CraftingRecipeDefinitions'][0]))),
         ('missing ship health', lambda d: d['ships']['Ships'][0].pop('Health')), # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-003 | Tests: tools/validate_gameplay_data.py
         ('zero ship health', lambda d: d['ships']['Ships'][0].update(Health=0)), # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-004 | Tests: tools/validate_gameplay_data.py
         ('negative ship health', lambda d: d['ships']['Ships'][0].update(Health=-1)), # TEST-SUPPORT: SHIP-HEALTH-VALIDATOR-005 | Tests: tools/validate_gameplay_data.py

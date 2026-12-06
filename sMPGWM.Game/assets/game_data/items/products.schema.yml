@@ -1,0 +1,83 @@
+$schema: http://json-schema.org/draft-07/schema#
+type: object
+additionalProperties: false
+required:
+- Version
+- Items
+properties:
+  Version:
+    type: string
+    const: 4.0.0
+  Items:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - Id
+      - DisplayName
+      - Description
+      - CategoryId
+      - Mass
+      not:
+        required:
+        - CanStack
+        - StackLimit
+      properties:
+        Id:
+          type: string
+          pattern: \S
+        DisplayName:
+          type: string
+          pattern: \S
+        CategoryId:
+          const: product
+        Description:
+          type: string
+          pattern: \S
+        CanStack:
+          type: boolean
+        Icon:
+          type:
+          - string
+          - 'null'
+          pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+        StackLimit:
+          type: integer
+          minimum: 2
+          maximum: 2147483646
+        AbilityIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+            maxLength: 64
+          minItems: 1
+        BehaviourGrants:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - BehaviourId
+            - While
+            - Lifetime
+            properties:
+              BehaviourId:
+                type: string
+                pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+                maxLength: 64
+              While:
+                type: string
+                enum:
+                - Carried
+                - Equipped
+              Lifetime:
+                type: string
+                enum:
+                - WhileSourceActive
+          minItems: 1
+        Mass:
+          type: number
+          minimum: 0
+          maximum: 1.7014117331926443e+38
