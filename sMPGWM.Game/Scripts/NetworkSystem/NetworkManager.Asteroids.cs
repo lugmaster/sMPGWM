@@ -282,6 +282,7 @@ public partial class NetworkManager
     {
         if (!CanReceiveAsteroidFields() || session != SynchronizationCoordinator!.SessionWireIdentity || epoch <= _clientInterestEpoch) return;
         if (ids.Count > AsteroidBaselineProtocol.MaxFields) { FailSession("Too many relevant asteroid fields."); return; }
+        ReportInitialization("Network: receiving initial nearby asteroid fields and mining state");
         _expectedFields.Clear();
         foreach (var value in ids)
             if (!AsteroidMiningCodec.Integer(value, 1, int.MaxValue, out var id) || !_expectedFields.Add((int)id))

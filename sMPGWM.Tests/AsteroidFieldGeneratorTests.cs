@@ -65,10 +65,15 @@ public sealed class AsteroidFieldGeneratorTests
     [TestCase(long.MaxValue)]
     public async Task BanksRespectPopulationBoundsAndSeeds(long seed)
     {
+        var steps = new List<string>();
         var catalogue = Load();
         var universe = Universe(seed);
         var result = await AsteroidFieldGenerator.GenerateUniverseAsync(catalogue, universe, Array.Empty<AsteroidFieldExclusion>(), 2,
-            64 * 1024 * 1024, () => Task.CompletedTask);
+            64 * 1024 * 1024, () => Task.CompletedTask, status: (step, _) => steps.Add(step));
+        Assert.That(steps, Does.Contain("Asteroid fields: generating arrangement populations"));
+        Assert.That(steps, Does.Contain("Asteroid fields: placing field boundaries"));
+        Assert.That(steps, Does.Contain("Asteroid fields: placing individual asteroids"));
+        Assert.That(steps[^1], Is.EqualTo("Asteroid fields: arrangement banks ready"));
         Assert.DoesNotThrow(() => AsteroidPopulationValidator.Validate(catalogue, result.Fields, result.Instances));
         Assert.That(result.Fields.Count, Is.InRange(5, 8));
         Assert.That(result.ArrangementBanks.Count, Is.EqualTo(result.Fields.Count));

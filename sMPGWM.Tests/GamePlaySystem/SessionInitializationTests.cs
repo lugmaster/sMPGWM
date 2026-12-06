@@ -5,6 +5,75 @@ namespace sMPGWM.Tests.GamePlaySystem;
 public class SessionInitializationTests
 {
     [Test]
+    public void ReportsUpdateDetailsAndRetainDistinctStepsInExecutionOrder()
+    {
+        var initialization = new SessionInitialization(() => { }, Assert.Fail);
+        initialization.Report(10, "Asteroid appearances", "Loading collider cache: 1/208");
+        initialization.Report(20, "Asteroid appearances", "Loading collider cache: 208/208");
+        Assert.That(initialization.LoadingSteps, Has.Count.EqualTo(1));
+        Assert.That(initialization.LoadingSteps[0], Does.Contain("208/208"));
+        initialization.Report(30, "Asteroid fields", "Placing field 1/10");
+        initialization.Report(25, "Asteroid appearances", "Checksum verified");
+        Assert.That(initialization.Progress.Percent, Is.EqualTo(30));
+        Assert.That(initialization.Progress.Text, Does.Contain("Checksum verified"));
+        Assert.That(initialization.LoadingSteps, Has.Count.EqualTo(2));
+        Assert.That(initialization.LoadingSteps[0], Does.StartWith("Asteroid fields"));
+        Assert.That(initialization.LoadingSteps[1], Does.StartWith("Asteroid appearances"));
+        Assert.That(initialization.LoadingSteps[1], Does.Contain("Checksum verified"));
+    }
+
+    [Test]
+    public void ReportsClampProgressAndBoundHistoryToRecentSteps()
+    {
+        var initialization = new SessionInitialization(() => { }, Assert.Fail);
+        initialization.Report(-5, "Starting");
+        Assert.That(initialization.Progress.Percent, Is.Zero);
+        for (var step = 0; step < 140; step++) initialization.Report(step, $"Step {step}");
+        Assert.That(initialization.Progress.Percent, Is.EqualTo(100));
+        Assert.That(initialization.LoadingSteps, Has.Count.EqualTo(128));
+        Assert.That(initialization.LoadingSteps[0], Is.EqualTo("Step 12"));
+        Assert.That(initialization.LoadingSteps[^1], Is.EqualTo("Step 139"));
+    }
+
+    [Test]
+    public void FastConstructionStepsRemainReadableAfterConstructionReturns()
+    {
+        var initialization = new SessionInitialization(() => { }, Assert.Fail);
+        initialization.PrepareDefinitions(() => { });
+        initialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
+        initialization.Construct(() =>
+        {
+            initialization.Report(65, "Universe: preparing celestial regions and resources");
+            initialization.Report(66, "Population: preparing player and agent loadouts");
+            initialization.Report(67, "Stations: installing population and trading state");
+        });
+        Assert.That(initialization.Stage, Is.EqualTo(SessionInitializationStage.AwaitingSynchronization));
+        Assert.That(initialization.LoadingSteps, Does.Contain("Universe: preparing celestial regions and resources"));
+        Assert.That(initialization.LoadingSteps, Does.Contain("Population: preparing player and agent loadouts"));
+        Assert.That(initialization.LoadingSteps, Does.Contain("Stations: installing population and trading state"));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task LateReportsCannotChangeStoppedOrCompletedLoading(bool stop)
+    {
+        var coordinator = StartSession(() => { }, Assert.Fail);
+        if (stop) coordinator.Stop();
+        else
+        {
+            await coordinator.SessionInitialization.PrepareInventory(_ => Task.CompletedTask);
+            coordinator.SessionInitialization.Synchronize(() => { });
+        }
+        var initialization = coordinator.SessionInitialization;
+        var progress = initialization.Progress;
+        var history = new List<string>(initialization.LoadingSteps);
+        initialization.Report(80, "Late callback", "Stale progress");
+        Assert.That(initialization.Progress, Is.EqualTo(progress));
+        Assert.That(initialization.LoadingSteps, Is.EqualTo(history));
+        coordinator.Stop();
+    }
+
+    [Test]
     public async Task InventoryPreparationKeepsLoadingUntilCompletedAndActivatesOnce()
     {
         var completions = 0;

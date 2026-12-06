@@ -157,6 +157,7 @@ public partial class NetworkManager
     {
         if (!IsHostMessage() || SynchronizationCoordinator == null || !_clientJoin.HasWorld ||
             session != SynchronizationCoordinator.SessionWireIdentity) return;
+        if (baseline && !_hasDockingBaseline) ReportInitialization("Network: applying initial station docking state");
         if (!_hasResourceBaseline || !_dockingReceiver.Apply(GameWorld, rows, _resolveDockingEntity ??= ResolveNetworkEntity, baseline))
         { FailSession("Invalid station docking state."); return; }
         if (baseline) _hasDockingBaseline = true;

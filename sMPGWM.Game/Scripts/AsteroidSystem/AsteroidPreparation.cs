@@ -20,17 +20,17 @@ public static class AsteroidPreparation
 
     // Call on the main thread; yieldToFrame must resume there before any engine work.
     public static async Task<PreparedAsteroidCatalogue> PrepareAsync(Func<Task> yieldToFrame,
-        Action<int, int> progress, CancellationToken cancellation = default)
+        Action<int, int> progress, CancellationToken cancellation = default, Action<string, string>? status = null)
     {
         cancellation.ThrowIfCancellationRequested();
-        if (Current is { } current) { progress(current.Appearances.Count, current.Appearances.Count); return current; }
+        if (Current is { } current) { status?.Invoke("Asteroid appearances: reusing prepared textures and colliders", $"{current.Appearances.Count} appearances"); progress(current.Appearances.Count, current.Appearances.Count); return current; }
         if (_preparing) throw new InvalidOperationException("An asteroid preparation pipeline is already running.");
         _preparing = true;
         using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         _preparationCancellation = linkedCancellation;
         try
         {
-            var result = await BuildAsync(yieldToFrame, progress, linkedCancellation.Token);
+            var result = await BuildAsync(yieldToFrame, progress, linkedCancellation.Token, status: status);
             if (linkedCancellation.IsCancellationRequested) { result.Dispose(); linkedCancellation.Token.ThrowIfCancellationRequested(); }
             Current = result;
             return result;
@@ -41,7 +41,7 @@ public static class AsteroidPreparation
     // TEST-SUPPORT: ASTEROID-CACHE-ROOT-001
     // Tests: sMPGWM.Tests.AsteroidPreparationTests
     internal static async Task<PreparedAsteroidCatalogue> BuildAsync(Func<Task> yieldToFrame,
-        Action<int, int> progress, CancellationToken cancellation, string? cacheDirectory = null)
+        Action<int, int> progress, CancellationToken cancellation, string? cacheDirectory = null, Action<string, string>? status = null)
     {
         var timer = Stopwatch.StartNew();
         var slice = Stopwatch.StartNew();
@@ -57,6 +57,7 @@ public static class AsteroidPreparation
         };
         inputs.Add("field-generation", AsteroidFieldGenerator.Algorithm);
         inputs.Add("ship-clearance-v1", allowedContactPenetration.ToString("R", CultureInfo.InvariantCulture));
+        status?.Invoke("Asteroid catalogues: loading types, appearances and field rules", "");
         var definitions = AsteroidCatalogueLoader.Load(source =>
         {
             cancellation.ThrowIfCancellationRequested();
@@ -105,6 +106,7 @@ public static class AsteroidPreparation
                 if (buffers > AsteroidSourceReader.MaximumBufferBytes)
                     throw new ArgumentException($"{group.Key}: accounted asteroid preparation buffers exceed 256 MiB.");
                 peakBuffers = Math.Max(peakBuffers, buffers);
+                status?.Invoke("Asteroid appearances: reading textures and calculating input checksums", $"{completed}/{prepared.Length} appearances");
                 var imageHash = Convert.ToHexString(SHA256.HashData(bytes));
                 using var atlas = new Image();
                 var error = atlas.LoadPngFromBuffer(bytes);
@@ -125,10 +127,12 @@ public static class AsteroidPreparation
                     var entry = definitions.Appearances[index];
                     using var isolated = AsteroidImageExtractor.Extract(atlas, entry.Rect, entry.FootprintCells, entry.PackingRotationDegrees);
                     var key = AsteroidColliderCache.ComputeKey(entry, imageHash, inputs["engine"], Profile);
+                    status?.Invoke("Asteroid appearances: loading collider cache", $"{completed + 1}/{prepared.Length} appearances");
                     var polygons = cache.Read(key);
                     if (polygons != null) hits++;
                     else
                     {
+                        status?.Invoke("Asteroid appearances: generating and validating colliders", $"{completed + 1}/{prepared.Length} appearances");
                         polygons = AsteroidColliderBuilder.Build(isolated, entry.Identity);
                         cache.Write(key, polygons);
                     }
@@ -149,6 +153,7 @@ public static class AsteroidPreparation
             }
             cancellation.ThrowIfCancellationRequested();
             longestSlice = Math.Max(longestSlice, slice.Elapsed.TotalMilliseconds);
+            status?.Invoke("Asteroid appearances: calculating catalogue compatibility checksum", $"{hits}/{prepared.Length} colliders loaded from cache");
             return new PreparedAsteroidCatalogue(definitions, prepared, ChecksumGenerator.Compute(inputs),
                 new AsteroidPreparationMetrics(timer.Elapsed.TotalMilliseconds, longest, textureBytes, peakBuffers, hits, pieces, vertices,
                     longestSlice, definitionMilliseconds, longestDecode), allowedContactPenetration);

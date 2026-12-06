@@ -49,30 +49,54 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
         else
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         if (!IsInsideTree() || generation != _navigationGeneration || session.State == SessionState.Stopped) return;
-        session.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
+        session.SessionInitialization.PrepareDefinitions(() =>
+        {
+            GameConfig.EnsureCompatibilityData();
+            foreach (var catalogue in GameplayDataSystem.GameplayDefinitions.PreparedCatalogues)
+                session.SessionInitialization.Report(5, $"Catalogue ready: {catalogue}", "Loaded at application startup");
+            session.SessionInitialization.Report(8, "Ship, station and visual-effect assets ready", "Prepared at application startup");
+        });
         if (session.State == SessionState.Stopped) return;
-        await session.SessionInitialization.PrepareAsteroidAssets(async (progress, cancellation) =>
+        await session.SessionInitialization.PrepareAsteroidAssets(async (_, cancellation) =>
         {
             async Task YieldFrame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            var appearancePercent = 10;
             var assets = await AsteroidPreparation.PrepareAsync(YieldFrame,
-                (completed, total) => progress(completed, total * 2), cancellation);
+                (completed, total) => appearancePercent = 10 + (total == 0 ? 0 : 20 * completed / total), cancellation,
+                (step, detail) => session.SessionInitialization.Report(appearancePercent, step, detail));
             if (_pendingStartupData is { RestoredWorldState: null, Role: NetworkRole.Host } startup)
             {
-                var universe = startup.Universe ?? UniverseGenerator.GenerateDefault();
+                await YieldFrame();
+                cancellation.ThrowIfCancellationRequested();
+                var universe = startup.Universe ?? UniverseGenerator.GenerateDefault(step => session.SessionInitialization.Report(32, step));
+                if (startup.Universe != null)
+                    session.SessionInitialization.Report(32, "Universe: using the generated setup preview", $"{universe.Systems.Length} systems, {universe.Bodies.Length} celestial bodies");
+                session.SessionInitialization.Report(34, "Population: preparing player and agent loadouts");
+                await YieldFrame();
+                cancellation.ThrowIfCancellationRequested();
                 var population = startup.Population ?? DevelopmentWorldFixture.Create(GameConfig.UseDevLoadout,
                     GameConfig.UseDevSpawningFixture, unchecked((ulong)universe.Seed));
                 if (startup.Population == null) population = UniversePopulation.AtSpawn(population, universe.SpawnPosition);
+                session.SessionInitialization.Report(36, "Stations: preparing assets and generating station population");
+                await YieldFrame();
+                cancellation.ThrowIfCancellationRequested();
                 SpaceStationSystem.SpaceStationPreparation.Prepare(GameplayDataSystem.GameplayDefinitions.Current.SpaceStations.All);
                 var stations = WorldStationPopulation.Generate(universe, population);
+                session.SessionInitialization.Report(38, "Asteroid fields: reserving clearance around stations and spawn points");
                 var reservations = AsteroidWorldReservations.Create(assets.Definitions, population, stations);
+                var fieldPercent = 40;
                 var layout = startup.AsteroidLayout ?? await AsteroidFieldGenerator.GenerateUniverseAsync(assets.Definitions,
                     universe, reservations, GameConfig.AsteroidLayoutVariantCount, GameConfig.AsteroidLayoutMemoryBytes,
-                    YieldFrame, cancellation, progress: (completed, total) => progress(total + completed, total * 2), frequency: startup.AsteroidFrequency);
+                    YieldFrame, cancellation, progress: (completed, total) => fieldPercent = 40 + (total == 0 ? 0 : 24 * completed / total),
+                    frequency: startup.AsteroidFrequency, status: (step, detail) => session.SessionInitialization.Report(fieldPercent, step, detail));
+                if (startup.AsteroidLayout != null)
+                    session.SessionInitialization.Report(64, "Asteroid fields: using supplied arrangements");
                 cancellation.ThrowIfCancellationRequested();
                 _pendingStartupData = startup with { Population = population, AsteroidLayout = layout, Universe = universe, Stations = stations };
             }
         });
         if (!IsInsideTree() || generation != _navigationGeneration || session.State == SessionState.Stopped) return;
+        session.SessionInitialization.Report(65, "Loading the game scene and player interface...");
         try { ChangeScene(GameFlowSceneProvider.MainGameScene, GameFlowState.Loading); }
         catch (Exception error) { session.Fail($"Cannot load game: {error.Message}"); }
     }
@@ -85,7 +109,8 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
         _gameFlowState = state;
         if (state == GameFlowState.Loading)
             ModalController.Instance.ShowLoadingScreen(() =>
-                SessionCoordinator?.SessionInitialization.Progress ?? (0, "Loading session..."));
+                SessionCoordinator?.SessionInitialization.Progress ?? (0, "Loading session..."),
+                () => SessionCoordinator?.SessionInitialization.LoadingSteps ?? Array.Empty<string>());
         else
             ModalController.Instance.HideLoadingScreen();
         Logger.Info($"Game flow: {state}");

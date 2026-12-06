@@ -238,6 +238,7 @@ public partial class NetworkManager
         var entity = index == 0 ? "" : ResolveNetworkEntity(index);
         if (entity == null) { FailSession("Unknown inventory binding."); return; }
         rows[2] = entity;
+        if (!_hasItemBaseline) ReportInitialization("Network: applying initial inventory and equipment");
         if (!ItemSnapshotCodec.Apply(rows, owner))
         {
             FailSession("Invalid inventory snapshot.");

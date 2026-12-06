@@ -22,8 +22,10 @@ internal static class GameSessionFactory
     public static GameSession Create(SessionScope scope, Node parent, UiCanvas canvas, Node world,
         NetworkStartupData startup, SessionCoordinator coordinator)
     {
+        var initialization = coordinator.SessionInitialization;
         if (startup.RestoredWorldState is { } supplied)
         {
+            initialization.Report(65, "Saved session: validating universe and player state");
             if (supplied.Universe is { } savedUniverse)
             {
                 var current = UniversePreset.LoadDefault();
@@ -41,6 +43,7 @@ internal static class GameSessionFactory
             }
             if (!hasHost) throw new InvalidOperationException("Restored startup requires the host's controlled ship.");
         }
+        initialization.Report(65, "Session: preparing abilities and station assets");
         var abilities = scope.Own(new AbilityRuntime(GameplayDefinitions.Current));
         SpaceStationSystem.SpaceStationPreparation.Prepare(GameplayDefinitions.Current.SpaceStations.All);
         var gameWorld = new GameWorld
@@ -50,19 +53,27 @@ internal static class GameSessionFactory
         scope.Defer(() => ReleaseNode(gameWorld));
         scope.Defer(gameWorld.Clear);
         if (startup.Role == NetworkRole.Host)
+        {
+            initialization.Report(65, "Universe: preparing celestial regions and resources");
             gameWorld.InstallUniverse(startup.RestoredWorldState?.Universe ?? startup.Universe ?? UniverseGenerator.GenerateDefault());
+        }
         if (startup.RestoredWorldState is { } restored)
         {
+            initialization.Report(65, "Saved session: restoring ships, items, stations and asteroid state");
             gameWorld.RestoreState(restored);
             abilities.RestoreSequence(restored.AbilitySequence);
         }
         var asteroidAssets = AsteroidPreparation.Current ?? throw new InvalidOperationException("Asteroid assets are not ready.");
         if (startup.Role == NetworkRole.Host)
+        {
+            initialization.Report(66, "Population: preparing player and agent loadouts");
             gameWorld.InstallPopulation(startup.Population ?? UniversePopulation.AtSpawn(DevelopmentWorldFixture.Create(
                 GameConfigSystem.GameConfig.UseDevLoadout, GameConfigSystem.GameConfig.UseDevSpawningFixture,
                 0), gameWorld.Universe!.SpawnPosition));
+        }
         if (startup.Role == NetworkRole.Host && startup.RestoredWorldState == null)
         {
+            initialization.Report(66, "Stations: installing population and trading state");
             if (startup.Stations is { } stations)
             {
                 if (!gameWorld.ApplySpaceStations(stations, true)) throw new InvalidOperationException("Invalid prepared station population.");
@@ -70,8 +81,12 @@ internal static class GameSessionFactory
             else gameWorld.GenerateSpaceStations();
         }
         if (startup.Role == NetworkRole.Host && gameWorld.Asteroids == null)
+        {
+            initialization.Report(67, "Asteroid fields: installing prepared world layout");
             gameWorld.InstallAsteroids(asteroidAssets, startup.AsteroidLayout ??
                 throw new InvalidOperationException("Host startup requires a prepared asteroid layout. Generate the universe asteroid fields before creating the session."));
+        }
+        initialization.Report(67, "Player: preparing controls, inventory transfers and hotbar");
         var transfers = scope.Own(new InventoryEquipmentTransferService());
         var hotbar = scope.Own(new ItemHotbarController(transfers,
             error => Logger.Error($"Hotbar observer failed: {error}")) { SupportsAbility = id => abilities.GameplayCatalogues.AbilityDefinitions.IsSupported(id, out _) });
@@ -106,6 +121,7 @@ internal static class GameSessionFactory
         }
         gameWorld.LocalParticipantChanged += BindLocalParticipant;
         scope.Defer(() => gameWorld.LocalParticipantChanged -= BindLocalParticipant);
+        initialization.Report(68, "Universe: preparing background and celestial presentation");
         ParallaxMotion? background = null;
         void ConfigureBackground(UniverseManifest manifest)
         {
@@ -134,6 +150,7 @@ internal static class GameSessionFactory
         world.AddChild(gameWorld);
         gameWorld.AddChild(new CelestialDiscoveryUpdater(gameWorld));
         var network = new NetworkManager { Name = nameof(NetworkManager), NetworkStartupData = startup, GameWorld = gameWorld, AbilityRuntime = abilities, GameplaySimulation = scope.Own(new GameplaySimulation(gameWorld, abilities)) };
+        network.InitializationProgress += step => initialization.Report(70, step);
         var sensors = scope.Own(new SensorSystem.ShipSensorController(gameWorld));
         player.ShipSensorController = sensors;
         network.LocalScanTarget = () => sensors.ScanTarget;
@@ -141,6 +158,7 @@ internal static class GameSessionFactory
         canvas.BindSensors(sensors, network);
         scope.Defer(() => canvas.BindSensors(null, null));
         player.ReloadRequested += network.ReloadWeapons;
+        initialization.Report(68, "Effects: preparing weapons, explosions and mining tools");
         var effects = new VfxSystem.ShotPresentationController { Name = "WeaponEffects" };
         scope.Defer(() => ReleaseNode(effects));
         world.AddChild(effects);
@@ -177,6 +195,7 @@ internal static class GameSessionFactory
         };
         scope.Defer(() => ReleaseNode(synchronization));
         scope.Defer(synchronization.Stop);
+        initialization.Report(69, "Player: binding targeting, sensors and gameplay interfaces");
         transfers.SetAuthority(network.RequestItemTransfer);
         targeting = new AbilityTargetingController(network, player, canvas) { Name = "AbilityTargeting" };
         world.AddChild(targeting);
@@ -206,16 +225,19 @@ internal static class GameSessionFactory
         {
             try
             {
+                initialization.Report(70, "Player: applying local loadout, hotbar and weapons");
                 bindings.VerifyReady();
                 bindings.InitializeAbilitySelection(startup.RestoredWorldState?.LocalHotbar);
                 foreach (var ship in gameWorld.Ships) ship.ShipWeaponController.Refresh();
                 synchronization.Activate();
+                initialization.Report(75, "Asteroid fields: preparing nearby bodies and colliders");
                 await gameWorld.PrepareInitialAsteroidCapacityAsync(
                     async () => await parent.ToSignal(parent.GetTree(), SceneTree.SignalName.ProcessFrame),
                     asteroidStartupCancellation.Token);
                 if (sessionReleased) return;
                 if (DisplayServer.GetName() != "headless")
                 {
+                    initialization.Report(85, "Universe: preparing celestial textures and map previews");
                     var tree = parent.GetTree();
                     // Let the newly bound camera settle before checking its visible celestial coverage.
                     for (var frame = 0; frame < 2; frame++)
@@ -233,13 +255,17 @@ internal static class GameSessionFactory
                     }
                 }
                 if (sessionReleased) return;
-                await coordinator.SessionInitialization.PrepareInventory(canvas.PrepareInventoryPresentationAsync);
+                await initialization.PrepareInventory(cancellation => canvas.PrepareInventoryPresentationAsync(cancellation,
+                    step => initialization.Report(95, step)));
                 if (sessionReleased || coordinator.SessionInitialization.Stage != SessionInitializationStage.InventoryReady) return;
                 bindings.VerifyReady();
                 coordinator.SessionInitialization.Synchronize(() =>
                 {
                     if (startup.Role == NetworkRole.Host && startup.RestoredWorldState == null)
+                    {
+                        initialization.Report(99, "Population: activating agent spawners");
                         gameWorld.Population!.ActivateAgentSpawners();
+                    }
                 });
             }
             catch (Exception error)
@@ -250,6 +276,9 @@ internal static class GameSessionFactory
         scope.Own(new PlayerRespawnController(player, network));
         network.MembershipChanged += notifications.MembershipChanged;
         network.LocalJoined += notifications.LocalJoined;
+        initialization.Report(69, startup.Role == NetworkRole.Host
+            ? "Network: starting host and spawning player"
+            : "Network: connecting and synchronizing universe, ships, items, stations and asteroid fields");
         parent.AddChild(network);
         return new GameSession(player, messages, network) { ItemHotbarController = hotbar };
     }

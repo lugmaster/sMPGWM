@@ -13,11 +13,16 @@ public static class UniverseGenerator
     private const double OrbitalSpacingMultiplier = 2.5;
     private const double MinimumOrbitalGap = 1;
 
-    public static UniverseManifest GenerateDefault() => Generate(UniversePreset.LoadDefault());
+    public static UniverseManifest GenerateDefault(Action<string>? status = null)
+    {
+        status?.Invoke("Universe: loading celestial definitions and resource rules");
+        return Generate(UniversePreset.LoadDefault(), status);
+    }
 
-    public static UniverseManifest Generate(UniversePreset preset)
+    public static UniverseManifest Generate(UniversePreset preset, Action<string>? status = null)
     {
         ArgumentNullException.ThrowIfNull(preset);
+        status?.Invoke("Universe: generating stars, planets and moons");
         var random = new UniverseRandom(preset.LayoutSeed);
         var bodies = new List<Body>();
         var systems = new List<SystemData>();
@@ -85,6 +90,7 @@ public static class UniverseGenerator
         }
         var radii = new double[systems.Count];
         for (var i = 0; i < radii.Length; i++) radii[i] = systems[i].Radius;
+        status?.Invoke("Universe: placing star systems");
         var positions = UniverseSystemPacker.Pack(radii, preset.Layout, random);
         var left = double.PositiveInfinity;
         var top = double.PositiveInfinity;
@@ -100,6 +106,7 @@ public static class UniverseGenerator
             bottom = Math.Max(bottom, position.Y + system.Radius + preset.Margin);
         }
         var bounds = new Vector2((float)(right - left), (float)(bottom - top));
+        status?.Invoke("Universe: assigning celestial positions, lighting and spawn location");
         var result = new UniverseBody[bodies.Count];
         var spawnBody = -1;
         var spawnDistance = double.PositiveInfinity;

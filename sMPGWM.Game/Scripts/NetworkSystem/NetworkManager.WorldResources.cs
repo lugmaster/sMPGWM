@@ -46,6 +46,7 @@ public partial class NetworkManager
             payload[1].AsString() != SynchronizationCoordinator.SessionWireIdentity) return;
         if (!WorldResourceCodec.TryDecode(payload, SynchronizationCoordinator.SessionWireIdentity, out var packet))
         { FailSession("Invalid world resource packet."); return; }
+        if (!_hasResourceBaseline) ReportInitialization("Network: applying initial stations and world resources");
         WorldResourceAdmission admission;
         try { admission = _worldResources.Apply(packet, GameWorld); }
         catch (Exception error) { FailSession("World resource state failed: " + error.Message); return; }

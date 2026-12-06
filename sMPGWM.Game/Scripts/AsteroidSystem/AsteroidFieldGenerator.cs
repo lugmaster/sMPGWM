@@ -12,12 +12,13 @@ public static class AsteroidFieldGenerator
     public static async Task<AsteroidFieldLayout> GenerateUniverseAsync(AsteroidCatalogue catalogue,
         UniverseManifest universe, IReadOnlyList<AsteroidFieldExclusion> reservations, int variantCount,
         long memoryLimitBytes, Func<Task> yieldToFrame, CancellationToken cancellation = default,
-        IAsteroidFieldPlacement? placement = null, Action<int, int>? progress = null, int frequency = 1)
+        IAsteroidFieldPlacement? placement = null, Action<int, int>? progress = null, int frequency = 1, Action<string, string>? status = null)
     {
         if (variantCount is < 2 or > 32 || memoryLimitBytes <= 0) throw new ArgumentException("Invalid arrangement bank limits.");
         var seed = unchecked((ulong)universe.Seed);
         var settings = catalogue.Generation;
         var multiplier = frequency switch { 0 => settings.FewFrequency, 1 => settings.NormalFrequency, 2 => settings.ManyFrequency, _ => throw new ArgumentOutOfRangeException(nameof(frequency)) };
+        status?.Invoke("Asteroid fields: determining field counts", "");
         var requests = new List<(int Preset, UniverseSystemDefinition? System)>();
         foreach (var system in universe.Systems)
         {
@@ -49,6 +50,7 @@ public static class AsteroidFieldGenerator
                 throw new InvalidOperationException($"Asteroid field {fieldId} requires {count} instances; exceeds [asteroids] max_instances_per_field ({GameConfigSystem.GameConfig.AsteroidMaxInstancesPerField}) in config.cfg.");
             bytes = checked(bytes + (long)count * variantCount * 64);
             if (bytes > memoryLimitBytes) throw new InvalidOperationException($"Asteroid arrangement memory budget exceeded: seed={seed}, field={fieldId}, required={bytes}, limit={memoryLimitBytes}.");
+            status?.Invoke("Asteroid fields: generating arrangement populations", $"Field {f + 1}/{fields.Length}, {variantCount} arrangements, {count} asteroids each");
             var planned = new AsteroidPlannedInstance[variantCount][];
             var maxArea = 0d;
             var maxReach = 0f;
@@ -64,11 +66,13 @@ public static class AsteroidFieldGenerator
                 maxArea = Math.Max(maxArea, area);
             }
             var radius = (float)(Math.Sqrt(maxArea / settings.Layers / (Math.PI * definition.Coverage)) * definition.ExtentScale + maxReach);
+            status?.Invoke("Asteroid fields: placing field boundaries", $"Field {f + 1}/{fields.Length}");
             var center = Distribute(fieldId, radius, request.System, universe, fields, f, exclusions, settings, seed);
             fields[f] = new AsteroidFieldRecord(fieldId, request.Preset, center, count) { Radius = radius, SystemId = request.System?.Id ?? -1 };
             var variants = new AsteroidInstanceRecord[variantCount][];
             for (var variant = 0; variant < variantCount; variant++)
             {
+                status?.Invoke("Asteroid fields: placing individual asteroids", $"Field {f + 1}/{fields.Length}, arrangement {variant + 1}/{variantCount}, {count} asteroids");
                 var positions = await placement.PlaceAsync(planned[variant], radius, AsteroidSeed.Derive(seed, fieldId, variant, 3), settings, yieldToFrame, cancellation);
                 if (positions.Length != count) throw new InvalidOperationException($"Placement returned the wrong count: seed={seed}, field={fieldId}, variant={variant}.");
                 variants[variant] = new AsteroidInstanceRecord[count];
@@ -87,6 +91,7 @@ public static class AsteroidFieldGenerator
             await yieldToFrame();
         }
         cancellation.ThrowIfCancellationRequested();
+        status?.Invoke("Asteroid fields: arrangement banks ready", $"{fields.Length} fields, {initial.Count} initial asteroids");
         return new AsteroidFieldLayout(seed, nextId, fields, initial.ToArray(), banks);
     }
 

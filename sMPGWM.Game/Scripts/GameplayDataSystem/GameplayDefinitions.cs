@@ -18,6 +18,7 @@ public static class GameplayDefinitions
     private static PreparedData? Data;
     public static GameplayCatalogues Current => Data?.Catalogues ??
         throw new InvalidOperationException("Definitions have not been initialized. Complete definition startup before accessing them.");
+    public static IReadOnlyList<string> PreparedCatalogues { get; private set; } = Array.Empty<string>();
     internal static string Checksum => Data?.Checksum ?? string.Empty;
 
     public static void Initialize()
@@ -26,13 +27,18 @@ public static class GameplayDefinitions
         if (string.IsNullOrEmpty(GameConfig.ConfigDataChecksum))
             throw new InvalidOperationException("Configuration is not loaded.");
         var inputs = new Dictionary<string, string>(StringComparer.Ordinal);
+        var preparedCatalogues = new List<string>();
         try
         {
             if (Godot.FileAccess.FileExists("user://config/ships/Ships.yml"))
                 throw new InvalidOperationException("Legacy ship definitions found at user://config/ships/Ships.yml. " +
                     "Move custom definitions to user://config/ships/ship_definitions.yml and remove the legacy file before starting.");
-            var result = GameplayCatalogueLoader.TryLoad(source => FileLoader.LoadYaml(
-                source.UserPath, source.DefaultPath, source.SchemaPath, inputs), IconReferences.Get,
+            var result = GameplayCatalogueLoader.TryLoad(source =>
+            {
+                var document = FileLoader.LoadYaml(source.UserPath, source.DefaultPath, source.SchemaPath, inputs);
+                preparedCatalogues.Add(System.Text.RegularExpressions.Regex.Replace(source.RootKey, "(?<=[a-z])(?=[A-Z])", " "));
+                return document;
+            }, IconReferences.Get,
                 path => ResourceLoader.Load<Texture2D>(path) is { } texture &&
                     texture.GetWidth() > 0 && texture.GetHeight() > 0);
             if (!result.IsSuccess) throw new InvalidOperationException(result.Error!.ToDisplayString());
@@ -42,6 +48,7 @@ public static class GameplayDefinitions
             foreach (var diagnostic in catalogues.SupportDiagnostics) Logger.Warning(diagnostic);
             foreach (var input in inputs) Logger.Info($"Compatibility file={input.Key} hash={ChecksumGenerator.Hash(input.Value)}");
             Logger.Info($"Compatibility development={GameConfig.Development} config={GameConfig.ConfigDataChecksum} data={checksum}");
+            PreparedCatalogues = preparedCatalogues.AsReadOnly();
             Data = new PreparedData(catalogues, checksum, new ReadOnlyDictionary<string, string>(inputs));
         }
         catch (ArgumentException error)

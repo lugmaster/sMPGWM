@@ -182,15 +182,19 @@ public partial class UiCanvas : CanvasLayer
     }
 
     internal Task PrepareInventoryPresentationAsync(CancellationToken cancellation) =>
-        PrepareInventoryPresentationCoreAsync(cancellation, null);
+        PrepareInventoryPresentationCoreAsync(cancellation, null, null);
+
+    internal Task PrepareInventoryPresentationAsync(CancellationToken cancellation, Action<string> report) =>
+        PrepareInventoryPresentationCoreAsync(cancellation, null, report);
 
     // TEST-SUPPORT: INVENTORY-PREPARATION-CONTROLLED-YIELD-1
     // Tests: sMPGWM.Tests.UiSystem.InventoryOpeningTests
     // Tests: sMPGWM.Tests.UiSystem.StationBoardingLifecycleTests
     internal Task PrepareInventoryPresentationAsync(CancellationToken cancellation, Func<Task> yield) =>
-        PrepareInventoryPresentationCoreAsync(cancellation, yield);
+        PrepareInventoryPresentationCoreAsync(cancellation, yield, null);
 
-    private async Task PrepareInventoryPresentationCoreAsync(CancellationToken cancellation, Func<Task>? controlledYield)
+    private async Task PrepareInventoryPresentationCoreAsync(CancellationToken cancellation, Func<Task>? controlledYield,
+        Action<string>? report)
     {
         cancellation.ThrowIfCancellationRequested();
         var inventory = _inventory ?? throw new InvalidOperationException("Inventory is not bound.");
@@ -234,16 +238,20 @@ public partial class UiCanvas : CanvasLayer
                 cover.AddChild(screen);
                 screen.UpdateProgress(95, "Preparing inventory...");
             }
+            report?.Invoke("Inventory: constructing window and controls");
             // Let the loading cover draw before constructing any controls.
             await Yield();
             menu = _windowManager.PrepareInventoryWindow();
             menu.NetworkManager = _network;
+            report?.Invoke("Inventory: preparing item and equipment views");
             await Yield();
             await menu.PrepareAsync(inventory, equipment, _inventoryViewState, Yield);
+            report?.Invoke("Stations: preparing boarding and trading interfaces");
             await PrepareBoardingPresentationAsync(inventory, Yield);
             Verify();
             if (!headless)
             {
+                report?.Invoke("Interfaces: warming inventory, equipment and boarding rendering");
                 _windowManager.SetInventoryWarmupVisible(true);
                 SetBoardingWarmupVisible(true);
                 var equipmentView = menu.GetNode<EquipmentContainer>("%EquipmentSection/%EquipmentContainer");
@@ -262,6 +270,7 @@ public partial class UiCanvas : CanvasLayer
                 }
                 equipmentView.CurrentTab = selectedTab;
             }
+            report?.Invoke("Interfaces: finalizing inventory and boarding layouts");
             var settled = 0;
             while (settled < 2)
             {

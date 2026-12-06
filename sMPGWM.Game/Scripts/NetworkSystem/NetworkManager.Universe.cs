@@ -20,6 +20,7 @@ public partial class NetworkManager
         if (!IsHostMessage() || _clientJoin.Phase != ClientJoinPhase.AwaitingSnapshot || _universeReceived) return;
         try
         {
+            ReportInitialization("Universe: reconstructing host celestial layout and resources");
             if (!UniverseManifestCodec.TryReadSelection(payload, out var manifest))
                 throw new InvalidOperationException("Invalid or incompatible universe manifest.");
             GameWorld.InstallUniverse(manifest);

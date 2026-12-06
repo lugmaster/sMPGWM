@@ -38,10 +38,16 @@ public sealed class AsteroidPreparationTests
     public void ColdAndWarmPreparationAgree()
     {
         var progress = 0;
+        var coldSteps = new List<string>();
+        var warmSteps = new List<string>();
         var cache = ProjectSettings.GlobalizePath("user://cache/preparation-test-" + Guid.NewGuid().ToString("N"));
         using var cold = AsteroidPreparation.BuildAsync(() => Task.CompletedTask,
-            (done, total) => { Assert.That(done, Is.InRange(0, total)); progress = done; }, CancellationToken.None, cache).GetAwaiter().GetResult();
-        using var warm = AsteroidPreparation.BuildAsync(() => Task.CompletedTask, (_, _) => { }, CancellationToken.None, cache).GetAwaiter().GetResult();
+            (done, total) => { Assert.That(done, Is.InRange(0, total)); progress = done; }, CancellationToken.None, cache, (step, _) => coldSteps.Add(step)).GetAwaiter().GetResult();
+        using var warm = AsteroidPreparation.BuildAsync(() => Task.CompletedTask, (_, _) => { }, CancellationToken.None, cache, (step, _) => warmSteps.Add(step)).GetAwaiter().GetResult();
+        Assert.That(coldSteps, Does.Contain("Asteroid appearances: generating and validating colliders"));
+        Assert.That(warmSteps, Does.Contain("Asteroid appearances: loading collider cache"));
+        Assert.That(warmSteps, Does.Not.Contain("Asteroid appearances: generating and validating colliders"));
+        Assert.That(warmSteps[^1], Is.EqualTo("Asteroid appearances: calculating catalogue compatibility checksum"));
         Assert.That(cold.Metrics.CacheHits, Is.Zero);
         Assert.That(progress, Is.EqualTo(208));
         Assert.That(warm.Metrics.CacheHits, Is.EqualTo(208));

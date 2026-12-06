@@ -30,6 +30,7 @@ public class GodotIntegrationTests
             CopyTree(Path.Combine(game, ".godot/mono/temp/bin", configuration), Path.Combine(staging, ".godot/mono/temp/bin/Debug"));
             CopyTree(Path.Combine(game, "Scripts"), Path.Combine(staging, "Scripts"));
             CopyTree(Path.Combine(game, "assets/ui/cursors"), Path.Combine(staging, "assets/ui/cursors"));
+            CopyTree(Path.Combine(game, "assets/loadingscreen"), Path.Combine(staging, "assets/loadingscreen"));
             CopyTree(Path.Combine(game, "assets/game_data"), Path.Combine(staging, "assets/game_data"));
             CopyTree(Path.Combine(game, "assets/ui/icons/atlases"), Path.Combine(staging, "assets/ui/icons/atlases"));
             Copy(Path.Combine(game, "scenes/game/game_objects/ship.tscn"), Path.Combine(staging, "scenes/game/game_objects/ship.tscn"));

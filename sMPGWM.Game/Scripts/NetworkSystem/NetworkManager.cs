@@ -32,6 +32,14 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     public NetworkStartupData NetworkStartupData { get; init; } = null!;
     public event Action<string>? Failed;
     public event Action? SessionReady;
+    public event Action<string>? InitializationProgress;
+    private readonly HashSet<string> _initializationSteps = new(StringComparer.Ordinal);
+    private bool _initialJoinComplete;
+
+    private void ReportInitialization(string step)
+    {
+        if (!_stopped && !_initialJoinComplete && _initializationSteps.Add(step)) InitializationProgress?.Invoke(step);
+    }
     public event Action<int, bool, string>? MembershipChanged;
     public event Action<string>? LocalJoined;
 
@@ -56,6 +64,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         }
         try
         {
+            ReportInitialization(_startup.Role == NetworkRole.Host
+                ? "Network: starting host transport" : "Network: connecting to host transport");
             var api = (SceneMultiplayer)Multiplayer;
             _previousObjectDecoding = api.AllowObjectDecoding;
             _previousPeer = api.MultiplayerPeer;
@@ -97,6 +107,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             api.DisconnectPeer(checked((int)peer));
             return;
         }
+        if (_startup!.Role == NetworkRole.Client && peer == 1)
+            ReportInitialization("Network: authenticating and checking content compatibility");
         var result = api.SendAuth(checked((int)peer), _authPayload);
         Logger.Info($"NET00 auth_send peer={peer} result={result}");
         if (result != Error.Ok) api.DisconnectPeer(checked((int)peer));
@@ -134,8 +146,11 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             Logger.Info("Network Host: Listening");
             try
             {
+                ReportInitialization("Player: preparing host account, ship and starting loadout");
                 EnrollEconomyPlayer(1, "");
                 if (!GameWorld.Players.ContainsKey(1)) GameWorld.ApproveSpawn(1, _startup.PlayerStartupData);
+                ReportInitialization("Network: host player ready");
+                _initialJoinComplete = true;
                 SessionReady?.Invoke();
             }
             catch (Exception error) { FailSession($"Host spawning failed: {error.Message}"); }
@@ -143,6 +158,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         }
         var token = Guid.NewGuid().ToString("N");
         if (!_clientJoin.Begin(token, Time.GetTicksMsec())) return;
+        ReportInitialization("Network: waiting for host handshake");
         Logger.Info("Network Client: waiting for host reply");
         var result = RpcId(1, nameof(Hello), token);
         if (result != Error.Ok) FailSession($"Hello send failed: {result}");
@@ -168,6 +184,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     {
         if (!IsHostMessage() || !_clientJoin.AcceptHello(token, Time.GetTicksMsec())) return;
         if (!Guid.TryParseExact(world, "N", out _)) { FailSession("Invalid account world identity."); return; }
+        ReportInitialization("Player: requesting ship and initial world state");
         _economyWorld = world;
         Logger.Info("Network Client: host round trip complete");
         Logger.Info($"NET spawn_request message='{_startup!.PlayerStartupData.ShipId}'");
@@ -227,6 +244,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (!IsHostMessage() || _clientJoin.Phase != ClientJoinPhase.AwaitingSnapshot || _clientJoin.Expired(Time.GetTicksMsec())) return;
         try
         {
+            ReportInitialization("Network: applying initial ships, movement and gameplay state");
             if (!_universeReceived) throw new InvalidOperationException("Universe manifest must arrive before the initial world.");
             if (!WorldTopologyCodec.TryRead(snapshot, ResolveNetworkEntity, out var topology) || !topology.Participants.Any(p => p.Peer == 1))
                 throw new InvalidOperationException("Invalid initial world topology.");
@@ -293,6 +311,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             GameWorld.LocalParticipant is not { } owner || owner.ControlledShip is not { } ship ||
             entity <= 0 || ResolveNetworkEntity(entity) != ship.EntityId ||
             generation != owner.ControlGeneration || !_hasItemBaseline || !_hasWeaponMap || !_hasAsteroidBaseline || !_hasResourceBaseline || !_hasDockingBaseline || !_clientJoin.Complete(Time.GetTicksMsec())) return;
+        ReportInitialization("Network: initial world synchronization complete");
+        _initialJoinComplete = true;
         _heartbeat!.ActivateClient();
         Logger.Info("NET local spawn complete; entering game");
         SessionReady?.Invoke();
@@ -539,6 +559,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         _clientJoin?.Stop();
         Failed = null;
         SessionReady = null;
+        InitializationProgress = null;
+        _initializationSteps.Clear();
         MembershipChanged = null;
         LocalJoined = null;
         try

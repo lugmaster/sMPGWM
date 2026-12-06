@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -7,29 +8,43 @@ namespace sMPGWM.Scripts.GamePlaySystem;
 internal sealed class SessionInitialization(Action complete, Action<string> fail)
 {
     private readonly CancellationTokenSource _cancellation = new();
-    private int _completedAppearances;
-    private int _totalAppearances;
+    private readonly List<string> _loadingSteps = new();
+    private readonly List<string> _stepNames = new();
+    private string _lastStep = "";
     public SessionInitializationStage Stage { get; private set; }
-    public (int Percent, string Text) Progress => Stage switch
+    public (int Percent, string Text) Progress { get; private set; } = (0, "Loading session...");
+    public IReadOnlyList<string> LoadingSteps => _loadingSteps;
+
+    public void Report(int percent, string step, string detail = "")
     {
-        SessionInitializationStage.PreparingDefinitions => (10, "Preparing definitions and compatibility..."),
-        SessionInitializationStage.DefinitionsReady => (30, "Loading world resources..."),
-        SessionInitializationStage.PreparingAsteroidAssets => (30 + (_totalAppearances == 0 ? 0 : 9 * _completedAppearances / _totalAppearances),
-            $"Preparing asteroids ({_completedAppearances}/{_totalAppearances})..."),
-        SessionInitializationStage.AsteroidAssetsReady => (39, "Asteroid assets ready"),
-        SessionInitializationStage.Constructing => (40, "Constructing session and bindings..."),
-        SessionInitializationStage.AwaitingSynchronization => (60, "Synchronizing world and player state..."),
-        SessionInitializationStage.Binding => (99, "Finalizing session..."),
-        SessionInitializationStage.PreparingInventory => (95, "Preparing inventory..."),
-        SessionInitializationStage.InventoryReady => (98, "Inventory ready"),
-        SessionInitializationStage.Ready => (100, "Ready"),
-        _ => (0, "Loading session...")
-    };
+        if (Stage is SessionInitializationStage.Stopped or SessionInitializationStage.Ready) return;
+        var text = detail.Length == 0 ? step : $"{step} - {detail}";
+        Progress = (Math.Max(Progress.Percent, Math.Clamp(percent, 0, 100)), text);
+        if (_lastStep == step && _loadingSteps.Count > 0) _loadingSteps[^1] = text;
+        else
+        {
+            var previous = _stepNames.IndexOf(step);
+            if (previous >= 0)
+            {
+                _stepNames.RemoveAt(previous);
+                _loadingSteps.RemoveAt(previous);
+            }
+            if (_loadingSteps.Count == 128)
+            {
+                _stepNames.RemoveAt(0);
+                _loadingSteps.RemoveAt(0);
+            }
+            _stepNames.Add(step);
+            _loadingSteps.Add(text);
+            _lastStep = step;
+        }
+    }
 
     public void PrepareDefinitions(Action prepare)
     {
         if (Stage != SessionInitializationStage.Created) return;
         Stage = SessionInitializationStage.PreparingDefinitions;
+        Report(2, "Checking configuration and catalogue compatibility...");
         try
         {
             prepare();
@@ -44,34 +59,39 @@ internal sealed class SessionInitialization(Action complete, Action<string> fail
         if (Stage != SessionInitializationStage.AsteroidAssetsReady)
             throw new InvalidOperationException("Session definitions and asteroid assets have not been prepared.");
         Stage = SessionInitializationStage.Constructing;
+        Report(65, "Creating the game session...");
         construct();
         if (Stage == SessionInitializationStage.Constructing)
+        {
             Stage = SessionInitializationStage.AwaitingSynchronization;
+            Report(70, "Synchronizing universe, ships, loadouts, stations and asteroid fields...");
+        }
     }
 
     public async Task PrepareAsteroidAssets(Func<Action<int, int>, CancellationToken, Task> prepare)
     {
         if (Stage != SessionInitializationStage.DefinitionsReady) return;
         Stage = SessionInitializationStage.PreparingAsteroidAssets;
+        Report(10, "Preparing asteroid appearance assets...");
         try
         {
             await prepare((completed, total) =>
             {
                 if (Stage != SessionInitializationStage.PreparingAsteroidAssets) return;
-                _completedAppearances = completed;
-                _totalAppearances = total;
+                Report(10 + (total <= 0 ? 0 : (int)(20L * completed / total)), "Preparing asteroid appearance assets...", $"{completed}/{total}");
             }, _cancellation.Token);
             if (Stage == SessionInitializationStage.PreparingAsteroidAssets)
                 Stage = SessionInitializationStage.AsteroidAssetsReady;
         }
         catch (OperationCanceledException) when (_cancellation.IsCancellationRequested) { }
-        catch (Exception error) { if (Stage != SessionInitializationStage.Stopped) fail($"Asteroid preparation failed: {error.Message}"); }
+        catch (Exception error) { if (Stage != SessionInitializationStage.Stopped) fail($"World asset preparation failed: {error.Message}"); }
     }
 
     public async Task PrepareInventory(Func<CancellationToken, Task> prepare)
     {
         if (Stage != SessionInitializationStage.AwaitingSynchronization) return;
         Stage = SessionInitializationStage.PreparingInventory;
+        Report(95, "Preparing inventory...");
         try
         {
             await prepare(_cancellation.Token);
@@ -91,10 +111,12 @@ internal sealed class SessionInitialization(Action complete, Action<string> fail
     {
         if (Stage != SessionInitializationStage.InventoryReady) return;
         Stage = SessionInitializationStage.Binding;
+        Report(99, "Activating player controls and population spawners...");
         try
         {
             bindAndActivate();
             if (Stage != SessionInitializationStage.Binding) return;
+            Report(100, "Ready");
             Stage = SessionInitializationStage.Ready;
             complete();
         }
