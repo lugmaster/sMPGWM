@@ -9,11 +9,14 @@ public class SpaceStationDefinitionTests
     private static JObject Row() => (JObject)GameplayTestData.Read("space_station_definitions.yml",
         "space_station_schema.yml")["SpaceStations"]![0]!;
 
-    [Test]
-    public void PackagedStationPreservesFlatStatsAndDesignerHubs()
+    [TestCase("trading_station")]
+    [TestCase("manufacturing_station")]
+    [TestCase("refinery_station")]
+    [TestCase("armory_station")]
+    public void PackagedStationPreservesFlatStatsAndDesignerHubs(string id)
     {
-        var station = SpaceStationDefinitionParser.Parse(Row(), _ => new IconDefinition(), _ => true);
-        Assert.That(station.Id, Is.EqualTo("trading_station"));
+        var station = GameplayTestData.Load().SpaceStations.GetById(id);
+        Assert.That(station.Id, Is.EqualTo(id));
         Assert.That(station.HubPoints, Has.Count.EqualTo(4));
         Assert.That(station.Health, Is.EqualTo(1500));
         Assert.That(station.HealthRegeneration, Is.EqualTo(50));

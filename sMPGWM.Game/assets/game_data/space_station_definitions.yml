@@ -2,7 +2,7 @@ Version: 1.0.0
 SpaceStations:
   - Id: "trading_station"
     Name: "Trading Station"
-    Description: "A Station with 4 Hubs for Ships to Dock and Trade with the station. Currently the station offers what its planet has."
+    Description: "A station with four docking hubs where ships can trade resources available on its planet."
     TexturePath: "res://assets/mocks/building_spacestation.png"
     Explosion:
       TexturePath: res://assets/vfx/explosions/explosion_big.png
@@ -12,6 +12,78 @@ SpaceStations:
       FramesPerSecond: 20
       Scale: 3
     Icon: IconsTwo.Lorc.Trade
+    HubPoints:
+      - [ -115, 110 ]
+      - [ 115, 110 ]
+      - [ -115, -110 ]
+      - [ 115, -110 ]
+    Collider: "generated"
+    Mass: 1000.0
+    Health: 1500
+    HealthRegeneration: 50
+    ShieldCapacity: 1000
+    RechargeTime: 5000
+    DownTime: 8000
+  - Id: "manufacturing_station"
+    Name: "Manufacturing Station"
+    Description: "A station with four docking hubs where ships can manufacture products from materials and components."
+    TexturePath: "res://assets/mocks/building_spacestation.png"
+    Explosion:
+      TexturePath: res://assets/vfx/explosions/explosion_big.png
+      Columns: 6
+      Rows: 6
+      FrameCount: 33
+      FramesPerSecond: 20
+      Scale: 3
+    Icon: IconsTwo.Delapouite.FactoryArm
+    HubPoints:
+      - [ -115, 110 ]
+      - [ 115, 110 ]
+      - [ -115, -110 ]
+      - [ 115, -110 ]
+    Collider: "generated"
+    Mass: 1000.0
+    Health: 1500
+    HealthRegeneration: 50
+    ShieldCapacity: 1000
+    RechargeTime: 5000
+    DownTime: 8000
+  - Id: "refinery_station"
+    Name: "Refinery Station"
+    Description: "A station with four docking hubs where ships can refine resources into materials."
+    TexturePath: "res://assets/mocks/building_spacestation.png"
+    Explosion:
+      TexturePath: res://assets/vfx/explosions/explosion_big.png
+      Columns: 6
+      Rows: 6
+      FrameCount: 33
+      FramesPerSecond: 20
+      Scale: 3
+    Icon: IconsTwo.Delapouite.Refinery
+    HubPoints:
+      - [ -115, 110 ]
+      - [ 115, 110 ]
+      - [ -115, -110 ]
+      - [ 115, -110 ]
+    Collider: "generated"
+    Mass: 1000.0
+    Health: 1500
+    HealthRegeneration: 50
+    ShieldCapacity: 1000
+    RechargeTime: 5000
+    DownTime: 8000
+  - Id: "armory_station"
+    Name: "Armory Station"
+    Description: "A station with four docking hubs where ships can craft weapons from components."
+    TexturePath: "res://assets/mocks/building_spacestation.png"
+    Explosion:
+      TexturePath: res://assets/vfx/explosions/explosion_big.png
+      Columns: 6
+      Rows: 6
+      FrameCount: 33
+      FramesPerSecond: 20
+      Scale: 3
+    Icon: IconsTwo.Delapouite.HeavyBullets
     HubPoints:
       - [ -115, 110 ]
       - [ 115, 110 ]

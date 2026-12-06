@@ -2,17 +2,32 @@ using Godot;
 using sMPGWM.Scripts.CollisionSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
+using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Tests;
 
 [Category("Godot")]
 public sealed class SpaceStationPoolTests
 {
-    [Test]
-    public void PackagedTextureProducesCenteredReusableCollisionGeometry()
+    [TestCase("trading_station")]
+    [TestCase("manufacturing_station")]
+    [TestCase("refinery_station")]
+    [TestCase("armory_station")]
+    public void PackagedTextureProducesCenteredReusableCollisionGeometry(string id)
     {
-        SpaceStationPreparation.Prepare(GameplayDefinitions.Current.SpaceStations.All);
-        var assets = SpaceStationPreparation.Current!.Get(0);
+        var definitions = GameplayDefinitions.Current.SpaceStations.All;
+        var catalogue = SpaceStationPreparation.Current;
+        Assert.That(catalogue, Is.Not.Null, "Startup must prepare station assets before placement.");
+        Assert.That(catalogue!.Count, Is.EqualTo(definitions.Count));
+        var index = -1;
+        for (var i = 0; i < definitions.Count; i++)
+            if (definitions[i].Id == id) { index = i; break; }
+        Assert.That(index, Is.GreaterThanOrEqualTo(0), id);
+        var assets = catalogue.Get(index);
+        Assert.That(assets.Definition, Is.SameAs(definitions[index]));
+        Assert.That(assets.Definition.Icon!.IconTexture.GetSize().X, Is.GreaterThan(0));
+        Assert.That(assets.Definition.Explosion, Is.Not.Null);
+        Assert.That(VfxAssetProvider.Current.GetExplosion(assets.Definition.Explosion!).Texture.GetWidth(), Is.GreaterThan(0));
         Assert.That(assets.Size, Is.EqualTo(new Vector2(256, 256)));
         Assert.That(assets.Shapes, Is.Not.Empty);
         using var image = assets.Texture.GetImage();
@@ -28,7 +43,6 @@ public sealed class SpaceStationPoolTests
         Assert.That(assets.Radius, Is.GreaterThan(120));
         Assert.That(assets.Radius, Is.LessThan(182));
         Assert.That(SpaceStationPreparation.Checksum, Has.Length.EqualTo(64));
-        var catalogue = SpaceStationPreparation.Current;
         SpaceStationPreparation.Prepare(GameplayDefinitions.Current.SpaceStations.All);
         Assert.That(SpaceStationPreparation.Current, Is.SameAs(catalogue));
     }
