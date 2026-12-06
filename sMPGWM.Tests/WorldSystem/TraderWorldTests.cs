@@ -20,7 +20,15 @@ public sealed class TraderWorldTests
         {
             world.InstallUniverse(UniverseGenerator.GenerateDefault());
             world.GenerateSpaceStations();
-            Assert.That(world.Traders.Count, Is.EqualTo(world.SpaceStations.Count));
+            var tradingStations = 0;
+            foreach (var candidate in world.SpaceStations)
+            {
+                var isTrader = candidate.Definition.Id == "trading_station";
+                Assert.That(world.Traders.ContainsKey(candidate.Id), Is.EqualTo(isTrader));
+                if (isTrader) tradingStations++;
+            }
+            Assert.That(world.Traders.Count, Is.EqualTo(tradingStations));
+            Assert.That(world.SpaceStations.Count, Is.GreaterThan(tradingStations));
             var station = world.SpaceStations[0];
             var trader = world.Traders[station.Id];
             Assert.That(trader.Catalogue.Count, Is.GreaterThanOrEqualTo(2));

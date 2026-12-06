@@ -19,6 +19,7 @@ public static class SpaceStationPreparation
         if (Current != null) return;
         var assets = new PreparedSpaceStationAssets[definitions.Count];
         var inputs = new Dictionary<string, string>(StringComparer.Ordinal) { ["profile"] = Profile };
+        inputs.Add("placement", SpaceStationPlacement.Algorithm);
         var engine = Engine.GetVersionInfo();
         inputs.Add("engine", engine["string"].AsString() + ":" + engine["hash"].AsString());
         try

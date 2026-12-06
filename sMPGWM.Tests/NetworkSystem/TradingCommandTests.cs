@@ -25,7 +25,7 @@ public sealed class TradingCommandTests
         var ship = player.ControlledShip!;
         var station = world.SpaceStations[0];
         foreach (var candidate in world.SpaceStations)
-            if (world.Traders[candidate.Id].Catalogue.Count > 0) { station = candidate; break; }
+            if (world.Traders.TryGetValue(candidate.Id, out var candidateTrader) && candidateTrader.Catalogue.Count > 0) { station = candidate; break; }
         var trader = world.Traders[station.Id];
         Assert.That(trader.Catalogue, Is.Not.Empty);
         ship.GlobalPosition = station.Position;
@@ -125,7 +125,7 @@ public sealed class TradingCommandTests
         var ship = player.ControlledShip!;
         var station = world.SpaceStations[0];
         foreach (var candidate in world.SpaceStations)
-            if (world.Traders[candidate.Id].Catalogue.Count > 0) { station = candidate; break; }
+            if (world.Traders.TryGetValue(candidate.Id, out var candidateTrader) && candidateTrader.Catalogue.Count > 0) { station = candidate; break; }
         var trader = world.Traders[station.Id];
         ship.GlobalPosition = station.Position;
         Assert.That(network.RequestStationPermission(station.Id), Is.True);
@@ -176,7 +176,7 @@ public sealed class TradingCommandTests
         var ship = player.ControlledShip!;
         var station = world.SpaceStations[0];
         foreach (var candidate in world.SpaceStations)
-            if (world.Traders[candidate.Id].Catalogue.Count > 0) { station = candidate; break; }
+            if (world.Traders.TryGetValue(candidate.Id, out var candidateTrader) && candidateTrader.Catalogue.Count > 0) { station = candidate; break; }
         ship.GlobalPosition = station.Position;
         Assert.That(network.RequestStationPermission(station.Id), Is.True);
         ship.GlobalPosition = station.Position + station.Definition.HubPoints[ship.Docking.HubIndex];

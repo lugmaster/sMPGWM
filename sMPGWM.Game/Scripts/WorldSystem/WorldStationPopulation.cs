@@ -12,10 +12,6 @@ public static class WorldStationPopulation
     {
         var assets = SpaceStationPreparation.Current ?? throw new InvalidOperationException("Station assets are not ready.");
         var definitions = GameplayDefinitions.Current.SpaceStations.All;
-        var index = -1;
-        for (var i = 0; i < definitions.Count; i++)
-            if (definitions[i].Id == "trading_station") { index = i; break; }
-        if (index < 0) throw new InvalidOperationException("Missing trading_station definition.");
         bool Clear(Vector2 position, float radius)
         {
             if (population == null) return true;
@@ -26,7 +22,7 @@ public static class WorldStationPopulation
                 if (position.DistanceSquaredTo(agent.Position) < (radius + agent.Radius + 256) * (radius + agent.Radius + 256)) return false;
             return true;
         }
-        var stations = SpaceStationPlacement.Generate(universe, definitions[index], index, assets.Get(index).Radius, Clear);
+        var stations = SpaceStationPlacement.GenerateServices(universe, definitions, index => assets.Get(index).Radius, Clear);
         var snapshots = new SpaceStationSnapshot[stations.Length];
         for (var i = 0; i < snapshots.Length; i++) snapshots[i] = SpaceStationSnapshot.Capture(stations[i]);
         return snapshots;

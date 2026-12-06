@@ -11,12 +11,13 @@ import tempfile
 import time
 
 
-def main():
+def main(crafting=False):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--no-build", action="store_true")
     parser.add_argument("--timeout", type=int, default=240)
     parser.add_argument("--keep-staging", action="store_true")
-    parser.add_argument("--scenario", choices=("journey", "closure"), default="journey")
+    parser.add_argument("--scenario", choices=("crafting",) if crafting else ("journey", "closure"),
+                        default="crafting" if crafting else "journey")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     game = root / "sMPGWM.Game"
@@ -27,17 +28,20 @@ def main():
         result = subprocess.run(["dotnet", "build", str(root / "sMPGWM.Tests/sMPGWM.Tests.csproj"), "--verbosity", "minimal"], cwd=root)
         if result.returncode:
             return result.returncode
-    output = root / "sMPGWM.Tests/TestResults/trading-transport" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    suite = "crafting" if crafting else "trading"
+    output = root / f"sMPGWM.Tests/TestResults/{suite}-transport" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     output.mkdir(parents=True)
-    staging_parent = (root / "artifacts/trading-transport").resolve()
+    staging_parent = (root / f"artifacts/{suite}-transport").resolve()
     staging_parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix="run-", dir=staging_parent)).resolve()
     processes = []
     logs = []
     failures = []
-    modes = ("server", "closer", "trader", "observer") if args.scenario == "closure" else ("server", "client")
+    modes = ("server", "client", "observer") if crafting else (
+        ("server", "closer", "trader", "observer") if args.scenario == "closure" else ("server", "client"))
     try:
-        for relative in ("Scripts", "scenes", "assets", "config", ".godot/imported", ".godot/mono/temp/bin/Debug"):
+        for relative in ("Scripts", "scenes", "assets", "config", "addons/godot_advanced_logger",
+                         ".godot/imported", ".godot/mono/temp/bin/Debug"):
             shutil.copytree(game / relative, staging / relative)
         shutil.copy2(game / ".godot/uid_cache.bin", staging / ".godot/uid_cache.bin")
         project = (game / "project.godot").read_text(encoding="utf-8-sig")
@@ -49,15 +53,18 @@ def main():
                 line = 'run/main_scene="res://trading_test.tscn"'
             lines.append(line)
         (staging / "project.godot").write_text("\n".join(lines) + "\n", encoding="utf-8")
-        (staging / "trading_test.tscn").write_text('''[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://Scripts/UtilitySystem/Mocks/TradingTransportTestHost.cs" id="1"]
+        host_class = "CraftingTransportTestHost" if crafting else "TradingTransportTestHost"
+        (staging / "trading_test.tscn").write_text(f'''[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://Scripts/UtilitySystem/Mocks/{host_class}.cs" id="1"]
 [node name="TradingTransport" type="Node"]
 script = ExtResource("1")
 ''', encoding="utf-8")
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as reservation:
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
-        assembly = root / "sMPGWM.Tests/bin/Debug/net8.0/sMPGWM.Tests.dll"
+        test_bin = staging / "test-bin"
+        shutil.copytree(root / "sMPGWM.Tests/bin/Debug/net8.0", test_bin)
+        assembly = test_bin / "sMPGWM.Tests.dll"
         deadline = time.monotonic() + args.timeout
         for mode in modes:
             environment = os.environ.copy()
@@ -97,7 +104,9 @@ script = ExtResource("1")
                 failures.append(f"{mode} acceptance report missing or failed")
         limitations = ["Steam transport not exercised", "Docking positions arranged by host fixture",
             "Headless key labels emit existing unsupported DisplayServer messages"]
-        if args.scenario == "closure":
+        if crafting:
+            limitations.append("Three headless ENet participants; graphical gestures and Steam are not exercised")
+        elif args.scenario == "closure":
             limitations.append("Test gates deliberately hold execution and serialized replies to enforce close/trade ordering")
             limitations.append("Headless UI close-button signals are exercised; physical mouse input and frame-time performance are not measured")
         else:

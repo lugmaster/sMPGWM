@@ -8,6 +8,8 @@ public static class GodotTestRunner
 {
     public static async Task<int> Run(string reportPath)
     {
+        if (Environment.GetEnvironmentVariable("SMPGWM_CRAFTING_RENDER") == "1")
+            return await UiSystem.StationCraftingMenuTests.RenderPreview(reportPath);
         if (Environment.GetEnvironmentVariable("SMPGWM_STATION_RENDER") == "1")
             return await SpaceStationRenderingTests.Run(reportPath);
         if (Environment.GetEnvironmentVariable("SMPGWM_ASTEROID_RENDER") == "1")

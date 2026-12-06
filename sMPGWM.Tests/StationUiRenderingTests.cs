@@ -72,8 +72,8 @@ public static class StationUiRenderingTests
             var view = new TraderView(1, 1, 5000, 100, resourceIndices, vendorInventory.InventorySnapshot);
             typeof(NetworkManager).GetProperty("CurrentTrader")!.SetValue(network, view);
             typeof(NetworkManager).GetProperty("TradeFeedback")!.SetValue(network, "");
-            typeof(StationBoardingMenu).GetMethod("RefreshTrading", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(boarding, null);
-            var vendor = boarding.GetNode<InventoryContainer>("%StationInventory/InventoryContainer");
+            typeof(StationTradingMenu).GetMethod("RefreshTrading", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(boarding.Trading, null);
+            var vendor = boarding.Trading.GetNode<InventoryContainer>("%Inventories/StationInventory/InventoryContainer");
             Assert.That(vendor.Cells.Count, Is.GreaterThan(0));
             Assert.That(vendor.GetNode<TabBar>("%CategoryTabs").TabCount, Is.GreaterThan(1));
             Assert.That(vendor.GetNode<LineEdit>("FilterToolbar/LineEdit").Visible, Is.True);
@@ -86,14 +86,14 @@ public static class StationUiRenderingTests
             Assert.That(boarding.FindChildren("Buy", "Button", true, false).Count, Is.Zero);
             await DrawFrame(tree);
             var panel = boarding.GetNode<Control>("CenterContainer/MenuPanel").GetGlobalRect();
-            var station = boarding.GetNode<Control>("%StationInventory").GetGlobalRect();
-            var cargo = boarding.GetNode<Control>("%PlayerInventory").GetGlobalRect();
+            var station = boarding.Trading.GetNode<Control>("%Inventories/StationInventory").GetGlobalRect();
+            var cargo = boarding.Trading.GetNode<Control>("%Inventories/PlayerInventory").GetGlobalRect();
             Assert.That(bounds.Encloses(panel), Is.True, "Boarding must fit inside the viewport.");
             Assert.That(station.End.X, Is.LessThan(cargo.Position.X), "Station inventory must be left of player cargo.");
             Assert.That(boarding.IsVisibleInTree(), Is.True);
             AssertPixels(viewport, panel);
             AssertGridPixels(viewport, vendor.GetNode<Control>("%ItemGrid").GetGlobalRect());
-            AssertGridPixels(viewport, boarding.GetNode<InventoryContainer>("%PlayerInventory/InventoryContainer")
+            AssertGridPixels(viewport, boarding.Trading.GetNode<InventoryContainer>("%Inventories/PlayerInventory/InventoryContainer")
                 .GetNode<Control>("%ItemGrid").GetGlobalRect());
             Capture(viewport, "boarding");
             foreach (var cell in vendor.Cells)
@@ -103,7 +103,7 @@ public static class StationUiRenderingTests
                 cell._GuiInput(split);
                 break;
             }
-            var splitDialog = boarding.GetNode<StackSplitDialog>("StackSplitDialog");
+            var splitDialog = boarding.Trading.GetNode<StackSplitDialog>("StackSplitDialog");
             Assert.That(splitDialog.Visible, Is.True);
             await DrawFrame(tree);
             var splitContent = splitDialog.GetNode<Control>("Content").GetGlobalRect();

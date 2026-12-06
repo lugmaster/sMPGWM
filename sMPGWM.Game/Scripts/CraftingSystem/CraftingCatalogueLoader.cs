@@ -28,7 +28,8 @@ internal static class CraftingCatalogueLoader
         for (var i = 0; i < components.Length; i++)
             components[i] = ParseComponent(rows[i]);
         return new CraftingRecipeDefinition((string)row["Id"]!, (string)row["DisplayName"]!, (string)row["Description"]!,
-            (string)row["CategoryId"]!, ParseComponent(row["Output"]!), components);
+            (string)row["CategoryId"]!, ParseComponent(row["Output"]!), components,
+            (double)row["ProductionTime"]!, (long)row["CraftingFee"]!);
     }
 
     private static CraftingComponentDefinition ParseComponent(JToken row) =>

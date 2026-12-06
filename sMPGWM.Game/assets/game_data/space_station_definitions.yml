@@ -1,6 +1,7 @@
 Version: 1.0.0
 SpaceStations:
   - Id: "trading_station"
+    CraftingRecipeIds: []
     Name: "Trading Station"
     Description: "A station with four docking hubs where ships can trade resources available on its planet."
     TexturePath: "res://assets/mocks/building_spacestation.png"
@@ -25,6 +26,12 @@ SpaceStations:
     RechargeTime: 5000
     DownTime: 8000
   - Id: "manufacturing_station"
+    CraftingRecipeIds:
+      - silicon_conductor_recipe
+      - steel_chasis_recipe
+      - replicator_engine_recipe
+      - magnetic_emitter_recipe
+      - ion_converter_recipe
     Name: "Manufacturing Station"
     Description: "A station with four docking hubs where ships can manufacture products from materials and components."
     TexturePath: "res://assets/mocks/building_spacestation.png"
@@ -49,6 +56,29 @@ SpaceStations:
     RechargeTime: 5000
     DownTime: 8000
   - Id: "refinery_station"
+    CraftingRecipeIds:
+      - hydrogen_recipe
+      - oxygen_recipe
+      - nitrogen_recipe
+      - helium_recipe
+      - titanium_recipe
+      - lithium_recipe
+      - aluminum_recipe
+      - steel_recipe
+      - uranium_recipe
+      - rare_earth_elements_recipe
+      - phosphate_recipe
+      - organic_soil_recipe
+      - copper_recipe
+      - silicon_recipe
+      - gallium_recipe
+      - graphite_recipe
+      - graphene_recipe
+      - prismalith_recipe
+      - luxorite_recipe
+      - nyxonite_recipe
+      - xenoglass_recipe
+      - heliopax_recipe
     Name: "Refinery Station"
     Description: "A station with four docking hubs where ships can refine resources into materials."
     TexturePath: "res://assets/mocks/building_spacestation.png"
@@ -73,6 +103,9 @@ SpaceStations:
     RechargeTime: 5000
     DownTime: 8000
   - Id: "armory_station"
+    CraftingRecipeIds:
+      - vulcan_mk1_recipe
+      - laser_mk1_recipe
     Name: "Armory Station"
     Description: "A station with four docking hubs where ships can craft weapons from components."
     TexturePath: "res://assets/mocks/building_spacestation.png"

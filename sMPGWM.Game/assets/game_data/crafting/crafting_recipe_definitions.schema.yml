@@ -11,12 +11,14 @@ properties:
     items:
       type: object
       additionalProperties: false
-      required: [Id, DisplayName, Description, CategoryId, Output, RequiredComponents]
+      required: [Id, DisplayName, Description, CategoryId, Output, RequiredComponents, ProductionTime, CraftingFee]
       properties:
         Id: {type: string, minLength: 1, maxLength: 64, pattern: '^\S+(?![\s\S])'}
         DisplayName: {type: string, minLength: 1, maxLength: 128, pattern: '\S'}
         Description: {type: string, minLength: 1, maxLength: 1024, pattern: '\S'}
         CategoryId: {type: string, minLength: 1, maxLength: 64, pattern: '^\S+(?![\s\S])'}
+        ProductionTime: {type: number, exclusiveMinimum: 0, description: 'Seconds per recipe execution.'}
+        CraftingFee: {type: integer, minimum: 0, maximum: 9223372036854775807, description: 'Credits per recipe execution.'}
         Output: {$ref: '#/definitions/component'}
         RequiredComponents:
           type: array

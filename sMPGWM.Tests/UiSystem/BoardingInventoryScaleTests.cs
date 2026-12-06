@@ -52,7 +52,7 @@ public sealed class BoardingInventoryScaleTests
         var view = new TraderView(baseline.Station, baseline.Token, baseline.Balance, baseline.RestockTarget,
             new[] { fixture.ResourceIndex }, inventory);
         typeof(NetworkManager).GetProperty(nameof(NetworkManager.CurrentTrader))!.SetValue(fixture.Network, view);
-        typeof(StationBoardingMenu).GetMethod("RefreshTrading", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(fixture.Menu, null);
+        typeof(StationTradingMenu).GetMethod("RefreshTrading", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(fixture.Menu.Trading, null);
     }
 
     private static object?[] CaptureBindings(ItemGrid grid)

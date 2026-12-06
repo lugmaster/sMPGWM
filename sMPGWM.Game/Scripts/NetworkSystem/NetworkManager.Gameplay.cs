@@ -85,6 +85,7 @@ public partial class NetworkManager
         PublishWorldTopology();
         PublishStationDocking();
         PublishTrading();
+        PublishCrafting();
         PublishItemChanges();
         PublishWeaponStates(tick);
         PublishGameplayDeltas();

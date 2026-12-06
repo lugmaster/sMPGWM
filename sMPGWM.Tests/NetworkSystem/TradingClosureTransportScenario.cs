@@ -48,7 +48,7 @@ public static class TradingClosureTransportScenario
         var world = network.GameWorld;
         var station = world.SpaceStations[0];
         foreach (var candidate in world.SpaceStations)
-            if (world.Traders[candidate.Id].Catalogue.Count > 0) { station = candidate; break; }
+            if (world.Traders.TryGetValue(candidate.Id, out var candidateTrader) && candidateTrader.Catalogue.Count > 0) { station = candidate; break; }
         var trader = world.Traders[station.Id];
         trader.SetReplenishmentDeadline(long.MaxValue);
         var slot = TradingTransportScenario.Cheapest(trader.Catalogue);
@@ -210,8 +210,8 @@ public static class TradingClosureTransportScenario
         var balance = owner.Account!.Balance;
         var cargo = Quantity(owner, definition);
         var menu = await Open(session);
-        var vendor = menu.GetNode<InventoryContainer>("%StationInventory/InventoryContainer");
-        var playerView = menu.GetNode<InventoryContainer>("%PlayerInventory/InventoryContainer");
+        var vendor = menu.Trading.GetNode<InventoryContainer>("%Inventories/StationInventory/InventoryContainer");
+        var playerView = menu.Trading.GetNode<InventoryContainer>("%Inventories/PlayerInventory/InventoryContainer");
         var vendorCell = vendor.Cells[0];
         var cargoCell = playerView.Cells[0];
         Record(evidence, "boarded", session, definition);
@@ -311,7 +311,7 @@ public static class TradingClosureTransportScenario
         typeof(UiCanvas).GetMethod("OpenBoarding", PrivateInstance)!.Invoke(session.Canvas,
             [session.Network.GameWorld.LocalParticipant!.ControlledShip!]);
         await session.Until(() => ActiveMenu(session) != null && session.Network.CurrentTrader != null &&
-            ActiveMenu(session)!.GetNode<InventoryContainer>("%StationInventory/InventoryContainer").Cells.Count > 0,
+            ActiveMenu(session)!.Trading.GetNode<InventoryContainer>("%Inventories/StationInventory/InventoryContainer").Cells.Count > 0,
             "boarding UI baseline");
         for (var frame = 0; frame < 3; frame++) await session.Frame();
         return ActiveMenu(session)!;

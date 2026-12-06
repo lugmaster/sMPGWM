@@ -15,7 +15,7 @@ public sealed class GameplaySimulation : IDisposable
     private const int MaxTransfers = 32;
     private readonly GameWorld _world;
     private readonly AbilityRuntime _abilities;
-    private readonly Queue<Action> _trades = new(MaxTransfers);
+    private readonly Queue<Action> _economyTransactions = new(MaxTransfers);
     private readonly Queue<PendingTransfer> _transfers = new(MaxTransfers);
     private readonly PendingTransfer[] _completedTransfers = new PendingTransfer[MaxTransfers];
     private readonly TransferResult[] _transferResults = new TransferResult[MaxTransfers];
@@ -26,6 +26,7 @@ public sealed class GameplaySimulation : IDisposable
     private bool _stepping;
     public AbilityCommandProcessor AbilityCommandProcessor { get; } = new();
     public long CompletedTick { get; private set; } = -1;
+    internal long TransactionTick { get; private set; } = -1;
     public WeaponSystem.WeaponSimulation WeaponSimulation { get; }
     public ToolSystem.ToolSimulation ToolSimulation { get; }
 
@@ -46,11 +47,11 @@ public sealed class GameplaySimulation : IDisposable
         return _world.CaptureState(completedTick, _abilities.CaptureSequence(), localHotbar);
     }
 
-    internal bool QueueTrade(Action execute)
+    internal bool QueueEconomyTransaction(Action execute)
     {
-        if (_disposed || _trades.Count >= MaxTransfers) return false;
+        if (_disposed || _economyTransactions.Count >= MaxTransfers) return false;
         ArgumentNullException.ThrowIfNull(execute);
-        _trades.Enqueue(execute);
+        _economyTransactions.Enqueue(execute);
         return true;
     }
 
@@ -71,13 +72,15 @@ public sealed class GameplaySimulation : IDisposable
         if (_disposed) throw new ObjectDisposedException(nameof(GameplaySimulation));
         if (_stepping || tick <= CompletedTick) throw new InvalidOperationException("Gameplay ticks must advance exactly once.");
         _stepping = true;
+        TransactionTick = tick;
         try
         {
             _world.StepAgentSpawners(step.DeltaSeconds);
             _world.StepStationDocking(step);
             _world.StepTraders(tick);
-            var tradeCount = _trades.Count;
-            for (var i = 0; i < tradeCount; i++) _trades.Dequeue()();
+            _world.StepCrafting(tick);
+            var transactionCount = _economyTransactions.Count;
+            for (var i = 0; i < transactionCount; i++) _economyTransactions.Dequeue()();
             var count = _transfers.Count;
             for (var i = 0; i < count; i++)
             {
@@ -153,7 +156,7 @@ public sealed class GameplaySimulation : IDisposable
         _disposed = true;
         _world.ReleaseCelestialAreaSimulation();
         _transfers.Clear();
-        _trades.Clear();
+        _economyTransactions.Clear();
         Array.Clear(_completedTransfers);
         AbilityCommandProcessor.Clear();
         WeaponSimulation.Dispose();

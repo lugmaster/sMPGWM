@@ -112,7 +112,7 @@ internal static class TradingGestureInputTests
         var changedDuringPreparation = false;
         fixture.Vendor.CellCreated += ChangeFilterDuringPreparation;
         typeof(NetworkManager).GetProperty(nameof(NetworkManager.CurrentTrader))!.SetValue(fixture.Network, expanded);
-        typeof(StationBoardingMenu).GetMethod("RefreshTrading", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(fixture.Menu, null);
+        typeof(StationTradingMenu).GetMethod("RefreshTrading", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(fixture.Menu.Trading, null);
         Assert.That(search.HasFocus(), Is.True, "Growing the grid must leave the toolbar interactive.");
         await WaitForPreparation();
         Assert.That(changedDuringPreparation, Is.True);
@@ -175,8 +175,8 @@ internal static class TradingGestureInputTests
             Assert.Fail("Trader inventory preparation did not finish within 120 frames.");
         }
 
-        bool IsPreparing() => (bool)typeof(StationBoardingMenu)
-            .GetField("_preparingVendor", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(fixture.Menu)!;
+        bool IsPreparing() => (bool)typeof(StationTradingMenu)
+            .GetField("_preparingVendor", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(fixture.Menu.Trading)!;
     }
 
     private static void Motion(SubViewport viewport, Vector2 position, Vector2 relative, bool pressed)

@@ -1,0 +1,152 @@
+using System.Reflection;
+using Godot;
+using sMPGWM.Scripts.CraftingSystem;
+using sMPGWM.Scripts.EconomySystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.SpaceStationSystem;
+using sMPGWM.Scripts.WorldSystem;
+using Array = Godot.Collections.Array;
+
+namespace sMPGWM.Tests.NetworkSystem;
+
+[Category("Godot")]
+public sealed class CraftingStateReplicationTests
+{
+    [Test]
+    public void ConfirmedInventoryWalletAndQueueAreInstalledTogetherAndOldStateIsIgnored()
+    {
+        using var fixture = new Fixture();
+        using var baseline = fixture.State();
+        fixture.Apply(baseline);
+        var observed = 0;
+        fixture.TargetPlayer.InventoryController!.Changed += _ =>
+        {
+            observed++;
+            Assert.That(fixture.TargetPlayer.Account!.Balance, Is.EqualTo(1000 - 2 * fixture.Recipe.CraftingFee));
+            Assert.That(fixture.Network.CurrentCrafting!.TotalExecutions, Is.EqualTo(2));
+        };
+        Assert.That(fixture.Source.Crafting.Enqueue(fixture.Queue, fixture.SourcePlayer.InventoryController!.ItemContainer,
+            fixture.Recipe, 2, 0), Is.EqualTo(CraftingResult.Success));
+        using (var state = fixture.State()) fixture.Apply(state);
+        Assert.That(observed, Is.GreaterThan(0));
+        fixture.Apply(baseline);
+        Assert.That(fixture.Network.CurrentCrafting!.TotalExecutions, Is.EqualTo(2));
+        Assert.That(fixture.TargetPlayer.Account!.Balance, Is.EqualTo(1000 - 2 * fixture.Recipe.CraftingFee));
+    }
+
+    [Test]
+    public void DuplicateItemOwnershipAndMalformedDefinitionsRejectWholeAggregate()
+    {
+        using var fixture = new Fixture();
+        fixture.Source.ItemStore.CreateItems(fixture.Queue.Collection.ItemContainer, "vulcan_mk1", 1);
+        using (var state = fixture.State()) fixture.Apply(state);
+        var baseline = fixture.Network.CurrentCrafting;
+        using (var duplicate = fixture.State())
+        {
+            using var view = duplicate[CraftingStateCodec.View].AsGodotArray();
+            using var slots = view[CraftingStateCodec.Slots].AsGodotArray();
+            using var item = slots[0].AsGodotArray();
+            item[0] = (long)fixture.SourcePlayer.InventoryController!.InventorySnapshot.Occupied[0].Entity.Id.Value;
+            Assert.That(CraftingStateCodec.TryDecode(duplicate, out _, out _, out _, out _), Is.False);
+            fixture.Apply(duplicate);
+        }
+        using (var malformed = fixture.State())
+        {
+            using var view = malformed[CraftingStateCodec.View].AsGodotArray();
+            using var slots = view[CraftingStateCodec.Slots].AsGodotArray();
+            using var item = slots[0].AsGodotArray();
+            item[1] = int.MaxValue;
+            Assert.That(CraftingStateCodec.TryDecode(malformed, out _, out _, out _, out _), Is.False);
+            fixture.Apply(malformed);
+        }
+        Assert.That(fixture.Network.CurrentCrafting, Is.SameAs(baseline));
+        Assert.That(fixture.TargetPlayer.Account!.Balance, Is.EqualTo(1000));
+    }
+
+    [Test]
+    public void QueueRevisionDoesNotPermitCollectionMutationWithoutItsOwnRevision()
+    {
+        using var fixture = new Fixture();
+        fixture.Source.ItemStore.CreateItems(fixture.Queue.Collection.ItemContainer, "hydrogen", 3);
+        using (var state = fixture.State()) fixture.Apply(state);
+        var previous = fixture.Network.CurrentCrafting;
+        using var changed = fixture.State();
+        using var view = changed[CraftingStateCodec.View].AsGodotArray();
+        view[CraftingStateCodec.Revision] = 1L;
+        using var slots = view[CraftingStateCodec.Slots].AsGodotArray();
+        using var item = slots[0].AsGodotArray();
+        item[2] = 2;
+        fixture.Apply(changed);
+        Assert.That(fixture.Network.CurrentCrafting, Is.SameAs(previous));
+    }
+
+    [Test]
+    public void StoredWeaponStateRoundTripsAndCannotChangeAtSameCollectionRevision()
+    {
+        using var fixture = new Fixture();
+        fixture.Source.ItemStore.CreateItems(fixture.Queue.Collection.ItemContainer, "vulcan_mk1", 1);
+        var weapon = fixture.Queue.Collection.InventorySnapshot.Occupied[0].Entity;
+        Assert.That(weapon.WeaponRuntimeState!.TryAccept(1, 1, true), Is.True);
+        using (var state = fixture.State()) fixture.Apply(state);
+        var stored = fixture.Network.CurrentCrafting!.InventorySnapshot.Occupied[0].Entity;
+        Assert.That(stored.Id, Is.EqualTo(weapon.Id));
+        Assert.That(stored.WeaponRuntimeState!.Rounds, Is.EqualTo(weapon.WeaponRuntimeState.Rounds));
+        var previous = fixture.Network.CurrentCrafting;
+        using var altered = fixture.State();
+        using var view = altered[CraftingStateCodec.View].AsGodotArray();
+        view[CraftingStateCodec.Revision] = 1L;
+        using var slots = view[CraftingStateCodec.Slots].AsGodotArray();
+        using var item = slots[0].AsGodotArray();
+        item[7] = weapon.WeaponRuntimeState.Rounds - 1;
+        fixture.Apply(altered);
+        Assert.That(fixture.Network.CurrentCrafting, Is.SameAs(previous));
+    }
+
+    internal sealed class Fixture : IDisposable
+    {
+        internal readonly GameWorld Source = new() { AuthoritativeItems = true };
+        internal readonly GameWorld Target = new();
+        internal readonly NetworkManager Network;
+        internal readonly CraftingQueueState Queue;
+        internal readonly CraftingRecipeDefinition Recipe;
+        internal PlayerSession SourcePlayer => Source.Players[2];
+        internal PlayerSession TargetPlayer => Target.Players[2];
+
+        internal Fixture()
+        {
+            var spawn = new ShipSpawnRecord(2, Guid.NewGuid().ToString("N"), "fighter", Vector2.Zero, 0, Vector2.Zero);
+            Source.Spawn(spawn); Target.Spawn(spawn); Target.BindLocalPeer(2);
+            SourcePlayer.Account = new CurrencyAccount(1, 1000);
+            TargetPlayer.Account = new CurrencyAccount(1, 1000);
+            var station = new SpaceStationInstance(1, 0, 0, Vector2.Zero,
+                GameplayDefinitions.Current.SpaceStations.GetById("refinery_station"), 0);
+            TargetPlayer.ControlledShip!.InstallDockingState(new StationDockingState(1, 1, 1, 0,
+                StationDockingPhase.Docked, 3000, 0, Vector2.Zero, TargetPlayer.ControlGeneration), station);
+            Network = new NetworkManager { GameWorld = Target };
+            ((Dictionary<int, string>)typeof(NetworkManager).GetField("_weaponEntityNames",
+                BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Network)!).Add(1, spawn.EntityId);
+            typeof(NetworkManager).GetField("_craftingOpenStation", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(Network, 1L);
+            typeof(NetworkManager).GetField("_craftingOpenGeneration", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(Network, 1L);
+            Queue = Source.Crafting.GetOrCreate(1, SourcePlayer.Account);
+            Recipe = GameplayDefinitions.Current.CraftingRecipes.GetById("hydrogen_recipe");
+            Assert.That(Source.ItemStore.CreateItems(SourcePlayer.InventoryController!.ItemContainer, "mixed_gases", 5), Is.EqualTo(InventoryResult.Success));
+        }
+
+        internal Array State()
+        {
+            using var items = TradeStateCodec.EncodeItems(SourcePlayer, 1);
+            return CraftingStateCodec.Encode(Queue, 1, 0, SourcePlayer.Account!, items, 1);
+        }
+
+        internal void Apply(Array state) => typeof(NetworkManager).GetMethod("ApplyCraftingState",
+            BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Network, [0L, "", state, false]);
+
+        public void Dispose()
+        {
+            Network.Free(); Source.Clear(); Target.Clear(); Source.Free(); Target.Free();
+        }
+    }
+}

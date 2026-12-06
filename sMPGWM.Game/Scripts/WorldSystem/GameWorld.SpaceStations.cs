@@ -61,6 +61,7 @@ public partial class GameWorld
         station.Revision = checked(station.Revision + 1);
         if (station.Runtime.Destroyed)
         {
+            _crafting?.DestroyStation(id);
             if (station.Runtime.Definition.Explosion is { } explosion)
                 ExplosionRequested?.Invoke(station.Position, explosion);
             ReleaseStationShips(id);
@@ -200,6 +201,7 @@ public partial class GameWorld
 
     internal void ClearSpaceStations()
     {
+        ClearCrafting();
         ClearTraders();
         foreach (var ship in Ships) ship.ReleaseStationDocking();
         StationPermissionExpired = null;

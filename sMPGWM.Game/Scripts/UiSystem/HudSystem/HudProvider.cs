@@ -15,8 +15,8 @@ public static class HudProvider
     internal static ClickableIconWithLabel CreateClickableIconWithLabel() =>
         SceneLoader.LoadAndInstantiate<ClickableIconWithLabel>(ClickableIconWithLabelPath);
     
-    internal static Godot.HBoxContainer CreateIconWithLabel() =>
-        SceneLoader.LoadAndInstantiate<Godot.HBoxContainer>("res://scenes/ui/base/icon_with_label.tscn");
+    internal static sMPGWM.Scripts.UtilitySystem.UiComponents.IconWithLabel CreateIconWithLabel() =>
+        SceneLoader.LoadAndInstantiate<sMPGWM.Scripts.UtilitySystem.UiComponents.IconWithLabel>("res://scenes/ui/base/icon_with_label.tscn");
 
     public static StatBar CreateStatBar()
     {

@@ -28,7 +28,8 @@
           "HealthRegeneration",
           "ShieldCapacity",
           "RechargeTime",
-          "DownTime"
+          "DownTime",
+          "CraftingRecipeIds"
         ],
         "properties": {
           "Id": {
@@ -36,6 +37,17 @@
             "minLength": 1,
             "maxLength": 64,
             "pattern": "^[A-Za-z][A-Za-z0-9_]*(?![\\s\\S])"
+          },
+          "CraftingRecipeIds": {
+            "type": "array",
+            "maxItems": 4096,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^\\S+(?![\\s\\S])"
+            }
           },
           "Name": {
             "type": "string",

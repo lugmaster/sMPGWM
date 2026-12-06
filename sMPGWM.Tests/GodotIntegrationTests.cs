@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Xml.Linq;
 
 namespace sMPGWM.Tests;
@@ -7,7 +8,36 @@ namespace sMPGWM.Tests;
 public class GodotIntegrationTests
 {
     [Test]
-    public Task RegistryInventoryEquipmentHotbarAndPresentation_RunInsideGodot() => RunInsideGodot(false);
+    public async Task RegistryInventoryEquipmentHotbarAndPresentation_RunInsideGodot()
+    {
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SMPGWM_GODOT_FIXTURES")))
+        {
+            await RunInsideGodot(false);
+            return;
+        }
+        // Bound native scene/deferred-callback lifetimes independently of the size of the test assembly.
+        var groups = new[] { new List<string>(), new List<string>(), new List<string>() };
+        foreach (var type in typeof(GodotTestRunner).Assembly.GetTypes())
+        {
+            var godot = false;
+            foreach (var category in type.GetCustomAttributes<CategoryAttribute>(true)) godot |= category.Name == "Godot";
+            if (!godot)
+                foreach (var method in type.GetMethods())
+                    foreach (var category in method.GetCustomAttributes<CategoryAttribute>(true)) godot |= category.Name == "Godot";
+            if (!godot || type.FullName == null) continue;
+            var group = type.FullName.StartsWith("sMPGWM.Tests.UiSystem.", StringComparison.Ordinal) ? 2 :
+                type.FullName.StartsWith("sMPGWM.Tests.NetworkSystem.", StringComparison.Ordinal) ? 1 : 0;
+            groups[group].Add(type.FullName);
+        }
+        groups[0].Add(typeof(CelestialAreaSimulationTests).FullName!);
+        groups[0].Add(typeof(MovementSystem.ShipTeleportPhysicsTests).FullName!);
+        var names = new[] { "gameplay", "network", "ui" };
+        for (var index = 0; index < groups.Length; index++)
+        {
+            groups[index].Sort(StringComparer.Ordinal);
+            await RunInsideGodot(false, fixtures: string.Join(';', groups[index]), group: names[index]);
+        }
+    }
 
     [Test]
     [Category("Graphics")]
@@ -17,7 +47,12 @@ public class GodotIntegrationTests
     [Category("Graphics")]
     public Task AsteroidFieldsPublishAtomicallyAndPreserveRenderingOnReuse() => RunInsideGodot(false, true);
 
-    private static async Task RunInsideGodot(bool stationRendering, bool asteroidRendering = false)
+    [Test]
+    [Category("Graphics")]
+    public Task CraftingMenuAndCollectionFitRenderedWindow() => RunInsideGodot(false, craftingRendering: true);
+
+    private static async Task RunInsideGodot(bool stationRendering, bool asteroidRendering = false, bool craftingRendering = false,
+        string? fixtures = null, string? group = null)
     {
         var root = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../.."));
         var game = Path.Combine(root, "sMPGWM.Game");
@@ -73,7 +108,7 @@ public class GodotIntegrationTests
                 RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
                 CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden, WorkingDirectory = staging
             };
-            if (stationRendering || asteroidRendering)
+            if (stationRendering || asteroidRendering || craftingRendering)
                 foreach (var argument in new[] { "--position", "-32000,-32000", "--resolution", "1024x768", "--audio-driver", "Dummy" })
                     start.ArgumentList.Add(argument);
             else start.ArgumentList.Add("--headless");
@@ -81,8 +116,11 @@ public class GodotIntegrationTests
                 start.ArgumentList.Add(argument);
             start.Environment["APPDATA"] = Path.Combine(staging, "userdata");
             start.Environment["XDG_DATA_HOME"] = Path.Combine(staging, "userdata");
+            if (fixtures != null) start.Environment["SMPGWM_GODOT_FIXTURES"] = fixtures;
             start.Environment["SMPGWM_STATION_RENDER"] = stationRendering ? "1" : "0";
             start.Environment["SMPGWM_ASTEROID_RENDER"] = asteroidRendering ? "1" : "0";
+            start.Environment["SMPGWM_CRAFTING_RENDER"] = craftingRendering ? "1" : "0";
+            if (craftingRendering) start.Environment["SMPGWM_CRAFTING_CAPTURE"] = TestContext.CurrentContext.WorkDirectory;
             using var process = Process.Start(start)!;
             var stdout = process.StandardOutput.ReadToEndAsync();
             var stderr = process.StandardError.ReadToEndAsync();
@@ -96,13 +134,15 @@ public class GodotIntegrationTests
                 throw new AssertionException("Godot integration test timed out. Last started: " + progress);
             }
             var output = await stdout + await stderr;
-            Assert.That(File.Exists(report), Is.True, output);
+            var diagnostics = output.Length <= 65536 ? output : output[..16384] + "\n[Output truncated]\n" + output[^49152..];
+            var lastTest = File.Exists(report + ".progress") ? File.ReadAllText(report + ".progress") : "No test case started.";
+            Assert.That(File.Exists(report), Is.True, $"Godot exited {process.ExitCode}. Last started: {lastTest}\n{diagnostics}");
             var results = XDocument.Load(report);
-            var destination = Path.Combine(TestContext.CurrentContext.WorkDirectory, asteroidRendering ? "asteroid-render-results.xml" : stationRendering ? "station-render-results.xml" : "godot-results.xml");
+            var destination = Path.Combine(TestContext.CurrentContext.WorkDirectory, craftingRendering ? "crafting-render-results.xml" : asteroidRendering ? "asteroid-render-results.xml" : stationRendering ? "station-render-results.xml" : group != null ? $"godot-{group}-results.xml" : "godot-results.xml");
             File.Copy(report, destination, true);
             TestContext.AddTestAttachment(destination, "Individual Godot test results");
             var failures = results.Descendants("test-case").Where(n => (string?)n.Attribute("result") != "Passed");
-            Assert.That(process.ExitCode, Is.Zero, string.Join("\n", failures.Select(n => n.ToString())) + "\n" + output);
+            Assert.That(process.ExitCode, Is.Zero, string.Join("\n", failures.Select(n => n.ToString())) + "\n" + diagnostics);
             TestContext.Progress.WriteLine($"Godot: {results.Root!.Attribute("passed")} passed; {results.Root.Attribute("skipped")} skipped.");
         }
         finally

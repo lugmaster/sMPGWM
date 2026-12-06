@@ -196,7 +196,7 @@ public partial class NetworkManager
         }
         if (!history.Completed && history.HighWater != 0) { SendTradingState(peer, command.Request, "Another trade is pending."); return; }
         history.HighWater = command.Request; history.Command = command; history.Completed = false;
-        if (!GameplaySimulation.QueueTrade(() => ExecuteTrade(peer, command, history)))
+        if (!GameplaySimulation.QueueEconomyTransaction(() => ExecuteTrade(peer, command, history)))
             CompleteTrade(peer, command, history, "Trade queue is full.");
     }
 
@@ -206,7 +206,7 @@ public partial class NetworkManager
         // Tests: sMPGWM.Tests.NetworkSystem.TradingClosureTransportScenario
         if (HoldTradeExecution?.Invoke(peer, command) == true)
         {
-            if (!GameplaySimulation.QueueTrade(() => ExecuteTrade(peer, command, history)))
+            if (!GameplaySimulation.QueueEconomyTransaction(() => ExecuteTrade(peer, command, history)))
                 CompleteTrade(peer, command, history, "Trade queue is full.");
             return;
         }

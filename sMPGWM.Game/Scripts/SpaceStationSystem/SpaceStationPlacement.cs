@@ -7,10 +7,37 @@ namespace sMPGWM.Scripts.SpaceStationSystem;
 
 public static class SpaceStationPlacement
 {
-    public const string Algorithm = "planet-id-angle64-clearance64-distance1.6-v2";
+    public const string Algorithm = "planet-id-services-angle64-clearance64-distance1.6-v3";
+
+    public static SpaceStationInstance[] GenerateServices(UniverseManifest universe,
+        IReadOnlyList<SpaceStationDefinition> definitions, Func<int, float> radiusForDefinition,
+        Func<Vector2, float, bool> clear)
+    {
+        var result = new List<SpaceStationInstance>();
+        bool Clear(Vector2 position, float radius)
+        {
+            if (!clear(position, radius)) return false;
+            foreach (var station in result)
+            {
+                var separation = radius + radiusForDefinition(station.DefinitionIndex) + 64;
+                if (position.DistanceSquaredTo(station.Position) < separation * separation) return false;
+            }
+            return true;
+        }
+        for (var index = 0; index < definitions.Count; index++)
+        {
+            var definition = definitions[index];
+            if (definition.Id != "trading_station" && definition.CraftingRecipeIds.Count == 0) continue;
+            var stations = Generate(universe, definition, index, radiusForDefinition(index), Clear, result.Count + 1L);
+            if (result.Count + stations.Length > SpaceStationSnapshot.MaxStations)
+                throw new ArgumentException("Too many stations.");
+            result.AddRange(stations);
+        }
+        return result.ToArray();
+    }
 
     public static SpaceStationInstance[] Generate(UniverseManifest universe, SpaceStationDefinition definition,
-        int definitionIndex, float stationRadius, Func<Vector2, float, bool> clear)
+        int definitionIndex, float stationRadius, Func<Vector2, float, bool> clear, long firstStationId = 1)
     {
         if (!float.IsFinite(stationRadius) || stationRadius <= 0) throw new ArgumentOutOfRangeException(nameof(stationRadius));
         var planets = new List<UniverseBody>();
@@ -38,7 +65,7 @@ public static class SpaceStationPlacement
                     if (result[prior].Position.DistanceSquaredTo(position) < (stationRadius * 2 + 64) * (stationRadius * 2 + 64))
                     { overlaps = true; break; }
                 if (overlaps) continue;
-                result[index] = new SpaceStationInstance(index + 1L, definitionIndex, planet.Id, position, definition, 0);
+                result[index] = new SpaceStationInstance(checked(firstStationId + index), definitionIndex, planet.Id, position, definition, 0);
                 placed = true;
                 break;
             }

@@ -353,6 +353,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         MaintainScanner();
         var now = Time.GetTicksMsec();
         MaintainTradeRequest(now);
+        MaintainCraftingRequest(now);
         if (_clientJoin.Expired(now))
             FailSession(_clientJoin.Phase == ClientJoinPhase.AwaitingHello ? "Host reply timed out." : "Player spawning timed out.");
         if (!IsHost()) return;
@@ -387,6 +388,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         _baselineRequests.Remove(peer); _timingRequests.Remove(peer);
         RemovePlayerItems(peer);
         RemoveEconomyPeer(peer);
+        RemoveCraftingPeer(peer);
         GameWorld.Despawn(peer);
         PublishWorldTopology();
         if (!wasReady) return;
@@ -548,6 +550,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (GameWorld != null) GameWorld.EntitySpawned -= PrepareGameplayReplication;
         ClearReloads();
         ClearTrading();
+        ClearCraftingNetwork();
         ClearStationDocking();
         ClearScanner();
         ClearGameplay();

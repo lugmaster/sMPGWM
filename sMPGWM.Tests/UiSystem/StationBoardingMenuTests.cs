@@ -147,7 +147,7 @@ public sealed class StationBoardingMenuTests
         using var fixture = new TradingMenuFixture();
         var count = ((ItemCellBinding)fixture.Offer.Binding!).Entity!.Count;
         Click(fixture.Offer, shift: true);
-        var dialog = fixture.Menu.GetNode<StackSplitDialog>("StackSplitDialog");
+        var dialog = fixture.Menu.Trading.GetNode<StackSplitDialog>("StackSplitDialog");
         Assert.That(dialog.Visible, Is.True);
         var slider = (HSlider)dialog.FindChild("QuantitySlider", true, false);
         var amount = (SpinBox)dialog.FindChild("Quantity", true, false);
@@ -166,7 +166,7 @@ public sealed class StationBoardingMenuTests
         using var fixture = new TradingMenuFixture();
         var stock = fixture.Trader.Stock[fixture.ResourceSlot];
         Click(fixture.Offer, shift: true);
-        var dialog = fixture.Menu.GetNode<StackSplitDialog>("StackSplitDialog");
+        var dialog = fixture.Menu.Trading.GetNode<StackSplitDialog>("StackSplitDialog");
         dialog.EmitSignal(StackSplitDialog.SignalName.Canceled);
         Click(Empty(fixture.Cargo));
         Assert.That(fixture.Network.TradePending, Is.False);
@@ -257,10 +257,10 @@ public sealed class StationBoardingMenuTests
         fixture.Menu.PrepareAsync(inventory, () => Task.CompletedTask).GetAwaiter().GetResult();
         fixture.Menu.Bind(inventory, "Prepared trader", fixture.Network, fixture.Trader.StationId);
         Search(fixture.Vendor, "No matching resource");
-        var refresh = typeof(StationBoardingMenu).GetMethod("RefreshTrading", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        refresh.Invoke(fixture.Menu, null);
+        var refresh = typeof(StationTradingMenu).GetMethod("RefreshTrading", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        refresh.Invoke(fixture.Menu.Trading, null);
         typeof(NetworkManager).GetProperty("CurrentTrader")!.SetValue(fixture.Network, null);
-        refresh.Invoke(fixture.Menu, null);
+        refresh.Invoke(fixture.Menu.Trading, null);
         fixture.Menu.Unbind();
         foreach (var cell in fixture.Vendor.Cells) Assert.That(cell.DragRequested, Is.Null);
     }
@@ -326,9 +326,9 @@ public sealed class StationBoardingMenuTests
         using var drag = fixture.Offer._GetDragData(Vector2.Zero);
         SetView(fixture.Network, fixture.Menu, Equivalent());
         Assert.That(Empty(fixture.Cargo)._CanDropData(Vector2.Zero, drag), Is.True);
-        fixture.Menu._Notification((int)Control.NotificationDragEnd);
+        fixture.Menu.Trading._Notification((int)Control.NotificationDragEnd);
         Click(fixture.Offer, shift: true);
-        var dialog = fixture.Menu.GetNode<StackSplitDialog>("StackSplitDialog");
+        var dialog = fixture.Menu.Trading.GetNode<StackSplitDialog>("StackSplitDialog");
         SetView(fixture.Network, fixture.Menu, Equivalent());
         Assert.That(dialog.Visible, Is.True);
         dialog.EmitSignal(StackSplitDialog.SignalName.Confirmed);
@@ -401,7 +401,7 @@ public sealed class StationBoardingMenuTests
     private static void SetView(NetworkManager network, StationBoardingMenu menu, TraderView view)
     {
         typeof(NetworkManager).GetProperty("CurrentTrader")!.SetValue(network, view);
-        typeof(StationBoardingMenu).GetMethod("RefreshTrading", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(menu, null);
+        typeof(StationTradingMenu).GetMethod("RefreshTrading", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(menu.Trading, null);
     }
 
     internal sealed class TradingMenuFixture : IDisposable
@@ -414,8 +414,8 @@ public sealed class StationBoardingMenuTests
         internal int ResourceSlot { get; }
         internal ResourceItemDefinition Resource { get; }
         internal int ResourceIndex => Trader.Catalogue[ResourceSlot];
-        internal InventoryContainer Vendor => Menu.GetNode<InventoryContainer>("%StationInventory/InventoryContainer");
-        internal InventoryContainer Cargo => Menu.GetNode<InventoryContainer>("%PlayerInventory/InventoryContainer");
+        internal InventoryContainer Vendor => Menu.Trading.GetNode<InventoryContainer>("%Inventories/StationInventory/InventoryContainer");
+        internal InventoryContainer Cargo => Menu.Trading.GetNode<InventoryContainer>("%Inventories/PlayerInventory/InventoryContainer");
         internal ClickableIcon Offer => FindOffer(Vendor, ResourceIndex);
         internal ClickableIcon CargoCell
         {
@@ -447,7 +447,7 @@ public sealed class StationBoardingMenuTests
             var ship = world.LocalParticipant!.ControlledShip!;
             var station = world.SpaceStations[0];
             foreach (var candidate in world.SpaceStations)
-                if (world.Traders[candidate.Id].Catalogue.Count > 0) { station = candidate; break; }
+                if (world.Traders.TryGetValue(candidate.Id, out var trader) && trader.Catalogue.Count > 0) { station = candidate; break; }
             Trader = world.Traders[station.Id];
             Assert.That(Trader.Catalogue.Count, Is.GreaterThan(0));
             ResourceSlot = 0;

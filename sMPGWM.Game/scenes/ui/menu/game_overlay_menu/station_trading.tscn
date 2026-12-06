@@ -1,0 +1,39 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://Scripts/UiSystem/OverlayMenuSystem/StationTradingMenu.cs" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/ui/base/item_pointer_overlay.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/ui/base/station_inventory_pair.tscn" id="3"]
+
+[node name="StationTrading" type="VBoxContainer"]
+script = ExtResource("1")
+theme_override_constants/separation = 12
+
+[node name="Balances" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Your credits: ...  |  Trader credits: ..."
+horizontal_alignment = 1
+
+[node name="Inventories" parent="." instance=ExtResource("3")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Totals" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Pick up an item or Ctrl+left-click. Prices are in item tooltips."
+autowrap_mode = 2
+
+[node name="TradeStatus" type="Label" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+text = "Loading offers..."
+autowrap_mode = 2
+
+[node name="DepartureHint" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Drag between inventories or Ctrl+left-click to trade"
+
+[node name="TradePointer" parent="." instance=ExtResource("4")]

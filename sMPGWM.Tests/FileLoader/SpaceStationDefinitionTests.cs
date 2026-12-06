@@ -1,4 +1,6 @@
 using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.FileLoadingSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
@@ -50,5 +52,70 @@ public class SpaceStationDefinitionTests
     public void MissingTextureIsRejected()
     {
         Assert.Throws<ArgumentException>(() => SpaceStationDefinitionParser.Parse(Row(), _ => new IconDefinition(), _ => false));
+    }
+
+    [TestCase("refinery_station", "material", 22)]
+    [TestCase("manufacturing_station", "product", 5)]
+    [TestCase("armory_station", "light_weapon", 2)]
+    public void BundledStationListsEveryIntendedRecipe(string stationId, string categoryId, int count)
+    {
+        var data = GameplayTestData.Load();
+        var station = data.SpaceStations.GetById(stationId);
+        var recipeIds = new HashSet<string>(station.CraftingRecipeIds, StringComparer.Ordinal);
+        Assert.That(station.CraftingRecipeIds, Has.Count.EqualTo(count));
+        foreach (var recipe in data.CraftingRecipes.All)
+            Assert.That(recipeIds.Contains(recipe.Id), Is.EqualTo(recipe.CategoryId == categoryId), recipe.Id);
+        Assert.That(data.SpaceStations.GetById("trading_station").CraftingRecipeIds, Is.Empty);
+    }
+
+    [Test]
+    public void MissingRecipeReferenceReportsStationAndSource()
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "space_station_definitions.yml") return;
+            GameplayTestData.Find((JArray)document["SpaceStations"]!, "armory_station")["CraftingRecipeIds"] =
+                new JArray("missing_recipe");
+        }));
+        Assert.That(error!.CatalogueSource, Is.EqualTo(GameplayCatalogueLoader.SpaceStationSource));
+        Assert.That(error.Message, Does.Contain("armory_station").And.Contain("missing_recipe"));
+    }
+
+    [Test]
+    public void StationCanReferenceAModAddedRecipe()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "crafting_recipe_definitions.yml")
+            {
+                var recipes = (JArray)document["CraftingRecipeDefinitions"]!;
+                var recipe = (JObject)recipes[0]!.DeepClone();
+                recipe["Id"] = "mod_recipe";
+                recipes.Add(recipe);
+            }
+            if (file == "space_station_definitions.yml")
+                GameplayTestData.Find((JArray)document["SpaceStations"]!, "trading_station")["CraftingRecipeIds"] =
+                    new JArray("mod_recipe");
+        });
+        Assert.That(data.SpaceStations.GetById("trading_station").CraftingRecipeIds, Is.EqualTo(new[] { "mod_recipe" }));
+    }
+
+    [TestCase("missing")]
+    [TestCase("not_array")]
+    [TestCase("duplicate")]
+    [TestCase("blank")]
+    [TestCase("not_string")]
+    public void InvalidRecipeListsAreRejected(string mutation)
+    {
+        var row = Row();
+        switch (mutation)
+        {
+            case "missing": row.Remove("CraftingRecipeIds"); break;
+            case "not_array": row["CraftingRecipeIds"] = "hydrogen_recipe"; break;
+            case "duplicate": row["CraftingRecipeIds"] = new JArray("hydrogen_recipe", "hydrogen_recipe"); break;
+            case "blank": row["CraftingRecipeIds"] = new JArray(" "); break;
+            case "not_string": row["CraftingRecipeIds"] = new JArray(1); break;
+        }
+        Assert.Throws<ArgumentException>(() => SpaceStationDefinitionParser.Parse(row, _ => new IconDefinition(), _ => true));
     }
 }

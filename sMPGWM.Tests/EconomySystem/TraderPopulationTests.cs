@@ -83,6 +83,28 @@ public sealed class TraderPopulationTests
             manifest with { Resources = resources }, 0, definitions.Items));
     }
 
+    [Test]
+    public void CraftingStationsDoNotReceiveTraderStockOrAccounts()
+    {
+        var definitions = GameplayTestData.Load();
+        var stations = new SpaceStationInstance[definitions.SpaceStations.All.Count];
+        for (var i = 0; i < stations.Length; i++)
+            stations[i] = new SpaceStationInstance(i + 1, i, 1, Vector2.Zero, definitions.SpaceStations.All[i], 0);
+        long accounts = 0;
+        var traders = TraderPopulationService.Populate(new ItemStore(), Manifest(), stations, definitions,
+            balance => new CurrencyAccount(++accounts, balance), 0);
+        try
+        {
+            Assert.That(traders, Has.Length.EqualTo(1));
+            Assert.That(accounts, Is.EqualTo(1));
+            Assert.That(stations[(int)traders[0].StationId - 1].Definition.Id, Is.EqualTo("trading_station"));
+        }
+        finally
+        {
+            foreach (var trader in traders) trader.Inventory.Dispose();
+        }
+    }
+
     private static UniverseManifest Manifest()
     {
         UniverseCelestialDefinition[] celestials = [Definition("planet"), Definition("moon"), Definition("sun"), Definition("foreign")];

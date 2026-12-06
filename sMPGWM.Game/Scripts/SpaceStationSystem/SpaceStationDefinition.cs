@@ -17,10 +17,11 @@ public sealed record SpaceStationDefinition : GameplayDefinition
     public double ShieldCapacity { get; }
     public double RechargeTime { get; }
     public double DownTime { get; }
+    public IReadOnlyList<string> CraftingRecipeIds { get; }
 
     internal SpaceStationDefinition(string id, string name, string description, IconDefinition icon,
         string texturePath, Vector2[] hubs, double mass, double health, double regeneration,
-        double shield, double rechargeTime, double downTime) : base(id, name, description, icon)
+        double shield, double rechargeTime, double downTime, string[] craftingRecipeIds) : base(id, name, description, icon)
     {
         TexturePath = texturePath;
         HubPoints = Array.AsReadOnly((Vector2[])hubs.Clone());
@@ -30,5 +31,6 @@ public sealed record SpaceStationDefinition : GameplayDefinition
         ShieldCapacity = shield;
         RechargeTime = rechargeTime;
         DownTime = downTime;
+        CraftingRecipeIds = Array.AsReadOnly((string[])craftingRecipeIds.Clone());
     }
 }

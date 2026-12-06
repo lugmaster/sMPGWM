@@ -7,7 +7,8 @@ namespace sMPGWM.Tests;
 public class SpaceStationRuntimeTests
 {
     private static SpaceStationRuntime Create() => new(new SpaceStationDefinition("station", "Station", "Station",
-        new IconDefinition(), "res://station.png", Array.Empty<Vector2>(), 1000, 1500, 50, 1000, 5000, 8000), 0);
+        new IconDefinition(), "res://station.png", Array.Empty<Vector2>(), 1000, 1500, 50, 1000, 5000, 8000,
+        Array.Empty<string>()), 0);
 
     [Test]
     public void RefreshCatchesUpHealthAndShieldAfterDowntimeOnce()

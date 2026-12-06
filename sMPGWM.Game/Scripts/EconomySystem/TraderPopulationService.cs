@@ -24,12 +24,13 @@ public static class TraderPopulationService
         ArgumentNullException.ThrowIfNull(createAccount);
         if (tick < 0) throw new ArgumentOutOfRangeException(nameof(tick));
         var catalogues = new Dictionary<int, int[]>();
-        var result = new TraderState[stations.Count];
+        var result = new List<TraderState>();
         var stationIds = new HashSet<long>();
         for (var index = 0; index < stations.Count; index++)
         {
             var station = stations[index];
             if (!stationIds.Add(station.Id)) throw new ArgumentException("Duplicate station ID.");
+            if (station.Definition.Id != "trading_station") continue;
             UniverseBody? planet = null;
             foreach (var body in universe.Bodies)
                 if (body.Id == station.PlanetId) { planet = body; break; }
@@ -46,10 +47,10 @@ public static class TraderPopulationService
             }
             var loadout = definitions.StationLoadouts.GetById(LoadoutId(system.Size));
             var deadline = checked(tick + loadout.ReplenishmentIntervalTicks);
-            result[index] = new TraderState(store, station.Id, loadout.Id, catalogue, loadout.RestockTargetPerItem,
-                createAccount(loadout.StartingCurrency), loadout.ReplenishmentIntervalTicks, deadline, definitions.Items);
+            result.Add(new TraderState(store, station.Id, loadout.Id, catalogue, loadout.RestockTargetPerItem,
+                createAccount(loadout.StartingCurrency), loadout.ReplenishmentIntervalTicks, deadline, definitions.Items));
         }
-        return result;
+        return result.ToArray();
     }
 
     public static int[] BuildCatalogue(UniverseManifest universe, int systemId, DefinitionSet<ItemDefinition> items)

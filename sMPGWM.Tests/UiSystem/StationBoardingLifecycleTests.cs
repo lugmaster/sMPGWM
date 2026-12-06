@@ -27,8 +27,8 @@ public sealed class StationBoardingLifecycleTests
             canvas.PrepareInventoryPresentationAsync(CancellationToken.None).GetAwaiter().GetResult();
             var host = canvas.GetNode<Control>("Root/StationBoardingHost");
             var menu = host.GetChild<StationBoardingMenu>(0);
-            var vendor = menu.GetNode<InventoryContainer>("%StationInventory/InventoryContainer");
-            var cargo = menu.GetNode<InventoryContainer>("%PlayerInventory/InventoryContainer");
+            var vendor = menu.Trading.GetNode<InventoryContainer>("%Inventories/StationInventory/InventoryContainer");
+            var cargo = menu.Trading.GetNode<InventoryContainer>("%Inventories/PlayerInventory/InventoryContainer");
             Assert.That(host.Visible, Is.False);
             Assert.That(canvas.HasBlockingWindow, Is.False);
             Assert.That(vendor.Cells.Count, Is.EqualTo(InventoryController.InitialCapacity));
@@ -85,8 +85,8 @@ public sealed class StationBoardingLifecycleTests
         Open();
         var host = canvas.GetNode<Control>("Root/StationBoardingHost");
         var menu = host.GetChild<StationBoardingMenu>(0);
-        var cargo = menu.GetNode<InventoryContainer>("%PlayerInventory/InventoryContainer");
-        var vendor = menu.GetNode<InventoryContainer>("%StationInventory/InventoryContainer");
+        var cargo = menu.Trading.GetNode<InventoryContainer>("%Inventories/PlayerInventory/InventoryContainer");
+        var vendor = menu.Trading.GetNode<InventoryContainer>("%Inventories/StationInventory/InventoryContainer");
         var cargoCell = cargo.Cells[0];
         var vendorCell = vendor.Cells[0];
         var binding = cargoCell.Binding;
@@ -120,6 +120,33 @@ public sealed class StationBoardingLifecycleTests
             world.StepStationDocking(new(ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks));
         }
         void Open() => typeof(UiCanvas).GetMethod("OpenBoarding", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(canvas, new object[] { ship });
+    }
+
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void PreparationStopsAfterUnbindingOrDisposingTheMenu(bool craftingOnly, bool dispose)
+    {
+        using var inventory = new InventoryController();
+        var menu = GD.Load<PackedScene>("res://scenes/ui/menu/game_overlay_menu/station_boarding_menu.tscn").Instantiate<StationBoardingMenu>();
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(menu);
+        var yielded = false;
+        Task Yield()
+        {
+            yielded = true;
+            if (dispose) menu.Free();
+            else menu.Unbind();
+            return Task.CompletedTask;
+        }
+        try
+        {
+            Assert.ThrowsAsync<OperationCanceledException>(() => craftingOnly
+                ? menu.Crafting.PrepareAsync(inventory, Yield)
+                : menu.PrepareAsync(inventory, Yield));
+            Assert.That(yielded, Is.True);
+        }
+        finally { if (GodotObject.IsInstanceValid(menu)) menu.Free(); }
     }
 
     private static UiCanvas CreateCanvas()

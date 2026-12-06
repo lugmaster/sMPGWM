@@ -67,4 +67,50 @@ public sealed class SpaceStationPlacementTests
             (position, radius) => position.DistanceTo(reserved) > radius + 200);
         Assert.That(next[0].Position.DistanceTo(reserved), Is.GreaterThan(380));
     }
+
+    [Test]
+    public void EveryEligiblePlanetGetsAllServicesWithUniqueIdsAndClearance()
+    {
+        var universe = Universe();
+        var definitions = GameplayTestData.Load().SpaceStations.All;
+        static float Radius(int index) => 180 + index * 30;
+        var first = SpaceStationPlacement.GenerateServices(universe, definitions, Radius, (_, _) => true);
+        Array.Reverse(universe.Bodies);
+        var second = SpaceStationPlacement.GenerateServices(universe, definitions, Radius, (_, _) => true);
+        Assert.That(first, Has.Length.EqualTo(8));
+        var ids = new HashSet<long>();
+        var services = new Dictionary<int, HashSet<string>>();
+        for (var i = 0; i < first.Length; i++)
+        {
+            var station = first[i];
+            Assert.That(ids.Add(station.Id), Is.True);
+            Assert.That(station.Id, Is.EqualTo(second[i].Id));
+            Assert.That(station.DefinitionIndex, Is.EqualTo(second[i].DefinitionIndex));
+            Assert.That(station.Position, Is.EqualTo(second[i].Position));
+            if (!services.TryGetValue(station.PlanetId, out var planetServices))
+                services.Add(station.PlanetId, planetServices = new HashSet<string>(StringComparer.Ordinal));
+            Assert.That(planetServices.Add(station.Definition.Id), Is.True);
+            for (var prior = 0; prior < i; prior++)
+            {
+                var separation = Radius(station.DefinitionIndex) + Radius(first[prior].DefinitionIndex) + 64;
+                Assert.That(station.Position.DistanceTo(first[prior].Position), Is.GreaterThanOrEqualTo(separation));
+            }
+        }
+        foreach (var planetServices in services.Values)
+            Assert.That(planetServices, Is.EquivalentTo(new[]
+                { "trading_station", "refinery_station", "manufacturing_station", "armory_station" }));
+    }
+
+    [Test]
+    public void AllServiceTypesRespectReservedVolumes()
+    {
+        var universe = Universe();
+        var definitions = GameplayTestData.Load().SpaceStations.All;
+        var first = SpaceStationPlacement.GenerateServices(universe, definitions, _ => 180, (_, _) => true);
+        var reserved = first[0].Position;
+        var next = SpaceStationPlacement.GenerateServices(universe, definitions, _ => 180,
+            (position, radius) => position.DistanceTo(reserved) > radius + 500);
+        foreach (var station in next)
+            Assert.That(station.Position.DistanceTo(reserved), Is.GreaterThan(680));
+    }
 }
