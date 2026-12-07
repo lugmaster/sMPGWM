@@ -1,0 +1,152 @@
+{
+  "id": "33f34b33a8a14d14abc8f39de677c779",
+  "revision": 1,
+  "name": "Alpha_1.1",
+  "read_only": false,
+  "materials": {
+    "Ore1": {
+      "use_original": false,
+      "color": "#4e5663",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "iron_ore",
+      "use_original_roughness": true,
+      "source_family": "Ore1"
+    },
+    "Ore2": {
+      "use_original": false,
+      "color": "#1f1f1f",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "graphite_regolith",
+      "use_original_roughness": true,
+      "source_family": "Ore2"
+    },
+    "Ore3": {
+      "use_original": false,
+      "color": "#4c8e9e",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "titanium_ore",
+      "use_original_roughness": true,
+      "source_family": "Ore3"
+    },
+    "Ore4": {
+      "use_original": false,
+      "color": "#585727",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "organic_Regolith",
+      "use_original_roughness": true,
+      "source_family": "Ore4"
+    },
+    "Ore5": {
+      "use_original": false,
+      "color": "#d9783b",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "copper",
+      "use_original_roughness": true,
+      "source_family": "Ore5"
+    },
+    "Ore7": {
+      "use_original": false,
+      "color": "#c2d1e0",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "aluminum_ore",
+      "use_original_roughness": true,
+      "source_family": "Ore7"
+    },
+    "Ore8": {
+      "use_original": false,
+      "color": "#7ed938",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "uranium_ore",
+      "use_original_roughness": true,
+      "source_family": "Ore8"
+    },
+    "Ore9": {
+      "use_original": false,
+      "color": "#e05297",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "lithium_ore",
+      "use_original_roughness": true,
+      "source_family": "Ore1"
+    },
+    "Ore10": {
+      "use_original": false,
+      "color": "#a5d3fe",
+      "brightness": 1.0,
+      "roughness": 0.6,
+      "name": "mithrilanium_ore",
+      "use_original_roughness": true,
+      "source_family": "Ore1"
+    },
+    "BlueCrystal": {
+      "use_original": false,
+      "color": "#9ce5ec",
+      "brightness": 1.0,
+      "roughness": 0.25,
+      "name": "prismalith",
+      "use_original_roughness": true,
+      "source_family": "BlackCrystal"
+    },
+    "Crystal1": {
+      "use_original": false,
+      "color": "#d9f8fc",
+      "brightness": 1.0,
+      "roughness": 0.25,
+      "name": "luxorite",
+      "use_original_roughness": true,
+      "source_family": "BlackCrystal"
+    },
+    "Crystal2": {
+      "use_original": false,
+      "color": "#f0b929",
+      "brightness": 1.0,
+      "roughness": 0.25,
+      "name": "heliopax",
+      "use_original_roughness": true,
+      "source_family": "BlueCrystal"
+    },
+    "Crystal3": {
+      "use_original": false,
+      "color": "#c7c47d",
+      "brightness": 1.0,
+      "roughness": 0.25,
+      "name": "phophate_rock",
+      "use_original_roughness": true,
+      "source_family": "GreenCrystal"
+    },
+    "Crystal4": {
+      "use_original": false,
+      "color": "#4a708b",
+      "brightness": 1.0,
+      "roughness": 0.25,
+      "name": "silicon_rock",
+      "use_original_roughness": true,
+      "source_family": "OrangeCrystal"
+    },
+    "GreenCrystal": {
+      "use_original": false,
+      "color": "#3f1e6e",
+      "brightness": 1.0,
+      "roughness": 0.25,
+      "name": "nyxorite",
+      "use_original_roughness": true,
+      "source_family": "BlackCrystal"
+    },
+    "OrangeCrystal": {
+      "use_original": false,
+      "color": "#1fa866",
+      "brightness": 1.0,
+      "roughness": 0.25,
+      "name": "xenoglass",
+      "use_original_roughness": true,
+      "source_family": "BlackCrystal"
+    }
+  }
+}

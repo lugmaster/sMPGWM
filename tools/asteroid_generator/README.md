@@ -14,6 +14,30 @@ log, then displays the assembled atlas. You can cancel an active batch, select a
 recent batch, and download its atlas PNG and frame-index JSON. Only one batch runs
 at a time; Blender has a 30-minute render timeout.
 
+**Appearance options** shows the controls supported by the selected appearance.
+Original materials offers antialiasing. Pixel-art appearances offer palette mapping,
+edge trimming (0–4 pixels), and up to four outline colors, ordered from the inner
+edge outward. Every color adds a one-pixel ring before palette mapping; the palette
+can remap the chosen color. Dusty Space defaults to black then white: remove the
+white color to keep only the black outline, or remove all colors for no outline.
+Pixel-art appearances also enable **Keep custom ore & crystal colors** by default
+when palette mapping is enabled. Turn off **Original** on an ore or crystal and
+choose its hex color in the material editor. The rock and outlines still use the
+appearance palette; custom attachments keep their rendered colors, reduced to
+eight shaded tones shared across the rotation. Lighting, brightness, and roughness
+still affect these colors. Ores and crystals with **Original** enabled continue
+to use the appearance palette. Disable this option to map the entire sprite to
+the appearance palette. Custom materials require an additional mask render to
+separate their visible pixels from the rock, so these variants take longer to render.
+
+All appearances offer optional alpha clipping and a median smoothing filter.
+Frame margin remains under **Attachments & atlas layout**; frames always fit the
+selected cell dimensions.
+
+Appearance defaults are supplied by the backend. Effective appearance settings
+are saved with each batch and reused by bulk requests and history selection.
+Changing these controls affects new renders; existing atlas images are unchanged.
+
 **Frame size** offers square 32 x 32, 64 x 64, 128 x 128, and 256 x 256 cells,
 plus **64 x 128** (portrait) and **128 x 64** (landscape). Sizes are width x height.
 Rectangular frames preserve the asteroid's proportions and fit the complete
@@ -47,12 +71,60 @@ receives a deterministically derived shape seed. This creates different rocks
 without changing the selected visual style. This behavior differs from running
 the standalone Blender script with fixed seeds, which repeats the same rock.
 
-The original generator's style random sequence and framing are restored. With
-Original materials, rendering matches the original generator for the same settings.
-Custom presets still support variable entries, source shapes, names, and colors.
-As in the original algorithm, changing the available attachment set can change the
-later texture choice, and framing fits the selected attachments. Matching seeds
-alone do not guarantee identical pixels across different preset contents.
+Rock appearance and attachment selection use separate random sequences. With the
+same seeds and render settings, changing a material preset's entries, source
+shapes, or colors keeps the base rock's texture, mesh, rotation, and framing stable.
+Each source attachment family has repeatable placements that are reused by preset
+entries referencing that family. Unchanged entries therefore keep their geometry
+when other entries are added or removed.
+
+Framing uses an opaque reference render containing the full built-in attachment
+library, independent of the selected preset. This reserves room for every supported
+source shape and keeps even plain-only exports at the same scale. Reference
+attachments are hidden in the exported images. Changing the attachment count/scale
+settings, frame dimensions, margin, rotation settings, or source assets can still
+change framing. Attachments can cast shadows on decorated rocks.
+
+This changes the seed-to-output mapping from earlier generator versions; old seed
+triplets may produce a different texture or framing. There is no legacy seed mode.
+
+### Bulk runs for visual selection
+
+Use **Explore many batches** in the workshop to choose a saved `request.json`, set the number
+of batches (1 to 500; default 500), and queue the run. For example, choose
+`batches/84f4d954bbcf4458ac2e902fc640a7b1/request.json` to reuse its four asteroids,
+eight 64 x 64 views, material preset revision 6, and compound settings. The file's
+embedded material preset is frozen for the entire run; changing the preset library
+does not change queued batches. Settings in the ordinary batch form do not override
+the imported request.
+
+Each batch gets random shape, style, and spin master seeds. The existing seed
+derivation still gives each additional asteroid its own shape while sharing style
+and spin within a batch. All resulting `(style, shape, spin)` combinations are
+checked for duplicates against the run, the imported request, and saved batches
+known to this server. A collision is redrawn. The request's compound seed stays
+fixed across all batches; a blank compound seed is randomized once for the run.
+The example request uses compound seed `1703693642`.
+
+Batches render sequentially through the normal Blender and compound pipeline.
+Every result uses the existing `batches/<id>/` structure and normal atlas formats.
+Only `bulk_run_id` and the one-based `bulk_index` are added to `job.json` for
+grouping. The run selector and paginated batch browser let you browse every batch,
+including those beyond the latest 50, with the normal/compound preview and downloads.
+
+Keep the workshop server running while the queue processes; the browser can be
+closed and reopened. Cancelling the run cancels its active and queued batches and
+keeps finished outputs. Cancelling an individual batch skips only that batch.
+A failed batch does not stop the rest of the queue. After a server interruption,
+unfinished batches are marked failed on startup; queues do not automatically resume.
+
+The bulk API accepts `POST /api/bulk-runs` with
+`{"request": <contents of request.json>, "count": 500}`. Read progress through
+`GET /api/bulk-runs` or `GET /api/bulk-runs/<id>` and cancel with
+`POST /api/bulk-runs/<id>/cancel` and `{}`. Browse a run with
+`GET /api/jobs?bulk_run_id=<id>&offset=0&limit=50`; the response includes `total`,
+`offset`, and `limit`. Limits range from 1 to 100. Filtered results use batch order;
+unfiltered results show newest batches first.
 
 ### Ore and crystal material presets
 
@@ -79,8 +151,8 @@ default still contains the original eight ores and eight crystals.
 **Original materials** is a protected preset that preserves all source materials.
 Create a named copy to customize it. Each family can independently keep its
 original material. Material overrides affect attachments, leaving the base rock
-material unchanged. Pixel-art appearances can remap the selected colors to their limited
-palette; use the original-material appearance when inspecting custom colors.
+material unchanged. With a pixel-art appearance, enable **Keep custom ore & crystal
+colors** to retain custom colors while keeping the base rock in the selected palette.
 
 Unsaved editor changes are a draft and are not applied to batches. Saving an
 existing preset creates a new immutable revision. The batch selector identifies
@@ -268,8 +340,8 @@ frames and a 512 x 64 px horizontal spritesheet.
 `EXPORT_ALL_PROP_TYPES = True` exports the plain version and every child
 collection of `Props`, in sorted family order. Empty families are rejected.
 This mode takes precedence over
-`EXPORT_PROP_PAIR`. An internal render with all attachments visible establishes
-shared framing; it is not exported. `SCALE_TO_FIT = True` fits that combined
+`EXPORT_PROP_PAIR`. An internal render of the full source attachment library establishes
+shared framing in every export mode; it is not exported. `SCALE_TO_FIT = True` fits that combined
 silhouette with a 2 px target margin, then every individual variant keeps the
 same scale and frame size. Attachments can cast shadows, so shading can differ
 between variants.
@@ -293,9 +365,8 @@ increasing `ASTEROID_COUNT` produces duplicates, each with its own indexed files
 Set `EXPORT_ALL_PROP_TYPES = False` and `EXPORT_PROP_PAIR = True` to export only
 one randomly selected attachment family and its matching plain version. Disable
 both flags for one export per asteroid, governed by `PROP_CHANCE` (`0.0` for plain
-rocks, `1.0` for attachments). Use all-types or pair mode for comparisons:
-separate generation with different attachment chances can change the material
-selection and framing.
+rocks, `1.0` for attachments). Attachment selection and export mode do not change
+the base rock's material selection or reference framing.
 
 Set `CREATE_ASTEROIDS_ONLY = True` to generate meshes without rendering; the
 all-types and pair export modes do not apply. After an all-types export, the
@@ -365,25 +436,30 @@ reopening saved revisions. A real Blender render of two ores plus three crystals
 produced six variants and 12 frames; entries sharing the same source shape kept
 their distinct colors and custom export names.
 
-Restoration verification: 39 backend tests passed. Real Blender comparisons
-matched the original generator from commit `6cc9e1e` pixel-for-pixel in all-variant,
-pair, and plain-only modes. Custom presets retained counts, names, colors, and
-attachment sizing. Blender material-node checks verified original roughness
-preservation and explicit overrides; Edge desktop/mobile checks covered the
-roughness control's default state, toggling, and save/reload behavior.
-The opt-in regression script repeats the render and material checks.
+The opt-in rendering regression checks current seeded repeatability, preset-independent
+rock pixels and framing, custom counts/names/colors, and material roughness preservation.
+It compares current outputs across presets and export modes rather than matching
+an older generator's random sequence.
 Run it from the repository root with:
 
 ```powershell
 python tools/asteroid_generator/tests/verify_default_rendering.py
 ```
 
+Preset stability verification uses the reported seed triplet and compares 0, 1,
+14, and 17 materials, color changes, source geometry changes, empty presets, all
+export modes, and rectangular cells with large attachments. It checks identical
+plain rocks and unchanged material variants, stable texture/framing, matching
+export pixels, and unclipped output:
+
+```powershell
+python tools/asteroid_generator/tests/verify_preset_stability.py
+```
+
 Rectangular frame verification: 45 backend tests passed. Four real Blender runs
 covered both orientations with realistic and pixel-art appearances, verifying
 still/APNG/spritesheet/atlas dimensions and visible pixels, frame order, names,
-unclipped borders, and consistent proportions. The square-render regression also
-passed against the original commit in all, pair, and plain modes. Repeat the
-rectangular checks with:
+unclipped borders, and consistent proportions. Repeat the rectangular checks with:
 
 ```powershell
 python tools/asteroid_generator/tests/verify_rectangular_frames.py

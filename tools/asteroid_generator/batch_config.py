@@ -5,6 +5,8 @@ import math
 import secrets
 import re
 
+from appearance_settings import APPEARANCE_PRESETS, validate_appearance_settings
+
 
 DEFAULTS = {
     "generate_compounds": True,
@@ -22,6 +24,7 @@ DEFAULTS = {
     "spin_seed": 34567,
     "variants": "all",
     "template": "realistic",
+    "appearance_settings": dict(APPEARANCE_PRESETS['realistic']),
     "prop_count_min": 8,
     "prop_count_max": 16,
     "prop_scale_min": 0.8,
@@ -33,13 +36,7 @@ DEFAULTS = {
 }
 
 VARIANT_COUNTS = {"all": 17, "pair": 2, "plain": 1}
-TEMPLATES = (
-    "realistic",
-    "pixel-art-dusty-space",
-    "pixel-art-2bit-demichrome-32x",
-    "pixel-art-steam-lords-32x",
-    "pixel-art-sweetie-16-32x",
-)
+TEMPLATES = tuple(APPEARANCE_PRESETS)
 MAX_FRAMES = 4096
 MAX_ATLAS_DIMENSION = 8192
 MAX_ATLAS_PIXELS = 16_777_216
@@ -130,6 +127,7 @@ def validate_config(payload, material_count=None):
     ):
         if type(config[name]) is not str or config[name] not in options:
             raise ValueError(f"Invalid {name}; choose one of: {', '.join(options)}.")
+    config['appearance_settings'] = validate_appearance_settings(config['template'], payload.get('appearance_settings', {}))
     for name in ("prop_scale_min", "prop_scale_max"):
         value = config[name]
         if type(value) not in (int, float) or not 0.1 <= value <= 3 or not math.isfinite(value):

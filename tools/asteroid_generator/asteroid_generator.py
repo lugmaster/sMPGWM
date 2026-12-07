@@ -121,6 +121,7 @@ from html import escape
 from mathutils import Vector, Quaternion
 from mathutils.bvhtree import BVHTree
 from PIL import Image, ImageFilter
+from asteroid_framing import opaque_reference_render
 
 # ============================================================================================================
 # Configuration parameters
@@ -167,6 +168,7 @@ TRIM_PIXEL_EDGES = None
 # List of colors to apply as 1-pixel outlines around each asteroid.
 # Example: [(0, 0, 0, 255), (255, 255, 255, 255)]  # First pass black, second pass white.
 PIXEL_OUTLINE_COLORS = []
+PRESERVE_CUSTOM_COLORS = True
 
 # If True, generate only the asteroid objects in a grid without rendering.
 # If False, animate and render each asteroid as its own spritesheet and APNG.
@@ -252,6 +254,9 @@ _batch_allowed = {
     'EXPORT_PROP_PAIR', 'PROP_CHANCE', 'PROP_COUNT_MIN', 'PROP_COUNT_MAX',
     'PROP_SCALE_MIN', 'PROP_SCALE_MAX', 'ONLY_Z_ROTATION', 'SCALE_TO_FIT',
     'CREATE_ASTEROIDS_ONLY', 'TEMPLATE', 'FRAME_WIDTH', 'FRAME_HEIGHT',
+    'USE_ANTIALIASING', 'ALPHA_CLIP', 'MEDIAN_FILTER_SIZE', 'PALETTE_NAME',
+    'PRESERVE_CUSTOM_COLORS',
+    'TRIM_PIXEL_EDGES', 'PIXEL_OUTLINE_COLORS',
 }
 if set(_batch_config) - _batch_allowed:
     raise ValueError('Unsupported batch settings.')
@@ -470,32 +475,33 @@ for asteroid_index in range(ASTEROID_COUNT):
 
     # Randomize the asteroid style properties
     style_seed = _batch_seeds['style'][asteroid_index] if _batch_seeds else (random.SystemRandom().randint(0, 100_000_000) if STYLE_SEED is None else STYLE_SEED)
-    random.seed(style_seed)
+    style_rng = random.Random(style_seed)
+    attachment_rng = random.Random(f'{style_seed}:attachments')
 
-    triplanar_scale = random.uniform(TRIPLANAR_SCALE_MIN, TRIPLANAR_SCALE_MAX)
+    triplanar_scale = style_rng.uniform(TRIPLANAR_SCALE_MIN, TRIPLANAR_SCALE_MAX)
 
-    roughness = random.uniform(ROUGHNESS_MIN, ROUGHNESS_MAX)
+    roughness = style_rng.uniform(ROUGHNESS_MIN, ROUGHNESS_MAX)
 
     color_tint = (
-        1.0 - random.uniform(-TINT_MAX_VARIATION, TINT_MAX_VARIATION),
-        1.0 - random.uniform(-TINT_MAX_VARIATION, TINT_MAX_VARIATION),
-        1.0 - random.uniform(-TINT_MAX_VARIATION, TINT_MAX_VARIATION),
+        1.0 - style_rng.uniform(-TINT_MAX_VARIATION, TINT_MAX_VARIATION),
+        1.0 - style_rng.uniform(-TINT_MAX_VARIATION, TINT_MAX_VARIATION),
+        1.0 - style_rng.uniform(-TINT_MAX_VARIATION, TINT_MAX_VARIATION),
         1.0,
     )
 
-    prop_chance = 1.0 if (EXPORT_PROP_PAIR or all_prop_types) and not CREATE_ASTEROIDS_ONLY else PROP_CHANCE
-    prop_name = random.choice(sorted(prop_types)) if random.random() < prop_chance and prop_types else ''
-    prop_scale = random.uniform(PROP_SCALE_MIN, PROP_SCALE_MAX)
-    prop_match_material = random.random() < PROP_MATCH_ASTEROID_MATERIAL_CHANCE
+    material_name = style_rng.choice(sorted(textures))
 
-    material_name = random.choice(sorted(textures))
+    prop_scale = attachment_rng.uniform(PROP_SCALE_MIN, PROP_SCALE_MAX)
+    prop_match_material = attachment_rng.random() < PROP_MATCH_ASTEROID_MATERIAL_CHANCE
+    prop_chance = 1.0 if (EXPORT_PROP_PAIR or all_prop_types) and not CREATE_ASTEROIDS_ONLY else PROP_CHANCE
+    prop_name = attachment_rng.choice(sorted(prop_types)) if attachment_rng.random() < prop_chance and prop_types else ''
 
     # Randomization for shape
     shape_seed = _batch_seeds['shape'][asteroid_index] if _batch_seeds else (random.SystemRandom().randint(0, 100_000_000) if SHAPE_SEED is None else SHAPE_SEED)
-    random.seed(shape_seed)
+    shape_rng = random.Random(shape_seed)
 
     # Select a random scale for the new asteroid
-    base_scale = random.uniform(ASTEROID_SCALE_MIN, ASTEROID_SCALE_MAX)
+    base_scale = shape_rng.uniform(ASTEROID_SCALE_MIN, ASTEROID_SCALE_MAX)
 
     # Generate the asteroid using the 'Rock Generator' addon included with the 'Extra Mesh Objects' extension
     try:
@@ -511,7 +517,7 @@ for asteroid_index in range(ASTEROID_COUNT):
             smooth_fac=0.5,
             smooth_it=1,
             use_random_seed=False,
-            user_seed = random.randint(0, 1048575)
+            user_seed = shape_rng.randint(0, 1048575)
         )
     except Exception as e:
         if bpy.context.active_object:
@@ -578,19 +584,18 @@ for asteroid_index in range(ASTEROID_COUNT):
         if node.name == 'Tint':
             node.outputs[0].default_value = color_tint
 
-    # Create props
+    # Reference geometry depends only on seeds and the complete source library.
 
-    props_by_type = {}
-    placement_state = random.getstate()
+    reference_props_by_type = {}
     if all_prop_types:
         selected_families = (ordered_materials(_material_preset['materials']) if _material_preset is not None
                              else sorted(prop_types, key=lambda family: (not family.startswith('Ore'), family)))
     else:
-        selected_families = [prop_name]
-    for prop_name in selected_families:
-        random.setstate(placement_state)
-        props_by_type[prop_name] = []
-        prop_count = random.randint(PROP_COUNT_MIN, PROP_COUNT_MAX) if prop_name in prop_types else 0
+        selected_families = [prop_name] if prop_name else []
+    for source_family in sorted(source_types):
+        placement_rng = random.Random(f'{shape_seed}:attachments:{source_family}')
+        reference_props_by_type[source_family] = []
+        prop_count = placement_rng.randint(PROP_COUNT_MIN, PROP_COUNT_MAX) if source_types[source_family] else 0
 
         if prop_count > 0:
             # Create a graph for raycasting
@@ -601,9 +606,9 @@ for asteroid_index in range(ASTEROID_COUNT):
                 # Generate a random spherical direction
                 while True:
                     direction = Vector((
-                        random.uniform(-1, 1),
-                        random.uniform(-1, 1),
-                        random.uniform(-1, 1)
+                        placement_rng.uniform(-1, 1),
+                        placement_rng.uniform(-1, 1),
+                        placement_rng.uniform(-1, 1)
                     ))
                     if direction.length_squared > 1e-5 and direction.length_squared <= 1.0:
                         break
@@ -615,25 +620,15 @@ for asteroid_index in range(ASTEROID_COUNT):
                 # If the asteroid was hit
                 if not location is None:
                     # Select a random prop
-                    prop_info = random.choice(prop_types[prop_name])
+                    prop_info = placement_rng.choice(source_types[source_family])
 
                     # Duplicate the prop
                     prop = prop_info['object'].copy()
                     prop.data = prop_info['object'].data.copy()
                     bpy.context.collection.objects.link(prop)
 
-                    # Use the asteroid material for the prop
-                    if prop_match_material and not all_prop_types and _material_preset is None:
-                        prop.data.materials.clear()
-                        prop.data.materials.append(material)
-                    if _material_preset is not None:
-                        settings = _material_preset['materials'][prop_name]
-                        for slot, source_material in enumerate(prop.data.materials):
-                            prop.data.materials[slot] = material_for_preset(
-                                source_material, prop_name, settings, _material_cache)
-
                     # Randomize scale
-                    scale = prop_scale * (1 + random.uniform(-prop_info['scale'], prop_info['scale']))
+                    scale = prop_scale * (1 + placement_rng.uniform(-prop_info['scale'], prop_info['scale']))
                     if SCALE_PROPS_BY_ASTEROID:
                         scale *= base_scale
                     prop.scale = (scale, scale, scale)
@@ -646,26 +641,50 @@ for asteroid_index in range(ASTEROID_COUNT):
 
                     # Rotate the normal
                     max_angle_rad = math.radians(prop_info['angle'])
-                    angle_variation = random.uniform(-max_angle_rad, max_angle_rad)
+                    angle_variation = placement_rng.uniform(-max_angle_rad, max_angle_rad)
                     rotation = Quaternion(tangent, angle_variation)
                     up = Vector((0, 0, 1))
                     prop.rotation_mode = 'QUATERNION'
                     prop.rotation_quaternion = up.rotation_difference(rotation @ normal)
 
                     # Apply height offset along normal
-                    height_offset = prop_info['height'] * random.random()
+                    height_offset = prop_info['height'] * placement_rng.random()
                     prop.location = location + (normal * height_offset)
 
                     # Parent to asteroid
                     prop.parent = asteroid
-                    props_by_type[prop_name].append(prop)
+                    reference_props_by_type[source_family].append(prop)
+
+    reference_props = [prop for family_props in reference_props_by_type.values() for prop in family_props]
+    props_by_type = {}
+    for family in selected_families:
+        settings = _material_preset['materials'].get(family) if _material_preset is not None else None
+        source_family = material_source(family, settings) if settings is not None else family
+        props_by_type[family] = []
+        for reference in reference_props_by_type.get(source_family, []):
+            prop = reference.copy()
+            prop.data = reference.data.copy()
+            bpy.context.collection.objects.link(prop)
+            if prop_match_material and not all_prop_types and _material_preset is None:
+                prop.data.materials.clear()
+                prop.data.materials.append(material)
+            if settings is not None:
+                for slot, source_material in enumerate(prop.data.materials):
+                    prop.data.materials[slot] = material_for_preset(
+                        source_material, family, settings, _material_cache)
+            props_by_type[family].append(prop)
+    for prop in reference_props:
+        prop.hide_render = True
+        prop.hide_set(True)
 
     if CREATE_ASTEROIDS_ONLY:
+        for prop in reference_props:
+            bpy.data.objects.remove(prop, do_unlink=True)
         continue
 
-    # Sandomization for spin
+    # Randomization for spin
     spin_seed = _batch_seeds['spin'][asteroid_index] if _batch_seeds else (random.SystemRandom().randint(0, 1_000_000) if SPIN_SEED is None else SPIN_SEED)
-    random.seed(spin_seed)
+    spin_rng = random.Random(spin_seed)
 
     # Create a random rotation axis
     if ONLY_Z_ROTATION:
@@ -673,7 +692,7 @@ for asteroid_index in range(ASTEROID_COUNT):
     elif not SPIN_AXIS is None:
         axis = Vector(SPIN_AXIS).normalized()
     else:
-        axis = Vector((random.uniform(-1, 1), random.uniform(-1, 1), random.uniform(-1, 1))).normalized()
+        axis = Vector((spin_rng.uniform(-1, 1), spin_rng.uniform(-1, 1), spin_rng.uniform(-1, 1))).normalized()
 
     # Create keyframes rotating the asteroid a full 360 degrees
     asteroid.rotation_mode = 'QUATERNION'
@@ -688,24 +707,28 @@ for asteroid_index in range(ASTEROID_COUNT):
             kp.interpolation = 'LINEAR'
         curve.modifiers.new(type='CYCLES')
 
-    props = list(asteroid.children_recursive)
+    props = [prop for family_props in props_by_type.values() for prop in family_props]
     if all_prop_types:
-        variants = ('fit_all', 'plain', *selected_families)
+        variants = ('plain', *selected_families)
     else:
         variants = ('with_props', 'without_props') if EXPORT_PROP_PAIR else ('plain' if _batch_config else 'single',)
+    variants = ('fit_reference', *variants)
     shared_sprite_size = None
     prop_visibility = {prop: prop.hide_render for prop in props}
     try:
         for variant_index, variant in enumerate(variants):
             visible_props = set(props_by_type.get(variant, [])) if all_prop_types else set(props)
+            for prop in reference_props:
+                prop.hide_render = variant != 'fit_reference'
             for prop in props:
-                hidden = prop not in visible_props if all_prop_types and variant != 'fit_all' else variant == 'without_props'
+                hidden = variant == 'fit_reference' or (prop not in visible_props if all_prop_types else variant == 'without_props')
                 prop.hide_render = hidden or prop_visibility[prop]
             export_name = (_material_preset['materials'].get(variant, {}).get('name', variant)
                            if _material_preset else variant)
             variant_slug = re.sub(r'[^A-Za-z0-9_-]+', '_', export_name)
             output_id = f'{asteroid_index:03d}_{variant_index:02d}_{variant_slug}_style_{style_seed}_shape_{shape_seed}_spin_{spin_seed}'
-            print(f'Rendering {variant}: texture={material_name}, visible attachments={sum(not p.hide_render for p in props)}')
+            rendered_props = reference_props if variant == 'fit_reference' else props
+            print(f'Rendering {variant}: texture={material_name}, visible attachments={sum(not p.hide_render for p in rendered_props)}')
             target_size = min(render_width, render_height) - MARGIN_PIXELS * 2
             fit_x = target_size / (render_width - MARGIN_PIXELS * 2)
             fit_y = target_size / (render_height - MARGIN_PIXELS * 2)
@@ -735,7 +758,11 @@ for asteroid_index in range(ASTEROID_COUNT):
                 frames_path = os.path.join(OUTPUT_PATH, FRAMES_DIRECTORY)
                 os.makedirs(frames_path, exist_ok=True)
                 scene.render.filepath = bpy.path.abspath(os.path.join(frames_path, 'frame_'))
-                bpy.ops.render.render(animation=True)
+                if variant == 'fit_reference':
+                    with opaque_reference_render(scene):
+                        bpy.ops.render.render(animation=True)
+                else:
+                    bpy.ops.render.render(animation=True)
 
                 # Load frames into memory
 
@@ -792,8 +819,19 @@ for asteroid_index in range(ASTEROID_COUNT):
                     break
 
             shared_sprite_size = sprite_size
-            if variant == 'fit_all':
+            if variant == 'fit_reference':
                 continue
+
+            custom_props = set()
+            if PRESERVE_CUSTOM_COLORS and PALETTE_NAME is not None and _material_preset is not None:
+                for family, family_props in props_by_type.items():
+                    if not _material_preset['materials'][family]['use_original']:
+                        custom_props.update(prop for prop in family_props if not prop.hide_render)
+            material_masks = None
+            if custom_props:
+                from custom_material_palette import render_material_masks
+                material_masks = render_material_masks(scene, asteroid, props, custom_props,
+                    os.path.join(OUTPUT_PATH, 'material_masks', output_id), FRAME_COUNT)
 
             # Create placeholder spritesheet
             sprite_width = render_width if SCALE_TO_FIT else sprite_size
@@ -803,6 +841,7 @@ for asteroid_index in range(ASTEROID_COUNT):
             # Crop frames and populate spritesheet
 
             cropped_frames = []
+            cropped_masks = []
 
             x_offset = (sprite_width - render_width) // 2
             y_offset = (sprite_height - render_height) // 2
@@ -810,17 +849,27 @@ for asteroid_index in range(ASTEROID_COUNT):
             for i, image in enumerate(frames):
                 cropped_frame = Image.new('RGBA', (sprite_width, sprite_height), (0, 0, 0, 0))
                 cropped_frame.paste(image, (x_offset, y_offset), image)
-                cropped_frame = postprocess_image(cropped_frame)
-                cropped_frames.append(cropped_frame)
+                if material_masks is not None:
+                    from custom_material_palette import trim_material_mask
+                    cropped_mask = Image.new('L', (sprite_width, sprite_height), 0)
+                    cropped_mask.paste(material_masks[i], (x_offset, y_offset))
+                    cropped_masks.append(trim_material_mask(cropped_frame, cropped_mask, TRIM_PIXEL_EDGES))
+                cropped_frames.append(postprocess_image(cropped_frame))
+
+            if material_masks is not None:
+                from custom_material_palette import preserve_material_colors
+                cropped_frames = preserve_material_colors(cropped_frames, cropped_masks, index_image)
+            for i, cropped_frame in enumerate(cropped_frames):
                 spritesheet.paste(cropped_frame, (i * sprite_width, 0), cropped_frame)
 
-            index_image(cropped_frames[0]).save(os.path.join(OUTPUT_PATH, f'output_{timestamp}/sprite_{output_id}.png'))
+            still = cropped_frames[0] if material_masks is not None else index_image(cropped_frames[0])
+            still.save(os.path.join(OUTPUT_PATH, f'output_{timestamp}/sprite_{output_id}.png'))
 
             # Save spritesheet
             spritesheet_path = os.path.join(OUTPUT_PATH,
                 f'output_{timestamp}/spritesheet_{output_id}.png')
 
-            index_image(spritesheet).save(spritesheet_path)
+            (spritesheet if material_masks is not None else index_image(spritesheet)).save(spritesheet_path)
 
             # Save animated APNG image
             apng_path = f'output_{timestamp}/animation_{output_id}.png'
@@ -828,7 +877,7 @@ for asteroid_index in range(ASTEROID_COUNT):
             preview_labels.append(f'Asteroid {asteroid_index + 1}: {export_name}')
             apng_abs_path = os.path.join(OUTPUT_PATH, apng_path)
 
-            indexed_frames = [index_image(frame, True) for frame in cropped_frames]
+            indexed_frames = cropped_frames if material_masks is not None else [index_image(frame, True) for frame in cropped_frames]
             indexed_frames[0].save(apng_abs_path, save_all=True, append_images=indexed_frames[1:],
                 duration=1000 // FRAMES_PER_SECOND, loop=0, disposal=1)
             render_items.append({
@@ -844,6 +893,8 @@ for asteroid_index in range(ASTEROID_COUNT):
                 }), flush=True)
 
     finally:
+        for prop in reference_props:
+            prop.hide_render = True
         for prop, hidden in prop_visibility.items():
             prop.hide_render = hidden
             if all_prop_types:

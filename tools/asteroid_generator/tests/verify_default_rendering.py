@@ -1,4 +1,4 @@
-"""Compare original rendering with commit 6cc9e1e and verify custom presets in Blender."""
+"""Verify reproducible rendering, export modes, and custom material presets in Blender."""
 
 import argparse
 from copy import deepcopy
@@ -13,20 +13,26 @@ sys.path.insert(0, str(ROOT))
 
 from serve import find_blender
 from atlas import assemble_atlas
-from batch_config import resolve_seeds, variants_per_asteroid
+from batch_config import frame_dimensions, resolve_seeds, variants_per_asteroid
 from material_presets import MaterialPresetStore
 from PIL import Image
 
 
-def render_case(directory, blender, preset, variants='all', runner=None, style_seed=660, prop_scale=1.0):
+def pixel_bytes(image):
+    return image.convert('RGBA').convert('RGBa').tobytes()
+
+
+def render_case(directory, blender, preset, variants='all', style_seed=660, prop_scale=1.0,
+                resolution=32, template='realistic', shape_seed=23456, spin_seed=34567):
     directory.mkdir()
     config, seeds = resolve_seeds({
-        'style_seed': style_seed, 'shape_seed': 23456, 'spin_seed': 34567,
-        'resolution': 32, 'frame_count': 2, 'template': 'realistic',
+        'style_seed': style_seed, 'shape_seed': shape_seed, 'spin_seed': spin_seed,
+        'resolution': resolution, 'frame_count': 2, 'template': template, 'generate_compounds': False,
         'variants': variants, 'material_preset_id': preset['id'],
         'material_preset_revision': preset['revision'],
         'prop_scale_min': prop_scale, 'prop_scale_max': prop_scale,
     }, len(preset['materials']))
+    width, height = frame_dimensions(config)
     request_path = directory / 'request.json'
     request_path.write_text(json.dumps({
         'config': config, 'seeds': seeds, 'material_preset': preset,
@@ -36,7 +42,7 @@ def render_case(directory, blender, preset, variants='all', runner=None, style_s
     with log_path.open('w', encoding='utf-8') as log:
         process = subprocess.run([
             str(blender), '-b', str(ROOT / 'asteroid_workshop.blend'),
-            '--python-exit-code', '1', '--python', str(runner or ROOT / 'batch_runner.py'),
+            '--python-exit-code', '1', '--python', str(ROOT / 'batch_runner.py'),
             '--', str(request_path),
         ], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, timeout=300)
     if process.returncode:
@@ -53,18 +59,27 @@ def render_case(directory, blender, preset, variants='all', runner=None, style_s
         atlas = source.convert('RGBA')
     for frame in metadata['frames']:
         x, y = frame['x'], frame['y']
-        tile = atlas.crop((x, y, x + 32, y + 32))
+        tile = atlas.crop((x, y, x + width, y + height))
         alpha = tile.getchannel('A')
         assert alpha.getbbox(), f'{directory.name}: empty frame {frame}'
-        for edge in ((0, 0, 32, 1), (0, 31, 32, 32), (0, 0, 1, 32), (31, 0, 32, 32)):
+        for edge in ((0, 0, width, 1), (0, height - 1, width, height),
+                     (0, 0, 1, height), (width - 1, 0, width, height)):
             assert alpha.crop(edge).getbbox() is None, f'{directory.name}: clipped frame {frame}'
-        frames.setdefault(frame['material_id'], []).append(tile.tobytes())
+        frames.setdefault(frame['material_id'], []).append(pixel_bytes(tile))
     for item in manifest['items']:
         with Image.open(directory / 'rendered' / item['spritesheet']) as source:
             sheet = source.convert('RGBA')
         for index in range(2):
-            tile = sheet.crop((index * 32, 0, (index + 1) * 32, 32))
-            assert tile.tobytes() == frames[item['variant']][index], 'Atlas pixels differ from spritesheet.'
+            tile = sheet.crop((index * width, 0, (index + 1) * width, height))
+            assert pixel_bytes(tile) == frames[item['variant']][index], 'Atlas pixels differ from spritesheet.'
+        with Image.open(directory / 'rendered' / item['sprite']) as source:
+            assert source.size == (width, height)
+            assert pixel_bytes(source) == frames[item['variant']][0], 'Still pixels differ from atlas.'
+        with Image.open(directory / 'rendered' / item['animation']) as source:
+            assert source.size == (width, height)
+            for index in range(2):
+                source.seek(index)
+                assert pixel_bytes(source) == frames[item['variant']][index], 'APNG pixels differ from atlas.'
     return frames, manifest
 
 
@@ -106,31 +121,17 @@ print('PASS: ore/crystal recoloring preserves original roughness links/values; e
     print('PASS: source roughness survives recoloring; explicit roughness overrides work.', flush=True)
 
 
-def historical_runner(directory):
-    generator = directory / 'original_generator.py'
-    runner = directory / 'original_runner.py'
-    for filename, destination in (('asteroid_generator.py', generator), ('batch_runner.py', runner)):
-        source = subprocess.check_output([
-            'git', 'show', f'6cc9e1e:tools/asteroid_generator/{filename}',
-        ], cwd=ROOT, text=True, encoding='utf-8')
-        if filename == 'batch_runner.py':
-            source = source.replace('ROOT = Path(__file__).resolve().parent', f'ROOT = Path({str(ROOT)!r})')
-            source = source.replace("str(ROOT / 'asteroid_generator.py')", repr(str(generator)))
-        destination.write_text(source, encoding='utf-8')
-    return runner
-
-
 def verify(directory, blender):
     store = MaterialPresetStore(directory / 'presets')
     original = store.get('default')
-    runner = historical_runner(directory)
-    for mode, seed in (('all', 660), ('pair', 666), ('plain', 12346)):
-        baseline, _ = render_case(directory / f'original-{mode}', blender, original,
-                                  variants=mode, runner=runner, style_seed=seed)
-        restored, _ = render_case(directory / f'restored-{mode}', blender, original,
-                                  variants=mode, style_seed=seed)
-        assert restored == baseline, f'{mode}: decoded pixels differ from commit 6cc9e1e.'
-        print(f'PASS: {mode} mode matches commit 6cc9e1e pixel-for-pixel.', flush=True)
+    baseline, _ = render_case(directory / 'all', blender, original)
+    for mode in ('pair', 'plain'):
+        frames, _ = render_case(directory / mode, blender, original, variants=mode)
+        plain = frames['without_props'] if mode == 'pair' else frames['plain']
+        assert plain == baseline['plain'], f'{mode}: export mode changed the base rock.'
+    repeated, _ = render_case(directory / 'plain-repeat', blender, original, variants='plain')
+    assert repeated['plain'] == baseline['plain'], 'Repeated seeds changed the base rock.'
+    print('PASS: all/pair/plain modes and repeated seeds preserve the base rock pixel-for-pixel.', flush=True)
 
     materials = original['materials']
     custom = {

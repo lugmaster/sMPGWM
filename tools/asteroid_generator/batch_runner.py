@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from batch_config import frame_dimensions, validate_config
+from appearance_settings import appearance_overrides
 from material_presets import validate_snapshot
 
 
@@ -60,6 +61,7 @@ def main():
         'ONLY_Z_ROTATION': config['rotation'] == 'z',
         'TEMPLATE': config['template'],
     }
+    overrides.update(appearance_overrides(config['template'], config['appearance_settings']))
     runpy.run_path(str(ROOT / 'asteroid_generator.py'), run_name='__main__',
                   init_globals={'_BATCH_CONFIG': overrides, '_BATCH_SEEDS': seeds, '_MATERIAL_PRESET': preset})
 

@@ -52,6 +52,32 @@ class ServerBoundaryTests(unittest.TestCase):
         self.assertFalse(data['ready'])
         self.assertTrue(data['dependency_errors'])
 
+    def test_appearance_options_and_submission_preserve_selected_settings(self):
+        status, data = self.request('GET', '/api/config')
+        self.assertEqual(status, 200)
+        presets = data['appearance_presets']
+        self.assertEqual(presets['pixel-art-dusty-space']['outline_colors'], ['#000000', '#ffffff'])
+        self.assertNotIn('outline_colors', presets['realistic'])
+        self.assertNotIn('use_antialiasing', presets['pixel-art-dusty-space'])
+        payload = {'template': 'pixel-art-dusty-space',
+                   'appearance_settings': {'outline_colors': ['#000000'], 'trim_pixel_edges': 0}}
+        with patch.object(self.server, 'dependency_errors', return_value=[]), patch.object(self.server, 'run_batch'):
+            status, job = self.request('POST', '/api/jobs', payload)
+            self.assertEqual(status, 202)
+            self.server.worker.join(timeout=5)
+        expected = {**presets['pixel-art-dusty-space'], **payload['appearance_settings']}
+        self.assertEqual(job['effective_config']['appearance_settings'], expected)
+        saved = json.loads((self.server.batch_dir / job['id'] / 'request.json').read_text())
+        self.assertEqual(saved['config']['appearance_settings'], expected)
+        status, restored = self.request('GET', f"/api/jobs/{job['id']}")
+        self.assertEqual(status, 200)
+        self.assertEqual(restored['effective_config']['appearance_settings'], expected)
+
+    def test_irrelevant_appearance_settings_rejected(self):
+        payload = {'template': 'realistic', 'appearance_settings': {'outline_colors': ['#ffffff']}}
+        self.assertEqual(self.request('POST', '/api/jobs', payload)[0], 400)
+        self.assertFalse(self.server.jobs)
+
     def test_host_and_origin_rejected(self):
         for headers in ({'Host': 'example.com'}, {'Origin': 'https://example.com'},
                         {'Sec-Fetch-Site': 'cross-site'}):

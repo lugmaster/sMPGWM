@@ -26,7 +26,7 @@ def render_case(directory, blender, preset, resolution, template):
     directory.mkdir()
     config, seeds = resolve_seeds({
         'style_seed': 660, 'shape_seed': 23456, 'spin_seed': 34567,
-        'resolution': resolution, 'frame_count': 2, 'template': template,
+        'resolution': resolution, 'frame_count': 2, 'template': template, 'generate_compounds': False,
         'material_preset_id': preset['id'], 'material_preset_revision': preset['revision'],
     }, len(preset['materials']))
     width, height = frame_dimensions(config)

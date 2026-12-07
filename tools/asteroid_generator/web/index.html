@@ -31,6 +31,31 @@
         <div class="material-preset-actions"><button type="button" id="edit-material-preset" class="secondary-button" disabled>Edit / create preset</button></div>
         <p id="material-preset-summary" class="field-help material-summary">Choose saved colors for the ores and crystals.</p>
         <label>Appearance<select name="template"><option value="realistic">Original materials</option><option value="pixel-art-dusty-space">Pixel art · Dusty Space</option><option value="pixel-art-2bit-demichrome-32x">Pixel art · 2-bit Demichrome</option><option value="pixel-art-steam-lords-32x">Pixel art · Steam Lords</option><option value="pixel-art-sweetie-16-32x">Pixel art · Sweetie 16</option></select></label>
+        <section id="appearance-options" class="appearance-options" aria-labelledby="appearance-options-title" hidden>
+          <div class="panel-heading"><h3 id="appearance-options-title">Appearance options</h3><button type="button" id="reset-appearance" class="text-button">Reset style</button></div>
+          <label class="appearance-toggle" data-appearance-setting="use_antialiasing"><input id="appearance-antialiasing" type="checkbox"> Smooth edges (anti-aliasing)</label>
+          <div data-appearance-setting="use_palette">
+            <label class="appearance-toggle"><input id="appearance-palette" type="checkbox"> Apply this appearance's color palette</label>
+            <p class="field-help">Gives the rock and outlines the selected palette's pixel-art colors.</p>
+          </div>
+          <div data-appearance-setting="preserve_custom_colors">
+            <label class="appearance-toggle"><input id="appearance-custom-colors" type="checkbox"> Keep custom ore &amp; crystal colors</label>
+            <p class="field-help">Keeps your material colors with a small set of shaded tones. Turn off Original in the material editor and enter your hex color. Lighting still affects the final color.</p>
+          </div>
+          <label data-appearance-setting="trim_pixel_edges">Trim edge pixels<input id="appearance-trim" type="number" min="0" max="4" step="1" required></label>
+          <div data-appearance-setting="outline_colors" class="appearance-outlines">
+            <h3>Outline layers</h3>
+            <p class="field-help">Each layer adds one pixel, from inside to outside. Remove all layers for no outline.</p>
+            <div id="appearance-outline-layers"></div>
+            <button type="button" id="add-appearance-outline" class="secondary-button">Add outline layer</button>
+          </div>
+          <div data-appearance-setting="alpha_clip">
+            <label class="appearance-toggle"><input id="appearance-alpha-enabled" type="checkbox"> Clip transparent edges</label>
+            <label id="appearance-alpha-threshold">Alpha threshold<input id="appearance-alpha" type="number" min="0" max="254" step="1" required></label>
+            <p class="field-help">Pixels at or below the threshold become transparent; the rest become fully opaque.</p>
+          </div>
+          <label data-appearance-setting="median_filter_size">Surface smoothing<select id="appearance-median"><option value="">None</option><option value="3">3 &times; 3 median filter</option><option value="5">5 &times; 5 median filter</option><option value="7">7 &times; 7 median filter</option></select></label>
+        </section>
         <div class="section-heading"><h3>Seeds</h3><span>Blank = random</span></div>
         <label>Shape seed<input name="shape_seed" type="number" min="0" max="2147483647" step="1" value="23456" placeholder="Random"></label>
         <div class="field-grid">
@@ -64,9 +89,24 @@
         <button type="submit" id="run-button" class="primary-button" disabled>Run batch</button>
         <p class="run-help">Renders locally in Blender. Your saved Blender project stays unchanged.</p>
       </form>
+      <form id="bulk-form" class="bulk-form">
+        <div class="panel-heading"><h2>Explore many batches</h2></div>
+        <p class="field-help">Use a saved request as your template. Each batch gets a unique random combination of shape, style, and spin seeds.</p>
+        <label>Template request.json<input id="bulk-request-file" type="file" accept=".json,application/json" required></label>
+        <label>Number of batches<input id="bulk-count" type="number" min="1" max="500" step="1" value="500" required></label>
+        <p id="bulk-template-summary" class="field-help">Choose a request.json from an existing batch folder.</p>
+        <p id="bulk-error" class="error-text" role="alert" hidden></p>
+        <button type="submit" id="bulk-run-button" class="primary-button" disabled>Queue 500 batches</button>
+        <p class="run-help">Batches render one at a time. The compound seed stays fixed for the whole run. Keep the workshop server running; you can close this browser.</p>
+      </form>
     </aside>
     <section class="output-panel" aria-label="Batch output">
       <div id="error-banner" class="error-banner" role="alert" hidden></div>
+      <section id="bulk-status" class="run-status bulk-status" aria-label="Bulk run status" hidden>
+        <div class="status-heading"><div><span class="eyebrow">BULK RUN</span><h2 id="bulk-status-title">Rendering batches</h2></div><button type="button" id="bulk-cancel-button" class="secondary-button">Cancel remaining batches</button></div>
+        <p id="bulk-status-message" class="seed-summary" aria-live="polite"></p>
+        <progress id="bulk-progress" max="500" value="0" aria-label="Bulk run progress"></progress>
+      </section>
       <section class="run-status" aria-label="Run status">
         <div class="status-heading"><div><span class="eyebrow">BATCH ACTIVITY</span><h2 id="status-title">Ready when you are</h2></div><span id="status-badge" class="badge">Idle</span></div>
         <p id="status-message" aria-live="polite">Choose your settings and run a batch to build an atlas.</p>
@@ -75,7 +115,12 @@
         <p id="applied-material-preset" class="seed-summary" hidden></p>
         <details class="run-log" id="log-details" hidden><summary>Render log</summary><pre id="render-log" tabindex="0"></pre></details>
       </section>
-      <div class="atlas-heading"><div><span class="eyebrow">OUTPUT</span><h2>Sprite atlas</h2></div><label class="history-label">Recent batch<select id="job-history" aria-label="Recent batch"><option value="">No batches yet</option></select></label></div>
+      <div class="atlas-heading"><div><span class="eyebrow">OUTPUT</span><h2>Sprite atlas</h2></div><label class="history-label">Batch<select id="job-history" aria-label="Batch"><option value="">No batches yet</option></select></label></div>
+      <div class="batch-browser-controls">
+        <label>Browse run<select id="bulk-run-filter"><option value="">All batches</option></select></label>
+        <div class="batch-navigation" aria-label="Browse atlases"><button type="button" id="previous-batch" class="secondary-button" disabled>Previous atlas</button><button type="button" id="next-batch" class="secondary-button" disabled>Next atlas</button></div>
+      </div>
+      <p id="selected-batch-details" class="selected-batch-details"></p>
       <div role="tablist" aria-label="Atlas output">
         <button type="button" role="tab" id="normal-tab" aria-controls="atlas-viewport" aria-selected="true" data-output="normal">Normal atlas</button>
         <button type="button" role="tab" id="compound-tab" aria-controls="atlas-viewport" aria-selected="false" tabindex="-1" data-output="compound">Compounds</button>
@@ -86,6 +131,10 @@
         <img id="atlas-image" alt="Generated asteroid sprite atlas" hidden>
       </div>
       <div class="atlas-footer"><p id="atlas-metadata">Transparent background · Uniform frame cells</p><div class="downloads" id="downloads" hidden><a id="download-atlas" class="primary-button" download="atlas.png">Download PNG</a><a id="download-metadata" class="secondary-button" download="atlas.json">Frame map JSON</a></div></div>
+      <section class="batch-gallery-section" aria-label="Batch gallery">
+        <div class="gallery-heading"><h3>Browse atlases</h3><div class="batch-navigation"><button type="button" id="previous-page" class="secondary-button" disabled>Previous page</button><span id="history-page" aria-live="polite">No batches</span><button type="button" id="next-page" class="secondary-button" disabled>Next page</button></div></div>
+        <div id="batch-gallery" class="batch-gallery"></div>
+      </section>
     </section>
   </main>
   <dialog id="material-preset-dialog" aria-labelledby="material-editor-title">
@@ -97,7 +146,7 @@
       <div class="material-tabs" role="tablist" aria-label="Material families"><button type="button" id="ore-material-tab" role="tab" aria-selected="true" aria-controls="ore-material-panel" data-material-tab="ore">Ores</button><button type="button" id="crystal-material-tab" role="tab" aria-selected="false" aria-controls="crystal-material-panel" data-material-tab="crystal" tabindex="-1">Crystals</button></div>
       <div id="ore-material-panel" role="tabpanel" aria-labelledby="ore-material-tab"><div class="material-entry-actions"><button type="button" class="secondary-button" data-add-material="ore">Add ore</button></div><p id="ore-material-empty" class="material-empty" hidden>No ores in this preset. Add an ore to include it in the batch.</p><div id="ore-material-rows" class="material-rows"></div></div>
       <div id="crystal-material-panel" role="tabpanel" aria-labelledby="crystal-material-tab" hidden><div class="material-entry-actions"><button type="button" class="secondary-button" data-add-material="crystal">Add crystal</button></div><p id="crystal-material-empty" class="material-empty" hidden>No crystals in this preset. Add a crystal to include it in the batch.</p><div id="crystal-material-rows" class="material-rows"></div></div>
-      <p class="material-editor-help">Turn off Original to apply color and brightness. Original roughness keeps the source surface shading; turn it off to set roughness explicitly. Lower roughness gives more shine. Pixel-art appearances can remap these colors to their palette.</p>
+      <p class="material-editor-help">Turn off Original to apply color and brightness. Original roughness keeps the source surface shading; turn it off to set roughness explicitly. Lower roughness gives more shine. With a pixel-art palette, enable Keep custom ore &amp; crystal colors to retain your chosen colors.</p>
       <p id="material-editor-error" class="error-text" role="alert" hidden></p>
       <div class="material-dialog-footer"><p id="material-editor-state" aria-live="polite">Only saved presets are applied to batches.</p><div class="material-save-actions"><button type="button" id="save-material-as-new" class="secondary-button">Save as new</button><button type="submit" id="save-material-preset" class="primary-button">Save preset</button></div></div>
     </form>
