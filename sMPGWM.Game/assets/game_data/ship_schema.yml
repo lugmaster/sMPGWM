@@ -20,11 +20,19 @@ properties:
         - TexturePath
         - ToolFixturePoint
         - WeaponFixturePoints
-        - ColliderPoints
+        - ColliderType
         - Mass
         - Health
         - StatModifiers
+      if:
+        properties:
+          ColliderType: {const: provided}
+      then:
+        required: [ColliderPoints]
       properties:
+        ColliderType:
+          type: string
+          enum: [provided, generated]
         Name:
           type: string
           pattern: '\S'

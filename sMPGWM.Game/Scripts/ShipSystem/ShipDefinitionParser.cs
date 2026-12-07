@@ -40,14 +40,16 @@ internal static class ShipDefinitionParser
             return points;
         }
         foreach (var property in ((JObject)row).Properties())
-            Require(property.Name is "Name" or "Description" or "TexturePath" or "Explosion" or "ColliderPoints" or
+            Require(property.Name is "Name" or "Description" or "TexturePath" or "Explosion" or "ColliderPoints" or "ColliderType" or
                 "WeaponFixturePoints" or "ToolFixturePoint" or "Mass" or "Health" or "StatModifiers", property.Name);
         name = Text("Name");
         var description = Text("Description");
         var texturePath = Text("TexturePath");
         Require(textureAvailable(texturePath), "TexturePath (unavailable texture)");
-        var colliderPoints = Points("ColliderPoints", 3);
-        Require(IsUsablePolygon(colliderPoints), "ColliderPoints (duplicate, degenerate or intersecting polygon)");
+        var colliderType = Text("ColliderType");
+        Require(colliderType is "provided" or "generated", "ColliderType");
+        var colliderPoints = colliderType == "provided" ? Points("ColliderPoints", 3) : Array.Empty<Vector2>();
+        Require(colliderType == "generated" || IsUsablePolygon(colliderPoints), "ColliderPoints (duplicate, degenerate or intersecting polygon)");
         var weaponFixturePoints = Points("WeaponFixturePoints", 1);
         Require(row["ToolFixturePoint"] is JArray { Count: 2 }, "ToolFixturePoint");
         var toolFixturePoint = new Vector2((float)Number(row["ToolFixturePoint"]![0], "ToolFixturePoint"),
@@ -72,7 +74,7 @@ internal static class ShipDefinitionParser
             EnergyProduction = Modifier("EnergyProduction"), EnergyStorage = Modifier("EnergyStorage")
         };
         return new ShipDefinition(name, description, texturePath, colliderPoints, weaponFixturePoints, stats, mass, health)
-        { ToolFixturePoint = toolFixturePoint, Explosion = sMPGWM.Scripts.VfxSystem.ExplosionDefinition.Parse(row["Explosion"], textureAvailable) };
+        { ColliderType = colliderType, ToolFixturePoint = toolFixturePoint, Explosion = sMPGWM.Scripts.VfxSystem.ExplosionDefinition.Parse(row["Explosion"], textureAvailable) };
     }
 
     internal static bool IsUsablePolygon(Vector2[] points)

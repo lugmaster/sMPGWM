@@ -8,11 +8,27 @@ public class ShipRegistryTests
     private static JObject Definition(string name = "fighter") => new()
     {
         ["Name"] = name, ["Description"] = "A test ship.", ["TexturePath"] = "texture",
+        ["ColliderType"] = "provided",
         ["ColliderPoints"] = JArray.Parse("[[0,0],[10,0],[10,10],[5,5],[0,10]]"),
         ["WeaponFixturePoints"] = JArray.Parse("[[1,-15],[1,15]]"),
         ["ToolFixturePoint"] = JArray.Parse("[15,0]"),
         ["Health"] = 150, ["Mass"] = 1, ["StatModifiers"] = new JObject()
     };
+    [TestCase("provided", 0, false)]
+    [TestCase("provided", 2, false)]
+    [TestCase("provided", 3, true)]
+    [TestCase("generated", 0, true)]
+    [TestCase("unknown", 3, false)]
+    public void ColliderModeValidatesRequiredPoints(string mode, int count, bool valid)
+    {
+        var row = Definition();
+        row["ColliderType"] = mode;
+        if (count == 0) row.Remove("ColliderPoints");
+        else row["ColliderPoints"] = count == 2 ? JArray.Parse("[[0,0],[10,0]]") : JArray.Parse("[[0,0],[10,0],[0,10]]");
+        if (valid) Assert.DoesNotThrow(() => ShipDefinitionParser.Parse(row, _ => true));
+        else Assert.Throws<ArgumentException>(() => ShipDefinitionParser.Parse(row, _ => true));
+    }
+
     [Test]
     public void RegistryCopiesCollectionsAndUsesExactNames()
     {

@@ -5,7 +5,7 @@ namespace sMPGWM.Scripts.ShipSystem;
 
 public sealed record PlayerStartupData(string ShipId)
 {
-    public static PlayerStartupData Create() => new("fighter");
+    public static PlayerStartupData Create() => new("fighter_m");
     public Variant ToVariant() => ShipId;
     public static bool TryFromVariant(Variant value, [NotNullWhen(true)] out PlayerStartupData? data)
     {

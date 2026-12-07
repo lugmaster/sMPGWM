@@ -19,6 +19,19 @@ public static class ShipPreparation
             if (Assets.TryGetValue(definition, out _)) continue;
             var texture = ResourceLoader.Load<Texture2D>(definition.TexturePath)
                 ?? throw new InvalidOperationException("Texture unavailable: " + definition.TexturePath);
+            if (definition.ColliderType == "generated")
+            {
+                using var image = texture.GetImage();
+                using var bitmap = new Bitmap();
+                bitmap.CreateFromImageAlpha(image, 0.5f);
+                var contours = bitmap.OpaqueToPolygons(new Rect2I(Vector2I.Zero, image.GetSize()), 1.5f);
+                if (contours.Count != 1 || !ShipDefinitionParser.IsUsablePolygon(contours[0]))
+                    throw new InvalidOperationException("Ship texture must produce one usable collider: " + definition.Name);
+                var points = contours[0];
+                var center = (Vector2)image.GetSize() * 0.5f;
+                for (var i = 0; i < points.Length; i++) points[i] -= center;
+                definition.SetGeneratedCollider(points);
+            }
             var collider = new Vector2[definition.ColliderPoints.Count];
             for (var i = 0; i < collider.Length; i++) collider[i] = definition.ColliderPoints[i];
             Assets.Add(definition, new PreparedShipAssets(texture, collider));

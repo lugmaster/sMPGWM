@@ -10,7 +10,11 @@ public sealed record ShipDefinition : GameplayDefinition
     public string Name { get; }
     public sMPGWM.Scripts.VfxSystem.ExplosionDefinition? Explosion { get; init; }
     public string TexturePath { get; }
-    public IReadOnlyList<Vector2> ColliderPoints { get; }
+    public string ColliderType { get; init; } = "provided";
+    public IReadOnlyList<Vector2> ColliderPoints { get; private set; }
+
+    internal void SetGeneratedCollider(Vector2[] points) =>
+        ColliderPoints = Array.AsReadOnly((Vector2[])points.Clone());
     public IReadOnlyList<Vector2> WeaponFixturePoints { get; }
     public Vector2 ToolFixturePoint { get; init; } = new(15, 0);
     public ShipStatModifiersDefinition StatModifiers { get; }
