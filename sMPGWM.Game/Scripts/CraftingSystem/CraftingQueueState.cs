@@ -26,6 +26,7 @@ public sealed class CraftingQueueState
     internal List<Batch> Batches { get; } = new();
     internal long OutputSlotBudget { get; set; }
     internal long QueuedDurationTicks { get; set; }
+    internal long LastGroupId { get; set; }
 
     internal CraftingQueueState(ItemStore store, long stationId, CurrencyAccount account)
     {
@@ -39,10 +40,14 @@ public sealed class CraftingQueueState
 
     internal void Publish() => Changed?.Invoke();
 
-    internal sealed class Batch(CraftingRecipeDefinition recipe, int remaining, long durationTicks, long outputSlots)
+    internal sealed class Batch(CraftingRecipeDefinition recipe, int remaining, long durationTicks, long outputSlots,
+        string requestedRecipeId, long groupId)
     {
         internal CraftingRecipeDefinition Recipe { get; } = recipe;
+        internal string RequestedRecipeId { get; } = requestedRecipeId;
+        internal long GroupId { get; } = groupId;
         internal int Remaining { get; set; } = remaining;
+        internal long ReservedOutputQuantity { get; set; }
         internal long DurationTicks { get; } = durationTicks;
         internal long OutputSlots { get; } = outputSlots;
     }

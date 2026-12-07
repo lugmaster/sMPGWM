@@ -27,6 +27,8 @@ public sealed class CraftingServiceTests
         _recipe = GameplayDefinitions.Current.CraftingRecipes.GetById("hydrogen_recipe");
     }
 
+    private static long RecipeDuration(string id) => (long)Math.Ceiling(GameplayDefinitions.Current.CraftingRecipes.GetById(id).ProductionTime * CraftingService.TicksPerSecond);
+
     private long Duration => (long)Math.Ceiling(_recipe.ProductionTime * CraftingService.TicksPerSecond);
 
     private void Seed(string id, long amount, ItemContainer? container = null) =>
@@ -43,6 +45,178 @@ public sealed class CraftingServiceTests
     {
         foreach (var item in container.Entities) if (item?.DefinitionId == id) return item;
         throw new AssertionException("Missing item " + id);
+    }
+
+    [Test]
+    public void TakeAllTransfersEveryStackAndPreservesWeaponIdentity()
+    {
+        Seed("hydrogen", 3, _state.Collection.ItemContainer);
+        Seed("vulcan_mk1", 1, _state.Collection.ItemContainer);
+        var weapon = Find(_state.Collection.ItemContainer, "vulcan_mk1");
+        Assert.That(_service.PickupAll(_state, _cargo), Is.EqualTo(CraftingResult.Success));
+        Assert.That(Count(_cargo, "hydrogen"), Is.EqualTo(3));
+        Assert.That(Find(_cargo, "vulcan_mk1"), Is.SameAs(weapon));
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.Zero);
+        Assert.That(Count(_state.Collection.ItemContainer, "vulcan_mk1"), Is.Zero);
+    }
+
+    [Test]
+    public void TakeAllWithInsufficientSpaceDoesNotTransferEvenTheItemsThatFit()
+    {
+        _cargo = _store.CreateContainer(1);
+        Seed("hydrogen", 1, _state.Collection.ItemContainer);
+        Seed("vulcan_mk1", 1, _state.Collection.ItemContainer);
+        Assert.That(_service.PickupAll(_state, _cargo), Is.EqualTo(CraftingResult.CapacityExceeded));
+        Assert.That(Count(_cargo, "hydrogen"), Is.Zero);
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(1));
+        Assert.That(Count(_state.Collection.ItemContainer, "vulcan_mk1"), Is.EqualTo(1));
+        Assert.That(_state.Revision, Is.Zero);
+    }
+
+    [Test]
+    public void TakeAllInstallationFailureRollsBackBothInventories()
+    {
+        Seed("hydrogen", 3, _state.Collection.ItemContainer);
+        _service.InstallationStage = _ => throw new InvalidOperationException("Injected failure");
+        Assert.That(_service.PickupAll(_state, _cargo), Is.EqualTo(CraftingResult.InstallationFailed));
+        Assert.That(Count(_cargo, "hydrogen"), Is.Zero);
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(3));
+        Assert.That(_state.Revision, Is.Zero);
+    }
+
+    [Test]
+    public void ReservationsCombineCollectionAndCargoAndConsumeCollectionFirst()
+    {
+        Seed("mixed_gases", 2, _state.Collection.ItemContainer);
+        Seed("mixed_gases", 2);
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, 3, 0), Is.EqualTo(CraftingResult.Success));
+        Assert.That(Count(_state.Collection.ItemContainer, "mixed_gases"), Is.Zero);
+        Assert.That(Count(_cargo, "mixed_gases"), Is.EqualTo(1));
+        Assert.That(Count(_state.Reserved, "mixed_gases"), Is.EqualTo(3));
+        _service.Advance(Duration * 3);
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(3));
+    }
+
+    [TestCase(1)]
+    [TestCase(2)]
+    public void CollectionReservationRollsBackOnInstallationFailure(int stage)
+    {
+        Seed("mixed_gases", 1, _state.Collection.ItemContainer);
+        Seed("mixed_gases", 1);
+        var collection = Find(_state.Collection.ItemContainer, "mixed_gases");
+        var revision = _state.Collection.ItemContainer.Revision;
+        _service.InstallationStage = step => { if (step == stage) throw new InvalidOperationException("Injected failure"); };
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, 2, 0), Is.EqualTo(CraftingResult.InstallationFailed));
+        Assert.That(Find(_state.Collection.ItemContainer, "mixed_gases"), Is.SameAs(collection));
+        Assert.That(_state.Collection.ItemContainer.Revision, Is.EqualTo(revision));
+        Assert.That(Count(_cargo, "mixed_gases"), Is.EqualTo(1));
+        Assert.That(_account.Balance, Is.EqualTo(1000));
+        Assert.That(_state.TotalExecutions, Is.Zero);
+    }
+
+    [Test]
+    public void SubcomponentsAreQueuedBeforeParentAndStayReservedUntilConsumed()
+    {
+        var recipe = GameplayDefinitions.Current.CraftingRecipes.GetById("replicator_engine_recipe");
+        var dependencies = GameplayDefinitions.Current.SpaceStations.GetById("manufacturing_station").CraftingDependencies;
+        Seed("copper", 2);
+        Seed("silicon", 1, _state.Collection.ItemContainer);
+        Assert.That(_service.Enqueue(_state, _cargo, recipe, 1, 0, dependencies: dependencies,
+            craftSubcomponents: true), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_state.TotalExecutions, Is.EqualTo(2));
+        Assert.That(_state.ActiveRecipeId, Is.EqualTo("silicon_conductor_recipe"));
+        Assert.That(_account.Balance, Is.EqualTo(952));
+        _service.Advance(RecipeDuration("silicon_conductor_recipe"));
+        Assert.That(_state.ActiveRecipeId, Is.EqualTo("replicator_engine_recipe"));
+        Assert.That(Count(_state.Reserved, "silicon_conductor"), Is.EqualTo(1));
+        Assert.That(Count(_state.Collection.ItemContainer, "silicon_conductor"), Is.Zero);
+        _service.Advance(RecipeDuration("silicon_conductor_recipe") + RecipeDuration("replicator_engine_recipe"));
+        Assert.That(_state.TotalExecutions, Is.Zero);
+        Assert.That(Count(_state.Collection.ItemContainer, "replicator_engine"), Is.EqualTo(1));
+        Assert.That(Count(_state.Reserved, "copper"), Is.Zero);
+        Assert.That(Count(_state.Reserved, "silicon_conductor"), Is.Zero);
+    }
+
+    [Test]
+    public void CancelSubcomponentPlanRefundsAllUnfinishedInputsAndFees()
+    {
+        var recipe = GameplayDefinitions.Current.CraftingRecipes.GetById("replicator_engine_recipe");
+        var dependencies = GameplayDefinitions.Current.SpaceStations.GetById("manufacturing_station").CraftingDependencies;
+        Seed("copper", 2);
+        Seed("silicon", 1);
+        Assert.That(_service.Enqueue(_state, _cargo, recipe, 1, 0, dependencies: dependencies,
+            craftSubcomponents: true), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_service.CancelAll(_state, _cargo, 0), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_account.Balance, Is.EqualTo(1000));
+        Assert.That(Count(_cargo, "copper"), Is.EqualTo(2));
+        Assert.That(Count(_cargo, "silicon"), Is.EqualTo(1));
+        Assert.That(_state.TotalExecutions, Is.Zero);
+        _service.Advance(RecipeDuration("silicon_conductor_recipe"));
+        Assert.That(Count(_state.Collection.ItemContainer, "silicon_conductor"), Is.Zero);
+        Assert.That(Count(_state.Collection.ItemContainer, "replicator_engine"), Is.Zero);
+        Assert.That(Count(_state.Reserved, "silicon_conductor"), Is.Zero);
+    }
+
+    [Test]
+    public void FailedSubcomponentPlanLeavesAllInputsAndCurrencyUntouched()
+    {
+        var recipe = GameplayDefinitions.Current.CraftingRecipes.GetById("replicator_engine_recipe");
+        var dependencies = GameplayDefinitions.Current.SpaceStations.GetById("manufacturing_station").CraftingDependencies;
+        Seed("copper", 1);
+        Seed("silicon", 1, _state.Collection.ItemContainer);
+        Assert.That(_service.Enqueue(_state, _cargo, recipe, 1, 0, dependencies: dependencies,
+            craftSubcomponents: true), Is.EqualTo(CraftingResult.InsufficientComponents));
+        Assert.That(Count(_cargo, "copper"), Is.EqualTo(1));
+        Assert.That(Count(_state.Collection.ItemContainer, "silicon"), Is.EqualTo(1));
+        Assert.That(_account.Balance, Is.EqualTo(1000));
+        Assert.That(_state.TotalExecutions, Is.Zero);
+    }
+
+    [Test]
+    public void CancelAfterSubcomponentsCompleteRefundsProducedInputsForUnstartedParents()
+    {
+        var recipe = GameplayDefinitions.Current.CraftingRecipes.GetById("replicator_engine_recipe");
+        var dependencies = GameplayDefinitions.Current.SpaceStations.GetById("manufacturing_station").CraftingDependencies;
+        Seed("copper", 4);
+        Seed("silicon", 2);
+        Assert.That(_service.Enqueue(_state, _cargo, recipe, 2, 0, dependencies: dependencies,
+            craftSubcomponents: true), Is.EqualTo(CraftingResult.Success));
+        _service.Advance(2 * RecipeDuration("silicon_conductor_recipe"));
+        Assert.That(_state.ActiveRecipeId, Is.EqualTo("replicator_engine_recipe"));
+        Assert.That(_service.CancelAll(_state, _cargo, 0), Is.EqualTo(CraftingResult.Success));
+        Assert.That(Count(_cargo, "silicon_conductor"), Is.EqualTo(2));
+        Assert.That(Count(_cargo, "copper"), Is.EqualTo(2));
+        Assert.That(_account.Balance, Is.EqualTo(964));
+        _service.Advance(2 * RecipeDuration("silicon_conductor_recipe") + RecipeDuration("replicator_engine_recipe"));
+        Assert.That(Count(_state.Collection.ItemContainer, "replicator_engine"), Is.Zero);
+        Assert.That(Count(_state.Reserved, "silicon_conductor"), Is.Zero);
+    }
+
+    [Test]
+    public void IntermediateBatchSurplusGoesToCollectionAndCompletionRollbackPreservesReservation()
+    {
+        var producer = new CraftingRecipeDefinition("producer", "Producer", "Producer", "material",
+            new CraftingComponentDefinition("hydrogen", 3), [new CraftingComponentDefinition("mixed_gases", 1)], 1, 2);
+        var parent = new CraftingRecipeDefinition("parent", "Parent", "Parent", "product",
+            new CraftingComponentDefinition("replicator_engine", 1), [new CraftingComponentDefinition("hydrogen", 1)], 1, 3);
+        var dependencies = new CraftingDependencies([producer, parent], [0, 1]);
+        Seed("mixed_gases", 1);
+        Assert.That(_service.Enqueue(_state, _cargo, parent, 1, 0, dependencies: dependencies,
+            craftSubcomponents: true), Is.EqualTo(CraftingResult.Success));
+        _service.InstallationStage = _ => throw new InvalidOperationException("Injected completion failure");
+        _service.Advance(CraftingService.TicksPerSecond);
+        Assert.That(Count(_state.Reserved, "mixed_gases"), Is.EqualTo(1));
+        Assert.That(Count(_state.Reserved, "hydrogen"), Is.Zero);
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.Zero);
+        Assert.That(_state.TotalExecutions, Is.EqualTo(2));
+        _service.InstallationStage = null;
+        _service.Advance(CraftingService.TicksPerSecond + 1);
+        Assert.That(Count(_state.Reserved, "hydrogen"), Is.EqualTo(1));
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(2));
+        _service.Advance(2 * CraftingService.TicksPerSecond);
+        Assert.That(Count(_state.Collection.ItemContainer, "replicator_engine"), Is.EqualTo(1));
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(2));
+        Assert.That(Count(_state.Reserved, "hydrogen"), Is.Zero);
     }
 
     [Test]
@@ -73,21 +247,21 @@ public sealed class CraftingServiceTests
     }
 
     [Test]
-    public void CancelKeepsActiveExecutionAndRefundsOnlyUnstartedWork()
+    public void CancelAllRefundsActiveAndPendingWorkAndKeepsCompletedOutput()
     {
         Seed("mixed_gases", 4);
         Assert.That(_service.Enqueue(_state, _cargo, _recipe, 4, 0), Is.EqualTo(CraftingResult.Success));
         _service.Advance(Duration);
         var deadline = _state.ActiveDeadlineTick;
-        Assert.That(_service.CancelPending(_state, _cargo), Is.EqualTo(CraftingResult.Success));
-        Assert.That(_state.ActiveDeadlineTick, Is.EqualTo(deadline));
-        Assert.That(_state.TotalExecutions, Is.EqualTo(1));
-        Assert.That(_account.Balance, Is.EqualTo(1000 - 2 * _recipe.CraftingFee));
-        Assert.That(Count(_cargo, "mixed_gases"), Is.EqualTo(2));
+        Assert.That(_service.CancelAll(_state, _cargo, 0), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_state.ActiveDeadlineTick, Is.Zero);
+        Assert.That(_state.TotalExecutions, Is.Zero);
+        Assert.That(_account.Balance, Is.EqualTo(1000 - _recipe.CraftingFee));
+        Assert.That(Count(_cargo, "mixed_gases"), Is.EqualTo(3));
         Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(1));
-        Assert.That(_service.CancelPending(_state, _cargo), Is.EqualTo(CraftingResult.NothingToCancel));
+        Assert.That(_service.CancelAll(_state, _cargo, 0), Is.EqualTo(CraftingResult.NothingToCancel));
         _service.Advance(deadline);
-        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(2));
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(1));
         Assert.That(_state.TotalExecutions, Is.Zero);
     }
 
@@ -99,12 +273,135 @@ public sealed class CraftingServiceTests
         Assert.That(_service.Enqueue(_state, _cargo, _recipe, 4, 0), Is.EqualTo(CraftingResult.Success));
         Seed("mixed_gases", 49);
         _service.Advance(Duration);
-        Assert.That(_service.CancelPending(_state, _cargo), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_service.CancelAll(_state, _cargo, 0), Is.EqualTo(CraftingResult.Success));
         Assert.That(Count(_cargo, "mixed_gases"), Is.EqualTo(50));
-        Assert.That(Count(_state.Collection.ItemContainer, "mixed_gases"), Is.EqualTo(1));
+        Assert.That(Count(_state.Collection.ItemContainer, "mixed_gases"), Is.EqualTo(2));
         Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(1));
         _service.Advance(Duration * 2);
-        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(2));
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void CancelRecipeRemovesMiddleQueueGroupsAndPreservesActiveTimerAndOrder()
+    {
+        var oxygen = GameplayDefinitions.Current.CraftingRecipes.GetById("oxygen_recipe");
+        var nitrogen = GameplayDefinitions.Current.CraftingRecipes.GetById("nitrogen_recipe");
+        Seed("mixed_gases", 4);
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, 1, 0), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_service.Enqueue(_state, _cargo, oxygen, 2, 0), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_service.Enqueue(_state, _cargo, nitrogen, 1, 0), Is.EqualTo(CraftingResult.Success));
+        var deadline = _state.ActiveDeadlineTick;
+        var balance = _account.Balance;
+        Assert.That(_service.CancelRecipe(_state, _cargo, oxygen.Id, Duration / 2), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_state.TotalExecutions, Is.EqualTo(2));
+        Assert.That(_state.ActiveDeadlineTick, Is.EqualTo(deadline));
+        Assert.That(_state.Batches[0].Recipe, Is.SameAs(_recipe));
+        Assert.That(_state.Batches[1].Recipe, Is.SameAs(nitrogen));
+        Assert.That(_account.Balance, Is.EqualTo(balance + 2 * oxygen.CraftingFee));
+        Assert.That(Count(_cargo, "mixed_gases"), Is.EqualTo(2));
+        Assert.That(Count(_state.Reserved, "mixed_gases"), Is.EqualTo(2));
+        _service.Advance(deadline + RecipeDuration(nitrogen.Id));
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(1));
+        Assert.That(Count(_state.Collection.ItemContainer, "nitrogen"), Is.EqualTo(1));
+        Assert.That(Count(_state.Collection.ItemContainer, "oxygen"), Is.Zero);
+    }
+
+    [Test]
+    public void CancelActiveRecipeStartsNextUnrelatedRecipeFromCancellationTick()
+    {
+        var oxygen = GameplayDefinitions.Current.CraftingRecipes.GetById("oxygen_recipe");
+        Seed("mixed_gases", 3);
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, 2, 0), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_service.Enqueue(_state, _cargo, oxygen, 1, 0), Is.EqualTo(CraftingResult.Success));
+        var tick = Duration / 2;
+        Assert.That(_service.CancelRecipe(_state, _cargo, _recipe.Id, tick), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_state.ActiveRecipeId, Is.EqualTo(oxygen.Id));
+        Assert.That(_state.TotalExecutions, Is.EqualTo(1));
+        Assert.That(_state.ActiveDeadlineTick, Is.EqualTo(tick + RecipeDuration(oxygen.Id)));
+        Assert.That(_account.Balance, Is.EqualTo(1000 - oxygen.CraftingFee));
+        Assert.That(Count(_cargo, "mixed_gases"), Is.EqualTo(2));
+        _service.Advance(_state.ActiveDeadlineTick);
+        Assert.That(Count(_state.Collection.ItemContainer, "oxygen"), Is.EqualTo(1));
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.Zero);
+    }
+
+    [Test]
+    public void CancelRecipeRemovesAllMatchingEnqueueGroupsIncludingActiveOnlyWork()
+    {
+        Seed("mixed_gases", 3);
+        for (var index = 0; index < 3; index++)
+            Assert.That(_service.Enqueue(_state, _cargo, _recipe, 1, 0), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_state.Batches[0].GroupId, Is.Not.EqualTo(_state.Batches[1].GroupId));
+        Assert.That(_service.CancelRecipe(_state, _cargo, _recipe.Id, 1), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_state.TotalExecutions, Is.Zero);
+        Assert.That(_state.ActiveDeadlineTick, Is.Zero);
+        Assert.That(_account.Balance, Is.EqualTo(1000));
+        Assert.That(Count(_cargo, "mixed_gases"), Is.EqualTo(3));
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, 1, 1), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_service.CancelAll(_state, _cargo, 2), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_state.TotalExecutions, Is.Zero);
+        Assert.That(_account.Balance, Is.EqualTo(1000));
+        _service.Advance(Duration * 4);
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.Zero);
+    }
+
+    [Test]
+    public void CancellingAnIntermediateRecipeRemovesItsWholeDependencyGroup()
+    {
+        var recipe = GameplayDefinitions.Current.CraftingRecipes.GetById("replicator_engine_recipe");
+        var dependencies = GameplayDefinitions.Current.SpaceStations.GetById("manufacturing_station").CraftingDependencies;
+        Seed("copper", 2);
+        Seed("silicon", 1);
+        Seed("mixed_gases", 1);
+        Assert.That(_service.Enqueue(_state, _cargo, recipe, 1, 0, dependencies: dependencies,
+            craftSubcomponents: true), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, 1, 0), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_service.CancelRecipe(_state, _cargo, "silicon_conductor_recipe", 1), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_state.TotalExecutions, Is.EqualTo(1));
+        Assert.That(_state.ActiveRecipeId, Is.EqualTo(_recipe.Id));
+        Assert.That(_account.Balance, Is.EqualTo(1000 - _recipe.CraftingFee));
+        Assert.That(Count(_cargo, "copper"), Is.EqualTo(2));
+        Assert.That(Count(_cargo, "silicon"), Is.EqualTo(1));
+        Assert.That(Count(_state.Reserved, "mixed_gases"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void CancellingOtherWorkRetainsCompletedAndFutureIntermediateInputs()
+    {
+        var recipe = GameplayDefinitions.Current.CraftingRecipes.GetById("replicator_engine_recipe");
+        var dependencies = GameplayDefinitions.Current.SpaceStations.GetById("manufacturing_station").CraftingDependencies;
+        Seed("copper", 4);
+        Seed("silicon", 2);
+        Seed("mixed_gases", 1);
+        Assert.That(_service.Enqueue(_state, _cargo, recipe, 2, 0, dependencies: dependencies,
+            craftSubcomponents: true), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, 1, 0), Is.EqualTo(CraftingResult.Success));
+        var conductorDuration = RecipeDuration("silicon_conductor_recipe");
+        _service.Advance(conductorDuration);
+        var deadline = _state.ActiveDeadlineTick;
+        Assert.That(_service.CancelRecipe(_state, _cargo, _recipe.Id, conductorDuration + 1), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_state.ActiveDeadlineTick, Is.EqualTo(deadline));
+        Assert.That(_state.TotalExecutions, Is.EqualTo(3));
+        Assert.That(Count(_state.Reserved, "silicon_conductor"), Is.EqualTo(1));
+        Assert.That(Count(_state.Reserved, "copper"), Is.EqualTo(3));
+        Assert.That(Count(_state.Reserved, "silicon"), Is.EqualTo(1));
+        Assert.That(Count(_cargo, "mixed_gases"), Is.EqualTo(1));
+        _service.Advance(2 * conductorDuration + 2 * RecipeDuration(recipe.Id));
+        Assert.That(Count(_state.Collection.ItemContainer, "replicator_engine"), Is.EqualTo(2));
+        Assert.That(_state.TotalExecutions, Is.Zero);
+    }
+
+    [Test]
+    public void UnknownRecipeCancellationLeavesQueueAndRevisionsUntouched()
+    {
+        Seed("mixed_gases", 1);
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, 1, 0), Is.EqualTo(CraftingResult.Success));
+        var revision = _state.Revision;
+        var balance = _account.Balance;
+        Assert.That(_service.CancelRecipe(_state, _cargo, "oxygen_recipe", 0), Is.EqualTo(CraftingResult.NothingToCancel));
+        Assert.That(_state.Revision, Is.EqualTo(revision));
+        Assert.That(_account.Balance, Is.EqualTo(balance));
+        Assert.That(_state.TotalExecutions, Is.EqualTo(1));
     }
 
     [Test]
@@ -120,7 +417,7 @@ public sealed class CraftingServiceTests
         Assert.That(_service.Enqueue(_state, _cargo, _recipe, 1, 0), Is.EqualTo(CraftingResult.Success));
         Assert.That(_service.Enqueue(_state, _cargo, weaponRecipe, 2, 0), Is.EqualTo(CraftingResult.Success));
         Assert.That(Count(_cargo, "vulcan_mk1"), Is.Zero);
-        Assert.That(_service.CancelPending(_state, _cargo), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_service.CancelAll(_state, _cargo, 0), Is.EqualTo(CraftingResult.Success));
         Assert.That(Find(_cargo, "vulcan_mk1"), Is.SameAs(weapon));
         Assert.That(weapon.WeaponRuntimeState.Rounds, Is.EqualTo(rounds));
         Assert.That(_store.GetLocation(weapon.Id).ContainerId, Is.EqualTo(_cargo.Id));
@@ -167,7 +464,7 @@ public sealed class CraftingServiceTests
         var balance = _account.Balance;
         var revision = _state.Revision;
         _service.InstallationStage = step => { if (step == stage) throw new InvalidOperationException("Injected failure"); };
-        Assert.That(_service.CancelPending(_state, _cargo), Is.EqualTo(CraftingResult.InstallationFailed));
+        Assert.That(_service.CancelAll(_state, _cargo, 0), Is.EqualTo(CraftingResult.InstallationFailed));
         Assert.That(_account.Balance, Is.EqualTo(balance));
         Assert.That(_state.Revision, Is.EqualTo(revision));
         Assert.That(_state.TotalExecutions, Is.EqualTo(3));
@@ -278,7 +575,7 @@ public sealed class CraftingServiceTests
         _cargo.Changed += () =>
         {
             Assert.That(committed, Is.True);
-            Assert.That(_service.CancelPending(_state, _cargo), Is.EqualTo(CraftingResult.Busy));
+            Assert.That(_service.CancelAll(_state, _cargo, 0), Is.EqualTo(CraftingResult.Busy));
             throw new InvalidOperationException("Observer failure");
         };
         _account.Changed += () => walletObserved = true;
@@ -317,7 +614,7 @@ public sealed class CraftingServiceTests
         Assert.That(Math.Abs(firstCount - otherCount), Is.LessThanOrEqualTo(1));
         Assert.That(_state.ActiveDeadlineTick, Is.EqualTo((firstCount + 1) * Duration));
         var balance = _account.Balance;
-        Assert.That(_service.CancelPending(_state, _cargo), Is.EqualTo(CraftingResult.Busy));
+        Assert.That(_service.CancelAll(_state, _cargo, 0), Is.EqualTo(CraftingResult.Busy));
         Assert.That(_account.Balance, Is.EqualTo(balance));
         Assert.That(_service.Enqueue(_state, _cargo, _recipe, 1, tick), Is.EqualTo(CraftingResult.Busy));
         _service.Advance(tick + 1);
@@ -326,7 +623,7 @@ public sealed class CraftingServiceTests
         Assert.That(other.TotalExecutions, Is.Zero);
         Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(amount));
         Assert.That(Count(other.Collection.ItemContainer, "hydrogen"), Is.EqualTo(amount));
-        Assert.That(_service.CancelPending(_state, _cargo), Is.EqualTo(CraftingResult.NothingToCancel));
+        Assert.That(_service.CancelAll(_state, _cargo, 0), Is.EqualTo(CraftingResult.NothingToCancel));
     }
 
     [Test]

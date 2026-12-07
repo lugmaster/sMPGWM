@@ -76,7 +76,7 @@ public static class CraftingTransportScenario
         Require(!world.Crafting.TryGet(station.Id, client.Account.RuntimeId, out _) &&
                 !world.Crafting.TryGet(station.Id, world.Players[observerPeer].Account!.RuntimeId, out _),
             "Destroyed station retained player queues.");
-        evidence.Add("Host reserved components, processed one uncancelable unit, and retained only the owning account's output.");
+        evidence.Add("Host reserved components, refunded canceled production, then completed one new unit for its owning account.");
         evidence.Add("Station destruction removed host completed output and another player's active/pending work.");
         Mark(output, "destroyed");
         await session.Until(() => Exists(output, "client.done") && Exists(output, "observer.done"), "client destruction convergence");
@@ -107,9 +107,9 @@ public static class CraftingTransportScenario
                 if (owner.Account.Balance != initialBalance - fee * 3 || view?.TotalExecutions != 3)
                     atomicFailure = "Enqueue inventory observer saw partial wallet/queue state.";
             }
-            else if (phase == "cancel" && Quantity(snapshot, "mixed_gases") == initialGas - 1 && observed.Add(phase))
+            else if (phase == "cancel" && Quantity(snapshot, "mixed_gases") == initialGas && observed.Add(phase))
             {
-                if (owner.Account.Balance != initialBalance - fee || view?.TotalExecutions != 1)
+                if (owner.Account.Balance != initialBalance || view?.TotalExecutions != 0)
                     atomicFailure = "Cancel inventory observer saw partial refund/queue state.";
             }
             else if (phase == "pickup" && Quantity(snapshot, "hydrogen") == initialHydrogen + 1 && observed.Add(phase))
@@ -132,16 +132,21 @@ public static class CraftingTransportScenario
         Require(owner.Account.Balance == initialBalance - fee * 3 && network.CurrentCrafting.TotalExecutions == 3,
             "Completed enqueue replay duplicated work or fees.");
         phase = "cancel";
-        Require(network.RequestCancelCrafting(), "Cancel request failed.");
+        Require(network.RequestCancelAllCrafting(), "Cancel request failed.");
         var cancel = Pending(network);
         Replay(network, cancel);
         await session.Until(() => !network.CraftingPending, "remote cancel result");
-        Require(network.CraftingFeedback == "Unstarted production canceled.", "Cancel rejected: " + network.CraftingFeedback);
-        Require(owner.Account.Balance == initialBalance - fee && network.CurrentCrafting!.TotalExecutions == 1 &&
-                Quantity(cargo.InventorySnapshot, "mixed_gases") == initialGas - 1, "Cancellation refund did not converge.");
+        Require(network.CraftingFeedback == "All production canceled.", "Cancel rejected: " + network.CraftingFeedback);
+        Require(owner.Account.Balance == initialBalance && network.CurrentCrafting!.TotalExecutions == 0 &&
+                Quantity(cargo.InventorySnapshot, "mixed_gases") == initialGas, "Cancellation refund did not converge.");
         Replay(network, cancel);
         for (var index = 0; index < 4; index++) await session.Frame();
-        Require(owner.Account.Balance == initialBalance - fee, "Cancellation replay duplicated refund.");
+        Require(owner.Account.Balance == initialBalance, "Cancellation replay duplicated refund.");
+        phase = "restart";
+        Require(network.RequestCraft(RecipeIndex("hydrogen_recipe"), 1), "Restart request failed.");
+        await session.Until(() => !network.CraftingPending, "restart result");
+        Require(network.CurrentCrafting!.TotalExecutions == 1 && owner.Account.Balance == initialBalance - fee,
+            "Restart did not reserve one execution.");
         phase = "closed";
         network.CloseCrafting();
         Mark(output, "client.canceled");

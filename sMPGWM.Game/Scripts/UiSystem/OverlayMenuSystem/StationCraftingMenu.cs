@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using System.Threading.Tasks;
 using Godot;
 using sMPGWM.Scripts.CraftingSystem;
@@ -30,10 +31,15 @@ public partial class StationCraftingMenu : VBoxContainer
     private VBoxContainer _output = null!;
     private ComponentView _outputComponent = null!;
     private Label _itemName = null!, _description = null!, _amountLabel = null!, _totals = null!;
-    private TextureRect _itemIcon = null!;
+    private HBoxContainer _queueItems = null!;
+    private Label _billOfMaterials = null!;
+    private readonly List<ComponentView> _queueComponents = new();
+    private readonly StringBuilder _materialText = new();
     private Control _craftingTab = null!, _inventoryTab = null!, _inventoryHint = null!;
     private ItemGrid _cargoGrid = null!;
-    private readonly Dictionary<string, long> _available = new(StringComparer.Ordinal);
+    private readonly CraftingPlanner _planner = new();
+    private CraftingDependencies? _dependencies;
+    private CheckBox _craftSubcomponents = null!;
     private NetworkManager? _network;
     private CurrencyAccount? _account;
     private IInventoryView? _inventory, _preparedInventory;
@@ -42,7 +48,8 @@ public partial class StationCraftingMenu : VBoxContainer
     private LineEdit _search = null!;
     private HSlider _amount = null!;
     private ProgressBar _productionProgress = null!;
-    private Button _craft = null!, _cancel = null!;
+    private Button _takeAll = null!;
+    private Button _craft = null!, _cancel = null!, _cancelAll = null!;
     private Label _feedback = null!, _production = null!, _outputAmount = null!;
     private ItemPointerOverlay _pointer = null!;
     private StationInventoryGestures _gestures = null!;
@@ -65,6 +72,11 @@ public partial class StationCraftingMenu : VBoxContainer
         _amount = GetNode<HSlider>("%AmountSlider");
         _craft = GetNode<Button>("%Craft");
         _cancel = GetNode<Button>("%Cancel");
+        _cancelAll = GetNode<Button>("%CancelAll");
+        _takeAll = GetNode<Button>("%TakeAll");
+        _takeAll.Pressed += TakeAll;
+        _queueItems = GetNode<HBoxContainer>("%QueueItems");
+        _billOfMaterials = GetNode<Label>("%BillOfMaterials");
         _feedback = GetNode<Label>("%Feedback");
         _production = GetNode<Label>("%ProductionStatus");
         _productionProgress = GetNode<ProgressBar>("%ProductionProgress");
@@ -74,12 +86,13 @@ public partial class StationCraftingMenu : VBoxContainer
         _gestures = new StationInventoryGestures(this, _collection, _cargo, _pointer, CancelCarry,
             CellInput, BeginDrag, CanDropOnCell, DropOnCell, ConfirmSplit);
         _inputs = GetNode<HFlowContainer>("%InputComponents");
+        _craftSubcomponents = GetNode<CheckBox>("%CraftSubcomponents");
+        _craftSubcomponents.Toggled += SubcomponentsChanged;
         _output = GetNode<VBoxContainer>("%Output");
         _itemName = GetNode<Label>("%ItemName");
         _description = GetNode<Label>("%Description");
         _amountLabel = GetNode<Label>("%AmountLabel");
         _totals = GetNode<Label>("%Totals");
-        _itemIcon = GetNode<TextureRect>("%ItemIcon");
         _craftingTab = GetNode<Control>("%Crafting");
         _inventoryTab = GetNode<Control>("%Inventory");
         _inventoryHint = GetNode<Control>("%InventoryHint");
@@ -99,6 +112,7 @@ public partial class StationCraftingMenu : VBoxContainer
         _amount.ValueChanged += AmountChanged;
         _craft.Pressed += Craft;
         _cancel.Pressed += CancelProduction;
+        _cancelAll.Pressed += CancelAllProduction;
         var tabs = GetNode<TabBar>("%Tabs");
         tabs.AddTab("Crafting");
         tabs.AddTab("Inventory");
@@ -192,10 +206,14 @@ public partial class StationCraftingMenu : VBoxContainer
         _recipes.Clear();
         _recipe = null;
         _recipeIndex = -1;
+        _dependencies = null;
+        _craftSubcomponents.SetPressedNoSignal(false);
+        _craftSubcomponents.Hide();
         var root = _recipes.CreateItem();
         var groups = new Dictionary<string, TreeItem>(StringComparer.Ordinal);
         TreeItem? first = null;
         if (!_network!.GameWorld.TryGetSpaceStation(stationId, out var station)) return;
+        _dependencies = station.Definition.CraftingDependencies;
         foreach (var index in station.Definition.CraftingRecipeIndices)
         {
             var presentation = _presentations[index];
@@ -247,16 +265,26 @@ public partial class StationCraftingMenu : VBoxContainer
         var presentation = _presentations[_recipeIndex];
         _itemName.Text = presentation.Output.Definition.DisplayName;
         _description.Text = presentation.Output.Definition.Description;
-        _itemIcon.Texture = presentation.Output.Icon;
+        var hasSubcomponents = false;
         for (var index = 0; index < _components.Count; index++)
         {
             var component = _components[index];
             component.Control.Visible = index < presentation.Inputs.Length;
-            if (component.Control.Visible) component.Apply(presentation.Inputs[index]);
+            component.RecipeIndex = -1;
+            if (component.Control.Visible)
+            {
+                component.Apply(presentation.Inputs[index]);
+                component.RecipeIndex = _dependencies?.GetRecipeIndex(presentation.Inputs[index].Definition.Id) ?? -1;
+                hasSubcomponents |= component.RecipeIndex >= 0;
+                component.Control.MouseDefaultCursorShape = component.RecipeIndex >= 0 ? CursorShape.PointingHand : CursorShape.Arrow;
+                if (component.RecipeIndex >= 0) component.Control.TooltipText += "\nClick to view crafting recipe.";
+            }
         }
+        _craftSubcomponents.Visible = hasSubcomponents;
         _outputComponent.Apply(presentation.Output);
         _amount.SetValueNoSignal(1);
         RefreshSelection();
+        RefreshCancellation();
     }
 
     private void PrepareRecipeDetails()
@@ -289,6 +317,7 @@ public partial class StationCraftingMenu : VBoxContainer
             component.Control.Hide();
             _inputs.AddChild(component.Control);
             _components.Add(component);
+            component.Control.GuiInput += input => ComponentInput(component, input);
         }
         if (_outputComponent == null)
         {
@@ -306,9 +335,11 @@ public partial class StationCraftingMenu : VBoxContainer
         component.LabelBelow = true;
         component.MouseFilter = MouseFilterEnum.Stop;
         var icon = component.GetNode<TextureRect>("Icon");
-        icon.CustomMinimumSize = new Vector2(48, 48);
+        icon.CustomMinimumSize = new Vector2(32, 32);
+        icon.MouseFilter = MouseFilterEnum.Ignore;
         var label = component.GetNode<Label>("Value");
         label.ClipText = false;
+        label.MouseFilter = MouseFilterEnum.Ignore;
         return new ComponentView(component, icon, label);
     }
 
@@ -330,6 +361,7 @@ public partial class StationCraftingMenu : VBoxContainer
     {
         internal IconWithLabel Control { get; } = control;
         internal Label Amount { get; } = amount;
+        internal int RecipeIndex { get; set; } = -1;
         internal void Apply(ItemPresentation item)
         {
             Control.TooltipText = item.Tooltip;
@@ -346,6 +378,7 @@ public partial class StationCraftingMenu : VBoxContainer
 
     private void RefreshCrafting()
     {
+        _takeAll.Disabled = _network?.CurrentCrafting == null || _network.CraftingPending;
         if (_carried != null && !CarryCurrent()) CancelCarry();
         if (_gestures.SplitVisible) CancelCarry();
         _collectionPresentation.Render(_collection, _network?.CurrentCrafting?.InventorySnapshot ?? EmptyCollection, _visuals);
@@ -354,34 +387,26 @@ public partial class StationCraftingMenu : VBoxContainer
         if (_network is { CraftingPending: false } && _network.CraftingFeedback != "Items collected.")
             _cargoState.ClearPendingPlacement();
         RefreshSelection();
+        RefreshQueue();
         RefreshProduction();
     }
 
     private void RefreshSelection()
     {
-        _available.Clear();
-        if (_inventory != null)
-            foreach (var item in _inventory.InventorySnapshot.Slots)
-                if (item != null) _available[item.DefinitionId] = _available.GetValueOrDefault(item.DefinitionId) + item.Count;
+        _planner.SetInventory(_inventory?.InventorySnapshot.Slots ?? EmptyCollection.Slots,
+            _network?.CurrentCrafting?.InventorySnapshot.Slots ?? EmptyCollection.Slots);
         var root = _recipes.GetRoot();
-        if (root != null)
+        if (root != null && _dependencies != null)
             for (var group = root.GetFirstChild(); group != null; group = group.GetNext())
                 for (var entry = group.GetFirstChild(); entry != null; entry = entry.GetNext())
                 {
                     var recipe = GameplayDefinitions.Current.CraftingRecipes.All[entry.GetMetadata(0).AsInt32()];
-                    var available = true;
-                    foreach (var component in recipe.RequiredComponents)
-                        if (_available.GetValueOrDefault(component.ItemId) < component.Quantity) { available = false; break; }
+                    var available = _planner.GetMaximum(recipe, _dependencies, CraftSubcomponents, long.MaxValue, ExecutionLimit) > 0;
                     if (available) entry.ClearCustomColor(0);
                     else entry.SetCustomColor(0, Colors.Gray);
                 }
-        long maximum = 0;
-        if (_recipe != null)
-        {
-            maximum = int.MaxValue;
-            foreach (var component in _recipe.RequiredComponents)
-                maximum = Math.Min(maximum, _available.GetValueOrDefault(component.ItemId) / component.Quantity);
-        }
+        var maximum = _recipe != null && _dependencies != null
+            ? _planner.GetMaximum(_recipe, _dependencies, CraftSubcomponents, long.MaxValue, ExecutionLimit) : 0;
         _updatingAmount = true;
         _amount.MinValue = maximum > 0 ? 1 : 0;
         _amount.MaxValue = maximum;
@@ -389,6 +414,30 @@ public partial class StationCraftingMenu : VBoxContainer
         _amount.Editable = maximum > 0;
         _updatingAmount = false;
         UpdateAmount();
+    }
+
+    private bool CraftSubcomponents => _craftSubcomponents.Visible && _craftSubcomponents.ButtonPressed;
+    private int ExecutionLimit => (int)Math.Max(0, CraftingService.MaxQueuedExecutions - (_network?.CurrentCrafting?.TotalExecutions ?? 0));
+
+    private void SubcomponentsChanged(bool enabled) => RefreshSelection();
+
+    private void ComponentInput(ComponentView component, InputEvent input)
+    {
+        if (component.RecipeIndex < 0 || input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+        component.Control.AcceptEvent();
+        _search.Text = "";
+        FilterRecipes("");
+        var root = _recipes.GetRoot();
+        if (root == null) return;
+        for (var group = root.GetFirstChild(); group != null; group = group.GetNext())
+            for (var entry = group.GetFirstChild(); entry != null; entry = entry.GetNext())
+                if (entry.GetMetadata(0).AsInt32() == component.RecipeIndex)
+                {
+                    group.Collapsed = false;
+                    entry.Select(0);
+                    _recipes.ScrollToItem(entry);
+                    return;
+                }
     }
 
     private void AmountChanged(double value)
@@ -401,18 +450,43 @@ public partial class StationCraftingMenu : VBoxContainer
         var amount = Math.Max(1, (long)_amount.Value);
         _amountLabel.Text = $"Craft amount: {amount} / {(long)_amount.MaxValue}";
         _craft.Disabled = true;
-        if (_recipe == null) return;
+        if (_recipe == null) { _billOfMaterials.Text = ""; return; }
+        _materialText.Clear();
+        if (_dependencies != null)
+            foreach (var component in _planner.GetBillOfMaterials(_recipe, _dependencies, CraftSubcomponents, (int)amount))
+            {
+                if (_materialText.Length > 0) _materialText.Append('\n');
+                _materialText.Append(component.Quantity).Append(" x ")
+                    .Append(GameplayDefinitions.Current.Items.GetById(component.ItemId).DisplayName);
+            }
+        _billOfMaterials.Text = _materialText.ToString();
         for (var index = 0; index < _recipe.RequiredComponents.Count; index++)
         {
             var component = _recipe.RequiredComponents[index];
-            _components[index].Amount.Text = $"{checked(component.Quantity * amount)} / {_available.GetValueOrDefault(component.ItemId)}";
+            var available = _planner.GetAvailable(component.ItemId);
+            var view = _components[index];
+            var craftable = "";
+            if (available == 0 && view.RecipeIndex >= 0 && _dependencies != null)
+            {
+                var subrecipe = GameplayDefinitions.Current.CraftingRecipes.All[view.RecipeIndex];
+                var maximum = _planner.GetMaximum(subrecipe, _dependencies, true, long.MaxValue, ExecutionLimit);
+                craftable = $" ({checked(maximum * subrecipe.Output.Quantity)})";
+            }
+            view.Amount.Text = $"{checked(component.Quantity * amount)} / {available}{craftable}";
         }
         try
         {
             var cost = checked(_recipe.CraftingFee * amount);
+            var seconds = _recipe.ProductionTime * amount;
+            if (_dependencies != null && _planner.TryPlan(_recipe, _dependencies, CraftSubcomponents, (int)amount,
+                    long.MaxValue, ExecutionLimit, out var plan) == CraftingResult.Success)
+            {
+                cost = plan!.TotalFee;
+                seconds = (double)plan.TotalDurationTicks / CraftingService.TicksPerSecond;
+            }
             var output = checked(_recipe.Output.Quantity * amount);
             _outputAmount.Text = "x" + output;
-            _totals.Text = $"Fee: {cost} credits\nTime: {(_recipe.ProductionTime * amount).ToString("0.##", CultureInfo.InvariantCulture)} s";
+            _totals.Text = $"Fee: {cost} credits\nTime: {seconds.ToString("0.##", CultureInfo.InvariantCulture)} s";
             _craft.Disabled = _amount.MaxValue == 0 || _network?.CurrentCrafting == null || _network.CraftingPending ||
                 _account == null || _account.Balance < cost;
             _craft.TooltipText = _account != null && _account.Balance < cost ? "Insufficient credits." : "";
@@ -426,12 +500,62 @@ public partial class StationCraftingMenu : VBoxContainer
 
     private void Craft()
     {
-        if (!_craft.Disabled && _recipeIndex >= 0) _network?.RequestCraft(_recipeIndex, (long)_amount.Value);
+        if (!_craft.Disabled && _recipeIndex >= 0) _network?.RequestCraft(_recipeIndex, (long)_amount.Value, CraftSubcomponents);
     }
 
     private void CancelProduction()
     {
-        if (!_cancel.Disabled) _network?.RequestCancelCrafting();
+        if (CanCancelSelectedProduction()) _network!.RequestCancelCrafting(_recipeIndex);
+    }
+
+    private void CancelAllProduction()
+    {
+        if (!_cancelAll.Disabled) _network?.RequestCancelAllCrafting();
+    }
+
+    private bool CanCancelSelectedProduction()
+    {
+        if (_recipeIndex < 0 || _network is not { CraftingPending: false, CurrentCrafting: { } view }) return false;
+        foreach (var entry in view.Queue)
+            if (entry.RecipeIndex == _recipeIndex || entry.RequestedRecipeIndex == _recipeIndex) return true;
+        return false;
+    }
+
+    private void RefreshCancellation()
+    {
+        _cancel.Disabled = !CanCancelSelectedProduction();
+        _cancelAll.Disabled = _network is not { CraftingPending: false, CurrentCrafting.TotalExecutions: > 0 };
+    }
+
+    private void RefreshQueue()
+    {
+        var queue = _network?.CurrentCrafting?.Queue;
+        var count = queue?.Length ?? 0;
+        while (_queueComponents.Count < count)
+        {
+            var component = CreateComponent();
+            component.Control.LabelBelow = true;
+            component.Control.AddThemeConstantOverride("separation", 2);
+            component.Control.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+            component.Amount.CustomMinimumSize = new Vector2(24, 0);
+            component.Amount.SizeFlagsHorizontal = SizeFlags.Fill;
+            component.Amount.HorizontalAlignment = HorizontalAlignment.Center;
+            _queueItems.AddChild(component.Control);
+            _queueComponents.Add(component);
+        }
+        for (var index = 0; index < _queueComponents.Count; index++)
+        {
+            var component = _queueComponents[index];
+            component.Control.Visible = index < count;
+            if (index >= count) continue;
+            var entry = queue![index];
+            component.Apply(_presentations[entry.RecipeIndex].Output);
+            var quantity = checked(GameplayDefinitions.Current.CraftingRecipes.All[entry.RecipeIndex].Output.Quantity * entry.Remaining);
+            component.Amount.Text = "x" + quantity;
+            component.Control.TooltipText = (index == 0 ? "Producing: " : "Queued: ") +
+                _presentations[entry.RecipeIndex].Output.Definition.DisplayName + " x" + quantity;
+        }
+        RefreshCancellation();
     }
 
     public override void _Process(double delta)
@@ -445,7 +569,6 @@ public partial class StationCraftingMenu : VBoxContainer
     private void RefreshProduction()
     {
         var view = _network?.CurrentCrafting;
-        _cancel.Disabled = view == null || view.PendingExecutions == 0 || _network!.CraftingPending;
         if (view == null || view.ActiveRecipeIndex < 0)
         {
             _productionProgress.Value = 0;
@@ -464,11 +587,18 @@ public partial class StationCraftingMenu : VBoxContainer
         _production.Text = $"{view.TotalExecutions} ({remainingSeconds.ToString("0.0", CultureInfo.InvariantCulture)} s)";
     }
 
+    private void TakeAll()
+    {
+        CancelCarry();
+        if (!_takeAll.Disabled) _network?.RequestCraftingPickupAll();
+    }
+
     private void SelectTab(long tab)
     {
         CancelCarry();
         _craftingTab.Visible = tab == 0;
         _inventoryTab.Visible = tab == 1;
+        _takeAll.Visible = tab == 1;
         _inventoryHint.Visible = tab == 1;
     }
 

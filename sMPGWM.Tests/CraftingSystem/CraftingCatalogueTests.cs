@@ -21,6 +21,7 @@ public sealed class CraftingCatalogueTests
                 var recipe = data.CraftingRecipes.All[recipeIndex];
                 Assert.That(recipe.Id, Is.EqualTo(station.CraftingRecipeIds[index]));
                 Assert.That(station.AllowsCraftingRecipe(recipeIndex), Is.True);
+                Assert.That(station.CraftingDependencies.GetRecipeIndex(recipe.Output.ItemId), Is.EqualTo(recipeIndex));
                 Assert.That(recipe.OutputDefinition, Is.SameAs(data.Items.GetById(recipe.Output.ItemId)));
                 Assert.That(recipe.OutputCategory, Is.SameAs(data.ItemCategories.GetById(recipe.CategoryId)));
                 for (var component = 0; component < recipe.RequiredComponents.Count; component++)
@@ -199,22 +200,62 @@ public sealed class CraftingCatalogueTests
     }
 
     [Test]
-    public void RecipeCanConsumeItsOutputItemAndHaveNoFee()
+    public void RecipeCanHaveMultipleOutputsAndNoFee()
     {
         var data = GameplayTestData.Load(edit: (file, document) =>
         {
             if (file != CraftingCatalogueLoader.Source.FileName) return;
             var recipe = GameplayTestData.Find((JArray)document["CraftingRecipeDefinitions"]!, "hydrogen_recipe");
-            recipe["RequiredComponents"]![0]!["ItemId"] = "hydrogen";
             recipe["Output"]!["Quantity"] = 2;
             recipe["ProductionTime"] = 0.5;
             recipe["CraftingFee"] = 0;
         });
         var recipe = data.CraftingRecipes.GetById("hydrogen_recipe");
         Assert.That(recipe.Output.Quantity, Is.EqualTo(2));
-        Assert.That(recipe.RequiredComponents[0].ItemId, Is.EqualTo(recipe.Output.ItemId));
         Assert.That(recipe.ProductionTime, Is.EqualTo(0.5));
         Assert.That(recipe.CraftingFee, Is.Zero);
+    }
+
+    [Test]
+    public void StationDependenciesExcludeRecipesOfferedOnlyElsewhere()
+    {
+        var data = GameplayTestData.Load();
+        var dependencies = data.SpaceStations.GetById("manufacturing_station").CraftingDependencies;
+        Assert.That(dependencies.GetRecipe(dependencies.GetRecipeIndex("silicon_conductor")).Id,
+            Is.EqualTo("silicon_conductor_recipe"));
+        Assert.That(dependencies.GetRecipeIndex("copper"), Is.EqualTo(-1));
+        Assert.That(data.SpaceStations.GetById("trading_station").CraftingDependencies.GetRecipeIndex("silicon_conductor"), Is.EqualTo(-1));
+    }
+
+    [Test]
+    public void CyclicStationDependenciesFailDuringCatalogueLoading()
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != CraftingCatalogueLoader.Source.FileName) return;
+            var recipe = GameplayTestData.Find((JArray)document["CraftingRecipeDefinitions"]!, "hydrogen_recipe");
+            recipe["RequiredComponents"]![0]!["ItemId"] = "hydrogen";
+        }));
+        Assert.That(error!.CatalogueSource, Is.EqualTo(GameplayCatalogueLoader.SpaceStationSource));
+        Assert.That(error.Message, Does.Contain("cycle").And.Contain("hydrogen_recipe"));
+    }
+
+    [Test]
+    public void IndirectThreeRecipeCycleFailsDuringCatalogueLoading()
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != CraftingCatalogueLoader.Source.FileName) return;
+            var recipes = (JArray)document["CraftingRecipeDefinitions"]!;
+            GameplayTestData.Find(recipes, "silicon_conductor_recipe")["RequiredComponents"] =
+                new JArray(new JObject { ["ItemId"] = "replicator_engine", ["Quantity"] = 1 });
+            GameplayTestData.Find(recipes, "replicator_engine_recipe")["RequiredComponents"] =
+                new JArray(new JObject { ["ItemId"] = "magnetic_emitter", ["Quantity"] = 1 });
+            GameplayTestData.Find(recipes, "magnetic_emitter_recipe")["RequiredComponents"] =
+                new JArray(new JObject { ["ItemId"] = "silicon_conductor", ["Quantity"] = 1 });
+        }));
+        Assert.That(error!.CatalogueSource, Is.EqualTo(GameplayCatalogueLoader.SpaceStationSource));
+        Assert.That(error.Message, Does.Contain("cycle"));
     }
 
     [TestCase("Output.Quantity")]

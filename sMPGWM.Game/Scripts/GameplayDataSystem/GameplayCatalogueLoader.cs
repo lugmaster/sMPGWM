@@ -125,7 +125,7 @@ public static class GameplayCatalogueLoader
             var recipeIndices = new Dictionary<string, int>(catalogues.CraftingRecipes.All.Count, StringComparer.Ordinal);
             for (var index = 0; index < catalogues.CraftingRecipes.All.Count; index++)
                 recipeIndices.Add(catalogues.CraftingRecipes.All[index].Id, index);
-            foreach (var station in catalogues.SpaceStations.All) station.PrepareCraftingRecipes(recipeIndices);
+            foreach (var station in catalogues.SpaceStations.All) station.PrepareCraftingRecipes(recipeIndices, catalogues.CraftingRecipes.All);
             return true;
         });
         CatalogueParser.WithSource(EconomyCatalogueLoader.TradingPolicySource, () =>

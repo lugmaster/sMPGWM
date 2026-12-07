@@ -4,7 +4,7 @@ CraftingRecipeDefinitions:
     DisplayName: Hydrogen Recipe
     Description: Craft Hydrogen.
     CategoryId: material
-    ProductionTime: 2
+    ProductionTime: 0.4
     CraftingFee: 2
     Output:
       ItemId: hydrogen
@@ -16,7 +16,7 @@ CraftingRecipeDefinitions:
     DisplayName: Oxygen Recipe
     Description: Craft Oxygen.
     CategoryId: material
-    ProductionTime: 2
+    ProductionTime: 0.4
     CraftingFee: 2
     Output:
       ItemId: oxygen
@@ -28,7 +28,7 @@ CraftingRecipeDefinitions:
     DisplayName: Nitrogen Recipe
     Description: Craft Nitrogen.
     CategoryId: material
-    ProductionTime: 2
+    ProductionTime: 0.4
     CraftingFee: 2
     Output:
       ItemId: nitrogen
@@ -40,7 +40,7 @@ CraftingRecipeDefinitions:
     DisplayName: Helium Recipe
     Description: Craft Helium.
     CategoryId: material
-    ProductionTime: 2
+    ProductionTime: 0.4
     CraftingFee: 2
     Output:
       ItemId: helium
@@ -52,7 +52,7 @@ CraftingRecipeDefinitions:
     DisplayName: Titanium Recipe
     Description: Craft Titanium.
     CategoryId: material
-    ProductionTime: 4
+    ProductionTime: 0.8
     CraftingFee: 5
     Output:
       ItemId: titanium
@@ -64,7 +64,7 @@ CraftingRecipeDefinitions:
     DisplayName: Lithium Recipe
     Description: Craft Lithium.
     CategoryId: material
-    ProductionTime: 3
+    ProductionTime: 0.6
     CraftingFee: 4
     Output:
       ItemId: lithium
@@ -76,7 +76,7 @@ CraftingRecipeDefinitions:
     DisplayName: Aluminum Recipe
     Description: Craft Aluminum.
     CategoryId: material
-    ProductionTime: 3
+    ProductionTime: 0.6
     CraftingFee: 3
     Output:
       ItemId: aluminum
@@ -88,7 +88,7 @@ CraftingRecipeDefinitions:
     DisplayName: Steel Recipe
     Description: Craft Steel.
     CategoryId: material
-    ProductionTime: 4
+    ProductionTime: 0.8
     CraftingFee: 5
     Output:
       ItemId: steel
@@ -102,7 +102,7 @@ CraftingRecipeDefinitions:
     DisplayName: Uranium Recipe
     Description: Craft Uranium.
     CategoryId: material
-    ProductionTime: 8
+    ProductionTime: 1.6
     CraftingFee: 15
     Output:
       ItemId: uranium
@@ -114,7 +114,7 @@ CraftingRecipeDefinitions:
     DisplayName: Rare Earth Elements Recipe
     Description: Craft Rare Earth Elements.
     CategoryId: material
-    ProductionTime: 6
+    ProductionTime: 1.2
     CraftingFee: 12
     Output:
       ItemId: rare_earth_elements
@@ -126,7 +126,7 @@ CraftingRecipeDefinitions:
     DisplayName: Phosphate Recipe
     Description: Craft Phosphate.
     CategoryId: material
-    ProductionTime: 3
+    ProductionTime: 0.6
     CraftingFee: 3
     Output:
       ItemId: phosphate
@@ -138,7 +138,7 @@ CraftingRecipeDefinitions:
     DisplayName: Organic Soil Recipe
     Description: Craft Organic Soil.
     CategoryId: material
-    ProductionTime: 3
+    ProductionTime: 0.6
     CraftingFee: 3
     Output:
       ItemId: organic_soil
@@ -150,7 +150,7 @@ CraftingRecipeDefinitions:
     DisplayName: Copper Recipe
     Description: Craft Copper.
     CategoryId: material
-    ProductionTime: 3
+    ProductionTime: 0.6
     CraftingFee: 3
     Output:
       ItemId: copper
@@ -162,7 +162,7 @@ CraftingRecipeDefinitions:
     DisplayName: Silicon Recipe
     Description: Craft Silicon.
     CategoryId: material
-    ProductionTime: 4
+    ProductionTime: 0.8
     CraftingFee: 4
     Output:
       ItemId: silicon
@@ -174,7 +174,7 @@ CraftingRecipeDefinitions:
     DisplayName: Gallium Recipe
     Description: Craft Gallium.
     CategoryId: material
-    ProductionTime: 6
+    ProductionTime: 1.2
     CraftingFee: 10
     Output:
       ItemId: gallium
@@ -186,7 +186,7 @@ CraftingRecipeDefinitions:
     DisplayName: Graphite Recipe
     Description: Craft Graphite.
     CategoryId: material
-    ProductionTime: 3
+    ProductionTime: 0.6
     CraftingFee: 3
     Output:
       ItemId: graphite
@@ -198,7 +198,7 @@ CraftingRecipeDefinitions:
     DisplayName: Graphene Recipe
     Description: Craft Graphene.
     CategoryId: material
-    ProductionTime: 6
+    ProductionTime: 1.2
     CraftingFee: 10
     Output:
       ItemId: graphene
@@ -210,7 +210,7 @@ CraftingRecipeDefinitions:
     DisplayName: Prismalith Recipe
     Description: Craft Prismalith.
     CategoryId: material
-    ProductionTime: 6
+    ProductionTime: 1.2
     CraftingFee: 10
     Output:
       ItemId: prismalith
@@ -222,7 +222,7 @@ CraftingRecipeDefinitions:
     DisplayName: Luxorite Recipe
     Description: Craft Luxorite.
     CategoryId: material
-    ProductionTime: 6
+    ProductionTime: 1.2
     CraftingFee: 10
     Output:
       ItemId: luxorite
@@ -234,7 +234,7 @@ CraftingRecipeDefinitions:
     DisplayName: Nyxonite Recipe
     Description: Craft Nyxonite.
     CategoryId: material
-    ProductionTime: 8
+    ProductionTime: 1.6
     CraftingFee: 15
     Output:
       ItemId: nyxonite
@@ -246,7 +246,7 @@ CraftingRecipeDefinitions:
     DisplayName: Xenoglass Recipe
     Description: Craft Xenoglass.
     CategoryId: material
-    ProductionTime: 6
+    ProductionTime: 1.2
     CraftingFee: 12
     Output:
       ItemId: xenoglass
@@ -258,7 +258,7 @@ CraftingRecipeDefinitions:
     DisplayName: Heliopax Recipe
     Description: Craft Heliopax.
     CategoryId: material
-    ProductionTime: 8
+    ProductionTime: 1.6
     CraftingFee: 15
     Output:
       ItemId: heliopax
@@ -270,7 +270,7 @@ CraftingRecipeDefinitions:
     DisplayName: Silicon Conductor Recipe
     Description: Craft Silicon Conductor.
     CategoryId: product
-    ProductionTime: 8
+    ProductionTime: 1.6
     CraftingFee: 18
     Output:
       ItemId: silicon_conductor
@@ -284,7 +284,7 @@ CraftingRecipeDefinitions:
     DisplayName: Steel Chasis Recipe
     Description: Craft Steel Chasis.
     CategoryId: product
-    ProductionTime: 6
+    ProductionTime: 1.2
     CraftingFee: 12
     Output:
       ItemId: steel_chasis
@@ -296,7 +296,7 @@ CraftingRecipeDefinitions:
     DisplayName: Replicator Engine Recipe
     Description: Craft Replicator Engine.
     CategoryId: product
-    ProductionTime: 12
+    ProductionTime: 2.4
     CraftingFee: 30
     Output:
       ItemId: replicator_engine
@@ -310,7 +310,7 @@ CraftingRecipeDefinitions:
     DisplayName: Magnetic Emitter Recipe
     Description: Craft Magnetic Emitter.
     CategoryId: product
-    ProductionTime: 8
+    ProductionTime: 1.6
     CraftingFee: 18
     Output:
       ItemId: magnetic_emitter
@@ -322,7 +322,7 @@ CraftingRecipeDefinitions:
     DisplayName: Ion Converter Recipe
     Description: Craft Ion Converter.
     CategoryId: product
-    ProductionTime: 10
+    ProductionTime: 2
     CraftingFee: 25
     Output:
       ItemId: ion_converter
@@ -336,7 +336,7 @@ CraftingRecipeDefinitions:
     DisplayName: Vulcan Mk1 Recipe
     Description: Craft a Vulcan Mk1.
     CategoryId: light_weapon
-    ProductionTime: 20
+    ProductionTime: 4
     CraftingFee: 80
     Output:
       ItemId: vulcan_mk1
@@ -350,7 +350,7 @@ CraftingRecipeDefinitions:
     DisplayName: Laser Mk1 Recipe
     Description: Craft a Laser Mk1.
     CategoryId: light_weapon
-    ProductionTime: 25
+    ProductionTime: 5
     CraftingFee: 100
     Output:
       ItemId: laser_mk1

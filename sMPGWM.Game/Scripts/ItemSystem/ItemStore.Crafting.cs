@@ -7,6 +7,24 @@ namespace sMPGWM.Scripts.ItemSystem;
 
 public sealed partial class ItemStore
 {
+    internal bool TryPrepareCraftingPickupAll(ItemContainer source, ItemContainer cargo, out PreparedItemChange? prepared)
+    {
+        prepared = null;
+        if (!CanPrepareItems(source) || !CanPrepareItems(cargo) || ReferenceEquals(source, cargo)) return false;
+        ref var sourceSlots = ref PrepareScratch(source);
+        ref var cargoSlots = ref PrepareScratch(cargo);
+        for (var index = 0; index < sourceSlots.Length; index++)
+        {
+            var item = sourceSlots[index];
+            if (item == null) continue;
+            if (PlaceItem(cargo, ref cargoSlots, item, item.Count) != item.Count) return false;
+            sourceSlots[index] = null;
+        }
+        if (!Valid(source, sourceSlots) || !Valid(cargo, cargoSlots)) return false;
+        prepared = PrepareItems(source, sourceSlots, cargo, cargoSlots);
+        return true;
+    }
+
     internal bool TryPrepareCraftingReservation(ItemContainer cargo, ItemContainer reserved,
         IReadOnlyList<CraftingComponentDefinition> components, int amount, ItemContainer collection,
         long outputSlots, out PreparedItemChange? prepared)
@@ -15,17 +33,24 @@ public sealed partial class ItemStore
         if (!CanPrepareItems(cargo) || !CanPrepareItems(reserved) || !CanPrepareItems(collection)) return false;
         ref var cargoSlots = ref PrepareScratch(cargo);
         ref var reservedSlots = ref PrepareScratch(reserved);
+        ref var collectionSlots = ref PrepareScratch(collection);
         foreach (var component in components)
-            if (!MoveCraftingComponents(cargoSlots, reserved, ref reservedSlots, component.ItemId,
-                    checked(component.Quantity * amount))) return false;
-        if (Occupied(collection.Entities) + Occupied(reservedSlots) + outputSlots > ItemContainer.MaxCapacity) return false;
-        if (!Valid(cargo, cargoSlots) || !Valid(reserved, reservedSlots)) return false;
-        prepared = PrepareItems(cargo, cargoSlots, reserved, reservedSlots);
+        {
+            var required = checked(component.Quantity * amount);
+            long collected = 0;
+            foreach (var item in collectionSlots)
+                if (item?.DefinitionId == component.ItemId) collected += Math.Min(required - collected, item.Count);
+            if (!MoveCraftingComponents(collectionSlots, reserved, ref reservedSlots, component.ItemId, collected) ||
+                !MoveCraftingComponents(cargoSlots, reserved, ref reservedSlots, component.ItemId, required - collected)) return false;
+        }
+        if (Occupied(collectionSlots) + Occupied(reservedSlots) + outputSlots > ItemContainer.MaxCapacity) return false;
+        if (!Valid(cargo, cargoSlots) || !Valid(reserved, reservedSlots) || !Valid(collection, collectionSlots)) return false;
+        prepared = PrepareItems(cargo, cargoSlots, reserved, reservedSlots, collection, collectionSlots);
         return true;
     }
 
     internal bool TryPrepareCraftingCompletion(ItemContainer reserved, ItemContainer collection,
-        CraftingRecipeDefinition recipe, out PreparedItemChange? prepared)
+        CraftingRecipeDefinition recipe, long reservedOutput, out PreparedItemChange? prepared)
     {
         prepared = null;
         if (!CanPrepareItems(reserved) || !CanPrepareItems(collection)) return false;
@@ -34,27 +59,34 @@ public sealed partial class ItemStore
             if (!ConsumeCraftingComponents(reservedSlots, component.ItemId, component.Quantity)) return false;
         ref var collectionSlots = ref PrepareScratch(collection);
         var definition = GameplayDefinitions.Current.Items.GetById(recipe.Output.ItemId);
-        var remaining = recipe.Output.Quantity;
-        while (remaining > 0)
-        {
-            var count = (int)Math.Min(remaining, definition.StackLimit);
-            var item = new ItemEntity(ItemEntityId.Create(), definition, count);
-            if (PlaceItem(collection, ref collectionSlots, item, count) != count) return false;
-            remaining -= count;
-        }
+        if (reservedOutput < 0 || reservedOutput > recipe.Output.Quantity) return false;
+        if (!PlaceCraftingOutput(reserved, ref reservedSlots, definition, reservedOutput) ||
+            !PlaceCraftingOutput(collection, ref collectionSlots, definition, recipe.Output.Quantity - reservedOutput)) return false;
         if (!Valid(reserved, reservedSlots) || !Valid(collection, collectionSlots)) return false;
         prepared = PrepareItems(reserved, reservedSlots, collection, collectionSlots);
         return true;
     }
 
+    private bool PlaceCraftingOutput(ItemContainer container, ref ItemEntity?[] slots, ItemDefinition definition, long remaining)
+    {
+        while (remaining > 0)
+        {
+            var count = (int)Math.Min(remaining, definition.StackLimit);
+            var item = new ItemEntity(ItemEntityId.Create(), definition, count);
+            if (PlaceItem(container, ref slots, item, count) != count) return false;
+            remaining -= count;
+        }
+        return true;
+    }
+
     internal bool TryPrepareCraftingCancellation(ItemContainer reserved, ItemContainer cargo, ItemContainer collection,
-        CraftingRecipeDefinition active, out PreparedItemChange? prepared)
+        IReadOnlyList<CraftingComponentDefinition> retainedComponents, out PreparedItemChange? prepared)
     {
         prepared = null;
         if (!CanPrepareItems(reserved) || !CanPrepareItems(cargo) || !CanPrepareItems(collection)) return false;
         ref var refunds = ref PrepareScratch(reserved);
         ref var retained = ref PrepareScratch(reserved, clear: true);
-        foreach (var component in active.RequiredComponents)
+        foreach (var component in retainedComponents)
             if (!MoveCraftingComponents(refunds, reserved, ref retained, component.ItemId, component.Quantity)) return false;
         ref var cargoSlots = ref PrepareScratch(cargo);
         ref var collectionSlots = ref PrepareScratch(collection);

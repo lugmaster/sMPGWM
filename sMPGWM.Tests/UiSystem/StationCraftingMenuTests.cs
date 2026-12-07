@@ -29,32 +29,62 @@ public sealed class StationCraftingMenuTests
             var center = new CenterContainer();
             viewport.AddChild(center);
             center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            using var fixture = new Fixture(center);
-            fixture.ProduceOne();
-            fixture.GiveGas(25);
-            fixture.Reopen();
-            fixture.Crafting.GetNode<HSlider>("%AmountSlider").Value = 5;
-            fixture.Craft.EmitSignal(Button.SignalName.Pressed);
-            fixture.Step();
-            for (var index = 0; index < 5; index++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-            await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            var rect = fixture.Menu.GetGlobalRect();
-            Assert.That(rect.Position.X, Is.GreaterThanOrEqualTo(0));
-            Assert.That(rect.Position.Y, Is.GreaterThanOrEqualTo(0));
-            Assert.That(rect.End.X, Is.LessThanOrEqualTo(1280));
-            Assert.That(rect.End.Y, Is.LessThanOrEqualTo(720));
-            var slider = fixture.Crafting.GetNode<HSlider>("%AmountSlider");
-            var totals = fixture.Crafting.GetNode<Label>("%Totals");
-            Assert.That(slider.Size.X / totals.Size.X, Is.InRange(1.8f, 2.2f));
             var directory = System.Environment.GetEnvironmentVariable("SMPGWM_CRAFTING_CAPTURE")!;
-            using (var image = viewport.GetTexture().GetImage()) image.SavePng(Path.Combine(directory, "crafting-menu.png"));
-            fixture.Crafting.GetNode<TabBar>("%Tabs").CurrentTab = 1;
-            for (var index = 0; index < 3; index++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-            await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            rect = fixture.Menu.GetGlobalRect();
-            Assert.That(rect.End.X, Is.LessThanOrEqualTo(1280));
-            Assert.That(rect.End.Y, Is.LessThanOrEqualTo(720));
-            using (var image = viewport.GetTexture().GetImage()) image.SavePng(Path.Combine(directory, "crafting-inventory.png"));
+            {
+                using var fixture = new Fixture(center);
+                fixture.ProduceOne();
+                fixture.GiveGas(25);
+                fixture.Reopen();
+                fixture.Crafting.GetNode<HSlider>("%AmountSlider").Value = 5;
+                fixture.Craft.EmitSignal(Button.SignalName.Pressed);
+                fixture.Step();
+                for (var index = 0; index < 5; index++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                var rect = fixture.Menu.GetGlobalRect();
+                Assert.That(rect.Position.X, Is.GreaterThanOrEqualTo(0));
+                Assert.That(rect.Position.Y, Is.GreaterThanOrEqualTo(0));
+                Assert.That(rect.End.X, Is.LessThanOrEqualTo(1280));
+                Assert.That(rect.End.Y, Is.LessThanOrEqualTo(720));
+                var slider = fixture.Crafting.GetNode<HSlider>("%AmountSlider");
+                var totals = fixture.Crafting.GetNode<Label>("%Totals");
+                Assert.That(slider.Size.X / totals.Size.X, Is.InRange(1.8f, 2.2f));
+                using (var image = viewport.GetTexture().GetImage()) image.SavePng(Path.Combine(directory, "crafting-menu.png"));
+                fixture.Crafting.GetNode<TabBar>("%Tabs").CurrentTab = 1;
+                for (var index = 0; index < 3; index++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                rect = fixture.Menu.GetGlobalRect();
+                Assert.That(rect.End.X, Is.LessThanOrEqualTo(1280));
+                Assert.That(rect.End.Y, Is.LessThanOrEqualTo(720));
+                using (var image = viewport.GetTexture().GetImage()) image.SavePng(Path.Combine(directory, "crafting-inventory.png"));
+            }
+            {
+                using var fixture = new Fixture(center, "manufacturing_station");
+                fixture.ClearCargo();
+                fixture.Give("copper", 8);
+                fixture.Give("silicon", 5);
+                fixture.Select("replicator_engine_recipe");
+                var checkbox = fixture.Crafting.GetNode<CheckBox>("%CraftSubcomponents");
+                checkbox.ButtonPressed = true;
+                fixture.Crafting.GetNode<HSlider>("%AmountSlider").Value = 2;
+                fixture.Craft.EmitSignal(Button.SignalName.Pressed);
+                fixture.Step();
+                fixture.Crafting.GetNode<HSlider>("%AmountSlider").Value = 2;
+                for (var index = 0; index < 5; index++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                var rect = fixture.Menu.GetGlobalRect();
+                Assert.That(rect.Position.X, Is.GreaterThanOrEqualTo(0));
+                Assert.That(rect.Position.Y, Is.GreaterThanOrEqualTo(0));
+                Assert.That(rect.End.X, Is.LessThanOrEqualTo(1280));
+                Assert.That(rect.End.Y, Is.LessThanOrEqualTo(720));
+                Assert.That(checkbox.IsVisibleInTree(), Is.True);
+                Assert.That(fixture.Crafting.GetNode<HBoxContainer>("%QueueItems").GetChildCount(), Is.EqualTo(2));
+                Assert.That(fixture.Crafting.GetNode<Button>("%CancelAll").GetGlobalRect().Position.Y,
+                    Is.GreaterThanOrEqualTo(fixture.Cancel.GetGlobalRect().End.Y));
+                Assert.That(checkbox.GetGlobalRect().End.Y,
+                    Is.LessThanOrEqualTo(fixture.Crafting.GetNode<HSlider>("%AmountSlider").GetGlobalRect().Position.Y));
+                using var image = viewport.GetTexture().GetImage();
+                image.SavePng(Path.Combine(directory, "crafting-subcomponents.png"));
+            }
             result.SetAttributeValue("result", "Passed");
             exit = 0;
         }
@@ -143,6 +173,163 @@ public sealed class StationCraftingMenuTests
     }
 
     [Test]
+    public void SubcomponentAvailabilityAndNavigationUseOnlyThisStationsRecipes()
+    {
+        using var fixture = new Fixture(stationId: "manufacturing_station");
+        fixture.ClearCargo();
+        fixture.Give("copper", 4);
+        fixture.Give("silicon", 3);
+        var selected = fixture.Select("replicator_engine_recipe");
+        var inputs = fixture.Crafting.GetNode<HFlowContainer>("%InputComponents");
+        var copper = inputs.GetChild<IconWithLabel>(0);
+        var conductor = inputs.GetChild<IconWithLabel>(1);
+        var checkbox = fixture.Crafting.GetNode<CheckBox>("%CraftSubcomponents");
+        Assert.That(checkbox.Visible, Is.True);
+        Assert.That(checkbox.ButtonPressed, Is.False);
+        Assert.That(conductor.GetNode<Label>("Value").Text, Is.EqualTo("1 / 0 (3)"));
+        Assert.That(conductor.MouseDefaultCursorShape, Is.EqualTo(Control.CursorShape.PointingHand));
+        Assert.That(conductor.GetNode<TextureRect>("Icon").MouseFilter, Is.EqualTo(Control.MouseFilterEnum.Ignore));
+        Assert.That(conductor.GetNode<Label>("Value").MouseFilter, Is.EqualTo(Control.MouseFilterEnum.Ignore));
+        Assert.That(copper.MouseDefaultCursorShape, Is.EqualTo(Control.CursorShape.Arrow));
+        Assert.That(fixture.Craft.Disabled, Is.True);
+
+        var search = fixture.Crafting.GetNode<LineEdit>("%RecipeSearch");
+        search.Text = "replicator";
+        search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
+        selected.GetParent().Collapsed = true;
+        using var click = new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Left };
+        copper.EmitSignal(Control.SignalName.GuiInput, click);
+        Assert.That(fixture.Crafting.GetNode<Tree>("%Recipes").GetSelected(), Is.SameAs(selected));
+        conductor.EmitSignal(Control.SignalName.GuiInput, click);
+        var destination = fixture.Crafting.GetNode<Tree>("%Recipes").GetSelected();
+        Assert.That(GameplayDefinitions.Current.CraftingRecipes.All[destination.GetMetadata(0).AsInt32()].Id,
+            Is.EqualTo("silicon_conductor_recipe"));
+        Assert.That(search.Text, Is.Empty);
+        Assert.That(destination.Visible, Is.True);
+        Assert.That(destination.GetParent().Collapsed, Is.False);
+        Assert.That(checkbox.Visible, Is.False, "Copper and silicon are refined at a different station.");
+        Assert.That(fixture.Context.Failures, Is.Empty);
+    }
+
+    [Test]
+    public void CollectedComponentsAreAvailableWithoutEnablingSubcomponentCrafting()
+    {
+        using var fixture = new Fixture(stationId: "manufacturing_station");
+        fixture.ClearCargo();
+        fixture.Give("copper", 1);
+        Assert.That(fixture.Inventory.ItemStore.CreateItems(fixture.Queue.Collection.ItemContainer, "silicon_conductor", 1),
+            Is.EqualTo(InventoryResult.Success));
+        fixture.Reopen();
+        fixture.Select("replicator_engine_recipe");
+        var conductor = fixture.Crafting.GetNode<HFlowContainer>("%InputComponents").GetChild<IconWithLabel>(1);
+        Assert.That(conductor.GetNode<Label>("Value").Text, Is.EqualTo("1 / 1"));
+        Assert.That(fixture.Crafting.GetNode<CheckBox>("%CraftSubcomponents").ButtonPressed, Is.False);
+        Assert.That(fixture.Crafting.GetNode<HSlider>("%AmountSlider").MaxValue, Is.EqualTo(1));
+        Assert.That(fixture.Craft.Disabled, Is.False);
+        fixture.Craft.EmitSignal(Button.SignalName.Pressed);
+        fixture.Step();
+        Assert.That(fixture.Queue.TotalExecutions, Is.EqualTo(1));
+        Assert.That(fixture.Queue.ActiveRecipeId, Is.EqualTo("replicator_engine_recipe"));
+        Assert.That(fixture.Queue.Collection.InventorySnapshot.Occupied, Is.Empty);
+        Assert.That(fixture.Context.Failures, Is.Empty);
+    }
+
+    [Test]
+    public void SubcomponentCheckboxUsesSharedMaterialsAndIncludesProductionCosts()
+    {
+        using var fixture = new Fixture(stationId: "manufacturing_station");
+        fixture.ClearCargo();
+        fixture.Give("copper", 4);
+        Assert.That(fixture.Inventory.ItemStore.CreateItems(fixture.Queue.Collection.ItemContainer, "silicon", 3),
+            Is.EqualTo(InventoryResult.Success));
+        fixture.Reopen();
+        fixture.Select("replicator_engine_recipe");
+        var checkbox = fixture.Crafting.GetNode<CheckBox>("%CraftSubcomponents");
+        var slider = fixture.Crafting.GetNode<HSlider>("%AmountSlider");
+        Assert.That(slider.MaxValue, Is.Zero);
+        checkbox.ButtonPressed = true;
+        Assert.That(slider.MaxValue, Is.EqualTo(2), "Each engine and its conductor share the available copper.");
+        slider.Value = 2;
+        Assert.That(fixture.Crafting.GetNode<Label>("%Totals").Text, Is.EqualTo("Fee: 96 credits\nTime: 8 s"));
+        var materials = fixture.Crafting.GetNode<Label>("%BillOfMaterials").Text;
+        Assert.That(materials, Does.Contain("4 x Copper"));
+        Assert.That(materials, Does.Contain("2 x Silicon Conductor"));
+        Assert.That(materials, Does.Contain("2 x Silicon\n").Or.EndsWith("2 x Silicon"));
+        Assert.That(fixture.Craft.Disabled, Is.False);
+        checkbox.ButtonPressed = false;
+        Assert.That(fixture.Craft.Disabled, Is.True);
+        checkbox.ButtonPressed = true;
+        slider.Value = 2;
+        fixture.Craft.EmitSignal(Button.SignalName.Pressed);
+        fixture.Step();
+        Assert.That(fixture.Queue.TotalExecutions, Is.EqualTo(4));
+        Assert.That(fixture.Queue.ActiveRecipeId, Is.EqualTo("silicon_conductor_recipe"));
+        Assert.That(fixture.Context.Failures, Is.Empty);
+    }
+
+    [Test]
+    public void QueueShowsDependenciesInOrderAndCancellationTargetsSelectedGroupOrEverything()
+    {
+        using var fixture = new Fixture(stationId: "manufacturing_station");
+        fixture.ClearCargo();
+        fixture.Give("copper", 4);
+        fixture.Give("silicon", 2);
+        fixture.Give("steel", 2);
+        fixture.Select("replicator_engine_recipe");
+        fixture.Crafting.GetNode<CheckBox>("%CraftSubcomponents").ButtonPressed = true;
+        fixture.Crafting.GetNode<HSlider>("%AmountSlider").Value = 2;
+        fixture.Craft.EmitSignal(Button.SignalName.Pressed);
+        fixture.Step();
+        var queue = fixture.Crafting.GetNode<HBoxContainer>("%QueueItems");
+        Assert.That(queue.GetChildCount(), Is.EqualTo(2));
+        Assert.That(queue.GetChild<IconWithLabel>(0).LabelBelow, Is.True);
+        Assert.That(queue.GetChild<IconWithLabel>(0).GetChild(0).Name.ToString(), Is.EqualTo("Icon"));
+        Assert.That(queue.GetChild<IconWithLabel>(0).GetNode<Label>("Value").HorizontalAlignment, Is.EqualTo(HorizontalAlignment.Center));
+        Assert.That(queue.GetChild<IconWithLabel>(0).TooltipText, Does.Contain("Silicon Conductor x2"));
+        Assert.That(queue.GetChild<IconWithLabel>(1).TooltipText, Does.Contain("Replicator Engine x2"));
+        Assert.That(queue.GetChild<IconWithLabel>(0).GetNode<Label>("Value").Text, Is.EqualTo("x2"));
+        fixture.Select("steel_chasis_recipe");
+        Assert.That(fixture.Cancel.Disabled, Is.True);
+        fixture.Craft.EmitSignal(Button.SignalName.Pressed);
+        fixture.Step();
+        Assert.That(queue.GetChildCount(), Is.EqualTo(3));
+        fixture.Select("replicator_engine_recipe");
+        fixture.Cancel.EmitSignal(Button.SignalName.Pressed);
+        fixture.Step();
+        Assert.That(fixture.Queue.TotalExecutions, Is.EqualTo(1));
+        Assert.That(fixture.Queue.ActiveRecipeId, Is.EqualTo("steel_chasis_recipe"));
+        Assert.That(fixture.Cancel.Disabled, Is.True);
+        Assert.That(queue.GetChild<IconWithLabel>(0).TooltipText, Does.Contain("Steel Chasis x1"));
+        Assert.That(queue.GetChild<IconWithLabel>(1).Visible, Is.False);
+        var cancelAll = fixture.Crafting.GetNode<Button>("%CancelAll");
+        Assert.That(cancelAll.Disabled, Is.False);
+        cancelAll.EmitSignal(Button.SignalName.Pressed);
+        fixture.Step();
+        Assert.That(fixture.Queue.TotalExecutions, Is.Zero);
+        Assert.That(cancelAll.Disabled, Is.True);
+        Assert.That(queue.GetChild<IconWithLabel>(0).Visible, Is.False);
+        Assert.That(fixture.Context.Failures, Is.Empty);
+    }
+
+    [Test]
+    public void BillOfMaterialsRemainsVisibleWhenRequiredInputsAreMissing()
+    {
+        using var fixture = new Fixture(stationId: "manufacturing_station");
+        fixture.ClearCargo();
+        fixture.Select("replicator_engine_recipe");
+        fixture.Crafting.GetNode<CheckBox>("%CraftSubcomponents").ButtonPressed = true;
+        var materials = fixture.Crafting.GetNode<Label>("%BillOfMaterials").Text;
+        Assert.That(materials, Does.Contain("2 x Copper"));
+        Assert.That(materials, Does.Contain("1 x Silicon Conductor"));
+        Assert.That(materials, Does.Contain("1 x Silicon\n").Or.EndsWith("1 x Silicon"));
+        Assert.That(fixture.Craft.Disabled, Is.True);
+        Assert.That(fixture.Crafting.GetNodeOrNull<TextureRect>("%ItemIcon"), Is.Null);
+        var component = fixture.Crafting.GetNode<HFlowContainer>("%InputComponents").GetChild<IconWithLabel>(0);
+        Assert.That(component.GetNode<TextureRect>("Icon").CustomMinimumSize, Is.EqualTo(new Vector2(32, 32)));
+        Assert.That(fixture.Context.Failures, Is.Empty);
+    }
+
+    [Test]
     public void RecipeSelectionReusesPreparedControlsAndShowsFullItemTooltips()
     {
         using var fixture = new Fixture();
@@ -172,7 +359,80 @@ public sealed class StationCraftingMenuTests
     }
 
     [Test]
-    public void CraftAndCancelWaitForHostAndLeaveCurrentExecutionRunning()
+    public void SelectedRecipeCancellationSurvivesProductionRefreshAndRepeatedMouseClicks()
+    {
+        var viewport = new SubViewport { Size = new Vector2I(1280, 720) };
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(viewport);
+        try
+        {
+            using var fixture = new Fixture(viewport);
+            fixture.ClearCargo();
+            fixture.GiveGas(25);
+            fixture.Give("uranium_ore", 25);
+            var amount = fixture.Crafting.GetNode<HSlider>("%AmountSlider");
+            fixture.Select("hydrogen_recipe");
+            amount.Value = 25;
+            fixture.Craft.EmitSignal(Button.SignalName.Pressed);
+            fixture.Step();
+            fixture.Select("uranium_recipe");
+            amount.Value = 25;
+            fixture.Craft.EmitSignal(Button.SignalName.Pressed);
+            fixture.Step();
+            Assert.That(fixture.Queue.TotalExecutions, Is.EqualTo(50));
+            fixture.Select("oxygen_recipe");
+            Assert.That(fixture.Cancel.Disabled, Is.True);
+            fixture.Select("hydrogen_recipe");
+            Assert.That(fixture.Cancel.Disabled, Is.False);
+            Assert.That(fixture.Craft.Disabled, Is.True, "Reserved inputs must not disable cancellation.");
+
+            var cancel = fixture.Cancel;
+            cancel.Reparent(viewport);
+            cancel.Position = new Vector2(100, 100);
+            cancel.Size = new Vector2(200, 40);
+            viewport.NotifyMouseEntered();
+            var position = cancel.GetGlobalRect().GetCenter();
+            using var motion = new InputEventMouseMotion { Position = position, GlobalPosition = position };
+            viewport.PushInput(motion, true);
+            using var down = new InputEventMouseButton
+            {
+                Position = position, GlobalPosition = position,
+                ButtonIndex = MouseButton.Left, Pressed = true, ButtonMask = MouseButtonMask.Left
+            };
+            using var up = new InputEventMouseButton
+            {
+                Position = position, GlobalPosition = position,
+                ButtonIndex = MouseButton.Left, Pressed = false
+            };
+            viewport.PushInput(down, true);
+            Assert.That(cancel.ButtonPressed, Is.True);
+            fixture.Crafting._Process(0.25);
+            Assert.That(cancel.ButtonPressed, Is.True, "Refreshing production must not reset an enabled button's press.");
+            viewport.PushInput(up, true);
+            Assert.That(fixture.Network.CraftingPending, Is.True);
+            Assert.That(cancel.Disabled, Is.True);
+            fixture.Step();
+            Assert.That(fixture.Queue.TotalExecutions, Is.EqualTo(25));
+            Assert.That(fixture.Queue.ActiveRecipeId, Is.EqualTo("uranium_recipe"));
+            Assert.That(cancel.Disabled, Is.True);
+            viewport.PushInput(down, true);
+            viewport.PushInput(up, true);
+            Assert.That(fixture.Network.CraftingPending, Is.False);
+            fixture.Step();
+            Assert.That(fixture.Queue.TotalExecutions, Is.EqualTo(25));
+            fixture.Select("uranium_recipe");
+            Assert.That(cancel.Disabled, Is.False);
+            viewport.PushInput(down, true);
+            viewport.PushInput(up, true);
+            fixture.Step();
+            Assert.That(fixture.Queue.TotalExecutions, Is.Zero);
+            Assert.That(cancel.Disabled, Is.True);
+            Assert.That(fixture.Context.Failures, Is.Empty);
+        }
+        finally { viewport.Free(); }
+    }
+
+    [Test]
+    public void CraftAndCancelWaitForHostAndCancelSelectedActiveProduction()
     {
         using var fixture = new Fixture();
         fixture.GiveGas(6);
@@ -188,8 +448,8 @@ public sealed class StationCraftingMenuTests
         fixture.Cancel.EmitSignal(Button.SignalName.Pressed);
         Assert.That(fixture.Queue.TotalExecutions, Is.EqualTo(3));
         fixture.Step();
-        Assert.That(fixture.Queue.TotalExecutions, Is.EqualTo(1));
-        Assert.That(fixture.Gas, Is.EqualTo(gas - 1));
+        Assert.That(fixture.Queue.TotalExecutions, Is.Zero);
+        Assert.That(fixture.Gas, Is.EqualTo(gas));
         Assert.That(fixture.Cancel.Disabled, Is.True);
         Assert.That(fixture.Context.Failures, Is.Empty);
     }
@@ -215,27 +475,24 @@ public sealed class StationCraftingMenuTests
         var duration = (long)Math.Ceiling(recipe.ProductionTime * CraftingService.TicksPerSecond);
         Assert.That(progress.MaxValue, Is.EqualTo(duration));
         Assert.That(progress.Value, Is.EqualTo(duration));
-        Assert.That(status.Text, Is.EqualTo("5 (2.0 s)"));
+        Assert.That(status.Text, Is.EqualTo("5 (0.4 s)"));
         Assert.That(progress.TooltipText, Does.Contain(recipe.OutputDefinition.DisplayName));
 
         fixture.StepTo(fixture.Queue.ActiveDeadlineTick);
         fixture.Reopen();
-        Assert.That(status.Text, Is.EqualTo("4 (2.0 s)"));
+        Assert.That(status.Text, Is.EqualTo("4 (0.4 s)"));
         Assert.That(progress.Value, Is.EqualTo(duration));
         fixture.StepTo(fixture.Queue.ActiveDeadlineTick - duration / 2);
         fixture.Reopen();
-        Assert.That(status.Text, Is.EqualTo("4 (1.0 s)"));
+        Assert.That(status.Text, Is.EqualTo("4 (0.2 s)"));
         Assert.That(progress.Value, Is.EqualTo(duration / 2));
         Assert.That(progress.MaxValue, Is.EqualTo(duration), "The bar represents one execution, not the entire queued batch.");
 
         fixture.Cancel.EmitSignal(Button.SignalName.Pressed);
         fixture.Step();
-        Assert.That(status.Text, Is.EqualTo("1 (1.0 s)"));
-        Assert.That(progress.Value, Is.EqualTo(duration / 2 - 1));
-        Assert.That(fixture.Cancel.Disabled, Is.True);
-        fixture.StepTo(fixture.Queue.ActiveDeadlineTick);
-        fixture.Reopen();
         Assert.That(progress.Value, Is.Zero);
+        Assert.That(fixture.Cancel.Disabled, Is.True);
+        Assert.That(fixture.Queue.TotalExecutions, Is.Zero);
         Assert.That(status.Text, Is.EqualTo("No production running."));
         Assert.That(fixture.Context.Failures, Is.Empty);
     }
@@ -256,6 +513,26 @@ public sealed class StationCraftingMenuTests
         fixture.Step();
         Assert.That(fixture.Queue.Collection.InventorySnapshot.Occupied, Is.Empty);
         Assert.That(fixture.OutputQuantity, Is.EqualTo(before + 1));
+        Assert.That(fixture.Context.Failures, Is.Empty);
+    }
+
+    [Test]
+    public void TakeAllButtonCollectsStationInventoryThroughHostRequest()
+    {
+        using var fixture = new Fixture();
+        fixture.ProduceOne();
+        var button = fixture.Crafting.GetNode<Button>("%TakeAll");
+        Assert.That(button.Visible, Is.False);
+        fixture.Crafting.GetNode<TabBar>("%Tabs").CurrentTab = 1;
+        Assert.That(button.Visible, Is.True);
+        Assert.That(button.Disabled, Is.False);
+        var before = fixture.OutputQuantity;
+        button.EmitSignal(Button.SignalName.Pressed);
+        Assert.That(fixture.Network.CraftingPending, Is.True);
+        fixture.Step();
+        Assert.That(fixture.Queue.Collection.InventorySnapshot.Occupied, Is.Empty);
+        Assert.That(fixture.OutputQuantity, Is.EqualTo(before + 1));
+        Assert.That(fixture.Crafting.GetNode<Label>("%Feedback").Text, Is.EqualTo("Items collected."));
         Assert.That(fixture.Context.Failures, Is.Empty);
     }
 
@@ -342,15 +619,15 @@ public sealed class StationCraftingMenuTests
             }
         }
 
-        internal Fixture(Node? parent = null)
+        internal Fixture(Node? parent = null, string stationId = "refinery_station")
         {
             var world = Context.GameWorld;
             world.EnrollPlayer(1, "test:crafting-ui");
             world.ApproveSpawn(1, PlayerStartupData.Create());
             SpaceStationInstance? station = null;
             foreach (var candidate in world.SpaceStations)
-                if (candidate.Definition.Id == "refinery_station") { station = candidate; break; }
-            _station = station ?? throw new AssertionException("Generated world has no refinery station.");
+                if (candidate.Definition.Id == stationId) { station = candidate; break; }
+            _station = station ?? throw new AssertionException($"Generated world has no {stationId}.");
             var ship = world.LocalParticipant!.ControlledShip!;
             ship.GlobalPosition = _station.Position;
             Assert.That(Network.RequestStationPermission(_station.Id), Is.True);
@@ -365,6 +642,28 @@ public sealed class StationCraftingMenuTests
         }
 
         internal void Reopen() => Menu.Bind(Inventory, _station.Definition.DisplayName, Network, _station.Id);
+        internal TreeItem Select(string recipeId)
+        {
+            var recipes = Crafting.GetNode<Tree>("%Recipes");
+            for (var group = recipes.GetRoot().GetFirstChild(); group != null; group = group.GetNext())
+                for (var entry = group.GetFirstChild(); entry != null; entry = entry.GetNext())
+                    if (GameplayDefinitions.Current.CraftingRecipes.All[entry.GetMetadata(0).AsInt32()].Id == recipeId)
+                    {
+                        entry.Select(0);
+                        return entry;
+                    }
+            throw new AssertionException("Missing recipe " + recipeId);
+        }
+        internal void ClearCargo()
+        {
+            var store = Inventory.ItemStore;
+            var removed = store.CreateContainer(Inventory.InventorySnapshot.Capacity);
+            foreach (var item in Inventory.InventorySnapshot.Slots)
+                if (item != null) Assert.That(store.CollectItem(item.Id, removed), Is.EqualTo(item.Count));
+            store.DestroyContainer(removed);
+        }
+        internal void Give(string itemId, int amount) =>
+            Assert.That(Inventory.ItemStore.CreateItems(Inventory.ItemContainer, itemId, amount), Is.EqualTo(InventoryResult.Success));
         internal void GiveGas(int amount) => Assert.That(Inventory.ItemStore.CreateItems(Inventory.ItemContainer, "mixed_gases", amount), Is.EqualTo(InventoryResult.Success));
         internal void Step() => Network.GameplaySimulation.Step(++_tick, _ => true, (_, _, _) => { });
         internal void StepTo(long tick)

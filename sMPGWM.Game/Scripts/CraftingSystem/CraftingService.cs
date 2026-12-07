@@ -14,6 +14,7 @@ public sealed class CraftingService(ItemStore store)
     public const int MaxCompletionsPerAdvance = 32;
     private CraftingQueueState? _nextActive;
     private int _activeCount;
+    private readonly CraftingPlanner _planner = new();
     private long _currentTick = -1;
     private readonly Dictionary<(long Station, long Account), CraftingQueueState> _queues = new();
     private readonly List<(long Station, long Account)> _removed = new();
@@ -41,7 +42,8 @@ public sealed class CraftingService(ItemStore store)
         _queues.TryGetValue((stationId, accountId), out state!);
 
     public CraftingResult Enqueue(CraftingQueueState state, ItemContainer cargo, CraftingRecipeDefinition recipe,
-        int amount, long tick, Action? committed = null)
+        int amount, long tick, Action? committed = null, CraftingDependencies? dependencies = null,
+        bool craftSubcomponents = false)
     {
         if (store.Publishing) return CraftingResult.Busy;
         LastPublicationError = null;
@@ -52,33 +54,41 @@ public sealed class CraftingService(ItemStore store)
             return CraftingResult.InvalidQuantity;
         if (state.Revision >= long.MaxValue - 1 || state.Account.Revision >= long.MaxValue - 1) return CraftingResult.Overflow;
         ItemStore.PreparedItemChange? items;
-        CraftingQueueState.Batch batch;
-        long balance, fee, duration, outputSlots, queuedDuration, deadline;
+        CraftingQueueState.Batch[] batches;
+        int executions;
+        long balance, outputSlots = 0, queuedDuration, deadline, groupId;
         try
         {
-            fee = checked(recipe.CraftingFee * amount);
-            if (state.Account.Balance < fee) return CraftingResult.InsufficientFunds;
-            balance = checked(state.Account.Balance - fee);
-            foreach (var component in recipe.RequiredComponents)
+            groupId = checked(state.LastGroupId + 1);
+            _planner.SetInventory(cargo.Entities, state.Collection.ItemContainer.Entities);
+            var result = _planner.TryPlan(recipe, dependencies, craftSubcomponents, amount, state.Account.Balance,
+                MaxQueuedExecutions - state.TotalExecutions, out var plan);
+            if (result != CraftingResult.Success) return result;
+            balance = checked(state.Account.Balance - plan!.TotalFee);
+            executions = plan.TotalExecutions;
+            batches = new CraftingQueueState.Batch[plan.Steps.Length];
+            for (var index = 0; index < batches.Length; index++)
             {
-                var required = checked(component.Quantity * amount);
-                foreach (var item in cargo.Entities)
-                    if (item?.DefinitionId == component.ItemId) required -= Math.Min(required, item.Count);
-                if (required != 0) return CraftingResult.InsufficientComponents;
+                var step = plan.Steps[index];
+                var duration = checked((long)Math.Ceiling(step.Recipe.ProductionTime * TicksPerSecond));
+                if (duration <= 0 || step.Recipe.CraftingFee < 0) return CraftingResult.InvalidState;
+                var definition = GameplayDefinitions.Current.Items.GetById(step.Recipe.Output.ItemId);
+                var slots = step.Recipe.Output.Quantity / definition.StackLimit +
+                    (step.Recipe.Output.Quantity % definition.StackLimit == 0 ? 0 : 1);
+                // Splitting an output between reservation and collection can require one extra stack.
+                if (step.ReservedOutputQuantity % step.Recipe.Output.Quantity != 0) slots = checked(slots + 1);
+                outputSlots = checked(outputSlots + slots * step.Amount);
+                batches[index] = new CraftingQueueState.Batch(step.Recipe, step.Amount, duration, slots, recipe.Id, groupId)
+                    { ReservedOutputQuantity = step.ReservedOutputQuantity };
             }
-            duration = checked((long)Math.Ceiling(recipe.ProductionTime * TicksPerSecond));
-            if (duration <= 0 || recipe.CraftingFee < 0) return CraftingResult.InvalidState;
-            var definition = GameplayDefinitions.Current.Items.GetById(recipe.Output.ItemId);
-            outputSlots = recipe.Output.Quantity / definition.StackLimit + (recipe.Output.Quantity % definition.StackLimit == 0 ? 0 : 1);
-            var totalOutputSlots = checked(state.OutputSlotBudget + outputSlots * amount);
+            var totalOutputSlots = checked(state.OutputSlotBudget + outputSlots);
             if (totalOutputSlots > ItemContainer.MaxCapacity) return CraftingResult.CapacityExceeded;
-            queuedDuration = checked(state.QueuedDurationTicks + duration * amount);
+            queuedDuration = checked(state.QueuedDurationTicks + plan.TotalDurationTicks);
             _ = checked(tick + queuedDuration);
-            deadline = state.TotalExecutions == 0 ? checked(tick + duration) : state.ActiveDeadlineTick;
-            if (!store.TryPrepareCraftingReservation(cargo, state.Reserved, recipe.RequiredComponents, amount,
+            deadline = state.TotalExecutions == 0 ? checked(tick + batches[0].DurationTicks) : state.ActiveDeadlineTick;
+            if (!store.TryPrepareCraftingReservation(cargo, state.Reserved, plan.RequiredComponents, 1,
                     state.Collection.ItemContainer, totalOutputSlots, out items)) return CraftingResult.CapacityExceeded;
-            batch = new CraftingQueueState.Batch(recipe, amount, duration, outputSlots);
-            state.Batches.EnsureCapacity(state.Batches.Count + 1);
+            state.Batches.EnsureCapacity(state.Batches.Count + batches.Length);
         }
         catch (OverflowException) { return CraftingResult.Overflow; }
         catch (OutOfMemoryException) { return CraftingResult.CapacityExceeded; }
@@ -91,13 +101,15 @@ public sealed class CraftingService(ItemStore store)
             if (!transaction.TryInstall(items, accountChange, installationStage: InstallationStage))
                 return CraftingResult.InstallationFailed;
             if (state.TotalExecutions == 0) Activate(state);
-            state.Batches.Add(batch);
-            state.TotalExecutions += amount;
-            state.OutputSlotBudget += outputSlots * amount;
+            state.Batches.AddRange(batches);
+            state.LastGroupId = groupId;
+            state.TotalExecutions += executions;
+            state.OutputSlotBudget += outputSlots;
             state.QueuedDurationTicks = queuedDuration;
             state.ActiveDeadlineTick = deadline;
             state.Revision++;
             transaction.Notify(committed);
+            transaction.Notify(static value => value.Publish(), state.Collection.ItemContainer);
             transaction.Notify(static value => value.Publish(), cargo);
             transaction.Notify(static value => value.Publish(), state.Account);
             Publish(ref transaction, state);
@@ -106,28 +118,55 @@ public sealed class CraftingService(ItemStore store)
         finally { LastPublicationError ??= transaction.PublicationError; transaction.Dispose(); }
     }
 
-    public CraftingResult CancelPending(CraftingQueueState state, ItemContainer cargo, Action? committed = null)
+    public CraftingResult CancelRecipe(CraftingQueueState state, ItemContainer cargo, string recipeId,
+        long tick, Action? committed = null) => string.IsNullOrEmpty(recipeId)
+        ? CraftingResult.InvalidState : Cancel(state, cargo, recipeId, tick, committed);
+
+    public CraftingResult CancelAll(CraftingQueueState state, ItemContainer cargo, long tick,
+        Action? committed = null) => Cancel(state, cargo, null, tick, committed);
+
+    private CraftingResult Cancel(CraftingQueueState state, ItemContainer cargo, string? recipeId,
+        long tick, Action? committed)
     {
         if (store.Publishing) return CraftingResult.Busy;
         LastPublicationError = null;
-        if (!Owns(state) || cargo.Disposed || ReferenceEquals(cargo, state.Collection.ItemContainer)) return CraftingResult.InvalidState;
+        if (!Owns(state) || cargo.Disposed || ReferenceEquals(cargo, state.Reserved) ||
+            ReferenceEquals(cargo, state.Collection.ItemContainer)) return CraftingResult.InvalidState;
+        if (tick < 0) return CraftingResult.InvalidQuantity;
         if (IsCatchingUp(state)) return CraftingResult.Busy;
-        if (state.TotalExecutions <= 1) return CraftingResult.NothingToCancel;
+        if (state.TotalExecutions == 0) return CraftingResult.NothingToCancel;
         if (state.Revision >= long.MaxValue - 1 || state.Account.Revision >= long.MaxValue - 1) return CraftingResult.Overflow;
-        var active = state.Batches[0];
         ItemStore.PreparedItemChange? items;
-        long balance;
+        List<CraftingQueueState.Batch> retainedBatches;
+        int executions = 0;
+        long balance, duration = 0, slots = 0, deadline;
         try
         {
+            var groups = new HashSet<long>();
+            foreach (var batch in state.Batches)
+                if (recipeId == null || batch.RequestedRecipeId == recipeId || batch.Recipe.Id == recipeId)
+                    groups.Add(batch.GroupId);
+            if (groups.Count == 0) return CraftingResult.NothingToCancel;
+            retainedBatches = new List<CraftingQueueState.Batch>(state.Batches.Count);
             long refund = 0;
-            for (var index = 0; index < state.Batches.Count; index++)
+            foreach (var batch in state.Batches)
             {
-                var batch = state.Batches[index];
-                refund = checked(refund + batch.Recipe.CraftingFee * (batch.Remaining - (index == 0 ? 1 : 0)));
+                if (groups.Contains(batch.GroupId))
+                    refund = checked(refund + batch.Recipe.CraftingFee * batch.Remaining);
+                else
+                {
+                    retainedBatches.Add(batch);
+                    executions = checked(executions + batch.Remaining);
+                    duration = checked(duration + batch.DurationTicks * batch.Remaining);
+                    slots = checked(slots + batch.OutputSlots * batch.Remaining);
+                }
             }
             balance = checked(state.Account.Balance + refund);
+            deadline = retainedBatches.Count == 0 ? 0 : ReferenceEquals(retainedBatches[0], state.Batches[0])
+                ? state.ActiveDeadlineTick : checked(tick + retainedBatches[0].DurationTicks);
+            var requirements = RetainedRequirements(retainedBatches);
             if (!store.TryPrepareCraftingCancellation(state.Reserved, cargo, state.Collection.ItemContainer,
-                    active.Recipe, out items)) return CraftingResult.CapacityExceeded;
+                    requirements, out items)) return CraftingResult.CapacityExceeded;
         }
         catch (OverflowException) { return CraftingResult.Overflow; }
         catch (OutOfMemoryException) { return CraftingResult.CapacityExceeded; }
@@ -139,11 +178,13 @@ public sealed class CraftingService(ItemStore store)
         {
             if (!transaction.TryInstall(items, accountChange, installationStage: InstallationStage))
                 return CraftingResult.InstallationFailed;
-            active.Remaining = 1;
-            state.Batches.RemoveRange(1, state.Batches.Count - 1);
-            state.TotalExecutions = 1;
-            state.OutputSlotBudget = active.OutputSlots;
-            state.QueuedDurationTicks = active.DurationTicks;
+            state.Batches.Clear();
+            state.Batches.AddRange(retainedBatches);
+            state.TotalExecutions = executions;
+            state.OutputSlotBudget = slots;
+            state.QueuedDurationTicks = duration;
+            state.ActiveDeadlineTick = deadline;
+            if (executions == 0) Deactivate(state);
             state.Revision++;
             transaction.Notify(committed);
             transaction.Notify(static value => value.Publish(), cargo);
@@ -153,6 +194,41 @@ public sealed class CraftingService(ItemStore store)
             return CraftingResult.Success;
         }
         finally { LastPublicationError ??= transaction.PublicationError; transaction.Dispose(); }
+    }
+
+    private static CraftingComponentDefinition[] RetainedRequirements(List<CraftingQueueState.Batch> batches)
+    {
+        var totals = new Dictionary<string, long>(StringComparer.Ordinal);
+        var balance = new Dictionary<string, long>(StringComparer.Ordinal);
+        var required = new Dictionary<string, long>(StringComparer.Ordinal);
+        long group = -1;
+        void FinishGroup()
+        {
+            foreach (var (id, count) in required) totals[id] = checked(totals.GetValueOrDefault(id) + count);
+            balance.Clear();
+            required.Clear();
+        }
+        foreach (var batch in batches)
+        {
+            if (group != batch.GroupId)
+            {
+                FinishGroup();
+                group = batch.GroupId;
+            }
+            foreach (var input in batch.Recipe.RequiredComponents)
+            {
+                var deficit = checked(balance.GetValueOrDefault(input.ItemId) + input.Quantity * batch.Remaining);
+                balance[input.ItemId] = deficit;
+                if (deficit > required.GetValueOrDefault(input.ItemId)) required[input.ItemId] = deficit;
+            }
+            var output = batch.Recipe.Output.ItemId;
+            balance[output] = checked(balance.GetValueOrDefault(output) - batch.ReservedOutputQuantity);
+        }
+        FinishGroup();
+        var components = new CraftingComponentDefinition[totals.Count];
+        var index = 0;
+        foreach (var (id, count) in totals) components[index++] = new CraftingComponentDefinition(id, count);
+        return components;
     }
 
     public CraftingResult Pickup(CraftingQueueState state, ItemContainer cargo, ItemEntityId source,
@@ -172,6 +248,35 @@ public sealed class CraftingService(ItemStore store)
         {
             if (!store.TryPrepareItemTransfer(state.Collection.ItemContainer, cargo, source, quantity,
                     destinationSlot, out items)) return CraftingResult.CapacityExceeded;
+        }
+        catch (OverflowException) { return CraftingResult.Overflow; }
+        catch (OutOfMemoryException) { return CraftingResult.CapacityExceeded; }
+        catch (ArgumentException) { return CraftingResult.InvalidState; }
+        catch (InvalidOperationException) { return CraftingResult.InvalidState; }
+        if (!EconomyTransaction.TryBegin(store, out var transaction)) return CraftingResult.Busy;
+        try
+        {
+            if (!transaction.TryInstall(items, installationStage: InstallationStage)) return CraftingResult.InstallationFailed;
+            state.Revision++;
+            transaction.Notify(committed);
+            transaction.Notify(static value => value.Publish(), cargo);
+            transaction.Notify(static value => value.Publish(), state.Collection.ItemContainer);
+            Publish(ref transaction, state);
+            return CraftingResult.Success;
+        }
+        finally { LastPublicationError ??= transaction.PublicationError; transaction.Dispose(); }
+    }
+
+    public CraftingResult PickupAll(CraftingQueueState state, ItemContainer cargo, Action? committed = null)
+    {
+        if (store.Publishing) return CraftingResult.Busy;
+        LastPublicationError = null;
+        if (!Owns(state) || cargo.Disposed || ReferenceEquals(cargo, state.Collection.ItemContainer)) return CraftingResult.InvalidState;
+        if (state.Revision >= long.MaxValue - 1) return CraftingResult.Overflow;
+        ItemStore.PreparedItemChange? items;
+        try
+        {
+            if (!store.TryPrepareCraftingPickupAll(state.Collection.ItemContainer, cargo, out items)) return CraftingResult.CapacityExceeded;
         }
         catch (OverflowException) { return CraftingResult.Overflow; }
         catch (OutOfMemoryException) { return CraftingResult.CapacityExceeded; }
@@ -252,7 +357,8 @@ public sealed class CraftingService(ItemStore store)
         {
             var next = batch.Remaining > 1 ? batch : state.Batches.Count > 1 ? state.Batches[1] : null;
             deadline = next == null ? 0 : checked(state.ActiveDeadlineTick + next.DurationTicks);
-            if (!store.TryPrepareCraftingCompletion(state.Reserved, state.Collection.ItemContainer, batch.Recipe, out items)) return false;
+            if (!store.TryPrepareCraftingCompletion(state.Reserved, state.Collection.ItemContainer, batch.Recipe,
+                    Math.Min(batch.ReservedOutputQuantity, batch.Recipe.Output.Quantity), out items)) return false;
         }
         catch (OverflowException) { return false; }
         catch (OutOfMemoryException) { return false; }
@@ -262,6 +368,7 @@ public sealed class CraftingService(ItemStore store)
         try
         {
             if (!transaction.TryInstall(items, installationStage: InstallationStage)) return false;
+            batch.ReservedOutputQuantity -= Math.Min(batch.ReservedOutputQuantity, batch.Recipe.Output.Quantity);
             batch.Remaining--;
             if (batch.Remaining == 0) state.Batches.RemoveAt(0);
             state.TotalExecutions--;

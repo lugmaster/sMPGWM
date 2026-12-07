@@ -156,6 +156,68 @@ public sealed class CraftingStateReplicationTests
         Assert.That(fixture.Network.CurrentCrafting, Is.SameAs(previous));
     }
 
+    [Test]
+    public void QueueRowsPreserveExecutionOrderAndCannotChangeWithoutRevision()
+    {
+        using var fixture = new Fixture();
+        var recipes = GameplayDefinitions.Current.CraftingRecipes;
+        var oxygen = recipes.GetById("oxygen_recipe");
+        var cargo = fixture.SourcePlayer.InventoryController!.ItemContainer;
+        Assert.That(fixture.Source.Crafting.Enqueue(fixture.Queue, cargo, fixture.Recipe, 2, 0), Is.EqualTo(CraftingResult.Success));
+        Assert.That(fixture.Source.Crafting.Enqueue(fixture.Queue, cargo, oxygen, 1, 0), Is.EqualTo(CraftingResult.Success));
+        using (var state = fixture.State()) fixture.Apply(state);
+        var previous = fixture.Network.CurrentCrafting!;
+        Assert.That(previous.Queue.Length, Is.EqualTo(2));
+        var hydrogenIndex = recipes.GetIndexById(fixture.Recipe.Id);
+        var oxygenIndex = recipes.GetIndexById(oxygen.Id);
+        Assert.That(previous.Queue[0], Is.EqualTo(new CraftingQueueEntry(hydrogenIndex, hydrogenIndex, 2)));
+        Assert.That(previous.Queue[1], Is.EqualTo(new CraftingQueueEntry(oxygenIndex, oxygenIndex, 1)));
+        using var altered = fixture.State();
+        using var view = altered[CraftingStateCodec.View].AsGodotArray();
+        using var queue = view[CraftingStateCodec.Queue].AsGodotArray();
+        using var entry = queue[1].AsGodotArray();
+        entry[CraftingStateCodec.QueueRequestedRecipe] = hydrogenIndex;
+        Assert.That(CraftingStateCodec.TryDecode(altered, out _, out _, out _, out _), Is.True);
+        fixture.Apply(altered);
+        Assert.That(fixture.Network.CurrentCrafting, Is.SameAs(previous));
+    }
+
+    [TestCase(CraftingStateCodec.QueueRecipe, -1L)]
+    [TestCase(CraftingStateCodec.QueueRecipe, int.MaxValue)]
+    [TestCase(CraftingStateCodec.QueueRequestedRecipe, -1L)]
+    [TestCase(CraftingStateCodec.QueueRequestedRecipe, int.MaxValue)]
+    [TestCase(CraftingStateCodec.QueueRemaining, 0L)]
+    [TestCase(CraftingStateCodec.QueueRemaining, 3L)]
+    [TestCase(CraftingStateCodec.QueueRemaining, 4097L)]
+    public void QueueCodecRejectsMalformedRecipesCountsAndTotals(int field, long value)
+    {
+        using var fixture = new Fixture();
+        Assert.That(fixture.Source.Crafting.Enqueue(fixture.Queue, fixture.SourcePlayer.InventoryController!.ItemContainer,
+            fixture.Recipe, 2, 0), Is.EqualTo(CraftingResult.Success));
+        using var state = fixture.State();
+        using var view = state[CraftingStateCodec.View].AsGodotArray();
+        using var queue = view[CraftingStateCodec.Queue].AsGodotArray();
+        using var entry = queue[0].AsGodotArray();
+        entry[field] = value;
+        Assert.That(CraftingStateCodec.TryDecode(state, out _, out _, out _, out _), Is.False);
+    }
+
+    [Test]
+    public void QueueCodecRejectsActiveMismatchAndMissingEntries()
+    {
+        using var fixture = new Fixture();
+        Assert.That(fixture.Source.Crafting.Enqueue(fixture.Queue, fixture.SourcePlayer.InventoryController!.ItemContainer,
+            fixture.Recipe, 2, 0), Is.EqualTo(CraftingResult.Success));
+        using var state = fixture.State();
+        using var view = state[CraftingStateCodec.View].AsGodotArray();
+        using var queue = view[CraftingStateCodec.Queue].AsGodotArray();
+        using var entry = queue[0].AsGodotArray();
+        entry[CraftingStateCodec.QueueRecipe] = GameplayDefinitions.Current.CraftingRecipes.GetIndexById("oxygen_recipe");
+        Assert.That(CraftingStateCodec.TryDecode(state, out _, out _, out _, out _), Is.False);
+        queue.Clear();
+        Assert.That(CraftingStateCodec.TryDecode(state, out _, out _, out _, out _), Is.False);
+    }
+
     internal sealed class Fixture : IDisposable
     {
         internal readonly GameWorld Source = new() { AuthoritativeItems = true };

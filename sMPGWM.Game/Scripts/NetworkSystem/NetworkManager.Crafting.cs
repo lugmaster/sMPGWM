@@ -101,21 +101,25 @@ public partial class NetworkManager
             _craftingSessions.Remove(peer);
     }
 
-    public bool RequestCraft(int recipeIndex, long executions) => executions is > 0 and <= int.MaxValue &&
-        RequestCraftingCommand(CraftingAction.Enqueue, recipeIndex, 0, (int)executions, -1);
+    public bool RequestCraft(int recipeIndex, long executions, bool craftSubcomponents = false) => executions is > 0 and <= int.MaxValue &&
+        RequestCraftingCommand(CraftingAction.Enqueue, recipeIndex, 0, (int)executions, -1, craftSubcomponents);
 
-    public bool RequestCancelCrafting() => RequestCraftingCommand(CraftingAction.CancelPending, -1, 0, 0, -1);
+    public bool RequestCancelCrafting(int recipeIndex) => RequestCraftingCommand(CraftingAction.CancelRecipe, recipeIndex, 0, 0, -1, false);
+
+    public bool RequestCancelAllCrafting() => RequestCraftingCommand(CraftingAction.CancelAll, -1, 0, 0, -1, false);
+
+    public bool RequestCraftingPickupAll() => RequestCraftingCommand(CraftingAction.PickupAll, -1, 0, 0, -1, false);
 
     public bool RequestCraftingPickup(ItemEntityId item, int quantity, int destinationSlot = -1) =>
-        item.Value is > 0 and < long.MaxValue && RequestCraftingCommand(CraftingAction.Pickup, -1, (long)item.Value, quantity, destinationSlot);
+        item.Value is > 0 and < long.MaxValue && RequestCraftingCommand(CraftingAction.Pickup, -1, (long)item.Value, quantity, destinationSlot, false);
 
-    private bool RequestCraftingCommand(CraftingAction action, int recipe, long source, int quantity, int destination)
+    private bool RequestCraftingCommand(CraftingAction action, int recipe, long source, int quantity, int destination, bool craftSubcomponents)
     {
         if (_stopped || CraftingPending || CurrentCrafting is not { } view || SynchronizationCoordinator == null ||
             GameWorld.LocalParticipant is not { ControlledShip: { } ship, Account: { } account } owner) return false;
         var command = new CraftingCommand(SynchronizationCoordinator.SessionWireIdentity, GetWeaponEntityIndex(ship.EntityId),
             owner.ControlGeneration, view.Token, checked(++_nextCraftingRequest), action, view.Station, recipe, source, quantity,
-            account.Revision, ship.InventorySyncRevision, view.Revision, destination);
+            account.Revision, ship.InventorySyncRevision, view.Revision, destination, craftSubcomponents);
         using var payload = CraftingCommandCodec.Encode(command);
         if (!CraftingCommandCodec.TryDecode(payload, out _)) return false;
         _pendingCrafting = command.Request;
@@ -167,7 +171,8 @@ public partial class NetworkManager
         void Committed() => CompleteCrafting(peer, command, history, command.Action switch
         {
             CraftingAction.Enqueue => "Production queued.",
-            CraftingAction.CancelPending => "Unstarted production canceled.",
+            CraftingAction.CancelRecipe => "Selected production canceled.",
+            CraftingAction.CancelAll => "All production canceled.",
             _ => "Items collected."
         });
         CraftingResult result;
@@ -179,13 +184,25 @@ public partial class NetworkManager
             var recipe = recipes[command.Recipe];
             if (!station.Definition.AllowsCraftingRecipe(command.Recipe)) { CompleteCrafting(peer, command, history, "Recipe is unavailable at this station."); return; }
             result = GameWorld.Crafting.Enqueue(queue, cargo, recipe, command.Quantity,
+                Math.Max(0, GameplaySimulation.TransactionTick), Committed, station.Definition.CraftingDependencies, command.CraftSubcomponents);
+        }
+        else if (command.Action == CraftingAction.CancelRecipe)
+        {
+            var recipes = GameplayDefinitions.Current.CraftingRecipes.All;
+            if (command.Recipe < 0 || command.Recipe >= recipes.Count || !station.Definition.AllowsCraftingRecipe(command.Recipe))
+            { CompleteCrafting(peer, command, history, "Recipe is unavailable at this station."); return; }
+            result = GameWorld.Crafting.CancelRecipe(queue, cargo, recipes[command.Recipe].Id,
                 Math.Max(0, GameplaySimulation.TransactionTick), Committed);
         }
-        else if (command.Action == CraftingAction.CancelPending)
-            result = GameWorld.Crafting.CancelPending(queue, cargo, Committed);
+        else if (command.Action == CraftingAction.CancelAll)
+            result = GameWorld.Crafting.CancelAll(queue, cargo, Math.Max(0, GameplaySimulation.TransactionTick), Committed);
+        else if (command.Action == CraftingAction.PickupAll)
+            result = GameWorld.Crafting.PickupAll(queue, cargo, Committed);
         else result = GameWorld.Crafting.Pickup(queue, cargo, ItemEntityId.FromNetwork(command.SourceItem),
             command.Quantity, command.DestinationSlot, Committed);
-        if (result != CraftingResult.Success) CompleteCrafting(peer, command, history, result.ToString());
+        if (result != CraftingResult.Success) CompleteCrafting(peer, command, history,
+            result == CraftingResult.CapacityExceeded && command.Action is CraftingAction.Pickup or CraftingAction.PickupAll
+                ? "Not enough space." : result.ToString());
     }
 
     private void CompleteCrafting(int peer, CraftingCommand command, StationRequestHistory<CraftingCommand> history, string feedback)

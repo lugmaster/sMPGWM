@@ -9,9 +9,25 @@ custom_minimum_size = Vector2(940, 530)
 script = ExtResource("1")
 theme_override_constants/separation = 12
 
-[node name="Tabs" type="TabBar" parent="."]
+[node name="Navigation" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="Tabs" type="TabBar" parent="Navigation"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+
+[node name="QueueScroll" type="ScrollContainer" parent="Navigation"]
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+size_flags_horizontal = 3
+vertical_scroll_mode = 0
+
+[node name="QueueItems" type="HBoxContainer" parent="Navigation/QueueScroll"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 12
 
 [node name="Crafting" type="HBoxContainer" parent="."]
 unique_name_in_owner = true
@@ -43,18 +59,11 @@ hide_folding = false
 [node name="Details" type="VBoxContainer" parent="Crafting"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 16
+theme_override_constants/separation = 10
 
 [node name="Header" type="HBoxContainer" parent="Crafting/Details"]
 layout_mode = 2
 theme_override_constants/separation = 12
-
-[node name="ItemIcon" type="TextureRect" parent="Crafting/Details/Header"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(48, 48)
-layout_mode = 2
-expand_mode = 1
-stretch_mode = 5
 
 [node name="ItemText" type="VBoxContainer" parent="Crafting/Details/Header"]
 layout_mode = 2
@@ -67,7 +76,7 @@ text = "Select a craftable"
 
 [node name="Description" type="Label" parent="Crafting/Details/Header/ItemText"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(480, 60)
+custom_minimum_size = Vector2(480, 40)
 layout_mode = 2
 autowrap_mode = 2
 
@@ -97,6 +106,13 @@ size_flags_horizontal = 3
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
 
+[node name="CraftSubcomponents" type="CheckBox" parent="Crafting/Details/ComponentsAndOutput/Inputs"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Craft subcomponents"
+tooltip_text = "Craft missing inputs available at this station before the selected recipe."
+
 [node name="Output" type="VBoxContainer" parent="Crafting/Details/ComponentsAndOutput"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -106,6 +122,24 @@ size_flags_horizontal = 3
 layout_mode = 2
 text = "Output"
 horizontal_alignment = 1
+
+[node name="Materials" type="VBoxContainer" parent="Crafting/Details"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Crafting/Details/Materials"]
+layout_mode = 2
+text = "Bill of materials"
+
+[node name="Scroll" type="ScrollContainer" parent="Crafting/Details/Materials"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="BillOfMaterials" type="Label" parent="Crafting/Details/Materials/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 2
 
 [node name="AmountRow" type="HBoxContainer" parent="Crafting/Details"]
 layout_mode = 2
@@ -166,12 +200,23 @@ size_flags_horizontal = 3
 text = "Craft"
 disabled = true
 
-[node name="Cancel" type="Button" parent="Crafting/Details/Actions"]
+[node name="Cancellation" type="VBoxContainer" parent="Crafting/Details/Actions"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Cancel" type="Button" parent="Crafting/Details/Actions/Cancellation"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Cancel"
-tooltip_text = "Cancel unstarted production. The current item will finish."
+tooltip_text = "Cancel the selected recipe and its queued dependency group, including active production."
+disabled = true
+
+[node name="CancelAll" type="Button" parent="Crafting/Details/Actions/Cancellation"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Cancel all"
+tooltip_text = "Cancel all queued production, including the active item."
 disabled = true
 
 [node name="Inventory" parent="." instance=ExtResource("2")]
@@ -179,6 +224,13 @@ unique_name_in_owner = true
 visible = false
 layout_mode = 2
 size_flags_vertical = 3
+
+[node name="TakeAll" type="Button" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Take all"
 
 [node name="Feedback" type="Label" parent="."]
 unique_name_in_owner = true

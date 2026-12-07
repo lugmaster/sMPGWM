@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using sMPGWM.Scripts.CraftingSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
@@ -19,11 +20,12 @@ public sealed record SpaceStationDefinition : GameplayDefinition
     public double DownTime { get; }
     public IReadOnlyList<string> CraftingRecipeIds { get; }
     public IReadOnlyList<int> CraftingRecipeIndices { get; private set; } = Array.Empty<int>();
+    public CraftingDependencies CraftingDependencies { get; private set; } = CraftingDependencies.Empty;
     private int[] _sortedRecipeIndices = [];
 
     public bool AllowsCraftingRecipe(int index) => Array.BinarySearch(_sortedRecipeIndices, index) >= 0;
 
-    internal void PrepareCraftingRecipes(IReadOnlyDictionary<string, int> indices)
+    internal void PrepareCraftingRecipes(IReadOnlyDictionary<string, int> indices, IReadOnlyList<CraftingRecipeDefinition> recipes)
     {
         var ordered = new int[CraftingRecipeIds.Count];
         for (var index = 0; index < ordered.Length; index++)
@@ -32,6 +34,7 @@ public sealed record SpaceStationDefinition : GameplayDefinition
         CraftingRecipeIndices = Array.AsReadOnly(ordered);
         _sortedRecipeIndices = (int[])ordered.Clone();
         Array.Sort(_sortedRecipeIndices);
+        CraftingDependencies = new CraftingDependencies(recipes, ordered);
     }
 
     internal SpaceStationDefinition(string id, string name, string description, IconDefinition icon,
