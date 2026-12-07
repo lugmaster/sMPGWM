@@ -45,7 +45,7 @@ public partial class NetworkManager
             var peer = player.ControllingPeerId;
             if (peer == 1 || !_joins.Is(peer, PeerJoinPhase.Ready) || !CanSendToPeer(peer) || player.ControlledShip is not { } ship) continue;
             var published = _publishedWeaponStateTicks[peer];
-            var shipIndex = GetWeaponEntityIndex(ship.EntityId);
+            var shipIndex = GetNetworkEntityIndex(ship.EntityId);
             var changed = published.Ship != shipIndex || published.Generation != player.ControlGeneration || published.EquipmentRevision != ship.EquipmentSyncRevision;
             var count = ship.CaptureWeaponSyncState(_capturedWeapons);
             for (var i = 0; i < count; i++)
@@ -79,7 +79,7 @@ public partial class NetworkManager
         if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity || !ItemBaselineReady ||
             GameWorld.LocalParticipant is not { } player || player.ControlGeneration != generation ||
             player.ControlledShip is not { } ship || ship.EquipmentSyncRevision != revision || rows.Count > 9 ||
-            !_weaponEntityNames.TryGetValue(shipIndex, out var entity) || entity != ship.EntityId ||
+            ResolveNetworkEntity(shipIndex) != ship.EntityId ||
             tick < 0 || tick > SnapshotEnvelope.MaxTick) return;
         for (var i = 0; i < rows.Count; i++)
         {

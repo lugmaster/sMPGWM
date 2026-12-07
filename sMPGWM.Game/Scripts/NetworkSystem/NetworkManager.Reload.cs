@@ -25,7 +25,7 @@ public partial class NetworkManager
         var targetCount = ship.CaptureReloadTargets(targets);
         for (var i = 0; i < targetCount; i++) items.Add(checked((long)targets[i]));
         if (items.Count == 0 || items.Count > 9) return;
-        var entity = GetWeaponEntityIndex(ship.EntityId);
+        var entity = GetNetworkEntityIndex(ship.EntityId);
         if (entity == 0 || _nextReloadRequest >= long.MaxValue - 1) return;
         var request = ++_nextReloadRequest;
         _pendingReloadEntity = entity;
@@ -68,7 +68,7 @@ public partial class NetworkManager
         if (!history.Admit(request, Math.Max(0, SynchronizationCoordinator.CompletedTick), out var result))
         { ReplyReload(peer, request, result); return; }
         result = ReloadResult.InvalidBinding;
-        if (_weaponEntityNames.TryGetValue(payload[1].AsInt32(), out var entity))
+        if (ResolveNetworkEntity(payload[1].AsInt32()) is { } entity)
         {
             var command = new PendingReload(peer, request, entity, payload[2].AsInt64(), payload[4].AsInt64(), items);
             var commands = GameplaySimulation.WeaponSimulation.ReloadCommandProcessor;
@@ -105,7 +105,7 @@ public partial class NetworkManager
     private void ApplyReloadResult(long request, ReloadResult result)
     {
         if (request == _nextReloadRequest && GameWorld.LocalParticipant is { } owner &&
-            owner.ControlledShip is { } ship && GetWeaponEntityIndex(ship.EntityId) == _pendingReloadEntity &&
+            owner.ControlledShip is { } ship && GetNetworkEntityIndex(ship.EntityId) == _pendingReloadEntity &&
             owner.ControlGeneration == _pendingReloadGeneration && ship.EquipmentSyncRevision == _pendingReloadEquipment)
             ReloadFeedback?.Invoke(result);
     }

@@ -68,8 +68,8 @@ def main():
         network.write_text(source, encoding="utf-8")
         synchronization = project / "Scripts/NetworkSystem/SynchronizationCoordinator.cs"
         source = synchronization.read_text(encoding="utf-8")
-        source = source.replace('if (!MovementWire.ReadSnapshot(bytes, _resolveEntity ??= NetworkManager.ResolveNetworkEntity, samples, out var session, out var tick)) return false;',
-            'if (!MovementWire.ReadSnapshot(bytes, _resolveEntity ??= NetworkManager.ResolveNetworkEntity, samples, out var session, out var tick)) { if (baseline) if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"RECOVERY REJECT decode bytes={bytes.Length}"); return false; }')
+        source = source.replace('if (!decoded) return false;',
+            'if (!decoded) { if (baseline) if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"RECOVERY REJECT decode bytes={bytes.Length}"); return false; }')
         source = source.replace('if (!_client.AcceptsBaseline(session, request)) return false;',
             'if (!_client.AcceptsBaseline(session, request)) { if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"RECOVERY REJECT identity session={session == Session} request={request}/{_client.Request}"); return false; }')
         source = source.replace('if (samples.Count != expected) return false;',
@@ -81,7 +81,7 @@ def main():
         mark = "sMPGWM.Scripts.Verification.AsteroidNetworkVerification.Mark"
         for statement, stage in (("NetworkManager.PublishWorldTopology();", "topology"),
                                  ("NetworkManager.PublishGameplay(tick);", "gameplay publication"),
-                                 ("NetworkManager.PublishMovement(Baseline());", "movement publication")):
+                                 ("NetworkManager.PublishMovement(Snapshot());", "movement publication")):
             source = source.replace(statement, f'{mark}("{stage}"); {statement} {mark}("{stage} done");')
         synchronization.write_text(source, encoding="utf-8")
         source = fixture.read_text(encoding="utf-8")

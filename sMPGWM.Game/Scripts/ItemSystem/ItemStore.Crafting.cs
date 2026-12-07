@@ -7,6 +7,25 @@ namespace sMPGWM.Scripts.ItemSystem;
 
 public sealed partial class ItemStore
 {
+    private PreparedItemChange? _craftingCompletion;
+    private PreparedItemChange.ContainerChange[]? _craftingCompletionContainers;
+
+    internal void PrepareCraftingTransactions()
+    {
+        if (_craftingCompletion != null) return;
+        _craftingCompletionContainers = new[]
+        {
+            new PreparedItemChange.ContainerChange(ItemContainer.MaxCapacity),
+            new PreparedItemChange.ContainerChange(ItemContainer.MaxCapacity)
+        };
+        _craftingCompletion = new PreparedItemChange(this, _craftingCompletionContainers);
+    }
+
+    internal void ReleaseCraftingTransaction()
+    {
+        foreach (ref var change in _craftingCompletionContainers.AsSpan()) change.Clear();
+    }
+
     internal bool TryPrepareCraftingPickupAll(ItemContainer source, ItemContainer cargo, out PreparedItemChange? prepared)
     {
         prepared = null;
@@ -49,6 +68,7 @@ public sealed partial class ItemStore
         return true;
     }
 
+    // The completion journal is valid until the next completion preparation on this store.
     internal bool TryPrepareCraftingCompletion(ItemContainer reserved, ItemContainer collection,
         CraftingRecipeDefinition recipe, long reservedOutput, out PreparedItemChange? prepared)
     {
@@ -63,17 +83,35 @@ public sealed partial class ItemStore
         if (!PlaceCraftingOutput(reserved, ref reservedSlots, definition, reservedOutput) ||
             !PlaceCraftingOutput(collection, ref collectionSlots, definition, recipe.Output.Quantity - reservedOutput)) return false;
         if (!Valid(reserved, reservedSlots) || !Valid(collection, collectionSlots)) return false;
-        prepared = PrepareItems(reserved, reservedSlots, collection, collectionSlots);
+        var changes = _craftingCompletionContainers!;
+        changes[0].Capture(reserved, reservedSlots);
+        changes[1].Capture(collection, collectionSlots);
+        var capacity = checked(_items.Count + changes[0].AddedCount + changes[1].AddedCount);
+        _items.EnsureCapacity(capacity);
+        _locations.EnsureCapacity(capacity);
+        prepared = _craftingCompletion;
         return true;
     }
 
     private bool PlaceCraftingOutput(ItemContainer container, ref ItemEntity?[] slots, ItemDefinition definition, long remaining)
     {
+        if (definition.CanStack)
+            for (var index = 0; index < slots.Length && remaining > 0; index++)
+            {
+                if (slots[index] is not { } target || target.DefinitionId != definition.Id) continue;
+                var count = (int)Math.Min(remaining, definition.StackLimit - target.Count);
+                if (count == 0 || !container.Accepts(index, definition, target.Count + count)) continue;
+                slots[index] = ResizeItem(target, target.Count + count);
+                remaining -= count;
+            }
+        var slot = 0;
         while (remaining > 0)
         {
             var count = (int)Math.Min(remaining, definition.StackLimit);
-            var item = new ItemEntity(ItemEntityId.Create(), definition, count);
-            if (PlaceItem(container, ref slots, item, count) != count) return false;
+            while (slot < slots.Length && (slots[slot] != null || !container.Accepts(slot, definition, count))) slot++;
+            if (slot == slots.Length && (!GrowItemSlots(container, ref slots, 1) || !container.Accepts(slot, definition, count)))
+                return false;
+            slots[slot++] = new ItemEntity(ItemEntityId.Create(), definition, count);
             remaining -= count;
         }
         return true;

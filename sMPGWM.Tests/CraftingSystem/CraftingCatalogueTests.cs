@@ -227,6 +227,75 @@ public sealed class CraftingCatalogueTests
         Assert.That(data.SpaceStations.GetById("trading_station").CraftingDependencies.GetRecipeIndex("silicon_conductor"), Is.EqualTo(-1));
     }
 
+    [TestCase(double.MaxValue)]
+    [TestCase(153722867280912928d)]
+    public void UnrepresentableProductionDurationFailsDuringCatalogueLoading(double seconds)
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != CraftingCatalogueLoader.Source.FileName) return;
+            GameplayTestData.Find((JArray)document["CraftingRecipeDefinitions"]!, "hydrogen_recipe")["ProductionTime"] = seconds;
+        }));
+        Assert.That(error!.CatalogueSource, Is.EqualTo(CraftingCatalogueLoader.Source));
+        Assert.That(error.Message, Does.Contain("hydrogen_recipe").And.Contain("tick duration"));
+    }
+
+    [Test]
+    public void LargestRepresentableProductionDurationBelowBoundaryLoads()
+    {
+        var seconds = Math.BitDecrement((double)long.MaxValue / CraftingService.TicksPerSecond);
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != CraftingCatalogueLoader.Source.FileName) return;
+            GameplayTestData.Find((JArray)document["CraftingRecipeDefinitions"]!, "hydrogen_recipe")["ProductionTime"] = seconds;
+        });
+        Assert.That(checked((long)Math.Ceiling(data.CraftingRecipes.GetById("hydrogen_recipe").ProductionTime *
+            CraftingService.TicksPerSecond)), Is.GreaterThan(0));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AmbiguousStationProducersFailRegardlessOfAuthoredOrder(bool reverse)
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == CraftingCatalogueLoader.Source.FileName)
+            {
+                var recipes = (JArray)document["CraftingRecipeDefinitions"]!;
+                var alternate = (JObject)GameplayTestData.Find(recipes, "hydrogen_recipe").DeepClone();
+                alternate["Id"] = "alternate_hydrogen_recipe";
+                recipes.Add(alternate);
+            }
+            if (file != GameplayCatalogueLoader.SpaceStationSource.FileName) return;
+            var station = GameplayTestData.Find((JArray)document["SpaceStations"]!, "refinery_station");
+            station["CraftingRecipeIds"] = reverse
+                ? new JArray("alternate_hydrogen_recipe", "hydrogen_recipe")
+                : new JArray("hydrogen_recipe", "alternate_hydrogen_recipe");
+        }));
+        Assert.That(error!.CatalogueSource, Is.EqualTo(GameplayCatalogueLoader.SpaceStationSource));
+        Assert.That(error.Message, Does.Contain("hydrogen_recipe").And.Contain("alternate_hydrogen_recipe").And.Contain("both produce"));
+    }
+
+    [Test]
+    public void AlternateProducersAtDifferentStationsRemainValid()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == CraftingCatalogueLoader.Source.FileName)
+            {
+                var recipes = (JArray)document["CraftingRecipeDefinitions"]!;
+                var alternate = (JObject)GameplayTestData.Find(recipes, "hydrogen_recipe").DeepClone();
+                alternate["Id"] = "alternate_hydrogen_recipe";
+                recipes.Add(alternate);
+            }
+            if (file != GameplayCatalogueLoader.SpaceStationSource.FileName) return;
+            GameplayTestData.Find((JArray)document["SpaceStations"]!, "trading_station")["CraftingRecipeIds"] =
+                new JArray("alternate_hydrogen_recipe");
+        });
+        var dependencies = data.SpaceStations.GetById("trading_station").CraftingDependencies;
+        Assert.That(dependencies.GetRecipe(dependencies.GetRecipeIndex("hydrogen")).Id, Is.EqualTo("alternate_hydrogen_recipe"));
+    }
+
     [Test]
     public void CyclicStationDependenciesFailDuringCatalogueLoading()
     {

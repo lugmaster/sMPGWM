@@ -14,6 +14,9 @@ internal static class CraftingRecipeValidator
             throw new ArgumentException($"Recipe '{recipe.Id}' references unknown CategoryId '{recipe.CategoryId}'.");
         if (!double.IsFinite(recipe.ProductionTime) || recipe.ProductionTime <= 0)
             throw new ArgumentException($"Recipe '{recipe.Id}' ProductionTime must be finite and positive.");
+        var durationTicks = Math.Ceiling(recipe.ProductionTime * CraftingService.TicksPerSecond);
+        if (!double.IsFinite(durationTicks) || durationTicks >= (double)long.MaxValue)
+            throw new ArgumentException($"Recipe '{recipe.Id}' ProductionTime exceeds the supported tick duration.");
         if (recipe.CraftingFee < 0)
             throw new ArgumentException($"Recipe '{recipe.Id}' CraftingFee cannot be negative.");
         var outputItem = RequireItem(recipe.Output, items);

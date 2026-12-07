@@ -31,6 +31,7 @@ public sealed class PlayerSession : IDisposable
         _disposed = true;
         AssignShip(null);
         ControlledShipChanged = null;
+        BindingRevisionChanged = null;
         Respawning = null;
     }
 
@@ -39,6 +40,7 @@ public sealed class PlayerSession : IDisposable
     public ShipController? ControlledShip { get; private set; }
     public event Action<ShipController?, ShipController?>? ControlledShipChanged;
     public event Action? Respawning;
+    internal event Action? BindingRevisionChanged;
     public Vector2 SpawnOrigin { get; internal set; }
     public float SpawnRotation { get; internal set; }
     internal long RespawnDeadlineTick { get; set; } = -1;
@@ -51,6 +53,7 @@ public sealed class PlayerSession : IDisposable
         ControlGeneration = checked(ControlGeneration + 1);
         RespawnDeadlineTick = -1;
         RespawnRequested = false;
+        BindingRevisionChanged?.Invoke();
         ControlledShipChanged?.Invoke(ControlledShip, ControlledShip);
     }
 
@@ -69,8 +72,14 @@ public sealed class PlayerSession : IDisposable
         ControlledShip = ship;
         RespawnDeadlineTick = -1;
         RespawnRequested = false;
+        BindingRevisionChanged?.Invoke();
         ControlledShipChanged?.Invoke(previous, ship);
     }
 
-    internal void ApplyGeneration(long generation) => ControlGeneration = generation;
+    internal void ApplyGeneration(long generation)
+    {
+        if (ControlGeneration == generation) return;
+        ControlGeneration = generation;
+        BindingRevisionChanged?.Invoke();
+    }
 }

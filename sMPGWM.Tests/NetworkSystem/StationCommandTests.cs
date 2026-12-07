@@ -70,12 +70,12 @@ public sealed class StationCommandTests
         ship.GlobalPosition = station.Position;
         other.GlobalPosition = station.Position;
         using var valid = new Array { network.SynchronizationCoordinator!.SessionWireIdentity,
-            network.GetWeaponEntityIndex(ship.EntityId), owner.ControlGeneration, 1L, 0, station.Id };
+            network.GetNetworkEntityIndex(ship.EntityId), owner.ControlGeneration, 1L, 0, station.Id };
         using var wrongSession = valid.Duplicate();
         wrongSession[0] = "wrong";
         Deliver(network, wrongSession);
         using var wrongOwner = valid.Duplicate();
-        wrongOwner[1] = network.GetWeaponEntityIndex(other.EntityId);
+        wrongOwner[1] = network.GetNetworkEntityIndex(other.EntityId);
         Deliver(network, wrongOwner);
         using var wrongGeneration = valid.Duplicate();
         wrongGeneration[2] = owner.ControlGeneration + 1;

@@ -9,4 +9,5 @@ internal sealed class StationServiceSession(int entity, long generation, long st
     internal long Deadline = deadline;
     internal long PublishedRevision = -1, PublishedWalletRevision = -1;
     internal long PublishedInventoryRevision = -1, PublishedEquipmentRevision = -1;
+    internal CraftingView? PublishedCraftingView;
 }

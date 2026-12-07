@@ -45,8 +45,8 @@ public partial class NetworkManager : IScannerSummarySource
             _clientJoin.Phase != ClientJoinPhase.Ready || !ItemBaselineReady) return;
         var now = Time.GetTicksMsec();
         if (!_clientScan.ShouldSend(now)) return;
-        var observer = GetWeaponEntityIndex(_clientScan.Observer.EntityId);
-        var target = _clientScan.Target == null ? 0 : GetWeaponEntityIndex(_clientScan.Target.EntityId);
+        var observer = GetNetworkEntityIndex(_clientScan.Observer.EntityId);
+        var target = _clientScan.Target == null ? 0 : GetNetworkEntityIndex(_clientScan.Target.EntityId);
         if (observer <= 0 || _clientScan.Target != null && target <= 0) return;
         _clientScan.Sent(now);
         if (RpcId(1, nameof(SubscribeScan), SynchronizationCoordinator.SessionWireIdentity, observer, _clientScan.Generation,

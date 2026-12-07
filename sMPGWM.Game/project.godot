@@ -8,6 +8,10 @@
 
 config_version=5
 
+[addons]
+
+godot_advanced_logger/writers/enable_file=true
+
 [application]
 
 config/name="sMPGWM"
@@ -15,27 +19,16 @@ run/main_scene="uid://bwppb4jr80bw0"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 run/max_fps=60
 
-[addons]
-
-godot_advanced_logger/settings/min_log_level=1
-godot_advanced_logger/settings/min_log_level_release=2
-godot_advanced_logger/writers/enable_file=true
-
 [autoload]
 
-LogManager="*res://addons/godot_advanced_logger/core/LogManager.cs"
-DebugScreen="*res://addons/godot_advanced_logger/core/ui/DebugScreen.cs"
-
+LogManager="*uid://bmcwf1i6688si"
+DebugScreen="*uid://breuhq7eo4c2t"
 GameFlowManager="*uid://dnk44tr6vs3ar"
 ConfigLoader="*res://Scripts/GameConfigSystem/ConfigLoader.cs"
 IconDefinitions="*res://Scripts/UtilitySystem/UiComponents/IconDefinitions.cs"
 DefinitionStartup="*res://Scripts/GameplayDataSystem/DefinitionStartup.cs"
 SteamworksHelper="*uid://cwgdwq3g3khns"
 ModalController="*res://Scripts/UtilitySystem/UiComponents/ModalController.cs"
-
-[debug]
-
-file_logging/enable_file_logging=false
 
 [display]
 

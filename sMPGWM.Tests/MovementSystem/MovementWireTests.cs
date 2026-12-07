@@ -32,8 +32,8 @@ public sealed class MovementWireTests
 
         void Run()
         {
-            MovementWire.SnapshotInto(session, 20, samples, index, bytes);
-            valid &= MovementWire.ReadSnapshot(bytes, resolve, decoded, out _, out _);
+            MovementWire.BaselineInto(session, 20, samples, index, bytes);
+            valid &= MovementWire.ReadBaseline(bytes, resolve, decoded, out _, out _);
             MovementWire.CommandsInto(session, 1, 1, commands, commandBytes);
             valid &= MovementWire.ReadCommands(commandBytes, decodedCommands, out _, out _, out _, out _);
         }
@@ -51,9 +51,9 @@ public sealed class MovementWireTests
         foreach (var index in new[] { 0, -1, 1, int.MaxValue })
         {
             var bytes = fixture.Snapshot(Guid.NewGuid(), 20, samples);
-            BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(MovementWire.SnapshotHeaderBytes + MovementWire.SampleBytes + 4), index);
+            BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(MovementWire.SnapshotHeaderBytes + MovementWire.BaselineSampleBytes + 4), index);
             var decoded = new List<MovementSample>(MovementWire.MaxPlayers);
-            Assert.That(MovementWire.ReadSnapshot(bytes, fixture.Resolve, decoded, out _, out _), Is.False);
+            Assert.That(MovementWire.ReadBaseline(bytes, fixture.Resolve, decoded, out _, out _), Is.False);
             Assert.That(decoded, Is.Empty);
         }
     }

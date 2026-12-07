@@ -13,15 +13,25 @@ namespace sMPGWM.Scripts.MovementSystem;
 public static class MovementWire
 {
     public const int MaxPlayers = 10, MaxCommands = 6, MaxBytes = SnapshotHeaderBytes + WorldTopology.MaxEntities * SampleBytes;
-    public const int SnapshotHeaderBytes = 25, SampleBytes = 108;
+    public const int SnapshotHeaderBytes = 25, SampleBytes = 83, ConfigurationBytes = 25;
+    public const int BaselineSampleBytes = SampleBytes + ConfigurationBytes;
+    public const int MaxBaselineBytes = SnapshotHeaderBytes + WorldTopology.MaxEntities * BaselineSampleBytes;
     public const int CommandHeaderBytes = 29, CommandBytes = 30, MaxCommandBytes = CommandHeaderBytes + MaxCommands * CommandBytes;
     public const long MaxTick = SnapshotEnvelope.MaxTick;
 
     public static void SnapshotInto(Guid session, long tick, IReadOnlyList<MovementSample> samples,
-        Func<string, int> entityIndex, Span<byte> destination)
+        Func<string, int> entityIndex, Span<byte> destination) =>
+        WriteSnapshot(session, tick, samples, entityIndex, destination, false);
+
+    public static void BaselineInto(Guid session, long tick, IReadOnlyList<MovementSample> samples,
+        Func<string, int> entityIndex, Span<byte> destination) =>
+        WriteSnapshot(session, tick, samples, entityIndex, destination, true);
+
+    private static void WriteSnapshot(Guid session, long tick, IReadOnlyList<MovementSample> samples,
+        Func<string, int> entityIndex, Span<byte> destination, bool baseline)
     {
         if (session == Guid.Empty || tick < 0 || tick > MaxTick || samples.Count > WorldTopology.MaxEntities ||
-            destination.Length != SnapshotHeaderBytes + samples.Count * SampleBytes)
+            destination.Length != SnapshotHeaderBytes + samples.Count * (baseline ? BaselineSampleBytes : SampleBytes))
             throw new ArgumentException("Invalid movement snapshot or buffer size.");
         var writer = new Writer(destination);
         writer.Guid(session); writer.Long(tick); writer.Byte((byte)samples.Count);
@@ -34,26 +44,39 @@ public static class MovementWire
             writer.Long(sample.Generation); writer.Long(sample.Revision);
             writer.Vector(sample.Position); writer.Float(sample.Rotation); writer.Vector(sample.Velocity);
             writer.Input(sample.Input); writer.Long(sample.Arrival); writer.Byte(sample.AppliedFlags);
-            writer.Long(sample.ConfigurationRevision); writer.Configuration(sample.Configuration);
+            writer.Long(sample.ConfigurationRevision);
+            if (baseline) writer.Configuration(sample.Configuration);
         }
     }
 
     public static bool ReadSnapshot(ReadOnlySpan<byte> bytes, Func<int, string?> resolveEntity,
-        List<MovementSample> samples, out Guid session, out long tick)
+        MovementConfigurationCache configurations, List<MovementSample> samples, out Guid session, out long tick) =>
+        ReadSnapshot(bytes, resolveEntity, configurations, samples, false, out session, out tick);
+
+    public static bool ReadBaseline(ReadOnlySpan<byte> bytes, Func<int, string?> resolveEntity,
+        List<MovementSample> samples, out Guid session, out long tick) =>
+        ReadSnapshot(bytes, resolveEntity, null, samples, true, out session, out tick);
+
+    private static bool ReadSnapshot(ReadOnlySpan<byte> bytes, Func<int, string?> resolveEntity,
+        MovementConfigurationCache? configurations, List<MovementSample> samples, bool baseline, out Guid session, out long tick)
     {
         samples.Clear(); session = default; tick = 0;
-        if (bytes.Length < SnapshotHeaderBytes || bytes.Length > MaxBytes) return false;
+        if (bytes.Length < SnapshotHeaderBytes || bytes.Length > (baseline ? MaxBaselineBytes : MaxBytes)) return false;
         var reader = new Reader(bytes);
         session = reader.Guid(); tick = reader.Long(); var count = reader.Byte();
         if (session == Guid.Empty || tick < 0 || tick > MaxTick || count > WorldTopology.MaxEntities ||
-            bytes.Length != SnapshotHeaderBytes + count * SampleBytes) return false;
+            bytes.Length != SnapshotHeaderBytes + count * (baseline ? BaselineSampleBytes : SampleBytes)) return false;
         for (var i = 0; i < count; i++)
         {
             var peer = reader.Int(); var index = reader.Int(); var entity = resolveEntity(index);
             var generation = reader.Long(); var revision = reader.Long();
             var position = reader.Vector(); var rotation = reader.Float(); var velocity = reader.Vector();
             var input = reader.Input(out var validInput); var arrival = reader.Long(); var applied = reader.Byte();
-            var configurationRevision = reader.Long(); var configuration = reader.Configuration(out var validConfiguration);
+            var configurationRevision = reader.Long();
+            var configuration = default(MovementConfiguration);
+            var validConfiguration = entity != null;
+            if (baseline) configuration = reader.Configuration(out validConfiguration);
+            else if (entity != null) validConfiguration = configurations!.TryResolve(entity, configurationRevision, out configuration);
             if (peer < 0 || index <= 0 || entity == null || generation < 0 || revision < 0 ||
                 !position.IsFinite() || !velocity.IsFinite() || !float.IsFinite(rotation) || !validInput ||
                 arrival < 0 || arrival > MaxTick || applied > 7 || configurationRevision < 0 || !validConfiguration ||

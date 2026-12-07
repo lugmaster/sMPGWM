@@ -185,9 +185,11 @@ internal static class GameSessionFactory
         world.AddChild(toolPresentation);
         toolPresentation.Initialize(network, toolEffects);
         network.GameplaySimulation.WeaponSimulation.Session = () => network.SynchronizationCoordinator?.Session ?? Guid.Empty;
-        network.GameplaySimulation.WeaponSimulation.EntityIndex = network.GetWeaponEntityIndex;
+        network.GameplaySimulation.WeaponSimulation.EntityIndex = network.GetNetworkEntityIndex;
         network.GameplaySimulation.WeaponSimulation.Accepted = network.StageShot;
-        network.GameplaySimulation.ToolSimulation.MiningHit = network.StageMiningHit;
+#if DEBUG
+        network.GameplaySimulation.ToolSimulation.MiningHit = network.LogMiningHit;
+#endif
         network.GameplaySimulation.ToolSimulation.Accepted = network.StageToolPulse;
         scope.Defer(() => ReleaseNode(network));
         scope.Defer(network.StopSession);

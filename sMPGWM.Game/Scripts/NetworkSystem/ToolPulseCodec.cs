@@ -6,14 +6,14 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 public static class ToolPulseCodec
 {
-    public const int HeaderBytes = 25, EventBytes = 49, MaxEvents = 24;
+    public const int HeaderBytes = 17, EventBytes = 49, MaxEvents = 23;
 
-    public static void EncodeInto(Guid session, long batch, ReadOnlySpan<AcceptedToolPulse> pulses, Span<byte> bytes)
+    public static void EncodeInto(Guid session, ReadOnlySpan<AcceptedToolPulse> pulses, Span<byte> bytes)
     {
-        if (session == Guid.Empty || batch <= 0 || pulses.Length is < 1 or > MaxEvents ||
+        if (session == Guid.Empty || pulses.Length is < 1 or > MaxEvents ||
             bytes.Length != HeaderBytes + pulses.Length * EventBytes) throw new ArgumentException("Invalid tool pulse batch.");
         var writer = new MovementWire.Writer(bytes);
-        writer.Guid(session); writer.Long(batch); writer.Byte((byte)pulses.Length);
+        writer.Guid(session); writer.Byte((byte)pulses.Length);
         foreach (var pulse in pulses)
         {
             if (pulse.Session != session || !IsValid(pulse)) throw new ArgumentException("Invalid tool pulse.");
@@ -23,13 +23,13 @@ public static class ToolPulseCodec
         }
     }
 
-    public static bool TryDecode(ReadOnlySpan<byte> bytes, Span<AcceptedToolPulse> pulses, out Guid session, out long batch, out int count)
+    public static bool TryDecode(ReadOnlySpan<byte> bytes, Span<AcceptedToolPulse> pulses, out Guid session, out int count)
     {
-        session = default; batch = 0; count = 0;
+        session = default; count = 0;
         if (bytes.Length < HeaderBytes || bytes.Length > HeaderBytes + MaxEvents * EventBytes) return false;
         var reader = new MovementWire.Reader(bytes);
-        session = reader.Guid(); batch = reader.Long(); var length = reader.Byte();
-        if (session == Guid.Empty || batch <= 0 || length is < 1 or > MaxEvents || length > pulses.Length ||
+        session = reader.Guid(); var length = reader.Byte();
+        if (session == Guid.Empty || length is < 1 or > MaxEvents || length > pulses.Length ||
             bytes.Length != HeaderBytes + length * EventBytes) return false;
         for (var i = 0; i < length; i++)
         {

@@ -164,7 +164,7 @@ public class GameSessionFactoryTests
                     {
                         synchronization._PhysicsProcess(1.0 / 60);
                         var states = new System.Collections.Generic.List<MovementSample>();
-                        Assert.That(MovementWire.ReadSnapshot(synchronization.Baseline(), session.NetworkManager.ResolveNetworkEntity, states, out _, out var captured), Is.True);
+                        Assert.That(MovementWire.ReadBaseline(synchronization.Baseline(), session.NetworkManager.ResolveNetworkEntity, states, out _, out var captured), Is.True);
                         Assert.That(captured, Is.EqualTo(step));
                         Assert.That(states, Has.Count.EqualTo(session.NetworkManager.GameWorld.Entities.Count));
                         Assert.That(states[0].Position, Is.EqualTo(session.PlayerController.PlayerSession!.ControlledShip!.GlobalPosition));

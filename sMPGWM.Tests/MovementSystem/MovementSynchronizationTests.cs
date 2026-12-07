@@ -63,7 +63,7 @@ public class MovementSynchronizationTests
         var samples = Enumerable.Range(1, 10).Select(p => new MovementSample(p, Guid.NewGuid().ToString("N"), 1, 0,
             new Vector2(p, 2), 3, Vector2.One, Thrust, 10)).ToArray();
         var bytes = codec.Snapshot(session, 12, samples);
-        Assert.That(bytes.Length, Is.LessThanOrEqualTo(MovementWire.MaxBytes));
+        Assert.That(bytes.Length, Is.LessThanOrEqualTo(MovementWire.MaxBaselineBytes));
         Assert.That(codec.ReadSnapshot(bytes, out var id, out var tick, out var parsed), Is.True);
         Assert.That(id, Is.EqualTo(session)); Assert.That(tick, Is.EqualTo(12)); Assert.That(parsed, Is.EqualTo(samples));
         samples[1] = samples[0];

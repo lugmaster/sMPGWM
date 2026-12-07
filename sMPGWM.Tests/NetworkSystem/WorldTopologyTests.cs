@@ -14,39 +14,41 @@ public class WorldTopologyTests
         new Vector2(peer * 300, 100), 0, Vector2.Zero);
 
     [Test]
-    public void UnchangedTopologyChecksDoNotAllocateAndCapturesKeepCurrentPositions()
+    public void TopologyRevisionTracksBindingsAndEntityLifetimeWithoutTrackingMovement()
     {
         var world = new GameWorld();
         try
         {
+            var revision = world.TopologyRevision;
             world.Spawn(Record(1));
+            Assert.That(world.TopologyRevision, Is.GreaterThan(revision));
             var ship = world.Players[1].ControlledShip!;
-            var topology = world.CaptureTopology();
+            revision = world.TopologyRevision;
             ship.Position += new Vector2(100, 200);
-            for (var i = 0; i < 100; i++) world.HasSameTopology(topology);
-            var same = true;
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < 1000; i++) same &= world.HasSameTopology(topology);
-            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.That(same, Is.True);
-            Assert.That(allocated, Is.Zero);
+            Assert.That(world.TopologyRevision, Is.EqualTo(revision));
             Assert.That(world.CaptureTopology().Entities[0].Position, Is.EqualTo(ship.GlobalPosition));
             world.Players[1].AssignShip(null);
-            Assert.That(world.HasSameTopology(topology), Is.False);
-            topology = world.CaptureTopology();
+            Assert.That(world.TopologyRevision, Is.GreaterThan(revision));
+            revision = world.TopologyRevision;
             world.Players[1].AssignShip(ship);
-            Assert.That(world.HasSameTopology(topology), Is.False);
-            topology = world.CaptureTopology();
+            Assert.That(world.TopologyRevision, Is.GreaterThan(revision));
+            revision = world.TopologyRevision;
             world.Players[1].ApplyGeneration(world.Players[1].ControlGeneration + 1);
-            Assert.That(world.HasSameTopology(topology), Is.False);
+            Assert.That(world.TopologyRevision, Is.GreaterThan(revision));
+            revision = world.TopologyRevision;
+            world.Players[1].ApplyGeneration(world.Players[1].ControlGeneration);
+            Assert.That(world.TopologyRevision, Is.EqualTo(revision));
+            world.Players[1].CompleteRespawn();
+            Assert.That(world.TopologyRevision, Is.GreaterThan(revision));
             var uncontrolled = world.SpawnEntity(EntitySpawnRecord.From(Record(2)));
-            topology = world.CaptureTopology();
-            uncontrolled.QueueFree();
-            Assert.That(world.HasSameTopology(topology), Is.False);
-            world.DestroyEntity(uncontrolled.EntityId);
-            var replacement = world.SpawnEntity(EntitySpawnRecord.From(Record(3)));
-            Assert.That(world.Entities.Count, Is.EqualTo(topology.Entities.Length));
-            Assert.That(world.HasSameTopology(topology), Is.False);
+            revision = world.TopologyRevision;
+            uncontrolled.Free();
+            Assert.That(world.TopologyRevision, Is.GreaterThan(revision));
+            Assert.That(world.Entities.ContainsKey(uncontrolled.EntityId), Is.False);
+            revision = world.TopologyRevision;
+            world.Despawn(1);
+            Assert.That(world.TopologyRevision, Is.GreaterThan(revision));
+            Assert.That(world.Entities, Is.Empty);
         }
         finally { world.Clear(); world.Free(); }
     }

@@ -114,7 +114,7 @@ public class EquipmentMovementTests
                 Vector2.One, default, 20, 0, 7, new() { Speed = 350, AfterBurnerSpeed = 600, RotationSpeed = 3, Acceleration = 2, AfterBurnerAcceleration = 4, Mass = 9, HasEngine = true, OperatingPermission = i % 2 == 0 });
         var bytes = codec.Snapshot(Guid.NewGuid(), 20, samples);
         Assert.That(bytes.Length, Is.EqualTo(1105));
-        Assert.That(bytes.Length, Is.LessThanOrEqualTo(MovementWire.MaxBytes));
+        Assert.That(bytes.Length, Is.LessThanOrEqualTo(MovementWire.MaxBaselineBytes));
         Assert.That(codec.ReadSnapshot(bytes, out _, out _, out var decoded), Is.True);
         Assert.That(decoded, Is.EqualTo(samples));
     }
@@ -152,10 +152,27 @@ public class EquipmentMovementTests
             for (var tick = 1; tick <= 6; tick++) prediction.Step(1, owner);
             var authoritative = MovementStateAdapter.Capture(1, owner, 4) with
             {
-                Position = new Vector2(12, 20), ConfigurationRevision = 2,
+                Position = new Vector2(12, 20), ConfigurationRevision = 2, AppliedFlags = 0,
                 Configuration = ship.MovementConfiguration with { OperatingPermission = false }
             };
-            Assert.That(prediction.Reconcile(1, owner, 4, authoritative), Is.True);
+            var session = Guid.NewGuid();
+            var cache = new MovementConfigurationCache();
+            cache.Remember(new(ship.EntityId, ship.MovementConfigurationRevision, ship.MovementConfiguration));
+            var samples = new[] { authoritative };
+            var packet = new byte[MovementWire.SnapshotHeaderBytes + MovementWire.SampleBytes];
+            MovementWire.SnapshotInto(session, 4, samples, codec.Index, packet);
+            var received = new List<MovementSample>();
+            Assert.That(MovementWire.ReadSnapshot(packet, codec.Resolve, cache, received, out _, out _), Is.False);
+            Assert.That(prediction.Tick, Is.EqualTo(6));
+            var configurationPacket = new byte[MovementConfigurationWire.HeaderBytes + MovementConfigurationWire.StateBytes];
+            MovementConfigurationWire.EncodeInto(session, samples, codec.Index, configurationPacket);
+            var configurations = new MovementConfigurationState[1];
+            Assert.That(MovementConfigurationWire.TryDecode(configurationPacket, codec.Resolve, configurations, out _, out _), Is.True);
+            Assert.That(cache.Remember(configurations[0]), Is.True);
+            Assert.That(ship.MovementConfigurationRevision, Is.EqualTo(1));
+            Assert.That(prediction.Tick, Is.EqualTo(6));
+            Assert.That(MovementWire.ReadSnapshot(packet, codec.Resolve, cache, received, out _, out _), Is.True);
+            Assert.That(prediction.Reconcile(1, owner, 4, received[0]), Is.True);
             Assert.That(prediction.Tick, Is.EqualTo(4));
             Assert.That(prediction.CopyRecentCommands(new MovementCommand[MovementWire.MaxCommands]), Is.Zero);
             Assert.That(ship.GlobalPosition, Is.EqualTo(authoritative.Position));

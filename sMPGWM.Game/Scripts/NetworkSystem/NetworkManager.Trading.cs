@@ -93,8 +93,8 @@ public partial class NetworkManager
         TradeFeedback = "Loading offers...";
         _tradingOpenStation = station;
         _tradingOpenGeneration = checked(++_nextTradingOpen);
-        if (IsHost()) OpenTradingFor(1, SynchronizationCoordinator.SessionWireIdentity, GetWeaponEntityIndex(ship.EntityId), owner.ControlGeneration, station, _tradingOpenGeneration);
-        else RpcId(1, nameof(ReceiveOpenTrading), SynchronizationCoordinator.SessionWireIdentity, GetWeaponEntityIndex(ship.EntityId), owner.ControlGeneration, station, _tradingOpenGeneration);
+        if (IsHost()) OpenTradingFor(1, SynchronizationCoordinator.SessionWireIdentity, GetNetworkEntityIndex(ship.EntityId), owner.ControlGeneration, station, _tradingOpenGeneration);
+        else RpcId(1, nameof(ReceiveOpenTrading), SynchronizationCoordinator.SessionWireIdentity, GetNetworkEntityIndex(ship.EntityId), owner.ControlGeneration, station, _tradingOpenGeneration);
         NotifyTradingChanged();
     }
 
@@ -179,7 +179,7 @@ public partial class NetworkManager
         if (_stopped || TradePending || CurrentTrader is not { } trader || quantity is <= 0 or > int.MaxValue ||
             sourceItem.Value == 0 || sourceItem.Value >= long.MaxValue || destinationSlot < -1 || destinationSlot >= ItemContainer.MaxCapacity ||
             GameWorld.LocalParticipant is not { ControlledShip: { } ship, Account: { } account } owner || SynchronizationCoordinator == null) return false;
-        var command = new TradeCommand(SynchronizationCoordinator.SessionWireIdentity, GetWeaponEntityIndex(ship.EntityId),
+        var command = new TradeCommand(SynchronizationCoordinator.SessionWireIdentity, GetNetworkEntityIndex(ship.EntityId),
             owner.ControlGeneration, trader.Token, checked(++_nextTradeRequest), action, trader.Station,
             definition, (long)sourceItem.Value, quantity, account.Revision, ship.InventorySyncRevision, trader.Revision,
             destinationSlot, target.HasValue ? checked((long)target.Value.Value) : 0);

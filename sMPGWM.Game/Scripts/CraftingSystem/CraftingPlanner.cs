@@ -31,6 +31,10 @@ public sealed class CraftingPlanner
             if (item != null) _inventory[item.DefinitionId] = checked(_inventory.GetValueOrDefault(item.DefinitionId) + item.Count);
     }
 
+    public bool CanCraft(CraftingRecipeDefinition recipe, CraftingDependencies? dependencies, bool craftSubcomponents,
+        long balance, int executionLimit = CraftingService.MaxQueuedExecutions) =>
+        Build(recipe, dependencies, craftSubcomponents, 1, balance, executionLimit) == CraftingResult.Success;
+
     public int GetMaximum(CraftingRecipeDefinition recipe, CraftingDependencies? dependencies, bool craftSubcomponents,
         long balance, int executionLimit = CraftingService.MaxQueuedExecutions)
     {

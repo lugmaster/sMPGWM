@@ -19,9 +19,13 @@ public partial class NetworkManager
     private CraftingCommand _pendingCraftingCommand;
     private ulong _lastCraftingSend;
     private (CraftingView View, HashSet<long> Identities)? _deferredCraftingView;
+    private CraftingView? _craftingReceivedView;
+    private bool _craftingResyncPending;
     public CraftingView? CurrentCrafting { get; private set; }
     public bool CraftingPending => _pendingCrafting != 0;
     public string CraftingFeedback { get; private set; } = "";
+    public CraftingCommandOutcome CraftingOutcome { get; private set; }
+    internal CraftingAction? CompletedCraftingAction { get; private set; }
     public event Action? CraftingChanged;
 
     // TEST-SUPPORT: CRAFTING-STATE-DELIVERY-1
@@ -30,6 +34,8 @@ public partial class NetworkManager
 
     public void OpenCrafting(long station)
     {
+        _craftingReceivedView = null;
+        _craftingResyncPending = false;
         _deferredCraftingView = null;
         if (_stopped || SynchronizationCoordinator == null ||
             GameWorld.LocalParticipant is not { ControlledShip: { } ship } owner) return;
@@ -37,11 +43,13 @@ public partial class NetworkManager
         CurrentCrafting = null;
         _craftingOpenStation = station;
         _craftingOpenGeneration = checked(++_nextCraftingOpen);
+        CraftingOutcome = CraftingCommandOutcome.None;
+        CompletedCraftingAction = null;
         CraftingFeedback = "Loading production...";
         if (IsHost()) OpenCraftingFor(1, SynchronizationCoordinator.SessionWireIdentity,
-            GetWeaponEntityIndex(ship.EntityId), owner.ControlGeneration, station, _craftingOpenGeneration);
+            GetNetworkEntityIndex(ship.EntityId), owner.ControlGeneration, station, _craftingOpenGeneration);
         else if (RpcId(1, nameof(ReceiveOpenCrafting), SynchronizationCoordinator.SessionWireIdentity,
-                     GetWeaponEntityIndex(ship.EntityId), owner.ControlGeneration, station, _craftingOpenGeneration) != Error.Ok)
+                     GetNetworkEntityIndex(ship.EntityId), owner.ControlGeneration, station, _craftingOpenGeneration) != Error.Ok)
         {
             _craftingOpenStation = 0;
             _craftingOpenGeneration = 0;
@@ -77,6 +85,8 @@ public partial class NetworkManager
 
     public void CloseCrafting()
     {
+        _craftingReceivedView = null;
+        _craftingResyncPending = false;
         _deferredCraftingView = null;
         if (CurrentCrafting != null) _minimumCraftingToken = checked(CurrentCrafting.Token + 1);
         CurrentCrafting = null;
@@ -117,7 +127,7 @@ public partial class NetworkManager
     {
         if (_stopped || CraftingPending || CurrentCrafting is not { } view || SynchronizationCoordinator == null ||
             GameWorld.LocalParticipant is not { ControlledShip: { } ship, Account: { } account } owner) return false;
-        var command = new CraftingCommand(SynchronizationCoordinator.SessionWireIdentity, GetWeaponEntityIndex(ship.EntityId),
+        var command = new CraftingCommand(SynchronizationCoordinator.SessionWireIdentity, GetNetworkEntityIndex(ship.EntityId),
             owner.ControlGeneration, view.Token, checked(++_nextCraftingRequest), action, view.Station, recipe, source, quantity,
             account.Revision, ship.InventorySyncRevision, view.Revision, destination, craftSubcomponents);
         using var payload = CraftingCommandCodec.Encode(command);
@@ -126,6 +136,8 @@ public partial class NetworkManager
         _pendingCraftingCommand = command;
         _lastCraftingSend = Time.GetTicksMsec();
         CraftingFeedback = "Processing...";
+        CraftingOutcome = CraftingCommandOutcome.None;
+        CompletedCraftingAction = null;
         if (IsHost()) HandleCrafting(1, payload);
         else if (RpcId(1, nameof(ReceiveCrafting), payload) != Error.Ok)
         { _pendingCrafting = 0; CraftingFeedback = "Crafting request could not be sent."; }
@@ -143,7 +155,7 @@ public partial class NetworkManager
         if (!_craftingHistories.TryGetValue(peer, out var history)) _craftingHistories.Add(peer, history = new());
         switch (history.Admit(command.Request, command))
         {
-            case StationRequestAdmission.Replay: SendCraftingState(peer, command.Request, history.Result); return;
+            case StationRequestAdmission.Replay: SendCraftingState(peer, command.Request, history.Result, history.Succeeded ? CraftingCommandOutcome.Succeeded : CraftingCommandOutcome.Rejected); return;
             case StationRequestAdmission.Conflict: SendCraftingState(peer, command.Request, "Request identity was already used."); return;
             case StationRequestAdmission.Pending: SendCraftingState(peer, command.Request, "Another station request is pending."); return;
             case StationRequestAdmission.Ignore: return;
@@ -174,7 +186,7 @@ public partial class NetworkManager
             CraftingAction.CancelRecipe => "Selected production canceled.",
             CraftingAction.CancelAll => "All production canceled.",
             _ => "Items collected."
-        });
+        }, CraftingCommandOutcome.Succeeded);
         CraftingResult result;
         if (command.Action == CraftingAction.Enqueue)
         {
@@ -205,15 +217,17 @@ public partial class NetworkManager
                 ? "Not enough space." : result.ToString());
     }
 
-    private void CompleteCrafting(int peer, CraftingCommand command, StationRequestHistory<CraftingCommand> history, string feedback)
+    private void CompleteCrafting(int peer, CraftingCommand command, StationRequestHistory<CraftingCommand> history, string feedback,
+        CraftingCommandOutcome outcome = CraftingCommandOutcome.Rejected)
     {
         if (!_craftingHistories.TryGetValue(peer, out var current) || !ReferenceEquals(current, history)) return;
         history.Completed = true;
         history.Result = feedback;
-        SendCraftingState(peer, command.Request, feedback);
+        history.Succeeded = outcome == CraftingCommandOutcome.Succeeded;
+        SendCraftingState(peer, command.Request, feedback, outcome);
     }
 
-    private void SendCraftingState(int peer, long request, string feedback)
+    private void SendCraftingState(int peer, long request, string feedback, CraftingCommandOutcome outcome = CraftingCommandOutcome.None)
     {
         if (!GameWorld.Players.TryGetValue(peer, out var owner) || owner.Account is not { } account ||
             owner.ControlledShip is not { } ship || SynchronizationCoordinator == null) return;
@@ -226,9 +240,9 @@ public partial class NetworkManager
         var openGeneration = session?.OpenGeneration ??
             (request != 0 && _craftingHistories.TryGetValue(peer, out var history) && history.Command.Request == request
                 ? history.OpenGeneration : _craftingOpenGenerations.GetValueOrDefault(peer));
-        using var items = StationItemCodec.EncodeItems(owner, GetWeaponEntityIndex(ship.EntityId));
+        using var items = StationItemCodec.EncodeItems(owner, GetNetworkEntityIndex(ship.EntityId));
         using var state = CraftingStateCodec.Encode(queue, session?.Token ?? 0,
-            Math.Max(0, Math.Max(SynchronizationCoordinator.CompletedTick, GameplaySimulation.TransactionTick)), account, items, openGeneration);
+            Math.Max(0, Math.Max(SynchronizationCoordinator.CompletedTick, GameplaySimulation.TransactionTick)), account, items, openGeneration, outcome);
         if (CraftingStateSender is { } send)
         {
             if (send(peer, request, feedback, state) != Error.Ok) return;
@@ -245,6 +259,8 @@ public partial class NetworkManager
             session.PublishedWalletRevision = account.Revision;
             session.PublishedInventoryRevision = ship.InventorySyncRevision;
             session.PublishedEquipmentRevision = ship.EquipmentSyncRevision;
+            session.PublishedCraftingView = queue == null ? null : CraftingDeltaCodec.Capture(queue, session.Token,
+                Math.Max(0, Math.Max(SynchronizationCoordinator.CompletedTick, GameplaySimulation.TransactionTick)));
         }
     }
 
@@ -278,10 +294,20 @@ public partial class NetworkManager
             if (!ItemSnapshotCodec.Apply(items, owner, Install)) return;
         }
         var completesPending = request != 0 && request == _pendingCrafting;
+        if (currentOpen)
+        {
+            _craftingReceivedView = view;
+            _craftingResyncPending = false;
+        }
         if (completesPending) _pendingCrafting = 0;
         FlushCraftingView();
         var traderChanged = FlushTraderView();
-        if (currentOpen && !CraftingPending || completesPending) CraftingFeedback = feedback;
+        if (currentOpen && !CraftingPending || completesPending)
+        {
+            CraftingFeedback = feedback;
+            CraftingOutcome = (CraftingCommandOutcome)state[CraftingStateCodec.Outcome].AsInt32();
+            CompletedCraftingAction = completesPending ? _pendingCraftingCommand.Action : null;
+        }
         NotifyCraftingChanged();
         if (traderChanged) NotifyTradingChanged();
     }
@@ -305,7 +331,7 @@ public partial class NetworkManager
 
     private void SendCraftingUpdate(int peer)
     {
-        if (!_craftingSessions.TryGetValue(peer, out var session) || session.PublishedRevision < 0 ||
+        if (!_craftingSessions.TryGetValue(peer, out var session) || session.PublishedCraftingView == null ||
             !StationAccess(peer, session.Entity, session.Generation, session.Station, out var owner) ||
             owner.ControlledShip!.Docking.Revision != session.DockingRevision ||
             owner.Account!.Revision != session.PublishedWalletRevision ||
@@ -316,12 +342,14 @@ public partial class NetworkManager
             SendCraftingState(peer, 0, "");
             return;
         }
-        using var state = CraftingStateCodec.EncodeView(queue, session.Token,
+        var next = CraftingDeltaCodec.Capture(queue, session.Token,
             Math.Max(0, Math.Max(SynchronizationCoordinator!.CompletedTick, GameplaySimulation.TransactionTick)));
+        using var state = CraftingDeltaCodec.Encode(session.PublishedCraftingView, next);
         if (peer == 1) ApplyCraftingView(session.OpenGeneration, state);
         else if (RpcId(peer, nameof(ReceiveCraftingView), SynchronizationCoordinator.SessionWireIdentity,
                      session.OpenGeneration, state) != Error.Ok) return;
         session.PublishedRevision = queue.Revision;
+        session.PublishedCraftingView = next;
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
@@ -334,10 +362,17 @@ public partial class NetworkManager
     private void ApplyCraftingView(long openGeneration, Array state)
     {
         if (_craftingOpenGeneration == 0 || openGeneration != _craftingOpenGeneration ||
-            CurrentCrafting is not { } previous ||
-            !CraftingStateCodec.TryDecodeObserverView(state, out var view, out var identities) || view == null ||
+            CurrentCrafting is not { } previous) return;
+        var baseline = _craftingReceivedView ?? previous;
+        if (!CraftingDeltaCodec.MatchesBaseline(state, baseline))
+        {
+            RequestCraftingResync();
+            return;
+        }
+        if (!CraftingDeltaCodec.TryDecode(state, baseline, out var view, out var identities) || view == null ||
             view.Station != previous.Station || view.Token != previous.Token ||
             !CraftingStateCodec.IsConsistent(previous, view)) return;
+        _craftingReceivedView = view;
         if (CraftingPending || TradePending)
         {
             if (_deferredCraftingView is not { } deferred || CraftingStateCodec.IsConsistent(deferred.View, view))
@@ -345,6 +380,24 @@ public partial class NetworkManager
             return;
         }
         if (TryInstallCraftingView(view, identities)) NotifyCraftingChanged();
+    }
+
+    private void RequestCraftingResync()
+    {
+        if (_craftingResyncPending || SynchronizationCoordinator == null || CurrentCrafting == null) return;
+        _craftingResyncPending = true;
+        if (IsHost()) SendCraftingState(1, 0, "");
+        else if (RpcId(1, nameof(ReceiveCraftingResync), SynchronizationCoordinator.SessionWireIdentity,
+                     _craftingOpenGeneration, CurrentCrafting.Token) != Error.Ok) _craftingResyncPending = false;
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveCraftingResync(string epoch, long openGeneration, long token)
+    {
+        var peer = Multiplayer.GetRemoteSenderId();
+        if (IsHost() && epoch == SynchronizationCoordinator?.SessionWireIdentity &&
+            _craftingSessions.TryGetValue(peer, out var session) && session.OpenGeneration == openGeneration && session.Token == token)
+            SendCraftingState(peer, 0, "");
     }
 
     private bool TryInstallCraftingView(CraftingView view, HashSet<long> identities)
@@ -358,6 +411,8 @@ public partial class NetworkManager
         foreach (var item in ship.EquipmentController.EquipmentSnapshot.Slots)
             if (item != null && identities.Contains((long)item.Id.Value)) return false;
         CurrentCrafting = view;
+        if (_craftingReceivedView == null || CraftingStateCodec.IsConsistent(_craftingReceivedView, view))
+            _craftingReceivedView = view;
         return true;
     }
 
@@ -389,8 +444,10 @@ public partial class NetworkManager
 
     private void ClearCraftingNetwork()
     {
+        _craftingReceivedView = null;
+        _craftingResyncPending = false;
         _craftingSessions.Clear(); _craftingHistories.Clear(); _craftingOpenGenerations.Clear();
-        _deferredCraftingView = null; CurrentCrafting = null; _pendingCrafting = 0; _craftingOpenStation = 0; _craftingOpenGeneration = 0; CraftingChanged = null;
+        _deferredCraftingView = null; CraftingOutcome = CraftingCommandOutcome.None; CompletedCraftingAction = null; CurrentCrafting = null; _pendingCrafting = 0; _craftingOpenStation = 0; _craftingOpenGeneration = 0; CraftingChanged = null;
     }
 
 }

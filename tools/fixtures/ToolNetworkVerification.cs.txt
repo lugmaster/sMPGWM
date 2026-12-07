@@ -36,7 +36,14 @@ public partial class ToolNetworkVerification : Node
             if (_elapsed > 60) throw new InvalidOperationException("Tool network smoke timed out.");
             if (GameFlowManager.Instance.GameFlowState != GameFlowState.InGame) return;
             var network = NetworkManager.Instance;
-            if (!_ready) { LogManager.Info("TOOL_NETWORK READY", channel: "ToolNetworkVerification"); _ready = true; }
+            if (!_ready)
+            {
+                network.ToolPulseReceived += pulse =>
+                {
+                    LogManager.Info($"TOOL_NETWORK PULSE {pulse.Sequence}", channel: "ToolNetworkVerification");
+                };
+                LogManager.Info("TOOL_NETWORK READY", channel: "ToolNetworkVerification"); _ready = true;
+            }
             if (!_host)
             {
                 var local = network.GameWorld.LocalParticipant?.ControlledShip;
@@ -73,22 +80,29 @@ public partial class ToolNetworkVerification : Node
                 RemoveShield(_target);
                 _target.ShipRuntime.SetHealthCurrent(50);
                 var tick = sync.CompletedTick;
-                network.StageMiningHit(new(tick, shooter.EntityId, _item, 1, 1, 1, 0));
-                network.PublishMiningHits();
-                var hit = new MiningHitEvent(tick, network.GetWeaponEntityIndex(shooter.EntityId), _item, 1, 1, 1, 0);
-                var bytes = new byte[MiningHitCodec.HeaderBytes + MiningHitCodec.EventBytes];
-                MiningHitCodec.EncodeInto(sync.Session, 1, [hit], bytes);
-                network.RpcId(_target.ControllingPlayer!.ControllingPeerId, "ReceiveMiningHits", bytes);
-                MiningHitCodec.EncodeInto(Guid.NewGuid(), 100, [hit with { Generation = 999 }], bytes);
-                network.RpcId(_target.ControllingPlayer.ControllingPeerId, "ReceiveMiningHits", bytes);
+                var pulse = new AcceptedToolPulse(sync.Session, tick, network.GetNetworkEntityIndex(shooter.EntityId),
+                    _item, 2, ToolKind.Mining, 120, shooter.Position, shooter.Position + Vector2.Right * 100);
+                var bytes = new byte[ToolPulseCodec.HeaderBytes + ToolPulseCodec.EventBytes];
+                var peer = _target.ControllingPlayer!.ControllingPeerId;
+                ToolPulseCodec.EncodeInto(sync.Session, [pulse], bytes);
+                network.RpcId(peer, "ReceiveToolPulses", bytes);
+                network.RpcId(peer, "ReceiveToolPulses", bytes);
+                ToolPulseCodec.EncodeInto(sync.Session, [pulse with { Sequence = 1 }], bytes);
+                network.RpcId(peer, "ReceiveToolPulses", bytes);
+                var otherSession = Guid.NewGuid();
+                ToolPulseCodec.EncodeInto(otherSession, [pulse with { Session = otherSession, Sequence = 3 }], bytes);
+                network.RpcId(peer, "ReceiveToolPulses", bytes);
+                ToolPulseCodec.EncodeInto(sync.Session, [pulse with { Tick = tick - 90, DurationTicks = 1, Sequence = 4 }], bytes);
+                network.RpcId(peer, "ReceiveToolPulses", bytes);
                 _stage = 2;
                 _stageTime = _elapsed;
             }
             else if (_stage == 2)
             {
                 if (_target!.ShipRuntime.Repair(3) != 3) throw new InvalidOperationException("Host repair was rejected.");
-                network.StageMiningHit(new(sync.CompletedTick, shooter.EntityId, _item, 2, 1, 1, 1));
-                network.PublishMiningHits();
+                network.StageToolPulse(new(sync.CompletedTick, shooter.EntityId, _item, 5,
+                    ToolKind.Repairing, 120, shooter.Position, shooter.Position + Vector2.Right * 100));
+                network.PublishToolPulses();
                 LogManager.Info("TOOL_NETWORK SENT_AND_REPAIRED", channel: "ToolNetworkVerification");
                 _stage = 3;
             }

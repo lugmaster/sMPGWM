@@ -132,8 +132,8 @@ public sealed class PlayerStatsPanelTests
 
             var authoritative = ShipRuntimeFixture.WithShield(100, 40);
             authoritative.Confirm(20, 125, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), authoritative.ResolvedShipStats with { ShieldCapacity = 160, HealthCapacity = 150 }, 0, false, true, 0, 0, 1, false, 100, authoritative.InstalledShipConfiguration);
-            var entityNames = (Dictionary<int, string>)typeof(NetworkManager).GetField("_weaponEntityNames", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(network)!;
-            entityNames.Add(1, ship.EntityId);
+            var entityNames = (SessionEntityRegistry)typeof(NetworkManager).GetField("_entityRegistry", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(network)!;
+            entityNames.Register(1, ship.EntityId);
             var stateRow = GameplaySnapshotCodec.Encode(ship.EntityId, authoritative.CaptureForSync());
             stateRow[0] = 1;
             var snapshot = new Godot.Collections.Array { stateRow };

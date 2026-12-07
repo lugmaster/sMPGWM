@@ -42,7 +42,7 @@ public partial class NetworkManager
         {
             var publisher = _gameplayPublishers[ship.EntityId];
             ship.CaptureGameplaySyncState(_gameplayCapture);
-            if (publisher.Encode(GetWeaponEntityIndex(ship.EntityId), _gameplayCapture) != null) _gameplayDeltaRows.Add(publisher.RowVariant);
+            if (publisher.Encode(GetNetworkEntityIndex(ship.EntityId), _gameplayCapture) != null) _gameplayDeltaRows.Add(publisher.RowVariant);
         }
         if (_gameplayDeltaRows.Count == 0 && !_gameplayDirty) return;
         Array? baseline = null;
@@ -76,6 +76,7 @@ public partial class NetworkManager
     }
 
     private ulong _lastGameplayBaselineRequest;
+    private readonly Dictionary<int, ulong> _gameplayBaselineRequests = new(MovementSystem.MovementWire.MaxPlayers);
 
     private void RequestFreshGameplayBaseline()
     {
@@ -89,13 +90,15 @@ public partial class NetworkManager
     private void RequestGameplayBaseline(string session)
     {
         var peer = Multiplayer.GetRemoteSenderId();
-        if (!IsHost() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity || !MovementReady(peer)) return;
+        if (!IsHost() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
+            !_joins.Is(peer, PeerJoinPhase.Ready) || !MovementReady(peer) || !AllowRequest(_gameplayBaselineRequests, peer, 1000)) return;
         using var baseline = GameplaySnapshot();
         RpcId(peer, nameof(ReceiveGameplay), session, baseline);
     }
 
     private void ClearGameplayDeltas()
     {
+        _gameplayBaselineRequests.Clear();
         foreach (var publisher in _gameplayPublishers.Values) publisher.Dispose();
         _gameplayPublishers.Clear(); _gameplayReceiver.Dispose(); _gameplayDeltaRowsValue.Dispose(); _gameplayDeltaRows.Dispose();
     }

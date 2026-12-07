@@ -34,8 +34,8 @@ public partial class NetworkManager
                 source.Kind is AbilitySourceKind.Equipment or AbilitySourceKind.Consumable && !ItemBaselineReady))) return;
         var owner = GameWorld.LocalParticipant;
         if (!FlushAbilitySelection()) return;
-        var caster = GetWeaponEntityIndex(ship.EntityId);
-        var target = GetWeaponEntityIndex(targetEntity);
+        var caster = GetNetworkEntityIndex(ship.EntityId);
+        var target = GetNetworkEntityIndex(targetEntity);
         if (caster == 0 || target == 0)
         { AbilityFeedback?.Invoke(AbilityActivationResult.TargetIsNotALivingAlly); return; }
         _pendingCaster = ship.EntityId; _pendingGeneration = owner.ControlGeneration;
@@ -106,8 +106,8 @@ public partial class NetworkManager
         foreach (var ship in GameWorld.Ships)
         {
             ship.CaptureGameplaySyncState(_gameplayCapture);
-            var row = GameplaySnapshotCodec.Encode(ship.EntityId, _gameplayCapture);
-            row[0] = GetWeaponEntityIndex(ship.EntityId);
+            using var row = GameplaySnapshotCodec.Encode(ship.EntityId, _gameplayCapture);
+            row[0] = GetNetworkEntityIndex(ship.EntityId);
             rows.Add(row);
         }
         return rows;
@@ -119,10 +119,10 @@ public partial class NetworkManager
         foreach (var value in rows)
         {
             if (value.VariantType != Variant.Type.Array) return false;
-            var row = value.AsGodotArray();
+            using var row = value.AsGodotArray();
             if (row.Count != GameplaySnapshotCodec.FieldCount || row[0].VariantType != Variant.Type.Int || row[0].AsInt64() is <= 0 or > int.MaxValue ||
                 ResolveNetworkEntity(row[0].AsInt32()) is not { } entity) return false;
-            var copy = row.Duplicate();
+            using var copy = row.Duplicate();
             copy[0] = entity;
             decodedRows.Add(copy);
         }

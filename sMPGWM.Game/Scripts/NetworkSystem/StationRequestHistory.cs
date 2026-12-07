@@ -8,6 +8,7 @@ internal sealed class StationRequestHistory<T> where T : struct, IEquatable<T>
     internal long OpenGeneration;
     internal T Command;
     internal bool Completed;
+    internal bool Succeeded;
     internal string Result = "";
 
     internal StationRequestAdmission Admit(long request, T command)
@@ -19,6 +20,7 @@ internal sealed class StationRequestHistory<T> where T : struct, IEquatable<T>
         HighWater = request;
         Command = command;
         Completed = false;
+        Succeeded = false;
         return StationRequestAdmission.Accepted;
     }
 }

@@ -93,7 +93,7 @@ public sealed class ShieldGameplayIntegrationTests
             var deadline = ship.ShipRuntime.ActiveBehaviours[0].Deadline;
             var instance = ship.ShipRuntime.ActiveBehaviours[0].RuntimeId;
             var receive = typeof(NetworkManager).GetMethod("QueueAbility", BindingFlags.NonPublic | BindingFlags.Instance)!;
-            var shipIndex = network.GetWeaponEntityIndex(ship.EntityId);
+            var shipIndex = network.GetNetworkEntityIndex(ship.EntityId);
             receive.Invoke(network, new object[] { 1, sync.SessionWireIdentity, 1L, shipIndex,
                 session.PlayerController.PlayerSession.ControlGeneration, shipIndex, "shieldCapacityBoost", "shield_generator", (long)generator.Id.Value, (int)AbilitySourceKind.Equipment });
             sync._PhysicsProcess(1d / 60);
@@ -106,7 +106,7 @@ public sealed class ShieldGameplayIntegrationTests
             var allySpawn = network.GameWorld.ApproveSpawn(2, network.NetworkStartupData.PlayerStartupData);
             var ally = network.GameWorld.Entities[allySpawn.EntityId];
             var allyBaseShield = ally.ShipRuntime.Shield.Capacity;
-            var allyIndex = network.GetWeaponEntityIndex(ally.EntityId);
+            var allyIndex = network.GetNetworkEntityIndex(ally.EntityId);
             var generation = session.PlayerController.PlayerSession.ControlGeneration;
             foreach (var invalid in new[]
                      {
@@ -189,7 +189,7 @@ public sealed class ShieldGameplayIntegrationTests
             Assert.That(ship.ShipRuntime.Shield.Capacity, Is.EqualTo(100));
             Assert.That(ally.ShipRuntime.Shield.Capacity, Is.EqualTo(allyBaseShield));
             var removedSpawn = network.GameWorld.ApproveSpawn(3, network.NetworkStartupData.PlayerStartupData);
-            var removedIndex = network.GetWeaponEntityIndex(removedSpawn.EntityId);
+            var removedIndex = network.GetNetworkEntityIndex(removedSpawn.EntityId);
             network.GameWorld.Despawn(3);
             var feedback = new List<AbilityActivationResult>();
             network.AbilityFeedback += feedback.Add;

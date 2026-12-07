@@ -11,7 +11,7 @@ public partial class NetworkManager
         if (IsHost()) return GameWorld.RequestRespawn(owner.ControllingPeerId, ship.EntityId, owner.ControlGeneration);
         return _clientJoin.Phase == ClientJoinPhase.Ready &&
             RpcId(1, nameof(RequestRespawn), SynchronizationCoordinator.SessionWireIdentity,
-                GetWeaponEntityIndex(ship.EntityId), owner.ControlGeneration) == Error.Ok;
+                GetNetworkEntityIndex(ship.EntityId), owner.ControlGeneration) == Error.Ok;
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]

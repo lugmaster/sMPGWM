@@ -12,15 +12,15 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class CraftingStateCodec
 {
-    internal const int Account = 0, Balance = 1, WalletRevision = 2, Items = 3, View = 4, OpenGeneration = 5, Count = 6;
+    internal const int Account = 0, Balance = 1, WalletRevision = 2, Items = 3, View = 4, OpenGeneration = 5, Outcome = 6, Count = 7;
     internal const int Station = 0, Token = 1, Revision = 2, CollectionRevision = 3, Slots = 4,
         ActiveRecipe = 5, RemainingTicks = 6, Pending = 7, Total = 8, Tick = 9, Queue = 10, ViewCount = 11;
     internal const int QueueRecipe = 0, QueueRequestedRecipe = 1, QueueRemaining = 2, QueueEntryCount = 3;
     internal static Array Encode(CraftingQueueState? queue, long token, long tick, CurrencyAccount account, Array items,
-        long openGeneration = 0)
+        long openGeneration = 0, CraftingCommandOutcome outcome = CraftingCommandOutcome.None)
     {
         using var view = queue == null ? new Array() : EncodeView(queue, token, tick);
-        return new Array { account.RuntimeId, account.Balance, account.Revision, items, view, openGeneration };
+        return new Array { account.RuntimeId, account.Balance, account.Revision, items, view, openGeneration, (int)outcome };
     }
 
     internal static Array EncodeView(CraftingQueueState queue, long token, long tick)
@@ -53,7 +53,8 @@ internal static class CraftingStateCodec
         for (var index = 0; index < Count; index++)
             if (state[index].VariantType != (index is Items or View ? Variant.Type.Array : Variant.Type.Int)) return false;
         account = state[Account].AsInt64(); balance = state[Balance].AsInt64(); revision = state[WalletRevision].AsInt64();
-        if (account is <= 0 or long.MaxValue || balance < 0 || revision is < 0 or long.MaxValue ||
+        if (state[Outcome].AsInt64() is < 0 or > (long)CraftingCommandOutcome.Rejected ||
+            account is <= 0 or long.MaxValue || balance < 0 || revision is < 0 or long.MaxValue ||
             state[OpenGeneration].AsInt64() is < 0 or long.MaxValue) return false;
         using var row = state[View].AsGodotArray();
         var identities = new HashSet<long>();
@@ -74,12 +75,6 @@ internal static class CraftingStateCodec
             }
         }
         return true;
-    }
-
-    internal static bool TryDecodeObserverView(Array state, out CraftingView? view, out HashSet<long> identities)
-    {
-        identities = new HashSet<long>();
-        return TryDecodeView(state, identities, out view);
     }
 
     private static bool TryDecodeView(Array row, HashSet<long> identities, out CraftingView? view)
@@ -120,6 +115,16 @@ internal static class CraftingStateCodec
         if (executions != total) return false;
         using var wireSlots = row[Slots].AsGodotArray();
         if (wireSlots.Count < InventoryController.InitialCapacity || wireSlots.Count > ItemContainer.MaxCapacity) return false;
+        if (!TryDecodeSlots(wireSlots, identities, out var entities)) return false;
+        view = new(row[Station].AsInt64(), row[Token].AsInt64(), row[Revision].AsInt64(),
+            new InventorySnapshot(row[CollectionRevision].AsInt64(), entities), (int)active,
+            row[RemainingTicks].AsInt64(), pending, total, row[Tick].AsInt64(), queue);
+        return true;
+    }
+
+    internal static bool TryDecodeSlots(Array wireSlots, HashSet<long> identities, out ItemEntity?[] entities)
+    {
+        entities = System.Array.Empty<ItemEntity?>();
         using var slots = wireSlots.Duplicate(true);
         var definitions = GameplayDefinitions.Current.Items.All;
         foreach (var value in slots)
@@ -131,11 +136,7 @@ internal static class CraftingStateCodec
                 item[1].VariantType != Variant.Type.Int || item[1].AsInt64() < 0 || item[1].AsInt64() >= definitions.Count) return false;
             item[1] = definitions[item[1].AsInt32()].Id;
         }
-        if (!ItemSnapshotCodec.DecodeSlots(slots, identities, out var entities)) return false;
-        view = new(row[Station].AsInt64(), row[Token].AsInt64(), row[Revision].AsInt64(),
-            new InventorySnapshot(row[CollectionRevision].AsInt64(), entities), (int)active,
-            row[RemainingTicks].AsInt64(), pending, total, row[Tick].AsInt64(), queue);
-        return true;
+        return ItemSnapshotCodec.DecodeSlots(slots, identities, out entities);
     }
 
     internal static bool IsConsistent(CraftingView previous, CraftingView next)

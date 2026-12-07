@@ -84,7 +84,7 @@ public partial class HeartbeatMonitor : AbstractSingleton<HeartbeatMonitor>
                 Log.Trace($"Heartbeat sent: peer={id} sequence={sequence} result={result}");
         }
     }
-    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = NetworkChannels.Control)]
     private void HeartbeatRequest(long sequence)
     {
         if (!_running || _host || !_active || Multiplayer.GetRemoteSenderId() != 1 || sequence <= _received) return;
@@ -94,7 +94,7 @@ public partial class HeartbeatMonitor : AbstractSingleton<HeartbeatMonitor>
         if (Log.IsEnabled(LogLevel.Trace))
             Log.Trace($"Heartbeat response sent: host=1 sequence={sequence} result={result}");
     }
-    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = NetworkChannels.Control)]
     private void HeartbeatResponse(long sequence)
     {
         var id = Multiplayer.GetRemoteSenderId();

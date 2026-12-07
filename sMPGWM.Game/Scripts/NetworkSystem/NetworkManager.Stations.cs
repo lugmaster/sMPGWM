@@ -21,7 +21,7 @@ public partial class NetworkManager
     private bool _hasDockingBaseline;
     public bool StationRequestPending => _stationRequestPending && GameWorld.LocalParticipant is { } owner &&
         owner.ControlGeneration == _pendingStationGeneration && owner.ControlledShip is { } ship &&
-        GetWeaponEntityIndex(ship.EntityId) == _pendingStationEntity;
+        GetNetworkEntityIndex(ship.EntityId) == _pendingStationEntity;
     public event Action<StationDockingResult>? StationRequestFinished;
     public event Action<long, long>? StationPermissionExpired;
 
@@ -35,7 +35,7 @@ public partial class NetworkManager
             GameWorld.LocalParticipant is not { ControlledShip: { } ship } owner ||
             !IsHost() && (_clientJoin.Phase != ClientJoinPhase.Ready || !ItemBaselineReady) ||
             _nextStationRequest >= long.MaxValue - 1) return false;
-        var entity = GetWeaponEntityIndex(ship.EntityId);
+        var entity = GetNetworkEntityIndex(ship.EntityId);
         if (entity <= 0) return false;
         var request = ++_nextStationRequest;
         _pendingStationEntity = entity;
@@ -119,7 +119,7 @@ public partial class NetworkManager
     private bool SendStationDockingBaseline(int peer)
     {
         using var rows = new Array();
-        foreach (var ship in GameWorld.Ships) rows.Add(StationDockingCodec.Encode(GetWeaponEntityIndex(ship.EntityId), ship.Docking));
+        foreach (var ship in GameWorld.Ships) rows.Add(StationDockingCodec.Encode(GetNetworkEntityIndex(ship.EntityId), ship.Docking));
         if (RpcId(peer, nameof(ReceiveStationDocking), SynchronizationCoordinator!.SessionWireIdentity, true, rows) == Error.Ok) return true;
         RejectJoin(peer, "Station docking baseline send failed.");
         return false;
@@ -133,7 +133,7 @@ public partial class NetworkManager
         foreach (var ship in GameWorld.Ships)
         {
             if (_publishedDocking.TryGetValue(ship.EntityId, out var revision) && revision == ship.Docking.Revision) continue;
-            (rows ??= new()).Add(StationDockingCodec.Encode(GetWeaponEntityIndex(ship.EntityId), ship.Docking));
+            (rows ??= new()).Add(StationDockingCodec.Encode(GetNetworkEntityIndex(ship.EntityId), ship.Docking));
             _publishedDocking[ship.EntityId] = ship.Docking.Revision;
         }
         var removed = 0;
@@ -172,7 +172,7 @@ public partial class NetworkManager
         if (peer == 1) StationPermissionExpired?.Invoke(stationId, reservationId);
         else if (MovementReady(peer) && CanSendToPeer(peer))
             RpcId(peer, nameof(ReceiveStationPermissionExpired), SynchronizationCoordinator.SessionWireIdentity,
-                GetWeaponEntityIndex(ship.EntityId), owner.ControlGeneration, stationId, reservationId, ship.Docking.Revision);
+                GetNetworkEntityIndex(ship.EntityId), owner.ControlGeneration, stationId, reservationId, ship.Docking.Revision);
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]

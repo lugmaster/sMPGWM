@@ -44,7 +44,7 @@ public partial class NetworkManager
                 }) ? TransferResult.Pending : TransferResult.PublicationInProgress;
         }
         if (_pendingItemRequest != 0) return TransferResult.Pending;
-        var entityIndex = player.ControlledShip is { } controlled ? GetWeaponEntityIndex(controlled.EntityId) : 0;
+        var entityIndex = player.ControlledShip is { } controlled ? GetNetworkEntityIndex(controlled.EntityId) : 0;
         if (player.ControlledShip != null && entityIndex == 0) return TransferResult.InvalidSession;
         _pendingItemRequest = ++_nextItemRequest;
         var result = RpcId(1, nameof(TransferItems), SynchronizationCoordinator.SessionWireIdentity, _pendingItemRequest,
@@ -111,7 +111,7 @@ public partial class NetworkManager
             !GameWorld.Players.TryGetValue(peer, out var player) || player.ControlledShip is not { } ship || request <= 0) return;
         if (_groupOutcomes.TryGetValue(peer, out var cached) && cached.Request == request)
         {
-            ReplyItemTransfer(peer, request, cached.Result, GetWeaponEntityIndex(ship.EntityId), player.ControlGeneration);
+            ReplyItemTransfer(peer, request, cached.Result, GetNetworkEntityIndex(ship.EntityId), player.ControlGeneration);
             return;
         }
         var result = TransferResult.StaleRevision;
@@ -122,7 +122,7 @@ public partial class NetworkManager
                 result = ship.RequestWeaponGroups(slot, ItemEntityId.FromNetwork(identity), revision, primary, secondary);
         }
         _groupOutcomes[peer] = (request, result);
-        ReplyItemTransfer(peer, request, result, GetWeaponEntityIndex(ship.EntityId), player.ControlGeneration);
+        ReplyItemTransfer(peer, request, result, GetNetworkEntityIndex(ship.EntityId), player.ControlGeneration);
     }
 
     private static bool ValidCell(int index, string slot) =>
@@ -136,7 +136,7 @@ public partial class NetworkManager
         var player = GameWorld.Players[peer];
         PrepareWeaponReplication(player);
         using var payload = ItemSnapshotCodec.Encode(player);
-        payload[2] = player.ControlledShip is { } ship ? GetWeaponEntityIndex(ship.EntityId) : 0;
+        payload[2] = player.ControlledShip is { } ship ? GetNetworkEntityIndex(ship.EntityId) : 0;
         if (RpcId(peer, nameof(ReceiveItems), SynchronizationCoordinator!.SessionWireIdentity, payload) != Error.Ok)
         {
             FailSession("Inventory snapshot send failed.");

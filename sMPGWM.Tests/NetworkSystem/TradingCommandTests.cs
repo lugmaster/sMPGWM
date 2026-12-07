@@ -56,7 +56,7 @@ public sealed class TradingCommandTests
         Assert.That(trader.Stock[0], Is.EqualTo(startingStock - 1));
         var view = network.CurrentTrader!;
         var command = new TradeCommand(network.SynchronizationCoordinator!.SessionWireIdentity,
-            network.GetWeaponEntityIndex(ship.EntityId), player.ControlGeneration, view.Token, 3,
+            network.GetNetworkEntityIndex(ship.EntityId), player.ControlGeneration, view.Token, 3,
             TradeAction.Purchase, station.Id, resource, (long)Find(trader.Inventory.InventorySnapshot, resource).Id.Value, 1,
             player.Account.Revision, ship.InventorySyncRevision, view.Revision, -1, 0);
         using var payload = TradeCommandCodec.Encode(command);
@@ -153,7 +153,7 @@ public sealed class TradingCommandTests
         Assert.That(trader.Revision, Is.EqualTo(before + 1));
         Assert.That(network.CurrentTrader!.InventorySnapshot.Slots[destination]!.Count, Is.EqualTo(quantity));
         var stale = new TradeCommand(network.SynchronizationCoordinator!.SessionWireIdentity,
-            network.GetWeaponEntityIndex(ship.EntityId), player.ControlGeneration, network.CurrentTrader.Token, 2,
+            network.GetNetworkEntityIndex(ship.EntityId), player.ControlGeneration, network.CurrentTrader.Token, 2,
             TradeAction.RearrangeTrader, station.Id, trader.Catalogue[0], (long)source.Entity.Id.Value, quantity,
             player.Account.Revision, ship.InventorySyncRevision, before, destination, 0);
         using var payload = TradeCommandCodec.Encode(stale);

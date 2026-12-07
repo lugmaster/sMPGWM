@@ -21,6 +21,7 @@ public partial class SteamNetwork : BaseNetwork
 
     protected override void StartTransport()
     {
+        ProjectSettings.SetSetting("steam/multiplayer_peer/max_channels", NetworkChannels.SteamLaneCount);
         _steamPeer = SteamMultiplayerPeer.Instantiate();
         Peer = _steamPeer;
         _steamPeer.ServerRelay = true;

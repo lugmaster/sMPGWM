@@ -37,6 +37,7 @@ public partial class GameWorld
     internal void InactivateEntity(ShipController ship)
     {
         if (!_entities.Remove(ship.EntityId)) return;
+        TopologyChanged();
         EntityInactivated?.Invoke(ship);
         if (ship.Agent is { } agent) SquadMembershipIndex.Remove(agent);
         ship.Releasing -= OnShipReleasing;
@@ -65,7 +66,10 @@ public partial class GameWorld
         ship.Destroyed -= OnShipDestroyed;
         ReleaseAgent(ship.Agent);
         if (_entities.TryGetValue(ship.EntityId, out var registered) && ReferenceEquals(registered, ship))
+        {
             _entities.Remove(ship.EntityId);
+            TopologyChanged();
+        }
         if (ship.ControllingPlayer is { } player) _records.Remove(player.ControllingPeerId);
     }
 

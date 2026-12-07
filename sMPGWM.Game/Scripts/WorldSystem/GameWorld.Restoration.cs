@@ -250,6 +250,7 @@ public partial class GameWorld
         _loot = loot;
         ItemStore = store;
         _entities = ships;
+        TopologyChanged();
         foreach (var ship in ships.Values) WireEntityLifetime(ship);
         foreach (var agent in agents) RegisterAgent(agent);
         _players = players;
@@ -259,7 +260,11 @@ public partial class GameWorld
         InitialCompletedTick = state.CompletedTick;
         _restoredState = state;
         if (Universe == null && state.Universe != null) InstallUniverse(state.Universe);
-        foreach (var owner in players.Values) owner.ControlledShipChanged += TrackBinding;
+        foreach (var owner in players.Values)
+        {
+            owner.ControlledShipChanged += TrackBinding;
+            owner.BindingRevisionChanged += TopologyChanged;
+        }
         foreach (var ship in ships.Values) EntitySpawned?.Invoke(ship);
         SetLocalParticipant(players.GetValueOrDefault(_localPeer));
     }

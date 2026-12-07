@@ -128,7 +128,7 @@ public sealed class CraftingSessionSafetyTests
     private static Array State(CraftingCommandTests.Fixture fixture, long generation, bool includeView)
     {
         var player = fixture.Context.GameWorld.Players[1];
-        using var items = StationItemCodec.EncodeItems(player, fixture.Network.GetWeaponEntityIndex(player.ControlledShip!.EntityId));
+        using var items = StationItemCodec.EncodeItems(player, fixture.Network.GetNetworkEntityIndex(player.ControlledShip!.EntityId));
         return CraftingStateCodec.Encode(includeView ? fixture.Queue : null, fixture.Network.CurrentCrafting?.Token ?? 0,
             fixture.Tick, player.Account!, items, generation);
     }
@@ -137,7 +137,7 @@ public sealed class CraftingSessionSafetyTests
     {
         var player = fixture.Context.GameWorld.Players[1];
         Invoke(fixture.Network, "OpenCraftingFor", 1, fixture.Network.SynchronizationCoordinator!.SessionWireIdentity,
-            fixture.Network.GetWeaponEntityIndex(player.ControlledShip!.EntityId), player.ControlGeneration, fixture.Station.Id, generation);
+            fixture.Network.GetNetworkEntityIndex(player.ControlledShip!.EntityId), player.ControlGeneration, fixture.Station.Id, generation);
     }
 
     private static void Apply(NetworkManager network, Array state, long request = 0) =>

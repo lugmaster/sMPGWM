@@ -15,6 +15,94 @@ namespace sMPGWM.Tests.NetworkSystem;
 [Category("Godot")]
 public sealed class CraftingStateReplicationTests
 {
+    [TestCase(-1L)]
+    [TestCase(3L)]
+    [TestCase(long.MaxValue)]
+    public void AggregateRejectsUnknownCommandOutcome(long outcome)
+    {
+        using var fixture = new Fixture();
+        using var state = fixture.State();
+        state[CraftingStateCodec.Outcome] = outcome;
+        Assert.That(CraftingStateCodec.TryDecode(state, out _, out _, out _, out _), Is.False);
+    }
+
+    [Test]
+    public void CompletionDeltaContainsOnlyChangedSlotsAndQueueRowsAndRejectsWrongBaseline()
+    {
+        using var fixture = new Fixture();
+        var cargo = fixture.SourcePlayer.InventoryController!.ItemContainer;
+        for (var index = 0; index < 5; index++)
+            Assert.That(fixture.Source.Crafting.Enqueue(fixture.Queue, cargo, fixture.Recipe, 1, 0), Is.EqualTo(CraftingResult.Success));
+        var before = CraftingDeltaCodec.Capture(fixture.Queue, 1, 0);
+        var tick = fixture.Queue.ActiveDeadlineTick;
+        fixture.Source.Crafting.Advance(tick);
+        var after = CraftingDeltaCodec.Capture(fixture.Queue, 1, tick);
+        using var delta = CraftingDeltaCodec.Encode(before, after);
+        using var values = delta[CraftingDeltaCodec.SlotValues].AsGodotArray();
+        using var rows = delta[CraftingDeltaCodec.QueueRows].AsGodotArray();
+        Assert.That(values.Count, Is.EqualTo(1));
+        Assert.That(rows.Count, Is.Zero);
+        Assert.That(CraftingDeltaCodec.TryDecode(delta, before, out var decoded, out _), Is.True);
+        Assert.That(decoded!.Queue, Is.EqualTo(after.Queue));
+        Assert.That(decoded.InventorySnapshot.Slots, Is.EqualTo(after.InventorySnapshot.Slots));
+        Assert.That(before.InventorySnapshot.Occupied, Is.Empty);
+        Assert.That(CraftingDeltaCodec.TryDecode(delta, after, out _, out _), Is.False);
+        delta[CraftingDeltaCodec.CollectionRevision] = before.InventorySnapshot.Revision;
+        Assert.That(CraftingDeltaCodec.TryDecode(delta, before, out _, out _), Is.False);
+    }
+
+    [Test]
+    public void ConsecutiveDeltasWhilePendingUseReceivedBaselineAndFlushLatestView()
+    {
+        using var fixture = new Fixture();
+        Assert.That(fixture.Source.Crafting.Enqueue(fixture.Queue, fixture.SourcePlayer.InventoryController!.ItemContainer,
+            fixture.Recipe, 3, 0), Is.EqualTo(CraftingResult.Success));
+        using var terminal = fixture.State();
+        using (var initialState = terminal.Duplicate(true)) fixture.Apply(initialState);
+        var initial = fixture.Network.CurrentCrafting!;
+        typeof(NetworkManager).GetField("_pendingCrafting", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(fixture.Network, 7L);
+        var baseline = CraftingDeltaCodec.Capture(fixture.Queue, 1, 0);
+        for (var index = 0; index < 2; index++)
+        {
+            var tick = fixture.Queue.ActiveDeadlineTick;
+            fixture.Source.Crafting.Advance(tick);
+            var next = CraftingDeltaCodec.Capture(fixture.Queue, 1, tick);
+            using var delta = CraftingDeltaCodec.Encode(baseline, next);
+            typeof(NetworkManager).GetMethod("ApplyCraftingView", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(fixture.Network, [1L, delta]);
+            baseline = next;
+            Assert.That(fixture.Network.CurrentCrafting, Is.SameAs(initial));
+        }
+        typeof(NetworkManager).GetMethod("ApplyCraftingState", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(fixture.Network, [7L, "", terminal, false]);
+        Assert.That(fixture.Network.CurrentCrafting!.TotalExecutions, Is.EqualTo(1));
+        Assert.That(fixture.Network.CurrentCrafting.InventorySnapshot.Occupied[0].Entity.Count,
+            Is.EqualTo(2 * fixture.Recipe.Output.Quantity));
+        var finalTick = fixture.Queue.ActiveDeadlineTick;
+        fixture.Source.Crafting.Advance(finalTick);
+        using var finalDelta = CraftingDeltaCodec.Encode(baseline, CraftingDeltaCodec.Capture(fixture.Queue, 1, finalTick));
+        typeof(NetworkManager).GetMethod("ApplyCraftingView", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(fixture.Network, [1L, finalDelta]);
+        Assert.That(fixture.Network.CurrentCrafting.TotalExecutions, Is.Zero);
+    }
+
+    [Test]
+    public void DeltaRejectsOutOfRangeSlotAndInvalidQueueSplice()
+    {
+        using var fixture = new Fixture();
+        var before = CraftingDeltaCodec.Capture(fixture.Queue, 1, 0);
+        fixture.Source.ItemStore.CreateItems(fixture.Queue.Collection.ItemContainer, "hydrogen", 1);
+        fixture.Queue.Revision++;
+        var after = CraftingDeltaCodec.Capture(fixture.Queue, 1, 1);
+        using var delta = CraftingDeltaCodec.Encode(before, after);
+        using var indices = delta[CraftingDeltaCodec.SlotIndices].AsGodotArray();
+        indices[0] = after.InventorySnapshot.Capacity;
+        Assert.That(CraftingDeltaCodec.TryDecode(delta, before, out _, out _), Is.False);
+        indices[0] = 0;
+        delta[CraftingDeltaCodec.QueueSuffix] = 1;
+        Assert.That(CraftingDeltaCodec.TryDecode(delta, before, out _, out _), Is.False);
+    }
+
     [Test]
     public void ConfirmedInventoryWalletAndQueueAreInstalledTogetherAndOldStateIsIgnored()
     {
@@ -118,9 +206,9 @@ public sealed class CraftingStateReplicationTests
         typeof(NetworkManager).GetField("_pendingCrafting", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(fixture.Network, 7L);
         var tick = fixture.Queue.ActiveDeadlineTick;
         fixture.Source.Crafting.Advance(tick);
-        using (var observer = CraftingStateCodec.EncodeView(fixture.Queue, 1, tick))
+        using (var observer = CraftingDeltaCodec.Encode(previous!, CraftingDeltaCodec.Capture(fixture.Queue, 1, tick)))
         {
-            Assert.That(observer.Count, Is.EqualTo(CraftingStateCodec.ViewCount));
+            Assert.That(observer.Count, Is.EqualTo(CraftingDeltaCodec.Count));
             typeof(NetworkManager).GetMethod("ApplyCraftingView", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .Invoke(fixture.Network, [1L, observer]);
         }
@@ -145,11 +233,11 @@ public sealed class CraftingStateReplicationTests
         var previous = fixture.Network.CurrentCrafting;
         fixture.Source.ItemStore.CreateItems(fixture.Queue.Collection.ItemContainer, "hydrogen", 1);
         fixture.Queue.Revision++;
-        using var observer = CraftingStateCodec.EncodeView(fixture.Queue, 1, 1);
+        using var observer = CraftingDeltaCodec.Encode(previous!, CraftingDeltaCodec.Capture(fixture.Queue, 1, 1));
         var apply = typeof(NetworkManager).GetMethod("ApplyCraftingView", BindingFlags.Instance | BindingFlags.NonPublic)!;
         apply.Invoke(fixture.Network, [2L, observer]);
         Assert.That(fixture.Network.CurrentCrafting, Is.SameAs(previous));
-        using var slots = observer[CraftingStateCodec.Slots].AsGodotArray();
+        using var slots = observer[CraftingDeltaCodec.SlotValues].AsGodotArray();
         using var item = slots[0].AsGodotArray();
         item[0] = (long)fixture.TargetPlayer.InventoryController!.InventorySnapshot.Occupied[0].Entity.Id.Value;
         apply.Invoke(fixture.Network, [1L, observer]);
@@ -239,8 +327,8 @@ public sealed class CraftingStateReplicationTests
             TargetPlayer.ControlledShip!.InstallDockingState(new StationDockingState(1, 1, 1, 0,
                 StationDockingPhase.Docked, 3000, 0, Vector2.Zero, TargetPlayer.ControlGeneration), station);
             Network = new NetworkManager { GameWorld = Target };
-            ((Dictionary<int, string>)typeof(NetworkManager).GetField("_weaponEntityNames",
-                BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Network)!).Add(1, spawn.EntityId);
+            ((SessionEntityRegistry)typeof(NetworkManager).GetField("_entityRegistry",
+                BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Network)!).Register(1, spawn.EntityId);
             typeof(NetworkManager).GetField("_craftingOpenStation", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(Network, 1L);
             typeof(NetworkManager).GetField("_craftingOpenGeneration", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(Network, 1L);
             Queue = Source.Crafting.GetOrCreate(1, SourcePlayer.Account);

@@ -7,7 +7,7 @@ using sMPGWM.Scripts.ItemSystem;
 
 namespace sMPGWM.Scripts.CraftingSystem;
 
-public sealed class CraftingService(ItemStore store)
+public sealed class CraftingService
 {
     public const int TicksPerSecond = SimulationTiming.StepsPerSecond;
     public const int MaxQueuedExecutions = 4096;
@@ -18,8 +18,15 @@ public sealed class CraftingService(ItemStore store)
     private long _currentTick = -1;
     private readonly Dictionary<(long Station, long Account), CraftingQueueState> _queues = new();
     private readonly List<(long Station, long Account)> _removed = new();
+    private readonly ItemStore store;
     public Exception? LastPublicationError { get; private set; }
     public event Action<CraftingQueueState>? Changed;
+
+    public CraftingService(ItemStore store)
+    {
+        this.store = store;
+        store.PrepareCraftingTransactions();
+    }
 
     // TEST-SUPPORT: CRAFTING-INSTALL-FAILURE-1
     // Tests: sMPGWM.Tests.CraftingSystem.CraftingServiceTests
@@ -381,7 +388,12 @@ public sealed class CraftingService(ItemStore store)
             Publish(ref transaction, state);
             return true;
         }
-        finally { LastPublicationError ??= transaction.PublicationError; transaction.Dispose(); }
+        finally
+        {
+            LastPublicationError ??= transaction.PublicationError;
+            store.ReleaseCraftingTransaction();
+            transaction.Dispose();
+        }
     }
 
     public void DestroyStation(long stationId)

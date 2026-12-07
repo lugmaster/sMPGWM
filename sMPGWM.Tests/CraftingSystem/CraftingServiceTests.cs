@@ -687,6 +687,44 @@ public sealed class CraftingServiceTests
     }
 
     [Test]
+    public void WarmedCompletionsAllocateOnlyChangedItems()
+    {
+        const int completions = 100;
+        Seed("mixed_gases", completions + 20);
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, completions + 20, 0), Is.EqualTo(CraftingResult.Success));
+        for (var index = 1; index <= 20; index++) _service.Advance(Duration * index);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var index = 21; index <= completions + 20; index++) _service.Advance(Duration * index);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        TestContext.Out.WriteLine($"100 warmed crafting completions: {allocated} bytes.");
+        Assert.That(allocated, Is.LessThanOrEqualTo(completions * 160));
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(completions + 20));
+        Assert.That(_state.TotalExecutions, Is.Zero);
+    }
+
+    [Test]
+    public void ReusedCompletionJournalPreservesSnapshotsAndRollsBackCurrentExecution()
+    {
+        Seed("mixed_gases", 3);
+        Assert.That(_service.Enqueue(_state, _cargo, _recipe, 3, 0), Is.EqualTo(CraftingResult.Success));
+        _service.Advance(Duration);
+        var first = _state.Collection.InventorySnapshot;
+        var originalIds = _state.Collection.ItemContainer.Slots;
+        var item = Find(_state.Collection.ItemContainer, "hydrogen");
+        _service.InstallationStage = _ => throw new InvalidOperationException("Injected completion failure");
+        _service.Advance(Duration * 2);
+        Assert.That(_state.TotalExecutions, Is.EqualTo(2));
+        Assert.That(Find(_state.Collection.ItemContainer, "hydrogen"), Is.SameAs(item));
+        Assert.That(_state.Collection.ItemContainer.Slots, Is.SameAs(originalIds));
+        _service.InstallationStage = null;
+        _service.Advance(Duration * 3);
+        Assert.That(first.Slots[0]!.Count, Is.EqualTo(1));
+        Assert.That(Count(_state.Collection.ItemContainer, "hydrogen"), Is.EqualTo(3));
+        Assert.That(_store.GetItem(item.Id).Count, Is.EqualTo(3));
+        Assert.That(_state.TotalExecutions, Is.Zero);
+    }
+
+    [Test]
     public void CatchupRetainsFirstPublicationFailureAndContinuesCommitting()
     {
         Seed("mixed_gases", 2);

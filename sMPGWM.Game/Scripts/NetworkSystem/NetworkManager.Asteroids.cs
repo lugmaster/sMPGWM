@@ -516,12 +516,12 @@ public partial class NetworkManager
 
     private void TryConfirmSpawnReady()
     {
-        if (_stopped || _spawnReadySent || !_hasAsteroidBaseline || !_hasResourceBaseline || !_hasDockingBaseline || !_hasItemBaseline || !_hasWeaponMap || !_hasWalletBaseline ||
+        if (_stopped || _spawnReadySent || !_hasAsteroidBaseline || !_hasResourceBaseline || !_hasDockingBaseline || !_hasItemBaseline || !_hasEntityMap || !_hasWalletBaseline ||
             _clientJoin.Phase != ClientJoinPhase.AwaitingCompletion || _clientJoin.Expired(Time.GetTicksMsec()) ||
             GameWorld.LocalParticipant is not { } owner) return;
         _spawnReadySent = true;
         if (RpcId(1, nameof(ConfirmSpawnReady), SynchronizationCoordinator!.SessionWireIdentity,
-                owner.ControlledShip is { } controlled ? GetWeaponEntityIndex(controlled.EntityId) : 0,
+                owner.ControlledShip is { } controlled ? GetNetworkEntityIndex(controlled.EntityId) : 0,
                 owner.ControlGeneration) != Error.Ok) FailSession("Spawn acknowledgement failed.");
     }
 

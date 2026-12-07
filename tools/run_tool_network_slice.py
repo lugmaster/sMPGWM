@@ -1,4 +1,4 @@
-"""Verify mining event delivery/deduplication and repair health replication over real ENet."""
+"""Verify unreliable tool pulse delivery, reordering, deduplication and repair health replication over real ENet."""
 import os
 from pathlib import Path
 import re
@@ -63,15 +63,17 @@ def main():
         client, client_log = launch("client")
         wait_for(host_log, "TOOL_NETWORK SENT_AND_REPAIRED", host)
         wait_for(client_log, "TOOL_NETWORK REPAIR_REPLICATED", client)
-        wait_for(client_log, "Mining laser hit asteroid 1/1/1:", client)
+        wait_for(client_log, "TOOL_NETWORK PULSE 5", client)
+        wait_for(host_log, "Heartbeat response accepted:", host)
         for log in (host_log, client_log):
             text = log.read_text(encoding="utf-8", errors="replace")
-            hits = re.findall(r"Mining laser hit asteroid (\d+/\d+/\d+):", text)
-            if hits != ["1/1/0", "1/1/1"]:
-                raise RuntimeError(f"Expected exactly two ordered hits, got {hits}; see {log}")
+            pulses = sorted(int(value) for value in re.findall(r"TOOL_NETWORK PULSE (\d+)", text))
+            expected = [5] if log == host_log else [1, 2, 5]
+            if pulses != expected:
+                raise RuntimeError(f"Expected pulses {expected}, got {pulses}; see {log}")
             if "ERROR:" in text or "TOOL_NETWORK FAIL" in text:
                 raise RuntimeError(f"Unexpected engine errors; see {log}")
-        print("TOOL_NETWORK passed: host/client hit logs, duplicate and wrong-session rejection, repair health replication", flush=True)
+        print("TOOL_NETWORK passed: unreliable tool pulses, reorder admission, duplicate/stale/wrong-session rejection, repair health replication, control-channel heartbeat", flush=True)
     finally:
         for process, stream, _ in processes:
             if process.poll() is None:

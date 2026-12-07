@@ -124,7 +124,7 @@ public sealed partial class ItemStore
         private void Replace(bool rollback)
         {
             foreach (var container in containers)
-                foreach (var change in container.Changes)
+                foreach (var change in container.Changes.AsSpan(0, container.ChangeCount))
                 {
                     var item = rollback ? change.After : change.Before;
                     if (item != null) { store._items.Remove(item.Id); store._locations.Remove(item.Id); }
@@ -133,7 +133,7 @@ public sealed partial class ItemStore
             {
                 var state = rollback ? container.Before : container.After;
                 state.Install();
-                foreach (var change in container.Changes)
+                foreach (var change in container.Changes.AsSpan(0, container.ChangeCount))
                 {
                     var item = rollback ? change.Before : change.After;
                     if (change.Slot < state.Container.Capacity) state.Container.Entities[change.Slot] = item;
@@ -144,31 +144,40 @@ public sealed partial class ItemStore
             }
         }
 
-        internal readonly struct ContainerChange
+        internal struct ContainerChange
         {
-            internal readonly ItemContainer.PreparedState Before, After;
-            internal readonly SlotChange[] Changes;
-            internal readonly int AddedCount;
+            internal ItemContainer.PreparedState Before, After;
+            internal SlotChange[] Changes;
+            internal int AddedCount, ChangeCount;
+
+            internal ContainerChange(int capacity) => Changes = new SlotChange[capacity];
 
             internal ContainerChange(ItemContainer container, ItemEntity?[] slots)
             {
-                Before = container.CapturePreparedState();
                 var previous = container.Entities;
                 var count = 0;
+                for (var index = 0; index < slots.Length; index++)
+                {
+                    var before = index < previous.Length ? previous[index] : null;
+                    if (!ReferenceEquals(before, slots[index])) count++;
+                }
+                Changes = new SlotChange[count];
+                Capture(container, slots);
+            }
+
+            internal void Capture(ItemContainer container, ItemEntity?[] slots)
+            {
+                Clear();
+                Before = container.CapturePreparedState();
+                var previous = container.Entities;
                 AddedCount = 0;
+                ChangeCount = 0;
                 for (var index = 0; index < slots.Length; index++)
                 {
                     var before = index < previous.Length ? previous[index] : null;
                     if (ReferenceEquals(before, slots[index])) continue;
-                    count++;
+                    Changes[ChangeCount++] = new(index, before, slots[index]);
                     if (before == null && slots[index] != null) AddedCount++;
-                }
-                Changes = new SlotChange[count];
-                var next = 0;
-                for (var index = 0; index < slots.Length; index++)
-                {
-                    var before = index < previous.Length ? previous[index] : null;
-                    if (!ReferenceEquals(before, slots[index])) Changes[next++] = new(index, before, slots[index]);
                 }
                 // Public slot views and inventory snapshots retain their own immutable arrays.
                 var installed = previous;
@@ -178,6 +187,14 @@ public sealed partial class ItemStore
                     Array.Copy(previous, installed, Math.Min(previous.Length, installed.Length));
                 }
                 After = new ItemContainer.PreparedState(container, installed, null, checked(container.Revision + 1));
+            }
+
+            internal void Clear()
+            {
+                Array.Clear(Changes, 0, ChangeCount);
+                ChangeCount = 0;
+                Before = default;
+                After = default;
             }
         }
 

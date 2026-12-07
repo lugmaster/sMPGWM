@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WeaponSystem;
@@ -14,11 +13,8 @@ public partial class NetworkManager
     private readonly AcceptedShot[] _pendingShots = new AcceptedShot[PendingShotCapacity];
     private readonly byte[][] _shotPacketBuffers = CreateShotPacketBuffers();
     private readonly ShotSequenceWindow _shotSequences = new();
-    private readonly Dictionary<string, int> _weaponEntities = new(WorldTopology.MaxEntities, StringComparer.Ordinal);
-    private readonly Dictionary<int, string> _weaponEntityNames = new(WorldTopology.MaxEntities);
-    private int _nextWeaponEntity, _stagedShotCount, _pendingShotCount;
+    private int _stagedShotCount, _pendingShotCount;
     private Guid _shotSession;
-    private bool _hasWeaponMap;
     public long WeaponBaselineCutoff { get; private set; } = -1;
     public int ShotStagingHighWater { get; private set; }
     public long ShotStagingDrops { get; private set; }
@@ -38,71 +34,10 @@ public partial class NetworkManager
         return buffers;
     }
 
-    public int GetWeaponEntityIndex(string entity)
-    {
-        if (_weaponEntities.TryGetValue(entity, out var index)) return index;
-        if (!IsHost() || !GameWorld.Entities.ContainsKey(entity)) return 0;
-        index = checked(++_nextWeaponEntity);
-        _weaponEntities.Add(entity, index); _weaponEntityNames.Add(index, entity);
-        return index;
-    }
-
-    public string? ResolveNetworkEntity(int index) => _weaponEntityNames.TryGetValue(index, out var entity) ? entity : null;
-
-    private Godot.Collections.Array WeaponEntityMap()
-    {
-        var rows = new Godot.Collections.Array();
-        foreach (var entity in GameWorld.Entities.Keys)
-            rows.Add(new Godot.Collections.Array { GetWeaponEntityIndex(entity), entity });
-        return rows;
-    }
-
-    private void PublishWeaponEntityMap()
-    {
-        var rows = WeaponEntityMap();
-        foreach (var (peer, join) in _joins.Snapshot())
-            if (join.ReceivesWorld && CanSendToPeer(peer)) RpcId(peer, nameof(ReceiveWeaponEntityMap), SynchronizationCoordinator!.SessionWireIdentity, rows);
-        // Retain only living topology entries; numeric IDs are never reused in this transport session.
-        if (_weaponEntities.Count > GameWorld.Entities.Count)
-        {
-            var removed = new List<string>();
-            foreach (var entity in _weaponEntities.Keys)
-                if (!GameWorld.Entities.ContainsKey(entity)) removed.Add(entity);
-            foreach (var entity in removed)
-            { _weaponEntityNames.Remove(_weaponEntities[entity]); _weaponEntities.Remove(entity); }
-        }
-    }
-
-    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void ReceiveWeaponEntityMap(string session, Godot.Collections.Array rows)
-    {
-        if (!IsHostMessage() || SynchronizationCoordinator == null || !Guid.TryParseExact(session, "N", out var identity) || identity == Guid.Empty ||
-            (_clientJoin.Phase != ClientJoinPhase.AwaitingSnapshot && identity != SynchronizationCoordinator.Session) ||
-            rows.Count > WorldTopology.MaxEntities) return;
-        var indices = new HashSet<int>(); var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var value in rows)
-        {
-            if (value.VariantType != Variant.Type.Array) return;
-            var row = value.AsGodotArray();
-            if (row.Count != 2 || row[0].VariantType != Variant.Type.Int || row[1].VariantType != Variant.Type.String ||
-                row[0].AsInt64() <= 0 || row[0].AsInt64() > int.MaxValue || !Guid.TryParseExact(row[1].AsString(), "N", out _) ||
-                !indices.Add(row[0].AsInt32()) || !names.Add(row[1].AsString())) return;
-        }
-        _weaponEntities.Clear(); _weaponEntityNames.Clear();
-        foreach (var value in rows)
-        {
-            var row = value.AsGodotArray(); var index = row[0].AsInt32(); var name = row[1].AsString();
-            _weaponEntities.Add(name, index); _weaponEntityNames.Add(index, name);
-        }
-        _shotSession = identity;
-        _hasWeaponMap = true;
-        TryConfirmSpawnReady();
-    }
-
     public void StageShot(AcceptedShot shot)
     {
         if (!IsHost() || SynchronizationCoordinator == null || shot.Session != SynchronizationCoordinator.Session || !ShotEventCodec.IsValid(shot)) return;
-        if (_weaponEntityNames.TryGetValue(shot.Entity, out var entity) && GameWorld.Entities.TryGetValue(entity, out var ship))
+        if (ResolveNetworkEntity(shot.Entity) is { } entity && GameWorld.Entities.TryGetValue(entity, out var ship))
             ShotReceived?.Invoke(shot, ship, shot.Tick);
         if (_stagedShotCount == ShotStagingCapacity) { ShotStagingDrops++; return; }
         _stagedShots[_stagedShotCount++] = shot;
@@ -133,7 +68,7 @@ public partial class NetworkManager
         _stagedShotCount = 0;
     }
 
-    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable)]
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable, TransferChannel = NetworkChannels.Realtime)]
     private void ReceiveShots(byte[] bytes)
     {
         if (!IsHostMessage() || _clientJoin.Phase != ClientJoinPhase.Ready || SynchronizationCoordinator == null ||
@@ -155,7 +90,7 @@ public partial class NetworkManager
         {
             var shot = _pendingShots[i];
             ShipController? ship = null;
-            if (_weaponEntityNames.TryGetValue(shot.Entity, out var entity)) GameWorld.Entities.TryGetValue(entity, out ship);
+            if (ResolveNetworkEntity(shot.Entity) is { } entity) GameWorld.Entities.TryGetValue(entity, out ship);
             var timeline = ship?.LocallyControlled == true ? localTick : remoteTick;
             var expired = shot.Tick <= WeaponBaselineCutoff || (ship == null ? localTick - shot.Tick > 30 : timeline - shot.Tick > 30);
             if (!expired && (ship == null || timeline < shot.Tick)) continue;
@@ -167,8 +102,8 @@ public partial class NetworkManager
 
     public void ClearShotPresentation(Guid session, long cutoff)
     {
-        ClearMiningHits(_shotSession != session);
-        if (_shotSession != session) { _weaponEntities.Clear(); _weaponEntityNames.Clear(); _nextWeaponEntity = 0; _hasWeaponMap = false; }
+        ClearToolPulses(session, cutoff);
+        if (_shotSession != session) { _entityRegistry.Clear(); _hasEntityMap = false; }
         _shotSession = session; WeaponBaselineCutoff = cutoff;
         _pendingShotCount = 0; _stagedShotCount = 0;
         Array.Clear(_pendingShots); Array.Clear(_stagedShots);

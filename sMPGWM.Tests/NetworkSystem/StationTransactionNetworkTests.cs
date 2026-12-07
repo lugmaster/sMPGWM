@@ -59,7 +59,7 @@ public sealed class StationTransactionNetworkTests
         var player = fixture.Crafting.Context.GameWorld.Players[1];
         foreach (var generation in new[] { old, current })
             Invoke(network, "OpenTradingFor", 1, network.SynchronizationCoordinator!.SessionWireIdentity,
-                network.GetWeaponEntityIndex(player.ControlledShip!.EntityId), player.ControlGeneration,
+                network.GetNetworkEntityIndex(player.ControlledShip!.EntityId), player.ControlGeneration,
                 fixture.Crafting.Station.Id, generation);
         Assert.That(network.CurrentTrader!.Token, Is.EqualTo(token));
         fixture.Purchase();
@@ -141,7 +141,7 @@ public sealed class StationTransactionNetworkTests
         var previous = fixture.Network.CurrentCrafting;
         var deadline = fixture.Crafting.Queue.ActiveDeadlineTick;
         fixture.Crafting.Context.GameWorld.Crafting.Advance(deadline);
-        using (var observer = CraftingStateCodec.EncodeView(fixture.Crafting.Queue, previous!.Token, deadline))
+        using (var observer = CraftingDeltaCodec.Encode(previous!, CraftingDeltaCodec.Capture(fixture.Crafting.Queue, previous!.Token, deadline)))
             Invoke(fixture.Network, "ApplyCraftingView", Field<long>(fixture.Network, "_craftingOpenGeneration"), observer);
         Assert.That(fixture.Network.CurrentCrafting, Is.SameAs(previous));
         var notifications = 0;

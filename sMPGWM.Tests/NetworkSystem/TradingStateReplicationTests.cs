@@ -228,9 +228,9 @@ public sealed class TradingStateReplicationTests
             Network = new NetworkManager { GameWorld = Target };
             typeof(NetworkManager).GetField("_tradingOpenGeneration", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(Network, 1L);
             typeof(NetworkManager).GetField("_tradingOpenStation", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(Network, 1L);
-            var map = (Dictionary<int, string>)typeof(NetworkManager).GetField("_weaponEntityNames",
+            var map = (SessionEntityRegistry)typeof(NetworkManager).GetField("_entityRegistry",
                 BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Network)!;
-            map.Add(1, record.EntityId);
+            map.Register(1, record.EntityId);
             for (var i = 0; i < GameplayDefinitions.Current.Items.All.Count; i++)
                 if (GameplayDefinitions.Current.Items.All[i].Id == "iron_ore") { _definition = i; break; }
         }

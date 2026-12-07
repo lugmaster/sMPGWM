@@ -292,7 +292,7 @@ public sealed class CraftingCommandTests
         {
             var player = Context.GameWorld.Players[1];
             var ship = player.ControlledShip!;
-            return new(Network.SynchronizationCoordinator!.SessionWireIdentity, Network.GetWeaponEntityIndex(ship.EntityId),
+            return new(Network.SynchronizationCoordinator!.SessionWireIdentity, Network.GetNetworkEntityIndex(ship.EntityId),
                 player.ControlGeneration, Network.CurrentCrafting!.Token, request, action, Station.Id,
                 action is CraftingAction.Enqueue or CraftingAction.CancelRecipe ? RecipeIndex : -1, 0, quantity,
                 player.Account!.Revision, ship.InventorySyncRevision, Queue.Revision, -1, false);

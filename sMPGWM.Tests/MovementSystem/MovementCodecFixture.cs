@@ -20,15 +20,15 @@ internal sealed class MovementCodecFixture
 
     public byte[] Snapshot(Guid session, long tick, IReadOnlyList<MovementSample> samples)
     {
-        var bytes = new byte[MovementWire.SnapshotHeaderBytes + samples.Count * MovementWire.SampleBytes];
-        MovementWire.SnapshotInto(session, tick, samples, Index, bytes);
+        var bytes = new byte[MovementWire.SnapshotHeaderBytes + samples.Count * MovementWire.BaselineSampleBytes];
+        MovementWire.BaselineInto(session, tick, samples, Index, bytes);
         return bytes;
     }
 
     public bool ReadSnapshot(byte[] bytes, out Guid session, out long tick, out List<MovementSample> samples)
     {
         samples = new(MovementWire.MaxPlayers);
-        return MovementWire.ReadSnapshot(bytes, Resolve, samples, out session, out tick);
+        return MovementWire.ReadBaseline(bytes, Resolve, samples, out session, out tick);
     }
 
     public byte[] Commands(Guid session, string entity, long generation, MovementCommand[] commands)

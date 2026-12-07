@@ -215,11 +215,13 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             try { EnrollEconomyPlayer(peer, credential); }
             catch (InvalidOperationException error) { RejectJoin(peer, error.Message); return; }
             GameWorld.ApproveSpawn(peer, data);
-            using var snapshot = WorldTopologyCodec.Encode(GameWorld.CaptureTopology(), GetWeaponEntityIndex);
+            using var snapshot = WorldTopologyCodec.Encode(GameWorld.CaptureTopology(), GetNetworkEntityIndex);
             if (!SendUniverse(peer)) { RejectJoin(peer, "Universe manifest send failed."); return; }
-            if (RpcId(peer, nameof(ReceiveWeaponEntityMap), SynchronizationCoordinator!.SessionWireIdentity, WeaponEntityMap()) != Error.Ok)
+            using var entityMap = NetworkEntityMap();
+            if (RpcId(peer, nameof(ReceiveNetworkEntityMap), SynchronizationCoordinator!.SessionWireIdentity, entityMap) != Error.Ok)
             { RejectJoin(peer, "Entity topology send failed."); return; }
-            if (RpcId(peer, nameof(ReceiveInitialSpawns), snapshot, SynchronizationCoordinator!.Baseline(), GameplaySnapshot()) != Error.Ok)
+            using var gameplay = GameplaySnapshot();
+            if (RpcId(peer, nameof(ReceiveInitialSpawns), snapshot, SynchronizationCoordinator!.Baseline(), gameplay) != Error.Ok)
             {
                 RejectJoin(peer, "Initial spawn send failed.");
                 return;
@@ -230,7 +232,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
                 RejectJoin(peer, "Player join timed out.");
                 return;
             }
-            PublishWeaponEntityMap();
+            PublishNetworkEntityMap();
             foreach (var other in _joins.Snapshot())
                 if (other.Key != peer && other.Value.ReceivesWorld)
                     if (RpcId(other.Key, nameof(ReceiveWorldTopology), SynchronizationCoordinator!.SessionWireIdentity, snapshot) != Error.Ok)
@@ -284,10 +286,12 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         // A joining client may have received topology changes since its initial snapshot.
         PublishWorldResources();
         if (!_asteroidReadyPeers.Contains(peer)) return;
-        using var topology = WorldTopologyCodec.Encode(GameWorld.CaptureTopology(), GetWeaponEntityIndex);
-        if (RpcId(peer, nameof(ReceiveWeaponEntityMap), session, WeaponEntityMap()) != Error.Ok ||
+        using var topology = WorldTopologyCodec.Encode(GameWorld.CaptureTopology(), GetNetworkEntityIndex);
+        using var entityMap = NetworkEntityMap();
+        using var gameplay = GameplaySnapshot();
+        if (RpcId(peer, nameof(ReceiveNetworkEntityMap), session, entityMap) != Error.Ok ||
             RpcId(peer, nameof(ReceiveWorldTopology), session, topology) != Error.Ok ||
-            RpcId(peer, nameof(ReceiveGameplay), session, GameplaySnapshot()) != Error.Ok)
+            RpcId(peer, nameof(ReceiveGameplay), session, gameplay) != Error.Ok)
         {
             RejectJoin(peer, "Join completion state send failed.");
             return;
@@ -315,7 +319,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
             GameWorld.LocalParticipant is not { } owner || owner.ControlledShip is not { } ship ||
             entity <= 0 || ResolveNetworkEntity(entity) != ship.EntityId ||
-            generation != owner.ControlGeneration || !_hasItemBaseline || !_hasWeaponMap || !_hasAsteroidBaseline || !_hasResourceBaseline || !_hasDockingBaseline || !_clientJoin.Complete(Time.GetTicksMsec())) return;
+            generation != owner.ControlGeneration || !_hasItemBaseline || !_hasEntityMap || !_hasAsteroidBaseline || !_hasResourceBaseline || !_hasDockingBaseline || !_clientJoin.Complete(Time.GetTicksMsec())) return;
         ReportInitialization("Network: initial world synchronization complete");
         _initialJoinComplete = true;
         _heartbeat!.ActivateClient();
@@ -386,6 +390,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         _hostScans.Remove(peer);
         _simulation?.RemovePeer(peer);
         _baselineRequests.Remove(peer); _timingRequests.Remove(peer);
+        _gameplayBaselineRequests.Remove(peer);
         RemovePlayerItems(peer);
         RemoveEconomyPeer(peer);
         RemoveCraftingPeer(peer);
@@ -414,18 +419,18 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         }
     }
 
-    private WorldTopology? _publishedTopology;
+    private long _publishedTopologyRevision = -1;
     public void PublishWorldTopology()
     {
         if (!IsHost()) return;
-        if (_publishedTopology != null && GameWorld.HasSameTopology(_publishedTopology)) return;
+        if (_publishedTopologyRevision == GameWorld.TopologyRevision) return;
         PublishWorldResources();
         var topology = GameWorld.CaptureTopology();
-        _publishedTopology = topology;
+        _publishedTopologyRevision = GameWorld.TopologyRevision;
         PruneGameplayDeltas();
         _gameplayDirty = true;
-        using var payload = WorldTopologyCodec.Encode(topology, GetWeaponEntityIndex);
-        PublishWeaponEntityMap();
+        using var payload = WorldTopologyCodec.Encode(topology, GetNetworkEntityIndex);
+        PublishNetworkEntityMap();
         using Variant payloadValue = payload;
         foreach (var (peer, join) in _joins.Snapshot())
             if (join.ReceivesWorld && CanSendToPeer(peer))
@@ -488,12 +493,12 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     private readonly Dictionary<int, ulong> _baselineRequests = new();
     private readonly Dictionary<int, ulong> _timingRequests = new();
 
-    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable)]
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable, TransferChannel = NetworkChannels.Realtime)]
     private void ReceiveCommands(byte[] payload)
     {
         if (IsHost()) SynchronizationCoordinator?.AcceptCommands(Multiplayer.GetRemoteSenderId(), payload);
     }
-    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable)]
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable, TransferChannel = NetworkChannels.Realtime)]
     private void ReceiveMovement(byte[] payload)
     {
         if (IsHostMessage() && _clientJoin.HasWorld) SynchronizationCoordinator?.Receive(payload);
@@ -504,14 +509,14 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (requests.TryGetValue(peer, out var last) && now - last < interval) return false;
         requests[peer] = now; return true;
     }
-    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable)]
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable, TransferChannel = NetworkChannels.Realtime)]
     private void TimingProbe(long token)
     {
         int peer = Multiplayer.GetRemoteSenderId();
         if (IsHost() && _joins.Is(peer, PeerJoinPhase.Ready) && AllowRequest(_timingRequests, peer, 500))
             RpcId(peer, MethodName.TimingResponse, (ReadOnlySpan<Variant>)[token, SynchronizationCoordinator!.CompletedTick]);
     }
-    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable)]
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable, TransferChannel = NetworkChannels.Realtime)]
     private void TimingResponse(long token, long tick)
     {
         if (IsHostMessage()) SynchronizationCoordinator?.TimingReply(token, tick);
@@ -526,7 +531,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             SynchronizationCoordinator!.ResetCommandsForRecovery(peer);
             // Reliable item snapshots already precede this movement baseline when their versions match.
             if (ItemsNeedPublication(GameWorld.Players[peer]) && !SendItems(peer)) return;
-            RpcId(peer, nameof(ReceiveWeaponEntityMap), SynchronizationCoordinator.SessionWireIdentity, WeaponEntityMap());
+            using var entityMap = NetworkEntityMap();
+            RpcId(peer, nameof(ReceiveNetworkEntityMap), SynchronizationCoordinator.SessionWireIdentity, entityMap);
             RpcId(peer, nameof(ReceiveBaseline), request, SynchronizationCoordinator.Baseline());
         }
     }

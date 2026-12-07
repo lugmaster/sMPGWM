@@ -38,7 +38,7 @@ public partial class NetworkManager
             return false;
         }
         if (_clientJoin.Phase != ClientJoinPhase.Ready || !ItemBaselineReady) return false;
-        var entity = GetWeaponEntityIndex(ship.EntityId);
+        var entity = GetNetworkEntityIndex(ship.EntityId);
         if (entity <= 0) return false;
         using var rows = AbilitySelectionCodec.Encode(_pendingAbilitySelection);
         if (RpcId(1, nameof(SelectAbilities), SynchronizationCoordinator.SessionWireIdentity, entity,

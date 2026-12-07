@@ -137,11 +137,13 @@ public sealed class CraftingPlannerTests
     }
 
     [Test]
-    public void DependenciesResolveAuthoredProducerOrderAndRejectCycles()
+    public void DependenciesRejectAmbiguousProducersAndCycles()
     {
         var first = Recipe("component", 1, 0, new CraftingComponentDefinition("raw", 1));
         var alternate = Recipe("component", 2, 0, new CraftingComponentDefinition("raw", 1));
-        var dependencies = new CraftingDependencies([first, alternate], [1, 0]);
+        Assert.That(() => new CraftingDependencies([first, alternate], [1, 0]),
+            Throws.ArgumentException.With.Message.Contains("one producer"));
+        var dependencies = new CraftingDependencies([first, alternate], [1]);
         Assert.That(dependencies.GetRecipeIndex("component"), Is.EqualTo(1));
         Assert.That(dependencies.GetRecipeIndex("raw"), Is.EqualTo(-1));
         var a = Recipe("a", 1, 0, new CraftingComponentDefinition("b", 1));

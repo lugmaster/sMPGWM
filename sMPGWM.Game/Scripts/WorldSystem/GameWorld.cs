@@ -25,6 +25,9 @@ public partial class GameWorld : Node
     public IReadOnlyDictionary<string, ShipController> Entities => _entities;
     internal Dictionary<string, ShipController>.ValueCollection Ships => _entities.Values;
     public event Action<ShipController>? EntitySpawned;
+    public long TopologyRevision { get; private set; }
+
+    private void TopologyChanged() => TopologyRevision = checked(TopologyRevision + 1);
 
     private void TrackBinding(ShipController? previous, ShipController? next)
     {
@@ -35,7 +38,9 @@ public partial class GameWorld : Node
         if (_players.TryGetValue(peer, out var existing)) return existing;
         var participant = new PlayerSession() { ControllingPeerId = peer };
         participant.ControlledShipChanged += TrackBinding;
+        participant.BindingRevisionChanged += TopologyChanged;
         _players.Add(peer, participant);
+        TopologyChanged();
         if (peer == _localPeer) SetLocalParticipant(participant);
         return participant;
     }
@@ -102,7 +107,9 @@ public partial class GameWorld : Node
                 participant.AssignShip(created);
             });
             participant.ControlledShipChanged += TrackBinding;
+            participant.BindingRevisionChanged += TopologyChanged;
             _players.Add(record.PeerId, participant);
+            TopologyChanged();
             _records.Add(record.PeerId, record);
             EntitySpawned?.Invoke(ship);
             if (record.PeerId == _localPeer) SetLocalParticipant(participant);
@@ -110,14 +117,20 @@ public partial class GameWorld : Node
         }
         catch
         {
-            _players.Remove(record.PeerId); _records.Remove(record.PeerId);
+            if (_players.Remove(record.PeerId)) TopologyChanged();
+            _records.Remove(record.PeerId);
             if (participant != null)
             {
                 participant.AssignShip(null);
                 participant.ControlledShipChanged -= TrackBinding;
+                participant.BindingRevisionChanged -= TopologyChanged;
                 participant.Dispose();
             }
-            if (ship != null && IsInstanceValid(ship)) { _entities.Remove(ship.EntityId); ship.ReleaseResources(); ship.Free(); }
+            if (ship != null && IsInstanceValid(ship))
+            {
+                if (_entities.Remove(ship.EntityId)) TopologyChanged();
+                ship.ReleaseResources(); ship.Free();
+            }
             throw;
         }
     }
@@ -126,12 +139,14 @@ public partial class GameWorld : Node
     {
         if (_players.Remove(peerId, out var controller))
         {
+            TopologyChanged();
             if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Player despawned: peer={peerId} entity={controller.ControlledShip?.EntityId}.");
             if (LocalParticipant == controller) SetLocalParticipant(null);
             var ship = controller.ControlledShip;
             controller.AssignShip(null);
             if (ship != null) DestroyEntity(ship.EntityId);
             controller.ControlledShipChanged -= TrackBinding;
+            controller.BindingRevisionChanged -= TopologyChanged;
             controller.Dispose();
         }
         _records.Remove(peerId);
@@ -174,7 +189,7 @@ public partial class GameWorld : Node
         }
         catch
         {
-            _entities.Remove(record.EntityId);
+            if (_entities.Remove(record.EntityId)) TopologyChanged();
             ship.ControllingPlayer?.AssignShip(null);
             ship.Agent?.AssignShip(null);
             ship.ReleaseResources(); ship.Free();
@@ -189,6 +204,7 @@ public partial class GameWorld : Node
         ValidateAsteroidClearance(ship);
         if (ship.GetParent() == null) AddChild(ship);
         _entities.Add(ship.EntityId, ship);
+        TopologyChanged();
         WireEntityLifetime(ship);
         if (ship.Agent is { } agent) RegisterAgent(agent);
         if (announce) EntitySpawned?.Invoke(ship);
@@ -203,20 +219,9 @@ public partial class GameWorld : Node
         foreach (var owner in _players.Values)
             if (owner.ControlledShip == ship) { owner.AssignShip(null); _records.Remove(owner.ControllingPeerId); }
         _entities.Remove(entity);
+        TopologyChanged();
         ReleaseAgent(ship.Agent);
         if (IsInstanceValid(ship)) { ship.ReleaseResources(); ship.QueueFree(); }
-    }
-
-    internal bool HasSameTopology(WorldTopology topology)
-    {
-        if (topology.Participants.Length != _players.Count || topology.Entities.Length != _entities.Count) return false;
-        foreach (var binding in topology.Participants)
-            if (!_players.TryGetValue(binding.Peer, out var owner) || owner.ControlGeneration != binding.Generation ||
-                (owner.ControlledShip?.EntityId ?? "") != binding.Entity) return false;
-        foreach (var record in topology.Entities)
-            if (!_entities.TryGetValue(record.EntityId, out var ship) ||
-                !GodotObject.IsInstanceValid(ship) || ship.IsQueuedForDeletion()) return false;
-        return true;
     }
 
     public WorldTopology CaptureTopology()
@@ -224,7 +229,11 @@ public partial class GameWorld : Node
         var entityIds = new string[_entities.Count];
         _entities.Keys.CopyTo(entityIds, 0);
         foreach (var id in entityIds)
-            if (!GodotObject.IsInstanceValid(_entities[id]) || _entities[id].IsQueuedForDeletion()) _entities.Remove(id);
+            if (!GodotObject.IsInstanceValid(_entities[id]) || _entities[id].IsQueuedForDeletion())
+            {
+                _entities.Remove(id);
+                TopologyChanged();
+            }
         RefreshConstructionRecords();
         var participants = new ParticipantBinding[_players.Count];
         var participantIndex = 0;
