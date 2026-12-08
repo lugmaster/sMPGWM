@@ -78,27 +78,13 @@ StatDefinitions:
   - Id: tool_slots
     DisplayName: Tool Slots
     Description: "Shared tool capacity supplied by the installed tool fixture; modified only by flat slot bonuses."
-  - Id: mining_yield
-    DisplayName: Mining Yield
-    Description: "Amount of resources recovered per mining cycle."
-  - Id: mining_speed
-    DisplayName: Mining Speed
-    Description: "Mining cycles per second; increasing this value makes mining faster."
   - Id: cargo_capacity
     DisplayName: Cargo Capacity
     Description: "Maximum amount of cargo a ship can carry."
-  # Equipment value: Range on weapons.
-  - Id: weapon_range
-    DisplayName: Weapon Range
-    Description: "Maximum weapon reach."
   # Equipment value: Range on radar systems.
   - Id: radar_range
     DisplayName: Radar Range
     Description: "Maximum radar detection range."
-  # Equipment value: Range on tools.
-  - Id: tool_range
-    DisplayName: Tool Range
-    Description: "Maximum reach of a mining or repairing tool."
   # Equipment value: Supply.AmmoCapacity.
   - Id: ammo_capacity
     DisplayName: Ammo Capacity
@@ -123,7 +109,3 @@ StatDefinitions:
   - Id: tool_energy_consumption
     DisplayName: Tool Energy Consumption
     Description: "Active energy consumption per second while a tool operates, in addition to passive EnergyConsumption."
-  # Equipment value: PulseInterval on tools.
-  - Id: tool_pulse_interval
-    DisplayName: Tool Pulse Interval
-    Description: "Seconds between tool pulses. Mining impact and repair rate are per-second values, so shorter intervals do not increase throughput."

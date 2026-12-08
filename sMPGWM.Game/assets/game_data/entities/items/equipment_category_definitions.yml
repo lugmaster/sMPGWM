@@ -27,7 +27,11 @@ EquipmentCategoryDefinitions:
 
   - Id: reactor
     DisplayName: Reactors
-    AdditionalModifierIds: []
+    AdditionalModifierIds:
+      - energy_per_shot_decreased
+      - energy_per_shot_flat
+      - tool_energy_consumption_decreased
+      - tool_energy_consumption_flat
 
   - Id: battery
     DisplayName: Batteries
@@ -58,8 +62,6 @@ EquipmentCategoryDefinitions:
       - mining_impact_increased
       - repair_rate_flat
       - repair_rate_increased
-      - tool_range_flat
-      - tool_range_increased
 
   - Id: weapon
     DisplayName: Weapons
@@ -67,11 +69,7 @@ EquipmentCategoryDefinitions:
 
   - Id: mining_tool
     DisplayName: Mining Tools
-    AdditionalModifierIds:
-      - mining_yield_flat
-      - mining_yield_increased
-      - mining_speed_flat
-      - mining_speed_increased
+    AdditionalModifierIds: []
 
   - Id: repairing_tool
     DisplayName: Repairing Tools

@@ -1,31 +1,43 @@
 Version: "2.0"
 SchemaVersion: "2.0"
 
-# ModifierSlots is the maximum number of player-selected modifiers per applied shard.
-# A modifier ID may be selected repeatedly; each selection consumes one slot and uses ModifierTier.
+# ModifierSlots belongs to each shard item; each entry defines a Tier and its Slots count.
+# A modifier ID may be selected repeatedly; each selection consumes one slot at that slot's tier.
+# Tiers are one-based and select TierValues[tier - 1] from each chosen modifier definition.
 ShardQualityDefinitions:
   - Id: fractured
     DisplayName: Fractured
     Description: Merely some pieces of a shard.
-    ModifierSlots: 1
-    ModifierTier: 1
+    ModifierSlots:
+      - Tier: 1
+        Slots: 1
   - Id: jagged
     DisplayName: Jagged
     Description: Already a single piece, but very jagged.
-    ModifierSlots: 2
-    ModifierTier: 1
+    ModifierSlots:
+      - Tier: 1
+        Slots: 2
   - Id: ordinary
     DisplayName: Ordinary
     Description: A shard with an almost even surface, but with many inclusions.
-    ModifierSlots: 3
-    ModifierTier: 1
+    ModifierSlots:
+      - Tier: 1
+        Slots: 2
+      - Tier: 2
+        Slots: 1
   - Id: remarkable
     DisplayName: Remarkable
     Description: A shard with a remarkably even surface and almost no inclusions.
-    ModifierSlots: 4
-    ModifierTier: 2
+    ModifierSlots:
+      - Tier: 1
+        Slots: 2
+      - Tier: 2
+        Slots: 2
   - Id: pristine
     DisplayName: Pristine
     Description: A shard without any flaws, very rare.
-    ModifierSlots: 5
-    ModifierTier: 2
+    ModifierSlots:
+      - Tier: 1
+        Slots: 2
+      - Tier: 2
+        Slots: 3

@@ -1,9 +1,11 @@
 Version: "2.0"
 SchemaVersion: "2.0"
 
-# Fixed sample balance values, ordered by tier: tier 1 is TierValues[0].
+# Provisional balance values; each definition owns its stat-specific TierValues.
+# Tiers are one-based: tier 1 selects TierValues[0], tier 2 selects TierValues[1].
 # Increased values are fractions; negative values reduce the stat.
 # <TierValue> displays the selected tier amount as an absolute value; multiply by 100 for Increased.
+# Ingredient pools include only their explicit OfferedModifierIds; other definitions remain dormant.
 ModifierDefinitions:
   - Id: acceleration_flat
     DisplayName: Acceleration Flat
@@ -201,20 +203,6 @@ ModifierDefinitions:
     Operation: Increased
     TierValues: [0.03, 0.05]
 
-  - Id: food_flat
-    DisplayName: Food Flat
-    Description: "Adds <TierValue> to Food."
-    StatId: food
-    Operation: Flat
-    TierValues: [5, 10]
-
-  - Id: food_increased
-    DisplayName: Food Percentage
-    Description: "Increases Food by <TierValue> percent."
-    StatId: food
-    Operation: Increased
-    TierValues: [0.03, 0.05]
-
   - Id: health_flat
     DisplayName: Health Flat
     Description: "Adds <TierValue> to Health."
@@ -268,48 +256,6 @@ ModifierDefinitions:
     DisplayName: Mining Impact Percentage
     Description: "Increases Mining Impact by <TierValue> percent."
     StatId: mining_impact
-    Operation: Increased
-    TierValues: [0.03, 0.05]
-
-  - Id: mining_speed_flat
-    DisplayName: Mining Speed Flat
-    Description: "Adds <TierValue> to Mining Speed."
-    StatId: mining_speed
-    Operation: Flat
-    TierValues: [0.1, 0.2]
-
-  - Id: mining_speed_increased
-    DisplayName: Mining Speed Percentage
-    Description: "Increases Mining Speed by <TierValue> percent."
-    StatId: mining_speed
-    Operation: Increased
-    TierValues: [0.03, 0.05]
-
-  - Id: mining_yield_flat
-    DisplayName: Mining Yield Flat
-    Description: "Adds <TierValue> to Mining Yield."
-    StatId: mining_yield
-    Operation: Flat
-    TierValues: [1, 2]
-
-  - Id: mining_yield_increased
-    DisplayName: Mining Yield Percentage
-    Description: "Increases Mining Yield by <TierValue> percent."
-    StatId: mining_yield
-    Operation: Increased
-    TierValues: [0.03, 0.05]
-
-  - Id: oxygen_flat
-    DisplayName: Oxygen Flat
-    Description: "Adds <TierValue> to Oxygen."
-    StatId: oxygen
-    Operation: Flat
-    TierValues: [5, 10]
-
-  - Id: oxygen_increased
-    DisplayName: Oxygen Percentage
-    Description: "Increases Oxygen by <TierValue> percent."
-    StatId: oxygen
     Operation: Increased
     TierValues: [0.03, 0.05]
 
@@ -439,54 +385,12 @@ ModifierDefinitions:
     Operation: Flat
     TierValues: [-0.1, -0.2]
 
-  - Id: tool_pulse_interval_decreased
-    DisplayName: Tool Pulse Interval Percentage Decrease
-    Description: "Reduces Tool Pulse Interval by <TierValue> percent."
-    StatId: tool_pulse_interval
-    Operation: Increased
-    TierValues: [-0.03, -0.05]
-
-  - Id: tool_pulse_interval_flat
-    DisplayName: Tool Pulse Interval Flat
-    Description: "Reduces Tool Pulse Interval by <TierValue>."
-    StatId: tool_pulse_interval
-    Operation: Flat
-    TierValues: [-0.025, -0.05]
-
-  - Id: tool_range_flat
-    DisplayName: Tool Range Flat
-    Description: "Adds <TierValue> to Tool Range."
-    StatId: tool_range
-    Operation: Flat
-    TierValues: [50, 100]
-
-  - Id: tool_range_increased
-    DisplayName: Tool Range Percentage
-    Description: "Increases Tool Range by <TierValue> percent."
-    StatId: tool_range
-    Operation: Increased
-    TierValues: [0.03, 0.05]
-
   - Id: tool_slots_flat
     DisplayName: Tool Slots Flat
     Description: "Adds <TierValue> slots to the tool fixture capacity."
     StatId: tool_slots
     Operation: Flat
     TierValues: [1, 2]
-
-  - Id: water_flat
-    DisplayName: Water Flat
-    Description: "Adds <TierValue> to Water."
-    StatId: water
-    Operation: Flat
-    TierValues: [5, 10]
-
-  - Id: water_increased
-    DisplayName: Water Percentage
-    Description: "Increases Water by <TierValue> percent."
-    StatId: water
-    Operation: Increased
-    TierValues: [0.03, 0.05]
 
   - Id: weapon_damage_flat
     DisplayName: Weapon Damage Flat
@@ -499,20 +403,6 @@ ModifierDefinitions:
     DisplayName: Weapon Damage Percentage
     Description: "Increases Weapon Damage by <TierValue> percent."
     StatId: weapon_damage
-    Operation: Increased
-    TierValues: [0.03, 0.05]
-
-  - Id: weapon_range_flat
-    DisplayName: Weapon Range Flat
-    Description: "Adds <TierValue> to Weapon Range."
-    StatId: weapon_range
-    Operation: Flat
-    TierValues: [50, 100]
-
-  - Id: weapon_range_increased
-    DisplayName: Weapon Range Percentage
-    Description: "Increases Weapon Range by <TierValue> percent."
-    StatId: weapon_range
     Operation: Increased
     TierValues: [0.03, 0.05]
 

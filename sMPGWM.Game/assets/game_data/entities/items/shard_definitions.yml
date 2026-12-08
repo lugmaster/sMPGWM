@@ -17,7 +17,6 @@ ShardDefinitions:
       - attack_speed_flat
       - reload_duration_flat
       - weapon_damage_flat
-      - weapon_range_flat
   - Id: cyan_white_shard
     DisplayName: Cyan-White Shard
     Description: "A shard capable of enhancing defensive capabilities."
@@ -70,11 +69,7 @@ ShardDefinitions:
       - cooldown_reduction_flat
       - mining_efficiency_flat
       - mining_impact_flat
-      - mining_speed_flat
-      - mining_yield_flat
       - radar_range_flat
       - repair_rate_flat
-      - tool_pulse_interval_flat
-      - tool_range_flat
       - tool_slots_flat
       - weapon_slots_flat

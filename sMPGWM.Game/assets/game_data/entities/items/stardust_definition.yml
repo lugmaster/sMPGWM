@@ -47,13 +47,8 @@ StardustDefinitions:
       - energy_per_shot_decreased
       - energy_production_increased
       - mining_efficiency_increased
-      - mining_speed_increased
-      - mining_yield_increased
       - radar_range_increased
       - tool_energy_consumption_decreased
-      - tool_pulse_interval_decreased
-      - tool_range_increased
-      - weapon_range_increased
   - Id: purple_stardust
     DisplayName: Purple Stardust
     Description: "Stardust capable of enhancing defenses, energy storage and ability recovery."
