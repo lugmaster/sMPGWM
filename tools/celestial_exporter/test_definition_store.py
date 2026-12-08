@@ -67,7 +67,7 @@ class DefinitionStoreTests(unittest.TestCase):
         self.assertEqual(self.store.load("current_game"), saved)
 
     def test_export_contains_only_game_fields_and_overwrites_single_file(self):
-        game = self.root.parents[1] / "sMPGWM.Game/assets/game_data/worlds/celestial_definitions.yml"
+        game = self.root.parents[1] / "sMPGWM.Game/assets/game_data/entities/worlds/celestial_definitions.yml"
         game.parent.mkdir(parents=True)
         game.write_text("designer deployed data")
         self.save()

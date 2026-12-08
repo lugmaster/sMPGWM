@@ -36,7 +36,7 @@ public sealed class CraftingCatalogueTests
     public void AuthoredRecipesAreSeparateFromInventoryAndResolveTheirItems()
     {
         var data = GameplayTestData.Load();
-        Assert.That(data.CraftingRecipes.All, Has.Count.EqualTo(29));
+        Assert.That(data.CraftingRecipes.All, Has.Count.EqualTo(31));
         foreach (var recipe in data.CraftingRecipes.All)
         {
             Assert.That(data.Items.TryGetById(recipe.Id, out _), Is.False, recipe.Id);
@@ -131,7 +131,7 @@ public sealed class CraftingCatalogueTests
 
         Assert.That(result.IsSuccess, Is.False);
         Assert.That(result.Error!.SourcePath, Is.EqualTo("user://config/crafting/crafting_recipe_definitions.yml"));
-        Assert.That(result.Error.SchemaPath, Is.EqualTo("res://assets/game_data/crafting/crafting_recipe_definitions.schema.yml"));
+        Assert.That(result.Error.SchemaPath, Is.EqualTo("res://assets/game_data/schemas/crafting/crafting_recipe_definitions.schema.yml"));
         Assert.That(result.Error.Message, Does.Contain("hydrogen_recipe").And.Contain(detail));
     }
 
@@ -395,7 +395,7 @@ public sealed class CraftingCatalogueTests
             case "overflow_fee": row["CraftingFee"] = 18446744073709551616m; break;
         }
         var result = YamlParser.ValidateAndReturn(document.ToString(),
-            File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, source.DefaultDirectory + source.SchemaName)),
+            File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "schemas", source.DefaultDirectory + source.SchemaName)),
             source.FileName, source.SchemaName);
         Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         Assert.That(result.IsSuccess, Is.False, mutation);

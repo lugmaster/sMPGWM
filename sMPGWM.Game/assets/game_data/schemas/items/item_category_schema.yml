@@ -1,0 +1,52 @@
+$schema: http://json-schema.org/draft-07/schema#
+type: object
+additionalProperties: false
+required:
+- Version
+- Categories
+- SchemaVersion
+properties:
+  Version:
+    type: string
+    pattern: ^[0-9]+\.[0-9]+$
+  Categories:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - Id
+      - TabCategoryId
+      - DisplayName
+      - Description
+      not:
+        required:
+        - CanStack
+        - StackLimit
+      properties:
+        Id:
+          type: string
+          pattern: \S
+        TabCategoryId:
+          type: string
+          pattern: \S
+        DisplayName:
+          type: string
+          pattern: \S
+        Icon:
+          type: string
+          pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+        Description:
+          type: string
+          pattern: \S
+        CanStack:
+          type: boolean
+        StackLimit:
+          type: integer
+          minimum: 2
+          maximum: 2147483646
+  SchemaVersion:
+    type: string
+    const: '2.0'
+Version: '2.0'

@@ -59,7 +59,7 @@ public static class GameplayCatalogueLoader
         new("behaviour_classification_definitions.yml", "behaviour_classification_schema.yml", "BehaviourClassifications"),
         r => new(Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description")));
     private static readonly Catalogue<StatDefinition> Stats = new(
-        new("attributes.yml", "attribute_schema.yml", "Stats"), r => new(
+        new("stat_definitions.yml", "stat_definition_schema.yml", "StatDefinitions"), r => new(
             Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"), IsResource(Text(r, "Id"))));
     private static readonly Catalogue<ConditionDefinition> Conditions = new(
         new("conditions.yml", "condition_schema.yml", "Conditions"),

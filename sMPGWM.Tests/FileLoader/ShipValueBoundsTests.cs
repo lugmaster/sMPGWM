@@ -59,7 +59,7 @@ public sealed class ShipValueBoundsTests
     private static void AssertSchema(JObject document, bool valid)
     {
         var result = YamlParser.ValidateAndReturn(document.ToString(),
-            File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "ship_schema.yml")), "test", "ship_schema.yml");
+            File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "schemas/ship_schema.yml")), "test", "ship_schema.yml");
         Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         Assert.That(result.IsSuccess, Is.EqualTo(valid), result.Error?.ToDisplayString());
     }

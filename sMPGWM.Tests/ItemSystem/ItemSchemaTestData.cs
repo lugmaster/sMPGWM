@@ -33,7 +33,7 @@ internal static class ItemSchemaTestData
     internal static LoadResult<JToken> AssertSchemaText(string text, string schema, bool valid)
     {
         var result = YamlParser.ValidateAndReturn(text,
-            File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, schema)), "test", schema);
+            File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "schemas", schema)), "test", schema);
         Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         Assert.That(result.IsSuccess, Is.EqualTo(valid), $"{schema}: {text}\n{result.Error?.ToDisplayString()}");
         return result;

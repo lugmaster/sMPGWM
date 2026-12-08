@@ -24,7 +24,7 @@ Save pending edits, then select Export. A successful export atomically replaces 
 
 The output contains only `version` and `celestials`, in the game's current format. The catalogue's editor name and preview data are excluded. Invalid exports leave the previous file intact. The generated YAML is ignored by Git.
 
-The designer manually enters the desired version, reviews the export, and copies it into `sMPGWM.Game/assets/game_data/worlds/celestial_definitions.yml`. The exporter never increments the version or modifies the game directory. After changing IDs, the designer must also update visual definition references in game data and run the game tests. Catalogue versions affect multiplayer compatibility but do not by themselves change world generation.
+The designer manually enters the desired version, reviews the export, and copies it into `sMPGWM.Game/assets/game_data/entities/worlds/celestial_definitions.yml`. The exporter never increments the version or modifies the game directory. After changing IDs, the designer must also update visual definition references in game data and run the game tests. Catalogue versions affect multiplayer compatibility but do not by themselves change world generation.
 
 ## Checks
 

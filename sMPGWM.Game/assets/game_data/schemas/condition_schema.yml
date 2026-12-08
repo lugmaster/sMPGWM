@@ -1,0 +1,38 @@
+$schema: http://json-schema.org/draft-07/schema#
+type: object
+additionalProperties: false
+required:
+- Version
+- Conditions
+- SchemaVersion
+properties:
+  Version:
+    type: string
+    pattern: ^[0-9]+\.[0-9]+$
+  Conditions:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - Id
+      - DisplayName
+      - Description
+      properties:
+        Id:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+          maxLength: 64
+        DisplayName:
+          type: string
+          minLength: 1
+          pattern: \S
+        Description:
+          type: string
+          minLength: 1
+          pattern: \S
+    minItems: 1
+  SchemaVersion:
+    type: string
+    const: '2.0'
+Version: '2.0'

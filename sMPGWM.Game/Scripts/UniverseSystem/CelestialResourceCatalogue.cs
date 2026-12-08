@@ -10,8 +10,8 @@ namespace sMPGWM.Scripts.UniverseSystem;
 
 public sealed class CelestialResourceCatalogue
 {
-    public const string DefaultPath = "res://assets/game_data/worlds/celestial_resources.yml";
-    public const string SchemaPath = "res://assets/game_data/worlds/celestial_resources.schema.yml";
+    public const string DefaultPath = "res://assets/game_data/entities/worlds/celestial_resources.yml";
+    public const string SchemaPath = "res://assets/game_data/schemas/worlds/celestial_resources.schema.yml";
     public const string UserPath = "user://config/worlds/celestial_resources.yml";
     public static CelestialResourceCatalogue Empty { get; } = new(new(StringComparer.Ordinal), new(StringComparer.Ordinal));
     private readonly Dictionary<string, IReadOnlyList<string>> _resources;
@@ -44,8 +44,8 @@ public sealed class CelestialResourceCatalogue
 
     public static CelestialResourceCatalogue LoadDefault(IReadOnlyList<UniverseCelestialDefinition> celestials)
     {
-        var items = FileLoader.LoadYaml("user://config/items/resources.yml", "res://assets/game_data/items/resources.yml",
-            "res://assets/game_data/items/resources.schema.yml");
+        var items = FileLoader.LoadYaml("user://config/items/resources.yml", "res://assets/game_data/entities/items/resources.yml",
+            "res://assets/game_data/schemas/items/resources.schema.yml");
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (JObject item in (JArray)items["Items"]!)
             names.Add((string)item["Id"]!, (string)item["DisplayName"]!);
@@ -57,10 +57,10 @@ public sealed class CelestialResourceCatalogue
         IReadOnlyDictionary<string, string> resourceNames)
     {
         var parsed = YamlParser.ParseToken(text, DefaultPath);
-        if (!parsed.IsSuccess || parsed.Value is not JObject document || document.Count != 2 ||
-            document["Version"]?.Type != JTokenType.Integer || (long)document["Version"]! != 1 ||
+        if (!parsed.IsSuccess || parsed.Value is not JObject document || document.Count != 3 ||
+            (string?)document["SchemaVersion"] != "2.0" ||
             document["Celestials"] is not JArray rows)
-            throw new ArgumentException("Expected celestial resource version 1 and a celestials array.");
+            throw new ArgumentException("Expected celestial resource schema version 2.0 and a celestials array.");
         var known = new HashSet<string>(StringComparer.Ordinal);
         foreach (var celestial in celestials) known.Add(celestial.GameType);
         var resources = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);

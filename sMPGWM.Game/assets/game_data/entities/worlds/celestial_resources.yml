@@ -1,0 +1,19 @@
+Version: "2.0"
+SchemaVersion: "2.0"
+Celestials:
+  - GameType: dark
+    Resources: [emerald_green_crystal, organic_regolith]
+  - GameType: ice
+    Resources: [cyan_white_crystal, emerald_green_crystal, graphite_regolith]
+  - GameType: sun
+    Resources: [emerald_green_crystal, graphite_regolith, phosphate_rock, uranium_ore]
+  - GameType: desert
+    Resources: [emerald_green_crystal, graphite_regolith, iron_ore, phosphate_rock, titanium_ore]
+  - GameType: terran
+    Resources: [cyan_white_crystal, emerald_green_crystal, graphite_raw, lithium_ore, pale_cyan_crystal, phosphate_rock, pitch_violet_crystal, rare_earth_ore, uranium_ore]
+  - GameType: gas
+    Resources: [cyan_white_crystal, graphite_raw, graphite_regolith, pitch_violet_crystal]
+  - GameType: rock
+    Resources: [graphite_raw, lithium_ore, quartz_rock, rare_earth_ore, uranium_ore]
+  - GameType: lava
+    Resources: [copper_ore, pale_cyan_crystal, rare_earth_ore, titanium_ore]

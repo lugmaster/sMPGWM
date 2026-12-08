@@ -33,18 +33,18 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(list(self.exports.iterdir()), [])
         self.assertIsNone(self.store.status()["last_export"])
         result = self.store.export()
-        self.assertEqual(result["version"], "1.0")
+        self.assertEqual(result["version"], "2.1")
         destination = self.exports / result["directory"]
-        originals = {path.relative_to(SEED): path.read_bytes() for path in SEED.rglob("*.yml")}
-        actual = {path.relative_to(destination): path.read_bytes() for path in destination.rglob("*") if path.is_file()}
+        originals = {path.relative_to(SEED / "entities"): {**parse_yaml(path.read_bytes()), "Version": "2.1"} for path in (SEED / "entities").rglob("*.yml")}
+        actual = {path.relative_to(destination): parse_yaml(path.read_bytes()) for path in destination.rglob("*") if path.is_file()}
         self.assertEqual(originals, actual)
         self.assertEqual(result["file_count"], len(originals))
 
     def test_successful_exports_increment_minor_and_major(self):
-        self.assertEqual(self.store.export(major=True)["version"], "1.0")
-        self.assertEqual(self.store.export()["version"], "1.1")
-        self.assertEqual(self.store.export(major=True)["version"], "2.0")
-        self.assertEqual(self.store.export()["version"], "2.1")
+        self.assertEqual(self.store.export(major=True)["version"], "2.1")
+        self.assertEqual(self.store.export()["version"], "2.2")
+        self.assertEqual(self.store.export(major=True)["version"], "3.0")
+        self.assertEqual(self.store.export()["version"], "3.1")
 
     def test_restart_keeps_changes_and_does_not_read_seed_again(self):
         record = self.record("ships", "fighter")
@@ -54,7 +54,7 @@ class StoreTests(unittest.TestCase):
         self.store.close()
         self.store = Store(self.database, self.root / "missing-seed", self.exports)
         self.assertEqual(self.record("ships", "fighter")["value"]["Health"], 175)
-        self.assertEqual(self.store.export()["version"], "1.1")
+        self.assertEqual(self.store.export()["version"], "2.2")
 
     def test_crud_is_persistent_without_generating_yaml(self):
         value = self.record("ships", "fighter")["value"]
@@ -81,7 +81,7 @@ class StoreTests(unittest.TestCase):
             self.store.delete_record(item["id"])
         result = self.store.export()
         exported = parse_yaml((self.exports / result["directory"] / "loadouts/loadouts.yml").read_bytes())
-        self.assertEqual(exported, loadouts)
+        self.assertEqual(exported, {**loadouts, "Version": "2.1"})
 
     def test_rename_celestial_type_updates_world_references(self):
         record = self.record("celestial_types", "dark")
@@ -136,10 +136,10 @@ class StoreTests(unittest.TestCase):
                 self.store.export()
         self.assertEqual(list(self.exports.iterdir()), [])
         self.assertEqual(self.store.list_exports(), [])
-        self.assertEqual(self.store.export()["version"], "1.0")
+        self.assertEqual(self.store.export()["version"], "2.1")
 
     def test_existing_directory_is_never_overwritten(self):
-        directory = self.exports / "game_date_v1.0"
+        directory = self.exports / "game_data_v2.1"
         directory.mkdir()
         sentinel = directory / "keep.txt"
         sentinel.write_text("keep", encoding="utf-8")
@@ -153,13 +153,13 @@ class StoreTests(unittest.TestCase):
         self.store._db.execute("UPDATE exports SET state = 'pending'")
         self.store.close()
         self.store = Store(self.database, SEED, self.exports)
-        self.assertEqual(self.store.status()["last_export"], "1.0")
-        self.assertEqual(self.store.export()["version"], "1.1")
+        self.assertEqual(self.store.status()["last_export"], "2.1")
+        self.assertEqual(self.store.export()["version"], "2.2")
 
     def test_parallel_export_requests_get_distinct_versions(self):
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(lambda _: self.store.export(), range(2)))
-        self.assertEqual({value["version"] for value in results}, {"1.0", "1.1"})
+        self.assertEqual({value["version"] for value in results}, {"2.1", "2.2"})
 
     def test_interruption_immediately_after_publish_keeps_recovery_record(self):
         rename = Path.rename
@@ -173,8 +173,8 @@ class StoreTests(unittest.TestCase):
                 self.store.export()
         self.store.close()
         self.store = Store(self.database, SEED, self.exports)
-        self.assertEqual(self.store.status()["last_export"], "1.0")
-        self.assertEqual(self.store.export()["version"], "1.1")
+        self.assertEqual(self.store.status()["last_export"], "2.1")
+        self.assertEqual(self.store.export()["version"], "2.2")
 
     def test_schema_files_are_read_only(self):
         with self.assertRaises(DesignerError):

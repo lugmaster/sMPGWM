@@ -1,0 +1,33 @@
+$schema: http://json-schema.org/draft-07/schema#
+type: object
+additionalProperties: false
+required:
+- Version
+- Celestials
+- SchemaVersion
+properties:
+  Version:
+    type: string
+    pattern: ^[0-9]+\.[0-9]+$
+  Celestials:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - GameType
+      - Resources
+      properties:
+        GameType:
+          type: string
+          pattern: ^[a-z0-9_]+$
+        Resources:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+  SchemaVersion:
+    type: string
+    const: '2.0'
+Version: '2.0'

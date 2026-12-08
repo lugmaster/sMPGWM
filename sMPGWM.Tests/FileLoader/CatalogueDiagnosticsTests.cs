@@ -26,7 +26,7 @@ public class CatalogueDiagnosticsTests
             _ => null!, _ => true);
         Assert.That(result.IsSuccess, Is.False);
         Assert.That(result.Error!.SourcePath, Is.EqualTo("user://config/items/engine.yml"));
-        Assert.That(result.Error.SchemaPath, Is.EqualTo("res://assets/game_data/items/engine.schema.yml"));
+        Assert.That(result.Error.SchemaPath, Is.EqualTo("res://assets/game_data/schemas/items/engine.schema.yml"));
         Assert.That(result.Error.Message, Does.Contain(id).And.Contain(field).And.Contain(detail));
     }
 
@@ -51,7 +51,7 @@ public class CatalogueDiagnosticsTests
         }, _ => null!, _ => true);
         Assert.That(result.IsSuccess, Is.False);
         Assert.That(result.Error!.SourcePath, Is.EqualTo("user://config/gameplay/ability_definitions.yml"));
-        Assert.That(result.Error.SchemaPath, Is.EqualTo("res://assets/game_data/ability_schema.yml"));
+        Assert.That(result.Error.SchemaPath, Is.EqualTo("res://assets/game_data/schemas/ability_schema.yml"));
         Assert.That(result.Error.Message, Does.Contain("TargetingId").And.Contain("missing_targeting"));
     }
 

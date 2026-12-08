@@ -146,7 +146,7 @@ def replace(path, old, new): # TEST-SUPPORT: PERF-RUN-036 | Tests: sMPGWM.Tests.
     path.write_text(source.replace(old,new), encoding="utf-8") # TEST-SUPPORT: PERF-RUN-040 | Tests: sMPGWM.Tests.PerformanceProcessTests
 if args.asteroids == "maximum":
     import yaml
-    field_file = project / "assets/game_data/worlds/asteroids/asteroid_fields.yml"
+    field_file = project / "assets/game_data/entities/worlds/asteroids/asteroid_fields.yml"
     field_data = yaml.safe_load(field_file.read_text())
     for field in field_data["Fields"]:
         field["AsteroidCount"]["Min"] = field["AsteroidCount"]["Max"]
@@ -168,7 +168,7 @@ replace(project / "Scripts/NetworkSystem/NetworkManager.Asteroids.cs", "    publ
 coordinator = project / "Scripts/NetworkSystem/SynchronizationCoordinator.cs" # TEST-SUPPORT: PERF-RUN-041 | Tests: sMPGWM.Tests.PerformanceProcessTests
 if args.weapons == 9: # TEST-SUPPORT: PERF-FIRE-LOAD-003 | Tests: sMPGWM.Tests.PerformanceProcessTests
     groups = '[' + ', '.join('weapon_' + str(index) for index in range(1,10)) + ']'
-    loadouts = project / "assets/game_data/loadouts/loadouts.yml"
+    loadouts = project / "assets/game_data/entities/loadouts/loadouts.yml"
     for loadout_id in ("starter", "development"):
         matches = list(re.finditer(r"(?ms)^  - Id: " + loadout_id + r"\n.*?(?=^  - Id: |\Z)", loadouts.read_text()))
         if len(matches) != 1:
@@ -184,7 +184,7 @@ if args.weapons == 9: # TEST-SUPPORT: PERF-FIRE-LOAD-003 | Tests: sMPGWM.Tests.P
         if primary != 1 or secondary != 1:
             raise RuntimeError("Missing/ambiguous performance weapon groups: " + loadout_id)
         replace(loadouts, original, staged)
-    reactor = project / "assets/game_data/items/reactor.yml" # TEST-SUPPORT: PERF-FIRE-LOAD-010 | Tests: sMPGWM.Tests.PerformanceProcessTests
+    reactor = project / "assets/game_data/entities/items/reactor.yml" # TEST-SUPPORT: PERF-FIRE-LOAD-010 | Tests: sMPGWM.Tests.PerformanceProcessTests
     reactor_text = reactor.read_text()
     for reactor_id in ("neutron_reactor", "fusion_reactor"):
         pattern = r"(?ms)(^- Id: " + reactor_id + r"\n(?:(?!^- Id: ).)*?^  EnergyProduction: )[^\n]+"
@@ -193,10 +193,10 @@ if args.weapons == 9: # TEST-SUPPORT: PERF-FIRE-LOAD-003 | Tests: sMPGWM.Tests.P
             raise RuntimeError("Missing/ambiguous performance reactor: " + reactor_id)
     reactor.write_text(reactor_text)
 if args.scenario == "combat":
-    shield = project / "assets/game_data/items/shield_generator.yml"
+    shield = project / "assets/game_data/entities/items/shield_generator.yml"
     shield.write_text(shield.read_text().replace("ShieldCapacity: 100", "ShieldCapacity: 1000000"))
 if args.weapon_rate != 15: # TEST-SUPPORT: PERF-FIRE-LOAD-008 | Tests: sMPGWM.Tests.PerformanceProcessTests
-    replace(project / "assets/game_data/items/light_weapon.yml", '  AttackSpeed: 15', '  AttackSpeed: ' + str(args.weapon_rate)) # TEST-SUPPORT: PERF-FIRE-LOAD-009 | Tests: sMPGWM.Tests.PerformanceProcessTests
+    replace(project / "assets/game_data/entities/items/light_weapon.yml", '  AttackSpeed: 15', '  AttackSpeed: ' + str(args.weapon_rate)) # TEST-SUPPORT: PERF-FIRE-LOAD-009 | Tests: sMPGWM.Tests.PerformanceProcessTests
 if not args.uninstrumented: # TEST-SUPPORT: PERF-RUN-042 | Tests: sMPGWM.Tests.PerformanceProcessTests
     replace(coordinator, "    public override void _PhysicsProcess(double delta)\n    {", cs("    public override void _PhysicsProcess(double delta)") + cs("    {") + cs("        var perfStart = sMPGWM.Scripts.Verification.PerformanceRecorder.BeginStep();") + cs("        try {")) # TEST-SUPPORT: PERF-RUN-043 | Tests: sMPGWM.Tests.PerformanceProcessTests
     replace(coordinator, "    public void TimingReply(long token, long hostTick)", cs("        finally { sMPGWM.Scripts.Verification.PerformanceRecorder.EndStep(perfStart, CompletedTick, NetworkManager.IsHost()); }") + cs("    }") + "    public void TimingReply(long token, long hostTick)") # TEST-SUPPORT: PERF-RUN-044 | Tests: sMPGWM.Tests.PerformanceProcessTests

@@ -259,7 +259,7 @@ public static class AsteroidCatalogueLoader
 
     private static void Header(JToken document, string format)
     {
-        if ((string?)document["Format"] != format || Integer(document, "SchemaVersion") != 1)
+        if ((string?)document["Format"] != format || (string?)document["SchemaVersion"] != "2.0")
             throw new ArgumentException("Unsupported format or SchemaVersion.");
     }
 

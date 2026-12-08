@@ -1,0 +1,25 @@
+Version: "2.0"
+SchemaVersion: "2.0"
+Items:
+- Id: ion_thruster
+  DisplayName: Ion Thruster
+  CategoryId: engine
+  Description: "The most basic thruster."
+  EnergyConsumption: 16
+  Speed: 300
+  AfterBurnerSpeed: 400
+  RotationSpeed: 30
+  Acceleration: 1.2
+  AfterBurnerAcceleration: 1.7
+  Mass: 10
+- Id: impuls_thruster
+  DisplayName: Impuls Thruster
+  CategoryId: engine
+  Description: "A more advanced thruster."
+  EnergyConsumption: 16
+  Speed: 350
+  AfterBurnerSpeed: 450
+  RotationSpeed: 35
+  Acceleration: 1.5
+  AfterBurnerAcceleration: 2.1
+  Mass: 115

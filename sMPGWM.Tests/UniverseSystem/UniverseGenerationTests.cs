@@ -667,8 +667,8 @@ public sealed class UniverseGenerationTests
 
     private static UniverseManifest Generate() => UniverseGenerator.Generate(UniversePreset.Parse(PresetText()));
     private static string PresetText() => UniverseSizeCatalog.ComposePresetDocument(
-        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/worlds/universe.yml")),
-        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/worlds/celestial_definitions.yml")), "small");
+        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/entities/worlds/universe.yml")),
+        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/entities/worlds/celestial_definitions.yml")), "small");
     private static string RepositoryFile(string relative)
     {
         var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);

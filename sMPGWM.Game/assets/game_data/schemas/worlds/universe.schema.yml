@@ -1,0 +1,302 @@
+type: object
+additionalProperties: false
+required:
+- Version
+- SchemaVersion
+- Seed
+- Layout
+- Margin
+- Planets
+- RequiredPlanets
+- Sizes
+properties:
+  Version:
+    type: string
+    pattern: ^[0-9]+\.[0-9]+$
+  SchemaVersion:
+    type: string
+    const: '2.0'
+  Seed:
+    type: integer
+    exclusiveMinimum: -9007199254740992
+    exclusiveMaximum: 9007199254740992
+  Layout:
+    enum:
+    - disk
+    - gaussian
+    - spiral
+    - ring
+  Margin:
+    type: number
+    minimum: 0
+    maximum: 100000
+  Planets:
+    type: array
+    minItems: 2
+    maxItems: 2
+    items:
+      type: integer
+      minimum: 0
+      maximum: 30
+  RequiredPlanets:
+    type: object
+    additionalProperties: false
+    required: []
+    properties:
+      small: &id001
+        type: string
+        pattern: ^[a-z][a-z0-9_]*$
+      medium: *id001
+      large: *id001
+  Sizes:
+    type: object
+    additionalProperties: false
+    required:
+    - small
+    - medium
+    - large
+    properties:
+      small:
+        type: object
+        additionalProperties: false
+        required:
+        - Name
+        - Systems
+        - AllowedPlanetSizes
+        - Moons
+        properties:
+          Name: &id002
+            type: string
+            pattern: \S
+          Systems:
+            type: object
+            additionalProperties: false
+            required:
+            - small
+            - medium
+            - large
+            properties:
+              small:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+              medium:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+              large:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+          AllowedPlanetSizes:
+            type: array
+            items: &id003
+              enum:
+              - small
+              - medium
+              - large
+            uniqueItems: true
+            minItems: 1
+          Moons:
+            type: object
+            additionalProperties: false
+            required:
+            - small
+            - medium
+            - large
+            properties:
+              small:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 10
+              medium:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 10
+              large:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 10
+      medium:
+        type: object
+        additionalProperties: false
+        required:
+        - Name
+        - Systems
+        - AllowedPlanetSizes
+        - Moons
+        properties:
+          Name: *id002
+          Systems:
+            type: object
+            additionalProperties: false
+            required:
+            - small
+            - medium
+            - large
+            properties:
+              small:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+              medium:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+              large:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+          AllowedPlanetSizes:
+            type: array
+            items: *id003
+            uniqueItems: true
+            minItems: 1
+          Moons:
+            type: object
+            additionalProperties: false
+            required:
+            - small
+            - medium
+            - large
+            properties:
+              small:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 10
+              medium:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 10
+              large:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 10
+      large:
+        type: object
+        additionalProperties: false
+        required:
+        - Name
+        - Systems
+        - AllowedPlanetSizes
+        - Moons
+        properties:
+          Name: *id002
+          Systems:
+            type: object
+            additionalProperties: false
+            required:
+            - small
+            - medium
+            - large
+            properties:
+              small:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+              medium:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+              large:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+          AllowedPlanetSizes:
+            type: array
+            items: *id003
+            uniqueItems: true
+            minItems: 1
+          Moons:
+            type: object
+            additionalProperties: false
+            required:
+            - small
+            - medium
+            - large
+            properties:
+              small:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 10
+              medium:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 10
+              large:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 10
+Version: '2.0'

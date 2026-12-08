@@ -85,7 +85,7 @@ internal static class ItemCatalogueLoader
 
     private static void RequireVersion(JObject document)
     {
-        if (document["Version"]?.Type != JTokenType.String || (string?)document["Version"] != "4.0.0")
-            throw new ArgumentException("Version must be 4.0.0; migrate legacy item data to flat properties and typed Supply.");
+        if (document["Version"]?.Type != JTokenType.String || !System.Version.TryParse((string?)document["Version"], out var version) || version.Build != -1 || (string?)document["SchemaVersion"] != "2.0")
+            throw new ArgumentException("Version must be a string and SchemaVersion must be 2.0.");
     }
 }

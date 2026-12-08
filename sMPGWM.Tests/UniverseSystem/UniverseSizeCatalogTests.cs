@@ -57,7 +57,7 @@ public sealed class UniverseSizeCatalogTests
     {
         var preset = Read("small");
         Assert.That(preset.Name, Is.EqualTo("small_1.1"));
-        Assert.That(preset.Identity, Is.EqualTo("b7d5cc55ba1aa75d3ce01a01af8688421eb8d12df38be4628489aca3c97cbac9"));
+        Assert.That(preset.Identity, Is.EqualTo("24a8efa20d42ef545d53fde918e5ba836f01311141cb616e58af81d26bffef4b"));
     }
 
     [Test]
@@ -146,19 +146,19 @@ public sealed class UniverseSizeCatalogTests
     [TestCase("-1")]
     [TestCase("true")]
     [TestCase("null")]
-    [TestCase("\"1.1\"")]
+    [TestCase("\"invalid\"")]
     [TestCase("NaN")]
     [TestCase("Infinity")]
     [TestCase("1e309")]
-    public void CelestialVersionsMustBePositiveFiniteNumbers(string version)
+    public void CelestialVersionsMustBeVersionStrings(string version)
     {
         var text = ReadCelestialsWithVersion(version);
         Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), text, "small"));
     }
 
-    [TestCase("1")]
-    [TestCase("2.8")]
-    [TestCase("999")]
+    [TestCase("\"2.1\"")]
+    [TestCase("\"2.8\"")]
+    [TestCase("\"999.0\"")]
     public void DesignerVersionsChangeCompatibilityWithoutChangingGeneratedWorld(string version)
     {
         var original = Read("small");
@@ -239,6 +239,6 @@ public sealed class UniverseSizeCatalogTests
     private static string ReadFile(string name)
     {
         var repository = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../.."));
-        return File.ReadAllText(Path.Combine(repository, "sMPGWM.Game/assets/game_data/worlds", name));
+        return File.ReadAllText(Path.Combine(repository, "sMPGWM.Game/assets/game_data/entities/worlds", name));
     }
 }

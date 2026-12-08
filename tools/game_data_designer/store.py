@@ -78,7 +78,7 @@ class Store:
         for path in sorted(seed_path.rglob("*")):
             if not path.is_file() or path.suffix not in (".yml", ".yaml"):
                 continue
-            name = self._valid_path(path.relative_to(seed_path).as_posix())
+            name = self._valid_path(path.relative_to(seed_path).as_posix().split("/", 1)[1])
             raw = path.read_bytes()
             try:
                 value = parse_yaml(raw)
@@ -435,7 +435,7 @@ class Store:
             known = {row["directory"]: self._export_result(row) for row in self._db.execute("SELECT * FROM exports WHERE state = 'complete'")}
             options = []
             for directory in self.export_path.iterdir():
-                match = re.fullmatch(r"game_date_v([1-9][0-9]*)\.([0-9]+)", directory.name)
+                match = re.fullmatch(r"game_data_v([1-9][0-9]*)\.([0-9]+)", directory.name)
                 if not match or not directory.is_dir() or directory.is_symlink():
                     continue
                 info = known.get(directory.name, {"directory": directory.name, "version": f"{int(match[1])}.{int(match[2])}",
@@ -446,12 +446,12 @@ class Store:
     def restore(self, directory, database_id, revision):
         with self._lock, self._transaction():
             self._check_revision(database_id, revision)
-            if not isinstance(directory, str) or re.fullmatch(r"game_date_v([1-9][0-9]*)\.([0-9]+)", directory) is None:
+            if not isinstance(directory, str) or re.fullmatch(r"game_data_v([1-9][0-9]*)\.([0-9]+)", directory) is None:
                 raise DesignerError("Choose a version folder from the export directory", 422)
             source = self._output_path(directory)
             if not source.is_dir():
                 raise DesignerError("Export directory not found", 404)
-            expected = {row["path"] for row in self._db.execute("SELECT path FROM files")}
+            expected = {row["path"] for row in self._db.execute("SELECT path FROM files WHERE is_schema = 0")}
             files = {}
             for path in source.rglob('*'):
                 if path.is_symlink():
@@ -474,8 +474,6 @@ class Store:
             except Exception as error:
                 raise DesignerError(f"Invalid export YAML: {error}", 422) from error
             current_schemas = self._documents(is_schema=True)
-            if schemas != current_schemas:
-                raise DesignerError("The export schemas do not match the current format", 422)
             self._validate(documents, current_schemas)
             for path, raw in files.items():
                 value = schemas[path] if path in schemas else documents[path]
@@ -483,7 +481,7 @@ class Store:
                                  (raw, encode(value), encode(value), path))
             self._reindex(documents)
             self._bump_revision()
-            version = tuple(int(part) for part in directory.removeprefix('game_date_v').split('.'))
+            version = tuple(int(part) for part in directory.removeprefix('game_data_v').split('.'))
             floor = self._db.execute("SELECT value FROM metadata WHERE key = 'version_floor'").fetchone()
             if floor is None or version > tuple(json.loads(floor[0])):
                 self._db.execute("INSERT INTO metadata VALUES ('version_floor', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (encode(version),))
@@ -540,7 +538,7 @@ class Store:
 
     def _export_files(self, documents=None):
         files = {}
-        for row in self._db.execute("SELECT * FROM files ORDER BY path"):
+        for row in self._db.execute("SELECT * FROM files WHERE is_schema = 0 ORDER BY path"):
             body = encode(documents[row["path"]]) if documents is not None and not row["is_schema"] else row["body_json"]
             files[row["path"]] = bytes(row["original_bytes"]) if body == row["original_json"] else render_yaml(json.loads(body))
         return files
@@ -553,10 +551,14 @@ class Store:
         if floor is not None:
             floor = tuple(json.loads(floor[0]))
             previous = max(previous, floor) if previous else floor
-        version = (1, 0) if previous is None else (previous[0] + 1, 0) if major else (previous[0], previous[1] + 1)
-        name = f"game_date_v{version[0]}.{version[1]}"
+        version = (2, 1) if previous is None else (previous[0] + 1, 0) if major else (previous[0], previous[1] + 1)
+        name = f"game_data_v{version[0]}.{version[1]}"
         if self._output_path(name).exists():
             raise DesignerError(f"Export already exists: {name}", 409)
+        for path, raw in files.items():
+            value = parse_yaml(raw)
+            value["Version"] = f"{version[0]}.{version[1]}"
+            files[path] = render_yaml(value)
         manifest = {path: hashlib.sha256(raw).hexdigest() for path, raw in files.items()}
         staging_name = ".export-" + uuid.uuid4().hex
         cursor = self._db.execute("INSERT INTO exports(major, minor, state, directory, staging, manifest, created_at) VALUES (?, ?, 'pending', ?, ?, ?, ?)",

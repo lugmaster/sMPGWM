@@ -102,7 +102,7 @@ public sealed class CatalogueIconTests
 
     private static JObject Validate(JObject document, CatalogueSource source)
     {
-        var schema = File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, source.DefaultDirectory + source.SchemaName));
+        var schema = File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "schemas", source.DefaultDirectory + source.SchemaName));
         var result = YamlParser.ValidateAndReturn(document.ToString(), schema, source.FileName, source.SchemaName);
         Assert.That(result.IsSuccess, Is.True, result.Error?.ToDisplayString());
         return (JObject)result.Value!;

@@ -1,0 +1,24 @@
+$schema: http://json-schema.org/draft-07/schema#
+type: object
+additionalProperties: false
+required:
+- Version
+- TraderSellBasisPoints
+- TraderBuyBasisPoints
+- SchemaVersion
+properties:
+  Version:
+    type: string
+    pattern: ^[0-9]+\.[0-9]+$
+  TraderSellBasisPoints:
+    type: integer
+    minimum: 1
+    maximum: 10000
+  TraderBuyBasisPoints:
+    type: integer
+    minimum: 1
+    maximum: 10000
+  SchemaVersion:
+    type: string
+    const: '2.0'
+Version: '2.0'

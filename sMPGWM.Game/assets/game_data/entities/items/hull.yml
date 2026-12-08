@@ -1,0 +1,15 @@
+Version: "2.0"
+SchemaVersion: "2.0"
+Items:
+- Id: iron_hull
+  DisplayName: Iron Hull
+  CategoryId: hull
+  Description: "An iron hull. Not the most durable Hull, but is does its job."
+  Armor: 10
+  Mass: 50
+- Id: steel_hull
+  DisplayName: Steel
+  CategoryId: hull
+  Description: "A steel hull. More durable and lighter than iron the hull."
+  Armor: 15
+  Mass: 40

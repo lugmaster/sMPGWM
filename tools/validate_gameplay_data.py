@@ -19,7 +19,7 @@ CATALOGUES = {
     'targeting': ('targeting_definitions.yml', 'targeting_schema.yml', 'TargetingDefinitions'),
     'projectiles': ('projectile_definitions.yml', 'projectile_schema.yml', 'ProjectileDefinitions'),
     'classifications': ('behaviour_classification_definitions.yml', 'behaviour_classification_schema.yml', 'BehaviourClassifications'),
-    'stats': ('attributes.yml', 'attribute_schema.yml', 'Stats'),
+    'stats': ('stat_definitions.yml', 'stat_definition_schema.yml', 'StatDefinitions'),
     'conditions': ('conditions.yml', 'condition_schema.yml', 'Conditions'),
     'categories': ('items/item_category_definitions.yml', 'items/item_category_schema.yml', 'Categories'),
     'items': ('ItemDefinitions.yml', 'items/item_schema.yml', 'Items'),
@@ -53,12 +53,12 @@ def read(name):
             filename = 'items/' + category + '.yml'
             part = read(filename)
             if combined is None:
-                combined = {'Version': part['Version'], 'Items': []}
+                combined = {'Version': part['Version'], 'SchemaVersion': part['SchemaVersion'], 'Items': []}
             if part['Version'] != combined['Version']:
                 raise ValueError(f'{filename}: item definition version mismatch')
             combined['Items'].extend(part['Items'])
         return combined
-    document = yaml.load((ROOT / name).read_text(encoding='utf-8'), Loader=UniqueKeyLoader) # TEST-SUPPORT: ITEM-SCHEMA-PY-001 | Tests: tools/validate_gameplay_data.py
+    document = yaml.load((ROOT / ('schemas' if 'schema' in name else 'entities') / name).read_text(encoding='utf-8'), Loader=UniqueKeyLoader) # TEST-SUPPORT: ITEM-SCHEMA-PY-001 | Tests: tools/validate_gameplay_data.py
     if name.startswith('items/') and not name.endswith('.schema.yml') and 'Items' in document: # TEST-SUPPORT: ITEM-SCHEMA-PY-002 | Tests: tools/validate_gameplay_data.py
         Draft7Validator(read(name.replace('.yml', '.schema.yml'))).validate(document) # TEST-SUPPORT: ITEM-SCHEMA-PY-003 | Tests: tools/validate_gameplay_data.py
     return document # TEST-SUPPORT: ITEM-SCHEMA-PY-004 | Tests: tools/validate_gameplay_data.py

@@ -119,7 +119,7 @@ def run():
                     expect(page.locator('#version-label')).to_contain_text('v1.2')
 
                     page.locator('#restore-open').click()
-                    page.locator('#restore-version').select_option('game_date_v1.0')
+                    page.locator('#restore-version').select_option('game_data_v1.0')
                     page.locator('#restore-confirm').check()
                     page.locator('#restore-submit').click()
                     expect(page.locator('#restore-dialog')).not_to_be_visible()

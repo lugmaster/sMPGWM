@@ -1,0 +1,17 @@
+Version: "2.0"
+SchemaVersion: "2.0"
+Items:
+- Id: lithium_graphite_battery
+  DisplayName: Lithium Graphite Battery
+  Description: "Stores energy to power ship systems when demand exceeds reactor output."
+  CategoryId: battery
+  EnergyStorage: 100
+  EnergyConsumption: 25
+  Mass: 10
+- Id: lithium_graphene_battery
+  DisplayName: Lithium Graphene Battery
+  Description: "Stores energy to power ship systems when demand exceeds reactor output."
+  CategoryId: battery
+  EnergyStorage: 105
+  EnergyConsumption: 15
+  Mass: 8

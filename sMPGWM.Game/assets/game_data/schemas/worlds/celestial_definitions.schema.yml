@@ -1,0 +1,105 @@
+type: object
+additionalProperties: false
+required:
+- Version
+- SchemaVersion
+- Celestials
+properties:
+  Version:
+    type: string
+    pattern: ^[0-9]+\.[0-9]+$
+  SchemaVersion:
+    type: string
+    const: '2.0'
+  Celestials:
+    type: array
+    minItems: 1
+    maxItems: 256
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - Id
+      - Name
+      - GameType
+      - SupportsSpaceStation
+      - SceneType
+      - Scene
+      - Dither
+      - SourceResolution
+      - Layers
+      - PaletteGroups
+      - Colors
+      - Roles
+      - Sizes
+      - Weight
+      properties:
+        Id: &id001
+          type: string
+          pattern: ^[a-z][a-z0-9_]*$
+        Name: &id002
+          type: string
+          pattern: \S
+        GameType: *id001
+        SupportsSpaceStation:
+          type: boolean
+        SceneType: *id002
+        Scene:
+          type: string
+          pattern: ^res://assets/world/celestial/PixelPlanets/Planets/.+\.tscn$
+        Dither:
+          type: boolean
+        SourceResolution:
+          type: integer
+          minimum: 16
+          maximum: 8192
+        Layers:
+          type: object
+          minProperties: 1
+          additionalProperties:
+            type: boolean
+        PaletteGroups:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - Node
+            - Uniform
+            - Offset
+            - Count
+            properties:
+              Node: *id002
+              Uniform: *id002
+              Offset:
+                type: integer
+                minimum: 0
+              Count:
+                type: integer
+                minimum: 1
+        Colors:
+          type: array
+          items:
+            type: string
+            pattern: ^#[0-9a-fA-F]{8}$
+        Roles:
+          type: array
+          items:
+            enum:
+            - suns
+            - planets
+            - moons
+          uniqueItems: true
+        Sizes:
+          type: array
+          items:
+            enum:
+            - small
+            - medium
+            - large
+          uniqueItems: true
+        Weight:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1000000
+Version: '2.0'

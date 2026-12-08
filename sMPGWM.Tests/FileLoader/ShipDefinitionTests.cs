@@ -12,7 +12,7 @@ public class ShipDefinitionTests
         var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
         while (directory != null)
         {
-            var path = Path.Combine(directory.FullName, "sMPGWM.Game", "assets", "game_data", name);
+            var path = Path.Combine(directory.FullName, "sMPGWM.Game", "assets", "game_data", name.Contains("schema") ? "schemas" : "entities", name);
             if (File.Exists(path)) return File.ReadAllText(path);
             directory = directory.Parent;
         }

@@ -42,7 +42,7 @@ Commit publishes a complete export before atomically applying its candidate data
 
 ## Restore a fallback
 
-Choose **Restore export**, select a `game_date_v<major>.<minor>` folder, and confirm replacement of the currently saved data. Restore validates the complete file set, current schemas, identifiers, and references before making changes. Known exports are also checked against their recorded hashes. Invalid or incomplete folders leave the database untouched.
+Choose **Restore export**, select a `game_data_v<major>.<minor>` folder, and confirm replacement of the currently saved data. Restore validates the complete file set, current schemas, identifiers, and references before making changes. Known exports are also checked against their recorded hashes. Invalid or incomplete folders leave the database untouched.
 
 Restore replaces authored data and advances the dataset revision. It does not create an export or rewind export history. For example, restoring `1.0` after exporting `1.2` means the next commit exports `1.3`. Browser drafts remain local; Refresh afterward to load restored entries and resolve any conflicts. Export folders must use the current schema format; restore does not migrate old formats.
 
@@ -99,11 +99,9 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8766/exports' `
     -ContentType 'application/json' -Body '{"major":false}'
 ```
 
-The first successful export creates `exports/game_date_v1.0`. Subsequent requests increment the minor version: `1.1`, `1.2`, and so on. Set `"major":true` to advance the major version and reset the minor version, for example `1.2` → `2.0`. The first export is always `1.0`.
+Entities start at version `2.0`; the first export is `game_data_v2.1`, followed by `2.2` and upwards. Each exported entity's `Version` matches its export version. `SchemaVersion` remains independent at `2.0` until its schema changes.
 
-The release version belongs to the export folder, independently of `Version` values within YAML documents. Those internal values remain unchanged. The existing relative folders and filenames are preserved, including schema files.
-
-An initial export before editing reproduces all imported YAML files byte for byte, including comments, quoting, spacing, and line endings. Unchanged files continue to use their original bytes; edited files are serialized from their current data and may have different formatting. Export uses the database snapshot, not a fresh copy from the source directory.
+Only entities are exported. Copy them into `assets/game_data/entities`. Schemas live in the mirrored `assets/game_data/schemas` tree and must be maintained manually alongside database constraints. Exports serialize YAML; comments and original formatting are not preserved. Recreate development databases when adopting this format; no migration is provided.
 
 Exports never overwrite the game's source files or previous export folders. A failed export does not publish an incomplete version or advance the version counter. Review and copy the exported files into the game when ready.
 

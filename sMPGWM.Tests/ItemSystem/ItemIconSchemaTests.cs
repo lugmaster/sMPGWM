@@ -126,7 +126,7 @@ public sealed class ItemIconSchemaTests
 
     private static JObject ReadSchema(string path)
     {
-        var result = YamlParser.ParseToken(File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, path)), path);
+        var result = YamlParser.ParseToken(File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "schemas", path)), path);
         Assert.That(result.IsSuccess, Is.True, result.Error?.ToDisplayString());
         return (JObject)result.Value!;
     }

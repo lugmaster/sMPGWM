@@ -38,10 +38,10 @@ internal static class ItemTestData
     private static void ValidateFixture(JObject document, CatalogueSource source)
     {
         foreach (var property in document.Properties())
-            if (property.Name != "Version" && property.Name != source.RootKey)
+            if (property.Name != "SchemaVersion" && property.Name != "Version" && property.Name != source.RootKey)
                 throw new ArgumentException($"{source.FileName}: unexpected field '{property.Name}'.");
-        if (document["Version"]?.Type != JTokenType.String || (string?)document["Version"] != "4.0.0")
-            throw new ArgumentException("Version must be 4.0.0; migrate legacy item data.");
+        if (document["Version"]?.Type != JTokenType.String || !System.Version.TryParse((string?)document["Version"], out var version) || version.Build != -1 || (string?)document["SchemaVersion"] != "2.0")
+            throw new ArgumentException("Expected Version string and SchemaVersion 2.0.");
         if (source.RootKey == "Categories" && document[source.RootKey] is JArray { Count: 0 })
             throw new ArgumentException("Categories: expected at least one category.");
     }

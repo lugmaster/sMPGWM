@@ -14,7 +14,7 @@ ITEM_FILES = (
 
 _ROOT_CATALOGUES = (
     ('ability_definitions', 'ability_schema', 'AbilityDefinitions', 'abilities', 'Id'),
-    ('attributes', 'attribute_schema', 'Stats', 'stats', 'Id'),
+    ('stat_definitions', 'stat_definition_schema', 'StatDefinitions', 'stats', 'Id'),
     ('behaviour_classification_definitions', 'behaviour_classification_schema', 'BehaviourClassifications', 'classifications', 'Id'),
     ('behaviour_definitions', 'behaviour_schema', 'BehaviourDefinitions', 'behaviours', 'Id'),
     ('conditions', 'condition_schema', 'Conditions', 'conditions', 'Id'),
@@ -51,8 +51,8 @@ _SCHEMAS = {name + '.yml': schema + '.yml' for name, schema, _, _, _ in _ROOT_CA
 _SCHEMAS.update({
     'items/item_category_definitions.yml': 'items/item_category_schema.yml',
     'items/tab_category_definition.yml': 'items/tab_category.schema.yml',
-    'worlds/celestial_definitions.yml': None,
-    'worlds/universe.yml': None,
+    'worlds/celestial_definitions.yml': 'worlds/celestial_definitions.schema.yml',
+    'worlds/universe.yml': 'worlds/universe.schema.yml',
 })
 
 # These names are format-defined references, not guesses based on an Id suffix.

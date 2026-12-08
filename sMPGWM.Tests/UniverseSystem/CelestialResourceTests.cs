@@ -35,7 +35,7 @@ public sealed class CelestialResourceTests
     public void DifferentDefinitionsOfTheSameTypeShareResources()
     {
         var definitions = new[] { Definition("ice_one"), Definition("ice_two") };
-        var resources = CelestialResourceCatalogue.Parse("Version: 1\nCelestials:\n- GameType: ice\n  Resources: [iron_ore]", definitions, Resources);
+        var resources = CelestialResourceCatalogue.Parse("Version: \"2.0\"\nSchemaVersion: \"2.0\"\nCelestials:\n- GameType: ice\n  Resources: [iron_ore]", definitions, Resources);
         var first = Body(0, 0);
         var second = Body(1, 1);
         var manifest = new UniverseManifest(1, "test", new Vector2(10000, 10000), Vector2.Zero, 0,
@@ -86,13 +86,13 @@ public sealed class CelestialResourceTests
     public void BundledMappingsCoverEveryDefinitionWithExistingResourcesAndValidateSchema()
     {
         var root = RepositoryRoot();
-        var universeText = File.ReadAllText(Path.Combine(root, "worlds/universe.yml"));
-        var celestialText = File.ReadAllText(Path.Combine(root, "worlds/celestial_definitions.yml"));
+        var universeText = File.ReadAllText(Path.Combine(root, "entities/worlds/universe.yml"));
+        var celestialText = File.ReadAllText(Path.Combine(root, "entities/worlds/celestial_definitions.yml"));
         var preset = UniverseSizeCatalog.Parse(universeText, celestialText, "small");
-        var resourceText = File.ReadAllText(Path.Combine(root, "worlds/celestial_resources.yml"));
-        var schema = File.ReadAllText(Path.Combine(root, "worlds/celestial_resources.schema.yml"));
+        var resourceText = File.ReadAllText(Path.Combine(root, "entities/worlds/celestial_resources.yml"));
+        var schema = File.ReadAllText(Path.Combine(root, "schemas/worlds/celestial_resources.schema.yml"));
         Assert.That(YamlParser.ValidateAndReturn(resourceText, schema, "Resources", "schema").IsSuccess, Is.True);
-        var items = (Newtonsoft.Json.Linq.JObject)YamlParser.ParseToken(File.ReadAllText(Path.Combine(root, "items/resources.yml")), "items").Value!;
+        var items = (Newtonsoft.Json.Linq.JObject)YamlParser.ParseToken(File.ReadAllText(Path.Combine(root, "entities/items/resources.yml")), "items").Value!;
         var names = new Dictionary<string, string>();
         foreach (var item in items["Items"]!) names.Add((string)item["Id"]!, (string)item["DisplayName"]!);
         var catalogue = CelestialResourceCatalogue.Parse(resourceText, preset.Celestials, names);
@@ -101,7 +101,7 @@ public sealed class CelestialResourceTests
     }
 
     private static CelestialResourceCatalogue Parse(string entries) =>
-        CelestialResourceCatalogue.Parse("Version: 1\nCelestials:\n" + entries, Definitions, Resources);
+        CelestialResourceCatalogue.Parse("Version: \"2.0\"\nSchemaVersion: \"2.0\"\nCelestials:\n" + entries, Definitions, Resources);
 
     private static UniverseManifest Manifest(UniverseBody[] bodies, CelestialResourceCatalogue resources) =>
         new(1, "test", new Vector2(10000, 10000), Vector2.Zero, 0, bodies, [], Definitions)

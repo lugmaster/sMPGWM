@@ -1,0 +1,4 @@
+Version: "2.0"
+SchemaVersion: "2.0"
+TraderSellBasisPoints: 10000
+TraderBuyBasisPoints: 7000

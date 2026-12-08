@@ -17,12 +17,12 @@ class CatalogTests(unittest.TestCase):
         cls.schemas = {}
         for path in root.rglob('*.yml'):
             target = cls.schemas if 'schema' in path.name else cls.documents
-            target[path.relative_to(root).as_posix()] = yaml.safe_load(path.read_text(encoding='utf-8-sig'))
+            target[path.relative_to(root).as_posix().split("/", 1)[1]] = yaml.safe_load(path.read_text(encoding='utf-8-sig'))
 
     def test_bundled_documents_and_all_reference_pointers_are_valid(self):
         self.assertEqual([], validate_documents(self.documents, self.schemas))
         self.assertEqual(41, len(self.documents))
-        self.assertEqual(40, len(self.schemas))
+        self.assertEqual(42, len(self.schemas))
         for reference in describe_references(self.documents):
             self.assertEqual(reference.target_key, value_at(self.documents[reference.document], reference.pointer))
 

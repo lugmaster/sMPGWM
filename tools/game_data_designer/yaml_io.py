@@ -35,8 +35,17 @@ def schema_valid(schema_json, body_json):
         return 0
 
 
+class EntityDumper(yaml.SafeDumper):
+    def represent_mapping(self, tag, mapping, flow_style=None):
+        node = super().represent_mapping(tag, mapping, flow_style)
+        for key, value in node.value:
+            if key.value in ("Description", "Version", "SchemaVersion") and value.tag == "tag:yaml.org,2002:str":
+                value.style = '"'
+        return node
+
+
 def render_yaml(value):
-    return yaml.safe_dump(value, allow_unicode=True, sort_keys=False, width=120).encode("utf-8")
+    return yaml.dump(value, Dumper=EntityDumper, allow_unicode=True, sort_keys=False, width=120).encode("utf-8")
 
 
 def at_pointer(value, pointer):

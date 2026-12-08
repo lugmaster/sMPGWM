@@ -12,7 +12,7 @@ namespace sMPGWM.Scripts.UniverseSystem;
 
 public sealed class UniversePreset
 {
-    public const string DefaultPath = "res://assets/game_data/worlds/celestial_definitions.yml";
+    public const string DefaultPath = "res://assets/game_data/entities/worlds/celestial_definitions.yml";
     public const int FormatVersion = 2;
     public const int MaximumBodies = 4096;
     public string Name { get; private init; } = "";
@@ -45,7 +45,7 @@ public sealed class UniversePreset
             throw new ArgumentException("Invalid universe preset: " + parsed.Error);
         RequireKeys(document, "Version", "CelestialVersion", "Name", "Seed", "Layout", "Margin", "Systems", "Planets", "Sizes", "Moons", "Celestials", "RequiredPlanets");
         if (Integer(document, "Version") != FormatVersion) throw new ArgumentException("Unsupported universe preset version.");
-        Number(document, "CelestialVersion", double.Epsilon, double.MaxValue);
+        if (document["CelestialVersion"]?.Type != JTokenType.String) throw new ArgumentException("Expected celestial version string.");
         var name = String(document, "Name");
         var seed = document["Seed"];
         if (seed?.Type != JTokenType.Integer || (long)seed <= -9007199254740992L || (long)seed >= 9007199254740992L)

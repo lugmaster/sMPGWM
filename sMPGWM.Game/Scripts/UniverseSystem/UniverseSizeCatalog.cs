@@ -7,7 +7,7 @@ namespace sMPGWM.Scripts.UniverseSystem;
 
 public static class UniverseSizeCatalog
 {
-    public const string DefaultPath = "res://assets/game_data/worlds/universe.yml";
+    public const string DefaultPath = "res://assets/game_data/entities/worlds/universe.yml";
     private static readonly string[] SizeNames = ["small", "medium", "large"];
 
     public static UniversePreset Parse(string universeText, string celestialText, string size)
@@ -44,9 +44,10 @@ public static class UniverseSizeCatalog
             throw new ArgumentException("Universe size must be small, medium, or large.", nameof(size));
         var universe = ParseObject(universeText, DefaultPath);
         var celestials = ParseObject(celestialText, UniversePreset.DefaultPath);
-        RequireKeys(universe, "Version", "Seed", "Layout", "Margin", "Planets", "RequiredPlanets", "Sizes");
-        RequireKeys(celestials, "Version", "Celestials");
+        RequireKeys(universe, "Version", "SchemaVersion", "Seed", "Layout", "Margin", "Planets", "RequiredPlanets", "Sizes");
+        RequireKeys(celestials, "Version", "SchemaVersion", "Celestials");
         RequireVersion(universe, "universe.yml");
+        RequireVersion(celestials, "celestial_definitions.yml");
         if (universe["Sizes"] is not JObject profiles)
             throw new ArgumentException("Universe sizes must contain small, medium, and large profiles.");
         RequireKeys(profiles, SizeNames);
@@ -97,7 +98,7 @@ public static class UniverseSizeCatalog
 
     private static void RequireVersion(JObject document, string source)
     {
-        if (document["Version"]?.Type != JTokenType.Integer || (long)document["Version"]! != 1)
+        if ((string?)document["SchemaVersion"] != "2.0" || document["Version"]?.Type != JTokenType.String || !System.Version.TryParse((string?)document["Version"], out var version) || version.Build != -1)
             throw new ArgumentException("Unsupported " + source + " version.");
     }
 

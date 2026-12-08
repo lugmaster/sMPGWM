@@ -59,7 +59,7 @@ internal static class GameplayTestData
             var key = (file, schema, content);
             if (!EditedDocuments.TryGetValue(key, out var validated))
             {
-                var result = YamlParser.ValidateAndReturn(content, File.ReadAllText(Path.Combine(DirectoryPath, schema)),
+                var result = YamlParser.ValidateAndReturn(content, File.ReadAllText(Path.Combine(DirectoryPath, "schemas", schema)),
                     source.FileName, source.SchemaName);
                 if (!result.IsSuccess) throw new ArgumentException(result.Error!.ToDisplayString());
                 validated = (JObject)result.Value!;
@@ -88,12 +88,12 @@ internal static class GameplayTestData
                         version ??= (string?)part["Version"];
                         foreach (var row in (JArray)part["Items"]!) rows.Add(row.DeepClone());
                     }
-                    document = new JObject { ["Version"] = version, ["Items"] = rows };
+                    document = new JObject { ["Version"] = version, ["SchemaVersion"] = "2.0", ["Items"] = rows };
                 }
                 else
                 {
-                    var result = YamlParser.ValidateAndReturn(File.ReadAllText(Path.Combine(DirectoryPath, file)),
-                        File.ReadAllText(Path.Combine(DirectoryPath, schema)), file, schema);
+                    var result = YamlParser.ValidateAndReturn(File.ReadAllText(Path.Combine(DirectoryPath, "entities", file)),
+                        File.ReadAllText(Path.Combine(DirectoryPath, "schemas", schema)), file, schema);
                     if (!result.IsSuccess) throw new ArgumentException(result.Error!.ToDisplayString());
                     document = (JObject)result.Value!;
                 }

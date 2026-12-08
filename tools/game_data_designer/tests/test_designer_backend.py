@@ -65,7 +65,7 @@ class DesignerBackendTests(unittest.TestCase):
         first["value"]["Health"] = 180
         second["value"]["Health"] = 190
         result = self.commit(snapshot, [first, second])
-        self.assertEqual(result["export"]["version"], "1.1")
+        self.assertEqual(result["export"]["version"], "2.2")
         self.assertEqual(result["revision"], snapshot["revision"] + 1)
         self.assertEqual([ship["Health"] for ship in self.store.get_document("ship_definitions.yml")["Ships"][:2]], [180, 190])
 
@@ -124,7 +124,7 @@ class DesignerBackendTests(unittest.TestCase):
         self.store.close()
         self.store = Store(self.database, SEED, self.exports)
         self.assertEqual(self.store.get_document("ship_definitions.yml")["Ships"][0]["Health"], 180)
-        self.assertEqual(self.store.status()["last_export"], "1.0")
+        self.assertEqual(self.store.status()["last_export"], "2.1")
         self.assertEqual(self.store.snapshot()["revision"], snapshot["revision"] + 1)
 
     def test_restore_keeps_history_and_next_export_advances(self):
@@ -134,36 +134,36 @@ class DesignerBackendTests(unittest.TestCase):
         ship["value"]["Health"] = 180
         self.commit(snapshot, [ship])
         current = self.store.snapshot()
-        restored = self.store.restore("game_date_v1.0", current["database_id"], current["revision"])
+        restored = self.store.restore("game_data_v2.1", current["database_id"], current["revision"])
         self.assertEqual(restored["revision"], current["revision"] + 1)
         self.assertEqual(self.store.get_document("ship_definitions.yml")["Ships"][0]["Health"], 150)
         self.assertEqual(len(self.store.list_exports()), 2)
         result = self.store.export()
-        self.assertEqual(result["version"], "1.2")
-        for source in (self.exports / "game_date_v1.0").rglob('*.yml'):
-            self.assertEqual(source.read_bytes(), (self.exports / "game_date_v1.2" / source.relative_to(self.exports / "game_date_v1.0")).read_bytes())
+        self.assertEqual(result["version"], "2.3")
+        for source in (self.exports / "game_data_v2.1").rglob('*.yml'):
+            self.assertEqual(source.read_bytes().replace(b'Version: "2.1"', b'Version: "2.3"'), (self.exports / "game_data_v2.3" / source.relative_to(self.exports / "game_data_v2.1")).read_bytes())
         with self.assertRaises(DesignerError):
             self.commit(current, [ship])
 
     def test_restore_copied_export_sets_version_floor(self):
         self.store.export()
-        shutil.copytree(self.exports / "game_date_v1.0", self.exports / "game_date_v7.2")
+        shutil.copytree(self.exports / "game_data_v2.1", self.exports / "game_data_v7.2")
         snapshot = self.store.snapshot()
         options = self.store.restore_options()
         self.assertEqual(options[0]["version"], "7.2")
         self.assertFalse(options[0]["verified_history"])
-        self.store.restore("game_date_v7.2", snapshot["database_id"], snapshot["revision"])
+        self.store.restore("game_data_v7.2", snapshot["database_id"], snapshot["revision"])
         self.assertEqual(self.store.export()["version"], "7.3")
 
     def test_invalid_restore_does_not_change_data(self):
         self.store.export()
         snapshot = self.store.snapshot()
-        path = self.exports / "game_date_v1.0" / "ship_definitions.yml"
+        path = self.exports / "game_data_v2.1" / "ship_definitions.yml"
         path.write_text("Ships: []", encoding="utf-8")
         with self.assertRaises(DesignerError):
-            self.store.restore("game_date_v1.0", snapshot["database_id"], snapshot["revision"])
+            self.store.restore("game_data_v2.1", snapshot["database_id"], snapshot["revision"])
         with self.assertRaises(DesignerError):
-            self.store.restore("../game_date_v1.0", snapshot["database_id"], snapshot["revision"])
+            self.store.restore("../game_data_v2.1", snapshot["database_id"], snapshot["revision"])
         self.assertEqual(self.store.snapshot()["revision"], snapshot["revision"])
 
     def test_singleton_settings_can_be_drafted_and_validation_is_read_only(self):

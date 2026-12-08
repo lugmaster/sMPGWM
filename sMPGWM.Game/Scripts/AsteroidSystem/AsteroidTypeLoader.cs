@@ -25,7 +25,7 @@ public static class AsteroidTypeLoader
         {
             var document = read(Source);
             if ((string?)document["Format"] != "smpgwm_asteroid_types" ||
-                document["SchemaVersion"]?.Type != JTokenType.Integer || (int)document["SchemaVersion"]! != 1)
+                (string?)document["SchemaVersion"] != "2.0")
                 throw new ArgumentException("Unsupported asteroid type format or SchemaVersion.");
             var definitions = CatalogueParser.Parse(document, Source, Parse);
             if (definitions.Length < 2) throw new ArgumentException("Expected plain and at least one resource type.");

@@ -31,7 +31,8 @@ def _range(maximum):
 
 
 _CELESTIAL_SCHEMA = _object({
-    'Version': {'type': 'number', 'exclusiveMinimum': 0},
+    'Version': {'type': 'string', 'pattern': r'^[0-9]+\.[0-9]+$'},
+    'SchemaVersion': {'type': 'string', 'const': '2.0'},
     'Celestials': {
         'type': 'array', 'minItems': 1, 'maxItems': 256,
         'items': _object({
@@ -57,7 +58,8 @@ _CELESTIAL_SCHEMA = _object({
 })
 
 _UNIVERSE_SCHEMA = _object({
-    'Version': {'type': 'integer', 'const': 1},
+    'Version': {'type': 'string', 'pattern': r'^[0-9]+\.[0-9]+$'},
+    'SchemaVersion': {'type': 'string', 'const': '2.0'},
     'Seed': {'type': 'integer', 'exclusiveMinimum': -9007199254740992, 'exclusiveMaximum': 9007199254740992},
     'Layout': {'enum': ['disk', 'gaussian', 'spiral', 'ring']},
     'Margin': {'type': 'number', 'minimum': 0, 'maximum': 100000},
