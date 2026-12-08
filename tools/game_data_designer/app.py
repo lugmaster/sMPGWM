@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Body, FastAPI, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from .errors import DesignerError
 from .store import Store
@@ -82,5 +83,38 @@ def create_app(database_path=None, seed_path=None, export_path=None):
         if set(body) - {"major"} or not isinstance(body.get("major", False), bool):
             raise DesignerError("The export body accepts only a boolean major field.", 422)
         return app.state.store.export(major=body.get("major", False))
+
+    @app.get("/designer/snapshot")
+    def designer_snapshot():
+        return app.state.store.snapshot()
+
+    @app.post("/designer/validate")
+    def designer_validate(body: dict[str, Any] = Body()):
+        if set(body) != {"document", "value"} or not isinstance(body["document"], str) or not isinstance(body["value"], dict):
+            raise DesignerError("Validation requires document and an object value", 422)
+        return app.state.store.validate_document(body["document"], body["value"])
+
+    @app.post("/designer/commit", status_code=201)
+    def designer_commit(body: dict[str, Any] = Body()):
+        if set(body) != {"database_id", "revision", "drafts"}:
+            raise DesignerError("Commit requires database_id, revision, and drafts", 422)
+        return app.state.store.commit_drafts(body["database_id"], body["revision"], body["drafts"])
+
+    @app.get("/designer/restore-options")
+    def designer_restore_options():
+        return app.state.store.restore_options()
+
+    @app.post("/designer/restore")
+    def designer_restore(body: dict[str, Any] = Body()):
+        if set(body) != {"database_id", "revision", "directory"}:
+            raise DesignerError("Restore requires database_id, revision, and directory", 422)
+        return app.state.store.restore(body["directory"], body["database_id"], body["revision"])
+
+    frontend = Path(__file__).with_name("frontend")
+    app.mount("/static", StaticFiles(directory=frontend, check_dir=False), name="frontend")
+
+    @app.get("/", include_in_schema=False)
+    def index():
+        return FileResponse(frontend / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app

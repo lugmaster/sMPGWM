@@ -1,0 +1,33 @@
+"""Form relation hints derived from the same explicit catalogue references."""
+
+from .catalog import _GAMEPLAY_ARRAYS, _GAMEPLAY_SCALARS
+
+
+def reference_rules(documents):
+    rules = []
+    for document in documents:
+        scalars = {}
+        arrays = {}
+        if not document.startswith('worlds/'):
+            scalars = _GAMEPLAY_SCALARS
+            arrays = _GAMEPLAY_ARRAYS
+        elif document == 'worlds/asteroids/asteroid_types.yml':
+            scalars = {'ResourceItemId': 'items'}
+        elif document == 'worlds/asteroids/asteroid_fields.yml':
+            scalars = {'TypeId': 'asteroid_types', 'AtlasId': 'asteroid_atlases', 'ArchetypeId': 'asteroid_archetypes'}
+        elif document == 'worlds/asteroids/asteroid_families.yml':
+            scalars = {'TypeId': 'asteroid_types', 'Image': 'asteroid_images'}
+        elif document == 'worlds/celestial_definitions.yml':
+            scalars = {'GameType': 'celestial_types'}
+        elif document == 'worlds/celestial_resources.yml':
+            arrays = {'Resources': 'items'}
+        elif document == 'worlds/universe.yml':
+            rules.append({'document': document, 'path': ['RequiredPlanets', '*'], 'target_kind': 'celestial_types'})
+        for field, kind in scalars.items():
+            rules.append({'document': document, 'path': ['**', field], 'target_kind': kind})
+        for field, kind in arrays.items():
+            rules.append({'document': document, 'path': ['**', field, '*'], 'target_kind': kind})
+        if document == 'loadouts/loadouts.yml':
+            rules.append({'document': document, 'path': ['Loadouts', '*', 'SelectedAbilities', '*', 'Key'],
+                          'target_kind': 'items', 'when': {'sibling': 'Kind', 'equals': 'Consumable'}})
+    return rules

@@ -44,3 +44,10 @@ CREATE TABLE IF NOT EXISTS metadata (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 ) STRICT;
+
+CREATE TABLE IF NOT EXISTS export_changes (
+    export_id INTEGER PRIMARY KEY REFERENCES exports(id) ON DELETE CASCADE,
+    documents_json TEXT NOT NULL CHECK (json_valid(documents_json)),
+    renames_json TEXT NOT NULL CHECK (json_valid(renames_json)),
+    expected_revision INTEGER NOT NULL
+) STRICT;

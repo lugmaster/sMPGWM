@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Game Data Designer · sMPGWM</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/forms.css">
+  <link rel="stylesheet" href="/static/graph.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand"><span class="brand-symbol" aria-hidden="true">◇</span><div><h1>Game Data Designer</h1><p>sMPGWM <span class="separator">/</span> Local workspace</p></div></div>
+    <div class="header-actions"><span id="version-label" class="version-label">Connecting…</span><button id="export-current" disabled>Export current state</button><button id="restore-open" disabled>Restore export</button><button id="drafts-open" disabled>Drafts <span id="draft-count" class="count">0</span></button><button id="commit" class="primary" disabled>Commit drafts</button></div>
+  </header>
+  <section class="toolbar" aria-label="Node browser controls">
+    <div class="entity-control"><label for="entity-select">Entity</label><select id="entity-select" disabled></select><span id="entry-count" class="muted"></span></div>
+    <div class="toolbar-actions"><button id="create-open" disabled>Create entry</button><button id="refresh" disabled>Refresh</button><span class="tool-divider"></span><button id="zoom-out" aria-label="Zoom out">−</button><output id="zoom-label">100%</output><button id="zoom-in" aria-label="Zoom in">+</button><button id="fit">Fit board</button><button id="reset">Reset view</button></div>
+  </section>
+  <div id="board-notice" class="board-notice" role="status" hidden></div>
+  <main id="board" aria-label="Game data node browser"><div class="loading">Loading your workspace…</div></main>
+  <footer class="app-footer"><span>Drag the grid to pan · Scroll to zoom · Expand relations downward</span><span id="draft-policy">Drafts stay in this browser until committed</span></footer>
+  <div id="notifications" class="notifications" aria-live="polite"></div>
+
+  <dialog id="create-dialog" class="side-dialog" aria-labelledby="create-title">
+    <div class="dialog-header"><div><p class="eyebrow">AUTHORING</p><h2 id="create-title">Create entry</h2></div><button data-close="create-dialog" aria-label="Close create form">×</button></div>
+    <div class="dialog-content"><label class="field-label" for="create-entity">Entity</label><select id="create-entity"></select><div id="collection-control" hidden><label class="field-label" for="create-collection">Collection</label><select id="create-collection"></select></div><p class="muted">Choose values from the schema. Relation fields list existing entries.</p><div id="create-form"></div><div id="create-errors" class="validation-errors" role="status"></div></div>
+    <div class="dialog-footer"><span class="muted">Saves to the database. Refresh the board afterward.</span><button id="create-submit" class="primary" disabled>Create entry</button></div>
+  </dialog>
+
+  <dialog id="drafts-dialog" class="wide-dialog" aria-labelledby="drafts-title">
+    <div class="dialog-header"><div><p class="eyebrow">LOCAL CHANGES</p><h2 id="drafts-title">Drafts</h2></div><button data-close="drafts-dialog" aria-label="Close drafts">×</button></div>
+    <div class="dialog-content"><p class="muted">One commit saves all drafts and creates one minor export. Resolve conflicts before committing.</p><div id="draft-errors" class="validation-errors" role="status"></div><div id="draft-list"></div></div>
+    <div class="dialog-footer"><button id="discard-all" class="danger">Discard all drafts</button><button id="drafts-commit" class="primary" disabled>Commit all drafts</button></div>
+  </dialog>
+
+  <dialog id="restore-dialog" class="restore-dialog" aria-labelledby="restore-title">
+    <div class="dialog-header"><div><p class="eyebrow">FALLBACKS</p><h2 id="restore-title">Restore an export</h2></div><button data-close="restore-dialog" aria-label="Close restore">×</button></div>
+    <div class="dialog-content"><p>Restore the database to a previous export. This replaces current saved entries, including entries created since that export.</p><label class="field-label" for="restore-version">Export folder</label><select id="restore-version"></select><p class="muted">Existing exports remain intact. Your browser drafts are kept and checked for conflicts when you refresh.</p><label class="restore-confirm"><input id="restore-confirm" type="checkbox"> I understand that current saved data will be replaced.</label><div id="restore-errors" class="validation-errors" role="status"></div></div>
+    <div class="dialog-footer"><button data-close="restore-dialog">Cancel</button><button id="restore-submit" class="danger" disabled>Restore database</button></div>
+  </dialog>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

@@ -34,3 +34,37 @@ Items:
   Supply:
     Mode: Energy
     EnergyPerShot: 2
+- Id: laser_mk2
+  DisplayName: Laser Mk2
+  CategoryId: light_weapon
+  Description: Precise laser firing repeated energy-powered pulses.
+  Mass: 3
+  Archetype: Laser
+  DeliveryType: HitScan
+  PresentationId: laser_standard
+  DamageSource: laser
+  Damage: 8
+  AttackSpeed: 6
+  Range: 1200
+  EnergyConsumption: 4
+  Supply:
+    Mode: Energy
+    EnergyPerShot: 2
+- Id: vulcan_mk2
+  DisplayName: Vulcan Mk2
+  CategoryId: light_weapon
+  Description: Fast-firing physical SMG with a reloadable magazine.
+  Mass: 3
+  Archetype: SMG
+  DeliveryType: HitScan
+  PresentationId: smg_standard
+  DamageSource: physical
+  Damage: 3.5
+  AttackSpeed: 20
+  Range: 800
+  SpreadDegrees: 6
+  EnergyConsumption: 4
+  Supply:
+    Mode: Ammunition
+    AmmoCapacity: 80
+    ReloadDuration: 1200
