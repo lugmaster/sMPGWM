@@ -16,6 +16,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not read the current Git commit.' }
 $shortCommitId = $commitId.Trim().Substring(0, 9)
 $archiveName = "sMPGWM_$shortCommitId.zip"
 
+# Export plugins run from the editor's Debug assembly, even when exporting another configuration.
+& dotnet build (Join-Path $projectPath 'sMPGWM.csproj') --configuration Debug
+if ($LASTEXITCODE -ne 0) {
+    throw "Editor assembly build failed with exit code $LASTEXITCODE."
+}
+
 # A fresh export folder prevents old files from entering the archive.
 $exportPath = Join-Path $exportsPath ("sMPGWM_" + $shortCommitId + "_" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $exportPath -Force | Out-Null
@@ -24,9 +30,15 @@ $gameExe = Join-Path $exportPath 'sMPGWM.exe'
 # Use Godot's built-in exporter with the project's Windows Desktop preset.
 $exportArguments = @('--headless', '--path', ('"' + $projectPath + '"'),
     '--export-debug', '"Windows Desktop"', ('"' + $gameExe + '"'))
-$exportProcess = Start-Process -FilePath $godotExe -ArgumentList $exportArguments -NoNewWindow -Wait -PassThru
+$exportOutputLog = $exportPath + '.stdout.log'
+$exportErrorLog = $exportPath + '.stderr.log'
+$exportProcess = Start-Process -FilePath $godotExe -ArgumentList $exportArguments -NoNewWindow -Wait -PassThru `
+    -RedirectStandardOutput $exportOutputLog -RedirectStandardError $exportErrorLog
 if ($exportProcess.ExitCode -ne 0) {
-    throw "Godot export failed with exit code $($exportProcess.ExitCode)."
+    throw "Godot export failed with exit code $($exportProcess.ExitCode). See $exportOutputLog and $exportErrorLog."
+}
+if (Select-String -LiteralPath $exportOutputLog, $exportErrorLog -Pattern '\b(?:ERROR|SCRIPT ERROR):') {
+    throw "Godot reported export errors. See $exportOutputLog and $exportErrorLog."
 }
 if (-not (Test-Path -LiteralPath $gameExe -PathType Leaf)) {
     throw "Export did not produce $gameExe"

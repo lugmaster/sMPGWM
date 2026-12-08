@@ -21,7 +21,7 @@ public partial class AsteroidExportInputs : EditorExportPlugin
         foreach (var source in AsteroidCatalogueLoader.FamilySources)
         {
             var document = IncludeDefinition(source);
-            foreach (var image in (JArray)document["images"]!) images.Add((string)image["path"]!);
+            foreach (var image in (JArray)document["Images"]!) images.Add((string)image["Path"]!);
         }
         foreach (var image in images) AddFile(image + ".bytes", AsteroidSourceReader.ReadImage(image), false);
     }

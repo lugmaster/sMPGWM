@@ -16,7 +16,8 @@ def main():
     project.mkdir()
     output.mkdir()
     print(f"Asteroid export evidence: {staging}", flush=True)
-    for directory in ("Scripts", "addons", "assets/game_data/worlds/asteroids", "assets/world/asteroids"):
+    for directory in ("Scripts", "addons", "assets/game_data/entities/worlds/asteroids",
+                      "assets/game_data/schemas/worlds/asteroids", "assets/world/asteroids"):
         shutil.copytree(game / directory, project / directory)
     shutil.copyfile(game / "sMPGWM.csproj", project / "sMPGWM.csproj")
     shutil.copyfile(game / "sMPGWM.sln", project / "sMPGWM.sln")
