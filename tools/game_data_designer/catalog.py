@@ -1,0 +1,157 @@
+"""Explicit identities and references for the bundled game-data formats."""
+
+from .collection import Collection
+from .entity import Entity
+from .reference import Reference
+
+
+ITEM_FILES = (
+    'battery', 'consumable', 'engine', 'heavy_weapon', 'hull', 'light_weapon',
+    'materials', 'medium_weapon', 'mining_laser', 'products', 'radar_scanner',
+    'reactor', 'repairing_laser', 'resources', 'shield_generator', 'tool_fixture',
+    'weapon_fixture',
+)
+
+_ROOT_CATALOGUES = (
+    ('ability_definitions', 'ability_schema', 'AbilityDefinitions', 'abilities', 'Id'),
+    ('attributes', 'attribute_schema', 'Stats', 'stats', 'Id'),
+    ('behaviour_classification_definitions', 'behaviour_classification_schema', 'BehaviourClassifications', 'classifications', 'Id'),
+    ('behaviour_definitions', 'behaviour_schema', 'BehaviourDefinitions', 'behaviours', 'Id'),
+    ('conditions', 'condition_schema', 'Conditions', 'conditions', 'Id'),
+    ('damage_sources', 'damage_source_schema', 'DamageSources', 'damage', 'Id'),
+    ('effect_definitions', 'effect_definition_schema', 'EffectDefinitions', 'effects', 'Id'),
+    ('projectile_definitions', 'projectile_schema', 'ProjectileDefinitions', 'projectiles', 'Id'),
+    ('ship_definitions', 'ship_schema', 'Ships', 'ships', 'Name'),
+    ('space_station_definitions', 'space_station_schema', 'SpaceStations', 'stations', 'Id'),
+    ('targeting_definitions', 'targeting_schema', 'TargetingDefinitions', 'targeting', 'Id'),
+)
+
+_COLLECTIONS = tuple(
+    Collection(name + '.yml', (field,), kind, key)
+    for name, _, field, kind, key in _ROOT_CATALOGUES
+) + tuple(
+    Collection('items/' + name + '.yml', ('Items',), 'items', 'Id')
+    for name in ITEM_FILES
+) + (
+    Collection('items/item_category_definitions.yml', ('Categories',), 'categories', 'Id'),
+    Collection('items/tab_category_definition.yml', ('Tabs',), 'tabs', 'Id'),
+    Collection('crafting/crafting_recipe_definitions.yml', ('CraftingRecipeDefinitions',), 'recipes', 'Id'),
+    Collection('loadouts/loadouts.yml', ('Loadouts',), 'loadouts', 'Id'),
+    Collection('loadouts/starting_inventories.yml', ('StartingInventories',), 'inventories', 'Id'),
+    Collection('loadouts/station_loadout.yml', ('StationLoadouts',), 'station_loadouts', 'Id'),
+    Collection('worlds/celestial_definitions.yml', ('Celestials',), 'celestials', 'Id'),
+    Collection('worlds/celestial_resources.yml', ('Celestials',), 'celestial_types', 'GameType'),
+    Collection('worlds/asteroids/asteroid_types.yml', ('Types',), 'asteroid_types', 'Id'),
+    Collection('worlds/asteroids/asteroid_fields.yml', ('Fields',), 'asteroid_fields', 'Id'),
+    Collection('worlds/asteroids/asteroid_families.yml', ('Images',), 'asteroid_images', 'Id'),
+    Collection('worlds/asteroids/asteroid_families.yml', ('Archetypes',), 'asteroid_archetypes', 'ArchetypeId'),
+)
+
+_SCHEMAS = {name + '.yml': schema + '.yml' for name, schema, _, _, _ in _ROOT_CATALOGUES}
+_SCHEMAS.update({
+    'items/item_category_definitions.yml': 'items/item_category_schema.yml',
+    'items/tab_category_definition.yml': 'items/tab_category.schema.yml',
+    'worlds/celestial_definitions.yml': None,
+    'worlds/universe.yml': None,
+})
+
+# These names are format-defined references, not guesses based on an Id suffix.
+_GAMEPLAY_SCALARS = {
+    'CategoryId': 'categories', 'TabCategoryId': 'tabs', 'ItemId': 'items',
+    'AbilityId': 'abilities', 'BehaviourId': 'behaviours', 'EffectId': 'effects',
+    'OnApplyEffectId': 'effects', 'OnExpireEffectId': 'effects', 'ImpactEffectId': 'effects',
+    'TargetingId': 'targeting', 'ProjectileId': 'projectiles', 'StatId': 'stats',
+    'DamageSourceId': 'damage', 'DamageSource': 'damage',
+    'StartingInventoryId': 'inventories',
+}
+_GAMEPLAY_ARRAYS = {
+    'AbilityIds': 'abilities', 'EffectIds': 'effects', 'ClassificationIds': 'classifications',
+    'ModifiedStatIds': 'stats', 'BlockedByConditions': 'conditions',
+    'GrantedConditions': 'conditions', 'GrantedConditionsAfterFirstTick': 'conditions',
+    'CraftingRecipeIds': 'recipes',
+}
+
+
+def describe_collections(documents=None) -> tuple[Collection, ...]:
+    if documents is None:
+        return _COLLECTIONS
+    return tuple(collection for collection in _COLLECTIONS if collection.document in documents)
+
+
+def schema_for_path(path: str) -> str | None:
+    if path in _SCHEMAS:
+        return _SCHEMAS[path]
+    return path.removesuffix('.yml') + '.schema.yml'
+
+
+def value_at(document, pointer):
+    value = document
+    for part in pointer:
+        value = value[part]
+    return value
+
+
+def describe_entities(documents: dict) -> list[Entity]:
+    entities = []
+    for collection in _COLLECTIONS:
+        if collection.document not in documents:
+            continue
+        rows = value_at(documents[collection.document], collection.pointer)
+        for index, row in enumerate(rows):
+            entities.append(Entity(collection.kind, row[collection.key_field],
+                                   collection.document, collection.pointer + (index,), collection.key_field))
+    atlas_path = 'worlds/asteroids/asteroid_families.yml'
+    if atlas_path in documents:
+        entities.append(Entity('asteroid_atlases', documents[atlas_path]['AtlasId'], atlas_path, (), 'AtlasId'))
+    return entities
+
+
+def describe_references(documents: dict) -> list[Reference]:
+    references = []
+
+    def add(document, pointer, kind, value):
+        if value is not None:
+            references.append(Reference(document, pointer, kind, value))
+
+    def walk(document, node, pointer, scalars, arrays):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                location = pointer + (key,)
+                if key in scalars:
+                    add(document, location, scalars[key], value)
+                elif key in arrays:
+                    for index, entry in enumerate(value):
+                        add(document, location + (index,), arrays[key], entry)
+                else:
+                    walk(document, value, location, scalars, arrays)
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                walk(document, value, pointer + (index,), scalars, arrays)
+
+    for document, contents in documents.items():
+        if not document.startswith('worlds/'):
+            walk(document, contents, (), _GAMEPLAY_SCALARS, _GAMEPLAY_ARRAYS)
+        elif document == 'worlds/asteroids/asteroid_types.yml':
+            walk(document, contents, (), {'ResourceItemId': 'items'}, {})
+        elif document == 'worlds/asteroids/asteroid_fields.yml':
+            walk(document, contents, (), {
+                'TypeId': 'asteroid_types', 'AtlasId': 'asteroid_atlases',
+                'ArchetypeId': 'asteroid_archetypes',
+            }, {})
+        elif document == 'worlds/asteroids/asteroid_families.yml':
+            walk(document, contents, (), {'TypeId': 'asteroid_types', 'Image': 'asteroid_images'}, {})
+        elif document == 'worlds/celestial_definitions.yml':
+            walk(document, contents, (), {'GameType': 'celestial_types'}, {})
+        elif document == 'worlds/celestial_resources.yml':
+            walk(document, contents, (), {}, {'Resources': 'items'})
+        elif document == 'worlds/universe.yml':
+            for size, game_type in contents['RequiredPlanets'].items():
+                add(document, ('RequiredPlanets', size), 'celestial_types', game_type)
+
+    loadout_path = 'loadouts/loadouts.yml'
+    for index, loadout in enumerate(documents.get(loadout_path, {}).get('Loadouts', [])):
+        for selected_index, selected in enumerate(loadout['SelectedAbilities']):
+            if selected['Kind'] == 'Consumable':
+                add(loadout_path, ('Loadouts', index, 'SelectedAbilities', selected_index, 'Key'),
+                    'items', selected['Key'])
+    return references

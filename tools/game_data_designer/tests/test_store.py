@@ -1,0 +1,185 @@
+import os
+import sqlite3
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from unittest.mock import patch
+
+from tools.game_data_designer.errors import DesignerError
+from tools.game_data_designer.store import Store
+from tools.game_data_designer.yaml_io import encode, parse_yaml
+
+
+SEED = Path(os.environ.get("DESIGNER_SEED", Path(__file__).resolve().parents[3] / "sMPGWM.Game/assets/game_data"))
+
+
+class StoreTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.database = self.root / "designer.sqlite3"
+        self.exports = self.root / "exports"
+        self.store = Store(self.database, SEED, self.exports)
+
+    def tearDown(self):
+        self.store.close()
+        self.temporary.cleanup()
+
+    def record(self, kind, key):
+        return next(row for row in self.store.list_records() if row["kind"] == kind and row["key"] == key)
+
+    def test_import_and_export_are_byte_identical_and_explicit(self):
+        self.assertEqual(list(self.exports.iterdir()), [])
+        self.assertIsNone(self.store.status()["last_export"])
+        result = self.store.export()
+        self.assertEqual(result["version"], "1.0")
+        destination = self.exports / result["directory"]
+        originals = {path.relative_to(SEED): path.read_bytes() for path in SEED.rglob("*.yml")}
+        actual = {path.relative_to(destination): path.read_bytes() for path in destination.rglob("*") if path.is_file()}
+        self.assertEqual(originals, actual)
+        self.assertEqual(result["file_count"], len(originals))
+
+    def test_successful_exports_increment_minor_and_major(self):
+        self.assertEqual(self.store.export(major=True)["version"], "1.0")
+        self.assertEqual(self.store.export()["version"], "1.1")
+        self.assertEqual(self.store.export(major=True)["version"], "2.0")
+        self.assertEqual(self.store.export()["version"], "2.1")
+
+    def test_restart_keeps_changes_and_does_not_read_seed_again(self):
+        record = self.record("ships", "fighter")
+        record["value"]["Health"] = 175
+        self.store.update_record(record["id"], record["value"])
+        self.store.export()
+        self.store.close()
+        self.store = Store(self.database, self.root / "missing-seed", self.exports)
+        self.assertEqual(self.record("ships", "fighter")["value"]["Health"], 175)
+        self.assertEqual(self.store.export()["version"], "1.1")
+
+    def test_crud_is_persistent_without_generating_yaml(self):
+        value = self.record("ships", "fighter")["value"]
+        value["Name"] = "new_fighter"
+        created = self.store.create_record("ship_definitions.yml", value)
+        self.assertEqual(self.record("ships", "new_fighter")["id"], created["id"])
+        value["Health"] = 200
+        self.store.update_record(created["id"], value)
+        self.store.delete_record(created["id"])
+        self.assertFalse(any(row["key"] == "new_fighter" for row in self.store.list_records()))
+        self.assertEqual(list(self.exports.iterdir()), [])
+
+    def test_rename_updates_references_and_keeps_internal_id(self):
+        item = self.record("items", "ion_thruster")
+        usages = self.store._db.execute("SELECT count(*) FROM entity_references WHERE target_id = ?", (item["id"],)).fetchone()[0]
+        self.assertGreater(usages, 0)
+        item["value"]["Id"] = "renamed_thruster"
+        renamed = self.store.update_record(item["id"], item["value"])
+        self.assertEqual(renamed["id"], item["id"])
+        self.assertEqual(renamed["key"], "renamed_thruster")
+        loadouts = self.store.get_document("loadouts/loadouts.yml")
+        self.assertEqual(loadouts["Loadouts"][0]["Equipment"][0]["ItemId"], "renamed_thruster")
+        with self.assertRaises(DesignerError):
+            self.store.delete_record(item["id"])
+        result = self.store.export()
+        exported = parse_yaml((self.exports / result["directory"] / "loadouts/loadouts.yml").read_bytes())
+        self.assertEqual(exported, loadouts)
+
+    def test_rename_celestial_type_updates_world_references(self):
+        record = self.record("celestial_types", "dark")
+        record["value"]["GameType"] = "dark_new"
+        self.store.update_record(record["id"], record["value"])
+        self.assertEqual(self.store.get_document("worlds/universe.yml")["RequiredPlanets"]["medium"], "dark_new")
+        visuals = self.store.get_document("worlds/celestial_definitions.yml")["Celestials"]
+        self.assertTrue(any(value["GameType"] == "dark_new" for value in visuals))
+
+    def test_validation_failure_rolls_back_whole_edit(self):
+        record = self.record("ships", "fighter")
+        before = self.store.get_document("ship_definitions.yml")
+        record["value"]["Health"] = -1
+        with self.assertRaises(DesignerError) as error:
+            self.store.update_record(record["id"], record["value"])
+        self.assertEqual(error.exception.status_code, 422)
+        self.assertEqual(self.store.get_document("ship_definitions.yml"), before)
+        item = self.record("items", "ion_thruster")
+        item["value"]["Id"] = "renamed"
+        item["value"]["AbilityIds"] = 42
+        with self.assertRaises(DesignerError):
+            self.store.update_record(item["id"], item["value"])
+        self.assertEqual(self.record("items", "ion_thruster")["id"], item["id"])
+
+    def test_schema_check_is_enforced_by_sqlite(self):
+        value = self.store.get_document("ship_definitions.yml")
+        value["Ships"][0]["Health"] = -1
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store._db.execute("UPDATE files SET body_json = ? WHERE path = 'ship_definitions.yml'", (encode(value),))
+
+    def test_database_foreign_key_blocks_referenced_record_deletion(self):
+        item = self.record("items", "ion_thruster")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store._db.execute("DELETE FROM entities WHERE id = ?", (item["id"],))
+
+    def test_document_edit_rejects_broken_references(self):
+        value = self.store.get_document("loadouts/loadouts.yml")
+        value["Loadouts"][0]["Equipment"][0]["ItemId"] = "missing_item"
+        with self.assertRaises(DesignerError):
+            self.store.put_document("loadouts/loadouts.yml", value)
+
+    def test_delete_keeps_other_record_ids_after_array_indices_shift(self):
+        records = self.store.list_records("ship_definitions.yml")
+        self.store.delete_record(records[0]["id"])
+        after = self.store.list_records("ship_definitions.yml")
+        self.assertEqual([row["id"] for row in after], [row["id"] for row in records[1:]])
+        self.assertEqual(after[0]["pointer"], ["Ships", 0])
+
+    def test_failed_export_does_not_consume_a_version_or_leave_files(self):
+        with patch.object(Path, "write_bytes", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                self.store.export()
+        self.assertEqual(list(self.exports.iterdir()), [])
+        self.assertEqual(self.store.list_exports(), [])
+        self.assertEqual(self.store.export()["version"], "1.0")
+
+    def test_existing_directory_is_never_overwritten(self):
+        directory = self.exports / "game_date_v1.0"
+        directory.mkdir()
+        sentinel = directory / "keep.txt"
+        sentinel.write_text("keep", encoding="utf-8")
+        with self.assertRaises(DesignerError):
+            self.store.export()
+        self.assertEqual(sentinel.read_text(encoding="utf-8"), "keep")
+        self.assertEqual(self.store.list_exports(), [])
+
+    def test_restart_recovers_export_published_before_database_commit(self):
+        self.store.export()
+        self.store._db.execute("UPDATE exports SET state = 'pending'")
+        self.store.close()
+        self.store = Store(self.database, SEED, self.exports)
+        self.assertEqual(self.store.status()["last_export"], "1.0")
+        self.assertEqual(self.store.export()["version"], "1.1")
+
+    def test_parallel_export_requests_get_distinct_versions(self):
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: self.store.export(), range(2)))
+        self.assertEqual({value["version"] for value in results}, {"1.0", "1.1"})
+
+    def test_interruption_immediately_after_publish_keeps_recovery_record(self):
+        rename = Path.rename
+
+        def interrupted_rename(source, target):
+            rename(source, target)
+            raise OSError("interrupted after publishing")
+
+        with patch.object(Path, "rename", interrupted_rename):
+            with self.assertRaises(OSError):
+                self.store.export()
+        self.store.close()
+        self.store = Store(self.database, SEED, self.exports)
+        self.assertEqual(self.store.status()["last_export"], "1.0")
+        self.assertEqual(self.store.export()["version"], "1.1")
+
+    def test_schema_files_are_read_only(self):
+        with self.assertRaises(DesignerError):
+            self.store.put_document("ship_schema.yml", {})
+
+
+if __name__ == "__main__":
+    unittest.main()

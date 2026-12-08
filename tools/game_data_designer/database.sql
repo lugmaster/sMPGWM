@@ -1,0 +1,46 @@
+CREATE TABLE IF NOT EXISTS files (
+    path TEXT PRIMARY KEY,
+    is_schema INTEGER NOT NULL CHECK (is_schema IN (0, 1)),
+    original_bytes BLOB NOT NULL,
+    original_json TEXT NOT NULL CHECK (json_valid(original_json)),
+    body_json TEXT NOT NULL CHECK (json_valid(body_json)),
+    schema_json TEXT NOT NULL CHECK (json_valid(schema_json)),
+    CONSTRAINT yaml_schema CHECK (schema_valid(schema_json, body_json) = 1)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS entities (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    key TEXT NOT NULL CHECK (length(trim(key)) > 0),
+    document TEXT NOT NULL REFERENCES files(path),
+    pointer TEXT NOT NULL CHECK (json_valid(pointer)),
+    key_field TEXT NOT NULL,
+    UNIQUE (kind, key),
+    UNIQUE (document, pointer)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS entity_references (
+    document TEXT NOT NULL REFERENCES files(path),
+    pointer TEXT NOT NULL CHECK (json_valid(pointer)),
+    target_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE RESTRICT,
+    PRIMARY KEY (document, pointer)
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS references_target ON entity_references(target_id);
+
+CREATE TABLE IF NOT EXISTS exports (
+    id INTEGER PRIMARY KEY,
+    major INTEGER NOT NULL CHECK (major >= 1),
+    minor INTEGER NOT NULL CHECK (minor >= 0),
+    state TEXT NOT NULL CHECK (state IN ('pending', 'complete')),
+    directory TEXT NOT NULL UNIQUE,
+    staging TEXT NOT NULL UNIQUE,
+    manifest TEXT NOT NULL CHECK (json_valid(manifest)),
+    created_at TEXT NOT NULL,
+    UNIQUE (major, minor)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS metadata (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+) STRICT;

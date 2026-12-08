@@ -1,0 +1,23 @@
+name: smpgwm-game-data-designer
+
+services:
+  designer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8766:8766"
+    volumes:
+      - designer-data:/data
+      - ../../sMPGWM.Game/assets/game_data:/seed:ro
+      - ./exports:/exports
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8766/health', timeout=5).read()"]
+      interval: 10s
+      timeout: 6s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  designer-data:
