@@ -3,6 +3,7 @@ SchemaVersion: "2.0"
 Items:
 - Id: lithium_graphite_battery
   DisplayName: Lithium Graphite Battery
+  Tier: 1
   Description: "Stores energy to power ship systems when demand exceeds reactor output."
   CategoryId: battery
   EnergyStorage: 100
@@ -10,6 +11,7 @@ Items:
   Mass: 10
 - Id: lithium_graphene_battery
   DisplayName: Lithium Graphene Battery
+  Tier: 2
   Description: "Stores energy to power ship systems when demand exceeds reactor output."
   CategoryId: battery
   EnergyStorage: 105

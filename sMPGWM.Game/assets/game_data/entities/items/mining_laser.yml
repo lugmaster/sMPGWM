@@ -3,6 +3,7 @@ SchemaVersion: "2.0"
 Items:
   - Id: mining_laser_mk1
     DisplayName: Mining Laser Mk1
+    Tier: 1
     CategoryId: mining_lasers
     Description: "Precise laser firing continuously cutting resources from asteroids."
     Mass: 3

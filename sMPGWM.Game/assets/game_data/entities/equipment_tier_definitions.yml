@@ -1,0 +1,22 @@
+Version: "2.0"
+SchemaVersion: "2.0"
+
+# Every item whose category has an EquipmentCategoryId must define Tier matching one entry below.
+# ShardSlots and StardustSlots belong to equipment and count ingredient slots.
+# Each ingredient's quality separately defines its ModifierSlots and their tiers.
+EquipmentTierDefinitions:
+  - Tier: 1
+    ShardSlots: 0
+    StardustSlots: 0
+  - Tier: 2
+    ShardSlots: 1
+    StardustSlots: 0
+  - Tier: 3
+    ShardSlots: 1
+    StardustSlots: 1
+  - Tier: 4
+    ShardSlots: 2
+    StardustSlots: 1
+  - Tier: 5
+    ShardSlots: 2
+    StardustSlots: 2

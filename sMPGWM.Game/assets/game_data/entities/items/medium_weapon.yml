@@ -3,6 +3,7 @@ SchemaVersion: "2.0"
 Items:
 - Id: mock_standard_medium_weapon
   DisplayName: Standard Medium Weapon
+  Tier: 1
   CategoryId: medium_weapon
   Description: "Standard component. Uses 2 weapon slots."
   DamageSource: physical
@@ -20,6 +21,7 @@ Items:
     ReloadDuration: 1
 - Id: mock_advanced_medium_weapon
   DisplayName: Advanced Medium Weapon
+  Tier: 2
   CategoryId: medium_weapon
   Description: "Alternate component. Uses 2 weapon slots."
   DamageSource: physical

@@ -3,6 +3,7 @@ SchemaVersion: "2.0"
 Items:
   - Id: basic_radar_scanner
     DisplayName: Basic Radar Scanner
+    Tier: 1
     Description: "Detects ships and reveals the selected ship's health, shield, energy, speed, weapons and selected abilities within range."
     CategoryId: radar_scanner
     Range: 1500
@@ -10,6 +11,7 @@ Items:
     Mass: 20
   - Id: advanced_radar_scanner
     DisplayName: Advanced Radar Scanner
+    Tier: 2
     Description: "Detects ships and reveals the selected ship's health, shield, energy, speed, weapons and selected abilities within range."
     CategoryId: radar_scanner
     Range: 2500

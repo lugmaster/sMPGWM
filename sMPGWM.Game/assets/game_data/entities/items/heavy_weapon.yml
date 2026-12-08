@@ -3,6 +3,7 @@ SchemaVersion: "2.0"
 Items:
 - Id: mock_standard_heavy_weapon
   DisplayName: Standard Heavy Weapon
+  Tier: 1
   CategoryId: heavy_weapon
   Description: "Standard component. Try moving, merging, equipping, or assigning eligible items to the hotbar."
   DamageSource: physical
@@ -19,6 +20,7 @@ Items:
     EnergyPerShot: 1
 - Id: mock_advanced_heavy_weapon
   DisplayName: Advanced Heavy Weapon
+  Tier: 2
   CategoryId: heavy_weapon
   Description: "Alternate component for equipment swaps and separate item stacks."
   DamageSource: physical
