@@ -1,0 +1,524 @@
+Version: "2.0"
+SchemaVersion: "2.0"
+
+# Fixed sample balance values, ordered by tier: tier 1 is TierValues[0].
+# Increased values are fractions; negative values reduce the stat.
+# <TierValue> displays the selected tier amount as an absolute value; multiply by 100 for Increased.
+ModifierDefinitions:
+  - Id: acceleration_flat
+    DisplayName: Acceleration Flat
+    Description: "Adds <TierValue> to Acceleration."
+    StatId: acceleration
+    Operation: Flat
+    TierValues: [0.05, 0.1]
+
+  - Id: acceleration_increased
+    DisplayName: Acceleration Percentage
+    Description: "Increases Acceleration by <TierValue> percent."
+    StatId: acceleration
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: afterburner_acceleration_flat
+    DisplayName: Afterburner Acceleration Flat
+    Description: "Adds <TierValue> to Afterburner Acceleration."
+    StatId: afterburner_acceleration
+    Operation: Flat
+    TierValues: [0.05, 0.1]
+
+  - Id: afterburner_acceleration_increased
+    DisplayName: Afterburner Acceleration Percentage
+    Description: "Increases Afterburner Acceleration by <TierValue> percent."
+    StatId: afterburner_acceleration
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: afterburner_speed_flat
+    DisplayName: Afterburner Speed Flat
+    Description: "Adds <TierValue> to Afterburner Speed."
+    StatId: afterburner_speed
+    Operation: Flat
+    TierValues: [10, 20]
+
+  - Id: afterburner_speed_increased
+    DisplayName: Afterburner Speed Percentage
+    Description: "Increases Afterburner Speed by <TierValue> percent."
+    StatId: afterburner_speed
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: ammo_capacity_flat
+    DisplayName: Ammo Capacity Flat
+    Description: "Adds <TierValue> to Ammo Capacity."
+    StatId: ammo_capacity
+    Operation: Flat
+    TierValues: [5, 10]
+
+  - Id: ammo_capacity_increased
+    DisplayName: Ammo Capacity Percentage
+    Description: "Increases Ammo Capacity by <TierValue> percent."
+    StatId: ammo_capacity
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: armor_flat
+    DisplayName: Armor Flat
+    Description: "Adds <TierValue> to Armor."
+    StatId: armor
+    Operation: Flat
+    TierValues: [1, 2]
+
+  - Id: armor_increased
+    DisplayName: Armor Percentage
+    Description: "Increases Armor by <TierValue> percent."
+    StatId: armor
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: attack_speed_flat
+    DisplayName: Attack Speed Flat
+    Description: "Adds <TierValue> to Attack Speed."
+    StatId: attack_speed
+    Operation: Flat
+    TierValues: [0.5, 1]
+
+  - Id: attack_speed_increased
+    DisplayName: Attack Speed Percentage
+    Description: "Increases Attack Speed by <TierValue> percent."
+    StatId: attack_speed
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: battery_flat
+    DisplayName: Battery Flat
+    Description: "Adds <TierValue> to Battery."
+    StatId: battery
+    Operation: Flat
+    TierValues: [10, 20]
+
+  - Id: battery_increased
+    DisplayName: Battery Percentage
+    Description: "Increases Battery by <TierValue> percent."
+    StatId: battery
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: cargo_capacity_flat
+    DisplayName: Cargo Capacity Flat
+    Description: "Adds <TierValue> to Cargo Capacity."
+    StatId: cargo_capacity
+    Operation: Flat
+    TierValues: [10, 20]
+
+  - Id: cargo_capacity_increased
+    DisplayName: Cargo Capacity Percentage
+    Description: "Increases Cargo Capacity by <TierValue> percent."
+    StatId: cargo_capacity
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: cooldown_reduction_flat
+    DisplayName: Ability Cooldown Reduction Flat
+    Description: "Adds <TierValue> to global Ability Cooldown Reduction."
+    StatId: cooldown_reduction
+    Operation: Flat
+    TierValues: [0.01, 0.02]
+
+  - Id: cooldown_reduction_increased
+    DisplayName: Ability Cooldown Reduction Percentage
+    Description: "Increases global Ability Cooldown Reduction by <TierValue> percent."
+    StatId: cooldown_reduction
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: energy_consumption_decreased
+    DisplayName: Energy Consumption Percentage Decrease
+    Description: "Reduces Energy Consumption by <TierValue> percent."
+    StatId: energy_consumption
+    Operation: Increased
+    TierValues: [-0.03, -0.05]
+
+  - Id: energy_consumption_flat
+    DisplayName: Energy Consumption Flat
+    Description: "Reduces Energy Consumption by <TierValue>."
+    StatId: energy_consumption
+    Operation: Flat
+    TierValues: [-1, -2]
+
+  - Id: energy_flat
+    DisplayName: Energy Flat
+    Description: "Adds <TierValue> to Energy."
+    StatId: energy
+    Operation: Flat
+    TierValues: [10, 20]
+
+  - Id: energy_increased
+    DisplayName: Energy Percentage
+    Description: "Increases Energy by <TierValue> percent."
+    StatId: energy
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: energy_per_shot_decreased
+    DisplayName: Energy Per Shot Percentage Decrease
+    Description: "Reduces Energy Per Shot by <TierValue> percent."
+    StatId: energy_per_shot
+    Operation: Increased
+    TierValues: [-0.03, -0.05]
+
+  - Id: energy_per_shot_flat
+    DisplayName: Energy Per Shot Flat
+    Description: "Reduces Energy Per Shot by <TierValue>."
+    StatId: energy_per_shot
+    Operation: Flat
+    TierValues: [-0.1, -0.2]
+
+  - Id: energy_production_flat
+    DisplayName: Energy Production Flat
+    Description: "Adds <TierValue> to Energy Production."
+    StatId: energy_production
+    Operation: Flat
+    TierValues: [10, 20]
+
+  - Id: energy_production_increased
+    DisplayName: Energy Production Percentage
+    Description: "Increases Energy Production by <TierValue> percent."
+    StatId: energy_production
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: energy_storage_flat
+    DisplayName: Energy Storage Flat
+    Description: "Adds <TierValue> to Energy Storage."
+    StatId: energy_storage
+    Operation: Flat
+    TierValues: [10, 20]
+
+  - Id: energy_storage_increased
+    DisplayName: Energy Storage Percentage
+    Description: "Increases Energy Storage by <TierValue> percent."
+    StatId: energy_storage
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: food_flat
+    DisplayName: Food Flat
+    Description: "Adds <TierValue> to Food."
+    StatId: food
+    Operation: Flat
+    TierValues: [5, 10]
+
+  - Id: food_increased
+    DisplayName: Food Percentage
+    Description: "Increases Food by <TierValue> percent."
+    StatId: food
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: health_flat
+    DisplayName: Health Flat
+    Description: "Adds <TierValue> to Health."
+    StatId: health
+    Operation: Flat
+    TierValues: [20, 40]
+
+  - Id: health_increased
+    DisplayName: Health Percentage
+    Description: "Increases Health by <TierValue> percent."
+    StatId: health
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: mass_decreased
+    DisplayName: Mass Percentage Decrease
+    Description: "Reduces Mass by <TierValue> percent."
+    StatId: mass
+    Operation: Increased
+    TierValues: [-0.03, -0.05]
+
+  - Id: mass_flat
+    DisplayName: Mass Flat
+    Description: "Reduces Mass by <TierValue>."
+    StatId: mass
+    Operation: Flat
+    TierValues: [-1, -2]
+
+  - Id: mining_efficiency_flat
+    DisplayName: Mining Efficiency Flat
+    Description: "Adds <TierValue> percentage points to Mining Efficiency."
+    StatId: mining_efficiency
+    Operation: Flat
+    TierValues: [3, 5]
+
+  - Id: mining_efficiency_increased
+    DisplayName: Mining Efficiency Percentage
+    Description: "Increases Mining Efficiency by <TierValue> percent."
+    StatId: mining_efficiency
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: mining_impact_flat
+    DisplayName: Mining Impact Flat
+    Description: "Adds <TierValue> to Mining Impact."
+    StatId: mining_impact
+    Operation: Flat
+    TierValues: [1, 2]
+
+  - Id: mining_impact_increased
+    DisplayName: Mining Impact Percentage
+    Description: "Increases Mining Impact by <TierValue> percent."
+    StatId: mining_impact
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: mining_speed_flat
+    DisplayName: Mining Speed Flat
+    Description: "Adds <TierValue> to Mining Speed."
+    StatId: mining_speed
+    Operation: Flat
+    TierValues: [0.1, 0.2]
+
+  - Id: mining_speed_increased
+    DisplayName: Mining Speed Percentage
+    Description: "Increases Mining Speed by <TierValue> percent."
+    StatId: mining_speed
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: mining_yield_flat
+    DisplayName: Mining Yield Flat
+    Description: "Adds <TierValue> to Mining Yield."
+    StatId: mining_yield
+    Operation: Flat
+    TierValues: [1, 2]
+
+  - Id: mining_yield_increased
+    DisplayName: Mining Yield Percentage
+    Description: "Increases Mining Yield by <TierValue> percent."
+    StatId: mining_yield
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: oxygen_flat
+    DisplayName: Oxygen Flat
+    Description: "Adds <TierValue> to Oxygen."
+    StatId: oxygen
+    Operation: Flat
+    TierValues: [5, 10]
+
+  - Id: oxygen_increased
+    DisplayName: Oxygen Percentage
+    Description: "Increases Oxygen by <TierValue> percent."
+    StatId: oxygen
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: radar_range_flat
+    DisplayName: Radar Range Flat
+    Description: "Adds <TierValue> to Radar Range."
+    StatId: radar_range
+    Operation: Flat
+    TierValues: [50, 100]
+
+  - Id: radar_range_increased
+    DisplayName: Radar Range Percentage
+    Description: "Increases Radar Range by <TierValue> percent."
+    StatId: radar_range
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: reload_duration_decreased
+    DisplayName: Reload Duration Percentage Decrease
+    Description: "Reduces Reload Duration by <TierValue> percent."
+    StatId: reload_duration
+    Operation: Increased
+    TierValues: [-0.03, -0.05]
+
+  - Id: reload_duration_flat
+    DisplayName: Reload Duration Flat
+    Description: "Reduces Reload Duration by <TierValue>."
+    StatId: reload_duration
+    Operation: Flat
+    TierValues: [-50, -100]
+
+  - Id: repair_rate_flat
+    DisplayName: Repair Rate Flat
+    Description: "Adds <TierValue> to Repair Rate."
+    StatId: repair_rate
+    Operation: Flat
+    TierValues: [1, 2]
+
+  - Id: repair_rate_increased
+    DisplayName: Repair Rate Percentage
+    Description: "Increases Repair Rate by <TierValue> percent."
+    StatId: repair_rate
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: rotation_speed_flat
+    DisplayName: Rotation Speed Flat
+    Description: "Adds <TierValue> to Rotation Speed."
+    StatId: rotation_speed
+    Operation: Flat
+    TierValues: [1, 2]
+
+  - Id: rotation_speed_increased
+    DisplayName: Rotation Speed Percentage
+    Description: "Increases Rotation Speed by <TierValue> percent."
+    StatId: rotation_speed
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: shield_down_time_decreased
+    DisplayName: Shield Down Time Percentage Decrease
+    Description: "Reduces local Shield Down Time by <TierValue> percent."
+    StatId: shield_down_time
+    Operation: Increased
+    TierValues: [-0.03, -0.05]
+
+  - Id: shield_down_time_flat
+    DisplayName: Shield Down Time Flat
+    Description: "Reduces local Shield Down Time by <TierValue>."
+    StatId: shield_down_time
+    Operation: Flat
+    TierValues: [-100, -200]
+
+  - Id: shield_flat
+    DisplayName: Shield Capacity Flat
+    Description: "Adds <TierValue> to Shield Capacity."
+    StatId: shield
+    Operation: Flat
+    TierValues: [50, 100]
+
+  - Id: shield_increased
+    DisplayName: Shield Capacity Percentage
+    Description: "Increases Shield Capacity by <TierValue> percent."
+    StatId: shield
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: shield_recharge_time_decreased
+    DisplayName: Shield Recharge Time Percentage Decrease
+    Description: "Reduces Shield Recharge Time by <TierValue> percent."
+    StatId: shield_recharge_time
+    Operation: Increased
+    TierValues: [-0.03, -0.05]
+
+  - Id: shield_recharge_time_flat
+    DisplayName: Shield Recharge Time Flat
+    Description: "Reduces Shield Recharge Time by <TierValue>."
+    StatId: shield_recharge_time
+    Operation: Flat
+    TierValues: [-100, -200]
+
+  - Id: speed_flat
+    DisplayName: Speed Flat
+    Description: "Adds <TierValue> to Speed."
+    StatId: speed
+    Operation: Flat
+    TierValues: [10, 20]
+
+  - Id: speed_increased
+    DisplayName: Speed Percentage
+    Description: "Increases Speed by <TierValue> percent."
+    StatId: speed
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: tool_energy_consumption_decreased
+    DisplayName: Tool Energy Consumption Percentage Decrease
+    Description: "Reduces Tool Energy Consumption by <TierValue> percent."
+    StatId: tool_energy_consumption
+    Operation: Increased
+    TierValues: [-0.03, -0.05]
+
+  - Id: tool_energy_consumption_flat
+    DisplayName: Tool Energy Consumption Flat
+    Description: "Reduces Tool Energy Consumption by <TierValue>."
+    StatId: tool_energy_consumption
+    Operation: Flat
+    TierValues: [-0.1, -0.2]
+
+  - Id: tool_pulse_interval_decreased
+    DisplayName: Tool Pulse Interval Percentage Decrease
+    Description: "Reduces Tool Pulse Interval by <TierValue> percent."
+    StatId: tool_pulse_interval
+    Operation: Increased
+    TierValues: [-0.03, -0.05]
+
+  - Id: tool_pulse_interval_flat
+    DisplayName: Tool Pulse Interval Flat
+    Description: "Reduces Tool Pulse Interval by <TierValue>."
+    StatId: tool_pulse_interval
+    Operation: Flat
+    TierValues: [-0.025, -0.05]
+
+  - Id: tool_range_flat
+    DisplayName: Tool Range Flat
+    Description: "Adds <TierValue> to Tool Range."
+    StatId: tool_range
+    Operation: Flat
+    TierValues: [50, 100]
+
+  - Id: tool_range_increased
+    DisplayName: Tool Range Percentage
+    Description: "Increases Tool Range by <TierValue> percent."
+    StatId: tool_range
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: tool_slots_flat
+    DisplayName: Tool Slots Flat
+    Description: "Adds <TierValue> slots to the tool fixture capacity."
+    StatId: tool_slots
+    Operation: Flat
+    TierValues: [1, 2]
+
+  - Id: water_flat
+    DisplayName: Water Flat
+    Description: "Adds <TierValue> to Water."
+    StatId: water
+    Operation: Flat
+    TierValues: [5, 10]
+
+  - Id: water_increased
+    DisplayName: Water Percentage
+    Description: "Increases Water by <TierValue> percent."
+    StatId: water
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: weapon_damage_flat
+    DisplayName: Weapon Damage Flat
+    Description: "Adds <TierValue> to Weapon Damage."
+    StatId: weapon_damage
+    Operation: Flat
+    TierValues: [2, 5]
+
+  - Id: weapon_damage_increased
+    DisplayName: Weapon Damage Percentage
+    Description: "Increases Weapon Damage by <TierValue> percent."
+    StatId: weapon_damage
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: weapon_range_flat
+    DisplayName: Weapon Range Flat
+    Description: "Adds <TierValue> to Weapon Range."
+    StatId: weapon_range
+    Operation: Flat
+    TierValues: [50, 100]
+
+  - Id: weapon_range_increased
+    DisplayName: Weapon Range Percentage
+    Description: "Increases Weapon Range by <TierValue> percent."
+    StatId: weapon_range
+    Operation: Increased
+    TierValues: [0.03, 0.05]
+
+  - Id: weapon_slots_flat
+    DisplayName: Weapon Slots Flat
+    Description: "Adds <TierValue> slots to the weapon fixture capacity."
+    StatId: weapon_slots
+    Operation: Flat
+    TierValues: [1, 2]

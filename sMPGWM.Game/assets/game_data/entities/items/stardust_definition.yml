@@ -1,0 +1,71 @@
+Version: "2.0"
+SchemaVersion: "2.0"
+
+# Every offered modifier native to the equipment or listed in its category AdditionalModifierIds is available.
+# An unused stardust item has a definition and quality; choices are made when applying it to equipment.
+# Color themes and economy values are initial examples for review.
+# Stardust offers percentage modifiers; repeated percentages add rather than compound.
+StardustDefinitions:
+  - Id: red_stardust
+    DisplayName: Red Stardust
+    Description: "Stardust capable of enhancing weapon and tool output."
+    CategoryId: stardust
+    BaseValue: 10
+    StackLimit: 1
+    Mass: 10
+    OfferedModifierIds:
+      - attack_speed_increased
+      - mining_impact_increased
+      - repair_rate_increased
+      - weapon_damage_increased
+  - Id: orange_stardust
+    DisplayName: Orange Stardust
+    Description: "Stardust capable of improving movement, ammunition handling and cargo capacity."
+    CategoryId: stardust
+    BaseValue: 10
+    StackLimit: 1
+    Mass: 10
+    OfferedModifierIds:
+      - acceleration_increased
+      - afterburner_acceleration_increased
+      - afterburner_speed_increased
+      - ammo_capacity_increased
+      - cargo_capacity_increased
+      - mass_decreased
+      - reload_duration_decreased
+      - rotation_speed_increased
+      - speed_increased
+  - Id: yellow_stardust
+    DisplayName: Yellow Stardust
+    Description: "Stardust capable of enhancing energy systems, mining efficiency and range."
+    CategoryId: stardust
+    BaseValue: 10
+    StackLimit: 1
+    Mass: 10
+    OfferedModifierIds:
+      - energy_consumption_decreased
+      - energy_per_shot_decreased
+      - energy_production_increased
+      - mining_efficiency_increased
+      - mining_speed_increased
+      - mining_yield_increased
+      - radar_range_increased
+      - tool_energy_consumption_decreased
+      - tool_pulse_interval_decreased
+      - tool_range_increased
+      - weapon_range_increased
+  - Id: purple_stardust
+    DisplayName: Purple Stardust
+    Description: "Stardust capable of enhancing defenses, energy storage and ability recovery."
+    CategoryId: stardust
+    BaseValue: 10
+    StackLimit: 1
+    Mass: 10
+    OfferedModifierIds:
+      - armor_increased
+      - cooldown_reduction_increased
+      - energy_storage_increased
+      - health_increased
+      - shield_down_time_decreased
+      - shield_increased
+      - shield_recharge_time_decreased

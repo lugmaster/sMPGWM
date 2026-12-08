@@ -1,0 +1,31 @@
+Version: "2.0"
+SchemaVersion: "2.0"
+
+# ModifierSlots is the maximum number of player-selected modifiers per applied stardust item.
+# A modifier ID may be selected repeatedly; each selection consumes one slot and uses ModifierTier.
+StardustQualityDefinitions:
+  - Id: impure
+    DisplayName: Impure
+    Description: "Stardust mixed with substantial mineral residue."
+    ModifierSlots: 1
+    ModifierTier: 1
+  - Id: faint
+    DisplayName: Faint
+    Description: "Stardust with a faint glow and visible impurities."
+    ModifierSlots: 2
+    ModifierTier: 1
+  - Id: crude
+    DisplayName: Crude
+    Description: "Roughly refined stardust with a steady glow."
+    ModifierSlots: 3
+    ModifierTier: 1
+  - Id: pure
+    DisplayName: Pure
+    Description: "Stardust with very few impurities."
+    ModifierSlots: 4
+    ModifierTier: 2
+  - Id: radiant
+    DisplayName: Radiant
+    Description: "Exceptionally pure stardust with an intense glow."
+    ModifierSlots: 5
+    ModifierTier: 2

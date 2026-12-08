@@ -1,0 +1,78 @@
+Version: "2.0"
+SchemaVersion: "2.0"
+
+# Item categories reference these equipment categories through EquipmentCategoryId.
+# Existing modifiers targeting native stats are implicit per equipment definition, including its supply mode.
+# Native support does not depend on the current stat value being nonzero.
+# Choices = ingredient OfferedModifierIds intersect (native modifiers union AdditionalModifierIds).
+# Native targets are local; eligible non-native targets are global.
+EquipmentCategoryDefinitions:
+  - Id: engine
+    DisplayName: Engines
+    AdditionalModifierIds: []
+
+  - Id: hull
+    DisplayName: Hulls
+    AdditionalModifierIds:
+      - health_flat
+      - health_increased
+      - cargo_capacity_flat
+      - cargo_capacity_increased
+
+  - Id: shield_generator
+    DisplayName: Shield Generators
+    AdditionalModifierIds:
+      - cooldown_reduction_flat
+      - cooldown_reduction_increased
+
+  - Id: reactor
+    DisplayName: Reactors
+    AdditionalModifierIds: []
+
+  - Id: battery
+    DisplayName: Batteries
+    AdditionalModifierIds:
+      - shield_recharge_time_decreased
+      - shield_recharge_time_flat
+
+  - Id: radar_system
+    DisplayName: Radar Systems
+    AdditionalModifierIds: []
+
+  - Id: weapon_fixture
+    DisplayName: Weapon Fixtures
+    AdditionalModifierIds:
+      - ammo_capacity_flat
+      - ammo_capacity_increased
+      - attack_speed_flat
+      - attack_speed_increased
+      - reload_duration_decreased
+      - reload_duration_flat
+
+  - Id: tool_fixture
+    DisplayName: Tool Fixtures
+    AdditionalModifierIds:
+      - mining_efficiency_flat
+      - mining_efficiency_increased
+      - mining_impact_flat
+      - mining_impact_increased
+      - repair_rate_flat
+      - repair_rate_increased
+      - tool_range_flat
+      - tool_range_increased
+
+  - Id: weapon
+    DisplayName: Weapons
+    AdditionalModifierIds: []
+
+  - Id: mining_tool
+    DisplayName: Mining Tools
+    AdditionalModifierIds:
+      - mining_yield_flat
+      - mining_yield_increased
+      - mining_speed_flat
+      - mining_speed_increased
+
+  - Id: repairing_tool
+    DisplayName: Repairing Tools
+    AdditionalModifierIds: []

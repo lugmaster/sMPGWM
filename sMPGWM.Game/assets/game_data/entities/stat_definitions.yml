@@ -3,13 +3,13 @@ SchemaVersion: "2.0"
 StatDefinitions:
   - Id: health
     DisplayName: Health
-    Description: "Health determines how damaged a ship is. Upon zero Health a ship is destroyed."
+    Description: "Health determines how damaged a ship is. Upon zero Health a ship is destroyed. Equipment modifiers affect maximum health."
   - Id: armor
     DisplayName: Armor
     Description: "Armor reduces the incoming damage by a percentage."
   - Id: shield
     DisplayName: Shield
-    Description: "Shield resource; maximum is the installed generator ShieldCapacity. Protection requires powered, available shields."
+    Description: "Shield resource; maximum is the installed generator ShieldCapacity. Equipment modifiers affect shield capacity. Protection requires powered, available shields."
   - Id: energy
     DisplayName: Energy
     Description: "Energy supplies the ship systems with energy"
@@ -25,9 +25,10 @@ StatDefinitions:
   - Id: water
     DisplayName: Water
     Description: "Water is consumed by the crew. It must always be present or the ships crew dies."
+  # Equipment value: WeaponSlots on weapon fixtures.
   - Id: weapon_slots
     DisplayName: Weapon Slots
-    Description: "Indicates how many weapons can be equipped"
+    Description: "Weapon capacity supplied by the installed weapon fixture; modified only by flat slot bonuses."
   - Id: mass
     DisplayName: Mass
     Description: "The higher the mass, the more the values of the engine are reduced"
@@ -45,10 +46,10 @@ StatDefinitions:
     Description: "The afterburner acceleration a ship has currently"
   - Id: energy_storage
     DisplayName: Energy Storage
-    Description: "Energy resource; maximum is the installed battery EnergyStorage."
+    Description: "Energy resource; maximum is the installed battery EnergyStorage. Equipment modifiers affect energy storage capacity."
   - Id: energy_production
     DisplayName: Energy Production
-    Description: "Rate at which reactors produce energy. # leave this alone for now - tbd later."
+    Description: "Rate at which reactors produce energy."
   - Id: attack_speed
     DisplayName: Attack Speed
     Description: "Weapon attack rate; increasing this value makes attacks faster."
@@ -58,15 +59,71 @@ StatDefinitions:
   - Id: energy_consumption
     DisplayName: Energy Consumption
     Description: "Total equipped passive energy demand per second, including idle and unpowered systems."
-  - Id: recharge_time
+  - Id: shield_recharge_time
     DisplayName: Shield Recharge Time
     Description: "Milliseconds to regenerate from zero to ShieldCapacity."
-  - Id: down_time
+  - Id: shield_down_time
     DisplayName: Shield Down Time
-    Description: "Milliseconds without shield protection or regeneration after shield charge reaches zero."
+    Description: "Local shield downtime in milliseconds after shield charge reaches zero; protection and regeneration are unavailable during this period."
   - Id: weapon_damage
     DisplayName: Weapon Damage
     Description: "Outgoing damage per successful weapon hit before target defenses."
   - Id: reload_duration
     DisplayName: Reload Duration
     Description: "Milliseconds required for a weapon magazine reload."
+  - Id: cooldown_reduction
+    DisplayName: Ability Cooldown Reduction
+    Description: "Global fraction by which ability cooldown durations are reduced."
+  # Equipment value: ToolSlots on tool fixtures only; tool slot costs remain fixed.
+  - Id: tool_slots
+    DisplayName: Tool Slots
+    Description: "Shared tool capacity supplied by the installed tool fixture; modified only by flat slot bonuses."
+  - Id: mining_yield
+    DisplayName: Mining Yield
+    Description: "Amount of resources recovered per mining cycle."
+  - Id: mining_speed
+    DisplayName: Mining Speed
+    Description: "Mining cycles per second; increasing this value makes mining faster."
+  - Id: cargo_capacity
+    DisplayName: Cargo Capacity
+    Description: "Maximum amount of cargo a ship can carry."
+  # Equipment value: Range on weapons.
+  - Id: weapon_range
+    DisplayName: Weapon Range
+    Description: "Maximum weapon reach."
+  # Equipment value: Range on radar systems.
+  - Id: radar_range
+    DisplayName: Radar Range
+    Description: "Maximum radar detection range."
+  # Equipment value: Range on tools.
+  - Id: tool_range
+    DisplayName: Tool Range
+    Description: "Maximum reach of a mining or repairing tool."
+  # Equipment value: Supply.AmmoCapacity.
+  - Id: ammo_capacity
+    DisplayName: Ammo Capacity
+    Description: "Number of shots an ammunition weapon can fire before reloading."
+  # Equipment value: Supply.EnergyPerShot.
+  - Id: energy_per_shot
+    DisplayName: Energy Per Shot
+    Description: "Energy consumed per shot by an energy-powered weapon."
+  # Equipment value: Impact on mining tools.
+  - Id: mining_impact
+    DisplayName: Mining Impact
+    Description: "Mining damage applied to an asteroid per second."
+  # Equipment value: EfficiencyPercent on mining tools.
+  - Id: mining_efficiency
+    DisplayName: Mining Efficiency
+    Description: "Percentage of mined material recovered as resources."
+  # Equipment value: Repaired on repairing tools.
+  - Id: repair_rate
+    DisplayName: Repair Rate
+    Description: "Health restored per second by a repairing tool."
+  # Equipment value: EnergyPerSec on tools.
+  - Id: tool_energy_consumption
+    DisplayName: Tool Energy Consumption
+    Description: "Active energy consumption per second while a tool operates, in addition to passive EnergyConsumption."
+  # Equipment value: PulseInterval on tools.
+  - Id: tool_pulse_interval
+    DisplayName: Tool Pulse Interval
+    Description: "Seconds between tool pulses. Mining impact and repair rate are per-second values, so shorter intervals do not increase throughput."
