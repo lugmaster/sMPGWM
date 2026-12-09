@@ -11,6 +11,8 @@ public class DefinitionVersionTests
     {
         yield return SourceCase(GameplayCatalogueLoader.ShipSource);
         yield return SourceCase(ItemCatalogueLoader.CategorySource);
+        foreach (var source in GameplayCatalogueLoader.Sources)
+            yield return SourceCase(source);
         foreach (var source in ItemCatalogueLoader.ItemSources)
             yield return SourceCase(source);
     }
@@ -23,20 +25,25 @@ public class DefinitionVersionTests
     {
         var directory = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory,
             "../../../../sMPGWM.Game/assets/game_data"));
-        var yaml = File.ReadAllText(Path.Combine(directory, file));
-        var schemaText = File.ReadAllText(Path.Combine(directory, schema));
+        var yaml = File.ReadAllText(Path.Combine(directory, "entities", file));
+        var schemaText = File.ReadAllText(Path.Combine(directory, "schemas", schema));
         var result = YamlParser.ValidateAndReturn(yaml, schemaText, file, schema);
         Assert.That(result.IsSuccess, Is.True, result.Error?.ToDisplayString());
-        Assert.That((string?)result.Value!["Version"], Does.Match(@"^[0-9]+\.[0-9]+\.[0-9]+$"));
+        Assert.That((string?)result.Value!["Version"], Does.Match(@"^3\.[0-9]+$"));
+        Assert.That((string?)result.Value!["SchemaVersion"], Is.EqualTo("3.0"));
 
         var document = (JObject)result.Value!;
         document.Remove("Version");
         AssertRejected(document.ToString(), schemaText, file, schema);
-        foreach (var invalid in new JToken[] { new JValue(1), new JValue(1d), new JValue("invalid"), JValue.CreateNull() })
+        foreach (var invalid in new JToken[] { new JValue(1), new JValue(1d), new JValue("invalid"), new JValue("1.0"), new JValue("2.0"), new JValue("3.0.0"), JValue.CreateNull() })
         {
             document["Version"] = invalid;
             AssertRejected(document.ToString(), schemaText, file, schema);
         }
+        document["Version"] = "3.1";
+        Assert.That(YamlParser.ValidateAndReturn(document.ToString(), schemaText, file, schema).IsSuccess, Is.True);
+        document["SchemaVersion"] = "2.0";
+        AssertRejected(document.ToString(), schemaText, file, schema);
     }
 
     private static void AssertRejected(string yaml, string schemaText, string file, string schema)

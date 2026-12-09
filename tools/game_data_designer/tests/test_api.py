@@ -6,6 +6,7 @@ import unittest
 from fastapi.testclient import TestClient
 
 from tools.game_data_designer.app import create_app
+from tools.game_data_designer.yaml_io import parse_yaml
 
 
 class ApiTests(unittest.TestCase):
@@ -39,21 +40,22 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(list(self.exports.glob("game_data_v*")), [])
 
     def test_explicit_export_is_exact_then_versions_advance(self):
-        first = self.client.post("/exports", json={"major": False})
+        first = self.client.post("/exports", json={})
         self.assertEqual(first.status_code, 201, first.text)
-        self.assertEqual(first.json()["version"], "2.1")
-        output = self.exports / "game_data_v2.1"
-        source_files = sorted(self.seed.rglob("*.yml"))
+        self.assertEqual(first.json()["version"], "3.1")
+        output = self.exports / "game_data_v3.1"
+        source_files = sorted((self.seed / 'entities').rglob("*.yml"))
         self.assertEqual(len(list(output.rglob("*.yml"))), len(source_files))
         for source in source_files:
-            self.assertEqual((output / source.relative_to(self.seed)).read_bytes(), source.read_bytes())
-        second = self.client.post("/exports", json={"major": False})
-        self.assertEqual(second.json()["version"], "2.2")
-        third = self.client.post("/exports", json={"major": True})
-        self.assertEqual(third.json()["version"], "3.0")
+            self.assertEqual(parse_yaml((output / source.relative_to(self.seed / 'entities')).read_bytes()),
+                             {**parse_yaml(source.read_bytes()), 'Version': '3.1'})
+        second = self.client.post("/exports", json={})
+        self.assertEqual(second.json()["version"], "3.2")
+        third = self.client.post("/exports", json={})
+        self.assertEqual(third.json()["version"], "3.3")
 
     def test_invalid_export_and_record_requests_leave_state_unchanged(self):
-        for body in ({"major": "false"}, {"major": 1}, {"extra": True}):
+        for body in ({"major": False}, {"major": True}, {"major": "false"}, {"major": 1}, {"extra": True}):
             self.assertEqual(self.client.post("/exports", json=body).status_code, 422)
         self.assertEqual(self.client.post("/records", json={"document": "ship_definitions.yml", "value": []}).status_code, 422)
         self.assertEqual(self.client.get("/exports").json(), [])

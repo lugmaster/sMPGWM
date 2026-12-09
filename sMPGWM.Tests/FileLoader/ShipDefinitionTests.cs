@@ -27,7 +27,7 @@ public class ShipDefinitionTests
         var ship = result.Value!.GetById("fighter");
         Assert.Multiple(() =>
         {
-            Assert.That((string)GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml")["Version"]!, Is.EqualTo("3.0.0"));
+            Assert.That((string)GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml")["Version"]!, Is.EqualTo("3.0"));
             Assert.That(ship.Name, Is.EqualTo("fighter"));
             Assert.That(ship.Description, Is.EqualTo("An agile combat ship with bonuses to speed, acceleration, and handling."));
             Assert.That(ship.TexturePath, Is.EqualTo("res://assets/mocks/ship_fighter_reference.png"));

@@ -81,7 +81,7 @@ public sealed class ConcurrentStartupTests
             void AddExpected(CatalogueSource source)
             {
                 var destination = Path.GetFullPath(Path.Combine(userConfigDirectory, source.UserDirectory, source.FileName));
-                var authored = Path.Combine(game, "assets/game_data", source.DefaultDirectory, source.FileName);
+                var authored = Path.Combine(game, "assets/game_data/entities", source.DefaultDirectory, source.FileName);
                 expectedFiles.Add(destination, authored);
             }
             Assert.That(Directory.GetFiles(Path.Combine(staging, "userdata"), "*.tmp", SearchOption.AllDirectories), Is.Empty);

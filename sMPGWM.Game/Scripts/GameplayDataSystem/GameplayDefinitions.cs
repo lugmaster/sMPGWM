@@ -33,9 +33,6 @@ public static class GameplayDefinitions
         var copiedDefaults = 0;
         try
         {
-            if (Godot.FileAccess.FileExists("user://config/ships/Ships.yml"))
-                throw new InvalidOperationException("Legacy ship definitions found at user://config/ships/Ships.yml. " +
-                    "Move custom definitions to user://config/ships/ship_definitions.yml and remove the legacy file before starting.");
             var result = GameplayCatalogueLoader.TryLoad(source =>
             {
                 var document = FileLoader.LoadYaml(source.UserPath, source.DefaultPath, source.SchemaPath, inputs, out var copiedDefault);
@@ -47,7 +44,7 @@ public static class GameplayDefinitions
                     texture.GetWidth() > 0 && texture.GetHeight() > 0);
             if (!result.IsSuccess) throw new InvalidOperationException(result.Error!.ToDisplayString());
             var catalogues = result.Value!;
-            inputs.Add("GameplayProtocol", "16:station-transactions");
+            inputs.Add("GameplayProtocol", "17:equipment-catalogues-v3");
             var checksum = ChecksumGenerator.Compute(inputs);
             foreach (var diagnostic in catalogues.SupportDiagnostics) Log.Warning(diagnostic);
             if (Log.IsEnabled(LogLevel.Debug))

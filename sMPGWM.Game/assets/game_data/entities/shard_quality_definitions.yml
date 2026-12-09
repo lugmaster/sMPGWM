@@ -1,7 +1,7 @@
-Version: "2.0"
-SchemaVersion: "2.0"
+Version: "3.0"
+SchemaVersion: "3.0"
 
-# ModifierSlots belongs to each shard item; each entry defines a Tier and its Slots count.
+# ModifierSlots belongs to each shard quality; each entry defines a Tier and its Slots count.
 # A modifier ID may be selected repeatedly; each selection consumes one slot at that slot's tier.
 # Tiers are one-based and select TierValues[tier - 1] from each chosen modifier definition.
 ShardQualityDefinitions:

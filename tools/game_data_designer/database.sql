@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS files (
 CREATE TABLE IF NOT EXISTS entities (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     kind TEXT NOT NULL,
-    key TEXT NOT NULL CHECK (length(trim(key)) > 0),
+    key ANY NOT NULL CHECK ((typeof(key) = 'text' AND length(trim(key)) > 0) OR typeof(key) = 'integer'),
     document TEXT NOT NULL REFERENCES files(path),
     pointer TEXT NOT NULL CHECK (json_valid(pointer)),
     key_field TEXT NOT NULL,
@@ -30,7 +30,7 @@ CREATE INDEX IF NOT EXISTS references_target ON entity_references(target_id);
 
 CREATE TABLE IF NOT EXISTS exports (
     id INTEGER PRIMARY KEY,
-    major INTEGER NOT NULL CHECK (major >= 1),
+    major INTEGER NOT NULL CHECK (major = 3),
     minor INTEGER NOT NULL CHECK (minor >= 0),
     state TEXT NOT NULL CHECK (state IN ('pending', 'complete')),
     directory TEXT NOT NULL UNIQUE,

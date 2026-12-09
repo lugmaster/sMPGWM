@@ -4,95 +4,30 @@ import math
 from functools import lru_cache
 import json
 
-from jsonschema import Draft7Validator
+from jsonschema import Draft7Validator, SchemaError, validators
 
 from .catalog import describe_entities, describe_references, schema_for_path
 
 
-def _object(properties, required=None, **extra):
-    return {
-        'type': 'object', 'additionalProperties': False,
-        'required': list(properties) if required is None else required,
-        'properties': properties, **extra,
-    }
+def _finite_number(checker, value):
+    return type(value) is int or (type(value) is float and math.isfinite(value))
 
 
-_TEXT = {'type': 'string', 'pattern': r'\S'}
-_IDENTIFIER = {'type': 'string', 'pattern': r'^[a-z][a-z0-9_]*$'}
-_SIZE = {'enum': ['small', 'medium', 'large']}
-_SIZE_LIST = {'type': 'array', 'items': _SIZE, 'uniqueItems': True}
-
-
-def _range(maximum):
-    return {
-        'type': 'array', 'minItems': 2, 'maxItems': 2,
-        'items': {'type': 'integer', 'minimum': 0, 'maximum': maximum},
-    }
-
-
-_CELESTIAL_SCHEMA = _object({
-    'Version': {'type': 'string', 'pattern': r'^[0-9]+\.[0-9]+$'},
-    'SchemaVersion': {'type': 'string', 'const': '2.0'},
-    'Celestials': {
-        'type': 'array', 'minItems': 1, 'maxItems': 256,
-        'items': _object({
-            'Id': _IDENTIFIER, 'Name': _TEXT, 'GameType': _IDENTIFIER,
-            'SupportsSpaceStation': {'type': 'boolean'}, 'SceneType': _TEXT,
-            'Scene': {'type': 'string', 'pattern': r'^res://assets/world/celestial/PixelPlanets/Planets/.+\.tscn$'},
-            'Dither': {'type': 'boolean'},
-            'SourceResolution': {'type': 'integer', 'minimum': 16, 'maximum': 8192},
-            'Layers': {'type': 'object', 'minProperties': 1, 'additionalProperties': {'type': 'boolean'}},
-            'PaletteGroups': {
-                'type': 'array', 'items': _object({
-                    'Node': _TEXT, 'Uniform': _TEXT,
-                    'Offset': {'type': 'integer', 'minimum': 0},
-                    'Count': {'type': 'integer', 'minimum': 1},
-                }),
-            },
-            'Colors': {'type': 'array', 'items': {'type': 'string', 'pattern': r'^#[0-9a-fA-F]{8}$'}},
-            'Roles': {'type': 'array', 'items': {'enum': ['suns', 'planets', 'moons']}, 'uniqueItems': True},
-            'Sizes': _SIZE_LIST,
-            'Weight': {'type': 'number', 'exclusiveMinimum': 0, 'maximum': 1000000},
-        }),
-    },
-})
-
-_UNIVERSE_SCHEMA = _object({
-    'Version': {'type': 'string', 'pattern': r'^[0-9]+\.[0-9]+$'},
-    'SchemaVersion': {'type': 'string', 'const': '2.0'},
-    'Seed': {'type': 'integer', 'exclusiveMinimum': -9007199254740992, 'exclusiveMaximum': 9007199254740992},
-    'Layout': {'enum': ['disk', 'gaussian', 'spiral', 'ring']},
-    'Margin': {'type': 'number', 'minimum': 0, 'maximum': 100000},
-    'Planets': _range(30),
-    'RequiredPlanets': _object({size: _IDENTIFIER for size in ('small', 'medium', 'large')}, required=[]),
-    'Sizes': _object({
-        size: _object({
-            'Name': _TEXT,
-            'Systems': _object({size: _range(100) for size in ('small', 'medium', 'large')}),
-            'AllowedPlanetSizes': {**_SIZE_LIST, 'minItems': 1},
-            'Moons': _object({size: _range(10) for size in ('small', 'medium', 'large')}),
-        }) for size in ('small', 'medium', 'large')
-    }),
-})
-
-
-def basic_schema_for_path(path: str) -> dict | None:
-    if path == 'worlds/celestial_definitions.yml':
-        return _CELESTIAL_SCHEMA
-    if path == 'worlds/universe.yml':
-        return _UNIVERSE_SCHEMA
-    return None
+_VALIDATOR = validators.extend(Draft7Validator, type_checker=Draft7Validator.TYPE_CHECKER.redefine_many({
+    'integer': lambda checker, value: type(value) is int,
+    'number': _finite_number,
+}))
 
 
 @lru_cache(maxsize=64)
-def _validator(schema_json: str):
+def schema_validator(schema_json: str):
     schema = json.loads(schema_json)
     Draft7Validator.check_schema(schema)
-    return Draft7Validator(schema)
+    return _VALIDATOR(schema)
 
 
 def schema_errors(document, schema: dict, path: str) -> list[str]:
-    validator = _validator(json.dumps(schema, sort_keys=True))
+    validator = schema_validator(json.dumps(schema, sort_keys=True))
     errors = []
     for error in validator.iter_errors(document):
         location = '/'.join(str(part) for part in error.absolute_path)
@@ -104,6 +39,24 @@ def schema_errors(document, schema: dict, path: str) -> list[str]:
 
 def validate_documents(documents: dict, schemas: dict) -> list[str]:
     errors = []
+
+    for path, schema in schemas.items():
+        if not isinstance(schema, dict) or schema.get('Version') != '3.0':
+            errors.append(f'{path}: schema Version must be 3.0')
+            continue
+        if schema.get('$schema', 'http://json-schema.org/draft-07/schema#') != 'http://json-schema.org/draft-07/schema#':
+            errors.append(f'{path}: expected a draft-07 schema')
+            continue
+        try:
+            schema_validator(json.dumps(schema, sort_keys=True, allow_nan=False))
+        except SchemaError as error:
+            errors.append(f'{path}: invalid schema: {error.message}')
+        except (ValueError, TypeError) as error:
+            errors.append(f'{path}: invalid schema: {error}')
+        if len(errors) >= 100:
+            return errors[:100]
+    if errors:
+        return errors
 
     def finite_values(value, path):
         if isinstance(value, float) and not math.isfinite(value):
@@ -118,7 +71,7 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
     for path, document in documents.items():
         finite_values(document, path)
         schema_path = schema_for_path(path)
-        schema = schemas.get(schema_path) if schema_path else basic_schema_for_path(path)
+        schema = schemas.get(schema_path)
         if schema is None:
             errors.append(f'{path}: missing schema {schema_path}')
         else:
@@ -140,4 +93,44 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
             errors.append(f'{reference.document}:{location}: unknown {reference.target_kind} reference {reference.target_key!r}')
         if len(errors) >= 100:
             break
+    if not errors:
+        errors.extend(_modifier_rules(documents))
+    return errors
+
+
+def _modifier_rules(documents):
+    errors = []
+    modifiers = {row['Id']: row for row in documents.get('modifier_definitions.yml', {}).get('ModifierDefinitions', [])}
+    categories = {row['Id']: row for row in documents.get('items/item_category_definitions.yml', {}).get('Categories', [])}
+    equipment_category_ids = {'engine', 'hull', 'shield_generator', 'reactor', 'battery', 'radar_scanner',
+                              'weapon_fixture', 'tool_fixture', 'light_weapon', 'medium_weapon', 'heavy_weapon',
+                              'mining_lasers', 'repairing_lasers'}
+    for category in categories.values():
+        if (category['Id'] in equipment_category_ids) != ('EquipmentCategoryId' in category):
+            errors.append(f"items/item_category_definitions.yml: {category['Id']}: EquipmentCategoryId is required only for equipment categories")
+    for path, document in documents.items():
+        for item in document.get('Items', []):
+            equipment = 'EquipmentCategoryId' in categories.get(item['CategoryId'], {})
+            if equipment != ('Tier' in item):
+                errors.append(f"{path}: {item['Id']}: Tier is required only for equipment items")
+    for family, item_path, item_root, operation in (
+            ('shard', 'items/shard_definitions.yml', 'ShardDefinitions', 'Flat'),
+            ('stardust', 'items/stardust_definition.yml', 'StardustDefinitions', 'Increased')):
+        quality_path = family + '_quality_definitions.yml'
+        qualities = documents.get(quality_path, {}).get(family.title() + 'QualityDefinitions', [])
+        required_tier = 0
+        for quality in qualities:
+            tiers = [entry['Tier'] for entry in quality['ModifierSlots']]
+            if len(tiers) != len(set(tiers)):
+                errors.append(f"{quality_path}: {quality['Id']}: duplicate modifier slot Tier")
+            if sum(entry['Slots'] for entry in quality['ModifierSlots']) > 2147483647:
+                errors.append(f"{quality_path}: {quality['Id']}: total modifier slots exceeds integer capacity")
+            required_tier = max(required_tier, max(tiers, default=0))
+        for item in documents.get(item_path, {}).get(item_root, []):
+            for modifier_id in item['OfferedModifierIds']:
+                modifier = modifiers[modifier_id]
+                if modifier['Operation'] != operation:
+                    errors.append(f"{item_path}: {item['Id']}: {modifier_id} must use {operation}")
+                if len(modifier['TierValues']) < required_tier:
+                    errors.append(f"{item_path}: {modifier_id}: TierValues does not cover quality tier {required_tier}")
     return errors

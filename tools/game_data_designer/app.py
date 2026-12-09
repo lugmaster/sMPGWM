@@ -26,7 +26,7 @@ def create_app(database_path=None, seed_path=None, export_path=None):
         finally:
             app.state.store.close()
 
-    app = FastAPI(title="sMPGWM Game Data Designer", version="1.0", lifespan=lifespan)
+    app = FastAPI(title="sMPGWM Game Data Designer", version="3.0", lifespan=lifespan)
 
     @app.exception_handler(DesignerError)
     async def designer_error(_request: Request, error: DesignerError):
@@ -79,10 +79,10 @@ def create_app(database_path=None, seed_path=None, export_path=None):
         return app.state.store.list_exports()
 
     @app.post("/exports", status_code=201)
-    def export(body: dict[str, Any] = Body(default={"major": False})):
-        if set(body) - {"major"} or not isinstance(body.get("major", False), bool):
-            raise DesignerError("The export body accepts only a boolean major field.", 422)
-        return app.state.store.export(major=body.get("major", False))
+    def export(body: dict[str, Any] = Body(default={})):
+        if body:
+            raise DesignerError("The export body must be empty; version 3 exports increment the minor revision.", 422)
+        return app.state.store.export()
 
     @app.get("/designer/snapshot")
     def designer_snapshot():

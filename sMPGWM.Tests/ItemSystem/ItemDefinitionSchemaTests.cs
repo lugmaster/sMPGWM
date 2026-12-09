@@ -89,7 +89,7 @@ public sealed class ItemDefinitionSchemaTests
     [Test]
     public void CompleteCatalogueUsesTypedDefinitionsAndPreservesExistingWeapons()
     {
-        var document = GameplayTestData.Read("ItemDefinitions.yml", "items/item_schema.yml");
+        var document = GameplayTestData.ReadItems();
         AssertSchema(document, "items/item_schema.yml", true);
         var definitions = Parse(document);
         foreach (var (id, category) in new[]

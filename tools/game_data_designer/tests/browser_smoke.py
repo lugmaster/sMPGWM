@@ -45,9 +45,9 @@ def run():
                     page.goto('http://127.0.0.1:8767/')
                     expect(page.locator('#entity-select')).to_be_enabled()
                     expect(page.locator('.graph-node')).to_have_count(3)
-                    assert page.request.post('http://127.0.0.1:8767/exports', data={'major': False}).status == 201
+                    assert page.request.post('http://127.0.0.1:8767/exports', data={}).status == 201
                     page.locator('#refresh').click()
-                    expect(page.locator('#version-label')).to_contain_text('v1.0')
+                    expect(page.locator('#version-label')).to_contain_text('v3.1')
                     snapshot = page.request.get('http://127.0.0.1:8767/designer/snapshot').json()
                     fighter = next(record for record in snapshot['records'] if record['kind'] == 'ships' and record['key'] == 'fighter')
                     fighter_node = page.locator(f'.graph-node[data-record-id="{fighter["id"]}"]')
@@ -76,7 +76,7 @@ def run():
                     expect(page.locator('.graph-node')).to_have_count(4)
                     expect(page.locator('#draft-count')).to_have_text('1')
                     page.locator('#commit').click()
-                    expect(page.locator('#version-label')).to_contain_text('v1.1')
+                    expect(page.locator('#version-label')).to_contain_text('v3.2')
                     expect(page.locator('#draft-count')).to_have_text('0')
 
                     page.locator('#entity-select').select_option('crafting/crafting_recipe_definitions.yml')
@@ -116,10 +116,10 @@ def run():
                     expect(page.locator('.draft-comparison')).to_have_count(1)
                     page.get_by_role('button', name='Keep my draft', exact=True).click()
                     page.get_by_role('button', name='Commit all drafts', exact=True).click()
-                    expect(page.locator('#version-label')).to_contain_text('v1.2')
+                    expect(page.locator('#version-label')).to_contain_text('v3.3')
 
                     page.locator('#restore-open').click()
-                    page.locator('#restore-version').select_option('game_data_v1.0')
+                    page.locator('#restore-version').select_option('game_data_v3.1')
                     page.locator('#restore-confirm').check()
                     page.locator('#restore-submit').click()
                     expect(page.locator('#restore-dialog')).not_to_be_visible()
@@ -128,7 +128,7 @@ def run():
                     expect(page.locator('.graph-node')).to_have_count(3)
                     expect(field(page.locator(f'.graph-node[data-record-id="{fighter["id"]}"]'), ['Ships', 0, 'Health'])).to_have_value('150')
                     exports = page.request.get('http://127.0.0.1:8767/exports').json()
-                    assert [item['version'] for item in exports] == ['1.0', '1.1', '1.2']
+                    assert [item['version'] for item in exports] == ['3.1', '3.2', '3.3']
                     page.locator('#entity-select').select_option('crafting/crafting_recipe_definitions.yml')
                     recipes = [record for record in snapshot['records'] if record['kind'] == 'recipes']
                     producers = {record['value']['Output']['ItemId']: record for record in recipes}
@@ -158,7 +158,10 @@ def run():
                 finally:
                     browser.close()
         finally:
-            server.terminate()
+            if os.name == 'nt':
+                subprocess.run(['taskkill', '/PID', str(server.pid), '/T', '/F'], capture_output=True, check=False)
+            else:
+                server.terminate()
             server.wait(timeout=10)
 
 

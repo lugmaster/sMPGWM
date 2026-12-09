@@ -18,7 +18,7 @@ from .catalog import (
 )
 from .errors import DesignerError
 from .designer_metadata import reference_rules
-from .validation import basic_schema_for_path, schema_errors, validate_documents
+from .validation import schema_errors, validate_documents
 from .yaml_io import at_pointer, encode, parse_yaml, render_yaml, schema_valid, set_pointer
 
 
@@ -41,7 +41,7 @@ class Store:
                 initialized = self._db.execute("SELECT value FROM metadata WHERE key = 'initialized'").fetchone()
                 if initialized is None:
                     self._seed(Path(seed_path))
-                elif initialized[0] != "1":
+                elif initialized[0] != "3":
                     raise DesignerError("Unsupported authoring database format", 409)
                 self._db.execute("INSERT OR IGNORE INTO metadata VALUES ('database_id', ?)", (uuid.uuid4().hex,))
                 self._db.execute("INSERT OR IGNORE INTO metadata VALUES ('revision', '0')")
@@ -78,14 +78,19 @@ class Store:
         for path in sorted(seed_path.rglob("*")):
             if not path.is_file() or path.suffix not in (".yml", ".yaml"):
                 continue
-            name = self._valid_path(path.relative_to(seed_path).as_posix().split("/", 1)[1])
+            relative = path.relative_to(seed_path)
+            if len(relative.parts) < 2 or relative.parts[0] not in ("entities", "schemas"):
+                raise DesignerError(f"{relative.as_posix()}: YAML must be under entities/ or schemas/", 422)
+            name = self._valid_path(PurePosixPath(*relative.parts[1:]).as_posix())
+            if name in raw_files:
+                raise DesignerError(f"{name}: entity and schema paths must be distinct", 422)
             raw = path.read_bytes()
             try:
                 value = parse_yaml(raw)
             except (ValueError, TypeError) as error:
                 raise DesignerError(f"{name}: {error}") from error
             raw_files[name] = raw
-            destination = schemas if name.endswith(("_schema.yml", ".schema.yml")) else documents
+            destination = schemas if relative.parts[0] == "schemas" else documents
             destination[name] = value
         if not documents:
             raise DesignerError(f"No YAML game data found in {seed_path}")
@@ -93,14 +98,13 @@ class Store:
         for name, raw in raw_files.items():
             is_schema = name in schemas
             value = schemas[name] if is_schema else documents[name]
-            schema_path = schema_for_path(name) if not is_schema else None
-            schema = schemas[schema_path] if schema_path else basic_schema_for_path(name)
+            schema = {"type": "object"} if is_schema else schemas[schema_for_path(name)]
             self._db.execute(
                 "INSERT INTO files VALUES (?, ?, ?, ?, ?, ?)",
-                (name, int(is_schema), raw, encode(value), encode(value), encode(schema or {"type": "object"})),
+                (name, int(is_schema), raw, encode(value), encode(value), encode(schema)),
             )
         self._reindex(documents)
-        self._db.execute("INSERT INTO metadata VALUES ('initialized', '1')")
+        self._db.execute("INSERT INTO metadata VALUES ('initialized', '3')")
 
     @staticmethod
     def _validate(documents, schemas):
@@ -132,6 +136,10 @@ class Store:
         if row is None:
             raise DesignerError(f"Unknown record: {record_id}", 404)
         return row
+
+    @staticmethod
+    def _valid_key(value):
+        return type(value) is int or (isinstance(value, str) and bool(value.strip()))
 
     @staticmethod
     def _record(row, documents):
@@ -274,8 +282,8 @@ class Store:
             row = self._entity(record_id)
             documents = self._documents()
             pointer = json.loads(row["pointer"])
-            if not isinstance(value, dict) or not isinstance(value.get(row["key_field"]), str) or not value[row["key_field"]].strip():
-                raise DesignerError(f"Record requires a nonempty {row['key_field']}", 422)
+            if not isinstance(value, dict) or not self._valid_key(value.get(row["key_field"])):
+                raise DesignerError(f"Record requires a valid {row['key_field']}", 422)
             new_key = value[row["key_field"]]
             rename = new_key != row["key"]
             if rename:
@@ -353,10 +361,12 @@ class Store:
 
     def validate_document(self, document, value):
         with self._lock:
-            row = self._file(document, editable=True)
+            self._file(document, editable=True)
             try:
                 encode(value)
-                errors = schema_errors(value, json.loads(row["schema_json"]), document)
+                documents = self._documents()
+                documents[document] = value
+                errors = validate_documents(documents, self._documents(is_schema=True))
             except (TypeError, ValueError) as error:
                 errors = [str(error)]
             return {"valid": not errors, "errors": errors[:30]}
@@ -389,8 +399,8 @@ class Store:
                 document = row["document"]
                 pointer = json.loads(row["pointer"])
                 key = draft["value"].get(row["key_field"])
-                if not isinstance(key, str) or not key.strip():
-                    raise DesignerError(f"Record requires a nonempty {row['key_field']}", 422)
+                if not self._valid_key(key):
+                    raise DesignerError(f"Record requires a valid {row['key_field']}", 422)
                 if key != row["key"]:
                     renames[record_id] = key
                     reference_renames[(row["kind"], row["key"])] = key
@@ -435,7 +445,7 @@ class Store:
             known = {row["directory"]: self._export_result(row) for row in self._db.execute("SELECT * FROM exports WHERE state = 'complete'")}
             options = []
             for directory in self.export_path.iterdir():
-                match = re.fullmatch(r"game_data_v([1-9][0-9]*)\.([0-9]+)", directory.name)
+                match = re.fullmatch(r"game_data_v(3)\.([0-9]+)", directory.name)
                 if not match or not directory.is_dir() or directory.is_symlink():
                     continue
                 info = known.get(directory.name, {"directory": directory.name, "version": f"{int(match[1])}.{int(match[2])}",
@@ -446,7 +456,7 @@ class Store:
     def restore(self, directory, database_id, revision):
         with self._lock, self._transaction():
             self._check_revision(database_id, revision)
-            if not isinstance(directory, str) or re.fullmatch(r"game_data_v([1-9][0-9]*)\.([0-9]+)", directory) is None:
+            if not isinstance(directory, str) or re.fullmatch(r"game_data_v(3)\.([0-9]+)", directory) is None:
                 raise DesignerError("Choose a version folder from the export directory", 422)
             source = self._output_path(directory)
             if not source.is_dir():
@@ -459,24 +469,22 @@ class Store:
                 if path.is_file():
                     files[path.relative_to(source).as_posix()] = path.read_bytes()
             if set(files) != expected:
-                raise DesignerError("The export must contain the complete current set of game-data and schema files", 422)
+                raise DesignerError("The export must contain the complete current set of game-data files", 422)
             existing = self._db.execute("SELECT * FROM exports WHERE directory = ? AND state = 'complete'", (directory,)).fetchone()
             if existing is not None:
                 manifest = {path: hashlib.sha256(raw).hexdigest() for path, raw in files.items()}
                 if manifest != json.loads(existing["manifest"]):
                     raise DesignerError("Export files differ from their recorded hashes", 422)
             documents = {}
-            schemas = {}
             try:
                 for path, raw in files.items():
-                    destination = schemas if path.endswith(("_schema.yml", ".schema.yml")) else documents
-                    destination[path] = parse_yaml(raw)
+                    documents[path] = parse_yaml(raw)
             except Exception as error:
                 raise DesignerError(f"Invalid export YAML: {error}", 422) from error
             current_schemas = self._documents(is_schema=True)
             self._validate(documents, current_schemas)
             for path, raw in files.items():
-                value = schemas[path] if path in schemas else documents[path]
+                value = documents[path]
                 self._db.execute("UPDATE files SET original_bytes = ?, original_json = ?, body_json = ? WHERE path = ?",
                                  (raw, encode(value), encode(value), path))
             self._reindex(documents)
@@ -543,7 +551,7 @@ class Store:
             files[row["path"]] = bytes(row["original_bytes"]) if body == row["original_json"] else render_yaml(json.loads(body))
         return files
 
-    def _reserve_export(self, files, major=False):
+    def _reserve_export(self, files):
         self._assert_writable()
         previous = self._db.execute("SELECT major, minor FROM exports ORDER BY major DESC, minor DESC LIMIT 1").fetchone()
         previous = tuple(previous) if previous else None
@@ -551,7 +559,7 @@ class Store:
         if floor is not None:
             floor = tuple(json.loads(floor[0]))
             previous = max(previous, floor) if previous else floor
-        version = (2, 1) if previous is None else (previous[0] + 1, 0) if major else (previous[0], previous[1] + 1)
+        version = (3, 1) if previous is None else (3, previous[1] + 1)
         name = f"game_data_v{version[0]}.{version[1]}"
         if self._output_path(name).exists():
             raise DesignerError(f"Export already exists: {name}", 409)
@@ -589,12 +597,10 @@ class Store:
             raise
         return self._export_result(self._db.execute("SELECT * FROM exports WHERE id = ?", (export_id,)).fetchone())
 
-    def export(self, major=False):
-        if not isinstance(major, bool):
-            raise DesignerError("major must be a boolean", 422)
+    def export(self):
         with self._lock:
             with self._transaction():
                 self._validate(self._documents(), self._documents(is_schema=True))
                 files = self._export_files()
-                export_id = self._reserve_export(files, major)
+                export_id = self._reserve_export(files)
             return self._publish_export(export_id, files)

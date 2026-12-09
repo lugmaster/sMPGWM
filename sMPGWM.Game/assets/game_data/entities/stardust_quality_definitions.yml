@@ -1,5 +1,5 @@
-Version: "2.0"
-SchemaVersion: "2.0"
+Version: "3.0"
+SchemaVersion: "3.0"
 
 # ModifierSlots belongs to each stardust item; each entry defines a Tier and its Slots count.
 # A modifier ID may be selected repeatedly; each selection consumes one slot at that slot's tier.

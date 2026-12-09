@@ -9,9 +9,10 @@ namespace sMPGWM.Scripts.ItemSystem;
 public static class ItemDefinitionParser
 {
     private static readonly string[] CommonFields =
-        ["Id", "DisplayName", "CategoryId", "Description", "Icon", "CanStack", "StackLimit", "Mass", "AbilityIds", "BehaviourGrants"];
-    private static readonly string[] CategoryFields = ["Id", "DisplayName", "Description", "Icon", "CanStack", "StackLimit", "TabCategoryId"];
+        ["Id", "DisplayName", "CategoryId", "Description", "Icon", "CanStack", "StackLimit", "Mass", "Tier", "AbilityIds", "BehaviourGrants"];
+    private static readonly string[] CategoryFields = ["Id", "DisplayName", "Description", "Icon", "CanStack", "StackLimit", "TabCategoryId", "EquipmentCategoryId"];
     private static readonly string[] TabFields = ["Id", "DisplayName", "Description", "Icon"];
+    private static readonly string[] IngredientFields = ["BaseValue", "OfferedModifierIds"];
     private static readonly string[] ResourceFields = ["BaseValue"];
     private static readonly string[] EngineFields = ["Speed", "AfterBurnerSpeed", "RotationSpeed", "Acceleration", "AfterBurnerAcceleration", "EnergyConsumption"];
     private static readonly string[] HullFields = ["Armor"];
@@ -38,6 +39,7 @@ public static class ItemDefinitionParser
         {
             Description = RequiredString(row, "Description"),
             TabCategoryId = RequiredString(row, "TabCategoryId"),
+            EquipmentCategoryId = row["EquipmentCategoryId"] is null ? null : RequiredString(row, "EquipmentCategoryId"),
             CanStack = canStack,
             StackLimit = limit
         };
@@ -68,6 +70,14 @@ public static class ItemDefinitionParser
         var icon = row["Icon"] is null || row["Icon"]!.Type == JTokenType.Null
             ? category.Icon!
             : resolveIcon(IconKey(row));
+        var equipment = IsEquipmentCategory(categoryId);
+        if (equipment && category.EquipmentCategoryId is null)
+            throw new ArgumentException($"CategoryId: equipment category '{categoryId}' requires EquipmentCategoryId.");
+        if (!equipment && (row["Tier"] != null || category.EquipmentCategoryId != null))
+            throw new ArgumentException("Tier and EquipmentCategoryId are only supported on equipment.");
+        if (equipment && row["Tier"]?.Type != JTokenType.Integer)
+            throw new ArgumentException("Tier: expected an integer.");
+        int? tier = equipment ? Integer(row, "Tier", 1, 5) : null;
         var mass = BoundedNumber(row, "Mass", float.MaxValue / 2);
         var abilities = ReadAbilities(row, categoryId == "consumable");
         var grants = ReadGrants(row);
@@ -130,6 +140,10 @@ public static class ItemDefinitionParser
                 Range = Number(row, "Range", positive: true), SpreadDegrees = ReadSpread(row),
                 EnergyConsumption = Number(row, "EnergyConsumption"), Supply = ReadSupply(row)
             },
+            "shard" => new ShardItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
+            { Mass = mass, BaseValue = ReadBaseValue(row), OfferedModifierIds = EquipmentCatalogueLoader.Strings(row, "OfferedModifierIds") },
+            "stardust" => new StardustItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
+            { Mass = mass, BaseValue = ReadBaseValue(row), OfferedModifierIds = EquipmentCatalogueLoader.Strings(row, "OfferedModifierIds") },
             "consumable" => new ConsumableItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
             "resource" => new ResourceItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass, BaseValue = ReadBaseValue(row) },
             "material" => new MaterialItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
@@ -140,8 +154,13 @@ public static class ItemDefinitionParser
             (!double.IsFinite(tool.EnergyConsumption + tool.EnergyPerSec) || tool.Range > float.MaxValue / 4 ||
              tool is RepairingLaserItemDefinition repair && !double.IsFinite(repair.Repaired * tool.PulseInterval)))
             throw new ArgumentException("Tool values exceed runtime numeric bounds.");
-        return item with { CategoryId = category.Id, AbilityIds = abilities, BehaviourGrants = grants };
+        return item with { Tier = tier, CategoryId = category.Id, AbilityIds = abilities, BehaviourGrants = grants };
     }
+
+    internal static bool IsEquipmentCategory(string categoryId) => categoryId is
+        "engine" or "hull" or "shield_generator" or "reactor" or "battery" or "radar_scanner" or
+        "weapon_fixture" or "tool_fixture" or "mining_lasers" or "repairing_lasers" or
+        "light_weapon" or "medium_weapon" or "heavy_weapon";
 
     private static string[] FieldsFor(string categoryId) => categoryId switch
     {
@@ -157,6 +176,7 @@ public static class ItemDefinitionParser
         "repairing_lasers" => RepairingFields,
         "light_weapon" or "medium_weapon" or "heavy_weapon" => WeaponFields,
         "resource" => ResourceFields,
+        "shard" or "stardust" => IngredientFields,
         "consumable" or "material" or "product" => Array.Empty<string>(),
         _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
     };
@@ -184,7 +204,7 @@ public static class ItemDefinitionParser
         foreach (var property in row.Properties())
         {
             if (Array.IndexOf(allowed, property.Name) >= 0 || additional != null && Array.IndexOf(additional, property.Name) >= 0) continue;
-            throw new ArgumentException($"{prefix}{property.Name}: unexpected field; migrate legacy data to the current item schema.");
+            throw new ArgumentException($"{prefix}{property.Name}: unexpected field in the current item schema.");
         }
     }
 

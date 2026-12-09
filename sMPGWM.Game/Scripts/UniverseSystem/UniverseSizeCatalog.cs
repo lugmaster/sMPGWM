@@ -98,8 +98,8 @@ public static class UniverseSizeCatalog
 
     private static void RequireVersion(JObject document, string source)
     {
-        if ((string?)document["SchemaVersion"] != "2.0" || document["Version"]?.Type != JTokenType.String || !System.Version.TryParse((string?)document["Version"], out var version) || version.Build != -1)
-            throw new ArgumentException("Unsupported " + source + " version.");
+        try { sMPGWM.Scripts.GameplayDataSystem.GameDataVersion.Require(document); }
+        catch (ArgumentException error) { throw new ArgumentException("Unsupported " + source + " version.", error); }
     }
 
     private static void RequireKeys(JObject document, params string[] keys)

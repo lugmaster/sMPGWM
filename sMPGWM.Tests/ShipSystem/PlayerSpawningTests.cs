@@ -37,7 +37,7 @@ public class PlayerSpawningTests
         Assert.That(ShipSpawnRecord.TryFromVariant(payload, out var parsed), Is.True);
         Assert.That(parsed, Is.EqualTo(original));
         Assert.That(ShipSpawnRecord.TryFromVariant("fighter", out _), Is.False);
-        Assert.That(PlayerStartupData.Create().ShipId, Is.EqualTo("fighter"));
+        Assert.That(GameplayDefinitions.Current.Ships.TryGetById(PlayerStartupData.Create().ShipId, out _), Is.True);
     }
     [Test]
     public void ThreeConfiguredShipsHaveIndependentStateAndIdempotentSpawns()

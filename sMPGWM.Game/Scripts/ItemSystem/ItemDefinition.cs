@@ -7,6 +7,7 @@ public abstract record ItemDefinition(string id, string displayName, string cate
     bool canStack, int stackLimit, IconDefinition icon)
     : GameplayDefinition(id, displayName, description, icon)
 {
+    public int? Tier { get; init; }
     public required double Mass { get; init; }
     public System.Collections.Generic.IReadOnlyList<string> AbilityIds { get; init; } = System.Array.Empty<string>();
     public System.Collections.Generic.IReadOnlyList<ItemBehaviourGrant> BehaviourGrants { get; init; } = System.Array.Empty<ItemBehaviourGrant>();

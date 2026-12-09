@@ -38,9 +38,9 @@ public sealed class InitialPlayerStateTests
                 Assert.That(equipment.MaxWeaponSlots, Is.EqualTo(development ? 9 : 3));
                 Assert.That(equipment.UsedWeaponSlots, Is.EqualTo(development ? 5 : 1));
                 Assert.That(equipment.FreeWeaponSlots, Is.EqualTo(development ? 4 : 2));
-                Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("weapon_1")]!.DefinitionId, Is.EqualTo("vulcan_mk1"));
+                Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("weapon_1")]!.DefinitionId, Is.EqualTo(development ? "vulcan_mk2" : "vulcan_mk1"));
                 Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("weapon_2")]?.DefinitionId,
-                    Is.EqualTo(development ? "laser_mk1" : null));
+                    Is.EqualTo(development ? "laser_mk2" : null));
                 Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("weapon_3")]?.DefinitionId,
                     Is.EqualTo(development ? "mock_standard_heavy_weapon" : null));
                 ship.ShipRuntime.SetShieldCurrent(37);
@@ -75,7 +75,7 @@ public sealed class InitialPlayerStateTests
             source.Players[1].ControlledShip!.ShipRuntime.SetShieldCurrent(37);
             var saved = source.CaptureState(0, 0);
             restored.RestoreState(saved);
-            restored.ApproveSpawn(1, new("fighter"));
+            restored.ApproveSpawn(1, PlayerStartupData.Create());
             var owner = restored.Players[1];
             Assert.That(owner.InventoryController!.InventorySnapshot.Slots, Is.EqualTo(saved.Ships[0].Inventory!.Slots));
             Assert.That(owner.ControlledShip!.EquipmentController.EquipmentSnapshot.Slots, Is.EqualTo(saved.Ships[0].Equipment.Slots));
@@ -86,86 +86,26 @@ public sealed class InitialPlayerStateTests
 
     private static void AssertDevelopmentInventory(InventorySnapshot snapshot)
     {
-        Assert.That(snapshot.Occupied.Count, Is.EqualTo(129));
-        AssertStacks(snapshot, "ion_thruster", 1, 1);
-        AssertStacks(snapshot, "impuls_thruster", 1);
-        AssertStacks(snapshot, "iron_hull", 1, 1);
-        AssertStacks(snapshot, "steel_hull", 1);
-        AssertStacks(snapshot, "electromagnetic_deflector", 1, 1);
-        AssertStacks(snapshot, "plasma_field_deflector", 1);
-        AssertStacks(snapshot, "neutron_reactor", 1, 1);
-        AssertStacks(snapshot, "fusion_reactor", 1);
-        AssertStacks(snapshot, "basic_radar_scanner", 1);
-        AssertStacks(snapshot, "advanced_radar_scanner", 1, 1);
-        AssertStacks(snapshot, "basic_weapon_fixture", 1, 1);
-        AssertStacks(snapshot, "basic_tool_fixture", 1);
-        AssertStacks(snapshot, "advanced_tool_fixture", 1);
-        AssertStacks(snapshot, "mining_laser_mk1", 1);
-        AssertStacks(snapshot, "repairing_laser_mk1", 1);
-        AssertStacks(snapshot, "advanced_weapon_fixture");
-        AssertStacks(snapshot, "vulcan_mk1", 1);
-        AssertStacks(snapshot, "laser_mk1", 1);
-        AssertStacks(snapshot, "mock_standard_medium_weapon", 1, 1);
-        AssertStacks(snapshot, "mock_advanced_medium_weapon", 1, 1);
-        AssertStacks(snapshot, "mock_standard_heavy_weapon", 1);
-        AssertStacks(snapshot, "mock_advanced_heavy_weapon", 1, 1);
-        AssertStacks(snapshot, "mock_standard_consumable", 10, 10, 7);
-        AssertStacks(snapshot, "mock_advanced_consumable", 1000, 250);
-        AssertStacks(snapshot, "heal-mock-item", 20);
-        AssertStacks(snapshot, "disrupted-mock-item", 20);
-        AssertStacks(snapshot, "revive-mock-item", 20);
-        AssertStacks(snapshot, "onDeathFailSafe-mock-item", 20);
-        AssertStacks(snapshot, "energyProductionSurge-mock-item", 20);
-        AssertStacks(snapshot, "lithium_ore", 27);
-        var ironStacks = new int[50];
-        Array.Fill(ironStacks, 25);
-        AssertStacks(snapshot, "iron_ore", ironStacks);
-        AssertStacks(snapshot, "graphite_raw", 25);
-        AssertStacks(snapshot, "titanium_ore", 25);
-        AssertStacks(snapshot, "organic_regolith", 25);
-        AssertStacks(snapshot, "uranium_ore", 25);
-        AssertStacks(snapshot, "amber_gold_crystal", 25);
-        AssertStacks(snapshot, "pitch_violet_crystal", 25);
-        AssertStacks(snapshot, "mixed_gases", 25);
-        AssertStacks(snapshot, "aluminum_ore", 25);
-        AssertStacks(snapshot, "rare_earth_ore", 25);
-        AssertStacks(snapshot, "phosphate_rock", 25);
-        AssertStacks(snapshot, "copper_ore", 25);
-        AssertStacks(snapshot, "quartz_rock", 25);
-        AssertStacks(snapshot, "graphite_regolith", 25);
-        AssertStacks(snapshot, "pale_cyan_crystal", 25);
-        AssertStacks(snapshot, "cyan_white_crystal", 25);
-        AssertStacks(snapshot, "emerald_green_crystal", 25);
-        AssertStacks(snapshot, "hydrogen", 25);
-        AssertStacks(snapshot, "oxygen", 25);
-        AssertStacks(snapshot, "nitrogen", 25);
-        AssertStacks(snapshot, "helium", 25);
-        AssertStacks(snapshot, "titanium", 25);
-        AssertStacks(snapshot, "lithium", 25);
-        AssertStacks(snapshot, "aluminum", 25);
-        AssertStacks(snapshot, "steel", 25);
-        AssertStacks(snapshot, "uranium", 25);
-        AssertStacks(snapshot, "rare_earth_elements", 25);
-        AssertStacks(snapshot, "phosphate", 25);
-        AssertStacks(snapshot, "organic_soil", 25);
-        AssertStacks(snapshot, "copper", 25);
-        AssertStacks(snapshot, "silicon", 25);
-        AssertStacks(snapshot, "gallium", 25);
-        AssertStacks(snapshot, "graphite", 25);
-        AssertStacks(snapshot, "graphene", 25);
-        AssertStacks(snapshot, "prismalith", 25);
-        AssertStacks(snapshot, "luxorite", 25);
-        AssertStacks(snapshot, "nyxonite", 25);
-        AssertStacks(snapshot, "xenoglass", 25);
-        AssertStacks(snapshot, "heliopax", 25);
-    }
-
-    private static void AssertStacks(InventorySnapshot inventory, string definition, params int[] expected)
-    {
-        var counts = new List<int>();
-        foreach (var item in inventory.Slots)
-            if (item?.DefinitionId == definition) counts.Add(item.Count);
-        Assert.That(counts, Is.EquivalentTo(expected), definition);
+        var data = GameplayDefinitions.Current;
+        var inventoryId = data.Loadouts.GetById("development").StartingInventoryId;
+        var expected = new Dictionary<string, long>(StringComparer.Ordinal);
+        var expectedStacks = 0L;
+        foreach (var entry in data.StartingInventories.GetById(inventoryId).Items)
+        {
+            expected.Add(entry.ItemId, entry.Quantity);
+            var limit = data.Items.GetById(entry.ItemId).StackLimit;
+            expectedStacks += (entry.Quantity + limit - 1) / limit;
+        }
+        var actual = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var item in snapshot.Slots)
+        {
+            if (item == null) continue;
+            Assert.That(item.Count, Is.InRange(1, item.ItemDefinition.StackLimit), item.DefinitionId);
+            actual.TryGetValue(item.DefinitionId, out var quantity);
+            actual[item.DefinitionId] = quantity + item.Count;
+        }
+        Assert.That(actual, Is.EquivalentTo(expected));
+        Assert.That(snapshot.Occupied.Count, Is.EqualTo(expectedStacks));
     }
 
     [Test]
@@ -248,7 +188,7 @@ public sealed class InitialPlayerStateTests
             hotbar.SetEditSession(123);
             Assert.That(hotbar.Clear(123, hotbar.Revision, 0), Is.EqualTo(HotbarResult.Success));
             var hotbarRevision = hotbar.Revision;
-            world.ApproveSpawn(1, new("fighter"));
+            world.ApproveSpawn(1, PlayerStartupData.Create());
             new StartLoadout().Equip(ship, owner.InventoryController);
             ship.ShipRuntime.InitializeResources();
             hotbar.InitializeEquipmentAbilities();

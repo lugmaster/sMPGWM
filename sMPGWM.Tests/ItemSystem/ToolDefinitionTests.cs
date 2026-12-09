@@ -41,7 +41,7 @@ public sealed class ToolDefinitionTests
                 "hull" or "shield_generator" => "defense",
                 "light_weapon" or "medium_weapon" or "heavy_weapon" => "weapons",
                 "mining_lasers" or "repairing_lasers" => "tools",
-                "resource" or "material" or "product" => "crafting",
+                "resource" or "material" or "product" or "shard" or "stardust" => "crafting",
                 _ => category.Id
             };
             Assert.That(category.TabCategoryId, Is.EqualTo(expected));

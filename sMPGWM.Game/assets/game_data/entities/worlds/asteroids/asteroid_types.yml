@@ -1,5 +1,5 @@
-Version: "2.0"
-SchemaVersion: "2.0"
+Version: "3.0"
+SchemaVersion: "3.0"
 # yaml-language-server: $schema=./asteroid_types.schema.yml
 # Inclusive initial amounts sampled by the host for each asteroid.
 Format: smpgwm_asteroid_types

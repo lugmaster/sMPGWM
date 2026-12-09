@@ -259,7 +259,8 @@ public static class AsteroidCatalogueLoader
 
     private static void Header(JToken document, string format)
     {
-        if ((string?)document["Format"] != format || (string?)document["SchemaVersion"] != "2.0")
+        GameDataVersion.Require(document);
+        if ((string?)document["Format"] != format || (string?)document["SchemaVersion"] != "3.0")
             throw new ArgumentException("Unsupported format or SchemaVersion.");
     }
 

@@ -15,7 +15,7 @@ properties:
     const: smpgwm_asteroid_types
   SchemaVersion:
     type: string
-    const: '2.0'
+    const: '3.0'
   Types:
     type: array
     minItems: 2
@@ -78,7 +78,7 @@ properties:
             minLength: 1
   Version:
     type: string
-    pattern: ^[0-9]+\.[0-9]+$
+    pattern: ^3\.[0-9]+(?![\s\S])
 definitions:
   nonnegative_integer_range:
     type: object
@@ -93,4 +93,4 @@ definitions:
       Max:
         type: integer
         minimum: 0
-Version: '2.0'
+Version: '3.0'

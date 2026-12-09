@@ -6,6 +6,42 @@ namespace sMPGWM.Tests;
 public sealed class ItemStoreTransactionTests
 {
     [Test]
+    public void DevelopmentIngredientsAreInertInventoryItemsAndTransferNormally()
+    {
+        var catalogues = sMPGWM.Scripts.GameplayDataSystem.GameplayDefinitions.Current;
+        var store = new ItemStore();
+        var source = store.CreateContainer(9);
+        var destination = store.CreateContainer(9);
+        var index = 0;
+        foreach (var entry in catalogues.StartingInventories.GetById("development").Items)
+        {
+            var definition = catalogues.Items.GetById(entry.ItemId);
+            if (definition is not (ShardItemDefinition or StardustItemDefinition)) continue;
+            Assert.That(store.CreateItems(source, definition.Id, entry.Quantity), Is.EqualTo(InventoryResult.Success));
+            var item = store.GetItem(source.Slots[index]!.Value);
+            Assert.Multiple(() =>
+            {
+                Assert.That(item.Count, Is.EqualTo(1));
+                Assert.That(item.WeaponRuntimeState, Is.Null);
+                Assert.That(item.ToolRuntimeState, Is.Null);
+                Assert.That(definition.AbilityIds, Is.Empty);
+                Assert.That(definition.BehaviourGrants, Is.Empty);
+                Assert.That(definition.Tier, Is.Null);
+            });
+            index++;
+        }
+        Assert.That(index, Is.EqualTo(9));
+        for (var slot = 0; slot < index; slot++)
+        {
+            var id = source.Slots[slot]!.Value;
+            Assert.That(store.TransferItem(id, new(source.Id, slot), new(destination.Id, slot),
+                source.Revision, destination.Revision), Is.EqualTo(TransferResult.Success));
+            Assert.That(destination.Slots[slot], Is.EqualTo(id));
+        }
+        Assert.That(source.Slots, Has.All.Null);
+    }
+
+    [Test]
     public void DomainPreparationFailurePreservesContainersAndIndexes()
     {
         var store = new ItemStore();

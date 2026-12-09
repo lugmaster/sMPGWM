@@ -8,7 +8,7 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^[0-9]+\.[0-9]+$
+    pattern: ^3\.[0-9]+(?![\s\S])
   Items:
     type: array
     items:
@@ -30,9 +30,11 @@ properties:
       - $ref: '#/definitions/tool_fixture'
       - $ref: '#/definitions/mining_laser'
       - $ref: '#/definitions/repairing_laser'
+      - $ref: '#/definitions/shard'
+      - $ref: '#/definitions/stardust'
   SchemaVersion:
     type: string
-    const: '2.0'
+    const: '3.0'
 definitions:
   engine:
     type: object
@@ -49,6 +51,7 @@ definitions:
     - Acceleration
     - AfterBurnerAcceleration
     - Mass
+    - Tier
     not:
       required:
       - CanStack
@@ -135,6 +138,10 @@ definitions:
         type: number
         minimum: 0
         maximum: 1.7014117331926443e+38
+      Tier:
+        type: integer
+        minimum: 1
+        maximum: 5
   hull:
     type: object
     additionalProperties: false
@@ -145,6 +152,7 @@ definitions:
     - CategoryId
     - Armor
     - Mass
+    - Tier
     not:
       required:
       - CanStack
@@ -211,6 +219,10 @@ definitions:
         type: number
         minimum: 0
         maximum: 1.7014117331926443e+38
+      Tier:
+        type: integer
+        minimum: 1
+        maximum: 5
   shield_generator:
     type: object
     additionalProperties: false
@@ -224,6 +236,7 @@ definitions:
     - DownTime
     - EnergyConsumption
     - Mass
+    - Tier
     not:
       required:
       - CanStack
@@ -302,6 +315,10 @@ definitions:
         type: number
         minimum: 0
         maximum: 1.7014117331926443e+38
+      Tier:
+        type: integer
+        minimum: 1
+        maximum: 5
   reactor:
     type: object
     additionalProperties: false
@@ -312,6 +329,7 @@ definitions:
     - CategoryId
     - Mass
     - EnergyProduction
+    - Tier
     not:
       required:
       - CanStack
@@ -378,6 +396,10 @@ definitions:
         type: number
         minimum: 0
         maximum: 1.7976931348623157e+308
+      Tier:
+        type: integer
+        minimum: 1
+        maximum: 5
   light_weapon:
     type: object
     additionalProperties: false
@@ -396,6 +418,7 @@ definitions:
     - PresentationId
     - Range
     - Supply
+    - Tier
     not:
       required:
       - CanStack
@@ -524,6 +547,10 @@ definitions:
               type: number
               exclusiveMinimum: 0
               maximum: 1.7976931348623157e+308
+      Tier:
+        type: integer
+        minimum: 1
+        maximum: 5
   medium_weapon:
     type: object
     additionalProperties: false
@@ -542,6 +569,7 @@ definitions:
     - PresentationId
     - Range
     - Supply
+    - Tier
     not:
       required:
       - CanStack
@@ -670,6 +698,10 @@ definitions:
               type: number
               exclusiveMinimum: 0
               maximum: 1.7976931348623157e+308
+      Tier:
+        type: integer
+        minimum: 1
+        maximum: 5
   heavy_weapon:
     type: object
     additionalProperties: false
@@ -688,6 +720,7 @@ definitions:
     - PresentationId
     - Range
     - Supply
+    - Tier
     not:
       required:
       - CanStack
@@ -816,6 +849,10 @@ definitions:
               type: number
               exclusiveMinimum: 0
               maximum: 1.7976931348623157e+308
+      Tier:
+        type: integer
+        minimum: 1
+        maximum: 5
   consumable:
     type: object
     additionalProperties: false
@@ -1117,6 +1154,7 @@ definitions:
     - EnergyStorage
     - EnergyConsumption
     - Mass
+    - Tier
     not:
       required:
       - CanStack
@@ -1187,6 +1225,10 @@ definitions:
         type: number
         minimum: 0
         maximum: 1.7014117331926443e+38
+      Tier:
+        type: integer
+        minimum: 1
+        maximum: 5
   weapon_fixture:
     type: object
     additionalProperties: false
@@ -1197,6 +1239,7 @@ definitions:
     - CategoryId
     - WeaponSlots
     - Mass
+    - Tier
     not:
       required:
       - CanStack
@@ -1263,6 +1306,10 @@ definitions:
         type: number
         minimum: 0
         maximum: 1.7014117331926443e+38
+      Tier:
+        type: integer
+        minimum: 1
+        maximum: 5
   radar_scanner:
     type: object
     additionalProperties: false
@@ -1274,6 +1321,7 @@ definitions:
     - Range
     - EnergyConsumption
     - Mass
+    - Tier
     not:
       required:
       - CanStack
@@ -1344,6 +1392,10 @@ definitions:
         type: number
         minimum: 0
         maximum: 1.7014117331926443e+38
+      Tier:
+        type: integer
+        minimum: 1
+        maximum: 5
   tool_fixture:
     type: object
     additionalProperties: false
@@ -1354,6 +1406,7 @@ definitions:
     - CategoryId
     - ToolSlots
     - Mass
+    - Tier
     not:
       required:
       - CanStack
@@ -1420,6 +1473,10 @@ definitions:
         type: number
         minimum: 0
         maximum: 1.7014117331926443e+38
+      Tier:
+        type: integer
+        minimum: 1
+        maximum: 5
   mining_laser:
     type: object
     additionalProperties: false
@@ -1438,6 +1495,7 @@ definitions:
     - Impact
     - EfficiencyPercent
     - Mass
+    - Tier
     not:
       required:
       - CanStack
@@ -1531,6 +1589,10 @@ definitions:
         type: number
         minimum: 0
         maximum: 100
+      Tier:
+        type: integer
+        minimum: 1
+        maximum: 5
   repairing_laser:
     type: object
     additionalProperties: false
@@ -1548,6 +1610,7 @@ definitions:
     - PulseInterval
     - Repaired
     - Mass
+    - Tier
     not:
       required:
       - CanStack
@@ -1637,4 +1700,178 @@ definitions:
       Repaired:
         type: number
         minimum: 0
-Version: '2.0'
+      Tier:
+        type: integer
+        minimum: 1
+        maximum: 5
+  shard:
+    type: object
+    additionalProperties: false
+    required:
+    - Id
+    - DisplayName
+    - Description
+    - CategoryId
+    - Mass
+    - BaseValue
+    - OfferedModifierIds
+    not:
+      required:
+      - CanStack
+      - StackLimit
+    properties:
+      BaseValue:
+        type: integer
+        minimum: 1
+        maximum: 922337203685477
+      Id:
+        type: string
+        pattern: \S
+      DisplayName:
+        type: string
+        pattern: \S
+      CategoryId:
+        const: shard
+      Description:
+        type: string
+        pattern: \S
+      CanStack:
+        type: boolean
+      Icon:
+        type:
+        - string
+        - 'null'
+        pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+      StackLimit:
+        type: integer
+        minimum: 2
+        maximum: 2147483646
+      AbilityIds:
+        type: array
+        items:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+          maxLength: 64
+        minItems: 1
+      BehaviourGrants:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required:
+          - BehaviourId
+          - While
+          - Lifetime
+          properties:
+            BehaviourId:
+              type: string
+              pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+              maxLength: 64
+            While:
+              type: string
+              enum:
+              - Carried
+              - Equipped
+            Lifetime:
+              type: string
+              enum:
+              - WhileSourceActive
+        minItems: 1
+      Mass:
+        type: number
+        minimum: 0
+        maximum: 1.7014117331926443e+38
+      OfferedModifierIds:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+          maxLength: 64
+  stardust:
+    type: object
+    additionalProperties: false
+    required:
+    - Id
+    - DisplayName
+    - Description
+    - CategoryId
+    - Mass
+    - BaseValue
+    - OfferedModifierIds
+    not:
+      required:
+      - CanStack
+      - StackLimit
+    properties:
+      BaseValue:
+        type: integer
+        minimum: 1
+        maximum: 922337203685477
+      Id:
+        type: string
+        pattern: \S
+      DisplayName:
+        type: string
+        pattern: \S
+      CategoryId:
+        const: stardust
+      Description:
+        type: string
+        pattern: \S
+      CanStack:
+        type: boolean
+      Icon:
+        type:
+        - string
+        - 'null'
+        pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+      StackLimit:
+        type: integer
+        minimum: 2
+        maximum: 2147483646
+      AbilityIds:
+        type: array
+        items:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+          maxLength: 64
+        minItems: 1
+      BehaviourGrants:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required:
+          - BehaviourId
+          - While
+          - Lifetime
+          properties:
+            BehaviourId:
+              type: string
+              pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+              maxLength: 64
+            While:
+              type: string
+              enum:
+              - Carried
+              - Equipped
+            Lifetime:
+              type: string
+              enum:
+              - WhileSourceActive
+        minItems: 1
+      Mass:
+        type: number
+        minimum: 0
+        maximum: 1.7014117331926443e+38
+      OfferedModifierIds:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+          maxLength: 64
+Version: '3.0'

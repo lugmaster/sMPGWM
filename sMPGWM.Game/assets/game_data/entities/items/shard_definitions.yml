@@ -1,5 +1,5 @@
-Version: "2.0"
-SchemaVersion: "2.0"
+Version: "3.0"
+SchemaVersion: "3.0"
 
 # Every offered modifier native to the equipment or listed in its category AdditionalModifierIds is available.
 # An unused shard has a definition and quality; choices are made when applying it to equipment.
@@ -10,7 +10,7 @@ ShardDefinitions:
     Description: "A shard capable of enhancing offensive capabilities."
     CategoryId: shard
     BaseValue: 45
-    StackLimit: 1
+    CanStack: false
     Mass: 10
     OfferedModifierIds:
       - ammo_capacity_flat
@@ -22,7 +22,7 @@ ShardDefinitions:
     Description: "A shard capable of enhancing defensive capabilities."
     CategoryId: shard
     BaseValue: 60
-    StackLimit: 1
+    CanStack: false
     Mass: 10
     OfferedModifierIds:
       - armor_flat
@@ -35,7 +35,7 @@ ShardDefinitions:
     Description: "A shard capable of enhancing energy systems."
     CategoryId: shard
     BaseValue: 8
-    StackLimit: 1
+    CanStack: false
     Mass: 10
     OfferedModifierIds:
       - energy_consumption_flat
@@ -48,7 +48,7 @@ ShardDefinitions:
     Description: "A shard capable of enhancing movement capabilities."
     CategoryId: shard
     BaseValue: 7
-    StackLimit: 1
+    CanStack: false
     Mass: 10
     OfferedModifierIds:
       - acceleration_flat
@@ -62,7 +62,7 @@ ShardDefinitions:
     Description: "A shard capable of enhancing utility systems."
     CategoryId: shard
     BaseValue: 9
-    StackLimit: 1
+    CanStack: false
     Mass: 10
     OfferedModifierIds:
       - cargo_capacity_flat

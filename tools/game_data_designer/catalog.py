@@ -13,6 +13,10 @@ ITEM_FILES = (
 )
 
 _ROOT_CATALOGUES = (
+    ('modifier_definitions', 'modifier_definitions.schema', 'ModifierDefinitions', 'modifiers', 'Id'),
+    ('equipment_tier_definitions', 'equipment_tier_definitions.schema', 'EquipmentTierDefinitions', 'equipment_tiers', 'Tier'),
+    ('shard_quality_definitions', 'shard_quality_definitions.schema', 'ShardQualityDefinitions', 'shard_qualities', 'Id'),
+    ('stardust_quality_definitions', 'stardust_quality_definitions.schema', 'StardustQualityDefinitions', 'stardust_qualities', 'Id'),
     ('ability_definitions', 'ability_schema', 'AbilityDefinitions', 'abilities', 'Id'),
     ('stat_definitions', 'stat_definition_schema', 'StatDefinitions', 'stats', 'Id'),
     ('behaviour_classification_definitions', 'behaviour_classification_schema', 'BehaviourClassifications', 'classifications', 'Id'),
@@ -33,6 +37,9 @@ _COLLECTIONS = tuple(
     Collection('items/' + name + '.yml', ('Items',), 'items', 'Id')
     for name in ITEM_FILES
 ) + (
+    Collection('items/equipment_category_definitions.yml', ('EquipmentCategoryDefinitions',), 'equipment_categories', 'Id'),
+    Collection('items/shard_definitions.yml', ('ShardDefinitions',), 'items', 'Id'),
+    Collection('items/stardust_definition.yml', ('StardustDefinitions',), 'items', 'Id'),
     Collection('items/item_category_definitions.yml', ('Categories',), 'categories', 'Id'),
     Collection('items/tab_category_definition.yml', ('Tabs',), 'tabs', 'Id'),
     Collection('crafting/crafting_recipe_definitions.yml', ('CraftingRecipeDefinitions',), 'recipes', 'Id'),
@@ -57,6 +64,7 @@ _SCHEMAS.update({
 
 # These names are format-defined references, not guesses based on an Id suffix.
 _GAMEPLAY_SCALARS = {
+    'EquipmentCategoryId': 'equipment_categories',
     'CategoryId': 'categories', 'TabCategoryId': 'tabs', 'ItemId': 'items',
     'AbilityId': 'abilities', 'BehaviourId': 'behaviours', 'EffectId': 'effects',
     'OnApplyEffectId': 'effects', 'OnExpireEffectId': 'effects', 'ImpactEffectId': 'effects',
@@ -65,6 +73,7 @@ _GAMEPLAY_SCALARS = {
     'StartingInventoryId': 'inventories',
 }
 _GAMEPLAY_ARRAYS = {
+    'AdditionalModifierIds': 'modifiers', 'OfferedModifierIds': 'modifiers',
     'AbilityIds': 'abilities', 'EffectIds': 'effects', 'ClassificationIds': 'classifications',
     'ModifiedStatIds': 'stats', 'BlockedByConditions': 'conditions',
     'GrantedConditions': 'conditions', 'GrantedConditionsAfterFirstTick': 'conditions',
@@ -131,6 +140,9 @@ def describe_references(documents: dict) -> list[Reference]:
     for document, contents in documents.items():
         if not document.startswith('worlds/'):
             walk(document, contents, (), _GAMEPLAY_SCALARS, _GAMEPLAY_ARRAYS)
+            for index, item in enumerate(contents.get('Items', [])):
+                if 'Tier' in item:
+                    add(document, ('Items', index, 'Tier'), 'equipment_tiers', item['Tier'])
         elif document == 'worlds/asteroids/asteroid_types.yml':
             walk(document, contents, (), {'ResourceItemId': 'items'}, {})
         elif document == 'worlds/asteroids/asteroid_fields.yml':

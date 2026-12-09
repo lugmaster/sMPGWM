@@ -18,7 +18,9 @@ internal static class ItemCatalogueLoader
         Source("engine"), Source("hull"), Source("shield_generator"), Source("reactor"),
         Source("light_weapon"), Source("medium_weapon"), Source("heavy_weapon"), Source("consumable"),
         Source("resources"), Source("materials"), Source("products"), Source("battery"), Source("weapon_fixture"), Source("radar_scanner"),
-        Source("tool_fixture"), Source("mining_laser"), Source("repairing_laser")
+        Source("tool_fixture"), Source("mining_laser"), Source("repairing_laser"),
+        new("shard_definitions.yml", "shard_definitions.schema.yml", "ShardDefinitions", UserDirectory: "items/", DefaultDirectory: "items/"),
+        new("stardust_definition.yml", "stardust_definition.schema.yml", "StardustDefinitions", UserDirectory: "items/", DefaultDirectory: "items/")
     });
 
     private static CatalogueSource Source(string category) =>
@@ -58,7 +60,14 @@ internal static class ItemCatalogueLoader
         foreach (var source in ItemSources)
         {
             var catalogue = new Catalogue<ItemDefinition>(source,
-                row => ItemDefinitionParser.ParseItem(row, categories.GetById, resolveIcon));
+                row =>
+                {
+                    var item = ItemDefinitionParser.ParseItem(row, categories.GetById, resolveIcon);
+                    if (source.RootKey == "ShardDefinitions" && item is not ShardItemDefinition ||
+                        source.RootKey == "StardustDefinitions" && item is not StardustItemDefinition)
+                        throw new ArgumentException("CategoryId does not match the ingredient catalogue.");
+                    return item;
+                });
             var rows = CatalogueParser.Load(catalogue, current =>
             {
                 var document = read(current);
@@ -83,9 +92,5 @@ internal static class ItemCatalogueLoader
         return new DefinitionSet<ItemDefinition>(definitions.ToArray(), "items", sources);
     }
 
-    private static void RequireVersion(JObject document)
-    {
-        if (document["Version"]?.Type != JTokenType.String || !System.Version.TryParse((string?)document["Version"], out var version) || version.Build != -1 || (string?)document["SchemaVersion"] != "2.0")
-            throw new ArgumentException("Version must be a string and SchemaVersion must be 2.0.");
-    }
+    private static void RequireVersion(JObject document) => GameDataVersion.Require(document);
 }

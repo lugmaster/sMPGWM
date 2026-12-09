@@ -35,7 +35,7 @@ public sealed class AbilityArchitectureTests
         Assert.Throws<NotSupportedException>(() => ((IList<string>)ability.BlockedByConditions).Add("dead"));
 
         var categories = ItemTestData.ParseCategories(GameplayTestData.Read("items/item_category_definitions.yml", "items/item_category_schema.yml"), _ => null!);
-        var itemDocument = GameplayTestData.Read("ItemDefinitions.yml", "items/item_schema.yml");
+        var itemDocument = GameplayTestData.ReadItems();
         GameplayTestData.Find((JArray)itemDocument["Items"]!, "graphite_raw")["BehaviourGrants"] = new JArray(new JObject
         {
             ["BehaviourId"] = "infection", ["While"] = "Carried", ["Lifetime"] = "WhileSourceActive"

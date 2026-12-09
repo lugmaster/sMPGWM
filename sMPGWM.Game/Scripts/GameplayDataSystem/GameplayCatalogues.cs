@@ -14,6 +14,11 @@ namespace sMPGWM.Scripts.GameplayDataSystem;
 
 public sealed class GameplayCatalogues
 {
+    public DefinitionSet<EquipmentModifierDefinition> Modifiers { get; internal init; } = null!;
+    public DefinitionSet<EquipmentCategoryDefinition> EquipmentCategories { get; internal init; } = null!;
+    public EquipmentTierDefinitions EquipmentTiers { get; internal init; } = null!;
+    public DefinitionSet<IngredientQualityDefinition> ShardQualities { get; internal init; } = null!;
+    public DefinitionSet<IngredientQualityDefinition> StardustQualities { get; internal init; } = null!;
     public DefinitionSet<CraftingRecipeDefinition> CraftingRecipes { get; internal init; } = null!;
     public DefinitionSet<StationLoadoutDefinition> StationLoadouts { get; internal init; } = null!;
     public TradingPolicyDefinition TradingPolicy { get; internal init; } = null!;

@@ -22,10 +22,14 @@ class TestRunnerTests(unittest.TestCase):
         groups = dict(run_tests.test_groups())
         schema = "sMPGWM.Tests.ItemSystem.ItemDefinitionSchemaTests."
         bounds = "sMPGWM.Tests.ItemSystem.DefinitionValueBoundsTests."
+        version = "sMPGWM.Tests.FileLoader.DefinitionVersionTests."
+        gameplay = "sMPGWM.Tests.GameplayDefinitionSchemaTests."
         self.assertEqual(groups, {
             "item-schema": f"(FullyQualifiedName~{schema})&TestCategory!=Godot",
             "item-bounds": f"(FullyQualifiedName~{bounds})&TestCategory!=Godot",
-            "remaining": f"(FullyQualifiedName!~{schema}&FullyQualifiedName!~{bounds})&TestCategory!=Godot",
+            "version-schema": f"(FullyQualifiedName~{version})&TestCategory!=Godot",
+            "gameplay-schema": f"(FullyQualifiedName~{gameplay})&TestCategory!=Godot",
+            "remaining": f"(FullyQualifiedName!~{schema}&FullyQualifiedName!~{bounds}&FullyQualifiedName!~{version}&FullyQualifiedName!~{gameplay})&TestCategory!=Godot",
         })
 
     def test_user_filter_intersects_every_group_without_changing_or_precedence(self):
@@ -43,9 +47,9 @@ class TestRunnerTests(unittest.TestCase):
         self.assertEqual(calls[0].args[0][:2], ["dotnet", "build"])
 
     def test_successful_build_is_followed_by_separate_test_processes_without_rebuilds(self):
-        exit_code, calls, _ = self.run_runner(["--configuration", "Release"], [0, 0, 0, 0])
+        exit_code, calls, _ = self.run_runner(["--configuration", "Release"], [0] * 6)
         self.assertEqual(exit_code, 0)
-        self.assertEqual(len(calls), 4)
+        self.assertEqual(len(calls), 6)
         self.assertEqual(calls[0].args[0][:2], ["dotnet", "build"])
         result_directories = set()
         filters = []
@@ -57,12 +61,12 @@ class TestRunnerTests(unittest.TestCase):
             filters.append(command[command.index("--filter") + 1])
             result_directories.add(command[command.index("--results-directory") + 1])
         self.assertEqual(filters, [selection for _, selection in run_tests.test_groups()])
-        self.assertEqual(len(result_directories), 3)
+        self.assertEqual(len(result_directories), 5)
 
     def test_failed_group_does_not_skip_later_groups_and_sets_failure_exit_code(self):
-        exit_code, calls, output = self.run_runner(["--no-build"], [1, 0, 3])
+        exit_code, calls, output = self.run_runner(["--no-build"], [1, 0, 0, 0, 3])
         self.assertEqual(exit_code, 1)
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 5)
         for call in calls:
             self.assertEqual(call.args[0][:2], ["dotnet", "test"])
             self.assertIn("--no-build", call.args[0])

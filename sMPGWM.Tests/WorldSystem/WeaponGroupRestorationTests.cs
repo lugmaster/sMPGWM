@@ -46,7 +46,7 @@ public sealed class WeaponGroupRestorationTests
                 published++;
             };
             target.RestoreState(saved);
-            target.ApproveSpawn(1, new("fighter"));
+            target.ApproveSpawn(1, PlayerStartupData.Create());
             Assert.That(published, Is.EqualTo(1));
             var restored = target.Players[1].ControlledShip!.EquipmentController;
             Assert.That(restored.EquipmentSnapshot.WeaponGroupConfiguration.Bindings, Is.EqualTo(savedShip.WeaponGroupConfiguration.Bindings));

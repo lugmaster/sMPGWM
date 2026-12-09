@@ -18,7 +18,7 @@ public sealed class ItemCatalogueLoadingTests
             reads.Add(source.UserPath);
             var document = Read(source);
             documents.Add(source.FileName, document);
-            foreach (var row in (JArray)document["Items"]!) expectedIds.Add((string)row["Id"]!);
+            foreach (var row in (JArray)document[source.RootKey]!) expectedIds.Add((string)row["Id"]!);
             return document;
         }, categories, _ => null!);
         Assert.That(items.All.Count, Is.EqualTo(expectedIds.Count));
@@ -34,7 +34,8 @@ public sealed class ItemCatalogueLoadingTests
             "user://config/items/products.yml",
             "user://config/items/battery.yml", "user://config/items/weapon_fixture.yml",
             "user://config/items/radar_scanner.yml",
-            "user://config/items/tool_fixture.yml", "user://config/items/mining_laser.yml", "user://config/items/repairing_laser.yml"
+            "user://config/items/tool_fixture.yml", "user://config/items/mining_laser.yml", "user://config/items/repairing_laser.yml",
+            "user://config/items/shard_definitions.yml", "user://config/items/stardust_definition.yml"
         }));
         foreach (var source in ItemCatalogueLoader.ItemSources)
             Assert.That(JToken.DeepEquals(documents[source.FileName], Read(source)), Is.True, source.FileName);
@@ -48,7 +49,7 @@ public sealed class ItemCatalogueLoadingTests
         var error = Assert.Throws<CatalogueLoadException>(() => ItemCatalogueLoader.LoadItems(source =>
         {
             var document = Read(source);
-            if (source.FileName == "hull.yml") document["Items"]![0]!["Id"] = "ion_thruster";
+            if (source.FileName == "hull.yml") document[source.RootKey]![0]!["Id"] = "ion_thruster";
             return document;
         }, categories, _ => null!));
         Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("hull.yml"));

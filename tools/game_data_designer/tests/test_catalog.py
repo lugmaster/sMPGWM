@@ -3,10 +3,10 @@ import os
 from pathlib import Path
 import unittest
 
-import yaml
-
 from tools.game_data_designer.catalog import describe_collections, describe_entities, describe_references, value_at
-from tools.game_data_designer.validation import validate_documents
+from tools.game_data_designer.validation import schema_errors, validate_documents
+from tools.game_data_designer.designer_metadata import reference_rules
+from tools.game_data_designer.yaml_io import encode, parse_yaml, schema_valid
 
 
 class CatalogTests(unittest.TestCase):
@@ -15,14 +15,14 @@ class CatalogTests(unittest.TestCase):
         root = Path(os.environ.get('DESIGNER_SEED', Path(__file__).resolve().parents[3] / 'sMPGWM.Game/assets/game_data'))
         cls.documents = {}
         cls.schemas = {}
-        for path in root.rglob('*.yml'):
-            target = cls.schemas if 'schema' in path.name else cls.documents
-            target[path.relative_to(root).as_posix().split("/", 1)[1]] = yaml.safe_load(path.read_text(encoding='utf-8-sig'))
+        for directory, target in ((root / 'entities', cls.documents), (root / 'schemas', cls.schemas)):
+            for path in directory.rglob('*.yml'):
+                target[path.relative_to(directory).as_posix()] = parse_yaml(path.read_bytes())
 
     def test_bundled_documents_and_all_reference_pointers_are_valid(self):
         self.assertEqual([], validate_documents(self.documents, self.schemas))
-        self.assertEqual(41, len(self.documents))
-        self.assertEqual(42, len(self.schemas))
+        self.assertEqual(48, len(self.documents))
+        self.assertEqual(49, len(self.schemas))
         for reference in describe_references(self.documents):
             self.assertEqual(reference.target_key, value_at(self.documents[reference.document], reference.pointer))
 
@@ -68,6 +68,126 @@ class CatalogTests(unittest.TestCase):
         references = describe_references(documents)
         self.assertTrue(any(reference.target_kind == 'items' and reference.target_key == 'someItem'
                             for reference in references))
+
+    def test_equipment_tier_relations_do_not_include_quality_slot_tiers(self):
+        references = [r for r in describe_references(self.documents) if r.target_kind == 'equipment_tiers']
+        self.assertEqual(26, len(references))
+        self.assertTrue(all(type(r.target_key) is int and r.pointer[0] == 'Items' for r in references))
+        rules = [r for r in reference_rules(self.documents) if r['target_kind'] == 'equipment_tiers']
+        self.assertTrue(all(r['path'] == ['Items', '*', 'Tier'] for r in rules))
+        self.assertFalse(any('quality' in r['document'] for r in rules))
+        kinds = {e.kind for e in describe_entities(self.documents)}
+        self.assertTrue({'modifiers', 'equipment_tiers', 'equipment_categories', 'shard_qualities', 'stardust_qualities'} <= kinds)
+
+    def test_version_three_rejects_old_headers_and_accepts_export_revisions(self):
+        for field in ('Version', 'SchemaVersion'):
+            for value in ('1.0', '2.0', '4.0', '3.0\n', 3):
+                with self.subTest(field=field, value=value):
+                    documents = copy.deepcopy(self.documents)
+                    documents['items/engine.yml'][field] = value
+                    self.assertTrue(validate_documents(documents, self.schemas))
+        documents = copy.deepcopy(self.documents)
+        documents['items/engine.yml']['Version'] = '3.12'
+        self.assertEqual([], validate_documents(documents, self.schemas))
+
+    def test_counts_and_tiers_require_integer_values(self):
+        targets = [
+            ('items/engine.yml', ('Items', 0, 'Tier')),
+            ('equipment_tier_definitions.yml', ('EquipmentTierDefinitions', 0, 'ShardSlots')),
+            ('equipment_tier_definitions.yml', ('EquipmentTierDefinitions', 0, 'StardustSlots')),
+            ('shard_quality_definitions.yml', ('ShardQualityDefinitions', 0, 'ModifierSlots', 0, 'Tier')),
+            ('stardust_quality_definitions.yml', ('StardustQualityDefinitions', 0, 'ModifierSlots', 0, 'Slots')),
+        ]
+        for document, pointer in targets:
+            for value in (1.5, 1.0, True, '1', -1):
+                with self.subTest(document=document, pointer=pointer, value=value):
+                    documents = copy.deepcopy(self.documents)
+                    value_at(documents[document], pointer[:-1])[pointer[-1]] = value
+                    self.assertTrue(validate_documents(documents, self.schemas))
+
+    def test_integer_constraints_apply_to_form_and_database_validation(self):
+        cases = [
+            ('shard_quality_definitions.yml', 'shard_quality_definitions.schema.yml',
+             ('ShardQualityDefinitions', 0, 'ModifierSlots', 0, 'Slots')),
+            ('items/shard_definitions.yml', 'items/shard_definitions.schema.yml',
+             ('ShardDefinitions', 0, 'BaseValue')),
+            ('items/shard_definitions.yml', 'items/shard_definitions.schema.yml',
+             ('ShardDefinitions', 0, 'StackLimit')),
+        ]
+        for document, schema_path, pointer in cases:
+            schema = self.schemas[schema_path]
+            for value in (2.0, True, '2'):
+                with self.subTest(document=document, field=pointer[-1], value=value):
+                    candidate = copy.deepcopy(self.documents[document])
+                    row = value_at(candidate, pointer[:-1])
+                    row.pop('CanStack', None)
+                    row[pointer[-1]] = value
+                    self.assertTrue(schema_errors(candidate, schema, document))
+                    self.assertEqual(0, schema_valid(encode(schema), encode(candidate)))
+                    row[pointer[-1]] = 2
+                    self.assertEqual([], schema_errors(candidate, schema, document))
+                    self.assertEqual(1, schema_valid(encode(schema), encode(candidate)))
+
+    def test_form_schema_validation_rejects_nonfinite_modifier_values(self):
+        path = 'modifier_definitions.yml'
+        for value in (float('nan'), float('inf'), -float('inf')):
+            with self.subTest(value=value):
+                candidate = copy.deepcopy(self.documents[path])
+                candidate['ModifierDefinitions'][0]['TierValues'][0] = value
+                self.assertTrue(schema_errors(candidate, self.schemas['modifier_definitions.schema.yml'], path))
+
+    def test_every_schema_requires_current_version_and_supported_dialect(self):
+        for field, value in (('Version', '2.0'), ('Version', '3.1'), ('Version', 3), ('Version', None),
+                             ('$schema', 'https://json-schema.org/draft/2020-12/schema')):
+            with self.subTest(field=field, value=value):
+                schemas = copy.deepcopy(self.schemas)
+                schemas['items/item_schema.yml'][field] = value
+                errors = validate_documents(self.documents, schemas)
+                self.assertTrue(any('items/item_schema.yml' in error for error in errors))
+
+    def test_invalid_unused_schema_reports_its_path(self):
+        schemas = copy.deepcopy(self.schemas)
+        schemas['items/item_schema.yml']['properties']['Version']['type'] = 'invalid_type'
+        errors = validate_documents(self.documents, schemas)
+        self.assertTrue(any('items/item_schema.yml: invalid schema' in error for error in errors))
+
+    def test_modifier_source_and_quality_rules(self):
+        cases = [
+            ('items/shard_definitions.yml', ('ShardDefinitions', 0, 'OfferedModifierIds', 0), 'weapon_damage_increased'),
+            ('items/stardust_definition.yml', ('StardustDefinitions', 0, 'OfferedModifierIds', 0), 'weapon_damage_flat'),
+            ('items/shard_definitions.yml', ('ShardDefinitions', 0, 'OfferedModifierIds', 0), 'missing_modifier'),
+            ('items/equipment_category_definitions.yml', ('EquipmentCategoryDefinitions', 1, 'AdditionalModifierIds', 0), 'missing_modifier'),
+            ('shard_quality_definitions.yml', ('ShardQualityDefinitions', 0, 'ModifierSlots', 0, 'Tier'), 3),
+            ('shard_quality_definitions.yml', ('ShardQualityDefinitions', 2, 'ModifierSlots', 1, 'Tier'), 1),
+        ]
+        for document, pointer, value in cases:
+            with self.subTest(document=document, pointer=pointer, value=value):
+                documents = copy.deepcopy(self.documents)
+                value_at(documents[document], pointer[:-1])[pointer[-1]] = value
+                self.assertTrue(validate_documents(documents, self.schemas))
+
+    def test_ingredient_modifier_choices_match_operation_constraints(self):
+        rules = reference_rules(self.documents)
+        for document, operation in (('items/shard_definitions.yml', 'Flat'),
+                                    ('items/stardust_definition.yml', 'Increased')):
+            rule = next(rule for rule in rules if rule['document'] == document
+                        and rule['path'] == ['**', 'OfferedModifierIds', '*'])
+            self.assertEqual('modifiers', rule['target_kind'])
+            self.assertEqual({'field': 'Operation', 'equals': operation}, rule['target_where'])
+        category_rule = next(rule for rule in rules
+                             if rule['document'] == 'items/equipment_category_definitions.yml'
+                             and rule['path'] == ['**', 'AdditionalModifierIds', '*'])
+        self.assertNotIn('target_where', category_rule)
+
+    def test_equipment_category_and_quality_capacity_rules(self):
+        documents = copy.deepcopy(self.documents)
+        categories = documents['items/item_category_definitions.yml']['Categories']
+        next(c for c in categories if c['Id'] == 'shard')['EquipmentCategoryId'] = 'hull'
+        self.assertTrue(any('only for equipment categories' in e for e in validate_documents(documents, self.schemas)))
+        documents = copy.deepcopy(self.documents)
+        documents['shard_quality_definitions.yml']['ShardQualityDefinitions'][0]['ModifierSlots'] = [
+            {'Tier': 1, 'Slots': 2147483647}, {'Tier': 2, 'Slots': 1}]
+        self.assertTrue(any('total modifier slots' in e for e in validate_documents(documents, self.schemas)))
 
 
 if __name__ == '__main__':

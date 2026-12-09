@@ -18,7 +18,7 @@ If a Compose provider is already available, the equivalent command is:
 podman compose -f tools/game_data_designer/compose.yml up --build -d --wait
 ```
 
-The build installs the Python dependencies inside the image. Startup creates the SQLite database and imports all current `.yml` files beneath `sMPGWM.Game/assets/game_data` only when the database is empty. Restarting or rebuilding keeps existing edits and export versions; it does not reimport source files or produce an export.
+The build installs the Python dependencies inside the image. Startup creates the SQLite database and imports current YAML from `sMPGWM.Game/assets/game_data/entities` and `schemas` only when the database is empty. Each entity document must have its mapped schema; YAML outside these directories is rejected. All imported schemas must declare `Version: "3.0"` and conform to JSON Schema draft-07. Restarting or rebuilding keeps existing edits and export versions; it does not reimport source files or produce an export.
 
 Open the designer at **http://127.0.0.1:8766/**. Interactive REST documentation remains at **http://127.0.0.1:8766/docs**. Both are bound to the local machine. Frontend assets and the schema validator are bundled locally; the browser needs no CDN or internet access.
 
@@ -42,9 +42,9 @@ Commit publishes a complete export before atomically applying its candidate data
 
 ## Restore a fallback
 
-Choose **Restore export**, select a `game_data_v<major>.<minor>` folder, and confirm replacement of the currently saved data. Restore validates the complete file set, current schemas, identifiers, and references before making changes. Known exports are also checked against their recorded hashes. Invalid or incomplete folders leave the database untouched.
+Choose **Restore export**, select a `game_data_v3.<minor>` folder, and confirm replacement of the currently saved data. Restore validates the complete file set, current schemas, identifiers, and references before making changes. Known exports are also checked against their recorded hashes. Invalid or incomplete folders leave the database untouched.
 
-Restore replaces authored data and advances the dataset revision. It does not create an export or rewind export history. For example, restoring `1.0` after exporting `1.2` means the next commit exports `1.3`. Browser drafts remain local; Refresh afterward to load restored entries and resolve any conflicts. Export folders must use the current schema format; restore does not migrate old formats.
+Restore replaces authored data and advances the dataset revision. It does not create an export or rewind export history. For example, restoring `3.0` after exporting `3.2` means the next commit exports `3.3`. Browser drafts remain local; Refresh afterward to load restored entries and resolve any conflicts. Export folders must use the current schema format; restore does not migrate old formats.
 
 To use a copied backup, place its complete version folder under `tools/game_data_designer/exports`. It appears in the restore picker even if this database has no export-history record for it. Restoring a copied higher version establishes a version floor so subsequent exports advance beyond it. This restores game data, not the database's internal record IDs or local browser drafts.
 
@@ -52,13 +52,15 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` |
+| Podman named volume `designer-data-v3` (prefixed by the Compose project) | Format 3 SQLite database at `/data/designer.sqlite3` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
 The database stores editable documents, indexed records and references, imported schemas, and original source bytes. Imported schemas are enforced by a SQLite `CHECK` calling the registered Python JSON Schema validator. Foreign keys and unique indices protect the reference index. Use the REST API for writes so document updates and reference index updates remain one transaction.
 
-Validation covers the existing schemas, duplicate identifiers, and known references. Gameplay-specific rules such as effect cycles, equipment compatibility, or resource-pool semantics remain the responsibility of the game's startup validation. Fields with no current schema do not gain invented gameplay rules.
+Validation covers the imported version 3 schemas, duplicate identifiers, and known references. Integer fields reject fractional, string, and boolean values; numeric values must be finite. The same schema validator protects API writes and SQLite document constraints. Validation also checks equipment category/tier requirements, unique quality slot tiers, total slot capacity, ingredient modifier operations, and modifier tier coverage. Other gameplay rules such as effect cycles and resource-pool semantics remain the responsibility of the game's startup validation.
+
+Format 3 uses a fresh volume seeded from the current bundled YAML. The old `designer-data` volume is retained but is not loaded or migrated; edits stored only in that volume will not appear in the new database.
 
 ## REST operations
 
@@ -75,7 +77,7 @@ Validation covers the existing schemas, duplicate identifiers, and known referen
 | GET | `/exports` | List successful exports |
 | POST | `/exports` | Explicitly generate a versioned YAML export |
 | GET | `/designer/snapshot` | Consistent data revision, schemas, records, and reference metadata |
-| POST | `/designer/validate` | Validate a full document without saving |
+| POST | `/designer/validate` | Validate a full document against schemas and catalogue constraints without saving |
 | POST | `/designer/commit` | Commit all drafts and export once, guarded by database identity/revision |
 | GET | `/designer/restore-options` | List available version folders |
 | POST | `/designer/restore` | Restore a folder, guarded by database identity/revision |
@@ -96,10 +98,12 @@ To export saved data through REST:
 
 ```powershell
 Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8766/exports' `
-    -ContentType 'application/json' -Body '{"major":false}'
+    -ContentType 'application/json' -Body '{}'
 ```
 
-Entities start at version `2.0`; the first export is `game_data_v2.1`, followed by `2.2` and upwards. Each exported entity's `Version` matches its export version. `SchemaVersion` remains independent at `2.0` until its schema changes.
+Bundled entities start at `Version: "3.0"`; exports start at `game_data_v3.1` and increment the minor revision. Each exported document's `Version` matches its export revision; `SchemaVersion` must remain `"3.0"`. Older document formats and authoring databases are rejected. Regenerate development data instead of migrating it.
+
+Equipment tiers have integer identities and define shard/stardust ingredient capacity. Every equipment item requires a `Tier` reference. Ingredient qualities separately define integer `Tier`/`Slots` groups; their tiers index modifier `TierValues` and are not equipment-tier references. Modifier values may be fractional. Shard modifier pickers offer only `Flat` modifiers; stardust pickers offer only `Increased` modifiers. The designer includes modifier/stat relations, equipment-category additions and ingredient pools; shard/stardust items have no crafting or application behavior.
 
 Only entities are exported. Copy them into `assets/game_data/entities`. Schemas live in the mirrored `assets/game_data/schemas` tree and must be maintained manually alongside database constraints. Exports serialize YAML; comments and original formatting are not preserved. Recreate development databases when adopting this format; no migration is provided.
 

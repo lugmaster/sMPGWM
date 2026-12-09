@@ -81,3 +81,35 @@ test('dependencies and mutually exclusive properties use the actual schema rules
     assert.equal(validateDocument(schema, {CanStack: true, StackLimit: 2}).valid, false);
     assert.equal(validateDocument(schema, {StackLimit: 2}).valid, true);
 });
+
+test('equipment tier relation choices keep numeric values', async () => {
+    const {relationChoices} = await import('../frontend/relations.js');
+    const snapshot = {
+        records: [{kind: 'equipment_tiers', key: 2, value: {Tier: 2, ShardSlots: 1}}],
+        reference_rules: [{document: 'items.yml', path: ['Items', '*', 'Tier'], target_kind: 'equipment_tiers'}],
+    };
+    const choices = relationChoices(snapshot, 'items.yml', ['Items', 0])(['Items', 0, 'Tier'], {Tier: 2});
+    assert.deepEqual(choices, [{value: 2, label: '2'}]);
+    assert.equal(validateDocument({type: 'integer', minimum: 1}, choices[0].value).valid, true);
+    assert.equal(relationChoices(snapshot, 'qualities.yml', [])(['ModifierSlots', 0, 'Tier'], {}), null);
+});
+
+test('ingredient modifier choices obey the operation constraint supplied by the catalogue', async () => {
+    const {relationChoices} = await import('../frontend/relations.js');
+    const snapshot = {
+        records: [
+            {kind: 'modifiers', key: 'flat_health', value: {Operation: 'Flat'}},
+            {kind: 'modifiers', key: 'increased_health', value: {Operation: 'Increased'}},
+        ],
+        reference_rules: [
+            {document: 'shards.yml', path: ['ShardDefinitions', '*', 'OfferedModifierIds', '*'], target_kind: 'modifiers',
+                target_where: {field: 'Operation', equals: 'Flat'}},
+            {document: 'stardust.yml', path: ['StardustDefinitions', '*', 'OfferedModifierIds', '*'], target_kind: 'modifiers',
+                target_where: {field: 'Operation', equals: 'Increased'}},
+        ],
+    };
+    assert.deepEqual(relationChoices(snapshot, 'shards.yml', ['ShardDefinitions', 0])(
+        ['ShardDefinitions', 0, 'OfferedModifierIds', 0], {}), [{value: 'flat_health', label: 'flat_health'}]);
+    assert.deepEqual(relationChoices(snapshot, 'stardust.yml', ['StardustDefinitions', 0])(
+        ['StardustDefinitions', 0, 'OfferedModifierIds', 0], {}), [{value: 'increased_health', label: 'increased_health'}]);
+});

@@ -1,5 +1,5 @@
-Version: "2.0"
-SchemaVersion: "2.0"
+Version: "3.0"
+SchemaVersion: "3.0"
 StartingInventories:
 - Id: empty
   DisplayName: Empty
@@ -9,6 +9,24 @@ StartingInventories:
   DisplayName: Development
   Description: "Development sandbox preset."
   Items:
+  - ItemId: pale_cyan_shard
+    Quantity: 1
+  - ItemId: cyan_white_shard
+    Quantity: 1
+  - ItemId: pitch_violet_shard
+    Quantity: 1
+  - ItemId: emerald_green_shard
+    Quantity: 1
+  - ItemId: amber_gold_shard
+    Quantity: 1
+  - ItemId: red_stardust
+    Quantity: 1
+  - ItemId: orange_stardust
+    Quantity: 1
+  - ItemId: yellow_stardust
+    Quantity: 1
+  - ItemId: purple_stardust
+    Quantity: 1
   - ItemId: ion_thruster
     Quantity: 2
   - ItemId: impuls_thruster

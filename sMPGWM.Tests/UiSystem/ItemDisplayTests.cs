@@ -35,7 +35,7 @@ public class ItemDisplayTests
         var categories = ItemTestData.ParseCategories(
             GameplayTestData.Read("items/item_category_definitions.yml", "items/item_category_schema.yml"), _ => null!);
         var definitions = ItemTestData.ParseItems(
-            GameplayTestData.Read("ItemDefinitions.yml", "items/item_schema.yml"), categories, _ => null!);
+            GameplayTestData.ReadItems(), categories, _ => null!);
         var ammunition = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(1), definitions["vulcan_mk1"], 1));
         var energy = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(2), definitions["laser_mk1"], 1));
         var ammunitionLines = ammunition.Tooltip.Split('\n');
@@ -75,7 +75,7 @@ public class ItemDisplayTests
         var categories = ItemTestData.ParseCategories(
             GameplayTestData.Read("items/item_category_definitions.yml", "items/item_category_schema.yml"), _ => null!);
         var definitions = ItemTestData.ParseItems(
-            GameplayTestData.Read("ItemDefinitions.yml", "items/item_schema.yml"), categories, _ => null!);
+            GameplayTestData.ReadItems(), categories, _ => null!);
         var display = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(1), definitions[id], 3));
 
         Assert.That(display.Quantity, Is.EqualTo(3));

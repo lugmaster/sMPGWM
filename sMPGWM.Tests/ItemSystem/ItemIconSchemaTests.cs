@@ -19,7 +19,7 @@ public sealed class ItemIconSchemaTests
         var combined = ReadSchema("items/item_schema.yml");
         foreach (var source in ItemCatalogueLoader.ItemSources)
         {
-            var item = ReadSchema(source.DefaultDirectory + source.SchemaName)["properties"]!["Items"]!["items"]!;
+            var item = ReadSchema(source.DefaultDirectory + source.SchemaName)["properties"]![source.RootKey]!["items"]!;
             var category = (string)item["properties"]!["CategoryId"]!["const"]!;
             JToken? branch = null;
             foreach (var reference in (JArray)combined["properties"]!["Items"]!["items"]!["oneOf"]!)

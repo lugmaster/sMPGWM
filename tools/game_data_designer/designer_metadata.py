@@ -1,6 +1,6 @@
 """Form relation hints derived from the same explicit catalogue references."""
 
-from .catalog import _GAMEPLAY_ARRAYS, _GAMEPLAY_SCALARS
+from .catalog import ITEM_FILES, _GAMEPLAY_ARRAYS, _GAMEPLAY_SCALARS
 
 
 def reference_rules(documents):
@@ -26,7 +26,15 @@ def reference_rules(documents):
         for field, kind in scalars.items():
             rules.append({'document': document, 'path': ['**', field], 'target_kind': kind})
         for field, kind in arrays.items():
-            rules.append({'document': document, 'path': ['**', field, '*'], 'target_kind': kind})
+            rule = {'document': document, 'path': ['**', field, '*'], 'target_kind': kind}
+            if field == 'OfferedModifierIds':
+                if document == 'items/shard_definitions.yml':
+                    rule['target_where'] = {'field': 'Operation', 'equals': 'Flat'}
+                elif document == 'items/stardust_definition.yml':
+                    rule['target_where'] = {'field': 'Operation', 'equals': 'Increased'}
+            rules.append(rule)
+        if document in {'items/' + name + '.yml' for name in ITEM_FILES}:
+            rules.append({'document': document, 'path': ['Items', '*', 'Tier'], 'target_kind': 'equipment_tiers'})
         if document == 'loadouts/loadouts.yml':
             rules.append({'document': document, 'path': ['Loadouts', '*', 'SelectedAbilities', '*', 'Key'],
                           'target_kind': 'items', 'when': {'sibling': 'Kind', 'equals': 'Consumable'}})

@@ -109,3 +109,17 @@ test('variable height branches do not overlap and all roots share the top row', 
     assert.ok(children[0].y >= 1000);
     assert.ok(children[1].x >= children[0].x + children[0].width);
 });
+
+test('integer equipment tiers resolve graph edges and draft identities', () => {
+    const snapshot = {
+        records: [
+            {id: 1, kind: 'items', key: 'laser', key_field: 'Id', document: 'weapons.yml', pointer: ['Items', 0], value: {Id: 'laser', Tier: 2}},
+            {id: 2, kind: 'equipment_tiers', key: 2, key_field: 'Tier', document: 'tiers.yml', pointer: ['EquipmentTierDefinitions', 0], value: {Tier: 2, ShardSlots: 1}},
+        ],
+        reference_rules: [{document: 'weapons.yml', path: ['Items', '*', 'Tier'], target_kind: 'equipment_tiers'}],
+    };
+    assert.equal(buildGraphIndex(snapshot).edges.get('1')[0].targetId, '2');
+    snapshot.records[0].value.Tier = 3;
+    const index = buildGraphIndex(snapshot, id => id === 2 ? {Tier: 3, ShardSlots: 1} : undefined);
+    assert.equal(index.edges.get('1')[0].targetId, '2');
+});

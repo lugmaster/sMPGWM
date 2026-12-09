@@ -29,7 +29,7 @@ public sealed class CatalogueIconTests
             AssertIcon(catalogues.ItemCategories.GetById(id).Icon, key);
         }
         foreach (var source in ItemCatalogueLoader.ItemSources)
-        foreach (var row in documents[source.FileName]["Items"]!)
+        foreach (var row in documents[source.FileName][source.RootKey]!)
         {
             var key = (string?)row["Icon"] ?? categoryKeys[(string)row["CategoryId"]!];
             AssertIcon(catalogues.Items.GetById((string)row["Id"]!).Icon, key);

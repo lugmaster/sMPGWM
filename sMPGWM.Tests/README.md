@@ -6,9 +6,9 @@ Run the full suite from the repository root:
 python tools/run_tests.py
 ```
 
-The runner builds once, then starts three separate test-host processes: one for
-`ItemDefinitionSchemaTests`, one for `DefinitionValueBoundsTests`, and one for
-all remaining tests. The schema-heavy fixtures each stay below Newtonsoft's
+The runner builds once, then starts five separate test-host processes: one each for
+`ItemDefinitionSchemaTests`, `DefinitionValueBoundsTests`, `DefinitionVersionTests`,
+and `GameplayDefinitionSchemaTests`, plus one for all remaining tests. The schema-heavy fixtures each stay below Newtonsoft's
 1,000-validations-per-hour process quota. Increasing NUnit's thread count does
 not isolate that counter.
 

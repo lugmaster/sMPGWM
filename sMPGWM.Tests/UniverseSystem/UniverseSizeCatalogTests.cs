@@ -57,7 +57,7 @@ public sealed class UniverseSizeCatalogTests
     {
         var preset = Read("small");
         Assert.That(preset.Name, Is.EqualTo("small_1.1"));
-        Assert.That(preset.Identity, Is.EqualTo("24a8efa20d42ef545d53fde918e5ba836f01311141cb616e58af81d26bffef4b"));
+        Assert.That(preset.Identity, Is.EqualTo("220899e1add84267ad0dcb840f426d1f71f937269d196a04876b77f3d673b923"));
     }
 
     [Test]
@@ -156,9 +156,9 @@ public sealed class UniverseSizeCatalogTests
         Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), text, "small"));
     }
 
-    [TestCase("\"2.1\"")]
-    [TestCase("\"2.8\"")]
-    [TestCase("\"999.0\"")]
+    [TestCase("\"3.1\"")]
+    [TestCase("\"3.8\"")]
+    [TestCase("\"3.99\"")]
     public void DesignerVersionsChangeCompatibilityWithoutChangingGeneratedWorld(string version)
     {
         var original = Read("small");

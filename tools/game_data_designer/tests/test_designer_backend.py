@@ -35,7 +35,7 @@ class DesignerBackendTests(unittest.TestCase):
 
     def test_snapshot_contains_schemas_singletons_and_resolvable_relations(self):
         snapshot = self.store.snapshot()
-        self.assertEqual(len(snapshot["documents"]), 41)
+        self.assertEqual(len(snapshot["documents"]), 48)
         self.assertTrue(all(document["schema"] for document in snapshot["documents"]))
         records = {record["id"]: record for record in snapshot["records"]}
         self.assertIn("document:worlds/universe.yml", records)
@@ -65,7 +65,7 @@ class DesignerBackendTests(unittest.TestCase):
         first["value"]["Health"] = 180
         second["value"]["Health"] = 190
         result = self.commit(snapshot, [first, second])
-        self.assertEqual(result["export"]["version"], "2.2")
+        self.assertEqual(result["export"]["version"], "3.2")
         self.assertEqual(result["revision"], snapshot["revision"] + 1)
         self.assertEqual([ship["Health"] for ship in self.store.get_document("ship_definitions.yml")["Ships"][:2]], [180, 190])
 
@@ -124,7 +124,7 @@ class DesignerBackendTests(unittest.TestCase):
         self.store.close()
         self.store = Store(self.database, SEED, self.exports)
         self.assertEqual(self.store.get_document("ship_definitions.yml")["Ships"][0]["Health"], 180)
-        self.assertEqual(self.store.status()["last_export"], "2.1")
+        self.assertEqual(self.store.status()["last_export"], "3.1")
         self.assertEqual(self.store.snapshot()["revision"], snapshot["revision"] + 1)
 
     def test_restore_keeps_history_and_next_export_advances(self):
@@ -134,36 +134,36 @@ class DesignerBackendTests(unittest.TestCase):
         ship["value"]["Health"] = 180
         self.commit(snapshot, [ship])
         current = self.store.snapshot()
-        restored = self.store.restore("game_data_v2.1", current["database_id"], current["revision"])
+        restored = self.store.restore("game_data_v3.1", current["database_id"], current["revision"])
         self.assertEqual(restored["revision"], current["revision"] + 1)
         self.assertEqual(self.store.get_document("ship_definitions.yml")["Ships"][0]["Health"], 150)
         self.assertEqual(len(self.store.list_exports()), 2)
         result = self.store.export()
-        self.assertEqual(result["version"], "2.3")
-        for source in (self.exports / "game_data_v2.1").rglob('*.yml'):
-            self.assertEqual(source.read_bytes().replace(b'Version: "2.1"', b'Version: "2.3"'), (self.exports / "game_data_v2.3" / source.relative_to(self.exports / "game_data_v2.1")).read_bytes())
+        self.assertEqual(result["version"], "3.3")
+        for source in (self.exports / "game_data_v3.1").rglob('*.yml'):
+            self.assertEqual(source.read_bytes().replace(b'Version: "3.1"', b'Version: "3.3"'), (self.exports / "game_data_v3.3" / source.relative_to(self.exports / "game_data_v3.1")).read_bytes())
         with self.assertRaises(DesignerError):
             self.commit(current, [ship])
 
     def test_restore_copied_export_sets_version_floor(self):
         self.store.export()
-        shutil.copytree(self.exports / "game_data_v2.1", self.exports / "game_data_v7.2")
+        shutil.copytree(self.exports / "game_data_v3.1", self.exports / "game_data_v3.20")
         snapshot = self.store.snapshot()
         options = self.store.restore_options()
-        self.assertEqual(options[0]["version"], "7.2")
+        self.assertEqual(options[0]["version"], "3.20")
         self.assertFalse(options[0]["verified_history"])
-        self.store.restore("game_data_v7.2", snapshot["database_id"], snapshot["revision"])
-        self.assertEqual(self.store.export()["version"], "7.3")
+        self.store.restore("game_data_v3.20", snapshot["database_id"], snapshot["revision"])
+        self.assertEqual(self.store.export()["version"], "3.21")
 
     def test_invalid_restore_does_not_change_data(self):
         self.store.export()
         snapshot = self.store.snapshot()
-        path = self.exports / "game_data_v2.1" / "ship_definitions.yml"
+        path = self.exports / "game_data_v3.1" / "ship_definitions.yml"
         path.write_text("Ships: []", encoding="utf-8")
         with self.assertRaises(DesignerError):
-            self.store.restore("game_data_v2.1", snapshot["database_id"], snapshot["revision"])
+            self.store.restore("game_data_v3.1", snapshot["database_id"], snapshot["revision"])
         with self.assertRaises(DesignerError):
-            self.store.restore("../game_data_v2.1", snapshot["database_id"], snapshot["revision"])
+            self.store.restore("../game_data_v3.1", snapshot["database_id"], snapshot["revision"])
         self.assertEqual(self.store.snapshot()["revision"], snapshot["revision"])
 
     def test_singleton_settings_can_be_drafted_and_validation_is_read_only(self):
@@ -181,6 +181,61 @@ class DesignerBackendTests(unittest.TestCase):
         self.store.close()
         self.store = Store(self.database, SEED, self.exports)
         self.assertEqual(self.store.snapshot()["database_id"], identity)
+
+    def test_quality_validation_checks_catalogue_constraints_without_writes(self):
+        path = "shard_quality_definitions.yml"
+        original = self.store.get_document(path)
+        identity = self.store.status()
+        for slots, message in (([{"Tier": 1, "Slots": 1}, {"Tier": 1, "Slots": 2}], "duplicate"),
+                               ([{"Tier": 2147483647, "Slots": 1}], "TierValues"),
+                               ([{"Tier": 1, "Slots": 2147483647}, {"Tier": 2, "Slots": 1}], "capacity")):
+            with self.subTest(slots=slots):
+                value = self.store.get_document(path)
+                value["ShardQualityDefinitions"][0]["ModifierSlots"] = slots
+                result = self.store.validate_document(path, value)
+                self.assertFalse(result["valid"])
+                self.assertTrue(any(message in error for error in result["errors"]), result)
+        self.assertEqual(self.store.get_document(path), original)
+        self.assertEqual(self.store.status(), identity)
+        self.assertEqual(list(self.exports.iterdir()), [])
+
+    def test_integer_tier_identity_and_draft_rename_preserve_reference_types(self):
+        snapshot = self.store.snapshot()
+        first = self.record(snapshot, 'equipment_tiers', 1)
+        second = self.record(snapshot, 'equipment_tiers', 2)
+        quality_before = self.store.get_document('shard_quality_definitions.yml')
+        first['value']['Tier'] = 2
+        second['value']['Tier'] = 1
+        self.commit(snapshot, [first, second])
+        current = self.store.snapshot()
+        self.assertEqual(self.record(current, 'equipment_tiers', 2)['id'], first['id'])
+        self.assertEqual(self.record(current, 'equipment_tiers', 1)['id'], second['id'])
+        engine = self.store.get_document('items/engine.yml')['Items'][0]
+        self.assertIs(type(engine['Tier']), int)
+        self.assertEqual(engine['Tier'], 2)
+        self.assertEqual(quality_before, self.store.get_document('shard_quality_definitions.yml'))
+        tier = self.record(current, 'equipment_tiers', 2)
+        tier['value']['ShardSlots'] = 1
+        updated = self.store.update_record(tier['id'], tier['value'])
+        self.assertIs(type(updated['key']), int)
+        with self.assertRaises(DesignerError):
+            self.store.delete_record(tier['id'])
+        self.store.close()
+        self.store = Store(self.database, SEED, self.exports)
+        self.assertEqual(self.record(self.store.snapshot(), 'equipment_tiers', 2)['id'], first['id'])
+
+    def test_old_authoring_database_is_rejected_without_migration(self):
+        self.store._db.execute("UPDATE metadata SET value = '1' WHERE key = 'initialized'")
+        with self.assertRaisesRegex(DesignerError, 'Unsupported authoring database format'):
+            Store(self.database, SEED, self.exports)
+
+    def test_old_export_folders_are_not_offered_or_restored(self):
+        self.store.export()
+        shutil.copytree(self.exports / 'game_data_v3.1', self.exports / 'game_data_v2.9')
+        snapshot = self.store.snapshot()
+        self.assertEqual([o['version'] for o in self.store.restore_options()], ['3.1'])
+        with self.assertRaises(DesignerError):
+            self.store.restore('game_data_v2.9', snapshot['database_id'], snapshot['revision'])
 
 
 if __name__ == "__main__":

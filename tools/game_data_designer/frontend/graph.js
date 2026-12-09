@@ -5,14 +5,6 @@ const MAX_ZOOM = 2;
 const recordId = value => String(value);
 const ownValue = (record, getValue) => getValue?.(record.id) ?? record.value;
 
-function valueAt(value, pointer) {
-    for (const part of pointer) {
-        if (value === null || value === undefined) return undefined;
-        value = value[part];
-    }
-    return value;
-}
-
 export function matchesPath(pattern, pointer, patternIndex = 0, pointerIndex = 0) {
     if (patternIndex === pattern.length) return pointerIndex === pointer.length;
     const part = pattern[patternIndex];
@@ -35,7 +27,7 @@ function fieldLabel(pointer) {
 }
 
 export function displayName(record, value = record.value) {
-    return value?.DisplayName || value?.Name || value?.[record.key_field] || record.key || record.document;
+    return String(value?.DisplayName || value?.Name || value?.[record.key_field] || record.key || record.document);
 }
 
 export function buildGraphIndex(snapshot, getValue) {
@@ -47,7 +39,7 @@ export function buildGraphIndex(snapshot, getValue) {
         records.set(recordId(record.id), record);
         identities.set(`${record.kind}\0${record.key}`, record);
         const value = ownValue(record, getValue);
-        if (record.key_field && typeof value?.[record.key_field] === 'string') {
+        if (record.key_field && (typeof value?.[record.key_field] === 'string' || Number.isSafeInteger(value?.[record.key_field]))) {
             identities.set(`${record.kind}\0${value[record.key_field]}`, record);
         }
         edges.set(recordId(record.id), []);
@@ -57,7 +49,7 @@ export function buildGraphIndex(snapshot, getValue) {
         rules.get(rule.document).push(rule);
     }
     const add = (source, pointer, kind, key) => {
-        if (typeof key !== 'string') return;
+        if (typeof key !== 'string' && !Number.isSafeInteger(key)) return;
         const target = identities.get(`${kind}\0${key}`);
         if (!target) return;
         const list = edges.get(recordId(source.id));
@@ -66,31 +58,22 @@ export function buildGraphIndex(snapshot, getValue) {
         list.push({key: edgeKey, sourceId: recordId(source.id), targetId: recordId(target.id),
             pointer, label: fieldLabel(pointer), reverse: false});
     };
-    if (rules.size) {
-        for (const source of records.values()) {
-            const sourceRules = rules.get(source.document) || [];
-            const walk = (value, pointer, parent) => {
-                const absolute = [...source.pointer, ...pointer];
-                for (const rule of sourceRules) {
-                    if (!matchesPath(rule.path, absolute)) continue;
-                    if (rule.when && parent?.[rule.when.sibling] !== rule.when.equals) continue;
-                    add(source, pointer, rule.target_kind, value);
-                }
-                if (Array.isArray(value)) {
-                    for (let index = 0; index < value.length; index++) walk(value[index], [...pointer, index], value);
-                } else if (value && typeof value === 'object') {
-                    for (const [key, child] of Object.entries(value)) walk(child, [...pointer, key], value);
-                }
-            };
-            walk(ownValue(source, getValue), [], null);
-        }
-    } else {
-        for (const reference of snapshot.references || []) {
-            const source = records.get(recordId(reference.source_id));
-            const target = records.get(recordId(reference.target_id));
-            if (source && target) add(source, reference.pointer, target.kind,
-                valueAt(ownValue(source, getValue), reference.pointer));
-        }
+    for (const source of records.values()) {
+        const sourceRules = rules.get(source.document) || [];
+        const walk = (value, pointer, parent) => {
+            const absolute = [...source.pointer, ...pointer];
+            for (const rule of sourceRules) {
+                if (!matchesPath(rule.path, absolute)) continue;
+                if (rule.when && parent?.[rule.when.sibling] !== rule.when.equals) continue;
+                add(source, pointer, rule.target_kind, value);
+            }
+            if (Array.isArray(value)) {
+                for (let index = 0; index < value.length; index++) walk(value[index], [...pointer, index], value);
+            } else if (value && typeof value === 'object') {
+                for (const [key, child] of Object.entries(value)) walk(child, [...pointer, key], value);
+            }
+        };
+        walk(ownValue(source, getValue), [], null);
     }
     for (const recipe of records.values()) {
         if (recipe.kind !== 'recipes') continue;

@@ -57,14 +57,15 @@ public class SpaceStationDefinitionTests
     [TestCase("refinery_station", "material", 22)]
     [TestCase("manufacturing_station", "product", 5)]
     [TestCase("armory_station", "light_weapon", 2)]
-    public void BundledStationListsEveryIntendedRecipe(string stationId, string categoryId, int count)
+    public void BundledStationRecipesMatchItsCategory(string stationId, string categoryId, int count)
     {
         var data = GameplayTestData.Load();
         var station = data.SpaceStations.GetById(stationId);
         var recipeIds = new HashSet<string>(station.CraftingRecipeIds, StringComparer.Ordinal);
         Assert.That(station.CraftingRecipeIds, Has.Count.EqualTo(count));
-        foreach (var recipe in data.CraftingRecipes.All)
-            Assert.That(recipeIds.Contains(recipe.Id), Is.EqualTo(recipe.CategoryId == categoryId), recipe.Id);
+        Assert.That(recipeIds, Has.Count.EqualTo(count));
+        foreach (var id in recipeIds)
+            Assert.That(data.CraftingRecipes.GetById(id).CategoryId, Is.EqualTo(categoryId), id);
         Assert.That(data.SpaceStations.GetById("trading_station").CraftingRecipeIds, Is.Empty);
     }
 

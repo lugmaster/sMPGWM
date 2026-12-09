@@ -27,12 +27,15 @@ public class DefinitionPreparationTests
         Assert.That(GameplayDefinitions.Current.Loadouts.All, Is.Not.Empty);
         Assert.That(GameplayDefinitions.Current.StartingInventories.All, Is.Not.Empty);
         var inputs = GetInputs();
-        Assert.That(inputs, Has.Count.EqualTo(71));
+        Assert.That(inputs.Count, Is.EqualTo(GameplayDefinitions.PreparedCatalogues.Count * 2 + 1));
         foreach (var file in new[] { "loadouts.yml", "loadouts.schema.yml", "starting_inventories.yml", "starting_inventories.schema.yml", "station_loadout.yml", "station_loadout.schema.yml", "trading_policy.yml", "trading_policy.schema.yml", "space_station_definitions.yml", "space_station_schema.yml", "crafting_recipe_definitions.yml", "crafting_recipe_definitions.schema.yml" })
             Assert.That(inputs.ContainsKey(file), Is.True, file);
-        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("16:station-transactions"));
+        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("17:equipment-catalogues-v3"));
         Assert.That(inputs.ContainsKey("item_schema.yml"), Is.False);
         Assert.That(inputs.ContainsKey("ItemDefinitions.yml"), Is.False);
+        foreach (var file in new[] { "modifier_definitions.yml", "equipment_tier_definitions.yml", "equipment_category_definitions.yml",
+                     "shard_quality_definitions.yml", "stardust_quality_definitions.yml", "shard_definitions.yml", "stardust_definition.yml" })
+            Assert.That(inputs.ContainsKey(file), Is.True, file);
         Assert.That(GameConfig.GameDataChecksum, Is.EqualTo(ChecksumGenerator.Compute(inputs)));
         foreach (var pair in inputs)
         {

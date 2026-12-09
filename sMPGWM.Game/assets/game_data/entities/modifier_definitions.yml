@@ -1,5 +1,5 @@
-Version: "2.0"
-SchemaVersion: "2.0"
+Version: "3.0"
+SchemaVersion: "3.0"
 
 # Provisional balance values; each definition owns its stat-specific TierValues.
 # Tiers are one-based: tier 1 selects TierValues[0], tier 2 selects TierValues[1].

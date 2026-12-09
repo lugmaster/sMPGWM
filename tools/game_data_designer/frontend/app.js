@@ -326,7 +326,7 @@ async function exportCurrentState() {
   if (!snapshot || !workspace || busy || workspace.drafts.size) return;
   setBusy(true);
   try {
-    const result = await request('/exports', {major: false});
+    const result = await request('/exports', {});
     snapshot.status.last_export = result.version;
     notify(`Export v${result.version} created in exports/${result.directory}.`);
   } catch (error) { notify(error.message, true); }

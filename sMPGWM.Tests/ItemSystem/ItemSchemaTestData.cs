@@ -11,10 +11,11 @@ internal static class ItemSchemaTestData
     private static string[] CreateCategories()
     {
         var sources = ItemCatalogueLoader.ItemSources;
-        var categories = new string[sources.Count];
-        for (var index = 0; index < sources.Count; index++)
-            categories[index] = Path.GetFileNameWithoutExtension(sources[index].FileName);
-        return categories;
+        var categories = new List<string>();
+        foreach (var source in sources)
+            if (source.RootKey == "Items")
+                categories.Add(Path.GetFileNameWithoutExtension(source.FileName));
+        return categories.ToArray();
     }
 
     internal static JObject Read(string category) =>

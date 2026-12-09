@@ -147,12 +147,92 @@ def run():
                     field(page, ['Target']).select_option(label='Beta')
                     assert page.evaluate('fixtureForm.getValue().Target') == 'b'
                     assert page.evaluate('fixtureForm.validate().valid')
+                    page.evaluate("""async () => {
+                        const {relationChoices} = await import('/static/relations.js');
+                        const record = snapshot.records.find(row => row.kind === 'items' && row.key === 'laser_mk1');
+                        const document = snapshot.documents.find(row => row.path === record.document);
+                        renderFixture({schema:forms.schemaAtPointer(document.schema, record.pointer), rootSchema:document.schema,
+                            value:record.value, pathPrefix:record.pointer,
+                            relationOptions:relationChoices(snapshot, record.document, record.pointer)});
+                        window.equipmentPointer = record.pointer;
+                    }""")
+                    equipment_pointer = page.evaluate('equipmentPointer')
+                    tier_control = field(page, equipment_pointer + ['Tier'])
+                    tier_control.select_option(label='2')
+                    assert page.evaluate('fixtureForm.getValue().Tier === 2')
+                    assert page.evaluate('fixtureForm.validate().valid')
+                    page.evaluate("""() => {
+                        const document = snapshot.documents.find(row => row.path === 'shard_quality_definitions.yml');
+                        const schema = forms.schemaAtPointer(document.schema, ['ShardQualityDefinitions', 0]);
+                        renderFixture({schema, rootSchema:document.schema, value:document.value.ShardQualityDefinitions[0],
+                            pathPrefix:['ShardQualityDefinitions', 0]});
+                    }""")
+                    slots = field(page, ['ShardQualityDefinitions', 0, 'ModifierSlots', 0, 'Slots'])
+                    expect(slots).to_have_attribute('type', 'number')
+                    expect(slots).to_have_attribute('min', '1')
+                    expect(slots).to_have_attribute('max', '2147483647')
+                    for invalid in ['0', '1.5', '2147483648']:
+                        slots.fill(invalid)
+                        assert not page.evaluate('fixtureForm.validate().valid'), invalid
+                    slots.fill('2')
+                    assert page.evaluate('fixtureForm.getValue().ModifierSlots[0].Slots === 2')
+                    assert page.evaluate('fixtureForm.validate().valid')
+                    failures = page.evaluate("""() => {
+                        const failures = [];
+                        const check = (path, collection, changes) => {
+                            const document = snapshot.documents.find(row => row.path === path);
+                            const schema = forms.schemaAtPointer(document.schema, [collection, 0]);
+                            const original = document.value[collection][0];
+                            for (const [label, change] of changes) {
+                                const value = structuredClone(original);
+                                change(value);
+                                if (forms.validateDocument(schema, value, document.schema).valid) failures.push(label);
+                            }
+                        };
+                        check('shard_quality_definitions.yml', 'ShardQualityDefinitions', [
+                            ['missing slots', value => delete value.ModifierSlots],
+                            ['empty slots', value => value.ModifierSlots = []],
+                            ['unknown quality field', value => value.LegacyQuality = true],
+                            ['zero modifier tier', value => value.ModifierSlots[0].Tier = 0],
+                            ['string modifier tier', value => value.ModifierSlots[0].Tier = '1'],
+                            ['unknown slot field', value => value.ModifierSlots[0].Level = 1],
+                        ]);
+                        check('equipment_tier_definitions.yml', 'EquipmentTierDefinitions', [
+                            ['equipment tier above five', value => value.Tier = 6],
+                            ['negative shard slots', value => value.ShardSlots = -1],
+                            ['missing stardust slots', value => delete value.StardustSlots],
+                        ]);
+                        check('modifier_definitions.yml', 'ModifierDefinitions', [
+                            ['unknown operation', value => value.Operation = 'Multiply'],
+                            ['missing tier values', value => delete value.TierValues],
+                            ['empty tier values', value => value.TierValues = []],
+                            ['string tier value', value => value.TierValues = ['1']],
+                            ['nonfinite tier value', value => value.TierValues = [Infinity]],
+                        ]);
+                        return failures;
+                    }""")
+                    assert not failures, failures
+                    choices = page.evaluate("""async () => {
+                        const {relationChoices} = await import('/static/relations.js');
+                        return ['items/shard_definitions.yml', 'items/stardust_definition.yml'].map(path => {
+                            const record = snapshot.records.find(row => row.document === path);
+                            const options = relationChoices(snapshot, path, record.pointer)(
+                                record.pointer.concat('OfferedModifierIds', 0), record.value);
+                            return options.map(option => snapshot.records.find(row =>
+                                row.kind === 'modifiers' && row.key === option.value).value.Operation);
+                        });
+                    }""")
+                    assert choices[0] and set(choices[0]) == {'Flat'}, choices
+                    assert choices[1] and set(choices[1]) == {'Increased'}, choices
                     assert not errors, errors
-                    print(f"PASS: {result['recordCount']} real record forms, {result['leafCount']} visible scalar values, conditional fields, variants, nullable optional fields, constrained and refreshed relations")
+                    print(f"PASS: {result['recordCount']} real record forms, {result['leafCount']} visible scalar values, conditional fields, variants, nullable optional fields, v3 schema constraints and modifier relations")
                 finally:
                     browser.close()
         finally:
-            server.terminate()
+            if os.name == 'nt':
+                subprocess.run(['taskkill', '/PID', str(server.pid), '/T', '/F'], capture_output=True, check=False)
+            else:
+                server.terminate()
             server.wait(timeout=10)
 
 

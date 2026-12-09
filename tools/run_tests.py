@@ -8,6 +8,8 @@ import subprocess
 ISOLATED_FIXTURES = (
     ("item-schema", "sMPGWM.Tests.ItemSystem.ItemDefinitionSchemaTests"),
     ("item-bounds", "sMPGWM.Tests.ItemSystem.DefinitionValueBoundsTests"),
+    ("version-schema", "sMPGWM.Tests.FileLoader.DefinitionVersionTests"),
+    ("gameplay-schema", "sMPGWM.Tests.GameplayDefinitionSchemaTests"),
 )
 
 

@@ -71,6 +71,18 @@ internal static class GameplayTestData
 
     internal static string DirectoryPath => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(GameplayTestData).Assembly.Location)!,
         "../../../../sMPGWM.Game/assets/game_data"));
+
+    internal static JObject ReadItems()
+    {
+        var rows = new JArray();
+        foreach (var source in sMPGWM.Scripts.ItemSystem.ItemCatalogueLoader.ItemSources)
+        {
+            var part = Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
+            foreach (var row in (JArray)part[source.RootKey]!) rows.Add(row.DeepClone());
+        }
+        return new JObject { ["Version"] = "3.0", ["SchemaVersion"] = "3.0", ["Items"] = rows };
+    }
+
     internal static JObject Read(string file, string schema)
     {
         lock (DocumentLock)
@@ -78,25 +90,10 @@ internal static class GameplayTestData
             var key = (file, schema);
             if (!Documents.TryGetValue(key, out var document))
             {
-                if (file == "ItemDefinitions.yml")
-                {
-                    var rows = new JArray();
-                    string? version = null;
-                    foreach (var source in sMPGWM.Scripts.ItemSystem.ItemCatalogueLoader.ItemSources)
-                    {
-                        var part = Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
-                        version ??= (string?)part["Version"];
-                        foreach (var row in (JArray)part["Items"]!) rows.Add(row.DeepClone());
-                    }
-                    document = new JObject { ["Version"] = version, ["SchemaVersion"] = "2.0", ["Items"] = rows };
-                }
-                else
-                {
-                    var result = YamlParser.ValidateAndReturn(File.ReadAllText(Path.Combine(DirectoryPath, "entities", file)),
-                        File.ReadAllText(Path.Combine(DirectoryPath, "schemas", schema)), file, schema);
-                    if (!result.IsSuccess) throw new ArgumentException(result.Error!.ToDisplayString());
-                    document = (JObject)result.Value!;
-                }
+                var result = YamlParser.ValidateAndReturn(File.ReadAllText(Path.Combine(DirectoryPath, "entities", file)),
+                    File.ReadAllText(Path.Combine(DirectoryPath, "schemas", schema)), file, schema);
+                if (!result.IsSuccess) throw new ArgumentException(result.Error!.ToDisplayString());
+                document = (JObject)result.Value!;
                 Documents.Add(key, document);
             }
             return (JObject)document.DeepClone();

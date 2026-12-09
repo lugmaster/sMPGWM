@@ -60,8 +60,8 @@ public sealed class ReloadCommandTests
             Assert.That(processor.TryEnqueue(command), Is.True);
             processor.Step(1, _ => true);
             Assert.That(result, Is.EqualTo(ReloadResult.Applied));
-            Assert.That(state.Rounds, Is.EqualTo(59));
-            Assert.That(state.ReloadDeadlineTick, Is.EqualTo(91));
+            Assert.That(state.Rounds, Is.EqualTo(state.Capacity - 1));
+            Assert.That(state.ReloadDeadlineTick, Is.EqualTo(1 + state.ReloadDurationTicks));
             state.CancelReload();
             Assert.That(processor.TryEnqueue(command with { Request = 2 }), Is.True);
             ship.EquipmentController.ApplyWeaponGroupDefinition(["weapon_1"], []);

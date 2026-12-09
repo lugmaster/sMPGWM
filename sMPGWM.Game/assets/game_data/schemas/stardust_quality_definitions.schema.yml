@@ -1,0 +1,51 @@
+$schema: http://json-schema.org/draft-07/schema#
+type: object
+additionalProperties: false
+required:
+- Version
+- SchemaVersion
+- StardustQualityDefinitions
+properties:
+  Version:
+    type: string
+    pattern: ^3\.[0-9]+(?![\s\S])
+  SchemaVersion:
+    type: string
+    const: '3.0'
+  StardustQualityDefinitions:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - Id
+      - DisplayName
+      - Description
+      - ModifierSlots
+      properties:
+        Id:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+          maxLength: 64
+        DisplayName: &id001
+          type: string
+          minLength: 1
+          pattern: \S
+        Description: *id001
+        ModifierSlots:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - Tier
+            - Slots
+            properties:
+              Tier: &id002
+                type: integer
+                minimum: 1
+                maximum: 2147483647
+              Slots: *id002
+Version: '3.0'

@@ -16,6 +16,7 @@ public sealed class GameplayDefinitionSchemaTests
             var shapes = new HashSet<string>();
             foreach (JObject row in rows)
             {
+                if (row["Id"] == null) continue;
                 if (!shapes.Add((string?)row["Kind"] ?? "")) continue;
                 var original = (string)row["Id"]!;
                 row["Id"] = original + "\n";

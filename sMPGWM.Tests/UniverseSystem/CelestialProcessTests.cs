@@ -30,9 +30,10 @@ public sealed class CelestialProcessTests
             foreach (var resource in new[] { "worlds/celestial_resources.yml", "worlds/celestial_resources.schema.yml",
                          "items/resources.yml", "items/resources.schema.yml" })
             {
-                var target = Path.Combine(staging, "assets/game_data", resource);
+                var kind = resource.EndsWith(".schema.yml", StringComparison.Ordinal) ? "schemas" : "entities";
+                var target = Path.Combine(staging, "assets/game_data", kind, resource);
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(Path.Combine(game, "assets/game_data", resource), target);
+                File.Copy(Path.Combine(game, "assets/game_data", kind, resource), target);
             }
             // TEMPORARY-TEST: CELESTIAL-PRESET-EXPLORATION-001
             // Remove the staged preset override once universe size and parallax settings are stable.

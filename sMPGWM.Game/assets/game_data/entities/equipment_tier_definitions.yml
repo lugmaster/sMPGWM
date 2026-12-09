@@ -1,5 +1,5 @@
-Version: "2.0"
-SchemaVersion: "2.0"
+Version: "3.0"
+SchemaVersion: "3.0"
 
 # Every item whose category has an EquipmentCategoryId must define Tier matching one entry below.
 # ShardSlots and StardustSlots belong to equipment and count ingredient slots.

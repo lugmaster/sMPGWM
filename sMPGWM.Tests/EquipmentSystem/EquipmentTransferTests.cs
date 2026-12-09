@@ -120,23 +120,26 @@ public class EquipmentTransferTests
         var categories = ItemTestData.ParseCategories(
             Newtonsoft.Json.Linq.JObject.Parse("""
                 {
-                  "Version": "4.0.0",
+                  "Version": "3.0",
+                  "SchemaVersion": "3.0",
                   "Categories": [
-                    { "Id": "engine", "DisplayName": "Component", "Description": "Engine category", "TabCategoryId": "engine" },
-                    { "Id": "hull", "DisplayName": "Component", "Description": "Hull category", "TabCategoryId": "hull" }
+                    { "Id": "engine", "DisplayName": "Component", "Description": "Engine category", "TabCategoryId": "engine", "EquipmentCategoryId": "engine" },
+                    { "Id": "hull", "DisplayName": "Component", "Description": "Hull category", "TabCategoryId": "hull", "EquipmentCategoryId": "hull" }
                   ]
                 }
                 """), _ => null!);
         var items = ItemTestData.ParseItems(
             Newtonsoft.Json.Linq.JObject.Parse("""
                 {
-                  "Version": "4.0.0",
+                  "Version": "3.0",
+                  "SchemaVersion": "3.0",
                   "Items": [
                     {
                       "Id": "custom_engine",
                       "Description": "Custom engine",
                       "DisplayName": "Engine",
                       "CategoryId": "engine",
+                      "Tier": 1,
                       "Mass": 1,
                       "Speed": 300,
                       "AfterBurnerSpeed": 400,
@@ -150,6 +153,7 @@ public class EquipmentTransferTests
                       "Description": "Custom hull",
                       "DisplayName": "Hull",
                       "CategoryId": "hull",
+                      "Tier": 1,
                       "Mass": 1,
                       "Armor": 1
                     }

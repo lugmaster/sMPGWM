@@ -97,6 +97,5 @@ internal static class GameplayDefinitionParser
         }
     }
 
-    // Preserve the existing authoring contract until stat categories and legacy aliases are migrated.
     public static bool IsResource(string id) => id is "health" or "shield" or "energy_storage" or "oxygen" or "food" or "water";
 }

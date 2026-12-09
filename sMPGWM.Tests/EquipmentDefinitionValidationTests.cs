@@ -93,7 +93,7 @@ public sealed class EquipmentDefinitionValidationTests
     {
         var categories = ItemTestData.ParseCategories(
             GameplayTestData.Read("items/item_category_definitions.yml", "items/item_category_schema.yml"), _ => null!);
-        var items = ItemTestData.ParseItems(GameplayTestData.Read("ItemDefinitions.yml", "items/item_schema.yml"), categories, _ => null!);
+        var items = ItemTestData.ParseItems(GameplayTestData.ReadItems(), categories, _ => null!);
         var result = new ItemDefinition[items.Count];
         items.Values.CopyTo(result, 0);
         return result;

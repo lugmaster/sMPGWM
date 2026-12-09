@@ -1,5 +1,5 @@
-Version: "2.0"
-SchemaVersion: "2.0"
+Version: "3.0"
+SchemaVersion: "3.0"
 # yaml-language-server: $schema=./asteroid_families.schema.yml
 # Draft content definitions converted from asteroid_atlas_01 single/compound JSON.
 # Visual families reference shared gameplay types in asteroid_types.yml.
