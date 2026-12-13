@@ -6,7 +6,7 @@ import json
 
 from jsonschema import Draft7Validator, SchemaError, validators
 
-from .catalog import describe_entities, describe_references, schema_for_path
+from .catalog import describe_entities, describe_references, ingredient_quality_kinds, schema_for_path
 
 
 def _finite_number(checker, value):
@@ -100,6 +100,11 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
 
 def _modifier_rules(documents):
     errors = []
+    quality_kinds = ingredient_quality_kinds(documents)
+    for inventory in documents.get('loadouts/starting_inventories.yml', {}).get('StartingInventories', []):
+        for item in inventory['Items']:
+            if 'QualityId' in item and item['ItemId'] not in quality_kinds:
+                errors.append(f"loadouts/starting_inventories.yml: {item['ItemId']}: QualityId requires a shard or stardust")
     modifiers = {row['Id']: row for row in documents.get('modifier_definitions.yml', {}).get('ModifierDefinitions', [])}
     categories = {row['Id']: row for row in documents.get('items/item_category_definitions.yml', {}).get('Categories', [])}
     equipment_category_ids = {'engine', 'hull', 'shield_generator', 'reactor', 'battery', 'radar_scanner',

@@ -55,6 +55,18 @@ public class ItemDisplayTests
         Assert.That(energy.Tooltip, Does.Not.Contain("AmmoCapacity:").And.Not.Contain("ReloadDuration:"));
     }
 
+    [Test]
+    public void TooltipRoundsStatsToAtMostTwoDecimalPlaces()
+    {
+        var weapon = (WeaponItemDefinition)GameplayTestData.Load().Items.GetById("laser_mk1") with
+        {
+            Damage = 34.980000000000004,
+            AttackSpeed = 10.356
+        };
+        var display = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(1), weapon, 1));
+        Assert.That(display.Tooltip.Split('\n'), Does.Contain("Damage: 34.98").And.Contain("AttackSpeed: 10.36 /s"));
+    }
+
     [TestCase("basic_radar_scanner", "Range: 1500")]
     [TestCase("advanced_radar_scanner", "Range: 2500")]
     public void SensorTooltipsShowTheirTypedFields(string id, string? range)

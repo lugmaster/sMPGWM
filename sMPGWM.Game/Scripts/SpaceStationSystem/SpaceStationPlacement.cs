@@ -27,7 +27,8 @@ public static class SpaceStationPlacement
         for (var index = 0; index < definitions.Count; index++)
         {
             var definition = definitions[index];
-            if (definition.Id != "trading_station" && definition.CraftingRecipeIds.Count == 0) continue;
+            if (definition.Id != "trading_station" && definition.CraftingRecipeIds.Count == 0 &&
+                definition.UpgradeEquipmentCategoryIds.Count == 0) continue;
             var stations = Generate(universe, definition, index, radiusForDefinition(index), Clear, result.Count + 1L);
             if (result.Count + stations.Length > SpaceStationSnapshot.MaxStations)
                 throw new ArgumentException("Too many stations.");

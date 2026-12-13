@@ -57,7 +57,8 @@ public sealed partial class ItemStore
                 if (item.Id.Value == 0 || item.Id.Value >= long.MaxValue || !restoredIds.Add(item.Id.Value) ||
                     !GameplayDefinitions.Current.Items.TryGetById(item.DefinitionId, out var definition))
                     throw new ArgumentException("Invalid, duplicate, or unknown restored item identity/definition.", nameof(batch));
-                slots[slot] = new ItemEntity(item.Id, definition, item.Count);
+                if (!ItemEntity.TryCreate(item.Id, definition, item.Count, item.Quality, item.Upgrades, out slots[slot]))
+                    throw new ArgumentException("Invalid restored item count, quality or modifiers.", nameof(batch));
                 if ((item.WeaponRuntimeState == null) != (slots[slot]!.WeaponRuntimeState == null))
                     throw new ArgumentException("Restored weapon state does not match its definition.", nameof(batch));
                 if (item.WeaponRuntimeState is { } weapon)
@@ -119,7 +120,7 @@ public sealed partial class ItemStore
     }
 
     /// <summary>Creates stacks directly at their initial location; no registered item exists without one.</summary>
-    public InventoryResult CreateItems(ItemContainer destination, string definitionId, long quantity)
+    public InventoryResult CreateItems(ItemContainer destination, string definitionId, long quantity, string? qualityId = null)
     {
         // Multiplayer: send this command to the host; clients must not create authoritative items locally.
         if (!Owns(destination) || destination.Disposed) return InventoryResult.Disposed;
@@ -127,6 +128,9 @@ public sealed partial class ItemStore
         if (quantity < 0) return InventoryResult.NegativeQuantity;
         if (quantity == 0) return InventoryResult.NoChange;
         if (!GameplayDefinitions.Current.Items.TryGetById(definitionId, out var definition)) return InventoryResult.UnknownDefinition;
+        IngredientQualityDefinition? quality = null;
+        if (qualityId != null && (definition is not IngredientItemDefinition ingredient ||
+            !EquipmentUpgradeRules.Qualities(ingredient).TryGetById(qualityId, out quality))) return InventoryResult.UnknownDefinition;
         if (destination.Revision == long.MaxValue) return InventoryResult.CapacityExceeded;
         var remaining = quantity;
         foreach (var item in destination.Entities)
@@ -159,7 +163,7 @@ public sealed partial class ItemStore
             {
                 if (slots[index] is not null) continue;
                 var count = (int)Math.Min(remaining, definition.StackLimit);
-                slots[index] = new ItemEntity(ItemEntityId.Create(), definition, count);
+                slots[index] = new ItemEntity(ItemEntityId.Create(), definition, count, quality);
                 remaining -= count;
             }
             if (!Valid(destination, slots)) return InventoryResult.CapacityExceeded;
@@ -216,7 +220,7 @@ public sealed partial class ItemStore
             for (var i = 0; i < slots.Length && remaining > 0; i++)
             {
                 if (slots[i] != null || !destination.Accepts(i, item.ItemDefinition, remaining)) continue;
-                slots[i] = new ItemEntity(id, item.ItemDefinition, remaining);
+                slots[i] = ResizeItem(item, remaining);
                 remaining = 0;
             }
             if (remaining == item.Count) return 0;
@@ -373,7 +377,7 @@ public sealed partial class ItemStore
                 if (next.Revision == current.Revision && !next.SameAs(current)) return false;
                 if (next.Revision > current.Revision && (next.Sequence < current.Sequence ||
                     next.LastAcceptedTick < current.LastAcceptedTick || next.NextEligibleTick < current.NextEligibleTick)) return false;
-                if (next.Revision <= current.Revision) incoming.WeaponRuntimeState = current;
+                if (next.Revision <= current.Revision && incoming.SameUpgrades(known)) incoming.WeaponRuntimeState = current;
             }
         }
         PreparedTransaction transaction;
@@ -395,7 +399,8 @@ public sealed partial class ItemStore
         {
             var a = left[i];
             var b = right[i];
-            if (a?.Id != b?.Id || a?.DefinitionId != b?.DefinitionId || a?.Count != b?.Count) return false;
+            if (a?.Id != b?.Id || a?.DefinitionId != b?.DefinitionId || a?.Count != b?.Count ||
+                a?.Quality != b?.Quality || a != null && !a.SameUpgrades(b!)) return false;
         }
         return true;
     }
@@ -429,7 +434,7 @@ public sealed partial class ItemStore
             var item = state.Slots[0] ?? throw new ArgumentException("Empty world drop.");
             if (item.Id.Value == 0 || item.Id.Value >= long.MaxValue || !identities.Add(item.Id.Value))
                 throw new ArgumentException("Invalid world item identity.");
-            slots[0] = new ItemEntity(item.Id, item.ItemDefinition, item.Count);
+            slots[0] = item.Copy();
             if (owned.ContainsKey(state.Id) && state.Revision == container.Revision && !SameItems(container.Entities, slots))
                 throw new ArgumentException("Conflicting world container revision.");
             changes[container] = slots;

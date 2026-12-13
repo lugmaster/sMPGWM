@@ -35,3 +35,56 @@ Items:
   Supply:
     Mode: Energy
     EnergyPerShot: 1
+
+# Provisional examples for tier 3 to 5 upgrades.
+- Id: mock_heavy_weapon_mk3
+  DisplayName: Heavy Cannon Mk3
+  Tier: 3
+  CategoryId: heavy_weapon
+  Description: "Energy-powered heavy cannon. Uses 3 weapon slots."
+  Mass: 9
+  Archetype: HeavyCannon
+  DeliveryType: HitScan
+  PresentationId: smg_standard
+  DamageSource: physical
+  Damage: 70
+  AttackSpeed: 2
+  Range: 1100
+  EnergyConsumption: 7
+  Supply:
+    Mode: Energy
+    EnergyPerShot: 8
+- Id: mock_heavy_weapon_mk4
+  DisplayName: Heavy Cannon Mk4
+  Tier: 4
+  CategoryId: heavy_weapon
+  Description: "Energy-powered heavy cannon. Uses 3 weapon slots."
+  Mass: 9
+  Archetype: HeavyCannon
+  DeliveryType: HitScan
+  PresentationId: smg_standard
+  DamageSource: physical
+  Damage: 80
+  AttackSpeed: 2.1
+  Range: 1200
+  EnergyConsumption: 7
+  Supply:
+    Mode: Energy
+    EnergyPerShot: 8
+- Id: mock_heavy_weapon_mk5
+  DisplayName: Heavy Cannon Mk5
+  Tier: 5
+  CategoryId: heavy_weapon
+  Description: "Energy-powered heavy cannon. Uses 3 weapon slots."
+  Mass: 9
+  Archetype: HeavyCannon
+  DeliveryType: HitScan
+  PresentationId: smg_standard
+  DamageSource: physical
+  Damage: 90
+  AttackSpeed: 2.2
+  Range: 1300
+  EnergyConsumption: 7
+  Supply:
+    Mode: Energy
+    EnergyPerShot: 8

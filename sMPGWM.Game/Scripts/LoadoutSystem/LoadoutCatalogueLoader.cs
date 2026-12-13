@@ -41,7 +41,8 @@ internal static class LoadoutCatalogueLoader
     {
         var rows = (JArray)row["Items"]!;
         var items = new StartingInventoryEntry[rows.Count];
-        for (var i = 0; i < rows.Count; i++) items[i] = new((string)rows[i]["ItemId"]!, (long)rows[i]["Quantity"]!);
+        for (var i = 0; i < rows.Count; i++)
+            items[i] = new((string)rows[i]["ItemId"]!, (long)rows[i]["Quantity"]!, (string?)rows[i]["QualityId"]);
         return new((string)row["Id"]!, (string)row["DisplayName"]!, items) { Description = (string)row["Description"]! };
     }
 

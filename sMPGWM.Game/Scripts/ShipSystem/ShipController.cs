@@ -2,6 +2,7 @@ using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using sMPGWM.Scripts.StatSystem;
 using System;
 using Godot;
+using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.MovementSystem;
@@ -142,25 +143,22 @@ public partial class ShipController : CharacterBody2D
     { DiscontinuityRevision = revision; AppliedMovementFlags = flags; }
     public ShipInputState ShipInputState => _input;
     public long DiscontinuityRevision { get; private set; }
-    public ShipMovementState CaptureMovementState() => new(_input, DiscontinuityRevision,
-        AppliedMovementFlags, PresentedMovementFlags, MovementConfigurationRevision, MovementConfiguration);
+    public ShipMovementState CaptureMovementState() => new(_input.AutomaticBraking, _input.ActiveFixture,
+        DiscontinuityRevision, MovementConfigurationRevision, MovementConfiguration);
 
     public void RestoreMovementState(ShipMovementState state)
     {
         var expected = MovementSystem.MovementConfiguration.FromStats(ShipRuntime.ResolvedShipStats, ShipRuntime.InstalledShipConfiguration.HasEngine, ShipRuntime.MovementAvailable);
         if (!state.Configuration.IsValid || state.Configuration != expected || state.MovementEnabled != ShipRuntime.MovementAvailable || state.ConfigurationRevision != ShipRuntime.ConfigurationRevision ||
             state.DiscontinuityRevision < 0 || state.DiscontinuityRevision == long.MaxValue ||
-            state.AppliedFlags > 7 || state.PresentedFlags > 7 || !MovementWire.Valid(state.Input) ||
-            !ShipRuntime.IsAlive && (state.AppliedFlags != 0 || state.PresentedFlags != 0 || state.Input.FireMask != 0 ||
-                state.Input.Direction != Vector2.Zero || state.Input.HasAim || state.Input.Afterburner || state.Input.Brake))
+            state.ActiveFixture is not (FixtureKind.Weapons or FixtureKind.Tools))
             throw new ArgumentException("Invalid restored movement state.");
         MovementConfigurationRevision = 0;
         InstallMovementConfiguration(state.ConfigurationRevision, state.Configuration);
         DiscontinuityRevision = state.DiscontinuityRevision;
-        AppliedMovementFlags = state.AppliedFlags;
-        _input = state.Input;
+        AppliedMovementFlags = 0;
+        _input = new ShipInputState { AutomaticBraking = state.AutomaticBraking, ActiveFixture = state.ActiveFixture };
         ShipPresentation.Snap();
-        PresentedMovementFlags = state.PresentedFlags;
     }
     public void Restore(Vector2 position, float rotation, Vector2 velocity, ShipInputState input)
     {

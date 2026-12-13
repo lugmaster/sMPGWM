@@ -85,6 +85,19 @@ public sealed class StationCraftingMenuTests
                 using var image = viewport.GetTexture().GetImage();
                 image.SavePng(Path.Combine(directory, "crafting-subcomponents.png"));
             }
+            {
+                using var fixture = new Fixture(center, "armory_station");
+                var upgrading = StationUpgradingMenuTests.PrepareCombinedUpgrade(fixture);
+                for (var index = 0; index < 5; index++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                var rect = upgrading.GetGlobalRect();
+                Assert.That(rect.Position.X, Is.GreaterThanOrEqualTo(0));
+                Assert.That(rect.Position.Y, Is.GreaterThanOrEqualTo(0));
+                Assert.That(rect.End.X, Is.LessThanOrEqualTo(1280));
+                Assert.That(rect.End.Y, Is.LessThanOrEqualTo(720));
+                using var image = viewport.GetTexture().GetImage();
+                image.SavePng(Path.Combine(directory, "armory-upgrading.png"));
+            }
             result.SetAttributeValue("result", "Passed");
             exit = 0;
         }
@@ -687,7 +700,7 @@ public sealed class StationCraftingMenuTests
         cell._GuiInput(input);
     }
 
-    private sealed class Fixture : IDisposable
+    internal sealed class Fixture : IDisposable
     {
         internal readonly TestSessionContext Context = new();
         internal NetworkManager Network => Context.GameSession.NetworkManager;

@@ -6,6 +6,7 @@ internal readonly struct PendingEconomyCommand
     internal int Peer { get; }
     private readonly TradeCommand _trade;
     private readonly CraftingCommand _crafting;
+    private readonly UpgradeCommand? _upgrade;
     private readonly StationRequestHistory<TradeCommand>? _tradeHistory;
     private readonly StationRequestHistory<CraftingCommand>? _craftingHistory;
 
@@ -19,9 +20,15 @@ internal readonly struct PendingEconomyCommand
         _network = network; Peer = peer; _crafting = command; _craftingHistory = history;
     }
 
+    internal PendingEconomyCommand(NetworkManager network, int peer, UpgradeCommand command)
+    {
+        _network = network; Peer = peer; _upgrade = command;
+    }
+
     internal void Execute()
     {
         if (_tradeHistory != null) _network.ExecuteTrade(Peer, _trade, _tradeHistory);
         else if (_craftingHistory != null) _network.ExecuteCrafting(Peer, _crafting, _craftingHistory);
+        else if (_upgrade != null) _network.ExecuteUpgrade(Peer, _upgrade);
     }
 }

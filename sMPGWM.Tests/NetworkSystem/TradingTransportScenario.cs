@@ -21,7 +21,9 @@ public static class TradingTransportScenario
     {
         try
         {
-            if (mode == "server") await Server(host, output, port);
+            if (OS.GetEnvironment("SMPGWM_TRADING_SCENARIO") == "upgrading")
+                await UpgradeTransportScenario.Run(host, output, mode, port);
+            else if (mode == "server") await Server(host, output, port);
             else await Client(host, output, port);
             File.WriteAllText(Path.Combine(output, mode + ".json"), JsonSerializer.Serialize(new { passed = true, transport = "ENet" }));
             return 0;

@@ -224,6 +224,42 @@ def run():
                     }""")
                     assert choices[0] and set(choices[0]) == {'Flat'}, choices
                     assert choices[1] and set(choices[1]) == {'Increased'}, choices
+                    page.evaluate("""async () => {
+                        const {relationChoices} = await import('/static/relations.js');
+                        window.renderRecord = (record, value = record.value) => {
+                            const document = snapshot.documents.find(item => item.path === record.document);
+                            renderFixture({schema:forms.schemaAtPointer(document.schema, record.pointer),
+                                rootSchema:document.schema, value, pathPrefix:record.pointer,
+                                relationOptions:relationChoices(snapshot, record.document, record.pointer)});
+                            return record.pointer;
+                        };
+                    }""")
+                    station = page.evaluate("renderRecord(snapshot.records.find(row => row.key === 'armory_station'))")
+                    categories = field(page, station + ['UpgradeEquipmentCategoryIds', 0])
+                    expect(categories.locator('option:checked')).to_have_text('Weapons (weapon)')
+                    categories.select_option(label='Engines (engine)')
+                    assert page.evaluate("fixtureForm.getValue().UpgradeEquipmentCategoryIds[0] === 'engine'")
+                    inventory = page.evaluate("""() => {
+                        const record = snapshot.records.find(row => row.kind === 'inventories');
+                        return renderRecord(record, {...record.value, Items: [
+                            {ItemId: 'pale_cyan_shard', QualityId: 'pristine', Quantity: 1}]});
+                    }""")
+                    entry = inventory + ['Items', 0]
+                    item = field(page, entry + ['ItemId'])
+                    quality = field(page, entry + ['QualityId'])
+                    expect(quality.locator('option:checked')).to_have_text('Pristine (pristine)')
+                    expect(quality.locator('option', has_text='Radiant')).to_have_count(0)
+                    item.select_option(label='Red Stardust (red_stardust)')
+                    assert not page.evaluate('fixtureForm.validate().valid')
+                    quality.select_option(label='Radiant (radiant)')
+                    assert page.evaluate('fixtureForm.validate().valid')
+                    item.select_option(label='Laser Mk2 (laser_mk2)')
+                    assert not page.evaluate('fixtureForm.validate().valid')
+                    quality.locator('..').get_by_role('button', name='Remove').click()
+                    expect(page.locator('#form-fixture option[value="QualityId"]')).to_have_count(0)
+                    assert page.evaluate('fixtureForm.validate().valid')
+                    item.select_option(label='Red Stardust (red_stardust)')
+                    expect(page.locator('#form-fixture option[value="QualityId"]')).to_have_count(1)
                     assert not errors, errors
                     print(f"PASS: {result['recordCount']} real record forms, {result['leafCount']} visible scalar values, conditional fields, variants, nullable optional fields, v3 schema constraints and modifier relations")
                 finally:

@@ -26,6 +26,7 @@ public partial class NetworkManager
     {
         _hasItemBaseline = false;
         _pendingItemRequest = 0;
+        UpgradePending = false;
         ItemBindingChanged?.Invoke();
     }
 
@@ -260,10 +261,20 @@ public partial class NetworkManager
         if (request != _pendingItemRequest || request == 0 || GameWorld.LocalParticipant is not { } player ||
             player.ControlGeneration != generation || entity < 0 ||
             (player.ControlledShip?.EntityId ?? "") != (entity == 0 ? "" : ResolveNetworkEntity(entity))) return;
+        FinishItemRequest((TransferResult)result);
+    }
+
+    private void FinishItemRequest(TransferResult result)
+    {
         _pendingItemRequest = 0;
+        if (UpgradePending)
+        {
+            UpgradePending = false;
+            UpgradeFinished?.Invoke(UpgradeFeedback(result));
+        }
+        else if (result is not (TransferResult.Success or TransferResult.NoChange))
+            ItemFeedback?.Invoke("Item transfer rejected: " + result);
         WeaponGroupRequestFinished?.Invoke();
-        if ((TransferResult)result is not (TransferResult.Success or TransferResult.NoChange))
-            ItemFeedback?.Invoke("Item transfer rejected: " + (TransferResult)result);
     }
 
     private void RemovePlayerItems(int peer)
@@ -286,6 +297,8 @@ public partial class NetworkManager
         _publishedItemRevisions.Clear();
         _pendingItemRequest = 0;
         _hasItemBaseline = false;
+        UpgradePending = false;
+        UpgradeFinished = null;
         WeaponGroupRequestFinished = null;
         ItemFeedback = null;
         ItemBindingChanged = null;

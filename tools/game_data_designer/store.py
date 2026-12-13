@@ -23,6 +23,8 @@ from .yaml_io import at_pointer, encode, parse_yaml, render_yaml, schema_valid, 
 
 
 class Store:
+    DATABASE_FORMAT = "3-upgrades"
+
     def __init__(self, database_path, seed_path, export_path):
         self.database_path = Path(database_path)
         self.export_path = Path(export_path).resolve()
@@ -41,7 +43,7 @@ class Store:
                 initialized = self._db.execute("SELECT value FROM metadata WHERE key = 'initialized'").fetchone()
                 if initialized is None:
                     self._seed(Path(seed_path))
-                elif initialized[0] != "3":
+                elif initialized[0] != self.DATABASE_FORMAT:
                     raise DesignerError("Unsupported authoring database format", 409)
                 self._db.execute("INSERT OR IGNORE INTO metadata VALUES ('database_id', ?)", (uuid.uuid4().hex,))
                 self._db.execute("INSERT OR IGNORE INTO metadata VALUES ('revision', '0')")
@@ -104,7 +106,7 @@ class Store:
                 (name, int(is_schema), raw, encode(value), encode(value), encode(schema)),
             )
         self._reindex(documents)
-        self._db.execute("INSERT INTO metadata VALUES ('initialized', '3')")
+        self._db.execute("INSERT INTO metadata VALUES ('initialized', ?)", (self.DATABASE_FORMAT,))
 
     @staticmethod
     def _validate(documents, schemas):

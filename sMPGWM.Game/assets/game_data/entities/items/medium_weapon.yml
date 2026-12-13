@@ -37,3 +37,59 @@ Items:
     Mode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 1
+
+# Provisional examples for tier 3 to 5 upgrades.
+- Id: mock_medium_weapon_mk3
+  DisplayName: Medium Cannon Mk3
+  Tier: 3
+  CategoryId: medium_weapon
+  Description: "Magazine-fed physical cannon. Uses 2 weapon slots."
+  Mass: 6
+  Archetype: Cannon
+  DeliveryType: HitScan
+  PresentationId: smg_standard
+  DamageSource: physical
+  Damage: 30
+  AttackSpeed: 3
+  Range: 1000
+  EnergyConsumption: 5
+  Supply:
+    Mode: Ammunition
+    AmmoCapacity: 15
+    ReloadDuration: 1800
+- Id: mock_medium_weapon_mk4
+  DisplayName: Medium Cannon Mk4
+  Tier: 4
+  CategoryId: medium_weapon
+  Description: "Magazine-fed physical cannon. Uses 2 weapon slots."
+  Mass: 6
+  Archetype: Cannon
+  DeliveryType: HitScan
+  PresentationId: smg_standard
+  DamageSource: physical
+  Damage: 34
+  AttackSpeed: 3.2
+  Range: 1100
+  EnergyConsumption: 5
+  Supply:
+    Mode: Ammunition
+    AmmoCapacity: 18
+    ReloadDuration: 1700
+- Id: mock_medium_weapon_mk5
+  DisplayName: Medium Cannon Mk5
+  Tier: 5
+  CategoryId: medium_weapon
+  Description: "Magazine-fed physical cannon. Uses 2 weapon slots."
+  Mass: 6
+  Archetype: Cannon
+  DeliveryType: HitScan
+  PresentationId: smg_standard
+  DamageSource: physical
+  Damage: 38
+  AttackSpeed: 3.4
+  Range: 1200
+  EnergyConsumption: 5
+  Supply:
+    Mode: Ammunition
+    AmmoCapacity: 21
+    ReloadDuration: 1600

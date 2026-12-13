@@ -69,9 +69,13 @@ export function createForm(container, {
     function updateValidation(reveal) {
         if (reveal) showErrors = true;
         const result = validateDocument(schema, data, rootSchema);
-        for (const control of controls.values()) {
+        for (const [path, control] of controls) {
             control.setCustomValidity('');
             control.removeAttribute('aria-invalid');
+            if (control.tagName === 'SELECT' && control.value === 'missing') {
+                result.valid = false;
+                result.errors.push({path, message: 'Choose an available reference or remove this field.'});
+            }
         }
         for (const error of result.errors) {
             const control = controls.get(error.path);
@@ -267,7 +271,8 @@ export function createForm(container, {
             const field = properties[key] ?? (typeof resolved.additionalProperties === 'object' ? resolved.additionalProperties : {});
             renderNode(body, field, path.concat(key), key, required.has(key), !required.has(key));
         }
-        const missing = Object.keys(properties).filter(key => !Object.hasOwn(current, key) && !required.has(key));
+        const missing = Object.keys(properties).filter(key => !Object.hasOwn(current, key) && !required.has(key)
+            && relationOptions(pathPrefix.concat(path, key), data)?.length !== 0);
         if (missing.length) {
             const row = element('div', 'schema-add-row');
             const select = element('select', 'schema-input');

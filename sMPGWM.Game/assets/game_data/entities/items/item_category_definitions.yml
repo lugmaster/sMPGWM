@@ -105,13 +105,11 @@ Categories:
   Description: "Products for crafting."
 - Id: shard
   TabCategoryId: crafting
-  CanStack: true
   DisplayName: Shards
-  Icon: IconsTwo.Delapouite.Cpu
-  Description: "Shards for crafting."
+  Icon: IconsTwo.Lorc.CrystalShine
+  Description: "Shards add flat modifiers to equipment."
 - Id: stardust
   TabCategoryId: crafting
-  CanStack: true
   DisplayName: Stardust
-  Icon: IconsTwo.Delapouite.Cpu
-  Description: "Stardust for crafting."
+  Icon: IconsTwo.Delapouite.Sparkles
+  Description: "Stardust adds percentage modifiers to equipment."

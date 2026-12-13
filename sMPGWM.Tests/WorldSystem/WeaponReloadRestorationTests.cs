@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
@@ -11,6 +12,107 @@ namespace sMPGWM.Tests.WorldSystem;
 [Category("Godot")]
 public sealed class WeaponReloadRestorationTests
 {
+    [Test]
+    public void RestoreKeepsTheFractionalDeadlineButStartsANewTriggerPress()
+    {
+        var source = CreateWorld(true);
+        var target = CreateWorld(false);
+        try
+        {
+            var live = Magazine(source.Players[1].ControlledShip!);
+            Assert.That(live.TryAccept(0, 24, true), Is.True);
+            Assert.That(live.TryAccept(1, 24, true), Is.False);
+            Assert.That(live.TryAccept(2, 24, true), Is.False);
+            target.RestoreState(source.CaptureState(2, 0));
+            var restored = Magazine(target.Players[1].ControlledShip!);
+            Assert.That(restored.SameAs(live), Is.True);
+            Assert.That(restored.NextEligibleTick, Is.EqualTo(2.5));
+            Assert.That(restored.CanAccept(2, 24), Is.False);
+
+            Assert.That(live.TryAccept(3, 24, true), Is.True);
+            Assert.That(restored.TryAccept(3, 24, true), Is.True);
+            Assert.That(live.NextEligibleTick, Is.EqualTo(5));
+            Assert.That(restored.NextEligibleTick, Is.EqualTo(5.5));
+            Assert.That(restored.Sequence, Is.EqualTo(2));
+            Assert.That(restored.Rounds, Is.EqualTo(restored.Capacity - 2));
+        }
+        finally { target.Clear(); target.Free(); source.Clear(); source.Free(); }
+    }
+
+    [Test]
+    public void RestoreDiscardsTheTimingCorrectionFromAnAlreadyCompletedReload()
+    {
+        var source = CreateWorld(true);
+        var target = CreateWorld(false);
+        try
+        {
+            var live = Magazine(source.Players[1].ControlledShip!);
+            Assert.That(live.TryAccept(0, 8, true), Is.True);
+            Assert.That(live.TryStartReload(1, 4), Is.True);
+            Assert.That(live.CompleteReload(5), Is.True);
+            target.RestoreState(source.CaptureState(5, 0));
+            var restored = Magazine(target.Players[1].ControlledShip!);
+            Assert.That(restored.IsReloading, Is.False);
+            Assert.That(restored.Rounds, Is.EqualTo(restored.Capacity));
+            Assert.That(restored.NextEligibleTick, Is.EqualTo(7.5));
+
+            // The old four-tick reload would restart the phase at the new 2.5-tick interval.
+            Assert.That(live.TryAccept(7, 24, true), Is.False);
+            Assert.That(restored.TryAccept(7, 24, true), Is.False);
+            Assert.That(live.TryAccept(8, 24, true), Is.True);
+            Assert.That(restored.TryAccept(8, 24, true), Is.True);
+            Assert.That(live.NextEligibleTick, Is.EqualTo(10.5));
+            Assert.That(restored.NextEligibleTick, Is.EqualTo(10));
+        }
+        finally { target.Clear(); target.Free(); source.Clear(); source.Free(); }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void WorldRestoreRebuildsUpgradesAndRetainsSupplyAndCooldown(bool equipped)
+    {
+        var source = CreateWorld(true, new StartLoadout());
+        var target = CreateWorld(false);
+        try
+        {
+            var data = GameplayDefinitions.Current;
+            var ship = source.Players[1].ControlledShip!;
+            var store = source.ItemStore;
+            var cargo = ship.InventoryController.ItemContainer;
+            Assert.That(store.CreateItems(cargo, "vulcan_mk3", 1), Is.EqualTo(InventoryResult.Success));
+            Assert.That(store.CreateItems(cargo, "pale_cyan_shard", 1, "fractured"), Is.EqualTo(InventoryResult.Success));
+            Assert.That(store.CreateItems(cargo, "red_stardust", 1, "impure"), Is.EqualTo(InventoryResult.Success));
+            var id = cargo.Entities[0]!.Id;
+            var shard = cargo.Entities[1]!.Id;
+            var dust = cargo.Entities[2]!.Id;
+            Assert.That(store.TryUpgrade(cargo, id, [shard, dust],
+                [data.Modifiers.GetIndexById("ammo_capacity_flat"), data.Modifiers.GetIndexById("weapon_damage_increased")],
+                data.SpaceStations.GetById("armory_station")), Is.True);
+            if (equipped)
+            {
+                EquipmentTransitions.Remove(ship, "weapon_1");
+                EquipmentTransitions.Install(ship, "weapon_1", 0);
+                ship.ShipRuntime.CommitConfiguration(1);
+            }
+            var original = store.GetItem(id);
+            var definition = (WeaponItemDefinition)original.ItemDefinition;
+            Assert.That(original.WeaponRuntimeState!.TryAccept(2, definition.AttackSpeed, true), Is.True);
+            target.RestoreState(source.CaptureState(2, 0));
+            var restored = target.ItemStore.GetItem(id);
+            Assert.That(target.ItemStore.GetLocation(id), Is.EqualTo(store.GetLocation(id)));
+            Assert.That(restored.BaseDefinition, Is.SameAs(data.Items.GetById("vulcan_mk3")));
+            Assert.That(restored.Upgrades, Is.EqualTo(original.Upgrades));
+            Assert.That(restored.ItemDefinition, Is.EqualTo(definition).And.Not.SameAs(definition));
+            Assert.That(restored.WeaponExecutionPlan!.Definition, Is.SameAs(restored.ItemDefinition));
+            Assert.That(restored.WeaponRuntimeState, Is.Not.SameAs(original.WeaponRuntimeState));
+            Assert.That(restored.WeaponRuntimeState!.Capacity, Is.EqualTo(original.WeaponRuntimeState.Capacity));
+            Assert.That(restored.WeaponRuntimeState.SameAs(original.WeaponRuntimeState), Is.True);
+            var restoredCargo = target.Players[1].ControlledShip!.InventoryController.ItemContainer;
+            Assert.That(restoredCargo.Slots, Does.Not.Contain(shard).And.Not.Contain(dust));
+        }
+        finally { target.Clear(); target.Free(); source.Clear(); source.Free(); }
+    }
+
     [Test]
     public void RestoredReloadKeepsOriginalDeadlineAndCompletesWithoutReadyOwner()
     {
@@ -155,9 +257,9 @@ public sealed class WeaponReloadRestorationTests
     private static WeaponRuntimeState Magazine(ShipController ship) =>
         ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_1")]!.WeaponRuntimeState!;
 
-    private static GameWorld CreateWorld(bool spawn)
+    private static GameWorld CreateWorld(bool spawn, ILoadout? loadout = null)
     {
-        var world = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
+        var world = new GameWorld { AuthoritativeItems = true, Loadout = loadout ?? new DevelopmentLoadout() };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
         if (spawn) world.ApproveSpawn(1, PlayerStartupData.Create());
         return world;

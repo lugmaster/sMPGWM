@@ -73,3 +73,130 @@ Items:
     Mode: Ammunition
     AmmoCapacity: 80
     ReloadDuration: 1200
+
+# Provisional examples for tier 3 to 5 upgrades.
+- Id: laser_mk3
+  DisplayName: Laser Mk3
+  Tier: 3
+  CategoryId: light_weapon
+  Description: "Precise laser firing repeated energy-powered pulses."
+  Mass: 3
+  Archetype: Laser
+  DeliveryType: HitScan
+  PresentationId: laser_standard
+  DamageSource: laser
+  Damage: 10
+  AttackSpeed: 7
+  Range: 1200
+  EnergyConsumption: 4
+  Supply:
+    Mode: Energy
+    EnergyPerShot: 2
+- Id: vulcan_mk3
+  DisplayName: Vulcan Mk3
+  Tier: 3
+  CategoryId: light_weapon
+  Description: "Fast-firing physical SMG with a reloadable magazine."
+  Mass: 3
+  Archetype: SMG
+  DeliveryType: HitScan
+  PresentationId: smg_standard
+  DamageSource: physical
+  Damage: 4
+  AttackSpeed: 22
+  Range: 800
+  SpreadDegrees: 6
+  EnergyConsumption: 4
+  Supply:
+    Mode: Ammunition
+    AmmoCapacity: 90
+    ReloadDuration: 1150
+- Id: laser_mk4
+  DisplayName: Laser Mk4
+  Tier: 4
+  CategoryId: light_weapon
+  Description: "Precise laser firing repeated energy-powered pulses."
+  Mass: 3
+  Archetype: Laser
+  DeliveryType: HitScan
+  PresentationId: laser_standard
+  DamageSource: laser
+  Damage: 12
+  AttackSpeed: 8
+  Range: 1300
+  EnergyConsumption: 3
+  Supply:
+    Mode: Energy
+    EnergyPerShot: 2
+- Id: vulcan_mk4
+  DisplayName: Vulcan Mk4
+  Tier: 4
+  CategoryId: light_weapon
+  Description: "Fast-firing physical SMG with a reloadable magazine."
+  Mass: 3
+  Archetype: SMG
+  DeliveryType: HitScan
+  PresentationId: smg_standard
+  DamageSource: physical
+  Damage: 4.5
+  AttackSpeed: 24
+  Range: 850
+  SpreadDegrees: 5.5
+  EnergyConsumption: 3
+  Supply:
+    Mode: Ammunition
+    AmmoCapacity: 100
+    ReloadDuration: 1100
+- Id: laser_mk5
+  DisplayName: Laser Mk5
+  Tier: 5
+  CategoryId: light_weapon
+  Description: "Precise laser firing repeated energy-powered pulses."
+  Mass: 3
+  Archetype: Laser
+  DeliveryType: HitScan
+  PresentationId: laser_standard
+  DamageSource: laser
+  Damage: 14
+  AttackSpeed: 9
+  Range: 1400
+  EnergyConsumption: 3
+  Supply:
+    Mode: Energy
+    EnergyPerShot: 2
+- Id: vulcan_mk5
+  DisplayName: Vulcan Mk5
+  Tier: 5
+  CategoryId: light_weapon
+  Description: "Fast-firing physical SMG with a reloadable magazine."
+  Mass: 3
+  Archetype: SMG
+  DeliveryType: HitScan
+  PresentationId: smg_standard
+  DamageSource: physical
+  Damage: 5
+  AttackSpeed: 26
+  Range: 900
+  SpreadDegrees: 5
+  EnergyConsumption: 3
+  Supply:
+    Mode: Ammunition
+    AmmoCapacity: 110
+    ReloadDuration: 1050
+- Id: prototype_laser_mk3
+  DisplayName: Prototype Laser Mk3
+  Tier: 3
+  CategoryId: light_weapon
+  Description: "Experimental pulse laser with a slow firing cycle and high damage per pulse."
+  Mass: 3
+  Archetype: Laser
+  DeliveryType: HitScan
+  PresentationId: laser_standard
+  DamageSource: laser
+  Damage: 16
+  AttackSpeed: 4
+  Range: 1200
+  EnergyConsumption: 5
+  Supply:
+    Mode: Energy
+    EnergyPerShot: 3

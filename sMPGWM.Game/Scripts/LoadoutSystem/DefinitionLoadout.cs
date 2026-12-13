@@ -74,7 +74,7 @@ public class DefinitionLoadout : ILoadout
         }
         foreach (var entry in Inventory.Items)
         {
-            var result = store.CreateItems(inventory.ItemContainer, entry.ItemId, entry.Quantity);
+            var result = store.CreateItems(inventory.ItemContainer, entry.ItemId, entry.Quantity, entry.QualityId);
             if (result != InventoryResult.Success)
                 throw new InvalidOperationException($"Could not create starting inventory '{entry.ItemId}': {result}.");
         }

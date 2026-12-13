@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.CraftingSystem;
@@ -27,11 +26,6 @@ internal static class CraftingStateCodec
     {
         var inventory = queue.Collection.InventorySnapshot;
         using var slots = ItemSnapshotCodec.EncodeSlots(inventory.Slots);
-        foreach (var value in slots)
-        {
-            using var item = value.AsGodotArray();
-            if (item.Count != 0) item[1] = GameplayDefinitions.Current.Items.GetIndexById(item[1].AsString());
-        }
         var recipeIndex = queue.ActiveRecipeId.Length == 0 ? -1 :
             GameplayDefinitions.Current.CraftingRecipes.GetIndexById(queue.ActiveRecipeId);
         using var batches = new Array();
@@ -60,21 +54,7 @@ internal static class CraftingStateCodec
         var identities = new HashSet<long>();
         if (row.Count != 0 && !TryDecodeView(row, identities, out view)) return false;
         using var items = state[Items].AsGodotArray();
-        if (items.Count != 10) return false;
-        for (var field = 7; field <= 8; field++)
-        {
-            if (items[field].VariantType != Variant.Type.Array) return false;
-            using var slots = items[field].AsGodotArray();
-            if (slots.Count > ItemContainer.MaxCapacity) return false;
-            foreach (var value in slots)
-            {
-                if (value.VariantType != Variant.Type.Array) return false;
-                using var item = value.AsGodotArray();
-                if (item.Count == 0) continue;
-                if (item.Count != 10 || item[0].VariantType != Variant.Type.Int || !identities.Add(item[0].AsInt64())) return false;
-            }
-        }
-        return true;
+        return StationItemCodec.ValidateOwnerItems(items, identities);
     }
 
     private static bool TryDecodeView(Array row, HashSet<long> identities, out CraftingView? view)
@@ -115,28 +95,11 @@ internal static class CraftingStateCodec
         if (executions != total) return false;
         using var wireSlots = row[Slots].AsGodotArray();
         if (wireSlots.Count < InventoryController.InitialCapacity || wireSlots.Count > ItemContainer.MaxCapacity) return false;
-        if (!TryDecodeSlots(wireSlots, identities, out var entities)) return false;
+        if (!ItemSnapshotCodec.DecodeSlots(wireSlots, identities, out var entities)) return false;
         view = new(row[Station].AsInt64(), row[Token].AsInt64(), row[Revision].AsInt64(),
             new InventorySnapshot(row[CollectionRevision].AsInt64(), entities), (int)active,
             row[RemainingTicks].AsInt64(), pending, total, row[Tick].AsInt64(), queue);
         return true;
-    }
-
-    internal static bool TryDecodeSlots(Array wireSlots, HashSet<long> identities, out ItemEntity?[] entities)
-    {
-        entities = System.Array.Empty<ItemEntity?>();
-        using var slots = wireSlots.Duplicate(true);
-        var definitions = GameplayDefinitions.Current.Items.All;
-        foreach (var value in slots)
-        {
-            if (value.VariantType != Variant.Type.Array) return false;
-            using var item = value.AsGodotArray();
-            if (item.Count == 0) continue;
-            if (item.Count != 10 || item[0].VariantType != Variant.Type.Int || item[0].AsInt64() == long.MaxValue ||
-                item[1].VariantType != Variant.Type.Int || item[1].AsInt64() < 0 || item[1].AsInt64() >= definitions.Count) return false;
-            item[1] = definitions[item[1].AsInt32()].Id;
-        }
-        return ItemSnapshotCodec.DecodeSlots(slots, identities, out entities);
     }
 
     internal static bool IsConsistent(CraftingView previous, CraftingView next)

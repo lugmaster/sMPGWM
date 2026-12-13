@@ -20,12 +20,7 @@ public sealed class ItemContainerState
         GrowthChunk = growthChunk;
         var copy = new ItemEntity?[slots.Count];
         for (var i = 0; i < copy.Length; i++)
-            if (slots[i] is { } item)
-                copy[i] = new ItemEntity(item.Id, item.ItemDefinition, item.Count)
-                {
-                    WeaponRuntimeState = item.WeaponRuntimeState?.Capture(),
-                    ToolRuntimeState = item.ToolRuntimeState?.Capture()
-                };
+            copy[i] = slots[i]?.Copy();
         Slots = Array.AsReadOnly(copy);
     }
 }

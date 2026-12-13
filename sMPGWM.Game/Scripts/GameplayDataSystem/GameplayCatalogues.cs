@@ -80,7 +80,7 @@ public sealed class GameplayCatalogues
         });
         CatalogueParser.WithSource(LoadoutCatalogueLoader.InventorySource, () =>
         {
-            foreach (var inventory in StartingInventories.All) LoadoutDefinitionValidator.Validate(inventory, Items);
+            foreach (var inventory in StartingInventories.All) LoadoutDefinitionValidator.Validate(inventory, Items, this);
             return true;
         });
     }

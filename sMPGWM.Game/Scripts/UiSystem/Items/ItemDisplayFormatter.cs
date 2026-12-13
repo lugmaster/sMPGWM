@@ -1,8 +1,7 @@
-using sMPGWM.Scripts.GameplayDataSystem;
-
-
+using System;
 using System.Globalization;
 using System.Text;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
@@ -13,7 +12,7 @@ internal static class ItemDisplayFormatter
     internal static IconDisplayData Create(ItemEntity? entity)
     {
         if (entity == null) return new IconDisplayData();
-        return Create(entity.ItemDefinition, entity.Count);
+        return Create(entity.ItemDefinition, entity.Count, entity);
     }
 
     internal static IconDisplayData Create(string definitionId, long? quantity)
@@ -21,9 +20,37 @@ internal static class ItemDisplayFormatter
         return Create(GameplayDefinitions.Current.Items.GetById(definitionId), quantity);
     }
 
-    private static IconDisplayData Create(ItemDefinition data, long? quantity)
+    internal static string FormatStat(double value, bool signed = false) =>
+        value.ToString(signed ? "+0.##;-0.##;0" : "0.##", CultureInfo.InvariantCulture);
+
+    internal static string ModifierDescription(EquipmentModifierDefinition modifier, int tier)
+    {
+        var amount = Math.Abs(modifier.TierValues[tier - 1]);
+        if (modifier.Operation == EquipmentModifierOperation.Increased) amount *= 100;
+        return modifier.Description.Replace("<TierValue>", FormatStat(amount));
+    }
+
+    internal static string InstalledIngredient(AppliedIngredient upgrade)
+    {
+        var text = new StringBuilder(upgrade.Quality.DisplayName).Append(' ').Append(upgrade.Ingredient.DisplayName);
+        for (var i = 0; i < upgrade.Modifiers.Count; i++)
+        {
+            var tier = EquipmentUpgradeRules.ModifierTier(upgrade.Quality, i);
+            text.Append("\nT").Append(tier).Append("  ").Append(ModifierDescription(upgrade.Modifiers[i], tier));
+        }
+        return text.ToString();
+    }
+
+    private static IconDisplayData Create(ItemDefinition data, long? quantity, ItemEntity? entity = null)
     {
         var tooltip = new StringBuilder(data.DisplayName).Append('\n').Append(data.CategoryName);
+        if (data.Tier is { } tier) tooltip.Append("  ·  Tier ").Append(tier);
+        if (entity?.Quality is { } quality)
+        {
+            tooltip.Append('\n').Append(quality.DisplayName);
+            foreach (var group in quality.ModifierSlots)
+                tooltip.Append("\nTier ").Append(group.Tier).Append(" modifier slots: ").Append(group.Slots);
+        }
         tooltip.Append('\n').Append(data.Description);
         AppendNumber(tooltip, nameof(data.Mass), data.Mass);
         switch (data)
@@ -99,6 +126,8 @@ internal static class ItemDisplayFormatter
                 }
                 break;
         }
+        if (entity != null)
+            foreach (var upgrade in entity.Upgrades) tooltip.Append("\n\n").Append(InstalledIngredient(upgrade));
         if (data.CanStack)
         {
             var limit = data.StackLimit == int.MaxValue ? "Unlimited" : data.StackLimit.ToString(CultureInfo.InvariantCulture);
@@ -109,7 +138,7 @@ internal static class ItemDisplayFormatter
     }
 
     private static void AppendNumber(StringBuilder tooltip, string name, double value, string unit = "") =>
-        tooltip.Append('\n').Append(name).Append(": ").Append(value.ToString(CultureInfo.InvariantCulture)).Append(unit);
+        tooltip.Append('\n').Append(name).Append(": ").Append(FormatStat(value)).Append(unit);
 
     private static void AppendText(StringBuilder tooltip, string name, string value) =>
         tooltip.Append('\n').Append(name).Append(": ").Append(value);

@@ -28,12 +28,21 @@ properties:
       - RechargeTime
       - DownTime
       - CraftingRecipeIds
+      - UpgradeEquipmentCategoryIds
       properties:
         Id:
           type: string
           minLength: 1
           maxLength: 64
           pattern: ^[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+        UpgradeEquipmentCategoryIds:
+          description: Equipment categories that can be upgraded at this station. An empty list disables upgrading.
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            maxLength: 64
+            pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
         CraftingRecipeIds:
           type: array
           maxItems: 4096

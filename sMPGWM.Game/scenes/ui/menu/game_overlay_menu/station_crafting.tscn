@@ -1,182 +1,181 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3 uid="uid://fn6qlxymjx35"]
 
-[ext_resource type="Script" path="res://Scripts/UiSystem/OverlayMenuSystem/StationCraftingMenu.cs" id="1"]
+[ext_resource type="Script" uid="uid://b2ebyt11gamlp" path="res://Scripts/UiSystem/OverlayMenuSystem/StationCraftingMenu.cs" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/ui/base/station_inventory_pair.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/base/item_pointer_overlay.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/ui/menu/game_overlay_menu/station_upgrading.tscn" id="4"]
 
-[node name="StationCrafting" type="VBoxContainer"]
+[node name="StationCrafting" type="VBoxContainer" unique_id=449681254]
 custom_minimum_size = Vector2(940, 530)
-script = ExtResource("1")
 theme_override_constants/separation = 12
+script = ExtResource("1")
 
-[node name="Navigation" type="HBoxContainer" parent="."]
+[node name="Navigation" type="HBoxContainer" parent="." unique_id=2087822613]
 layout_mode = 2
 theme_override_constants/separation = 20
 
-[node name="Tabs" type="TabBar" parent="Navigation"]
+[node name="Tabs" type="TabBar" parent="Navigation" unique_id=1794373129]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(260, 0)
 layout_mode = 2
 
-[node name="QueueScroll" type="ScrollContainer" parent="Navigation"]
+[node name="QueueScroll" type="ScrollContainer" parent="Navigation" unique_id=343097679]
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
 size_flags_horizontal = 3
 vertical_scroll_mode = 0
 
-[node name="QueueItems" type="HBoxContainer" parent="Navigation/QueueScroll"]
+[node name="QueueItems" type="HBoxContainer" parent="Navigation/QueueScroll" unique_id=561661934]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="Crafting" type="HBoxContainer" parent="."]
+[node name="Crafting" type="HBoxContainer" parent="." unique_id=1329602311]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 20
 
-[node name="Craftables" type="VBoxContainer" parent="Crafting"]
+[node name="Craftables" type="VBoxContainer" parent="Crafting" unique_id=547979929]
 custom_minimum_size = Vector2(260, 440)
 layout_mode = 2
 
-[node name="Title" type="Label" parent="Crafting/Craftables"]
+[node name="Title" type="Label" parent="Crafting/Craftables" unique_id=1775301819]
 layout_mode = 2
 text = "Craftables"
 
-[node name="RecipeSearch" type="LineEdit" parent="Crafting/Craftables"]
+[node name="RecipeSearch" type="LineEdit" parent="Crafting/Craftables" unique_id=1376056439]
 unique_name_in_owner = true
 layout_mode = 2
 placeholder_text = "Search craftables..."
 clear_button_enabled = true
 
-[node name="Recipes" type="Tree" parent="Crafting/Craftables"]
+[node name="Recipes" type="Tree" parent="Crafting/Craftables" unique_id=1789511572]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 hide_root = true
-hide_folding = false
 
-[node name="Details" type="VBoxContainer" parent="Crafting"]
+[node name="Details" type="VBoxContainer" parent="Crafting" unique_id=1310921766]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10
 
-[node name="Header" type="HBoxContainer" parent="Crafting/Details"]
+[node name="Header" type="HBoxContainer" parent="Crafting/Details" unique_id=1231413271]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="ItemText" type="VBoxContainer" parent="Crafting/Details/Header"]
+[node name="ItemText" type="VBoxContainer" parent="Crafting/Details/Header" unique_id=816705452]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="ItemName" type="Label" parent="Crafting/Details/Header/ItemText"]
+[node name="ItemName" type="Label" parent="Crafting/Details/Header/ItemText" unique_id=1439717217]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Select a craftable"
 
-[node name="Description" type="Label" parent="Crafting/Details/Header/ItemText"]
+[node name="Description" type="Label" parent="Crafting/Details/Header/ItemText" unique_id=1647848573]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(480, 40)
 layout_mode = 2
 autowrap_mode = 2
 
-[node name="ComponentsAndOutput" type="HBoxContainer" parent="Crafting/Details"]
+[node name="ComponentsAndOutput" type="HBoxContainer" parent="Crafting/Details" unique_id=1070751089]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 20
 
-[node name="Inputs" type="VBoxContainer" parent="Crafting/Details/ComponentsAndOutput"]
+[node name="Inputs" type="VBoxContainer" parent="Crafting/Details/ComponentsAndOutput" unique_id=1356903990]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 3.0
 
-[node name="Title" type="Label" parent="Crafting/Details/ComponentsAndOutput/Inputs"]
+[node name="Title" type="Label" parent="Crafting/Details/ComponentsAndOutput/Inputs" unique_id=2121031529]
 layout_mode = 2
 text = "Input components"
 
-[node name="InputScroll" type="ScrollContainer" parent="Crafting/Details/ComponentsAndOutput/Inputs"]
+[node name="InputScroll" type="ScrollContainer" parent="Crafting/Details/ComponentsAndOutput/Inputs" unique_id=1763948638]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="InputComponents" type="HFlowContainer" parent="Crafting/Details/ComponentsAndOutput/Inputs/InputScroll"]
+[node name="InputComponents" type="HFlowContainer" parent="Crafting/Details/ComponentsAndOutput/Inputs/InputScroll" unique_id=432498436]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
 
-[node name="CraftSubcomponents" type="CheckBox" parent="Crafting/Details/ComponentsAndOutput/Inputs"]
+[node name="CraftSubcomponents" type="CheckBox" parent="Crafting/Details/ComponentsAndOutput/Inputs" unique_id=106650388]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-text = "Craft subcomponents"
 tooltip_text = "Craft missing inputs available at this station before the selected recipe."
+text = "Craft subcomponents"
 
-[node name="Output" type="VBoxContainer" parent="Crafting/Details/ComponentsAndOutput"]
+[node name="Output" type="VBoxContainer" parent="Crafting/Details/ComponentsAndOutput" unique_id=1286519860]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="Title" type="Label" parent="Crafting/Details/ComponentsAndOutput/Output"]
+[node name="Title" type="Label" parent="Crafting/Details/ComponentsAndOutput/Output" unique_id=751818298]
 layout_mode = 2
 text = "Output"
 horizontal_alignment = 1
 
-[node name="Materials" type="VBoxContainer" parent="Crafting/Details"]
+[node name="Materials" type="VBoxContainer" parent="Crafting/Details" unique_id=1691403721]
 layout_mode = 2
 
-[node name="Title" type="Label" parent="Crafting/Details/Materials"]
+[node name="Title" type="Label" parent="Crafting/Details/Materials" unique_id=841186324]
 layout_mode = 2
 text = "Bill of materials"
 
-[node name="Scroll" type="ScrollContainer" parent="Crafting/Details/Materials"]
+[node name="Scroll" type="ScrollContainer" parent="Crafting/Details/Materials" unique_id=1855532545]
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="BillOfMaterials" type="Label" parent="Crafting/Details/Materials/Scroll"]
+[node name="BillOfMaterials" type="Label" parent="Crafting/Details/Materials/Scroll" unique_id=1174665074]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 autowrap_mode = 2
 
-[node name="AmountRow" type="HBoxContainer" parent="Crafting/Details"]
+[node name="AmountRow" type="HBoxContainer" parent="Crafting/Details" unique_id=61874172]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="Amount" type="VBoxContainer" parent="Crafting/Details/AmountRow"]
+[node name="Amount" type="VBoxContainer" parent="Crafting/Details/AmountRow" unique_id=1538460469]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 2.0
 
-[node name="AmountLabel" type="Label" parent="Crafting/Details/AmountRow/Amount"]
+[node name="AmountLabel" type="Label" parent="Crafting/Details/AmountRow/Amount" unique_id=903257096]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Craft amount: 0"
 
-[node name="AmountSlider" type="HSlider" parent="Crafting/Details/AmountRow/Amount"]
+[node name="AmountSlider" type="HSlider" parent="Crafting/Details/AmountRow/Amount" unique_id=139032930]
 unique_name_in_owner = true
 layout_mode = 2
 max_value = 0.0
-step = 1.0
 rounded = true
 
-[node name="Totals" type="Label" parent="Crafting/Details/AmountRow"]
+[node name="Totals" type="Label" parent="Crafting/Details/AmountRow" unique_id=1292370226]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Fee: 0 credits
 Time: 0 s"
 
-[node name="ProductionProgress" type="ProgressBar" parent="Crafting/Details"]
+[node name="ProductionProgress" type="ProgressBar" parent="Crafting/Details" unique_id=315887498]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 step = 0.0
 show_percentage = false
 
-[node name="ProductionStatus" type="Label" parent="Crafting/Details/ProductionProgress"]
+[node name="ProductionStatus" type="Label" parent="Crafting/Details/ProductionProgress" unique_id=1063126030]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
@@ -184,65 +183,70 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
 text = "No production running."
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Actions" type="HBoxContainer" parent="Crafting/Details"]
+[node name="Actions" type="HBoxContainer" parent="Crafting/Details" unique_id=310367809]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="Craft" type="Button" parent="Crafting/Details/Actions"]
+[node name="Craft" type="Button" parent="Crafting/Details/Actions" unique_id=1679379918]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Craft"
 disabled = true
+text = "Craft"
 
-[node name="Cancellation" type="VBoxContainer" parent="Crafting/Details/Actions"]
+[node name="Cancellation" type="VBoxContainer" parent="Crafting/Details/Actions" unique_id=1031319219]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="Cancel" type="Button" parent="Crafting/Details/Actions/Cancellation"]
+[node name="Cancel" type="Button" parent="Crafting/Details/Actions/Cancellation" unique_id=1364000461]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Cancel"
 tooltip_text = "Cancel the selected recipe and its queued dependency group, including active production."
 disabled = true
+text = "Cancel"
 
-[node name="CancelAll" type="Button" parent="Crafting/Details/Actions/Cancellation"]
+[node name="CancelAll" type="Button" parent="Crafting/Details/Actions/Cancellation" unique_id=1269094771]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Cancel all"
 tooltip_text = "Cancel all queued production, including the active item."
 disabled = true
+text = "Cancel all"
 
-[node name="Inventory" parent="." instance=ExtResource("2")]
+[node name="Inventory" parent="." unique_id=1910424496 instance=ExtResource("2")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="TakeAll" type="Button" parent="."]
+[node name="TakeAll" type="Button" parent="." unique_id=417669414]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Take all"
 
-[node name="Feedback" type="Label" parent="."]
+[node name="Upgrading" parent="." unique_id=606229984 instance=ExtResource("4")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Feedback" type="Label" parent="." unique_id=621953505]
 unique_name_in_owner = true
 layout_mode = 2
-text = ""
 autowrap_mode = 2
 
-[node name="InventoryHint" type="Label" parent="."]
+[node name="InventoryHint" type="Label" parent="." unique_id=1484633144]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 text = "Move finished items or returned components to ship cargo. Ctrl+click: pick up stack."
 autowrap_mode = 2
 
-[node name="Pointer" parent="." instance=ExtResource("3")]
+[node name="Pointer" parent="." unique_id=717521162 instance=ExtResource("3")]
+layout_mode = 2

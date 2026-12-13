@@ -30,6 +30,15 @@ Expand a relationship to show its target below the parent. Products and material
 
 **Create entry** opens a schema-driven form. Required fields, enums, numeric bounds, nested values, and variants come from the YAML schemas. References use dropdowns. Submit saves the entry to SQLite immediately but does not export or refresh the board. Hit **Refresh** to fetch it. Settings-only documents, such as universe settings, are edited through their existing node.
 
+## Configure equipment upgrades
+
+1. In `space_station_definitions`, expand a station's `UpgradeEquipmentCategoryIds` list and add the equipment categories it can upgrade. The Armory uses `weapon`, which includes all weapon item categories linked to it by `EquipmentCategoryId`. Every station needs this list. Leave it empty to disable upgrading. Crafting recipes are configured separately.
+2. Set the equipment item's `Tier`. Its entry in `equipment_tier_definitions` controls how many shards and stardust items fit. With the bundled values, tier 2 has one shard slot and tier 3 adds one stardust slot.
+3. Configure each ingredient's `OfferedModifierIds`. Shards offer `Flat` modifiers and stardust offers `Increased` modifiers. The game filters the pool to the equipment's own stats and its equipment category's `AdditionalModifierIds`.
+4. In `loadouts/starting_inventories`, choose an ingredient as the `ItemId`. Add the optional `QualityId` to choose a shard or stardust quality from the matching list. Omit it to use the first quality in that list. When switching ingredient families, choose a matching quality or remove the field.
+
+Each ingredient quality defines groups of modifier slots. Each group's `Tier` selects a value from the modifier's `TierValues`, starting at 1. Its `Slots` sets how many selections use that tier. Players can repeat a modifier and must fill the selected ingredients' slots before applying the upgrade. For example, a jagged Pale-Cyan Shard can add two tier 1 damage bonuses to a Laser Mk2 at the Armory.
+
 ## Drafts, refresh, and commit
 
 Inline edits become browser-local drafts. Changing entity selection or collapsing nodes keeps them. Drafts survive closing/reopening the browser, have no automatic expiry, and are scoped to this database's identity. Clearing browser site storage deletes local drafts. No UI entry deletion is provided.
@@ -52,7 +61,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v3` (prefixed by the Compose project) | Format 3 SQLite database at `/data/designer.sqlite3` |
+| Podman named volume `designer-data-v3-upgrades` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `3-upgrades` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
@@ -60,7 +69,7 @@ The database stores editable documents, indexed records and references, imported
 
 Validation covers the imported version 3 schemas, duplicate identifiers, and known references. Integer fields reject fractional, string, and boolean values; numeric values must be finite. The same schema validator protects API writes and SQLite document constraints. Validation also checks equipment category/tier requirements, unique quality slot tiers, total slot capacity, ingredient modifier operations, and modifier tier coverage. Other gameplay rules such as effect cycles and resource-pool semantics remain the responsibility of the game's startup validation.
 
-Format 3 uses a fresh volume seeded from the current bundled YAML. The old `designer-data` volume is retained but is not loaded or migrated; edits stored only in that volume will not appear in the new database.
+The upgrade fields use a fresh volume seeded from the current bundled YAML and schemas. The previous `designer-data-v3` volume stays untouched. Edits and browser drafts from that database stay with its identity. The new database keeps YAML `SchemaVersion` at `3.0` and starts exports at `game_data_v3.1`.
 
 ## REST operations
 
@@ -102,8 +111,6 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8766/exports' `
 ```
 
 Bundled entities start at `Version: "3.0"`; exports start at `game_data_v3.1` and increment the minor revision. Each exported document's `Version` matches its export revision; `SchemaVersion` must remain `"3.0"`. Older document formats and authoring databases are rejected. Regenerate development data instead of migrating it.
-
-Equipment tiers have integer identities and define shard/stardust ingredient capacity. Every equipment item requires a `Tier` reference. Ingredient qualities separately define integer `Tier`/`Slots` groups; their tiers index modifier `TierValues` and are not equipment-tier references. Modifier values may be fractional. Shard modifier pickers offer only `Flat` modifiers; stardust pickers offer only `Increased` modifiers. The designer includes modifier/stat relations, equipment-category additions and ingredient pools; shard/stardust items have no crafting or application behavior.
 
 Only entities are exported. Copy them into `assets/game_data/entities`. Schemas live in the mirrored `assets/game_data/schemas` tree and must be maintained manually alongside database constraints. Exports serialize YAML; comments and original formatting are not preserved. Recreate development databases when adopting this format; no migration is provided.
 

@@ -1,10 +1,12 @@
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Tests.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -14,6 +16,54 @@ namespace sMPGWM.Tests.WorldSystem;
 [Category("Godot")]
 public sealed class RestoredWorldTests
 {
+    [Test]
+    public void RestoreKeepsMovementPreferencesAndVelocityButDropsHeldControlsAndPresentation()
+    {
+        var source = CreateSource(out var abilities);
+        var target = new GameWorld { AuthoritativeItems = true };
+        try
+        {
+            ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(target);
+            var ship = source.Players[2].ControlledShip!;
+            var held = new ShipInputState(Vector2.Right, .5f, true, true, true, true, 3, ship.EquipmentController.Revision)
+                { ActiveFixture = FixtureKind.Tools };
+            ship.SetInput(held);
+            ship.RestoreMovementMetadata(ship.DiscontinuityRevision, 5);
+            ship.PresentedMovementFlags = 3;
+            var saved = source.CaptureState(120, abilities.CaptureSequence());
+            Assert.That(ship.ShipInputState, Is.EqualTo(held));
+            Assert.That(ship.AppliedMovementFlags, Is.EqualTo(5));
+            Assert.That(ship.PresentedMovementFlags, Is.EqualTo(3));
+
+            var neutral = new ShipInputState { AutomaticBraking = true, ActiveFixture = FixtureKind.Tools };
+            var published = false;
+            target.EntitySpawned += restored =>
+            {
+                if (restored.EntityId != ship.EntityId) return;
+                Assert.That(restored.ShipInputState, Is.EqualTo(neutral));
+                Assert.That(restored.AppliedMovementFlags, Is.Zero);
+                Assert.That(restored.PresentedMovementFlags, Is.Zero);
+                Assert.That(restored.Velocity, Is.EqualTo(ship.Velocity));
+                published = true;
+            };
+            target.RestoreState(saved);
+            Assert.That(published, Is.True);
+            var resumed = target.Players[2].ControlledShip!;
+            Assert.That(resumed.ShipInputState, Is.EqualTo(neutral));
+
+            var live = MovementStateAdapter.Capture(2, source.Players[2], 120);
+            MovementStateAdapter.Restore(resumed, live);
+            Assert.That(resumed.ShipInputState, Is.EqualTo(held));
+            Assert.That(resumed.AppliedMovementFlags, Is.EqualTo(5));
+        }
+        finally
+        {
+            abilities.Dispose();
+            target.Clear(); target.Free();
+            source.Clear(); source.Free();
+        }
+    }
+
     [Test]
     public void CapturedWorldRestoresOwnersItemsResourcesEffectsAndContinuityWithoutDefaults()
     {
@@ -98,6 +148,7 @@ public sealed class RestoredWorldTests
     [TestCase("runtime")]
     [TestCase("items")]
     [TestCase("movement")]
+    [TestCase("fixture")]
     [TestCase("topology")]
     [TestCase("expired")]
     [TestCase("sequence")]
@@ -120,6 +171,7 @@ public sealed class RestoredWorldTests
                 AbilitySelection = [new("unknown-ability", AbilitySourceKind.Grant, "support")]
             };
             if (invalid == "movement") ships[0] = ships[0] with { Movement = ships[0].Movement with { ConfigurationRevision = -1 } };
+            if (invalid == "fixture") ships[0] = ships[0] with { Movement = ships[0].Movement with { ActiveFixture = (FixtureKind)255 } };
             if (invalid == "items") ships[0] = ships[0] with
             {
                 Inventory = new ItemContainerState(ships[0].Equipment.Id, ships[0].Inventory!.Revision,

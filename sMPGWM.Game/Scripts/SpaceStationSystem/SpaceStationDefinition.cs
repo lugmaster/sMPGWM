@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.CraftingSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
 namespace sMPGWM.Scripts.SpaceStationSystem;
@@ -19,11 +20,25 @@ public sealed record SpaceStationDefinition : GameplayDefinition
     public double RechargeTime { get; }
     public double DownTime { get; }
     public IReadOnlyList<string> CraftingRecipeIds { get; }
+    public IReadOnlyList<string> UpgradeEquipmentCategoryIds { get; internal init; } = Array.Empty<string>();
+    private readonly HashSet<string> _upgradeItemCategories = new(StringComparer.Ordinal);
     public IReadOnlyList<int> CraftingRecipeIndices { get; private set; } = Array.Empty<int>();
     public CraftingDependencies CraftingDependencies { get; private set; } = CraftingDependencies.Empty;
     private int[] _sortedRecipeIndices = [];
 
     public bool AllowsCraftingRecipe(int index) => Array.BinarySearch(_sortedRecipeIndices, index) >= 0;
+    public bool AllowsUpgrade(ItemDefinition definition) => _upgradeItemCategories.Contains(definition.CategoryId);
+
+    internal void PrepareUpgrades(GameplayCatalogues data)
+    {
+        foreach (var id in UpgradeEquipmentCategoryIds)
+        {
+            if (!data.EquipmentCategories.TryGetById(id, out _))
+                throw new ArgumentException($"Station '{Id}' references unknown UpgradeEquipmentCategoryIds entry '{id}'.");
+            foreach (var category in data.ItemCategories.All)
+                if (category.EquipmentCategoryId == id) _upgradeItemCategories.Add(category.Id);
+        }
+    }
 
     internal void PrepareCraftingRecipes(IReadOnlyDictionary<string, int> indices, IReadOnlyList<CraftingRecipeDefinition> recipes)
     {

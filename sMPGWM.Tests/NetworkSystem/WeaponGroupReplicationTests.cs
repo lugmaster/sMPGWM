@@ -208,7 +208,7 @@ public sealed class WeaponGroupReplicationTests
         foreach (var value in rows)
         {
             var row = value.AsGodotArray();
-            Assert.That(row.Count, Is.AnyOf(0, 10));
+            Assert.That(row.Count, Is.AnyOf(0, ItemSnapshotCodec.SlotFields));
         }
     }
 

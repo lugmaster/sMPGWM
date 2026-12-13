@@ -44,11 +44,6 @@ internal static class CraftingDeltaCodec
             changed.Add(slots[index]);
         }
         using var values = ItemSnapshotCodec.EncodeSlots(changed);
-        foreach (var value in values)
-        {
-            using var item = value.AsGodotArray();
-            if (item.Count != 0) item[1] = GameplayDefinitions.Current.Items.GetIndexById(item[1].AsString());
-        }
         var before = previous.Queue;
         var after = next.Queue;
         var prefix = 0;
@@ -98,7 +93,7 @@ internal static class CraftingDeltaCodec
         using var indices = row[SlotIndices].AsGodotArray();
         using var values = row[SlotValues].AsGodotArray();
         if (indices.Count > capacity || indices.Count != values.Count ||
-            !CraftingStateCodec.TryDecodeSlots(values, identities, out var changes)) return false;
+            !ItemSnapshotCodec.DecodeSlots(values, identities, out var changes)) return false;
         identities.Clear();
         var inventory = previous.InventorySnapshot;
         if (indices.Count != 0 || capacity != inventory.Capacity || row[CollectionRevision].AsInt64() != inventory.Revision)

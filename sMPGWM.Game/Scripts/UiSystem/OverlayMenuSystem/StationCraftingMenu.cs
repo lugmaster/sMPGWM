@@ -44,6 +44,9 @@ public partial class StationCraftingMenu : VBoxContainer
     private bool _amountValid;
     private readonly StringBuilder _materialText = new();
     private Control _craftingTab = null!, _inventoryTab = null!, _inventoryHint = null!;
+    private TabBar _tabs = null!;
+    private StationUpgradingMenu _upgrading = null!;
+    private bool _hasCrafting;
     private ItemGrid _cargoGrid = null!;
     private readonly CraftingPlanner _planner = new();
     private CraftingDependencies? _dependencies;
@@ -135,10 +138,9 @@ public partial class StationCraftingMenu : VBoxContainer
         _craft.Pressed += Craft;
         _cancel.Pressed += CancelProduction;
         _cancelAll.Pressed += CancelAllProduction;
-        var tabs = GetNode<TabBar>("%Tabs");
-        tabs.AddTab("Crafting");
-        tabs.AddTab("Inventory");
-        tabs.TabChanged += SelectTab;
+        _tabs = GetNode<TabBar>("%Tabs");
+        _upgrading = GetNode<StationUpgradingMenu>("%Upgrading");
+        _tabs.TabChanged += SelectTab;
         _cargo.DropValidated = CanDrop;
         _cargo.DropRequested = Drop;
         _cargoGrid.GuiInput += CargoPanelInput;
@@ -148,9 +150,25 @@ public partial class StationCraftingMenu : VBoxContainer
     internal void Bind(IInventoryView inventory, string stationName, NetworkManager network, long stationId)
     {
         Unbind();
-        _bound = true;
+        if (!network.GameWorld.TryGetSpaceStation(stationId, out var station)) return;
         MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Inherited;
         FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Inherited;
+        _hasCrafting = station.Definition.CraftingRecipeIds.Count > 0;
+        _tabs.ClearTabs();
+        if (_hasCrafting)
+        {
+            _tabs.AddTab("Crafting");
+            _tabs.AddTab("Inventory");
+        }
+        if (station.Definition.UpgradeEquipmentCategoryIds.Count > 0)
+        {
+            _tabs.AddTab("Upgrading");
+            _upgrading.Bind(inventory, network, station);
+        }
+        _tabs.CurrentTab = 0;
+        SelectTab(0);
+        if (!_hasCrafting) return;
+        _bound = true;
         _inventory = inventory;
         _network = network;
         _account = network.GameWorld.LocalParticipant?.Account;
@@ -202,6 +220,7 @@ public partial class StationCraftingMenu : VBoxContainer
 
     internal void Unbind()
     {
+        _upgrading?.Unbind();
         _bindingGeneration++;
         _bound = false;
         _selectionDirty = false;
@@ -654,10 +673,13 @@ public partial class StationCraftingMenu : VBoxContainer
     private void SelectTab(long tab)
     {
         CancelCarry();
-        _craftingTab.Visible = tab == 0;
-        _inventoryTab.Visible = tab == 1;
-        _takeAll.Visible = tab == 1;
-        _inventoryHint.Visible = tab == 1;
+        var upgrading = !_hasCrafting || tab == 2;
+        _craftingTab.Visible = _hasCrafting && tab == 0;
+        _inventoryTab.Visible = _hasCrafting && tab == 1;
+        _takeAll.Visible = _inventoryHint.Visible = _inventoryTab.Visible;
+        _feedback.Visible = !upgrading;
+        _queueItems.GetParent<Control>().Visible = !upgrading;
+        _upgrading.Visible = upgrading;
     }
 
     private void RefreshCollectionView() { _collectionPresentation.Invalidate(); RefreshCrafting(); }

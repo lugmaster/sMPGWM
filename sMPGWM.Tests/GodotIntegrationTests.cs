@@ -16,7 +16,7 @@ public class GodotIntegrationTests
             return;
         }
         // Bound native scene/deferred-callback lifetimes independently of the size of the test assembly.
-        var groups = new[] { new List<string>(), new List<string>(), new List<string>() };
+        var groups = new[] { new List<string>(), new List<string>(), new List<string>(), new List<string>() };
         foreach (var type in typeof(GodotTestRunner).Assembly.GetTypes())
         {
             var godot = false;
@@ -25,13 +25,14 @@ public class GodotIntegrationTests
                 foreach (var method in type.GetMethods())
                     foreach (var category in method.GetCustomAttributes<CategoryAttribute>(true)) godot |= category.Name == "Godot";
             if (!godot || type.FullName == null) continue;
-            var group = type.FullName.StartsWith("sMPGWM.Tests.UiSystem.", StringComparison.Ordinal) ? 2 :
+            var group = type.FullName.StartsWith("sMPGWM.Tests.UiSystem.Station", StringComparison.Ordinal) ? 3 :
+                type.FullName.StartsWith("sMPGWM.Tests.UiSystem.", StringComparison.Ordinal) ? 2 :
                 type.FullName.StartsWith("sMPGWM.Tests.NetworkSystem.", StringComparison.Ordinal) ? 1 : 0;
             groups[group].Add(type.FullName);
         }
         groups[0].Add(typeof(CelestialAreaSimulationTests).FullName!);
         groups[0].Add(typeof(MovementSystem.ShipTeleportPhysicsTests).FullName!);
-        var names = new[] { "gameplay", "network", "ui" };
+        var names = new[] { "gameplay", "network", "ui", "station-ui" };
         for (var index = 0; index < groups.Length; index++)
         {
             groups[index].Sort(StringComparer.Ordinal);

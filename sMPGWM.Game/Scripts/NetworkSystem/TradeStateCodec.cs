@@ -1,11 +1,9 @@
-using System;
 using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.EconomySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.InventorySystem;
-using sMPGWM.Scripts.WorldSystem;
 using Array = Godot.Collections.Array;
 
 namespace sMPGWM.Scripts.NetworkSystem;
@@ -15,7 +13,6 @@ internal static class TradeStateCodec
     internal const int Station = 0, Token = 1, Revision = 2, TraderBalance = 3, RestockTarget = 4,
         Definitions = 5, Slots = 6, ViewCount = 7, Account = 7, WalletBalance = 8, WalletRevision = 9, Items = 10, OpenGeneration = 11, Count = 12;
     private const int StackIdentity = 0, StackDefinition = 1, StackQuantity = 2, StackFields = 3;
-    private const int ItemShip = 2, InventorySlots = 7, EquipmentSlots = 8, ItemDefinition = 1;
 
     internal static Array Encode(TraderState trader, long token, CurrencyAccount account, Array items, long openGeneration)
     {
@@ -42,7 +39,6 @@ internal static class TradeStateCodec
             trader.RestockTarget, definitions, slots };
     }
 
-
     internal static bool TryDecodeView(Array state, out TraderView view, out long accountId,
         out long walletBalance, out long walletRevision)
     {
@@ -55,22 +51,8 @@ internal static class TradeStateCodec
         if (accountId is <= 0 or long.MaxValue || walletBalance < 0 || walletRevision is < 0 or long.MaxValue ||
             state[OpenGeneration].AsInt64() is <= 0 or long.MaxValue ||
             !TryDecodeTrader(state, out var decoded, out var identities)) return false;
-        // A stack cannot simultaneously belong to the trader and the player's confirmed inventory/equipment.
         using var items = state[Items].AsGodotArray();
-        if (items.Count != 10) return false;
-        for (var field = InventorySlots; field <= EquipmentSlots; field++)
-        {
-            if (items[field].VariantType != Variant.Type.Array) return false;
-            using var playerSlots = items[field].AsGodotArray();
-            if (playerSlots.Count > ItemContainer.MaxCapacity) return false;
-            foreach (var value in playerSlots)
-            {
-                if (value.VariantType != Variant.Type.Array) return false;
-                using var stack = value.AsGodotArray();
-                if (stack.Count == 0) continue;
-                if (stack.Count != 10 || stack[0].VariantType != Variant.Type.Int || identities.Contains(stack[0].AsInt64())) return false;
-            }
-        }
+        if (!StationItemCodec.ValidateOwnerItems(items, identities)) return false;
         view = decoded;
         return true;
     }

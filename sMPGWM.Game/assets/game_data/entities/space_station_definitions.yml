@@ -2,6 +2,7 @@ Version: "3.0"
 SchemaVersion: "3.0"
 SpaceStations:
   - Id: "trading_station"
+    UpgradeEquipmentCategoryIds: []
     CraftingRecipeIds: []
     Name: "Trading Station"
     Description: "A station with four docking hubs where ships can trade resources available on its planet."
@@ -27,6 +28,7 @@ SpaceStations:
     RechargeTime: 5000
     DownTime: 8000
   - Id: "manufacturing_station"
+    UpgradeEquipmentCategoryIds: []
     CraftingRecipeIds:
       - silicon_conductor_recipe
       - steel_chasis_recipe
@@ -57,6 +59,7 @@ SpaceStations:
     RechargeTime: 5000
     DownTime: 8000
   - Id: "refinery_station"
+    UpgradeEquipmentCategoryIds: []
     CraftingRecipeIds:
       - hydrogen_recipe
       - oxygen_recipe
@@ -104,11 +107,13 @@ SpaceStations:
     RechargeTime: 5000
     DownTime: 8000
   - Id: "armory_station"
+    UpgradeEquipmentCategoryIds:
+      - weapon
     CraftingRecipeIds:
       - vulcan_mk1_recipe
       - laser_mk1_recipe
     Name: "Armory Station"
-    Description: "A station with four docking hubs where ships can craft weapons from components."
+    Description: "A station with four docking hubs where ships can craft and upgrade weapons."
     TexturePath: "res://assets/mocks/building_spacestation.png"
     Explosion:
       TexturePath: res://assets/vfx/explosions/explosion_big.png

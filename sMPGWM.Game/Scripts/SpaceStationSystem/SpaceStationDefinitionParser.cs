@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
 namespace sMPGWM.Scripts.SpaceStationSystem;
@@ -15,7 +16,7 @@ internal static class SpaceStationDefinitionParser
         foreach (var property in row.Properties())
             if (property.Name is not ("Id" or "Name" or "Description" or "TexturePath" or "Explosion" or "Icon" or
                 "HubPoints" or "Collider" or "Mass" or "Health" or "HealthRegeneration" or
-                "ShieldCapacity" or "RechargeTime" or "DownTime" or "CraftingRecipeIds"))
+                "ShieldCapacity" or "RechargeTime" or "DownTime" or "CraftingRecipeIds" or "UpgradeEquipmentCategoryIds"))
                 throw new ArgumentException("Unknown station field: " + property.Name);
         string Text(string field) => row[field]?.Type == JTokenType.String &&
             !string.IsNullOrWhiteSpace((string?)row[field]) ? (string)row[field]! :
@@ -67,6 +68,9 @@ internal static class SpaceStationDefinitionParser
         return new SpaceStationDefinition(Text("Id"), Text("Name"), Text("Description"), resolveIcon(Text("Icon")),
             texture, hubs, Number(row["Mass"], "Mass"), health,
             Number(row["HealthRegeneration"], "HealthRegeneration"), shield, recharge, Number(row["DownTime"], "DownTime"), recipeIds)
-        { Explosion = sMPGWM.Scripts.VfxSystem.ExplosionDefinition.Parse(row["Explosion"], textureAvailable) };
+        {
+            UpgradeEquipmentCategoryIds = EquipmentCatalogueLoader.Strings(row, "UpgradeEquipmentCategoryIds"),
+            Explosion = sMPGWM.Scripts.VfxSystem.ExplosionDefinition.Parse(row["Explosion"], textureAvailable)
+        };
     }
 }

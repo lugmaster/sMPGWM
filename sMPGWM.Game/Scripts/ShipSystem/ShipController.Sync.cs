@@ -101,16 +101,7 @@ public partial class ShipController
     {
         var result = new ItemEntity?[slots.Count];
         for (var i = 0; i < slots.Count; i++)
-        {
-            if (slots[i] is not { } item) continue;
-            var copy = new ItemEntity(item.Id, item.ItemDefinition, item.Count);
-            if (item.WeaponRuntimeState is { } weapon && copy.WeaponRuntimeState is { } target)
-                target.Restore(weapon.Revision, weapon.NextEligibleTick, weapon.Sequence, weapon.LastAcceptedTick,
-                    weapon.Rounds, weapon.ReloadStartTick, weapon.ReloadDeadlineTick);
-            if (item.ToolRuntimeState is { } tool && copy.ToolRuntimeState is { } toolTarget)
-                toolTarget.Restore(tool.NextPulseTick, tool.Sequence);
-            result[i] = copy;
-        }
+            result[i] = slots[i]?.Copy();
         return result;
     }
 

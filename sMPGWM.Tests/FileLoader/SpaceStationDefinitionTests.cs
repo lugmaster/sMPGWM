@@ -70,6 +70,50 @@ public class SpaceStationDefinitionTests
     }
 
     [Test]
+    public void UpgradeServicesResolveEquipmentCategoriesIndependentlyOfRecipes()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "space_station_definitions.yml") return;
+            var station = GameplayTestData.Find((JArray)document["SpaceStations"]!, "manufacturing_station");
+            station["CraftingRecipeIds"] = new JArray();
+            station["UpgradeEquipmentCategoryIds"] = new JArray("engine", "weapon");
+        });
+        var armory = data.SpaceStations.GetById("armory_station");
+        var manufacturing = data.SpaceStations.GetById("manufacturing_station");
+        var weapon = data.Items.GetById("laser_mk2");
+        var engine = data.Items.GetById("impuls_thruster");
+        Assert.That(armory.UpgradeEquipmentCategoryIds, Is.EqualTo(new[] { "weapon" }));
+        Assert.That(armory.AllowsUpgrade(weapon), Is.True);
+        Assert.That(armory.AllowsUpgrade(engine), Is.False);
+        Assert.That(manufacturing.AllowsUpgrade(weapon), Is.True);
+        Assert.That(manufacturing.AllowsUpgrade(engine), Is.True);
+        Assert.That(manufacturing.AllowsUpgrade(data.Items.GetById("pale_cyan_shard")), Is.False);
+        Assert.That(data.SpaceStations.GetById("refinery_station").AllowsUpgrade(weapon), Is.False);
+    }
+
+    [Test]
+    public void UnknownUpgradeCategoryReportsStationAndSource()
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "space_station_definitions.yml") return;
+            GameplayTestData.Find((JArray)document["SpaceStations"]!, "armory_station")["UpgradeEquipmentCategoryIds"] =
+                new JArray("missing_category");
+        }));
+        Assert.That(error!.CatalogueSource, Is.EqualTo(GameplayCatalogueLoader.SpaceStationSource));
+        Assert.That(error.Message, Does.Contain("armory_station").And.Contain("missing_category"));
+    }
+
+    [Test]
+    public void UpgradeCategoryListRejectsDuplicates()
+    {
+        var row = Row();
+        row["UpgradeEquipmentCategoryIds"] = new JArray("weapon", "weapon");
+        Assert.Throws<ArgumentException>(() => SpaceStationDefinitionParser.Parse(row, _ => new IconDefinition(), _ => true));
+    }
+
+    [Test]
     public void MissingRecipeReferenceReportsStationAndSource()
     {
         var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>

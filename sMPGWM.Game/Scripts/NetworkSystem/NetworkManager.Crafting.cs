@@ -289,7 +289,7 @@ public partial class NetworkManager
         if (local) Install();
         else
         {
-            if (!StationItemCodec.DecodeItemReferences(items) || ResolveNetworkEntity(items[2].AsInt32()) != ship.EntityId) return;
+            if (ResolveNetworkEntity(items[2].AsInt32()) != ship.EntityId) return;
             items[2] = ship.EntityId;
             if (!ItemSnapshotCodec.Apply(items, owner, Install)) return;
         }

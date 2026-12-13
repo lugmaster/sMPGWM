@@ -17,14 +17,14 @@ public partial class StationBoardingMenu : GameOverlayMenu
     internal void Bind(IInventoryView inventory, string stationName, NetworkManager? network, long stationId)
     {
         Unbind();
-        var crafting = network != null && network.GameWorld.TryGetSpaceStation(stationId, out var station) &&
-            station.Definition.CraftingRecipeIds.Count > 0;
-        Trading.Visible = !crafting;
-        Trading.ProcessMode = crafting ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
-        Crafting.Visible = crafting;
-        Crafting.ProcessMode = crafting ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
+        var workshop = network != null && network.GameWorld.TryGetSpaceStation(stationId, out var station) &&
+            (station.Definition.CraftingRecipeIds.Count > 0 || station.Definition.UpgradeEquipmentCategoryIds.Count > 0);
+        Trading.Visible = !workshop;
+        Trading.ProcessMode = workshop ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
+        Crafting.Visible = workshop;
+        Crafting.ProcessMode = workshop ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
         GetNode<Label>("%TitleLabel").Text = stationName;
-        if (crafting) Crafting.Bind(inventory, stationName, network!, stationId);
+        if (workshop) Crafting.Bind(inventory, stationName, network!, stationId);
         else Trading.Bind(inventory, stationName, network, stationId);
     }
 

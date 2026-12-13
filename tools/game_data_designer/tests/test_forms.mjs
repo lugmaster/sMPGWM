@@ -94,6 +94,31 @@ test('equipment tier relation choices keep numeric values', async () => {
     assert.equal(relationChoices(snapshot, 'qualities.yml', [])(['ModifierSlots', 0, 'Tier'], {}), null);
 });
 
+test('quality choices follow the ingredient selected in each inventory slot', async () => {
+    const {relationChoices} = await import('../frontend/relations.js');
+    const document = 'loadouts/starting_inventories.yml';
+    const path = ['StartingInventories', '*', 'Items', '*', 'QualityId'];
+    const snapshot = {
+        records: [
+            {kind: 'shard_qualities', key: 'pristine', value: {}},
+            {kind: 'stardust_qualities', key: 'pure', value: {}},
+        ],
+        reference_rules: [
+            {document, path, target_kind: 'shard_qualities', when: {sibling: 'ItemId', equals: 'shard'}, only_when: true},
+            {document, path, target_kind: 'stardust_qualities', when: {sibling: 'ItemId', equals: 'dust'}, only_when: true},
+        ],
+    };
+    const prefix = ['StartingInventories', 1];
+    const options = relationChoices(snapshot, document, prefix);
+    const value = {Items: [{ItemId: 'dust'}, {ItemId: 'shard'}, {ItemId: 'engine'}]};
+    const qualities = index => options([...prefix, 'Items', index, 'QualityId'], value).map(option => option.value);
+    assert.deepEqual(qualities(0), ['pure']);
+    assert.deepEqual(qualities(1), ['pristine']);
+    assert.deepEqual(qualities(2), []);
+    value.Items[0].ItemId = 'shard';
+    assert.deepEqual(qualities(0), ['pristine']);
+});
+
 test('ingredient modifier choices obey the operation constraint supplied by the catalogue', async () => {
     const {relationChoices} = await import('../frontend/relations.js');
     const snapshot = {

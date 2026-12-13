@@ -10,16 +10,21 @@ export function valueAt(value, pointer) {
 }
 
 export function relationChoices(snapshot, document, prefix) {
+  const rules = snapshot.reference_rules.filter(rule => rule.document === document);
   return (path, formValue) => {
-    for (const rule of snapshot.reference_rules) {
-      if (rule.document !== document || !pathMatches(rule.path, path)) continue;
-      if (rule.when && valueAt(formValue, [...path.slice(prefix.length, -1), rule.when.sibling]) !== rule.when.equals) continue;
+    let restricted = false;
+    for (const rule of rules) {
+      if (!pathMatches(rule.path, path)) continue;
+      if (rule.when && valueAt(formValue, [...path.slice(prefix.length, -1), rule.when.sibling]) !== rule.when.equals) {
+        if (rule.only_when) restricted = true;
+        continue;
+      }
       return snapshot.records.filter(record => record.kind === rule.target_kind &&
         (!rule.target_where || record.value[rule.target_where.field] === rule.target_where.equals)).map(record => ({
         value: record.key,
         label: record.value.DisplayName || record.value.Name ? `${record.value.DisplayName || record.value.Name} (${record.key})` : String(record.key),
       }));
     }
-    return null;
+    return restricted ? [] : null;
   };
 }

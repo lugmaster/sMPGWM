@@ -16,7 +16,7 @@ def main(crafting=False):
     parser.add_argument("--no-build", action="store_true")
     parser.add_argument("--timeout", type=int, default=240)
     parser.add_argument("--keep-staging", action="store_true")
-    parser.add_argument("--scenario", choices=("crafting",) if crafting else ("journey", "closure"),
+    parser.add_argument("--scenario", choices=("crafting",) if crafting else ("journey", "closure", "upgrading"),
                         default="crafting" if crafting else "journey")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
@@ -28,7 +28,7 @@ def main(crafting=False):
         result = subprocess.run(["dotnet", "build", str(root / "sMPGWM.Tests/sMPGWM.Tests.csproj"), "--verbosity", "minimal"], cwd=root)
         if result.returncode:
             return result.returncode
-    suite = "crafting" if crafting else "trading"
+    suite = args.scenario if crafting or args.scenario == "upgrading" else "trading"
     output = root / f"sMPGWM.Tests/TestResults/{suite}-transport" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     output.mkdir(parents=True)
     staging_parent = (root / f"artifacts/{suite}-transport").resolve()
@@ -109,7 +109,7 @@ script = ExtResource("1")
         elif args.scenario == "closure":
             limitations.append("Test gates deliberately hold execution and serialized replies to enforce close/trade ordering")
             limitations.append("Headless UI close-button signals are exercised; physical mouse input and frame-time performance are not measured")
-        else:
+        elif args.scenario == "journey":
             limitations.extend(["Replenishment simulation deadline advanced explicitly", "Competing requests may reach different quote revisions"])
         (output / "summary.json").write_text(json.dumps({"transport": "ENet", "scenario": args.scenario,
             "participants": len(modes), "failures": failures, "limitations": limitations}, indent=2))

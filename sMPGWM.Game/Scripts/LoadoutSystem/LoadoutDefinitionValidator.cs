@@ -42,7 +42,8 @@ internal static class LoadoutDefinitionValidator
         ValidateTools(loadout, loadout.SecondaryTools);
     }
 
-    internal static void Validate(StartingInventoryDefinition inventory, DefinitionSet<ItemDefinition> items)
+    internal static void Validate(StartingInventoryDefinition inventory, DefinitionSet<ItemDefinition> items,
+        GameplayCatalogues? catalogues = null)
     {
         var ids = new HashSet<string>(StringComparer.Ordinal);
         long stacks = 0;
@@ -51,6 +52,9 @@ internal static class LoadoutDefinitionValidator
             if (!ids.Add(entry.ItemId)) throw new ArgumentException($"{inventory.DisplayName} inventory: duplicate item '{entry.ItemId}'.");
             if (!items.TryGetById(entry.ItemId, out var item))
                 throw new ArgumentException($"{inventory.DisplayName} inventory: missing required item '{entry.ItemId}'.");
+            if (entry.QualityId != null && (item is not IngredientItemDefinition ingredient ||
+                catalogues != null && !EquipmentUpgradeRules.Qualities(ingredient, catalogues).TryGetById(entry.QualityId, out _)))
+                throw new ArgumentException($"{inventory.DisplayName} inventory: invalid QualityId '{entry.QualityId}' for '{entry.ItemId}'.");
             if (entry.Quantity <= 0) throw new ArgumentException($"{inventory.DisplayName} inventory: quantity must be positive for '{entry.ItemId}'.");
             var needed = entry.Quantity / item.StackLimit + (entry.Quantity % item.StackLimit == 0 ? 0 : 1);
             if (needed > ItemContainer.MaxCapacity - stacks)

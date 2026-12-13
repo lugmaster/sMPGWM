@@ -52,6 +52,11 @@ properties:
                 minLength: 1
                 maxLength: 64
                 pattern: ^\S+(?![\s\S])
+              QualityId:
+                type: string
+                minLength: 1
+                maxLength: 64
+                pattern: ^\S+(?![\s\S])
               Quantity:
                 type: integer
                 minimum: 1

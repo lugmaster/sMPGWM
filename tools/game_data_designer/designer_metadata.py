@@ -1,6 +1,6 @@
 """Form relation hints derived from the same explicit catalogue references."""
 
-from .catalog import ITEM_FILES, _GAMEPLAY_ARRAYS, _GAMEPLAY_SCALARS
+from .catalog import ITEM_FILES, _GAMEPLAY_ARRAYS, _GAMEPLAY_SCALARS, ingredient_quality_kinds
 
 
 def reference_rules(documents):
@@ -35,6 +35,10 @@ def reference_rules(documents):
             rules.append(rule)
         if document in {'items/' + name + '.yml' for name in ITEM_FILES}:
             rules.append({'document': document, 'path': ['Items', '*', 'Tier'], 'target_kind': 'equipment_tiers'})
+        if document == 'loadouts/starting_inventories.yml':
+            for item_id, kind in ingredient_quality_kinds(documents).items():
+                rules.append({'document': document, 'path': ['StartingInventories', '*', 'Items', '*', 'QualityId'],
+                              'target_kind': kind, 'when': {'sibling': 'ItemId', 'equals': item_id}, 'only_when': True})
         if document == 'loadouts/loadouts.yml':
             rules.append({'document': document, 'path': ['Loadouts', '*', 'SelectedAbilities', '*', 'Key'],
                           'target_kind': 'items', 'when': {'sibling': 'Kind', 'equals': 'Consumable'}})

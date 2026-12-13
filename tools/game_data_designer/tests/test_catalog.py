@@ -71,7 +71,9 @@ class CatalogTests(unittest.TestCase):
 
     def test_equipment_tier_relations_do_not_include_quality_slot_tiers(self):
         references = [r for r in describe_references(self.documents) if r.target_kind == 'equipment_tiers']
-        self.assertEqual(26, len(references))
+        equipment = [item for document in self.documents.values() for item in document.get('Items', []) if 'Tier' in item]
+        self.assertCountEqual([item['Tier'] for item in equipment], [r.target_key for r in references])
+        self.assertEqual(set(range(1, 6)), {r.target_key for r in references})
         self.assertTrue(all(type(r.target_key) is int and r.pointer[0] == 'Items' for r in references))
         rules = [r for r in reference_rules(self.documents) if r['target_kind'] == 'equipment_tiers']
         self.assertTrue(all(r['path'] == ['Items', '*', 'Tier'] for r in rules))
@@ -165,6 +167,21 @@ class CatalogTests(unittest.TestCase):
                 documents = copy.deepcopy(self.documents)
                 value_at(documents[document], pointer[:-1])[pointer[-1]] = value
                 self.assertTrue(validate_documents(documents, self.schemas))
+
+    def test_station_upgrades_and_ingredient_quality_references(self):
+        refs = describe_references(self.documents)
+        self.assertTrue(any(r.document == 'space_station_definitions.yml' and r.target_kind == 'equipment_categories'
+                            and r.target_key == 'weapon' for r in refs))
+        rules = reference_rules(self.documents)
+        for item_id, kind in (('pale_cyan_shard', 'shard_qualities'), ('red_stardust', 'stardust_qualities')):
+            self.assertTrue(any(r.target_kind == kind and r.pointer[-1] == 'QualityId' for r in refs))
+            self.assertTrue(any(r['target_kind'] == kind and r['when'] == {'sibling': 'ItemId', 'equals': item_id}
+                                for r in rules))
+        for item_id, quality in (('pale_cyan_shard', 'radiant'), ('red_stardust', 'pristine'), ('laser_mk2', 'pristine')):
+            documents = copy.deepcopy(self.documents)
+            documents['loadouts/starting_inventories.yml']['StartingInventories'][0]['Items'] = [
+                {'ItemId': item_id, 'QualityId': quality, 'Quantity': 1}]
+            self.assertTrue(validate_documents(documents, self.schemas))
 
     def test_ingredient_modifier_choices_match_operation_constraints(self):
         rules = reference_rules(self.documents)

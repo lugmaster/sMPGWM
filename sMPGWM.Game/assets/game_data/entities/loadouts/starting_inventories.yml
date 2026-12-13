@@ -10,22 +10,31 @@ StartingInventories:
   Description: "Development sandbox preset."
   Items:
   - ItemId: pale_cyan_shard
+    QualityId: pristine
     Quantity: 1
   - ItemId: cyan_white_shard
+    QualityId: remarkable
     Quantity: 1
   - ItemId: pitch_violet_shard
+    QualityId: ordinary
     Quantity: 1
   - ItemId: emerald_green_shard
+    QualityId: jagged
     Quantity: 1
   - ItemId: amber_gold_shard
+    QualityId: fractured
     Quantity: 1
   - ItemId: red_stardust
+    QualityId: radiant
     Quantity: 1
   - ItemId: orange_stardust
+    QualityId: pure
     Quantity: 1
   - ItemId: yellow_stardust
+    QualityId: crude
     Quantity: 1
   - ItemId: purple_stardust
+    QualityId: faint
     Quantity: 1
   - ItemId: ion_thruster
     Quantity: 2
@@ -164,4 +173,32 @@ StartingInventories:
   - ItemId: heliopax
     Quantity: 25
   - ItemId: vulcan_mk2
+    Quantity: 1
+  - ItemId: laser_mk2
+    Quantity: 1
+  - ItemId: laser_mk3
+    Quantity: 1
+  - ItemId: vulcan_mk3
+    Quantity: 1
+  - ItemId: mock_medium_weapon_mk3
+    Quantity: 1
+  - ItemId: mock_heavy_weapon_mk3
+    Quantity: 1
+  - ItemId: laser_mk4
+    Quantity: 1
+  - ItemId: vulcan_mk4
+    Quantity: 1
+  - ItemId: mock_medium_weapon_mk4
+    Quantity: 1
+  - ItemId: mock_heavy_weapon_mk4
+    Quantity: 1
+  - ItemId: laser_mk5
+    Quantity: 1
+  - ItemId: vulcan_mk5
+    Quantity: 1
+  - ItemId: mock_medium_weapon_mk5
+    Quantity: 1
+  - ItemId: mock_heavy_weapon_mk5
+    Quantity: 1
+  - ItemId: prototype_laser_mk3
     Quantity: 1

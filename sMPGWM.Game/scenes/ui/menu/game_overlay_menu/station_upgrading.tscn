@@ -1,0 +1,245 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/UiSystem/OverlayMenuSystem/StationUpgradingMenu.cs" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/ui/base/clickable_icon.tscn" id="2"]
+
+[node name="Upgrading" type="VBoxContainer"]
+custom_minimum_size = Vector2(940, 455)
+theme_override_constants/separation = 12
+script = ExtResource("1")
+
+[node name="Columns" type="HBoxContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+
+[node name="Equipment" type="PanelContainer" parent="Columns"]
+layout_mode = 2
+custom_minimum_size = Vector2(238, 0)
+
+[node name="Padding" type="MarginContainer" parent="Columns/Equipment"]
+layout_mode = 2
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_right = 10
+
+[node name="Content" type="VBoxContainer" parent="Columns/Equipment/Padding"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Columns/Equipment/Padding/Content"]
+layout_mode = 2
+text = "Item to upgrade"
+theme_override_font_sizes/font_size = 16
+
+[node name="Target" type="HBoxContainer" parent="Columns/Equipment/Padding/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TargetIcon" parent="Columns/Equipment/Padding/Content/Target" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Item" type="VBoxContainer" parent="Columns/Equipment/Padding/Content/Target"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+
+[node name="SelectTarget" type="Button" parent="Columns/Equipment/Padding/Content/Target/Item"]
+unique_name_in_owner = true
+layout_mode = 2
+clip_text = true
+text = "Choose from cargo"
+
+[node name="Category" type="Label" parent="Columns/Equipment/Padding/Content/Target/Item"]
+unique_name_in_owner = true
+layout_mode = 2
+clip_text = true
+self_modulate = Color(0.75, 0.75, 0.75, 1)
+
+[node name="Divider" type="HSeparator" parent="Columns/Equipment/Padding/Content"]
+layout_mode = 2
+
+[node name="Slots" type="ScrollContainer" parent="Columns/Equipment/Padding/Content"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Groups" type="VBoxContainer" parent="Columns/Equipment/Padding/Content/Slots"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="ShardTitle" type="Label" parent="Columns/Equipment/Padding/Content/Slots/Groups"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Shard slots"
+
+[node name="ShardSlots" type="GridContainer" parent="Columns/Equipment/Padding/Content/Slots/Groups"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 2
+theme_override_constants/h_separation = 8
+
+[node name="StardustTitle" type="Label" parent="Columns/Equipment/Padding/Content/Slots/Groups"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Stardust slots"
+
+[node name="StardustSlots" type="GridContainer" parent="Columns/Equipment/Padding/Content/Slots/Groups"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 2
+theme_override_constants/h_separation = 8
+
+[node name="Capacity" type="Label" parent="Columns/Equipment/Padding/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="Modifiers" type="PanelContainer" parent="Columns"]
+layout_mode = 2
+custom_minimum_size = Vector2(344, 0)
+size_flags_horizontal = 3
+
+[node name="Padding" type="MarginContainer" parent="Columns/Modifiers"]
+layout_mode = 2
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_right = 10
+
+[node name="Content" type="VBoxContainer" parent="Columns/Modifiers/Padding"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Columns/Modifiers/Padding/Content"]
+layout_mode = 2
+text = "Available modifiers"
+theme_override_font_sizes/font_size = 16
+
+[node name="Allocation" type="Label" parent="Columns/Modifiers/Padding/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Allocated modifiers"
+clip_text = true
+
+[node name="Progress" type="ProgressBar" parent="Columns/Modifiers/Padding/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 10)
+show_percentage = false
+step = 1.0
+
+[node name="Divider" type="HSeparator" parent="Columns/Modifiers/Padding/Content"]
+layout_mode = 2
+
+[node name="Scroll" type="ScrollContainer" parent="Columns/Modifiers/Padding/Content"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ModifierRows" type="VBoxContainer" parent="Columns/Modifiers/Padding/Content/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+
+[node name="Remaining" type="Label" parent="Columns/Modifiers/Padding/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+self_modulate = Color(0.75, 0.75, 0.75, 1)
+
+[node name="Result" type="PanelContainer" parent="Columns"]
+layout_mode = 2
+custom_minimum_size = Vector2(304, 0)
+
+[node name="Padding" type="MarginContainer" parent="Columns/Result"]
+layout_mode = 2
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_right = 10
+
+[node name="Content" type="VBoxContainer" parent="Columns/Result/Padding"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Columns/Result/Padding/Content"]
+layout_mode = 2
+text = "Result preview"
+theme_override_font_sizes/font_size = 16
+
+[node name="TargetName" type="Label" parent="Columns/Result/Padding/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+clip_text = true
+self_modulate = Color(0.75, 0.75, 0.75, 1)
+
+[node name="Divider" type="HSeparator" parent="Columns/Result/Padding/Content"]
+layout_mode = 2
+
+[node name="Scroll" type="ScrollContainer" parent="Columns/Result/Padding/Content"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Details" type="VBoxContainer" parent="Columns/Result/Padding/Content/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Stats" type="GridContainer" parent="Columns/Result/Padding/Content/Scroll/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 3
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 2
+
+[node name="Divider" type="HSeparator" parent="Columns/Result/Padding/Content/Scroll/Details"]
+layout_mode = 2
+
+[node name="SummaryHeading" type="Label" parent="Columns/Result/Padding/Content/Scroll/Details"]
+layout_mode = 2
+text = "Combined new modifiers"
+
+[node name="Summary" type="Label" parent="Columns/Result/Padding/Content/Scroll/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+self_modulate = Color(0.75, 0.75, 0.75, 1)
+
+[node name="Divider" type="HSeparator" parent="."]
+layout_mode = 2
+
+[node name="Actions" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Cost" type="Label" parent="Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(238, 40)
+autowrap_mode = 2
+vertical_alignment = 1
+
+[node name="Clear" type="Button" parent="Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(160, 0)
+text = "Clear selection"
+
+[node name="Apply" type="Button" parent="Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Apply upgrades"
+disabled = true
+
+[node name="Picker" type="PopupMenu" parent="."]
+unique_name_in_owner = true

@@ -225,9 +225,10 @@ class DesignerBackendTests(unittest.TestCase):
         self.assertEqual(self.record(self.store.snapshot(), 'equipment_tiers', 2)['id'], first['id'])
 
     def test_old_authoring_database_is_rejected_without_migration(self):
-        self.store._db.execute("UPDATE metadata SET value = '1' WHERE key = 'initialized'")
-        with self.assertRaisesRegex(DesignerError, 'Unsupported authoring database format'):
-            Store(self.database, SEED, self.exports)
+        for marker in ('1', '3'):
+            self.store._db.execute("UPDATE metadata SET value = ? WHERE key = 'initialized'", (marker,))
+            with self.assertRaisesRegex(DesignerError, 'Unsupported authoring database format'):
+                Store(self.database, SEED, self.exports)
 
     def test_old_export_folders_are_not_offered_or_restored(self):
         self.store.export()

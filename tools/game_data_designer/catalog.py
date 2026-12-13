@@ -77,7 +77,7 @@ _GAMEPLAY_ARRAYS = {
     'AbilityIds': 'abilities', 'EffectIds': 'effects', 'ClassificationIds': 'classifications',
     'ModifiedStatIds': 'stats', 'BlockedByConditions': 'conditions',
     'GrantedConditions': 'conditions', 'GrantedConditionsAfterFirstTick': 'conditions',
-    'CraftingRecipeIds': 'recipes',
+    'CraftingRecipeIds': 'recipes', 'UpgradeEquipmentCategoryIds': 'equipment_categories',
 }
 
 
@@ -113,6 +113,16 @@ def describe_entities(documents: dict) -> list[Entity]:
     if atlas_path in documents:
         entities.append(Entity('asteroid_atlases', documents[atlas_path]['AtlasId'], atlas_path, (), 'AtlasId'))
     return entities
+
+
+def ingredient_quality_kinds(documents: dict) -> dict[str, str]:
+    kinds = {}
+    for path, root, kind in (
+            ('items/shard_definitions.yml', 'ShardDefinitions', 'shard_qualities'),
+            ('items/stardust_definition.yml', 'StardustDefinitions', 'stardust_qualities')):
+        for item in documents.get(path, {}).get(root, []):
+            kinds[item['Id']] = kind
+    return kinds
 
 
 def describe_references(documents: dict) -> list[Reference]:
@@ -159,6 +169,14 @@ def describe_references(documents: dict) -> list[Reference]:
         elif document == 'worlds/universe.yml':
             for size, game_type in contents['RequiredPlanets'].items():
                 add(document, ('RequiredPlanets', size), 'celestial_types', game_type)
+
+    inventory_path = 'loadouts/starting_inventories.yml'
+    quality_kinds = ingredient_quality_kinds(documents)
+    for index, inventory in enumerate(documents.get(inventory_path, {}).get('StartingInventories', [])):
+        for slot, item in enumerate(inventory['Items']):
+            if 'QualityId' in item and item['ItemId'] in quality_kinds:
+                add(inventory_path, ('StartingInventories', index, 'Items', slot, 'QualityId'),
+                    quality_kinds[item['ItemId']], item['QualityId'])
 
     loadout_path = 'loadouts/loadouts.yml'
     for index, loadout in enumerate(documents.get(loadout_path, {}).get('Loadouts', [])):

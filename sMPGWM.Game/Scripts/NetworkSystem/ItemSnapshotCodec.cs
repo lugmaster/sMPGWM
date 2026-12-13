@@ -12,6 +12,8 @@ namespace sMPGWM.Scripts.NetworkSystem;
 internal static class ItemSnapshotCodec
 {
     internal const int MaxInventorySlots = ItemContainer.MaxCapacity;
+    internal const int SlotFields = 12;
+    private const int Quality = 10, Upgrades = 11;
 
     internal static Array Encode(PlayerSession player)
     {
@@ -35,14 +37,33 @@ internal static class ItemSnapshotCodec
         var rows = new Array();
         foreach (var item in slots)
         {
-            using var row = item == null ? new Array() : new Array { checked((long)item.Id.Value), item.DefinitionId, item.Count,
-                item.WeaponRuntimeState?.NextEligibleTick ?? (double)(item.ToolRuntimeState?.NextPulseTick ?? 0),
-                item.WeaponRuntimeState?.Sequence ?? item.ToolRuntimeState?.Sequence ?? 0, item.WeaponRuntimeState?.LastAcceptedTick ?? -1,
-                item.WeaponRuntimeState?.Revision ?? item.ToolRuntimeState?.Sequence ?? 0, item.WeaponRuntimeState?.Rounds ?? 0,
-                item.WeaponRuntimeState?.ReloadStartTick ?? -1, item.WeaponRuntimeState?.ReloadDeadlineTick ?? -1 };
+            using var row = item == null ? new Array() : EncodeSlot(item);
             rows.Add(row);
         }
         return rows;
+    }
+
+    private static Array EncodeSlot(ItemEntity item)
+    {
+        var data = GameplayDefinitions.Current;
+        var quality = item.BaseDefinition is IngredientItemDefinition ingredient
+            ? EquipmentUpgradeRules.Qualities(ingredient).GetIndexById(item.Quality!.Id) : -1;
+        using var upgrades = new Array();
+        for (var i = 0; i < item.Upgrades.Count; i++)
+        {
+            var upgrade = item.Upgrades[i];
+            using var entry = new Array { data.Items.GetIndexById(upgrade.Ingredient.Id),
+                EquipmentUpgradeRules.Qualities(upgrade.Ingredient).GetIndexById(upgrade.Quality.Id) };
+            for (var j = 0; j < upgrade.Modifiers.Count; j++)
+                entry.Add(data.Modifiers.GetIndexById(upgrade.Modifiers[j].Id));
+            upgrades.Add(entry);
+        }
+        return new Array { checked((long)item.Id.Value), data.Items.GetIndexById(item.DefinitionId), item.Count,
+            item.WeaponRuntimeState?.NextEligibleTick ?? (double)(item.ToolRuntimeState?.NextPulseTick ?? 0),
+            item.WeaponRuntimeState?.Sequence ?? item.ToolRuntimeState?.Sequence ?? 0, item.WeaponRuntimeState?.LastAcceptedTick ?? -1,
+            item.WeaponRuntimeState?.Revision ?? item.ToolRuntimeState?.Sequence ?? 0, item.WeaponRuntimeState?.Rounds ?? 0,
+            item.WeaponRuntimeState?.ReloadStartTick ?? -1, item.WeaponRuntimeState?.ReloadDeadlineTick ?? -1,
+            quality, upgrades };
     }
 
     internal static bool Apply(Array rows, PlayerSession player, System.Action? installAggregate = null)
@@ -99,16 +120,15 @@ internal static class ItemSnapshotCodec
             if (rows[i].VariantType != Variant.Type.Array) return false;
             using var row = rows[i].AsGodotArray();
             if (row.Count == 0) continue;
-            if (row.Count != 10 || row[0].VariantType != Variant.Type.Int || row[1].VariantType != Variant.Type.String ||
+            if (row.Count != SlotFields || row[0].VariantType != Variant.Type.Int ||
                 row[2].VariantType != Variant.Type.Int || row[3].VariantType != Variant.Type.Float ||
-                row[4].VariantType != Variant.Type.Int || row[5].VariantType != Variant.Type.Int) return false;
-            for (var field = 6; field < 10; field++) if (row[field].VariantType != Variant.Type.Int) return false;
+                row[Upgrades].VariantType != Variant.Type.Array) return false;
+            for (var field = 4; field <= Quality; field++) if (row[field].VariantType != Variant.Type.Int) return false;
             var id = row[0].AsInt64();
-            var definitionId = row[1].AsString();
             var count = row[2].AsInt64();
-            if (id <= 0 || !identities.Add(id) || definitionId.Length > 128 ||
-                !GameplayDefinitions.Current.Items.TryGetById(definitionId, out var definition) || count <= 0 || count > definition.StackLimit) return false;
-            slots[i] = new(ItemEntityId.FromNetwork(id), definition, (int)count);
+            if (id is <= 0 or long.MaxValue || !identities.Add(id) ||
+                !TryResolve(row[1], GameplayDefinitions.Current.Items, out var definition) || count <= 0 || count > definition.StackLimit ||
+                !TryDecodeItem(row, ItemEntityId.FromNetwork(id), definition, (int)count, out slots[i])) return false;
             var next = row[3].AsDouble(); var sequence = row[4].AsInt64(); var last = row[5].AsInt64();
             if (!double.IsFinite(next) || next < 0 || next > SnapshotEnvelope.MaxTick || sequence < 0 || sequence == long.MaxValue ||
                 last < -1 || last > SnapshotEnvelope.MaxTick) return false;
@@ -129,6 +149,47 @@ internal static class ItemSnapshotCodec
             else if (next != 0 || sequence != 0 || last != -1 || row[6].AsInt64() != 0 || row[7].AsInt64() != 0 ||
                 row[8].AsInt64() != -1 || row[9].AsInt64() != -1) return false;
         }
+        return true;
+    }
+
+    private static bool TryDecodeItem(Array row, ItemEntityId id, ItemDefinition definition, int count, out ItemEntity? item)
+    {
+        item = null;
+        IngredientQualityDefinition? quality = null;
+        if (definition is IngredientItemDefinition ingredient)
+        {
+            if (!TryResolve(row[Quality], EquipmentUpgradeRules.Qualities(ingredient), out quality)) return false;
+        }
+        else if (row[Quality].AsInt64() != -1) return false;
+
+        using var entries = row[Upgrades].AsGodotArray();
+        if (entries.Count == 0) return ItemEntity.TryCreate(id, definition, count, quality, [], out item);
+        var data = GameplayDefinitions.Current;
+        if (definition.Tier is not { } tier || !data.EquipmentTiers.TryGetByTier(tier, out var capacity) ||
+            entries.Count > (long)capacity.ShardSlots + capacity.StardustSlots) return false;
+        var upgrades = new AppliedIngredient[entries.Count];
+        for (var i = 0; i < entries.Count; i++)
+        {
+            if (entries[i].VariantType != Variant.Type.Array) return false;
+            using var entry = entries[i].AsGodotArray();
+            if (entry.Count < 2 || !TryResolve(entry[0], data.Items, out var source) || source is not IngredientItemDefinition applied ||
+                !TryResolve(entry[1], EquipmentUpgradeRules.Qualities(applied), out var appliedQuality) ||
+                entry.Count - 2 != EquipmentUpgradeRules.ModifierCount(appliedQuality)) return false;
+            var modifiers = new EquipmentModifierDefinition[entry.Count - 2];
+            for (var j = 0; j < modifiers.Length; j++)
+                if (!TryResolve(entry[j + 2], data.Modifiers, out modifiers[j])) return false;
+            upgrades[i] = new(applied, appliedQuality, modifiers);
+        }
+        return ItemEntity.TryCreate(id, definition, count, quality, upgrades, out item);
+    }
+
+    private static bool TryResolve<T>(Variant value, DefinitionSet<T> catalogue, out T definition) where T : GameplayDefinition
+    {
+        definition = null!;
+        if (value.VariantType != Variant.Type.Int) return false;
+        var index = value.AsInt64();
+        if (index < 0 || index >= catalogue.All.Count) return false;
+        definition = catalogue.All[(int)index];
         return true;
     }
 }
