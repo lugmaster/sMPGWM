@@ -1,27 +1,27 @@
-Version: "3.0"
+Version: "3.1"
 SchemaVersion: "3.0"
 Tabs:
-  - Id: modules
-    DisplayName: Modules
-    Icon: IconsOne.Travel.SpaceshipJetShooter
-    Description: "Show engines, reactors, batteries, radar scanners, weapon fixtures, and tool fixtures."
-  - Id: defense
-    DisplayName: Defense
-    Icon: IconsTwo.Delapouite.ArmorUpgrade
-    Description: "Show hulls and shield generators."
-  - Id: weapons
-    DisplayName: Weapons
-    Icon: IconsOne.Warfare.WeaponSniperRifleGun
-    Description: "Show only Weapons."
-  - Id: tools
-    DisplayName: Tools
-    Icon: IconsTwo.Lorc.BubblingBeam
-    Description: "Show only tools."
-  - Id: consumable
-    DisplayName: Consumables
-    Icon: IconsOne.Alchemy.PotionVialBottleHeartHealthLifeFull
-    Description: "Show only Consumables."
-  - Id: crafting
-    DisplayName: Crafting
-    Icon: IconsOne.Alchemy.Arsenic
-    Description: "Show resources and materials."
+- Id: modules
+  DisplayName: Modules
+  Icon: IconsOne.Travel.SpaceshipJetShooter
+  Description: "Show engines, reactors, batteries, radar scanners, weapon fixtures, and tool fixtures."
+- Id: defense
+  DisplayName: Defense
+  Icon: IconsTwo.Delapouite.ArmorUpgrade
+  Description: "Show hulls and shield generators."
+- Id: weapons
+  DisplayName: Weapons
+  Icon: IconsOne.Warfare.WeaponSniperRifleGun
+  Description: "Show only Weapons."
+- Id: tools
+  DisplayName: Tools
+  Icon: IconsTwo.Lorc.BubblingBeam
+  Description: "Show only tools."
+- Id: consumable
+  DisplayName: Consumables
+  Icon: IconsOne.Alchemy.PotionVialBottleHeartHealthLifeFull
+  Description: "Show only Consumables."
+- Id: crafting
+  DisplayName: Crafting
+  Icon: IconsOne.Alchemy.Arsenic
+  Description: "Show resources and materials."

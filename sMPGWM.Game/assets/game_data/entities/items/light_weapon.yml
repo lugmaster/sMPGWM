@@ -1,4 +1,4 @@
-Version: "3.0"
+Version: "3.1"
 SchemaVersion: "3.0"
 Items:
 - Id: vulcan_mk1
@@ -73,8 +73,6 @@ Items:
     Mode: Ammunition
     AmmoCapacity: 80
     ReloadDuration: 1200
-
-# Provisional examples for tier 3 to 5 upgrades.
 - Id: laser_mk3
   DisplayName: Laser Mk3
   Tier: 3

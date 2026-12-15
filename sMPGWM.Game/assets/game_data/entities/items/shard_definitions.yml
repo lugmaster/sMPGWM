@@ -1,75 +1,71 @@
-Version: "3.0"
+Version: "3.1"
 SchemaVersion: "3.0"
-
-# Every offered modifier native to the equipment or listed in its category AdditionalModifierIds is available.
-# An unused shard has a definition and quality; choices are made when applying it to equipment.
-# Shards offer flat modifiers; repeated selections add their values together.
 ShardDefinitions:
-  - Id: pale_cyan_shard
-    DisplayName: Pale-Cyan Shard
-    Description: "A shard capable of enhancing offensive capabilities."
-    CategoryId: shard
-    BaseValue: 45
-    CanStack: false
-    Mass: 10
-    OfferedModifierIds:
-      - ammo_capacity_flat
-      - attack_speed_flat
-      - reload_duration_flat
-      - weapon_damage_flat
-  - Id: cyan_white_shard
-    DisplayName: Cyan-White Shard
-    Description: "A shard capable of enhancing defensive capabilities."
-    CategoryId: shard
-    BaseValue: 60
-    CanStack: false
-    Mass: 10
-    OfferedModifierIds:
-      - armor_flat
-      - health_flat
-      - shield_down_time_flat
-      - shield_flat
-      - shield_recharge_time_flat
-  - Id: pitch_violet_shard
-    DisplayName: Pitch-Violet Shard
-    Description: "A shard capable of enhancing energy systems."
-    CategoryId: shard
-    BaseValue: 8
-    CanStack: false
-    Mass: 10
-    OfferedModifierIds:
-      - energy_consumption_flat
-      - energy_per_shot_flat
-      - energy_production_flat
-      - energy_storage_flat
-      - tool_energy_consumption_flat
-  - Id: emerald_green_shard
-    DisplayName: Emerald-Green Shard
-    Description: "A shard capable of enhancing movement capabilities."
-    CategoryId: shard
-    BaseValue: 7
-    CanStack: false
-    Mass: 10
-    OfferedModifierIds:
-      - acceleration_flat
-      - afterburner_acceleration_flat
-      - afterburner_speed_flat
-      - mass_flat
-      - rotation_speed_flat
-      - speed_flat
-  - Id: amber_gold_shard
-    DisplayName: Amber-Gold Shard
-    Description: "A shard capable of enhancing utility systems."
-    CategoryId: shard
-    BaseValue: 9
-    CanStack: false
-    Mass: 10
-    OfferedModifierIds:
-      - cargo_capacity_flat
-      - cooldown_reduction_flat
-      - mining_efficiency_flat
-      - mining_impact_flat
-      - radar_range_flat
-      - repair_rate_flat
-      - tool_slots_flat
-      - weapon_slots_flat
+- Id: pale_cyan_shard
+  DisplayName: Pale-Cyan Shard
+  Description: "A shard capable of enhancing offensive capabilities."
+  CategoryId: shard
+  BaseValue: 45
+  CanStack: false
+  Mass: 10
+  OfferedModifierIds:
+  - ammo_capacity_flat
+  - attack_speed_flat
+  - reload_duration_flat
+  - weapon_damage_flat
+- Id: cyan_white_shard
+  DisplayName: Cyan-White Shard
+  Description: "A shard capable of enhancing defensive capabilities."
+  CategoryId: shard
+  BaseValue: 60
+  CanStack: false
+  Mass: 10
+  OfferedModifierIds:
+  - armor_flat
+  - health_flat
+  - shield_down_time_flat
+  - shield_flat
+  - shield_recharge_time_flat
+- Id: pitch_violet_shard
+  DisplayName: Pitch-Violet Shard
+  Description: "A shard capable of enhancing energy systems."
+  CategoryId: shard
+  BaseValue: 8
+  CanStack: false
+  Mass: 10
+  OfferedModifierIds:
+  - energy_consumption_flat
+  - energy_per_shot_flat
+  - energy_production_flat
+  - energy_storage_flat
+  - tool_energy_consumption_flat
+- Id: emerald_green_shard
+  DisplayName: Emerald-Green Shard
+  Description: "A shard capable of enhancing movement capabilities."
+  CategoryId: shard
+  BaseValue: 7
+  CanStack: false
+  Mass: 10
+  OfferedModifierIds:
+  - acceleration_flat
+  - afterburner_acceleration_flat
+  - afterburner_speed_flat
+  - mass_flat
+  - rotation_speed_flat
+  - speed_flat
+- Id: amber_gold_shard
+  DisplayName: Amber-Gold Shard
+  Description: "A shard capable of enhancing utility systems."
+  CategoryId: shard
+  BaseValue: 9
+  CanStack: false
+  Mass: 10
+  OfferedModifierIds:
+  - cargo_capacity_flat
+  - cooldown_reduction_flat
+  - mining_efficiency_flat
+  - mining_impact_flat
+  - radar_range_flat
+  - repair_rate_flat
+  - tool_slots_flat
+  - weapon_slots_flat

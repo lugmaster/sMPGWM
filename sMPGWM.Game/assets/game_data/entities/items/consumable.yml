@@ -1,4 +1,4 @@
-Version: "3.0"
+Version: "3.1"
 SchemaVersion: "3.0"
 Items:
 - Id: mock_standard_consumable
@@ -20,35 +20,40 @@ Items:
 - Id: heal-mock-item
   DisplayName: Heal Mock Item
   CategoryId: consumable
-  AbilityIds: [heal]
+  AbilityIds:
+  - heal
   Description: "Test consumable that restores 35 health to a living ally."
   StackLimit: 100
   Mass: 1
 - Id: disrupted-mock-item
   DisplayName: Disrupted Mock Item
   CategoryId: consumable
-  AbilityIds: [disrupted]
+  AbilityIds:
+  - disrupted
   Description: "Test consumable that disrupts a hostile ship briefly."
   StackLimit: 100
   Mass: 1
 - Id: revive-mock-item
   DisplayName: Revive Mock Item
   CategoryId: consumable
-  AbilityIds: [revive]
+  AbilityIds:
+  - revive
   Description: "Test consumable that revives an allied wreck with up to 50 health."
   StackLimit: 100
   Mass: 1
 - Id: onDeathFailSafe-mock-item
   DisplayName: Death Fail Safe Mock Item
   CategoryId: consumable
-  AbilityIds: [onDeathFailSafe]
+  AbilityIds:
+  - onDeathFailSafe
   Description: "Test consumable that protects an ally against one lethal hit."
   StackLimit: 100
   Mass: 1
 - Id: energyProductionSurge-mock-item
   DisplayName: Energy Production Surge Mock Item
   CategoryId: consumable
-  AbilityIds: [energyProductionSurge]
+  AbilityIds:
+  - energyProductionSurge
   Description: "Test consumable that temporarily increases an ally's energy production."
   StackLimit: 100
   Mass: 1

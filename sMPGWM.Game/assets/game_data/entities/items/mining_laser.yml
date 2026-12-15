@@ -1,19 +1,19 @@
-Version: "3.0"
+Version: "3.1"
 SchemaVersion: "3.0"
 Items:
-  - Id: mining_laser_mk1
-    DisplayName: Mining Laser Mk1
-    Tier: 1
-    CategoryId: mining_lasers
-    Description: "Precise laser firing continuously cutting resources from asteroids."
-    Mass: 3
-    Archetype: MiningLaser
-    DeliveryType: HitScan
-    PresentationId: shader
-    Impact: 6
-    EfficiencyPercent: 65
-    Range: 300
-    EnergyConsumption: 5
-    EnergyPerSec: 2
-    PulseInterval: 0.5
-    ToolSlots: 2
+- Id: mining_laser_mk1
+  DisplayName: Mining Laser Mk1
+  Tier: 1
+  CategoryId: mining_lasers
+  Description: "Precise laser firing continuously cutting resources from asteroids."
+  Mass: 3
+  Archetype: MiningLaser
+  DeliveryType: HitScan
+  PresentationId: shader
+  Impact: 6
+  EfficiencyPercent: 65
+  Range: 300
+  EnergyConsumption: 5
+  EnergyPerSec: 2
+  PulseInterval: 0.5
+  ToolSlots: 2

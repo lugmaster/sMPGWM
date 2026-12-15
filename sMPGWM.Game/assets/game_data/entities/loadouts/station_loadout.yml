@@ -1,15 +1,15 @@
-Version: "3.0"
+Version: "3.1"
 SchemaVersion: "3.0"
 StationLoadouts:
-  - Id: basic
-    RestockTargetPerItem: 100
-    ReplenishmentIntervalSeconds: 300
-    StartingCurrency: 5000
-  - Id: advanced
-    RestockTargetPerItem: 250
-    ReplenishmentIntervalSeconds: 180
-    StartingCurrency: 15000
-  - Id: superior
-    RestockTargetPerItem: 500
-    ReplenishmentIntervalSeconds: 120
-    StartingCurrency: 50000
+- Id: basic
+  RestockTargetPerItem: 100
+  ReplenishmentIntervalSeconds: 300
+  StartingCurrency: 5000
+- Id: advanced
+  RestockTargetPerItem: 250
+  ReplenishmentIntervalSeconds: 180
+  StartingCurrency: 15000
+- Id: superior
+  RestockTargetPerItem: 500
+  ReplenishmentIntervalSeconds: 120
+  StartingCurrency: 50000

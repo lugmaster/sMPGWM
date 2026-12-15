@@ -1,112 +1,60 @@
-Version: "3.0"
+Version: "3.1"
 SchemaVersion: "3.0"
-
-# Item categories reference these equipment categories through EquipmentCategoryId.
-# Every item in an equipment category requires Tier; ingredient slot counts come from EquipmentTierDefinitions.
-# Existing modifiers targeting native stats are implicit per equipment definition, including its supply mode.
-# Native support does not depend on the current stat value being nonzero.
-# Choices = ingredient OfferedModifierIds intersect (native modifiers union AdditionalModifierIds).
-# Native targets are local; eligible non-native targets are global.
-# Implicit on every category below: mass_decreased, mass_flat.
-# Category comments list the remaining implicit modifier IDs; supply-specific entries are conditional.
 EquipmentCategoryDefinitions:
-  - Id: engine
-    DisplayName: Engines
-    # Implicit: acceleration_flat, acceleration_increased.
-    # Implicit: afterburner_acceleration_flat, afterburner_acceleration_increased.
-    # Implicit: afterburner_speed_flat, afterburner_speed_increased.
-    # Implicit: energy_consumption_decreased, energy_consumption_flat.
-    # Implicit: rotation_speed_flat, rotation_speed_increased.
-    # Implicit: speed_flat, speed_increased.
-    AdditionalModifierIds: []
-
-  - Id: hull
-    DisplayName: Hulls
-    # Implicit: armor_flat, armor_increased.
-    AdditionalModifierIds:
-      - health_flat
-      - health_increased
-      - cargo_capacity_flat
-      - cargo_capacity_increased
-
-  - Id: shield_generator
-    DisplayName: Shield Generators
-    # Implicit: energy_consumption_decreased, energy_consumption_flat.
-    # Implicit: shield_down_time_decreased, shield_down_time_flat.
-    # Implicit: shield_flat, shield_increased.
-    # Implicit: shield_recharge_time_decreased, shield_recharge_time_flat.
-    AdditionalModifierIds:
-      - cooldown_reduction_flat
-      - cooldown_reduction_increased
-
-  - Id: reactor
-    DisplayName: Reactors
-    # Implicit: energy_production_flat, energy_production_increased.
-    AdditionalModifierIds:
-      - energy_per_shot_decreased
-      - energy_per_shot_flat
-      - tool_energy_consumption_decreased
-      - tool_energy_consumption_flat
-
-  - Id: battery
-    DisplayName: Batteries
-    # Implicit: energy_consumption_decreased, energy_consumption_flat.
-    # Implicit: energy_storage_flat, energy_storage_increased.
-    AdditionalModifierIds:
-      - shield_recharge_time_decreased
-      - shield_recharge_time_flat
-
-  - Id: radar_system
-    DisplayName: Radar Systems
-    # Implicit: energy_consumption_decreased, energy_consumption_flat.
-    # Implicit: radar_range_flat, radar_range_increased.
-    AdditionalModifierIds: []
-
-  - Id: weapon_fixture
-    DisplayName: Weapon Fixtures
-    # Implicit: weapon_slots_flat (fixture capacity).
-    AdditionalModifierIds:
-      - ammo_capacity_flat
-      - ammo_capacity_increased
-      - attack_speed_flat
-      - attack_speed_increased
-      - reload_duration_decreased
-      - reload_duration_flat
-
-  - Id: tool_fixture
-    DisplayName: Tool Fixtures
-    # Implicit: tool_slots_flat (fixture capacity).
-    AdditionalModifierIds:
-      - mining_efficiency_flat
-      - mining_efficiency_increased
-      - mining_impact_flat
-      - mining_impact_increased
-      - repair_rate_flat
-      - repair_rate_increased
-
-  - Id: weapon
-    DisplayName: Weapons
-    # Implicit: attack_speed_flat, attack_speed_increased.
-    # Implicit: energy_consumption_decreased, energy_consumption_flat.
-    # Implicit: weapon_damage_flat, weapon_damage_increased.
-    # Implicit with ammunition supply: ammo_capacity_flat, ammo_capacity_increased.
-    # Implicit with ammunition supply: reload_duration_decreased, reload_duration_flat.
-    # Implicit with energy supply: energy_per_shot_decreased, energy_per_shot_flat.
-    AdditionalModifierIds: []
-
-  - Id: mining_tool
-    DisplayName: Mining Tools
-    # Implicit: energy_consumption_decreased, energy_consumption_flat.
-    # Implicit: mining_efficiency_flat, mining_efficiency_increased.
-    # Implicit: mining_impact_flat, mining_impact_increased.
-    # Implicit: tool_energy_consumption_decreased, tool_energy_consumption_flat.
-    # Tool slot cost is not fixture capacity and has no modifier.
-    AdditionalModifierIds: []
-
-  - Id: repairing_tool
-    DisplayName: Repairing Tools
-    # Implicit: energy_consumption_decreased, energy_consumption_flat.
-    # Implicit: repair_rate_flat, repair_rate_increased.
-    # Implicit: tool_energy_consumption_decreased, tool_energy_consumption_flat.
-    # Tool slot cost is not fixture capacity and has no modifier.
-    AdditionalModifierIds: []
+- Id: engine
+  DisplayName: Engines
+  AdditionalModifierIds: []
+- Id: hull
+  DisplayName: Hulls
+  AdditionalModifierIds:
+  - health_flat
+  - health_increased
+  - cargo_capacity_flat
+  - cargo_capacity_increased
+- Id: shield_generator
+  DisplayName: Shield Generators
+  AdditionalModifierIds:
+  - cooldown_reduction_flat
+  - cooldown_reduction_increased
+- Id: reactor
+  DisplayName: Reactors
+  AdditionalModifierIds:
+  - energy_per_shot_decreased
+  - energy_per_shot_flat
+  - tool_energy_consumption_decreased
+  - tool_energy_consumption_flat
+- Id: battery
+  DisplayName: Batteries
+  AdditionalModifierIds:
+  - shield_recharge_time_decreased
+  - shield_recharge_time_flat
+- Id: radar_system
+  DisplayName: Radar Systems
+  AdditionalModifierIds: []
+- Id: weapon_fixture
+  DisplayName: Weapon Fixtures
+  AdditionalModifierIds:
+  - ammo_capacity_flat
+  - ammo_capacity_increased
+  - attack_speed_flat
+  - attack_speed_increased
+  - reload_duration_decreased
+  - reload_duration_flat
+- Id: tool_fixture
+  DisplayName: Tool Fixtures
+  AdditionalModifierIds:
+  - mining_efficiency_flat
+  - mining_efficiency_increased
+  - mining_impact_flat
+  - mining_impact_increased
+  - repair_rate_flat
+  - repair_rate_increased
+- Id: weapon
+  DisplayName: Weapons
+  AdditionalModifierIds: []
+- Id: mining_tool
+  DisplayName: Mining Tools
+  AdditionalModifierIds: []
+- Id: repairing_tool
+  DisplayName: Repairing Tools
+  AdditionalModifierIds: []
