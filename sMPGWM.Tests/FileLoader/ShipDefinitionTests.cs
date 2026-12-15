@@ -27,7 +27,7 @@ public class ShipDefinitionTests
         var ship = result.Value!.GetById("fighter");
         Assert.Multiple(() =>
         {
-            Assert.That((string)GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml")["Version"]!, Is.EqualTo("3.0"));
+            Assert.That((string)GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml")["Version"]!, Is.EqualTo("3.1"));
             Assert.That(ship.Name, Is.EqualTo("fighter"));
             Assert.That(ship.Description, Is.EqualTo("An agile combat ship with bonuses to speed, acceleration, and handling."));
             Assert.That(ship.TexturePath, Is.EqualTo("res://assets/mocks/ship_fighter_reference.png"));
@@ -47,7 +47,7 @@ public class ShipDefinitionTests
 
     [TestCase("Speed: 50.0", "Speed: invalid")]
     [TestCase("Speed: 50.0", "unknown: 350.0")]
-    [TestCase("Name: \"fighter\"", "Name: \" \"")]
+    [TestCase("Name: fighter\n", "Name: \" \"\n")]
     [TestCase("Health: 150", "")]
     [TestCase("Health: 150", "Health: 0")]
     [TestCase("Health: 150", "Health: -1")]
@@ -55,7 +55,7 @@ public class ShipDefinitionTests
     [TestCase("Health: 150", "Health: invalid")]
     public void InvalidDefinitionsIdentifySource(string original, string replacement)
     {
-        var result = Parse(Read("ship_definitions.yml").Replace(original, replacement));
+        var result = Parse(Read("ship_definitions.yml").ReplaceLineEndings("\n").Replace(original, replacement));
         Assert.That(result.IsSuccess, Is.False);
         Assert.That(result.Error!.ToDisplayString(), Does.Contain("ship_definitions.yml"));
     }
@@ -120,7 +120,7 @@ public class ShipDefinitionTests
 
     private static LoadResult<DefinitionSet<ShipDefinition>> Convert(JObject document)
     {
-        try { return LoadResult<DefinitionSet<ShipDefinition>>.Success(GameplayCatalogueLoader.LoadShips(_ => document, _ => true)); }
+        try { return LoadResult<DefinitionSet<ShipDefinition>>.Success(GameplayTestData.LoadShips(document)); }
         catch (CatalogueLoadException error)
         {
             return LoadResult<DefinitionSet<ShipDefinition>>.Failure(new DataLoadError("Invalid ship definitions", error.Message,

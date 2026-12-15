@@ -1,4 +1,3 @@
-using sMPGWM.Scripts.GameplayDataSystem;
 using System;
 using Godot;
 using sMPGWM.Scripts.ShipSystem;
@@ -16,8 +15,8 @@ public static class NewWorldState
         ArgumentNullException.ThrowIfNull(spawner);
         if (peer <= 0) throw new ArgumentOutOfRangeException(nameof(peer));
         if (spawnIndex < 0) throw new ArgumentOutOfRangeException(nameof(spawnIndex));
-        if (!GameplayDefinitions.Current.Ships.TryGetById(startup.ShipId, out _))
-            throw new ArgumentException("Unknown ship: " + startup.ShipId, nameof(startup));
+        if (!PlayerStartupData.IsPlayerShip(startup.ShipId))
+            throw new ArgumentException("Unknown player ship: " + startup.ShipId, nameof(startup));
         return new ShipSpawnRecord(peer, Guid.NewGuid().ToString("N"), startup.ShipId,
             spawner.Position(spawnIndex), spawner.Rotation, Vector2.Zero);
     }

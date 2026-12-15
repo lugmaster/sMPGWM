@@ -229,16 +229,20 @@ public partial class ShipController
         ShipPresentation.Snap();
     }
 
-    internal RestoredShipState CaptureRestorationState() => new(CaptureSpawnSyncState(), EquipmentController.ItemStore.Capture(InventoryController.ItemContainer),
-        EquipmentController.ItemStore.Capture(EquipmentController.ItemContainer), ShipRuntime.CaptureState(), CaptureMovementState())
-        { WeaponGroupConfiguration = EquipmentController.EquipmentSnapshot.WeaponGroupConfiguration, HostileShipAgentState = Agent?.CaptureState(), AbilitySelection = AbilitySelection.Entries };
+    internal RestoredShipState CaptureRestorationState() => new(CaptureSpawnSyncState(),
+        _entityInventory?.ItemStore.Capture(_entityInventory.ItemContainer),
+        _equipment?.ItemStore.Capture(_equipment.ItemContainer), ShipRuntime.CaptureState(), CaptureMovementState())
+        {
+            WeaponGroupConfiguration = _equipment?.EquipmentSnapshot.WeaponGroupConfiguration ?? WeaponGroupConfiguration.Empty,
+            HostileShipAgentState = Agent?.CaptureState(), AbilitySelection = _abilitySelection?.Entries ?? Array.Empty<AbilitySystem.AbilitySelectionEntry>()
+        };
 
     internal Action PrepareRestorationContainers(RestoredShipState saved, out ItemContainerRestoration equipment,
         out ItemContainerRestoration inventory)
     {
-        var equipmentState = saved.Equipment;
+        var equipmentState = saved.Equipment!;
         equipment = new(EquipmentController.ItemContainer, equipmentState);
-        inventory = new(InventoryController.ItemContainer, saved.Inventory);
+        inventory = new(InventoryController.ItemContainer, saved.Inventory!);
         var slots = new ItemEntity?[equipmentState.Slots.Count];
         for (var i = 0; i < slots.Length; i++) slots[i] = equipmentState.Slots[i];
         return EquipmentController.PrepareWeaponGroupConfirmation(slots, equipmentState.Revision, saved.WeaponGroupConfiguration);
@@ -250,7 +254,7 @@ public partial class ShipController
         try
         {
             ShipRuntime.RestoreState(saved.Runtime, GameplayDefinitions.Current);
-            AbilitySelection.Replace(saved.AbilitySelection);
+            if (!ShipRuntime.IsEnemy) AbilitySelection.Replace(saved.AbilitySelection);
             RestoreMovementState(saved.Movement);
         }
         finally { _suppressDestruction = false; }

@@ -16,7 +16,6 @@ public sealed class WorldPopulation
     private static readonly ContextLogger Log = new(nameof(WorldPopulation));
     private readonly GameWorld _world;
     private readonly ILoadout[] _playerLoadouts;
-    private readonly ILoadout[] _agentLoadouts;
     private bool _agentsActivated;
     public WorldPopulationDefinition Definition { get; }
 
@@ -25,18 +24,13 @@ public sealed class WorldPopulation
         _world = world;
         Definition = definition;
         _playerLoadouts = new ILoadout[definition.Players.Count];
-        _agentLoadouts = new ILoadout[definition.Agents.Count];
         for (var i = 0; i < _playerLoadouts.Length; i++)
         {
             var player = definition.Players[i];
             _playerLoadouts[i] = CreateLoadout(player.LoadoutId);
         }
-        for (var i = 0; i < _agentLoadouts.Length; i++)
-        {
-            var agent = definition.Agents[i];
-            _ = GameplayDefinitions.Current.Ships.GetById(agent.ShipId);
-            _agentLoadouts[i] = CreateLoadout(agent.LoadoutId);
-        }
+        foreach (var agent in definition.Agents)
+            AgentSpawner.GetDefinition(agent.ShipId);
     }
 
     private static ILoadout CreateLoadout(string loadoutId)
@@ -67,7 +61,7 @@ public sealed class WorldPopulation
             spawner.SpawnInterval = definition.IntervalMs;
             spawner.Radius = definition.Radius;
             spawner.Request = new HostileSpawnRequest(definition.ShipId, definition.Position,
-                definition.Rotation, definition.Faction, _agentLoadouts[i]) { SquadId = definition.SquadId };
+                definition.Rotation, definition.Faction) { SquadId = definition.SquadId };
         }
         _agentsActivated = true;
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"World population activated: agentSpawners={Definition.Agents.Count} playerSpawners={Definition.Players.Count}.");

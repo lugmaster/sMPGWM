@@ -74,7 +74,7 @@ In-memory world capture retains live world state and the next player spawn index
 
 The configuration switches `use_dev_loadout` and `use_dev_spawning_fixture` select the development ship setup. Asteroid fields are part of every generated world. Their counts, density, clearances, and placement controls are authored in `assets/game_data/entities/worlds/asteroids/asteroid_fields.yml`; resource and hardness ranges remain in `asteroid_types.yml`. Runtime regeneration, layout-bank size, preparation, pool, and transfer limits belong to `[asteroids]` in `config/config.cfg`. `max_instances_per_field` caps the final count in one field, including all layers, and is shared by generation, restored-state validation and network admission. The YAML `AsteroidCount` range is per layer; with `Layers: 2`, a range of 150?300 produces 300?600 asteroids. Raising this cap does not raise the separate body, shape or layout-memory budgets. The bundled native budgets cover the Large/Many maximum population with headroom; these are safety ceilings, not allocation targets. Only nearby fields become resident. Empty prewarmed pool bodies have no collision-shape nodes; a body creates the nodes required by its assigned appearance and retains them for reuse. `AsteroidPool.ShapeNodeCount` reports actual created nodes, while `ShapeCapacity` remains the per-body worst-case bound used for admission. `use_dev_map_reveal` and `use_dev_asteroid_reveal` set the initial development-only reveal switches in the in-game star map. Both switches change visibility without granting earned discovery.
 
-Loadouts select their starting cargo through two YAML catalogues:
+Player loadouts select their starting cargo through two YAML catalogues.
 
 | Packaged default | User override | Contents |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ Loadouts select their starting cargo through two YAML catalogues:
 
 Set `config.reload_config_on_start` to `false` before modifying user overrides; when enabled, startup replaces them with packaged defaults. Missing files are copied from the packaged defaults. The adjacent schema files document the supported fields. Both catalogues participate in normal gameplay compatibility checks, so multiplayer peers need matching content.
 
-Spawner descriptions select a loadout ID. Each loadout's required `StartingInventoryId` selects an inventory definition from `starting_inventories.yml`, so equipment and starting cargo can be configured together without changing C#. The supplied loadouts are `starter`, `alien_fighter`, and `development`; the first two reference `empty`, and the development loadout references the `development` inventory. To give starter ships development cargo, change the starter loadout's `StartingInventoryId: empty` to `StartingInventoryId: development`. The same association applies to player and agent ships.
+Player spawners select a loadout ID. The supplied `starter` loadout uses the `empty` inventory. The `development` loadout uses the `development` inventory. To give starter ships development cargo, set `StartingInventoryId` to `development` on the starter loadout.
 
 An equipment entry uses `Slot` and `ItemId`, weapon groups list slot keys, and a selected ability specifies `AbilityId`, `Kind`, and `Key`. Starting inventory entries use `ItemId` and `Quantity`. Several loadouts can reference the same inventory definition. Missing or unknown inventory references fail during definition loading.
 
@@ -98,25 +98,42 @@ StartingInventoryId: development
 
 Cargo quantities describe the inventory after equipping: equipping one weapon does not subtract from the configured cargo quantity. The shared C# applicator validates and equips the definitions through existing item-transfer rules. Modifying a starting definition affects newly created ships; it does not rewrite existing or restored ships.
 
+### Enemy ships
+
+An agent spawner selects an enemy by `Name` in [enemies.yml](assets/game_data/entities/enemies.yml). The user override lives at `user://config/ships/enemies.yml`. Enemy and player ship names share a namespace for spawning and replication. Players can only request ships from `ship_definitions.yml`.
+
+Each enemy defines its own health, armor, movement and shield values. `RotationSpeed` is the actual turn rate in radians per second. Shield recharge, shield downtime and weapon reload durations use milliseconds. The built-in hitscan weapon alternates between its fixture points and automatically reloads when empty. Its magazine and firing cadence belong to each spawned fighter. Agents have no equipment or cargo containers and skip energy simulation.
+
+```yaml
+AbilityIds:
+  - ability: shieldCapacityBoost
+    cooldown: 30
+Drops:
+  - ItemId: iron_ore
+    Quantity: 1
+```
+
+Enemy cooldowns use **seconds**. A successful cast starts the caster's timer, independent of the player's `CooldownMs` or energy cost. Zero allows immediate reuse subject to targeting and condition checks. The host spawns the listed resources once on destruction. Use `Drops: []` for no loot. Recycling refills shields, health and ammunition and clears ability cooldowns. Restoring a saved encounter preserves its current timers and ammunition.
+
 ## Current Features
 
 ### AbilitySystem
 
-**Ownership:** Each ship owns its inventory, equipment, ability grants, and active effects. Its `AbilitySet` is a live view of equipment, named grants, and universally available abilities; it does not grant or copy abilities. Players own hotbar shortcuts and local targeting. Agents own ability-use priorities and target selection through `AgentAbilityController`, without a hotbar. Both use the controlled ship's ability sources and the session's shared `AbilityRuntime`. The host has final authority over activation and its outcome.
+Player abilities come from the ship's equipment, inventory, grants, or universal abilities. Agents use the ability list in their enemy definition. Both share the host's `AbilityRuntime` for effect application and cooldown tracking.
 
-**Responsibility:** Decide whether a ship may use an ability on the selected target, then apply the supported effect. This includes checking the ability's source, the caster's condition, whether the target is a living ally, and targeting range. The supported activation path currently covers instant abilities with no resource cost or cooldown that apply temporary shield-capacity modifiers.
+The host checks the ability source, caster conditions, target relation, life state, range, and cooldown before applying the effect.
 
 **Contribution to gameplay:** Shield Capacity Boost lets a player support their own ship or a living allied ship within 600 world units. It adds 50 maximum shield for 30 seconds. Normal shield recharge fills the added capacity; activation does not immediately refill shields. Reapplying the boost refreshes its duration rather than stacking additional capacity. When it expires, current shields are reduced to the remaining maximum if necessary. Players activate equipment abilities through the hotbar, select a ship, and can cancel targeting with right-click or Escape.
 
 **Synced: Yes.** Clients send reliable activation requests to the host. The host validates and executes them, then reliably returns success or rejection to the requesting player. Resulting shield values and active effects are distributed through authoritative gameplay snapshots when state changes, on the 30 Hz network cadence. Target selection and the targeting cursor remain local to each player.
 
-**Responsibilities during Initialization Phase:** Prepare supported abilities from the loaded gameplay definitions, create the session's ability runtime, and establish each ship's ability grants from its equipment. Connect hotbar activation, targeting, and player feedback. When restoring a session, restore ability-related state alongside the ships. Ability use waits until the required ship and multiplayer state is ready.
+During initialization the game prepares supported abilities and connects player targeting and hotbar actions. Restoration recovers active effects and cooldowns with the ship.
 
 **Responsibilities during GamePlay Phase:** Handle ability selection and target validation, submit activation requests, and recheck ownership, equipment availability, caster condition, and target eligibility on the host before applying an effect. Report the outcome to the player. Temporary effects are tracked on the affected ship and expire through the gameplay simulation, with the resulting state synchronized to other players. Targeting is cancelled when the player loses control or the granting equipment is no longer available.
 
-**Player and agent activation:** A hotbar shortcut resolves an equipment slot to the current item identity. A player request carries the caster, control generation, target, ability, and source; the host rejects stale control or replaced equipment before executing it. An agent selects a source directly from the same ship-owned ability set and activates synchronously on the host. Agent actions need no client request or player reply; their effects use the existing gameplay snapshots.
+Players send the caster, control generation, target, ability, and source. The host rejects stale control or replaced equipment. Agent actions run directly on the host. Their effects and cooldowns use the shared gameplay snapshots.
 
-**Agent support policy:** The development encounter contains two equipped enemy fighters in one explicit squad. Each prioritizes a missing Shield Capacity Boost on itself, then a living squad companion in range, then attacking or patrolling. An accepted support activation suppresses firing for that simulation step; rejected attempts do not stall combat. Agents skip an already-active boost regardless of who applied it and reconsider after expiry. Two generators may therefore each self-shield without redundant companion casts. Policies choose actions but never grant abilities or bypass runtime eligibility. Squad membership survives authoritative state restoration; it is not required on movement replicas.
+The two development fighters belong to the same squad. Each tries to boost its own shield first, then a nearby squadmate whose boost is missing. A successful cast suppresses firing for that step. With both effect duration and cooldown at 30 seconds, fighters usually refresh their own boost when it expires. A fighter that already received a boost from a squadmate can spend its own cast on a companion.
 
 **Agent movement:** Local avoidance blends nearby ships' separation and predicted closest approach into bounded movement input, while combat aiming remains independent. Coincident ships choose stable opposing directions. It uses the normal movement motor and host replication without recurring neighbour-list allocations. The current 96-unit spacing is tuned for the development fighters; this is local steering, not obstacle pathfinding or a collision-free navigation guarantee.
 
@@ -248,7 +265,7 @@ Cargo quantities describe the inventory after equipping: equipping one weapon do
 
 ### ShieldSystem
 
-**Ownership:** Each ship owns its shield charge, capacity, and recovery downtime. Its installed shield generator and active modifiers determine shield capabilities. The host controls shield changes; clients receive the authoritative state.
+Each ship owns its shield charge, capacity, and recovery downtime. Player equipment or an enemy definition sets the base values. Temporary effects can modify them. The host controls shield changes and clients receive the confirmed state.
 
 **Responsibility:** Maintain shield charge within its capacity, recharge it when powered, drain it when power is unavailable, and track the recovery delay after depletion. Determine whether shield protection is available from the installed generator, power supply, remaining charge, and recovery state.
 
@@ -262,21 +279,21 @@ Cargo quantities describe the inventory after equipping: equipping one weapon do
 
 ### ShipSystem
 
-**Ownership:** The world owns each ship and its lifetime. A player session holds the assignment to the ship that player controls, and a ship can have at most one controlling player. Equipment, health, shields, energy, and active ability effects belong to the ship; the player's personal inventory remains separate. The host has authority over ship gameplay state.
+The world owns ship lifetimes. Player ships own their equipment, cargo and energy state. Every ship has health, shields and active effects, with the host controlling gameplay state.
 
-**Responsibility:** Bring together a ship's definition, physical presence, equipment, movement, resources, and abilities. Its definition supplies its appearance, collision shape, base mass, health capacity, and stat modifiers. Its loadout connects installed equipment to the capabilities used by the gameplay systems.
+Ship definitions supply appearance, collision geometry and firing points. Player loadouts supply equipment and modifiers. Enemy ships start from flat combat stats.
 
-**Contribution to gameplay:** Players currently start in a fighter. Equipping an engine, hull, shield generator, reactor, battery, and weapon equipment changes the ship's loadout, with supported equipment values determining movement, power balance, shields, and available abilities. The HUD shows the controlled ship's health, shields, energy, velocity, armor, and mass. Player ships share an allied faction for cooperative ability targeting. Health is tracked and displayed, but combat damage, combat destruction, and respawning are not yet implemented gameplay features.
+**Contribution to gameplay:** Players currently start in a fighter. Equipping an engine, hull, shield generator, reactor, battery, and weapon equipment changes the ship's loadout, with supported equipment values determining movement, power balance, shields, and available abilities. The HUD shows the controlled ship's health, shields, energy, velocity, armor, and mass. Player ships share an allied faction for cooperative ability targeting.
 
 **Synced: Yes.** The host reliably distributes ship creation, removal, and control assignments. Changed resources, effective stats, conditions, and active effects are sent in reliable gameplay snapshots on the 30 Hz network cadence. Movement uses unreliable snapshots at 30 Hz, with local prediction and correction for the controlled ship and smoothing for other ships. Detailed equipment contents are sent reliably to the controlling player; other players receive the resulting ship capabilities. Ship definitions load locally and participate in compatibility checks.
 
-**Responsibilities during Initialization Phase:** Load and validate ship definitions, then construct host-approved ships with their appearance, collision shape, starting movement state, equipment containers, and gameplay resources. Apply the starting loadout and allied faction, and assign each player their ship. Newly initialized ships start with full health and shields and empty energy storage. In-memory restoration can recover existing ship state instead. Joining clients receive authoritative ship state, and the local player's input, camera, equipment view, and HUD connect to their controlled ship before gameplay becomes ready.
+The host constructs ships with their appearance, collision shape, movement and gameplay resources. Player ships also receive equipment containers, inventory and a starting loadout. Clients receive the authoritative state before gameplay becomes ready.
 
 **Responsibilities during GamePlay Phase:** Keep each ship's capabilities consistent with equipment changes, power availability, and temporary effects. Participate in the shared simulation so resource and ability updates feed into movement and synchronized gameplay state. Present the controlled ship and other ships using their respective movement updates. Clear held input when control is lost, and release equipment and runtime state when the world removes the ship, including when its controlling player leaves or the session ends.
 
 ### StatSystem
 
-**Ownership:** Each ship owns its equipment-derived and effective gameplay stats. Shared stat definitions are loaded locally by each running game. The host calculates authoritative ship values; clients receive the confirmed results.
+The host calculates effective stats from each ship's base values and active effects. Clients receive the confirmed results.
 
 **Responsibility:** Combine ship modifiers, installed equipment, and supported temporary effects into the values used by movement, energy, shields, and the HUD. These include movement speeds and acceleration, mass, armor, shield capacity and recovery timing, and energy production, consumption, and storage. Keep calculated values non-negative and reject invalid results.
 
@@ -290,21 +307,21 @@ Cargo quantities describe the inventory after equipping: equipping one weapon do
 
 ### WeaponSystem
 
-**Ownership:** Carried weapon items belong to the player's inventory; installed weapons and their weapon fixture belong to the ship. The host controls equipment changes. Each player owns their local weapon hotbar shortcuts. Current weapon support is implemented through ItemSystem and EquipmentSystem, without a separate firing runtime.
+Players carry weapon items and install them in a fixture. Each enemy definition supplies one built-in weapon. The host advances both through the shared firing and reload simulation.
 
 **Responsibility:** Manage weapon categories, equipment placement, and the capacity supplied by the installed weapon fixture. Validate weapon definitions and their damage-source references, and supply equipped weapon mass and continuous energy demand to ship stats.
 
-**Contribution to gameplay:** Players can equip light, medium, and heavy weapons, consuming one, two, and three units of fixture capacity respectively. A fixture provides up to nine capacity units; without one, no weapons can remain equipped. Players can mix weapon sizes within that limit, and the equipment view shows remaining capacity. For example, nine units can accommodate nine light weapons or three heavy weapons. Equipped weapons add mass and continuous energy demand, while the fixture adds mass only. Weapon shortcuts can be assigned to the hotbar. Firing, projectile attacks, ammunition consumption, reloading, and damage application are not yet implemented; the corresponding weapon values currently remain definition data.
+**Contribution to gameplay:** Players can equip light, medium, and heavy weapons, consuming one, two, and three units of fixture capacity respectively. A fixture provides up to nine capacity units; without one, no weapons can remain equipped. Players can mix weapon sizes within that limit, and the equipment view shows remaining capacity. For example, nine units can accommodate nine light weapons or three heavy weapons. Equipped weapons add mass and continuous energy demand, while the fixture adds mass only. Weapon shortcuts can be assigned to the hotbar.
 
-**Synced: Yes.** Weapon and fixture transfers use reliable requests validated by the host. Confirmed inventory and equipment contents are sent reliably to the controlling player, including weapons returned to inventory after a fixture change. Changed contents are published on the 30 Hz network cadence, and transfer replies include the current contents. Other players receive resulting ship stats through gameplay synchronization. Hotbar shortcuts remain local, and there are no weapon-firing events to synchronize yet.
+The host confirms weapon transfers, publishes equipped item state to players, and sends accepted shots for presentation. Scanners display the enemy's built-in weapon, damage source, sustained DPS and ability cooldowns.
 
-**Responsibilities during Initialization Phase:** Load and validate weapon categories, weapon values, damage-source references, and fixture capacity. Create the ship's weapon equipment positions and install the starting fixture before its weapons. The current starter loadout includes a nine-capacity fixture and one light, one medium, and one heavy weapon, using six capacity units. Joining clients receive the authoritative equipment state before transfers become available.
+At startup the game validates weapon values, damage sources and presentation profiles. Player loadouts install the fixture before the weapons. Enemy weapons use their own flat values directly.
 
 **Responsibilities during GamePlay Phase:** Validate equipping, swapping, rearranging, and unequipping weapons against the fixture's capacity. Removing or replacing a fixture with a smaller one automatically returns enough weapons to inventory, starting with the highest-numbered occupied weapon positions; reject the change if the return cannot complete. Update ship mass, energy demand, and the capacity display after confirmed changes. Clear local hotbar shortcuts when their weapon positions become empty.
 
 ### WorldSystem
 
-**Ownership:** Each session owns a world containing its ships, player sessions, and shared item store. Ships own their equipment and gameplay state; player sessions own personal inventories and ship-control assignments. The host controls the authoritative world, while clients maintain synchronized local copies.
+Each session owns a world containing ships, player sessions, and a shared item store. The host controls the world and creates enemy drops. Clients maintain synchronized local copies.
 
 **Responsibility:** Track which ships and players exist, create and remove ships, and keep player-control assignments consistent. Provide the shared collection of ships used by gameplay simulation, ability targeting, and synchronization.
 

@@ -15,7 +15,7 @@ public static class DevelopmentWorldFixture
     {
         var player = developmentLoadout ? DefaultPlayerSpawner with { LoadoutId = "development" } : DefaultPlayerSpawner;
         AgentSpawnerDefinition[] agentSpawners = agents
-            ? [new("alien_fighter", new Vector2(640, 200), 0, 2, 1, "alien_fighter", 2, 15000, 100)]
+            ? [new("alien_fighter", new Vector2(640, 200), 0, 2, 1, 2, 15000, 100)]
             : [];
         return new WorldPopulationDefinition(seed, [player], agentSpawners);
     }

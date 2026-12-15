@@ -9,22 +9,16 @@ namespace sMPGWM.Scripts.GamePlaySystem;
 public sealed class AgentAbilityController
 {
     private readonly ShipController _ship;
-    private readonly AbilitySet _abilities;
-    private readonly AgentAbilityPolicy[] _policies;
-    private readonly bool _supportAllSelected;
+    private readonly IReadOnlyList<EnemyAbility> _abilities;
+    private readonly AgentAbilityPolicy[]? _policies;
 
-    public AgentAbilityController(ShipController ship)
-        : this(ship, (ship ?? throw new ArgumentNullException(nameof(ship))).AbilitySet,
-            Array.Empty<AgentAbilityPolicy>()) => _supportAllSelected = true;
-
-    public AgentAbilityController(ShipController ship, AbilitySet abilities, IReadOnlyList<AgentAbilityPolicy> policies)
+    public AgentAbilityController(ShipController ship, IReadOnlyList<AgentAbilityPolicy>? policies = null)
     {
         ArgumentNullException.ThrowIfNull(ship);
-        ArgumentNullException.ThrowIfNull(policies);
-        if (!ReferenceEquals(abilities, ship.AbilitySet))
-            throw new ArgumentException("The ability set must belong to the controlled ship.", nameof(abilities));
         _ship = ship;
-        _abilities = abilities;
+        _abilities = ship.Definition.Enemy?.Abilities ??
+            throw new ArgumentException("Agent abilities require an enemy definition.", nameof(ship));
+        if (policies == null) return;
         _policies = new AgentAbilityPolicy[policies.Count];
         for (var i = 0; i < policies.Count; i++) _policies[i] = policies[i];
     }
@@ -34,18 +28,16 @@ public sealed class AgentAbilityController
         if (!world.AuthoritativeItems || _ship.Agent is not { } agent || _ship.ControllingPlayer != null ||
             !_ship.ShipRuntime.AbilityAdmissionAvailable || !_ship.ShipRuntime.IsAlive || !world.Entities.TryGetValue(_ship.EntityId, out var registered) ||
             !ReferenceEquals(registered, _ship)) return false;
-        var selection = _ship.AbilitySelection.Entries;
-        for (var index = 0; index < selection.Count; index++)
+        for (var index = 0; index < _abilities.Count; index++)
         {
-            var selected = selection[index];
-            if (!TryGetTargets(selected.AbilityId, out var targetSelf, out var targetCompanions) ||
-                !_ship.AbilitySelection.TryGetSource(selected, out var source) ||
-                !runtime.GameplayCatalogues.AbilityDefinitions.TryGetPlan(selected.AbilityId, out var plan) ||
-                runtime.IsOnCooldown(_ship.ShipRuntime, plan.Definition.Id, tick) ||
-                !_abilities.IsAvailable(plan.Definition, source) ||
+            var id = _abilities[index].Ability;
+            if (!TryGetTargets(id, out var targetSelf, out var targetCompanions) ||
+                runtime.IsOnCooldown(_ship.ShipRuntime, id, tick) ||
+                !runtime.GameplayCatalogues.AbilityDefinitions.TryGetPlan(id, out var plan) ||
                 AbilityEligibility.CasterRejected(plan.Definition,
                     new AbilityActivationContext(_ship.ShipRuntime, _ship.ShipRuntime, 0), out _)) continue;
-            if (targetSelf && TryActivate(_ship, source, plan, runtime, tick)) return true;
+            if (targetSelf && (plan.Behaviour == null || !HasBehaviour(_ship.ShipRuntime, plan.Behaviour.Definition.Id)) &&
+                runtime.Activate(id, new(_ship.ShipRuntime, _ship.ShipRuntime, 0), tick) == AbilityActivationResult.Accepted) return true;
             if (!targetCompanions || agent.SquadId == 0) continue;
             ShipController? companion = null;
             var nearest = float.PositiveInfinity;
@@ -63,23 +55,16 @@ public sealed class AgentAbilityController
                 nearest = distance;
                 companion = candidate;
             }
-            if (companion != null && TryActivate(companion, source, plan, runtime, tick)) return true;
+            if (companion != null && runtime.Activate(id, new(_ship.ShipRuntime, companion.ShipRuntime, nearest), tick)
+                == AbilityActivationResult.Accepted) return true;
         }
         return false;
     }
 
-    private bool TryActivate(ShipController target, AbilitySource source, AbilityExecutionPlan plan,
-        AbilityRuntime runtime, long tick)
-    {
-        if (plan.Behaviour is { } behaviour && HasBehaviour(target.ShipRuntime, behaviour.Definition.Id)) return false;
-        return _ship.RequestAbility(runtime, plan.Definition.Id, source, target, tick) == AbilityActivationResult.Accepted;
-    }
-
     private bool TryGetTargets(string abilityId, out bool targetSelf, out bool targetCompanions)
     {
-        targetSelf = _supportAllSelected;
-        targetCompanions = _supportAllSelected;
-        if (_supportAllSelected) return true;
+        targetSelf = targetCompanions = _policies == null;
+        if (_policies == null) return true;
         foreach (var policy in _policies)
         {
             if (policy.AbilityId != abilityId) continue;

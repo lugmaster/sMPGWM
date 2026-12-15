@@ -24,10 +24,22 @@ public static class GameplayCatalogueLoader
 
     internal static readonly CatalogueSource ShipSource = new("ship_definitions.yml", "ship_schema.yml", "Ships",
         IdentityField: "Name", UserDirectory: "ships/");
+    internal static readonly CatalogueSource EnemySource = new("enemies.yml", "enemies.schema.yml", "Enemies",
+        IdentityField: "Name", UserDirectory: "ships/");
 
-    internal static DefinitionSet<ShipDefinition> LoadShips(Func<CatalogueSource, JObject> read, Func<string, bool> textureAvailable) =>
-        new(CatalogueParser.Load(new Catalogue<ShipDefinition>(ShipSource,
-            row => ShipDefinitionParser.Parse(row, textureAvailable)), read), ShipSource);
+    internal static DefinitionSet<ShipDefinition> LoadShips(Func<CatalogueSource, JObject> read, Func<string, bool> textureAvailable)
+    {
+        var ships = CatalogueParser.Load(new Catalogue<ShipDefinition>(ShipSource,
+            row => ShipDefinitionParser.Parse(row, textureAvailable)), read);
+        var enemies = CatalogueParser.Load(new Catalogue<ShipDefinition>(EnemySource,
+            row => ShipDefinitionParser.Parse(row, textureAvailable, enemy: true)), read);
+        var sources = new Dictionary<string, CatalogueSource>(ships.Length + enemies.Length, StringComparer.Ordinal);
+        foreach (var ship in ships) sources.Add(ship.Id, ShipSource);
+        foreach (var enemy in enemies)
+            if (!sources.TryAdd(enemy.Id, EnemySource))
+                throw new CatalogueLoadException(EnemySource, $"Name: duplicate definition '{enemy.Id}' also declared in {ShipSource.UserPath}.");
+        return new DefinitionSet<ShipDefinition>([.. ships, .. enemies], "ships", sources);
+    }
 
     internal static LoadResult<GameplayCatalogues> TryLoad(Func<CatalogueSource, JObject> read,
         Func<string, IconDefinition> resolveIcon, Func<string, bool> textureAvailable)
@@ -76,7 +88,7 @@ public static class GameplayCatalogueLoader
     public static IReadOnlyList<CatalogueSource> Sources { get; } = Array.AsReadOnly(new[]
     {
         Abilities.Source, Effects.Source, Behaviours.Source, Targeting.Source, Classifications.Source,
-        Stats.Source, Conditions.Source, Projectiles.Source, DamageSources.Source,
+        Stats.Source, Conditions.Source, Projectiles.Source, DamageSources.Source, EnemySource,
         EquipmentCatalogueLoader.ModifierSource, EquipmentCatalogueLoader.CategorySource, EquipmentCatalogueLoader.TierSource,
         EquipmentCatalogueLoader.ShardQualitySource, EquipmentCatalogueLoader.StardustQualitySource,
         LoadoutCatalogueLoader.LoadoutSource, LoadoutCatalogueLoader.InventorySource, CraftingCatalogueLoader.Source,

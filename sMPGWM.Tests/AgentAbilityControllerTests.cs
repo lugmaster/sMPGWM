@@ -1,8 +1,6 @@
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GamePlaySystem;
-using sMPGWM.Scripts.ItemSystem;
-using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Tests.Support;
@@ -13,7 +11,7 @@ namespace sMPGWM.Tests;
 public sealed class AgentAbilityControllerTests
 {
     [Test]
-    public void EquipmentSupportInterruptsFireForSelfThenCompanionAndDoesNotRefreshActiveBuffs()
+    public void EnemySupportInterruptsFireOnlyOnCastAndUsesItsOwnCooldown()
     {
         using var context = new TestWorldContext();
         var world = context.GameWorld;
@@ -26,16 +24,32 @@ public sealed class AgentAbilityControllerTests
         Assert.That(ship.ShipRuntime.Shield.Capacity, Is.EqualTo(150));
         Assert.That(companion.ShipRuntime.ActiveBehaviours, Is.Empty);
         Assert.That(ship.ShipInputState.FireMask, Is.Zero);
-        ship.Agent.Step(world, abilities, 2);
-        Assert.That(companion.ShipRuntime.Shield.Capacity, Is.EqualTo(150));
-        Assert.That(ship.ShipInputState.FireMask, Is.Zero);
+        Assert.That(ship.ShipRuntime.Energy.Capacity, Is.Zero);
+        var deadline = 1 + 30 * SimulationTiming.StepsPerSecond;
+        Assert.That(ship.ShipRuntime.IsAbilityOnCooldown("shieldCapacityBoost", deadline - 1), Is.True);
+        Assert.That(ship.ShipRuntime.IsAbilityOnCooldown("shieldCapacityBoost", deadline), Is.False);
         var selfBuff = ship.ShipRuntime.ActiveBehaviours[0];
-        var companionBuff = companion.ShipRuntime.ActiveBehaviours[0];
-        ship.Agent.Step(world, abilities, 3);
-        companion.Agent!.Step(world, abilities, 3);
+        ship.Agent.Step(world, abilities, 2);
+        Assert.That(companion.ShipRuntime.ActiveBehaviours, Is.Empty);
         Assert.That(ship.ShipInputState.FireMask, Is.EqualTo(1));
         Assert.That(ship.ShipRuntime.ActiveBehaviours[0], Is.EqualTo(selfBuff));
-        Assert.That(companion.ShipRuntime.ActiveBehaviours[0], Is.EqualTo(companionBuff));
+        Assert.That(abilities.CaptureSequence(), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void AgentAlreadyShieldedByAnAllySupportsItsCompanionWithoutRefreshingItself()
+    {
+        using var context = new TestWorldContext();
+        var world = context.GameWorld;
+        using var abilities = new AbilityRuntime(GameplayTestData.Load());
+        var ship = Spawn(world, Vector2.Zero);
+        var companion = Spawn(world, new(0, 200));
+        Assert.That(CompanionsOnly(companion).TrySupport(world, abilities, 1), Is.True);
+        var original = ship.ShipRuntime.ActiveBehaviours[0];
+        Assert.That(ship.ShipRuntime.AbilityCooldowns, Is.Empty);
+        ship.Agent!.Step(world, abilities, 2);
+        Assert.That(companion.ShipRuntime.Shield.Capacity, Is.EqualTo(150));
+        Assert.That(ship.ShipRuntime.ActiveBehaviours[0], Is.EqualTo(original));
         Assert.That(abilities.CaptureSequence(), Is.EqualTo(2));
     }
 
@@ -54,36 +68,25 @@ public sealed class AgentAbilityControllerTests
         if (rejection == "out of range") companion.GlobalPosition = new(601, 0);
         if (rejection == "dead") companion.ShipRuntime.SetCondition(abilities.GameplayCatalogues.Conditions.GetById("dead"), true);
         if (rejection == "hostile") companion.ShipRuntime.SetFaction(3);
-        ship.Agent!.Step(world, abilities, 1);
-        ship.Agent.Step(world, abilities, 2);
-        Assert.That(ship.ShipRuntime.ActiveBehaviours, Has.Count.EqualTo(1));
+        Assert.That(CompanionsOnly(ship).TrySupport(world, abilities, 1), Is.False);
+        Assert.That(ship.ShipRuntime.ActiveBehaviours, Is.Empty);
         Assert.That(companion.ShipRuntime.ActiveBehaviours, Is.Empty);
-        Assert.That(abilities.CaptureSequence(), Is.EqualTo(1));
+        Assert.That(abilities.CaptureSequence(), Is.Zero);
     }
 
     [TestCase("replica")]
     [TestCase("silenced")]
     [TestCase("dead")]
-    [TestCase("unequipped")]
-    [TestCase("unselected")]
+    [TestCase("disrupted")]
+    [TestCase("disabled")]
     public void IneligibleAgentDoesNotActivate(string rejection)
     {
         using var context = new TestWorldContext();
         var world = context.GameWorld;
         using var abilities = new AbilityRuntime(GameplayTestData.Load());
         var ship = Spawn(world, Vector2.Zero);
-        if (rejection == "unselected") ship.AbilitySelection.Replace(Array.Empty<AbilitySelectionEntry>());
         if (rejection == "replica") world.AuthoritativeItems = false;
-        if (rejection is "silenced" or "dead")
-            ship.ShipRuntime.SetCondition(abilities.GameplayCatalogues.Conditions.GetById(rejection), true);
-        if (rejection == "unequipped")
-        {
-            var equipment = ship.EquipmentController;
-            var index = equipment.FindSlot("shield_generator");
-            var generator = equipment.EquipmentSnapshot.Slots[index]!;
-            Assert.That(world.ItemStore.TransferItem(generator.Id, new(equipment.ItemContainer.Id, index),
-                new(ship.InventoryController.ItemContainer.Id, 0), equipment.Revision, ship.InventoryController.Revision), Is.EqualTo(TransferResult.Success));
-        }
+        else ship.ShipRuntime.SetCondition(abilities.GameplayCatalogues.Conditions.GetById(rejection), true);
         ship.Agent!.Step(world, abilities, 1);
         Assert.That(ship.ShipRuntime.ActiveBehaviours, Is.Empty);
         Assert.That(abilities.CaptureSequence(), Is.Zero);
@@ -125,35 +128,33 @@ public sealed class AgentAbilityControllerTests
     }
 
     [Test]
-    public void ControllerRejectsAnotherShipsAbilitySet()
+    public void ControllerRequiresAnEnemyDefinition()
     {
         using var context = new TestWorldContext();
         var world = context.GameWorld;
-        var first = Spawn(world, Vector2.Zero);
-        var second = Spawn(world, new(0, 200));
-        Assert.Throws<ArgumentException>(() => new AgentAbilityController(first, second.AbilitySet, [new("shieldCapacityBoost")]));
+        world.ApproveSpawn(1, new("fighter"));
+        Assert.Throws<ArgumentException>(() => new AgentAbilityController(world.Players[1].ControlledShip!));
     }
 
     [Test]
-    public void LoadoutSelectionCanBeRemovedAndReselectedWithoutChangingCapabilities()
+    public void PolicyCannotGrantAnAbilityOutsideTheEnemyDefinition()
     {
         using var context = new TestWorldContext();
         var world = context.GameWorld;
         using var abilities = new AbilityRuntime(GameplayTestData.Load());
         var ship = Spawn(world, Vector2.Zero);
-        Assert.That(ship.AbilitySelection.Entries, Is.EqualTo(new AlienFighterLoadout().SelectedAbilities));
-        ship.AbilitySelection.Replace(Array.Empty<AbilitySelectionEntry>());
-        Assert.That(ship.AbilitySet.Contains("shieldCapacityBoost"), Is.True);
-        ship.Agent!.Step(world, abilities, 1);
+        var controller = new AgentAbilityController(ship, [new("heal")]);
+        var self = new AbilityActivationContext(ship.ShipRuntime, ship.ShipRuntime, 0);
+        Assert.That(controller.TrySupport(world, abilities, 1), Is.False);
+        Assert.That(abilities.Activate("heal", self, 1), Is.EqualTo(AbilityActivationResult.AbilityNotGranted));
         Assert.That(abilities.CaptureSequence(), Is.Zero);
-        ship.AbilitySelection.Replace(new AlienFighterLoadout().SelectedAbilities);
-        ship.Agent.Step(world, abilities, 2);
+        ship.Agent!.Step(world, abilities, 2);
         Assert.That(ship.ShipRuntime.Shield.Capacity, Is.EqualTo(150));
         Assert.That(abilities.CaptureSequence(), Is.EqualTo(1));
     }
 
     [Test]
-    public void RecyclingAppliesCurrentLoadoutSelection()
+    public void RecyclingRestoresEnemyAbilitiesAndClearsCooldowns()
     {
         using var context = new TestWorldContext();
         var world = context.GameWorld;
@@ -161,22 +162,21 @@ public sealed class AgentAbilityControllerTests
         var spawner = world.AgentSpawner;
         spawner.MaximumSpawnAmount = 1;
         spawner.Radius = 0;
-        spawner.Request = new("alien_fighter", Vector2.Zero, 0, 2, new AlienFighterLoadout());
+        spawner.Request = new("alien_fighter", Vector2.Zero, 0, 2);
         spawner.Step(spawner.SpawnInterval / 1000);
         Assert.That(world.Entities, Has.Count.EqualTo(1));
         ShipController? original = null;
         foreach (var ship in world.Ships) original = ship;
         Assert.That(original, Is.Not.Null);
-        Assert.That(original!.AbilitySelection.Entries, Has.Count.EqualTo(1));
+        original!.Agent!.Step(world, abilities, 1);
+        Assert.That(original.ShipRuntime.AbilityCooldowns, Has.Count.EqualTo(1));
         original.ShipRuntime.SetCondition(abilities.GameplayCatalogues.Conditions.GetById("dead"), true);
-        spawner.Request = spawner.Request with { Loadout = new StartLoadout() };
         spawner.Step(spawner.SpawnInterval / 1000);
         Assert.That(world.Entities[original.EntityId], Is.SameAs(original));
         Assert.That(original.ShipRuntime.IsAlive, Is.True);
-        Assert.That(original.AbilitySet.Contains("shieldCapacityBoost"), Is.True);
-        Assert.That(original.AbilitySelection.Entries, Is.Empty);
-        original.Agent!.Step(world, abilities, 1);
-        Assert.That(abilities.CaptureSequence(), Is.Zero);
+        Assert.That(original.ShipRuntime.AbilityCooldowns, Is.Empty);
+        original.Agent!.Step(world, abilities, 2);
+        Assert.That(abilities.CaptureSequence(), Is.EqualTo(2));
     }
 
     [TestCase("cooldown")]
@@ -189,14 +189,14 @@ public sealed class AgentAbilityControllerTests
         using var abilities = new AbilityRuntime(GameplayTestData.Load());
         var ship = Spawn(world, Vector2.Zero);
         var companion = Spawn(world, new(0, 200));
-        var controller = new AgentAbilityController(ship);
+        var controller = CompanionsOnly(ship);
         if (reason == "cooldown") ship.ShipRuntime.StartAbilityCooldown("shieldCapacityBoost", 60);
         else if (reason == "silenced")
             ship.ShipRuntime.SetCondition(abilities.GameplayCatalogues.Conditions.GetById("silenced"), true);
         else
         {
-            Assert.That(controller.TrySupport(world, abilities, 1), Is.True);
-            Assert.That(controller.TrySupport(world, abilities, 2), Is.True);
+            companion.Agent!.Step(world, abilities, 1);
+            Assert.That(ship.ShipRuntime.AbilityCooldowns, Is.Empty);
         }
         for (var i = 0; i < 100; i++) controller.TrySupport(world, abilities, 3);
         var accepted = false;
@@ -220,9 +220,9 @@ public sealed class AgentAbilityControllerTests
         var otherSquad = Spawn(world, new(0, 100), 8);
         var chosen = string.CompareOrdinal(first.EntityId, second.EntityId) < 0 ? first : second;
         var unchosen = ReferenceEquals(chosen, first) ? second : first;
-        var controller = new AgentAbilityController(ship);
+        var controller = CompanionsOnly(ship);
         Assert.That(controller.TrySupport(world, abilities, 1), Is.True);
-        Assert.That(controller.TrySupport(world, abilities, 2), Is.True);
+        Assert.That(controller.TrySupport(world, abilities, 2), Is.False);
         Assert.That(chosen.ShipRuntime.ActiveBehaviours, Has.Count.EqualTo(1));
         Assert.That(otherSquad.ShipRuntime.ActiveBehaviours, Is.Empty);
         Assert.That(unchosen.ShipRuntime.ActiveBehaviours, Is.Empty);
@@ -263,14 +263,17 @@ public sealed class AgentAbilityControllerTests
         var companion = Spawn(world, new(0, 200));
         restored.RestoreState(world.CaptureState(0, 0));
         Assert.That(restored.SquadMembershipIndex.GetMembers(7).Length, Is.EqualTo(2));
-        var controller = new AgentAbilityController(restored.Entities[ship.EntityId]);
+        var controller = CompanionsOnly(restored.Entities[ship.EntityId]);
         Assert.That(controller.TrySupport(restored, abilities, 1), Is.True);
-        Assert.That(controller.TrySupport(restored, abilities, 2), Is.True);
+        Assert.That(controller.TrySupport(restored, abilities, 2), Is.False);
         Assert.That(restored.Entities[companion.EntityId].ShipRuntime.ActiveBehaviours, Has.Count.EqualTo(1));
         restored.Clear();
         Assert.That(restored.SquadMembershipIndex.GetMembers(7).Length, Is.Zero);
     }
 
+    private static AgentAbilityController CompanionsOnly(ShipController ship) =>
+        new(ship, [new("shieldCapacityBoost", TargetSelf: false)]);
+
     private static ShipController Spawn(GameWorld world, Vector2 position, int squad = 7) =>
-        world.AgentSpawner.Spawn(new HostileSpawnRequest("alien_fighter", position, 0, 2, new AlienFighterLoadout()) { SquadId = squad });
+        world.AgentSpawner.Spawn(new HostileSpawnRequest("alien_fighter", position, 0, 2) { SquadId = squad });
 }

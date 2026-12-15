@@ -423,7 +423,7 @@ public sealed class AsteroidRestorationTests
             {
                 Assert.DoesNotThrow(() => playersOnly.InstallAsteroids(assets, layout));
                 withAgents.InstallPopulation(new WorldPopulationDefinition(1042, [DevelopmentWorldFixture.DefaultPlayerSpawner],
-                    [new AgentSpawnerDefinition("alien_fighter", Vector2.Zero, 0, 2, 1, "alien_fighter", fieldCount, 1000, 100)]));
+                    [new AgentSpawnerDefinition("alien_fighter", Vector2.Zero, 0, 2, 1, fieldCount, 1000, 100)]));
                 var error = Assert.Throws<InvalidOperationException>(() => withAgents.InstallAsteroids(assets, layout));
                 Assert.That(error!.Message, Does.Contain("native budget"));
                 Assert.That(withAgents.Entities, Is.Empty);

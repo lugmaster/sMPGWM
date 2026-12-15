@@ -8,7 +8,6 @@ namespace sMPGWM.Scripts.WeaponSystem;
 public sealed class WeaponRuntimeState
 {
     private readonly WeaponCadence _cadence = new();
-    private readonly WeaponSupplyDefinition _supply;
     private long _completedReloadDuration;
     public long Revision { get; private set; } = 1;
     public double NextEligibleTick => _cadence.NextEligibleTick;
@@ -25,7 +24,6 @@ public sealed class WeaponRuntimeState
     public WeaponRuntimeState(WeaponSupplyDefinition supply)
     {
         ArgumentNullException.ThrowIfNull(supply);
-        _supply = supply;
         if (supply is not AmmunitionSupplyDefinition ammunition) return;
         Capacity = ammunition.AmmoCapacity;
         Rounds = Capacity;
@@ -33,6 +31,12 @@ public sealed class WeaponRuntimeState
         if (!double.IsFinite(duration) || duration > SnapshotEnvelope.MaxTick)
             throw new ArgumentOutOfRangeException(nameof(supply));
         ReloadDurationTicks = Math.Max(1, (long)duration);
+    }
+
+    internal WeaponRuntimeState(int capacity, long reloadDurationTicks)
+    {
+        Capacity = Rounds = capacity;
+        ReloadDurationTicks = reloadDurationTicks;
     }
 
     public bool CanAccept(long tick, double attacksPerSecond) => tick >= 0 &&
@@ -138,7 +142,7 @@ public sealed class WeaponRuntimeState
 
     public WeaponRuntimeState Capture()
     {
-        var copy = new WeaponRuntimeState(_supply);
+        var copy = new WeaponRuntimeState(Capacity, ReloadDurationTicks);
         copy.Restore(Revision, NextEligibleTick, Sequence, LastAcceptedTick, Rounds, ReloadStartTick, ReloadDeadlineTick);
         copy._completedReloadDuration = _completedReloadDuration;
         return copy;

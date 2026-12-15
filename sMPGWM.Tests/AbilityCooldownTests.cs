@@ -1,10 +1,39 @@
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Tests;
 
 public sealed class AbilityCooldownTests
 {
+    [TestCase(0, 0)]
+    [TestCase(0.25, 15)]
+    [TestCase(30, 1800)]
+    public void EnemyUsesOwnCooldownAndIgnoresEnergyCost(double seconds, long ticks)
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "enemies.yml") document["Enemies"]![0]!["AbilityIds"]![0]!["cooldown"] = seconds;
+            if (file != "ability_definitions.yml") return;
+            var ability = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "shieldCapacityBoost");
+            ability["CooldownMs"] = 1000;
+            ability["Costs"] = new JArray(new JObject { ["StatId"] = "energy_storage", ["Amount"] = 500 });
+        });
+        using var runtime = new AbilityRuntime(data);
+        using var caster = new ShipRuntime(data.Ships.GetById("alien_fighter"));
+        caster.InitializeResources();
+        var context = new AbilityActivationContext(caster, caster, 0);
+        Assert.That(runtime.Activate("revive", context, 1), Is.EqualTo(AbilityActivationResult.AbilityNotGranted));
+        Assert.That(runtime.Activate("shieldCapacityBoost", context with { DistanceSquared = 999999 }, 1),
+            Is.EqualTo(AbilityActivationResult.OutOfRange));
+        Assert.That(caster.AbilityCooldowns, Is.Empty);
+        Assert.That(runtime.Activate("shieldCapacityBoost", context, 10), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(caster.Energy, Is.EqualTo(default(ResourceState)));
+        if (ticks > 0)
+            Assert.That(runtime.Activate("shieldCapacityBoost", context, 10 + ticks - 1), Is.EqualTo(AbilityActivationResult.OnCooldown));
+        Assert.That(runtime.Activate("shieldCapacityBoost", context, 10 + ticks), Is.EqualTo(AbilityActivationResult.Accepted));
+    }
+
     [Test]
     public void RejectedActivationDoesNotStartCooldownAndObserversSeeCommittedCooldown()
     {

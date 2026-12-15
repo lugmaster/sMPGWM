@@ -1,12 +1,17 @@
 using System;
 using Godot;
 using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.StatSystem;
+using sMPGWM.Scripts.VfxSystem;
+using sMPGWM.Scripts.WeaponSystem;
+using static sMPGWM.Scripts.GameplayDataSystem.GameplayDefinitionParser;
 
 namespace sMPGWM.Scripts.ShipSystem;
 
 internal static class ShipDefinitionParser
 {
-    internal static ShipDefinition Parse(JToken row, Func<string, bool> textureAvailable)
+    internal static ShipDefinition Parse(JToken row, Func<string, bool> textureAvailable, bool enemy = false)
     {
         if (row is not JObject) throw new ArgumentException("Ship definition must be an object.");
         var name = row["Name"]?.Type == JTokenType.String ? (string)row["Name"]! : "";
@@ -40,8 +45,15 @@ internal static class ShipDefinitionParser
             return points;
         }
         foreach (var property in ((JObject)row).Properties())
-            Require(property.Name is "Name" or "Description" or "TexturePath" or "Explosion" or "ColliderPoints" or "ColliderType" or
-                "WeaponFixturePoints" or "ToolFixturePoint" or "Mass" or "Health" or "StatModifiers", property.Name);
+            Require(property.Name switch
+            {
+                "Name" or "Description" or "TexturePath" or "Explosion" or "ColliderPoints" or "ColliderType" or
+                    "WeaponFixturePoints" or "Health" => true,
+                "ToolFixturePoint" or "Mass" or "StatModifiers" => !enemy,
+                "Speed" or "RotationSpeed" or "Acceleration" or "Armor" or "ShieldCapacity" or
+                    "RechargeTime" or "DownTime" or "Weapon" or "Drops" or "AbilityIds" => enemy,
+                _ => false
+            }, property.Name);
         name = Text("Name");
         var description = Text("Description");
         var texturePath = Text("TexturePath");
@@ -51,13 +63,17 @@ internal static class ShipDefinitionParser
         var colliderPoints = colliderType == "provided" ? Points("ColliderPoints", 3) : Array.Empty<Vector2>();
         Require(colliderType == "generated" || IsUsablePolygon(colliderPoints), "ColliderPoints (duplicate, degenerate or intersecting polygon)");
         var weaponFixturePoints = Points("WeaponFixturePoints", 1);
+        var health = Number(row["Health"], "Health", false);
+        Require(health > 0, "Health");
+        var explosion = ExplosionDefinition.Parse(row["Explosion"], textureAvailable);
+        if (enemy)
+            return new ShipDefinition(name, description, texturePath, colliderPoints, weaponFixturePoints, new(), 0, health)
+            { ColliderType = colliderType, Explosion = explosion, Enemy = ParseEnemy(row, health) };
         Require(row["ToolFixturePoint"] is JArray { Count: 2 }, "ToolFixturePoint");
         var toolFixturePoint = new Vector2((float)Number(row["ToolFixturePoint"]![0], "ToolFixturePoint"),
             (float)Number(row["ToolFixturePoint"]![1], "ToolFixturePoint"));
         var mass = Number(row["Mass"], "Mass");
         Require(mass >= 0 && mass <= float.MaxValue / 2, "Mass");
-        var health = Number(row["Health"], "Health", false);
-        Require(health > 0, "Health");
         Require(row["StatModifiers"] is JObject, "StatModifiers");
         var modifiers = (JObject)row["StatModifiers"]!;
         foreach (var property in modifiers.Properties())
@@ -74,7 +90,30 @@ internal static class ShipDefinitionParser
             EnergyProduction = Modifier("EnergyProduction"), EnergyStorage = Modifier("EnergyStorage")
         };
         return new ShipDefinition(name, description, texturePath, colliderPoints, weaponFixturePoints, stats, mass, health)
-        { ColliderType = colliderType, ToolFixturePoint = toolFixturePoint, Explosion = sMPGWM.Scripts.VfxSystem.ExplosionDefinition.Parse(row["Explosion"], textureAvailable) };
+        { ColliderType = colliderType, ToolFixturePoint = toolFixturePoint, Explosion = explosion };
+    }
+
+    private static EnemyDefinition ParseEnemy(JToken row, double health)
+    {
+        var speed = (float)Number(row, "Speed");
+        var acceleration = (float)Number(row, "Acceleration");
+        var stats = new ResolvedShipStats(speed, speed, (float)Number(row, "RotationSpeed"), acceleration, acceleration,
+            0, Number(row, "Armor"), Number(row, "ShieldCapacity"), Number(row, "RechargeTime"), Number(row, "DownTime"),
+            0, 0, 0) { HealthCapacity = health };
+        if (!stats.IsValid || (stats.ShieldCapacity > 0 ? stats.RechargeTime == 0 : stats.RechargeTime != 0 || stats.DownTime != 0))
+            throw new ArgumentException("Enemy stats or shield recharge times are invalid.");
+        if (row["Weapon"] is not JObject weapon || row["Drops"] is not JArray drops || row["AbilityIds"] is not JArray abilities)
+            throw new ArgumentException("Enemies require Weapon, Drops and AbilityIds.");
+        var attack = new EnemyWeaponDefinition(EnumValue<WeaponDeliveryType>(weapon, "DeliveryType"),
+            Text(weapon, "PresentationId"), Text(weapon, "DamageSource"), Number(weapon, "Damage"),
+            Number(weapon, "AttackSpeed"), Number(weapon, "Range"), Number(weapon, "SpreadDegrees"),
+            (int)weapon["AmmoCapacity"]!, Number(weapon, "ReloadDuration"));
+        if (attack.DeliveryType != WeaponDeliveryType.HitScan || WeaponPresentationProfiles.IndexOf(attack.PresentationId) < 0)
+            throw new ArgumentException("Unsupported enemy Weapon delivery or presentation.");
+        try { WeaponValueResolver.Resolve(attack); }
+        catch (InvalidOperationException error) { throw new ArgumentException(error.Message, error); }
+        return new(stats, List(abilities, entry => new EnemyAbility(Text(entry, "ability"), Number(entry, "cooldown"))),
+            List(drops, drop => new EnemyDrop(Text(drop, "ItemId"), (int)drop["Quantity"]!)), attack);
     }
 
     internal static bool IsUsablePolygon(Vector2[] points)

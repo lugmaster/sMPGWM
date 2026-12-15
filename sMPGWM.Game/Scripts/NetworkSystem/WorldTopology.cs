@@ -28,14 +28,14 @@ public sealed record WorldTopology(ParticipantBinding[] Participants, EntitySpaw
     public bool IsValid()
     {
         if (Participants.Length > MovementWire.MaxPlayers || Entities.Length > MaxEntities) return false;
-        var peers = new HashSet<int>(); var bindings = new HashSet<string>(); var entities = new HashSet<string>();
+        var peers = new HashSet<int>(); var bindings = new HashSet<string>(); var entities = new Dictionary<string, ShipDefinition>();
         foreach (var e in Entities)
-            if (!Guid.TryParseExact(e.EntityId, "N", out _) || !entities.Add(e.EntityId) ||
-                !GameplayDefinitions.Current.Ships.TryGetById(e.ShipId, out _) || !e.Position.IsFinite() ||
+            if (!Guid.TryParseExact(e.EntityId, "N", out _) || !GameplayDefinitions.Current.Ships.TryGetById(e.ShipId, out var definition) ||
+                !entities.TryAdd(e.EntityId, definition) || !e.Position.IsFinite() ||
                 !float.IsFinite(e.Rotation) || !e.Velocity.IsFinite()) return false;
         foreach (var p in Participants)
             if (p.Peer <= 0 || !peers.Add(p.Peer) || p.Generation < 0 || p.Generation > MovementWire.MaxTick ||
-                (p.Entity != "" && (!entities.Contains(p.Entity) || !bindings.Add(p.Entity)))) return false;
+                (p.Entity != "" && (!entities.TryGetValue(p.Entity, out var ship) || ship.Enemy != null || !bindings.Add(p.Entity)))) return false;
         return true;
     }
     public static bool TryRead(Godot.Collections.Array payload, out WorldTopology topology)

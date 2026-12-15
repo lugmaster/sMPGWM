@@ -1,6 +1,6 @@
 """Form relation hints derived from the same explicit catalogue references."""
 
-from .catalog import ITEM_FILES, _GAMEPLAY_ARRAYS, _GAMEPLAY_SCALARS, ingredient_quality_kinds
+from .catalog import ITEM_FILES, _ENEMY_SCALARS, _GAMEPLAY_ARRAYS, _GAMEPLAY_SCALARS, ingredient_quality_kinds
 
 
 def reference_rules(documents):
@@ -8,7 +8,9 @@ def reference_rules(documents):
     for document in documents:
         scalars = {}
         arrays = {}
-        if not document.startswith('worlds/'):
+        if document == 'enemies.yml':
+            scalars = _ENEMY_SCALARS
+        elif not document.startswith('worlds/'):
             scalars = _GAMEPLAY_SCALARS
             arrays = _GAMEPLAY_ARRAYS
         elif document == 'worlds/asteroids/asteroid_types.yml':
@@ -24,7 +26,10 @@ def reference_rules(documents):
         elif document == 'worlds/universe.yml':
             rules.append({'document': document, 'path': ['RequiredPlanets', '*'], 'target_kind': 'celestial_types'})
         for field, kind in scalars.items():
-            rules.append({'document': document, 'path': ['**', field], 'target_kind': kind})
+            rule = {'document': document, 'path': ['**', field], 'target_kind': kind}
+            if document == 'enemies.yml' and field == 'ItemId':
+                rule['target_where'] = {'field': 'CategoryId', 'equals': 'resource'}
+            rules.append(rule)
         for field, kind in arrays.items():
             rule = {'document': document, 'path': ['**', field, '*'], 'target_kind': kind}
             if field == 'OfferedModifierIds':

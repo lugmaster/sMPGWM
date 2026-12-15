@@ -147,9 +147,13 @@ public partial class ScannerControl : Control
         {
             _readoutTime = .1;
             var runtime = target.ShipRuntime;
-            var text = string.Create(CultureInfo.InvariantCulture,
-                $"X {target.GlobalPosition.X:F2}  Y {target.GlobalPosition.Y:F2}\nHealth {runtime.Health.Current:F0}/{runtime.Health.Capacity:F0}  Shield {runtime.Shield.Current:F0}/{runtime.Shield.Capacity:F0}\nEnergy {runtime.Energy.Current:F0}/{runtime.Energy.Capacity:F0}  Speed {target.Velocity.Length():F2}");
-            SetStats(text);
+            _text.Clear();
+            _text.Append(CultureInfo.InvariantCulture,
+                $"X {target.GlobalPosition.X:F2}  Y {target.GlobalPosition.Y:F2}\nHealth {runtime.Health.Current:F0}/{runtime.Health.Capacity:F0}  Shield {runtime.Shield.Current:F0}/{runtime.Shield.Capacity:F0}\n");
+            if (!runtime.IsEnemy)
+                _text.Append(CultureInfo.InvariantCulture, $"Energy {runtime.Energy.Current:F0}/{runtime.Energy.Capacity:F0}  ");
+            _text.Append(CultureInfo.InvariantCulture, $"Speed {target.Velocity.Length():F2}");
+            SetStats(_text.ToString());
             PresentSummary();
         }
         UpdateDetailsVisibility();
@@ -279,24 +283,30 @@ public partial class ScannerControl : Control
         _text.Clear();
         if (summary == null) { _details.Text = ""; return; }
         var catalogues = GameplayDefinitions.Current;
-        for (var group = 1; group <= 2; group++)
+        var enemy = _target?.Ship?.Definition.Enemy;
+        var groups = enemy == null ? 2 : 1;
+        for (var group = 1; group <= groups; group++)
         {
             _text.AppendLine(group == 1 ? "Primary weapons" : "Secondary weapons");
             foreach (var weapon in summary.Weapons)
             {
                 if ((weapon.Groups & group) == 0) continue;
-                var name = catalogues.Items.TryGetById(weapon.DefinitionId, out var definition) ? definition.DisplayName : weapon.DefinitionId;
+                var name = weapon.Slot == ScannerWeaponSummary.BuiltInSlot ? "Built-in weapon" :
+                    catalogues.Items.TryGetById(weapon.DefinitionId, out var definition) ? definition.DisplayName : weapon.DefinitionId;
                 var source = catalogues.DamageSources.TryGetById(weapon.DamageSource, out var damage) ? damage.DisplayName : weapon.DamageSource;
                 _text.Append(name).Append(" — ").Append(weapon.SustainedDps.ToString("F2", CultureInfo.InvariantCulture))
                     .Append(" DPS (").Append(source).AppendLine(")");
             }
             _text.AppendLine();
         }
-        _text.AppendLine("Selected abilities");
+        _text.AppendLine(enemy == null ? "Selected abilities" : "Abilities");
         foreach (var id in summary.AbilityDefinitionIds)
         {
             if (!catalogues.AbilityDefinitions.TryGetById(id, out var ability)) continue;
-            _text.AppendLine(ability.DisplayName).AppendLine(ability.Description);
+            _text.Append(ability.DisplayName);
+            if (enemy != null && enemy.TryGetAbility(id, out var entry))
+                _text.Append(CultureInfo.InvariantCulture, $" ({entry.CooldownSeconds:0.##}s cooldown)");
+            _text.AppendLine().AppendLine(ability.Description);
         }
         _details.Text = _text.ToString();
     }

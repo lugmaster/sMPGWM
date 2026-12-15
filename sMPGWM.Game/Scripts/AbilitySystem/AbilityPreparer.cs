@@ -8,8 +8,11 @@ internal static class AbilityPreparer
     {
         plan = null;
         var path = $"Ability '{ability.Id}'";
-        if (ability.Activation != ActivationKind.Instant || ability.Costs.Count != 0)
-            return path + ": only instant, zero-cost activation is implemented.";
+        if (ability.Activation != ActivationKind.Instant)
+            return path + ": only instant activation is implemented.";
+        foreach (var cost in ability.Costs)
+            if (cost.StatId != "energy_storage")
+                return path + ": unsupported resource cost.";
         var targeting = definitions.Targeting.GetById(ability.TargetingId);
         if (targeting.Relation is not (TargetRelation.Self or TargetRelation.SelfOrAlly or TargetRelation.AllyOther or TargetRelation.Hostile) ||
             targeting.MechanicalOnly || targeting.Radius != null)

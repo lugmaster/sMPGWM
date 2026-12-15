@@ -8,6 +8,7 @@ namespace sMPGWM.Scripts.ShipSystem;
 public sealed record ShipDefinition : GameplayDefinition
 {
     public string Name { get; }
+    public EnemyDefinition? Enemy { get; init; }
     public sMPGWM.Scripts.VfxSystem.ExplosionDefinition? Explosion { get; init; }
     public string TexturePath { get; }
     public string ColliderType { get; init; } = "provided";

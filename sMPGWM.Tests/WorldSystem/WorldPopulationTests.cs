@@ -42,16 +42,18 @@ public sealed class WorldPopulationTests
     }
 
     [Test]
-    public void PlayerSpawnerAppliesSelectedAbilitiesFromItsLoadout()
+    public void PlayerAndAgentSpawnersRejectMixedDefinitions()
     {
         using var context = new TestWorldContext();
         var world = context.GameWorld;
-        world.InstallPopulation(new WorldPopulationDefinition(1,
-            [DevelopmentWorldFixture.DefaultPlayerSpawner with { LoadoutId = "alien_fighter" }], []));
-        world.ApproveSpawn(1, new PlayerStartupData("fighter"));
-        var entries = world.Players[1].ControlledShip!.AbilitySelection.Entries;
-        Assert.That(entries, Has.Count.EqualTo(1));
-        Assert.That(entries[0].AbilityId, Is.EqualTo("shieldCapacityBoost"));
+        Assert.Throws<KeyNotFoundException>(() => world.InstallPopulation(new WorldPopulationDefinition(1,
+            [DevelopmentWorldFixture.DefaultPlayerSpawner with { LoadoutId = "alien_fighter" }], [])));
+        Assert.Throws<ArgumentException>(() => world.InstallPopulation(new WorldPopulationDefinition(1,
+            [DevelopmentWorldFixture.DefaultPlayerSpawner], [new("fighter", Vector2.Zero, 0, 2, 1, 1, 1000, 0)])));
+        Assert.Throws<ArgumentException>(() => world.ApproveSpawn(1, new PlayerStartupData("alien_fighter")));
+        Assert.Throws<ArgumentException>(() => world.AgentSpawner.Spawn("fighter", Vector2.Zero, 0, 2));
+        Assert.That(world.Entities, Is.Empty);
+        Assert.That(world.ItemStore.IsEmpty, Is.True);
     }
 
     [Test]
@@ -62,8 +64,8 @@ public sealed class WorldPopulationTests
         var left = new Vector2(-1000, 0);
         var right = new Vector2(1000, 0);
         world.InstallPopulation(new WorldPopulationDefinition(1, [DevelopmentWorldFixture.DefaultPlayerSpawner],
-            [new AgentSpawnerDefinition("alien_fighter", left, 0, 2, 11, "alien_fighter", 1, 1000, 0),
-                new AgentSpawnerDefinition("alien_fighter", right, 0, 3, 22, "alien_fighter", 2, 2000, 0)]));
+            [new AgentSpawnerDefinition("alien_fighter", left, 0, 2, 11, 1, 1000, 0),
+                new AgentSpawnerDefinition("alien_fighter", right, 0, 3, 22, 2, 2000, 0)]));
         world.StepAgentSpawners(10);
         Assert.That(world.Entities, Is.Empty, "Installing descriptions must not start gameplay spawning before activation.");
         world.Population!.ActivateAgentSpawners();
@@ -81,7 +83,7 @@ public sealed class WorldPopulationTests
         foreach (var ship in world.Entities.Values)
         {
             Assert.That(ship.Agent!.CaptureState().SquadId, Is.EqualTo(ship.GlobalPosition == left ? 11 : 22));
-            Assert.That(Equipment(ship, "weapon_1")!.DefinitionId, Is.EqualTo("vulcan_mk1"));
+            Assert.That(ship.Definition.Enemy!.Weapon.PresentationId, Is.EqualTo("smg_standard"));
         }
         world.Clear();
         Assert.That(world.Entities, Is.Empty);
@@ -126,7 +128,7 @@ public sealed class WorldPopulationTests
         var restored = restoredContext.GameWorld;
         var player = new PlayerSpawnerDefinition(new Vector2(1200, 600), 2, 140, .5f, "starter");
         var population = new WorldPopulationDefinition(1, [player],
-            [new AgentSpawnerDefinition("alien_fighter", Vector2.Zero, 0, 2, 1, "alien_fighter", 2, 1000, 0)]);
+            [new AgentSpawnerDefinition("alien_fighter", Vector2.Zero, 0, 2, 1, 2, 1000, 0)]);
         source.InstallPopulation(population);
         source.ApproveSpawn(1, new PlayerStartupData("fighter"));
         var ship = source.Players[1].ControlledShip!;

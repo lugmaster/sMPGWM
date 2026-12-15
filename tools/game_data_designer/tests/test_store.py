@@ -46,6 +46,16 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(self.store.export()["version"], "3.2")
         self.assertEqual(self.store.export()["version"], "3.3")
 
+    def test_fresh_database_reserves_existing_export_versions_without_importing_them(self):
+        existing = self.exports / "game_data_v3.1"
+        existing.mkdir()
+        (existing / "example.yml").write_text("different data", encoding="utf-8")
+        self.store.close()
+        self.store = Store(self.root / "fresh.sqlite3", SEED, self.exports)
+        self.assertIsNone(self.store.status()["last_export"])
+        self.assertEqual(self.store.export()["version"], "3.2")
+        self.assertEqual((existing / "example.yml").read_text(encoding="utf-8"), "different data")
+
     def test_restart_keeps_changes_and_does_not_read_seed_again(self):
         record = self.record("ships", "fighter")
         record["value"]["Health"] = 175

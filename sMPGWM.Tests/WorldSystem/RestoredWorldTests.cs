@@ -100,8 +100,8 @@ public sealed class RestoredWorldTests
                 Assert.That(restored.GlobalRotation, Is.EqualTo(ship.Entity.Rotation));
                 Assert.That(restored.Velocity, Is.EqualTo(ship.Entity.Velocity));
                 Assert.That(restored.CaptureMovementState(), Is.EqualTo(ship.Movement));
-                AssertContainer(target.ItemStore, restored.InventoryController!.ItemContainer, ship.Inventory);
-                AssertContainer(target.ItemStore, restored.EquipmentController.ItemContainer, ship.Equipment);
+                AssertContainer(target.ItemStore, restored.InventoryController!.ItemContainer, ship.Inventory!);
+                AssertContainer(target.ItemStore, restored.EquipmentController.ItemContainer, ship.Equipment!);
                 var runtime = restored.ShipRuntime.CaptureState();
                 Assert.That(runtime.BaseStats, Is.EqualTo(ship.Runtime.BaseStats));
                 Assert.That(runtime.ShieldCurrent, Is.EqualTo(ship.Runtime.ShieldCurrent));
@@ -174,7 +174,7 @@ public sealed class RestoredWorldTests
             if (invalid == "fixture") ships[0] = ships[0] with { Movement = ships[0].Movement with { ActiveFixture = (FixtureKind)255 } };
             if (invalid == "items") ships[0] = ships[0] with
             {
-                Inventory = new ItemContainerState(ships[0].Equipment.Id, ships[0].Inventory!.Revision,
+                Inventory = new ItemContainerState(ships[0].Equipment!.Id, ships[0].Inventory!.Revision,
                     ships[0].Inventory!.GrowthChunk, ships[0].Inventory!.Slots)
             };
             if (invalid == "topology") players[1] = players[1] with { Binding = players[1].Binding with { Entity = players[0].Binding.Entity } };

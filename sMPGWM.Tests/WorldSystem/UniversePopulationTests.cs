@@ -9,7 +9,7 @@ public sealed class UniversePopulationTests
     public void MovingStartingAreaPreservesRelativeGeometryAndDefinitions()
     {
         var player = new PlayerSpawnerDefinition(new Vector2(640, 360), 4, 140, .5f, "development");
-        var agent = new AgentSpawnerDefinition("fighter", new Vector2(640, 200), 1, 2, 1, "alien_fighter", 2, 15000, 100);
+        var agent = new AgentSpawnerDefinition("alien_fighter", new Vector2(640, 200), 1, 2, 1, 2, 15000, 100);
         var source = new WorldPopulationDefinition(17, [player], [agent]);
         var spawn = new Vector2(100000, 250000);
         var moved = UniversePopulation.AtSpawn(source, spawn);

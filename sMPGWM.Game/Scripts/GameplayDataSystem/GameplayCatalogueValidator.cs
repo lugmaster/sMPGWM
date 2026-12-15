@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.GameplayDataSystem;
 
@@ -31,6 +33,46 @@ public static class GameplayCatalogueValidator
             else
                 ValidateItem();
         }
+    }
+
+    internal static void ValidateEnemies(GameplayCatalogues data)
+    {
+        CatalogueParser.WithSource(GameplayCatalogueLoader.EnemySource, () =>
+        {
+            foreach (var ship in data.Ships.All)
+            {
+                if (ship.Enemy is not { } enemy) continue;
+                var owner = $"enemy '{ship.Id}'";
+                Reference(data.DamageSources, enemy.Weapon.DamageSource, owner, "Weapon.DamageSource");
+                if (enemy.Abilities.Count > ShipRuntime.MaxAbilityCooldowns)
+                    throw new ArgumentException($"{owner}: too many AbilityIds.");
+                var ids = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var entry in enemy.Abilities)
+                {
+                    if (!ids.Add(entry.Ability))
+                        throw new ArgumentException($"{owner}, AbilityIds: duplicate ability '{entry.Ability}'.");
+                    if (!data.AbilityDefinitions.TryGetPlan(entry.Ability, out _))
+                        throw new ArgumentException($"{owner}, AbilityIds: unknown or unsupported ability '{entry.Ability}'.");
+                    _ = entry.CooldownTicks;
+                }
+
+                ids.Clear();
+                var stacks = 0;
+                foreach (var drop in enemy.Drops)
+                {
+                    if (!ids.Add(drop.ItemId))
+                        throw new ArgumentException($"{owner}, Drops: duplicate item '{drop.ItemId}'.");
+                    var item = Reference(data.Items, drop.ItemId, owner, "Drops.ItemId");
+                    if (item is not ResourceItemDefinition)
+                        throw new ArgumentException($"{owner}, Drops: '{drop.ItemId}' must be a resource.");
+                    var count = (drop.Quantity - 1) / item.StackLimit + 1;
+                    if (count > WorldLootStore.MaxDrops - stacks)
+                        throw new ArgumentException($"{owner}, Drops: exceeds world loot capacity.");
+                    stacks += count;
+                }
+            }
+            return true;
+        });
     }
 
     internal static void Validate(GameplayCatalogues data)

@@ -16,6 +16,7 @@ public partial class ShipController
     public void ConfigureEquipment(ItemStore store, bool authoritative)
     {
         ObjectDisposedException.ThrowIf(_released || _equipmentReleased, this);
+        if (Definition?.Enemy != null) throw new InvalidOperationException("Enemy ships have no equipment.");
         if (_equipment != null)
         {
             if (!ReferenceEquals(_equipment.ItemStore, store)) throw new InvalidOperationException("Ship equipment already belongs to another store.");
@@ -34,7 +35,6 @@ public partial class ShipController
             _equipmentReleased = false;
             throw;
         }
-        _weapons = new(this);
     }
 
     private void SetEquipmentAuthority(bool authoritative)

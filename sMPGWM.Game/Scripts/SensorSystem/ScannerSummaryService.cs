@@ -17,9 +17,47 @@ public sealed class ScannerSummaryService
     public ScannerSummary GetSummary(ShipController target)
     {
         var weaponsRevision = target.ShipWeaponController.EffectiveRevision;
-        var selectionRevision = target.AbilitySelection.Revision;
+        var selectionRevision = target.ShipRuntime.IsEnemy ? 0 : target.AbilitySelection.Revision;
         if (ReferenceEquals(target, _target) && weaponsRevision == _weaponsRevision &&
             selectionRevision == _selectionRevision && _summary != null) return _summary;
+        var weapons = ReadWeapons(target);
+        var abilities = ReadAbilities(target);
+        _target = target;
+        _weaponsRevision = weaponsRevision;
+        _selectionRevision = selectionRevision;
+        return _summary = ScannerSummary.TakeOwnership(checked(++_revision), weapons, abilities);
+    }
+
+    private static string[] ReadAbilities(ShipController target)
+    {
+        if (target.Definition.Enemy is { } enemy)
+        {
+            var ids = new string[enemy.Abilities.Count];
+            for (var i = 0; i < ids.Length; i++) ids[i] = enemy.Abilities[i].Ability;
+            return ids;
+        }
+        var entries = target.AbilitySelection.Entries;
+        var abilities = new string[Math.Min(entries.Count, GameplayDefinitions.Current.AbilityDefinitions.All.Count)];
+        var count = 0;
+        foreach (var entry in entries)
+        {
+            var duplicate = false;
+            for (var i = 0; i < count; i++) if (abilities[i] == entry.AbilityId) { duplicate = true; break; }
+            if (duplicate) continue;
+            abilities[count++] = entry.AbilityId;
+        }
+        Array.Resize(ref abilities, count);
+        return abilities;
+    }
+
+    private static ScannerWeaponSummary[] ReadWeapons(ShipController target)
+    {
+        if (target.Definition.Enemy is { } enemy)
+        {
+            var weapon = target.ShipWeaponController.GetBinding(0);
+            return [new(ScannerWeaponSummary.BuiltInSlot, weapon.Groups, target.Definition.Name,
+                weapon.Values.SustainedDps, enemy.Weapon.DamageSource)];
+        }
         var snapshot = target.EquipmentController.EquipmentSnapshot;
         var weapons = new ScannerWeaponSummary[MaximumWeapons];
         var count = 0;
@@ -31,21 +69,7 @@ public sealed class ScannerSummaryService
                 definition.Id, target.ShipWeaponController.GetEffectiveValues(binding.Slot).SustainedDps, definition.DamageSource);
         }
         Array.Resize(ref weapons, count);
-        var entries = target.AbilitySelection.Entries;
-        var abilities = new string[Math.Min(entries.Count, GameplayDefinitions.Current.AbilityDefinitions.All.Count)];
-        count = 0;
-        foreach (var entry in entries)
-        {
-            var duplicate = false;
-            for (var i = 0; i < count; i++) if (abilities[i] == entry.AbilityId) { duplicate = true; break; }
-            if (duplicate) continue;
-            abilities[count++] = entry.AbilityId;
-        }
-        Array.Resize(ref abilities, count);
-        _target = target;
-        _weaponsRevision = weaponsRevision;
-        _selectionRevision = selectionRevision;
-        return _summary = ScannerSummary.TakeOwnership(checked(++_revision), weapons, abilities);
+        return weapons;
     }
 
     public void Clear()

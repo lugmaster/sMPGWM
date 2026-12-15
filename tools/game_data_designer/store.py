@@ -23,7 +23,7 @@ from .yaml_io import at_pointer, encode, parse_yaml, render_yaml, schema_valid, 
 
 
 class Store:
-    DATABASE_FORMAT = "3-upgrades"
+    DATABASE_FORMAT = "3-enemies"
 
     def __init__(self, database_path, seed_path, export_path):
         self.database_path = Path(database_path)
@@ -106,6 +106,11 @@ class Store:
                 (name, int(is_schema), raw, encode(value), encode(value), encode(schema)),
             )
         self._reindex(documents)
+        # A fresh authoring volume can share its export directory with earlier databases.
+        versions = [int(match[1]) for path in self.export_path.iterdir()
+                    if (match := re.fullmatch(r"game_data_v3\.([0-9]+)", path.name)) and path.is_dir()]
+        if versions:
+            self._db.execute("INSERT INTO metadata VALUES ('version_floor', ?)", (encode((3, max(versions))),))
         self._db.execute("INSERT INTO metadata VALUES ('initialized', ?)", (self.DATABASE_FORMAT,))
 
     @staticmethod

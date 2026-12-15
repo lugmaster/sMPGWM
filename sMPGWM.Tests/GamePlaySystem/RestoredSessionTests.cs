@@ -66,8 +66,8 @@ public class RestoredSessionTests
             Assert.That(ship.EntityId, Is.EqualTo(saved.Ships[0].Entity.EntityId));
             Assert.That(owner.ControlGeneration, Is.EqualTo(saved.Players[0].Binding.Generation));
             Assert.That(owner.InventoryController!.ItemContainer.Id, Is.EqualTo(saved.Ships[0].Inventory!.Id));
-            Assert.That(ship.EquipmentController.ItemContainer.Id, Is.EqualTo(saved.Ships[0].Equipment.Id));
-            Assert.That(ship.EquipmentController.Revision, Is.EqualTo(saved.Ships[0].Equipment.Revision));
+            Assert.That(ship.EquipmentController.ItemContainer.Id, Is.EqualTo(saved.Ships[0].Equipment!.Id));
+            Assert.That(ship.EquipmentController.Revision, Is.EqualTo(saved.Ships[0].Equipment!.Revision));
             Assert.That(ship.ShipRuntime.Shield.Current, Is.EqualTo(17));
             Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(saved.Ships[0].Runtime.EnergyCurrent));
             if (withoutHotbar)

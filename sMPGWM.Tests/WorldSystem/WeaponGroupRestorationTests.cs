@@ -42,7 +42,7 @@ public sealed class WeaponGroupRestorationTests
             target.EntitySpawned += ship =>
             {
                 Assert.That(ship.EquipmentController.EquipmentSnapshot.WeaponGroupConfiguration.Bindings, Is.EqualTo(savedShip.WeaponGroupConfiguration.Bindings));
-                Assert.That(ship.EquipmentController.Revision, Is.EqualTo(savedShip.Equipment.Revision));
+                Assert.That(ship.EquipmentController.Revision, Is.EqualTo(savedShip.Equipment!.Revision));
                 published++;
             };
             target.RestoreState(saved);
@@ -52,7 +52,7 @@ public sealed class WeaponGroupRestorationTests
             Assert.That(restored.EquipmentSnapshot.WeaponGroupConfiguration.Bindings, Is.EqualTo(savedShip.WeaponGroupConfiguration.Bindings));
             var recaptured = target.CaptureState(0, 0);
             Assert.That(recaptured.Ships[0].WeaponGroupConfiguration.Bindings, Is.EqualTo(savedShip.WeaponGroupConfiguration.Bindings));
-            Assert.That(recaptured.Ships[0].Equipment.Revision, Is.EqualTo(savedShip.Equipment.Revision));
+            Assert.That(recaptured.Ships[0].Equipment!.Revision, Is.EqualTo(savedShip.Equipment!.Revision));
         }
         finally
         {

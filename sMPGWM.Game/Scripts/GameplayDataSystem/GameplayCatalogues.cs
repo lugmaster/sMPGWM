@@ -62,6 +62,7 @@ public sealed class GameplayCatalogues
             WeaponSystem.WeaponDefinitionCompiler.Prepare(item);
         }
         AbilityDefinitions.Prepare(this);
+        GameplayCatalogueValidator.ValidateEnemies(this);
         SupportDiagnostics = AbilityDefinitions.GetSupportDiagnostics(Items.All);
     }
 

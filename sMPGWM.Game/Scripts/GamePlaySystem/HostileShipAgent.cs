@@ -36,6 +36,7 @@ public sealed class HostileShipAgent : IDisposable
     internal void AssignShip(ShipController? ship)
     {
         if (_disposed && ship != null) throw new ObjectDisposedException(nameof(HostileShipAgent));
+        if (ship is { Definition.Enemy: null }) throw new ArgumentException("Agents require an enemy definition.", nameof(ship));
         if (ReferenceEquals(ship, ControlledShip)) return;
         if (ControlledShip is { } previous)
         {
@@ -59,8 +60,6 @@ public sealed class HostileShipAgent : IDisposable
         _destination = origin + new Vector2(240, 0);
         _waypoint = 0;
         SquadId = squadId;
-        if (ControlledShip is { } ship)
-            _abilities = new AgentAbilityController(ship);
         BindingChanged?.Invoke(this);
     }
 
@@ -108,15 +107,15 @@ public sealed class HostileShipAgent : IDisposable
         var aim = offset.Angle();
         var distanceToGoal = offset.Length();
         var speed = ship.Velocity.Length();
-        var friction = (float)(0.15d / (1d + ship.MovementConfiguration.Mass * 0.95d));
-        var brakingDistance = MovementSystem.MovementPhysics.ComputeBrakeDistance(speed, friction, .005f, Mathf.Sqrt(5000));
-        var brake = distanceToGoal <= brakingDistance + (target == null ? 30 : 260);
+        var range = (float)ship.Definition.Enemy!.Weapon.Range;
+        var brakingDistance = MovementSystem.MovementPhysics.ComputeBrakeDistance(speed, .15f, .005f, Mathf.Sqrt(5000));
+        var brake = distanceToGoal <= brakingDistance + (target == null ? 30 : Mathf.Min(260, range * .5f));
         var desired = brake ? Vector2.Zero : offset.Normalized();
         var steered = MovementSystem.ShipLocalAvoidance.Steer(world, ship, desired);
         brake = brake && steered.LengthSquared() <= .01f;
         var direction = steered.Rotated(-ship.GlobalRotation);
         var aligned = Mathf.Abs(Mathf.Wrap(aim - ship.GlobalRotation, -Mathf.Pi, Mathf.Pi)) < .12f;
         ship.SetInput(new(direction, aim, true, false, brake, true,
-            (byte)(!supporting && target != null && aligned ? 1 : 0), ship.EquipmentController.Revision));
+            (byte)(!supporting && target != null && aligned && distanceToGoal <= range ? 1 : 0)));
     }
 }

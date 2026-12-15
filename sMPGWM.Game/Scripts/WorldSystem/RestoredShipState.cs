@@ -8,7 +8,7 @@ using sMPGWM.Scripts.SpaceStationSystem;
 
 namespace sMPGWM.Scripts.WorldSystem;
 
-public sealed record RestoredShipState(EntitySpawnRecord Entity, ItemContainerState Inventory, ItemContainerState Equipment,
+public sealed record RestoredShipState(EntitySpawnRecord Entity, ItemContainerState? Inventory, ItemContainerState? Equipment,
     ShipRuntimeState Runtime, ShipMovementState Movement)
 {
     public StationDockingState Docking { get; init; }

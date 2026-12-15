@@ -23,7 +23,7 @@ internal static class GameplayDefinitionParser
             throw new ArgumentException($"{row.Path}.{field}: unsupported value '{row[field]}'.");
     private static T? OptionalEnum<T>(JToken row, string field) where T : struct, Enum =>
         row[field] == null ? null : EnumValue<T>(row, field);
-    private static IReadOnlyList<T> List<T>(JToken? array, Func<JToken, T> parse)
+    internal static IReadOnlyList<T> List<T>(JToken? array, Func<JToken, T> parse)
     {
         if (array == null) return Array.Empty<T>();
         var items = (JArray)array;

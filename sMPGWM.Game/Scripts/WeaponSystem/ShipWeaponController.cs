@@ -25,12 +25,20 @@ public sealed class ShipWeaponController(ShipController ship)
         return _values[slot];
     }
 
-    private readonly Binding[] _bindings = new Binding[9];
+    private readonly Binding[] _bindings = new Binding[ship.Definition?.Enemy == null ? 9 : 1];
     internal int Count { get; private set; }
     internal Binding GetBinding(int index) => _bindings[index];
 
     internal void Refresh()
     {
+        if (ship.Definition.Enemy is { } enemy)
+        {
+            if (_bindings[0].Id == ship.ShipRuntime.EnemyWeaponId) return;
+            _bindings[0] = ship.ShipRuntime.BindEnemyWeapon(enemy.Weapon);
+            Count = 1;
+            _effectiveRevision++;
+            return;
+        }
         var snapshot = ship.EquipmentController.EquipmentSnapshot;
         var modifiers = ship.ShipRuntime.WeaponModifierRevision;
         if (ReferenceEquals(snapshot, _snapshot) && modifiers == _modifierRevision) return;
@@ -56,5 +64,11 @@ public sealed class ShipWeaponController(ShipController ship)
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Weapon bindings rebuilt: entity={ship.EntityId}, equipmentRevision={snapshot.Revision}, modifierRevision={modifiers}, weapons={Count}.");
     }
 
-    internal readonly record struct Binding(ItemEntity Item, WeaponItemDefinition Definition, EffectiveWeaponValues Values, int Profile, byte Groups);
+    internal readonly record struct Binding(ulong Id, WeaponRuntimeState State, EffectiveWeaponValues Values,
+        double Range, double SpreadDegrees, double EnergyPerShot, int Profile, byte Groups)
+    {
+        internal Binding(ItemEntity item, WeaponItemDefinition weapon, EffectiveWeaponValues values, int profile, byte groups)
+            : this(item.Id.Value, item.WeaponRuntimeState!, values, weapon.Range, weapon.SpreadDegrees,
+                weapon.Supply is EnergySupplyDefinition energy ? energy.EnergyPerShot : 0, profile, groups) { }
+    }
 }

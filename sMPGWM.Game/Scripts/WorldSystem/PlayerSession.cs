@@ -60,6 +60,7 @@ public sealed class PlayerSession : IDisposable
     internal void AssignShip(ShipController? ship)
     {
         if (_disposed && ship != null) throw new ObjectDisposedException(nameof(PlayerSession));
+        if (ship?.Definition?.Enemy != null) throw new ArgumentException("Players cannot control enemy ships.", nameof(ship));
         if (ship == ControlledShip) return;
         var previous = ControlledShip;
         if (previous != null)

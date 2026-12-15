@@ -234,6 +234,36 @@ def run():
                             return record.pointer;
                         };
                     }""")
+                    enemy = page.evaluate("renderRecord(snapshot.records.find(row => row.kind === 'enemies' && row.key === 'alien_fighter'))")
+                    drop = field(page, enemy + ['Drops', 0, 'ItemId'])
+                    expect(drop.locator('option:checked')).to_have_text('Iron Ore (iron_ore)')
+                    expect(drop.locator('option', has_text='Ion Thruster')).to_have_count(0)
+                    drop.select_option(label='Lithium Ore (lithium_ore)')
+                    ability = enemy + ['AbilityIds', 0]
+                    expect(field(page, ability + ['ability']).locator('option:checked')).to_contain_text('shieldCapacityBoost')
+                    cooldown = field(page, ability + ['cooldown'])
+                    expect(cooldown).to_have_value('30')
+                    assert 'seconds' in cooldown.evaluate('(input) => input.labels[0].textContent')
+                    cooldown.fill('2.5')
+                    assert page.evaluate('fixtureForm.getValue().AbilityIds[0].cooldown === 2.5')
+                    expect(field(page, enemy + ['Weapon', 'DamageSource']).locator('option:checked')).to_contain_text('physical')
+                    capacity = field(page, enemy + ['Weapon', 'AmmoCapacity'])
+                    capacity.fill('0')
+                    assert not page.evaluate('fixtureForm.validate().valid')
+                    capacity.fill('5')
+                    assert page.evaluate('fixtureForm.validate().valid')
+                    assert page.evaluate("fixtureForm.getValue().Drops[0].ItemId === 'lithium_ore'")
+                    page.evaluate("""() => {
+                        const record = snapshot.records.find(row => row.kind === 'enemies');
+                        renderRecord(record, {...record.value, ShieldCapacity: 0, RechargeTime: 0, DownTime: 0});
+                    }""")
+                    assert page.evaluate('fixtureForm.validate().valid')
+                    field(page, enemy + ['ShieldCapacity']).fill('75')
+                    assert not page.evaluate('fixtureForm.validate().valid')
+                    field(page, enemy + ['RechargeTime']).fill('5000')
+                    field(page, enemy + ['DownTime']).fill('3000')
+                    assert page.evaluate('fixtureForm.validate().valid')
+                    assert field(page, enemy + ['RechargeTime']).evaluate('(input) => input.checkValidity()')
                     station = page.evaluate("renderRecord(snapshot.records.find(row => row.key === 'armory_station'))")
                     categories = field(page, station + ['UpgradeEquipmentCategoryIds', 0])
                     expect(categories.locator('option:checked')).to_have_text('Weapons (weapon)')

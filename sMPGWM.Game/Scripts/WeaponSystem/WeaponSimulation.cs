@@ -1,6 +1,5 @@
 using System;
 using Godot;
-using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Scripts.CollisionSystem;
@@ -70,29 +69,30 @@ public sealed class WeaponSimulation : IDisposable
         var weapons = ship.ShipWeaponController;
         weapons.Refresh();
         var input = ship.ShipInputState;
-        var enabled = input.ActiveFixture == EquipmentSystem.FixtureKind.Weapons && input.WeaponRevision == ship.EquipmentController.Revision;
+        var enabled = input.ActiveFixture == EquipmentSystem.FixtureKind.Weapons &&
+            (ship.ShipRuntime.IsEnemy || input.WeaponRevision == ship.EquipmentController.Revision);
         var queryPrepared = false;
         var fixtures = ship.ShipRuntime.WeaponFixturePoints;
         for (var i = 0; i < weapons.Count; i++)
         {
             var binding = weapons.GetBinding(i);
-            var state = binding.Item.WeaponRuntimeState!;
+            var state = binding.State;
             var requested = enabled && (input.FireMask & binding.Groups) != 0;
             if (!ship.ShipRuntime.PrepareShotAdmission(binding, tick, requested, out var admission)) continue;
             var sequence = checked(state.Sequence + 1);
             var muzzle = (int)((sequence - 1) % fixtures.Count);
             var origin = ship.GlobalTransform * fixtures[muzzle];
-            var direction = ship.GlobalTransform.X.Normalized().Rotated(Spread(binding.Item.Id.Value, sequence, binding.Definition.SpreadDegrees));
+            var direction = ship.GlobalTransform.X.Normalized().Rotated(Spread(binding.Id, sequence, binding.SpreadDegrees));
             if (!queryPrepared)
             {
                 _query.Prepare(_world, ship);
                 queryPrepared = true;
             }
-            var contact = _query.Cast(ship, origin, origin + direction * (float)binding.Definition.Range);
+            var contact = _query.Cast(ship, origin, origin + direction * (float)binding.Range);
             var target = contact.Target;
             if (!ship.ShipRuntime.CommitShotAdmission(admission)) continue;
             AcceptedCount++;
-            _hits[_hitCount++] = new(new(session, tick, binding.Item.Id.Value, EntityIndex!(ship.EntityId),
+            _hits[_hitCount++] = new(new(session, tick, binding.Id, EntityIndex!(ship.EntityId),
                 ship.ControllingPlayer?.ControlGeneration ?? 0, sequence, binding.Profile, muzzle, origin, contact.Position, contact.Normal, contact.Hit, false),
                 target != null && !ship.ShipRuntime.IsAllyOf(target.ShipRuntime) ? target : null, contact.StationInstanceId, binding.Values.Damage);
         }

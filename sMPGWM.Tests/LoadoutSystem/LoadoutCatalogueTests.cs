@@ -115,8 +115,9 @@ public sealed class LoadoutCatalogueTests
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
             if (file != "loadouts.yml") return;
-            var alien = GameplayTestData.Find((JArray)document["Loadouts"]!, "alien_fighter");
-            alien["SelectedAbilities"]![0]!["Key"] = "engine";
+            var starter = GameplayTestData.Find((JArray)document["Loadouts"]!, "starter");
+            starter["SelectedAbilities"] = new JArray(new JObject
+                { ["AbilityId"] = "shieldCapacityBoost", ["Kind"] = "Equipment", ["Key"] = "engine" });
         }));
         Assert.That(error!.Message, Does.Contain("shieldCapacityBoost").And.Contain("not provided"));
     }

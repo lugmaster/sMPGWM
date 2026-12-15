@@ -19,8 +19,11 @@ public static class ShipFactory
             ship = GamePlayProvider.CreateShip();
             ship.EntityId = entityId;
             ship.Definition = data;
-            ship.ConfigureEquipment(store, authoritative);
-            ship.CreateInventory();
+            if (data.Enemy == null)
+            {
+                ship.ConfigureEquipment(store, authoritative);
+                ship.CreateInventory();
+            }
             ship.Position = position;
             ship.Rotation = rotation;
             ship.Velocity = velocity;

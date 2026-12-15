@@ -164,6 +164,7 @@ public sealed class AbilityArchitectureTests
         {
             using var unsupported = new AbilityRuntime(GameplayTestData.Load(edit: (file, document) =>
             {
+                if (field == "TargetingId" && file == "enemies.yml") document["Enemies"]![0]!["AbilityIds"] = new JArray();
                 if (file != "ability_definitions.yml") return;
                 var ability = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "shieldCapacityBoost");
                 if (field == "Costs") ability[field] = new JArray(new JObject { ["StatId"] = "energy_storage", ["Amount"] = 1 });

@@ -21,8 +21,8 @@ class CatalogTests(unittest.TestCase):
 
     def test_bundled_documents_and_all_reference_pointers_are_valid(self):
         self.assertEqual([], validate_documents(self.documents, self.schemas))
-        self.assertEqual(48, len(self.documents))
-        self.assertEqual(49, len(self.schemas))
+        self.assertEqual(49, len(self.documents))
+        self.assertEqual(50, len(self.schemas))
         for reference in describe_references(self.documents):
             self.assertEqual(reference.target_key, value_at(self.documents[reference.document], reference.pointer))
 
@@ -48,6 +48,53 @@ class CatalogTests(unittest.TestCase):
         documents = copy.deepcopy(self.documents)
         documents['items/hull.yml']['Items'][0]['Id'] = documents['items/engine.yml']['Items'][0]['Id']
         self.assertTrue(any('duplicate items' in error for error in validate_documents(documents, self.schemas)))
+
+    def test_enemy_relations_and_resource_picker(self):
+        refs = {ref.pointer: ref.target_kind for ref in describe_references(self.documents)
+                if ref.document == 'enemies.yml'}
+        self.assertEqual('abilities', refs['Enemies', 0, 'AbilityIds', 0, 'ability'])
+        self.assertEqual('damage', refs['Enemies', 0, 'Weapon', 'DamageSource'])
+        self.assertEqual('items', refs['Enemies', 0, 'Drops', 0, 'ItemId'])
+        rule = next(rule for rule in reference_rules(self.documents)
+                    if rule['document'] == 'enemies.yml' and rule['path'] == ['**', 'ItemId'])
+        self.assertEqual({'field': 'CategoryId', 'equals': 'resource'}, rule['target_where'])
+
+    def test_invalid_enemy_definitions_are_rejected(self):
+        cases = [
+            (('Name',), 'fighter'),
+            (('Mass',), 1),
+            (('Equipment',), []),
+            (('ShieldCapacity',), 0),
+            (('RechargeTime',), 0),
+            (('AbilityIds',), ['shieldCapacityBoost']),
+            (('AbilityIds', 0, 'ability'), 'missingAbility'),
+            (('AbilityIds', 0, 'cooldown'), -1),
+            (('AbilityIds',), [{'ability': 'shieldCapacityBoost', 'cooldown': 10},
+                               {'ability': 'shieldCapacityBoost', 'cooldown': 20}]),
+            (('Drops', 0, 'Quantity'), 0),
+            (('Drops', 0, 'Quantity'), 1.5),
+            (('Drops', 0, 'ItemId'), 'ion_thruster'),
+            (('Drops',), [{'ItemId': 'iron_ore', 'Quantity': 1}, {'ItemId': 'iron_ore', 'Quantity': 2}]),
+            (('Weapon', 'DamageSource'), 'unknown'),
+            (('Weapon', 'EnergyConsumption'), 5),
+            (('Weapon', 'AttackSpeed'), 0),
+            (('Weapon', 'SpreadDegrees'), 181),
+            (('Weapon', 'AmmoCapacity'), 0),
+        ]
+        for pointer, value in cases:
+            with self.subTest(pointer=pointer, value=value):
+                documents = copy.deepcopy(self.documents)
+                enemy = documents['enemies.yml']['Enemies'][0]
+                value_at(enemy, pointer[:-1])[pointer[-1]] = value
+                self.assertTrue(validate_documents(documents, self.schemas))
+
+    def test_enemy_drop_limit_counts_stacks_across_resources(self):
+        documents = copy.deepcopy(self.documents)
+        drops = [{'ItemId': 'iron_ore', 'Quantity': 25 * 16383}, {'ItemId': 'lithium_ore', 'Quantity': 1}]
+        documents['enemies.yml']['Enemies'][0]['Drops'] = drops
+        self.assertEqual([], validate_documents(documents, self.schemas))
+        drops[0]['Quantity'] += 1
+        self.assertTrue(any('loot stacks' in error for error in validate_documents(documents, self.schemas)))
 
     def test_schema_failure_precedes_reference_traversal(self):
         documents = copy.deepcopy(self.documents)

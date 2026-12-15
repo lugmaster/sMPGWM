@@ -14,9 +14,7 @@ public class ShipInventoryTests
 {
     [TestCase("fighter", true)]
     [TestCase("fighter", false)]
-    [TestCase("alien_fighter", true)]
-    [TestCase("alien_fighter", false)]
-    public void FactoryCreatesEmptyInventoryIndependentOfDefinitionAndAuthority(string definition, bool authoritative)
+    public void FactoryCreatesEmptyPlayerInventoryRegardlessOfAuthority(string definition, bool authoritative)
     {
         var store = new ItemStore();
         var ship = ShipFactory.Create(GameplayDefinitions.Current.Ships.GetById(definition),
@@ -35,8 +33,6 @@ public class ShipInventoryTests
 
     [TestCase("fighter", true)]
     [TestCase("fighter", false)]
-    [TestCase("alien_fighter", true)]
-    [TestCase("alien_fighter", false)]
     public void PlayerAndWorldShipsKeepEmptyInventoriesThroughTopologyAndRestoration(string definition, bool playerOwned)
     {
         var source = new GameWorld { AuthoritativeItems = true };
@@ -99,13 +95,13 @@ public class ShipInventoryTests
 
             // A fresh ship allocates equipment, then inventory; this saved ID would occupy the latter.
             var savedId = new ItemContainerId(RuntimeIds.Next() + 2);
-            var equipment = new ItemContainerState(savedId, ship.Equipment.Revision,
-                ship.Equipment.GrowthChunk, ship.Equipment.Slots);
+            var equipment = new ItemContainerState(savedId, ship.Equipment!.Revision,
+                ship.Equipment!.GrowthChunk, ship.Equipment!.Slots);
             var saved = new RestoredWorldState(0, 0, 0, [ship with { Equipment = equipment }], []);
 
             Assert.DoesNotThrow(() => restored.RestoreState(saved));
             Assert.That(restored.Entities[entity].EquipmentController.ItemContainer.Id, Is.EqualTo(savedId));
-            Assert.That(restored.Entities[entity].InventoryController.ItemContainer.Id, Is.EqualTo(ship.Inventory.Id));
+            Assert.That(restored.Entities[entity].InventoryController.ItemContainer.Id, Is.EqualTo(ship.Inventory!.Id));
             AssertEmptyInventory(restored.Entities[entity], restored.ItemStore);
             restored.Clear();
             Assert.That(source.ItemStore.IsEmpty, Is.True);
@@ -119,26 +115,25 @@ public class ShipInventoryTests
     }
 
     [Test]
-    public void IndependentControllersExposeOnlyTheirAssignedShipsContainers()
+    public void PlayersAndAgentsCanOnlyBindTheirOwnShipType()
     {
         var store = new ItemStore();
         var definition = GameplayDefinitions.Current.Ships.GetById("fighter");
         using var player = new PlayerSession { ControllingPeerId = 1 };
         using var agent = new HostileShipAgent(Vector2.Zero);
         var first = ShipFactory.Create(definition, "first", Vector2.Zero, 0, Vector2.Zero, store, true);
-        var second = ShipFactory.Create(definition, "second", Vector2.One, 0, Vector2.Zero, store, true);
+        var second = ShipFactory.Create(GameplayDefinitions.Current.Ships.GetById("alien_fighter"), "second", Vector2.One, 0, Vector2.Zero, store, true);
         try
         {
             Assert.That(player.InventoryController, Is.Null);
             Assert.That(store.CreateItems(first.InventoryController.ItemContainer, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
-            Assert.That(store.CreateItems(second.InventoryController.ItemContainer, "mock_standard_consumable", 2), Is.EqualTo(InventoryResult.Success));
             var firstItem = first.InventoryController.InventorySnapshot.Slots[0]!;
-            var secondItem = second.InventoryController.InventorySnapshot.Slots[0]!;
             player.AssignShip(first);
             Assert.That(player.InventoryController, Is.SameAs(first.InventoryController));
             agent.AssignShip(second);
             Assert.That(store.GetLocation(firstItem.Id).ContainerId, Is.EqualTo(first.InventoryController.ItemContainer.Id));
-            Assert.That(store.GetLocation(secondItem.Id).ContainerId, Is.EqualTo(second.InventoryController.ItemContainer.Id));
+            Assert.Throws<ArgumentException>(() => player.AssignShip(second));
+            Assert.Throws<ArgumentException>(() => agent.AssignShip(first));
             Assert.That(player.ControlledShip, Is.SameAs(first));
             Assert.That(agent.ControlledShip, Is.SameAs(second));
             Assert.That(second.ControllingPlayer, Is.Null);
@@ -146,7 +141,6 @@ public class ShipInventoryTests
             Assert.That(player.InventoryController, Is.Null);
             Assert.That(first.InventoryController.InventorySnapshot.Slots[0]!.Id, Is.EqualTo(firstItem.Id));
             Assert.That(first.ControllingPlayer, Is.Null);
-            Assert.That(second.InventoryController.InventorySnapshot.Slots[0]!.Id, Is.EqualTo(secondItem.Id));
             Assert.That(second.Agent, Is.SameAs(agent));
         }
         finally { first.Free(); second.Free(); }

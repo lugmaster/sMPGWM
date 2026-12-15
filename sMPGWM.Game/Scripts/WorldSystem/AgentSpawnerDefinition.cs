@@ -8,7 +8,6 @@ public sealed record AgentSpawnerDefinition(
     float Rotation,
     int Faction,
     int SquadId,
-    string LoadoutId,
     int MaximumPopulation,
     double IntervalMs,
     float Radius);

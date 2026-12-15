@@ -7,7 +7,6 @@ namespace sMPGWM.Tests.LoadoutSystem;
 public sealed class LoadoutValidationTests
 {
     [TestCase("Starter")]
-    [TestCase("Alien")]
     [TestCase("Development")]
     public void PackagedDefinitionsValidateThroughInterface(string name)
     {
@@ -18,7 +17,6 @@ public sealed class LoadoutValidationTests
     }
 
     [TestCase("Starter")]
-    [TestCase("Alien")]
     [TestCase("Development")]
     public void MissingEquipmentReportsLoadoutNameSlotAndItem(string name)
     {
@@ -32,7 +30,6 @@ public sealed class LoadoutValidationTests
     }
 
     [TestCase("Starter")]
-    [TestCase("Alien")]
     [TestCase("Development")]
     public void IncompatibleEquipmentPreservesSourceAndLoadoutName(string name)
     {
@@ -54,12 +51,11 @@ public sealed class LoadoutValidationTests
     }
 
     [Test]
-    public void DevelopmentFixtureRemainsIndependentOfStarterAndAlienMappings()
+    public void DevelopmentFixtureRemainsIndependentOfStarterMapping()
     {
         var items = Without(GameplayTestData.Load().Items, "advanced_weapon_fixture");
 
         Assert.DoesNotThrow(() => CreateLoadout("Starter").ValidateDefinitions(items));
-        Assert.DoesNotThrow(() => CreateLoadout("Alien").ValidateDefinitions(items));
         var error = Assert.Throws<ArgumentException>(() => CreateLoadout("Development").ValidateDefinitions(items));
 
         Assert.That(error!.Message, Does.Contain("Development loadout").And.Contain("advanced_weapon_fixture"));
@@ -71,7 +67,6 @@ public sealed class LoadoutValidationTests
         var items = Without(GameplayTestData.Load().Items, "heal-mock-item");
 
         Assert.DoesNotThrow(() => CreateLoadout("Starter").ValidateDefinitions(items));
-        Assert.DoesNotThrow(() => CreateLoadout("Alien").ValidateDefinitions(items));
         var error = Assert.Throws<ArgumentException>(() => CreateLoadout("Development").ValidateDefinitions(items));
 
         Assert.That(error!.Message, Does.Contain("Development inventory").And.Contain("heal-mock-item"));
@@ -83,7 +78,6 @@ public sealed class LoadoutValidationTests
         var id = name switch
         {
             "Starter" => "starter",
-            "Alien" => "alien_fighter",
             "Development" => "development",
             _ => throw new ArgumentException("Unknown loadout: " + name)
         };

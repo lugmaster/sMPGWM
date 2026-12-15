@@ -78,7 +78,7 @@ public sealed class InitialPlayerStateTests
             restored.ApproveSpawn(1, PlayerStartupData.Create());
             var owner = restored.Players[1];
             Assert.That(owner.InventoryController!.InventorySnapshot.Slots, Is.EqualTo(saved.Ships[0].Inventory!.Slots));
-            Assert.That(owner.ControlledShip!.EquipmentController.EquipmentSnapshot.Slots, Is.EqualTo(saved.Ships[0].Equipment.Slots));
+            Assert.That(owner.ControlledShip!.EquipmentController.EquipmentSnapshot.Slots, Is.EqualTo(saved.Ships[0].Equipment!.Slots));
             Assert.That(owner.ControlledShip.ShipRuntime.Shield.Current, Is.EqualTo(37));
         }
         finally { source.Clear(); source.Free(); restored.Clear(); restored.Free(); }

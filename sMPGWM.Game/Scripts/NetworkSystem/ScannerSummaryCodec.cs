@@ -10,7 +10,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class ScannerSummaryCodec
 {
-    // [revision, [[equipment slot, fire groups, definition ID, DPS, damage source ID]], [ability definition IDs]]
+    // [revision, [[slot (-1 for built-in), fire groups, item or enemy definition ID, DPS, damage source ID]], [ability IDs]]
     internal static Array Encode(ScannerSummary summary)
     {
         using var weapons = new Array();
@@ -44,11 +44,17 @@ internal static class ScannerSummaryCodec
             var id = row[2].AsString();
             var dps = row[3].AsDouble();
             var source = row[4].AsString();
-            if (slot <= previousSlot || slot >= EquipmentSlotDefinition.Defaults.Count ||
+            if (!double.IsFinite(dps) || dps < 0 || id.Length is < 1 or > 64 || source.Length is < 1 or > 64 ||
+                !definitions.DamageSources.TryGetById(source, out _)) return false;
+            if (slot == ScannerWeaponSummary.BuiltInSlot)
+            {
+                if (rows.Count != 1 || groups != 1 || !definitions.Ships.TryGetById(id, out var ship) ||
+                    ship.Enemy?.Weapon.DamageSource != source) return false;
+            }
+            else if (slot <= previousSlot || slot >= EquipmentSlotDefinition.Defaults.Count ||
                 !EquipmentSlotDefinition.Defaults[(int)slot].IsWeaponSlot || groups is < 1 or > 3 ||
-                !double.IsFinite(dps) || dps < 0 || id.Length is < 1 or > 64 || source.Length is < 1 or > 64 ||
                 !definitions.Items.TryGetById(id, out var item) || item is not WeaponItemDefinition weapon ||
-                weapon.DamageSource != source || !definitions.DamageSources.TryGetById(source, out _)) return false;
+                weapon.DamageSource != source) return false;
             previousSlot = (int)slot;
             weapons[i] = new((int)slot, (byte)groups, id, dps, source);
         }

@@ -26,6 +26,7 @@ _ROOT_CATALOGUES = (
     ('effect_definitions', 'effect_definition_schema', 'EffectDefinitions', 'effects', 'Id'),
     ('projectile_definitions', 'projectile_schema', 'ProjectileDefinitions', 'projectiles', 'Id'),
     ('ship_definitions', 'ship_schema', 'Ships', 'ships', 'Name'),
+    ('enemies', 'enemies.schema', 'Enemies', 'enemies', 'Name'),
     ('space_station_definitions', 'space_station_schema', 'SpaceStations', 'stations', 'Id'),
     ('targeting_definitions', 'targeting_schema', 'TargetingDefinitions', 'targeting', 'Id'),
 )
@@ -79,6 +80,7 @@ _GAMEPLAY_ARRAYS = {
     'GrantedConditions': 'conditions', 'GrantedConditionsAfterFirstTick': 'conditions',
     'CraftingRecipeIds': 'recipes', 'UpgradeEquipmentCategoryIds': 'equipment_categories',
 }
+_ENEMY_SCALARS = {'ability': 'abilities', 'ItemId': 'items', 'DamageSource': 'damage'}
 
 
 def describe_collections(documents=None) -> tuple[Collection, ...]:
@@ -148,7 +150,9 @@ def describe_references(documents: dict) -> list[Reference]:
                 walk(document, value, pointer + (index,), scalars, arrays)
 
     for document, contents in documents.items():
-        if not document.startswith('worlds/'):
+        if document == 'enemies.yml':
+            walk(document, contents, (), _ENEMY_SCALARS, {})
+        elif not document.startswith('worlds/'):
             walk(document, contents, (), _GAMEPLAY_SCALARS, _GAMEPLAY_ARRAYS)
             for index, item in enumerate(contents.get('Items', [])):
                 if 'Tier' in item:

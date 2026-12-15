@@ -21,7 +21,7 @@ public sealed class WorldPopulationDefinitionTests
     public void PopulationOwnsItsSpawnerArrays()
     {
         var players = new[] { DevelopmentWorldFixture.DefaultPlayerSpawner };
-        var agents = new[] { new AgentSpawnerDefinition("alien_fighter", new Vector2(10, 20), 0, 2, 1, "alien_fighter", 2, 1000, 20) };
+        var agents = new[] { new AgentSpawnerDefinition("alien_fighter", new Vector2(10, 20), 0, 2, 1, 2, 1000, 20) };
         var definition = new WorldPopulationDefinition(42, players, agents);
         var originalPlayer = players[0];
         var originalAgent = agents[0];
@@ -50,7 +50,7 @@ public sealed class WorldPopulationDefinitionTests
     public void InvalidAgentRulesAreRejectedBeforePopulationInstallation(int maximum, double interval, float radius)
     {
         var spawner = new AgentSpawnerDefinition("alien_fighter", Vector2.Zero, 0, 2, 1,
-            "alien_fighter", maximum, interval, radius);
+            maximum, interval, radius);
         Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1,
             [DevelopmentWorldFixture.DefaultPlayerSpawner], [spawner]));
     }

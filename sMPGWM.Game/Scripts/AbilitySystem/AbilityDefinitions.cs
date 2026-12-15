@@ -25,7 +25,12 @@ public sealed class AbilityDefinitions : DefinitionSet<AbilityDefinition>
     internal bool TryGetPlan(string id, out AbilityExecutionPlan plan) => _plans.TryGetValue(id, out plan!);
     public bool IsSupported(string abilityId, out string reason)
     {
-        if (_plans.ContainsKey(abilityId)) { reason = ""; return true; }
+        if (_plans.TryGetValue(abilityId, out var plan))
+        {
+            if (plan.Definition.Costs.Count == 0) { reason = ""; return true; }
+            reason = $"Ability '{abilityId}': player energy costs are not implemented.";
+            return false;
+        }
         reason = _unsupported.TryGetValue(abilityId, out var unsupported) ? unsupported : $"Unknown ability '{abilityId}'.";
         return false;
     }

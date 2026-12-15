@@ -1,6 +1,7 @@
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.FileLoadingSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Tests;
 
@@ -71,6 +72,10 @@ internal static class GameplayTestData
 
     internal static string DirectoryPath => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(GameplayTestData).Assembly.Location)!,
         "../../../../sMPGWM.Game/assets/game_data"));
+
+    internal static DefinitionSet<ShipDefinition> LoadShips(JObject? ships = null) =>
+        GameplayCatalogueLoader.LoadShips(source => source == GameplayCatalogueLoader.ShipSource && ships != null
+            ? ships : Read(source.FileName, source.SchemaName), _ => true);
 
     internal static JObject ReadItems()
     {

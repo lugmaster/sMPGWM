@@ -22,13 +22,11 @@ public sealed class ShipTransferServiceTests
             var agent = next.Agent;
             var generation = player.ControlGeneration;
             var originalInventory = original.InventoryController.InventorySnapshot;
-            var nextInventory = next.InventoryController.InventorySnapshot;
             var originalEquipment = original.EquipmentController.EquipmentSnapshot;
-            var nextEquipment = next.EquipmentController.EquipmentSnapshot;
             var originalAbilities = original.AbilitySet;
-            var nextAbilities = next.AbilitySet;
+            var nextAbilities = next.Definition.Enemy!.Abilities;
             Assert.That(originalAbilities.Contains("shieldCapacityBoost"), Is.True);
-            Assert.That(nextAbilities.Contains("shieldCapacityBoost"), Is.True);
+            Assert.That(nextAbilities[0].Ability, Is.EqualTo("shieldCapacityBoost"));
 
             var service = new ShipTransferService();
             Assert.Throws<NotImplementedException>(() => service.TransferShip(1, original, next));
@@ -39,13 +37,12 @@ public sealed class ShipTransferServiceTests
             Assert.That(next.Agent, Is.SameAs(agent));
             Assert.That(agent!.ControlledShip, Is.SameAs(next));
             Assert.That(original.InventoryController.InventorySnapshot, Is.SameAs(originalInventory));
-            Assert.That(next.InventoryController.InventorySnapshot, Is.SameAs(nextInventory));
             Assert.That(original.EquipmentController.EquipmentSnapshot, Is.SameAs(originalEquipment));
-            Assert.That(next.EquipmentController.EquipmentSnapshot, Is.SameAs(nextEquipment));
+            Assert.That(next.ShipRuntime.IsEnemy, Is.True);
             Assert.That(original.AbilitySet, Is.SameAs(originalAbilities));
-            Assert.That(next.AbilitySet, Is.SameAs(nextAbilities));
+            Assert.That(next.Definition.Enemy.Abilities, Is.SameAs(nextAbilities));
             Assert.That(originalAbilities.Contains("shieldCapacityBoost"), Is.True);
-            Assert.That(nextAbilities.Contains("shieldCapacityBoost"), Is.True);
+            Assert.That(nextAbilities[0].Ability, Is.EqualTo("shieldCapacityBoost"));
         }
         finally { world.Free(); }
     }

@@ -148,7 +148,7 @@ public class GameSessionFactoryTests
                         coordinator));
                     AssertUnboundPresentation(session!, canvas);
                     AssertOnlyTraderStorage(session!);
-                    session.NetworkManager.CreateNetwork();
+                    session!.NetworkManager.CreateNetwork();
                     Assert.That(failures, Is.Empty);
                     Assert.That(coordinator.State, Is.EqualTo(SessionState.Active));
                     Assert.That(activations, Is.EqualTo(1));
@@ -267,8 +267,8 @@ public class GameSessionFactoryTests
             Assert.That(ship.GlobalPosition.IsFinite(), Is.True);
             Assert.That(float.IsFinite(ship.GlobalRotation), Is.True);
             Assert.That(ship.Velocity.IsFinite(), Is.True);
-            Assert.That(ship.InventoryController, Is.Not.Null);
-            Assert.That(ship.InventoryController.ItemContainer.Entities, Is.All.Null);
+            Assert.That(ship.ShipRuntime.IsEnemy, Is.True);
+            Assert.That(ship.ShipRuntime.Energy.Capacity, Is.Zero);
             Assert.That(ship.GetNode<Sprite2D>("ShipVisuals/Sprite2D").IsVisibleInTree(), Is.True);
         }
         Assert.That(aliens, Is.EqualTo(enabled ? 2 : 0));

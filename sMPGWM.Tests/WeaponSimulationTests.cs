@@ -441,6 +441,51 @@ public sealed class WeaponSimulationTests
     }
 
     [Test]
+    public void EnemyMagazineAndShotIdentitySurviveWorldRestorationWithoutItems()
+    {
+        var world = new GameWorld { AuthoritativeItems = true };
+        var restored = new GameWorld { AuthoritativeItems = true };
+        var root = ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests");
+        root.AddChild(world);
+        root.AddChild(restored);
+        using var weapons = new WeaponSimulation(world);
+        using var resumed = new WeaponSimulation(restored);
+        try
+        {
+            var ship = world.AgentSpawner.Spawn("alien_fighter", new(10000, 10000), 0, 2);
+            var definition = ship.Definition.Enemy!.Weapon;
+            var lastShot = (long)Math.Ceiling((definition.AmmoCapacity - 1) * SimulationTiming.StepsPerSecond / definition.AttackSpeed);
+            var deadline = lastShot + SimulationTiming.MillisecondsToTicks(definition.ReloadDuration);
+            var shots = new List<AcceptedShot>();
+            Configure(weapons, shots.Add);
+            weapons.EntityIndex = _ => 1;
+            var fire = new ShipInputState(Vector2.Zero, 0, true, false, false, true, 1);
+            ship.SetInput(fire);
+            for (var tick = 0; tick <= lastShot; tick++) weapons.Step(tick, _ => false);
+            Assert.That(shots.Count, Is.EqualTo(definition.AmmoCapacity));
+            Assert.That(shots[0].Muzzle, Is.Zero);
+            Assert.That(shots[1].Muzzle, Is.EqualTo(1));
+            Assert.That(sMPGWM.Scripts.NetworkSystem.ShotEventCodec.IsValid(shots[0]), Is.True);
+            Assert.That(world.ItemStore.IsEmpty, Is.True);
+            restored.RestoreState(world.CaptureState(lastShot, 0));
+            Assert.That(restored.ItemStore.IsEmpty, Is.True);
+            Configure(resumed, shots.Add);
+            resumed.EntityIndex = _ => 1;
+            restored.Entities[ship.EntityId].SetInput(fire);
+            for (var tick = lastShot + 1; tick <= deadline; tick++)
+            {
+                resumed.MaintainReloads(tick, _ => false);
+                resumed.Step(tick, _ => false);
+            }
+            Assert.That(shots.Count, Is.EqualTo(definition.AmmoCapacity + 1));
+            Assert.That(shots[^1].Tick, Is.EqualTo(deadline));
+            Assert.That(shots[^1].Sequence, Is.EqualTo(definition.AmmoCapacity + 1));
+            Assert.That(shots[^1].Item, Is.EqualTo(shots[0].Item));
+        }
+        finally { world.Clear(); world.Free(); restored.Clear(); restored.Free(); }
+    }
+
+    [Test]
     public void UnequippedWeaponRetainsCadenceThroughWorldRestorationAndReequip()
     {
         var source = CreateWorld();

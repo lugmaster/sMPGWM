@@ -3,7 +3,7 @@ using System;
 
 namespace sMPGWM.Scripts.WeaponSystem;
 
-/// <summary>Item-owned cadence survives loadout changes; no supply or damage is applied here.</summary>
+/// <summary>Weapon cadence is independent of ammunition and damage.</summary>
 public sealed class WeaponCadence
 {
     public double NextEligibleTick { get; private set; }

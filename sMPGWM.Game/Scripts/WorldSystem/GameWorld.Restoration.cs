@@ -147,21 +147,28 @@ public partial class GameWorld
                 player.RespawnDeadlineTick < -1 || player.RespawnDeadlineTick > SnapshotEnvelope.MaxTick)
                 throw new ArgumentException("Invalid restored respawn metadata.");
         }
-        foreach (var saved in state.Ships)
-        {
-            if (saved.Inventory == null || saved.Equipment == null) throw new ArgumentException("Missing ship containers; legacy saved state is incompatible.");
-            ValidateWeaponContinuity(saved.Inventory, state.CompletedTick);
-            ValidateWeaponContinuity(saved.Equipment, state.CompletedTick, saved.Runtime);
-            if (saved.HostileShipAgentState != null)
-                foreach (var binding in bindings)
-                    if (binding.Entity == saved.Entity.EntityId) throw new ArgumentException("A restored ship cannot have both player and agent owners.");
-        }
         if (!new WorldTopology(bindings, entities).IsValid()) throw new ArgumentException("Invalid restored world topology.");
 
-        // Reserve saved identities before allocating empty ship inventories outside the restoration batch.
+        // Reserve saved identities before constructing ships.
         ulong maximumItemIdentity = 0;
+        var equippedShips = 0;
         foreach (var ship in state.Ships)
         {
+            if (GameplayDefinitions.Current.Ships.GetById(ship.Entity.ShipId).Enemy != null)
+            {
+                if (ship.Inventory != null || ship.Equipment != null || ship.WeaponGroupConfiguration.Bindings.Count != 0 ||
+                    ship.AbilitySelection.Count != 0 ||
+                    ship.Docking.HasPermission || ship.Runtime.AfterburnerActive || ship.Runtime.ToolEnergyConsumption != 0)
+                    throw new ArgumentException("Invalid player systems on an enemy ship.");
+                ShipRuntime.ValidateEnemyWeapon(ship.Runtime.EnemyWeapon, state.CompletedTick);
+                maximumItemIdentity = Math.Max(maximumItemIdentity, ship.Runtime.EnemyWeapon!.Value.Item);
+                continue;
+            }
+            if (ship.Inventory == null || ship.Equipment == null || ship.HostileShipAgentState != null || ship.Runtime.EnemyWeapon != null)
+                throw new ArgumentException("Invalid restored player ship systems.");
+            ValidateWeaponContinuity(ship.Inventory, state.CompletedTick);
+            ValidateWeaponContinuity(ship.Equipment, state.CompletedTick, ship.Runtime);
+            equippedShips++;
             maximumItemIdentity = Math.Max(maximumItemIdentity, MaximumItemIdentity(ship.Equipment));
             maximumItemIdentity = Math.Max(maximumItemIdentity, MaximumItemIdentity(ship.Inventory));
         }
@@ -174,9 +181,10 @@ public partial class GameWorld
         var ships = new Dictionary<string, ShipController>(entities.Length, StringComparer.Ordinal);
         var players = new Dictionary<int, PlayerSession>(bindings.Length);
         var records = new Dictionary<int, ShipSpawnRecord>(bindings.Length);
-        var containers = new ItemContainerRestoration[entities.Length * 2];
+        var containers = new ItemContainerRestoration[equippedShips * 2];
         var agents = new List<GamePlaySystem.HostileShipAgent>();
-        var installGroups = new Action[entities.Length];
+        var installGroups = new Action[equippedShips];
+        var equipped = 0;
         try
         {
             for (var i = 0; i < entities.Length; i++)
@@ -186,7 +194,11 @@ public partial class GameWorld
                     record.Position, record.Rotation, record.Velocity, store, true, initializeResources: false);
                 ships.Add(record.EntityId, ship);
                 var saved = state.Ships[i];
-                installGroups[i] = ship.PrepareRestorationContainers(saved, out containers[i * 2], out containers[i * 2 + 1]);
+                if (ship.Definition.Enemy == null)
+                {
+                    installGroups[equipped] = ship.PrepareRestorationContainers(saved, out containers[equipped * 2], out containers[equipped * 2 + 1]);
+                    equipped++;
+                }
                 if (saved.HostileShipAgentState != null)
                 {
                     var agent = new GamePlaySystem.HostileShipAgent(saved.HostileShipAgentState);

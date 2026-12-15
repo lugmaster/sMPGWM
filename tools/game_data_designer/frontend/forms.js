@@ -136,7 +136,7 @@ export function createForm(container, {
         const current = get(data, path);
         const resolved = effectiveSchema(fieldSchema, current, rootSchema);
         const wrapper = element('div', 'schema-field');
-        const labelRow = labelFor(label, path, required, resolved.description);
+        const labelRow = labelFor(resolved.title ?? label, path, required, resolved.description);
         if (removable) labelRow.append(button('Remove', () => remove(path), 'schema-remove'));
         wrapper.append(labelRow);
         parent.append(wrapper);

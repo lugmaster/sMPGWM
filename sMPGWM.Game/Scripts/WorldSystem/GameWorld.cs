@@ -66,7 +66,7 @@ public partial class GameWorld : Node
 
     public ShipSpawnRecord ApproveSpawn(int peerId, PlayerStartupData data)
     {
-        if (!GameplayDefinitions.Current.Ships.TryGetById(data.ShipId, out _)) throw new ArgumentException("Unknown ship: " + data.ShipId);
+        if (!PlayerStartupData.IsPlayerShip(data.ShipId)) throw new ArgumentException("Unknown player ship: " + data.ShipId);
         if (_records.TryGetValue(peerId, out var existing))
         {
             if (existing.ShipId != data.ShipId) throw new InvalidOperationException("Conflicting ship request.");
@@ -83,6 +83,7 @@ public partial class GameWorld : Node
 
     private void Spawn(ShipSpawnRecord record, ILoadout? loadout)
     {
+        if (!PlayerStartupData.IsPlayerShip(record.ShipId)) throw new ArgumentException("Unknown player ship: " + record.ShipId);
         if (_records.TryGetValue(record.PeerId, out var existing))
         {
             if (existing != record) throw new InvalidOperationException("Conflicting spawn record.");
@@ -274,7 +275,11 @@ public partial class GameWorld : Node
         foreach (var record in topology.Entities)
         {
             entities.Add(record.EntityId);
-            if (_entities.ContainsKey(record.EntityId)) continue;
+            if (_entities.TryGetValue(record.EntityId, out var current))
+            {
+                if (current.Definition.Name != record.ShipId) throw new InvalidOperationException("Conflicting entity definition.");
+                continue;
+            }
             SpawnEntity(record);
         }
         foreach (var p in topology.Participants)

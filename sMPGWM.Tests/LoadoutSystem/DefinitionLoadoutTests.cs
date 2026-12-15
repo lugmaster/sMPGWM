@@ -59,9 +59,8 @@ public sealed class DefinitionLoadoutTests
         finally { restored.Clear(); restored.Free(); world.Clear(); world.Free(); }
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void YamlInventoryAssociationSuppliesCargoWithoutConsumingEquippedItems(bool agent)
+    [Test]
+    public void YamlInventoryAssociationSuppliesCargoWithoutConsumingEquippedItems()
     {
         var catalogues = GameplayTestData.Load(edit: (file, document) =>
         {
@@ -74,14 +73,8 @@ public sealed class DefinitionLoadoutTests
         var world = new GameWorld { AuthoritativeItems = true, Loadout = loadout };
         try
         {
-            ShipController ship;
-            if (agent)
-                ship = world.AgentSpawner.Spawn(new HostileSpawnRequest("fighter", Vector2.Zero, 0, 2, loadout));
-            else
-            {
-                world.ApproveSpawn(1, new PlayerStartupData("fighter"));
-                ship = world.Players[1].ControlledShip!;
-            }
+            world.ApproveSpawn(1, new PlayerStartupData("fighter"));
+            var ship = world.Players[1].ControlledShip!;
             var engine = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("engine")]!;
             Assert.That(engine.DefinitionId, Is.EqualTo("ion_thruster"));
             Assert.That(loadout.InventoryId, Is.EqualTo("development"));
@@ -92,18 +85,14 @@ public sealed class DefinitionLoadoutTests
                     if (item?.DefinitionId == entry.ItemId) count += item.Count;
                 Assert.That(count, Is.EqualTo(entry.Quantity), entry.ItemId);
             }
-            if (!agent)
-            {
-                var snapshot = ship.InventoryController.InventorySnapshot;
-                world.ApproveSpawn(1, new PlayerStartupData("fighter"));
-                Assert.That(ship.InventoryController.InventorySnapshot, Is.SameAs(snapshot));
-            }
+            var snapshot = ship.InventoryController.InventorySnapshot;
+            world.ApproveSpawn(1, new PlayerStartupData("fighter"));
+            Assert.That(ship.InventoryController.InventorySnapshot, Is.SameAs(snapshot));
         }
         finally { world.Clear(); world.Free(); }
     }
 
     [TestCase("starter", "empty")]
-    [TestCase("alien_fighter", "empty")]
     [TestCase("development", "development")]
     public void NamedLoadoutResolvesItsConfiguredInventory(string loadoutId, string inventoryId)
     {

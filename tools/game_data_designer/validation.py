@@ -94,7 +94,43 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
         if len(errors) >= 100:
             break
     if not errors:
+        errors.extend(_enemy_rules(documents))
         errors.extend(_modifier_rules(documents))
+    return errors
+
+
+def _enemy_rules(documents):
+    def stack_limit(row, default):
+        if 'CanStack' in row:
+            return 2147483647 if row['CanStack'] else 1
+        return row.get('StackLimit', default)
+
+    errors = []
+    ship_names = {row['Name'] for row in documents.get('ship_definitions.yml', {}).get('Ships', [])}
+    categories = documents.get('items/item_category_definitions.yml', {}).get('Categories', [])
+    default_limit = next((stack_limit(row, 1) for row in categories if row['Id'] == 'resource'), 1)
+    limits = {row['Id']: stack_limit(row, default_limit)
+              for row in documents.get('items/resources.yml', {}).get('Items', [])}
+    for enemy in documents.get('enemies.yml', {}).get('Enemies', []):
+        owner = f"enemies.yml: {enemy['Name']}"
+        if enemy['Name'] in ship_names:
+            errors.append(f"{owner}: duplicate ship name in ship_definitions.yml")
+        abilities = {entry['ability'] for entry in enemy['AbilityIds']}
+        if len(abilities) != len(enemy['AbilityIds']):
+            errors.append(f"{owner}: duplicate ability in AbilityIds")
+        seen = set()
+        stacks = 0
+        for drop in enemy['Drops']:
+            item = drop['ItemId']
+            if item not in limits:
+                errors.append(f"{owner}: Drops requires a resource item, got {item}")
+                continue
+            if item in seen:
+                errors.append(f"{owner}: duplicate drop ItemId {item}")
+            seen.add(item)
+            stacks += (drop['Quantity'] - 1) // limits[item] + 1
+        if stacks > 16384:
+            errors.append(f"{owner}: Drops exceeds 16384 loot stacks")
     return errors
 
 

@@ -19,7 +19,7 @@ public partial class GameWorld
     internal void RegisterAgent(HostileShipAgent agent)
     {
         if (!AuthoritativeItems || agent.ControlledShip is not { } ship ||
-            !ReferenceEquals(ship.Agent, agent) || !ReferenceEquals(ship.InventoryController.ItemStore, ItemStore) ||
+            !ReferenceEquals(ship.Agent, agent) || ship.Definition.Enemy == null ||
             !_entities.TryGetValue(ship.EntityId, out var registered) || !ReferenceEquals(registered, ship))
             throw new InvalidOperationException("Only an authoritative world can own a bound hostile agent.");
         if (_agents.Add(agent)) agent.BindingChanged += AgentBindingChanged;
@@ -56,6 +56,15 @@ public partial class GameWorld
 
     private void OnShipDestroyed(ShipController ship)
     {
+        if (AuthoritativeItems && ship.Definition.Enemy is { } enemy)
+        {
+            for (var i = 0; i < enemy.Drops.Count; i++)
+            {
+                var drop = enemy.Drops[i];
+                var direction = Vector2.FromAngle(ship.GlobalRotation + Mathf.Tau * i / enemy.Drops.Count);
+                SpawnResourceLoot(drop.ItemId, drop.Quantity, ship.GlobalPosition, direction);
+            }
+        }
         if (ship.Definition.Explosion is { } definition)
             ExplosionRequested?.Invoke(ship.DisplayedPosition, definition);
     }

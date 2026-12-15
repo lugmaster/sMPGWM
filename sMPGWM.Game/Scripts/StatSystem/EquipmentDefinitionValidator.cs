@@ -36,6 +36,7 @@ internal static class EquipmentDefinitionValidator
                 equipment[index] = new ItemEntity(default, item, 1);
                 foreach (var ship in ships)
                 {
+                    if (ship.Enemy != null) continue;
                     try { EquipmentStatCalculator.Calculate(ship.StatModifiers, ship.Mass, equipment, slots); }
                     catch (Exception error) when (error is ArgumentException or InvalidOperationException)
                     {
@@ -49,6 +50,7 @@ internal static class EquipmentDefinitionValidator
 
         foreach (var ship in ships)
         {
+            if (ship.Enemy != null) continue;
             var mass = ship.Mass;
             var demand = 0d;
             var engineDemand = 0d;

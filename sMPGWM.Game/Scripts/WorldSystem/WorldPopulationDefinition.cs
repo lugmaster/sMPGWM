@@ -23,7 +23,7 @@ public sealed class WorldPopulationDefinition
         foreach (var agent in agents)
         {
             ArgumentNullException.ThrowIfNull(agent);
-            if (string.IsNullOrWhiteSpace(agent.ShipId) || string.IsNullOrWhiteSpace(agent.LoadoutId) ||
+            if (string.IsNullOrWhiteSpace(agent.ShipId) ||
                 !agent.Position.IsFinite() ||
                 !float.IsFinite(agent.Rotation) || agent.MaximumPopulation < 0 ||
                 !double.IsFinite(agent.IntervalMs) || agent.IntervalMs <= 0 ||

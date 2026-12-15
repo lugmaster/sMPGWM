@@ -12,6 +12,7 @@ public partial class ShipController
     {
         get
         {
+            if (Definition.Enemy != null) return new(-1);
             var snapshot = EquipmentController.EquipmentSnapshot;
             if (ReferenceEquals(_sensorEquipmentSnapshot, snapshot)) return _sensorCapabilities;
             _sensorCapabilities = SensorCapabilities.Read(snapshot);

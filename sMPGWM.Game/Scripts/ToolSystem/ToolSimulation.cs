@@ -17,6 +17,7 @@ public sealed class ToolSimulation(GameWorld world) : IDisposable
     {
         foreach (var ship in world.Ships)
         {
+            if (ship.ShipRuntime.IsEnemy) continue;
             var demand = 0d;
             if (CanControl(ship, ready) && WantsTools(ship))
             {
@@ -73,8 +74,8 @@ public sealed class ToolSimulation(GameWorld world) : IDisposable
         }
     }
 
-    private bool CanControl(ShipController ship, Func<int, bool> ready) =>
-        ship.ControllingPlayer is { } player ? ready(player.ControllingPeerId) : world.AuthoritativeItems && ship.Agent != null;
+    private static bool CanControl(ShipController ship, Func<int, bool> ready) =>
+        ship.ControllingPlayer is { } player && ready(player.ControllingPeerId);
 
     private static bool WantsTools(ShipController ship)
     {

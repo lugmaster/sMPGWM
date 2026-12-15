@@ -40,7 +40,7 @@ public sealed class ShipSensorController : IDisposable
         if (_disposed || ReferenceEquals(Observer, ship)) return;
         if (Observer is { } previous)
         {
-            previous.EquipmentController.Changed -= EquipmentChanged;
+            if (!previous.ShipRuntime.IsEnemy) previous.EquipmentController.Changed -= EquipmentChanged;
             previous.ShipRuntime.Changed -= RuntimeChanged;
             previous.Releasing -= ObserverReleased;
         }
@@ -48,7 +48,7 @@ public sealed class ShipSensorController : IDisposable
         Observer = ship;
         if (ship != null)
         {
-            ship.EquipmentController.Changed += EquipmentChanged;
+            if (!ship.ShipRuntime.IsEnemy) ship.EquipmentController.Changed += EquipmentChanged;
             ship.ShipRuntime.Changed += RuntimeChanged;
             ship.Releasing += ObserverReleased;
         }

@@ -1,4 +1,3 @@
-using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -22,7 +21,7 @@ public sealed class EquipmentDefinitionValidationTests
             if (items[i] is EngineItemDefinition engine) items[i] = engine with { Speed = float.MaxValue };
         var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
         foreach (var ship in document["Ships"]!) ship["StatModifiers"]!["Speed"] = float.MaxValue;
-        var ships = GameplayCatalogueLoader.LoadShips(_ => document, _ => true).All;
+        var ships = GameplayTestData.LoadShips(document).All;
         var error = Assert.Catch<ArgumentException>(() => EquipmentDefinitionValidator.Validate(ships, items));
         Assert.That(error!.Message, Does.Contain("ship").And.Contain("item").And.Contain("Movement"));
     }
@@ -101,7 +100,7 @@ public sealed class EquipmentDefinitionValidationTests
 
     private static ShipDefinition[] Ships()
     {
-        var ships = GameplayCatalogueLoader.LoadShips(_ => GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml"), _ => true).All;
+        var ships = GameplayTestData.LoadShips().All;
         var result = new ShipDefinition[ships.Count];
         var index = 0;
         foreach (var ship in ships) result[index++] = ship;

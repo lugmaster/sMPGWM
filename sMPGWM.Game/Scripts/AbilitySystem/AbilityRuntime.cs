@@ -66,15 +66,25 @@ public sealed class AbilityRuntime : IDisposable
         if (!context.Caster.AbilityAdmissionAvailable || context.Caster.DockingControlsLocked) return AbilityActivationResult.AbilityNotGranted;
         if (!GameplayCatalogues.AbilityDefinitions.TryGetPlan(abilityId, out var plan))
             return GameplayCatalogues.AbilityDefinitions.TryGetById(abilityId, out _) ? AbilityActivationResult.UnsupportedAbility : AbilityActivationResult.AbilityNotGranted;
-        if (!sourceValidated && !AbilityAdmissionSystem.Allows(plan.Definition, context.Caster.AbilityGrants))
-            return AbilityActivationResult.AbilityNotGranted;
+        var enemyAbility = default(EnemyAbility);
+        if (context.Caster.Enemy is { } enemy)
+        {
+            if (!enemy.TryGetAbility(abilityId, out enemyAbility)) return AbilityActivationResult.AbilityNotGranted;
+        }
+        else
+        {
+            if (plan.Definition.Costs.Count != 0) return AbilityActivationResult.UnsupportedAbility;
+            if (!sourceValidated && !AbilityAdmissionSystem.Allows(plan.Definition, context.Caster.AbilityGrants))
+                return AbilityActivationResult.AbilityNotGranted;
+        }
         if (AbilityEligibility.Rejection(plan.Definition, plan.Targeting, context) is { } rejection) return rejection;
         if (IsOnCooldown(context.Caster, abilityId, tick)) return AbilityActivationResult.OnCooldown;
         try
         {
             if (tick < 0) return AbilityActivationResult.InvalidGameplayValues;
-            var deadline = checked(tick + SimulationTiming.MillisecondsToTicks(plan.Definition.CooldownMs));
-            if (plan.Definition.CooldownMs > 0)
+            var cooldown = context.Caster.IsEnemy ? enemyAbility.CooldownTicks : SimulationTiming.MillisecondsToTicks(plan.Definition.CooldownMs);
+            var deadline = checked(tick + cooldown);
+            if (cooldown > 0)
             {
                 _ = checked(context.Caster.Revision + 2);
                 context.Caster.ValidateAbilityCooldown(abilityId, deadline);
@@ -83,7 +93,7 @@ public sealed class AbilityRuntime : IDisposable
             var instance = checked(++_nextInstance);
             var result = context.Target.ApplyAbilityEffect(plan, tick, instance);
             if (result != AbilityActivationResult.Accepted) return result;
-            if (plan.Definition.CooldownMs > 0) context.Caster.StartAbilityCooldown(abilityId, deadline);
+            if (cooldown > 0) context.Caster.StartAbilityCooldown(abilityId, deadline);
         }
         catch (Exception error) when (error is OverflowException or InvalidOperationException or ArgumentOutOfRangeException)
         { return AbilityActivationResult.InvalidGameplayValues; }

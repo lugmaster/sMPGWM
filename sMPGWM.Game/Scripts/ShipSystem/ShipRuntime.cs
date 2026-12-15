@@ -23,13 +23,16 @@ public sealed partial class ShipRuntime : IDisposable
     public IReadOnlyList<Vector2> WeaponFixturePoints { get; } = Array.Empty<Vector2>();
     public InstalledShipConfiguration InstalledShipConfiguration => _stats.InstalledShipConfiguration;
     public bool AbilityAdmissionAvailable => !_disposed;
+    internal EnemyDefinition? Enemy { get; }
+    public bool IsEnemy => Enemy != null;
     public ResolvedShipStats BaseStats => _stats.BaseStats;
     private bool _initialized;
     internal bool IsInitialized => _initialized;
     private long _lastResourceTick = -1;
     public IReadOnlyList<BehaviourInstance> ActiveBehaviours => ShipEffectState.Active;
     public IReadOnlyList<string> Conditions { get; }
-    public AbilityGrants AbilityGrants { get; } = new();
+    private AbilityGrants? _abilityGrants;
+    public AbilityGrants AbilityGrants => _abilityGrants ??= new();
     public ResourceState Shield => new(BaseStats.ShieldCapacity, ResolvedShipStats.ShieldCapacity, _shieldSystem.Current);
     public ResourceState Energy => new(BaseStats.EnergyStorage, ResolvedShipStats.EnergyStorage, _energySystem.Current);
     public ResourceState Health => new(BaseStats.HealthCapacity, ResolvedShipStats.HealthCapacity, _healthSystem.Current);
@@ -68,6 +71,13 @@ public sealed partial class ShipRuntime : IDisposable
     {
         WeaponFixturePoints = data.WeaponFixturePoints;
         ToolFixturePoint = data.ToolFixturePoint;
+        if (data.Enemy is not { } enemy) return;
+        Enemy = enemy;
+        // These flags describe available systems for effects, movement and replication.
+        _stats.SetBaseStats(enemy.Stats, new InstalledShipConfiguration(
+            HasEngine: true, HasHull: true, HasShieldGenerator: enemy.Stats.ShieldCapacity > 0,
+            HasReactor: false, HasBattery: false, HasWeaponFixture: true, WeaponCapacity: 1));
+        InitializeEnemyWeapon(enemy.Weapon);
     }
 
     internal ShipRuntimeState CaptureState()
@@ -79,8 +89,9 @@ public sealed partial class ShipRuntime : IDisposable
         return new(BaseStats, InstalledShipConfiguration, _shieldSystem.Current, _energySystem.Current,
             Revision, ConfigurationRevision, AuthoritativeTick, _lastResourceTick, ShieldDowntimeDeadline,
             FactionId, AfterburnerActive, _initialized,
-            Array.AsReadOnly(behaviours), Array.AsReadOnly(_conditions.ToArray()), AbilityGrants.CaptureState())
+            Array.AsReadOnly(behaviours), Array.AsReadOnly(_conditions.ToArray()), _abilityGrants?.CaptureState() ?? Array.Empty<AbilityGrantState>())
             { HealthCurrent = _healthSystem.Current,
+                EnemyWeapon = CaptureEnemyWeapon(),
                 ToolEnergyConsumption = ToolEnergyConsumption,
                 Cooldowns = CaptureCooldowns(),
                 StatSources = Array.AsReadOnly(_stats.CaptureSources(includeEffects: false)) };
@@ -102,6 +113,13 @@ public sealed partial class ShipRuntime : IDisposable
             throw new ArgumentException("Invalid restored runtime or equipment mismatch.");
 
         ValidateCooldowns(state.Cooldowns, definitions);
+        if (Enemy != null)
+        {
+            if (state.Grants.Count != 0) throw new ArgumentException("Enemy abilities come from the enemy definition.");
+            foreach (var cooldown in state.Cooldowns)
+                if (!Enemy.TryGetAbility(cooldown.AbilityId, out _))
+                    throw new ArgumentException("Unknown restored enemy ability.");
+        }
         var prepared = new StatsController();
         prepared.SetWeaponEquipment(_coordinatedEquipment?.EquipmentSnapshot.Slots);
         prepared.SetBaseStats(state.BaseStats, state.Configuration);
@@ -160,12 +178,13 @@ public sealed partial class ShipRuntime : IDisposable
         if (stats.HealthCapacity > 0 && (conditionIds.Contains("dead") != (state.HealthCurrent == 0) ||
             conditionIds.Contains("dead") && (state.AfterburnerActive || state.ToolEnergyConsumption != 0 || behaviours.Length != 0)))
             throw new ArgumentException("Restored health and death state are inconsistent.");
-        var installGrants = AbilityGrants.PrepareRestore(state.Grants, definitions);
+        var installGrants = IsEnemy ? null : AbilityGrants.PrepareRestore(state.Grants, definitions);
 
+        RestoreEnemyWeapon(state.EnemyWeapon);
         _stats.Restore(prepared);
         ShipEffectState.Confirm(behaviours, supportedBehaviours, state.AuthoritativeTick);
         ConfirmCooldowns(state.Cooldowns);
-        installGrants();
+        installGrants?.Invoke();
         _conditions.Clear();
         _conditions.AddRange(conditions);
         ShipEffectState.SynchronizeConditions(_conditions);
@@ -230,7 +249,7 @@ public sealed partial class ShipRuntime : IDisposable
     public void SetAfterburner(bool active)
     {
         if (_disposed) return;
-        active &= IsAlive && InstalledShipConfiguration.HasEngine;
+        active &= !IsEnemy && IsAlive && InstalledShipConfiguration.HasEngine;
         if (AfterburnerActive == active) return;
         ValidateReloadCancellation();
         var beforeMovement = MovementAvailable;
@@ -264,8 +283,11 @@ public sealed partial class ShipRuntime : IDisposable
         var beforeDepleted = EnergyDepleted;
         var beforeMovement = MovementAvailable;
         var previousDeadline = ShieldDowntimeDeadline;
-        _energySystem.Advance(ResolvedShipStats.EnergyStorage, ResolvedShipStats.EnergyProduction, StationDocked ? 0 : EnergyConsumption, step);
-        RefreshPower();
+        if (!IsEnemy)
+        {
+            _energySystem.Advance(ResolvedShipStats.EnergyStorage, ResolvedShipStats.EnergyProduction, StationDocked ? 0 : EnergyConsumption, step);
+            RefreshPower();
+        }
         _shieldSystem.Advance(ResolvedShipStats, InstalledShipConfiguration.HasShieldGenerator, PoweredSystemsAvailable, step);
         if (beforeMovement != MovementAvailable) ConfigurationRevision = checked(ConfigurationRevision + 1);
         var changed = cooldownChanged || beforeEnergy != _energySystem.Current || beforeShield != _shieldSystem.Current ||
@@ -296,6 +318,7 @@ public sealed partial class ShipRuntime : IDisposable
 
     private void RefreshPower()
     {
+        if (IsEnemy) return;
         _energySystem.RefreshPower(ResolvedShipStats.EnergyProduction, EnergyConsumption);
         var index = _conditions.IndexOf("energyDepleted");
         if (EnergyDepleted && index < 0) _conditions.Add("energyDepleted");
@@ -406,6 +429,8 @@ public sealed partial class ShipRuntime : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (IsAlive) throw new InvalidOperationException("Only dead ships can be recycled.");
         _conditions.Clear();
+        _abilityCooldowns.Clear();
+        _enemyWeapon?.ResetForRespawn();
         _healthSystem.Install(ResolvedShipStats.HealthCapacity);
         _shieldSystem.Install(ResolvedShipStats.ShieldCapacity, 0);
         _energySystem.Install(ResolvedShipStats.EnergyStorage, _energySystem.BatteryIdentity, false);
@@ -635,7 +660,7 @@ public sealed partial class ShipRuntime : IDisposable
         _healthSystem.Install(0);
         ShipEffectState.Clear();
         _conditions.Clear();
-        AbilityGrants.Clear();
+        _abilityGrants?.Clear();
         _abilityCooldowns.Clear();
         Changed = null;
     }

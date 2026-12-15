@@ -1,18 +1,50 @@
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GamePlaySystem;
-using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
-using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.WorldSystem;
-using sMPGWM.Tests.LoadoutSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.ShipSystem;
 
 [Category("Godot")]
 public class EnemySpawningTests
 {
+    [Test]
+    public void EnemyReplicasNeedNoItemStateAndOnlyTheHostSpawnsLoot()
+    {
+        using var host = new TestWorldContext();
+        using var client = new TestWorldContext(authoritative: false);
+        var world = host.GameWorld;
+        var ship = world.AgentSpawner.Spawn("alien_fighter", new(100, 200), 0, 2);
+        var topology = world.CaptureTopology();
+        var invalid = new WorldTopology([new(1, 1, ship.EntityId)], topology.Entities);
+        Assert.That(invalid.IsValid(), Is.False);
+        client.GameWorld.ApplyTopology(topology);
+        var replica = client.GameWorld.Entities[ship.EntityId];
+        var state = new ShipGameplaySyncState();
+        ship.CaptureGameplaySyncState(state);
+        Assert.That(replica.ApplyGameplaySyncState(state), Is.True);
+        Assert.That(replica.ResolvedShipStats, Is.EqualTo(ship.Definition.Enemy!.Stats));
+        Assert.That(replica.MovementEnabled, Is.True);
+        Assert.That(replica.ShipRuntime.ShieldProtectionAvailable, Is.True);
+        Assert.That(replica.ShipRuntime.WeaponsAvailable, Is.True);
+        Assert.That(world.ItemStore.IsEmpty, Is.True);
+        Assert.That(client.GameWorld.ItemStore.IsEmpty, Is.True);
+        ship.ShipRuntime.ResolveDamage(1000);
+        ship.ShipRuntime.ResolveDamage(1000);
+        ship.CaptureGameplaySyncState(state);
+        Assert.That(replica.ApplyGameplaySyncState(state), Is.True);
+        Assert.That(replica.ShipRuntime.IsAlive, Is.False);
+        Assert.That(client.GameWorld.Loot.Drops, Is.Empty);
+        Assert.That(world.Loot.Drops, Has.Count.EqualTo(1));
+        var item = world.ItemStore.GetItem(world.Loot.Drops[0].ItemId);
+        Assert.That(item.DefinitionId, Is.EqualTo("iron_ore"));
+        Assert.That(item.Count, Is.EqualTo(1));
+    }
+
     [Test]
     public void SpawnerCapsPopulationAndRecyclesDeadShipsWithinRadius()
     {
@@ -25,11 +57,11 @@ public class EnemySpawningTests
             spawner.MaximumSpawnAmount = 1;
             spawner.SpawnInterval = 2000;
             spawner.Radius = 50;
-            spawner.Request = new HostileSpawnRequest("alien_fighter", new Vector2(640, 200), 0, 2, new AlienFighterLoadout());
+            spawner.Request = new HostileSpawnRequest("alien_fighter", new Vector2(640, 200), 0, 2);
             spawner.Step(1);
             Assert.That(world.Entities, Is.Empty);
             spawner.Step(1);
-            sMPGWM.Scripts.ShipSystem.ShipController ship = null!;
+            ShipController ship = null!;
             foreach (var entity in world.Entities.Values) ship = entity;
             var identity = ship.EntityId;
             Assert.That(ship.GlobalPosition.DistanceTo(spawner.Request.Position), Is.LessThanOrEqualTo(50));
@@ -44,16 +76,15 @@ public class EnemySpawningTests
             Assert.That(ship.EntityId, Is.Not.EqualTo(identity));
             Assert.That(ship.ShipRuntime.IsAlive, Is.True);
             Assert.That(ship.Visible, Is.True);
+            Assert.That(world.Loot.Drops, Has.Count.EqualTo(1));
+            ship.ShipRuntime.SetHealthCurrent(0);
+            Assert.That(world.Loot.Drops, Has.Count.EqualTo(2));
         }
         finally { world.Free(); }
     }
 
-
-
-
-
     [Test]
-    public void HostileInventoryAndAgentProgressSurviveRestoration()
+    public void AgentProgressSurvivesRestorationWithoutItemContainers()
     {
         var world = new GameWorld { AuthoritativeItems = true };
         var restored = new GameWorld { AuthoritativeItems = true };
@@ -63,27 +94,31 @@ public class EnemySpawningTests
         try
         {
             var ship = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
-            Assert.That(world.ItemStore.CreateItems(ship.InventoryController.ItemContainer, "ion_thruster", 1), Is.EqualTo(InventoryResult.Success));
-            var item = ship.InventoryController.InventorySnapshot.Slots[0]!;
+            Assert.That(world.ItemStore.IsEmpty, Is.True);
             ship.Position = new Vector2(240, 0);
             ship.Agent!.Step(world);
             var agentState = ship.Agent.CaptureState();
             Assert.That(agentState.Waypoint, Is.EqualTo(1));
-            Assert.That(ship.AbilitySelection.Entries, Has.Count.EqualTo(1));
-            ship.AbilitySelection.Replace(Array.Empty<AbilitySelectionEntry>());
-            restored.RestoreState(world.CaptureState(0, 0));
+            using var abilities = new AbilityRuntime(GameplayTestData.Load());
+            ship.Agent.Step(world, abilities, 1);
+            var saved = world.CaptureState(1, abilities.CaptureSequence());
+            Assert.That(saved.Ships[0].Equipment, Is.Null);
+            Assert.That(saved.Ships[0].Inventory, Is.Null);
+            Assert.That(saved.Ships[0].Runtime.Grants, Is.Empty);
+            Assert.That(saved.Ships[0].AbilitySelection, Is.Empty);
+            restored.RestoreState(saved);
             var replica = restored.Entities[ship.EntityId];
-            Assert.That(replica.InventoryController.InventorySnapshot.Slots[0]!.Id, Is.EqualTo(item.Id));
+            Assert.That(restored.ItemStore.IsEmpty, Is.True);
             Assert.That(replica.Agent!.ControlledShip, Is.SameAs(replica));
             Assert.That(replica.Agent.CaptureState(), Is.EqualTo(agentState));
-            Assert.That(replica.AbilitySelection.Entries, Is.Empty);
-            Assert.That(replica.AbilitySet.Contains("shieldCapacityBoost"), Is.True);
+            Assert.That(replica.ShipRuntime.IsAbilityOnCooldown("shieldCapacityBoost", 1800), Is.True);
+            Assert.That(replica.ShipRuntime.IsAbilityOnCooldown("shieldCapacityBoost", 1801), Is.False);
         }
         finally { world.Free(); restored.Free(); }
     }
 
     [Test]
-    public void PlayerAndAgentShipsKeepTheirContainersAndReleaseOnCleanup()
+    public void AgentCleanupLeavesPlayerContainersAlone()
     {
         var world = new GameWorld { AuthoritativeItems = true };
         try
@@ -111,8 +146,6 @@ public class EnemySpawningTests
         }
         finally { world.Free(); }
     }
-
-
 
     [Test]
     public void DirectShipFreeRemovesWorldEntityAndDisposesItsAgent()

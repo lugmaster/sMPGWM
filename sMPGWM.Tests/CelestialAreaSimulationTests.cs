@@ -201,7 +201,7 @@ public static class CelestialAreaSimulationTests
         areas.SetActive(1, true);
         await Frames();
         var remote = Spawn(world, 2);
-        var ai = world.AgentSpawner.Spawn(new HostileSpawnRequest("alien_fighter", Centre, 0, 2, new AlienFighterLoadout()));
+        var ai = world.AgentSpawner.Spawn(new HostileSpawnRequest("alien_fighter", Centre, 0, 2));
         ConfigureDamage(ai);
         var entered = 0;
         var exited = 0;
@@ -231,7 +231,7 @@ public static class CelestialAreaSimulationTests
         var player = Spawn(world);
         var owner = world.Players[1];
         owner.SpawnOrigin = Centre;
-        world.AgentSpawner.Request = new HostileSpawnRequest("alien_fighter", Centre, 0, 2, new AlienFighterLoadout());
+        world.AgentSpawner.Request = new HostileSpawnRequest("alien_fighter", Centre, 0, 2);
         world.AgentSpawner.Radius = 0;
         world.AgentSpawner.SpawnInterval = 1;
         world.AgentSpawner.MaximumSpawnAmount = 1;
@@ -369,7 +369,7 @@ public static class CelestialAreaSimulationTests
             Assert.That(ship.ShipRuntime.Health.Current < health, Is.EqualTo(state == CelestialResidency.Active));
             if (state != CelestialResidency.Active) Assert.That(ship.ShipRuntime.ActiveBehaviours, Is.Empty);
         }
-        var ai = world.AgentSpawner.Spawn(new HostileSpawnRequest("alien_fighter", Centre, 0, 2, new AlienFighterLoadout()));
+        var ai = world.AgentSpawner.Spawn(new HostileSpawnRequest("alien_fighter", Centre, 0, 2));
         ConfigureDamage(ai);
         world.StepCelestialAreas(abilities, new(++tick));
         Assert.That(world.Celestials[0].Residency, Is.EqualTo(CelestialResidency.Active));

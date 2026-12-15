@@ -147,6 +147,31 @@ public sealed class WeaponSustainedDpsTests
     }
 
     [Test]
+    public void BuiltInWeaponUsesFlatStatsAndResetsMagazineOnRecycle()
+    {
+        var ship = GameplayTestData.Load().Ships.GetById("alien_fighter");
+        var weapon = ship.Enemy!.Weapon;
+        using var runtime = new ShipRuntime(ship);
+        runtime.InitializeResources();
+        var binding = runtime.BindEnemyWeapon(weapon);
+        Assert.That(binding.Values, Is.EqualTo(WeaponValueResolver.Resolve(weapon)));
+        Assert.That(binding.EnergyPerShot, Is.Zero);
+        Assert.That(runtime.Energy.Capacity, Is.Zero);
+        Assert.That(runtime.PrepareShotAdmission(binding, 0, true, out var admission), Is.True);
+        Assert.That(runtime.CommitShotAdmission(admission), Is.True);
+        Assert.That(binding.State.Rounds, Is.EqualTo(weapon.AmmoCapacity - 1));
+        Assert.That(runtime.PrepareShotAdmission(binding, 1, true, out _), Is.False);
+
+        runtime.SetHealthCurrent(0);
+        Assert.That(runtime.PrepareShotAdmission(binding, 10, true, out _), Is.False);
+        runtime.Recycle();
+        Assert.That(binding.State.Rounds, Is.EqualTo(weapon.AmmoCapacity));
+        Assert.That(runtime.PrepareShotAdmission(binding, 11, true, out admission), Is.True);
+        Assert.That(runtime.CommitShotAdmission(admission), Is.True);
+        Assert.That(binding.State.Sequence, Is.EqualTo(2));
+    }
+
+    [Test]
     public void ShotAdmissionUsesEffectiveCadenceAndReloadWithoutResettingCooldown()
     {
         var definition = new ShipDefinition("test", "", "", [], [Godot.Vector2.Zero], new(), 1, 100);

@@ -15,6 +15,26 @@ namespace sMPGWM.Tests.NetworkSystem;
 public sealed class ScannerSummaryTests
 {
     [Test]
+    public void EnemySummaryRoundTripsBuiltInWeaponWithoutAnEquipmentSlot()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var target = context.GameWorld.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
+        var summary = new ScannerSummaryService().GetSummary(target);
+        Assert.That(summary.Weapons.Length, Is.EqualTo(1));
+        Assert.That(summary.Weapons[0].Slot, Is.EqualTo(ScannerWeaponSummary.BuiltInSlot));
+        Assert.That(summary.Weapons[0].DefinitionId, Is.EqualTo(target.Definition.Name));
+        Assert.That(summary.Weapons[0].DamageSource, Is.EqualTo(target.Definition.Enemy!.Weapon.DamageSource));
+        Assert.That(summary.Weapons[0].SustainedDps, Is.GreaterThan(0));
+        var abilities = target.Definition.Enemy.Abilities;
+        Assert.That(summary.AbilityDefinitionIds.Length, Is.EqualTo(abilities.Count));
+        for (var i = 0; i < abilities.Count; i++)
+            Assert.That(summary.AbilityDefinitionIds[i], Is.EqualTo(abilities[i].Ability));
+        using var payload = ScannerSummaryCodec.Encode(summary);
+        Assert.That(ScannerSummaryCodec.TryDecode(payload, GameplayDefinitions.Current, out var decoded), Is.True);
+        Assert.That(decoded!.Weapons.ToArray(), Is.EqualTo(summary.Weapons.ToArray()));
+    }
+
+    [Test]
     public void SummaryDeduplicatesDefinitionsAndCombinesWeaponGroups()
     {
         using var context = new TestWorldContext(new DevelopmentLoadout());
