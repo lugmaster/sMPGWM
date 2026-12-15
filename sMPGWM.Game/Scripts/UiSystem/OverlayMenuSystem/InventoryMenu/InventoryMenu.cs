@@ -160,6 +160,7 @@ public partial class InventoryMenu : GameOverlayMenu
     {
         BindPresentation(inventory, equipment, state);
         Suspend();
+        BindStats();
         await yield();
         var snapshot = inventory.InventorySnapshot;
         await _inventoryPresentation.PrepareAsync(_inventoryView, snapshot, state, _visuals, yield);
@@ -219,6 +220,7 @@ public partial class InventoryMenu : GameOverlayMenu
     {
         if (_subscribed) return;
         _subscribed = true;
+        BindStats();
         _inventory!.Changed += RefreshInventory;
         _equipment!.Changed += RefreshEquipment;
         if (NetworkManager != null)
@@ -228,10 +230,17 @@ public partial class InventoryMenu : GameOverlayMenu
         }
     }
 
+    private void BindStats()
+    {
+        var ship = NetworkManager?.GameWorld?.LocalParticipant?.ControlledShip;
+        _equipmentView.Stats.Bind(ReferenceEquals(ship?.EquipmentController, _equipment) ? ship : null);
+    }
+
     private void RefreshGroups() { if (_equipment != null) RefreshEquipment(_equipment.EquipmentSnapshot); }
 
     internal void Suspend()
     {
+        _equipmentView?.Stats.Bind(null);
         DismissTooltips();
         _viewState?.ClearPendingPlacement();
         SetInteraction(null, 0UL);
@@ -298,6 +307,7 @@ public partial class InventoryMenu : GameOverlayMenu
     internal void DismissTooltips()
     {
         foreach (var cell in _cells) cell.DismissTooltip();
+        _equipmentView?.Stats.DismissTooltips();
     }
 
     public override void _ExitTree() { Unbind(); base._ExitTree(); }

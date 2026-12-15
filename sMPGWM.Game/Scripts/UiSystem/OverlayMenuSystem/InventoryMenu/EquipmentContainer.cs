@@ -18,6 +18,7 @@ public partial class EquipmentContainer : TabContainer
     private GridContainer _shipSlots = null!;
     private FixtureEquipmentPanel _weapons = null!;
     private FixtureEquipmentPanel _tools = null!;
+    internal ShipStatsPanel Stats { get; private set; } = null!;
     internal IReadOnlyList<ClickableIcon> Cells => _cells;
     internal event Action<ClickableIcon>? CellCreated;
     internal event Action? ViewChanging;
@@ -29,12 +30,14 @@ public partial class EquipmentContainer : TabContainer
         _shipSlots = GetNode<GridContainer>("Ship");
         _weapons = GetNode<FixtureEquipmentPanel>("Weapons");
         _tools = GetNode<FixtureEquipmentPanel>("Tools");
+        Stats = GetNode<ShipStatsPanel>("Stats");
         _weapons.Configure(false);
         _tools.Configure(true);
         SetTabIcon(0, IconsOne.Travel.SpaceshipJetShooter.IconTexture);
         SetTabIcon(1, ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.GetById("light_weapon")));
         SetTabIcon(2, ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.GetById("mining_lasers")));
         SetTabIcon(3, IconsOne.Travel.PersonPeopleThree.IconTexture);
+        SetTabIcon(4, IconsOne.Software.StatisticsStatsGraphsBars.IconTexture);
         for (var index = 0; index < GetTabCount(); index++) SetTabIconMaxWidth(index, 14);
         TabChanged += OnTabChanged;
     }

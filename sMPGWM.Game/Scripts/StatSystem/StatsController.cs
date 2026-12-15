@@ -13,6 +13,12 @@ public sealed class StatsController
     private const int StatCount = (int)ShipStat.WeaponReloadDuration + 1;
     private readonly SourceEntry[] _sources = new SourceEntry[MaximumContributions];
     private int _count;
+    // Replica totals already include effects. Only the breakdown and per-item weapon values need their sources.
+    private SourceEntry[]? _confirmedEffects;
+    private int _confirmedCount;
+    private ReadOnlySpan<SourceEntry> DisplaySources => _confirmedCount == 0
+        ? _sources.AsSpan(0, _count)
+        : _confirmedEffects.AsSpan(0, _confirmedCount);
     private IReadOnlyList<ItemEntity?>? _weaponEquipment;
     private EquipmentStatContribution[] _equipmentContributions = Array.Empty<EquipmentStatContribution>();
 
@@ -130,6 +136,7 @@ public sealed class StatsController
         }
         var effective = Resolve(BaseStats, InstalledShipConfiguration, _effectsEnabled, prepared, equipment: _weaponEquipment);
         WeaponRevision++;
+        ClearConfirmedEffects();
         Array.Clear(_sources);
         prepared.CopyTo(_sources, 0);
         _count = prepared.Length;
@@ -139,16 +146,16 @@ public sealed class StatsController
     public StatBreakdown Explain(ShipStat stat)
     {
         ValidateStat(stat);
+        var sources = DisplaySources;
         var count = 0;
-        for (var i = 0; i < _count; i++)
-            foreach (var modifier in _sources[i].Modifiers)
+        foreach (var source in sources)
+            foreach (var modifier in source.Modifiers)
                 if (modifier.Stat == stat) count++;
         var entries = new StatBreakdownEntry[count];
         var available = IsAvailable(BaseStats, InstalledShipConfiguration, stat);
         var index = 0;
-        for (var i = 0; i < _count; i++)
+        foreach (var source in sources)
         {
-            var source = _sources[i];
             foreach (var modifier in source.Modifiers)
                 if (modifier.Stat == stat)
                     entries[index++] = new(source.Source, modifier.Operation, modifier.Value,
@@ -170,17 +177,48 @@ public sealed class StatsController
     {
         if (!configuration.Allows(stats) || stats.ShieldFlatModifier != 0) throw new ArgumentException("Invalid effective stats.");
         Clear();
+        _effectsEnabled = true;
         _equipmentContributions = Array.Empty<EquipmentStatContribution>();
         BaseStats = ResolvedShipStats = stats;
         InstalledShipConfiguration = configuration;
     }
 
-    internal void Clear() { if (HasWeaponModifiers()) WeaponRevision++; Array.Clear(_sources); _count = 0; }
+    internal static void SortCompiledModifiers(StatModifier[] modifiers) => Array.Sort(modifiers, Compare);
+
+    internal void ConfirmEffect(long identity, StatModifier[] modifiers)
+    {
+        if (modifiers.Length == 0) return;
+        _confirmedEffects ??= new SourceEntry[MaximumContributions];
+        var index = _confirmedCount++;
+        while (index > 0 && _confirmedEffects[index - 1].Source.Identity > identity)
+        {
+            _confirmedEffects[index] = _confirmedEffects[index - 1];
+            index--;
+        }
+        _confirmedEffects[index] = new(new(StatContributionKind.Effect, identity), modifiers);
+        if (ContainsWeaponModifiers(modifiers)) WeaponRevision++;
+    }
+
+    internal void Clear()
+    {
+        if (HasWeaponModifiers()) WeaponRevision++;
+        Array.Clear(_sources, 0, _count);
+        _count = 0;
+        ClearConfirmedEffects();
+    }
+
+    private void ClearConfirmedEffects()
+    {
+        if (_confirmedCount == 0) return;
+        Array.Clear(_confirmedEffects!, 0, _confirmedCount);
+        _confirmedCount = 0;
+    }
 
     internal void Restore(StatsController prepared)
     {
         // Source modifier arrays are immutable after installation.
         WeaponRevision++;
+        ClearConfirmedEffects();
         Array.Copy(prepared._sources, _sources, _sources.Length);
         _count = prepared._count;
         _weaponEquipment = prepared._weaponEquipment;
@@ -194,7 +232,7 @@ public sealed class StatsController
     {
         if (stat is not (ShipStat.WeaponDamage or ShipStat.WeaponAttackSpeed or ShipStat.WeaponReloadDuration))
             throw new ArgumentOutOfRangeException(nameof(stat));
-        return ResolveWeaponValue(stat, baseline, _sources.AsSpan(0, _count), _effectsEnabled);
+        return ResolveWeaponValue(stat, baseline, DisplaySources, _effectsEnabled);
     }
 
     private static double ResolveWeaponValue(ShipStat stat, double baseline, ReadOnlySpan<SourceEntry> sources,
@@ -263,8 +301,8 @@ public sealed class StatsController
 
     private bool HasWeaponModifiers()
     {
-        for (var i = 0; i < _count; i++)
-            if (ContainsWeaponModifiers(_sources[i].Modifiers)) return true;
+        foreach (var source in DisplaySources)
+            if (ContainsWeaponModifiers(source.Modifiers)) return true;
         return false;
     }
 
@@ -406,7 +444,7 @@ public sealed class StatsController
         }
     }
 
-    private static bool IsAvailable(ResolvedShipStats stats, InstalledShipConfiguration configuration, ShipStat stat) => stat switch
+    internal static bool IsAvailable(ResolvedShipStats stats, InstalledShipConfiguration configuration, ShipStat stat) => stat switch
     {
         ShipStat.Speed or ShipStat.AfterBurnerSpeed or ShipStat.RotationSpeed or ShipStat.Acceleration or
             ShipStat.AfterBurnerAcceleration or ShipStat.EngineEnergyConsumption => configuration.HasEngine,
@@ -418,7 +456,7 @@ public sealed class StatsController
         _ => true
     };
 
-    private static double GetValue(ResolvedShipStats stats, ShipStat stat) => stat switch
+    internal static double GetValue(ResolvedShipStats stats, ShipStat stat) => stat switch
     {
         ShipStat.Speed => stats.Speed, ShipStat.AfterBurnerSpeed => stats.AfterBurnerSpeed,
         ShipStat.RotationSpeed => stats.RotationSpeed, ShipStat.Acceleration => stats.Acceleration,

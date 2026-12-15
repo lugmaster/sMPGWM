@@ -61,10 +61,12 @@ class DesignerBackendTests(unittest.TestCase):
         snapshot = self.store.snapshot()
         alien = self.record(snapshot, 'enemies', 'alien_fighter')
         self.assertEqual(alien['document'], 'enemies.yml')
-        self.assertEqual(alien['value']['Mass'], 219)
+        bundled = parse_yaml((SEED / 'entities/enemies.yml').read_bytes())['Enemies']
+        self.assertEqual(alien['value']['Mass'], next(row['Mass'] for row in bundled if row['Name'] == 'alien_fighter'))
         self.assertFalse(any(row['kind'] in ('ships', 'loadouts') and row['key'] == 'alien_fighter'
                              for row in snapshot['records']))
-        self.store.create_record('enemies.yml', dict(alien['value'], Name='scout'))
+        self.store.create_record('enemies.yml', dict(alien['value'], Name='scout',
+                                 AbilityIds=[{'ability': 'shieldCapacityBoost', 'cooldown': 10}]))
         snapshot = self.store.snapshot()
         scout = self.record(snapshot, 'enemies', 'scout')
         scout['value']['Mass'] = 85.5

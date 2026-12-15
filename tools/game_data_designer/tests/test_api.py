@@ -5,7 +5,7 @@ import unittest
 
 from fastapi.testclient import TestClient
 
-from tools.game_data_designer.app import create_app
+from tools.game_data_designer.app import create_app, movement_factors
 from tools.game_data_designer.yaml_io import parse_yaml
 
 
@@ -20,6 +20,15 @@ class ApiTests(unittest.TestCase):
         self.client = TestClient(self.app)
         self.client.__enter__()
         self.addCleanup(self.client.__exit__, None, None, None)
+
+    def test_only_general_movement_factors_are_read(self):
+        config = Path(self.temporary.name) / "config.cfg"
+        self.assertIsNone(movement_factors(config))
+        config.write_text("[general]\nrotation_mass_factor = 1.2;\nfriction_mass_factor = .75;\n"
+                          "server_ip_address = localhost\n[other]\nrotation_mass_factor = 100;\n")
+        self.assertEqual(movement_factors(config), {"rotation_mass_factor": 1.2, "friction_mass_factor": .75})
+        config.write_text("[general]\nrotation_mass_factor = nan;\nfriction_mass_factor = .75;\n")
+        self.assertIsNone(movement_factors(config))
 
     def test_reads_and_crud_do_not_export(self):
         self.assertEqual(self.client.get("/health").status_code, 200)

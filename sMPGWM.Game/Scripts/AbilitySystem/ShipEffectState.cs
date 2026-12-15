@@ -13,6 +13,7 @@ public sealed class ShipEffectState
     private readonly List<string> _grantedConditions = new(ShipRuntime.MaxConditions);
     private readonly StatsController _stats;
     public IReadOnlyList<BehaviourInstance> Active { get; }
+    internal long Revision { get; private set; }
     internal ShipEffectState(StatsController stats) { _stats = stats; Active = _instances.AsReadOnly(); }
     internal bool Apply(SupportedBehaviour definition, long tick, long identity, out bool created, BehaviourSource source = default)
     {
@@ -25,6 +26,7 @@ public sealed class ShipEffectState
         {
             var active = _instances[i];
             if (active.DefinitionId != definition.Definition.Id || active.Source != source) continue;
+            if (active.Deadline != deadline) Revision++;
             _instances[i] = active with { Deadline = deadline };
             return true;
         }
@@ -33,6 +35,7 @@ public sealed class ShipEffectState
         _instances.Add(new(definition.Definition.Id, identity, deadline) { Source = source });
         _definitions.Add(definition);
         _lastContinuousTicks.Add(-1);
+        Revision++;
         created = true;
         return true;
     }
@@ -42,6 +45,7 @@ public sealed class ShipEffectState
         _instances.RemoveAt(index);
         _definitions.RemoveAt(index);
         _lastContinuousTicks.RemoveAt(index);
+        Revision++;
     }
     internal bool Expire(long tick)
     {
@@ -128,6 +132,10 @@ public sealed class ShipEffectState
     }
     internal void Confirm(IReadOnlyList<BehaviourInstance> instances, IReadOnlyList<SupportedBehaviour>? definitions = null, long completedTick = -1)
     {
+        var changed = instances.Count != _instances.Count;
+        for (var i = 0; !changed && i < instances.Count; i++)
+            changed = instances[i] != _instances[i];
+        if (changed) Revision++;
         Clear();
         for (var i = 0; i < instances.Count; i++)
         {

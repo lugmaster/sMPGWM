@@ -2,6 +2,7 @@ import {DraftWorkspace} from './drafts.js';
 import {createForm, defaultValue, schemaAtPointer, validateDocument} from './forms.js';
 import {NodeBoard} from './graph.js';
 import {relationChoices} from './relations.js';
+import {renderStatBrowser} from './stat-browser.js';
 
 const $ = id => document.getElementById(id);
 let snapshot;
@@ -92,7 +93,7 @@ function updateControls() {
     ? 'Use Commit drafts to save pending changes and export them together.'
     : 'Export all saved entries to the next minor version.';
   $('draft-count').textContent = count;
-  for (const id of ['refresh', 'create-open', 'drafts-open', 'restore-open', 'entity-select']) $(id).disabled = !loaded || busy;
+  for (const id of ['refresh', 'create-open', 'drafts-open', 'restore-open', 'entity-select', 'stats-open']) $(id).disabled = !loaded || busy;
   $('discard-all').disabled = !count || busy;
   $('restore-submit').disabled = busy || !$('restore-confirm').checked || !$('restore-version').value || stale;
   if (loaded) {
@@ -187,6 +188,7 @@ async function refreshBoard({initial = false} = {}) {
     }
     stale = false;
     board.setSnapshot(snapshot, $('entity-select').value);
+    if ($('stats-dialog').open) updateStatBrowser();
     if ($('drafts-dialog').open) renderDraftList();
     if (!initial) notify(workspace.blocked ? 'Refreshed. Review conflicting drafts before committing.' : 'Refreshed. Drafts and expanded nodes retained.', workspace.blocked);
   } catch (error) {
@@ -384,6 +386,14 @@ async function restoreExport() {
 }
 
 $('refresh').onclick = () => refreshBoard();
+function updateStatBrowser() {
+  renderStatBrowser(snapshot, workspace.drafts, invalidDrafts(), stale);
+}
+$('stats-open').onclick = () => {
+  updateStatBrowser();
+  showDialog('stats-dialog');
+};
+$('stats-drafts').onchange = updateStatBrowser;
 $('entity-select').onchange = () => { board.setSnapshot(snapshot, $('entity-select').value); updateControls(); };
 $('create-open').onclick = () => openCreate();
 $('create-entity').onchange = selectCreateEntity;
@@ -415,6 +425,7 @@ window.addEventListener('storage', event => {
     workspace = new DraftWorkspace(snapshot.database_id, localStorage);
     board.render();
     updateControls();
+    if ($('stats-dialog').open) updateStatBrowser();
     if ($('drafts-dialog').open) renderDraftList();
     notify('Local drafts updated by another tab.');
   } catch (error) { notify(error.message, true); }

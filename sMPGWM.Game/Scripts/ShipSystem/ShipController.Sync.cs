@@ -14,7 +14,7 @@ public partial class ShipController
 {
     internal void CaptureGameplaySyncState(ShipGameplaySyncState destination) => ShipRuntime.CaptureSyncState(destination);
 
-    internal bool ApplyGameplaySyncState(GameplaySnapshotEntry entry, bool presentDestruction = true)
+    internal bool ApplyGameplaySyncState(GameplaySnapshotEntry entry, bool presentDestruction = true, GameplayCatalogues? definitions = null)
     {
         _suppressDestruction = !presentDestruction;
         try
@@ -23,15 +23,18 @@ public partial class ShipController
                 entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent,
                 entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
                 entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent,
-                entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption);
+                entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption,
+                (definitions ?? GameplayDefinitions.Current).AbilityDefinitions);
         }
         finally { _suppressDestruction = false; }
     }
 
-    internal bool ApplyGameplaySyncState(ShipGameplaySyncState entry) => ShipRuntime.Confirm(entry.Revision,
+    internal bool ApplyGameplaySyncState(ShipGameplaySyncState entry, GameplayCatalogues? definitions = null) => ShipRuntime.Confirm(entry.Revision,
         entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.ResolvedShipStats, entry.EnergyCurrent,
         entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption);
+        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent,
+        entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption,
+        (definitions ?? GameplayDefinitions.Current).AbilityDefinitions);
 
     private readonly ShipGameplaySyncState _incomingGameplayState = new();
 

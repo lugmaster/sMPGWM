@@ -13,7 +13,9 @@ public sealed class AbilityCooldownTests
     {
         var data = GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "enemies.yml") document["Enemies"]![0]!["AbilityIds"]![0]!["cooldown"] = seconds;
+            if (file == "enemies.yml")
+                document["Enemies"]![0]!["AbilityIds"] = new JArray(new JObject
+                    { ["ability"] = "shieldCapacityBoost", ["cooldown"] = seconds });
             if (file != "ability_definitions.yml") return;
             var ability = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "shieldCapacityBoost");
             ability["CooldownMs"] = 1000;

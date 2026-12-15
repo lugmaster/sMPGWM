@@ -5,6 +5,9 @@ namespace sMPGWM.Scripts.ShipSystem;
 
 public sealed partial class ShipRuntime
 {
+    private long _statSourceRevision;
+    public long StatSourceRevision => _statSourceRevision + ShipEffectState.Revision;
+
     public StatBreakdown ExplainStat(ShipStat stat) => _stats.Explain(stat);
 
     public bool SetStatModifiers(StatContributionSource source, ReadOnlySpan<StatModifier> modifiers)
@@ -18,6 +21,7 @@ public sealed partial class ShipRuntime
         var previous = ResolvedShipStats;
         var movementAvailable = MovementAvailable;
         if (!_stats.SetSource(source, modifiers)) return false;
+        _statSourceRevision++;
         ApplyStatConsequences(previous, movementAvailable);
         Revision = revision;
         PublishChanges();

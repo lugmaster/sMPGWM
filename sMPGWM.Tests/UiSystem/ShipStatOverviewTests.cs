@@ -1,0 +1,234 @@
+using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.EquipmentSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.StatSystem;
+using sMPGWM.Scripts.UiSystem.Items;
+
+namespace sMPGWM.Tests.UiSystem;
+
+[Category("Godot")]
+public sealed class ShipStatOverviewTests
+{
+    private static GameplayCatalogues Data => GameplayDefinitions.Current;
+
+    [TestCase(0, "0 (0%)")]
+    [TestCase(15, "15 (13.04%)")]
+    [TestCase(100, "100 (50%)")]
+    [TestCase(300, "300 (75%)")]
+    public void ArmorDisplaysRatingAndActualDamageReduction(int armor, string expected)
+    {
+        var ship = Data.Ships.GetById("fighter");
+        var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
+        var hull = (HullItemDefinition)Data.Items.GetById("iron_hull") with { Armor = armor };
+        slots[Slot("hull")] = new(ItemEntityId.Create(), hull, 1);
+        var snapshot = new EquipmentSnapshot(1, slots);
+        using var runtime = CreateRuntime(ship, snapshot);
+        var view = new ShipStatOverview();
+        view.Refresh(ship, runtime, snapshot, default);
+        var index = Find(view, "armor");
+        Assert.That(view.Rows[index].Value, Is.EqualTo(expected));
+        Assert.That(view.Tooltip(index), Does.Contain("Total   " + expected).And.Contain("percentage points"));
+        var health = new Scripts.HealthSystem.HealthSystem();
+        health.Install(100);
+        Assert.That(Scripts.HealthSystem.HealthSystem.ArmorReductionPercent(armor),
+            Is.EqualTo(health.PreviewDamage(100, armor)).Within(1e-10));
+    }
+
+    [Test]
+    public void ShipValuesAreBaseAndOnlyInstalledUpgradesAreModifiers()
+    {
+        var ship = new ShipDefinition("Fighter", "", "", [], [], new() { Speed = 50, ShieldCapacity = 30 }, 1, 150);
+        var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
+        slots[Slot("engine")] = new(ItemEntityId.Create(), Data.Items.GetById("ion_thruster"), 1);
+        slots[Slot("shield_generator")] = Upgraded("plasma_field_deflector", "cyan_white_shard", "shield_flat");
+        var snapshot = new EquipmentSnapshot(1, slots);
+        using var runtime = CreateRuntime(ship, snapshot);
+        var view = new ShipStatOverview();
+        Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
+        var speed = view.Tooltip(Find(view, "speed"));
+        Assert.That(view.Rows[Find(view, "speed")].Value, Is.EqualTo("500 (525)"));
+        Assert.That(view.Rows[Find(view, "acceleration")].Value, Is.EqualTo("1.2 (1.7)"));
+        Assert.That(speed, Does.Contain("Afterburner").And.Contain("Base   525"));
+        Assert.That(view.Tooltip(Find(view, "acceleration")), Does.Contain("Afterburner").And.Contain("Base   1.7"));
+        Assert.That(speed, Does.Contain("Base   500").And.Contain("Fighter   50").And.Contain("Ion Thruster   450")
+            .And.Not.Contain("Modifiers"));
+        var shield = Find(view, "shield");
+        Assert.That(view.Rows[shield].Value, Is.EqualTo("200"));
+        Assert.That(view.Tooltip(shield), Does.Contain("Base   150").And.Contain("Fighter   30")
+            .And.Contain("Plasma Field Deflector   120").And.Contain("Modifiers").And.Contain("+50")
+            .And.Not.Contain("Buffs / Debuffs"));
+        var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 1800, 0, .5);
+        Assert.That(runtime.ApplyBehaviour(effect, 0, 1, out _), Is.True);
+        Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
+        Assert.That(view.Tooltip(shield), Does.Contain("Base   150").And.Contain("Buffs / Debuffs")
+            .And.Contain(effect.Definition.DisplayName).And.Contain("+50%").And.Contain("Total   300"));
+    }
+
+    [Test]
+    public void LocalUpgradesAndPerWeaponEffectsUseTheCorrectSourceAndBaseline()
+    {
+        var ship = Data.Ships.GetById("fighter");
+        var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
+        slots[Slot("weapon_fixture")] = new(ItemEntityId.Create(), Data.Items.GetById("advanced_weapon_fixture"), 1);
+        slots[Slot("weapon_1")] = Upgraded("laser_mk3", "orange_stardust", "mass_decreased");
+        slots[Slot("weapon_2")] = Upgraded("vulcan_mk2", "pale_cyan_shard", "weapon_damage_flat");
+        var snapshot = new EquipmentSnapshot(1, slots);
+        using var runtime = CreateRuntime(ship, snapshot);
+        var view = new ShipStatOverview();
+        view.Refresh(ship, runtime, snapshot, default);
+        var mass = view.Tooltip(Find(view, "mass"));
+        Assert.That(mass, Does.Contain("Laser Mk3   3").And.Contain("Orange Stardust").And.Contain("-3%")
+            .And.Not.Contain("Pale-Cyan Shard"));
+        var damage = Find(view, "weapon_damage", slots[Slot("weapon_2")]);
+        Assert.That(view.Tooltip(damage), Does.Contain("Base   3.5").And.Contain("Pale-Cyan Shard").And.Contain("Total   5.5"));
+        var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 30, 0, 0)
+            { Modifiers = [new(ShipStat.WeaponDamage, StatModifierOperation.Increased, .2)] };
+        runtime.ApplyBehaviour(effect, 0, 1, out _);
+        Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
+        Assert.That(view.Rows[damage].Value, Is.EqualTo("6.6"));
+        var laser = Find(view, "weapon_damage", slots[Slot("weapon_1")]);
+        Assert.That(view.Tooltip(laser), Does.Contain("Total   12").And.Contain("+20%").And.Not.Contain("Modifiers"));
+        Assert.That(view.Rows[Find(view, "firing", slots[Slot("weapon_1")])].Value, Is.EqualTo("14/s"));
+        for (var i = 0; i < view.Rows.Count; i++)
+            Assert.That(view.Tooltip(i), Is.Not.Empty);
+    }
+
+    [Test]
+    public void RadarShowsZeroWithoutScannerAndRangeWithScanner()
+    {
+        var ship = Data.Ships.GetById("fighter");
+        var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
+        var snapshot = new EquipmentSnapshot(1, slots);
+        using var runtime = CreateRuntime(ship, snapshot);
+        var view = new ShipStatOverview();
+        view.Refresh(ship, runtime, snapshot, default);
+        var radar = Find(view, "radar_range");
+        Assert.That(view.Rows[radar].Available, Is.True);
+        Assert.That(view.Rows[radar].Value, Is.EqualTo("0"));
+        Assert.That(view.Tooltip(radar), Does.Contain("No radar equipped").And.Contain("Total   0"));
+        slots[Slot("radar_scanner")] = new(ItemEntityId.Create(), Data.Items.GetById("basic_radar_scanner"), 1);
+        snapshot = new EquipmentSnapshot(2, slots);
+        using var equipped = CreateRuntime(ship, snapshot);
+        view.Refresh(ship, equipped, snapshot, default);
+        Assert.That(view.Rows[radar].Value, Is.EqualTo("1500"));
+        Assert.That(view.Tooltip(radar), Does.Contain("Basic Radar Scanner").And.Contain("Total   1500"));
+        Assert.That(view.Tooltip(Find(view, "energy_consumption")), Does.Contain("Basic Radar Scanner   50/s"));
+    }
+
+    [Test]
+    public void ConsumptionIncludesEachItemAndCountsOnlyAcceptedShotsOnceAcrossGroups()
+    {
+        var ship = Data.Ships.GetById("fighter");
+        var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
+        slots[Slot("reactor")] = new(ItemEntityId.Create(), Data.Items.GetById("fusion_reactor"), 1);
+        slots[Slot("weapon_fixture")] = new(ItemEntityId.Create(), Data.Items.GetById("advanced_weapon_fixture"), 1);
+        var laser = slots[Slot("weapon_1")] = Upgraded("laser_mk3", "yellow_stardust", "energy_consumption_decreased");
+        var other = slots[Slot("weapon_2")] = new ItemEntity(ItemEntityId.Create(), Data.Items.GetById("laser_mk1"), 1);
+        slots[Slot("weapon_3")] = new(ItemEntityId.Create(), Data.Items.GetById("vulcan_mk2"), 1);
+        var snapshot = new EquipmentSnapshot(1, slots, new WeaponGroupConfiguration([
+            new(Slot("weapon_1"), laser.Id, true, true), new(Slot("weapon_2"), other.Id, false, true)
+        ]));
+        using var runtime = CreateRuntime(ship, snapshot);
+        var view = new ShipStatOverview();
+        var input = new ShipInputState { FireMask = 3, WeaponRevision = 1 };
+        view.Refresh(ship, runtime, snapshot, input);
+        var index = Find(view, "energy_consumption");
+        Assert.That(view.Rows[index].Value, Is.EqualTo("12.88/s"));
+        var tooltip = view.Tooltip(index);
+        Assert.That(tooltip, Does.Contain("Passive draw   12.88/s").And.Contain("base 13/s")
+            .And.Contain("Fusion Reactor   0/s").And.Contain("Weapon 1 · Laser Mk3   4 → 3.88/s (+14/s either group)")
+            .And.Contain("Weapon 2 · Laser Mk1   5/s (+10/s secondary)").And.Contain("Weapon 3 · Vulcan Mk2   4/s")
+            .And.Contain("Yellow Stardust").And.Contain("-3%"));
+        Assert.That(tooltip, Does.Contain("Primary   26.88/s").And.Contain("Secondary   36.88/s").And.Contain("Both groups   36.88/s"));
+        Assert.That(laser.WeaponRuntimeState!.TryAccept(0, 7, true), Is.True);
+        Assert.That(view.Refresh(ship, runtime, snapshot, input), Is.True);
+        Assert.That(view.Rows[index].Value, Is.EqualTo("26.88/s"));
+        Assert.That(view.Tooltip(index), Does.Contain("Firing (estimated)   +14/s"));
+        Assert.That(other.WeaponRuntimeState!.TryAccept(0, 5, true), Is.True);
+        view.Refresh(ship, runtime, snapshot, input);
+        Assert.That(view.Rows[index].Value, Is.EqualTo("36.88/s"));
+        view.Refresh(ship, runtime, snapshot, input with { FireMask = 1 });
+        Assert.That(view.Rows[index].Value, Is.EqualTo("26.88/s"));
+        view.Refresh(ship, runtime, snapshot, input with { ActiveFixture = FixtureKind.Tools });
+        Assert.That(view.Rows[index].Value, Is.EqualTo("12.88/s"));
+        view.Refresh(ship, runtime, snapshot, input with { WeaponRevision = 0 });
+        Assert.That(view.Rows[index].Value, Is.EqualTo("12.88/s"));
+        runtime.Expire(20);
+        view.Refresh(ship, runtime, snapshot, input);
+        Assert.That(view.Rows[index].Value, Is.EqualTo("12.88/s"));
+        var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 30, 0, 0)
+        {
+            Modifiers = [new(ShipStat.EnergyConsumption, StatModifierOperation.Flat, 2),
+                new(ShipStat.WeaponAttackSpeed, StatModifierOperation.Increased, .5)]
+        };
+        Assert.That(runtime.ApplyBehaviour(effect, 20, 1, out _), Is.True);
+        Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
+        Assert.That(view.Rows[index].Value, Is.EqualTo("14.88/s"));
+        Assert.That(view.Tooltip(index), Does.Contain("Buffs / Debuffs").And.Contain("+2/s").And.Contain("Primary   35.88/s"));
+    }
+
+    [Test]
+    public void UnchangedFramesAllocateNothingAndLiveConsumptionTracksToolsBoostAndDocking()
+    {
+        var ship = Data.Ships.GetById("fighter");
+        var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
+        slots[Slot("engine")] = new(ItemEntityId.Create(), Data.Items.GetById("ion_thruster"), 1);
+        var snapshot = new EquipmentSnapshot(1, slots);
+        using var runtime = CreateRuntime(ship, snapshot);
+        var view = new ShipStatOverview();
+        view.Refresh(ship, runtime, snapshot, default);
+        var current = Find(view, "energy_consumption");
+        Assert.That(view.Rows[current].Value, Is.EqualTo("16/s"));
+        Assert.That(view.Tooltip(current), Does.Contain("Idle   16/s").And.Contain("Afterburner   20/s")
+            .And.Contain("Ion Thruster   16/s (+4/s boosting)"));
+        Assert.That(view.Rows[Find(view, "shield")].Available, Is.False);
+        Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.False);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1000; i++) view.Refresh(ship, runtime, snapshot, default);
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.That(bytes, Is.Zero);
+        runtime.SetAfterburner(true);
+        runtime.SetToolEnergyConsumption(12);
+        Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
+        Assert.That(view.Rows[current].Value, Is.EqualTo("32/s"));
+        Assert.That(view.Tooltip(current), Does.Contain("Active tools   +12/s").And.Contain("Afterburner   +4/s"));
+        runtime.SetStationDocking(true, true, null);
+        Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
+        Assert.That(view.Rows[current].Value, Is.EqualTo("0/s"));
+        Assert.That(view.Tooltip(current), Does.Contain("0/s (docked)"));
+    }
+
+    private static ShipRuntime CreateRuntime(ShipDefinition ship, EquipmentSnapshot snapshot)
+    {
+        var runtime = new ShipRuntime(ship);
+        var inputs = EquipmentStatCalculator.Calculate(ship.StatModifiers, ship.Mass, snapshot, EquipmentSlotDefinition.Defaults);
+        runtime.ApplyConfiguration(inputs with { HealthCapacity = ship.Health }, InstalledShipConfiguration.FromEquipment(snapshot.Slots));
+        runtime.InitializeResources();
+        return runtime;
+    }
+
+    private static ItemEntity Upgraded(string item, string ingredientId, string modifierId)
+    {
+        var ingredient = (IngredientItemDefinition)Data.Items.GetById(ingredientId);
+        var quality = ingredient is ShardItemDefinition ? Data.ShardQualities.GetById("fractured") : Data.StardustQualities.GetById("impure");
+        var upgrade = new AppliedIngredient(ingredient, quality, [Data.Modifiers.GetById(modifierId)]);
+        Assert.That(ItemEntity.TryCreate(ItemEntityId.Create(), Data.Items.GetById(item), 1, null, [upgrade], out var entity), Is.True);
+        return entity!;
+    }
+
+    private static int Slot(string key)
+    {
+        for (var i = 0; i < EquipmentSlotDefinition.Defaults.Count; i++)
+            if (EquipmentSlotDefinition.Defaults[i].Key == key) return i;
+        throw new AssertionException(key);
+    }
+
+    private static int Find(ShipStatOverview view, string id, ItemEntity? item = null)
+    {
+        for (var i = 0; i < view.Rows.Count; i++)
+            if (view.Rows[i].Id == id && ReferenceEquals(view.Rows[i].Item, item)) return i;
+        throw new AssertionException(id);
+    }
+}

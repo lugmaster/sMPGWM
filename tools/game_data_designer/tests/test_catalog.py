@@ -50,7 +50,9 @@ class CatalogTests(unittest.TestCase):
         self.assertTrue(any('duplicate items' in error for error in validate_documents(documents, self.schemas)))
 
     def test_enemy_relations_and_resource_picker(self):
-        refs = {ref.pointer: ref.target_kind for ref in describe_references(self.documents)
+        documents = copy.deepcopy(self.documents)
+        documents['enemies.yml']['Enemies'][0]['AbilityIds'] = [{'ability': 'shieldCapacityBoost', 'cooldown': 10}]
+        refs = {ref.pointer: ref.target_kind for ref in describe_references(documents)
                 if ref.document == 'enemies.yml'}
         self.assertEqual('abilities', refs['Enemies', 0, 'AbilityIds', 0, 'ability'])
         self.assertEqual('damage', refs['Enemies', 0, 'Weapon', 'DamageSource'])
@@ -98,8 +100,8 @@ class CatalogTests(unittest.TestCase):
             (('ShieldCapacity',), 0),
             (('RechargeTime',), 0),
             (('AbilityIds',), ['shieldCapacityBoost']),
-            (('AbilityIds', 0, 'ability'), 'missingAbility'),
-            (('AbilityIds', 0, 'cooldown'), -1),
+            (('AbilityIds',), [{'ability': 'missingAbility', 'cooldown': 10}]),
+            (('AbilityIds',), [{'ability': 'shieldCapacityBoost', 'cooldown': -1}]),
             (('AbilityIds',), [{'ability': 'shieldCapacityBoost', 'cooldown': 10},
                                {'ability': 'shieldCapacityBoost', 'cooldown': 20}]),
             (('Drops', 0, 'Quantity'), 0),

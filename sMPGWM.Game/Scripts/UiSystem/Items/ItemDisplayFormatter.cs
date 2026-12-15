@@ -23,6 +23,9 @@ internal static class ItemDisplayFormatter
     internal static string FormatStat(double value, bool signed = false) =>
         value.ToString(signed ? "+0.##;-0.##;0" : "0.##", CultureInfo.InvariantCulture);
 
+    internal static string FormatArmor(double armor) =>
+        $"{FormatStat(armor)} ({FormatStat(HealthSystem.HealthSystem.ArmorReductionPercent(armor))}%)";
+
     internal static string ModifierDescription(EquipmentModifierDefinition modifier, int tier)
     {
         var amount = Math.Abs(modifier.TierValues[tier - 1]);

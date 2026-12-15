@@ -147,12 +147,8 @@ public sealed partial class ShipRuntime : IDisposable
             SupportedBehaviour? supported = null;
             if (instance.IsSourceBound && definitions.Behaviours.TryGetById(instance.DefinitionId, out var sourceDefinition))
                 supported = SourceBehaviourPreparer.Prepare(sourceDefinition);
-            foreach (var ability in definitions.AbilityDefinitions.All)
-                if (definitions.AbilityDefinitions.TryGetPlan(ability.Id, out var plan) && plan.Behaviour?.Definition.Id == instance.DefinitionId)
-                {
-                    supported = plan.Behaviour;
-                    break;
-                }
+            else if (definitions.AbilityDefinitions.TryGetBehaviour(instance.DefinitionId, out var preparedBehaviour))
+                supported = preparedBehaviour;
             if (supported == null) throw new ArgumentException("Unsupported restored behaviour: " + instance.DefinitionId);
             prepared.SetSource(new(StatContributionKind.Effect, instance.RuntimeId), supported.Modifiers);
             supportedBehaviours[i] = supported;
@@ -182,6 +178,7 @@ public sealed partial class ShipRuntime : IDisposable
 
         RestoreEnemyWeapon(state.EnemyWeapon);
         _stats.Restore(prepared);
+        _statSourceRevision++;
         ShipEffectState.Confirm(behaviours, supportedBehaviours, state.AuthoritativeTick);
         ConfirmCooldowns(state.Cooldowns);
         installGrants?.Invoke();
@@ -540,16 +537,8 @@ public sealed partial class ShipRuntime : IDisposable
         int factionId, IReadOnlyList<string> conditions, ResolvedShipStats stats, double energyCurrent,
         bool energyDepleted, bool shieldProtectionAvailable, long shieldDowntimeDeadline, long authoritativeTick,
         long configurationRevision, bool afterburnerActive, double healthCurrent,
-        InstalledShipConfiguration configuration, IReadOnlyList<AbilityCooldownState>? cooldowns = null)
-        => Confirm(revision, current, behaviours, factionId, conditions, stats, energyCurrent, energyDepleted,
-            shieldProtectionAvailable, shieldDowntimeDeadline, authoritativeTick, configurationRevision,
-            afterburnerActive, healthCurrent, configuration, cooldowns, 0);
-
-    internal bool Confirm(long revision, double current, IReadOnlyList<BehaviourInstance> behaviours,
-        int factionId, IReadOnlyList<string> conditions, ResolvedShipStats stats, double energyCurrent,
-        bool energyDepleted, bool shieldProtectionAvailable, long shieldDowntimeDeadline, long authoritativeTick,
-        long configurationRevision, bool afterburnerActive, double healthCurrent,
-        InstalledShipConfiguration configuration, IReadOnlyList<AbilityCooldownState>? cooldowns, double toolEnergyConsumption)
+        InstalledShipConfiguration configuration, IReadOnlyList<AbilityCooldownState>? cooldowns = null, double toolEnergyConsumption = 0,
+        AbilityDefinitions? abilities = null)
     {
         if (_disposed || revision <= Revision || authoritativeTick < AuthoritativeTick || configurationRevision < ConfigurationRevision) return false;
         ValidateCooldowns(cooldowns ?? Array.Empty<AbilityCooldownState>());
@@ -557,6 +546,15 @@ public sealed partial class ShipRuntime : IDisposable
             energyDepleted, shieldProtectionAvailable, shieldDowntimeDeadline, authoritativeTick,
             configurationRevision, afterburnerActive, healthCurrent, configuration, toolEnergyConsumption);
         _stats.Confirm(stats, configuration);
+        if (abilities != null)
+        {
+            for (var i = 0; i < behaviours.Count; i++)
+            {
+                var instance = behaviours[i];
+                if (abilities.TryGetBehaviour(instance.DefinitionId, out var behaviour))
+                    _stats.ConfirmEffect(instance.RuntimeId, behaviour.Modifiers);
+            }
+        }
         _shieldSystem.Install(current, shieldDowntimeDeadline);
         _energySystem.Install(energyCurrent, configuration.BatteryIdentity, energyDepleted);
         _healthSystem.Install(healthCurrent);
@@ -667,7 +665,6 @@ public sealed partial class ShipRuntime : IDisposable
 
     private void CopyConfirmedState(long revision, IReadOnlyList<BehaviourInstance> behaviours, int factionId, IReadOnlyList<string> conditions)
     {
-        ShipEffectState.Clear();
         ShipEffectState.Confirm(behaviours);
         if (!ReferenceEquals(conditions, Conditions))
         {

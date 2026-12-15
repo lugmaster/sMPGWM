@@ -32,6 +32,18 @@ Choose **Expand** in a node header for a larger editor. Fields use the available
 
 **Create entry** opens a schema-driven form. Required fields, enums, numeric bounds, nested values, and variants come from the YAML schemas. References use dropdowns. Submit saves the entry to SQLite immediately but does not export or refresh the board. Hit **Refresh** to fetch it. Settings-only documents, such as universe settings, are edited through their existing node.
 
+## Stat Browser
+
+Choose **Stat Browser** on the toolbar and select a player ship and loadout. **Include drafts** starts enabled and applies local ship, loadout and item edits over the current board snapshot. Uncheck it to compare with the saved values. Close the dialog to edit the board, then reopen it to see the updated numbers. Use **Refresh** to fetch new entries or changes saved elsewhere.
+
+The browser shows mass and energy by slot, battery endurance, movement factors, weapon and tool values, and sortable resolved stats. Expand a stat to see each source. Ship `StatModifiers` are part of the base together with the original equipment values. Loadout presets have no upgrades or temporary effects. Missing systems show a dash. Shield times use milliseconds. Reload and pulse times round up to simulation steps.
+
+Armor shows the rating followed by its damage reduction in parentheses. Expand Armor to compare the current reduction with the result of adding 10 points. For example, 15 armor reduces damage by 13.04%, and 25 armor reduces it by 20%.
+
+Energy scenarios estimate all equipped weapons firing at their sustained rate or all tools active, independently of assigned fire groups. The game activates one fixture at a time. Battery times use the full capacity and average energy flow. They do not predict whether the battery can cover each individual shot.
+
+Compose mounts `sMPGWM.Game/config/config.cfg` read-only for the two movement factors. When running directly, set `DESIGNER_CONFIG` if the config is outside its usual location. Missing or invalid factors leave the other stats available.
+
 ## Configure enemies
 
 Open `enemies` to edit `alien_fighter` or create a new enemy. Use a unique `Name` across enemies and player ships. Set health, armor, movement and shield values directly. Enter the ship's total `Mass` as a nonnegative number. It affects turning and drift. The bundled `alien_fighter` uses `Mass` 219, `Speed` 350, `RotationSpeed` 32 and `Acceleration` 1.3.
@@ -149,8 +161,10 @@ Tests run inside the image and use temporary databases and export folders. Stopp
 Pure frontend logic tests use Node's built-in runner (Node is not required by the app):
 
 ```text
-node --test tools/game_data_designer/tests/test_drafts.mjs tools/game_data_designer/tests/test_forms.mjs tools/game_data_designer/tests/test_graph.mjs
+node --test tools/game_data_designer/tests/*.mjs
 ```
+
+The ship stat tests use Python with PyYAML to read the bundled definitions. Set `PYTHON` to the interpreter path if needed. The C# test `DesignerShipStatsTests` checks the same `tests/ship_stats_expected.json` against the runtime. When gameplay values change, run the C# test, review the new file it reports in its work directory, update the fixture, and rerun both suites.
 
 `tests/browser_smoke.py` and `tests/browser_forms.py` run Chromium against their own temporary databases on ports 8767/8768. They require Playwright 1.64.1 with its Chromium browser and the application requirements. They were verified in the official `mcr.microsoft.com/playwright/python:v1.64.1-noble` container, mounting this tool at `/app/tools/game_data_designer` and game data read-only at `/seed`, with `DESIGNER_SEED=/seed`. These checks never mutate the live database. Screenshots from the smoke test go to `BROWSER_OUTPUT` (default `/results`).
 

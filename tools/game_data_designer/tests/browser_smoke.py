@@ -20,7 +20,7 @@ def check_expanded_editor(page):
     page.locator('#entity-select').select_option('enemies.yml')
     page.locator('#zoom-out').click()
     node = page.get_by_role('article', name='enemies: alien_fighter')
-    relation = node.locator('.graph-relation').filter(has_text='AbilityIds')
+    relation = node.locator('.graph-relation').filter(has_text='DamageSource')
     relation.click()
     scene = page.locator('.graph-scene')
     transform = scene.evaluate('el => el.style.transform')
@@ -61,6 +61,37 @@ def check_expanded_editor(page):
     expect(page.locator('#draft-count')).to_have_text('0')
 
 
+def check_stat_browser(page, output):
+    page.locator('#stats-open').click()
+    dialog = page.locator('#stats-dialog')
+    dialog.locator('#stats-ship').select_option('fighter')
+    dialog.locator('#stats-loadout').select_option('starter')
+    expect(dialog.locator('.stats-summary')).to_contain_text('+79/s')
+    radar = dialog.get_by_role('row').filter(has_text='Radar range').locator('td').last
+    expect(radar).to_have_text('0')
+    health = dialog.get_by_role('row').filter(has_text='Health capacity').locator('td').last
+    expect(health).to_have_text('200')
+    dialog.locator('#stats-drafts').uncheck()
+    expect(health).to_have_text('150')
+    dialog.locator('#stats-drafts').check()
+    dialog.locator('#stats-loadout').select_option('development')
+    expect(dialog.locator('.stats-summary')).to_contain_text('+25/s')
+    expect(radar).to_have_text('1,500')
+    armor = dialog.get_by_role('row').filter(has_text='Armor')
+    expect(armor.locator('td').last).to_have_text('15 (13.04%)')
+    armor.locator('summary').click()
+    expect(armor).to_contain_text('20.00% (+6.96 percentage points)')
+    armor.locator('summary').click()
+    dialog.locator('.stats-summary').scroll_into_view_if_needed()
+    page.screenshot(path=str(output / 'stats.png'))
+    dialog.locator('summary').filter(has_text='Passive consumption').click()
+    expect(dialog.locator('details[open]')).to_contain_text('Radar Scanner')
+    dialog.get_by_role('button', name='Total').click()
+    expect(dialog.locator('th[aria-sort="ascending"]')).to_have_text('Total')
+    page.keyboard.press('Escape')
+    expect(page.locator('#draft-count')).to_have_text('1')
+
+
 def run():
     output = Path(os.environ.get('BROWSER_OUTPUT', '/results'))
     output.mkdir(parents=True, exist_ok=True)
@@ -99,6 +130,7 @@ def run():
                     health = field(fighter_node, ['Ships', 0, 'Health'])
                     health.fill('200')
                     expect(page.locator('#draft-count')).to_have_text('1')
+                    check_stat_browser(page, output)
                     expect(page.locator('#commit')).to_be_enabled()
                     page.reload()
                     expect(page.locator('#draft-count')).to_have_text('1')

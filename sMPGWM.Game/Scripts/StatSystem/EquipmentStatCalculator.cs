@@ -57,7 +57,11 @@ public static class EquipmentStatCalculator
         }
     }
 
-    internal static void Precompile(ItemDefinition definition) => Cache.GetValue(definition, static item => new Values(item));
+    private static Values GetValues(ItemDefinition definition) => Cache.GetValue(definition, static item => new Values(item));
+
+    internal static void Precompile(ItemDefinition definition) => GetValues(definition);
+
+    internal static double PassiveDemand(ItemDefinition definition) => GetValues(definition).EnergyConsumption;
 
     public static ResolvedShipStats Calculate(ShipStatModifiersDefinition modifiers, double intrinsicMass,
         EquipmentSnapshot equipment, IReadOnlyList<EquipmentSlotDefinition> slots)
@@ -75,7 +79,7 @@ public static class EquipmentStatCalculator
         for (var i = 0; i < slots.Count; i++)
         {
             if (equipment[i] is not { } item) continue;
-            var value = Cache.GetValue(item.ItemDefinition, static item => new Values(item));
+            var value = GetValues(item.ItemDefinition);
             mass += value.Mass;
             demand += value.EnergyConsumption;
             switch (slots[i].AcceptedCategory)
@@ -107,13 +111,13 @@ public static class EquipmentStatCalculator
         return result;
     }
 
-    internal static EquipmentStatContribution[] CaptureContributions(IReadOnlyList<ItemEntity?> equipment)
+    internal static EquipmentStatContribution[] CaptureContributions(IReadOnlyList<ItemEntity?> equipment, bool baseValues = false)
     {
         var result = new List<EquipmentStatContribution>();
         for (var i = 0; i < equipment.Count; i++)
         {
             if (equipment[i] is not { } item) continue;
-            var value = Cache.GetValue(item.ItemDefinition, static definition => new Values(definition));
+            var value = GetValues(baseValues ? item.BaseDefinition : item.ItemDefinition);
             void Add(ShipStat stat, double amount) => result.Add(new(item.Id.Value, item.ItemDefinition.Id, stat, amount));
             Add(ShipStat.Mass, value.Mass);
             Add(ShipStat.EnergyConsumption, value.EnergyConsumption);

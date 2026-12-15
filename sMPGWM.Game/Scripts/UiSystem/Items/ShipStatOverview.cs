@@ -1,0 +1,169 @@
+using System.Collections.Generic;
+using sMPGWM.Scripts.EquipmentSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.StatSystem;
+using sMPGWM.Scripts.UtilitySystem.UiComponents;
+using static sMPGWM.Scripts.UiSystem.Items.ItemDisplayFormatter;
+
+namespace sMPGWM.Scripts.UiSystem.Items;
+
+internal sealed class ShipStatOverview
+{
+    private readonly List<ShipStatRow> _rows = new(48);
+    private ShipDefinition? _ship;
+    private ShipRuntime? _runtime;
+    private EquipmentSnapshot? _equipment;
+    private EquipmentStatContribution[] _baseEquipment = [];
+    private ResolvedShipStats _stats;
+    private InstalledShipConfiguration _configuration;
+    private long _sourceRevision;
+    private double _toolDemand;
+    private double _firingDemand;
+    private bool _boosting;
+    private bool _docked;
+
+    internal IReadOnlyList<ShipStatRow> Rows => _rows;
+    internal long TooltipSecond => _runtime is { ActiveBehaviours.Count: > 0 }
+        ? _runtime.AuthoritativeTick / SimulationTiming.StepsPerSecond : -1;
+
+    internal void Clear()
+    {
+        _ship = null;
+        _runtime = null;
+        _equipment = null;
+        _baseEquipment = [];
+        _rows.Clear();
+    }
+
+    internal bool Refresh(ShipDefinition definition, ShipRuntime runtime, EquipmentSnapshot equipment, ShipInputState input)
+    {
+        var firingDemand = ShipEnergyUsage.FiringDemand(runtime, equipment, input);
+        var sameEquipment = ReferenceEquals(_equipment, equipment);
+        if (sameEquipment && ReferenceEquals(_ship, definition) && ReferenceEquals(_runtime, runtime) &&
+            _stats == runtime.ResolvedShipStats && _configuration == runtime.InstalledShipConfiguration &&
+            _sourceRevision == runtime.StatSourceRevision && _toolDemand == runtime.ToolEnergyConsumption &&
+            _firingDemand == firingDemand && _boosting == runtime.AfterburnerActive && _docked == runtime.StationDocked) return false;
+
+        if (!sameEquipment)
+            _baseEquipment = EquipmentStatCalculator.CaptureContributions(equipment.Slots, baseValues: true);
+        _equipment = equipment;
+        _ship = definition;
+        _runtime = runtime;
+        _stats = runtime.ResolvedShipStats;
+        _configuration = runtime.InstalledShipConfiguration;
+        _sourceRevision = runtime.StatSourceRevision;
+        _toolDemand = runtime.ToolEnergyConsumption;
+        _firingDemand = firingDemand;
+        _boosting = runtime.AfterburnerActive;
+        _docked = runtime.StationDocked;
+        _rows.Clear();
+
+        ItemEntity? weapons = null, tools = null, radar = null;
+        foreach (var item in equipment.Slots)
+        {
+            switch (item?.ItemDefinition)
+            {
+                case WeaponFixtureItemDefinition: weapons = item; break;
+                case ToolFixtureItemDefinition: tools = item; break;
+                case RadarScannerItemDefinition: radar = item; break;
+            }
+        }
+        AddShipStat("Ship", ShipStat.HealthCapacity, "health", label: "Max health");
+        AddShipStat("Ship", ShipStat.Speed, "speed");
+        AddShipStat("Ship", ShipStat.Acceleration, "acceleration");
+        AddShipStat("Ship", ShipStat.RotationSpeed, "rotation_speed", label: "Rotation speed");
+        AddShipStat("Ship", ShipStat.Mass, "mass", label: "Combined mass");
+        if (radar == null)
+            _rows.Add(new("Ship", "Radar range", "0", true, "radar_range", ""));
+        else
+            AddItem("Ship", radar, "radar_range", ((RadarScannerItemDefinition)radar.BaseDefinition).Range,
+                ((RadarScannerItemDefinition)radar.ItemDefinition).Range, label: "Radar range");
+
+        AddShipStat("Defense", ShipStat.Armor, "armor");
+        AddShipStat("Defense", ShipStat.ShieldCapacity, "shield", label: "Max shield");
+        AddShipStat("Defense", ShipStat.RechargeTime, "shield_recharge_time", " ms", "Recharge time");
+        AddShipStat("Defense", ShipStat.DownTime, "shield_down_time", " ms", "Down time");
+
+        AddShipStat("Energy", ShipStat.EnergyStorage, "energy_storage", label: "Storage");
+        AddShipStat("Energy", ShipStat.EnergyProduction, "energy_production", "/s", "Production");
+        var current = _docked ? 0 : runtime.EnergyConsumption + firingDemand;
+        _rows.Add(new("Energy", "Consumption", FormatStat(current) + "/s", true, "energy_consumption", "/s", ShipStat.EnergyConsumption));
+
+        AddItem("Fixtures", weapons, "weapon_slots", (weapons?.BaseDefinition as WeaponFixtureItemDefinition)?.WeaponSlots ?? 0, equipment.MaxWeaponSlots);
+        AddItem("Fixtures", tools, "tool_slots", (tools?.BaseDefinition as ToolFixtureItemDefinition)?.ToolSlots ?? 0, equipment.MaxToolSlots);
+
+        for (var i = 0; i < equipment.Slots.Count; i++)
+        {
+            if (equipment.Slots[i] is not { ItemDefinition: WeaponItemDefinition or ToolItemDefinition } item) continue;
+            var section = $"{EquipmentSlotDefinition.Defaults[i].DisplayName} · {item.ItemDefinition.DisplayName}";
+            if (item.ItemDefinition is WeaponItemDefinition weapon)
+                AddWeapon(section, item, (WeaponItemDefinition)item.BaseDefinition, weapon, runtime);
+            else
+                AddTool(section, item, (ToolItemDefinition)item.BaseDefinition, (ToolItemDefinition)item.ItemDefinition);
+        }
+        return true;
+    }
+
+    internal string Tooltip(int index, List<TooltipHighlight>? highlights = null) =>
+        ShipStatTooltip.Format(_rows[index], GameplayDefinitions.Current, _ship!, _runtime!, _equipment!, _baseEquipment, _firingDemand, highlights);
+
+    private void AddShipStat(string section, ShipStat stat, string id, string unit = "", string? label = null)
+    {
+        var available = StatsController.IsAvailable(_stats, _configuration, stat);
+        var value = StatsController.GetValue(_stats, stat);
+        var display = !available ? "—" : stat switch
+        {
+            ShipStat.Armor => FormatArmor(value),
+            ShipStat.Speed => $"{FormatStat(value)} ({FormatStat(_stats.AfterBurnerSpeed)})",
+            ShipStat.Acceleration => $"{FormatStat(value)} ({FormatStat(_stats.AfterBurnerAcceleration)})",
+            _ => FormatStat(value) + unit
+        };
+        _rows.Add(new(section, label ?? GameplayDefinitions.Current.Stats.GetById(id).DisplayName, display, available, id, unit, stat));
+    }
+
+    private void AddItem(string section, ItemEntity? item, string id, double baseline, double value,
+        string unit = "", ShipStat? stat = null, string? label = null) =>
+        _rows.Add(new(section, label ?? GameplayDefinitions.Current.Stats.GetById(id).DisplayName, item == null ? "—" : FormatStat(value) + unit,
+            item != null, id, unit, stat, item, baseline));
+
+    private void AddWeapon(string section, ItemEntity item, WeaponItemDefinition basis, WeaponItemDefinition weapon, ShipRuntime runtime)
+    {
+        var values = runtime.ResolveWeaponValues(weapon);
+        AddItem(section, item, "weapon_damage", basis.Damage, values.Damage, stat: ShipStat.WeaponDamage);
+        AddItem(section, item, "attack_speed", basis.AttackSpeed, values.AttackSpeed, "/s", ShipStat.WeaponAttackSpeed);
+        AddItem(section, item, "dps", 0, values.SustainedDps, label: "Sustained DPS");
+        if (basis.Supply is AmmunitionSupplyDefinition ammo)
+        {
+            AddItem(section, item, "ammo_capacity", ammo.AmmoCapacity, values.MagazineCapacity);
+            AddItem(section, item, "reload_duration", ammo.ReloadDurationMs,
+                values.ReloadDurationTicks * 1000d / SimulationTiming.StepsPerSecond, " ms", ShipStat.WeaponReloadDuration);
+        }
+        else if (basis.Supply is EnergySupplyDefinition energy && weapon.Supply is EnergySupplyDefinition supply)
+        {
+            AddItem(section, item, "energy_per_shot", energy.EnergyPerShot, supply.EnergyPerShot);
+            AddItem(section, item, "firing", 0, supply.EnergyPerShot * values.AttackSpeed, "/s", label: "Firing draw");
+        }
+        AddItem(section, item, "range", basis.Range, weapon.Range, label: "Range");
+        AddItem(section, item, "spread", basis.SpreadDegrees, weapon.SpreadDegrees, "°", label: "Spread");
+        AddItem(section, item, "mass", basis.Mass, weapon.Mass);
+    }
+
+    private void AddTool(string section, ItemEntity item, ToolItemDefinition basis, ToolItemDefinition tool)
+    {
+        if (basis is MiningLaserItemDefinition mining && tool is MiningLaserItemDefinition current)
+        {
+            AddItem(section, item, "mining_impact", mining.Impact, current.Impact, "/s");
+            AddItem(section, item, "mining_efficiency", mining.EfficiencyPercent, current.EfficiencyPercent, "%");
+        }
+        if (basis is RepairingLaserItemDefinition repair && tool is RepairingLaserItemDefinition repairing)
+            AddItem(section, item, "repair_rate", repair.Repaired, repairing.Repaired, "/s");
+        AddItem(section, item, "tool_energy_consumption", basis.EnergyPerSec, tool.EnergyPerSec, "/s");
+        AddItem(section, item, "range", basis.Range, tool.Range, label: "Range");
+        var pulseTicks = SimulationTiming.MillisecondsToTicks(tool.PulseInterval * 1000);
+        AddItem(section, item, "pulse", basis.PulseInterval, pulseTicks / (double)SimulationTiming.StepsPerSecond, " s", label: "Pulse interval");
+        AddItem(section, item, "mass", basis.Mass, tool.Mass);
+    }
+}

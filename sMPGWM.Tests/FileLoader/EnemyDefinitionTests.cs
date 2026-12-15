@@ -11,6 +11,7 @@ public sealed class EnemyDefinitionTests
     public void AlienFighterUsesItsOwnStatsAndDropsWithoutAPlayerLoadout()
     {
         var data = GameplayTestData.Load();
+        var source = GameplayTestData.Read("enemies.yml", "enemies.schema.yml")["Enemies"]![0]!;
         var ship = data.Ships.GetById("alien_fighter");
         var enemy = ship.Enemy!;
         Assert.Multiple(() =>
@@ -21,25 +22,33 @@ public sealed class EnemyDefinitionTests
             Assert.That(ship.TexturePath, Is.EqualTo("res://assets/mocks/ship_hostile_reference.png"));
             Assert.That(ship.ColliderPoints, Has.Count.EqualTo(35));
             Assert.That(ship.WeaponFixturePoints, Has.Count.EqualTo(2));
-            Assert.That(enemy.Stats.HealthCapacity, Is.EqualTo(150));
-            Assert.That(enemy.Stats.Armor, Is.EqualTo(10));
-            Assert.That(ship.Mass, Is.EqualTo(219));
+            Assert.That(enemy.Stats.HealthCapacity, Is.EqualTo(source.Value<double>("Health")));
+            Assert.That(enemy.Stats.Armor, Is.EqualTo(source.Value<double>("Armor")));
+            Assert.That(ship.Mass, Is.EqualTo(source.Value<double>("Mass")));
             Assert.That(enemy.Stats.Mass, Is.EqualTo(ship.Mass));
-            Assert.That(enemy.Stats.Speed, Is.EqualTo(350));
-            Assert.That(enemy.Stats.RotationSpeed, Is.EqualTo(32));
-            Assert.That(enemy.Stats.Acceleration, Is.EqualTo(1.3f));
-            Assert.That(enemy.Stats.ShieldCapacity, Is.EqualTo(100));
-            Assert.That(enemy.Stats.RechargeTime, Is.EqualTo(5000));
-            Assert.That(enemy.Stats.DownTime, Is.EqualTo(3000));
+            Assert.That(enemy.Stats.Speed, Is.EqualTo(source.Value<float>("Speed")));
+            Assert.That(enemy.Stats.RotationSpeed, Is.EqualTo(source.Value<float>("RotationSpeed")));
+            Assert.That(enemy.Stats.Acceleration, Is.EqualTo(source.Value<float>("Acceleration")));
+            Assert.That(enemy.Stats.ShieldCapacity, Is.EqualTo(source.Value<double>("ShieldCapacity")));
+            Assert.That(enemy.Stats.RechargeTime, Is.EqualTo(source.Value<double>("RechargeTime")));
+            Assert.That(enemy.Stats.DownTime, Is.EqualTo(source.Value<double>("DownTime")));
             Assert.That(enemy.Stats.EnergyProduction, Is.Zero);
             Assert.That(enemy.Stats.EnergyConsumption, Is.Zero);
             Assert.That(enemy.Stats.EnergyStorage, Is.Zero);
-            Assert.That(enemy.Abilities, Is.EqualTo(new[] { new EnemyAbility("shieldCapacityBoost", 30) }));
-            Assert.That(enemy.Abilities[0].CooldownTicks, Is.EqualTo(1800));
+            Assert.That(enemy.Abilities, Has.Count.EqualTo(((JArray)source["AbilityIds"]!).Count));
             Assert.That(enemy.Drops, Is.EqualTo(new[] { new EnemyDrop("iron_ore", 1) }));
             Assert.That(enemy.Weapon, Is.EqualTo(new EnemyWeaponDefinition(WeaponDeliveryType.HitScan,
                 EnemyWeaponSupplyMode.Energy, "laser_standard", "laser", 2.8, 15, 800, 0)));
         });
+    }
+
+    [Test]
+    public void EnemyAbilitiesUseTheConfiguredCooldown()
+    {
+        var data = Edit(row => row["AbilityIds"] = ShieldBoost());
+        var abilities = data.Ships.GetById("alien_fighter").Enemy!.Abilities;
+        Assert.That(abilities, Is.EqualTo(new[] { new EnemyAbility("shieldCapacityBoost", 30) }));
+        Assert.That(abilities[0].CooldownTicks, Is.EqualTo(1800));
     }
 
     [Test]
@@ -82,7 +91,11 @@ public sealed class EnemyDefinitionTests
     [TestCase("Weapon.AttackSpeed", "61")]
     public void InvalidEnemyDefinitionsIdentifyTheSource(string field, string json)
     {
-        var error = Assert.Catch<ArgumentException>(() => Edit(row => row.SelectToken(field)!.Replace(JToken.Parse(json))));
+        var error = Assert.Catch<ArgumentException>(() => Edit(row =>
+        {
+            if (field.StartsWith("AbilityIds[", StringComparison.Ordinal)) row["AbilityIds"] = ShieldBoost();
+            row.SelectToken(field)!.Replace(JToken.Parse(json));
+        }));
         Assert.That(error!.Message, Does.Contain("enemies.yml"));
     }
 
@@ -150,7 +163,11 @@ public sealed class EnemyDefinitionTests
     public void DuplicateAbilitiesAreRejectedEvenForDifferentCooldowns()
     {
         var error = Assert.Catch<ArgumentException>(() => Edit(row =>
-            ((JArray)row["AbilityIds"]!).Add(new JObject { ["ability"] = "shieldCapacityBoost", ["cooldown"] = 15 })));
+        {
+            var abilities = ShieldBoost();
+            abilities.Add(new JObject { ["ability"] = "shieldCapacityBoost", ["cooldown"] = 15 });
+            row["AbilityIds"] = abilities;
+        }));
         Assert.That(error!.Message, Does.Contain("duplicate ability").And.Contain("shieldCapacityBoost"));
     }
 
@@ -178,6 +195,8 @@ public sealed class EnemyDefinitionTests
         var error = Assert.Catch<ArgumentException>(() => Edit(row => row[field] = 1));
         Assert.That(error!.Message, Does.Contain("enemies.yml").And.Contain(field));
     }
+
+    private static JArray ShieldBoost() => new(new JObject { ["ability"] = "shieldCapacityBoost", ["cooldown"] = 30 });
 
     private static GameplayCatalogues Edit(Action<JObject> edit) => GameplayTestData.Load(edit: (file, document) =>
     {

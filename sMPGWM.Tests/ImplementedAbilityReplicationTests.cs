@@ -1,6 +1,7 @@
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Tests.Support;
 
@@ -44,7 +45,7 @@ public sealed class ImplementedAbilityReplicationTests
             entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted,
             entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick,
             entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent, entry.InstalledShipConfiguration,
-            entry.Cooldowns), Is.True);
+            entry.Cooldowns, entry.ToolEnergyConsumption, definitions.AbilityDefinitions), Is.True);
         AssertEffect(late, ability);
 
         host.Expire(expiration);
@@ -57,6 +58,7 @@ public sealed class ImplementedAbilityReplicationTests
         Assert.That(replica.ShipRuntime.WeaponsAvailable, Is.True);
         Assert.That(replica.ShipRuntime.ShieldProtectionAvailable, Is.True);
         Assert.That(replica.ShipRuntime.ResolvedShipStats.EnergyProduction, Is.EqualTo(20));
+        Assert.That(replica.ShipRuntime.ExplainStat(ShipStat.EnergyProduction).Modifiers, Is.Empty);
         Assert.That(replica.ShipRuntime.IsAbilityOnCooldown(ability, expiration), Is.EqualTo(ability != "disrupted"));
     }
 
@@ -74,6 +76,12 @@ public sealed class ImplementedAbilityReplicationTests
         else
         {
             Assert.That(runtime.ResolvedShipStats.EnergyProduction, Is.EqualTo(25));
+            var breakdown = runtime.ExplainStat(ShipStat.EnergyProduction);
+            Assert.That(breakdown.EffectiveValue, Is.EqualTo(25));
+            Assert.That(breakdown.Modifiers, Has.Count.EqualTo(1));
+            Assert.That(breakdown.Modifiers[0].Source, Is.EqualTo(new StatContributionSource(
+                StatContributionKind.Effect, runtime.ActiveBehaviours[0].RuntimeId)));
+            Assert.That(runtime.ActiveBehaviours[0].DefinitionId, Is.EqualTo(ability));
             Assert.That(runtime.MovementAvailable, Is.True);
             Assert.That(runtime.WeaponsAvailable, Is.True);
             Assert.That(runtime.ShieldProtectionAvailable, Is.True);

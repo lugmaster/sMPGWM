@@ -107,6 +107,27 @@ public sealed class StatsControllerTests
     }
 
     [Test]
+    public void ConfirmedEffectsAreDisplayOnlyAndClearedOnAuthoritativeRestore()
+    {
+        var stats = new StatsController();
+        stats.SetEffectsEnabled(false);
+        var effective = Inputs with { ShieldCapacity = 150, ShieldFlatModifier = 0 };
+        stats.Confirm(effective, RuntimeTestConfiguration.ForStats(effective));
+        stats.ConfirmEffect(3, [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 50),
+            new(ShipStat.WeaponDamage, StatModifierOperation.Increased, .25)]);
+        Assert.That(stats.Explain(ShipStat.ShieldCapacity).Modifiers[0].Active, Is.True);
+        Assert.That(stats.ResolveWeaponValue(ShipStat.WeaponDamage, 100), Is.EqualTo(125));
+        Assert.That(stats.Preview(effective), Is.EqualTo(effective));
+        Assert.That(stats.CaptureSources(), Is.Empty);
+
+        var prepared = new StatsController();
+        prepared.SetBaseStats(Inputs, RuntimeTestConfiguration.ForStats(Inputs));
+        stats.Restore(prepared);
+        Assert.That(stats.Explain(ShipStat.ShieldCapacity).Modifiers, Is.Empty);
+        Assert.That(stats.ResolveWeaponValue(ShipStat.WeaponDamage, 100), Is.EqualTo(100));
+    }
+
+    [Test]
     public void PreviewAndSnapshotRestoreDoNotMutateExistingValues()
     {
         var stats = new StatsController();

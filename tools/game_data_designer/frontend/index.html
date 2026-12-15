@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/forms.css">
   <link rel="stylesheet" href="/static/graph.css">
+  <link rel="stylesheet" href="/static/stat-browser.css">
 </head>
 <body>
   <header class="app-header">
@@ -17,12 +18,28 @@
   </header>
   <section class="toolbar" aria-label="Node browser controls">
     <div class="entity-control"><label for="entity-select">Entity</label><select id="entity-select" disabled></select><span id="entry-count" class="muted"></span></div>
-    <div class="toolbar-actions"><button id="create-open" disabled>Create entry</button><button id="refresh" disabled>Refresh</button><span class="tool-divider"></span><button id="zoom-out" aria-label="Zoom out">−</button><output id="zoom-label">100%</output><button id="zoom-in" aria-label="Zoom in">+</button><button id="fit">Fit board</button><button id="reset">Reset view</button></div>
+    <div class="toolbar-actions"><button id="stats-open" disabled>Stat Browser</button><button id="create-open" disabled>Create entry</button><button id="refresh" disabled>Refresh</button><span class="tool-divider"></span><button id="zoom-out" aria-label="Zoom out">−</button><output id="zoom-label">100%</output><button id="zoom-in" aria-label="Zoom in">+</button><button id="fit">Fit board</button><button id="reset">Reset view</button></div>
   </section>
   <div id="board-notice" class="board-notice" role="status" hidden></div>
   <main id="board" aria-label="Game data node browser"><div class="loading">Loading your workspace…</div></main>
   <footer class="app-footer"><span>Drag the grid to pan · Scroll to zoom · Expand relations downward</span><span id="draft-policy">Drafts stay in this browser until committed</span></footer>
   <div id="notifications" class="notifications" aria-live="polite"></div>
+
+  <dialog id="stats-dialog" aria-labelledby="stats-title">
+    <div class="dialog-header">
+      <h2 id="stats-title">Stat Browser</h2>
+      <div class="stats-controls">
+        <label>Ship <select id="stats-ship" autofocus></select></label>
+        <label>Loadout <select id="stats-loadout"></select></label>
+        <label><input id="stats-drafts" type="checkbox" checked> Include drafts</label>
+      </div>
+      <button data-close="stats-dialog" aria-label="Close Stat Browser">×</button>
+    </div>
+    <div class="dialog-content">
+      <p class="muted" id="stats-source" role="status"></p>
+      <div id="stats-results"></div>
+    </div>
+  </dialog>
 
   <dialog id="editor-dialog" class="wide-dialog" aria-labelledby="editor-title">
     <div class="dialog-header">

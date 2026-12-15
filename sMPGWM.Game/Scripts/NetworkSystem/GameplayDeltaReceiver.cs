@@ -116,7 +116,7 @@ internal sealed class GameplayDeltaReceiver : IDisposable
                 if (_changed[i])
                 {
                     var entry = _full[i]!;
-                    ship.ApplyGameplaySyncState(entry);
+                    ship.ApplyGameplaySyncState(entry, definitions);
                     if (_states.TryGetValue(ship.EntityId, out var previous))
                     {
                         (previous.Row, _pending[i]) = (_pending[i]!, previous.Row);

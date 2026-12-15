@@ -87,6 +87,7 @@ internal static class AbilityPreparer
                 else fraction += modifier.Value;
             }
         }
+        StatsController.SortCompiledModifiers(modifiers);
         plan = new(ability, targeting,
             new(behaviour, SimulationTiming.MillisecondsToTicks(duration), flat, fraction) { Modifiers = modifiers }, effect);
         return null;

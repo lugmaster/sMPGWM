@@ -1,4 +1,6 @@
+using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.StatSystem;
 
@@ -156,6 +158,62 @@ public sealed class RuntimeStatModifierTests
         Assert.That(restored.ResolvedShipStats, Is.EqualTo(Equipment));
         Assert.That(original.ResolvedShipStats.Speed, Is.EqualTo(240));
         Assert.That(original.ActiveBehaviours, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void ConfirmedEffectsExplainHostTotalsAndResolveWeaponValuesOnceThroughExpiry()
+    {
+        var definitions = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "behaviour_definitions.yml") return;
+            var boost = GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "shieldCapacityBoost");
+            var modifiers = (JArray)boost["Modifiers"]!;
+            modifiers.Insert(0, new JObject
+            {
+                ["StatId"] = "weapon_damage", ["ValueKind"] = "Value",
+                ["Operation"] = "AddBaselineFraction", ["Value"] = .5
+            });
+        });
+        using var abilities = new AbilityRuntime(definitions);
+        using var host = ShipRuntimeFixture.WithCombatSystems();
+        using var replica = new ShipRuntime();
+        var weapon = (WeaponItemDefinition)definitions.Items.GetById("vulcan_mk1");
+        var original = host.ResolveWeaponValues(weapon);
+        host.AbilityGrants.SetSource("player", ["shieldCapacityBoost"]);
+
+        void Confirm()
+        {
+            Assert.That(replica.Confirm(host.Revision, host.Shield.Current, host.ActiveBehaviours,
+                host.FactionId, host.Conditions, host.ResolvedShipStats, host.Energy.Current, host.EnergyDepleted,
+                host.ShieldProtectionAvailable, host.ShieldDowntimeDeadline, host.AuthoritativeTick,
+                host.ConfigurationRevision, host.AfterburnerActive, host.Health.Current, host.InstalledShipConfiguration,
+                host.AbilityCooldowns, host.ToolEnergyConsumption, definitions.AbilityDefinitions), Is.True);
+        }
+
+        var revision = replica.StatSourceRevision;
+        Assert.That(abilities.Activate("shieldCapacityBoost", new(host, host, 0), 0),
+            Is.EqualTo(AbilityActivationResult.Accepted));
+        Confirm();
+        Assert.That(replica.StatSourceRevision, Is.GreaterThan(revision));
+        Assert.That(replica.ActiveBehaviours, Is.EqualTo(host.ActiveBehaviours));
+        Assert.That(replica.ExplainStat(ShipStat.ShieldCapacity).Modifiers,
+            Is.EqualTo(host.ExplainStat(ShipStat.ShieldCapacity).Modifiers));
+        Assert.That(replica.ExplainStat(ShipStat.ShieldCapacity).EffectiveValue, Is.EqualTo(100));
+        Assert.That(replica.ExplainStat(ShipStat.WeaponDamage).Modifiers, Has.Count.EqualTo(1));
+        Assert.That(replica.ResolveWeaponValues(weapon), Is.EqualTo(host.ResolveWeaponValues(weapon)));
+        Assert.That(replica.ResolveWeaponValues(weapon).Damage, Is.EqualTo(original.Damage * 1.5));
+
+        revision = replica.StatSourceRevision;
+        host.SetHealthCurrent(75);
+        Confirm();
+        Assert.That(replica.StatSourceRevision, Is.EqualTo(revision));
+        Assert.That(replica.ExplainStat(ShipStat.ShieldCapacity).Modifiers, Has.Count.EqualTo(1));
+        Assert.That(replica.ResolvedShipStats, Is.EqualTo(host.ResolvedShipStats));
+        Assert.That(host.Expire(host.ActiveBehaviours[0].Deadline), Is.True);
+        Confirm();
+        Assert.That(replica.StatSourceRevision, Is.GreaterThan(revision));
+        Assert.That(replica.ExplainStat(ShipStat.ShieldCapacity).Modifiers, Is.Empty);
+        Assert.That(replica.ResolveWeaponValues(weapon), Is.EqualTo(original));
     }
 
     [Test]

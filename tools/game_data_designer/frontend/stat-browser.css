@@ -1,0 +1,39 @@
+#stats-open { color:var(--accent); border-color:#37665f; }
+#stats-dialog { width:1140px; height:90dvh; }
+.stats-controls, .stats-controls label { display:flex; align-items:center; gap:8px; }
+.stats-controls { flex-wrap:wrap; gap:12px 24px; }
+.stats-controls label, .stats-summary span { color:var(--muted); font-size:.875rem; }
+.stats-controls select { min-width:145px; max-width:240px; }
+#stats-dialog .dialog-content { scrollbar-gutter:stable; }
+#stats-dialog .dialog-header { flex-shrink:0; }
+#stats-results { font-variant-numeric:tabular-nums; }
+.stats-summary { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
+.stats-summary div { display:grid; padding:14px 18px; border:1px solid var(--line); border-radius:8px; background:#141a22; }
+.stats-summary strong { font-size:1.55rem; overflow-wrap:anywhere; }
+#stats-dialog .deficit { color:var(--danger); }
+#stats-dialog .surplus { color:var(--accent); }
+.stats-table { overflow-x:auto; margin:22px 0 8px; }
+.stats-table table { width:100%; border-collapse:collapse; text-align:right; font-size:.875rem; }
+.stats-table caption { text-align:left; font-size:1rem; font-weight:650; margin-bottom:8px; }
+.stats-table th, .stats-table td { border-bottom:1px solid var(--line); padding:7px 10px; white-space:nowrap; }
+.stats-table th { background:#151b23; color:var(--muted); font-weight:500; }
+.stats-table th:first-child, .stats-table td:first-child { text-align:left; }
+.stats-table tbody tr:hover { background:#222b37; }
+.stats-table th button { background:transparent; border:none; color:inherit; min-height:0; padding:0; }
+.stats-table th button::after { content:' ↕'; }
+.stats-table th[aria-sort="ascending"] button::after { content:' ↑'; }
+.stats-table th[aria-sort="descending"] button::after { content:' ↓'; }
+.stats-table summary { cursor:pointer; }
+.stats-table summary:hover, .stats-table th button:hover { color:var(--accent); }
+.stats-table details p { margin:5px 0 0 14px; color:var(--muted); white-space:normal; overflow-wrap:anywhere; }
+@media (max-width:1180px) {
+  .toolbar,.toolbar-actions { flex-wrap:wrap; }
+}
+@media (max-width:880px) {
+  #stats-dialog .dialog-header { flex-wrap:wrap; }
+  .stats-controls { order:1; width:100%; gap:8px; }
+  .stats-controls select { min-width:0; max-width:42vw; }
+  .stats-summary { gap:5px; }
+  .stats-summary div { padding:8px; }
+  .stats-summary strong { font-size:1rem; }
+}

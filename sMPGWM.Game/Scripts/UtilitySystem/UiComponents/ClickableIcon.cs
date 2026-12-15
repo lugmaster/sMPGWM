@@ -25,7 +25,7 @@ public partial class ClickableIcon : Button
     private Texture2D? _iconTexture;
     private IconSize _iconSize = IconSize.Medium;
     private IconDisplayData _display = new();
-    private Label? _tooltipLabel;
+    private InventoryTooltip _tooltip;
 
     public void SetDisplay(Texture2D? texture, IconDisplayData display)
     {
@@ -39,22 +39,10 @@ public partial class ClickableIcon : Button
     internal void DismissTooltip()
     {
         TooltipText = "";
-        if (GodotObject.IsInstanceValid(_tooltipLabel) && _tooltipLabel!.IsInsideTree())
-            _tooltipLabel.GetWindow().Hide();
+        _tooltip.Dismiss();
     }
 
-    public override GodotObject _MakeCustomTooltip(string forText)
-    {
-        if (string.IsNullOrEmpty(forText)) return null!;
-        _tooltipLabel = new Label
-        {
-            Text = forText,
-            ThemeTypeVariation = "TooltipLabel",
-            MouseFilter = MouseFilterEnum.Ignore,
-            FocusMode = FocusModeEnum.None
-        };
-        return _tooltipLabel;
-    }
+    public override GodotObject _MakeCustomTooltip(string forText) => _tooltip.Create(forText);
 
     private void ApplyDisplay()
     {
