@@ -1,4 +1,4 @@
-Version: "3.7"
+Version: "3.8"
 SchemaVersion: "3.0"
 Ships:
 - Name: fighter
@@ -71,7 +71,7 @@ Ships:
     AfterBurnerAcceleration: 0.1
 - Name: fighter_m
   Description: "An agile combat ship with bonuses to speed, acceleration, and handling."
-  TexturePath: res://assets/mocks/fighter_128x128.png
+  TexturePath: res://assets/mocks/fighter_128x128V2.png
   Explosion:
     TexturePath: res://assets/vfx/explosions/explosion_large_red.png
     Columns: 12
@@ -83,17 +83,17 @@ Ships:
   - 15
   - 0
   WeaponFixturePoints:
-  - - 1
-    - -30
-  - - 1
-    - 30
+  - - 2
+    - -27
+  - - 2
+    - 27
   ColliderType: generated
-  Mass: 1.0
-  Health: 150
+  Mass: 1
+  Health: 200
   StatModifiers:
-    Speed: 50.0
-    AfterBurnerSpeed: 50.0
-    RotationSpeed: 2.0
+    Speed: 50
+    AfterBurnerSpeed: 50
+    RotationSpeed: 2
     Acceleration: 0.1
     AfterBurnerAcceleration: 0.1
 - Name: allied_fighter
