@@ -106,10 +106,8 @@ public sealed class HostileShipAgent : IDisposable
         var offset = (target?.GlobalPosition ?? _destination) - ship.GlobalPosition;
         var aim = offset.Angle();
         var distanceToGoal = offset.Length();
-        var speed = ship.Velocity.Length();
         var range = (float)ship.Definition.Enemy!.Weapon.Range;
-        var brakingDistance = MovementSystem.MovementPhysics.ComputeBrakeDistance(speed, .15f, .005f, Mathf.Sqrt(5000));
-        var brake = distanceToGoal <= brakingDistance + (target == null ? 30 : Mathf.Min(260, range * .5f));
+        var brake = distanceToGoal <= ship.BrakingDistance + (target == null ? 30 : Mathf.Min(260, range * .5f));
         var desired = brake ? Vector2.Zero : offset.Normalized();
         var steered = MovementSystem.ShipLocalAvoidance.Steer(world, ship, desired);
         brake = brake && steered.LengthSquared() <= .01f;

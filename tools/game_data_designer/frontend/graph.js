@@ -306,21 +306,32 @@ export class NodeBoard {
         const title = element('h3', 'graph-node-title');
         const identity = element('div', 'graph-node-identity');
         const badges = element('div', 'graph-node-badges');
-        header.append(kind, title, identity, badges);
+        const summary = element('div', 'graph-node-summary');
+        summary.append(kind, title, identity, badges);
+        const actions = element('div', 'graph-node-actions');
+        header.append(summary, actions);
         const body = element('div', 'graph-node-fields');
         body.tabIndex = 0;
         body.setAttribute('aria-label', 'Entry values');
         const footer = element('footer', 'graph-node-relations');
         card.append(header, body, footer);
         const result = {element: card, title, identity, badges, body, footer, form: null, valueJson: null, node};
+        if (!node.cycle && this.options.onExpandEditor) {
+            const expand = element('button', 'graph-node-expand', 'Expand');
+            expand.type = 'button';
+            expand.title = 'Expand editor';
+            expand.setAttribute('aria-label', 'Expand editor');
+            expand.setAttribute('aria-haspopup', 'dialog');
+            expand.addEventListener('click', () => this.options.onExpandEditor(result.node.record, body));
+            actions.append(expand);
+        }
         if (this.options.onCreateFrom && this.options.canCreateFrom?.(node.record)) {
             const create = element('button', 'graph-node-create', '+');
             create.type = 'button';
             create.title = 'Create from this entry';
             create.setAttribute('aria-label', 'Create from this entry');
             create.addEventListener('click', () => this.options.onCreateFrom(result.node.record));
-            header.classList.add('has-create-action');
-            header.append(create);
+            actions.append(create);
         }
         if (node.cycle) {
             card.classList.add('graph-node-cycle');

@@ -28,13 +28,20 @@ An **entity** in this UI is a YAML data file. Select one to show its entries hor
 
 Expand a relationship to show its target below the parent. Products and materials also show **Produced by** links, so a crafting recipe can be followed through required materials and their recipes to resources. Repeated entries share a draft. Cyclic branches stop at a link back to the earlier occurrence.
 
+Choose **Expand** in a node header for a larger editor. Fields use the available screen height and arrange themselves in columns on wider screens. **Done** or **Escape** returns to the same board view. Edits stay in the same local draft until you commit or discard them.
+
 **Create entry** opens a schema-driven form. Required fields, enums, numeric bounds, nested values, and variants come from the YAML schemas. References use dropdowns. Submit saves the entry to SQLite immediately but does not export or refresh the board. Hit **Refresh** to fetch it. Settings-only documents, such as universe settings, are edited through their existing node.
 
 ## Configure enemies
 
-Open `enemies` to edit `alien_fighter` or create a new enemy. Use a unique `Name` across enemies and player ships. Set health, armor, movement and shield values directly. Shield recharge and downtime use milliseconds. Set all three shield fields to zero for an unshielded ship.
+Open `enemies` to edit `alien_fighter` or create a new enemy. Use a unique `Name` across enemies and player ships. Set health, armor, movement and shield values directly. Enter the ship's total `Mass` as a nonnegative number. It affects turning and drift. The bundled `alien_fighter` uses `Mass` 219, `Speed` 350, `RotationSpeed` 32 and `Acceleration` 1.3.
 
-Each enemy has one inline `Weapon`. Choose its presentation and damage source, then set the firing rate in shots per second, magazine size and reload duration in milliseconds.
+Shield recharge and downtime use milliseconds. Set all three shield fields to zero for an unshielded ship.
+
+Each enemy has one inline `Weapon`. Choose its presentation, damage source and firing rate in shots per second. Set `SupplyMode` separately.
+
+- **Energy** fires without reloading or drawing ship energy. The bundled `alien_fighter` uses this mode for its laser. Switching to Energy removes the magazine fields.
+- **Ammunition** requires a positive integer `AmmoCapacity` and a positive `ReloadDuration` in milliseconds. Switching to Ammunition starts with 60 rounds and a 1,500 ms reload.
 
 For each entry in `AbilityIds`, choose an `ability` and set `cooldown` in **seconds**. Each ability may appear once per enemy. For example, `{ability: shieldCapacityBoost, cooldown: 30}` lets the enemy use that boost every 30 seconds without spending energy.
 
@@ -71,7 +78,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v3-enemies` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `3-enemies` |
+| Podman named volume `designer-data-v3-enemy-supply` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `3-enemy-supply` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
@@ -79,7 +86,7 @@ The database stores editable documents, indexed records and references, imported
 
 Validation covers the imported version 3 schemas, duplicate identifiers, and known references. Integer fields reject fractional, string, and boolean values; numeric values must be finite. The same schema validator protects API writes and SQLite document constraints. Validation also checks equipment category/tier requirements, unique quality slot tiers, total slot capacity, ingredient modifier operations, and modifier tier coverage. Other gameplay rules such as effect cycles and resource-pool semantics remain the responsibility of the game's startup validation.
 
-The enemy catalogue uses a fresh volume seeded from the current bundled YAML and schemas. The previous `designer-data-v3-upgrades` volume stays untouched. Edits and browser drafts from that database stay with its identity. A fresh database reserves existing `game_data_v3.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+The required enemy weapon `SupplyMode` field uses a fresh volume seeded from the current bundled YAML and schemas. The previous `designer-data-v3-enemy-mass` volume stays untouched. Edits and browser drafts from that database stay with its identity. A fresh database reserves existing `game_data_v3.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 

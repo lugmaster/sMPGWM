@@ -235,6 +235,12 @@ def run():
                         };
                     }""")
                     enemy = page.evaluate("renderRecord(snapshot.records.find(row => row.kind === 'enemies' && row.key === 'alien_fighter'))")
+                    mass = field(page, enemy + ['Mass'])
+                    expect(mass).to_have_value('219')
+                    mass.fill('-1')
+                    assert not page.evaluate('fixtureForm.validate().valid')
+                    mass.fill('85.5')
+                    assert page.evaluate('fixtureForm.validate().valid && fixtureForm.getValue().Mass === 85.5')
                     drop = field(page, enemy + ['Drops', 0, 'ItemId'])
                     expect(drop.locator('option:checked')).to_have_text('Iron Ore (iron_ore)')
                     expect(drop.locator('option', has_text='Ion Thruster')).to_have_count(0)
@@ -246,13 +252,48 @@ def run():
                     assert 'seconds' in cooldown.evaluate('(input) => input.labels[0].textContent')
                     cooldown.fill('2.5')
                     assert page.evaluate('fixtureForm.getValue().AbilityIds[0].cooldown === 2.5')
-                    expect(field(page, enemy + ['Weapon', 'DamageSource']).locator('option:checked')).to_contain_text('physical')
-                    capacity = field(page, enemy + ['Weapon', 'AmmoCapacity'])
+                    weapon = enemy + ['Weapon']
+                    original = page.evaluate('fixtureForm.getValue().Weapon')
+                    expect(field(page, weapon + ['DamageSource']).locator('option:checked')).to_contain_text(original['DamageSource'])
+                    supply = field(page, weapon + ['SupplyMode'])
+                    capacity = field(page, weapon + ['AmmoCapacity'])
+                    duration = field(page, weapon + ['ReloadDuration'])
+                    expect(supply.locator('option:checked')).to_have_text(original['SupplyMode'])
+                    if original['SupplyMode'] == 'Ammunition':
+                        supply.select_option(label='Energy')
+                    expect(capacity).to_have_count(0)
+                    expect(duration).to_have_count(0)
+                    supply.select_option(label='Ammunition')
+                    expect(capacity).to_have_value('60')
+                    expect(duration).to_have_value('1500')
                     capacity.fill('0')
                     assert not page.evaluate('fixtureForm.validate().valid')
                     capacity.fill('5')
+                    duration.fill('0')
+                    assert not page.evaluate('fixtureForm.validate().valid')
+                    duration.fill('900')
+                    assert page.evaluate('fixtureForm.validate().valid')
+                    supply.select_option(label='Energy')
+                    expect(capacity).to_have_count(0)
+                    expect(duration).to_have_count(0)
+                    expect(page.locator('#form-fixture option[value="AmmoCapacity"], #form-fixture option[value="ReloadDuration"]')).to_have_count(0)
+                    energy = dict(original, SupplyMode='Energy')
+                    energy.pop('AmmoCapacity', None)
+                    energy.pop('ReloadDuration', None)
+                    assert page.evaluate('fixtureForm.getValue().Weapon') == energy
                     assert page.evaluate('fixtureForm.validate().valid')
                     assert page.evaluate("fixtureForm.getValue().Drops[0].ItemId === 'lithium_ore'")
+                    page.evaluate("""() => {
+                        const value = fixtureForm.getValue();
+                        Object.assign(value.Weapon, {AmmoCapacity: 0, ReloadDuration: 0});
+                        fixtureForm.setValue(value);
+                    }""")
+                    expect(capacity).to_have_count(0)
+                    expect(duration).to_have_count(0)
+                    supply.select_option(label='Ammunition')
+                    expect(capacity).to_have_value('60')
+                    expect(duration).to_have_value('1500')
+                    assert page.evaluate('fixtureForm.validate().valid')
                     page.evaluate("""() => {
                         const record = snapshot.records.find(row => row.kind === 'enemies');
                         renderRecord(record, {...record.value, ShieldCapacity: 0, RechargeTime: 0, DownTime: 0});

@@ -48,8 +48,8 @@ internal static class ShipDefinitionParser
             Require(property.Name switch
             {
                 "Name" or "Description" or "TexturePath" or "Explosion" or "ColliderPoints" or "ColliderType" or
-                    "WeaponFixturePoints" or "Health" => true,
-                "ToolFixturePoint" or "Mass" or "StatModifiers" => !enemy,
+                    "WeaponFixturePoints" or "Health" or "Mass" => true,
+                "ToolFixturePoint" or "StatModifiers" => !enemy,
                 "Speed" or "RotationSpeed" or "Acceleration" or "Armor" or "ShieldCapacity" or
                     "RechargeTime" or "DownTime" or "Weapon" or "Drops" or "AbilityIds" => enemy,
                 _ => false
@@ -65,15 +65,15 @@ internal static class ShipDefinitionParser
         var weaponFixturePoints = Points("WeaponFixturePoints", 1);
         var health = Number(row["Health"], "Health", false);
         Require(health > 0, "Health");
+        var mass = Number(row["Mass"], "Mass");
+        Require(mass >= 0 && mass <= float.MaxValue / 2, "Mass");
         var explosion = ExplosionDefinition.Parse(row["Explosion"], textureAvailable);
         if (enemy)
-            return new ShipDefinition(name, description, texturePath, colliderPoints, weaponFixturePoints, new(), 0, health)
-            { ColliderType = colliderType, Explosion = explosion, Enemy = ParseEnemy(row, health) };
+            return new ShipDefinition(name, description, texturePath, colliderPoints, weaponFixturePoints, new(), mass, health)
+            { ColliderType = colliderType, Explosion = explosion, Enemy = ParseEnemy(row, health, mass) };
         Require(row["ToolFixturePoint"] is JArray { Count: 2 }, "ToolFixturePoint");
         var toolFixturePoint = new Vector2((float)Number(row["ToolFixturePoint"]![0], "ToolFixturePoint"),
             (float)Number(row["ToolFixturePoint"]![1], "ToolFixturePoint"));
-        var mass = Number(row["Mass"], "Mass");
-        Require(mass >= 0 && mass <= float.MaxValue / 2, "Mass");
         Require(row["StatModifiers"] is JObject, "StatModifiers");
         var modifiers = (JObject)row["StatModifiers"]!;
         foreach (var property in modifiers.Properties())
@@ -93,21 +93,22 @@ internal static class ShipDefinitionParser
         { ColliderType = colliderType, ToolFixturePoint = toolFixturePoint, Explosion = explosion };
     }
 
-    private static EnemyDefinition ParseEnemy(JToken row, double health)
+    private static EnemyDefinition ParseEnemy(JToken row, double health, double mass)
     {
         var speed = (float)Number(row, "Speed");
         var acceleration = (float)Number(row, "Acceleration");
         var stats = new ResolvedShipStats(speed, speed, (float)Number(row, "RotationSpeed"), acceleration, acceleration,
-            0, Number(row, "Armor"), Number(row, "ShieldCapacity"), Number(row, "RechargeTime"), Number(row, "DownTime"),
+            mass, Number(row, "Armor"), Number(row, "ShieldCapacity"), Number(row, "RechargeTime"), Number(row, "DownTime"),
             0, 0, 0) { HealthCapacity = health };
         if (!stats.IsValid || (stats.ShieldCapacity > 0 ? stats.RechargeTime == 0 : stats.RechargeTime != 0 || stats.DownTime != 0))
             throw new ArgumentException("Enemy stats or shield recharge times are invalid.");
         if (row["Weapon"] is not JObject weapon || row["Drops"] is not JArray drops || row["AbilityIds"] is not JArray abilities)
             throw new ArgumentException("Enemies require Weapon, Drops and AbilityIds.");
         var attack = new EnemyWeaponDefinition(EnumValue<WeaponDeliveryType>(weapon, "DeliveryType"),
-            Text(weapon, "PresentationId"), Text(weapon, "DamageSource"), Number(weapon, "Damage"),
-            Number(weapon, "AttackSpeed"), Number(weapon, "Range"), Number(weapon, "SpreadDegrees"),
-            (int)weapon["AmmoCapacity"]!, Number(weapon, "ReloadDuration"));
+            EnumValue<EnemyWeaponSupplyMode>(weapon, "SupplyMode"), Text(weapon, "PresentationId"),
+            Text(weapon, "DamageSource"), Number(weapon, "Damage"), Number(weapon, "AttackSpeed"),
+            Number(weapon, "Range"), Number(weapon, "SpreadDegrees"), (int?)weapon["AmmoCapacity"] ?? 0,
+            OptionalNumber(weapon, "ReloadDuration") ?? 0);
         if (attack.DeliveryType != WeaponDeliveryType.HitScan || WeaponPresentationProfiles.IndexOf(attack.PresentationId) < 0)
             throw new ArgumentException("Unsupported enemy Weapon delivery or presentation.");
         try { WeaponValueResolver.Resolve(attack); }

@@ -59,10 +59,41 @@ class CatalogTests(unittest.TestCase):
                     if rule['document'] == 'enemies.yml' and rule['path'] == ['**', 'ItemId'])
         self.assertEqual({'field': 'CategoryId', 'equals': 'resource'}, rule['target_where'])
 
+    def test_enemy_mass_is_required(self):
+        documents = copy.deepcopy(self.documents)
+        del documents['enemies.yml']['Enemies'][0]['Mass']
+        self.assertTrue(any('Mass' in error for error in validate_documents(documents, self.schemas)))
+
+    def test_enemy_weapon_supply_modes(self):
+        document = copy.deepcopy(self.documents['enemies.yml'])
+        enemy = document['Enemies'][0]
+        base = {key: value for key, value in enemy['Weapon'].items()
+                if key not in ('SupplyMode', 'AmmoCapacity', 'ReloadDuration')}
+        cases = [
+            ({}, False),
+            (dict(SupplyMode='Unknown'), False),
+            (dict(SupplyMode='Energy'), True),
+            (dict(SupplyMode='Energy', AmmoCapacity=0, ReloadDuration=0), True),
+            (dict(SupplyMode='Energy', AmmoCapacity=1), False),
+            (dict(SupplyMode='Energy', ReloadDuration=1), False),
+            (dict(SupplyMode='Energy', EnergyPerShot=1), False),
+            (dict(SupplyMode='Ammunition', AmmoCapacity=7, ReloadDuration=1500), True),
+            (dict(SupplyMode='Ammunition', AmmoCapacity=7), False),
+            (dict(SupplyMode='Ammunition', ReloadDuration=1500), False),
+            (dict(SupplyMode='Ammunition', AmmoCapacity=0, ReloadDuration=1500), False),
+            (dict(SupplyMode='Ammunition', AmmoCapacity=1.5, ReloadDuration=1500), False),
+            (dict(SupplyMode='Ammunition', AmmoCapacity=7, ReloadDuration=0), False),
+        ]
+        for supply, valid in cases:
+            with self.subTest(supply=supply):
+                enemy['Weapon'] = {**base, **supply}
+                errors = schema_errors(document, self.schemas['enemies.schema.yml'], 'enemies.yml')
+                self.assertEqual(not errors, valid, errors)
+
     def test_invalid_enemy_definitions_are_rejected(self):
         cases = [
             (('Name',), 'fighter'),
-            (('Mass',), 1),
+            (('Mass',), -1),
             (('Equipment',), []),
             (('ShieldCapacity',), 0),
             (('RechargeTime',), 0),
@@ -79,7 +110,6 @@ class CatalogTests(unittest.TestCase):
             (('Weapon', 'EnergyConsumption'), 5),
             (('Weapon', 'AttackSpeed'), 0),
             (('Weapon', 'SpreadDegrees'), 181),
-            (('Weapon', 'AmmoCapacity'), 0),
         ]
         for pointer, value in cases:
             with self.subTest(pointer=pointer, value=value):

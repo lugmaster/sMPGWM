@@ -5,6 +5,7 @@ using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.VfxSystem;
 using sMPGWM.Scripts.WeaponSystem;
 using sMPGWM.Scripts.WorldSystem;
 
@@ -441,7 +442,7 @@ public sealed class WeaponSimulationTests
     }
 
     [Test]
-    public void EnemyMagazineAndShotIdentitySurviveWorldRestorationWithoutItems()
+    public void EnemyLaserCadenceAndShotIdentitySurviveWorldRestorationWithoutItems()
     {
         var world = new GameWorld { AuthoritativeItems = true };
         var restored = new GameWorld { AuthoritativeItems = true };
@@ -453,16 +454,17 @@ public sealed class WeaponSimulationTests
         try
         {
             var ship = world.AgentSpawner.Spawn("alien_fighter", new(10000, 10000), 0, 2);
-            var definition = ship.Definition.Enemy!.Weapon;
-            var lastShot = (long)Math.Ceiling((definition.AmmoCapacity - 1) * SimulationTiming.StepsPerSecond / definition.AttackSpeed);
-            var deadline = lastShot + SimulationTiming.MillisecondsToTicks(definition.ReloadDuration);
+            Assert.That(ship.Definition.Enemy!.Weapon.SupplyMode, Is.EqualTo(EnemyWeaponSupplyMode.Energy));
             var shots = new List<AcceptedShot>();
             Configure(weapons, shots.Add);
             weapons.EntityIndex = _ => 1;
             var fire = new ShipInputState(Vector2.Zero, 0, true, false, false, true, 1);
             ship.SetInput(fire);
+            const int lastShot = 240;
             for (var tick = 0; tick <= lastShot; tick++) weapons.Step(tick, _ => false);
-            Assert.That(shots.Count, Is.EqualTo(definition.AmmoCapacity));
+            Assert.That(shots.Count, Is.EqualTo(61));
+            Assert.That(shots[^1].Tick, Is.EqualTo(lastShot));
+            Assert.That(WeaponPresentationProfiles.GetId(shots[0].Profile), Is.EqualTo("laser_standard"));
             Assert.That(shots[0].Muzzle, Is.Zero);
             Assert.That(shots[1].Muzzle, Is.EqualTo(1));
             Assert.That(sMPGWM.Scripts.NetworkSystem.ShotEventCodec.IsValid(shots[0]), Is.True);
@@ -472,15 +474,17 @@ public sealed class WeaponSimulationTests
             Configure(resumed, shots.Add);
             resumed.EntityIndex = _ => 1;
             restored.Entities[ship.EntityId].SetInput(fire);
-            for (var tick = lastShot + 1; tick <= deadline; tick++)
+            for (var tick = lastShot + 1; tick <= lastShot + 4; tick++)
             {
                 resumed.MaintainReloads(tick, _ => false);
                 resumed.Step(tick, _ => false);
             }
-            Assert.That(shots.Count, Is.EqualTo(definition.AmmoCapacity + 1));
-            Assert.That(shots[^1].Tick, Is.EqualTo(deadline));
-            Assert.That(shots[^1].Sequence, Is.EqualTo(definition.AmmoCapacity + 1));
+            Assert.That(shots.Count, Is.EqualTo(62));
+            Assert.That(shots[^1].Tick, Is.EqualTo(lastShot + 4));
+            Assert.That(shots[^1].Sequence, Is.EqualTo(62));
             Assert.That(shots[^1].Item, Is.EqualTo(shots[0].Item));
+            Assert.That(shots[^1].Profile, Is.EqualTo(shots[0].Profile));
+            Assert.That(shots[^1].Muzzle, Is.EqualTo(1));
         }
         finally { world.Clear(); world.Free(); restored.Clear(); restored.Free(); }
     }

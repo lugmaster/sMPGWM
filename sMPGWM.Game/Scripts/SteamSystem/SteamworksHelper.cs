@@ -182,7 +182,10 @@ public partial class SteamworksHelper : AbstractSingleton<SteamworksHelper>
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"SteamAPI.InitEx() response: {initializeResponse}");
         if (!initializeResponse.ContainsKey("status") ||
             initializeResponse["status"].As<long>() != (long)GDExtension.Wrappers.Steam.SteamApiInitResult.Ok)
+        {
             QuitWithOsError($"Failed to initialize SteamEX: {initializeResponse}");
+            return;
+        }
 
         Log.Debug("Steam initialized successfully with SteamInitEx.");
     }
@@ -192,7 +195,10 @@ public partial class SteamworksHelper : AbstractSingleton<SteamworksHelper>
         var initializeResponse = Api.SteamInit(SteamAppId, false);
 
         if (!initializeResponse)
+        {
             QuitWithOsError("Failed to initialize Steam.");
+            return;
+        }
 
         Log.Debug("Steam initialized successfully with SteamInit.");
     }

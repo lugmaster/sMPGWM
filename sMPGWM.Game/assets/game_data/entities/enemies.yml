@@ -2,7 +2,7 @@ Version: "3.1"
 SchemaVersion: "3.0"
 Enemies:
 - Name: alien_fighter
-  Description: "An agile hostile fighter with a rapid-fire cannon."
+  Description: "An agile hostile fighter with a rapid-fire laser."
   TexturePath: res://assets/mocks/ship_hostile_reference.png
   Explosion:
     TexturePath: res://assets/vfx/explosions/explosion_large_red.png
@@ -90,8 +90,9 @@ Enemies:
     - 0
   Health: 150
   Armor: 10
+  Mass: 219
   Speed: 350
-  RotationSpeed: 9.7
+  RotationSpeed: 32
   Acceleration: 1.3
   ShieldCapacity: 100
   RechargeTime: 5000
@@ -101,14 +102,13 @@ Enemies:
     cooldown: 30
   Weapon:
     DeliveryType: HitScan
-    PresentationId: smg_standard
-    DamageSource: physical
+    SupplyMode: Energy
+    PresentationId: laser_standard
+    DamageSource: laser
     Damage: 2.8
     AttackSpeed: 15
     Range: 800
-    SpreadDegrees: 6
-    AmmoCapacity: 60
-    ReloadDuration: 1500
+    SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore
     Quantity: 1

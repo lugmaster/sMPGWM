@@ -61,12 +61,14 @@ class DesignerBackendTests(unittest.TestCase):
         snapshot = self.store.snapshot()
         alien = self.record(snapshot, 'enemies', 'alien_fighter')
         self.assertEqual(alien['document'], 'enemies.yml')
+        self.assertEqual(alien['value']['Mass'], 219)
         self.assertFalse(any(row['kind'] in ('ships', 'loadouts') and row['key'] == 'alien_fighter'
                              for row in snapshot['records']))
         self.store.create_record('enemies.yml', dict(alien['value'], Name='scout'))
         snapshot = self.store.snapshot()
         scout = self.record(snapshot, 'enemies', 'scout')
-        scout['value']['Weapon']['AmmoCapacity'] = 7
+        scout['value']['Mass'] = 85.5
+        scout['value']['Weapon'].update(SupplyMode='Ammunition', AmmoCapacity=7, ReloadDuration=900)
         scout['value']['AbilityIds'][0]['cooldown'] = 2.5
         ability = self.record(snapshot, 'abilities', scout['value']['AbilityIds'][0]['ability'])
         ability['value']['Id'] = 'renamedBoost'
@@ -75,8 +77,11 @@ class DesignerBackendTests(unittest.TestCase):
         result = self.commit(snapshot, [scout, resource, ability])
         exported = parse_yaml((self.exports / result['export']['directory'] / 'enemies.yml').read_bytes())
         self.assertEqual(exported['Enemies'], self.store.get_document('enemies.yml')['Enemies'])
+        original = next(row for row in exported['Enemies'] if row['Name'] == 'alien_fighter')
+        self.assertEqual(original['Weapon'], alien['value']['Weapon'])
         saved = next(row for row in exported['Enemies'] if row['Name'] == 'scout')
-        self.assertEqual(saved['Weapon']['AmmoCapacity'], 7)
+        self.assertEqual(saved['Mass'], 85.5)
+        self.assertEqual(saved['Weapon'], scout['value']['Weapon'])
         self.assertEqual(saved['AbilityIds'][0], {'ability': 'renamedBoost', 'cooldown': 2.5})
         self.assertEqual(saved['Drops'][0]['ItemId'], 'renamed_resource')
 
@@ -248,7 +253,7 @@ class DesignerBackendTests(unittest.TestCase):
         self.assertEqual(self.record(self.store.snapshot(), 'equipment_tiers', 2)['id'], first['id'])
 
     def test_old_authoring_database_is_rejected_without_migration(self):
-        for marker in ('1', '3', '3-upgrades'):
+        for marker in ('1', '3', '3-upgrades', '3-enemies', '3-enemy-mass'):
             self.store._db.execute("UPDATE metadata SET value = ? WHERE key = 'initialized'", (marker,))
             with self.assertRaisesRegex(DesignerError, 'Unsupported authoring database format'):
                 Store(self.database, SEED, self.exports)

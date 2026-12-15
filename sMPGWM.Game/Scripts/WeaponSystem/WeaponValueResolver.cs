@@ -9,8 +9,14 @@ namespace sMPGWM.Scripts.WeaponSystem;
 
 public static class WeaponValueResolver
 {
-    public static EffectiveWeaponValues Resolve(EnemyWeaponDefinition weapon) =>
-        Resolve(weapon.AmmoCapacity, weapon.Damage, weapon.AttackSpeed, weapon.ReloadDuration);
+    public static EffectiveWeaponValues Resolve(EnemyWeaponDefinition weapon) => weapon.SupplyMode switch
+    {
+        EnemyWeaponSupplyMode.Ammunition when weapon.AmmoCapacity > 0 && weapon.ReloadDuration > 0 =>
+            Resolve(weapon.AmmoCapacity, weapon.Damage, weapon.AttackSpeed, weapon.ReloadDuration),
+        EnemyWeaponSupplyMode.Energy when weapon.AmmoCapacity == 0 && weapon.ReloadDuration == 0 =>
+            Resolve(0, weapon.Damage, weapon.AttackSpeed, 0),
+        _ => throw new InvalidOperationException("Enemy AmmoCapacity and ReloadDuration must match Weapon.SupplyMode.")
+    };
 
     public static EffectiveWeaponValues Resolve(WeaponItemDefinition weapon, StatsController stats)
     {

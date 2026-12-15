@@ -119,6 +119,27 @@ function renderFields(container, record) {
   return form;
 }
 
+function expandEditor(record, fields) {
+  const dialog = $('editor-dialog');
+  $('editor-kind').textContent = record.kind.replaceAll('_', ' ');
+  $('editor-title').textContent = record.key;
+  const scrollTop = fields.scrollTop;
+  const top = fields.getBoundingClientRect().top;
+  const anchor = scrollTop && [...fields.querySelectorAll('[data-path]')].find(input => input.getBoundingClientRect().bottom > top);
+
+  // Keep the node's footprint while its live form is in the dialog.
+  const spacer = document.createElement('div');
+  spacer.style.height = `${fields.offsetHeight}px`;
+  fields.replaceWith(spacer);
+  dialog.append(fields);
+  dialog.addEventListener('close', () => {
+    spacer.replaceWith(fields);
+    fields.scrollTop = scrollTop;
+  }, {once: true});
+  dialog.showModal();
+  if (anchor) anchor.closest('.schema-field').scrollIntoView({block: 'start'});
+}
+
 function saveView(state) {
   $('zoom-label').textContent = `${Math.round(state.zoom * 100)}%`;
   if (viewKey) {
@@ -148,6 +169,7 @@ async function refreshBoard({initial = false} = {}) {
       board?.destroy();
       board = new NodeBoard($('board'), {
         renderFields, getValue: recordValue,
+        onExpandEditor: expandEditor,
         onCreateFrom: openCreate,
         canCreateFrom: record => documentByPath(record.document).collections.some(collection =>
           collection.kind === record.kind &&

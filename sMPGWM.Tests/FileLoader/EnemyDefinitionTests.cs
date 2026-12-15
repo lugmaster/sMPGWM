@@ -23,13 +23,14 @@ public sealed class EnemyDefinitionTests
             Assert.That(ship.WeaponFixturePoints, Has.Count.EqualTo(2));
             Assert.That(enemy.Stats.HealthCapacity, Is.EqualTo(150));
             Assert.That(enemy.Stats.Armor, Is.EqualTo(10));
+            Assert.That(ship.Mass, Is.EqualTo(219));
+            Assert.That(enemy.Stats.Mass, Is.EqualTo(ship.Mass));
             Assert.That(enemy.Stats.Speed, Is.EqualTo(350));
-            Assert.That(enemy.Stats.RotationSpeed, Is.EqualTo(9.7f));
+            Assert.That(enemy.Stats.RotationSpeed, Is.EqualTo(32));
             Assert.That(enemy.Stats.Acceleration, Is.EqualTo(1.3f));
             Assert.That(enemy.Stats.ShieldCapacity, Is.EqualTo(100));
             Assert.That(enemy.Stats.RechargeTime, Is.EqualTo(5000));
             Assert.That(enemy.Stats.DownTime, Is.EqualTo(3000));
-            Assert.That(enemy.Stats.Mass, Is.Zero);
             Assert.That(enemy.Stats.EnergyProduction, Is.Zero);
             Assert.That(enemy.Stats.EnergyConsumption, Is.Zero);
             Assert.That(enemy.Stats.EnergyStorage, Is.Zero);
@@ -37,7 +38,7 @@ public sealed class EnemyDefinitionTests
             Assert.That(enemy.Abilities[0].CooldownTicks, Is.EqualTo(1800));
             Assert.That(enemy.Drops, Is.EqualTo(new[] { new EnemyDrop("iron_ore", 1) }));
             Assert.That(enemy.Weapon, Is.EqualTo(new EnemyWeaponDefinition(WeaponDeliveryType.HitScan,
-                "smg_standard", "physical", 2.8, 15, 800, 6, 60, 1500)));
+                EnemyWeaponSupplyMode.Energy, "laser_standard", "laser", 2.8, 15, 800, 0)));
         });
     }
 
@@ -47,12 +48,14 @@ public sealed class EnemyDefinitionTests
         var data = Edit(row =>
         {
             row["ShieldCapacity"] = row["RechargeTime"] = row["DownTime"] = 0;
+            row["Mass"] = 85.5;
             row["AbilityIds"] = new JArray();
             row["Drops"] = new JArray();
             row["Weapon"]!["Damage"] = 17;
         });
         var enemy = data.Ships.GetById("alien_fighter").Enemy!;
         Assert.That(enemy.Stats.ShieldCapacity, Is.Zero);
+        Assert.That(enemy.Stats.Mass, Is.EqualTo(85.5));
         Assert.That(enemy.Abilities, Is.Empty);
         Assert.That(enemy.Drops, Is.Empty);
         Assert.That(enemy.Weapon.Damage, Is.EqualTo(17));
@@ -60,6 +63,8 @@ public sealed class EnemyDefinitionTests
     }
 
     [TestCase("Name", "\"fighter\"")]
+    [TestCase("Mass", "-1")]
+    [TestCase("Mass", "2e38")]
     [TestCase("AbilityIds", "[\"shieldCapacityBoost\"]")]
     [TestCase("AbilityIds[0].ability", "\"missing\"")]
     [TestCase("AbilityIds[0].ability", "\"delayedExplosion\"")]
@@ -71,15 +76,74 @@ public sealed class EnemyDefinitionTests
     [TestCase("Drops[0].Quantity", "2147483647")]
     [TestCase("RechargeTime", "0")]
     [TestCase("Weapon.DeliveryType", "\"Projectile\"")]
+    [TestCase("Weapon.SupplyMode", "\"Unlimited\"")]
     [TestCase("Weapon.DamageSource", "\"unknown\"")]
     [TestCase("Weapon.PresentationId", "\"unknown\"")]
     [TestCase("Weapon.AttackSpeed", "61")]
-    [TestCase("Weapon.AmmoCapacity", "0")]
-    [TestCase("Weapon.ReloadDuration", "1e25")]
     public void InvalidEnemyDefinitionsIdentifyTheSource(string field, string json)
     {
         var error = Assert.Catch<ArgumentException>(() => Edit(row => row.SelectToken(field)!.Replace(JToken.Parse(json))));
         Assert.That(error!.Message, Does.Contain("enemies.yml"));
+    }
+
+    [Test]
+    public void EnergyAcceptsExplicitZeroMagazineValues()
+    {
+        var data = Edit(row =>
+        {
+            row["Weapon"]!["AmmoCapacity"] = 0;
+            row["Weapon"]!["ReloadDuration"] = 0;
+        });
+        var weapon = data.Ships.GetById("alien_fighter").Enemy!.Weapon;
+        Assert.That(weapon.SupplyMode, Is.EqualTo(EnemyWeaponSupplyMode.Energy));
+        Assert.That(weapon.AmmoCapacity, Is.Zero);
+        Assert.That(weapon.ReloadDuration, Is.Zero);
+    }
+
+    [Test]
+    public void AmmunitionLoadsItsMagazineAndReloadTime()
+    {
+        var data = Edit(row =>
+        {
+            var weapon = row["Weapon"]!;
+            weapon["SupplyMode"] = "Ammunition";
+            weapon["PresentationId"] = "smg_standard";
+            weapon["DamageSource"] = "physical";
+            weapon["AmmoCapacity"] = 60;
+            weapon["ReloadDuration"] = 1500;
+        });
+        var definition = data.Ships.GetById("alien_fighter").Enemy!.Weapon;
+        Assert.That(definition.SupplyMode, Is.EqualTo(EnemyWeaponSupplyMode.Ammunition));
+        Assert.That(definition.AmmoCapacity, Is.EqualTo(60));
+        Assert.That(definition.ReloadDuration, Is.EqualTo(1500));
+    }
+
+    [TestCase(null, 60, 1500)]
+    [TestCase("Ammunition", null, 1500)]
+    [TestCase("Ammunition", 60, null)]
+    [TestCase("Ammunition", 0, 1500)]
+    [TestCase("Ammunition", 60, 0)]
+    [TestCase("Ammunition", 60, 1e25)]
+    [TestCase("Energy", 60, 0)]
+    [TestCase("Energy", 0, 1500)]
+    public void InvalidSupplyCombinationsAreRejected(string? mode, int? capacity, double? reload)
+    {
+        var error = Assert.Catch<ArgumentException>(() => Edit(row =>
+        {
+            var weapon = (JObject)row["Weapon"]!;
+            if (mode == null) weapon.Remove("SupplyMode");
+            else weapon["SupplyMode"] = mode;
+            if (capacity.HasValue) weapon["AmmoCapacity"] = capacity.Value;
+            if (reload.HasValue) weapon["ReloadDuration"] = reload.Value;
+        }));
+        Assert.That(error!.Message, Does.Contain("enemies.yml"));
+    }
+
+    [Test]
+    public void EnemyWeaponsCannotSpecifyPlayerEnergyCosts()
+    {
+        var error = Assert.Catch<ArgumentException>(() => Edit(row => row["Weapon"]!["EnergyPerShot"] = 1));
+        Assert.That(error!.Message, Does.Contain("enemies.yml").And.Contain("EnergyPerShot"));
     }
 
     [Test]
@@ -98,7 +162,13 @@ public sealed class EnemyDefinitionTests
         Assert.That(error!.Message, Does.Contain("duplicate item").And.Contain("iron_ore"));
     }
 
-    [TestCase("Mass")]
+    [Test]
+    public void EnemyMassIsRequired()
+    {
+        var error = Assert.Catch<ArgumentException>(() => Edit(row => row.Remove("Mass")));
+        Assert.That(error!.Message, Does.Contain("enemies.yml").And.Contain("Mass"));
+    }
+
     [TestCase("EnergyStorage")]
     [TestCase("StatModifiers")]
     [TestCase("Equipment")]

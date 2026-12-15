@@ -147,20 +147,67 @@ public sealed class WeaponSustainedDpsTests
     }
 
     [Test]
-    public void BuiltInWeaponUsesFlatStatsAndResetsMagazineOnRecycle()
+    public void EnemyLaserMaintainsFullCadenceAndDamageWithoutEnergyOrReloads()
     {
         var ship = GameplayTestData.Load().Ships.GetById("alien_fighter");
         var weapon = ship.Enemy!.Weapon;
         using var runtime = new ShipRuntime(ship);
         runtime.InitializeResources();
         var binding = runtime.BindEnemyWeapon(weapon);
-        Assert.That(binding.Values, Is.EqualTo(WeaponValueResolver.Resolve(weapon)));
+        Assert.That(weapon.SupplyMode, Is.EqualTo(EnemyWeaponSupplyMode.Energy));
         Assert.That(binding.EnergyPerShot, Is.Zero);
         Assert.That(runtime.Energy.Capacity, Is.Zero);
+        Assert.That(binding.Values.MagazineCapacity, Is.Zero);
+        Assert.That(binding.Values.ReloadDurationTicks, Is.Zero);
+        Assert.That(binding.Values.SustainedDps, Is.EqualTo(42).Within(1e-10));
+        var shots = 0;
+        for (var tick = 0; tick < 600; tick++)
+        {
+            runtime.MaintainReloads(tick);
+            if (!runtime.PrepareShotAdmission(binding, tick, true, out var admission)) continue;
+            Assert.That(tick, Is.EqualTo(shots * 4));
+            Assert.That(runtime.CommitShotAdmission(admission), Is.True);
+            Assert.That(binding.State.IsReloading, Is.False);
+            shots++;
+        }
+        Assert.That(shots, Is.EqualTo(150));
+        Assert.That(binding.State.TryStartReload(600), Is.False);
+        Assert.That(runtime.Energy.Current, Is.Zero);
+    }
+
+    [Test]
+    public void EnemyMagazineSurvivesRestorationAndResetsOnRecycle()
+    {
+        var definitions = GameplayTestData.Load();
+        var template = definitions.Ships.GetById("alien_fighter");
+        var weapon = new EnemyWeaponDefinition(WeaponDeliveryType.HitScan, EnemyWeaponSupplyMode.Ammunition,
+            "smg_standard", "physical", 10, 15, 800, 6, AmmoCapacity: 2, ReloadDuration: 1500);
+        var ship = template with { Enemy = template.Enemy! with { Weapon = weapon } };
+        using var runtime = new ShipRuntime(ship);
+        runtime.InitializeResources();
+        var binding = runtime.BindEnemyWeapon(weapon);
+        Assert.That(binding.Values.SustainedDps, Is.EqualTo(1200d / 94).Within(1e-10));
+        Assert.That(binding.EnergyPerShot, Is.Zero);
         Assert.That(runtime.PrepareShotAdmission(binding, 0, true, out var admission), Is.True);
         Assert.That(runtime.CommitShotAdmission(admission), Is.True);
         Assert.That(binding.State.Rounds, Is.EqualTo(weapon.AmmoCapacity - 1));
         Assert.That(runtime.PrepareShotAdmission(binding, 1, true, out _), Is.False);
+        Assert.That(runtime.PrepareShotAdmission(binding, 4, true, out admission), Is.True);
+        Assert.That(runtime.CommitShotAdmission(admission), Is.True);
+        Assert.That(binding.State.ReloadDeadlineTick, Is.EqualTo(94));
+        runtime.AdvanceResources(4);
+
+        using var restored = new ShipRuntime(ship);
+        restored.RestoreState(runtime.CaptureState(), definitions);
+        var resumed = restored.BindEnemyWeapon(weapon);
+        Assert.That(resumed.Id, Is.EqualTo(binding.Id));
+        restored.MaintainReloads(93);
+        Assert.That(restored.PrepareShotAdmission(resumed, 93, true, out _), Is.False);
+        restored.MaintainReloads(94);
+        Assert.That(restored.PrepareShotAdmission(resumed, 94, true, out admission), Is.True);
+        Assert.That(restored.CommitShotAdmission(admission), Is.True);
+        Assert.That(resumed.State.Sequence, Is.EqualTo(3));
+        Assert.That(resumed.State.Rounds, Is.EqualTo(1));
 
         runtime.SetHealthCurrent(0);
         Assert.That(runtime.PrepareShotAdmission(binding, 10, true, out _), Is.False);
@@ -168,7 +215,7 @@ public sealed class WeaponSustainedDpsTests
         Assert.That(binding.State.Rounds, Is.EqualTo(weapon.AmmoCapacity));
         Assert.That(runtime.PrepareShotAdmission(binding, 11, true, out admission), Is.True);
         Assert.That(runtime.CommitShotAdmission(admission), Is.True);
-        Assert.That(binding.State.Sequence, Is.EqualTo(2));
+        Assert.That(binding.State.Sequence, Is.EqualTo(3));
     }
 
     [Test]

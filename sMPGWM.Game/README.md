@@ -102,7 +102,16 @@ Cargo quantities describe the inventory after equipping: equipping one weapon do
 
 An agent spawner selects an enemy by `Name` in [enemies.yml](assets/game_data/entities/enemies.yml). The user override lives at `user://config/ships/enemies.yml`. Enemy and player ship names share a namespace for spawning and replication. Players can only request ships from `ship_definitions.yml`.
 
-Each enemy defines its own health, armor, movement and shield values. `RotationSpeed` is the actual turn rate in radians per second. Shield recharge, shield downtime and weapon reload durations use milliseconds. The built-in hitscan weapon alternates between its fixture points and automatically reloads when empty. Its magazine and firing cadence belong to each spawned fighter. Agents have no equipment or cargo containers and skip energy simulation.
+Each enemy defines its own health, armor, mass, movement and shield values. `Mass` is the total ship mass. The movement system uses it for turning and braking. `RotationSpeed` is the base turn rate in radians per second before applying mass. With the default settings, the alien fighter's mass of 219 reduces its base rate of 32 to about 9.7 radians per second.
+
+Each enemy has one built-in hitscan weapon that alternates between its fixture points. `AttackSpeed` sets shots per second. `PresentationId` selects the visual effect and `DamageSource` identifies the damage type. `SupplyMode` controls reloading. Agents have no equipment or cargo containers and skip energy simulation.
+
+| Weapon.SupplyMode | Magazine settings | Behavior |
+|---|---|---|
+| `Ammunition` | Positive integer `AmmoCapacity` and positive `ReloadDuration` in milliseconds | Each fighter automatically reloads after the last round. |
+| `Energy` | Omit both magazine fields or set them to zero | Each fighter can fire at its configured rate without reloading or spending energy. |
+
+Enemy weapons do not accept `EnergyPerShot`. The bundled fighter fires 15 laser pulses per second for 2.8 damage each. Shield recharge and downtime use milliseconds.
 
 ```yaml
 AbilityIds:

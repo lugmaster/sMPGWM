@@ -23,6 +23,7 @@ properties:
       - ColliderType
       - Health
       - Armor
+      - Mass
       - Speed
       - RotationSpeed
       - Acceleration
@@ -136,11 +137,17 @@ properties:
         Armor:
           type: number
           minimum: 0
+        Mass:
+          description: Total ship mass used for turn rate and braking.
+          type: number
+          minimum: 0
+          maximum: 1.7014117331926443e+38
         Speed:
           type: number
           minimum: 0
           maximum: 3.4028234663852886e+38
         RotationSpeed:
+          description: Base turn rate in radians per second before mass is applied.
           type: number
           minimum: 0
           maximum: 3.4028234663852886e+38
@@ -187,19 +194,45 @@ properties:
           additionalProperties: false
           required:
           - DeliveryType
+          - SupplyMode
           - PresentationId
           - DamageSource
           - Damage
           - AttackSpeed
           - Range
           - SpreadDegrees
-          - AmmoCapacity
-          - ReloadDuration
+          if:
+            properties:
+              SupplyMode:
+                const: Ammunition
+          then:
+            required:
+            - AmmoCapacity
+            - ReloadDuration
+            properties:
+              AmmoCapacity:
+                minimum: 1
+                default: 60
+              ReloadDuration:
+                exclusiveMinimum: 0
+                default: 1500
+          else:
+            properties:
+              AmmoCapacity:
+                const: 0
+              ReloadDuration:
+                const: 0
           properties:
             DeliveryType:
               type: string
               enum:
               - HitScan
+            SupplyMode:
+              description: Ammunition uses a magazine. Energy fires without reloading or consuming ship energy.
+              type: string
+              enum:
+              - Ammunition
+              - Energy
             PresentationId:
               type: string
               enum:
@@ -227,13 +260,11 @@ properties:
               maximum: 180
             AmmoCapacity:
               type: integer
-              minimum: 1
               maximum: 2147483647
             ReloadDuration:
               title: ReloadDuration (ms)
               description: Milliseconds to refill a magazine.
               type: number
-              exclusiveMinimum: 0
         Drops:
           type: array
           items:

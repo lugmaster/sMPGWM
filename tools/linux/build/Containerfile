@@ -1,0 +1,26 @@
+ARG BASE_IMAGE=registry.gitlab.steamos.cloud/steamrt/steamrt4/sdk:latest
+ARG DOTNET_IMAGE=mcr.microsoft.com/dotnet/sdk:8.0-bookworm-slim
+FROM ${DOTNET_IMAGE} AS dotnet
+
+FROM ${BASE_IMAGE}
+USER root
+ENV DOTNET_ROOT=/usr/share/dotnet \
+    PATH=/usr/share/dotnet:${PATH} \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    DOTNET_NOLOGO=1 \
+    DOTNET_PROCESSOR_COUNT=2 \
+    DOTNET_CLI_USE_MSBUILD_SERVER=0 \
+    UseSharedCompilation=false \
+    NUGET_PACKAGES=/nuget \
+    GODOT_SILENCE_ROOT_WARNING=1
+COPY --from=dotnet /usr/share/dotnet/ /usr/share/dotnet/
+
+RUN if ! (command -v curl && command -v unzip); then \
+        apt-get update && apt-get install -y --no-install-recommends curl unzip ca-certificates; \
+    fi && dotnet --info
+WORKDIR /opt/smpgwm
+COPY fetch.sh ./
+RUN bash fetch.sh editor && /opt/godot/godot --version
+COPY linux.cfg export.sh verify.gd ./
+ENTRYPOINT ["bash", "/opt/smpgwm/export.sh"]
+CMD ["Debug"]

@@ -24,6 +24,13 @@
   <footer class="app-footer"><span>Drag the grid to pan · Scroll to zoom · Expand relations downward</span><span id="draft-policy">Drafts stay in this browser until committed</span></footer>
   <div id="notifications" class="notifications" aria-live="polite"></div>
 
+  <dialog id="editor-dialog" class="wide-dialog" aria-labelledby="editor-title">
+    <div class="dialog-header">
+      <div class="editor-heading"><p class="eyebrow" id="editor-kind"></p><h2 id="editor-title"></h2></div>
+      <div class="editor-actions"><span class="muted">Changes stay in Drafts</span><button class="primary" data-close="editor-dialog" autofocus>Done</button></div>
+    </div>
+  </dialog>
+
   <dialog id="create-dialog" class="side-dialog" aria-labelledby="create-title">
     <div class="dialog-header"><div><p class="eyebrow">AUTHORING</p><h2 id="create-title">Create entry</h2></div><button data-close="create-dialog" aria-label="Close create form">×</button></div>
     <div class="dialog-content"><label class="field-label" for="create-entity">Entity</label><select id="create-entity"></select><div id="collection-control" hidden><label class="field-label" for="create-collection">Collection</label><select id="create-collection"></select></div><p class="muted">Choose values from the schema. Relation fields list existing entries.</p><div id="create-form"></div><div id="create-errors" class="validation-errors" role="status"></div></div>

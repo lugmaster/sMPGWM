@@ -16,6 +16,51 @@ def field(container, pointer):
     return container.locator("[data-path='" + json.dumps(pointer, separators=(',', ':')) + "']")
 
 
+def check_expanded_editor(page):
+    page.locator('#entity-select').select_option('enemies.yml')
+    page.locator('#zoom-out').click()
+    node = page.get_by_role('article', name='enemies: alien_fighter')
+    relation = node.locator('.graph-relation').filter(has_text='AbilityIds')
+    relation.click()
+    scene = page.locator('.graph-scene')
+    transform = scene.evaluate('el => el.style.transform')
+    pointer = ['Enemies', 0, 'Weapon', 'Range']
+    original = field(node, pointer).input_value()
+    expand = node.get_by_role('button', name='Expand editor')
+    dialog = page.locator('#editor-dialog')
+    weapon_range = field(dialog, pointer)
+    fields = node.locator('.graph-node-fields')
+    compact_height = fields.evaluate('el => el.clientHeight')
+    fields.evaluate('el => el.scrollTop = el.scrollHeight')
+    scroll = fields.evaluate('el => el.scrollTop')
+    expand.click()
+    expect(dialog).to_be_visible()
+    expect(weapon_range).to_be_in_viewport()
+    assert dialog.locator('.graph-node-fields').evaluate('el => el.clientHeight') > compact_height
+    weapon_range.fill('0')
+    weapon_range.blur()
+    expect(weapon_range).to_have_attribute('aria-invalid', 'true')
+    expect(page.locator('#commit')).to_be_disabled()
+    weapon_range.fill('7')
+    dialog.get_by_role('button', name='Done', exact=True).click()
+    expect(dialog).not_to_be_visible()
+    expect(field(node, pointer)).to_have_value('7')
+    expect(expand).to_be_focused()
+    assert fields.evaluate('el => el.scrollTop') == scroll
+    expect(page.locator('#commit')).to_be_enabled()
+    expand.click()
+    expect(weapon_range).to_have_value('7')
+    weapon_range.fill('8')
+    page.keyboard.press('Escape')
+    expect(dialog).not_to_be_visible()
+    expect(field(node, pointer)).to_have_value('8')
+    expect(page.locator('#draft-count')).to_have_text('1')
+    expect(relation).to_have_attribute('aria-expanded', 'true')
+    assert scene.evaluate('el => el.style.transform') == transform
+    field(node, pointer).fill(original)
+    expect(page.locator('#draft-count')).to_have_text('0')
+
+
 def run():
     output = Path(os.environ.get('BROWSER_OUTPUT', '/results'))
     output.mkdir(parents=True, exist_ok=True)
@@ -129,6 +174,7 @@ def run():
                     expect(field(page.locator(f'.graph-node[data-record-id="{fighter["id"]}"]'), ['Ships', 0, 'Health'])).to_have_value('150')
                     exports = page.request.get('http://127.0.0.1:8767/exports').json()
                     assert [item['version'] for item in exports] == ['3.1', '3.2', '3.3']
+                    check_expanded_editor(page)
                     page.locator('#entity-select').select_option('crafting/crafting_recipe_definitions.yml')
                     recipes = [record for record in snapshot['records'] if record['kind'] == 'recipes']
                     producers = {record['value']['Output']['ItemId']: record for record in recipes}
@@ -149,7 +195,7 @@ def run():
                     page.locator('#notifications').evaluate('(node) => node.replaceChildren()')
                     assert not errors, errors
                     page.screenshot(path=str(output / 'designer.png'), full_page=True)
-                    print('PASS: create/refresh, draft retention, stale guard, batch export, expanded refresh, conflicts, restore, browser console')
+                    print('PASS: create/refresh, draft retention, expanded editor, stale guard, batch export, expanded refresh, conflicts, restore, browser console')
                 except BaseException:
                     page.screenshot(path=str(output / 'failure.png'), full_page=True)
                     print('BROWSER ERRORS:', errors)

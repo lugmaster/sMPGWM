@@ -8,6 +8,7 @@ export {defaultValue, schemaAtPointer, validateDocument};
 const copy = value => value === undefined ? undefined : structuredClone(value);
 const pointerKey = path => '/' + path.map(part => String(part).replaceAll('~', '~0').replaceAll('/', '~1')).join('/');
 const safeKey = key => key && !['__proto__', 'constructor', 'prototype'].includes(key);
+const magazineFields = ['AmmoCapacity', 'ReloadDuration'];
 let formSequence = 0;
 
 function element(tag, className, text) {
@@ -37,6 +38,7 @@ export function createForm(container, {
     let destroyed = false;
     let controls = new Map();
     let showErrors = false;
+    const enemyWeapon = pathPrefix[0] === 'Enemies' && schema.properties?.Weapon;
     const instanceId = `schema-form-${++formSequence}`;
     const host = element('div', `schema-form${compact ? ' schema-form--compact' : ''}`);
     const fields = element('div', 'schema-form-fields');
@@ -51,6 +53,13 @@ export function createForm(container, {
             let parent = data;
             for (const part of path.slice(0, -1)) parent = parent[part];
             parent[path.at(-1)] = replacement;
+            if (enemyWeapon && parent === data.Weapon && path.at(-1) === 'SupplyMode') {
+                const active = effectiveSchema(enemyWeapon, parent, rootSchema);
+                for (const key of magazineFields) {
+                    if (replacement === 'Energy') delete parent[key];
+                    else parent[key] = defaultValue(active.properties[key], rootSchema);
+                }
+            }
         }
         if (rerender) render();
         updateValidation(false);
@@ -265,13 +274,16 @@ export function createForm(container, {
         wrapper.append(body);
         const properties = resolved.properties ?? {};
         const required = new Set(resolved.required ?? []);
+        const hideMagazine = enemyWeapon && current === data.Weapon && current.SupplyMode === 'Energy';
         const names = [...Object.keys(properties).filter(key => Object.hasOwn(current, key) || required.has(key))];
         for (const key of Object.keys(current)) if (!names.includes(key)) names.push(key);
         for (const key of names) {
+            if (hideMagazine && magazineFields.includes(key)) continue;
             const field = properties[key] ?? (typeof resolved.additionalProperties === 'object' ? resolved.additionalProperties : {});
             renderNode(body, field, path.concat(key), key, required.has(key), !required.has(key));
         }
         const missing = Object.keys(properties).filter(key => !Object.hasOwn(current, key) && !required.has(key)
+            && !(hideMagazine && magazineFields.includes(key))
             && relationOptions(pathPrefix.concat(path, key), data)?.length !== 0);
         if (missing.length) {
             const row = element('div', 'schema-add-row');
