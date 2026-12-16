@@ -16,18 +16,50 @@ public sealed class VfxAssetProviderTests
         foreach (var station in GameplayDefinitions.Current.SpaceStations.All)
             if (station.Explosion is { } explosion)
                 Assert.That(provider.GetExplosion(explosion).Texture, Is.Not.Null);
-        for (var index = 0; index < WeaponPresentationProfiles.Count; index++)
+        var definitions = GameplayDefinitions.Current.WeaponPresentations.All;
+        Assert.That(provider.WeaponProfileCount, Is.EqualTo(definitions.Count));
+        for (var index = 0; index < definitions.Count; index++)
         {
             var profile = provider.GetWeaponProfile(index);
             Assert.That(provider.GetWeaponProfile(index), Is.SameAs(profile));
-            Assert.That(profile.Muzzle, Is.Not.Null);
-            Assert.That(profile.Tracer, Is.Not.Null);
-            Assert.That(profile.Impact, Is.Not.Null);
-            Assert.That(profile.Audio, Is.Not.Null);
+            Assert.That(profile.Id, Is.EqualTo(definitions[index].Id));
+            Assert.That(profile.Muzzle.ResourcePath, Is.EqualTo(definitions[index].MuzzleScenePath));
+            Assert.That(profile.Tracer.ResourcePath, Is.EqualTo(definitions[index].TracerScenePath));
+            Assert.That(profile.Impact.ResourcePath, Is.EqualTo(definitions[index].ImpactScenePath));
+            Assert.That(profile.Audio.ResourcePath, Is.EqualTo(definitions[index].FireSoundPath));
+            Assert.That(profile.MuzzleAnimation.ToString(), Is.EqualTo(definitions[index].MuzzleAnimation));
+            Assert.That(profile.ImpactAnimation.ToString(), Is.EqualTo(definitions[index].ImpactAnimation));
             Assert.That(profile.MuzzleDuration, Is.GreaterThan(0));
             Assert.That(profile.ImpactDuration, Is.GreaterThan(0));
         }
-        Assert.That(provider.ToolBeam, Is.Not.Null);
+        var tools = GameplayDefinitions.Current.ToolPresentations.All;
+        Assert.That(provider.ToolProfileCount, Is.EqualTo(tools.Count));
+        for (var index = 0; index < tools.Count; index++)
+        {
+            var profile = provider.GetToolProfile(index);
+            Assert.That(profile.Beam.ResourcePath, Is.EqualTo(tools[index].BeamScenePath));
+            Assert.That(profile.Shader.ResourcePath, Is.EqualTo(tools[index].BeamShaderPath));
+            Assert.That(profile.Audio?.ResourcePath, Is.EqualTo(tools[index].PulseSoundPath));
+        }
+    }
+
+    [Test]
+    public void PreparationRejectsInvalidSceneRolesAndResourceTypes()
+    {
+        var source = GameplayDefinitions.Current.WeaponPresentations.All[0];
+        Reject(source with { MuzzleScenePath = source.TracerScenePath }, source.TracerScenePath);
+        Reject(source with { TracerScenePath = source.ImpactScenePath }, source.ImpactScenePath);
+        Reject(source with { FireSoundPath = source.MuzzleScenePath }, source.MuzzleScenePath);
+        Reject(source with { ImpactShaderPath = source.FireSoundPath }, source.FireSoundPath);
+        Reject(source with { MuzzleAnimation = "missing_muzzle" }, "missing_muzzle");
+        Reject(source with { ImpactAnimation = "missing_impact" }, "missing_impact");
+        var tool = GameplayDefinitions.Current.ToolPresentations.All[0] with { BeamScenePath = source.TracerScenePath };
+        Assert.That(() => new VfxAssetProvider([], [], [], [tool]),
+            Throws.InvalidOperationException.With.Message.Contains(source.TracerScenePath));
+
+        static void Reject(WeaponPresentationDefinition invalid, string path) =>
+            Assert.That(() => new VfxAssetProvider([], [], [invalid], GameplayDefinitions.Current.ToolPresentations.All),
+                Throws.InvalidOperationException.With.Message.Contains(path));
     }
 
     [Test]
@@ -35,7 +67,7 @@ public sealed class VfxAssetProviderTests
     {
         var original = GameplayDefinitions.Current.Ships.GetById("fighter");
         var changed = original with { Explosion = original.Explosion! with { Scale = 3, FramesPerSecond = 10 } };
-        var provider = new VfxAssetProvider([original, changed], []);
+        var provider = new VfxAssetProvider([original, changed], [], [], GameplayDefinitions.Current.ToolPresentations.All);
         var first = provider.GetExplosion(original.Explosion!);
         var second = provider.GetExplosion(changed.Explosion!);
         Assert.That(first.Texture, Is.SameAs(second.Texture));
@@ -55,7 +87,7 @@ public sealed class VfxAssetProviderTests
         {
             Explosion = original.Explosion! with { Columns = columns, Rows = rows, FrameCount = frameCount }
         };
-        Assert.That(() => new VfxAssetProvider([changed], []), Throws.ArgumentException);
+        Assert.That(() => new VfxAssetProvider([changed], [], [], GameplayDefinitions.Current.ToolPresentations.All), Throws.ArgumentException);
     }
 
     [Test]

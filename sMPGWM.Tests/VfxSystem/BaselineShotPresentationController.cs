@@ -55,7 +55,7 @@ public partial class BaselineShotPresentationController : Node2D
     public void Initialize()
     {
         if (_initialized) throw new InvalidOperationException("Weapon presentation is already initialized.");
-        _profiles = new WeaponPresentationProfile[WeaponPresentationProfiles.Count];
+        _profiles = new WeaponPresentationProfile[VfxAssetProvider.Current.WeaponProfileCount];
         for (var i = 0; i < _profiles.Length; i++) _profiles[i] = VfxAssetProvider.Current.GetWeaponProfile(i);
         // ceil(90 weapons * profile rate * lifetime) + one synchronized 90-shot burst, rounded up.
         var capacities = new[] { 192, 224, 416, 128, 128, 224, 320 };

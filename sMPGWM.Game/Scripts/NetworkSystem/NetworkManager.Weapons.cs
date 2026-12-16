@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WeaponSystem;
 
@@ -8,6 +9,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 public partial class NetworkManager
 {
     public const int ShotStagingCapacity = 256, PendingShotCapacity = 512;
+    private static int ShotProfileCount => GameplayDefinitions.Current.WeaponPresentations.All.Count;
     private readonly AcceptedShot[] _stagedShots = new AcceptedShot[ShotStagingCapacity];
     private readonly AcceptedShot[] _decodedShots = new AcceptedShot[ShotEventCodec.MaxEvents];
     private readonly AcceptedShot[] _pendingShots = new AcceptedShot[PendingShotCapacity];
@@ -36,7 +38,8 @@ public partial class NetworkManager
 
     public void StageShot(AcceptedShot shot)
     {
-        if (!IsHost() || SynchronizationCoordinator == null || shot.Session != SynchronizationCoordinator.Session || !ShotEventCodec.IsValid(shot)) return;
+        if (!IsHost() || SynchronizationCoordinator == null || shot.Session != SynchronizationCoordinator.Session ||
+            !ShotEventCodec.IsValid(shot, ShotProfileCount)) return;
         if (ResolveNetworkEntity(shot.Entity) is { } entity && GameWorld.Entities.TryGetValue(entity, out var ship))
             ShotReceived?.Invoke(shot, ship, shot.Tick);
         if (_stagedShotCount == ShotStagingCapacity) { ShotStagingDrops++; return; }
@@ -56,7 +59,7 @@ public partial class NetworkManager
         {
             var count = Math.Min(ShotEventCodec.MaxEvents, _stagedShotCount - offset);
             var bytes = _shotPacketBuffers[count - 1];
-            ShotEventCodec.EncodeInto(_stagedShots.AsSpan(offset, count), bytes);
+            ShotEventCodec.EncodeInto(_stagedShots.AsSpan(offset, count), bytes, ShotProfileCount);
             using Variant payloadValue = bytes;
             foreach (var (peer, join) in recipients)
                 if (join.Phase == PeerJoinPhase.Ready && CanSendToPeer(peer))
@@ -72,7 +75,7 @@ public partial class NetworkManager
     private void ReceiveShots(byte[] bytes)
     {
         if (!IsHostMessage() || _clientJoin.Phase != ClientJoinPhase.Ready || SynchronizationCoordinator == null ||
-            !ShotEventCodec.TryDecode(bytes, _decodedShots, out var count)) return;
+            !ShotEventCodec.TryDecode(bytes, _decodedShots, ShotProfileCount, out var count)) return;
         var now = (long)SynchronizationCoordinator.HostEstimate;
         for (var i = 0; i < count; i++)
         {

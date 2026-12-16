@@ -51,8 +51,8 @@ internal sealed class VfxBenchmarkWorkload
         {
             if (pooled)
             {
-                _shots = new(); parent.AddChild(_shots); _shots.Initialize(); _shots.Clear(0, _session);
-                _tools = new(); parent.AddChild(_tools); _tools.Initialize(); _tools.Clear(0, _session);
+                _shots = new(); parent.AddChild(_shots); _shots.Initialize(VfxAssetProvider.Current); _shots.Clear(0, _session);
+                _tools = new(); parent.AddChild(_tools); _tools.Initialize(VfxAssetProvider.Current); _tools.Clear(0, _session);
             }
             else
             {
@@ -66,11 +66,11 @@ internal sealed class VfxBenchmarkWorkload
             {
                 var profile = VfxAssetProvider.Current.GetWeaponProfile(i);
                 emitters.Add(new(parent, pooled, VfxEffectKind.Muzzle, profile.MuzzleDuration, profile.Muzzle, profile.MuzzleFrameEnds, groupRenderer: true));
-                emitters.Add(new(parent, pooled, VfxEffectKind.Tracer, .08, profile.Tracer, groupRenderer: true));
+                emitters.Add(new(parent, pooled, VfxEffectKind.Tracer, profile.TracerDuration, profile.Tracer, groupRenderer: true));
                 emitters.Add(new(parent, pooled, VfxEffectKind.Impact, profile.ImpactDuration, profile.Impact, profile.ImpactFrameEnds, groupRenderer: true));
             }
             emitters.Add(new(parent, pooled, VfxEffectKind.Shield, .15, groupRenderer: true));
-            emitters.Add(new(parent, pooled, VfxEffectKind.ToolBeam, .2, VfxAssetProvider.Current.ToolBeam, groupRenderer: true));
+            emitters.Add(new(parent, pooled, VfxEffectKind.ToolBeam, .2, groupRenderer: true));
         }
         if (_weaponsOnly) { _emitters = []; return; }
         var ship = GameplayDefinitions.Current.Ships.All[0].Explosion!;
@@ -118,7 +118,7 @@ internal sealed class VfxBenchmarkWorkload
                 else
                 {
                     var pulse = new AcceptedToolPulse(_session, tick, 1, (ulong)(player + 1), tick / 15,
-                        player % 2 == 0 ? ToolKind.Mining : ToolKind.Repairing, 12, origin, origin + new Vector2(100, 0));
+                        player % 2 == 0 ? ToolKind.Mining : ToolKind.Repairing, 0, 12, origin, origin + new Vector2(100, 0));
                     _tools?.Enqueue(pulse, true); _oldTools?.Enqueue(pulse, true); _toolsSubmitted++;
                 }
             }

@@ -234,7 +234,45 @@ def run():
                             return record.pointer;
                         };
                     }""")
-                    enemy = page.evaluate("renderRecord(snapshot.records.find(row => row.kind === 'enemies' && row.key === 'alien_fighter'))")
+                    profile = page.evaluate("renderRecord(snapshot.records.find(row => row.kind === 'weapon_presentations'))")
+                    sound = field(page, profile + ['FireSoundPath'])
+                    sound.fill('custom.wav')
+                    assert not page.evaluate('fixtureForm.validate().valid')
+                    sound.fill('res://audio/custom.wav')
+                    assert page.evaluate('fixtureForm.validate().valid')
+                    for name, clip in (('MuzzleAnimation', 'custom_flash'), ('ImpactAnimation', 'custom_impact')):
+                        animation = field(page, profile + [name])
+                        animation.fill('')
+                        assert not page.evaluate('fixtureForm.validate().valid')
+                        animation.fill(clip)
+                        assert page.evaluate('fixtureForm.validate().valid')
+                        assert page.evaluate('fixtureForm.getValue()')[name] == clip
+                    tracer_duration = field(page, profile + ['TracerDurationMs'])
+                    for invalid in ('0', '1.5', '2147483648'):
+                        tracer_duration.fill(invalid)
+                        assert not page.evaluate('fixtureForm.validate().valid'), invalid
+                    tracer_duration.fill('100')
+                    assert page.evaluate('fixtureForm.validate().valid && fixtureForm.getValue().TracerDurationMs === 100')
+                    item = page.evaluate("renderRecord(snapshot.records.find(row => row.key === 'vulcan_mk1'))")
+                    weapon_profile = field(page, item + ['PresentationId'])
+                    expect(weapon_profile.locator('option', has_text='shader')).to_have_count(0)
+                    weapon_profile.select_option(label='laser_standard')
+                    assert page.evaluate("fixtureForm.getValue().PresentationId === 'laser_standard'")
+                    tool = page.evaluate("renderRecord(snapshot.records.find(row => row.key === 'mining_laser_mk1'))")
+                    tool_profile = field(page, tool + ['PresentationId'])
+                    expect(tool_profile.locator('option:checked')).to_have_text('shader')
+                    expect(tool_profile.locator('option', has_text='laser_standard')).to_have_count(0)
+                    beam = page.evaluate("renderRecord(snapshot.records.find(row => row.kind === 'tool_presentations'))")
+                    red = field(page, beam + ['MiningColor', 0])
+                    red.fill('2')
+                    assert not page.evaluate('fixtureForm.validate().valid')
+                    red.fill('0.5')
+                    assert page.evaluate('fixtureForm.validate().valid')
+                    enemy = page.evaluate("""() => {
+                        const record = snapshot.records.find(row => row.kind === 'enemies' && row.key === 'alien_fighter');
+                        return renderRecord(record, {...record.value, Mass: 219,
+                            AbilityIds: [{ability: 'shieldCapacityBoost', cooldown: 30}]});
+                    }""")
                     mass = field(page, enemy + ['Mass'])
                     expect(mass).to_have_value('219')
                     mass.fill('-1')
@@ -254,6 +292,7 @@ def run():
                     assert page.evaluate('fixtureForm.getValue().AbilityIds[0].cooldown === 2.5')
                     weapon = enemy + ['Weapon']
                     original = page.evaluate('fixtureForm.getValue().Weapon')
+                    expect(field(page, weapon + ['PresentationId']).locator('option:checked')).to_have_text(original['PresentationId'])
                     expect(field(page, weapon + ['DamageSource']).locator('option:checked')).to_contain_text(original['DamageSource'])
                     supply = field(page, weapon + ['SupplyMode'])
                     capacity = field(page, weapon + ['AmmoCapacity'])

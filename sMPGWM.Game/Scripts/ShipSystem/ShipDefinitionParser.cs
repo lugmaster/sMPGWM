@@ -11,8 +11,10 @@ namespace sMPGWM.Scripts.ShipSystem;
 
 internal static class ShipDefinitionParser
 {
-    internal static ShipDefinition Parse(JToken row, Func<string, bool> textureAvailable, bool enemy = false)
+    internal static ShipDefinition Parse(JToken row, Func<string, bool> textureAvailable,
+        PresentationCatalogues? enemyPresentations = null)
     {
+        var enemy = enemyPresentations != null;
         if (row is not JObject) throw new ArgumentException("Ship definition must be an object.");
         var name = row["Name"]?.Type == JTokenType.String ? (string)row["Name"]! : "";
         void Require(bool condition, string field)
@@ -68,9 +70,9 @@ internal static class ShipDefinitionParser
         var mass = Number(row["Mass"], "Mass");
         Require(mass >= 0 && mass <= float.MaxValue / 2, "Mass");
         var explosion = ExplosionDefinition.Parse(row["Explosion"], textureAvailable);
-        if (enemy)
+        if (enemyPresentations != null)
             return new ShipDefinition(name, description, texturePath, colliderPoints, weaponFixturePoints, new(), mass, health)
-            { ColliderType = colliderType, Explosion = explosion, Enemy = ParseEnemy(row, health, mass) };
+            { ColliderType = colliderType, Explosion = explosion, Enemy = ParseEnemy(row, health, mass, enemyPresentations) };
         Require(row["ToolFixturePoint"] is JArray { Count: 2 }, "ToolFixturePoint");
         var toolFixturePoint = new Vector2((float)Number(row["ToolFixturePoint"]![0], "ToolFixturePoint"),
             (float)Number(row["ToolFixturePoint"]![1], "ToolFixturePoint"));
@@ -93,7 +95,7 @@ internal static class ShipDefinitionParser
         { ColliderType = colliderType, ToolFixturePoint = toolFixturePoint, Explosion = explosion };
     }
 
-    private static EnemyDefinition ParseEnemy(JToken row, double health, double mass)
+    private static EnemyDefinition ParseEnemy(JToken row, double health, double mass, PresentationCatalogues presentations)
     {
         var speed = (float)Number(row, "Speed");
         var acceleration = (float)Number(row, "Acceleration");
@@ -105,12 +107,12 @@ internal static class ShipDefinitionParser
         if (row["Weapon"] is not JObject weapon || row["Drops"] is not JArray drops || row["AbilityIds"] is not JArray abilities)
             throw new ArgumentException("Enemies require Weapon, Drops and AbilityIds.");
         var attack = new EnemyWeaponDefinition(EnumValue<WeaponDeliveryType>(weapon, "DeliveryType"),
-            EnumValue<EnemyWeaponSupplyMode>(weapon, "SupplyMode"), Text(weapon, "PresentationId"),
+            EnumValue<EnemyWeaponSupplyMode>(weapon, "SupplyMode"), presentations.Weapon(Text(weapon, "PresentationId")),
             Text(weapon, "DamageSource"), Number(weapon, "Damage"), Number(weapon, "AttackSpeed"),
             Number(weapon, "Range"), Number(weapon, "SpreadDegrees"), (int?)weapon["AmmoCapacity"] ?? 0,
             OptionalNumber(weapon, "ReloadDuration") ?? 0);
-        if (attack.DeliveryType != WeaponDeliveryType.HitScan || WeaponPresentationProfiles.IndexOf(attack.PresentationId) < 0)
-            throw new ArgumentException("Unsupported enemy Weapon delivery or presentation.");
+        if (attack.DeliveryType != WeaponDeliveryType.HitScan)
+            throw new ArgumentException("Unsupported enemy Weapon delivery.");
         try { WeaponValueResolver.Resolve(attack); }
         catch (InvalidOperationException error) { throw new ArgumentException(error.Message, error); }
         return new(stats, List(abilities, entry => new EnemyAbility(Text(entry, "ability"), Number(entry, "cooldown"))),

@@ -1,4 +1,5 @@
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
+using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Scripts.ItemSystem;
 
@@ -8,7 +9,7 @@ public sealed record WeaponItemDefinition(string id, string displayName, string 
 {
     public required string Archetype { get; init; }
     public required WeaponDeliveryType DeliveryType { get; init; }
-    public required string PresentationId { get; init; }
+    public required WeaponPresentationDefinition Presentation { get; init; }
     public required string DamageSource { get; init; }
     public required double Damage { get; init; }
     public required double AttackSpeed { get; init; }

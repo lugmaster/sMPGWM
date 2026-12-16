@@ -35,7 +35,7 @@ class DesignerBackendTests(unittest.TestCase):
 
     def test_snapshot_contains_schemas_singletons_and_resolvable_relations(self):
         snapshot = self.store.snapshot()
-        self.assertEqual(len(snapshot["documents"]), 49)
+        self.assertEqual(len(snapshot["documents"]), 50)
         self.assertTrue(all(document["schema"] for document in snapshot["documents"]))
         records = {record["id"]: record for record in snapshot["records"]}
         self.assertIn("document:worlds/universe.yml", records)
@@ -86,6 +86,45 @@ class DesignerBackendTests(unittest.TestCase):
         self.assertEqual(saved['Weapon'], scout['value']['Weapon'])
         self.assertEqual(saved['AbilityIds'][0], {'ability': 'renamedBoost', 'cooldown': 2.5})
         self.assertEqual(saved['Drops'][0]['ItemId'], 'renamed_resource')
+
+    def test_custom_weapon_presentation_creation_rename_and_export(self):
+        base = self.record(self.store.snapshot(), 'weapon_presentations', 'smg_standard')
+        profile = dict(base['value'], Id='custom_smg', TracerShaderPath='res://assets/shaders/custom.gdshader')
+        created = self.store.create_record('weapon_presentations.yml', profile, 'WeaponPresentations')
+        snapshot = self.store.snapshot()
+        item = self.record(snapshot, 'items', 'vulcan_mk1')
+        enemy = self.record(snapshot, 'enemies', 'alien_fighter')
+        item['value']['PresentationId'] = enemy['value']['Weapon']['PresentationId'] = profile['Id']
+        self.commit(snapshot, [item, enemy])
+        with self.assertRaises(DesignerError):
+            self.store.delete_record(created['id'])
+        snapshot = self.store.snapshot()
+        renamed = self.record(snapshot, 'weapon_presentations', 'custom_smg')
+        renamed['value']['Id'] = 'blue_smg'
+        result = self.commit(snapshot, [renamed])
+        folder = self.exports / result['export']['directory']
+        profiles = parse_yaml((folder / 'weapon_presentations.yml').read_bytes())['WeaponPresentations']
+        self.assertIn(renamed['value'], profiles)
+        for record, path in ((item, ['PresentationId']), (enemy, ['Weapon', 'PresentationId'])):
+            document = parse_yaml((folder / record['document']).read_bytes())
+            self.assertEqual('blue_smg', at_pointer(document, record['pointer'] + path))
+
+    def test_tool_presentation_renames_do_not_change_weapon_references(self):
+        snapshot = self.store.snapshot()
+        base = self.record(snapshot, 'tool_presentations', 'shader')
+        profile = dict(base['value'], Id='custom_beam', PulseSoundPath='res://audio/pulse.wav',
+                       MiningColor=[0.6, 0.3, 0.8])
+        self.store.create_record('weapon_presentations.yml', profile, 'ToolPresentations')
+        snapshot = self.store.snapshot()
+        beam = self.record(snapshot, 'tool_presentations', 'custom_beam')
+        self.assertEqual(profile, beam['value'])
+        tool = self.record(snapshot, 'tool_presentations', 'shader')
+        tool['value']['Id'] = 'blue_beam'
+        self.commit(snapshot, [tool])
+        current = self.store.snapshot()
+        for key in ('mining_laser_mk1', 'repairing_laser_mk1'):
+            self.assertEqual('blue_beam', self.record(current, 'items', key)['value']['PresentationId'])
+        self.assertEqual('smg_standard', self.record(current, 'items', 'vulcan_mk1')['value']['PresentationId'])
 
     def test_commit_saves_all_drafts_in_one_minor_export(self):
         self.store.export()
@@ -255,7 +294,7 @@ class DesignerBackendTests(unittest.TestCase):
         self.assertEqual(self.record(self.store.snapshot(), 'equipment_tiers', 2)['id'], first['id'])
 
     def test_old_authoring_database_is_rejected_without_migration(self):
-        for marker in ('1', '3', '3-upgrades', '3-enemies', '3-enemy-mass'):
+        for marker in ('1', '3', '3-upgrades', '3-enemies', '3-enemy-mass', '3-enemy-supply'):
             self.store._db.execute("UPDATE metadata SET value = ? WHERE key = 'initialized'", (marker,))
             with self.assertRaisesRegex(DesignerError, 'Unsupported authoring database format'):
                 Store(self.database, SEED, self.exports)

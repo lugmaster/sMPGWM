@@ -12,28 +12,37 @@ public sealed class VfxAssetProvider
     private readonly Dictionary<string, Resource> _resources = new(StringComparer.Ordinal);
     private readonly Dictionary<ExplosionDefinition, PreparedExplosionAnimation> _explosions = new();
     private readonly WeaponPresentationProfile[] _weapons;
+    private readonly ToolPresentationProfile[] _tools;
     public static VfxAssetProvider Current => _current ?? throw new InvalidOperationException("VFX assets have not been prepared.");
-    public PackedScene ToolBeam { get; }
+    public int ToolProfileCount => _tools.Length;
+    public int WeaponProfileCount => _weapons.Length;
     public IReadOnlyList<PreparedExplosionAnimation> Explosions { get; }
 
-    public static void Prepare(IReadOnlyList<ShipDefinition> ships, IReadOnlyList<SpaceStationDefinition> stations)
+    public static void Prepare(IReadOnlyList<ShipDefinition> ships, IReadOnlyList<SpaceStationDefinition> stations,
+        IReadOnlyList<WeaponPresentationDefinition> presentations, IReadOnlyList<ToolPresentationDefinition> tools)
     {
-        _current ??= new VfxAssetProvider(ships, stations);
+        _current ??= new VfxAssetProvider(ships, stations, presentations, tools);
     }
 
-    public VfxAssetProvider(IReadOnlyList<ShipDefinition> ships, IReadOnlyList<SpaceStationDefinition> stations)
+    public VfxAssetProvider(IReadOnlyList<ShipDefinition> ships, IReadOnlyList<SpaceStationDefinition> stations,
+        IReadOnlyList<WeaponPresentationDefinition> presentations, IReadOnlyList<ToolPresentationDefinition> tools)
     {
-        _weapons = new WeaponPresentationProfile[WeaponPresentationProfiles.Count];
+        _weapons = new WeaponPresentationProfile[presentations.Count];
         for (var i = 0; i < _weapons.Length; i++)
         {
-            var id = WeaponPresentationProfiles.GetId(i);
-            _weapons[i] = new(id,
-                Load<PackedScene>($"res://scenes/vfx/muzzle_flashes/muzzle_{id}/muzzle_{id}.tscn"),
-                Load<PackedScene>($"res://scenes/vfx/tracers/tracer_{id}/tracer_{id}.tscn"),
-                Load<PackedScene>($"res://scenes/vfx/impacts/metal_impact_{id}/metal_impact_{id}.tscn"),
-                Load<AudioStream>($"res://assets/audio/sound_effects/shooting_{id}/shooting_{id}.wav"));
+            var definition = presentations[i];
+            _weapons[i] = new(definition, Load<PackedScene>(definition.MuzzleScenePath),
+                Load<PackedScene>(definition.TracerScenePath), Load<PackedScene>(definition.ImpactScenePath),
+                Load<AudioStream>(definition.FireSoundPath), LoadMaterial(definition.MuzzleShaderPath),
+                LoadMaterial(definition.TracerShaderPath), LoadMaterial(definition.ImpactShaderPath));
         }
-        ToolBeam = Load<PackedScene>("res://scenes/vfx/ToolBeam.tscn");
+        _tools = new ToolPresentationProfile[tools.Count];
+        for (var i = 0; i < _tools.Length; i++)
+        {
+            var definition = tools[i];
+            _tools[i] = new(definition, Load<PackedScene>(definition.BeamScenePath), LoadCanvasShader(definition.BeamShaderPath),
+                definition.PulseSoundPath == null ? null : Load<AudioStream>(definition.PulseSoundPath));
+        }
         foreach (var ship in ships) PrepareExplosion(ship.Explosion);
         foreach (var station in stations) PrepareExplosion(station.Explosion);
         var explosions = new PreparedExplosionAnimation[_explosions.Count];
@@ -42,6 +51,7 @@ public sealed class VfxAssetProvider
     }
 
     public WeaponPresentationProfile GetWeaponProfile(int index) => _weapons[index];
+    public ToolPresentationProfile GetToolProfile(int index) => _tools[index];
 
     public PreparedExplosionAnimation GetExplosion(ExplosionDefinition definition) =>
         _explosions.TryGetValue(definition, out var animation) ? animation :
@@ -53,11 +63,24 @@ public sealed class VfxAssetProvider
         _explosions.Add(definition, new(definition, Load<Texture2D>(definition.TexturePath)));
     }
 
+    private ShaderMaterial? LoadMaterial(string? path) =>
+        path == null ? null : new ShaderMaterial { Shader = LoadCanvasShader(path) };
+
+    private Shader LoadCanvasShader(string path)
+    {
+        var shader = Load<Shader>(path);
+        if (shader.GetMode() != Shader.Mode.CanvasItem)
+            throw new InvalidOperationException("Expected a canvas_item shader: " + path);
+        return shader;
+    }
+
     private T Load<T>(string path) where T : Resource
     {
-        if (_resources.TryGetValue(path, out var existing)) return (T)existing;
-        var resource = GD.Load<T>(path) ?? throw new InvalidOperationException("Missing VFX resource: " + path);
-        _resources.Add(path, resource);
-        return resource;
+        if (!_resources.TryGetValue(path, out var resource))
+        {
+            resource = GD.Load(path) ?? throw new InvalidOperationException("Missing VFX resource: " + path);
+            _resources.Add(path, resource);
+        }
+        return resource as T ?? throw new InvalidOperationException($"Expected a {typeof(T).Name} resource: {path}");
     }
 }

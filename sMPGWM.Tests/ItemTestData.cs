@@ -26,8 +26,9 @@ internal static class ItemTestData
         var source = new CatalogueSource("ItemFixture.yml", "items/item_schema.yml", "Items");
         ValidateFixture(document, source);
         var result = new Dictionary<string, ItemDefinition>(StringComparer.Ordinal);
+        var presentations = GameplayTestData.LoadPresentations();
         foreach (var definition in CatalogueParser.Parse(document, source,
-                     row => ItemDefinitionParser.ParseItem(row, id => categories[id], resolveIcon)))
+                     row => ItemDefinitionParser.ParseItem(row, id => categories[id], resolveIcon, presentations)))
         {
             EquipmentStatCalculator.Precompile(definition);
             result.Add(definition.Id, definition);

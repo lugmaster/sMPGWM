@@ -17,16 +17,23 @@ public sealed class VfxEffectPool
     private long _dropped;
     public int ActiveCount { get; private set; }
     public EffectPoolMetrics Metrics => new(_effects.Length, ActiveCount, _highWater, _dropped);
+    internal event Action<Vector2>? Presented;
 
     public VfxEffectPool(Node parent, int capacity, VfxEffectKind kind, double duration,
         PackedScene? scene = null, double[]? frameEnds = null, Texture2D? texture = null,
-        ExplosionDefinition? explosion = null, string namePrefix = "Effect", int zIndex = 10)
+        ExplosionDefinition? explosion = null, string namePrefix = "Effect", int zIndex = 10,
+        ShaderMaterial? visualMaterial = null, StringName? animationName = null, ToolPresentationProfile? toolProfile = null)
     {
         ArgumentNullException.ThrowIfNull(parent);
         if (capacity <= 0) throw new ArgumentOutOfRangeException(nameof(capacity));
         if (!double.IsFinite(duration) || duration <= 0) throw new ArgumentOutOfRangeException(nameof(duration));
         if (kind == VfxEffectKind.Explosion && (texture == null || explosion == null))
             throw new ArgumentException("Explosion pools require prepared texture and animation settings.");
+        if (kind == VfxEffectKind.ToolBeam)
+        {
+            ArgumentNullException.ThrowIfNull(toolProfile);
+            scene = toolProfile.Beam;
+        }
         if (kind is not (VfxEffectKind.Shield or VfxEffectKind.Explosion) && scene == null)
             throw new ArgumentException("Effect pools require a prepared scene.");
         _kind = kind;
@@ -55,9 +62,16 @@ public sealed class VfxEffectPool
             node.ProcessMode = Node.ProcessModeEnum.Disabled;
             node.ZIndex = zIndex;
             parent.AddChild(node);
-            var animation = node.GetNodeOrNull<AnimatedSprite2D>("Visual");
+            var visual = node.GetNodeOrNull<CanvasItem>("Visual");
+            if (visualMaterial != null)
+            {
+                visual.UseParentMaterial = false;
+                visual.Material = visualMaterial;
+            }
+            var animation = visual as AnimatedSprite2D;
             animation?.Stop();
-            if (node is ToolBeamEffect beam) beam.Initialize();
+            if (animationName != null) animation!.Animation = animationName;
+            if (kind == VfxEffectKind.ToolBeam) ((ToolBeamEffect)node).Initialize(toolProfile!);
             _effects[i] = new(node, animation);
             _free[i] = capacity - i - 1;
         }
@@ -128,6 +142,7 @@ public sealed class VfxEffectPool
         {
             effect.Node.Visible = true;
             effect.Presented = true;
+            Presented?.Invoke(effect.Origin);
         }
         var age = Math.Max(0, nowSeconds - effect.StartSeconds);
         if (_kind == VfxEffectKind.Muzzle && GodotObject.IsInstanceValid(effect.Owner))

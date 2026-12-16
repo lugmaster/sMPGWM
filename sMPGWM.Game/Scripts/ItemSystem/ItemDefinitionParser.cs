@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
+using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Scripts.ItemSystem;
 
@@ -53,7 +54,8 @@ public static class ItemDefinitionParser
     }
 
     internal static ItemDefinition ParseItem(JToken row,
-        Func<string, ItemCategoryDefinition> resolveCategory, Func<string, IconDefinition> resolveIcon)
+        Func<string, ItemCategoryDefinition> resolveCategory, Func<string, IconDefinition> resolveIcon,
+        PresentationCatalogues presentations)
     {
         var categoryId = RequiredString(row, "CategoryId");
         ItemCategoryDefinition category;
@@ -120,6 +122,7 @@ public static class ItemDefinitionParser
             },
             "mining_lasers" => new MiningLaserItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
+                Presentation = presentations.Tool(RequiredString(row, "PresentationId")),
                 Mass = mass, Range = Number(row, "Range", positive: true),
                 ToolSlots = Integer(row, "ToolSlots", 1, 9), EnergyConsumption = Number(row, "EnergyConsumption"),
                 EnergyPerSec = Number(row, "EnergyPerSec"), PulseInterval = ReadPulseInterval(row, "MiningLaser"),
@@ -127,6 +130,7 @@ public static class ItemDefinitionParser
             },
             "repairing_lasers" => new RepairingLaserItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
+                Presentation = presentations.Tool(RequiredString(row, "PresentationId")),
                 Mass = mass, Range = Number(row, "Range", positive: true),
                 ToolSlots = Integer(row, "ToolSlots", 1, 9), EnergyConsumption = Number(row, "EnergyConsumption"),
                 EnergyPerSec = Number(row, "EnergyPerSec"), PulseInterval = ReadPulseInterval(row, "RepairingLaser"),
@@ -135,7 +139,7 @@ public static class ItemDefinitionParser
             "light_weapon" or "medium_weapon" or "heavy_weapon" => new WeaponItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
                 Mass = mass, Archetype = RequiredString(row, "Archetype"), DeliveryType = ReadDelivery(row),
-                PresentationId = RequiredString(row, "PresentationId"), DamageSource = RequiredString(row, "DamageSource"),
+                Presentation = presentations.Weapon(RequiredString(row, "PresentationId")), DamageSource = RequiredString(row, "DamageSource"),
                 Damage = Number(row, "Damage"), AttackSpeed = Number(row, "AttackSpeed", positive: true),
                 Range = Number(row, "Range", positive: true), SpreadDegrees = ReadSpread(row),
                 EnergyConsumption = Number(row, "EnergyConsumption"), Supply = ReadSupply(row)

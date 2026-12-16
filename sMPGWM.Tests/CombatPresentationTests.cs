@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.VfxSystem;
 using sMPGWM.Scripts.WeaponSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -11,13 +12,76 @@ public sealed class CombatPresentationTests
     private static AcceptedShot Shot(Guid session, int profile = 0, bool hit = true, bool shield = true) =>
         new(session, 10, 1, 0, 1, 1, profile, 0, Vector2.Zero, new Vector2(100, 0), Vector2.Left, hit, shield);
 
-    private static ShotPresentationController Create(Guid session)
+    private static ShotPresentationController Create(Guid session, VfxAssetProvider? provider = null)
     {
         var effects = new ShotPresentationController();
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(effects);
-        effects.Initialize();
+        effects.Initialize(provider ?? VfxAssetProvider.Current);
         effects.Clear(0, session);
         return effects;
+    }
+
+    [Test]
+    public void ThirdProfileMixesScenesSoundAndShadersAndKeepsTheSharedShield()
+    {
+        var data = GameplayDefinitions.Current;
+        var smg = data.WeaponPresentations.All[0];
+        var laser = data.WeaponPresentations.All[1];
+        const string shader = "res://assets/world/parallax/baked_layer.gdshader";
+        var custom = smg with
+        {
+            Id = "custom",
+            Index = 2,
+            FireSoundPath = laser.FireSoundPath,
+            TracerScenePath = laser.TracerScenePath,
+            TracerDurationMs = 200,
+            MuzzleShaderPath = shader,
+            TracerShaderPath = "res://assets/shaders/tool_beam.gdshader",
+            ImpactShaderPath = shader,
+            MuzzleCapacity = 1,
+            TracerCapacity = 2,
+            ImpactCapacity = 3
+        };
+        var provider = new VfxAssetProvider([], [], [smg, laser, custom], data.ToolPresentations.All);
+        var profile = provider.GetWeaponProfile(2);
+        Assert.That(profile.Id, Is.EqualTo("custom"));
+        Assert.That(profile.Muzzle, Is.SameAs(provider.GetWeaponProfile(0).Muzzle));
+        Assert.That(profile.Tracer, Is.SameAs(provider.GetWeaponProfile(1).Tracer));
+        Assert.That(profile.Impact, Is.SameAs(provider.GetWeaponProfile(0).Impact));
+        Assert.That(profile.Audio, Is.SameAs(provider.GetWeaponProfile(1).Audio));
+
+        var session = Guid.NewGuid();
+        var effects = Create(session, provider);
+        try
+        {
+            effects.Enqueue(Shot(session, -1));
+            effects.Enqueue(Shot(session, 3));
+            Assert.That(effects.PendingCount, Is.Zero);
+            effects.Enqueue(Shot(session, 2));
+            effects.Advance(10);
+            Assert.That(effects.MuzzleMetrics(2).Capacity, Is.EqualTo(1));
+            Assert.That(effects.TracerMetrics(2).Capacity, Is.EqualTo(2));
+            Assert.That(effects.ImpactMetrics(2).Capacity, Is.EqualTo(3));
+            Assert.That(effects.ShieldMetrics.Active, Is.EqualTo(1));
+            Assert.That(effects.GetNode<AudioStreamPlayer2D>("ShotVoice0").Stream, Is.SameAs(profile.Audio));
+            Assert.That(ShaderPath(6), Is.EqualTo(custom.MuzzleShaderPath));
+            Assert.That(ShaderPath(7), Is.EqualTo(custom.TracerShaderPath));
+            Assert.That(ShaderPath(8), Is.EqualTo(custom.ImpactShaderPath));
+            effects.Enqueue(Shot(session, 0) with { Sequence = 2 });
+            effects.Advance(10);
+            Assert.That(FindVisible(effects, 0)!.GetNode<CanvasItem>("Visual").Material, Is.Null);
+            Assert.That(effects.ShieldMetrics.Active, Is.EqualTo(2));
+            effects.Advance(16);
+            Assert.That(effects.TracerMetrics(0).Active, Is.Zero);
+            Assert.That(effects.TracerMetrics(2).Active, Is.EqualTo(1));
+            Assert.That(FindVisible(effects, 7)!.GlobalPosition.X, Is.EqualTo(50).Within(.001));
+            effects.Advance(22);
+            Assert.That(effects.TracerMetrics(2).Active, Is.Zero);
+
+            string ShaderPath(int pool) =>
+                ((ShaderMaterial)FindVisible(effects, pool)!.GetNode<CanvasItem>("Visual").Material).Shader.ResourcePath;
+        }
+        finally { effects.Free(); }
     }
 
     [TestCase(0, false, false)]

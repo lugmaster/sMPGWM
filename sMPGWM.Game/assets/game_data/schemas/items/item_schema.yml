@@ -506,7 +506,7 @@ definitions:
         - Projectile
       PresentationId:
         type: string
-        pattern: \S
+        pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
       Range:
         type: number
         exclusiveMinimum: 0
@@ -657,7 +657,7 @@ definitions:
         - Projectile
       PresentationId:
         type: string
-        pattern: \S
+        pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
       Range:
         type: number
         exclusiveMinimum: 0
@@ -808,7 +808,7 @@ definitions:
         - Projectile
       PresentationId:
         type: string
-        pattern: \S
+        pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
       Range:
         type: number
         exclusiveMinimum: 0
@@ -1488,6 +1488,7 @@ definitions:
     - ToolSlots
     - Archetype
     - DeliveryType
+    - PresentationId
     - Range
     - EnergyConsumption
     - EnergyPerSec
@@ -1568,6 +1569,7 @@ definitions:
         const: HitScan
       PresentationId:
         type: string
+        pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
       Range:
         type: number
         exclusiveMinimum: 0
@@ -1604,6 +1606,7 @@ definitions:
     - ToolSlots
     - Archetype
     - DeliveryType
+    - PresentationId
     - Range
     - EnergyConsumption
     - EnergyPerSec
@@ -1683,6 +1686,7 @@ definitions:
         const: HitScan
       PresentationId:
         type: string
+        pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
       Range:
         type: number
         exclusiveMinimum: 0

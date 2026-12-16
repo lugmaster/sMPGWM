@@ -13,6 +13,7 @@ using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
+using sMPGWM.Scripts.VfxSystem;
 
 using static sMPGWM.Scripts.GameplayDataSystem.GameplayDefinitionParser;
 
@@ -27,12 +28,13 @@ public static class GameplayCatalogueLoader
     internal static readonly CatalogueSource EnemySource = new("enemies.yml", "enemies.schema.yml", "Enemies",
         IdentityField: "Name", UserDirectory: "ships/");
 
-    internal static DefinitionSet<ShipDefinition> LoadShips(Func<CatalogueSource, JObject> read, Func<string, bool> textureAvailable)
+    internal static DefinitionSet<ShipDefinition> LoadShips(Func<CatalogueSource, JObject> read,
+        Func<string, bool> textureAvailable, PresentationCatalogues presentations)
     {
         var ships = CatalogueParser.Load(new Catalogue<ShipDefinition>(ShipSource,
             row => ShipDefinitionParser.Parse(row, textureAvailable)), read);
         var enemies = CatalogueParser.Load(new Catalogue<ShipDefinition>(EnemySource,
-            row => ShipDefinitionParser.Parse(row, textureAvailable, enemy: true)), read);
+            row => ShipDefinitionParser.Parse(row, textureAvailable, enemyPresentations: presentations)), read);
         var sources = new Dictionary<string, CatalogueSource>(ships.Length + enemies.Length, StringComparer.Ordinal);
         foreach (var ship in ships) sources.Add(ship.Id, ShipSource);
         foreach (var enemy in enemies)
@@ -88,7 +90,7 @@ public static class GameplayCatalogueLoader
     public static IReadOnlyList<CatalogueSource> Sources { get; } = Array.AsReadOnly(new[]
     {
         Abilities.Source, Effects.Source, Behaviours.Source, Targeting.Source, Classifications.Source,
-        Stats.Source, Conditions.Source, Projectiles.Source, DamageSources.Source, EnemySource,
+        Stats.Source, Conditions.Source, Projectiles.Source, DamageSources.Source, PresentationCatalogues.Source, EnemySource,
         EquipmentCatalogueLoader.ModifierSource, EquipmentCatalogueLoader.CategorySource, EquipmentCatalogueLoader.TierSource,
         EquipmentCatalogueLoader.ShardQualitySource, EquipmentCatalogueLoader.StardustQualitySource,
         LoadoutCatalogueLoader.LoadoutSource, LoadoutCatalogueLoader.InventorySource, CraftingCatalogueLoader.Source,
@@ -108,8 +110,9 @@ public static class GameplayCatalogueLoader
                     throw new ArgumentException($"Category '{category.Id}' references unknown TabCategoryId '{category.TabCategoryId}'.");
             return true;
         });
-        var items = ItemCatalogueLoader.LoadItems(read, categories, resolveIcon);
-        var ships = GameplayCatalogueLoader.LoadShips(read, textureAvailable);
+        var presentations = new PresentationCatalogues(read(PresentationCatalogues.Source));
+        var items = ItemCatalogueLoader.LoadItems(read, categories, resolveIcon, presentations);
+        var ships = LoadShips(read, textureAvailable, presentations);
         var loadouts = LoadoutCatalogueLoader.LoadLoadouts(read);
         var inventories = LoadoutCatalogueLoader.LoadInventories(read);
         var catalogues = new GameplayCatalogues(
@@ -121,7 +124,8 @@ public static class GameplayCatalogueLoader
             new DefinitionSet<StatDefinition>(CatalogueParser.Load(Stats, read), Stats.Source),
             new DefinitionSet<ConditionDefinition>(CatalogueParser.Load(Conditions, read), Conditions.Source),
             new DefinitionSet<ProjectileDefinition>(CatalogueParser.Load(Projectiles, read), Projectiles.Source),
-            new DefinitionSet<DamageSourceDefinition>(CatalogueParser.Load(DamageSources, read), DamageSources.Source), categories, items, ships)
+            new DefinitionSet<DamageSourceDefinition>(CatalogueParser.Load(DamageSources, read), DamageSources.Source),
+            presentations, categories, items, ships)
         {
             Modifiers = EquipmentCatalogueLoader.LoadModifiers(read),
             EquipmentCategories = EquipmentCatalogueLoader.LoadCategories(read),

@@ -44,9 +44,25 @@ Energy scenarios estimate all equipped weapons firing at their sustained rate or
 
 Compose mounts `sMPGWM.Game/config/config.cfg` read-only for the two movement factors. When running directly, set `DESIGNER_CONFIG` if the config is outside its usual location. Missing or invalid factors leave the other stats available.
 
+## Configure weapon and tool presentations
+
+Open `weapon_presentations` to edit the effects shared by weapons, enemies and tools. To change only one item, click **+** on an existing presentation to copy it, then give it a unique `Id` within its collection. You can also use **Create entry** and select a collection to start from scratch. Use Godot `res://` paths. The designer validates the path format and the game loads the referenced resources at startup.
+
+After creating a presentation, click **Refresh**. The `PresentationId` picker on a light, medium or heavy weapon or an enemy's `Weapon` lists weapon presentations. Mining and repairing lasers list tool presentations. Expand the relationship to edit the linked presentation.
+
+### WeaponPresentations
+
+Set `FireSoundPath`, `MuzzleScenePath`, `TracerScenePath` and `ImpactScenePath`. For `MuzzleAnimation` and `ImpactAnimation`, enter the exact clip names on each scene's `Visual` sprite. For example, `smg_standard` uses `flash` and `impact`. Set `TracerDurationMs` to the travel time from the muzzle to the endpoint in whole milliseconds, with a minimum of 1.
+
+Use **Add field** to override a scene's material with `MuzzleShaderPath`, `TracerShaderPath` or `ImpactShaderPath`. The optional `MuzzleCapacity`, `TracerCapacity` and `ImpactCapacity` limit the number of simultaneous effects in each pool.
+
+### ToolPresentations
+
+Set `BeamScenePath` and `BeamShaderPath` for mining and repairing lasers. Enter `MiningColor` and `RepairingColor` as red, green and blue values from 0 to 1. Add `PulseSoundPath` to play a sound with each pulse.
+
 ## Configure enemies
 
-Open `enemies` to edit `alien_fighter` or create a new enemy. Use a unique `Name` across enemies and player ships. Set health, armor, movement and shield values directly. Enter the ship's total `Mass` as a nonnegative number. It affects turning and drift. The bundled `alien_fighter` uses `Mass` 219, `Speed` 350, `RotationSpeed` 32 and `Acceleration` 1.3.
+Open `enemies` to edit `alien_fighter` or create a new enemy. Use a unique `Name` across enemies and player ships. Set health, armor, movement and shield values directly. Enter the ship's total `Mass` as a nonnegative number. It affects turning and drift.
 
 Shield recharge and downtime use milliseconds. Set all three shield fields to zero for an unshielded ship.
 
@@ -90,7 +106,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v3-enemy-supply` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `3-enemy-supply` |
+| Podman named volume `designer-data-v3-weapon-presentations` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `3-weapon-presentations` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
@@ -98,7 +114,7 @@ The database stores editable documents, indexed records and references, imported
 
 Validation covers the imported version 3 schemas, duplicate identifiers, and known references. Integer fields reject fractional, string, and boolean values; numeric values must be finite. The same schema validator protects API writes and SQLite document constraints. Validation also checks equipment category/tier requirements, unique quality slot tiers, total slot capacity, ingredient modifier operations, and modifier tier coverage. Other gameplay rules such as effect cycles and resource-pool semantics remain the responsibility of the game's startup validation.
 
-The required enemy weapon `SupplyMode` field uses a fresh volume seeded from the current bundled YAML and schemas. The previous `designer-data-v3-enemy-mass` volume stays untouched. Edits and browser drafts from that database stay with its identity. A fresh database reserves existing `game_data_v3.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+The weapon presentation catalogue uses a fresh volume seeded from the current bundled YAML and schemas. The previous `designer-data-v3-enemy-supply` volume stays untouched. Edits and browser drafts from that database stay with its identity. A fresh database reserves existing `game_data_v3.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 

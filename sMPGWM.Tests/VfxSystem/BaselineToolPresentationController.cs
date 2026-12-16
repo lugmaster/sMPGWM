@@ -25,21 +25,21 @@ public partial class BaselineToolPresentationController : Node2D
     public void Initialize()
     {
         if (_initialized) throw new InvalidOperationException("Tool presentation already initialized.");
-        var scene = VfxAssetProvider.Current.ToolBeam;
+        var profile = VfxAssetProvider.Current.GetToolProfile(0);
         for (var i = 0; i < Capacity; i++)
         {
-            var effect = _effects[i] = scene.Instantiate<ToolBeamEffect>();
+            var effect = _effects[i] = profile.Beam.Instantiate<ToolBeamEffect>();
             effect.Visible = false;
             effect.ProcessMode = ProcessModeEnum.Disabled;
             AddChild(effect);
-            effect.Initialize();
+            effect.Initialize(profile);
         }
         _initialized = true;
     }
 
     public void Enqueue(AcceptedToolPulse pulse, bool local)
     {
-        if (!_initialized || !ToolPulseCodec.IsValid(pulse) || pulse.Session != _session) return;
+        if (!_initialized || !ToolPulseCodec.IsValid(pulse, 1) || pulse.Session != _session) return;
         var now = local ? _localTick : _remoteTick;
         if (now >= pulse.Tick + pulse.DurationTicks ||
             !_sequences.Accept(pulse.Session, pulse.Item, pulse.Sequence, pulse.Tick, (long)now)) return;

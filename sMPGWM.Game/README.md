@@ -98,6 +98,23 @@ StartingInventoryId: development
 
 Cargo quantities describe the inventory after equipping: equipping one weapon does not subtract from the configured cargo quantity. The shared C# applicator validates and equips the definitions through existing item-transfer rules. Modifying a starting definition affects newly created ships; it does not rewrite existing or restored ships.
 
+### Weapon and tool presentations
+
+Every `PresentationId` selects a profile in [weapon_presentations.yml](assets/game_data/entities/weapon_presentations.yml). Editing `smg_standard` changes the effects for every weapon that uses it. To change only one heavy weapon, copy the profile, give it a unique `Id`, then set that weapon's `PresentationId` in [heavy_weapon.yml](assets/game_data/entities/items/heavy_weapon.yml) to the new ID. Resource names and folders are independent of the ID.
+
+| Collection | Used by | Resources |
+|---|---|---|
+| `WeaponPresentations` | Light, medium and heavy weapons, plus `Weapon` in `enemies.yml` | `FireSoundPath`, `MuzzleScenePath`, `TracerScenePath`, `ImpactScenePath` |
+| `ToolPresentations` | Mining and repairing lasers | `BeamScenePath`, `BeamShaderPath`, optional `PulseSoundPath` |
+
+Use Godot `res://` paths. Muzzle and impact scenes need a `Node2D` root with an `AnimatedSprite2D` child named `Visual`. Set `MuzzleAnimation` and `ImpactAnimation` to clip names from each sprite's `SpriteFrames`. The bundled clips are `flash` and `impact`. Tracers use a textured `Sprite2D` named `Visual`. Set `TracerDurationMs` to change how long the tracer takes to reach the endpoint.
+
+Add `MuzzleShaderPath`, `TracerShaderPath` or `ImpactShaderPath` to replace that sprite's material with a `canvas_item` shader. Omitting these fields preserves the scene materials. Optional `MuzzleCapacity`, `TracerCapacity` and `ImpactCapacity` set how many effects the game prepares for simultaneous use.
+
+The shared `shader` tool profile uses a `ToolBeamEffect` scene with a `Polygon2D` child named `Beam`. The shader receives the pulse's progress from 0 to 1 in the `phase` uniform. `MiningColor` and `RepairingColor` supply RGB tints with each channel between 0 and 1.
+
+For local overrides, set `reload_config_on_start` to `false` and edit `user://config/gameplay/weapon_presentations.yml`. Restart the game to load changes. Multiplayer peers need matching YAML and schemas. Each collection supports up to 256 profiles because events carry the row index in one byte.
+
 ### Enemy ships
 
 An agent spawner selects an enemy by `Name` in [enemies.yml](assets/game_data/entities/enemies.yml). The user override lives at `user://config/ships/enemies.yml`. Enemy and player ship names share a namespace for spawning and replication. Players can only request ships from `ship_definitions.yml`.

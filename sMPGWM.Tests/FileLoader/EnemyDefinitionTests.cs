@@ -38,7 +38,7 @@ public sealed class EnemyDefinitionTests
             Assert.That(enemy.Abilities, Has.Count.EqualTo(((JArray)source["AbilityIds"]!).Count));
             Assert.That(enemy.Drops, Is.EqualTo(new[] { new EnemyDrop("iron_ore", 1) }));
             Assert.That(enemy.Weapon, Is.EqualTo(new EnemyWeaponDefinition(WeaponDeliveryType.HitScan,
-                EnemyWeaponSupplyMode.Energy, "laser_standard", "laser", 2.8, 15, 800, 0)));
+                EnemyWeaponSupplyMode.Energy, data.WeaponPresentations.GetById("laser_standard"), "laser", 2.8, 15, 800, 0)));
         });
     }
 

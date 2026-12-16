@@ -36,7 +36,8 @@ public sealed class EquipmentStatCalculatorTests
         var weapon = new WeaponItemDefinition("weapon", "weapon", "light_weapon", "", false, 1, new IconDefinition { IconTexture = null! })
         {
             CategoryId = "light_weapon", Mass = 4, EnergyConsumption = 5, Archetype = "SMG",
-            DeliveryType = WeaponDeliveryType.HitScan, PresentationId = "smg_standard", DamageSource = "physical",
+            DeliveryType = WeaponDeliveryType.HitScan, Presentation = GameplayTestData.LoadPresentations().Weapon("smg_standard"),
+            DamageSource = "physical",
             Damage = 1, AttackSpeed = 1, Range = 800, Supply = new AmmunitionSupplyDefinition(60, 1500)
         };
         var slots = new[] { new EquipmentSlotDefinition("engine", "engine", "engine"), new EquipmentSlotDefinition("weapon", "weapon", "light_weapon") };

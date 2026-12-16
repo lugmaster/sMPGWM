@@ -60,7 +60,7 @@ public sealed class ToolSimulation(GameWorld world) : IDisposable
                 var durationTicks = checked((int)(state.NextPulseTick - tick));
                 Accepted?.Invoke(new(tick, ship.EntityId, item.Id.Value, state.Sequence,
                     tool is MiningLaserItemDefinition ? ToolKind.Mining : ToolKind.Repairing,
-                    durationTicks, origin, hit.Position));
+                    tool.Presentation.Index, durationTicks, origin, hit.Position));
                 if (tool is MiningLaserItemDefinition mining && hit.AsteroidInstanceId > 0)
                 {
                     world.MineAsteroid(hit.AsteroidInstanceId, mining,

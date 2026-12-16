@@ -164,7 +164,7 @@ internal static class GameSessionFactory
         var effects = new VfxSystem.ShotPresentationController { Name = "WeaponEffects" };
         scope.Defer(() => ReleaseNode(effects));
         world.AddChild(effects);
-        effects.Initialize();
+        effects.Initialize(VfxSystem.VfxAssetProvider.Current);
         scope.Defer(() => effects.Clear(long.MaxValue));
         var explosions = new VfxSystem.ExplosionPresentationController { Name = "ExplosionEffects" };
         scope.Defer(() => ReleaseNode(explosions));
@@ -178,7 +178,7 @@ internal static class GameSessionFactory
         var toolEffects = new VfxSystem.ToolPresentationController { Name = "ToolEffects" };
         scope.Defer(() => ReleaseNode(toolEffects));
         world.AddChild(toolEffects);
-        toolEffects.Initialize();
+        toolEffects.Initialize(VfxSystem.VfxAssetProvider.Current);
         scope.Defer(() => toolEffects.Clear(long.MaxValue, Guid.Empty));
         var toolPresentation = new VfxSystem.ToolPresentationBinding { Name = "ToolPresentation" };
         scope.Defer(() => ReleaseNode(toolPresentation));

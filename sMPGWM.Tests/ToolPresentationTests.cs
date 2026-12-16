@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ToolSystem;
 using sMPGWM.Scripts.VfxSystem;
 
@@ -8,16 +9,66 @@ namespace sMPGWM.Tests;
 public sealed class ToolPresentationTests
 {
     [Test]
+    public void ExtraProfileUsesItsOwnColorsAndStartsSoundWhenThePulseBecomesVisible()
+    {
+        var data = GameplayDefinitions.Current;
+        var original = data.ToolPresentations.All[0];
+        var custom = original with
+        {
+            Id = "custom",
+            Index = 1,
+            MiningColor = Colors.Red,
+            RepairingColor = Colors.Gold,
+            PulseSoundPath = data.WeaponPresentations.All[0].FireSoundPath
+        };
+        var assets = new VfxAssetProvider([], [], [], [original, custom]);
+        var effects = new ToolPresentationController();
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(effects);
+        try
+        {
+            effects.Initialize(assets);
+            var session = Guid.NewGuid();
+            effects.Clear(0, session);
+            var pulse = new AcceptedToolPulse(session, 10, 1, 1, 1, ToolKind.Mining, 1, 30, new(5, 6), new(100, 0));
+            effects.Enqueue(pulse with { Profile = 2 }, false);
+            Assert.That(effects.ActiveCount, Is.Zero);
+            effects.Enqueue(pulse, false);
+            effects.Enqueue(pulse, false);
+            var voice = effects.GetNode<AudioStreamPlayer2D>("ToolVoice0");
+            var mining = effects.GetNode<Polygon2D>("ToolEffect1_0/Beam");
+            effects.Advance(10, 9);
+            Assert.That(mining.IsVisibleInTree(), Is.False);
+            Assert.That(voice.Stream, Is.Null);
+            effects.Advance(10, 10);
+            Assert.That(mining.IsVisibleInTree(), Is.True);
+            Assert.That(mining.Modulate, Is.EqualTo(custom.MiningColor));
+            Assert.That(((ShaderMaterial)mining.Material).Shader.ResourcePath, Is.EqualTo(custom.BeamShaderPath));
+            Assert.That(voice.Stream.ResourcePath, Is.EqualTo(custom.PulseSoundPath));
+            Assert.That(voice.GlobalPosition, Is.EqualTo(pulse.Origin));
+            effects.Enqueue(pulse with { Item = 2, Kind = ToolKind.Repairing }, true);
+            var repair = effects.GetNode<Polygon2D>("ToolEffect1_1/Beam");
+            Assert.That(repair.Modulate, Is.EqualTo(custom.RepairingColor));
+            Assert.That(repair.Material, Is.Not.SameAs(mining.Material));
+            Assert.That(effects.Metrics(1).Active, Is.EqualTo(2));
+            Assert.That(effects.Metrics(0).Active, Is.Zero);
+            effects.Clear(10, session);
+            Assert.That(effects.ActiveCount, Is.Zero);
+            Assert.That(voice.Stream, Is.Null);
+        }
+        finally { effects.Free(); }
+    }
+
+    [Test]
     public void PoolsBothColorsAndRejectsDuplicatesExpiredAndWrongSessions()
     {
         var effects = new ToolPresentationController();
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(effects);
         try
         {
-            effects.Initialize();
+            effects.Initialize(VfxAssetProvider.Current);
             var session = Guid.NewGuid();
             effects.Clear(0, session);
-            var pulse = new AcceptedToolPulse(session, 1, 1, 1, 1, ToolKind.Mining, 30, Vector2.Zero, new(100, 0));
+            var pulse = new AcceptedToolPulse(session, 1, 1, 1, 1, ToolKind.Mining, 0, 30, Vector2.Zero, new(100, 0));
             effects.Enqueue(pulse, true);
             effects.Enqueue(pulse, true);
             effects.Enqueue(pulse with { Session = Guid.NewGuid(), Item = 2 }, true);

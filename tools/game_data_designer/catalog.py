@@ -38,6 +38,8 @@ _COLLECTIONS = tuple(
     Collection('items/' + name + '.yml', ('Items',), 'items', 'Id')
     for name in ITEM_FILES
 ) + (
+    Collection('weapon_presentations.yml', ('WeaponPresentations',), 'weapon_presentations', 'Id'),
+    Collection('weapon_presentations.yml', ('ToolPresentations',), 'tool_presentations', 'Id'),
     Collection('items/equipment_category_definitions.yml', ('EquipmentCategoryDefinitions',), 'equipment_categories', 'Id'),
     Collection('items/shard_definitions.yml', ('ShardDefinitions',), 'items', 'Id'),
     Collection('items/stardust_definition.yml', ('StardustDefinitions',), 'items', 'Id'),
@@ -80,7 +82,20 @@ _GAMEPLAY_ARRAYS = {
     'GrantedConditions': 'conditions', 'GrantedConditionsAfterFirstTick': 'conditions',
     'CraftingRecipeIds': 'recipes', 'UpgradeEquipmentCategoryIds': 'equipment_categories',
 }
-_ENEMY_SCALARS = {'ability': 'abilities', 'ItemId': 'items', 'DamageSource': 'damage'}
+_ENEMY_SCALARS = {'ability': 'abilities', 'ItemId': 'items', 'DamageSource': 'damage',
+                  'PresentationId': 'weapon_presentations'}
+_WEAPON_SCALARS = {**_GAMEPLAY_SCALARS, 'PresentationId': 'weapon_presentations'}
+_TOOL_SCALARS = {**_GAMEPLAY_SCALARS, 'PresentationId': 'tool_presentations'}
+
+
+def gameplay_references(document):
+    if document == 'enemies.yml':
+        return _ENEMY_SCALARS, {}
+    if document in ('items/light_weapon.yml', 'items/medium_weapon.yml', 'items/heavy_weapon.yml'):
+        return _WEAPON_SCALARS, _GAMEPLAY_ARRAYS
+    if document in ('items/mining_laser.yml', 'items/repairing_laser.yml'):
+        return _TOOL_SCALARS, _GAMEPLAY_ARRAYS
+    return _GAMEPLAY_SCALARS, _GAMEPLAY_ARRAYS
 
 
 def describe_collections(documents=None) -> tuple[Collection, ...]:
@@ -150,10 +165,8 @@ def describe_references(documents: dict) -> list[Reference]:
                 walk(document, value, pointer + (index,), scalars, arrays)
 
     for document, contents in documents.items():
-        if document == 'enemies.yml':
-            walk(document, contents, (), _ENEMY_SCALARS, {})
-        elif not document.startswith('worlds/'):
-            walk(document, contents, (), _GAMEPLAY_SCALARS, _GAMEPLAY_ARRAYS)
+        if not document.startswith('worlds/'):
+            walk(document, contents, (), *gameplay_references(document))
             for index, item in enumerate(contents.get('Items', [])):
                 if 'Tier' in item:
                     add(document, ('Items', index, 'Tier'), 'equipment_tiers', item['Tier'])

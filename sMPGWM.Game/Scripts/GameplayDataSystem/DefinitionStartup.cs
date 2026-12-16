@@ -14,9 +14,11 @@ public partial class DefinitionStartup : Node
         {
             Log.Debug("Preparing gameplay definitions and presentation assets.");
             GameplayDefinitions.Initialize();
-            ShipSystem.ShipPreparation.Prepare(GameplayDefinitions.Current.Ships.All);
-            SpaceStationSystem.SpaceStationPreparation.Prepare(GameplayDefinitions.Current.SpaceStations.All);
-            VfxSystem.VfxAssetProvider.Prepare(GameplayDefinitions.Current.Ships.All, GameplayDefinitions.Current.SpaceStations.All);
+            var data = GameplayDefinitions.Current;
+            ShipSystem.ShipPreparation.Prepare(data.Ships.All);
+            SpaceStationSystem.SpaceStationPreparation.Prepare(data.SpaceStations.All);
+            VfxSystem.VfxAssetProvider.Prepare(data.Ships.All, data.SpaceStations.All,
+                data.WeaponPresentations.All, data.ToolPresentations.All);
             Log.Debug("Gameplay definitions and presentation assets are ready.");
         }
         catch (Exception error)

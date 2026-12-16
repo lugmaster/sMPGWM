@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
+using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Scripts.ItemSystem;
 
@@ -52,7 +53,8 @@ internal static class ItemCatalogueLoader
     }
 
     internal static DefinitionSet<ItemDefinition> LoadItems(Func<CatalogueSource, JObject> read,
-        DefinitionSet<ItemCategoryDefinition> categories, Func<string, IconDefinition> resolveIcon)
+        DefinitionSet<ItemCategoryDefinition> categories, Func<string, IconDefinition> resolveIcon,
+        PresentationCatalogues presentations)
     {
         var definitions = new List<ItemDefinition>();
         var sources = new Dictionary<string, CatalogueSource>(StringComparer.Ordinal);
@@ -62,7 +64,7 @@ internal static class ItemCatalogueLoader
             var catalogue = new Catalogue<ItemDefinition>(source,
                 row =>
                 {
-                    var item = ItemDefinitionParser.ParseItem(row, categories.GetById, resolveIcon);
+                    var item = ItemDefinitionParser.ParseItem(row, categories.GetById, resolveIcon, presentations);
                     if (source.RootKey == "ShardDefinitions" && item is not ShardItemDefinition ||
                         source.RootKey == "StardustDefinitions" && item is not StardustItemDefinition)
                         throw new ArgumentException("CategoryId does not match the ingredient catalogue.");

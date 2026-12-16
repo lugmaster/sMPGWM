@@ -8,11 +8,15 @@ public partial class ToolBeamEffect : Node2D
     private static readonly StringName PhaseParameter = new("phase");
     private Polygon2D _beam = null!;
     private ShaderMaterial _material = null!;
+    private ToolPresentationDefinition _definition = null!;
 
-    public void Initialize()
+    public void Initialize(ToolPresentationProfile profile)
     {
+        _definition = profile.Definition;
         _beam = GetNode<Polygon2D>("Beam");
-        _material = (ShaderMaterial)_beam.Material;
+        _beam.UseParentMaterial = false;
+        _material = new ShaderMaterial { Shader = profile.Shader };
+        _beam.Material = _material;
     }
 
     public void SetPulse(AcceptedToolPulse pulse)
@@ -21,7 +25,7 @@ public partial class ToolBeamEffect : Node2D
         GlobalPosition = pulse.Origin;
         GlobalRotation = segment.Angle();
         _beam.Scale = new(segment.Length(), 1);
-        _beam.Modulate = pulse.Kind == ToolKind.Mining ? new Color(0.15f, 0.5f, 1) : new Color(0.15f, 1, 0.35f);
+        _beam.Modulate = pulse.Kind == ToolKind.Mining ? _definition.MiningColor : _definition.RepairingColor;
         Visible = true;
     }
 

@@ -32,7 +32,9 @@ public class DefinitionPreparationTests
         Assert.That(inputs.ContainsKey("enemies.schema.yml"), Is.True);
         foreach (var file in new[] { "loadouts.yml", "loadouts.schema.yml", "starting_inventories.yml", "starting_inventories.schema.yml", "station_loadout.yml", "station_loadout.schema.yml", "trading_policy.yml", "trading_policy.schema.yml", "space_station_definitions.yml", "space_station_schema.yml", "crafting_recipe_definitions.yml", "crafting_recipe_definitions.schema.yml" })
             Assert.That(inputs.ContainsKey(file), Is.True, file);
-        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("19:flat-enemies"));
+        Assert.That(inputs["weapon_presentations.yml"], Is.EqualTo(File.ReadAllText(ProjectSettings.GlobalizePath("user://config/gameplay/weapon_presentations.yml"))));
+        Assert.That(inputs.ContainsKey("weapon_presentations.schema.yml"), Is.True);
+        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("20:presentation-profiles"));
         Assert.That(inputs.ContainsKey("item_schema.yml"), Is.False);
         Assert.That(inputs.ContainsKey("ItemDefinitions.yml"), Is.False);
         foreach (var file in new[] { "modifier_definitions.yml", "equipment_tier_definitions.yml", "equipment_category_definitions.yml",

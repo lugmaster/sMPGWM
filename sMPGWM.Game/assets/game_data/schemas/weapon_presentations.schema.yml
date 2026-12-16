@@ -1,0 +1,112 @@
+$schema: http://json-schema.org/draft-07/schema#
+Version: '3.0'
+type: object
+additionalProperties: false
+required: [Version, SchemaVersion, WeaponPresentations, ToolPresentations]
+properties:
+  Version:
+    type: string
+    pattern: ^3\.[0-9]+(?![\s\S])
+  SchemaVersion:
+    type: string
+    const: '3.0'
+  WeaponPresentations:
+    type: array
+    minItems: 1
+    maxItems: 256
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - Id
+      - FireSoundPath
+      - MuzzleScenePath
+      - MuzzleAnimation
+      - TracerScenePath
+      - TracerDurationMs
+      - ImpactScenePath
+      - ImpactAnimation
+      properties:
+        Id:
+          $ref: '#/definitions/id'
+        FireSoundPath:
+          $ref: '#/definitions/sound'
+        MuzzleScenePath:
+          $ref: '#/definitions/scene'
+        MuzzleAnimation:
+          type: string
+          pattern: \S
+        TracerScenePath:
+          $ref: '#/definitions/scene'
+        TracerDurationMs:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        ImpactScenePath:
+          $ref: '#/definitions/scene'
+        ImpactAnimation:
+          type: string
+          pattern: \S
+        MuzzleShaderPath:
+          $ref: '#/definitions/shader'
+        TracerShaderPath:
+          $ref: '#/definitions/shader'
+        ImpactShaderPath:
+          $ref: '#/definitions/shader'
+        MuzzleCapacity:
+          type: integer
+          minimum: 1
+          maximum: 512
+          default: 192
+        TracerCapacity:
+          type: integer
+          minimum: 1
+          maximum: 512
+          default: 224
+        ImpactCapacity:
+          type: integer
+          minimum: 1
+          maximum: 512
+          default: 416
+  ToolPresentations:
+    type: array
+    minItems: 1
+    maxItems: 256
+    items:
+      type: object
+      additionalProperties: false
+      required: [Id, BeamScenePath, BeamShaderPath, MiningColor, RepairingColor]
+      properties:
+        Id:
+          $ref: '#/definitions/id'
+        BeamScenePath:
+          $ref: '#/definitions/scene'
+        BeamShaderPath:
+          $ref: '#/definitions/shader'
+        PulseSoundPath:
+          $ref: '#/definitions/sound'
+        MiningColor:
+          $ref: '#/definitions/color'
+        RepairingColor:
+          $ref: '#/definitions/color'
+definitions:
+  id:
+    type: string
+    pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+  scene:
+    type: string
+    pattern: ^res://(?!.*\.\./)[^\r\n\\]+\.(tscn|scn)(?![\s\S])
+  shader:
+    type: string
+    pattern: ^res://(?!.*\.\./)[^\r\n\\]+\.(gdshader|tres|res)(?![\s\S])
+  sound:
+    type: string
+    pattern: ^res://(?!.*\.\./)[^\r\n\\]+\.(wav|ogg|mp3|tres|res)(?![\s\S])
+  color:
+    type: array
+    minItems: 3
+    maxItems: 3
+    items:
+      type: number
+      minimum: 0
+      maximum: 1

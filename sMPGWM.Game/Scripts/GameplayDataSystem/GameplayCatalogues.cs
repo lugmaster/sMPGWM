@@ -9,6 +9,7 @@ using sMPGWM.Scripts.ConditionSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.StatSystem;
+using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Scripts.GameplayDataSystem;
 
@@ -39,16 +40,21 @@ public sealed class GameplayCatalogues
     public DefinitionSet<ConditionDefinition> Conditions { get; }
     public DefinitionSet<ProjectileDefinition> Projectiles { get; }
     public DefinitionSet<DamageSourceDefinition> DamageSources { get; }
+    public DefinitionSet<WeaponPresentationDefinition> WeaponPresentations { get; }
+    public DefinitionSet<ToolPresentationDefinition> ToolPresentations { get; }
 
     internal GameplayCatalogues(AbilityDefinitions abilities, DefinitionSet<EffectDefinition> effects, DefinitionSet<BehaviourDefinition> behaviours,
         DefinitionSet<TargetingDefinition> targeting, DefinitionSet<BehaviourClassificationDefinition> classifications, DefinitionSet<StatDefinition> stats,
         DefinitionSet<ConditionDefinition> conditions, DefinitionSet<ProjectileDefinition> projectiles, DefinitionSet<DamageSourceDefinition> damageSources,
-        DefinitionSet<ItemCategoryDefinition> itemCategories, DefinitionSet<ItemDefinition> items, DefinitionSet<ShipDefinition> ships)
+        PresentationCatalogues presentations, DefinitionSet<ItemCategoryDefinition> itemCategories,
+        DefinitionSet<ItemDefinition> items, DefinitionSet<ShipDefinition> ships)
     {
         ItemCategories = itemCategories; Items = items; Ships = ships;
         AbilityDefinitions = abilities; Effects = effects; Behaviours = behaviours; Targeting = targeting;
         Classifications = classifications; Stats = stats; Conditions = conditions;
         Projectiles = projectiles; DamageSources = damageSources;
+        WeaponPresentations = presentations.Weapons;
+        ToolPresentations = presentations.Tools;
         GameplayCatalogueValidator.Validate(this);
         GameplayCatalogueValidator.ValidateItems(this, Items.All);
         CatalogueParser.WithSource(GameplayCatalogueLoader.ShipSource, () =>

@@ -235,9 +235,7 @@ properties:
               - Energy
             PresentationId:
               type: string
-              enum:
-              - smg_standard
-              - laser_standard
+              pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
             DamageSource:
               type: string
               maxLength: 64

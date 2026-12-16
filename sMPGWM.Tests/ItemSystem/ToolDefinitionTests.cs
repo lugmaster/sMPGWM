@@ -76,17 +76,16 @@ public sealed class ToolDefinitionTests
         var document = GameplayTestData.Read("items/mining_laser.yml", "items/mining_laser.schema.yml");
         document["Items"]![0]![field] = JToken.Parse(value);
         var categories = ItemCatalogueLoader.LoadCategories(Read, _ => null!);
-        Assert.Throws<ArgumentException>(() => ItemDefinitionParser.ParseItem(document["Items"]![0]!, categories.GetById, _ => null!));
+        var presentations = GameplayTestData.LoadPresentations();
+        Assert.Throws<ArgumentException>(() => ItemDefinitionParser.ParseItem(document["Items"]![0]!, categories.GetById, _ => null!, presentations));
     }
 
     [Test]
-    public void ToolPresentationDoesNotRequireAWeaponPresentationProfile()
+    public void ToolPresentationResolvesIndependentlyOfWeaponProfiles()
     {
-        var data = GameplayTestData.Load(edit: (file, document) =>
-        {
-            if (file == "mining_laser.yml") document["Items"]![0]!["PresentationId"] = "future_tool_visual";
-        });
+        var data = GameplayTestData.Load();
         var item = new ItemEntity(default, data.Items.GetById("mining_laser_mk1"), 1);
+        Assert.That(((ToolItemDefinition)item.ItemDefinition).Presentation, Is.SameAs(data.ToolPresentations.GetById("shader")));
         Assert.That(item.WeaponExecutionPlan, Is.Null);
         Assert.That(item.ToolRuntimeState, Is.Not.Null);
     }

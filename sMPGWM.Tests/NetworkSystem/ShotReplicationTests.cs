@@ -8,24 +8,25 @@ namespace sMPGWM.Tests.NetworkSystem;
 
 public sealed class ShotReplicationTests
 {
+    private const int ProfileCount = 3;
+
     [Test]
     public void PreparedShotCodecStorageDoesNotAllocateDuringRepeatedBatches()
     {
-        var codec = new sMPGWM.Tests.MovementSystem.MovementCodecFixture();
         var shots = new[] { Shot(Guid.NewGuid()) };
         var decoded = new AcceptedShot[1];
         var bytes = new byte[ShotEventCodec.HeaderBytes + ShotEventCodec.EventBytes];
         for (var i = 0; i < 100; i++)
         {
-            ShotEventCodec.EncodeInto(shots, bytes);
-            ShotEventCodec.TryDecode(bytes, decoded, out _);
+            ShotEventCodec.EncodeInto(shots, bytes, ProfileCount);
+            ShotEventCodec.TryDecode(bytes, decoded, ProfileCount, out _);
         }
         var before = GC.GetAllocatedBytesForCurrentThread();
         var valid = true;
         for (var i = 0; i < 1000; i++)
         {
-            ShotEventCodec.EncodeInto(shots, bytes);
-            valid &= ShotEventCodec.TryDecode(bytes, decoded, out var count) && count == 1;
+            ShotEventCodec.EncodeInto(shots, bytes, ProfileCount);
+            valid &= ShotEventCodec.TryDecode(bytes, decoded, ProfileCount, out var count) && count == 1;
         }
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.That(valid, Is.True);
@@ -39,38 +40,53 @@ public sealed class ShotReplicationTests
     [Test]
     public void ExactMaximumBatchPreservesIndependentShieldContactAndFitsBudget()
     {
-        var codec = new sMPGWM.Tests.MovementSystem.MovementCodecFixture();
         var session = Guid.NewGuid();
         var source = new AcceptedShot[ShotEventCodec.MaxEvents];
         for (var i = 0; i < source.Length; i++) source[i] = Shot(session, i + 1);
-        var bytes = ShotEventCodec.Encode(source);
+        var bytes = ShotEventCodec.Encode(source, ProfileCount);
         Assert.That(bytes.Length, Is.EqualTo(1139));
         Assert.That(bytes.Length, Is.LessThanOrEqualTo(ShotEventCodec.MaxBytes));
         var destination = new AcceptedShot[source.Length];
-        Assert.That(ShotEventCodec.TryDecode(bytes, destination, out var count), Is.True);
+        Assert.That(ShotEventCodec.TryDecode(bytes, destination, ProfileCount, out var count), Is.True);
         Assert.That(count, Is.EqualTo(source.Length));
         Assert.That(destination, Is.EqualTo(source));
-        var manyFixtures = ShotEventCodec.Encode(new[] { source[0] with { Muzzle = 1000 } });
-        Assert.That(ShotEventCodec.TryDecode(manyFixtures, destination, out _), Is.True);
+        var manyFixtures = ShotEventCodec.Encode(new[] { source[0] with { Muzzle = 1000 } }, ProfileCount);
+        Assert.That(ShotEventCodec.TryDecode(manyFixtures, destination, ProfileCount, out _), Is.True);
         Assert.That(destination[0].Muzzle, Is.EqualTo(1000));
-        Assert.That(ShotEventCodec.TryDecode(bytes.AsSpan(0, bytes.Length - 1), destination, out _), Is.False);
-        Assert.That(ShotEventCodec.TryDecode(new byte[1201], destination, out _), Is.False);
+        Assert.That(ShotEventCodec.TryDecode(bytes.AsSpan(0, bytes.Length - 1), destination, ProfileCount, out _), Is.False);
+        Assert.That(ShotEventCodec.TryDecode(new byte[1201], destination, ProfileCount, out _), Is.False);
+    }
+
+    [TestCase(1)]
+    [TestCase(3)]
+    [TestCase(256)]
+    public void ProfileMustFitTheReceivingCatalogueAndTheWireByte(int profileCount)
+    {
+        var shot = Shot(Guid.NewGuid()) with { Profile = profileCount - 1 };
+        var bytes = ShotEventCodec.Encode(new[] { shot }, profileCount);
+        var destination = new AcceptedShot[1];
+        Assert.That(ShotEventCodec.TryDecode(bytes, destination, profileCount, out var count), Is.True);
+        Assert.That(count, Is.EqualTo(1));
+        Assert.That(destination[0], Is.EqualTo(shot));
+        Assert.That(ShotEventCodec.TryDecode(bytes, destination, profileCount - 1, out count), Is.False);
+        Assert.That(count, Is.Zero);
+        Assert.Throws<ArgumentException>(() => ShotEventCodec.Encode(new[] { shot with { Profile = profileCount } }, profileCount));
+        Assert.That(ShotEventCodec.IsValid(shot, 257), Is.False);
     }
 
     [Test]
     public void WholeBatchRejectsInvalidGeometryFlagsIdentityAndReferences()
     {
-        var codec = new sMPGWM.Tests.MovementSystem.MovementCodecFixture();
         var shot = Shot(Guid.NewGuid());
-        Assert.That(ShotEventCodec.IsValid(shot with { Origin = new Vector2(float.NaN, 0) }), Is.False);
-        Assert.That(ShotEventCodec.IsValid(shot with { Normal = Vector2.Zero }), Is.False);
-        Assert.That(ShotEventCodec.IsValid(shot with { Hit = false }), Is.False);
-        Assert.That(ShotEventCodec.IsValid(shot with { Entity = 0 }), Is.False);
-        Assert.That(ShotEventCodec.IsValid(shot with { Item = ulong.MaxValue }), Is.False);
-        Assert.That(ShotEventCodec.IsValid(shot with { Profile = 2 }), Is.False);
-        var bytes = ShotEventCodec.Encode(new[] { shot, shot with { Sequence = 2 } });
+        Assert.That(ShotEventCodec.IsValid(shot with { Origin = new Vector2(float.NaN, 0) }, ProfileCount), Is.False);
+        Assert.That(ShotEventCodec.IsValid(shot with { Normal = Vector2.Zero }, ProfileCount), Is.False);
+        Assert.That(ShotEventCodec.IsValid(shot with { Hit = false }, ProfileCount), Is.False);
+        Assert.That(ShotEventCodec.IsValid(shot with { Entity = 0 }, ProfileCount), Is.False);
+        Assert.That(ShotEventCodec.IsValid(shot with { Item = ulong.MaxValue }, ProfileCount), Is.False);
+        Assert.That(ShotEventCodec.IsValid(shot with { Profile = -1 }, ProfileCount), Is.False);
+        var bytes = ShotEventCodec.Encode(new[] { shot, shot with { Sequence = 2 } }, ProfileCount);
         bytes[^1] = 4;
-        Assert.That(ShotEventCodec.TryDecode(bytes, new AcceptedShot[2], out var count), Is.False);
+        Assert.That(ShotEventCodec.TryDecode(bytes, new AcceptedShot[2], ProfileCount, out var count), Is.False);
         Assert.That(count, Is.Zero);
     }
 

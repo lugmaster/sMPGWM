@@ -6,9 +6,10 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 public static class ToolPulseCodec
 {
-    public const int HeaderBytes = 17, EventBytes = 49, MaxEvents = 23;
+    public const int HeaderBytes = 17, EventBytes = 50, MaxEvents = (1200 - HeaderBytes) / EventBytes;
+    public const int MaxProfiles = byte.MaxValue + 1;
 
-    public static void EncodeInto(Guid session, ReadOnlySpan<AcceptedToolPulse> pulses, Span<byte> bytes)
+    public static void EncodeInto(Guid session, ReadOnlySpan<AcceptedToolPulse> pulses, Span<byte> bytes, int profileCount)
     {
         if (session == Guid.Empty || pulses.Length is < 1 or > MaxEvents ||
             bytes.Length != HeaderBytes + pulses.Length * EventBytes) throw new ArgumentException("Invalid tool pulse batch.");
@@ -16,14 +17,16 @@ public static class ToolPulseCodec
         writer.Guid(session); writer.Byte((byte)pulses.Length);
         foreach (var pulse in pulses)
         {
-            if (pulse.Session != session || !IsValid(pulse)) throw new ArgumentException("Invalid tool pulse.");
+            if (pulse.Session != session || !IsValid(pulse, profileCount)) throw new ArgumentException("Invalid tool pulse.");
             writer.Long(pulse.Tick); writer.Int(pulse.Shooter); writer.Long((long)pulse.Item);
-            writer.Long(pulse.Sequence); writer.Byte((byte)pulse.Kind); writer.Int(pulse.DurationTicks);
+            writer.Long(pulse.Sequence); writer.Byte((byte)pulse.Kind); writer.Byte((byte)pulse.Profile);
+            writer.Int(pulse.DurationTicks);
             writer.Vector(pulse.Origin); writer.Vector(pulse.Endpoint);
         }
     }
 
-    public static bool TryDecode(ReadOnlySpan<byte> bytes, Span<AcceptedToolPulse> pulses, out Guid session, out int count)
+    public static bool TryDecode(ReadOnlySpan<byte> bytes, Span<AcceptedToolPulse> pulses, int profileCount,
+        out Guid session, out int count)
     {
         session = default; count = 0;
         if (bytes.Length < HeaderBytes || bytes.Length > HeaderBytes + MaxEvents * EventBytes) return false;
@@ -34,15 +37,17 @@ public static class ToolPulseCodec
         for (var i = 0; i < length; i++)
         {
             var pulse = new AcceptedToolPulse(session, reader.Long(), reader.Int(), unchecked((ulong)reader.Long()),
-                reader.Long(), (ToolKind)reader.Byte(), reader.Int(), reader.Vector(), reader.Vector());
-            if (!IsValid(pulse)) return false;
+                reader.Long(), (ToolKind)reader.Byte(), reader.Byte(), reader.Int(), reader.Vector(), reader.Vector());
+            if (!IsValid(pulse, profileCount)) return false;
             pulses[i] = pulse;
         }
         count = length;
         return true;
     }
 
-    public static bool IsValid(AcceptedToolPulse pulse) => pulse.Session != Guid.Empty &&
+    public static bool IsValid(in AcceptedToolPulse pulse, int profileCount) =>
+        profileCount is > 0 and <= MaxProfiles && pulse.Profile >= 0 && pulse.Profile < profileCount &&
+        pulse.Session != Guid.Empty &&
         pulse.Tick is >= 0 and <= SnapshotEnvelope.MaxTick && pulse.Shooter > 0 &&
         pulse.Item is > 0 and <= long.MaxValue && pulse.Sequence is > 0 and < long.MaxValue &&
         pulse.Kind is ToolKind.Mining or ToolKind.Repairing && pulse.DurationTicks is > 0 and <= 3600 &&

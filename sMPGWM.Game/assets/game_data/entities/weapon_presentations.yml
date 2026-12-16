@@ -1,0 +1,32 @@
+Version: "3.8"
+SchemaVersion: "3.0"
+WeaponPresentations:
+# Optional MuzzleShaderPath, TracerShaderPath and ImpactShaderPath override the scene's Visual material.
+- Id: smg_standard
+  FireSoundPath: res://assets/audio/sound_effects/shooting_smg_standard/shooting_smg_standard.wav
+  MuzzleScenePath: res://scenes/vfx/muzzle_flashes/muzzle_smg_standard/muzzle_smg_standard.tscn
+  MuzzleAnimation: flash
+  TracerScenePath: res://scenes/vfx/tracers/tracer_smg_standard/tracer_smg_standard.tscn
+  TracerDurationMs: 80
+  ImpactScenePath: res://scenes/vfx/impacts/metal_impact_smg_standard/metal_impact_smg_standard.tscn
+  ImpactAnimation: impact
+  MuzzleCapacity: 192
+  TracerCapacity: 224
+  ImpactCapacity: 416
+- Id: laser_standard
+  FireSoundPath: res://assets/audio/sound_effects/shooting_laser_standard/shooting_laser_standard.wav
+  MuzzleScenePath: res://scenes/vfx/muzzle_flashes/muzzle_laser_standard/muzzle_laser_standard.tscn
+  MuzzleAnimation: flash
+  TracerScenePath: res://scenes/vfx/tracers/tracer_laser_standard/tracer_laser_standard.tscn
+  TracerDurationMs: 80
+  ImpactScenePath: res://scenes/vfx/impacts/metal_impact_laser_standard/metal_impact_laser_standard.tscn
+  ImpactAnimation: impact
+  MuzzleCapacity: 128
+  TracerCapacity: 128
+  ImpactCapacity: 224
+ToolPresentations:
+- Id: shader
+  BeamScenePath: res://scenes/vfx/ToolBeam.tscn
+  BeamShaderPath: res://assets/shaders/tool_beam.gdshader
+  MiningColor: [0.15, 0.5, 1]
+  RepairingColor: [0.15, 1, 0.35]

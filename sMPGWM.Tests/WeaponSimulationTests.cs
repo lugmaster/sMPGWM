@@ -5,7 +5,6 @@ using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
-using sMPGWM.Scripts.VfxSystem;
 using sMPGWM.Scripts.WeaponSystem;
 using sMPGWM.Scripts.WorldSystem;
 
@@ -88,8 +87,7 @@ public sealed class WeaponSimulationTests
             Assert.That(shots.Count, Is.EqualTo(1));
             Assert.That(shots[0].Item, Is.EqualTo(item.Id.Value));
             Assert.That(item.WeaponExecutionPlan, Is.SameAs(WeaponDefinitionCompiler.Prepare(item.ItemDefinition)));
-            var invalid = (WeaponItemDefinition)item.ItemDefinition with { PresentationId = "missing" };
-            Assert.Throws<ArgumentException>(() => WeaponDefinitionCompiler.Prepare(invalid));
+            Assert.That(shots[0].Profile, Is.EqualTo(((WeaponItemDefinition)item.ItemDefinition).Presentation.Index));
         }
         finally { world.Clear(); world.Free(); }
     }
@@ -186,7 +184,8 @@ public sealed class WeaponSimulationTests
     public void PlayableDefinitionsRejectUnsupportedProfilesAndCadenceBeforeActivation()
     {
         var weapon = (WeaponItemDefinition)GameplayDefinitions.Current.Items.GetById("vulcan_mk1");
-        Assert.Throws<ArgumentException>(() => ShipWeaponController.ValidateDefinition(weapon with { PresentationId = "missing" }));
+        var invalid = weapon with { Presentation = weapon.Presentation with { Index = 256 } };
+        Assert.Throws<ArgumentException>(() => ShipWeaponController.ValidateDefinition(invalid));
         Assert.Throws<ArgumentException>(() => ShipWeaponController.ValidateDefinition(weapon with { AttackSpeed = 61 }));
         Assert.DoesNotThrow(() => ShipWeaponController.ValidateDefinition(weapon with { AttackSpeed = 60 }));
     }
@@ -464,10 +463,11 @@ public sealed class WeaponSimulationTests
             for (var tick = 0; tick <= lastShot; tick++) weapons.Step(tick, _ => false);
             Assert.That(shots.Count, Is.EqualTo(61));
             Assert.That(shots[^1].Tick, Is.EqualTo(lastShot));
-            Assert.That(WeaponPresentationProfiles.GetId(shots[0].Profile), Is.EqualTo("laser_standard"));
+            var presentations = GameplayDefinitions.Current.WeaponPresentations.All;
+            Assert.That(presentations[shots[0].Profile].Id, Is.EqualTo("laser_standard"));
             Assert.That(shots[0].Muzzle, Is.Zero);
             Assert.That(shots[1].Muzzle, Is.EqualTo(1));
-            Assert.That(sMPGWM.Scripts.NetworkSystem.ShotEventCodec.IsValid(shots[0]), Is.True);
+            Assert.That(sMPGWM.Scripts.NetworkSystem.ShotEventCodec.IsValid(shots[0], presentations.Count), Is.True);
             Assert.That(world.ItemStore.IsEmpty, Is.True);
             restored.RestoreState(world.CaptureState(lastShot, 0));
             Assert.That(restored.ItemStore.IsEmpty, Is.True);

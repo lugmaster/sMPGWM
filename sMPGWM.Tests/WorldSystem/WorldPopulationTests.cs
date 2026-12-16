@@ -83,7 +83,7 @@ public sealed class WorldPopulationTests
         foreach (var ship in world.Entities.Values)
         {
             Assert.That(ship.Agent!.CaptureState().SquadId, Is.EqualTo(ship.GlobalPosition == left ? 11 : 22));
-            Assert.That(ship.Definition.Enemy!.Weapon.PresentationId, Is.EqualTo("laser_standard"));
+            Assert.That(ship.Definition.Enemy!.Weapon.Presentation.Id, Is.EqualTo("laser_standard"));
         }
         world.Clear();
         Assert.That(world.Entities, Is.Empty);

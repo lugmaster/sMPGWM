@@ -26,13 +26,11 @@ theme_override_constants/v_separation = 8
 columns = 2
 metadata/_tab_index = 0
 
-[node name="Weapons" parent="." instance=ExtResource("2_fixture")]
-layout_mode = 2
+[node name="Weapons" parent="." unique_id=1923567281 instance=ExtResource("2_fixture")]
 metadata/_tab_index = 1
 
-[node name="Tools" parent="." instance=ExtResource("2_fixture")]
+[node name="Tools" parent="." unique_id=364235009 instance=ExtResource("2_fixture")]
 visible = false
-layout_mode = 2
 metadata/_tab_index = 2
 
 [node name="Crew" type="Control" parent="." unique_id=1853209317]
@@ -40,7 +38,7 @@ visible = false
 layout_mode = 2
 metadata/_tab_index = 3
 
-[node name="Stats" type="ScrollContainer" parent="."]
+[node name="Stats" type="ScrollContainer" parent="." unique_id=34035077]
 visible = false
 layout_mode = 2
 horizontal_scroll_mode = 0
@@ -49,7 +47,7 @@ SectionScene = ExtResource("4_section")
 EntryScene = ExtResource("5_entry")
 metadata/_tab_index = 4
 
-[node name="Sections" type="VBoxContainer" parent="Stats"]
+[node name="Sections" type="VBoxContainer" parent="Stats" unique_id=206682625]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10

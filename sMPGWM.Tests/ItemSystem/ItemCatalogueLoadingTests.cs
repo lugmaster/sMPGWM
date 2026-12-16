@@ -20,7 +20,7 @@ public sealed class ItemCatalogueLoadingTests
             documents.Add(source.FileName, document);
             foreach (var row in (JArray)document[source.RootKey]!) expectedIds.Add((string)row["Id"]!);
             return document;
-        }, categories, _ => null!);
+        }, categories, _ => null!, GameplayTestData.LoadPresentations());
         Assert.That(items.All.Count, Is.EqualTo(expectedIds.Count));
         for (var index = 0; index < expectedIds.Count; index++)
             Assert.That(items.All[index].Id, Is.EqualTo(expectedIds[index]));
@@ -51,7 +51,7 @@ public sealed class ItemCatalogueLoadingTests
             var document = Read(source);
             if (source.FileName == "hull.yml") document[source.RootKey]![0]!["Id"] = "ion_thruster";
             return document;
-        }, categories, _ => null!));
+        }, categories, _ => null!, GameplayTestData.LoadPresentations()));
         Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("hull.yml"));
         Assert.That(error.Message, Does.Contain("hull.yml").And.Contain("engine.yml").And.Contain("ion_thruster"));
     }
@@ -65,7 +65,7 @@ public sealed class ItemCatalogueLoadingTests
             var document = Read(source);
             if (source.FileName == "hull.yml") document["Version"] = "unsupported";
             return document;
-        }, categories, _ => null!));
+        }, categories, _ => null!, GameplayTestData.LoadPresentations()));
         Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("hull.yml"));
         Assert.That(error.Message, Does.Contain("Version").And.Contain("mismatch"));
     }
@@ -75,7 +75,7 @@ public sealed class ItemCatalogueLoadingTests
     {
         var categories = ItemCatalogueLoader.LoadCategories(Read, _ => null!);
         var tabs = ItemCatalogueLoader.LoadTabs(Read, _ => null!);
-        var items = ItemCatalogueLoader.LoadItems(Read, categories, _ => null!);
+        var items = ItemCatalogueLoader.LoadItems(Read, categories, _ => null!, GameplayTestData.LoadPresentations());
         Assert.That(tabs.GetById("crafting").DisplayName, Is.EqualTo("Crafting"));
         Assert.That(categories.GetById("resource").TabCategoryId, Is.EqualTo("crafting"));
         Assert.That(categories.GetById("material").TabCategoryId, Is.EqualTo("crafting"));

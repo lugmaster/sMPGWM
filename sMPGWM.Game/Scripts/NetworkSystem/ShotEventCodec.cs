@@ -11,16 +11,17 @@ public static class ShotEventCodec
     public const int HeaderBytes = 17;
     public const int EventBytes = 66;
     public const int MaxEvents = (MaxBytes - HeaderBytes) / EventBytes;
+    public const int MaxProfiles = byte.MaxValue + 1;
 
-    public static byte[] Encode(ReadOnlySpan<AcceptedShot> shots)
+    public static byte[] Encode(ReadOnlySpan<AcceptedShot> shots, int profileCount)
     {
         if (shots.Length is < 1 or > MaxEvents) throw new ArgumentException("Invalid shot batch size.");
         var bytes = new byte[HeaderBytes + shots.Length * EventBytes];
-        EncodeInto(shots, bytes);
+        EncodeInto(shots, bytes, profileCount);
         return bytes;
     }
 
-    public static void EncodeInto(ReadOnlySpan<AcceptedShot> shots, Span<byte> bytes)
+    public static void EncodeInto(ReadOnlySpan<AcceptedShot> shots, Span<byte> bytes, int profileCount)
     {
         if (shots.Length is < 1 or > MaxEvents || bytes.Length != HeaderBytes + shots.Length * EventBytes)
             throw new ArgumentException("Invalid shot batch size.");
@@ -30,7 +31,7 @@ public static class ShotEventCodec
         var offset = HeaderBytes;
         foreach (var shot in shots)
         {
-            if (shot.Session != session || !IsValid(shot)) throw new ArgumentException("Invalid shot event.");
+            if (shot.Session != session || !IsValid(shot, profileCount)) throw new ArgumentException("Invalid shot event.");
             WriteLong(bytes, ref offset, shot.Tick);
             WriteLong(bytes, ref offset, checked((long)shot.Item));
             BinaryPrimitives.WriteInt32LittleEndian(bytes[offset..], shot.Entity); offset += 4;
@@ -45,7 +46,7 @@ public static class ShotEventCodec
         }
     }
 
-    public static bool TryDecode(ReadOnlySpan<byte> bytes, Span<AcceptedShot> destination, out int count)
+    public static bool TryDecode(ReadOnlySpan<byte> bytes, Span<AcceptedShot> destination, int profileCount, out int count)
     {
         count = 0;
         if (bytes.Length < HeaderBytes || bytes.Length > MaxBytes) return false;
@@ -69,16 +70,18 @@ public static class ShotEventCodec
             var flags = bytes[offset++];
             var shot = new AcceptedShot(session, tick, unchecked((ulong)item), entity, generation, sequence,
                 profile, muzzle, origin, endpoint, normal, (flags & 1) != 0, (flags & 2) != 0);
-            if (flags > 3 || !IsValid(shot)) return false;
+            if (flags > 3 || !IsValid(shot, profileCount)) return false;
             destination[i] = shot;
         }
         count = length;
         return true;
     }
 
-    public static bool IsValid(in AcceptedShot shot) => shot.Session != Guid.Empty && shot.Tick >= 0 && shot.Tick <= SnapshotEnvelope.MaxTick &&
+    public static bool IsValid(in AcceptedShot shot, int profileCount) =>
+        profileCount is > 0 and <= MaxProfiles && shot.Profile >= 0 && shot.Profile < profileCount &&
+        shot.Session != Guid.Empty && shot.Tick >= 0 && shot.Tick <= SnapshotEnvelope.MaxTick &&
         shot.Item is > 0 and <= long.MaxValue && shot.Entity > 0 && shot.Generation >= 0 && shot.Generation <= SnapshotEnvelope.MaxTick &&
-        shot.Sequence > 0 && shot.Sequence < long.MaxValue && shot.Profile is >= 0 and < 2 && shot.Muzzle >= 0 &&
+        shot.Sequence > 0 && shot.Sequence < long.MaxValue && shot.Muzzle >= 0 &&
         shot.Origin.IsFinite() && shot.Endpoint.IsFinite() && shot.Normal.IsFinite() && (!shot.ShieldContact || shot.Hit) &&
         (!shot.Hit || shot.Normal.LengthSquared() is >= .99f and <= 1.01f);
 

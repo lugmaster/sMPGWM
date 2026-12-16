@@ -30,7 +30,7 @@ public sealed class PlayerRespawnTests
         using var weapons = new WeaponSimulation(world);
         var effects = new ShotPresentationController();
         world.AddChild(effects);
-        effects.Initialize();
+        effects.Initialize(VfxAssetProvider.Current);
         var session = Guid.NewGuid();
         effects.Clear(-1, session);
         var networkWindow = new sMPGWM.Scripts.NetworkSystem.ShotSequenceWindow();

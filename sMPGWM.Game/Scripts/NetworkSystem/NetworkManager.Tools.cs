@@ -1,12 +1,14 @@
 using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using Godot;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ToolSystem;
 
 namespace sMPGWM.Scripts.NetworkSystem;
 
 public partial class NetworkManager
 {
+    private static int ToolProfileCount => GameplayDefinitions.Current.ToolPresentations.All.Count;
     private readonly AcceptedToolPulse[] _toolPulses = new AcceptedToolPulse[WorldTopology.MaxEntities * 9];
     private readonly AcceptedToolPulse[] _decodedToolPulses = new AcceptedToolPulse[ToolPulseCodec.MaxEvents];
     private readonly byte[][] _toolPulsePackets = CreateToolPulsePackets();
@@ -25,8 +27,8 @@ public partial class NetworkManager
     {
         if (!IsHost() || SynchronizationCoordinator == null || SynchronizationCoordinator.Session == Guid.Empty) return;
         var value = new AcceptedToolPulse(SynchronizationCoordinator.Session, pulse.Tick, GetNetworkEntityIndex(pulse.Shooter),
-            pulse.Item, pulse.Sequence, pulse.Kind, pulse.DurationTicks, pulse.Origin, pulse.Endpoint);
-        if (!ToolPulseCodec.IsValid(value)) return;
+            pulse.Item, pulse.Sequence, pulse.Kind, pulse.Profile, pulse.DurationTicks, pulse.Origin, pulse.Endpoint);
+        if (!ToolPulseCodec.IsValid(value, ToolProfileCount)) return;
         ToolPulseReceived?.Invoke(value);
         if (_toolPulseCount == _toolPulses.Length) PublishToolPulses();
         _toolPulses[_toolPulseCount++] = value;
@@ -40,7 +42,7 @@ public partial class NetworkManager
         {
             var count = Math.Min(ToolPulseCodec.MaxEvents, _toolPulseCount - offset);
             var bytes = _toolPulsePackets[count - 1];
-            ToolPulseCodec.EncodeInto(SynchronizationCoordinator.Session, _toolPulses.AsSpan(offset, count), bytes);
+            ToolPulseCodec.EncodeInto(SynchronizationCoordinator.Session, _toolPulses.AsSpan(offset, count), bytes, ToolProfileCount);
             using Variant payload = bytes;
             foreach (var (peer, join) in recipients)
                 if (join.Phase == PeerJoinPhase.Ready && CanSendToPeer(peer))
@@ -54,7 +56,7 @@ public partial class NetworkManager
     private void ReceiveToolPulses(byte[] bytes)
     {
         if (!IsHostMessage() || _clientJoin.Phase != ClientJoinPhase.Ready || SynchronizationCoordinator == null ||
-            !ToolPulseCodec.TryDecode(bytes, _decodedToolPulses, out var session, out var count) ||
+            !ToolPulseCodec.TryDecode(bytes, _decodedToolPulses, ToolProfileCount, out var session, out var count) ||
             session != SynchronizationCoordinator.Session) return;
         var now = (long)SynchronizationCoordinator.PresentationTick;
         for (var i = 0; i < count; i++)

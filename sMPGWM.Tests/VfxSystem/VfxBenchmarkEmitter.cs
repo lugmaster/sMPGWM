@@ -27,7 +27,8 @@ internal sealed class VfxBenchmarkEmitter
         if (groupRenderer) parent.AddChild(_parent);
         _pooled = pooled; _kind = kind; _scene = scene; _texture = texture; _explosion = explosion; _duration = duration;
         // The unpooled control uses the production renderer with identical prepared assets and frame timing.
-        _pool = new(_parent, pooled ? 64 : 1, kind, duration, scene, frameEnds, texture, explosion);
+        var tool = kind == VfxEffectKind.ToolBeam ? VfxAssetProvider.Current.GetToolProfile(0) : null;
+        _pool = new(_parent, pooled ? 64 : 1, kind, duration, scene, frameEnds, texture, explosion, toolProfile: tool);
     }
 
     public void Spawn(double now, Vector2 position)
@@ -39,6 +40,7 @@ internal sealed class VfxBenchmarkEmitter
             Node2D node = _kind switch
             {
                 VfxEffectKind.Shield => new ShieldFlash(),
+                VfxEffectKind.ToolBeam => VfxAssetProvider.Current.GetToolProfile(0).Beam.Instantiate<ToolBeamEffect>(),
                 VfxEffectKind.Explosion => new Sprite2D
                 {
                     Texture = _texture, Hframes = _explosion!.Columns, Vframes = _explosion.Rows,
@@ -51,7 +53,7 @@ internal sealed class VfxBenchmarkEmitter
             _parent.AddChild(node);
             var animation = node.GetNodeOrNull<AnimatedSprite2D>("Visual");
             animation?.Stop();
-            if (node is ToolBeamEffect beam) beam.Initialize();
+            if (node is ToolBeamEffect beam) beam.Initialize(VfxAssetProvider.Current.GetToolProfile(0));
             effect = new(node, animation)
             {
                 StartSeconds = now, Duration = _duration, Local = true, Origin = position, Endpoint = position
@@ -64,7 +66,7 @@ internal sealed class VfxBenchmarkEmitter
         Spawned++;
         effect.Endpoint = position + new Vector2(70, 0);
         if (effect.Node is ToolBeamEffect tool)
-            tool.SetPulse(new(default, 0, 1, 1, 1, ToolKind.Mining, 12, position, effect.Endpoint));
+            tool.SetPulse(new(default, 0, 1, 1, 1, ToolKind.Mining, 0, 12, position, effect.Endpoint));
         _pool.Refresh(effect, now);
     }
 

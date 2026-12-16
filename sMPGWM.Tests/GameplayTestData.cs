@@ -2,6 +2,7 @@ using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.FileLoadingSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Tests;
 
@@ -75,7 +76,10 @@ internal static class GameplayTestData
 
     internal static DefinitionSet<ShipDefinition> LoadShips(JObject? ships = null) =>
         GameplayCatalogueLoader.LoadShips(source => source == GameplayCatalogueLoader.ShipSource && ships != null
-            ? ships : Read(source.FileName, source.SchemaName), _ => true);
+            ? ships : Read(source.FileName, source.SchemaName), _ => true, LoadPresentations());
+
+    internal static PresentationCatalogues LoadPresentations() =>
+        new(Read(PresentationCatalogues.Source.FileName, PresentationCatalogues.Source.SchemaName));
 
     internal static JObject ReadItems()
     {

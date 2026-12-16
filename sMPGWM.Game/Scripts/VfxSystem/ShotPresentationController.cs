@@ -8,15 +8,14 @@ namespace sMPGWM.Scripts.VfxSystem;
 public partial class ShotPresentationController : Node2D
 {
     public const int QueueCapacity = 512;
-    public const double TracerDuration = .08;
     public const double ShieldDuration = .15;
     private readonly NodePath _shipVisualPath = new("ShipVisuals");
     private readonly Pending[] _pending = new Pending[QueueCapacity];
     private readonly ShotSequenceWindow _dedup = new();
-    private readonly VfxEffectPool[] _pools = new VfxEffectPool[7];
+    private VfxEffectPool[] _pools = [];
     private readonly AudioStreamPlayer2D[] _voices = new AudioStreamPlayer2D[24];
     private readonly double[] _voiceTicks = new double[24];
-    private WeaponPresentationProfile[] _profiles = [];
+    private VfxAssetProvider _assets = null!;
     private int _pendingCount;
     private long _cutoff = -1;
     private Guid _session;
@@ -41,32 +40,33 @@ public partial class ShotPresentationController : Node2D
     public EffectPoolMetrics MuzzleMetrics(int profile) => Metrics(profile, 0);
     public EffectPoolMetrics TracerMetrics(int profile) => Metrics(profile, 1);
     public EffectPoolMetrics ImpactMetrics(int profile) => Metrics(profile, 2);
-    public EffectPoolMetrics ShieldMetrics => _initialized ? _pools[6].Metrics : default;
+    public EffectPoolMetrics ShieldMetrics => _initialized ? _pools[^1].Metrics : default;
     private EffectPoolMetrics Metrics(int profile, int kind)
     {
-        if (profile is < 0 or > 1) throw new ArgumentOutOfRangeException(nameof(profile));
-        return _initialized ? _pools[profile * 3 + kind].Metrics : default;
+        if (!_initialized) return default;
+        if ((uint)profile >= _assets.WeaponProfileCount) throw new ArgumentOutOfRangeException(nameof(profile));
+        return _pools[profile * 3 + kind].Metrics;
     }
 
-    public void Initialize()
+    public void Initialize(VfxAssetProvider assets)
     {
         if (_initialized) throw new InvalidOperationException("Weapon presentation is already initialized.");
-        _profiles = new WeaponPresentationProfile[WeaponPresentationProfiles.Count];
-        for (var i = 0; i < _profiles.Length; i++) _profiles[i] = VfxAssetProvider.Current.GetWeaponProfile(i);
-        // ceil(90 weapons * profile rate * lifetime) + one synchronized 90-shot burst, rounded up.
-        var capacities = new[] { 192, 224, 416, 128, 128, 224, 320 };
-        for (var i = 0; i < _pools.Length; i++)
+        _assets = assets;
+        _pools = new VfxEffectPool[assets.WeaponProfileCount * 3 + 1];
+        for (var i = 0; i < assets.WeaponProfileCount; i++)
         {
-            var profile = i / 3;
-            var kind = i == 6 ? 3 : i % 3;
-            var scene = kind switch { 0 => _profiles[profile].Muzzle, 1 => _profiles[profile].Tracer,
-                2 => _profiles[profile].Impact, _ => null };
-            var ends = kind switch { 0 => _profiles[profile].MuzzleFrameEnds, 2 => _profiles[profile].ImpactFrameEnds, _ => null };
-            var duration = kind switch { 0 => _profiles[profile].MuzzleDuration, 1 => TracerDuration,
-                2 => _profiles[profile].ImpactDuration, _ => ShieldDuration };
-            _pools[i] = new VfxEffectPool(this, capacities[i], (VfxEffectKind)kind, duration,
-                scene, ends, namePrefix: "Effect" + i + "_", zIndex: kind == 3 ? 11 : 10);
+            var profile = assets.GetWeaponProfile(i);
+            var first = i * 3;
+            _pools[first] = new(this, profile.Definition.MuzzleCapacity, VfxEffectKind.Muzzle, profile.MuzzleDuration,
+                profile.Muzzle, profile.MuzzleFrameEnds, namePrefix: $"Effect{first}_",
+                visualMaterial: profile.MuzzleMaterial, animationName: profile.MuzzleAnimation);
+            _pools[first + 1] = new(this, profile.Definition.TracerCapacity, VfxEffectKind.Tracer, profile.TracerDuration,
+                profile.Tracer, namePrefix: $"Effect{first + 1}_", visualMaterial: profile.TracerMaterial);
+            _pools[first + 2] = new(this, profile.Definition.ImpactCapacity, VfxEffectKind.Impact, profile.ImpactDuration,
+                profile.Impact, profile.ImpactFrameEnds, namePrefix: $"Effect{first + 2}_",
+                visualMaterial: profile.ImpactMaterial, animationName: profile.ImpactAnimation);
         }
+        _pools[^1] = new(this, 320, VfxEffectKind.Shield, ShieldDuration, namePrefix: $"Effect{_pools.Length - 1}_", zIndex: 11);
         for (var i = 0; i < _voices.Length; i++)
         {
             var voice = _voices[i] = new() { Name = "ShotVoice" + i, MaxDistance = 1600, VolumeDb = -16, MaxPolyphony = 1 };
@@ -78,7 +78,7 @@ public partial class ShotPresentationController : Node2D
     public void Enqueue(AcceptedShot shot, ShipController? shooter = null, bool local = false)
     {
         if (!_initialized || shot.Session == Guid.Empty || shot.Tick <= _cutoff || shot.Sequence <= 0 ||
-            shot.Item == 0 || shot.Profile is < 0 or > 1 || shot.Muzzle < 0 || !shot.Origin.IsFinite() ||
+            shot.Item == 0 || (uint)shot.Profile >= _assets.WeaponProfileCount || shot.Muzzle < 0 || !shot.Origin.IsFinite() ||
             !shot.Endpoint.IsFinite() || !shot.Normal.IsFinite() || shot.ShieldContact && !shot.Hit) return;
         if (_session == Guid.Empty) _session = shot.Session;
         if (shot.Session != _session) return;
@@ -143,7 +143,7 @@ public partial class ShotPresentationController : Node2D
         {
             if (_voices[i].Playing && _voiceTicks[i] > _localTick - 15) continue;
             _voices[i].Stop();
-            _voices[i].Stream = _profiles[shot.Profile].Audio;
+            _voices[i].Stream = _assets.GetWeaponProfile(shot.Profile).Audio;
             _voices[i].GlobalPosition = shot.Origin;
             _voices[i].Play();
             _voiceTicks[i] = _localTick;
@@ -153,7 +153,7 @@ public partial class ShotPresentationController : Node2D
     }
 
     private void PlayShieldContact(long tick, double now, bool local, Vector2 position, Vector2 normal) =>
-        Acquire(_pools[6], tick, now, local, position, normal.Angle());
+        Acquire(_pools[^1], tick, now, local, position, normal.Angle());
 
     private static VfxEffectInstance? Acquire(VfxEffectPool pool, long startTick, double now, bool local, Vector2 position, float angle) =>
         pool.Acquire(startTick / 60d, now / 60, local, position, angle);

@@ -1,7 +1,6 @@
 using System;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.UtilitySystem;
-using sMPGWM.Scripts.VfxSystem;
 using sMPGWM.Scripts.WeaponSystem;
 
 namespace sMPGWM.Scripts.ShipSystem;
@@ -21,7 +20,7 @@ public sealed partial class ShipRuntime
 
     internal ShipWeaponController.Binding BindEnemyWeapon(EnemyWeaponDefinition weapon) =>
         new(EnemyWeaponId, _enemyWeapon!, WeaponValueResolver.Resolve(weapon), weapon.Range, weapon.SpreadDegrees,
-            0, WeaponPresentationProfiles.IndexOf(weapon.PresentationId), 1);
+            0, weapon.Presentation.Index, 1);
 
     private ShipWeaponSyncState? CaptureEnemyWeapon() => _enemyWeapon is { } state
         ? new(EnemyWeaponId, state.Revision, state.NextEligibleTick, state.Sequence, state.LastAcceptedTick,
