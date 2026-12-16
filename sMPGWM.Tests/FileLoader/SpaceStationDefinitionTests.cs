@@ -1,5 +1,4 @@
 using Newtonsoft.Json.Linq;
-using sMPGWM.Scripts.FileLoadingSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
@@ -11,15 +10,23 @@ public class SpaceStationDefinitionTests
     private static JObject Row() => (JObject)GameplayTestData.Read("space_station_definitions.yml",
         "space_station_schema.yml")["SpaceStations"]![0]!;
 
+    private static JObject PresentationRow() => (JObject)GameplayTestData.Read("space_station_presentations.yml",
+        "space_station_presentations.schema.yml")["SpaceStationPresentations"]![0]!;
+
+    private static SpaceStationDefinition Parse(JObject row) =>
+        SpaceStationDefinitionParser.Parse(row, _ => new IconDefinition(), GameplayTestData.LoadStationPresentations());
+
     [TestCase("trading_station")]
     [TestCase("manufacturing_station")]
     [TestCase("refinery_station")]
     [TestCase("armory_station")]
     public void PackagedStationPreservesFlatStatsAndDesignerHubs(string id)
     {
-        var station = GameplayTestData.Load().SpaceStations.GetById(id);
+        var data = GameplayTestData.Load();
+        var station = data.SpaceStations.GetById(id);
+        Assert.That(station.Presentation, Is.SameAs(data.SpaceStationPresentations.GetById("standard_station")));
         Assert.That(station.Id, Is.EqualTo(id));
-        Assert.That(station.HubPoints, Has.Count.EqualTo(4));
+        Assert.That(station.Presentation.HubPoints, Has.Count.EqualTo(4));
         Assert.That(station.Health, Is.EqualTo(1500));
         Assert.That(station.HealthRegeneration, Is.EqualTo(50));
         Assert.That(station.ShieldCapacity, Is.EqualTo(1000));
@@ -28,13 +35,35 @@ public class SpaceStationDefinitionTests
     }
 
     [Test]
+    public void StationCanSelectItsOwnPresentationAndPreservesOrderedDockingPoints()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "space_station_presentations.yml")
+            {
+                var presentations = (JArray)document["SpaceStationPresentations"]!;
+                var custom = (JObject)presentations[0]!.DeepClone();
+                custom["Id"] = "two_hubs";
+                custom["HubPoints"] = JArray.Parse("[[40, 20], [-40, 20]]");
+                presentations.Add(custom);
+            }
+            if (file == "space_station_definitions.yml")
+                GameplayTestData.Find((JArray)document["SpaceStations"]!, "armory_station")["PresentationId"] = "two_hubs";
+        });
+        var armory = data.SpaceStations.GetById("armory_station");
+        Assert.That(armory.Presentation, Is.SameAs(data.SpaceStationPresentations.GetById("two_hubs")));
+        Assert.That(armory.Presentation.HubPoints, Is.EqualTo(new[] { new Godot.Vector2(40, 20), new Godot.Vector2(-40, 20) }));
+        Assert.That(data.SpaceStations.GetById("trading_station").Presentation.HubPoints, Has.Count.EqualTo(4));
+    }
+
+    [Test]
     public void HubsMayBeAbsentOrHaveArbitraryCount()
     {
-        var row = Row();
+        var row = PresentationRow();
         row.Remove("HubPoints");
-        Assert.That(SpaceStationDefinitionParser.Parse(row, _ => new IconDefinition(), _ => true).HubPoints, Is.Empty);
+        Assert.That(SpaceStationPresentationDefinition.Parse(row, _ => true, GameplayTestData.LoadExplosions()).HubPoints, Is.Empty);
         row["HubPoints"] = new JArray { new JArray(-12, 14) };
-        Assert.That(SpaceStationDefinitionParser.Parse(row, _ => new IconDefinition(), _ => true).HubPoints, Has.Count.EqualTo(1));
+        Assert.That(SpaceStationPresentationDefinition.Parse(row, _ => true, GameplayTestData.LoadExplosions()).HubPoints, Has.Count.EqualTo(1));
     }
 
     [TestCase("Health", 0)]
@@ -45,13 +74,26 @@ public class SpaceStationDefinitionTests
     {
         var row = Row();
         row[field] = value;
-        Assert.Throws<ArgumentException>(() => SpaceStationDefinitionParser.Parse(row, _ => new IconDefinition(), _ => true));
+        Assert.Throws<ArgumentException>(() => Parse(row));
+    }
+
+    [Test]
+    public void HubCoordinatesMustBeFiniteAndFitGodotVectors()
+    {
+        var row = PresentationRow();
+        var explosions = GameplayTestData.LoadExplosions();
+        foreach (var value in new[] { double.NaN, double.PositiveInfinity, double.MaxValue, -double.MaxValue })
+        {
+            row["HubPoints"]![0]![0] = value;
+            var error = Assert.Throws<ArgumentException>(() => SpaceStationPresentationDefinition.Parse(row, _ => true, explosions));
+            Assert.That(error!.Message, Does.Contain("HubPoints"));
+        }
     }
 
     [Test]
     public void MissingTextureIsRejected()
     {
-        Assert.Throws<ArgumentException>(() => SpaceStationDefinitionParser.Parse(Row(), _ => new IconDefinition(), _ => false));
+        Assert.Throws<ArgumentException>(() => SpaceStationPresentationDefinition.Parse(PresentationRow(), _ => false, GameplayTestData.LoadExplosions()));
     }
 
     [TestCase("refinery_station", "material", 22)]
@@ -110,7 +152,7 @@ public class SpaceStationDefinitionTests
     {
         var row = Row();
         row["UpgradeEquipmentCategoryIds"] = new JArray("weapon", "weapon");
-        Assert.Throws<ArgumentException>(() => SpaceStationDefinitionParser.Parse(row, _ => new IconDefinition(), _ => true));
+        Assert.Throws<ArgumentException>(() => Parse(row));
     }
 
     [Test]
@@ -161,6 +203,6 @@ public class SpaceStationDefinitionTests
             case "blank": row["CraftingRecipeIds"] = new JArray(" "); break;
             case "not_string": row["CraftingRecipeIds"] = new JArray(1); break;
         }
-        Assert.Throws<ArgumentException>(() => SpaceStationDefinitionParser.Parse(row, _ => new IconDefinition(), _ => true));
+        Assert.Throws<ArgumentException>(() => Parse(row));
     }
 }

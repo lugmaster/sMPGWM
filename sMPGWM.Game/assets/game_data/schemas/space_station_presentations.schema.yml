@@ -1,0 +1,42 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Space station presentations
+Version: "3.0"
+type: object
+additionalProperties: false
+required: [Version, SchemaVersion, SpaceStationPresentations]
+properties:
+  Version:
+    type: string
+    pattern: ^3\.[0-9]+(?![\s\S])
+  SchemaVersion:
+    type: string
+    const: "3.0"
+  SpaceStationPresentations:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [Id, TexturePath, Collider]
+      properties:
+        Id:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+        TexturePath:
+          type: string
+          pattern: ^res://.+
+        ExplosionId:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+        Collider:
+          const: generated
+        HubPoints:
+          description: Ordered docking offsets from the station center in pixels.
+          type: array
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: number
+              minimum: -3.4028234663852886e+38
+              maximum: 3.4028234663852886e+38

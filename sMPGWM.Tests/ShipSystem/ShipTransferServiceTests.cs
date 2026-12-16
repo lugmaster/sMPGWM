@@ -18,7 +18,7 @@ public sealed class ShipTransferServiceTests
             world.ApproveSpawn(1, new("fighter"));
             var player = world.Players[1];
             var original = player.ControlledShip!;
-            var next = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
+            var next = world.AgentSpawner.Spawn(GameplayTestData.SupportFighterId, Vector2.Zero, 0, 2);
             var agent = next.Agent;
             var generation = player.ControlGeneration;
             var originalInventory = original.InventoryController.InventorySnapshot;

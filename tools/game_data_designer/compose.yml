@@ -10,7 +10,7 @@ services:
     environment:
       DESIGNER_CONFIG: /config.cfg
     volumes:
-      - designer-data-v3-weapon-presentations:/data
+      - designer-data-v3-station-presentations:/data
       - ../../sMPGWM.Game/assets/game_data:/seed:ro
       - ../../sMPGWM.Game/config/config.cfg:/config.cfg:ro
       - ./exports:/exports
@@ -23,4 +23,4 @@ services:
       start_period: 30s
 
 volumes:
-  designer-data-v3-weapon-presentations:
+  designer-data-v3-station-presentations:

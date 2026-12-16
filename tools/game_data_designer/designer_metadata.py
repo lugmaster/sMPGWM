@@ -1,6 +1,6 @@
 """Form relation hints derived from the same explicit catalogue references."""
 
-from .catalog import ITEM_FILES, gameplay_references, ingredient_quality_kinds
+from .catalog import ITEM_FILES, ROW_REFERENCES, gameplay_references, ingredient_quality_kinds
 
 
 def reference_rules(documents):
@@ -10,6 +10,8 @@ def reference_rules(documents):
         arrays = {}
         if not document.startswith('worlds/'):
             scalars, arrays = gameplay_references(document)
+            for (root, *path), kind in ROW_REFERENCES.get(document, {}).items():
+                rules.append({'document': document, 'path': [root, '*', *path], 'target_kind': kind})
         elif document == 'worlds/asteroids/asteroid_types.yml':
             scalars = {'ResourceItemId': 'items'}
         elif document == 'worlds/asteroids/asteroid_fields.yml':

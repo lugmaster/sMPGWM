@@ -44,6 +44,22 @@ Energy scenarios estimate all equipped weapons firing at their sustained rate or
 
 Compose mounts `sMPGWM.Game/config/config.cfg` read-only for the two movement factors. When running directly, set `DESIGNER_CONFIG` if the config is outside its usual location. Missing or invalid factors leave the other stats available.
 
+## Configure ship and station presentations
+
+Open `ship_presentations` to edit the ship texture, optional explosion, tool and weapon fixture points, and collider. Choose `generated` to derive a collider from the texture or `provided` to supply a polygon in `ColliderPoints`.
+
+Select the presentation's `Id` in the top-level `PresentationId` picker in `ship_definitions` or `enemies`. Multiple ships and enemies can share a presentation. Each keeps its own gameplay stats. The enemy's separate `Weapon.PresentationId` selects its weapon effects.
+
+Open `space_station_presentations` to configure the texture, docking hub points, collider and optional explosion. Choose a `PresentationId` in `space_station_definitions` for each station. Stations can share a presentation while keeping their own icons, stats, recipes and upgrades.
+
+## Configure explosions and sounds
+
+Select an `ExplosionId` in a ship or station presentation. The bundled ships use `explosion_red` and stations use `explosion_big`. Omit the field to disable the explosion.
+
+In `explosion_definitions`, set the sprite sheet's `TexturePath`, grid dimensions (`Columns` and `Rows`), `FrameCount`, `FramesPerSecond` and `Scale`. Pick a `SoundId` to play audio at the explosion position, or omit it for a silent animation.
+
+Add a unique `Id` and a Godot `res://` audio resource path in `SoundPath` under `sound_effects`. Several explosions can use the same sound. Updating its path changes the sound for all of them.
+
 ## Configure weapon and tool presentations
 
 Open `weapon_presentations` to edit the effects shared by weapons, enemies and tools. To change only one item, click **+** on an existing presentation to copy it, then give it a unique `Id` within its collection. You can also use **Create entry** and select a collection to start from scratch. Use Godot `res://` paths. The designer validates the path format and the game loads the referenced resources at startup.
@@ -112,7 +128,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v3-weapon-presentations` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `3-weapon-presentations` |
+| Podman named volume `designer-data-v3-station-presentations` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `3-station-presentations` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
@@ -120,7 +136,7 @@ The database stores editable documents, indexed records and references, imported
 
 Validation covers the imported version 3 schemas, duplicate identifiers, and known references. Integer fields reject fractional, string, and boolean values; numeric values must be finite. The same schema validator protects API writes and SQLite document constraints. Validation also checks equipment category/tier requirements, unique quality slot tiers, total slot capacity, ingredient modifier operations, and modifier tier coverage. Other gameplay rules such as effect cycles and resource-pool semantics remain the responsibility of the game's startup validation.
 
-The weapon presentation catalogue uses a fresh volume seeded from the current bundled YAML and schemas. The previous `designer-data-v3-enemy-supply` volume stays untouched. Edits and browser drafts from that database stay with its identity. A fresh database reserves existing `game_data_v3.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+The station presentation, explosion and sound catalogues use a fresh volume seeded from the current bundled YAML and schemas. Earlier volumes, including `designer-data-v3-ship-presentations`, stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v3.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 

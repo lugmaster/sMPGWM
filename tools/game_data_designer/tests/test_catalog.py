@@ -21,8 +21,8 @@ class CatalogTests(unittest.TestCase):
 
     def test_bundled_documents_and_all_reference_pointers_are_valid(self):
         self.assertEqual([], validate_documents(self.documents, self.schemas))
-        self.assertEqual(50, len(self.documents))
-        self.assertEqual(51, len(self.schemas))
+        self.assertEqual(54, len(self.documents))
+        self.assertEqual(55, len(self.schemas))
         for reference in describe_references(self.documents):
             self.assertEqual(reference.target_key, value_at(self.documents[reference.document], reference.pointer))
 
@@ -55,22 +55,37 @@ class CatalogTests(unittest.TestCase):
         refs = {ref.pointer: ref.target_kind for ref in describe_references(documents)
                 if ref.document == 'enemies.yml'}
         self.assertEqual('abilities', refs['Enemies', 0, 'AbilityIds', 0, 'ability'])
+        self.assertEqual('ship_presentations', refs['Enemies', 0, 'PresentationId'])
+        self.assertEqual('weapon_presentations', refs['Enemies', 0, 'Weapon', 'PresentationId'])
         self.assertEqual('damage', refs['Enemies', 0, 'Weapon', 'DamageSource'])
         self.assertEqual('items', refs['Enemies', 0, 'Drops', 0, 'ItemId'])
         rule = next(rule for rule in reference_rules(self.documents)
                     if rule['document'] == 'enemies.yml' and rule['path'] == ['**', 'ItemId'])
         self.assertEqual({'field': 'CategoryId', 'equals': 'resource'}, rule['target_where'])
 
-    def test_weapon_and_tool_presentations_have_separate_pickers_and_references(self):
+    def test_presentations_have_separate_pickers_and_references(self):
+        ships = {'ship_definitions.yml', 'enemies.yml'}
+        stations = {'space_station_definitions.yml'}
         weapons = {'items/light_weapon.yml', 'items/medium_weapon.yml', 'items/heavy_weapon.yml', 'enemies.yml'}
         tools = {'items/mining_laser.yml', 'items/repairing_laser.yml'}
-        for kind, expected, wrong_id in (('weapon_presentations', weapons, 'shader'),
+        for kind, expected, wrong_id in (('ship_presentations', ships, 'laser_standard'),
+                                         ('space_station_presentations', stations, 'fighter'),
+                                         ('weapon_presentations', weapons, 'shader'),
                                          ('tool_presentations', tools, 'smg_standard')):
             with self.subTest(kind=kind):
                 documents = copy.deepcopy(self.documents)
                 rules = [rule for rule in reference_rules(documents) if rule['target_kind'] == kind]
                 self.assertEqual(expected, {rule['document'] for rule in rules})
-                self.assertTrue(all(rule['path'] == ['**', 'PresentationId'] for rule in rules))
+                for rule in rules:
+                    if kind == 'ship_presentations':
+                        root = 'Enemies' if rule['document'] == 'enemies.yml' else 'Ships'
+                        self.assertEqual([root, '*', 'PresentationId'], rule['path'])
+                    elif kind == 'space_station_presentations':
+                        self.assertEqual(['SpaceStations', '*', 'PresentationId'], rule['path'])
+                    elif rule['document'] == 'enemies.yml':
+                        self.assertEqual(['Enemies', '*', 'Weapon', 'PresentationId'], rule['path'])
+                    else:
+                        self.assertEqual(['**', 'PresentationId'], rule['path'])
                 refs = [ref for ref in describe_references(documents) if ref.target_kind == kind]
                 self.assertEqual(expected, {ref.document for ref in refs})
                 for ref in refs:
@@ -78,6 +93,25 @@ class CatalogTests(unittest.TestCase):
                 errors = validate_documents(documents, self.schemas)
                 self.assertEqual(len(refs), len(errors))
                 self.assertTrue(all(f'unknown {kind} reference' in error for error in errors))
+
+    def test_explosion_and_sound_references_are_optional_and_use_the_correct_pickers(self):
+        documents = copy.deepcopy(self.documents)
+        rules = reference_rules(documents)
+        for document, root, field, kind in (
+                ('ship_presentations.yml', 'ShipPresentations', 'ExplosionId', 'explosions'),
+                ('space_station_presentations.yml', 'SpaceStationPresentations', 'ExplosionId', 'explosions'),
+                ('explosion_definitions.yml', 'ExplosionDefinitions', 'SoundId', 'sound_effects')):
+            self.assertIn({'document': document, 'path': [root, '*', field], 'target_kind': kind}, rules)
+            for row in documents[document][root]:
+                row.pop(field, None)
+        self.assertEqual([], validate_documents(documents, self.schemas))
+
+    def test_explosion_frame_count_must_fit_the_grid(self):
+        documents = copy.deepcopy(self.documents)
+        explosion = documents['explosion_definitions.yml']['ExplosionDefinitions'][0]
+        explosion.update(Columns=2, Rows=3, FrameCount=7)
+        errors = validate_documents(documents, self.schemas)
+        self.assertTrue(any(explosion['Id'] in error and 'FrameCount' in error for error in errors), errors)
 
     def test_weapon_presentation_requires_unique_ids_and_resource_paths(self):
         documents = copy.deepcopy(self.documents)

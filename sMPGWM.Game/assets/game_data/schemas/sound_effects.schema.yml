@@ -1,0 +1,26 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Sound effects
+Version: "3.0"
+type: object
+additionalProperties: false
+required: [Version, SchemaVersion, SoundEffects]
+properties:
+  Version:
+    type: string
+    pattern: ^3\.[0-9]+(?![\s\S])
+  SchemaVersion:
+    type: string
+    const: "3.0"
+  SoundEffects:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [Id, SoundPath]
+      properties:
+        Id:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+        SoundPath:
+          type: string
+          pattern: ^res://(?!.*\.\./)[^\r\n\\]+\.(wav|ogg|mp3|tres|res)(?![\s\S])

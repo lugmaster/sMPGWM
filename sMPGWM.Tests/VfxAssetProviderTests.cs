@@ -11,12 +11,12 @@ public sealed class VfxAssetProviderTests
     public void StartupPreparesEveryAuthoredExplosionAndWeaponProfile()
     {
         var provider = VfxAssetProvider.Current;
-        foreach (var ship in GameplayDefinitions.Current.Ships.All)
-            if (ship.Explosion is { } explosion)
-                Assert.That(provider.GetExplosion(explosion).Texture, Is.Not.Null);
-        foreach (var station in GameplayDefinitions.Current.SpaceStations.All)
-            if (station.Explosion is { } explosion)
-                Assert.That(provider.GetExplosion(explosion).Texture, Is.Not.Null);
+        foreach (var explosion in GameplayDefinitions.Current.Explosions.All)
+        {
+            var prepared = provider.GetExplosion(explosion);
+            Assert.That(prepared.Texture.ResourcePath, Is.EqualTo(explosion.TexturePath));
+            Assert.That(prepared.Audio?.ResourcePath, Is.EqualTo(explosion.Sound?.SoundPath));
+        }
         var definitions = GameplayDefinitions.Current.WeaponPresentations.All;
         Assert.That(provider.WeaponProfileCount, Is.EqualTo(definitions.Count));
         for (var index = 0; index < definitions.Count; index++)
@@ -44,6 +44,30 @@ public sealed class VfxAssetProviderTests
     }
 
     [Test]
+    public void ShipAndStationExplosionsPrepareTheirDistinctSounds()
+    {
+        var data = GameplayDefinitions.Current;
+        var ship = data.ShipPresentations.GetById("fighter").Explosion!;
+        var station = data.SpaceStations.GetById("trading_station").Presentation.Explosion!;
+        var provider = VfxAssetProvider.Current;
+        Assert.That(provider.GetExplosion(ship).Audio?.ResourcePath,
+            Is.EqualTo("res://assets/audio/sound_effects/explosion_long.wav"));
+        Assert.That(provider.GetExplosion(station).Audio?.ResourcePath,
+            Is.EqualTo("res://assets/audio/sound_effects/explosion.wav"));
+    }
+
+    [Test]
+    public void AnExplosionCanBeSilentButItsConfiguredSoundMustBeAudio()
+    {
+        var original = GameplayDefinitions.Current.Explosions.GetById("explosion_red");
+        var silent = original with { Sound = null };
+        Assert.That(new VfxAssetProvider([silent], [], []).GetExplosion(silent).Audio, Is.Null);
+        var invalid = original with { Sound = new("wrong_type", original.TexturePath) };
+        var error = Assert.Throws<InvalidOperationException>(() => new VfxAssetProvider([invalid], [], []));
+        Assert.That(error!.Message, Does.Contain("AudioStream").And.Contain(original.TexturePath));
+    }
+
+    [Test]
     public void PreparationRejectsInvalidFlightRolesAndResourceTypes()
     {
         var source = GameplayDefinitions.Current.WeaponPresentations.All[0];
@@ -55,11 +79,11 @@ public sealed class VfxAssetProviderTests
         Reject(source with { ImpactShaderPath = source.FireSoundPath }, source.FireSoundPath);
         Reject(projectile with { ProjectileShaderPath = source.FireSoundPath }, source.FireSoundPath);
         var tool = GameplayDefinitions.Current.ToolPresentations.All[0] with { BeamScenePath = source.Tracer!.TexturePath };
-        Assert.That(() => new VfxAssetProvider([], [], [], [tool]),
+        Assert.That(() => new VfxAssetProvider([], [], [tool]),
             Throws.InvalidOperationException.With.Message.Contains(tool.BeamScenePath));
 
         static void Reject(WeaponPresentationDefinition invalid, string path) =>
-            Assert.That(() => new VfxAssetProvider([], [], [invalid], GameplayDefinitions.Current.ToolPresentations.All),
+            Assert.That(() => new VfxAssetProvider([], [invalid], GameplayDefinitions.Current.ToolPresentations.All),
                 Throws.InvalidOperationException.With.Message.Contains(path));
     }
 
@@ -75,24 +99,26 @@ public sealed class VfxAssetProviderTests
 
         void Reject(WeaponSpriteDefinition invalid)
         {
-            var error = Assert.Throws<ArgumentException>(() => new VfxAssetProvider([], [], [source with { Projectile = invalid }], []));
+            var error = Assert.Throws<ArgumentException>(() => new VfxAssetProvider([], [source with { Projectile = invalid }], []));
             Assert.That(error!.Message, Does.Contain("heavy_canon_standard.Projectile").And.Contain(sprite.TexturePath));
         }
     }
 
     [Test]
-    public void DifferentAnimationSettingsShareTheSamePreparedTexture()
+    public void DifferentAnimationSettingsShareTheSamePreparedTextureAndSound()
     {
-        var original = GameplayDefinitions.Current.Ships.GetById("fighter");
-        var changed = original with { Explosion = original.Explosion! with { Scale = 3, FramesPerSecond = 10 } };
-        var provider = new VfxAssetProvider([original, changed], [], [], GameplayDefinitions.Current.ToolPresentations.All);
-        var first = provider.GetExplosion(original.Explosion!);
-        var second = provider.GetExplosion(changed.Explosion!);
+        var original = GameplayDefinitions.Current.Explosions.GetById("explosion_red");
+        var changed = original with { Id = "slow", Scale = 3, FramesPerSecond = 10 };
+        var provider = new VfxAssetProvider([original, changed], [], []);
+        var first = provider.GetExplosion(original);
+        var second = provider.GetExplosion(changed);
         Assert.That(first.Texture, Is.SameAs(second.Texture));
-        Assert.That(first.Definition.Scale, Is.EqualTo(original.Explosion!.Scale));
+        Assert.That(first.Audio, Is.Not.Null);
+        Assert.That(first.Audio, Is.SameAs(second.Audio));
+        Assert.That(first.Definition.Scale, Is.EqualTo(original.Scale));
         Assert.That(second.Definition.Scale, Is.EqualTo(3));
         Assert.That(second.Definition.FramesPerSecond, Is.EqualTo(10));
-        Assert.That(provider.GetExplosion(original.Explosion), Is.SameAs(first));
+        Assert.That(provider.GetExplosion(original), Is.SameAs(first));
     }
 
     [TestCase(5, 1, 5)]
@@ -100,19 +126,16 @@ public sealed class VfxAssetProviderTests
     [TestCase(12, 1, 13)]
     public void PreparationRejectsInvalidGridOrFrameCount(int columns, int rows, int frameCount)
     {
-        var original = GameplayDefinitions.Current.Ships.GetById("fighter");
-        var changed = original with
-        {
-            Explosion = original.Explosion! with { Columns = columns, Rows = rows, FrameCount = frameCount }
-        };
-        Assert.That(() => new VfxAssetProvider([changed], [], [], GameplayDefinitions.Current.ToolPresentations.All), Throws.ArgumentException);
+        var original = GameplayDefinitions.Current.Explosions.GetById("explosion_red");
+        var changed = original with { Columns = columns, Rows = rows, FrameCount = frameCount };
+        Assert.That(() => new VfxAssetProvider([changed], [], []), Throws.ArgumentException);
     }
 
     [Test]
     public void RepeatedPreparedLookupDoesNotAllocate()
     {
         var provider = VfxAssetProvider.Current;
-        var definition = GameplayDefinitions.Current.Ships.GetById("fighter").Explosion!;
+        var definition = GameplayDefinitions.Current.ShipPresentations.GetById("fighter").Explosion!;
         for (var index = 0; index < 100; index++) provider.GetExplosion(definition);
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var index = 0; index < 10000; index++) provider.GetExplosion(definition);

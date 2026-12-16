@@ -25,7 +25,7 @@ public sealed class ToolDefinitionTests
             Assert.That(mining.EnergyPerSec, Is.EqualTo(2));
             Assert.That(((ToolFixtureItemDefinition)data.Items.GetById("advanced_tool_fixture")).ToolSlots, Is.EqualTo(9));
             foreach (var ship in data.Ships.All)
-                Assert.That(ship.ToolFixturePoint, Is.EqualTo(new Godot.Vector2(15, 0)));
+                Assert.That(ship.Presentation.ToolFixturePoint, Is.EqualTo(new Godot.Vector2(15, 0)));
         });
     }
 

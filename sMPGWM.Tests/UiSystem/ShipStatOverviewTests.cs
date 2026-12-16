@@ -39,7 +39,8 @@ public sealed class ShipStatOverviewTests
     [Test]
     public void ShipValuesAreBaseAndOnlyInstalledUpgradesAreModifiers()
     {
-        var ship = new ShipDefinition("Fighter", "", "", [], [], new() { Speed = 50, ShieldCapacity = 30 }, 1, 150);
+        var ship = new ShipDefinition("Fighter", "", Data.ShipPresentations.GetById("fighter"),
+            new() { Speed = 50, ShieldCapacity = 30 }, 1, 150);
         var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
         slots[Slot("engine")] = new(ItemEntityId.Create(), Data.Items.GetById("ion_thruster"), 1);
         slots[Slot("shield_generator")] = Upgraded("plasma_field_deflector", "cyan_white_shard", "shield_flat");

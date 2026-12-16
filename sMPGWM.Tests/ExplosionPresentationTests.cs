@@ -35,6 +35,7 @@ public sealed class ExplosionPresentationTests
             ship.Simulate(1d / 60);
             ship.ShipRuntime.SetHealthCurrent(0);
             Assert.That(effects.ActiveEffects, Is.EqualTo(1));
+            AssertSingleVoice(effects, ship.Definition.Presentation.Explosion!, ship.GlobalPosition);
             effects.Advance(2);
             Assert.That(effects.ActiveEffects, Is.Zero);
             ship.ResetForRespawn(new Vector2(700, 800), 0);
@@ -56,25 +57,36 @@ public sealed class ExplosionPresentationTests
     }
 
     [Test]
-    public void ClearingPresentationReturnsEveryAnimationToItsPool()
+    public void ClearingPresentationResetsAnimationsAndPositionalSoundsForReuse()
     {
-        var effects = new ExplosionPresentationController();
+        var effects = new ExplosionPresentationController { Position = new Vector2(32, -40) };
         TestRoot.AddChild(effects);
         try
         {
             effects.Initialize(2);
-            var ship = GameplayDefinitions.Current.Ships.GetById("fighter").Explosion!;
-            var station = GameplayDefinitions.Current.SpaceStations.All[0].Explosion!;
+            var ship = GameplayDefinitions.Current.Ships.GetById("fighter").Presentation.Explosion!;
+            var station = GameplayDefinitions.Current.SpaceStations.All[0].Presentation.Explosion!;
+            var nodeCount = effects.GetChildCount();
             effects.Play(Vector2.Zero, ship);
             effects.Play(Vector2.One, station);
-            var nodeCount = effects.GetChildCount();
+            effects.Advance(0.1);
             Assert.That(effects.ActiveEffects, Is.EqualTo(2));
+            AssertSingleVoice(effects, ship, Vector2.Zero);
+            AssertSingleVoice(effects, station, Vector2.One);
             effects.Clear();
             Assert.That(effects.ActiveEffects, Is.Zero);
+            foreach (var child in effects.GetChildren())
+                if (child is AudioStreamPlayer2D voice)
+                {
+                    Assert.That(voice.Playing, Is.False);
+                    Assert.That(voice.Stream, Is.Null);
+                }
             effects.Advance(10);
             Assert.That(effects.ActiveEffects, Is.Zero);
-            effects.Play(Vector2.Zero, ship);
-            effects.Play(Vector2.One, station);
+            effects.Play(Vector2.One, ship);
+            effects.Play(Vector2.Zero, station);
+            AssertSingleVoice(effects, ship, Vector2.One);
+            AssertSingleVoice(effects, station, Vector2.Zero);
             Assert.That(effects.ActiveEffects, Is.EqualTo(2));
             Assert.That(effects.GetChildCount(), Is.EqualTo(nodeCount));
             Assert.That(effects.Metrics(ship).Dropped, Is.Zero);
@@ -162,7 +174,7 @@ public sealed class ExplosionPresentationTests
             client.ExplosionRequested += (position, definition) =>
             {
                 Assert.That(position, Is.EqualTo(initial.Position));
-                Assert.That(definition, Is.EqualTo(GameplayDefinitions.Current.SpaceStations.All[0].Explosion));
+                Assert.That(definition, Is.EqualTo(GameplayDefinitions.Current.SpaceStations.All[0].Presentation.Explosion));
                 played++;
             };
             lateJoiner.ExplosionRequested += (_, _) => joined++;
@@ -198,6 +210,21 @@ public sealed class ExplosionPresentationTests
             Assert.That(played, Is.EqualTo(1));
         }
         finally { world.Clear(); world.Free(); }
+    }
+
+    private static void AssertSingleVoice(ExplosionPresentationController effects, ExplosionDefinition definition, Vector2 position)
+    {
+        var sound = VfxAssetProvider.Current.GetExplosion(definition).Audio;
+        Assert.That(sound, Is.Not.Null);
+        var count = 0;
+        foreach (var child in effects.GetChildren())
+        {
+            if (child is not AudioStreamPlayer2D voice || voice.Stream != sound) continue;
+            Assert.That(voice.Playing, Is.True);
+            Assert.That(voice.GlobalPosition, Is.EqualTo(position));
+            count++;
+        }
+        Assert.That(count, Is.EqualTo(1));
     }
 
     private static Sprite2D VisibleSprite(ExplosionPresentationController effects)

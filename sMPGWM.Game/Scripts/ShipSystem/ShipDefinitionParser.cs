@@ -1,10 +1,8 @@
 using System;
-using Godot;
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.StatSystem;
-using sMPGWM.Scripts.VfxSystem;
 using sMPGWM.Scripts.WeaponSystem;
 using static sMPGWM.Scripts.GameplayDataSystem.GameplayDefinitionParser;
 
@@ -12,7 +10,7 @@ namespace sMPGWM.Scripts.ShipSystem;
 
 internal static class ShipDefinitionParser
 {
-    internal static ShipDefinition Parse(JToken row, Func<string, bool> textureAvailable,
+    internal static ShipDefinition Parse(JToken row, DefinitionSet<ShipPresentationDefinition> presentations,
         WeaponCatalogues? enemyWeapons = null)
     {
         var enemy = enemyWeapons != null;
@@ -35,48 +33,29 @@ internal static class ShipDefinitionParser
             Require(double.IsFinite(value) && (!fitsFloat || value >= -float.MaxValue && value <= float.MaxValue), field);
             return value;
         }
-        Vector2[] Points(string field, int minimum)
-        {
-            Require(row[field] is JArray array && array.Count >= minimum, field);
-            var pairs = (JArray)row[field]!;
-            var points = new Vector2[pairs.Count];
-            for (var i = 0; i < points.Length; i++)
-            {
-                Require(pairs[i] is JArray { Count: 2 }, field);
-                points[i] = new Vector2((float)Number(pairs[i][0], field), (float)Number(pairs[i][1], field));
-            }
-            return points;
-        }
         foreach (var property in ((JObject)row).Properties())
             Require(property.Name switch
             {
-                "Name" or "Description" or "TexturePath" or "Explosion" or "ColliderPoints" or "ColliderType" or
-                    "WeaponFixturePoints" or "Health" or "Mass" => true,
-                "ToolFixturePoint" or "StatModifiers" => !enemy,
+                "Name" or "Description" or "PresentationId" or "Health" or "Mass" => true,
+                "StatModifiers" => !enemy,
                 "Speed" or "RotationSpeed" or "Acceleration" or "Armor" or "ShieldCapacity" or
                     "RechargeTime" or "DownTime" or "Weapon" or "Drops" or "AbilityIds" => enemy,
                 _ => false
             }, property.Name);
         name = Text("Name");
         var description = Text("Description");
-        var texturePath = Text("TexturePath");
-        Require(textureAvailable(texturePath), "TexturePath (unavailable texture)");
-        var colliderType = Text("ColliderType");
-        Require(colliderType is "provided" or "generated", "ColliderType");
-        var colliderPoints = colliderType == "provided" ? Points("ColliderPoints", 3) : Array.Empty<Vector2>();
-        Require(colliderType == "generated" || IsUsablePolygon(colliderPoints), "ColliderPoints (duplicate, degenerate or intersecting polygon)");
-        var weaponFixturePoints = Points("WeaponFixturePoints", 1);
+        var presentationId = Text("PresentationId");
+        if (!presentations.TryGetById(presentationId, out var presentation))
+            throw new ArgumentException($"Ship '{name}': unknown PresentationId '{presentationId}'.");
         var health = Number(row["Health"], "Health", false);
         Require(health > 0, "Health");
         var mass = Number(row["Mass"], "Mass");
         Require(mass >= 0 && mass <= float.MaxValue / 2, "Mass");
-        var explosion = ExplosionDefinition.Parse(row["Explosion"], textureAvailable);
         if (enemyWeapons != null)
-            return new ShipDefinition(name, description, texturePath, colliderPoints, weaponFixturePoints, new(), mass, health)
-            { ColliderType = colliderType, Explosion = explosion, Enemy = ParseEnemy(row, health, mass, enemyWeapons) };
-        Require(row["ToolFixturePoint"] is JArray { Count: 2 }, "ToolFixturePoint");
-        var toolFixturePoint = new Vector2((float)Number(row["ToolFixturePoint"]![0], "ToolFixturePoint"),
-            (float)Number(row["ToolFixturePoint"]![1], "ToolFixturePoint"));
+            return new ShipDefinition(name, description, presentation, new(), mass, health)
+            {
+                Enemy = ParseEnemy(row, health, mass, enemyWeapons)
+            };
         Require(row["StatModifiers"] is JObject, "StatModifiers");
         var modifiers = (JObject)row["StatModifiers"]!;
         foreach (var property in modifiers.Properties())
@@ -92,8 +71,7 @@ internal static class ShipDefinitionParser
             Armor = Modifier("Armor"), RechargeTime = Modifier("RechargeTime"), DownTime = Modifier("DownTime"),
             EnergyProduction = Modifier("EnergyProduction"), EnergyStorage = Modifier("EnergyStorage")
         };
-        return new ShipDefinition(name, description, texturePath, colliderPoints, weaponFixturePoints, stats, mass, health)
-        { ColliderType = colliderType, ToolFixturePoint = toolFixturePoint, Explosion = explosion };
+        return new ShipDefinition(name, description, presentation, stats, mass, health);
     }
 
     private static EnemyDefinition ParseEnemy(JToken row, double health, double mass, WeaponCatalogues weapons)
@@ -126,37 +104,5 @@ internal static class ShipDefinitionParser
         catch (InvalidOperationException error) { throw new ArgumentException(error.Message, error); }
         return new(stats, List(abilities, entry => new EnemyAbility(Text(entry, "ability"), Number(entry, "cooldown"))),
             List(drops, drop => new EnemyDrop(Text(drop, "ItemId"), (int)drop["Quantity"]!)), attack);
-    }
-
-    internal static bool IsUsablePolygon(Vector2[] points)
-    {
-        if (points.Length < 3) return false;
-        for (var i = 0; i < points.Length; i++)
-            for (var j = i + 1; j < points.Length; j++)
-                if (points[i] == points[j]) return false;
-        static double Cross(Vector2 a, Vector2 b, Vector2 c) =>
-            ((double)b.X - a.X) * ((double)c.Y - a.Y) - ((double)b.Y - a.Y) * ((double)c.X - a.X);
-        static bool On(Vector2 a, Vector2 b, Vector2 c) =>
-            c.X >= Math.Min(a.X, b.X) && c.X <= Math.Max(a.X, b.X) &&
-            c.Y >= Math.Min(a.Y, b.Y) && c.Y <= Math.Max(a.Y, b.Y);
-        double area = 0;
-        for (var i = 0; i < points.Length; i++)
-        {
-            var a = points[i]; var b = points[(i + 1) % points.Length];
-            area += (double)a.X * b.Y - (double)b.X * a.Y;
-            var previous = points[(i + points.Length - 1) % points.Length];
-            if (Cross(previous, a, b) == 0 && (On(previous, a, b) || On(a, b, previous))) return false;
-            for (var j = i + 1; j < points.Length; j++)
-            {
-                if (j == i + 1 || i == 0 && j == points.Length - 1) continue;
-                var c = points[j]; var d = points[(j + 1) % points.Length];
-                var abC = Cross(a, b, c); var abD = Cross(a, b, d);
-                var cdA = Cross(c, d, a); var cdB = Cross(c, d, b);
-                if (abC == 0 && On(a, b, c) || abD == 0 && On(a, b, d) ||
-                    cdA == 0 && On(c, d, a) || cdB == 0 && On(c, d, b) ||
-                    Math.Sign(abC) != Math.Sign(abD) && Math.Sign(cdA) != Math.Sign(cdB)) return false;
-            }
-        }
-        return area != 0 && double.IsFinite(area);
     }
 }

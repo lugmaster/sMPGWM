@@ -51,7 +51,7 @@ public sealed class CombatPresentationTests
             smg["Muzzle"]!["FramesPerSecond"] = 4;
             smg["Impact"]!["Offset"] = new JArray(-6, 2);
         });
-        var provider = new VfxAssetProvider([], [], data.WeaponPresentations.All, []);
+        var provider = new VfxAssetProvider([], data.WeaponPresentations.All, []);
         var session = Guid.NewGuid();
         var effects = Create(session, provider);
         try
@@ -109,7 +109,7 @@ public sealed class CombatPresentationTests
             TracerCapacity = 2,
             ImpactCapacity = 3
         };
-        var provider = new VfxAssetProvider([], [], [smg, laser, custom], data.ToolPresentations.All);
+        var provider = new VfxAssetProvider([], [smg, laser, custom], data.ToolPresentations.All);
         var profile = provider.GetWeaponProfile(2);
         Assert.That(profile.Id, Is.EqualTo("custom"));
         Assert.That(profile.Muzzle.Texture, Is.SameAs(provider.GetWeaponProfile(0).Muzzle.Texture));
@@ -451,7 +451,7 @@ public sealed class CombatPresentationTests
     {
         var session = Guid.NewGuid();
         var heavy = GameplayDefinitions.Current.WeaponPresentations.GetById("heavy_canon_standard");
-        var provider = new VfxAssetProvider([], [], [heavy with { Index = 0, ProjectileCapacity = 1 }], []);
+        var provider = new VfxAssetProvider([], [heavy with { Index = 0, ProjectileCapacity = 1 }], []);
         var effects = Create(session, provider);
         try
         {

@@ -1,17 +1,15 @@
 using System;
 using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.GameplayDataSystem;
 
 namespace sMPGWM.Scripts.VfxSystem;
 
-public sealed record ExplosionDefinition(string TexturePath, int Columns, int Rows, int FrameCount, double FramesPerSecond, float Scale)
+public sealed record ExplosionDefinition(string Id, string TexturePath, int Columns, int Rows, int FrameCount,
+    double FramesPerSecond, float Scale, SoundEffectDefinition? Sound) : GameplayDefinition(Id, Id, "", null)
 {
-    internal static ExplosionDefinition? Parse(JToken? token, Func<string, bool> textureAvailable)
+    internal static ExplosionDefinition Parse(JToken row, Func<string, bool> textureAvailable,
+        DefinitionSet<SoundEffectDefinition> sounds)
     {
-        if (token == null) return null;
-        if (token is not JObject row) throw new ArgumentException("Invalid Explosion.");
-        foreach (var property in row.Properties())
-            if (property.Name is not ("TexturePath" or "Columns" or "Rows" or "FrameCount" or "FramesPerSecond" or "Scale"))
-                throw new ArgumentException("Unknown Explosion field: " + property.Name);
         double Number(string name, double maximum, bool integer = false)
         {
             var value = row[name];
@@ -27,7 +25,8 @@ public sealed record ExplosionDefinition(string TexturePath, int Columns, int Ro
             throw new ArgumentException("Invalid Explosion.TexturePath.");
         var columns = (int)Number("Columns", 4096, true);
         var rows = (int)Number("Rows", 4096, true);
-        return new(path, columns, rows, (int)Number("FrameCount", columns * rows, true),
-            Number("FramesPerSecond", 1000), (float)Number("Scale", 1000));
+        return new(GameplayDefinitionParser.Text(row, "Id"), path, columns, rows, (int)Number("FrameCount", columns * rows, true),
+            Number("FramesPerSecond", 1000), (float)Number("Scale", 1000),
+            GameplayDefinitionParser.OptionalReference(row, "SoundId", sounds));
     }
 }

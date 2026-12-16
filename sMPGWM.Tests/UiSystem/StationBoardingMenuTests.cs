@@ -455,7 +455,7 @@ public sealed class StationBoardingMenuTests
             InitialCargo = CargoQuantity;
             ship.GlobalPosition = station.Position;
             Assert.That(Network.RequestStationPermission(station.Id), Is.True);
-            ship.GlobalPosition = station.Position + station.Definition.HubPoints[ship.Docking.HubIndex];
+            ship.GlobalPosition = station.GetHubPosition(ship.Docking.HubIndex);
             Assert.That(Network.RequestStationLanding(), Is.True);
             _tick = ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks;
             world.StepStationDocking(new(_tick));

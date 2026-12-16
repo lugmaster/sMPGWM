@@ -1,0 +1,19 @@
+Version: "3.9"
+SchemaVersion: "3.0"
+ExplosionDefinitions:
+- Id: explosion_red
+  SoundId: explosion_long
+  TexturePath: res://assets/vfx/explosions/explosion_red.png
+  Columns: 12
+  Rows: 1
+  FrameCount: 12
+  FramesPerSecond: 20
+  Scale: 1
+- Id: explosion_big
+  SoundId: explosion
+  TexturePath: res://assets/vfx/explosions/explosion_big.png
+  Columns: 6
+  Rows: 6
+  FrameCount: 33
+  FramesPerSecond: 20
+  Scale: 3

@@ -1,4 +1,5 @@
 using System;
+using System.Security.Cryptography;
 using Godot;
 using sMPGWM.Scripts.AsteroidSystem;
 
@@ -6,17 +7,17 @@ namespace sMPGWM.Scripts.SpaceStationSystem;
 
 public sealed class PreparedSpaceStationAssets : IDisposable
 {
-    public SpaceStationDefinition Definition { get; }
     public Texture2D Texture { get; }
     public Vector2[][] Polygons { get; }
     public ConvexPolygonShape2D[] Shapes { get; }
     public Vector2 Size { get; }
     public float Radius { get; }
     public string GeometryChecksum { get; }
+    internal string PixelChecksum { get; }
 
-    internal PreparedSpaceStationAssets(SpaceStationDefinition definition, Image image, Vector2[][] polygons)
+    internal PreparedSpaceStationAssets(Image image, Vector2[][] polygons)
     {
-        Definition = definition;
+        PixelChecksum = Convert.ToHexString(SHA256.HashData(image.GetData()));
         Size = new Vector2(image.GetWidth(), image.GetHeight());
         Polygons = new Vector2[polygons.Length][];
         Shapes = new ConvexPolygonShape2D[polygons.Length];

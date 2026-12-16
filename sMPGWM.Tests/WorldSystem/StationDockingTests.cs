@@ -41,7 +41,7 @@ public sealed class StationDockingTests
         return _world.Players[peer].ControlledShip!;
     }
 
-    private Vector2 Hub => _station.Position + _station.Runtime.Definition.HubPoints[_ship.Docking.HubIndex];
+    private Vector2 Hub => _station.GetHubPosition(_ship.Docking.HubIndex);
 
     private void Dock(long tick = 0)
     {
@@ -62,7 +62,7 @@ public sealed class StationDockingTests
         var reservation = _ship.Docking;
         Assert.That(_world.RequestLandingPermission(_ship, _station.Id, 120), Is.EqualTo(StationDockingResult.Granted));
         Assert.That(_ship.Docking, Is.EqualTo(reservation));
-        for (var peer = 2; peer <= _station.Runtime.Definition.HubPoints.Count; peer++)
+        for (var peer = 2; peer <= _station.Definition.Presentation.HubPoints.Count; peer++)
         {
             var other = Spawn(peer);
             Assert.That(_world.RequestLandingPermission(other, _station.Id, 120), Is.EqualTo(StationDockingResult.Granted));

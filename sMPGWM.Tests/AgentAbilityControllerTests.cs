@@ -162,7 +162,7 @@ public sealed class AgentAbilityControllerTests
         var spawner = world.AgentSpawner;
         spawner.MaximumSpawnAmount = 1;
         spawner.Radius = 0;
-        spawner.Request = new("alien_fighter", Vector2.Zero, 0, 2);
+        spawner.Request = new(GameplayTestData.SupportFighterId, Vector2.Zero, 0, 2);
         spawner.Step(spawner.SpawnInterval / 1000);
         Assert.That(world.Entities, Has.Count.EqualTo(1));
         ShipController? original = null;
@@ -275,5 +275,5 @@ public sealed class AgentAbilityControllerTests
         new(ship, [new("shieldCapacityBoost", TargetSelf: false)]);
 
     private static ShipController Spawn(GameWorld world, Vector2 position, int squad = 7) =>
-        world.AgentSpawner.Spawn(new HostileSpawnRequest("alien_fighter", position, 0, 2) { SquadId = squad });
+        world.AgentSpawner.Spawn(new HostileSpawnRequest(GameplayTestData.SupportFighterId, position, 0, 2) { SquadId = squad });
 }

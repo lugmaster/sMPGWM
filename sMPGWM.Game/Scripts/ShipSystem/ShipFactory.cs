@@ -15,7 +15,7 @@ public static class ShipFactory
         ShipController? ship = null;
         try
         {
-            var assets = ShipPreparation.Get(data);
+            var assets = ShipPreparation.Get(data.Presentation);
             ship = GamePlayProvider.CreateShip();
             ship.EntityId = entityId;
             ship.Definition = data;

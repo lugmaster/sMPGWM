@@ -77,9 +77,9 @@ public partial class TargetBracketControl : Control
         var docking = observer.Docking;
         if (docking.HasPermission && !docking.IsDocked &&
             sensors.World.TryGetSpaceStation(docking.StationId, out var assignedStation) &&
-            !assignedStation.Runtime.Destroyed && docking.HubIndex < assignedStation.Definition.HubPoints.Count)
+            !assignedStation.Runtime.Destroyed && docking.HubIndex < assignedStation.Definition.Presentation.HubPoints.Count)
         {
-            var point = worldToHud * (assignedStation.Position + assignedStation.Definition.HubPoints[docking.HubIndex]);
+            var point = worldToHud * assignedStation.GetHubPosition(docking.HubIndex);
             if (StationHubIndicatorGeometry.WriteTriangle(point, viewport, _triangle))
             {
                 DrawColoredPolygon(_triangle, SensorPalette.StationHub);

@@ -36,6 +36,14 @@ public sealed class UnifiedCatalogueTests
         Assert.That(sources, Is.EquivalentTo(expectedSources));
         Assert.That(sources[0], Is.EqualTo(ItemCatalogueLoader.TabSource));
         Assert.That(sources[1], Is.EqualTo(ItemCatalogueLoader.CategorySource));
+        var shipPresentations = sources.IndexOf(GameplayCatalogueLoader.ShipPresentationSource);
+        var stationPresentations = sources.IndexOf(GameplayCatalogueLoader.SpaceStationPresentationSource);
+        var explosions = sources.IndexOf(GameplayCatalogueLoader.ExplosionSource);
+        Assert.That(explosions, Is.LessThan(shipPresentations));
+        Assert.That(explosions, Is.LessThan(stationPresentations));
+        Assert.That(stationPresentations, Is.LessThan(sources.IndexOf(GameplayCatalogueLoader.SpaceStationSource)));
+        Assert.That(shipPresentations, Is.LessThan(sources.IndexOf(GameplayCatalogueLoader.ShipSource)));
+        Assert.That(shipPresentations, Is.LessThan(sources.IndexOf(GameplayCatalogueLoader.EnemySource)));
         foreach (var source in ItemCatalogueLoader.ItemSources)
             Assert.That(sources.IndexOf(source), Is.GreaterThan(sources.IndexOf(ItemCatalogueLoader.CategorySource)));
         Assert.That(sources[^2], Is.EqualTo(sMPGWM.Scripts.EconomySystem.EconomyCatalogueLoader.StationLoadoutSource));

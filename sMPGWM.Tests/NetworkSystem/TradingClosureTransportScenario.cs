@@ -335,7 +335,7 @@ public static class TradingClosureTransportScenario
         var tick = session.Network.SynchronizationCoordinator!.CompletedTick;
         Require(session.Network.GameWorld.RequestLandingPermission(ship, station.Id, tick) == StationDockingResult.Granted,
             "Redocking permission denied.");
-        ship.Position = station.Position + station.Definition.HubPoints[ship.Docking.HubIndex];
+        ship.Position = station.GetHubPosition(ship.Docking.HubIndex);
         Require(session.Network.GameWorld.TryLand(ship, tick) == StationDockingResult.Landed, "Redocking failed.");
         await session.Until(() => ship.Docking.IsDocked, "authoritative redocking");
     }

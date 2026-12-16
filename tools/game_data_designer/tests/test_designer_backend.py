@@ -35,7 +35,7 @@ class DesignerBackendTests(unittest.TestCase):
 
     def test_snapshot_contains_schemas_singletons_and_resolvable_relations(self):
         snapshot = self.store.snapshot()
-        self.assertEqual(len(snapshot["documents"]), 50)
+        self.assertEqual(len(snapshot["documents"]), 54)
         self.assertTrue(all(document["schema"] for document in snapshot["documents"]))
         records = {record["id"]: record for record in snapshot["records"]}
         self.assertIn("document:worlds/universe.yml", records)
@@ -86,6 +86,42 @@ class DesignerBackendTests(unittest.TestCase):
         self.assertEqual(saved['Weapon'], scout['value']['Weapon'])
         self.assertEqual(saved['AbilityIds'][0], {'ability': 'renamedBoost', 'cooldown': 2.5})
         self.assertEqual(saved['Drops'][0]['ItemId'], 'renamed_resource')
+
+    def test_shared_ship_presentation_rename_updates_ships_and_enemies_only(self):
+        snapshot = self.store.snapshot()
+        ship = self.record(snapshot, 'ships', 'fighter')
+        enemy = self.record(snapshot, 'enemies', 'alien_fighter')
+        profile = self.record(snapshot, 'ship_presentations', ship['value']['PresentationId'])
+        enemy['value']['PresentationId'] = profile['key']
+        profile['value']['Id'] = 'shared_fighter'
+        result = self.commit(snapshot, [enemy, profile])
+        folder = self.exports / result['export']['directory']
+        profiles = parse_yaml((folder / 'ship_presentations.yml').read_bytes())['ShipPresentations']
+        self.assertIn(profile['value'], profiles)
+        for record in (ship, enemy):
+            exported = parse_yaml((folder / record['document']).read_bytes())
+            self.assertEqual(dict(record['value'], PresentationId='shared_fighter'), at_pointer(exported, record['pointer']))
+
+    def test_renaming_station_presentation_shared_explosion_and_sound_updates_exports(self):
+        snapshot = self.store.snapshot()
+        station = self.record(snapshot, 'stations', 'trading_station')
+        profile = self.record(snapshot, 'space_station_presentations', station['value']['PresentationId'])
+        ship = self.record(snapshot, 'ship_presentations', 'fighter')
+        explosion = self.record(snapshot, 'explosions', profile['value']['ExplosionId'])
+        sound = self.record(snapshot, 'sound_effects', explosion['value']['SoundId'])
+        ship['value']['ExplosionId'] = explosion['key']
+        profile['value']['Id'] = 'updated_station'
+        explosion['value']['Id'] = 'shared_blast'
+        sound['value']['Id'] = 'loud_blast'
+        result = self.commit(snapshot, [ship, profile, explosion, sound])
+        folder = self.exports / result['export']['directory']
+        stations = parse_yaml((folder / station['document']).read_bytes())['SpaceStations']
+        self.assertTrue(all(row['PresentationId'] == 'updated_station' for row in stations))
+        for record in (profile, ship):
+            exported = parse_yaml((folder / record['document']).read_bytes())
+            self.assertEqual('shared_blast', at_pointer(exported, record['pointer'])['ExplosionId'])
+        explosions = parse_yaml((folder / explosion['document']).read_bytes())
+        self.assertEqual('loud_blast', at_pointer(explosions, explosion['pointer'])['SoundId'])
 
     def test_custom_weapon_presentation_creation_rename_and_export(self):
         base = self.record(self.store.snapshot(), 'weapon_presentations', 'smg_standard')
@@ -304,7 +340,7 @@ class DesignerBackendTests(unittest.TestCase):
         self.assertEqual(self.record(self.store.snapshot(), 'equipment_tiers', 2)['id'], first['id'])
 
     def test_old_authoring_database_is_rejected_without_migration(self):
-        for marker in ('1', '3', '3-upgrades', '3-enemies', '3-enemy-mass', '3-enemy-supply'):
+        for marker in ('1', '3', '3-upgrades', '3-enemies', '3-enemy-mass', '3-enemy-supply', '3-weapon-presentations'):
             self.store._db.execute("UPDATE metadata SET value = ? WHERE key = 'initialized'", (marker,))
             with self.assertRaisesRegex(DesignerError, 'Unsupported authoring database format'):
                 Store(self.database, SEED, self.exports)

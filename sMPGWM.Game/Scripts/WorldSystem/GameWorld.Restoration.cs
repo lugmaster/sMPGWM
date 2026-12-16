@@ -112,9 +112,8 @@ public partial class GameWorld
                 if (saved?.Entity == null || !saved.Entity.Position.IsFinite() || !float.IsFinite(saved.Entity.Rotation))
                     throw new ArgumentException("Missing restored ship or invalid restored transform.");
                 var definition = GameplayDefinitions.Current.Ships.GetById(saved.Entity.ShipId);
-                var polygon = new Vector2[definition.ColliderPoints.Count];
+                var polygon = ShipPreparation.Get(definition.Presentation).Collider;
                 var transform = new Transform2D(saved.Entity.Rotation, saved.Entity.Position);
-                for (var i = 0; i < polygon.Length; i++) polygon[i] = definition.ColliderPoints[i];
                 AsteroidShipClearance.Validate(polygon, transform, asteroidAssets, asteroids.Layout, asteroids.MiningById);
             }
         }

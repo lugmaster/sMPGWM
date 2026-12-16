@@ -25,8 +25,12 @@ _ROOT_CATALOGUES = (
     ('damage_sources', 'damage_source_schema', 'DamageSources', 'damage', 'Id'),
     ('effect_definitions', 'effect_definition_schema', 'EffectDefinitions', 'effects', 'Id'),
     ('projectile_definitions', 'projectile_schema', 'ProjectileDefinitions', 'projectiles', 'Id'),
+    ('sound_effects', 'sound_effects.schema', 'SoundEffects', 'sound_effects', 'Id'),
+    ('explosion_definitions', 'explosion_definitions.schema', 'ExplosionDefinitions', 'explosions', 'Id'),
+    ('ship_presentations', 'ship_presentations.schema', 'ShipPresentations', 'ship_presentations', 'Id'),
     ('ship_definitions', 'ship_schema', 'Ships', 'ships', 'Name'),
     ('enemies', 'enemies.schema', 'Enemies', 'enemies', 'Name'),
+    ('space_station_presentations', 'space_station_presentations.schema', 'SpaceStationPresentations', 'space_station_presentations', 'Id'),
     ('space_station_definitions', 'space_station_schema', 'SpaceStations', 'stations', 'Id'),
     ('targeting_definitions', 'targeting_schema', 'TargetingDefinitions', 'targeting', 'Id'),
 )
@@ -82,10 +86,22 @@ _GAMEPLAY_ARRAYS = {
     'GrantedConditions': 'conditions', 'GrantedConditionsAfterFirstTick': 'conditions',
     'CraftingRecipeIds': 'recipes', 'UpgradeEquipmentCategoryIds': 'equipment_categories',
 }
-_ENEMY_SCALARS = {'ability': 'abilities', 'ItemId': 'items', 'DamageSource': 'damage',
-                  'PresentationId': 'weapon_presentations'}
+_ENEMY_SCALARS = {'ability': 'abilities', 'ItemId': 'items', 'DamageSource': 'damage'}
 _WEAPON_SCALARS = {**_GAMEPLAY_SCALARS, 'PresentationId': 'weapon_presentations'}
 _TOOL_SCALARS = {**_GAMEPLAY_SCALARS, 'PresentationId': 'tool_presentations'}
+
+# The same field name can refer to different catalogues within a single row.
+ROW_REFERENCES = {
+    'explosion_definitions.yml': {('ExplosionDefinitions', 'SoundId'): 'sound_effects'},
+    'ship_presentations.yml': {('ShipPresentations', 'ExplosionId'): 'explosions'},
+    'space_station_presentations.yml': {('SpaceStationPresentations', 'ExplosionId'): 'explosions'},
+    'ship_definitions.yml': {('Ships', 'PresentationId'): 'ship_presentations'},
+    'space_station_definitions.yml': {('SpaceStations', 'PresentationId'): 'space_station_presentations'},
+    'enemies.yml': {
+        ('Enemies', 'PresentationId'): 'ship_presentations',
+        ('Enemies', 'Weapon', 'PresentationId'): 'weapon_presentations',
+    },
+}
 
 
 def gameplay_references(document):
@@ -167,6 +183,9 @@ def describe_references(documents: dict) -> list[Reference]:
     for document, contents in documents.items():
         if not document.startswith('worlds/'):
             walk(document, contents, (), *gameplay_references(document))
+            for (root, *path), kind in ROW_REFERENCES.get(document, {}).items():
+                for index, row in enumerate(contents[root]):
+                    add(document, (root, index, *path), kind, value_at(row, path[:-1]).get(path[-1]))
             for index, item in enumerate(contents.get('Items', [])):
                 if 'Tier' in item:
                     add(document, ('Items', index, 'Tier'), 'equipment_tiers', item['Tier'])

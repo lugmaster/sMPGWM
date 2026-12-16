@@ -98,9 +98,30 @@ StartingInventoryId: development
 
 Cargo quantities describe the inventory after equipping: equipping one weapon does not subtract from the configured cargo quantity. The shared C# applicator validates and equips the definitions through existing item-transfer rules. Modifying a starting definition affects newly created ships; it does not rewrite existing or restored ships.
 
+### Ship presentations
+
+Each entry in [ship_definitions.yml](assets/game_data/entities/ship_definitions.yml) and [enemies.yml](assets/game_data/entities/enemies.yml) selects an `Id` from [ship_presentations.yml](assets/game_data/entities/ship_presentations.yml) with its top-level `PresentationId`. Ships and enemies can share a presentation while keeping their own names, descriptions and stats.
+
+A presentation defines the ship texture, optional explosion, tool offset and ordered weapon offsets. Set `ColliderType` to `provided` and supply a polygon in `ColliderPoints`, or use `generated` to derive the polygon from the texture. Editing a presentation affects every ship that uses it. The local override is `user://config/ships/ship_presentations.yml`.
+
+### Space station presentations
+
+Each entry in [space_station_definitions.yml](assets/game_data/entities/space_station_definitions.yml) selects a `PresentationId` from [space_station_presentations.yml](assets/game_data/entities/space_station_presentations.yml). The four bundled stations share `standard_station`. It defines the texture, generated collider, ordered docking offsets in `HubPoints` and optional `ExplosionId`. Each station keeps its own icon, stats, recipes and upgrade categories.
+
+### Explosions and sound effects
+
+Set `ExplosionId` on a ship or station presentation to choose a row in [explosion_definitions.yml](assets/game_data/entities/explosion_definitions.yml). Each row defines the sprite sheet, frame timing, scale and optional `SoundId`. The ID selects a Godot audio resource in [sound_effects.yml](assets/game_data/entities/sound_effects.yml).
+
+| Presentation | ExplosionId | SoundId | File |
+|---|---|---|---|
+| All bundled ships and enemies | `explosion_red` | `explosion_long` | `explosion_long.wav` |
+| `standard_station` | `explosion_big` | `explosion` | `explosion.wav` |
+
+Change a sound's `SoundPath` to replace it everywhere. To change only one animation's audio, assign that explosion a different `SoundId`. Omit `SoundId` for a silent animation or `ExplosionId` to disable both effects. The game loads the resources at startup and plays the sound once at the destruction position. Station presentations, explosion definitions and sound effects use local overrides under `user://config/gameplay/`.
+
 ### Weapon and tool presentations
 
-Every `PresentationId` selects a profile in [weapon_presentations.yml](assets/game_data/entities/weapon_presentations.yml). Editing `smg_standard` changes the effects for every weapon that uses it. To change only one heavy weapon, copy the profile, give it a unique `Id`, then set that weapon's `PresentationId` in [heavy_weapon.yml](assets/game_data/entities/items/heavy_weapon.yml) to the new ID. Resource names and folders are independent of the ID.
+Each weapon or tool uses its own `PresentationId` to select a profile in [weapon_presentations.yml](assets/game_data/entities/weapon_presentations.yml). Editing `smg_standard` changes the effects for every weapon that uses it. To change only one heavy weapon, copy the profile, give it a unique `Id`, then set that weapon's `PresentationId` in [heavy_weapon.yml](assets/game_data/entities/items/heavy_weapon.yml) to the new ID. Resource names and folders are independent of the ID.
 
 | Collection | Used by | Resources |
 |---|---|---|
@@ -134,9 +155,9 @@ For local overrides, set `reload_config_on_start` to `false` and edit `user://co
 
 An agent spawner selects an enemy by `Name` in [enemies.yml](assets/game_data/entities/enemies.yml). The user override lives at `user://config/ships/enemies.yml`. Enemy and player ship names share a namespace for spawning and replication. Players can only request ships from `ship_definitions.yml`.
 
-Each enemy defines its own health, armor, mass, movement and shield values. `Mass` is the total ship mass. The movement system uses it for turning and braking. `RotationSpeed` is the base turn rate in radians per second before applying mass. With the default settings, the alien fighter's mass of 219 reduces its base rate of 32 to about 9.7 radians per second.
+Each enemy defines its own health, armor, mass, movement and shield values. `Mass` is the total ship mass. The movement system uses it for turning and braking. `RotationSpeed` is the base turn rate in radians per second before applying mass. With the default settings, the alien fighter's mass of 200 reduces its base rate of 32 to about 10.3 radians per second.
 
-Each enemy has one built-in hitscan weapon that alternates between its fixture points. `AttackSpeed` sets shots per second. `PresentationId` selects the visual effect and `DamageSource` identifies the damage type. `SupplyMode` controls reloading. Agents have no equipment or cargo containers and skip energy simulation.
+Each enemy has one built-in hitscan weapon that alternates between the fixture points in its ship presentation. `AttackSpeed` sets shots per second. `Weapon.PresentationId` selects the weapon effects and `DamageSource` identifies the damage type. `SupplyMode` controls reloading. Agents have no equipment or cargo containers and skip energy simulation.
 
 | Weapon.SupplyMode | Magazine settings | Behavior |
 |---|---|---|

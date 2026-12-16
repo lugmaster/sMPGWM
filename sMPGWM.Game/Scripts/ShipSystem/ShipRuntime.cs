@@ -70,8 +70,8 @@ public sealed partial class ShipRuntime : IDisposable
 
     public ShipRuntime(ShipDefinition data) : this(data.Health)
     {
-        WeaponFixturePoints = data.WeaponFixturePoints;
-        ToolFixturePoint = data.ToolFixturePoint;
+        WeaponFixturePoints = data.Presentation.WeaponFixturePoints;
+        ToolFixturePoint = data.Presentation.ToolFixturePoint;
         if (data.Enemy is not { } enemy) return;
         Enemy = enemy;
         // These flags describe available systems for effects, movement and replication.

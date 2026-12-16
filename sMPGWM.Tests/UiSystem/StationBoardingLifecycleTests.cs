@@ -115,7 +115,7 @@ public sealed class StationBoardingLifecycleTests
         {
             ship.GlobalPosition = station.Position;
             Assert.That(network.RequestStationPermission(station.Id), Is.True);
-            ship.GlobalPosition = station.Position + station.Definition.HubPoints[ship.Docking.HubIndex];
+            ship.GlobalPosition = station.GetHubPosition(ship.Docking.HubIndex);
             Assert.That(network.RequestStationLanding(), Is.True);
             world.StepStationDocking(new(ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks));
         }

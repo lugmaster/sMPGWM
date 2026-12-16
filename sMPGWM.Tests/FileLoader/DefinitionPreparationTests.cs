@@ -23,6 +23,7 @@ public class DefinitionPreparationTests
         Assert.That(GameplayDefinitions.Current.Items.All, Is.Not.Empty);
         Assert.That(GameplayDefinitions.Current.ItemCategories.All, Is.Not.Empty);
         Assert.That(GameplayDefinitions.Current.Ships.All, Is.Not.Empty);
+        Assert.That(GameplayDefinitions.Current.ShipPresentations.All, Is.Not.Empty);
         Assert.That(GameplayDefinitions.Current.SpaceStations.All, Is.Not.Empty);
         Assert.That(GameplayDefinitions.Current.Loadouts.All, Is.Not.Empty);
         Assert.That(GameplayDefinitions.Current.StartingInventories.All, Is.Not.Empty);
@@ -30,7 +31,14 @@ public class DefinitionPreparationTests
         Assert.That(inputs.Count, Is.EqualTo(GameplayDefinitions.PreparedCatalogues.Count * 2 + 1));
         Assert.That(inputs["enemies.yml"], Is.EqualTo(File.ReadAllText(ProjectSettings.GlobalizePath("user://config/ships/enemies.yml"))));
         Assert.That(inputs.ContainsKey("enemies.schema.yml"), Is.True);
-        foreach (var file in new[] { "loadouts.yml", "loadouts.schema.yml", "starting_inventories.yml", "starting_inventories.schema.yml", "station_loadout.yml", "station_loadout.schema.yml", "trading_policy.yml", "trading_policy.schema.yml", "space_station_definitions.yml", "space_station_schema.yml", "crafting_recipe_definitions.yml", "crafting_recipe_definitions.schema.yml" })
+        Assert.That(inputs["ship_presentations.yml"], Is.EqualTo(File.ReadAllText(ProjectSettings.GlobalizePath("user://config/ships/ship_presentations.yml"))));
+        Assert.That(inputs.ContainsKey("ship_presentations.schema.yml"), Is.True);
+        foreach (var file in new[] { "loadouts.yml", "loadouts.schema.yml", "starting_inventories.yml", "starting_inventories.schema.yml",
+                     "station_loadout.yml", "station_loadout.schema.yml", "trading_policy.yml", "trading_policy.schema.yml",
+                     "space_station_definitions.yml", "space_station_schema.yml",
+                     "space_station_presentations.yml", "space_station_presentations.schema.yml",
+                     "explosion_definitions.yml", "explosion_definitions.schema.yml", "sound_effects.yml", "sound_effects.schema.yml",
+                     "crafting_recipe_definitions.yml", "crafting_recipe_definitions.schema.yml" })
             Assert.That(inputs.ContainsKey(file), Is.True, file);
         Assert.That(inputs["weapon_presentations.yml"], Is.EqualTo(File.ReadAllText(ProjectSettings.GlobalizePath("user://config/gameplay/weapon_presentations.yml"))));
         Assert.That(inputs.ContainsKey("weapon_presentations.schema.yml"), Is.True);

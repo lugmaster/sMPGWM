@@ -2,15 +2,30 @@ using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.FileLoadingSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Tests;
 
 internal static class GameplayTestData
 {
+    internal const string SupportFighterId = "test_support_fighter";
+
     private static readonly object DocumentLock = new();
     private static readonly Dictionary<(string File, string Schema), JObject> Documents = new();
     private static readonly Dictionary<(string File, string Schema, string Content), JObject> EditedDocuments = new();
+
+    internal static void StageSupportFighter(string staging)
+    {
+        var document = Read("enemies.yml", "enemies.schema.yml");
+        var enemies = (JArray)document["Enemies"]!;
+        var support = (JObject)enemies.SelectToken("[?(@.Name == 'alien_fighter')]")!.DeepClone();
+        support["Name"] = SupportFighterId;
+        support["ShieldCapacity"] = 100;
+        support["AbilityIds"] = new JArray(new JObject { ["ability"] = "shieldCapacityBoost", ["cooldown"] = 30 });
+        enemies.Add(support);
+        File.WriteAllText(Path.Combine(staging, "assets/game_data/entities/enemies.yml"), document.ToString());
+    }
 
     internal static GameplayCatalogues Load(bool variants = false, Action<string, JObject>? edit = null)
     {
@@ -74,9 +89,19 @@ internal static class GameplayTestData
     internal static string DirectoryPath => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(GameplayTestData).Assembly.Location)!,
         "../../../../sMPGWM.Game/assets/game_data"));
 
-    internal static DefinitionSet<ShipDefinition> LoadShips(JObject? ships = null) =>
-        GameplayCatalogueLoader.LoadShips(source => source == GameplayCatalogueLoader.ShipSource && ships != null
-            ? ships : Read(source.FileName, source.SchemaName), _ => true, LoadWeapons());
+    internal static DefinitionSet<ShipDefinition> LoadShips(JObject? ships = null, JObject? presentations = null) =>
+        GameplayCatalogueLoader.LoadShips(source =>
+        {
+            if (source == GameplayCatalogueLoader.ShipSource && ships != null) return ships;
+            if (source == GameplayCatalogueLoader.ShipPresentationSource && presentations != null) return presentations;
+            return Read(source.FileName, source.SchemaName);
+        }, _ => true, LoadWeapons(), LoadExplosions()).Ships;
+
+    internal static DefinitionSet<ExplosionDefinition> LoadExplosions() =>
+        GameplayCatalogueLoader.LoadExplosions(source => Read(source.FileName, source.SchemaName), _ => true).Explosions;
+
+    internal static DefinitionSet<SpaceStationPresentationDefinition> LoadStationPresentations() =>
+        GameplayCatalogueLoader.LoadStationPresentations(source => Read(source.FileName, source.SchemaName), _ => true, LoadExplosions());
 
     internal static WeaponCatalogues LoadWeapons() =>
         GameplayCatalogueLoader.LoadWeapons(source => Read(source.FileName, source.SchemaName));

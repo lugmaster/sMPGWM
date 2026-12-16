@@ -26,7 +26,7 @@ public partial class GameWorld
         if (ship.GlobalPosition.DistanceSquaredTo(station.Position) > StationDockingRules.CommunicationsRadius * StationDockingRules.CommunicationsRadius)
             return StationDockingResult.TooFarAway;
         if (ship.Docking.StationId == stationId) return StationDockingResult.Granted;
-        for (var hub = 0; hub < station.Runtime.Definition.HubPoints.Count; hub++)
+        for (var hub = 0; hub < station.Definition.Presentation.HubPoints.Count; hub++)
         {
             var occupied = false;
             foreach (var other in Ships)
@@ -53,7 +53,7 @@ public partial class GameWorld
             !TryGetSpaceStation(state.StationId, out var station) || station.Runtime.Destroyed)
             return StationDockingResult.InvalidState;
         if (state.ControlsLocked) return StationDockingResult.Landed;
-        var point = station.Position + station.Runtime.Definition.HubPoints[state.HubIndex];
+        var point = station.GetHubPosition(state.HubIndex);
         if (ship.GlobalPosition.DistanceSquaredTo(point) > StationDockingRules.LandingRadius * StationDockingRules.LandingRadius)
             return StationDockingResult.OutsideHub;
         ship.InstallDockingState(state with { Revision = checked(state.Revision + 1), Phase = StationDockingPhase.Landing,
@@ -75,7 +75,7 @@ public partial class GameWorld
             state.Revision == ship.Docking.Revision && state != ship.Docking) return false;
         if (!state.HasPermission) return true;
         return ship.ShipRuntime.IsAlive && TryGetSpaceStation(state.StationId, out var station) && !station.Runtime.Destroyed &&
-            state.HubIndex < station.Runtime.Definition.HubPoints.Count &&
+            state.HubIndex < station.Definition.Presentation.HubPoints.Count &&
             ship.ControllingPlayer?.ControlGeneration == state.ControlGeneration;
     }
 
@@ -106,7 +106,7 @@ public partial class GameWorld
             { ship.ReleaseStationDocking(); continue; }
             ExpireStationPermission(ship, step.Tick);
             if (!state.ControlsLocked) continue;
-            var point = station.Position + station.Runtime.Definition.HubPoints[state.HubIndex];
+            var point = station.GetHubPosition(state.HubIndex);
             if (state.Phase == StationDockingPhase.Landing)
             {
                 var elapsed = Math.Clamp((step.Tick - state.LandingStartTick) / (float)StationDockingRules.LandingDurationTicks, 0, 1);

@@ -73,8 +73,8 @@ internal sealed class VfxBenchmarkWorkload
             emitters.Add(new(parent, pooled, VfxEffectKind.ToolBeam, .2, groupRenderer: true));
         }
         if (_weaponsOnly) { _emitters = []; return; }
-        var ship = GameplayDefinitions.Current.Ships.All[0].Explosion!;
-        var station = GameplayDefinitions.Current.SpaceStations.All[0].Explosion!;
+        var ship = GameplayDefinitions.Current.ShipPresentations.All[0].Explosion!;
+        var station = GameplayDefinitions.Current.SpaceStations.All[0].Presentation.Explosion!;
         foreach (var definition in new[] { ship, station })
             emitters.Add(new(parent, pooled, VfxEffectKind.Explosion, definition.FrameCount / definition.FramesPerSecond,
                 texture: VfxAssetProvider.Current.GetExplosion(definition).Texture, explosion: definition, groupRenderer: scenario == "effects"));

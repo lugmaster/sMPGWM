@@ -83,18 +83,19 @@ def run():
                     assert not result['failures'], result['failures'][:30]
 
                     page.evaluate("""() => {
-                        const document=snapshot.documents.find(item=>item.path==='ship_definitions.yml');
-                        const value=structuredClone(document.value.Ships[1]);
+                        const document=snapshot.documents.find(item=>item.path==='ship_presentations.yml');
+                        const value=structuredClone(document.value.ShipPresentations.find(row=>row.ColliderType==='generated'));
                         delete value.ColliderPoints;
-                        renderFixture({schema:forms.schemaAtPointer(document.schema,['Ships',0]),rootSchema:document.schema,value,pathPrefix:['Ships',0]});
+                        const pathPrefix=['ShipPresentations',0];
+                        renderFixture({schema:forms.schemaAtPointer(document.schema,pathPrefix),rootSchema:document.schema,value,pathPrefix});
                     }""")
-                    expect(field(page, ['Ships', 0, 'ColliderType'])).to_have_value('1')
+                    expect(field(page, ['ShipPresentations', 0, 'ColliderType'])).to_have_value('1')
                     assert page.evaluate('fixtureForm.validate().valid')
-                    field(page, ['Ships', 0, 'ColliderType']).select_option(label='provided')
+                    field(page, ['ShipPresentations', 0, 'ColliderType']).select_option(label='provided')
                     expect(page.locator('#form-fixture').get_by_text('ColliderPoints', exact=False).first).to_be_visible()
                     assert not page.evaluate('fixtureForm.validate().valid')
                     page.locator('#form-fixture').get_by_role('button', name='Set list', exact=True).click()
-                    expect(field(page, ['Ships', 0, 'ColliderPoints', 0, 0])).to_be_visible()
+                    expect(field(page, ['ShipPresentations', 0, 'ColliderPoints', 0, 0])).to_be_visible()
                     assert page.evaluate('fixtureForm.validate().valid')
 
                     page.evaluate("""() => {
@@ -234,6 +235,16 @@ def run():
                             return record.pointer;
                         };
                     }""")
+                    station = page.evaluate("renderRecord(snapshot.records.find(row => row.kind === 'stations'))")
+                    expect(field(page, station + ['PresentationId']).locator('option:checked')).to_have_text('standard_station')
+                    for kind, field_name, choice in (
+                            ('space_station_presentations', 'ExplosionId', 'explosion_red'),
+                            ('ship_presentations', 'ExplosionId', 'explosion_big'),
+                            ('explosions', 'SoundId', 'explosion')):
+                        pointer = page.evaluate("kind => renderRecord(snapshot.records.find(row => row.kind === kind))", kind)
+                        field(page, pointer + [field_name]).select_option(label=choice)
+                        assert page.evaluate('fixtureForm.getValue()')[field_name] == choice
+                        assert page.evaluate('fixtureForm.validate().valid')
                     profile = page.evaluate("""() => {
                         const record = snapshot.records.find(row => row.kind === 'weapon_presentations' && row.key === 'smg_standard');
                         const document = snapshot.documents.find(item => item.path === record.document);
@@ -295,6 +306,11 @@ def run():
                         return renderRecord(record, {...record.value, Mass: 219,
                             AbilityIds: [{ability: 'shieldCapacityBoost', cooldown: 30}]});
                     }""")
+                    ship_profile = field(page, enemy + ['PresentationId'])
+                    expect(ship_profile.locator('option:checked')).to_have_text('alien_fighter')
+                    expect(ship_profile.locator('option', has_text='laser_standard')).to_have_count(0)
+                    ship_profile.select_option(label='fighter')
+                    assert page.evaluate("fixtureForm.getValue().PresentationId === 'fighter'")
                     mass = field(page, enemy + ['Mass'])
                     expect(mass).to_have_value('219')
                     mass.fill('-1')

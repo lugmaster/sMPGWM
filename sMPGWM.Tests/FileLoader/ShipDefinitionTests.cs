@@ -30,11 +30,12 @@ public class ShipDefinitionTests
             Assert.That((string)GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml")["Version"]!, Is.EqualTo("3.8"));
             Assert.That(ship.Name, Is.EqualTo("fighter"));
             Assert.That(ship.Description, Is.EqualTo("An agile combat ship with bonuses to speed, acceleration, and handling."));
-            Assert.That(ship.TexturePath, Is.EqualTo("res://assets/mocks/ship_fighter_reference.png"));
-            Assert.That(ship.ColliderPoints, Has.Count.EqualTo(20));
-            Assert.That(ship.ColliderPoints[0], Is.EqualTo(new Godot.Vector2(27, -1)));
-            Assert.That(ship.WeaponFixturePoints, Is.EqualTo(new[] { new Godot.Vector2(1, -15), new Godot.Vector2(1, 15) }));
-            Assert.That(ship.ToolFixturePoint, Is.EqualTo(new Godot.Vector2(15, 0)));
+            Assert.That(ship.Presentation.Id, Is.EqualTo("fighter"));
+            Assert.That(ship.Presentation.TexturePath, Is.EqualTo("res://assets/mocks/ship_fighter_reference.png"));
+            Assert.That(ship.Presentation.ColliderPoints, Has.Count.EqualTo(20));
+            Assert.That(ship.Presentation.ColliderPoints[0], Is.EqualTo(new Godot.Vector2(27, -1)));
+            Assert.That(ship.Presentation.WeaponFixturePoints, Is.EqualTo(new[] { new Godot.Vector2(1, -15), new Godot.Vector2(1, 15) }));
+            Assert.That(ship.Presentation.ToolFixturePoint, Is.EqualTo(new Godot.Vector2(15, 0)));
             Assert.That(ship.StatModifiers.Speed, Is.EqualTo(50));
             Assert.That(ship.StatModifiers.AfterBurnerSpeed, Is.EqualTo(50));
             Assert.That(ship.StatModifiers.RotationSpeed, Is.EqualTo(2));
@@ -45,8 +46,11 @@ public class ShipDefinitionTests
         });
     }
 
-    [TestCase("Speed: 50.0", "Speed: invalid")]
-    [TestCase("Speed: 50.0", "unknown: 350.0")]
+    [TestCase("    Speed: 50", "    Speed: invalid")]
+    [TestCase("    Speed: 50", "    unknown: 350.0")]
+    [TestCase("  PresentationId: fighter\n", "")]
+    [TestCase("PresentationId: fighter\n", "PresentationId: unknown\n")]
+    [TestCase("PresentationId: fighter\n", "PresentationId: fighter\n  ColliderType: generated\n")]
     [TestCase("Name: fighter\n", "Name: \" \"\n")]
     [TestCase("Health: 150", "")]
     [TestCase("Health: 150", "Health: 0")]
@@ -72,6 +76,16 @@ public class ShipDefinitionTests
         Assert.That(result.Error.ToDisplayString(), Does.Contain("unknown_member"));
     }
 
+    [Test]
+    public void DuplicatePresentationIdsIdentifyTheirOwnCatalogue()
+    {
+        var document = GameplayTestData.Read("ship_presentations.yml", "ship_presentations.schema.yml");
+        var rows = (JArray)document["ShipPresentations"]!;
+        rows.Add(rows[0]!.DeepClone());
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.LoadShips(presentations: document));
+        Assert.That(error!.Message, Does.Contain("ship_presentations.yml").And.Contain("fighter").And.Contain("duplicate"));
+    }
+
     [TestCase(null)]
     [TestCase("null")]
     [TestCase("[]")]
@@ -87,17 +101,18 @@ public class ShipDefinitionTests
     [TestCase("[[-1e100, 1]]")]
     public void SchemaRequiresAtLeastOneNumericCoordinatePair(string? points)
     {
-        var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
-        var ship = (JObject)document["Ships"]![0]!;
-        if (points == null) ship.Remove("WeaponFixturePoints");
-        else ship["WeaponFixturePoints"] = JToken.Parse(points);
+        var document = GameplayTestData.Read("ship_presentations.yml", "ship_presentations.schema.yml");
+        var presentation = (JObject)document["ShipPresentations"]![0]!;
+        if (points == null) presentation.Remove("WeaponFixturePoints");
+        else presentation["WeaponFixturePoints"] = JToken.Parse(points);
 
-        var result = YamlParser.ValidateAndReturn(document.ToString(), Read("ship_schema.yml"), "ship_definitions.yml", "ship_schema.yml");
+        var result = YamlParser.ValidateAndReturn(document.ToString(), Read("ship_presentations.schema.yml"),
+            "ship_presentations.yml", "ship_presentations.schema.yml");
         Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         Assert.That(result.IsSuccess, Is.False);
         Assert.That(result.Error!.ToDisplayString(), Does.Contain("WeaponFixturePoints"));
         if (points is null or "null")
-            Assert.That(Convert(document).IsSuccess, Is.False);
+            Assert.Catch<ArgumentException>(() => GameplayTestData.LoadShips(presentations: document));
     }
 
     [TestCase("[[0, 0]]", 1)]
@@ -105,15 +120,16 @@ public class ShipDefinitionTests
     [TestCase("[[-1.5, 2.25], [0, 0], [3, -4]]", 3)]
     public void FixturePointsReachRuntimeInAuthoredOrder(string points, int count)
     {
-        var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
         var coordinates = JArray.Parse(points);
-        document["Ships"]![0]!["WeaponFixturePoints"] = coordinates;
-        var result = Parse(document.ToString());
-        Assert.That(result.IsSuccess, Is.True, result.Error?.ToDisplayString());
-        var data = result.Value!.GetById("fighter");
+        var catalogues = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "ship_presentations.yml")
+                document["ShipPresentations"]![0]!["WeaponFixturePoints"] = coordinates;
+        });
+        var data = catalogues.Ships.GetById("fighter");
         using var runtime = new ShipRuntime(data);
         Assert.That(runtime.WeaponFixturePoints, Has.Count.EqualTo(count));
-        Assert.That(runtime.WeaponFixturePoints, Is.SameAs(data.WeaponFixturePoints));
+        Assert.That(runtime.WeaponFixturePoints, Is.SameAs(data.Presentation.WeaponFixturePoints));
         for (var i = 0; i < count; i++)
             Assert.That(runtime.WeaponFixturePoints[i], Is.EqualTo(new Godot.Vector2((float)coordinates[i][0]!, (float)coordinates[i][1]!)));
     }
@@ -124,7 +140,7 @@ public class ShipDefinitionTests
         catch (CatalogueLoadException error)
         {
             return LoadResult<DefinitionSet<ShipDefinition>>.Failure(new DataLoadError("Invalid ship definitions", error.Message,
-                "ship_definitions.yml", "ship_schema.yml", error));
+                error.CatalogueSource.FileName, error.CatalogueSource.SchemaName, error));
         }
     }
 

@@ -2,6 +2,7 @@ using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
+using Godot;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.CombatSystem;
 
@@ -18,6 +19,40 @@ internal static class GameplayDefinitionParser
         return value;
     }
     public static double? OptionalNumber(JToken row, string field) => row[field] == null ? null : Number(row, field);
+    internal static T? OptionalReference<T>(JToken row, string field, DefinitionSet<T> definitions) where T : GameplayDefinition
+    {
+        if (row[field] is not { } token) return null;
+        if (token.Type != JTokenType.String) throw new ArgumentException($"Invalid {field}.");
+        var id = (string)token!;
+        return definitions.TryGetById(id, out var definition) ? definition :
+            throw new ArgumentException($"Unknown {field} '{id}'.");
+    }
+
+    internal static Vector2 Point(JToken? token, string field)
+    {
+        static float Coordinate(JToken token, string field)
+        {
+            if (token.Type is not (JTokenType.Integer or JTokenType.Float))
+                throw new ArgumentException("Invalid " + field + " coordinate.");
+            var value = (double)token;
+            if (!double.IsFinite(value) || value < -float.MaxValue || value > float.MaxValue)
+                throw new ArgumentException("Out of range " + field + " coordinate.");
+            return (float)value;
+        }
+
+        if (token is not JArray { Count: 2 } pair) throw new ArgumentException("Invalid " + field + " point.");
+        return new Vector2(Coordinate(pair[0], field), Coordinate(pair[1], field));
+    }
+
+    internal static Vector2[] Points(JToken row, string field, int minimum)
+    {
+        if (row[field] is not JArray pairs || pairs.Count < minimum)
+            throw new ArgumentException($"Expected at least {minimum} points in {field}.");
+        var points = new Vector2[pairs.Count];
+        for (var i = 0; i < points.Length; i++) points[i] = Point(pairs[i], field);
+        return points;
+    }
+
     public static T EnumValue<T>(JToken row, string field) where T : struct, Enum =>
         Enum.TryParse<T>(Text(row, field), false, out var value) && Enum.IsDefined(value) ? value :
             throw new ArgumentException($"{row.Path}.{field}: unsupported value '{row[field]}'.");

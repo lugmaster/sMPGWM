@@ -1,0 +1,12 @@
+Version: "3.9"
+SchemaVersion: "3.0"
+SpaceStationPresentations:
+- Id: standard_station
+  TexturePath: res://assets/mocks/building_spacestation.png
+  ExplosionId: explosion_big
+  HubPoints:
+  - [-115, 110]
+  - [115, 110]
+  - [-115, -110]
+  - [115, -110]
+  Collider: generated

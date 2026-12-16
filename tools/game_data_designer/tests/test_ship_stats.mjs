@@ -70,9 +70,10 @@ test('energy budget distinguishes full fixture demand, boost and battery exhaust
   assert.equal(idle.balance, 0);
   assert.equal(idle.duration, null);
   assert.equal(boost.extra, 4);
-  assert.equal(firing.extra, 13);
-  assert.equal(combined.balance, -17);
-  assert.equal(combined.duration, 100 / 17);
+  const laserDemand = 6 * 2;
+  assert.equal(firing.extra, laserDemand);
+  assert.equal(combined.balance, -(laserDemand + 4));
+  assert.equal(combined.duration, 100 / (laserDemand + 4));
   assert.equal(preview().scenarios[0].duration, 100 / 79);
   assert.equal(preview().equipment.find(entry => entry.weapon).weapon.dps, 2.8 * (60 * 60 / (236 + 90)));
 });
@@ -108,6 +109,6 @@ test('errors identify incompatible slots, unknown references and exceeded capaci
   assert.throws(() => preview(data), /Missing item for weapon_2/);
   loadout.Equipment.at(-1).ItemId = 'ion_thruster';
   assert.throws(() => preview(data), /does not fit/);
-  loadout.Equipment.at(-1).ItemId = 'mock_standard_heavy_weapon';
-  assert.throws(() => preview(data), /Insufficient weapon slots/);
+  loadout.Equipment.at(-1).ItemId = 'hercules_mk1';
+  assert.throws(() => preview(data), /Insufficient weapon slots\. Need 4, fixture supplies 3/);
 });

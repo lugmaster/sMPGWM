@@ -19,9 +19,10 @@ public sealed class EnemyDefinitionTests
             Assert.That(data.Ships.SourceFor(ship.Id), Is.EqualTo(GameplayCatalogueLoader.EnemySource));
             Assert.That(data.Ships.GetById("fighter").Enemy, Is.Null);
             Assert.That(data.Loadouts.TryGetById(ship.Id, out _), Is.False);
-            Assert.That(ship.TexturePath, Is.EqualTo("res://assets/mocks/ship_hostile_reference.png"));
-            Assert.That(ship.ColliderPoints, Has.Count.EqualTo(35));
-            Assert.That(ship.WeaponFixturePoints, Has.Count.EqualTo(2));
+            Assert.That(ship.Presentation, Is.SameAs(data.ShipPresentations.GetById("alien_fighter")));
+            Assert.That(ship.Presentation.TexturePath, Is.EqualTo("res://assets/mocks/ship_hostile_reference.png"));
+            Assert.That(ship.Presentation.ColliderPoints, Has.Count.EqualTo(35));
+            Assert.That(ship.Presentation.WeaponFixturePoints, Has.Count.EqualTo(2));
             Assert.That(enemy.Stats.HealthCapacity, Is.EqualTo(source.Value<double>("Health")));
             Assert.That(enemy.Stats.Armor, Is.EqualTo(source.Value<double>("Armor")));
             Assert.That(ship.Mass, Is.EqualTo(source.Value<double>("Mass")));
@@ -40,6 +41,16 @@ public sealed class EnemyDefinitionTests
             Assert.That(enemy.Weapon, Is.EqualTo(new EnemyWeaponDefinition(WeaponDeliveryType.HitScan,
                 EnemyWeaponSupplyMode.Energy, data.WeaponPresentations.GetById("laser_standard"), "laser", 2.8, 15, 800, 0)));
         });
+    }
+
+    [Test]
+    public void EnemyCanShareAPlayerShipPresentationWithoutChangingStatsOrWeapon()
+    {
+        var data = Edit(row => row["PresentationId"] = "fighter");
+        var enemy = data.Ships.GetById("alien_fighter");
+        Assert.That(enemy.Presentation, Is.SameAs(data.Ships.GetById("fighter").Presentation));
+        Assert.That(enemy.Health, Is.EqualTo(75));
+        Assert.That(enemy.Enemy!.Weapon.Presentation, Is.SameAs(data.WeaponPresentations.GetById("laser_standard")));
     }
 
     [Test]
@@ -72,6 +83,7 @@ public sealed class EnemyDefinitionTests
     }
 
     [TestCase("Name", "\"fighter\"")]
+    [TestCase("PresentationId", "\"laser_standard\"")]
     [TestCase("Mass", "-1")]
     [TestCase("Mass", "2e38")]
     [TestCase("AbilityIds", "[\"shieldCapacityBoost\"]")]

@@ -37,7 +37,7 @@ public sealed class StationCommandTests
         Assert.That(ship.Docking.HasPermission, Is.True);
         Assert.That(ship.Docking.PermissionExpiresTick,
             Is.EqualTo(network.SynchronizationCoordinator!.CompletedTick + StationDockingRules.PermissionDurationTicks));
-        ship.GlobalPosition = station.Position + station.Runtime.Definition.HubPoints[ship.Docking.HubIndex];
+        ship.GlobalPosition = station.GetHubPosition(ship.Docking.HubIndex);
         Assert.That(network.RequestStationLanding(), Is.True);
         Assert.That(ship.Docking.Phase, Is.EqualTo(StationDockingPhase.Landing));
         Assert.That(ship.Docking.LandingStartTick, Is.EqualTo(network.SynchronizationCoordinator.CompletedTick));

@@ -12,19 +12,25 @@ namespace sMPGWM.Tests.ShipSystem;
 [Category("Godot")]
 public class ShipFactoryTests
 {
-    [Test]
-    public void PreparedVisualsAreSharedWhileNodeCollisionChangesStayLocal()
+    [TestCase("fighter")]
+    [TestCase("fighter_m")]
+    public void PreparedVisualsAreSharedWhileNodeCollisionChangesStayLocal(string name)
     {
-        var definition = GameplayDefinitions.Current.Ships.GetById("fighter");
-        ShipPreparation.Prepare(GameplayDefinitions.Current.Ships.All);
+        var definition = GameplayDefinitions.Current.Ships.GetById(name);
+        var variant = new ShipDefinition("variant", "", definition.Presentation, new(), 1, 100);
+        ShipPreparation.Prepare(GameplayDefinitions.Current.ShipPresentations.All);
         var first = ShipFactory.Create(definition, "first-prepared", Vector2.Zero, 0, Vector2.Zero);
-        var second = ShipFactory.Create(definition, "second-prepared", Vector2.Zero, 0, Vector2.Zero);
+        var second = ShipFactory.Create(variant, "second-prepared", Vector2.Zero, 0, Vector2.Zero);
         try
         {
             var firstTexture = first.GetNode<Sprite2D>("ShipVisuals/Sprite2D").Texture;
             Assert.That(second.GetNode<Sprite2D>("ShipVisuals/Sprite2D").Texture, Is.SameAs(firstTexture));
+            var polygon = first.GetNode<CollisionPolygon2D>("CollisionPolygon2D").Polygon;
+            Assert.That(polygon.Length, Is.GreaterThanOrEqualTo(3));
+            if (definition.Presentation.ColliderType == "provided")
+                Assert.That(polygon, Is.EqualTo(definition.Presentation.ColliderPoints));
             first.GetNode<CollisionPolygon2D>("CollisionPolygon2D").Polygon = [Vector2.Zero, Vector2.One, Vector2.Left];
-            Assert.That(second.GetNode<CollisionPolygon2D>("CollisionPolygon2D").Polygon, Is.EqualTo(definition.ColliderPoints));
+            Assert.That(second.GetNode<CollisionPolygon2D>("CollisionPolygon2D").Polygon, Is.EqualTo(polygon));
         }
         finally { first.Free(); second.Free(); }
     }
@@ -61,7 +67,7 @@ public class ShipFactoryTests
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(ship);
         try
         {
-            Assert.That(ship.ShipRuntime.WeaponFixturePoints, Is.SameAs(data.WeaponFixturePoints));
+            Assert.That(ship.ShipRuntime.WeaponFixturePoints, Is.SameAs(data.Presentation.WeaponFixturePoints));
             Assert.That(ship.ShipRuntime.WeaponFixturePoints, Is.EqualTo(new[] { new Vector2(1, -15), new Vector2(1, 15) }));
         }
         finally { ship.Free(); }
@@ -111,12 +117,12 @@ public class ShipFactoryTests
     }
 
     [Test]
-    public void UnpreparedDefinitionIsRejectedWithoutChangingStore()
+    public void UnpreparedPresentationIsRejectedWithoutChangingStore()
     {
         GamePlayProvider.CreateShip().Free();
         var data = GameplayDefinitions.Current.Ships.GetById("fighter");
-        var invalid = new ShipDefinition("invalid-texture", data.Description, "res://scenes/game/game_objects/ship.tscn",
-            Array.Empty<Vector2>(), new[] { Vector2.Zero }, data.StatModifiers, data.Mass, data.Health);
+        var invalid = new ShipDefinition("unprepared", data.Description, data.Presentation with { },
+            data.StatModifiers, data.Mass, data.Health);
         var store = new ItemStore();
         var orphanCount = Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount);
         var failure = Assert.Throws<InvalidOperationException>(() => ShipFactory.Create(invalid, "failed-after-loadout", Vector2.Zero, 0, Vector2.Zero, store, false, null));

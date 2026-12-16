@@ -42,7 +42,7 @@ public sealed class StationDockingRestorationTests
         try
         {
             var station = source.SpaceStations[0];
-            var hub = station.Position + station.Runtime.Definition.HubPoints[ship.Docking.HubIndex];
+            var hub = station.GetHubPosition(ship.Docking.HubIndex);
             ship.GlobalPosition = hub + new Vector2(20, 0);
             Assert.That(source.TryLand(ship, 0), Is.EqualTo(StationDockingResult.Landed));
             source.StepStationDocking(new SimulationStep(captureTick));

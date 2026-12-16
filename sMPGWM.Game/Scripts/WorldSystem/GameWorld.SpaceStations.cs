@@ -65,7 +65,7 @@ public partial class GameWorld
         if (station.Runtime.Destroyed)
         {
             _crafting?.DestroyStation(id);
-            if (station.Runtime.Definition.Explosion is { } explosion)
+            if (station.Definition.Presentation.Explosion is { } explosion)
                 ExplosionRequested?.Invoke(station.Position, explosion);
             ReleaseStationShips(id);
             station.Active = false;
@@ -155,7 +155,7 @@ public partial class GameWorld
                 _stationById.Add(station.Id, station);
                 _spaceStations.Add(station);
             }
-            if (!baseline && !station.Runtime.Destroyed && snapshot.Destroyed && station.Runtime.Definition.Explosion is { } explosion)
+            if (!baseline && !station.Runtime.Destroyed && snapshot.Destroyed && station.Definition.Presentation.Explosion is { } explosion)
                 ExplosionRequested?.Invoke(station.Position, explosion);
             station.Runtime.Restore(snapshot.Health, snapshot.Shield, snapshot.ShieldDowntimeRemaining, snapshot.LastRefreshTime);
             station.Active = snapshot.Active;

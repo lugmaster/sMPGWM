@@ -32,8 +32,9 @@ public static class GameAssetSamples
                         texture.GetWidth() > 0 && texture.GetHeight() > 0);
             foreach (var ship in catalogues.Ships.All)
             {
-                using var image = ResourceLoader.Load<Texture2D>(ship.TexturePath).GetImage();
-                Save(directory, samples, image, "Ships", ship.DisplayName, ship.Id, ship.TexturePath);
+                var texturePath = ship.Presentation.TexturePath;
+                using var image = ResourceLoader.Load<Texture2D>(texturePath).GetImage();
+                Save(directory, samples, image, "Ships", ship.DisplayName, ship.Id, texturePath);
             }
             foreach (var item in catalogues.Items.All)
             {
@@ -41,7 +42,7 @@ public static class GameAssetSamples
                 Save(directory, samples, image, "Items / " + item.CategoryName, item.DisplayName,
                     item.Id, "Gameplay catalogue / " + item.Id);
             }
-            ExportWeaponEffects(directory, samples, new VfxAssetProvider(catalogues.Ships.All, catalogues.SpaceStations.All,
+            ExportWeaponEffects(directory, samples, new VfxAssetProvider(catalogues.Explosions.All,
                 catalogues.WeaponPresentations.All, catalogues.ToolPresentations.All));
         }
         finally

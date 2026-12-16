@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using sMPGWM.Scripts.ShipSystem;
-using sMPGWM.Scripts.SpaceStationSystem;
 
 namespace sMPGWM.Scripts.VfxSystem;
 
@@ -10,7 +8,7 @@ public sealed class VfxAssetProvider
 {
     private static VfxAssetProvider? _current;
     private readonly Dictionary<string, Resource> _resources = new(StringComparer.Ordinal);
-    private readonly Dictionary<ExplosionDefinition, PreparedExplosionAnimation> _explosions = new();
+    private readonly Dictionary<ExplosionDefinition, PreparedExplosionAnimation> _explosions = new(ReferenceEqualityComparer.Instance);
     private readonly WeaponPresentationProfile[] _weapons;
     private readonly ToolPresentationProfile[] _tools;
     public static VfxAssetProvider Current => _current ?? throw new InvalidOperationException("VFX assets have not been prepared.");
@@ -18,13 +16,13 @@ public sealed class VfxAssetProvider
     public int WeaponProfileCount => _weapons.Length;
     public IReadOnlyList<PreparedExplosionAnimation> Explosions { get; }
 
-    public static void Prepare(IReadOnlyList<ShipDefinition> ships, IReadOnlyList<SpaceStationDefinition> stations,
+    public static void Prepare(IReadOnlyList<ExplosionDefinition> explosions,
         IReadOnlyList<WeaponPresentationDefinition> presentations, IReadOnlyList<ToolPresentationDefinition> tools)
     {
-        _current ??= new VfxAssetProvider(ships, stations, presentations, tools);
+        _current ??= new VfxAssetProvider(explosions, presentations, tools);
     }
 
-    public VfxAssetProvider(IReadOnlyList<ShipDefinition> ships, IReadOnlyList<SpaceStationDefinition> stations,
+    public VfxAssetProvider(IReadOnlyList<ExplosionDefinition> explosions,
         IReadOnlyList<WeaponPresentationDefinition> presentations, IReadOnlyList<ToolPresentationDefinition> tools)
     {
         _weapons = new WeaponPresentationProfile[presentations.Count];
@@ -49,11 +47,15 @@ public sealed class VfxAssetProvider
             _tools[i] = new(definition, Load<PackedScene>(definition.BeamScenePath), LoadCanvasShader(definition.BeamShaderPath),
                 definition.PulseSoundPath == null ? null : Load<AudioStream>(definition.PulseSoundPath));
         }
-        foreach (var ship in ships) PrepareExplosion(ship.Explosion);
-        foreach (var station in stations) PrepareExplosion(station.Explosion);
-        var explosions = new PreparedExplosionAnimation[_explosions.Count];
-        _explosions.Values.CopyTo(explosions, 0);
-        Explosions = Array.AsReadOnly(explosions);
+        var animations = new PreparedExplosionAnimation[explosions.Count];
+        for (var i = 0; i < animations.Length; i++)
+        {
+            var definition = explosions[i];
+            animations[i] = new(definition, Load<Texture2D>(definition.TexturePath),
+                definition.Sound == null ? null : Load<AudioStream>(definition.Sound.SoundPath));
+            _explosions.Add(definition, animations[i]);
+        }
+        Explosions = Array.AsReadOnly(animations);
     }
 
     public WeaponPresentationProfile GetWeaponProfile(int index) => _weapons[index];
@@ -62,12 +64,6 @@ public sealed class VfxAssetProvider
     public PreparedExplosionAnimation GetExplosion(ExplosionDefinition definition) =>
         _explosions.TryGetValue(definition, out var animation) ? animation :
             throw new InvalidOperationException("Explosion animation has not been prepared: " + definition.TexturePath);
-
-    private void PrepareExplosion(ExplosionDefinition? definition)
-    {
-        if (definition == null || _explosions.ContainsKey(definition)) return;
-        _explosions.Add(definition, new(definition, Load<Texture2D>(definition.TexturePath)));
-    }
 
     private PreparedWeaponSprite PrepareSprite(string field, WeaponSpriteDefinition sprite, string? shaderPath) =>
         new(field, sprite, Load<Texture2D>(sprite.TexturePath),

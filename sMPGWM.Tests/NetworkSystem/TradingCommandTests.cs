@@ -30,7 +30,7 @@ public sealed class TradingCommandTests
         Assert.That(trader.Catalogue, Is.Not.Empty);
         ship.GlobalPosition = station.Position;
         Assert.That(network.RequestStationPermission(station.Id), Is.True);
-        ship.GlobalPosition = station.Position + station.Definition.HubPoints[ship.Docking.HubIndex];
+        ship.GlobalPosition = station.GetHubPosition(ship.Docking.HubIndex);
         Assert.That(network.RequestStationLanding(), Is.True);
         var tick = ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks;
         world.StepStationDocking(new(tick));
@@ -129,7 +129,7 @@ public sealed class TradingCommandTests
         var trader = world.Traders[station.Id];
         ship.GlobalPosition = station.Position;
         Assert.That(network.RequestStationPermission(station.Id), Is.True);
-        ship.GlobalPosition = station.Position + station.Definition.HubPoints[ship.Docking.HubIndex];
+        ship.GlobalPosition = station.GetHubPosition(ship.Docking.HubIndex);
         Assert.That(network.RequestStationLanding(), Is.True);
         var tick = ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks;
         world.StepStationDocking(new(tick));
@@ -179,7 +179,7 @@ public sealed class TradingCommandTests
             if (world.Traders.TryGetValue(candidate.Id, out var candidateTrader) && candidateTrader.Catalogue.Count > 0) { station = candidate; break; }
         ship.GlobalPosition = station.Position;
         Assert.That(network.RequestStationPermission(station.Id), Is.True);
-        ship.GlobalPosition = station.Position + station.Definition.HubPoints[ship.Docking.HubIndex];
+        ship.GlobalPosition = station.GetHubPosition(ship.Docking.HubIndex);
         Assert.That(network.RequestStationLanding(), Is.True);
         world.StepStationDocking(new(ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks));
         network.OpenTrading(station.Id);

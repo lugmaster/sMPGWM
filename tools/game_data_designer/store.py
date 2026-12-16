@@ -23,7 +23,7 @@ from .yaml_io import at_pointer, encode, parse_yaml, render_yaml, schema_valid, 
 
 
 class Store:
-    DATABASE_FORMAT = "3-weapon-presentations"
+    DATABASE_FORMAT = "3-station-presentations"
 
     def __init__(self, database_path, seed_path, export_path):
         self.database_path = Path(database_path)

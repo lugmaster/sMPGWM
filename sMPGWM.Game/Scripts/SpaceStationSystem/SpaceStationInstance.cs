@@ -13,6 +13,8 @@ public sealed class SpaceStationInstance
     public bool Active { get; internal set; }
     public long Revision { get; internal set; } = 1;
 
+    public Vector2 GetHubPosition(int index) => Position + Definition.Presentation.HubPoints[index];
+
     public SpaceStationInstance(long id, int definitionIndex, int planetId, Vector2 position,
         SpaceStationDefinition definition, double simulationTime)
     {

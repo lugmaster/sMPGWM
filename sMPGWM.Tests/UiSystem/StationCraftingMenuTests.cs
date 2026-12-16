@@ -743,7 +743,7 @@ public sealed class StationCraftingMenuTests
             var ship = world.LocalParticipant!.ControlledShip!;
             ship.GlobalPosition = _station.Position;
             Assert.That(Network.RequestStationPermission(_station.Id), Is.True);
-            ship.GlobalPosition = _station.Position + _station.Definition.HubPoints[ship.Docking.HubIndex];
+            ship.GlobalPosition = _station.GetHubPosition(ship.Docking.HubIndex);
             Assert.That(Network.RequestStationLanding(), Is.True);
             _tick = ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks;
             world.StepStationDocking(new(_tick));

@@ -94,7 +94,7 @@ public sealed class RestoredWorldTests
             foreach (var ship in saved.Ships)
             {
                 var restored = target.Entities[ship.Entity.EntityId];
-                Assert.That(restored.ShipRuntime.WeaponFixturePoints, Is.SameAs(restored.Definition.WeaponFixturePoints));
+                Assert.That(restored.ShipRuntime.WeaponFixturePoints, Is.SameAs(restored.Definition.Presentation.WeaponFixturePoints));
                 Assert.That(restored.ShipRuntime.WeaponFixturePoints, Is.EqualTo(source.Entities[ship.Entity.EntityId].ShipRuntime.WeaponFixturePoints));
                 Assert.That(restored.GlobalPosition, Is.EqualTo(ship.Entity.Position));
                 Assert.That(restored.GlobalRotation, Is.EqualTo(ship.Entity.Rotation));

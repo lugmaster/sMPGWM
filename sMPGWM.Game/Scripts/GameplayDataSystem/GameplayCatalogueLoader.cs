@@ -11,6 +11,7 @@ using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using sMPGWM.Scripts.VfxSystem;
@@ -21,26 +22,56 @@ namespace sMPGWM.Scripts.GameplayDataSystem;
 
 public static class GameplayCatalogueLoader
 {
+    private static readonly Catalogue<SoundEffectDefinition> Sounds = new(
+        new("sound_effects.yml", "sound_effects.schema.yml", "SoundEffects"),
+        row => new(Text(row, "Id"), Text(row, "SoundPath")));
+    internal static readonly CatalogueSource ExplosionSource = new("explosion_definitions.yml",
+        "explosion_definitions.schema.yml", "ExplosionDefinitions");
+    internal static readonly CatalogueSource SpaceStationPresentationSource = new("space_station_presentations.yml",
+        "space_station_presentations.schema.yml", "SpaceStationPresentations");
     internal static readonly CatalogueSource SpaceStationSource = new("space_station_definitions.yml", "space_station_schema.yml", "SpaceStations");
 
+    internal static readonly CatalogueSource ShipPresentationSource = new("ship_presentations.yml",
+        "ship_presentations.schema.yml", "ShipPresentations", UserDirectory: "ships/");
     internal static readonly CatalogueSource ShipSource = new("ship_definitions.yml", "ship_schema.yml", "Ships",
         IdentityField: "Name", UserDirectory: "ships/");
     internal static readonly CatalogueSource EnemySource = new("enemies.yml", "enemies.schema.yml", "Enemies",
         IdentityField: "Name", UserDirectory: "ships/");
 
-    internal static DefinitionSet<ShipDefinition> LoadShips(Func<CatalogueSource, JObject> read,
-        Func<string, bool> textureAvailable, WeaponCatalogues weapons)
+    internal static (DefinitionSet<SoundEffectDefinition> Sounds, DefinitionSet<ExplosionDefinition> Explosions)
+        LoadExplosions(Func<CatalogueSource, JObject> read, Func<string, bool> textureAvailable)
     {
+        var sounds = new DefinitionSet<SoundEffectDefinition>(CatalogueParser.Load(Sounds, read), Sounds.Source);
+        var explosions = CatalogueParser.Load(new Catalogue<ExplosionDefinition>(ExplosionSource,
+            row => ExplosionDefinition.Parse(row, textureAvailable, sounds)), read);
+        return (sounds, new DefinitionSet<ExplosionDefinition>(explosions, ExplosionSource));
+    }
+
+    internal static (DefinitionSet<ShipDefinition> Ships, DefinitionSet<ShipPresentationDefinition> Presentations)
+        LoadShips(Func<CatalogueSource, JObject> read, Func<string, bool> textureAvailable, WeaponCatalogues weapons,
+            DefinitionSet<ExplosionDefinition> explosions)
+    {
+        var presentations = new DefinitionSet<ShipPresentationDefinition>(
+            CatalogueParser.Load(new Catalogue<ShipPresentationDefinition>(ShipPresentationSource,
+                row => ShipPresentationDefinition.Parse(row, textureAvailable, explosions)), read), ShipPresentationSource);
         var ships = CatalogueParser.Load(new Catalogue<ShipDefinition>(ShipSource,
-            row => ShipDefinitionParser.Parse(row, textureAvailable)), read);
+            row => ShipDefinitionParser.Parse(row, presentations)), read);
         var enemies = CatalogueParser.Load(new Catalogue<ShipDefinition>(EnemySource,
-            row => ShipDefinitionParser.Parse(row, textureAvailable, weapons)), read);
+            row => ShipDefinitionParser.Parse(row, presentations, weapons)), read);
         var sources = new Dictionary<string, CatalogueSource>(ships.Length + enemies.Length, StringComparer.Ordinal);
         foreach (var ship in ships) sources.Add(ship.Id, ShipSource);
         foreach (var enemy in enemies)
             if (!sources.TryAdd(enemy.Id, EnemySource))
                 throw new CatalogueLoadException(EnemySource, $"Name: duplicate definition '{enemy.Id}' also declared in {ShipSource.UserPath}.");
-        return new DefinitionSet<ShipDefinition>([.. ships, .. enemies], "ships", sources);
+        return (new DefinitionSet<ShipDefinition>([.. ships, .. enemies], "ships", sources), presentations);
+    }
+
+    internal static DefinitionSet<SpaceStationPresentationDefinition> LoadStationPresentations(
+        Func<CatalogueSource, JObject> read, Func<string, bool> textureAvailable, DefinitionSet<ExplosionDefinition> explosions)
+    {
+        var presentations = new Catalogue<SpaceStationPresentationDefinition>(SpaceStationPresentationSource,
+            row => SpaceStationPresentationDefinition.Parse(row, textureAvailable, explosions));
+        return new(CatalogueParser.Load(presentations, read), SpaceStationPresentationSource);
     }
 
     internal static LoadResult<GameplayCatalogues> TryLoad(Func<CatalogueSource, JObject> read,
@@ -95,7 +126,8 @@ public static class GameplayCatalogueLoader
     public static IReadOnlyList<CatalogueSource> Sources { get; } = Array.AsReadOnly(new[]
     {
         Abilities.Source, Effects.Source, Behaviours.Source, Targeting.Source, Classifications.Source,
-        Stats.Source, Conditions.Source, Projectiles.Source, DamageSources.Source, PresentationCatalogues.Source, EnemySource,
+        Stats.Source, Conditions.Source, Projectiles.Source, DamageSources.Source, PresentationCatalogues.Source,
+        Sounds.Source, ExplosionSource, ShipPresentationSource, SpaceStationPresentationSource, EnemySource,
         EquipmentCatalogueLoader.ModifierSource, EquipmentCatalogueLoader.CategorySource, EquipmentCatalogueLoader.TierSource,
         EquipmentCatalogueLoader.ShardQualitySource, EquipmentCatalogueLoader.StardustQualitySource,
         LoadoutCatalogueLoader.LoadoutSource, LoadoutCatalogueLoader.InventorySource, CraftingCatalogueLoader.Source,
@@ -117,7 +149,9 @@ public static class GameplayCatalogueLoader
         });
         var weapons = LoadWeapons(read);
         var items = ItemCatalogueLoader.LoadItems(read, categories, resolveIcon, weapons);
-        var ships = LoadShips(read, textureAvailable, weapons);
+        var (sounds, explosions) = LoadExplosions(read, textureAvailable);
+        var (ships, shipPresentations) = LoadShips(read, textureAvailable, weapons, explosions);
+        var stationPresentations = LoadStationPresentations(read, textureAvailable, explosions);
         var loadouts = LoadoutCatalogueLoader.LoadLoadouts(read);
         var inventories = LoadoutCatalogueLoader.LoadInventories(read);
         var catalogues = new GameplayCatalogues(
@@ -130,15 +164,19 @@ public static class GameplayCatalogueLoader
             new DefinitionSet<ConditionDefinition>(CatalogueParser.Load(Conditions, read), Conditions.Source),
             weapons.Projectiles, weapons.DamageSources, weapons.Presentations, categories, items, ships)
         {
+            SoundEffects = sounds,
+            Explosions = explosions,
+            ShipPresentations = shipPresentations,
+            SpaceStationPresentations = stationPresentations,
             Modifiers = EquipmentCatalogueLoader.LoadModifiers(read),
             EquipmentCategories = EquipmentCatalogueLoader.LoadCategories(read),
             EquipmentTiers = EquipmentCatalogueLoader.LoadTiers(read),
             ShardQualities = EquipmentCatalogueLoader.LoadQualities(EquipmentCatalogueLoader.ShardQualitySource, read),
             StardustQualities = EquipmentCatalogueLoader.LoadQualities(EquipmentCatalogueLoader.StardustQualitySource, read),
             CraftingRecipes = CraftingCatalogueLoader.Load(read, items, categories),
-            SpaceStations = new DefinitionSet<sMPGWM.Scripts.SpaceStationSystem.SpaceStationDefinition>(
-                CatalogueParser.Load(new Catalogue<sMPGWM.Scripts.SpaceStationSystem.SpaceStationDefinition>(SpaceStationSource,
-                    row => sMPGWM.Scripts.SpaceStationSystem.SpaceStationDefinitionParser.Parse(row, resolveIcon, textureAvailable)), read), SpaceStationSource),
+            SpaceStations = new DefinitionSet<SpaceStationDefinition>(
+                CatalogueParser.Load(new Catalogue<SpaceStationDefinition>(SpaceStationSource,
+                    row => SpaceStationDefinitionParser.Parse(row, resolveIcon, stationPresentations)), read), SpaceStationSource),
             StationLoadouts = EconomyCatalogueLoader.LoadStationLoadouts(read),
             TradingPolicy = EconomyCatalogueLoader.LoadTradingPolicy(read),
             ItemTabs = tabs,

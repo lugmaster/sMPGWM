@@ -3,6 +3,7 @@ using sMPGWM.Scripts.CraftingSystem;
 using sMPGWM.Scripts.EconomySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.ConditionSystem;
@@ -23,13 +24,17 @@ public sealed class GameplayCatalogues
     public DefinitionSet<CraftingRecipeDefinition> CraftingRecipes { get; internal init; } = null!;
     public DefinitionSet<StationLoadoutDefinition> StationLoadouts { get; internal init; } = null!;
     public TradingPolicyDefinition TradingPolicy { get; internal init; } = null!;
-    public DefinitionSet<sMPGWM.Scripts.SpaceStationSystem.SpaceStationDefinition> SpaceStations { get; internal init; } = null!;
+    public DefinitionSet<SpaceStationDefinition> SpaceStations { get; internal init; } = null!;
+    public DefinitionSet<SpaceStationPresentationDefinition> SpaceStationPresentations { get; internal init; } = null!;
+    public DefinitionSet<SoundEffectDefinition> SoundEffects { get; internal init; } = null!;
+    public DefinitionSet<ExplosionDefinition> Explosions { get; internal init; } = null!;
     public DefinitionSet<LoadoutDefinition> Loadouts { get; internal init; } = null!;
     public DefinitionSet<StartingInventoryDefinition> StartingInventories { get; internal init; } = null!;
     public DefinitionSet<ItemCategoryDefinition> ItemCategories { get; }
     public DefinitionSet<ItemTabDefinition> ItemTabs { get; internal init; } = null!;
     public DefinitionSet<ItemDefinition> Items { get; }
     public DefinitionSet<ShipDefinition> Ships { get; }
+    public DefinitionSet<ShipPresentationDefinition> ShipPresentations { get; internal init; } = null!;
     public IReadOnlyList<string> SupportDiagnostics { get; }
     public AbilityDefinitions AbilityDefinitions { get; }
     public DefinitionSet<EffectDefinition> Effects { get; }

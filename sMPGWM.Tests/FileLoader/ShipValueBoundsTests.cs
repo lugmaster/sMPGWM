@@ -21,9 +21,10 @@ public sealed class ShipValueBoundsTests
     [TestCase(-1e100)]
     public void ColliderCoordinatesMustFitGodotVectors(double coordinate)
     {
-        var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
-        document["Ships"]![0]!["ColliderPoints"]![0]![0] = coordinate;
-        AssertSchema(document, false);
+        var document = GameplayTestData.Read("ship_presentations.yml", "ship_presentations.schema.yml");
+        document["ShipPresentations"]![0]!["ColliderPoints"]![0]![0] = coordinate;
+        AssertSchema(document, false, "ship_presentations.schema.yml");
+        Assert.Catch<ArgumentException>(() => GameplayTestData.LoadShips(presentations: document));
     }
 
     [TestCase("ShieldCapacity")]
@@ -54,10 +55,10 @@ public sealed class ShipValueBoundsTests
         }
     }
 
-    private static void AssertSchema(JObject document, bool valid)
+    private static void AssertSchema(JObject document, bool valid, string schema = "ship_schema.yml")
     {
         var result = YamlParser.ValidateAndReturn(document.ToString(),
-            File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "schemas/ship_schema.yml")), "test", "ship_schema.yml");
+            File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "schemas", schema)), "test", schema);
         Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
         Assert.That(result.IsSuccess, Is.EqualTo(valid), result.Error?.ToDisplayString());
     }

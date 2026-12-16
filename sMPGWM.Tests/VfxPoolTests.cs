@@ -14,7 +14,7 @@ public sealed class VfxPoolTests
         return parent;
     }
 
-    private static ExplosionDefinition ShipExplosion => GameplayDefinitions.Current.Ships.GetById("fighter").Explosion!;
+    private static ExplosionDefinition ShipExplosion => GameplayDefinitions.Current.ShipPresentations.GetById("fighter").Explosion!;
 
     private static VfxEffectPool CreateExplosionPool(Node parent, int capacity = 1)
     {

@@ -69,6 +69,8 @@ public class GodotIntegrationTests
             CopyTree(Path.Combine(game, "assets/ui/cursors"), Path.Combine(staging, "assets/ui/cursors"));
             CopyTree(Path.Combine(game, "assets/loadingscreen"), Path.Combine(staging, "assets/loadingscreen"));
             CopyTree(Path.Combine(game, "assets/game_data"), Path.Combine(staging, "assets/game_data"));
+            if (group == "gameplay" || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SMPGWM_GODOT_FIXTURES")))
+                GameplayTestData.StageSupportFighter(staging);
             CopyTree(Path.Combine(game, "assets/ui/icons/atlases"), Path.Combine(staging, "assets/ui/icons/atlases"));
             Copy(Path.Combine(game, "scenes/game/game_objects/ship.tscn"), Path.Combine(staging, "scenes/game/game_objects/ship.tscn"));
             CopyTree(Path.Combine(game, "scenes/ui"), Path.Combine(staging, "scenes/ui"));

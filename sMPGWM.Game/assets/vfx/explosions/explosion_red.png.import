@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bg4jruu5b6emf"
-path="res://.godot/imported/explosion_large_red.png-8ae342c7a21dc5da725afd4fcca36fc2.ctex"
+path="res://.godot/imported/explosion_red.png-d04ebfdb7c98cbbd8163901208022e96.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/vfx/explosions/explosion_large_red.png"
-dest_files=["res://.godot/imported/explosion_large_red.png-8ae342c7a21dc5da725afd4fcca36fc2.ctex"]
+source_file="res://assets/vfx/explosions/explosion_red.png"
+dest_files=["res://.godot/imported/explosion_red.png-d04ebfdb7c98cbbd8163901208022e96.ctex"]
 
 [params]
 

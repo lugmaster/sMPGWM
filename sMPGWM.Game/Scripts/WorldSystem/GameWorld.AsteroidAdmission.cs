@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.GameConfigSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.UniverseSystem;
 
 namespace sMPGWM.Scripts.WorldSystem;
@@ -28,11 +30,7 @@ public partial class GameWorld
             if (_asteroidReadinessFrame == frame && _asteroidReadinessTick == _asteroidTick &&
                 _asteroidReadinessEntityCount == _entities.Count) return _asteroidReadinessMargin;
             if (_asteroidMaximumHullRadius < 0)
-            {
-                _asteroidMaximumHullRadius = 0;
-                foreach (var ship in sMPGWM.Scripts.GameplayDataSystem.GameplayDefinitions.Current.Ships.All)
-                    foreach (var point in ship.ColliderPoints) _asteroidMaximumHullRadius = Math.Max(_asteroidMaximumHullRadius, point.Length());
-            }
+                _asteroidMaximumHullRadius = ShipPreparation.MaximumHullRadius(GameplayDefinitions.Current.Ships.All);
             var speed = 0f;
             foreach (var ship in _entities.Values)
                 speed = Math.Max(speed, Math.Max(ship.Velocity.Length(), ship.MovementConfiguration.AfterBurnerSpeed));

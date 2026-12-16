@@ -1,0 +1,81 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Ship presentations
+type: object
+additionalProperties: false
+required:
+- Version
+- ShipPresentations
+- SchemaVersion
+properties:
+  Version:
+    type: string
+    pattern: ^3\.[0-9]+(?![\s\S])
+  ShipPresentations:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - Id
+      - TexturePath
+      - ToolFixturePoint
+      - WeaponFixturePoints
+      - ColliderType
+      if:
+        properties:
+          ColliderType:
+            const: provided
+      then:
+        required:
+        - ColliderPoints
+      properties:
+        ColliderType:
+          type: string
+          enum:
+          - provided
+          - generated
+        Id:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+        ExplosionId:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+        TexturePath:
+          type: string
+          pattern: ^res://.+
+        ToolFixturePoint:
+          description: Local offset for the single forward tool ray.
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: number
+            minimum: -3.4028234663852886e+38
+            maximum: 3.4028234663852886e+38
+        WeaponFixturePoints:
+          description: Local offsets from the ship origin for muzzle or projectile origins.
+          type: array
+          minItems: 1
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: number
+              minimum: -3.4028234663852886e+38
+              maximum: 3.4028234663852886e+38
+        ColliderPoints:
+          type: array
+          minItems: 3
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: number
+              minimum: -3.4028234663852886e+38
+              maximum: 3.4028234663852886e+38
+  SchemaVersion:
+    type: string
+    const: '3.0'
+Version: '3.0'

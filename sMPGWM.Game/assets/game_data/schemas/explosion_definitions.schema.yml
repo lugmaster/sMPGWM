@@ -1,0 +1,50 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Explosion definitions
+Version: "3.0"
+type: object
+additionalProperties: false
+required: [Version, SchemaVersion, ExplosionDefinitions]
+properties:
+  Version:
+    type: string
+    pattern: ^3\.[0-9]+(?![\s\S])
+  SchemaVersion:
+    type: string
+    const: "3.0"
+  ExplosionDefinitions:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [Id, TexturePath, Columns, Rows, FrameCount, FramesPerSecond, Scale]
+      properties:
+        Id:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+        SoundId:
+          description: Sound effect played once at the explosion position. Omit for a silent animation.
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+        TexturePath:
+          type: string
+          pattern: ^res://(?!.*\.\./)[^\r\n\\]+\.(png|webp|jpg|jpeg|svg|tres|res)(?![\s\S])
+        Columns:
+          type: integer
+          minimum: 1
+          maximum: 4096
+        Rows:
+          type: integer
+          minimum: 1
+          maximum: 4096
+        FrameCount:
+          type: integer
+          minimum: 1
+          maximum: 16777216
+        FramesPerSecond:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1000
+        Scale:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1000

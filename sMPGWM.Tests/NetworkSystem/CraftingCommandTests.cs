@@ -274,7 +274,7 @@ public sealed class CraftingCommandTests
             Assert.That(Station, Is.Not.Null);
             ship.GlobalPosition = Station.Position;
             Assert.That(Network.RequestStationPermission(Station.Id), Is.True);
-            ship.GlobalPosition = Station.Position + Station.Definition.HubPoints[ship.Docking.HubIndex];
+            ship.GlobalPosition = Station.GetHubPosition(ship.Docking.HubIndex);
             Assert.That(Network.RequestStationLanding(), Is.True);
             Tick = ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks;
             world.StepStationDocking(new(Tick));

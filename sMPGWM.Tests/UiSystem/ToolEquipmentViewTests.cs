@@ -27,7 +27,8 @@ public sealed class ToolEquipmentViewTests
             var snapshot = new EquipmentSnapshot(2, slots, groups);
             view.Render(equipment.Definitions, snapshot, new ItemVisuals());
             view.RenderGroups(equipment.Definitions, snapshot, null);
-            Assert.That(view.GetTabCount(), Is.EqualTo(4));
+            Assert.That(view.GetTabCount(), Is.EqualTo(5));
+            Assert.That(view.GetTabControl(4), Is.SameAs(view.Stats));
             Assert.That(view.GetNode("Weapons"), Is.TypeOf<FixtureEquipmentPanel>());
             Assert.That(view.GetNode("Tools"), Is.TypeOf<FixtureEquipmentPanel>());
             Assert.That(view.GetNode<Label>("Weapons/Capacity/Value").Text, Is.EqualTo("0/0"));

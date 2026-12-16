@@ -14,9 +14,9 @@ public sealed class SpaceStationPool : IDisposable
         internal readonly int DefinitionIndex;
         internal long Id;
 
-        internal Entry(int definitionIndex, PreparedSpaceStationAssets assets)
+        internal Entry(SpaceStationInstance station, PreparedSpaceStationAssets assets)
         {
-            DefinitionIndex = definitionIndex;
+            DefinitionIndex = station.DefinitionIndex;
             Body = new SpaceStationBody
             {
                 Name = "SpaceStation", Visible = false, CollisionLayer = 0, CollisionMask = 0, ZIndex = -1,
@@ -31,7 +31,7 @@ public sealed class SpaceStationPool : IDisposable
                     Shapes[i] = new CollisionShape2D { Shape = assets.Shapes[i], Disabled = true };
                     Body.AddChild(Shapes[i]);
                 }
-                if (assets.Definition.Icon?.IconTexture is { } icon)
+                if (station.Definition.Icon?.IconTexture is { } icon)
                 {
                     var size = icon.GetSize();
                     var scale = 24f / Math.Max(1f, Math.Max(size.X, size.Y));
@@ -89,16 +89,13 @@ public sealed class SpaceStationPool : IDisposable
         _root = new Node2D { Name = "SpaceStationPool" };
         try
         {
-            for (var i = 0; i < counts.Length; i++)
+            for (var i = 0; i < counts.Length; i++) _buckets[i] = new Bucket(counts[i]);
+            foreach (var station in population)
             {
-                var bucket = new Bucket(counts[i]);
-                _buckets[i] = bucket;
-                for (var j = 0; j < counts[i]; j++)
-                {
-                    var entry = new Entry(i, assets.Get(i));
-                    bucket.Free[bucket.Count++] = entry;
-                    _root.AddChild(entry.Body);
-                }
+                var bucket = _buckets[station.DefinitionIndex];
+                var entry = new Entry(station, assets.Get(station.DefinitionIndex));
+                bucket.Free[bucket.Count++] = entry;
+                _root.AddChild(entry.Body);
             }
             parent.AddChild(_root);
             if (_root.GetParent() != parent) throw new InvalidOperationException("Station pool parent cannot accept nodes.");

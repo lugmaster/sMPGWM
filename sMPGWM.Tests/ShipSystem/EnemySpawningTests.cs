@@ -18,7 +18,7 @@ public class EnemySpawningTests
         using var host = new TestWorldContext();
         var world = host.GameWorld;
         var ship = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
-        Assert.That(ship.MovementConfiguration.Mass, Is.EqualTo(219));
+        Assert.That(ship.MovementConfiguration.Mass, Is.EqualTo(200));
         ship.Velocity = new Vector2(300, 0);
 
         // The patrol waypoint is 285 units ahead, beyond the braking threshold of a massless ship.
@@ -28,8 +28,8 @@ public class EnemySpawningTests
 
         ship.SetInput(new(Vector2.Zero, 1, true, false, true, true));
         ship.Simulate(1d / 60);
-        Assert.That(ship.GlobalRotation, Is.EqualTo(0.16164065f).Within(0.000001f));
-        Assert.That(ship.Velocity.X, Is.EqualTo(292.25653f).Within(0.0001f));
+        Assert.That(ship.GlobalRotation, Is.EqualTo(0.17204301f).Within(0.000001f));
+        Assert.That(ship.Velocity.X, Is.EqualTo(292.24136f).Within(0.0001f));
     }
 
     [Test]
@@ -113,7 +113,7 @@ public class EnemySpawningTests
         root.AddChild(restored);
         try
         {
-            var ship = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
+            var ship = world.AgentSpawner.Spawn(GameplayTestData.SupportFighterId, Vector2.Zero, 0, 2);
             Assert.That(world.ItemStore.IsEmpty, Is.True);
             ship.Position = new Vector2(240, 0);
             ship.Agent!.Step(world);

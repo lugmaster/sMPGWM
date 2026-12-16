@@ -21,7 +21,7 @@ public sealed class ToolPresentationTests
             RepairingColor = Colors.Gold,
             PulseSoundPath = data.WeaponPresentations.All[0].FireSoundPath
         };
-        var assets = new VfxAssetProvider([], [], [], [original, custom]);
+        var assets = new VfxAssetProvider([], [], [original, custom]);
         var effects = new ToolPresentationController();
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(effects);
         try

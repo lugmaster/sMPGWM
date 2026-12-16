@@ -158,7 +158,8 @@ internal sealed class AsteroidPerformanceWorkload
     {
         var assets = world.AsteroidAssets!;
         var shipRadius = 0f;
-        foreach (var point in ship.Definition.ColliderPoints) shipRadius = Math.Max(shipRadius, point.Length());
+        foreach (var point in ShipPreparation.Get(ship.Definition.Presentation).Collider)
+            shipRadius = Math.Max(shipRadius, point.Length());
         var bounds = new Rect2((Vector2)region * UniverseStreamingConfig.ChunkSize, Vector2.One * UniverseStreamingConfig.ChunkSize);
         var reach = shipRadius + 128;
         foreach (var field in world.AsteroidFields.Values)

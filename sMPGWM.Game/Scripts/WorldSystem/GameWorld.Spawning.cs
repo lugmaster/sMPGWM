@@ -65,7 +65,7 @@ public partial class GameWorld
                 SpawnResourceLoot(drop.ItemId, drop.Quantity, ship.GlobalPosition, direction);
             }
         }
-        if (ship.Definition.Explosion is { } definition)
+        if (ship.Definition.Presentation.Explosion is { } definition)
             ExplosionRequested?.Invoke(ship.DisplayedPosition, definition);
     }
 

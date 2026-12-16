@@ -202,8 +202,9 @@ public sealed class WeaponSustainedDpsTests
     [Test]
     public void PlasmaTiersSpendFiveEnergyPerShotAndCannotReloadOrFireWithoutEnoughEnergy()
     {
-        var items = GameplayTestData.Load().Items;
-        var definition = new ShipDefinition("test", "", "", [], [Godot.Vector2.Zero], new(), 1, 100);
+        var data = GameplayTestData.Load();
+        var items = data.Items;
+        var definition = data.Ships.GetById("fighter");
         for (var tier = 1; tier <= 5; tier++)
         {
             var weapon = (WeaponItemDefinition)items.GetById("plasma_mk" + tier);
@@ -306,7 +307,7 @@ public sealed class WeaponSustainedDpsTests
     [Test]
     public void ShotAdmissionUsesEffectiveCadenceAndReloadWithoutResettingCooldown()
     {
-        var definition = new ShipDefinition("test", "", "", [], [Godot.Vector2.Zero], new(), 1, 100);
+        var definition = GameplayTestData.LoadShips().GetById("fighter");
         using var runtime = new ShipRuntime(definition);
         runtime.ApplyConfiguration(runtime.BaseStats, new(false, false, false, false, false, true));
         runtime.InitializeResources();

@@ -9,7 +9,7 @@ public partial class ToolPresentationController : Node2D
 {
     public const int Capacity = 192;
     private VfxEffectPool[] _pools = [];
-    private AudioStreamPlayer2D[] _voices = [];
+    private PositionalSoundPool? _sounds;
     private readonly NetworkSystem.ShotSequenceWindow _sequences = new();
     private Guid _session;
     private double _localTick, _remoteTick;
@@ -40,38 +40,16 @@ public partial class ToolPresentationController : Node2D
     {
         if (_initialized) throw new InvalidOperationException("Tool presentation already initialized.");
         _pools = new VfxEffectPool[assets.ToolProfileCount];
-        var hasAudio = false;
         for (var i = 0; i < _pools.Length; i++)
         {
             var profile = assets.GetToolProfile(i);
             var pool = _pools[i] = new(this, Capacity, VfxEffectKind.ToolBeam, 1,
                 namePrefix: $"ToolEffect{i}_", toolProfile: profile);
             if (profile.Audio is not { } sound) continue;
-            hasAudio = true;
-            pool.Presented += origin => PlayPulse(sound, origin);
-        }
-        if (hasAudio)
-        {
-            _voices = new AudioStreamPlayer2D[24];
-            for (var i = 0; i < _voices.Length; i++)
-            {
-                var voice = _voices[i] = new() { Name = "ToolVoice" + i, MaxDistance = 1600, VolumeDb = -16, MaxPolyphony = 1 };
-                AddChild(voice);
-            }
+            _sounds ??= new PositionalSoundPool(this, "ToolVoice");
+            _sounds.Bind(pool, sound);
         }
         _initialized = true;
-    }
-
-    private void PlayPulse(AudioStream sound, Vector2 origin)
-    {
-        foreach (var voice in _voices)
-        {
-            if (voice.Playing) continue;
-            voice.Stream = sound;
-            voice.GlobalPosition = origin;
-            voice.Play();
-            return;
-        }
     }
 
     public void Enqueue(AcceptedToolPulse pulse, bool local)
@@ -103,11 +81,7 @@ public partial class ToolPresentationController : Node2D
         _sequences.Clear(session, cutoff);
         if (!_initialized) return;
         foreach (var pool in _pools) pool.Clear();
-        foreach (var voice in _voices)
-        {
-            voice.Stop();
-            voice.Stream = null;
-        }
+        _sounds?.Clear();
     }
 
     public override void _ExitTree() => Clear(long.MaxValue, Guid.Empty);

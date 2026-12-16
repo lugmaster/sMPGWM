@@ -1,4 +1,3 @@
-using Godot;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
@@ -7,7 +6,7 @@ namespace sMPGWM.Tests;
 public class SpaceStationRuntimeTests
 {
     private static SpaceStationRuntime Create() => new(new SpaceStationDefinition("station", "Station", "Station",
-        new IconDefinition(), "res://station.png", Array.Empty<Vector2>(), 1000, 1500, 50, 1000, 5000, 8000,
+        new IconDefinition(), GameplayTestData.LoadStationPresentations().All[0], 1000, 1500, 50, 1000, 5000, 8000,
         Array.Empty<string>()), 0);
 
     [Test]

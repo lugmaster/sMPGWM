@@ -1,4 +1,4 @@
-Version: "3.8"
+Version: "3.9"
 SchemaVersion: "3.0"
 SpaceStations:
 - Id: trading_station
@@ -6,25 +6,8 @@ SpaceStations:
   CraftingRecipeIds: []
   Name: Trading Station
   Description: "A station with four docking hubs where ships can trade resources available on its planet."
-  TexturePath: res://assets/mocks/building_spacestation.png
-  Explosion:
-    TexturePath: res://assets/vfx/explosions/explosion_big.png
-    Columns: 6
-    Rows: 6
-    FrameCount: 33
-    FramesPerSecond: 20
-    Scale: 3
+  PresentationId: standard_station
   Icon: IconsTwo.Lorc.Trade
-  HubPoints:
-  - - -115
-    - 110
-  - - 115
-    - 110
-  - - -115
-    - -110
-  - - 115
-    - -110
-  Collider: generated
   Mass: 1000.0
   Health: 1500
   HealthRegeneration: 50
@@ -41,25 +24,8 @@ SpaceStations:
   - ion_converter_recipe
   Name: Manufacturing Station
   Description: "A station with four docking hubs where ships can manufacture products from materials and components."
-  TexturePath: res://assets/mocks/building_spacestation.png
-  Explosion:
-    TexturePath: res://assets/vfx/explosions/explosion_big.png
-    Columns: 6
-    Rows: 6
-    FrameCount: 33
-    FramesPerSecond: 20
-    Scale: 3
+  PresentationId: standard_station
   Icon: IconsTwo.Delapouite.FactoryArm
-  HubPoints:
-  - - -115
-    - 110
-  - - 115
-    - 110
-  - - -115
-    - -110
-  - - 115
-    - -110
-  Collider: generated
   Mass: 1000.0
   Health: 1500
   HealthRegeneration: 50
@@ -93,25 +59,8 @@ SpaceStations:
   - heliopax_recipe
   Name: Refinery Station
   Description: "A station with four docking hubs where ships can refine resources into materials."
-  TexturePath: res://assets/mocks/building_spacestation.png
-  Explosion:
-    TexturePath: res://assets/vfx/explosions/explosion_big.png
-    Columns: 6
-    Rows: 6
-    FrameCount: 33
-    FramesPerSecond: 20
-    Scale: 3
+  PresentationId: standard_station
   Icon: IconsTwo.Delapouite.Refinery
-  HubPoints:
-  - - -115
-    - 110
-  - - 115
-    - 110
-  - - -115
-    - -110
-  - - 115
-    - -110
-  Collider: generated
   Mass: 1000.0
   Health: 1500
   HealthRegeneration: 50
@@ -126,25 +75,8 @@ SpaceStations:
   - laser_mk1_recipe
   Name: Armory Station
   Description: "A station with four docking hubs where ships can craft and upgrade weapons."
-  TexturePath: res://assets/mocks/building_spacestation.png
-  Explosion:
-    TexturePath: res://assets/vfx/explosions/explosion_big.png
-    Columns: 6
-    Rows: 6
-    FrameCount: 33
-    FramesPerSecond: 20
-    Scale: 3
+  PresentationId: standard_station
   Icon: IconsTwo.Delapouite.HeavyBullets
-  HubPoints:
-  - - -115
-    - 110
-  - - 115
-    - 110
-  - - -115
-    - -110
-  - - 115
-    - -110
-  Collider: generated
   Mass: 1000.0
   Health: 1500
   HealthRegeneration: 50

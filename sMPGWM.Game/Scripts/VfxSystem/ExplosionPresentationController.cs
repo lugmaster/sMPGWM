@@ -6,8 +6,9 @@ namespace sMPGWM.Scripts.VfxSystem;
 
 public partial class ExplosionPresentationController : Node2D
 {
-    private readonly Dictionary<ExplosionDefinition, VfxEffectPool> _byDefinition = new();
+    private readonly Dictionary<ExplosionDefinition, VfxEffectPool> _byDefinition = new(ReferenceEqualityComparer.Instance);
     private VfxEffectPool[] _pools = [];
+    private PositionalSoundPool? _sounds;
     private double _time;
     private bool _initialized;
     public int ActiveEffects { get; private set; }
@@ -27,6 +28,11 @@ public partial class ExplosionPresentationController : Node2D
                 explosion: definition, namePrefix: "Explosion" + i + "_", zIndex: 100);
             _pools[i] = pool;
             _byDefinition.Add(definition, pool);
+            if (animation.Audio is { } sound)
+            {
+                _sounds ??= new PositionalSoundPool(this, "ExplosionVoice");
+                _sounds.Bind(pool, sound);
+            }
         }
         _initialized = true;
         SetProcess(false);
@@ -60,6 +66,7 @@ public partial class ExplosionPresentationController : Node2D
     public void Clear()
     {
         foreach (var pool in _pools) pool?.Clear();
+        _sounds?.Clear();
         ActiveEffects = 0;
         _time = 0;
         SetProcess(false);

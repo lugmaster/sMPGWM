@@ -94,27 +94,30 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
         if len(errors) >= 100:
             break
     if not errors:
-        errors.extend(_weapon_sprite_rules(documents))
+        errors.extend(_sprite_rules(documents))
         errors.extend(_enemy_rules(documents))
         errors.extend(_modifier_rules(documents))
     return errors
 
 
-def _weapon_sprite_rules(documents):
+def _sprite_rules(documents):
     errors = []
+
+    def check_grid(sprite, owner):
+        columns, rows = sprite['Columns'], sprite['Rows']
+        if sprite['FrameCount'] > columns * rows:
+            errors.append(f"{owner}: FrameCount exceeds the {columns}x{rows} grid")
+        if 'Region' in sprite:
+            _, _, width, height = sprite['Region']
+            if width % columns or height % rows:
+                errors.append(f"{owner}: Region must divide evenly into the {columns}x{rows} grid")
+
+    for explosion in documents.get('explosion_definitions.yml', {}).get('ExplosionDefinitions', []):
+        check_grid(explosion, f"explosion_definitions.yml: {explosion['Id']}")
     for profile in documents.get('weapon_presentations.yml', {}).get('WeaponPresentations', []):
         for role in ('Muzzle', 'Tracer', 'Projectile', 'Impact'):
-            if role not in profile:
-                continue
-            sprite = profile[role]
-            owner = f"weapon_presentations.yml: {profile['Id']}.{role}"
-            columns, rows = sprite['Columns'], sprite['Rows']
-            if sprite['FrameCount'] > columns * rows:
-                errors.append(f"{owner}: FrameCount exceeds the {columns}x{rows} grid")
-            if 'Region' in sprite:
-                _, _, width, height = sprite['Region']
-                if width % columns or height % rows:
-                    errors.append(f"{owner}: Region must divide evenly into the {columns}x{rows} grid")
+            if role in profile:
+                check_grid(profile[role], f"weapon_presentations.yml: {profile['Id']}.{role}")
     return errors
 
 

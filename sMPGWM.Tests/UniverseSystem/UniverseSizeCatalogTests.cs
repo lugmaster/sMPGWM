@@ -55,7 +55,7 @@ public sealed class UniverseSizeCatalogTests
     [Test]
     public void SmallProfileMatchesTheNamedCelestialCatalogueIdentity()
     {
-        var preset = Read("small");
+        var preset = ReadIdentityBaseline();
         Assert.That(preset.Name, Is.EqualTo("small_1.1"));
         Assert.That(preset.Identity, Is.EqualTo("220899e1add84267ad0dcb840f426d1f71f937269d196a04876b77f3d673b923"));
     }
@@ -161,7 +161,7 @@ public sealed class UniverseSizeCatalogTests
     [TestCase("\"3.99\"")]
     public void DesignerVersionsChangeCompatibilityWithoutChangingGeneratedWorld(string version)
     {
-        var original = Read("small");
+        var original = ReadIdentityBaseline();
         var text = ReadCelestialsWithVersion(version);
         var changed = UniverseSizeCatalog.Parse(ReadFile("universe.yml"), text, "small");
         var first = UniverseGenerator.Generate(original);
@@ -228,6 +228,10 @@ public sealed class UniverseSizeCatalogTests
 
     private static UniversePreset Read(string size)
         => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), ReadFile("celestial_definitions.yml"), size);
+
+    // Keep the reference hash stable when the designer exports a new catalogue version.
+    private static UniversePreset ReadIdentityBaseline()
+        => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), ReadCelestialsWithVersion("\"3.0\""), "small");
 
     private static string ReadCelestialsWithVersion(string version)
     {

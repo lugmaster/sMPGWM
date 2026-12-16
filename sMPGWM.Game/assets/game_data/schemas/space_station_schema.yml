@@ -18,9 +18,8 @@ properties:
       - Id
       - Name
       - Description
-      - TexturePath
+      - PresentationId
       - Icon
-      - Collider
       - Mass
       - Health
       - HealthRegeneration
@@ -60,16 +59,13 @@ properties:
           type: string
           minLength: 1
           pattern: \S
-        TexturePath:
+        PresentationId:
           type: string
-          minLength: 1
-          pattern: ^res://.+
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
         Icon:
           type: string
           minLength: 1
           pattern: ^Icons(?:One|Two)\.[A-Za-z0-9_]+\.[A-Za-z0-9_]+(?![\s\S])
-        Collider:
-          const: generated
         Mass:
           type: number
           minimum: 0
@@ -91,50 +87,6 @@ properties:
           type: number
           minimum: 0
           description: Milliseconds without protection or recharge after shield depletion.
-        HubPoints:
-          type: array
-          items:
-            type: array
-            minItems: 2
-            maxItems: 2
-            items:
-              type: number
-              minimum: -3.4028234663852886e+38
-              maximum: 3.4028234663852886e+38
-        Explosion:
-          type: object
-          additionalProperties: false
-          required:
-          - TexturePath
-          - Columns
-          - Rows
-          - FrameCount
-          - FramesPerSecond
-          - Scale
-          properties:
-            TexturePath:
-              type: string
-              pattern: ^res://.+
-            Columns:
-              type: integer
-              exclusiveMinimum: 0
-              maximum: 4096
-            Rows:
-              type: integer
-              exclusiveMinimum: 0
-              maximum: 4096
-            FrameCount:
-              type: integer
-              exclusiveMinimum: 0
-              maximum: 16777216
-            FramesPerSecond:
-              type: number
-              exclusiveMinimum: 0
-              maximum: 1000
-            Scale:
-              type: number
-              exclusiveMinimum: 0
-              maximum: 1000
       allOf:
       - if:
           properties:
