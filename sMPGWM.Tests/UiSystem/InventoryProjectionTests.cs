@@ -150,7 +150,7 @@ public class InventoryProjectionTests
     public void Weapons_FilterBySizeInCapacityOrderWithoutChangingStorage(int filter, string expectedCategories)
     {
         using var inventory = new InventoryController();
-        inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_standard_heavy_weapon", 1);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "hercules_mk1", 1);
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_standard_medium_weapon", 1);
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "vulcan_mk1", 1);
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "ion_thruster", 1);

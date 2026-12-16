@@ -56,7 +56,7 @@ public sealed class ToolSimulation(GameWorld world) : IDisposable
                 }
                 var origin = ship.GlobalTransform * ship.ShipRuntime.ToolFixturePoint;
                 var endpoint = origin + ship.GlobalTransform.X.Normalized() * (float)tool.Range;
-                var hit = _query.Cast(ship, origin, endpoint);
+                var hit = _query.Cast(origin, endpoint);
                 var durationTicks = checked((int)(state.NextPulseTick - tick));
                 Accepted?.Invoke(new(tick, ship.EntityId, item.Id.Value, state.Sequence,
                     tool is MiningLaserItemDefinition ? ToolKind.Mining : ToolKind.Repairing,

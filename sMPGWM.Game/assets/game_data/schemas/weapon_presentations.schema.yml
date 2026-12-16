@@ -22,10 +22,19 @@ properties:
       - FireSoundPath
       - MuzzleScenePath
       - MuzzleAnimation
-      - TracerScenePath
-      - TracerDurationMs
       - ImpactScenePath
       - ImpactAnimation
+      oneOf:
+      - required: [TracerScenePath]
+      - required: [ProjectileScenePath]
+      dependencies:
+        TracerScenePath: [TracerDurationMs]
+        TracerDurationMs: [TracerScenePath]
+        TracerCapacity: [TracerScenePath]
+        TracerShaderPath: [TracerScenePath]
+        ProjectileScenePath: [ProjectileAnimation]
+        ProjectileAnimation: [ProjectileScenePath]
+        ProjectileCapacity: [ProjectileScenePath]
       properties:
         Id:
           $ref: '#/definitions/id'
@@ -42,6 +51,11 @@ properties:
           type: integer
           minimum: 1
           maximum: 2147483647
+        ProjectileScenePath:
+          $ref: '#/definitions/scene'
+        ProjectileAnimation:
+          type: string
+          pattern: \S
         ImpactScenePath:
           $ref: '#/definitions/scene'
         ImpactAnimation:
@@ -63,6 +77,11 @@ properties:
           minimum: 1
           maximum: 512
           default: 224
+        ProjectileCapacity:
+          type: integer
+          minimum: 1
+          maximum: 512
+          default: 128
         ImpactCapacity:
           type: integer
           minimum: 1

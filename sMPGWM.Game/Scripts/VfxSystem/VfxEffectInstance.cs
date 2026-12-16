@@ -17,6 +17,8 @@ public sealed class VfxEffectInstance
     internal double Duration;
     internal bool Local;
     internal bool Presented;
+    internal ulong ProjectileItem;
+    internal long ProjectileSequence;
     internal int Frame = -1;
 
     internal VfxEffectInstance(Node2D node, AnimatedSprite2D? animation)

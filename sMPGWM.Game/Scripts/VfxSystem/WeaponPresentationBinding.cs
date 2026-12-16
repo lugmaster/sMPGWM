@@ -15,6 +15,7 @@ public partial class WeaponPresentationBinding : Node
         _network = network;
         _effects = effects;
         network.ShotReceived += Receive;
+        network.ProjectileReceived += ReceiveProjectile;
         network.ShotPresentationCleared += Clear;
     }
 
@@ -22,6 +23,9 @@ public partial class WeaponPresentationBinding : Node
     {
         _effects.Enqueue(shot, ship, _network.IsHost() || ship?.LocallyControlled == true);
     }
+
+    private void ReceiveProjectile(ProjectileEvent flight, ShipController? ship, double tick) =>
+        _effects.EnqueueProjectile(flight, ship, _network.IsHost() || ship?.LocallyControlled == true);
 
     private void Clear(long cutoff) => _effects.Clear(cutoff, _network.SynchronizationCoordinator?.Session ?? default);
 
@@ -38,6 +42,7 @@ public partial class WeaponPresentationBinding : Node
     {
         if (_network == null) return;
         _network.ShotReceived -= Receive;
+        _network.ProjectileReceived -= ReceiveProjectile;
         _network.ShotPresentationCleared -= Clear;
     }
 }

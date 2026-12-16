@@ -96,6 +96,26 @@ public sealed class ShipStatOverviewTests
     }
 
     [Test]
+    public void WeaponDetailsShowLocalInteractionAndOverviewIncludesActivePenetrationEffects()
+    {
+        var ship = Data.Ships.GetById("fighter");
+        var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
+        slots[Slot("weapon_fixture")] = new(ItemEntityId.Create(), Data.Items.GetById("advanced_weapon_fixture"), 1);
+        var weapon = slots[Slot("weapon_1")] = Upgraded("hercules_mk2", "pale_cyan_shard", "armor_penetration_flat");
+        var snapshot = new EquipmentSnapshot(1, slots);
+        using var runtime = CreateRuntime(ship, snapshot);
+        var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 30, 0, 0)
+            { Modifiers = [new(ShipStat.WeaponArmorPenetration, StatModifierOperation.Flat, 5)] };
+        runtime.ApplyBehaviour(effect, 0, 1, out _);
+        var view = new ShipStatOverview();
+        view.Refresh(ship, runtime, snapshot, default);
+        var index = Find(view, "armor_penetration", weapon);
+        Assert.That(view.Rows[index].Value, Is.EqualTo("22%"));
+        Assert.That(view.Tooltip(index), Does.Contain("Base   15%").And.Contain("Pale-Cyan Shard").And.Contain("Total   22%"));
+        Assert.That(ItemDisplayFormatter.Create(weapon).Tooltip, Does.Contain("Shield damage: 80%").And.Contain("Armor penetration: 17%"));
+    }
+
+    [Test]
     public void RadarShowsZeroWithoutScannerAndRangeWithScanner()
     {
         var ship = Data.Ships.GetById("fighter");

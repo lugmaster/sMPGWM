@@ -100,8 +100,12 @@ internal static class EquipmentCatalogueLoader
         CatalogueParser.WithSource(ModifierSource, () =>
         {
             foreach (var modifier in data.Modifiers.All)
+            {
                 if (!data.Stats.TryGetById(modifier.StatId, out _))
                     throw new ArgumentException($"Modifier '{modifier.Id}' references unknown StatId '{modifier.StatId}'.");
+                if (modifier.StatId == "armor_penetration" && modifier.Operation != EquipmentModifierOperation.Flat)
+                    throw new ArgumentException($"Modifier '{modifier.Id}' must use Flat for armor_penetration.");
+            }
             return true;
         });
         CatalogueParser.WithSource(CategorySource, () =>

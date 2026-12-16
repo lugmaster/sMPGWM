@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dyfi3uqf2wul6"
-path="res://.godot/imported/metal_impact_laser_standard.png-646e6e0c2f8cad86f5639e0896c7e914.ctex"
+uid="uid://djfl2618qtfmy"
+path="res://.godot/imported/tracer_plasma_standard.png-af089061abd23ad7dd1f45ff4520a641.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/vfx/impacts/metal_impact_laser_standard/metal_impact_laser_standard.png"
-dest_files=["res://.godot/imported/metal_impact_laser_standard.png-646e6e0c2f8cad86f5639e0896c7e914.ctex"]
+source_file="res://assets/vfx/tracers/tracer_plasma_standard/tracer_plasma_standard.png"
+dest_files=["res://.godot/imported/tracer_plasma_standard.png-af089061abd23ad7dd1f45ff4520a641.ctex"]
 
 [params]
 

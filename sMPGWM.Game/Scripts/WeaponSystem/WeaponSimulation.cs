@@ -1,8 +1,11 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.CollisionSystem;
+using sMPGWM.Scripts.CombatSystem;
+using sMPGWM.Scripts.EquipmentSystem;
+using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
-using sMPGWM.Scripts.CollisionSystem;
 
 namespace sMPGWM.Scripts.WeaponSystem;
 
@@ -12,17 +15,22 @@ public sealed class WeaponSimulation : IDisposable
     private readonly GameWorld _world;
     private readonly HitscanQuery _query = new();
     private readonly ShipController?[] _shooters = new ShipController[NetworkSystem.WorldTopology.MaxEntities];
-    private readonly PendingHit[] _hits = new PendingHit[NetworkSystem.WorldTopology.MaxEntities * 9];
+    private readonly PendingHit[] _hits = new PendingHit[NetworkSystem.WorldTopology.MaxEntities * WeaponSlotPolicy.MaxSlots + ProjectilePool.Capacity];
+    private readonly Action<ProjectileFlight, HitscanContact> _completeFlight;
+    private Guid _session;
+    private long _tick;
     private int _hitCount;
     public ReloadCommandProcessor ReloadCommandProcessor { get; }
     public Func<string, int>? EntityIndex { get; set; }
     public Action<AcceptedShot>? Accepted { get; set; }
+    public Action<ProjectileEvent>? ProjectileChanged { get; set; }
     public Func<Guid>? Session { get; set; }
     public long AcceptedCount { get; private set; }
 
     public WeaponSimulation(GameWorld world)
     {
         _world = world;
+        _completeFlight = CompleteFlight;
         ReloadCommandProcessor = new(world);
     }
 
@@ -39,16 +47,33 @@ public sealed class WeaponSimulation : IDisposable
         var session = Session();
         if (session == Guid.Empty) return;
         var count = 0;
-        foreach (var entity in _world.Ships) entity.ForceUpdateTransform();
-        foreach (var ship in _world.Ships) { if (ship.ControllingPlayer is { } player ? !ready(player.ControllingPeerId) : !_world.AuthoritativeItems || ship.Agent == null) continue;
+        foreach (var ship in _world.Ships)
+        {
+            ship.ForceUpdateTransform();
+            if (ship.ControllingPlayer is { } player ? !ready(player.ControllingPeerId) : !_world.AuthoritativeItems || ship.Agent == null)
+                continue;
             if (count == _shooters.Length) throw new InvalidOperationException("Weapon shooter capacity exceeded.");
             var at = count++;
             while (at > 0 && string.CompareOrdinal(_shooters[at - 1]!.EntityId, ship.EntityId) > 0)
             { _shooters[at] = _shooters[at - 1]; at--; }
             _shooters[at] = ship;
         }
+        _session = session;
+        _tick = tick;
         _hitCount = 0;
+        var pool = _world.Projectiles;
+        pool.Advance(_world, _query, tick, _completeFlight);
+        var completed = _hitCount;
+        var firstLaunch = pool.Count;
         for (var i = 0; i < count; i++) Fire(_shooters[i]!, tick, session);
+        ResolveContacts(tick);
+        PresentShots(session, tick, completed, firstLaunch);
+        Array.Clear(_hits, 0, _hitCount);
+        Array.Clear(_shooters, 0, count);
+    }
+
+    private void ResolveContacts(long tick)
+    {
         // Admit every shot before damage so lethal hits cannot suppress same-tick trades.
         for (var i = 0; i < _hitCount; i++)
         {
@@ -59,9 +84,42 @@ public sealed class WeaponSimulation : IDisposable
                 : pending.Target?.ShipRuntime.ResolveDamage(pending.Damage) ?? default;
             _hits[i] = pending with { Shot = pending.Shot with { ShieldContact = damage.ShieldContact } };
         }
-        for (var i = 0; i < _hitCount; i++) Accepted?.Invoke(_hits[i].Shot);
-        Array.Clear(_hits, 0, _hitCount);
-        Array.Clear(_shooters);
+    }
+
+    private void PresentShots(Guid session, long tick, int completed, int firstLaunch)
+    {
+        if (ProjectileChanged != null)
+        {
+            for (var i = 0; i < completed; i++)
+            {
+                var shot = _hits[i].Shot;
+                ProjectileChanged(new(session, tick, shot.Item, shot.Sequence, shot.Entity, shot.Generation,
+                    shot.Muzzle, shot.Profile, shot.Origin, default, 0, shot.Endpoint, shot.Normal,
+                    shot.ShieldContact, shot.Hit ? ProjectileEventKind.Impact : ProjectileEventKind.Expire));
+            }
+            foreach (ref readonly var flight in _world.Projectiles.Active[firstLaunch..])
+                ProjectileChanged(flight.StartEvent(session, EntityIndex!(flight.ShooterId), ProjectileEventKind.Launch));
+        }
+        for (var i = completed; i < _hitCount; i++) Accepted?.Invoke(_hits[i].Shot);
+    }
+
+    public void VisitProjectiles(Action<ProjectileEvent> visit)
+    {
+        if (Session == null || EntityIndex == null) return;
+        var session = Session();
+        if (session == Guid.Empty) return;
+        foreach (ref readonly var flight in _world.Projectiles.Active)
+            visit(flight.StartEvent(session, EntityIndex(flight.ShooterId), ProjectileEventKind.Baseline));
+    }
+
+    private void CompleteFlight(ProjectileFlight flight, HitscanContact contact)
+    {
+        var target = contact.Target;
+        if (target != null && (target.EntityId == flight.ShooterId || target.ShipRuntime.IsAlliedFaction(flight.FactionId)))
+            target = null;
+        _hits[_hitCount++] = new(new(_session, _tick, flight.Item, EntityIndex!(flight.ShooterId),
+            flight.Generation, flight.Sequence, flight.Profile, flight.Muzzle, flight.Origin, contact.Position,
+            contact.Normal, contact.Hit, false), target, contact.StationInstanceId, flight.Damage);
     }
 
     private void Fire(ShipController ship, long tick, Guid session)
@@ -69,7 +127,7 @@ public sealed class WeaponSimulation : IDisposable
         var weapons = ship.ShipWeaponController;
         weapons.Refresh();
         var input = ship.ShipInputState;
-        var enabled = input.ActiveFixture == EquipmentSystem.FixtureKind.Weapons &&
+        var enabled = input.ActiveFixture == FixtureKind.Weapons &&
             (ship.ShipRuntime.IsEnemy || input.WeaponRevision == ship.EquipmentController.Revision);
         var queryPrepared = false;
         var fixtures = ship.ShipRuntime.WeaponFixturePoints;
@@ -83,18 +141,27 @@ public sealed class WeaponSimulation : IDisposable
             var muzzle = (int)((sequence - 1) % fixtures.Count);
             var origin = ship.GlobalTransform * fixtures[muzzle];
             var direction = ship.GlobalTransform.X.Normalized().Rotated(Spread(binding.Id, sequence, binding.SpreadDegrees));
+            if (binding.ProjectileSpeed > 0)
+            {
+                if (!_world.Projectiles.CanLaunch() || !ship.ShipRuntime.CommitShotAdmission(admission)) continue;
+                _world.Projectiles.Launch(new(ship.EntityId, ship.ShipRuntime.FactionId,
+                    ship.ControllingPlayer?.ControlGeneration ?? 0, binding.Id, sequence, muzzle, binding.Profile,
+                    tick, origin, direction * binding.ProjectileSpeed, binding.FlightDurationTicks, binding.Values.DamageRequest));
+                AcceptedCount++;
+                continue;
+            }
             if (!queryPrepared)
             {
                 _query.Prepare(_world, ship);
                 queryPrepared = true;
             }
-            var contact = _query.Cast(ship, origin, origin + direction * (float)binding.Range);
+            var contact = _query.Cast(origin, origin + direction * (float)binding.Range);
             var target = contact.Target;
             if (!ship.ShipRuntime.CommitShotAdmission(admission)) continue;
             AcceptedCount++;
             _hits[_hitCount++] = new(new(session, tick, binding.Id, EntityIndex!(ship.EntityId),
                 ship.ControllingPlayer?.ControlGeneration ?? 0, sequence, binding.Profile, muzzle, origin, contact.Position, contact.Normal, contact.Hit, false),
-                target != null && !ship.ShipRuntime.IsAllyOf(target.ShipRuntime) ? target : null, contact.StationInstanceId, binding.Values.Damage);
+                target != null && !ship.ShipRuntime.IsAllyOf(target.ShipRuntime) ? target : null, contact.StationInstanceId, binding.Values.DamageRequest);
         }
     }
 
@@ -110,14 +177,14 @@ public sealed class WeaponSimulation : IDisposable
 
     public void Dispose()
     {
-        Accepted = null; EntityIndex = null; Session = null;
+        Accepted = null; ProjectileChanged = null; EntityIndex = null; Session = null;
         Array.Clear(_shooters);
         Array.Clear(_hits);
         ReloadCommandProcessor.Clear();
         _query.Dispose();
     }
 
-    private readonly record struct PendingHit(AcceptedShot Shot, ShipController? Target, long StationId, double Damage);
+    private readonly record struct PendingHit(AcceptedShot Shot, ShipController? Target, long StationId, DamageRequest Damage);
 }
 
 

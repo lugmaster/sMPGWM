@@ -15,5 +15,14 @@ public sealed class HealthSystem
 
     internal static double ArmorReductionPercent(double armor) => 100d * (1 - DamageMultiplier(armor));
 
-    internal double PreviewDamage(double amount, double armor) => Math.Max(0, Current - amount * DamageMultiplier(armor));
+    internal double PreviewDamage(double amount, double armor, double penetrationPercent = 0)
+    {
+        var scale = 1 - penetrationPercent / 100;
+        var effectiveArmor = armor * scale;
+        // Divide numerator and denominator by scale if a negative penetration bonus overflows the rating.
+        var damage = double.IsPositiveInfinity(effectiveArmor)
+            ? amount / scale * (100 / (100 / scale + armor))
+            : amount * DamageMultiplier(effectiveArmor);
+        return Math.Max(0, Current - damage);
+    }
 }

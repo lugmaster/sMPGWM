@@ -34,7 +34,7 @@ public class DefinitionPreparationTests
             Assert.That(inputs.ContainsKey(file), Is.True, file);
         Assert.That(inputs["weapon_presentations.yml"], Is.EqualTo(File.ReadAllText(ProjectSettings.GlobalizePath("user://config/gameplay/weapon_presentations.yml"))));
         Assert.That(inputs.ContainsKey("weapon_presentations.schema.yml"), Is.True);
-        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("20:presentation-profiles"));
+        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("21:projectiles"));
         Assert.That(inputs.ContainsKey("item_schema.yml"), Is.False);
         Assert.That(inputs.ContainsKey("ItemDefinitions.yml"), Is.False);
         foreach (var file in new[] { "modifier_definitions.yml", "equipment_tier_definitions.yml", "equipment_category_definitions.yml",

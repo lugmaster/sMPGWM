@@ -74,9 +74,9 @@ StartingInventories:
     Quantity: 2
   - ItemId: mock_advanced_medium_weapon
     Quantity: 2
-  - ItemId: mock_standard_heavy_weapon
+  - ItemId: hercules_mk1
     Quantity: 1
-  - ItemId: mock_advanced_heavy_weapon
+  - ItemId: hercules_mk2
     Quantity: 2
   - ItemId: mock_standard_consumable
     Quantity: 27
@@ -182,7 +182,7 @@ StartingInventories:
     Quantity: 1
   - ItemId: mock_medium_weapon_mk3
     Quantity: 1
-  - ItemId: mock_heavy_weapon_mk3
+  - ItemId: hercules_mk3
     Quantity: 1
   - ItemId: laser_mk4
     Quantity: 1
@@ -190,7 +190,7 @@ StartingInventories:
     Quantity: 1
   - ItemId: mock_medium_weapon_mk4
     Quantity: 1
-  - ItemId: mock_heavy_weapon_mk4
+  - ItemId: hercules_mk4
     Quantity: 1
   - ItemId: laser_mk5
     Quantity: 1
@@ -198,7 +198,7 @@ StartingInventories:
     Quantity: 1
   - ItemId: mock_medium_weapon_mk5
     Quantity: 1
-  - ItemId: mock_heavy_weapon_mk5
+  - ItemId: hercules_mk5
     Quantity: 1
   - ItemId: prototype_laser_mk3
     Quantity: 1

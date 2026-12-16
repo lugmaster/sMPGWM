@@ -25,7 +25,7 @@ public sealed class ShipWeaponController(ShipController ship)
         return _values[slot];
     }
 
-    private readonly Binding[] _bindings = new Binding[ship.Definition?.Enemy == null ? 9 : 1];
+    private readonly Binding[] _bindings = new Binding[ship.Definition?.Enemy == null ? WeaponSlotPolicy.MaxSlots : 1];
     internal int Count { get; private set; }
     internal Binding GetBinding(int index) => _bindings[index];
 
@@ -57,18 +57,19 @@ public sealed class ShipWeaponController(ShipController ship)
             var item = snapshot.Slots[group.Slot];
             if (item?.ItemDefinition is not WeaponItemDefinition weapon || item.Id != group.Item ||
                 item.WeaponExecutionPlan is not { } plan || item.WeaponRuntimeState == null) continue;
-            var profile = plan.Profile;
             if (Count == _bindings.Length) throw new System.InvalidOperationException("Weapon binding capacity exceeded.");
-            _bindings[Count++] = new(item, weapon, _values[group.Slot], profile, (byte)((group.Primary ? 1 : 0) | (group.Secondary ? 2 : 0)));
+            _bindings[Count++] = new(item, weapon, _values[group.Slot], plan, (byte)((group.Primary ? 1 : 0) | (group.Secondary ? 2 : 0)));
         }
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Weapon bindings rebuilt: entity={ship.EntityId}, equipmentRevision={snapshot.Revision}, modifierRevision={modifiers}, weapons={Count}.");
     }
 
     internal readonly record struct Binding(ulong Id, WeaponRuntimeState State, EffectiveWeaponValues Values,
-        double Range, double SpreadDegrees, double EnergyPerShot, int Profile, byte Groups)
+        double Range, double SpreadDegrees, double EnergyPerShot, int Profile, byte Groups,
+        float ProjectileSpeed = 0, double FlightDurationTicks = 0)
     {
-        internal Binding(ItemEntity item, WeaponItemDefinition weapon, EffectiveWeaponValues values, int profile, byte groups)
+        internal Binding(ItemEntity item, WeaponItemDefinition weapon, EffectiveWeaponValues values, WeaponExecutionPlan plan, byte groups)
             : this(item.Id.Value, item.WeaponRuntimeState!, values, weapon.Range, weapon.SpreadDegrees,
-                weapon.Supply is EnergySupplyDefinition energy ? energy.EnergyPerShot : 0, profile, groups) { }
+                weapon.Supply is EnergySupplyDefinition energy ? energy.EnergyPerShot : 0, plan.Profile, groups,
+                plan.ProjectileSpeed, plan.FlightDurationTicks) { }
     }
 }

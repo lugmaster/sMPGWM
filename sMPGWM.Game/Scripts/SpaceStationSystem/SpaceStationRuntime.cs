@@ -39,16 +39,19 @@ public sealed class SpaceStationRuntime
         Refreshed?.Invoke(elapsed);
     }
 
-    public DamageResult Damage(double amount, double simulationTime)
+    public DamageResult Damage(double amount, double simulationTime) =>
+        Damage(new DamageRequest(amount, 1, 0), simulationTime);
+
+    public DamageResult Damage(DamageRequest request, double simulationTime)
     {
-        if (!double.IsFinite(amount) || amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
+        if (!request.IsValid) throw new ArgumentOutOfRangeException(nameof(request));
         Refresh(simulationTime);
-        if (Destroyed || amount == 0) return default;
+        if (Destroyed || request.Damage == 0) return default;
         var healthBefore = Health;
-        var absorbed = ShieldDowntimeRemaining > 0 ? 0 : Math.Min(Shield, amount);
+        var (absorbed, remaining) = request.SplitShield(ShieldDowntimeRemaining > 0 ? 0 : Shield);
         Shield -= absorbed;
         if (absorbed > 0 && Shield == 0) ShieldDowntimeRemaining = Definition.DownTime / 1000;
-        Health = Math.Max(0, Health - (amount - absorbed));
+        Health = Math.Max(0, Health - remaining);
         return new DamageResult(absorbed, healthBefore - Health, absorbed > 0, Destroyed);
     }
 

@@ -11,6 +11,7 @@ The host captures a completed, idle physics step. A new host session installs th
 | Cargo and equipment | Keep item identities, locations, counts, standalone ingredient qualities, group assignments and committed upgrades. Each installed ingredient retains its definition, quality and ordered modifier choices. |
 | Derived attributes | Resolve the base item and tier from the prepared game data. Validate the installed choices and recalculate effective attributes and the execution plan. |
 | Item runtime | Keep rounds, revision, accepted action sequence, last accepted tick and the exact next eligible tick, including its fractional part. A valid equipped reload resumes with its saved start and deadline. |
+| Projectiles | Resume active flights from the completed tick with their original launch time, travel limit, faction and outgoing damage. Rebuild visuals without replaying launch effects. |
 
 ## What starts fresh
 

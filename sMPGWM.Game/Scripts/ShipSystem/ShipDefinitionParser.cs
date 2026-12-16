@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.VfxSystem;
@@ -12,9 +13,9 @@ namespace sMPGWM.Scripts.ShipSystem;
 internal static class ShipDefinitionParser
 {
     internal static ShipDefinition Parse(JToken row, Func<string, bool> textureAvailable,
-        PresentationCatalogues? enemyPresentations = null)
+        WeaponCatalogues? enemyWeapons = null)
     {
-        var enemy = enemyPresentations != null;
+        var enemy = enemyWeapons != null;
         if (row is not JObject) throw new ArgumentException("Ship definition must be an object.");
         var name = row["Name"]?.Type == JTokenType.String ? (string)row["Name"]! : "";
         void Require(bool condition, string field)
@@ -70,9 +71,9 @@ internal static class ShipDefinitionParser
         var mass = Number(row["Mass"], "Mass");
         Require(mass >= 0 && mass <= float.MaxValue / 2, "Mass");
         var explosion = ExplosionDefinition.Parse(row["Explosion"], textureAvailable);
-        if (enemyPresentations != null)
+        if (enemyWeapons != null)
             return new ShipDefinition(name, description, texturePath, colliderPoints, weaponFixturePoints, new(), mass, health)
-            { ColliderType = colliderType, Explosion = explosion, Enemy = ParseEnemy(row, health, mass, enemyPresentations) };
+            { ColliderType = colliderType, Explosion = explosion, Enemy = ParseEnemy(row, health, mass, enemyWeapons) };
         Require(row["ToolFixturePoint"] is JArray { Count: 2 }, "ToolFixturePoint");
         var toolFixturePoint = new Vector2((float)Number(row["ToolFixturePoint"]![0], "ToolFixturePoint"),
             (float)Number(row["ToolFixturePoint"]![1], "ToolFixturePoint"));
@@ -95,7 +96,7 @@ internal static class ShipDefinitionParser
         { ColliderType = colliderType, ToolFixturePoint = toolFixturePoint, Explosion = explosion };
     }
 
-    private static EnemyDefinition ParseEnemy(JToken row, double health, double mass, PresentationCatalogues presentations)
+    private static EnemyDefinition ParseEnemy(JToken row, double health, double mass, WeaponCatalogues weapons)
     {
         var speed = (float)Number(row, "Speed");
         var acceleration = (float)Number(row, "Acceleration");
@@ -106,11 +107,18 @@ internal static class ShipDefinitionParser
             throw new ArgumentException("Enemy stats or shield recharge times are invalid.");
         if (row["Weapon"] is not JObject weapon || row["Drops"] is not JArray drops || row["AbilityIds"] is not JArray abilities)
             throw new ArgumentException("Enemies require Weapon, Drops and AbilityIds.");
-        var attack = new EnemyWeaponDefinition(EnumValue<WeaponDeliveryType>(weapon, "DeliveryType"),
-            EnumValue<EnemyWeaponSupplyMode>(weapon, "SupplyMode"), presentations.Weapon(Text(weapon, "PresentationId")),
-            Text(weapon, "DamageSource"), Number(weapon, "Damage"), Number(weapon, "AttackSpeed"),
+        var delivery = EnumValue<WeaponDeliveryType>(weapon, "DeliveryType");
+        var source = weapons.DamageSource(Text(weapon, "DamageSource"));
+        var interaction = source.Interaction(delivery);
+        var attack = new EnemyWeaponDefinition(delivery,
+            EnumValue<EnemyWeaponSupplyMode>(weapon, "SupplyMode"), weapons.Presentation(Text(weapon, "PresentationId"), delivery),
+            source.Id, Number(weapon, "Damage"), Number(weapon, "AttackSpeed"),
             Number(weapon, "Range"), Number(weapon, "SpreadDegrees"), (int?)weapon["AmmoCapacity"] ?? 0,
-            OptionalNumber(weapon, "ReloadDuration") ?? 0);
+            OptionalNumber(weapon, "ReloadDuration") ?? 0)
+        {
+            ArmorPenetrationPercent = interaction.ArmorPenetrationPercent,
+            ShieldDamageMultiplier = interaction.ShieldDamageMultiplier
+        };
         if (attack.DeliveryType != WeaponDeliveryType.HitScan)
             throw new ArgumentException("Unsupported enemy Weapon delivery.");
         try { WeaponValueResolver.Resolve(attack); }

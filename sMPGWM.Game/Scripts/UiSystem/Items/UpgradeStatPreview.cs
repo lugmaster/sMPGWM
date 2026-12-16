@@ -54,6 +54,7 @@ internal static class UpgradeStatPreview
                 var first = WeaponValues(a);
                 var second = WeaponValues(b);
                 Row("Damage", first.Damage, second.Damage);
+                Row("Armor penetration", first.ArmorPenetrationPercent, second.ArmorPenetrationPercent, "%");
                 Row("Fire rate", first.AttackSpeed, second.AttackSpeed, "/s");
                 Row("Sustained DPS", first.SustainedDps, second.SustainedDps);
                 if (a.Supply is EnergySupplyDefinition energy && b.Supply is EnergySupplyDefinition nextEnergy)
@@ -123,5 +124,5 @@ internal static class UpgradeStatPreview
 
     private static EffectiveWeaponValues WeaponValues(WeaponItemDefinition item) =>
         WeaponValueResolver.Resolve(item, item.Damage, item.AttackSpeed,
-            (item.Supply as AmmunitionSupplyDefinition)?.ReloadDurationMs ?? 0);
+            (item.Supply as AmmunitionSupplyDefinition)?.ReloadDurationMs ?? 0, item.ArmorPenetrationPercent);
 }

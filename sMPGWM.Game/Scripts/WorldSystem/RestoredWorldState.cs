@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.ProjectileSystem;
 
 namespace sMPGWM.Scripts.WorldSystem;
 
@@ -18,11 +19,13 @@ public sealed class RestoredWorldState
     public RestoredAsteroidState? Asteroids { get; }
     public RestoredSpaceStationState? SpaceStations { get; }
     public IReadOnlyList<WorldLootSnapshot> Loot { get; }
+    public IReadOnlyList<ProjectileFlight> Projectiles { get; }
     public UniverseSystem.UniverseManifest? Universe { get; init; }
 
     public RestoredWorldState(long completedTick, long abilitySequence, int nextSpawnIndex,
         IReadOnlyList<RestoredShipState> ships, IReadOnlyList<RestoredPlayerState> players,
-        ItemHotbarSnapshot? localHotbar = null, RestoredAsteroidState? asteroids = null, IReadOnlyList<WorldLootSnapshot>? loot = null, RestoredSpaceStationState? spaceStations = null)
+        ItemHotbarSnapshot? localHotbar = null, RestoredAsteroidState? asteroids = null, IReadOnlyList<WorldLootSnapshot>? loot = null,
+        RestoredSpaceStationState? spaceStations = null, ReadOnlySpan<ProjectileFlight> projectiles = default)
     {
         if (ships.Count > WorldTopology.MaxEntities || players.Count > MovementWire.MaxPlayers ||
             completedTick < 0 || completedTick >= MovementWire.MaxTick || abilitySequence < 0 ||
@@ -48,5 +51,24 @@ public sealed class RestoredWorldState
         for (var i = 0; i < lootCopy.Length; i++) lootCopy[i] = loot![i];
         WorldLootStore.Validate(lootCopy);
         Loot = Array.AsReadOnly(lootCopy);
+        if (projectiles.Length > ProjectilePool.Capacity) throw new ArgumentException("Too many restored projectiles.");
+        if (!projectiles.IsEmpty)
+        {
+            var identities = new HashSet<(ulong, long)>();
+            foreach (ref readonly var flight in projectiles)
+            {
+                if (!Guid.TryParseExact(flight.ShooterId, "N", out _) || flight.FactionId < 0 ||
+                    flight.Generation is < 0 or > SnapshotEnvelope.MaxTick || flight.Item is 0 or >= long.MaxValue ||
+                    flight.Sequence is <= 0 or >= long.MaxValue || !identities.Add((flight.Item, flight.Sequence)) ||
+                    flight.Muzzle < 0 || flight.Profile is < 0 or > byte.MaxValue ||
+                    flight.LaunchTick < 0 || flight.LaunchTick > completedTick ||
+                    !double.IsFinite(flight.DurationTicks) || flight.DurationTicks >= SnapshotEnvelope.MaxTick ||
+                    completedTick - flight.LaunchTick >= flight.DurationTicks ||
+                    !flight.Origin.IsFinite() || !flight.Velocity.IsFinite() || flight.Velocity == Godot.Vector2.Zero ||
+                    !flight.PositionAt(completedTick).IsFinite() || !flight.Damage.IsValid)
+                    throw new ArgumentException("Invalid restored projectile identity, timing or damage.");
+            }
+        }
+        Projectiles = Array.AsReadOnly(projectiles.ToArray());
     }
 }

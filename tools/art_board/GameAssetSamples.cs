@@ -96,7 +96,12 @@ public static class GameAssetSamples
             var profile = assets.GetWeaponProfile(index);
             ExportAnimation(directory, samples, profile.Id, "Muzzle", profile.Muzzle, profile.MuzzleAnimation);
             ExportAnimation(directory, samples, profile.Id, "Impact", profile.Impact, profile.ImpactAnimation);
-            var node = profile.Tracer.Instantiate<Node2D>();
+            if (profile.Projectile != null)
+            {
+                ExportAnimation(directory, samples, profile.Id, "Projectile", profile.Projectile, profile.ProjectileAnimation!);
+                continue;
+            }
+            var node = profile.Tracer!.Instantiate<Node2D>();
             try
             {
                 var sprite = node.GetNode<Sprite2D>("Visual");

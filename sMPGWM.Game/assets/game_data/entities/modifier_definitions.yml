@@ -81,6 +81,14 @@ ModifierDefinitions:
   TierValues:
   - 0.03
   - 0.05
+- Id: armor_penetration_flat
+  DisplayName: Armor Penetration
+  Description: "Adds <TierValue> percentage points of armor penetration."
+  StatId: armor_penetration
+  Operation: Flat
+  TierValues:
+  - 2
+  - 5
 - Id: attack_speed_flat
   DisplayName: Attack Speed Flat
   Description: "Adds <TierValue> to Attack Speed."

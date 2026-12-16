@@ -76,7 +76,10 @@ internal static class GameplayTestData
 
     internal static DefinitionSet<ShipDefinition> LoadShips(JObject? ships = null) =>
         GameplayCatalogueLoader.LoadShips(source => source == GameplayCatalogueLoader.ShipSource && ships != null
-            ? ships : Read(source.FileName, source.SchemaName), _ => true, LoadPresentations());
+            ? ships : Read(source.FileName, source.SchemaName), _ => true, LoadWeapons());
+
+    internal static WeaponCatalogues LoadWeapons() =>
+        GameplayCatalogueLoader.LoadWeapons(source => Read(source.FileName, source.SchemaName));
 
     internal static PresentationCatalogues LoadPresentations() =>
         new(Read(PresentationCatalogues.Source.FileName, PresentationCatalogues.Source.SchemaName));

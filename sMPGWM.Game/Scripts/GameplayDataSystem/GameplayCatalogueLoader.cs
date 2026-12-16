@@ -29,12 +29,12 @@ public static class GameplayCatalogueLoader
         IdentityField: "Name", UserDirectory: "ships/");
 
     internal static DefinitionSet<ShipDefinition> LoadShips(Func<CatalogueSource, JObject> read,
-        Func<string, bool> textureAvailable, PresentationCatalogues presentations)
+        Func<string, bool> textureAvailable, WeaponCatalogues weapons)
     {
         var ships = CatalogueParser.Load(new Catalogue<ShipDefinition>(ShipSource,
             row => ShipDefinitionParser.Parse(row, textureAvailable)), read);
         var enemies = CatalogueParser.Load(new Catalogue<ShipDefinition>(EnemySource,
-            row => ShipDefinitionParser.Parse(row, textureAvailable, enemyPresentations: presentations)), read);
+            row => ShipDefinitionParser.Parse(row, textureAvailable, weapons)), read);
         var sources = new Dictionary<string, CatalogueSource>(ships.Length + enemies.Length, StringComparer.Ordinal);
         foreach (var ship in ships) sources.Add(ship.Id, ShipSource);
         foreach (var enemy in enemies)
@@ -85,7 +85,12 @@ public static class GameplayCatalogueLoader
             EnumValue<ProjectileCollision>(r, "Collision"), EnumValue<ProjectileExpiration>(r, "ExpireWithoutImpact")));
     private static readonly Catalogue<DamageSourceDefinition> DamageSources = new(
         new("damage_sources.yml", "damage_source_schema.yml", "DamageSources"),
-        r => new(Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description")));
+        DamageSourceDefinition.Parse);
+
+    internal static WeaponCatalogues LoadWeapons(Func<CatalogueSource, JObject> read) =>
+        new(new PresentationCatalogues(read(PresentationCatalogues.Source)),
+            new DefinitionSet<ProjectileDefinition>(CatalogueParser.Load(Projectiles, read), Projectiles.Source),
+            new DefinitionSet<DamageSourceDefinition>(CatalogueParser.Load(DamageSources, read), DamageSources.Source));
 
     public static IReadOnlyList<CatalogueSource> Sources { get; } = Array.AsReadOnly(new[]
     {
@@ -110,9 +115,9 @@ public static class GameplayCatalogueLoader
                     throw new ArgumentException($"Category '{category.Id}' references unknown TabCategoryId '{category.TabCategoryId}'.");
             return true;
         });
-        var presentations = new PresentationCatalogues(read(PresentationCatalogues.Source));
-        var items = ItemCatalogueLoader.LoadItems(read, categories, resolveIcon, presentations);
-        var ships = LoadShips(read, textureAvailable, presentations);
+        var weapons = LoadWeapons(read);
+        var items = ItemCatalogueLoader.LoadItems(read, categories, resolveIcon, weapons);
+        var ships = LoadShips(read, textureAvailable, weapons);
         var loadouts = LoadoutCatalogueLoader.LoadLoadouts(read);
         var inventories = LoadoutCatalogueLoader.LoadInventories(read);
         var catalogues = new GameplayCatalogues(
@@ -123,9 +128,7 @@ public static class GameplayCatalogueLoader
             new DefinitionSet<BehaviourClassificationDefinition>(CatalogueParser.Load(Classifications, read), Classifications.Source),
             new DefinitionSet<StatDefinition>(CatalogueParser.Load(Stats, read), Stats.Source),
             new DefinitionSet<ConditionDefinition>(CatalogueParser.Load(Conditions, read), Conditions.Source),
-            new DefinitionSet<ProjectileDefinition>(CatalogueParser.Load(Projectiles, read), Projectiles.Source),
-            new DefinitionSet<DamageSourceDefinition>(CatalogueParser.Load(DamageSources, read), DamageSources.Source),
-            presentations, categories, items, ships)
+            weapons.Projectiles, weapons.DamageSources, weapons.Presentations, categories, items, ships)
         {
             Modifiers = EquipmentCatalogueLoader.LoadModifiers(read),
             EquipmentCategories = EquipmentCatalogueLoader.LoadCategories(read),

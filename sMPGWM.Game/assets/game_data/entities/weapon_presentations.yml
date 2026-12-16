@@ -24,6 +24,17 @@ WeaponPresentations:
   MuzzleCapacity: 128
   TracerCapacity: 128
   ImpactCapacity: 224
+- Id: heavy_canon_standard
+  FireSoundPath: res://assets/audio/sound_effects/shooting_heavy_canon_standard/shooting_heavy_canon_standard.wav
+  MuzzleScenePath: res://scenes/vfx/muzzle_flashes/muzzle_heavy_canon_standard/muzzle_heavy_canon_standard.tscn
+  MuzzleAnimation: flash
+  ProjectileScenePath: res://scenes/vfx/projectiles/projectile_heavy_canon_standard/projectile_heavy_canon_standard.tscn
+  ProjectileAnimation: flight
+  ImpactScenePath: res://scenes/vfx/impacts/metal_impact_heavy_canon_standard/metal_impact_heavy_canon_standard.tscn
+  ImpactAnimation: impact
+  MuzzleCapacity: 64
+  ProjectileCapacity: 128
+  ImpactCapacity: 128
 ToolPresentations:
 - Id: shader
   BeamScenePath: res://scenes/vfx/ToolBeam.tscn

@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using sMPGWM.Scripts.VfxSystem;
 
@@ -9,8 +10,11 @@ public sealed record WeaponItemDefinition(string id, string displayName, string 
 {
     public required string Archetype { get; init; }
     public required WeaponDeliveryType DeliveryType { get; init; }
+    public ProjectileDefinition? Projectile { get; init; }
     public required WeaponPresentationDefinition Presentation { get; init; }
     public required string DamageSource { get; init; }
+    public double ArmorPenetrationPercent { get; init; }
+    public double ShieldDamageMultiplier { get; init; } = 1;
     public required double Damage { get; init; }
     public required double AttackSpeed { get; init; }
     public required double Range { get; init; }

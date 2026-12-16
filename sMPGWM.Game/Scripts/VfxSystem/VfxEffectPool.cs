@@ -122,9 +122,7 @@ public sealed class VfxEffectPool
             var now = effect.Local ? localSeconds : remoteSeconds;
             if (now - effect.StartSeconds + 1e-9 >= effect.Duration)
             {
-                Release(effect);
-                _active[i] = _active[--ActiveCount];
-                _free[_freeCount++] = index;
+                ReleaseAt(i);
             }
             else { Refresh(effect, now); i++; }
         }
@@ -150,10 +148,11 @@ public sealed class VfxEffectPool
             effect.Node.GlobalPosition = effect.Owner!.GlobalTransform * effect.Offset;
             effect.Node.GlobalRotation = effect.Owner.GlobalRotation;
         }
-        else if (_kind == VfxEffectKind.Tracer)
+        else if (_kind is VfxEffectKind.Tracer or VfxEffectKind.Projectile)
             effect.Node.GlobalPosition = effect.Origin.Lerp(effect.Endpoint, (float)Math.Clamp(age / effect.Duration, 0, 1));
         if (effect.Animation != null && _frameEnds != null)
         {
+            if (_kind == VfxEffectKind.Projectile) age %= _frameEnds[^1];
             var frame = 0;
             while (frame < _frameEnds.Length - 1 && age + 1e-9 >= _frameEnds[frame]) frame++;
             var start = frame == 0 ? 0 : _frameEnds[frame - 1];
@@ -174,6 +173,25 @@ public sealed class VfxEffectPool
         }
     }
 
+    internal void EndProjectile(ulong item, long sequence)
+    {
+        for (var i = 0; i < ActiveCount; i++)
+        {
+            var effect = _effects[_active[i]];
+            if (effect.ProjectileItem != item || effect.ProjectileSequence != sequence) continue;
+            ReleaseAt(i);
+            return;
+        }
+    }
+
+    private void ReleaseAt(int i)
+    {
+        var index = _active[i];
+        Release(_effects[index]);
+        _active[i] = _active[--ActiveCount];
+        _free[_freeCount++] = index;
+    }
+
     private static void Release(VfxEffectInstance effect)
     {
         effect.Node.Visible = false;
@@ -181,6 +199,8 @@ public sealed class VfxEffectPool
         effect.Owner = null;
         effect.Offset = Vector2.Zero;
         effect.Origin = Vector2.Zero;
+        effect.ProjectileItem = 0;
+        effect.ProjectileSequence = 0;
         effect.Endpoint = Vector2.Zero;
         effect.StartSeconds = 0;
         effect.Duration = 0;

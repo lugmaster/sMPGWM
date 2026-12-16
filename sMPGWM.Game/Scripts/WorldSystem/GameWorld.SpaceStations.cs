@@ -53,10 +53,13 @@ public partial class GameWorld
         return chosen;
     }
 
-    public DamageResult DamageSpaceStation(long id, double amount, double simulationTime)
+    public DamageResult DamageSpaceStation(long id, double amount, double simulationTime) =>
+        DamageSpaceStation(id, new DamageRequest(amount, 1, 0), simulationTime);
+
+    public DamageResult DamageSpaceStation(long id, DamageRequest request, double simulationTime)
     {
         if (!AuthoritativeItems || !_stationById.TryGetValue(id, out var station) || !IsSelectableSpaceStation(station)) return default;
-        var result = station.Runtime.Damage(amount, simulationTime);
+        var result = station.Runtime.Damage(request, simulationTime);
         if (result.ShieldDamage == 0 && result.HealthDamage == 0) return result;
         station.Revision = checked(station.Revision + 1);
         if (station.Runtime.Destroyed)

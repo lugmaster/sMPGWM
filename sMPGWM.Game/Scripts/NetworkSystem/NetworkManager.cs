@@ -297,7 +297,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             return;
         }
         if (!SendWorldResourceBaseline(peer) || !SendItems(peer)) return;
-        if (RpcId(peer, nameof(JoinComplete), GameConfig.LobbyName, session, entity, generation) != Error.Ok)
+        if (!SendProjectileBaseline(peer) ||
+            RpcId(peer, nameof(JoinComplete), GameConfig.LobbyName, session, entity, generation) != Error.Ok)
         {
             RejectJoin(peer, "Join completion send failed.");
             return;
@@ -533,7 +534,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             if (ItemsNeedPublication(GameWorld.Players[peer]) && !SendItems(peer)) return;
             using var entityMap = NetworkEntityMap();
             RpcId(peer, nameof(ReceiveNetworkEntityMap), SynchronizationCoordinator.SessionWireIdentity, entityMap);
-            RpcId(peer, nameof(ReceiveBaseline), request, SynchronizationCoordinator.Baseline());
+            if (RpcId(peer, nameof(ReceiveBaseline), request, SynchronizationCoordinator.Baseline()) == Error.Ok)
+                SendProjectileBaseline(peer);
         }
     }
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]

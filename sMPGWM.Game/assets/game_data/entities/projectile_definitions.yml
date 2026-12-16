@@ -15,3 +15,10 @@ ProjectileDefinitions:
   MaxLifetimeMs: 5000
   Collision: FirstHostileShipOrWorld
   ExpireWithoutImpact: Discard
+- Id: heavy_canon_standard
+  DisplayName: Heavy Cannon Round
+  Description: "A heavy physical projectile fired by Hercules weapons."
+  Speed: 800
+  MaxLifetimeMs: 5000
+  Collision: FirstHostileShipOrWorld
+  ExpireWithoutImpact: Discard

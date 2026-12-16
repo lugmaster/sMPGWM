@@ -21,31 +21,41 @@ public sealed class HitscanQuery : IDisposable
         CollideWithBodies = true, CollideWithAreas = false, HitFromInside = true
     };
 
-    public void Prepare(GameWorld world, ShipController shooter)
+    public void Prepare(GameWorld world, ShipController shooter) =>
+        Prepare(world, shooter.EntityId, shooter.ShipRuntime.FactionId);
+
+    internal void Prepare(GameWorld world, string shooterId, int factionId)
     {
-        PrepareTool(world, shooter);
+        Reset(world);
         foreach (var other in world.Ships)
-            if (other != shooter && other.ShipRuntime.IsAlive && shooter.ShipRuntime.IsAllyOf(other.ShipRuntime))
-            {
-                _excluded.Add(other.GetRid());
-                _ray.AddExceptionRid(other.GetRid());
-            }
+            if (other.EntityId == shooterId || other.ShipRuntime.IsAlive && other.ShipRuntime.IsAlliedFaction(factionId))
+                Exclude(other.GetRid());
     }
 
     public void PrepareTool(GameWorld world, ShipController shooter)
     {
+        Reset(world);
+        Exclude(shooter.GetRid());
+    }
+
+    private void Reset(GameWorld world)
+    {
         if (_ray.GetParent() == null) world.AddChild(_ray);
         _ray.ClearExceptions();
         _excluded.Clear();
-        _excluded.Add(shooter.GetRid());
-        _ray.AddExceptionRid(shooter.GetRid());
     }
 
-    public HitscanContact Cast(ShipController shooter, Vector2 origin, Vector2 endpoint)
+    private void Exclude(Rid body)
+    {
+        _excluded.Add(body);
+        _ray.AddExceptionRid(body);
+    }
+
+    public HitscanContact Cast(Vector2 origin, Vector2 endpoint)
     {
         if (!origin.IsFinite() || !endpoint.IsFinite()) throw new ArgumentException("Invalid hitscan segment.");
         // RayCast2D substitutes a short vertical ray for a zero-length segment.
-        if (origin == endpoint) return CastPoint(shooter, origin);
+        if (origin == endpoint) return CastPoint(origin);
         _ray.GlobalTransform = new Transform2D(0, origin);
         _ray.TargetPosition = endpoint - origin;
         _ray.ForceRaycastUpdate();
@@ -58,11 +68,11 @@ public sealed class HitscanQuery : IDisposable
             StationInstanceId = (collider as SpaceStationSystem.SpaceStationBody)?.StationInstanceId ?? 0 };
     }
 
-    private HitscanContact CastPoint(ShipController shooter, Vector2 origin)
+    private HitscanContact CastPoint(Vector2 origin)
     {
         _query.From = _query.To = origin;
         _query.Exclude = _excluded;
-        using var hit = shooter.GetWorld2D().DirectSpaceState.IntersectRay(_query);
+        using var hit = _ray.GetWorld2D().DirectSpaceState.IntersectRay(_query);
         if (hit.Count == 0) return new(false, origin, Vector2.Zero, null);
         var collider = hit["collider"].AsGodotObject();
         return new(true, hit["position"].AsVector2(), hit["normal"].AsVector2(), collider as ShipController)

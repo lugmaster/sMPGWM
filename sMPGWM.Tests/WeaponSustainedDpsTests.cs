@@ -43,6 +43,34 @@ public sealed class WeaponSustainedDpsTests
     }
 
     [Test]
+    public void PenetrationIsSignedAndCappedAfterCombiningContributionsWithoutChangingRawDps()
+    {
+        var stats = new StatsController();
+        var weapon = (WeaponItemDefinition)GameplayTestData.Load().Items.GetById("hercules_mk1");
+        var baseline = WeaponValueResolver.Resolve(weapon, stats);
+        Assert.That(baseline.SustainedDps, Is.EqualTo(350));
+        Assert.That(baseline.ShieldDamageMultiplier, Is.EqualTo(.8));
+        var buff = new StatContributionSource(StatContributionKind.Player, 1);
+        var debuff = new StatContributionSource(StatContributionKind.Effect, 2);
+        var revision = stats.WeaponRevision;
+        stats.SetSource(buff, [new(ShipStat.WeaponArmorPenetration, StatModifierOperation.Flat, 100)]);
+        Assert.That(stats.WeaponRevision, Is.GreaterThan(revision));
+        Assert.That(WeaponValueResolver.Resolve(weapon, stats).ArmorPenetrationPercent, Is.EqualTo(100));
+        stats.SetSource(debuff, [new(ShipStat.WeaponArmorPenetration, StatModifierOperation.Flat, -20)]);
+        var effective = WeaponValueResolver.Resolve(weapon, stats);
+        Assert.That(effective.ArmorPenetrationPercent, Is.EqualTo(95));
+        Assert.That(effective.SustainedDps, Is.EqualTo(baseline.SustainedDps));
+        revision = stats.WeaponRevision;
+        stats.RemoveSource(buff);
+        Assert.That(stats.WeaponRevision, Is.GreaterThan(revision));
+        Assert.That(WeaponValueResolver.Resolve(weapon, stats).ArmorPenetrationPercent, Is.EqualTo(-5));
+        stats.SetEffectsEnabled(false);
+        Assert.That(WeaponValueResolver.Resolve(weapon, stats), Is.EqualTo(baseline));
+        Assert.Throws<ArgumentOutOfRangeException>(() => stats.SetSource(buff,
+            [new(ShipStat.WeaponArmorPenetration, StatModifierOperation.Increased, .1)]));
+    }
+
+    [Test]
     public void SharedModifiersChangeValuesAndRevisionWithoutFollowingResourceChanges()
     {
         var stats = new StatsController();
@@ -228,7 +256,7 @@ public sealed class WeaponSustainedDpsTests
         var weapon = Weapon() with { Supply = new AmmunitionSupplyDefinition(2, 1500) };
         var item = new ItemEntity(ItemEntityId.FromNetwork(1), weapon, 1);
         var source = new StatContributionSource(StatContributionKind.Player, 1);
-        var binding = new ShipWeaponController.Binding(item, weapon, runtime.ResolveWeaponValues(weapon), 0, 1);
+        var binding = new ShipWeaponController.Binding(item, weapon, runtime.ResolveWeaponValues(weapon), item.WeaponExecutionPlan!, 1);
         Assert.That(runtime.PrepareShotAdmission(binding, 0, true, out var admission), Is.True);
         Assert.That(runtime.CommitShotAdmission(admission), Is.True);
         runtime.SetStatModifiers(source, [new(ShipStat.WeaponAttackSpeed, StatModifierOperation.Increased, 1),

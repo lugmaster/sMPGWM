@@ -173,11 +173,17 @@ public sealed class RuntimeStatModifierTests
                 ["StatId"] = "weapon_damage", ["ValueKind"] = "Value",
                 ["Operation"] = "AddBaselineFraction", ["Value"] = .5
             });
+            modifiers.Add(new JObject
+            {
+                ["StatId"] = "armor_penetration", ["ValueKind"] = "Value",
+                ["Operation"] = "AddFlat", ["Value"] = 5
+            });
         });
         using var abilities = new AbilityRuntime(definitions);
         using var host = ShipRuntimeFixture.WithCombatSystems();
         using var replica = new ShipRuntime();
         var weapon = (WeaponItemDefinition)definitions.Items.GetById("vulcan_mk1");
+        var heavy = (WeaponItemDefinition)definitions.Items.GetById("hercules_mk1");
         var original = host.ResolveWeaponValues(weapon);
         host.AbilityGrants.SetSource("player", ["shieldCapacityBoost"]);
 
@@ -202,6 +208,10 @@ public sealed class RuntimeStatModifierTests
         Assert.That(replica.ExplainStat(ShipStat.WeaponDamage).Modifiers, Has.Count.EqualTo(1));
         Assert.That(replica.ResolveWeaponValues(weapon), Is.EqualTo(host.ResolveWeaponValues(weapon)));
         Assert.That(replica.ResolveWeaponValues(weapon).Damage, Is.EqualTo(original.Damage * 1.5));
+        Assert.That(replica.ResolveWeaponValues(weapon).ArmorPenetrationPercent, Is.EqualTo(5));
+        var shot = host.ResolveWeaponValues(heavy).DamageRequest;
+        Assert.That(shot.ArmorPenetrationPercent, Is.EqualTo(20));
+        Assert.That(replica.ResolveWeaponValues(heavy).DamageRequest, Is.EqualTo(shot));
 
         revision = replica.StatSourceRevision;
         host.SetHealthCurrent(75);
@@ -214,6 +224,8 @@ public sealed class RuntimeStatModifierTests
         Assert.That(replica.StatSourceRevision, Is.GreaterThan(revision));
         Assert.That(replica.ExplainStat(ShipStat.ShieldCapacity).Modifiers, Is.Empty);
         Assert.That(replica.ResolveWeaponValues(weapon), Is.EqualTo(original));
+        Assert.That(replica.ResolveWeaponValues(heavy).ArmorPenetrationPercent, Is.EqualTo(15));
+        Assert.That(shot.ArmorPenetrationPercent, Is.EqualTo(20));
     }
 
     [Test]

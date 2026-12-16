@@ -4,9 +4,20 @@ DamageSources:
 - Id: laser
   DisplayName: Laser Damage
   Description: "Shields absorb damage first; armor reduces overflow damage to health"
+  WeaponInteractions:
+  - DeliveryType: HitScan
+    ShieldDamageMultiplier: 1.0
+    ArmorPenetrationPercent: 0
 - Id: physical
   DisplayName: Physical Damage
-  Description: "Shields absorb damage first; armor reduces overflow damage to health"
+  Description: "Physical projectiles trade shield damage for armor penetration."
+  WeaponInteractions:
+  - DeliveryType: HitScan
+    ShieldDamageMultiplier: 1.0
+    ArmorPenetrationPercent: 0
+  - DeliveryType: Projectile
+    ShieldDamageMultiplier: 0.8
+    ArmorPenetrationPercent: 15
 - Id: plasma
   DisplayName: Plasma Damage
   Description: "Reserved for future plasma weapons; no distinct effectiveness is implemented"

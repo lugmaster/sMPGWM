@@ -50,7 +50,7 @@ Loadouts:
   - Slot: weapon_2
     ItemId: laser_mk2
   - Slot: weapon_3
-    ItemId: mock_standard_heavy_weapon
+    ItemId: hercules_mk1
   PrimaryWeapons:
   - weapon_1
   - weapon_3

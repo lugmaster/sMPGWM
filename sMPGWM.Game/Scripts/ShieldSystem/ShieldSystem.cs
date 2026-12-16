@@ -23,8 +23,6 @@ public sealed class ShieldSystem
 
     internal void Reconcile(double capacity) => Current = Math.Min(Current, capacity);
 
-    internal double AbsorbedDamage(double damage, bool permitted) => permitted ? Math.Min(damage, Current) : 0;
-
     internal void Change(double current, ResolvedShipStats stats, bool installed, long tick)
     {
         if (!IsValid(current, stats.ShieldCapacity, DowntimeDeadline)) throw new ArgumentOutOfRangeException(nameof(current));

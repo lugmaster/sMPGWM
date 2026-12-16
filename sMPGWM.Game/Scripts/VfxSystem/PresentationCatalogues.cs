@@ -24,8 +24,10 @@ internal sealed class PresentationCatalogues
             FireSoundPath = Text(row, "FireSoundPath"),
             MuzzleScenePath = Text(row, "MuzzleScenePath"),
             MuzzleAnimation = Text(row, "MuzzleAnimation"),
-            TracerScenePath = Text(row, "TracerScenePath"),
-            TracerDurationMs = (int)row["TracerDurationMs"]!,
+            TracerScenePath = (string?)row["TracerScenePath"],
+            TracerDurationMs = (int?)row["TracerDurationMs"] ?? 0,
+            ProjectileScenePath = (string?)row["ProjectileScenePath"],
+            ProjectileAnimation = (string?)row["ProjectileAnimation"],
             ImpactScenePath = Text(row, "ImpactScenePath"),
             ImpactAnimation = Text(row, "ImpactAnimation"),
             MuzzleShaderPath = (string?)row["MuzzleShaderPath"],
@@ -33,6 +35,7 @@ internal sealed class PresentationCatalogues
             ImpactShaderPath = (string?)row["ImpactShaderPath"],
             MuzzleCapacity = (int?)row["MuzzleCapacity"] ?? 192,
             TracerCapacity = (int?)row["TracerCapacity"] ?? 224,
+            ProjectileCapacity = (int?)row["ProjectileCapacity"] ?? 128,
             ImpactCapacity = (int?)row["ImpactCapacity"] ?? 416
         });
         var toolIndex = 0;

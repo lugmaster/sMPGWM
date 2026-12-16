@@ -10,6 +10,7 @@ ShardDefinitions:
   Mass: 10
   OfferedModifierIds:
   - ammo_capacity_flat
+  - armor_penetration_flat
   - attack_speed_flat
   - reload_duration_flat
   - weapon_damage_flat

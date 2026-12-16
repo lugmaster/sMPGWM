@@ -187,6 +187,8 @@ internal static class GameSessionFactory
         network.GameplaySimulation.WeaponSimulation.Session = () => network.SynchronizationCoordinator?.Session ?? Guid.Empty;
         network.GameplaySimulation.WeaponSimulation.EntityIndex = network.GetNetworkEntityIndex;
         network.GameplaySimulation.WeaponSimulation.Accepted = network.StageShot;
+        network.GameplaySimulation.WeaponSimulation.ProjectileChanged = network.StageProjectile;
+        network.VisitProjectiles = network.GameplaySimulation.WeaponSimulation.VisitProjectiles;
 #if DEBUG
         network.GameplaySimulation.ToolSimulation.MiningHit = network.LogMiningHit;
 #endif

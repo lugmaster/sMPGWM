@@ -31,6 +31,26 @@ properties:
           type: string
           minLength: 1
           pattern: \S
+        WeaponInteractions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - DeliveryType
+            - ShieldDamageMultiplier
+            - ArmorPenetrationPercent
+            properties:
+              DeliveryType:
+                type: string
+                enum:
+                - HitScan
+                - Projectile
+              ShieldDamageMultiplier:
+                type: number
+                exclusiveMinimum: 0
+              ArmorPenetrationPercent:
+                type: number
   SchemaVersion:
     type: string
     const: '3.0'

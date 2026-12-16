@@ -5,4 +5,8 @@ namespace sMPGWM.Scripts.ShipSystem;
 
 public sealed record EnemyWeaponDefinition(WeaponDeliveryType DeliveryType, EnemyWeaponSupplyMode SupplyMode,
     WeaponPresentationDefinition Presentation, string DamageSource, double Damage, double AttackSpeed, double Range,
-    double SpreadDegrees, int AmmoCapacity = 0, double ReloadDuration = 0);
+    double SpreadDegrees, int AmmoCapacity = 0, double ReloadDuration = 0)
+{
+    public double ArmorPenetrationPercent { get; init; }
+    public double ShieldDamageMultiplier { get; init; } = 1;
+}

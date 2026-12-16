@@ -24,7 +24,9 @@ public sealed class VfxAssetProviderTests
             Assert.That(provider.GetWeaponProfile(index), Is.SameAs(profile));
             Assert.That(profile.Id, Is.EqualTo(definitions[index].Id));
             Assert.That(profile.Muzzle.ResourcePath, Is.EqualTo(definitions[index].MuzzleScenePath));
-            Assert.That(profile.Tracer.ResourcePath, Is.EqualTo(definitions[index].TracerScenePath));
+            Assert.That(profile.Tracer?.ResourcePath, Is.EqualTo(definitions[index].TracerScenePath));
+            Assert.That(profile.Projectile?.ResourcePath, Is.EqualTo(definitions[index].ProjectileScenePath));
+            Assert.That(profile.ProjectileAnimation?.ToString(), Is.EqualTo(definitions[index].ProjectileAnimation));
             Assert.That(profile.Impact.ResourcePath, Is.EqualTo(definitions[index].ImpactScenePath));
             Assert.That(profile.Audio.ResourcePath, Is.EqualTo(definitions[index].FireSoundPath));
             Assert.That(profile.MuzzleAnimation.ToString(), Is.EqualTo(definitions[index].MuzzleAnimation));
@@ -47,15 +49,18 @@ public sealed class VfxAssetProviderTests
     public void PreparationRejectsInvalidSceneRolesAndResourceTypes()
     {
         var source = GameplayDefinitions.Current.WeaponPresentations.All[0];
-        Reject(source with { MuzzleScenePath = source.TracerScenePath }, source.TracerScenePath);
+        Reject(source with { MuzzleScenePath = source.TracerScenePath! }, source.TracerScenePath!);
+        var projectile = GameplayDefinitions.Current.WeaponPresentations.GetById("heavy_canon_standard");
+        Reject(projectile with { ProjectileAnimation = "missing_flight" }, "missing_flight");
+        Reject(projectile with { ProjectileScenePath = source.TracerScenePath }, source.TracerScenePath!);
         Reject(source with { TracerScenePath = source.ImpactScenePath }, source.ImpactScenePath);
         Reject(source with { FireSoundPath = source.MuzzleScenePath }, source.MuzzleScenePath);
         Reject(source with { ImpactShaderPath = source.FireSoundPath }, source.FireSoundPath);
         Reject(source with { MuzzleAnimation = "missing_muzzle" }, "missing_muzzle");
         Reject(source with { ImpactAnimation = "missing_impact" }, "missing_impact");
-        var tool = GameplayDefinitions.Current.ToolPresentations.All[0] with { BeamScenePath = source.TracerScenePath };
+        var tool = GameplayDefinitions.Current.ToolPresentations.All[0] with { BeamScenePath = source.TracerScenePath! };
         Assert.That(() => new VfxAssetProvider([], [], [], [tool]),
-            Throws.InvalidOperationException.With.Message.Contains(source.TracerScenePath));
+            Throws.InvalidOperationException.With.Message.Contains(source.TracerScenePath!));
 
         static void Reject(WeaponPresentationDefinition invalid, string path) =>
             Assert.That(() => new VfxAssetProvider([], [], [invalid], GameplayDefinitions.Current.ToolPresentations.All),

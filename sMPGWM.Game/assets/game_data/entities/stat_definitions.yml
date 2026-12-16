@@ -8,6 +8,9 @@ StatDefinitions:
 - Id: armor
   DisplayName: Armor
   Description: "Armor reduces the incoming damage by a percentage."
+- Id: armor_penetration
+  DisplayName: Armor Penetration
+  Description: "Percentage of target armor ignored by this weapon, up to 100%. Negative values make armor more effective."
 - Id: shield
   DisplayName: Shield
   Description: "Shield resource; maximum is the installed generator ShieldCapacity. Equipment modifiers affect shield capacity.\

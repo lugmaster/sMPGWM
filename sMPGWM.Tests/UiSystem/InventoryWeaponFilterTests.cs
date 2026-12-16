@@ -17,7 +17,7 @@ public sealed class InventoryWeaponFilterTests
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_standard_medium_weapon", 1);
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_advanced_medium_weapon", 1);
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "vulcan_mk1", 1);
-        inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_standard_heavy_weapon", 1);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "hercules_mk1", 1);
         var before = inventory.InventorySnapshot;
         var state = new InventoryViewState { SelectedTab = 1 };
         while (state.SelectedCategoryId != "weapons") state.SelectedTab++;
@@ -79,8 +79,8 @@ public sealed class InventoryWeaponFilterTests
     public void SearchKeepsWeaponTypesAvailableAndOtherTabsKeepNormalSort()
     {
         using var inventory = new InventoryController();
-        inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_standard_heavy_weapon", 1);
-        inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_advanced_heavy_weapon", 1);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "hercules_mk1", 1);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "hercules_mk2", 1);
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "vulcan_mk1", 1);
         var before = inventory.InventorySnapshot;
         var state = new InventoryViewState { SelectedTab = 1 };
@@ -95,10 +95,10 @@ public sealed class InventoryWeaponFilterTests
             var filter = view.GetNode<MenuButton>("FilterToolbar/WeaponFilter");
             var popup = filter.GetPopup();
             var search = view.GetNode<LineEdit>("FilterToolbar/LineEdit");
-            search.Text = "Standard";
+            search.Text = "Hercules Mk1";
             search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
             view.Render(before, new ItemVisuals());
-            Assert.That(state.SearchText, Is.EqualTo("Standard"));
+            Assert.That(state.SearchText, Is.EqualTo("Hercules Mk1"));
             Assert.That(filter.Disabled, Is.False);
             for (var id = 0; id < 4; id++)
                 Assert.That(popup.IsItemDisabled(popup.GetItemIndex(id)), Is.False);
@@ -108,7 +108,7 @@ public sealed class InventoryWeaponFilterTests
             view.Render(before, new ItemVisuals());
             Assert.That(state.WeaponFilter, Is.EqualTo(3));
             Assert.That(view.Cells.Count, Is.EqualTo(before.EmptyAddresses.Count + 1));
-            Assert.That(((ItemCellBinding)view.Cells[0].Binding!).Entity!.DefinitionId, Is.EqualTo("mock_standard_heavy_weapon"));
+            Assert.That(((ItemCellBinding)view.Cells[0].Binding!).Entity!.DefinitionId, Is.EqualTo("hercules_mk1"));
             search.Text = "";
             search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
             view.Render(before, new ItemVisuals());

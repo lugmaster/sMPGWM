@@ -54,7 +54,8 @@ public partial class NetworkManager
         var hasRecipient = false;
         foreach (var (_, join) in recipients)
             if (join.Phase == PeerJoinPhase.Ready) { hasRecipient = true; break; }
-        if (!hasRecipient) { _stagedShotCount = 0; return; }
+        if (!hasRecipient) { _stagedShotCount = _stagedProjectileCount = 0; return; }
+        PublishProjectiles();
         for (var offset = 0; offset < _stagedShotCount; offset += ShotEventCodec.MaxEvents)
         {
             var count = Math.Min(ShotEventCodec.MaxEvents, _stagedShotCount - offset);
@@ -89,6 +90,7 @@ public partial class NetworkManager
 
     public void PresentShots(double localTick, double remoteTick)
     {
+        _projectileQueue.Present(localTick, remoteTick, ProjectileReceived);
         for (var i = _pendingShotCount - 1; i >= 0; i--)
         {
             var shot = _pendingShots[i];
@@ -106,6 +108,8 @@ public partial class NetworkManager
     public void ClearShotPresentation(Guid session, long cutoff)
     {
         ClearToolPulses(session, cutoff);
+        _stagedProjectileCount = 0;
+        _projectileQueue.Clear(session, cutoff);
         if (_shotSession != session) { _entityRegistry.Clear(); _hasEntityMap = false; }
         _shotSession = session; WeaponBaselineCutoff = cutoff;
         _pendingShotCount = 0; _stagedShotCount = 0;
@@ -119,6 +123,7 @@ public partial class NetworkManager
         ClearShotPresentation(Guid.Empty, -1);
         ClearWeaponStates();
         ShotReceived = null; ShotPresentationCleared = null;
+        ProjectileReceived = null; VisitProjectiles = null;
         ToolPulseReceived = null;
     }
 }

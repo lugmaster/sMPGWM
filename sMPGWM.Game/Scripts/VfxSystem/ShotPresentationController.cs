@@ -1,5 +1,7 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WeaponSystem;
 
@@ -11,22 +13,26 @@ public partial class ShotPresentationController : Node2D
     public const double ShieldDuration = .15;
     private readonly NodePath _shipVisualPath = new("ShipVisuals");
     private readonly Pending[] _pending = new Pending[QueueCapacity];
+    private readonly (ProjectileEvent Event, ShipController? Shooter, bool Local)[] _flights =
+        new (ProjectileEvent, ShipController?, bool)[ProjectilePool.Capacity * 2];
     private readonly ShotSequenceWindow _dedup = new();
+    private readonly ShotSequenceWindow _terminations = new();
     private VfxEffectPool[] _pools = [];
     private readonly AudioStreamPlayer2D[] _voices = new AudioStreamPlayer2D[24];
     private readonly double[] _voiceTicks = new double[24];
     private VfxAssetProvider _assets = null!;
     private int _pendingCount;
+    private int _flightCount;
     private long _cutoff = -1;
     private Guid _session;
     private double _localTick;
     private double _remoteTick;
     private bool _initialized;
-    public int PendingCount => _pendingCount;
+    public int PendingCount => _pendingCount + _flightCount;
     public int QueueHighWater { get; private set; }
     public long QueueDrops { get; private set; }
     public long AudioDrops { get; private set; }
-    public long IdentityDrops => _dedup.CapacityDrops;
+    public long IdentityDrops => _dedup.CapacityDrops + _terminations.CapacityDrops;
     public int ActiveEffects
     {
         get
@@ -39,12 +45,14 @@ public partial class ShotPresentationController : Node2D
 
     public EffectPoolMetrics MuzzleMetrics(int profile) => Metrics(profile, 0);
     public EffectPoolMetrics TracerMetrics(int profile) => Metrics(profile, 1);
+    public EffectPoolMetrics ProjectileMetrics(int profile) => Metrics(profile, 1, projectile: true);
     public EffectPoolMetrics ImpactMetrics(int profile) => Metrics(profile, 2);
     public EffectPoolMetrics ShieldMetrics => _initialized ? _pools[^1].Metrics : default;
-    private EffectPoolMetrics Metrics(int profile, int kind)
+    private EffectPoolMetrics Metrics(int profile, int kind, bool projectile = false)
     {
         if (!_initialized) return default;
         if ((uint)profile >= _assets.WeaponProfileCount) throw new ArgumentOutOfRangeException(nameof(profile));
+        if (kind == 1 && projectile != (_assets.GetWeaponProfile(profile).Projectile != null)) return default;
         return _pools[profile * 3 + kind].Metrics;
     }
 
@@ -60,8 +68,12 @@ public partial class ShotPresentationController : Node2D
             _pools[first] = new(this, profile.Definition.MuzzleCapacity, VfxEffectKind.Muzzle, profile.MuzzleDuration,
                 profile.Muzzle, profile.MuzzleFrameEnds, namePrefix: $"Effect{first}_",
                 visualMaterial: profile.MuzzleMaterial, animationName: profile.MuzzleAnimation);
-            _pools[first + 1] = new(this, profile.Definition.TracerCapacity, VfxEffectKind.Tracer, profile.TracerDuration,
-                profile.Tracer, namePrefix: $"Effect{first + 1}_", visualMaterial: profile.TracerMaterial);
+            _pools[first + 1] = profile.Projectile != null
+                ? new(this, profile.Definition.ProjectileCapacity, VfxEffectKind.Projectile, profile.ProjectileFrameEnds![^1],
+                    profile.Projectile, profile.ProjectileFrameEnds, namePrefix: $"Effect{first + 1}_",
+                    animationName: profile.ProjectileAnimation)
+                : new(this, profile.Definition.TracerCapacity, VfxEffectKind.Tracer, profile.TracerDuration,
+                    profile.Tracer, namePrefix: $"Effect{first + 1}_", visualMaterial: profile.TracerMaterial);
             _pools[first + 2] = new(this, profile.Definition.ImpactCapacity, VfxEffectKind.Impact, profile.ImpactDuration,
                 profile.Impact, profile.ImpactFrameEnds, namePrefix: $"Effect{first + 2}_",
                 visualMaterial: profile.ImpactMaterial, animationName: profile.ImpactAnimation);
@@ -79,7 +91,8 @@ public partial class ShotPresentationController : Node2D
     {
         if (!_initialized || shot.Session == Guid.Empty || shot.Tick <= _cutoff || shot.Sequence <= 0 ||
             shot.Item == 0 || (uint)shot.Profile >= _assets.WeaponProfileCount || shot.Muzzle < 0 || !shot.Origin.IsFinite() ||
-            !shot.Endpoint.IsFinite() || !shot.Normal.IsFinite() || shot.ShieldContact && !shot.Hit) return;
+            !shot.Endpoint.IsFinite() || !shot.Normal.IsFinite() || shot.ShieldContact && !shot.Hit ||
+            _assets.GetWeaponProfile(shot.Profile).Tracer == null) return;
         if (_session == Guid.Empty) _session = shot.Session;
         if (shot.Session != _session) return;
         var now = local ? _localTick : _remoteTick;
@@ -87,7 +100,25 @@ public partial class ShotPresentationController : Node2D
         if (!_dedup.Remember(shot.Item, shot.Sequence, shot.Tick, Math.Min(_localTick, _remoteTick))) return;
         if (_pendingCount == QueueCapacity) { QueueDrops++; return; }
         _pending[_pendingCount++] = new() { Shot = shot, Shooter = shooter, Local = local };
-        QueueHighWater = Math.Max(QueueHighWater, _pendingCount);
+        QueueHighWater = Math.Max(QueueHighWater, PendingCount);
+    }
+
+    public void EnqueueProjectile(ProjectileEvent flight, ShipController? shooter = null, bool local = false)
+    {
+        var baseline = flight.Kind == ProjectileEventKind.Baseline;
+        if (!_initialized || !NetworkSystem.ProjectileEventCodec.IsValid(flight, _assets.WeaponProfileCount) ||
+            (baseline ? flight.Tick > _cutoff : flight.Tick <= _cutoff) ||
+            _assets.GetWeaponProfile(flight.Profile).Projectile == null) return;
+        var launch = baseline || flight.Kind == ProjectileEventKind.Launch;
+        if (_session == Guid.Empty) _session = flight.Session;
+        if (flight.Session != _session) return;
+        var now = Math.Min(_localTick, _remoteTick);
+        var window = launch ? _dedup : _terminations;
+        if (!window.Remember(flight.Item, flight.Sequence, baseline ? _cutoff : flight.Tick, now)) return;
+        if (!launch) _dedup.Remember(flight.Item, flight.Sequence, flight.Tick, now);
+        if (_flightCount == _flights.Length) { QueueDrops++; return; }
+        _flights[_flightCount++] = (flight, shooter, local);
+        QueueHighWater = Math.Max(QueueHighWater, PendingCount);
     }
 
     public void Advance(double localTick, double remoteTick)
@@ -106,6 +137,16 @@ public partial class ShotPresentationController : Node2D
             _pending[_pendingCount] = default;
             if (pending.Shot.Tick > _cutoff && pending.Shot.Tick >= now - 30) Play(pending, now);
         }
+        var remaining = 0;
+        for (var i = 0; i < _flightCount; i++)
+        {
+            var (flight, shooter, local) = _flights[i];
+            var now = local ? _localTick : _remoteTick;
+            if (flight.Tick > now) _flights[remaining++] = _flights[i];
+            else PlayProjectile(flight, shooter, local, now);
+        }
+        if (remaining < _flightCount) Array.Clear(_flights, remaining, _flightCount - remaining);
+        _flightCount = remaining;
     }
 
     public void Advance(double presentationTick) => Advance(presentationTick, presentationTick);
@@ -115,17 +156,7 @@ public partial class ShotPresentationController : Node2D
         var shot = pending.Shot;
         var direction = shot.Endpoint - shot.Origin;
         var angle = direction.Angle();
-        var muzzle = Acquire(_pools[shot.Profile * 3], shot.Tick, now, pending.Local, shot.Origin, angle);
-        if (muzzle != null && GodotObject.IsInstanceValid(pending.Shooter))
-        {
-            var shooter = pending.Shooter!;
-            if (shot.Muzzle < shooter.ShipRuntime.WeaponFixturePoints.Count)
-            {
-                muzzle.Owner = shooter.GetNodeOrNull<Node2D>(_shipVisualPath);
-                muzzle.Offset = shooter.ShipRuntime.WeaponFixturePoints[shot.Muzzle];
-                _pools[shot.Profile * 3].Refresh(muzzle, now / 60);
-            }
-        }
+        PlayLaunch(shot.Profile, shot.Muzzle, shot.Tick, now, pending.Local, shot.Origin, angle, pending.Shooter);
         var tracerPool = _pools[shot.Profile * 3 + 1];
         var tracer = Acquire(tracerPool, shot.Tick, now, pending.Local, shot.Origin, angle);
         if (tracer != null)
@@ -134,17 +165,50 @@ public partial class ShotPresentationController : Node2D
             tracer.Endpoint = shot.Endpoint;
             tracerPool.Refresh(tracer, now / 60);
         }
-        if (shot.Hit)
-            Acquire(_pools[shot.Profile * 3 + 2], shot.Tick, now, pending.Local, shot.Endpoint, shot.Normal.Angle());
-        if (shot.ShieldContact)
-            PlayShieldContact(shot.Tick, now, pending.Local, shot.Endpoint, shot.Normal);
-        if (now - shot.Tick > 6) return;
+        if (shot.Hit) PlayImpact(shot.Profile, shot.Tick, now, pending.Local, shot.Endpoint, shot.Normal, shot.ShieldContact);
+    }
+
+    private void PlayProjectile(in ProjectileEvent flight, ShipController? shooter, bool local, double now)
+    {
+        var pool = _pools[flight.Profile * 3 + 1];
+        if (flight.Kind is ProjectileEventKind.Impact or ProjectileEventKind.Expire)
+        {
+            pool.EndProjectile(flight.Item, flight.Sequence);
+            if (flight.Kind == ProjectileEventKind.Impact)
+                PlayImpact(flight.Profile, now, now, local, flight.Position, flight.Normal, flight.ShieldContact);
+            return;
+        }
+        var angle = flight.Velocity.Angle();
+        if (flight.Kind == ProjectileEventKind.Launch)
+            PlayLaunch(flight.Profile, flight.Muzzle, flight.Tick, now, local, flight.Origin, angle, shooter);
+        var duration = flight.DurationTicks * SimulationTiming.DeltaSeconds;
+        var dummy = pool.Acquire(flight.Tick * SimulationTiming.DeltaSeconds, now * SimulationTiming.DeltaSeconds,
+            local, flight.Origin, angle, duration);
+        if (dummy == null) return;
+        dummy.ProjectileItem = flight.Item;
+        dummy.ProjectileSequence = flight.Sequence;
+        dummy.Endpoint = flight.Origin + flight.Velocity * (float)duration;
+        pool.Refresh(dummy, now * SimulationTiming.DeltaSeconds);
+    }
+
+    private void PlayLaunch(int profile, int fixture, long tick, double now, bool local, Vector2 origin, float angle,
+        ShipController? shooter)
+    {
+        var pool = _pools[profile * 3];
+        var muzzle = Acquire(pool, tick, now, local, origin, angle);
+        if (muzzle != null && GodotObject.IsInstanceValid(shooter) && fixture < shooter!.ShipRuntime.WeaponFixturePoints.Count)
+        {
+            muzzle.Owner = shooter.GetNodeOrNull<Node2D>(_shipVisualPath);
+            muzzle.Offset = shooter.ShipRuntime.WeaponFixturePoints[fixture];
+            pool.Refresh(muzzle, now / 60);
+        }
+        if (now - tick > 6) return;
         for (var i = 0; i < _voices.Length; i++)
         {
             if (_voices[i].Playing && _voiceTicks[i] > _localTick - 15) continue;
             _voices[i].Stop();
-            _voices[i].Stream = _assets.GetWeaponProfile(shot.Profile).Audio;
-            _voices[i].GlobalPosition = shot.Origin;
+            _voices[i].Stream = _assets.GetWeaponProfile(profile).Audio;
+            _voices[i].GlobalPosition = origin;
             _voices[i].Play();
             _voiceTicks[i] = _localTick;
             return;
@@ -152,11 +216,14 @@ public partial class ShotPresentationController : Node2D
         AudioDrops++;
     }
 
-    private void PlayShieldContact(long tick, double now, bool local, Vector2 position, Vector2 normal) =>
-        Acquire(_pools[^1], tick, now, local, position, normal.Angle());
+    private void PlayImpact(int profile, double tick, double now, bool local, Vector2 position, Vector2 normal, bool shield)
+    {
+        Acquire(_pools[profile * 3 + 2], tick, now, local, position, normal.Angle());
+        if (shield) Acquire(_pools[^1], tick, now, local, position, normal.Angle());
+    }
 
-    private static VfxEffectInstance? Acquire(VfxEffectPool pool, long startTick, double now, bool local, Vector2 position, float angle) =>
-        pool.Acquire(startTick / 60d, now / 60, local, position, angle);
+    private static VfxEffectInstance? Acquire(VfxEffectPool pool, double startTick, double now, bool local, Vector2 position, float angle) =>
+        pool.Acquire(startTick * SimulationTiming.DeltaSeconds, now * SimulationTiming.DeltaSeconds, local, position, angle);
 
     public void Clear(long cutoffTick, Guid session = default)
     {
@@ -164,8 +231,11 @@ public partial class ShotPresentationController : Node2D
         _localTick = _remoteTick = cutoffTick;
         _session = session;
         Array.Clear(_pending);
+        Array.Clear(_flights, 0, _flightCount);
+        _flightCount = 0;
         _pendingCount = 0;
         _dedup.Clear();
+        _terminations.Clear();
         if (!_initialized) return;
         for (var i = 0; i < _pools.Length; i++) _pools[i].Clear();
         for (var i = 0; i < _voices.Length; i++) { _voices[i].Stop(); _voices[i].Stream = null; _voiceTicks[i] = 0; }

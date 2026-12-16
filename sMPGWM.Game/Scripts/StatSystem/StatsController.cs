@@ -10,7 +10,7 @@ public sealed class StatsController
 {
     public const int MaximumContributions = 64;
     public const int MaximumModifiersPerSource = 32;
-    private const int StatCount = (int)ShipStat.WeaponReloadDuration + 1;
+    private const int StatCount = (int)ShipStat.WeaponArmorPenetration + 1;
     private readonly SourceEntry[] _sources = new SourceEntry[MaximumContributions];
     private int _count;
     // Replica totals already include effects. Only the breakdown and per-item weapon values need their sources.
@@ -230,10 +230,12 @@ public sealed class StatsController
 
     public double ResolveWeaponValue(ShipStat stat, double baseline)
     {
-        if (stat is not (ShipStat.WeaponDamage or ShipStat.WeaponAttackSpeed or ShipStat.WeaponReloadDuration))
-            throw new ArgumentOutOfRangeException(nameof(stat));
+        if (!IsWeaponStat(stat)) throw new ArgumentOutOfRangeException(nameof(stat));
         return ResolveWeaponValue(stat, baseline, DisplaySources, _effectsEnabled);
     }
+
+    private static bool IsWeaponStat(ShipStat stat) => stat is ShipStat.WeaponDamage or ShipStat.WeaponAttackSpeed
+        or ShipStat.WeaponReloadDuration or ShipStat.WeaponArmorPenetration;
 
     private static double ResolveWeaponValue(ShipStat stat, double baseline, ReadOnlySpan<SourceEntry> sources,
         bool effectsEnabled, StatContributionSource? replacement = null, ReadOnlySpan<StatModifier> modifiers = default)
@@ -255,9 +257,11 @@ public sealed class StatsController
         }
         if (!applied && (effectsEnabled || replacement!.Value.Kind != StatContributionKind.Effect))
             AccumulateWeapon(stat, modifiers, ref flat, ref increased, ref more);
-        var value = StatValueCalculator.Calculate(baseline, flat, increased) * more;
+        var value = stat == ShipStat.WeaponArmorPenetration
+            ? baseline + flat
+            : StatValueCalculator.Calculate(baseline, flat, increased) * more;
         if (!double.IsFinite(value)) throw new InvalidOperationException("Weapon stat calculation overflow.");
-        return value;
+        return stat == ShipStat.WeaponArmorPenetration ? Math.Min(100, value) : value;
     }
 
     private static void AccumulateWeapon(ShipStat stat, ReadOnlySpan<StatModifier> modifiers,
@@ -295,7 +299,9 @@ public sealed class StatsController
             var rate = ResolveWeaponValue(ShipStat.WeaponAttackSpeed, weapon.AttackSpeed, sources, effectsEnabled, replacement, modifiers);
             var reload = weapon.Supply is AmmunitionSupplyDefinition ammo
                 ? ResolveWeaponValue(ShipStat.WeaponReloadDuration, ammo.ReloadDurationMs, sources, effectsEnabled, replacement, modifiers) : 0;
-            WeaponValueResolver.Resolve(weapon, damage, rate, reload);
+            var penetration = ResolveWeaponValue(ShipStat.WeaponArmorPenetration, weapon.ArmorPenetrationPercent,
+                sources, effectsEnabled, replacement, modifiers);
+            WeaponValueResolver.Resolve(weapon, damage, rate, reload, penetration);
         }
     }
 
@@ -309,7 +315,7 @@ public sealed class StatsController
     private static bool ContainsWeaponModifiers(ReadOnlySpan<StatModifier> modifiers)
     {
         foreach (var modifier in modifiers)
-            if (modifier.Stat is ShipStat.WeaponDamage or ShipStat.WeaponAttackSpeed or ShipStat.WeaponReloadDuration) return true;
+            if (IsWeaponStat(modifier.Stat)) return true;
         return false;
     }
 
@@ -346,6 +352,7 @@ public sealed class StatsController
             var modifier = modifiers[i];
             ValidateStat(modifier.Stat);
             if (!Enum.IsDefined(modifier.Operation) || !double.IsFinite(modifier.Value) ||
+                modifier.Stat == ShipStat.WeaponArmorPenetration && modifier.Operation != StatModifierOperation.Flat ||
                 modifier.Operation == StatModifierOperation.More && modifier.Value < -1)
                 throw new ArgumentOutOfRangeException(nameof(modifiers));
             var index = i;
@@ -466,7 +473,7 @@ public sealed class StatsController
         ShipStat.EnergyProduction => stats.EnergyProduction, ShipStat.EnergyConsumption => stats.EnergyConsumption,
         ShipStat.EnergyStorage => stats.EnergyStorage, ShipStat.EngineEnergyConsumption => stats.EngineEnergyConsumption,
         ShipStat.HealthCapacity => stats.HealthCapacity,
-        ShipStat.WeaponDamage or ShipStat.WeaponAttackSpeed or ShipStat.WeaponReloadDuration => 0,
+        _ when IsWeaponStat(stat) => 0,
         _ => throw new ArgumentOutOfRangeException(nameof(stat))
     };
 }

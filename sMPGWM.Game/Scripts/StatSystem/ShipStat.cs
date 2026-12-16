@@ -4,5 +4,6 @@ public enum ShipStat
 {
     Speed, AfterBurnerSpeed, RotationSpeed, Acceleration, AfterBurnerAcceleration,
     Mass, Armor, ShieldCapacity, RechargeTime, DownTime, EnergyProduction,
-    EnergyConsumption, EnergyStorage, EngineEnergyConsumption, HealthCapacity, WeaponDamage, WeaponAttackSpeed, WeaponReloadDuration
+    EnergyConsumption, EnergyStorage, EngineEnergyConsumption, HealthCapacity,
+    WeaponDamage, WeaponAttackSpeed, WeaponReloadDuration, WeaponArmorPenetration
 }

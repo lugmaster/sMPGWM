@@ -68,7 +68,8 @@ public partial class GameWorld
             };
         return new RestoredWorldState(completedTick, abilitySequence, _spawnIndex, ships, players, localHotbar,
             Asteroids == null ? null : new RestoredAsteroidState(_asteroidAssets!.Checksum, CaptureAsteroidPopulation(), CaptureAsteroidMining()), _loot?.Capture(),
-            SpaceStations.Count == 0 ? null : new RestoredSpaceStationState(SpaceStationPreparation.Checksum, CaptureSpaceStations()))
+            SpaceStations.Count == 0 ? null : new RestoredSpaceStationState(SpaceStationPreparation.Checksum, CaptureSpaceStations()),
+            Projectiles.Active)
             { Universe = Universe };
     }
 
@@ -151,6 +152,13 @@ public partial class GameWorld
 
         // Reserve saved identities before constructing ships.
         ulong maximumItemIdentity = 0;
+        foreach (var flight in state.Projectiles)
+        {
+            var profiles = GameplayDefinitions.Current.WeaponPresentations.All;
+            if (flight.Profile >= profiles.Count || profiles[flight.Profile].DeliveryType != WeaponDeliveryType.Projectile)
+                throw new ArgumentException("Invalid restored projectile presentation.");
+            maximumItemIdentity = Math.Max(maximumItemIdentity, flight.Item);
+        }
         var equippedShips = 0;
         foreach (var ship in state.Ships)
         {
@@ -269,6 +277,7 @@ public partial class GameWorld
         RestoreStationDocking(state);
         _records = records;
         _spawnIndex = state.NextSpawnIndex;
+        Projectiles.Restore(state.Projectiles, state.CompletedTick);
         InitialCompletedTick = state.CompletedTick;
         _restoredState = state;
         if (Universe == null && state.Universe != null) InstallUniverse(state.Universe);

@@ -419,6 +419,13 @@ definitions:
     - Range
     - Supply
     - Tier
+    if:
+      properties:
+        DeliveryType: {const: Projectile}
+    then:
+      required: [ProjectileId]
+    else:
+      not: {required: [ProjectileId]}
     not:
       required:
       - CanStack
@@ -504,6 +511,9 @@ definitions:
         enum:
         - HitScan
         - Projectile
+      ProjectileId:
+        type: string
+        pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
       PresentationId:
         type: string
         pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
@@ -570,6 +580,13 @@ definitions:
     - Range
     - Supply
     - Tier
+    if:
+      properties:
+        DeliveryType: {const: Projectile}
+    then:
+      required: [ProjectileId]
+    else:
+      not: {required: [ProjectileId]}
     not:
       required:
       - CanStack
@@ -655,6 +672,9 @@ definitions:
         enum:
         - HitScan
         - Projectile
+      ProjectileId:
+        type: string
+        pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
       PresentationId:
         type: string
         pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
@@ -721,6 +741,13 @@ definitions:
     - Range
     - Supply
     - Tier
+    if:
+      properties:
+        DeliveryType: {const: Projectile}
+    then:
+      required: [ProjectileId]
+    else:
+      not: {required: [ProjectileId]}
     not:
       required:
       - CanStack
@@ -806,6 +833,9 @@ definitions:
         enum:
         - HitScan
         - Projectile
+      ProjectileId:
+        type: string
+        pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
       PresentationId:
         type: string
         pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])

@@ -20,12 +20,36 @@ public sealed class EquipmentUpgradeRulesTests
     [TestCase("steel_hull", "health_flat", true)]
     [TestCase("steel_hull", "mass_decreased", true)]
     [TestCase("steel_hull", "attack_speed_flat", false)]
+    [TestCase("steel_hull", "armor_penetration_flat", false)]
     [TestCase("red_stardust", "mass_flat", false)]
     public void CompatibilityUsesLocalStatsSupplyAndCategory(string itemId, string modifierId, bool expected)
     {
         var item = _data.Items.GetById(itemId);
         var modifier = _data.Modifiers.GetById(modifierId);
         Assert.That(EquipmentUpgradeRules.IsCompatible(item, modifier, _data), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void PenetrationRequiresAnAvailableShardSlot()
+    {
+        var shard = Ingredient("pale_cyan_shard", "fractured", "armor_penetration_flat");
+        Assert.That(EquipmentUpgradeRules.TryApply(_data.Items.GetById("hercules_mk1"), [shard], out _, _data), Is.False);
+        Assert.That(EquipmentUpgradeRules.TryApply(_data.Items.GetById("hercules_mk2"), [shard], out var result, _data), Is.True);
+        Assert.That(((WeaponItemDefinition)result).ArmorPenetrationPercent, Is.EqualTo(17));
+    }
+
+    [TestCase("laser_mk2", 0)]
+    [TestCase("vulcan_mk2", 0)]
+    [TestCase("hercules_mk2", 15)]
+    public void TierTwoPenetrationAddsFivePointsToOnlyTheUpgradedItem(string id, int baseline)
+    {
+        var weapon = (WeaponItemDefinition)_data.Items.GetById(id);
+        var shard = Ingredient("pale_cyan_shard", "ordinary", "weapon_damage_flat", "attack_speed_flat", "armor_penetration_flat");
+        Assert.That(EquipmentUpgradeRules.TryPreview(weapon, [shard], out var preview, _data), Is.True);
+        Assert.That(EquipmentUpgradeRules.TryApply(weapon, [shard], out var result, _data), Is.True);
+        Assert.That(((WeaponItemDefinition)preview).ArmorPenetrationPercent, Is.EqualTo(baseline + 5));
+        Assert.That(((WeaponItemDefinition)result).ArmorPenetrationPercent, Is.EqualTo(baseline + 5));
+        Assert.That(weapon.ArmorPenetrationPercent, Is.EqualTo(baseline));
     }
 
     [Test]

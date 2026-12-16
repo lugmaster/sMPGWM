@@ -90,6 +90,7 @@ public partial class SynchronizationCoordinator : Node
             CompletedTick = GameWorld.InitialCompletedTick;
             NetworkManager.ClearShotPresentation(Session, CompletedTick);
             foreach (var ship in GameWorld.Ships) NetworkManager.GetNetworkEntityIndex(ship.EntityId);
+            if (GameWorld.IsRestored) NetworkManager.VisitProjectiles?.Invoke(NetworkManager.StageProjectile);
         }
         else if (!_client.HasBaseline) { Log.Error("Missing movement baseline."); NetworkManager.FailSession("Missing movement baseline."); return; }
         PlayerController.UsePredictionCamera(!NetworkManager.IsHost());

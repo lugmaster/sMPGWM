@@ -76,7 +76,7 @@ public sealed class WeaponEquipmentViewTests
             var slots = new ItemEntity?[equipment.Definitions.Count];
             slots[equipment.FindSlot("weapon_fixture")] = new ItemEntity(ItemEntityId.Create(), GameplayDefinitions.Current.Items.GetById("advanced_weapon_fixture"), 1);
             foreach (var key in new[] { "weapon_1", "weapon_2", "weapon_9" })
-                slots[equipment.FindSlot(key)] = new ItemEntity(ItemEntityId.Create(), GameplayDefinitions.Current.Items.GetById("mock_standard_heavy_weapon"), 1);
+                slots[equipment.FindSlot(key)] = new ItemEntity(ItemEntityId.Create(), GameplayDefinitions.Current.Items.GetById("hercules_mk1"), 1);
             view.Render(equipment.Definitions, new EquipmentSnapshot(1, slots), new ItemVisuals());
             var grid = view.GetNode<GridContainer>("Weapons/Slots/SlotGrid");
             var counter = view.GetNode<Label>("Weapons/Capacity/Value");

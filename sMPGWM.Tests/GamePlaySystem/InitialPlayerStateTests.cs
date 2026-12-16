@@ -42,7 +42,7 @@ public sealed class InitialPlayerStateTests
                 Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("weapon_2")]?.DefinitionId,
                     Is.EqualTo(development ? "laser_mk2" : null));
                 Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("weapon_3")]?.DefinitionId,
-                    Is.EqualTo(development ? "mock_standard_heavy_weapon" : null));
+                    Is.EqualTo(development ? "hercules_mk1" : null));
                 ship.ShipRuntime.SetShieldCurrent(37);
                 world.ApproveSpawn(peer, PlayerStartupData.Create());
                 Assert.That(owner.InventoryController!.InventorySnapshot, Is.SameAs(snapshot));

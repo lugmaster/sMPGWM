@@ -20,7 +20,7 @@ public sealed class WeaponFixtureReplicationTests
         var fixture = ItemFixture.Place(host.ItemStore, host.EquipmentController.ItemContainer, fixtureSlot, "advanced_weapon_fixture");
         ItemFixture.Place(host.ItemStore, host.EquipmentController.ItemContainer, host.EquipmentController.FindSlot("weapon_1"), "vulcan_mk1");
         var medium = ItemFixture.Place(host.ItemStore, host.EquipmentController.ItemContainer, mediumSlot, "mock_standard_medium_weapon");
-        ItemFixture.Place(host.ItemStore, host.EquipmentController.ItemContainer, host.EquipmentController.FindSlot("weapon_3"), "mock_standard_heavy_weapon");
+        ItemFixture.Place(host.ItemStore, host.EquipmentController.ItemContainer, host.EquipmentController.FindSlot("weapon_3"), "hercules_mk1");
         using var initial = ItemSnapshotCodec.Encode(host.PlayerSession);
         Assert.That(ItemSnapshotCodec.Apply(initial, client.PlayerSession), Is.True);
         Assert.That(client.EquipmentController.EquipmentSnapshot.MaxWeaponSlots, Is.EqualTo(9));

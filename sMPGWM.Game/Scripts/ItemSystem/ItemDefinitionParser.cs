@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
-using sMPGWM.Scripts.VfxSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
 
 namespace sMPGWM.Scripts.ItemSystem;
 
@@ -25,7 +25,7 @@ public static class ItemDefinitionParser
     private static readonly string[] ToolFixtureFields = ["ToolSlots"];
     private static readonly string[] MiningFields = ["Archetype", "DeliveryType", "PresentationId", "Impact", "EfficiencyPercent", "Range", "EnergyConsumption", "EnergyPerSec", "ToolSlots", "PulseInterval"];
     private static readonly string[] RepairingFields = ["Archetype", "DeliveryType", "PresentationId", "Repaired", "Range", "EnergyConsumption", "EnergyPerSec", "ToolSlots", "PulseInterval"];
-    private static readonly string[] WeaponFields = ["Archetype", "DeliveryType", "PresentationId", "DamageSource", "Damage", "AttackSpeed", "Range", "SpreadDegrees", "EnergyConsumption", "Supply"];
+    private static readonly string[] WeaponFields = ["Archetype", "DeliveryType", "ProjectileId", "PresentationId", "DamageSource", "Damage", "AttackSpeed", "Range", "SpreadDegrees", "EnergyConsumption", "Supply"];
     private static readonly string[] AmmunitionFields = ["Mode", "AmmoCapacity", "ReloadDuration"];
     private static readonly string[] EnergyFields = ["Mode", "EnergyPerShot"];
     private static readonly string[] GrantFields = ["BehaviourId", "While", "Lifetime"];
@@ -55,7 +55,7 @@ public static class ItemDefinitionParser
 
     internal static ItemDefinition ParseItem(JToken row,
         Func<string, ItemCategoryDefinition> resolveCategory, Func<string, IconDefinition> resolveIcon,
-        PresentationCatalogues presentations)
+        WeaponCatalogues weapons)
     {
         var categoryId = RequiredString(row, "CategoryId");
         ItemCategoryDefinition category;
@@ -122,7 +122,7 @@ public static class ItemDefinitionParser
             },
             "mining_lasers" => new MiningLaserItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
-                Presentation = presentations.Tool(RequiredString(row, "PresentationId")),
+                Presentation = weapons.Presentations.Tool(RequiredString(row, "PresentationId")),
                 Mass = mass, Range = Number(row, "Range", positive: true),
                 ToolSlots = Integer(row, "ToolSlots", 1, 9), EnergyConsumption = Number(row, "EnergyConsumption"),
                 EnergyPerSec = Number(row, "EnergyPerSec"), PulseInterval = ReadPulseInterval(row, "MiningLaser"),
@@ -130,20 +130,13 @@ public static class ItemDefinitionParser
             },
             "repairing_lasers" => new RepairingLaserItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
-                Presentation = presentations.Tool(RequiredString(row, "PresentationId")),
+                Presentation = weapons.Presentations.Tool(RequiredString(row, "PresentationId")),
                 Mass = mass, Range = Number(row, "Range", positive: true),
                 ToolSlots = Integer(row, "ToolSlots", 1, 9), EnergyConsumption = Number(row, "EnergyConsumption"),
                 EnergyPerSec = Number(row, "EnergyPerSec"), PulseInterval = ReadPulseInterval(row, "RepairingLaser"),
                 Repaired = Number(row, "Repaired")
             },
-            "light_weapon" or "medium_weapon" or "heavy_weapon" => new WeaponItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
-            {
-                Mass = mass, Archetype = RequiredString(row, "Archetype"), DeliveryType = ReadDelivery(row),
-                Presentation = presentations.Weapon(RequiredString(row, "PresentationId")), DamageSource = RequiredString(row, "DamageSource"),
-                Damage = Number(row, "Damage"), AttackSpeed = Number(row, "AttackSpeed", positive: true),
-                Range = Number(row, "Range", positive: true), SpreadDegrees = ReadSpread(row),
-                EnergyConsumption = Number(row, "EnergyConsumption"), Supply = ReadSupply(row)
-            },
+            "light_weapon" or "medium_weapon" or "heavy_weapon" => ReadWeapon(),
             "shard" => new ShardItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             { Mass = mass, BaseValue = ReadBaseValue(row), OfferedModifierIds = EquipmentCatalogueLoader.Strings(row, "OfferedModifierIds") },
             "stardust" => new StardustItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
@@ -159,6 +152,25 @@ public static class ItemDefinitionParser
              tool is RepairingLaserItemDefinition repair && !double.IsFinite(repair.Repaired * tool.PulseInterval)))
             throw new ArgumentException("Tool values exceed runtime numeric bounds.");
         return item with { Tier = tier, CategoryId = category.Id, AbilityIds = abilities, BehaviourGrants = grants };
+
+        WeaponItemDefinition ReadWeapon()
+        {
+            var delivery = ReadDelivery(row);
+            if (delivery == WeaponDeliveryType.HitScan && row["ProjectileId"] != null)
+                throw new ArgumentException("ProjectileId: only valid for projectile delivery.");
+            var source = weapons.DamageSource(RequiredString(row, "DamageSource"));
+            var interaction = source.Interaction(delivery);
+            return new WeaponItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
+            {
+                Mass = mass, Archetype = RequiredString(row, "Archetype"), DeliveryType = delivery,
+                Projectile = delivery == WeaponDeliveryType.Projectile ? weapons.Projectile(RequiredString(row, "ProjectileId")) : null,
+                Presentation = weapons.Presentation(RequiredString(row, "PresentationId"), delivery), DamageSource = source.Id,
+                ArmorPenetrationPercent = interaction.ArmorPenetrationPercent, ShieldDamageMultiplier = interaction.ShieldDamageMultiplier,
+                Damage = Number(row, "Damage"), AttackSpeed = Number(row, "AttackSpeed", positive: true),
+                Range = Number(row, "Range", positive: true), SpreadDegrees = ReadSpread(row),
+                EnergyConsumption = Number(row, "EnergyConsumption"), Supply = ReadSupply(row)
+            };
+        }
     }
 
     internal static bool IsEquipmentCategory(string categoryId) => categoryId is

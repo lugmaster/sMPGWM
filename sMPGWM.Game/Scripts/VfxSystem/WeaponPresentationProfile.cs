@@ -8,7 +8,9 @@ public sealed class WeaponPresentationProfile
     internal WeaponPresentationDefinition Definition { get; }
     public string Id => Definition.Id;
     public PackedScene Muzzle { get; }
-    public PackedScene Tracer { get; }
+    public PackedScene? Tracer { get; }
+    public PackedScene? Projectile { get; }
+    public StringName? ProjectileAnimation { get; }
     public PackedScene Impact { get; }
     public StringName MuzzleAnimation { get; }
     public StringName ImpactAnimation { get; }
@@ -17,18 +19,18 @@ public sealed class WeaponPresentationProfile
     internal ShaderMaterial? TracerMaterial { get; }
     internal ShaderMaterial? ImpactMaterial { get; }
     internal double[] MuzzleFrameEnds { get; }
+    internal double[]? ProjectileFrameEnds { get; }
     internal double[] ImpactFrameEnds { get; }
     public double MuzzleDuration => MuzzleFrameEnds[^1];
     public double TracerDuration => Definition.TracerDurationMs / 1000d;
     public double ImpactDuration => ImpactFrameEnds[^1];
 
-    internal WeaponPresentationProfile(WeaponPresentationDefinition definition, PackedScene muzzle, PackedScene tracer,
+    internal WeaponPresentationProfile(WeaponPresentationDefinition definition, PackedScene muzzle, PackedScene flight,
         PackedScene impact, AudioStream audio, ShaderMaterial? muzzleMaterial, ShaderMaterial? tracerMaterial,
         ShaderMaterial? impactMaterial)
     {
         Definition = definition;
         Muzzle = muzzle;
-        Tracer = tracer;
         Impact = impact;
         Audio = audio;
         MuzzleMaterial = muzzleMaterial;
@@ -38,6 +40,14 @@ public sealed class WeaponPresentationProfile
         ImpactAnimation = new(definition.ImpactAnimation);
         MuzzleFrameEnds = ReadFrameEnds(Muzzle, MuzzleAnimation);
         ImpactFrameEnds = ReadFrameEnds(Impact, ImpactAnimation);
+        if (definition.ProjectileAnimation != null)
+        {
+            Projectile = flight;
+            ProjectileAnimation = new(definition.ProjectileAnimation);
+            ProjectileFrameEnds = ReadFrameEnds(Projectile, ProjectileAnimation);
+            return;
+        }
+        Tracer = flight;
         var node = Tracer.Instantiate() ?? throw new InvalidOperationException("Invalid tracer scene: " + Tracer.ResourcePath);
         try
         {

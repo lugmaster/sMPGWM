@@ -110,7 +110,7 @@ public sealed class SpaceStationSensorCombatTests
             PhysicsServer2D.BodyAddShape(body!.GetRid(), shape);
             PhysicsServer2D.BodySetState(body.GetRid(), PhysicsServer2D.BodyState.Transform, new Transform2D(0, station.Position));
             query.Prepare(world, shooter);
-            var hit = query.Cast(shooter, Vector2.Zero, new Vector2(1000, 0));
+            var hit = query.Cast(Vector2.Zero, new Vector2(1000, 0));
             Assert.That(hit.StationInstanceId, Is.EqualTo(station.Id));
             Assert.That(hit.Target, Is.Null);
             Assert.That(hit.AsteroidInstanceId, Is.Zero);

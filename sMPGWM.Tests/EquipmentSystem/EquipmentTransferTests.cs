@@ -173,7 +173,7 @@ public class EquipmentTransferTests
     public void EquipmentSwap_ValidatesReversePlacementAndPreservesIdentity()
     {
         ItemFixture.Place(_inventoryImpl.ItemStore, _equipmentImpl.ItemContainer, _equipmentImpl.FindSlot("weapon_fixture"), "basic_weapon_fixture");
-        Seed((0, "vulcan_mk1", 1), (1, "vulcan_mk1", 1), (2, "mock_standard_heavy_weapon", 1), (3, "iron_hull", 1));
+        Seed((0, "vulcan_mk1", 1), (1, "vulcan_mk1", 1), (2, "hercules_mk1", 1), (3, "iron_hull", 1));
         Move(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("weapon_1"));
         Move(ItemCellAddress.Inventory(1), ItemCellAddress.Equipment("weapon_2"));
         Move(ItemCellAddress.Inventory(2), ItemCellAddress.Equipment("weapon_3"));

@@ -133,6 +133,8 @@ internal sealed class ShipStatOverview
     {
         var values = runtime.ResolveWeaponValues(weapon);
         AddItem(section, item, "weapon_damage", basis.Damage, values.Damage, stat: ShipStat.WeaponDamage);
+        AddItem(section, item, "armor_penetration", basis.ArmorPenetrationPercent, values.ArmorPenetrationPercent,
+            "%", ShipStat.WeaponArmorPenetration);
         AddItem(section, item, "attack_speed", basis.AttackSpeed, values.AttackSpeed, "/s", ShipStat.WeaponAttackSpeed);
         AddItem(section, item, "dps", 0, values.SustainedDps, label: "Sustained DPS");
         if (basis.Supply is AmmunitionSupplyDefinition ammo)

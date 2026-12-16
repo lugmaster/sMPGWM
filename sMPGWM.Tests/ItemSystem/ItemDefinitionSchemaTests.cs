@@ -96,7 +96,7 @@ public sealed class ItemDefinitionSchemaTests
         {
             ("vulcan_mk1", "light_weapon"), ("laser_mk1", "light_weapon"),
             ("mock_standard_medium_weapon", "medium_weapon"), ("mock_advanced_medium_weapon", "medium_weapon"),
-            ("mock_standard_heavy_weapon", "heavy_weapon"), ("mock_advanced_heavy_weapon", "heavy_weapon")
+            ("hercules_mk1", "heavy_weapon"), ("hercules_mk2", "heavy_weapon")
         })
         {
             Assert.That(definitions[id], Is.TypeOf<WeaponItemDefinition>(), id);
@@ -214,10 +214,59 @@ public sealed class ItemDefinitionSchemaTests
         var document = WeaponDocument();
         var row = document["Items"]![0]!;
         row["DeliveryType"] = delivery;
+        if (delivery == "Projectile")
+        {
+            row["ProjectileId"] = "heavy_canon_standard";
+            row["PresentationId"] = "heavy_canon_standard";
+        }
         if (mode == "Energy") row["Supply"] = new JObject { ["Mode"] = mode, ["EnergyPerShot"] = 4 };
         var definition = (WeaponItemDefinition)AssertAccepted(document, "light_weapon")["vulcan_mk1"];
         Assert.That(definition.DeliveryType.ToString(), Is.EqualTo(delivery));
         Assert.That(definition.Supply.GetType(), Is.EqualTo(mode == "Energy" ? typeof(EnergySupplyDefinition) : typeof(AmmunitionSupplyDefinition)));
+    }
+
+    [TestCase("light_weapon")]
+    [TestCase("medium_weapon")]
+    [TestCase("heavy_weapon")]
+    public void ProjectileReferenceIsRequiredOnlyForProjectileDelivery(string category)
+    {
+        var document = WeaponDocument(category);
+        var row = (JObject)document["Items"]![0]!;
+        row["ProjectileId"] = "heavy_canon_standard";
+        AssertSchemaAndParser(document, category, false);
+        row["DeliveryType"] = "Projectile";
+        row["PresentationId"] = "heavy_canon_standard";
+        AssertSchemaAndParser(document, category, true);
+        row.Remove("ProjectileId");
+        AssertSchemaAndParser(document, category, false);
+        row["ProjectileId"] = "missing";
+        Assert.That(() => Parse(document), Throws.InstanceOf<ArgumentException>().With.Message.Contains("ProjectileId"));
+    }
+
+    [Test]
+    public void HerculesTiersShareFlightAndDefensesButScaleRawDamage()
+    {
+        var data = GameplayTestData.Load();
+        var projectile = data.Projectiles.GetById("heavy_canon_standard");
+        Assert.That(projectile.Speed, Is.EqualTo(800));
+        for (var tier = 1; tier <= 5; tier++)
+        {
+            var item = (WeaponItemDefinition)data.Items.GetById("hercules_mk" + tier);
+            Assert.That(item.Tier, Is.EqualTo(tier));
+            Assert.That(item.Projectile, Is.SameAs(projectile));
+            Assert.That(item.Presentation.Id, Is.EqualTo("heavy_canon_standard"));
+            Assert.That(item.DeliveryType, Is.EqualTo(WeaponDeliveryType.Projectile));
+            Assert.That(item.Damage, Is.EqualTo(300 + tier * 50));
+            Assert.That(item.ShieldDamageMultiplier, Is.EqualTo(.8));
+            Assert.That(item.ArmorPenetrationPercent, Is.EqualTo(15));
+            Assert.That(item.Range, Is.EqualTo(800));
+            Assert.That(item.AttackSpeed, Is.EqualTo(1));
+            Assert.That(item.Supply, Is.EqualTo(new AmmunitionSupplyDefinition(1, 500)));
+        }
+        var vulcan = (WeaponItemDefinition)data.Items.GetById("vulcan_mk1");
+        Assert.That(vulcan.Projectile, Is.Null);
+        Assert.That(vulcan.ShieldDamageMultiplier, Is.EqualTo(1));
+        Assert.That(vulcan.ArmorPenetrationPercent, Is.Zero);
     }
 
     [TestCase("Archetype")]

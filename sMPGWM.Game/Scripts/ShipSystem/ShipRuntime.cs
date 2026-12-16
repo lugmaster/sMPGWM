@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.ConditionSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.StatSystem;
@@ -325,8 +326,9 @@ public sealed partial class ShipRuntime : IDisposable
     private void ChangeShield(double current) =>
         _shieldSystem.Change(current, ResolvedShipStats, InstalledShipConfiguration.HasShieldGenerator, AuthoritativeTick);
 
-    public bool IsAllyOf(ShipRuntime other) => ReferenceEquals(this, other) ||
-        FactionId != 0 && FactionId == other.FactionId;
+    public bool IsAllyOf(ShipRuntime other) => ReferenceEquals(this, other) || IsAlliedFaction(other.FactionId);
+
+    internal bool IsAlliedFaction(int factionId) => FactionId != 0 && FactionId == factionId;
 
     public bool SetFaction(int factionId)
     {
@@ -390,14 +392,16 @@ public sealed partial class ShipRuntime : IDisposable
 
     public bool ApplyDamage(double amount) => ResolveDamage(amount).ShieldContact;
 
-    public CombatSystem.DamageResult ResolveDamage(double amount)
+    public DamageResult ResolveDamage(double amount) => ResolveDamage(new DamageRequest(amount, 1, 0));
+
+    public DamageResult ResolveDamage(DamageRequest request)
     {
-        if (!double.IsFinite(amount) || amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
+        if (!request.IsValid) throw new ArgumentOutOfRangeException(nameof(request));
         if (StationProtectionAvailable) return new(0, 0, true, false);
         var protectedByShield = ShieldProtectionAvailable;
-        if (!IsAlive || ResolvedShipStats.HealthCapacity == 0 || amount == 0) return new(0, 0, protectedByShield, false);
-        var absorbed = _shieldSystem.AbsorbedDamage(amount, protectedByShield);
-        var health = _healthSystem.PreviewDamage(amount - absorbed, ResolvedShipStats.Armor);
+        if (!IsAlive || ResolvedShipStats.HealthCapacity == 0 || request.Damage == 0) return new(0, 0, protectedByShield, false);
+        var (absorbed, remaining) = request.SplitShield(protectedByShield ? _shieldSystem.Current : 0);
+        var health = _healthSystem.PreviewDamage(remaining, ResolvedShipStats.Armor, request.ArmorPenetrationPercent);
         var healthDamage = _healthSystem.Current - health;
         if (health == 0)
         {

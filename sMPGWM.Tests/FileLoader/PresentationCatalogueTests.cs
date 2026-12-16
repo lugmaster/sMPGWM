@@ -31,7 +31,13 @@ public sealed class PresentationCatalogueTests
                     beam["PulseSoundPath"] = custom["FireSoundPath"];
                     tools.Add(beam);
                     break;
-                case "light_weapon.yml" or "medium_weapon.yml" or "heavy_weapon.yml":
+                case "heavy_weapon.yml":
+                    var heavy = (JObject)document["Items"]![0]!;
+                    heavy.Remove("ProjectileId");
+                    heavy["DeliveryType"] = "HitScan";
+                    heavy["PresentationId"] = "burst";
+                    break;
+                case "light_weapon.yml" or "medium_weapon.yml":
                     document["Items"]![0]!["PresentationId"] = "burst";
                     break;
                 case "enemies.yml":
@@ -44,13 +50,13 @@ public sealed class PresentationCatalogueTests
         });
 
         var burst = data.WeaponPresentations.GetById("burst");
-        Assert.That(burst.Index, Is.EqualTo(2));
+        Assert.That(burst.Index, Is.EqualTo(data.WeaponPresentations.All.Count - 1));
         Assert.That(burst.FireSoundPath, Is.EqualTo(data.WeaponPresentations.GetById("laser_standard").FireSoundPath));
         Assert.That(burst.TracerShaderPath, Is.EqualTo("res://custom/accent.gdshader"));
         Assert.That(burst.MuzzleAnimation, Is.EqualTo("burst_flash"));
         Assert.That(burst.TracerDurationMs, Is.EqualTo(200));
         Assert.That(burst.MuzzleCapacity, Is.EqualTo(192));
-        foreach (var id in new[] { "vulcan_mk1", "mock_standard_medium_weapon", "mock_standard_heavy_weapon" })
+        foreach (var id in new[] { "vulcan_mk1", "mock_standard_medium_weapon", "hercules_mk1" })
         {
             var item = (WeaponItemDefinition)data.Items.GetById(id);
             Assert.That(item.Presentation, Is.SameAs(burst));
@@ -69,6 +75,8 @@ public sealed class PresentationCatalogueTests
     [TestCase("light_weapon.yml", "shader")]
     [TestCase("medium_weapon.yml", "unknown")]
     [TestCase("heavy_weapon.yml", "unknown")]
+    [TestCase("heavy_weapon.yml", "smg_standard")]
+    [TestCase("light_weapon.yml", "heavy_canon_standard")]
     [TestCase("mining_laser.yml", "smg_standard")]
     [TestCase("repairing_laser.yml", "unknown")]
     public void BadReferenceIdentifiesItemFileAndPresentation(string source, string id)
@@ -93,6 +101,26 @@ public sealed class PresentationCatalogueTests
         }));
         Assert.That(error!.CatalogueSource.RootKey, Is.EqualTo(collection));
         Assert.That(error.Message, Does.Contain("duplicate"));
+    }
+
+    [TestCase("ProjectileScenePath")]
+    [TestCase("ProjectileAnimation")]
+    [TestCase("TracerScenePath")]
+    public void ProjectilePresentationRequiresOnlyAnAnimatedFlightVisual(string field)
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "weapon_presentations.yml") return;
+            var rows = (JArray)document["WeaponPresentations"]!;
+            var row = GameplayTestData.Find(rows, "heavy_canon_standard");
+            if (field == "TracerScenePath")
+            {
+                row[field] = rows[0]![field];
+                row["TracerDurationMs"] = 80;
+            }
+            else row.Remove(field);
+        }));
+        Assert.That(error!.Message, Does.Contain("weapon_presentations.yml"));
     }
 
     [TestCase("WeaponPresentations", "FireSoundPath", "shot.wav")]

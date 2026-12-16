@@ -31,8 +31,11 @@ public sealed class VfxAssetProvider
         for (var i = 0; i < _weapons.Length; i++)
         {
             var definition = presentations[i];
+            if ((definition.TracerScenePath == null) == (definition.ProjectileScenePath == null) ||
+                (definition.ProjectileScenePath == null) != (definition.ProjectileAnimation == null))
+                throw new InvalidOperationException("Expected a tracer or an animated projectile: " + definition.Id);
             _weapons[i] = new(definition, Load<PackedScene>(definition.MuzzleScenePath),
-                Load<PackedScene>(definition.TracerScenePath), Load<PackedScene>(definition.ImpactScenePath),
+                Load<PackedScene>(definition.TracerScenePath ?? definition.ProjectileScenePath!), Load<PackedScene>(definition.ImpactScenePath),
                 Load<AudioStream>(definition.FireSoundPath), LoadMaterial(definition.MuzzleShaderPath),
                 LoadMaterial(definition.TracerShaderPath), LoadMaterial(definition.ImpactShaderPath));
         }

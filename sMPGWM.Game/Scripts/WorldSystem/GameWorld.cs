@@ -16,6 +16,7 @@ public partial class GameWorld : Node
     private static readonly ContextLogger Log = new(nameof(GameWorld));
     public ItemStore ItemStore { get; private set; } = new();
     public bool AuthoritativeItems { get; set; }
+    public ProjectileSystem.ProjectilePool Projectiles { get; } = new();
     public ILoadout? Loadout { get; set; }
 
     private Dictionary<int, PlayerSession> _players = new();
@@ -314,6 +315,7 @@ public partial class GameWorld : Node
 
     public void Clear()
     {
+        Projectiles.Clear();
         ClearPlayerAccounts();
         ClearSpaceStations();
         ClearCelestials();

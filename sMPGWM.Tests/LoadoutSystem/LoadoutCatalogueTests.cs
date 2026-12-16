@@ -103,7 +103,7 @@ public sealed class LoadoutCatalogueTests
                 if (file != "loadouts.yml") return;
                 var equipment = (JArray)document["Loadouts"]![0]!["Equipment"]!;
                 equipment.Add(duplicate ? equipment[0].DeepClone() : new JObject
-                    { ["Slot"] = "weapon_2", ["ItemId"] = "mock_standard_heavy_weapon" });
+                    { ["Slot"] = "weapon_2", ["ItemId"] = "hercules_mk1" });
             }));
             Assert.That(error!.Message, Does.Contain(duplicate ? "duplicate slot" : "weapon capacity"));
         }

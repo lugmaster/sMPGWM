@@ -12,6 +12,12 @@ public sealed class CombatPresentationTests
     private static AcceptedShot Shot(Guid session, int profile = 0, bool hit = true, bool shield = true) =>
         new(session, 10, 1, 0, 1, 1, profile, 0, Vector2.Zero, new Vector2(100, 0), Vector2.Left, hit, shield);
 
+    private static ProjectileEvent Flight(Guid session) =>
+        new(session, 10, 1, 1, 1, 1, 0, GameplayDefinitions.Current.WeaponPresentations.GetById("heavy_canon_standard").Index,
+            new Vector2(10, 20), new Vector2(800, 0), 60, default, default, false, ProjectileEventKind.Launch);
+
+    private static int ShieldPool => VfxAssetProvider.Current.WeaponProfileCount * 3;
+
     private static ShotPresentationController Create(Guid session, VfxAssetProvider? provider = null)
     {
         var effects = new ShotPresentationController();
@@ -136,7 +142,7 @@ public sealed class CombatPresentationTests
             Assert.That(FindVisible(effects, 3)!.GetNode<AnimatedSprite2D>("Visual").Frame, Is.EqualTo(3));
             Assert.That(FindVisible(effects, 5)!.GetNode<AnimatedSprite2D>("Visual").Frame, Is.EqualTo(3));
             Assert.That(FindVisible(effects, 5)!.Modulate.A, Is.EqualTo(1));
-            var arc = FindVisible(effects, 6)!;
+            var arc = FindVisible(effects, ShieldPool)!;
             Assert.That(arc.Modulate.A, Is.EqualTo(.5f).Within(.00001));
             Assert.That(arc.ZIndex, Is.GreaterThan(FindVisible(effects, 5)!.ZIndex));
             effects.Advance(16);
@@ -176,7 +182,7 @@ public sealed class CombatPresentationTests
             Assert.That(effects.ActiveEffects, Is.Zero);
             effects.Enqueue(shot with { Tick = 61, Sequence = 226 });
             effects.Advance(61);
-            Assert.That(FindVisible(effects, 6)!.Modulate.A, Is.EqualTo(1));
+            Assert.That(FindVisible(effects, ShieldPool)!.Modulate.A, Is.EqualTo(1));
             Assert.That(FindVisible(effects, 5)!.GetNode<AnimatedSprite2D>("Visual").Frame, Is.Zero);
             Assert.That(effects.ActiveEffects, Is.EqualTo(4));
         }
@@ -238,7 +244,7 @@ public sealed class CombatPresentationTests
             Assert.That(FindVisible(effects, 3)!.GlobalPosition.IsEqualApprox(visual.GlobalTransform * ship.ShipRuntime.WeaponFixturePoints[0]), Is.True);
             Assert.That(FindVisible(effects, 3)!.GlobalRotation, Is.EqualTo(.7f).Within(.00001));
             Assert.That(FindVisible(effects, 5)!.GlobalPosition, Is.EqualTo(new Vector2(100, 0)));
-            Assert.That(FindVisible(effects, 6)!.GlobalPosition, Is.EqualTo(new Vector2(100, 0)));
+            Assert.That(FindVisible(effects, ShieldPool)!.GlobalPosition, Is.EqualTo(new Vector2(100, 0)));
             world.Free();
             effects.Advance(12);
             effects.Clear(12, session);
@@ -249,6 +255,152 @@ public sealed class CombatPresentationTests
             effects.Free();
             if (GodotObject.IsInstanceValid(world)) world.Free();
         }
+    }
+
+    [Test]
+    public void ProjectileLaunchLoopsInWorldSpaceUntilOneConfirmedImpact()
+    {
+        var session = Guid.NewGuid();
+        var effects = Create(session);
+        try
+        {
+            var flight = Flight(session);
+            var profile = flight.Profile;
+            var art = VfxAssetProvider.Current.GetWeaponProfile(profile);
+            effects.EnqueueProjectile(flight);
+            effects.EnqueueProjectile(flight);
+            effects.Advance(10, 9);
+            Assert.That(effects.ActiveEffects, Is.Zero);
+            effects.Advance(10);
+            Assert.That(effects.MuzzleMetrics(profile).Active, Is.EqualTo(1));
+            Assert.That(effects.ProjectileMetrics(profile).Active, Is.EqualTo(1));
+            Assert.That(effects.TracerMetrics(profile).Active, Is.Zero);
+            Assert.That(effects.ImpactMetrics(profile).Active, Is.Zero);
+            Assert.That(effects.GetNode<AudioStreamPlayer2D>("ShotVoice0").Stream, Is.SameAs(art.Audio));
+            Assert.That(FindVisible(effects, profile * 3)!.GetNode<AnimatedSprite2D>("Visual").SpriteFrames.GetFrameCount("flash"), Is.EqualTo(4));
+            var dummy = FindVisible(effects, profile * 3 + 1)!;
+            var visual = dummy.GetNode<AnimatedSprite2D>("Visual");
+            Assert.That(visual.SpriteFrames.GetFrameCount("flight"), Is.EqualTo(16));
+            effects.Advance(40);
+            Assert.That(dummy.GlobalPosition, Is.EqualTo(new Vector2(410, 20)));
+            effects.Advance(52);
+            Assert.That(visual.Frame, Is.EqualTo(1));
+            var impact = flight with { Tick = 53, Kind = ProjectileEventKind.Impact, Position = new(575, 20),
+                Normal = Vector2.Left, ShieldContact = true };
+            effects.EnqueueProjectile(impact);
+            effects.EnqueueProjectile(impact);
+            effects.Advance(53);
+            Assert.That(dummy.Visible, Is.False);
+            Assert.That(effects.ProjectileMetrics(profile).Active, Is.Zero);
+            Assert.That(effects.ImpactMetrics(profile).Active, Is.EqualTo(1));
+            Assert.That(effects.ShieldMetrics.Active, Is.EqualTo(1));
+            var hit = FindVisible(effects, profile * 3 + 2)!;
+            Assert.That(hit.GlobalPosition, Is.EqualTo(impact.Position));
+            Assert.That(hit.GetNode<AnimatedSprite2D>("Visual").SpriteFrames.GetFrameCount("impact"), Is.EqualTo(19));
+            Assert.That(art.ImpactDuration, Is.EqualTo(.76).Within(.00001));
+            effects.Advance(99);
+            Assert.That(effects.ActiveEffects, Is.Zero);
+        }
+        finally { effects.Free(); }
+    }
+
+    [Test]
+    public void ActiveBaselineSkipsLaunchAndLateImpactSurvivesVisualExpiry()
+    {
+        var session = Guid.NewGuid();
+        var effects = Create(session);
+        try
+        {
+            var flight = Flight(session);
+            var profile = flight.Profile;
+            effects.Clear(13, session);
+            effects.EnqueueProjectile(flight with { Kind = ProjectileEventKind.Baseline });
+            effects.EnqueueProjectile(flight);
+            effects.Advance(13);
+            Assert.That(FindVisible(effects, profile * 3 + 1)!.GlobalPosition.X, Is.EqualTo(50).Within(.001));
+            Assert.That(effects.MuzzleMetrics(profile).Active, Is.Zero);
+            Assert.That(effects.GetNode<AudioStreamPlayer2D>("ShotVoice0").Stream, Is.Null);
+            effects.Advance(71);
+            Assert.That(effects.ActiveEffects, Is.Zero);
+            effects.EnqueueProjectile(flight with { Tick = 69, Kind = ProjectileEventKind.Impact, Normal = Vector2.Left });
+            effects.Advance(120);
+            Assert.That(effects.ImpactMetrics(profile).Active, Is.EqualTo(1));
+            Assert.That(effects.ShieldMetrics.Active, Is.Zero);
+            effects.Clear(120, session);
+            effects.EnqueueProjectile(flight with { Tick = 125, Kind = ProjectileEventKind.Expire });
+            effects.EnqueueProjectile(flight with { Tick = 123 });
+            effects.Advance(126);
+            Assert.That(effects.ActiveEffects, Is.Zero);
+        }
+        finally { effects.Free(); }
+    }
+
+    [Test]
+    public void SaturatedFlightPoolPreservesExistingDummyAndStillPlaysOtherImpacts()
+    {
+        var session = Guid.NewGuid();
+        var heavy = GameplayDefinitions.Current.WeaponPresentations.GetById("heavy_canon_standard");
+        var provider = new VfxAssetProvider([], [], [heavy with { Index = 0, ProjectileCapacity = 1 }], []);
+        var effects = Create(session, provider);
+        try
+        {
+            var first = Flight(session) with { Profile = 0 };
+            var second = first with { Item = 2, Origin = new Vector2(500, 300) };
+            effects.EnqueueProjectile(first);
+            effects.EnqueueProjectile(second);
+            effects.Advance(10);
+            var original = FindVisible(effects, 1)!;
+            Assert.That(original.GlobalPosition, Is.EqualTo(first.Origin));
+            Assert.That(effects.ProjectileMetrics(0).Dropped, Is.EqualTo(1));
+            effects.EnqueueProjectile(second with { Tick = 15, Kind = ProjectileEventKind.Impact, Normal = Vector2.Up });
+            effects.Advance(15);
+            Assert.That(effects.ProjectileMetrics(0).Active, Is.EqualTo(1));
+            Assert.That(effects.ImpactMetrics(0).Active, Is.EqualTo(1));
+            effects.EnqueueProjectile(first with { Tick = 20, Kind = ProjectileEventKind.Expire });
+            effects.EnqueueProjectile(second with { Tick = 20, Sequence = 2 });
+            effects.Advance(20);
+            Assert.That(FindVisible(effects, 1), Is.SameAs(original));
+            Assert.That(original.GlobalPosition, Is.EqualTo(second.Origin));
+            Assert.That(effects.ImpactMetrics(0).Active, Is.EqualTo(1));
+        }
+        finally { effects.Free(); }
+    }
+
+    [TestCase(5)]
+    [TestCase(10)]
+    public void WarmedHeavyWeaponBurstsReuseVisualsWithoutAllocations(int players)
+    {
+        var session = Guid.NewGuid();
+        var effects = Create(session);
+        try
+        {
+            var flight = Flight(session);
+            var count = players * 3;
+            void Burst(int sequence)
+            {
+                var tick = sequence * 30;
+                for (var item = 1; item <= count; item++)
+                    effects.EnqueueProjectile(flight with { Tick = tick, Item = (ulong)item, Sequence = sequence });
+                effects.Advance(tick);
+                for (var item = 1; item <= count; item++)
+                    effects.EnqueueProjectile(flight with { Tick = tick + 29, Item = (ulong)item, Sequence = sequence,
+                        Kind = ProjectileEventKind.Impact, Normal = Vector2.Left });
+                effects.Advance(tick + 29);
+            }
+            for (var i = 1; i <= 5; i++) Burst(i);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 6; i <= 25; i++) Burst(i);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            var projectiles = effects.ProjectileMetrics(flight.Profile);
+            Assert.That(allocated, Is.Zero);
+            Assert.That(projectiles.Active, Is.Zero);
+            Assert.That(projectiles.HighWater, Is.EqualTo(count));
+            Assert.That(projectiles.Dropped, Is.Zero);
+            Assert.That(effects.ImpactMetrics(flight.Profile).Dropped, Is.Zero);
+            Assert.That(effects.QueueDrops, Is.Zero);
+            TestContext.Out.WriteLine($"{players} players, {projectiles.HighWater} projectiles, {allocated} managed bytes in 20 bursts.");
+        }
+        finally { effects.Free(); }
     }
 
     [TestCase(4)]
