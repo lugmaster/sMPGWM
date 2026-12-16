@@ -13,6 +13,7 @@ ShardDefinitions:
   - armor_penetration_flat
   - attack_speed_flat
   - reload_duration_flat
+  - shield_damage_flat
   - weapon_damage_flat
 - Id: cyan_white_shard
   DisplayName: Cyan-White Shard

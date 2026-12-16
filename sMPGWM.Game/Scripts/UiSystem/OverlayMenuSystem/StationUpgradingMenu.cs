@@ -317,7 +317,8 @@ public partial class StationUpgradingMenu : VBoxContainer
     {
         var percent = modifier.Operation == EquipmentModifierOperation.Increased;
         var amount = percent ? value * 100 : value;
-        return ItemDisplayFormatter.FormatStat(amount, signed: true) + (percent ? "%" : "");
+        var unit = percent ? "%" : modifier.StatId is "shield_damage" or "armor_penetration" ? " pp" : "";
+        return ItemDisplayFormatter.FormatStat(amount, signed: true) + unit;
     }
 
     private void Apply()

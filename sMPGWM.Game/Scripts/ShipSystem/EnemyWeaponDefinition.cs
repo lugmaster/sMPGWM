@@ -9,4 +9,5 @@ public sealed record EnemyWeaponDefinition(WeaponDeliveryType DeliveryType, Enem
 {
     public double ArmorPenetrationPercent { get; init; }
     public double ShieldDamageMultiplier { get; init; } = 1;
+    public double HullDamageMultiplier { get; init; } = 1;
 }

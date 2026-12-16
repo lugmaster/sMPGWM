@@ -26,6 +26,7 @@ public static class WeaponDefinitionCompiler
             !double.IsFinite(weapon.Damage) || weapon.Damage < 0 ||
             !double.IsFinite(weapon.ArmorPenetrationPercent) ||
             !double.IsFinite(weapon.ShieldDamageMultiplier) || weapon.ShieldDamageMultiplier <= 0 ||
+            !double.IsFinite(weapon.HullDamageMultiplier) || weapon.HullDamageMultiplier <= 0 ||
             !double.IsFinite(weapon.SpreadDegrees) || weapon.SpreadDegrees < 0 || weapon.SpreadDegrees > 360 ||
             weapon.Supply is not (AmmunitionSupplyDefinition or EnergySupplyDefinition))
             throw new ArgumentException("Unsupported executable weapon definition: " + weapon.Id);

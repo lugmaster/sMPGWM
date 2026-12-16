@@ -89,6 +89,14 @@ ModifierDefinitions:
   TierValues:
   - 2
   - 5
+- Id: shield_damage_flat
+  DisplayName: Shield Damage
+  Description: "Adds <TierValue> percentage points of damage against shields."
+  StatId: shield_damage
+  Operation: Flat
+  TierValues:
+  - 2
+  - 5
 - Id: attack_speed_flat
   DisplayName: Attack Speed Flat
   Description: "Adds <TierValue> to Attack Speed."

@@ -56,7 +56,7 @@ public sealed class PresentationCatalogueTests
         Assert.That(burst.MuzzleAnimation, Is.EqualTo("burst_flash"));
         Assert.That(burst.TracerDurationMs, Is.EqualTo(200));
         Assert.That(burst.MuzzleCapacity, Is.EqualTo(192));
-        foreach (var id in new[] { "vulcan_mk1", "mock_standard_medium_weapon", "hercules_mk1" })
+        foreach (var id in new[] { "vulcan_mk1", "plasma_mk1", "hercules_mk1" })
         {
             var item = (WeaponItemDefinition)data.Items.GetById(id);
             Assert.That(item.Presentation, Is.SameAs(burst));

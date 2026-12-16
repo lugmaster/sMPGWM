@@ -13,6 +13,8 @@ public sealed class EquipmentUpgradeRulesTests
 
     [TestCase("laser_mk2", "energy_per_shot_flat", true)]
     [TestCase("laser_mk2", "ammo_capacity_flat", false)]
+    [TestCase("plasma_mk2", "energy_per_shot_flat", true)]
+    [TestCase("plasma_mk2", "reload_duration_flat", false)]
     [TestCase("vulcan_mk2", "reload_duration_decreased", true)]
     [TestCase("vulcan_mk2", "energy_per_shot_flat", false)]
     [TestCase("mining_laser_mk1", "tool_slots_flat", false)]
@@ -21,12 +23,39 @@ public sealed class EquipmentUpgradeRulesTests
     [TestCase("steel_hull", "mass_decreased", true)]
     [TestCase("steel_hull", "attack_speed_flat", false)]
     [TestCase("steel_hull", "armor_penetration_flat", false)]
+    [TestCase("steel_hull", "shield_damage_flat", false)]
     [TestCase("red_stardust", "mass_flat", false)]
     public void CompatibilityUsesLocalStatsSupplyAndCategory(string itemId, string modifierId, bool expected)
     {
         var item = _data.Items.GetById(itemId);
         var modifier = _data.Modifiers.GetById(modifierId);
         Assert.That(EquipmentUpgradeRules.IsCompatible(item, modifier, _data), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void ShieldDamageShardRequiresAnAvailableSlotAndAddsTwoPoints()
+    {
+        var shard = Ingredient("pale_cyan_shard", "fractured", "shield_damage_flat");
+        Assert.That(EquipmentUpgradeRules.TryApply(_data.Items.GetById("plasma_mk1"), [shard], out _, _data), Is.False);
+        Assert.That(EquipmentUpgradeRules.TryApply(_data.Items.GetById("plasma_mk2"), [shard], out var result, _data), Is.True);
+        var upgraded = (WeaponItemDefinition)result;
+        Assert.That(upgraded.ShieldDamageMultiplier, Is.EqualTo(1.27).Within(1e-12));
+        Assert.That(upgraded.Damage, Is.EqualTo(19));
+    }
+
+    [TestCase("laser_mk2", 1)]
+    [TestCase("vulcan_mk2", 1)]
+    [TestCase("hercules_mk2", .8)]
+    [TestCase("plasma_mk2", 1.25)]
+    public void ShieldDamagePreviewAndUpgradeAddFivePointsToEachWeaponsBaseline(string id, double baseline)
+    {
+        var weapon = (WeaponItemDefinition)_data.Items.GetById(id);
+        var shard = Ingredient("pale_cyan_shard", "ordinary", "weapon_damage_flat", "attack_speed_flat", "shield_damage_flat");
+        Assert.That(EquipmentUpgradeRules.TryPreview(weapon, [shard], out var preview, _data), Is.True);
+        Assert.That(EquipmentUpgradeRules.TryApply(weapon, [shard], out var result, _data), Is.True);
+        Assert.That(((WeaponItemDefinition)preview).ShieldDamageMultiplier, Is.EqualTo(baseline + .05).Within(1e-12));
+        Assert.That(((WeaponItemDefinition)result).ShieldDamageMultiplier, Is.EqualTo(baseline + .05).Within(1e-12));
+        Assert.That(weapon.ShieldDamageMultiplier, Is.EqualTo(baseline));
     }
 
     [Test]
@@ -41,6 +70,7 @@ public sealed class EquipmentUpgradeRulesTests
     [TestCase("laser_mk2", 0)]
     [TestCase("vulcan_mk2", 0)]
     [TestCase("hercules_mk2", 15)]
+    [TestCase("plasma_mk2", 0)]
     public void TierTwoPenetrationAddsFivePointsToOnlyTheUpgradedItem(string id, int baseline)
     {
         var weapon = (WeaponItemDefinition)_data.Items.GetById(id);
@@ -141,7 +171,10 @@ public sealed class EquipmentUpgradeRulesTests
     [Test]
     public void InvalidFinalSupplyValuesAreRejectedBeforeConsumingAnIngredient()
     {
-        var weapon = _data.Items.GetById("mock_advanced_medium_weapon");
+        var weapon = (WeaponItemDefinition)_data.Items.GetById("hercules_mk2") with
+        {
+            Supply = new AmmunitionSupplyDefinition(1, 50)
+        };
         var shard = Ingredient("pale_cyan_shard", "fractured", "reload_duration_flat");
         Assert.That(EquipmentUpgradeRules.TryApply(weapon, [shard], out var result, _data), Is.False);
         Assert.That(result, Is.SameAs(weapon));

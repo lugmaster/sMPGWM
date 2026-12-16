@@ -40,7 +40,7 @@ public sealed class SpaceStationRuntime
     }
 
     public DamageResult Damage(double amount, double simulationTime) =>
-        Damage(new DamageRequest(amount, 1, 0), simulationTime);
+        Damage(DamageRequest.Neutral(amount), simulationTime);
 
     public DamageResult Damage(DamageRequest request, double simulationTime)
     {
@@ -51,7 +51,7 @@ public sealed class SpaceStationRuntime
         var (absorbed, remaining) = request.SplitShield(ShieldDowntimeRemaining > 0 ? 0 : Shield);
         Shield -= absorbed;
         if (absorbed > 0 && Shield == 0) ShieldDowntimeRemaining = Definition.DownTime / 1000;
-        Health = Math.Max(0, Health - remaining);
+        Health = Math.Max(0, Health - remaining * request.HullDamageMultiplier);
         return new DamageResult(absorbed, healthBefore - Health, absorbed > 0, Destroyed);
     }
 

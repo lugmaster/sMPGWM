@@ -112,6 +112,7 @@ internal static class ItemDisplayFormatter
                 AppendText(tooltip, nameof(weapon.DamageSource), weapon.DamageSource);
                 AppendNumber(tooltip, nameof(weapon.Damage), weapon.Damage);
                 AppendNumber(tooltip, "Shield damage", weapon.ShieldDamageMultiplier * 100, "%");
+                AppendNumber(tooltip, "Hull damage", weapon.HullDamageMultiplier * 100, "%");
                 AppendNumber(tooltip, "Armor penetration", Math.Min(100, weapon.ArmorPenetrationPercent), "%");
                 AppendNumber(tooltip, nameof(weapon.AttackSpeed), weapon.AttackSpeed, " /s");
                 AppendNumber(tooltip, nameof(weapon.Range), weapon.Range);

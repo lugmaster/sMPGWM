@@ -70,6 +70,8 @@ internal static class AbilityPreparer
                 "weapon_damage" when modifier.ValueKind == ModifierValueKind.Value => ShipStat.WeaponDamage,
                 "armor_penetration" when modifier.ValueKind == ModifierValueKind.Value &&
                     modifier.Operation == ModifierOperation.AddFlat => ShipStat.WeaponArmorPenetration,
+                "shield_damage" when modifier.ValueKind == ModifierValueKind.Value &&
+                    modifier.Operation == ModifierOperation.AddFlat => ShipStat.WeaponShieldDamage,
                 "attack_speed" when modifier.ValueKind == ModifierValueKind.Value => ShipStat.WeaponAttackSpeed,
                 "reload_duration" when modifier.ValueKind == ModifierValueKind.Value => ShipStat.WeaponReloadDuration,
                 _ => (ShipStat?)null

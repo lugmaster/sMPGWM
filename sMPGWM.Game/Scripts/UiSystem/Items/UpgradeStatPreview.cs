@@ -51,9 +51,11 @@ internal static class UpgradeStatPreview
         switch (current, upgraded)
         {
             case (WeaponItemDefinition a, WeaponItemDefinition b):
-                var first = WeaponValues(a);
-                var second = WeaponValues(b);
+                var first = WeaponValueResolver.Resolve(a);
+                var second = WeaponValueResolver.Resolve(b);
                 Row("Damage", first.Damage, second.Damage);
+                Row("Shield damage", first.ShieldDamageMultiplier * 100, second.ShieldDamageMultiplier * 100, "%");
+                Row("Hull damage", first.HullDamageMultiplier * 100, second.HullDamageMultiplier * 100, "%");
                 Row("Armor penetration", first.ArmorPenetrationPercent, second.ArmorPenetrationPercent, "%");
                 Row("Fire rate", first.AttackSpeed, second.AttackSpeed, "/s");
                 Row("Sustained DPS", first.SustainedDps, second.SustainedDps);
@@ -121,8 +123,4 @@ internal static class UpgradeStatPreview
         Row("Mass", current.Mass, upgraded.Mass);
         while (index < cells) grid.GetChild<Label>(index++).Hide();
     }
-
-    private static EffectiveWeaponValues WeaponValues(WeaponItemDefinition item) =>
-        WeaponValueResolver.Resolve(item, item.Damage, item.AttackSpeed,
-            (item.Supply as AmmunitionSupplyDefinition)?.ReloadDurationMs ?? 0, item.ArmorPenetrationPercent);
 }

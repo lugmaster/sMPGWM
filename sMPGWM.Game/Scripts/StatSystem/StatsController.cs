@@ -10,7 +10,7 @@ public sealed class StatsController
 {
     public const int MaximumContributions = 64;
     public const int MaximumModifiersPerSource = 32;
-    private const int StatCount = (int)ShipStat.WeaponArmorPenetration + 1;
+    private const int StatCount = (int)ShipStat.WeaponShieldDamage + 1;
     private readonly SourceEntry[] _sources = new SourceEntry[MaximumContributions];
     private int _count;
     // Replica totals already include effects. Only the breakdown and per-item weapon values need their sources.
@@ -235,7 +235,7 @@ public sealed class StatsController
     }
 
     private static bool IsWeaponStat(ShipStat stat) => stat is ShipStat.WeaponDamage or ShipStat.WeaponAttackSpeed
-        or ShipStat.WeaponReloadDuration or ShipStat.WeaponArmorPenetration;
+        or ShipStat.WeaponReloadDuration or ShipStat.WeaponArmorPenetration or ShipStat.WeaponShieldDamage;
 
     private static double ResolveWeaponValue(ShipStat stat, double baseline, ReadOnlySpan<SourceEntry> sources,
         bool effectsEnabled, StatContributionSource? replacement = null, ReadOnlySpan<StatModifier> modifiers = default)
@@ -257,7 +257,7 @@ public sealed class StatsController
         }
         if (!applied && (effectsEnabled || replacement!.Value.Kind != StatContributionKind.Effect))
             AccumulateWeapon(stat, modifiers, ref flat, ref increased, ref more);
-        var value = stat == ShipStat.WeaponArmorPenetration
+        var value = stat is ShipStat.WeaponArmorPenetration or ShipStat.WeaponShieldDamage
             ? baseline + flat
             : StatValueCalculator.Calculate(baseline, flat, increased) * more;
         if (!double.IsFinite(value)) throw new InvalidOperationException("Weapon stat calculation overflow.");
@@ -299,9 +299,10 @@ public sealed class StatsController
             var rate = ResolveWeaponValue(ShipStat.WeaponAttackSpeed, weapon.AttackSpeed, sources, effectsEnabled, replacement, modifiers);
             var reload = weapon.Supply is AmmunitionSupplyDefinition ammo
                 ? ResolveWeaponValue(ShipStat.WeaponReloadDuration, ammo.ReloadDurationMs, sources, effectsEnabled, replacement, modifiers) : 0;
+            var shieldBonus = ResolveWeaponValue(ShipStat.WeaponShieldDamage, 0, sources, effectsEnabled, replacement, modifiers);
             var penetration = ResolveWeaponValue(ShipStat.WeaponArmorPenetration, weapon.ArmorPenetrationPercent,
                 sources, effectsEnabled, replacement, modifiers);
-            WeaponValueResolver.Resolve(weapon, damage, rate, reload, penetration);
+            WeaponValueResolver.Resolve(weapon, damage, rate, reload, shieldBonus, penetration);
         }
     }
 
@@ -352,7 +353,7 @@ public sealed class StatsController
             var modifier = modifiers[i];
             ValidateStat(modifier.Stat);
             if (!Enum.IsDefined(modifier.Operation) || !double.IsFinite(modifier.Value) ||
-                modifier.Stat == ShipStat.WeaponArmorPenetration && modifier.Operation != StatModifierOperation.Flat ||
+                modifier.Stat is ShipStat.WeaponArmorPenetration or ShipStat.WeaponShieldDamage && modifier.Operation != StatModifierOperation.Flat ||
                 modifier.Operation == StatModifierOperation.More && modifier.Value < -1)
                 throw new ArgumentOutOfRangeException(nameof(modifiers));
             var index = i;

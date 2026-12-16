@@ -7,5 +7,6 @@ public readonly record struct EffectiveWeaponValues(DamageRequest DamageRequest,
 {
     public double Damage => DamageRequest.Damage;
     public double ShieldDamageMultiplier => DamageRequest.ShieldDamageMultiplier;
+    public double HullDamageMultiplier => DamageRequest.HullDamageMultiplier;
     public double ArmorPenetrationPercent => DamageRequest.ArmorPenetrationPercent;
 }

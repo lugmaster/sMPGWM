@@ -126,6 +126,36 @@ public sealed class StationUpgradingMenuTests
     }
 
     [Test]
+    public void PlasmaShieldUpgradePreviewMatchesTheAppliedWeaponAndKeepsHullDamage()
+    {
+        using var fixture = new StationCraftingMenuTests.Fixture(stationId: "armory_station");
+        fixture.ClearCargo();
+        fixture.Give("plasma_mk2", 1);
+        var cargo = fixture.Inventory.ItemContainer;
+        var store = fixture.Inventory.ItemStore;
+        var target = cargo.Slots[0]!.Value;
+        Assert.That(store.CreateItems(cargo, "pale_cyan_shard", 1, "fractured"), Is.EqualTo(InventoryResult.Success));
+        fixture.Crafting.GetNode<TabBar>("%Tabs").CurrentTab = 2;
+        var menu = fixture.Crafting.GetNode<StationUpgradingMenu>("%Upgrading");
+        Pick(menu, menu.GetNode<Button>("%SelectTarget"));
+        Pick(menu, Shard(menu));
+        Press(Adjust(menu, "shield_damage_flat_T1"));
+        Assert.That(menu.GetNode<Label>("%Summary").Text, Does.Contain("+2 pp  Shield Damage"));
+
+        var grid = menu.GetNode<GridContainer>("%Stats");
+        Assert.That(grid.GetChild<Label>(6).Text, Is.EqualTo("Shield damage"));
+        Assert.That(grid.GetChild<Label>(7).Text, Is.EqualTo("125%"));
+        Assert.That(grid.GetChild<Label>(8).Text, Is.EqualTo("127%"));
+        Assert.That(grid.GetChild<Label>(9).Text, Is.EqualTo("Hull damage"));
+        Assert.That(grid.GetChild<Label>(11).Text, Is.EqualTo("75%"));
+        Press(menu.GetNode<Button>("%Apply"));
+        fixture.Step();
+        var weapon = (WeaponItemDefinition)store.GetItem(target).ItemDefinition;
+        Assert.That(weapon.ShieldDamageMultiplier, Is.EqualTo(1.27));
+        Assert.That(weapon.HullDamageMultiplier, Is.EqualTo(.75));
+    }
+
+    [Test]
     public void LivePreviewAndAppliedItemAgreeAndTheInstalledSlotCannotBeReused()
     {
         using var fixture = new StationCraftingMenuTests.Fixture(stationId: "armory_station");

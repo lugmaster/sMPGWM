@@ -1,93 +1,88 @@
 Version: "3.8"
 SchemaVersion: "3.0"
 Items:
-- Id: mock_standard_medium_weapon
-  DisplayName: Standard Medium Weapon
+- Id: plasma_mk1
+  DisplayName: Plasma Mk1
   Tier: 1
   CategoryId: medium_weapon
   Description: "Standard component. Uses 2 weapon slots."
-  DamageSource: physical
-  Damage: 1
-  AttackSpeed: 1
-  EnergyConsumption: 1
-  Mass: 1
-  Archetype: Cannon
+  DamageSource: plasma
+  Damage: 15
+  AttackSpeed: 4
+  EnergyConsumption: 5
+  Mass: 5
+  Archetype: Plasma
   DeliveryType: HitScan
-  PresentationId: smg_standard
+  PresentationId: plasma_standard
   Range: 800
   Supply:
-    Mode: Ammunition
-    AmmoCapacity: 1
-    ReloadDuration: 1
-- Id: mock_advanced_medium_weapon
-  DisplayName: Advanced Medium Weapon
+    Mode: Energy
+    EnergyPerShot: 5
+- Id: plasma_mk2
+  DisplayName: Plasma Mk2
   Tier: 2
   CategoryId: medium_weapon
-  Description: "Alternate component. Uses 2 weapon slots."
-  DamageSource: physical
-  Damage: 1
-  AttackSpeed: 1
-  EnergyConsumption: 1
-  Mass: 1
-  Archetype: Cannon
+  Description: "Standard component. Uses 2 weapon slots."
+  DamageSource: plasma
+  Damage: 19
+  AttackSpeed: 5
+  EnergyConsumption: 5
+  Mass: 5
+  Archetype: Plasma
   DeliveryType: HitScan
-  PresentationId: smg_standard
+  PresentationId: plasma_standard
   Range: 800
   Supply:
-    Mode: Ammunition
-    AmmoCapacity: 1
-    ReloadDuration: 1
-- Id: mock_medium_weapon_mk3
-  DisplayName: Medium Cannon Mk3
+    Mode: Energy
+    EnergyPerShot: 5
+- Id: plasma_mk3
+  DisplayName: Plasma Mk3
   Tier: 3
   CategoryId: medium_weapon
-  Description: "Magazine-fed physical cannon. Uses 2 weapon slots."
-  Mass: 6
-  Archetype: Cannon
-  DeliveryType: HitScan
-  PresentationId: smg_standard
-  DamageSource: physical
-  Damage: 30
-  AttackSpeed: 3
-  Range: 1000
+  Description: "Standard component. Uses 2 weapon slots."
+  DamageSource: plasma
+  Damage: 23
+  AttackSpeed: 6
   EnergyConsumption: 5
+  Mass: 5
+  Archetype: Plasma
+  DeliveryType: HitScan
+  PresentationId: plasma_standard
+  Range: 800
   Supply:
-    Mode: Ammunition
-    AmmoCapacity: 15
-    ReloadDuration: 1800
-- Id: mock_medium_weapon_mk4
-  DisplayName: Medium Cannon Mk4
+    Mode: Energy
+    EnergyPerShot: 5
+- Id: plasma_mk4
+  DisplayName: Plasma Mk4
   Tier: 4
   CategoryId: medium_weapon
-  Description: "Magazine-fed physical cannon. Uses 2 weapon slots."
-  Mass: 6
-  Archetype: Cannon
-  DeliveryType: HitScan
-  PresentationId: smg_standard
-  DamageSource: physical
-  Damage: 34
-  AttackSpeed: 3.2
-  Range: 1100
+  Description: "Standard component. Uses 2 weapon slots."
+  DamageSource: plasma
+  Damage: 27
+  AttackSpeed: 7
   EnergyConsumption: 5
+  Mass: 5
+  Archetype: Plasma
+  DeliveryType: HitScan
+  PresentationId: plasma_standard
+  Range: 800
   Supply:
-    Mode: Ammunition
-    AmmoCapacity: 18
-    ReloadDuration: 1700
-- Id: mock_medium_weapon_mk5
-  DisplayName: Medium Cannon Mk5
+    Mode: Energy
+    EnergyPerShot: 5
+- Id: plasma_mk5
+  DisplayName: Plasma Mk5
   Tier: 5
   CategoryId: medium_weapon
-  Description: "Magazine-fed physical cannon. Uses 2 weapon slots."
-  Mass: 6
-  Archetype: Cannon
-  DeliveryType: HitScan
-  PresentationId: smg_standard
-  DamageSource: physical
-  Damage: 38
-  AttackSpeed: 3.4
-  Range: 1200
+  Description: "Standard component. Uses 2 weapon slots."
+  DamageSource: plasma
+  Damage: 31
+  AttackSpeed: 8
   EnergyConsumption: 5
+  Mass: 5
+  Archetype: Plasma
+  DeliveryType: HitScan
+  PresentationId: plasma_standard
+  Range: 800
   Supply:
-    Mode: Ammunition
-    AmmoCapacity: 21
-    ReloadDuration: 1600
+    Mode: Energy
+    EnergyPerShot: 5

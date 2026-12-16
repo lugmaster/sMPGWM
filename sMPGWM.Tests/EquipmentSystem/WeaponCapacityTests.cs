@@ -62,7 +62,7 @@ public sealed class WeaponCapacityTests
     }
 
     [TestCase("vulcan_mk1", 3, 0)]
-    [TestCase("mock_standard_medium_weapon", 1, 1)]
+    [TestCase("plasma_mk1", 1, 1)]
     [TestCase("hercules_mk1", 1, 0)]
     public void BasicFixtureRejectsNextWeaponWhenRemainingCapacityIsInsufficient(string definition, int count, int free)
     {
@@ -106,7 +106,7 @@ public sealed class WeaponCapacityTests
         var fixture = AddFixture(inventory, 6);
         Assert.That(Equip(inventory, equipment, fixture, "weapon_fixture"), Is.EqualTo(TransferResult.Success));
         var light = Add(inventory, "vulcan_mk1");
-        var medium = Add(inventory, "mock_standard_medium_weapon");
+        var medium = Add(inventory, "plasma_mk1");
         var heavy = Add(inventory, "hercules_mk1");
         Assert.That(Equip(inventory, equipment, light, "weapon_1"), Is.EqualTo(TransferResult.Success));
         Assert.That(Equip(inventory, equipment, medium, "weapon_2"), Is.EqualTo(TransferResult.Success));
@@ -131,7 +131,7 @@ public sealed class WeaponCapacityTests
         using var equipment = new EquipmentController(inventory.ItemStore);
         var fixture = Add(inventory, "advanced_weapon_fixture");
         Assert.That(Equip(inventory, equipment, fixture, "weapon_fixture"), Is.EqualTo(TransferResult.Success));
-        var weapons = new[] { Add(inventory, "vulcan_mk1"), Add(inventory, "mock_standard_medium_weapon"), Add(inventory, "hercules_mk1") };
+        var weapons = new[] { Add(inventory, "vulcan_mk1"), Add(inventory, "plasma_mk1"), Add(inventory, "hercules_mk1") };
         for (var i = 0; i < weapons.Length; i++)
             Assert.That(Equip(inventory, equipment, weapons[i], "weapon_" + (i + 1)), Is.EqualTo(TransferResult.Success));
         Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, "ion_thruster", 127), Is.EqualTo(InventoryResult.Success));
@@ -168,7 +168,7 @@ public sealed class WeaponCapacityTests
         using var equipment = new EquipmentController(inventory.ItemStore);
         Assert.That(Equip(inventory, equipment, Add(inventory, "advanced_weapon_fixture"), "weapon_fixture"), Is.EqualTo(TransferResult.Success));
         var light = Add(inventory, "vulcan_mk1");
-        var medium = Add(inventory, "mock_standard_medium_weapon");
+        var medium = Add(inventory, "plasma_mk1");
         var heavy = Add(inventory, "hercules_mk1");
         Assert.That(Equip(inventory, equipment, light, "weapon_1"), Is.EqualTo(TransferResult.Success));
         Assert.That(Equip(inventory, equipment, medium, "weapon_5"), Is.EqualTo(TransferResult.Success));

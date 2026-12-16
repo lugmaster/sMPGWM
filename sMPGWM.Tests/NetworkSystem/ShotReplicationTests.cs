@@ -8,7 +8,19 @@ namespace sMPGWM.Tests.NetworkSystem;
 
 public sealed class ShotReplicationTests
 {
-    private const int ProfileCount = 3;
+    private const int ProfileCount = 4;
+
+    [Test]
+    public void PlasmaShotPreservesItsProfileAndShieldContact()
+    {
+        var profiles = GameplayTestData.Load().WeaponPresentations;
+        var shot = Shot(Guid.NewGuid()) with { Profile = profiles.GetById("plasma_standard").Index };
+        var bytes = ShotEventCodec.Encode([shot], profiles.All.Count);
+        var received = new AcceptedShot[1];
+        Assert.That(ShotEventCodec.TryDecode(bytes, received, profiles.All.Count, out var count), Is.True);
+        Assert.That(count, Is.EqualTo(1));
+        Assert.That(received[0], Is.EqualTo(shot));
+    }
 
     [Test]
     public void PreparedShotCodecStorageDoesNotAllocateDuringRepeatedBatches()

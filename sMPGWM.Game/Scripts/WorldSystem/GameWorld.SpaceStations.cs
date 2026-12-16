@@ -54,7 +54,7 @@ public partial class GameWorld
     }
 
     public DamageResult DamageSpaceStation(long id, double amount, double simulationTime) =>
-        DamageSpaceStation(id, new DamageRequest(amount, 1, 0), simulationTime);
+        DamageSpaceStation(id, DamageRequest.Neutral(amount), simulationTime);
 
     public DamageResult DamageSpaceStation(long id, DamageRequest request, double simulationTime)
     {

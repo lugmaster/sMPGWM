@@ -165,7 +165,8 @@ public static class ItemDefinitionParser
                 Mass = mass, Archetype = RequiredString(row, "Archetype"), DeliveryType = delivery,
                 Projectile = delivery == WeaponDeliveryType.Projectile ? weapons.Projectile(RequiredString(row, "ProjectileId")) : null,
                 Presentation = weapons.Presentation(RequiredString(row, "PresentationId"), delivery), DamageSource = source.Id,
-                ArmorPenetrationPercent = interaction.ArmorPenetrationPercent, ShieldDamageMultiplier = interaction.ShieldDamageMultiplier,
+                ShieldDamageMultiplier = interaction.ShieldDamageMultiplier, HullDamageMultiplier = interaction.HullDamageMultiplier,
+                ArmorPenetrationPercent = interaction.ArmorPenetrationPercent,
                 Damage = Number(row, "Damage"), AttackSpeed = Number(row, "AttackSpeed", positive: true),
                 Range = Number(row, "Range", positive: true), SpreadDegrees = ReadSpread(row),
                 EnergyConsumption = Number(row, "EnergyConsumption"), Supply = ReadSupply(row)

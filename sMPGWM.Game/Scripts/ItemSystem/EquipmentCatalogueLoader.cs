@@ -103,8 +103,8 @@ internal static class EquipmentCatalogueLoader
             {
                 if (!data.Stats.TryGetById(modifier.StatId, out _))
                     throw new ArgumentException($"Modifier '{modifier.Id}' references unknown StatId '{modifier.StatId}'.");
-                if (modifier.StatId == "armor_penetration" && modifier.Operation != EquipmentModifierOperation.Flat)
-                    throw new ArgumentException($"Modifier '{modifier.Id}' must use Flat for armor_penetration.");
+                if (modifier.StatId is "armor_penetration" or "shield_damage" && modifier.Operation != EquipmentModifierOperation.Flat)
+                    throw new ArgumentException($"Modifier '{modifier.Id}' must use Flat for {modifier.StatId}.");
             }
             return true;
         });

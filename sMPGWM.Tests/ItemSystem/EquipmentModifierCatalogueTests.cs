@@ -72,6 +72,18 @@ public sealed class EquipmentModifierCatalogueTests
         Assert.That(error.Message, Does.Contain(modifier));
     }
 
+    [TestCase("shield_damage_flat")]
+    [TestCase("armor_penetration_flat")]
+    public void WeaponPercentagePointsRequireFlatModifiers(string id)
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => Load((source, document) =>
+        {
+            if (source.FileName == "modifier_definitions.yml")
+                GameplayTestData.Find((JArray)document["ModifierDefinitions"]!, id)["Operation"] = "Increased";
+        }));
+        Assert.That(error!.Message, Does.Contain(id).And.Contain("must use Flat"));
+    }
+
     [TestCase("shard_quality_definitions.yml", "ShardQualityDefinitions")]
     [TestCase("stardust_quality_definitions.yml", "StardustQualityDefinitions")]
     public void QualityTiersMustExistInEveryOfferedModifier(string file, string root)

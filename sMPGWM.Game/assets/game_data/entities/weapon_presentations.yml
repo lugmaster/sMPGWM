@@ -35,6 +35,17 @@ WeaponPresentations:
   MuzzleCapacity: 64
   ProjectileCapacity: 128
   ImpactCapacity: 128
+- Id: plasma_standard
+  FireSoundPath: res://assets/audio/sound_effects/shooting_plasma_standard/shooting_plasma_stanard.wav
+  MuzzleScenePath: res://scenes/vfx/muzzle_flashes/muzzle_plasma_standard/muzzle_plasma_standard.tscn
+  MuzzleAnimation: flash
+  TracerScenePath: res://scenes/vfx/tracers/tracer_plasma_standard/tracer_plasma_standard.tscn
+  TracerDurationMs: 80
+  ImpactScenePath: res://scenes/vfx/impacts/metal_impact_plasma_standard/metal_impact_plasma_standard.tscn
+  ImpactAnimation: impact
+  MuzzleCapacity: 64
+  TracerCapacity: 64
+  ImpactCapacity: 96
 ToolPresentations:
 - Id: shader
   BeamScenePath: res://scenes/vfx/ToolBeam.tscn

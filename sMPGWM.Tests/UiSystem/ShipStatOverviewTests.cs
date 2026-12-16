@@ -116,6 +116,28 @@ public sealed class ShipStatOverviewTests
     }
 
     [Test]
+    public void PlasmaDisplaysUpgradedAndTemporaryShieldDamageSeparatelyFromHullDamage()
+    {
+        var ship = Data.Ships.GetById("fighter");
+        var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
+        slots[Slot("weapon_fixture")] = new(ItemEntityId.Create(), Data.Items.GetById("advanced_weapon_fixture"), 1);
+        var plasma = slots[Slot("weapon_1")] = Upgraded("plasma_mk2", "pale_cyan_shard", "shield_damage_flat");
+        var snapshot = new EquipmentSnapshot(1, slots);
+        using var runtime = CreateRuntime(ship, snapshot);
+        var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 30, 0, 0)
+            { Modifiers = [new(ShipStat.WeaponShieldDamage, StatModifierOperation.Flat, 5)] };
+        Assert.That(runtime.ApplyBehaviour(effect, 0, 1, out _), Is.True);
+        var view = new ShipStatOverview();
+        view.Refresh(ship, runtime, snapshot, default);
+        Assert.That(ItemDisplayFormatter.Create(plasma).Tooltip, Does.Contain("Shield damage: 127%").And.Contain("Hull damage: 75%"));
+        var shield = Find(view, "shield_damage", plasma);
+        Assert.That(view.Tooltip(shield), Does.Contain("Base   125%").And.Contain("Pale-Cyan Shard")
+            .And.Contain("+2%").And.Contain("+5%").And.Contain("Total   132%"));
+        Assert.That(view.Rows[Find(view, "hull_damage", plasma)].Value, Is.EqualTo("75%"));
+        Assert.That(view.Rows[Find(view, "dps", plasma)].Value, Is.EqualTo("95"));
+    }
+
+    [Test]
     public void RadarShowsZeroWithoutScannerAndRangeWithScanner()
     {
         var ship = Data.Ships.GetById("fighter");

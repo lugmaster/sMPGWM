@@ -1,7 +1,9 @@
 using sMPGWM.Scripts.CombatSystem;
+using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.StatSystem;
+using sMPGWM.Scripts.WeaponSystem;
 
 namespace sMPGWM.Tests;
 
@@ -39,12 +41,57 @@ public sealed class WeaponDamageTests
     public void ProjectileShieldCostOnlyConsumesTheRawDamageNeededToBreakIt(double shield, double loss, double overflow)
     {
         using var ship = Create(shield, 100, 1000);
-        var result = ship.ResolveDamage(new DamageRequest(350, .8, 15));
+        var result = ship.ResolveDamage(new DamageRequest(350, .8, 1, 15));
         Assert.That(result.ShieldDamage, Is.EqualTo(loss));
         Assert.That(result.ShieldContact, Is.EqualTo(shield > 0));
         Assert.That(result.HealthDamage, Is.EqualTo(overflow * 100 / 185).Within(1e-10));
         Assert.That(ship.ResolvedShipStats.Armor, Is.EqualTo(100));
         Assert.That(ship.ShieldDowntimeDeadline, Is.EqualTo(shield > 0 && shield == loss ? 60 : 0));
+    }
+
+    [TestCase(50, 3, 0, 18.75, 0)]
+    [TestCase(18.75, 3, 0, 18.75, 0)]
+    [TestCase(10, 3, 0, 10, 5.25 * 100 / 103)]
+    [TestCase(0, 3, 0, 0, 11.25 * 100 / 103)]
+    [TestCase(0, 0, 0, 0, 11.25)]
+    [TestCase(10, 100, 100, 10, 5.25)]
+    public void PlasmaOnlyPenalizesDamageReachingTheHull(double shield, double armor, double penetration,
+        double shieldLoss, double healthLoss)
+    {
+        using var ship = Create(shield, armor);
+        var result = ship.ResolveDamage(new DamageRequest(15, 1.25, .75, penetration));
+        Assert.That(result.ShieldDamage, Is.EqualTo(shieldLoss));
+        Assert.That(result.HealthDamage, Is.EqualTo(healthLoss).Within(1e-10));
+        Assert.That(result.ShieldContact, Is.EqualTo(shield > 0));
+        Assert.That(ship.ShieldDowntimeDeadline, Is.EqualTo(shield > 0 && shield == shieldLoss ? 60 : 0));
+    }
+
+    [Test]
+    public void FourPlasmaHitsBreakTheRechargingFighterShieldWithoutLeavingRoundingResidue()
+    {
+        var data = GameplayTestData.Load();
+        using var ship = new ShipRuntime(data.Ships.GetById("alien_fighter"));
+        ship.InitializeResources();
+        var weapon = (WeaponItemDefinition)data.Items.GetById("plasma_mk1");
+        var shot = WeaponValueResolver.Resolve(weapon, new StatsController()).DamageRequest;
+        for (var tick = 0; tick <= 45; tick++)
+        {
+            ship.AdvanceResources(tick);
+            if (tick % 15 == 0) ship.ResolveDamage(shot);
+        }
+        Assert.That(ship.Shield.Current, Is.Zero);
+        Assert.That(ship.ShieldDowntimeDeadline, Is.EqualTo(165));
+        Assert.That(ship.Health.Current, Is.EqualTo(75));
+        Assert.That(ship.ResolveDamage(shot).HealthDamage, Is.EqualTo(11.25 * 100 / 103).Within(1e-10));
+    }
+
+    [Test]
+    public void FractionalShieldRemainingIsPreserved()
+    {
+        using var ship = Create(18.75 + 1e-9);
+        ship.ResolveDamage(new DamageRequest(15, 1.25, .75, 0));
+        Assert.That(ship.Shield.Current, Is.EqualTo(1e-9).Within(1e-14));
+        Assert.That(ship.ShieldProtectionAvailable, Is.True);
     }
 
     [TestCase(0, -50, 100)]
@@ -53,7 +100,7 @@ public sealed class WeaponDamageTests
     public void SignedPenetrationOnlyAffectsArmor(double armor, double penetration, double expected)
     {
         using var ship = Create(0, armor, 1000);
-        var result = ship.ResolveDamage(new DamageRequest(100, .8, penetration));
+        var result = ship.ResolveDamage(new DamageRequest(100, .8, 1, penetration));
         Assert.That(result.HealthDamage, Is.EqualTo(expected).Within(1e-10));
     }
 
@@ -61,7 +108,7 @@ public sealed class WeaponDamageTests
     public void LargeFiniteInputsRemainValidWhenShieldAndArmorProductsOverflow()
     {
         using var ship = Create(100, double.MaxValue);
-        var result = ship.ResolveDamage(new DamageRequest(double.MaxValue, 2, -100));
+        var result = ship.ResolveDamage(new DamageRequest(double.MaxValue, 2, 1, -100));
         Assert.That(result.ShieldDamage, Is.EqualTo(100));
         Assert.That(result.HealthDamage, Is.EqualTo(50).Within(1e-10));
     }
@@ -72,21 +119,36 @@ public sealed class WeaponDamageTests
         var definition = GameplayTestData.Load().SpaceStations.GetById("trading_station");
         var station = new SpaceStationRuntime(definition, 0);
         station.Damage(definition.ShieldCapacity - 80, 0);
-        var result = station.Damage(new DamageRequest(350, .8, 15), 0);
+        var result = station.Damage(new DamageRequest(350, .8, 1, 15), 0);
         Assert.That(result, Is.EqualTo(new DamageResult(80, 250, true, false)));
         Assert.That(station.ShieldDowntimeRemaining, Is.EqualTo(definition.DownTime / 1000));
-        Assert.That(station.Damage(new DamageRequest(350, .8, 15), 0).HealthDamage, Is.EqualTo(350));
+        Assert.That(station.Damage(new DamageRequest(350, .8, 1, 15), 0).HealthDamage, Is.EqualTo(350));
     }
 
-    [TestCase(0, 0)]
-    [TestCase(double.PositiveInfinity, 0)]
-    [TestCase(1, double.NaN)]
-    [TestCase(1, 101)]
-    public void InvalidInteractionCannotChangeTargetState(double multiplier, double penetration)
+    [Test]
+    public void PlasmaPenalizesStationHullDamageOnShieldBreakAndDuringDowntime()
+    {
+        var definition = GameplayTestData.Load().SpaceStations.GetById("trading_station");
+        var station = new SpaceStationRuntime(definition, 0);
+        station.Damage(definition.ShieldCapacity - 10, 0);
+        var shot = new DamageRequest(15, 1.25, .75, 0);
+        Assert.That(station.Damage(shot, 0), Is.EqualTo(new DamageResult(10, 5.25, true, false)));
+        Assert.That(station.Damage(shot, 0), Is.EqualTo(new DamageResult(0, 11.25, false, false)));
+    }
+
+    [TestCase(0, 1, 0)]
+    [TestCase(double.PositiveInfinity, 1, 0)]
+    [TestCase(1, 0, 0)]
+    [TestCase(1, -1, 0)]
+    [TestCase(1, double.NaN, 0)]
+    [TestCase(1, double.PositiveInfinity, 0)]
+    [TestCase(1, 1, double.NaN)]
+    [TestCase(1, 1, 101)]
+    public void InvalidInteractionCannotChangeTargetState(double shield, double hull, double penetration)
     {
         using var ship = Create(100);
         var revision = ship.Revision;
-        Assert.Throws<ArgumentOutOfRangeException>(() => ship.ResolveDamage(new DamageRequest(10, multiplier, penetration)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ship.ResolveDamage(new DamageRequest(10, shield, hull, penetration)));
         Assert.That(ship.Revision, Is.EqualTo(revision));
     }
 
@@ -113,21 +175,23 @@ public sealed class WeaponDamageTests
         Assert.That(ship.Health.Current, Is.EqualTo(100 - healthDamage).Within(1e-10));
     }
 
-    [Test]
-    public void UnavailableChargedShieldDoesNotAbsorbAndLaterHitsDoNotReportShield()
+    [TestCase(.8, 1, 15, 80)]
+    [TestCase(1.25, .75, 0, 85)]
+    public void UnavailableChargedShieldDoesNotAbsorbAndLaterHitsDoNotReportShield(
+        double shieldMultiplier, double hullMultiplier, double penetration, double health)
     {
         using var ship = Create(5);
         var powered = ship.BaseStats;
         ship.ApplyConfiguration(powered with { EnergyProduction = 0, EnergyConsumption = 1 }, ship.InstalledShipConfiguration with { HasReactor = false });
         ship.CommitConfiguration(0);
-        Assert.That(ship.ResolveDamage(new DamageRequest(20, .8, 15)).ShieldContact, Is.False);
+        Assert.That(ship.ResolveDamage(new DamageRequest(20, shieldMultiplier, hullMultiplier, penetration)).ShieldContact, Is.False);
         Assert.That(ship.Shield.Current, Is.EqualTo(5));
-        Assert.That(ship.Health.Current, Is.EqualTo(80));
+        Assert.That(ship.Health.Current, Is.EqualTo(health));
         ship.ApplyTestStats(powered, 1);
         ship.CommitConfiguration(1);
         Assert.That(ship.ApplyDamage(5), Is.True);
         Assert.That(ship.ApplyDamage(1), Is.False);
-        Assert.That(ship.Health.Current, Is.EqualTo(79));
+        Assert.That(ship.Health.Current, Is.EqualTo(health - 1));
     }
 
     [Test]

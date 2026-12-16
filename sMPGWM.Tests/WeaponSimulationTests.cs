@@ -97,6 +97,60 @@ public sealed class WeaponSimulationTests
         finally { world.Clear(); world.Free(); }
     }
 
+    [Test]
+    public void PlasmaHitsShieldsImmediatelyAlongsideVulcanAndHerculesAndSpendsEnergyOnMisses()
+    {
+        var world = CreateWorld();
+        using var weapons = new WeaponSimulation(world);
+        var body = PhysicsServer2D.BodyCreate();
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        try
+        {
+            world.ApproveSpawn(2, PlayerStartupData.Create());
+            var ship = world.Players[1].ControlledShip!;
+            var target = world.Players[2].ControlledShip!;
+            Charge(target);
+            target.ShipRuntime.SetFaction(2);
+            target.ShipRuntime.SetShieldCurrent(100);
+            ship.GlobalPosition = new(10000, 10000);
+            var equipment = ship.EquipmentController;
+            var plasma = ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_4"), "plasma_mk1");
+            equipment.ApplyWeaponGroupDefinition(["weapon_1", "weapon_3", "weapon_4"], ["weapon_4"]);
+            ship.ShipRuntime.CommitConfiguration(0);
+            var energy = ship.ShipRuntime.Energy.Current;
+            var vulcan = ship.ShipWeaponController.GetEffectiveValues(equipment.FindSlot("weapon_1"));
+            var origin = ship.GlobalTransform * ship.ShipRuntime.WeaponFixturePoints[0];
+            PhysicsServer2D.ShapeSetData(shape, 20f);
+            AddBlocker(body, shape, ship, origin + Vector2.Right * 100);
+            PhysicsServer2D.BodyAttachObjectInstanceId(body, target.GetInstanceId());
+            var shots = new List<AcceptedShot>();
+            Configure(weapons, shots.Add);
+            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, equipment.Revision));
+            weapons.Step(0, _ => true);
+            Assert.That(world.Projectiles.Count, Is.EqualTo(1));
+            Assert.That(shots.Count, Is.EqualTo(2));
+            Assert.That(shots[1].Item, Is.EqualTo(plasma.Id.Value));
+            Assert.That(shots[1].Profile, Is.EqualTo(GameplayDefinitions.Current.WeaponPresentations.GetById("plasma_standard").Index));
+            Assert.That(shots[1].ShieldContact, Is.True);
+            Assert.That(target.ShipRuntime.Shield.Current, Is.EqualTo(100 - vulcan.Damage - 18.75).Within(1e-8));
+            Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(energy - 5));
+
+            ship.GlobalPosition += Vector2.Down * 1000;
+            ship.SetInput(ship.ShipInputState with { FireMask = 2 });
+            weapons.Step(15, _ => true);
+            Assert.That(shots.Count, Is.EqualTo(3));
+            Assert.That(shots[2].Item, Is.EqualTo(plasma.Id.Value));
+            Assert.That(shots[2].Hit, Is.False);
+            Assert.That(shots[2].Endpoint.DistanceTo(shots[2].Origin), Is.EqualTo(800).Within(.01));
+            Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(energy - 10));
+        }
+        finally
+        {
+            PhysicsServer2D.FreeRid(body); PhysicsServer2D.FreeRid(shape);
+            world.Clear(); world.Free();
+        }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void HitscanIgnoresPickupAndShieldAreasAndUsesLatestPhysicsHullSurface(bool transformedParent)
@@ -223,7 +277,7 @@ public sealed class WeaponSimulationTests
             Assert.That(flights[0].Origin, Is.EqualTo(origin));
             Assert.That(flights[0].Velocity, Is.EqualTo(heading * 800));
             Assert.That(flights[0].DurationTicks, Is.EqualTo(60));
-            Assert.That(world.Projectiles.Active[0].Damage, Is.EqualTo(new Scripts.CombatSystem.DamageRequest(350, .8, 15)));
+            Assert.That(world.Projectiles.Active[0].Damage, Is.EqualTo(new Scripts.CombatSystem.DamageRequest(350, .8, 1, 15)));
             ship.ClearInput();
             for (var tick = 1; tick <= 6; tick++) weapons.Step(tick, _ => true);
             Assert.That(target.ShipRuntime.IsAlive, Is.True);
@@ -263,17 +317,19 @@ public sealed class WeaponSimulationTests
             var source = new StatContributionSource(StatContributionKind.Player, 1);
             ship.ShipRuntime.SetStatModifiers(source,
                 [new(ShipStat.WeaponDamage, StatModifierOperation.Flat, -250),
+                 new(ShipStat.WeaponShieldDamage, StatModifierOperation.Flat, 5),
                  new(ShipStat.WeaponArmorPenetration, StatModifierOperation.Flat, 5)]);
             Configure(weapons, _ => Assert.Fail("Projectile was treated as hitscan."));
             FireHeavy(ship);
             weapons.Step(0, _ => true);
             var flight = world.Projectiles.Active[0];
             Assert.That(flight.Damage.Damage, Is.EqualTo(100));
+            Assert.That(flight.Damage.ShieldDamageMultiplier, Is.EqualTo(.85).Within(1e-12));
             Assert.That(flight.Damage.ArmorPenetrationPercent, Is.EqualTo(20));
             ship.ShipRuntime.RemoveStatModifiers(source);
             world.Despawn(1);
             weapons.Step(7, _ => true);
-            target.ShipRuntime.SetShieldCurrent(40);
+            target.ShipRuntime.SetShieldCurrent(42.5);
             var before = target.ShipRuntime.Health.Current;
             var expected = 50 * 100 / (100 + target.ShipRuntime.ResolvedShipStats.Armor * .8);
             PhysicsServer2D.ShapeSetData(shape, 1f);
@@ -382,7 +438,7 @@ public sealed class WeaponSimulationTests
             PhysicsServer2D.ShapeSetData(shape, 1f);
             AddBlocker(body, shape, ship, origin + Vector2.Right * 24);
             world.Projectiles.Restore([new ProjectileFlight(ship.EntityId, 1, 0, 1, 1, 0, plan.Profile, 0,
-                origin, Vector2.Right * plan.ProjectileSpeed, plan.FlightDurationTicks, new(1, 1, 0))], 0);
+                origin, Vector2.Right * plan.ProjectileSpeed, plan.FlightDurationTicks, new(1, 1, 1, 0))], 0);
             var events = new List<ProjectileEvent>();
             Configure(weapons, _ => Assert.Fail());
             weapons.ProjectileChanged = events.Add;
@@ -415,7 +471,7 @@ public sealed class WeaponSimulationTests
             var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("heavy_canon_standard").Index;
             var flights = new ProjectileFlight[ProjectilePool.Capacity];
             for (var i = 0; i < flights.Length; i++)
-                flights[i] = new(ship.EntityId, 1, 0, 1, i + 1, 0, profile, 0, ship.GlobalPosition, Vector2.Right * 800, 2, new(1, 1, 0));
+                flights[i] = new(ship.EntityId, 1, 0, 1, i + 1, 0, profile, 0, ship.GlobalPosition, Vector2.Right * 800, 2, new(1, 1, 1, 0));
             world.Projectiles.Restore(flights, 0);
             weapons.Step(1, _ => true);
             Assert.That(world.Projectiles.Rejected, Is.EqualTo(1));

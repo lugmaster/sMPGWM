@@ -14,8 +14,8 @@ public sealed class InventoryWeaponFilterTests
     public void WeaponDropdownCombinesTypeAndSortAndRetainsSelection(int sort)
     {
         using var inventory = new InventoryController();
-        inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_standard_medium_weapon", 1);
-        inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_advanced_medium_weapon", 1);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "plasma_mk1", 1);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "plasma_mk2", 1);
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "vulcan_mk1", 1);
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "hercules_mk1", 1);
         var before = inventory.InventorySnapshot;
@@ -47,7 +47,7 @@ public sealed class InventoryWeaponFilterTests
             Assert.That(view.Cells.Count, Is.EqualTo(before.EmptyAddresses.Count + 2));
             var first = (ItemCellBinding)view.Cells[0].Binding!;
             var second = (ItemCellBinding)view.Cells[1].Binding!;
-            Assert.That(first.Entity!.DefinitionId, Is.EqualTo(sort == 0 ? "mock_advanced_medium_weapon" : "mock_standard_medium_weapon"));
+            Assert.That(first.Entity!.DefinitionId, Is.EqualTo(sort == 0 ? "plasma_mk1" : "plasma_mk2"));
             Assert.That(second.Entity!.ItemDefinition.CategoryId, Is.EqualTo("medium_weapon"));
             var tabs = view.GetNode<TabBar>("%CategoryTabs");
             tabs.CurrentTab = 0;

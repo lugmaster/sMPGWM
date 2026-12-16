@@ -392,7 +392,7 @@ public sealed partial class ShipRuntime : IDisposable
 
     public bool ApplyDamage(double amount) => ResolveDamage(amount).ShieldContact;
 
-    public DamageResult ResolveDamage(double amount) => ResolveDamage(new DamageRequest(amount, 1, 0));
+    public DamageResult ResolveDamage(double amount) => ResolveDamage(DamageRequest.Neutral(amount));
 
     public DamageResult ResolveDamage(DamageRequest request)
     {
@@ -401,7 +401,8 @@ public sealed partial class ShipRuntime : IDisposable
         var protectedByShield = ShieldProtectionAvailable;
         if (!IsAlive || ResolvedShipStats.HealthCapacity == 0 || request.Damage == 0) return new(0, 0, protectedByShield, false);
         var (absorbed, remaining) = request.SplitShield(protectedByShield ? _shieldSystem.Current : 0);
-        var health = _healthSystem.PreviewDamage(remaining, ResolvedShipStats.Armor, request.ArmorPenetrationPercent);
+        var health = _healthSystem.PreviewDamage(remaining, ResolvedShipStats.Armor, request.ArmorPenetrationPercent,
+            request.HullDamageMultiplier);
         var healthDamage = _healthSystem.Current - health;
         if (health == 0)
         {

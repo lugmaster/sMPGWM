@@ -70,9 +70,9 @@ StartingInventories:
     Quantity: 1
   - ItemId: laser_mk1
     Quantity: 1
-  - ItemId: mock_standard_medium_weapon
+  - ItemId: plasma_mk1
     Quantity: 2
-  - ItemId: mock_advanced_medium_weapon
+  - ItemId: plasma_mk2
     Quantity: 2
   - ItemId: hercules_mk1
     Quantity: 1
@@ -180,7 +180,7 @@ StartingInventories:
     Quantity: 1
   - ItemId: vulcan_mk3
     Quantity: 1
-  - ItemId: mock_medium_weapon_mk3
+  - ItemId: plasma_mk3
     Quantity: 1
   - ItemId: hercules_mk3
     Quantity: 1
@@ -188,7 +188,7 @@ StartingInventories:
     Quantity: 1
   - ItemId: vulcan_mk4
     Quantity: 1
-  - ItemId: mock_medium_weapon_mk4
+  - ItemId: plasma_mk4
     Quantity: 1
   - ItemId: hercules_mk4
     Quantity: 1
@@ -196,7 +196,7 @@ StartingInventories:
     Quantity: 1
   - ItemId: vulcan_mk5
     Quantity: 1
-  - ItemId: mock_medium_weapon_mk5
+  - ItemId: plasma_mk5
     Quantity: 1
   - ItemId: hercules_mk5
     Quantity: 1

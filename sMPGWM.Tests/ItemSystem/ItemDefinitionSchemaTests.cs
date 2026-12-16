@@ -95,7 +95,7 @@ public sealed class ItemDefinitionSchemaTests
         foreach (var (id, category) in new[]
         {
             ("vulcan_mk1", "light_weapon"), ("laser_mk1", "light_weapon"),
-            ("mock_standard_medium_weapon", "medium_weapon"), ("mock_advanced_medium_weapon", "medium_weapon"),
+            ("plasma_mk1", "medium_weapon"), ("plasma_mk2", "medium_weapon"),
             ("hercules_mk1", "heavy_weapon"), ("hercules_mk2", "heavy_weapon")
         })
         {
@@ -241,6 +241,33 @@ public sealed class ItemDefinitionSchemaTests
         AssertSchemaAndParser(document, category, false);
         row["ProjectileId"] = "missing";
         Assert.That(() => Parse(document), Throws.InstanceOf<ArgumentException>().With.Message.Contains("ProjectileId"));
+    }
+
+    [Test]
+    public void PlasmaTiersScaleDamageAndCadenceWithTheSameEnergySupply()
+    {
+        var data = GameplayTestData.Load();
+        for (var tier = 1; tier <= 5; tier++)
+        {
+            var item = (WeaponItemDefinition)data.Items.GetById("plasma_mk" + tier);
+            Assert.That(item.DisplayName, Is.EqualTo("Plasma Mk" + tier));
+            Assert.That(item.Tier, Is.EqualTo(tier));
+            Assert.That(item.CategoryId, Is.EqualTo("medium_weapon"));
+            Assert.That(item.Archetype, Is.EqualTo("Plasma"));
+            Assert.That(item.DeliveryType, Is.EqualTo(WeaponDeliveryType.HitScan));
+            Assert.That(item.Projectile, Is.Null);
+            Assert.That(item.Presentation.Id, Is.EqualTo("plasma_standard"));
+            Assert.That(item.DamageSource, Is.EqualTo("plasma"));
+            Assert.That(item.Damage, Is.EqualTo(15 + (tier - 1) * 4));
+            Assert.That(item.AttackSpeed, Is.EqualTo(3 + tier));
+            Assert.That(item.ShieldDamageMultiplier, Is.EqualTo(1.25));
+            Assert.That(item.HullDamageMultiplier, Is.EqualTo(.75));
+            Assert.That(item.ArmorPenetrationPercent, Is.Zero);
+            Assert.That(item.Range, Is.EqualTo(800));
+            Assert.That(item.Mass, Is.EqualTo(5));
+            Assert.That(item.EnergyConsumption, Is.EqualTo(5));
+            Assert.That(item.Supply, Is.EqualTo(new EnergySupplyDefinition(5)));
+        }
     }
 
     [Test]

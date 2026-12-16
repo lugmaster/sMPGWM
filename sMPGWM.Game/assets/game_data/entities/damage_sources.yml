@@ -7,6 +7,7 @@ DamageSources:
   WeaponInteractions:
   - DeliveryType: HitScan
     ShieldDamageMultiplier: 1.0
+    HullDamageMultiplier: 1.0
     ArmorPenetrationPercent: 0
 - Id: physical
   DisplayName: Physical Damage
@@ -14,10 +15,17 @@ DamageSources:
   WeaponInteractions:
   - DeliveryType: HitScan
     ShieldDamageMultiplier: 1.0
+    HullDamageMultiplier: 1.0
     ArmorPenetrationPercent: 0
   - DeliveryType: Projectile
     ShieldDamageMultiplier: 0.8
+    HullDamageMultiplier: 1.0
     ArmorPenetrationPercent: 15
 - Id: plasma
   DisplayName: Plasma Damage
-  Description: "Reserved for future plasma weapons; no distinct effectiveness is implemented"
+  Description: "Plasma hits deal 25% more damage to shields and 25% less damage to hulls."
+  WeaponInteractions:
+  - DeliveryType: HitScan
+    ShieldDamageMultiplier: 1.25
+    HullDamageMultiplier: 0.75
+    ArmorPenetrationPercent: 0

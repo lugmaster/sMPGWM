@@ -68,7 +68,7 @@ public static class EquipmentUpgradeRules
         "tool_energy_consumption" => equipment is ToolItemDefinition,
         "mining_impact" or "mining_efficiency" => equipment is MiningLaserItemDefinition,
         "repair_rate" => equipment is RepairingLaserItemDefinition,
-        "attack_speed" or "weapon_damage" or "armor_penetration" => equipment is WeaponItemDefinition,
+        "attack_speed" or "weapon_damage" or "armor_penetration" or "shield_damage" => equipment is WeaponItemDefinition,
         "ammo_capacity" or "reload_duration" => equipment is WeaponItemDefinition { Supply: AmmunitionSupplyDefinition },
         "energy_per_shot" => equipment is WeaponItemDefinition { Supply: EnergySupplyDefinition },
         _ => false
@@ -156,6 +156,7 @@ public static class EquipmentUpgradeRules
         {
             case WeaponItemDefinition weapon:
                 totals.Remove("armor_penetration", out var penetration);
+                totals.Remove("shield_damage", out var shieldDamage);
                 WeaponSupplyDefinition supply = weapon.Supply switch
                 {
                     AmmunitionSupplyDefinition ammo => new AmmunitionSupplyDefinition(
@@ -168,12 +169,12 @@ public static class EquipmentUpgradeRules
                     Mass = mass, Supply = supply,
                     EnergyConsumption = Value("energy_consumption", weapon.EnergyConsumption),
                     Damage = Value("weapon_damage", weapon.Damage),
+                    ShieldDamageMultiplier = weapon.ShieldDamageMultiplier + shieldDamage.Flat / 100,
                     ArmorPenetrationPercent = weapon.ArmorPenetrationPercent + penetration.Flat,
                     AttackSpeed = Math.Min(SimulationTiming.StepsPerSecond, Value("attack_speed", weapon.AttackSpeed))
                 };
                 WeaponDefinitionCompiler.Prepare(result);
-                WeaponValueResolver.Resolve(result, result.Damage, result.AttackSpeed,
-                    (supply as AmmunitionSupplyDefinition)?.ReloadDurationMs ?? 0, result.ArmorPenetrationPercent);
+                WeaponValueResolver.Resolve(result);
                 return result;
             case EngineItemDefinition engine:
                 return engine with

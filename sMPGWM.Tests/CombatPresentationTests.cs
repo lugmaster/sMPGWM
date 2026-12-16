@@ -90,14 +90,18 @@ public sealed class CombatPresentationTests
         finally { effects.Free(); }
     }
 
-    [TestCase(0, false, false)]
-    [TestCase(0, true, false)]
-    [TestCase(0, true, true)]
-    [TestCase(1, false, false)]
-    [TestCase(1, true, false)]
-    [TestCase(1, true, true)]
-    public void EveryContactHasOneProfileImpactAndIndependentShieldLayer(int profile, bool hit, bool shield)
+    [TestCase("smg_standard", 9, false, false)]
+    [TestCase("smg_standard", 9, true, false)]
+    [TestCase("smg_standard", 9, true, true)]
+    [TestCase("laser_standard", 17, false, false)]
+    [TestCase("laser_standard", 17, true, false)]
+    [TestCase("laser_standard", 17, true, true)]
+    [TestCase("plasma_standard", 5, false, false)]
+    [TestCase("plasma_standard", 5, true, false)]
+    [TestCase("plasma_standard", 5, true, true)]
+    public void EveryContactHasOneProfileImpactAndIndependentShieldLayer(string id, int frames, bool hit, bool shield)
     {
+        var profile = GameplayDefinitions.Current.WeaponPresentations.GetById(id).Index;
         var session = Guid.NewGuid();
         var effects = Create(session);
         try
@@ -110,16 +114,54 @@ public sealed class CombatPresentationTests
             Assert.That(effects.TracerMetrics(profile).Active, Is.EqualTo(1));
             Assert.That(effects.ImpactMetrics(profile).Active, Is.EqualTo(hit ? 1 : 0));
             Assert.That(effects.ShieldMetrics.Active, Is.EqualTo(shield ? 1 : 0));
-            Assert.That(effects.ImpactMetrics(1 - profile).Active, Is.Zero);
+            Assert.That(effects.GetNode<AudioStreamPlayer2D>("ShotVoice0").Stream,
+                Is.SameAs(VfxAssetProvider.Current.GetWeaponProfile(profile).Audio));
+            Assert.That(effects.GetNode<AudioStreamPlayer2D>("ShotVoice1").Stream, Is.Null);
+            for (var i = 0; i < VfxAssetProvider.Current.WeaponProfileCount; i++)
+                if (i != profile) Assert.That(effects.ImpactMetrics(i).Active, Is.Zero);
             var activeImpact = FindVisible(effects, profile * 3 + 2);
             if (hit)
             {
                 Assert.That(activeImpact!.GlobalPosition, Is.EqualTo(shot.Endpoint));
                 Assert.That(Mathf.Abs(Mathf.AngleDifference(activeImpact.GlobalRotation, shot.Normal.Angle())), Is.LessThan(.00001));
-                Assert.That(activeImpact.GetNode<AnimatedSprite2D>("Visual").SpriteFrames.GetFrameCount("impact"), Is.EqualTo(profile == 0 ? 9 : 17));
+                Assert.That(activeImpact.GetNode<AnimatedSprite2D>("Visual").SpriteFrames.GetFrameCount("impact"), Is.EqualTo(frames));
             }
             effects.Advance(40);
             Assert.That(effects.ActiveEffects, Is.Zero);
+        }
+        finally { effects.Free(); }
+    }
+
+    [Test]
+    public void LocalPlasmaHitsImmediatelyWhileRemoteGunAndCannonFollowTheirOwnTimeline()
+    {
+        var session = Guid.NewGuid();
+        var effects = Create(session);
+        try
+        {
+            var plasma = GameplayDefinitions.Current.WeaponPresentations.GetById("plasma_standard").Index;
+            var smg = GameplayDefinitions.Current.WeaponPresentations.GetById("smg_standard").Index;
+            var flight = Flight(session) with { Item = 3 };
+            var shot = Shot(session, plasma) with { Endpoint = new Vector2(0, 100), Normal = Vector2.Up };
+            effects.Enqueue(shot, local: true);
+            effects.Enqueue(Shot(session, smg, false, false) with { Item = 2 });
+            effects.EnqueueProjectile(flight);
+            effects.Advance(10, 9);
+            Assert.That(effects.PendingCount, Is.EqualTo(2));
+            Assert.That(FindVisible(effects, plasma * 3 + 2)!.GlobalPosition, Is.EqualTo(shot.Endpoint));
+            var flash = FindVisible(effects, plasma * 3)!.GetNode<AnimatedSprite2D>("Visual");
+            Assert.That(flash.SpriteFrames.GetFrameCount("flash"), Is.EqualTo(4));
+            var tracer = FindVisible(effects, plasma * 3 + 1)!;
+            Assert.That(tracer.GlobalPosition, Is.EqualTo(shot.Origin));
+            Assert.That(tracer.GlobalRotation, Is.EqualTo(Vector2.Down.Angle()).Within(.00001));
+            effects.Advance(12.4, 10);
+            Assert.That(tracer.GlobalPosition.Y, Is.EqualTo(50).Within(.001));
+            Assert.That(effects.TracerMetrics(smg).Active, Is.EqualTo(1));
+            Assert.That(effects.ProjectileMetrics(flight.Profile).Active, Is.EqualTo(1));
+            effects.Advance(14.8, 11);
+            Assert.That(tracer.Visible, Is.False);
+            Assert.That(effects.ImpactMetrics(plasma).Active, Is.EqualTo(1));
+            Assert.That(effects.ShieldMetrics.Active, Is.EqualTo(1));
         }
         finally { effects.Free(); }
     }
@@ -433,12 +475,15 @@ public sealed class CombatPresentationTests
         finally { effects.Free(); }
     }
 
-    [TestCase(5, 4, 0)]
-    [TestCase(10, 4, 0)]
-    [TestCase(10, 20, 1)]
-    [TestCase(10, 1, 0)]
-    public void SynchronizedPlayerBurstsStayBounded(int players, int interval, int profile)
+    [TestCase(5, 9, 15, "smg_standard")]
+    [TestCase(10, 9, 15, "smg_standard")]
+    [TestCase(10, 9, 3, "laser_standard")]
+    [TestCase(10, 4, 8, "plasma_standard")]
+    [TestCase(10, 9, 60, "smg_standard")]
+    public void SynchronizedPlayerBurstsStayBounded(int players, int weapons, int shotsPerSecond, string id)
     {
+        var profile = GameplayDefinitions.Current.WeaponPresentations.GetById(id).Index;
+        var cadence = new WeaponCadence();
         var session = Guid.NewGuid();
         var effects = Create(session);
         try
@@ -449,9 +494,9 @@ public sealed class CombatPresentationTests
             for (var tick = 1; tick <= 120; tick++)
             {
                 var started = System.Diagnostics.Stopwatch.GetTimestamp();
-                if ((tick - 1) % interval == 0)
-                    for (var item = 1; item <= players * 9; item++)
-                        effects.Enqueue(template with { Tick = tick, Item = (ulong)item, Sequence = (tick - 1) / interval + 1 });
+                if (cadence.TryAccept(tick, shotsPerSecond, true))
+                    for (var item = 1; item <= players * weapons; item++)
+                        effects.Enqueue(template with { Tick = tick, Item = (ulong)item, Sequence = cadence.Sequence });
                 effects.Advance(tick);
                 timings[tick - 1] = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             }
@@ -461,14 +506,14 @@ public sealed class CombatPresentationTests
             var tracer = effects.TracerMetrics(profile);
             var impact = effects.ImpactMetrics(profile);
             var shield = effects.ShieldMetrics;
-            Assert.That(effects.QueueHighWater, Is.EqualTo(players * 9));
+            Assert.That(effects.QueueHighWater, Is.EqualTo(players * weapons));
             Assert.That(muzzle.HighWater, Is.LessThanOrEqualTo(muzzle.Capacity));
             Assert.That(tracer.HighWater, Is.LessThanOrEqualTo(tracer.Capacity));
             Assert.That(impact.HighWater, Is.LessThanOrEqualTo(impact.Capacity));
             Assert.That(shield.HighWater, Is.LessThanOrEqualTo(shield.Capacity));
             Assert.That(effects.QueueDrops, Is.Zero);
             Assert.That(effects.IdentityDrops, Is.Zero);
-            if (interval == 1) Assert.That(impact.Dropped, Is.GreaterThan(0));
+            if (shotsPerSecond == 60) Assert.That(impact.Dropped, Is.GreaterThan(0));
             else
             {
                 Assert.That(muzzle.Dropped, Is.Zero);
@@ -476,7 +521,7 @@ public sealed class CombatPresentationTests
                 Assert.That(impact.Dropped, Is.Zero);
                 Assert.That(shield.Dropped, Is.Zero);
             }
-            TestContext.Out.WriteLine($"Presentation {players}x9, {60d / interval:F1}/s: muzzle {muzzle}; tracer {tracer}; impact {impact}; shield {shield}; queue high {effects.QueueHighWater}; audio drops {effects.AudioDrops}; managed bytes {allocated}; update p95 {timings[113]:F3} ms, max {timings[119]:F3} ms.");
+            TestContext.Out.WriteLine($"Presentation {players}x{weapons}, {shotsPerSecond}/s: muzzle {muzzle}; tracer {tracer}; impact {impact}; shield {shield}; queue high {effects.QueueHighWater}; audio drops {effects.AudioDrops}; managed bytes {allocated}; update p95 {timings[113]:F3} ms, max {timings[119]:F3} ms.");
         }
         finally { effects.Free(); }
     }

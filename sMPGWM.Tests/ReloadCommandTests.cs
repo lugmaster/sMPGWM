@@ -23,7 +23,7 @@ public sealed class ReloadCommandTests
             for (var i = 0; i < owner.ControlledShip!.InventoryController.InventorySnapshot.Slots.Count; i++)
             {
                 var item = owner.ControlledShip!.InventoryController.InventorySnapshot.Slots[i];
-                if (item?.DefinitionId != "mock_standard_medium_weapon") continue;
+                if (item?.DefinitionId != "hercules_mk2") continue;
                 Assert.That(world.ItemStore.TransferItem(item.Id, new(owner.ControlledShip!.InventoryController.ItemContainer.Id, i),
                     new(equipment.ItemContainer.Id, target), owner.ControlledShip!.InventoryController.Revision, equipment.Revision,
                     equipment.EquipmentSnapshot.Slots[target]!.Id), Is.EqualTo(sMPGWM.Scripts.ItemSystem.TransferResult.Success));

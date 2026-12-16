@@ -117,7 +117,8 @@ internal static class ShipDefinitionParser
             OptionalNumber(weapon, "ReloadDuration") ?? 0)
         {
             ArmorPenetrationPercent = interaction.ArmorPenetrationPercent,
-            ShieldDamageMultiplier = interaction.ShieldDamageMultiplier
+            ShieldDamageMultiplier = interaction.ShieldDamageMultiplier,
+            HullDamageMultiplier = interaction.HullDamageMultiplier
         };
         if (attack.DeliveryType != WeaponDeliveryType.HitScan)
             throw new ArgumentException("Unsupported enemy Weapon delivery.");

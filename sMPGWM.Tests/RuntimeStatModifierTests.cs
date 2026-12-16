@@ -178,6 +178,11 @@ public sealed class RuntimeStatModifierTests
                 ["StatId"] = "armor_penetration", ["ValueKind"] = "Value",
                 ["Operation"] = "AddFlat", ["Value"] = 5
             });
+            modifiers.Add(new JObject
+            {
+                ["StatId"] = "shield_damage", ["ValueKind"] = "Value",
+                ["Operation"] = "AddFlat", ["Value"] = 5
+            });
         });
         using var abilities = new AbilityRuntime(definitions);
         using var host = ShipRuntimeFixture.WithCombatSystems();
@@ -209,8 +214,10 @@ public sealed class RuntimeStatModifierTests
         Assert.That(replica.ResolveWeaponValues(weapon), Is.EqualTo(host.ResolveWeaponValues(weapon)));
         Assert.That(replica.ResolveWeaponValues(weapon).Damage, Is.EqualTo(original.Damage * 1.5));
         Assert.That(replica.ResolveWeaponValues(weapon).ArmorPenetrationPercent, Is.EqualTo(5));
+        Assert.That(replica.ResolveWeaponValues(weapon).ShieldDamageMultiplier, Is.EqualTo(1.05));
         var shot = host.ResolveWeaponValues(heavy).DamageRequest;
         Assert.That(shot.ArmorPenetrationPercent, Is.EqualTo(20));
+        Assert.That(shot.ShieldDamageMultiplier, Is.EqualTo(.85).Within(1e-12));
         Assert.That(replica.ResolveWeaponValues(heavy).DamageRequest, Is.EqualTo(shot));
 
         revision = replica.StatSourceRevision;
@@ -225,7 +232,9 @@ public sealed class RuntimeStatModifierTests
         Assert.That(replica.ExplainStat(ShipStat.ShieldCapacity).Modifiers, Is.Empty);
         Assert.That(replica.ResolveWeaponValues(weapon), Is.EqualTo(original));
         Assert.That(replica.ResolveWeaponValues(heavy).ArmorPenetrationPercent, Is.EqualTo(15));
+        Assert.That(replica.ResolveWeaponValues(heavy).ShieldDamageMultiplier, Is.EqualTo(.8));
         Assert.That(shot.ArmorPenetrationPercent, Is.EqualTo(20));
+        Assert.That(shot.ShieldDamageMultiplier, Is.EqualTo(.85).Within(1e-12));
     }
 
     [Test]

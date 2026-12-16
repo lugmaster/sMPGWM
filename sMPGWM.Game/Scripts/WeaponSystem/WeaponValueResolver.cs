@@ -14,11 +14,17 @@ public static class WeaponValueResolver
     {
         EnemyWeaponSupplyMode.Ammunition when weapon.AmmoCapacity > 0 && weapon.ReloadDuration > 0 =>
             Resolve(weapon.AmmoCapacity, weapon.Damage, weapon.AttackSpeed, weapon.ReloadDuration,
-                weapon.ShieldDamageMultiplier, weapon.ArmorPenetrationPercent),
+                weapon.ShieldDamageMultiplier, weapon.HullDamageMultiplier, weapon.ArmorPenetrationPercent),
         EnemyWeaponSupplyMode.Energy when weapon.AmmoCapacity == 0 && weapon.ReloadDuration == 0 =>
-            Resolve(0, weapon.Damage, weapon.AttackSpeed, 0, weapon.ShieldDamageMultiplier, weapon.ArmorPenetrationPercent),
+            Resolve(0, weapon.Damage, weapon.AttackSpeed, 0,
+                weapon.ShieldDamageMultiplier, weapon.HullDamageMultiplier, weapon.ArmorPenetrationPercent),
         _ => throw new InvalidOperationException("Enemy AmmoCapacity and ReloadDuration must match Weapon.SupplyMode.")
     };
+
+    internal static EffectiveWeaponValues Resolve(WeaponItemDefinition weapon) =>
+        Resolve(weapon, weapon.Damage, weapon.AttackSpeed,
+            (weapon.Supply as AmmunitionSupplyDefinition)?.ReloadDurationMs ?? 0,
+            0, weapon.ArmorPenetrationPercent);
 
     public static EffectiveWeaponValues Resolve(WeaponItemDefinition weapon, StatsController stats)
     {
@@ -27,19 +33,20 @@ public static class WeaponValueResolver
             stats.ResolveWeaponValue(ShipStat.WeaponAttackSpeed, weapon.AttackSpeed));
         var milliseconds = weapon.Supply is AmmunitionSupplyDefinition ammo
             ? stats.ResolveWeaponValue(ShipStat.WeaponReloadDuration, ammo.ReloadDurationMs) : 0;
+        var shieldBonus = stats.ResolveWeaponValue(ShipStat.WeaponShieldDamage, 0);
         var penetration = stats.ResolveWeaponValue(ShipStat.WeaponArmorPenetration, weapon.ArmorPenetrationPercent);
-        return Resolve(weapon, damage, rate, milliseconds, penetration);
+        return Resolve(weapon, damage, rate, milliseconds, shieldBonus, penetration);
     }
 
     internal static EffectiveWeaponValues Resolve(WeaponItemDefinition weapon, double damage, double rate,
-        double milliseconds, double penetration) =>
+        double milliseconds, double shieldBonusPoints, double penetration) =>
         Resolve(weapon.Supply is AmmunitionSupplyDefinition ammo ? ammo.AmmoCapacity : 0, damage, rate, milliseconds,
-            weapon.ShieldDamageMultiplier, penetration);
+            weapon.ShieldDamageMultiplier + shieldBonusPoints / 100, weapon.HullDamageMultiplier, penetration);
 
     private static EffectiveWeaponValues Resolve(int capacity, double damage, double rate, double milliseconds,
-        double shieldMultiplier, double penetration)
+        double shieldMultiplier, double hullMultiplier, double penetration)
     {
-        var request = new DamageRequest(damage, shieldMultiplier, Math.Min(100, penetration));
+        var request = new DamageRequest(damage, shieldMultiplier, hullMultiplier, Math.Min(100, penetration));
         if (!double.IsFinite(penetration) || !request.IsValid) throw new InvalidOperationException("Invalid weapon damage values.");
         rate = Math.Min(SimulationTiming.StepsPerSecond, rate);
         if (rate > 0 && SimulationTiming.StepsPerSecond / rate >= SnapshotEnvelope.MaxTick)

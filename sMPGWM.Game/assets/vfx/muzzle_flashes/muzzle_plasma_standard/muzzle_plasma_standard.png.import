@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bckgbxb8fbmuq"
-path="res://.godot/imported/muzzle_plasma_standard.png-2d73eb2e0cc5df471891d399ffacd17b.ctex"
+path="res://.godot/imported/muzzle_plasma_standard.png-257f23a0b9b6f7be6c04c7e414cadffd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/vfx/muzzle_flashes/muzzle_smg_standard/muzzle_plasma_standard.png"
-dest_files=["res://.godot/imported/muzzle_plasma_standard.png-2d73eb2e0cc5df471891d399ffacd17b.ctex"]
+source_file="res://assets/vfx/muzzle_flashes/muzzle_plasma_standard/muzzle_plasma_standard.png"
+dest_files=["res://.godot/imported/muzzle_plasma_standard.png-257f23a0b9b6f7be6c04c7e414cadffd.ctex"]
 
 [params]
 

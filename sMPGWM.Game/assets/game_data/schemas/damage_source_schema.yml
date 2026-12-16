@@ -39,6 +39,7 @@ properties:
             required:
             - DeliveryType
             - ShieldDamageMultiplier
+            - HullDamageMultiplier
             - ArmorPenetrationPercent
             properties:
               DeliveryType:
@@ -47,6 +48,9 @@ properties:
                 - HitScan
                 - Projectile
               ShieldDamageMultiplier:
+                type: number
+                exclusiveMinimum: 0
+              HullDamageMultiplier:
                 type: number
                 exclusiveMinimum: 0
               ArmorPenetrationPercent:

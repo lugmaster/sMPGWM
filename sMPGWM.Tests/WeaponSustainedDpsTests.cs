@@ -71,6 +71,31 @@ public sealed class WeaponSustainedDpsTests
     }
 
     [Test]
+    public void ShieldDamagePointsRefreshWeaponsAndRejectInvalidMultipliersBeforeCommit()
+    {
+        var stats = new StatsController();
+        var weapon = (WeaponItemDefinition)GameplayTestData.Load().Items.GetById("plasma_mk1");
+        stats.SetWeaponEquipment([new ItemEntity(ItemEntityId.Create(), weapon, 1)]);
+        var source = new StatContributionSource(StatContributionKind.Effect, 1);
+        var revision = stats.WeaponRevision;
+        stats.SetSource(source, [new(ShipStat.WeaponShieldDamage, StatModifierOperation.Flat, 5)]);
+        Assert.That(stats.WeaponRevision, Is.GreaterThan(revision));
+        var effective = WeaponValueResolver.Resolve(weapon, stats);
+        Assert.That(effective.ShieldDamageMultiplier, Is.EqualTo(1.3));
+        Assert.That(effective.HullDamageMultiplier, Is.EqualTo(.75));
+        Assert.That(effective.SustainedDps, Is.EqualTo(60));
+        revision = stats.WeaponRevision;
+        Assert.Throws<InvalidOperationException>(() => stats.SetSource(source,
+            [new(ShipStat.WeaponShieldDamage, StatModifierOperation.Flat, -125)]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => stats.SetSource(source,
+            [new(ShipStat.WeaponShieldDamage, StatModifierOperation.Increased, .25)]));
+        Assert.That(stats.WeaponRevision, Is.EqualTo(revision));
+        Assert.That(WeaponValueResolver.Resolve(weapon, stats), Is.EqualTo(effective));
+        stats.RemoveSource(source);
+        Assert.That(WeaponValueResolver.Resolve(weapon, stats).ShieldDamageMultiplier, Is.EqualTo(1.25));
+    }
+
+    [Test]
     public void SharedModifiersChangeValuesAndRevisionWithoutFollowingResourceChanges()
     {
         var stats = new StatsController();
@@ -172,6 +197,38 @@ public sealed class WeaponSustainedDpsTests
         Assert.That(stats.WeaponRevision, Is.EqualTo(revision));
         Assert.That(WeaponValueResolver.Resolve(Weapon(), stats), Is.EqualTo(baseline));
         Assert.That(stats.CaptureSources(), Is.Empty);
+    }
+
+    [Test]
+    public void PlasmaTiersSpendFiveEnergyPerShotAndCannotReloadOrFireWithoutEnoughEnergy()
+    {
+        var items = GameplayTestData.Load().Items;
+        var definition = new ShipDefinition("test", "", "", [], [Godot.Vector2.Zero], new(), 1, 100);
+        for (var tier = 1; tier <= 5; tier++)
+        {
+            var weapon = (WeaponItemDefinition)items.GetById("plasma_mk" + tier);
+            var item = new ItemEntity(ItemEntityId.FromNetwork(1), weapon, 1);
+            using var runtime = new ShipRuntime(definition);
+            var budget = weapon.AttackSpeed * 5 + 4;
+            runtime.ApplyConfiguration(runtime.BaseStats with { EnergyStorage = budget, EnergyProduction = budget * 60 },
+                new(false, false, false, true, true, true));
+            runtime.InitializeResources();
+            runtime.AdvanceResources(0);
+            var values = runtime.ResolveWeaponValues(weapon);
+            var binding = new ShipWeaponController.Binding(item, weapon, values, item.WeaponExecutionPlan!, 1);
+            Assert.That(values.SustainedDps, Is.EqualTo(weapon.Damage * weapon.AttackSpeed));
+            Assert.That(binding.EnergyPerShot, Is.EqualTo(5));
+            for (var tick = 0; tick < 60; tick++)
+            {
+                if (!runtime.PrepareShotAdmission(binding, tick, true, out var admission)) continue;
+                Assert.That(runtime.CommitShotAdmission(admission), Is.True);
+            }
+            Assert.That(binding.State.Sequence, Is.EqualTo(weapon.AttackSpeed));
+            Assert.That(binding.State.TryStartReload(60), Is.False);
+            Assert.That(binding.State.CanAccept(60, values.AttackSpeed), Is.True);
+            Assert.That(runtime.PrepareShotAdmission(binding, 60, true, out _), Is.False);
+            Assert.That(runtime.Energy.Current, Is.EqualTo(4).Within(1e-10));
+        }
     }
 
     [Test]

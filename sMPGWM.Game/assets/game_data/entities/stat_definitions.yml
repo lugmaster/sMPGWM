@@ -11,6 +11,12 @@ StatDefinitions:
 - Id: armor_penetration
   DisplayName: Armor Penetration
   Description: "Percentage of target armor ignored by this weapon, up to 100%. Negative values make armor more effective."
+- Id: shield_damage
+  DisplayName: Shield Damage
+  Description: "Percentage of weapon damage applied to shields. Bonuses add percentage points."
+- Id: hull_damage
+  DisplayName: Hull Damage
+  Description: "Percentage of damage remaining after shields that reaches the hull before armor."
 - Id: shield
   DisplayName: Shield
   Description: "Shield resource; maximum is the installed generator ShieldCapacity. Equipment modifiers affect shield capacity.\

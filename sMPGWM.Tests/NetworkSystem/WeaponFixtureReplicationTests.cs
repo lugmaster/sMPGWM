@@ -19,7 +19,7 @@ public sealed class WeaponFixtureReplicationTests
         var mediumSlot = host.EquipmentController.FindSlot("weapon_2");
         var fixture = ItemFixture.Place(host.ItemStore, host.EquipmentController.ItemContainer, fixtureSlot, "advanced_weapon_fixture");
         ItemFixture.Place(host.ItemStore, host.EquipmentController.ItemContainer, host.EquipmentController.FindSlot("weapon_1"), "vulcan_mk1");
-        var medium = ItemFixture.Place(host.ItemStore, host.EquipmentController.ItemContainer, mediumSlot, "mock_standard_medium_weapon");
+        var medium = ItemFixture.Place(host.ItemStore, host.EquipmentController.ItemContainer, mediumSlot, "plasma_mk1");
         ItemFixture.Place(host.ItemStore, host.EquipmentController.ItemContainer, host.EquipmentController.FindSlot("weapon_3"), "hercules_mk1");
         using var initial = ItemSnapshotCodec.Encode(host.PlayerSession);
         Assert.That(ItemSnapshotCodec.Apply(initial, client.PlayerSession), Is.True);
@@ -27,6 +27,7 @@ public sealed class WeaponFixtureReplicationTests
         Assert.That(client.EquipmentController.EquipmentSnapshot.UsedWeaponSlots, Is.EqualTo(6));
         Assert.That(client.EquipmentController.EquipmentSnapshot.FreeWeaponSlots, Is.EqualTo(3));
         Assert.That(client.EquipmentController.EquipmentSnapshot.Slots[mediumSlot]!.Id, Is.EqualTo(medium.Id));
+        Assert.That(client.EquipmentController.EquipmentSnapshot.Slots[mediumSlot]!.DefinitionId, Is.EqualTo("plasma_mk1"));
         using var transfers = new InventoryEquipmentTransferService(client.InventoryController, client.EquipmentController);
         using var hotbar = new ItemHotbarController(client.InventoryController, client.EquipmentController, transfers);
         var token = transfers.OpenEditSession();
