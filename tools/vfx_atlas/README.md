@@ -54,6 +54,15 @@ an existing atlas, delete source files, or modify Godot scenes or project files.
 
 ## Use the atlas in Godot
 
+For a weapon effect, set the matching sprite in
+[`weapon_presentations.yml`](../../sMPGWM.Game/assets/game_data/entities/weapon_presentations.yml).
+Use the imported texture path, the printed grid dimensions and the populated frame count.
+Set the playback speed and offset as described in the
+[weapon presentation guide](../../sMPGWM.Game/README.md#weapon-and-tool-presentations).
+The game reads these settings directly at startup.
+
+For a standalone Godot animation, follow these steps.
+
 1. Add an `AnimatedSprite2D` and create a `SpriteFrames` resource.
 2. Choose **Add frames from a sprite sheet** and select the generated PNG.
 3. Set the horizontal and vertical counts to the grid dimensions printed by the tool.

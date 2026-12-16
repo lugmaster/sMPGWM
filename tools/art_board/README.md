@@ -43,7 +43,8 @@ Current coverage:
 - All asteroid appearances, using `AsteroidCatalogueLoader` and `AsteroidImageExtractor`,
   including compound masks and packing rotations.
 - Ships and item icons from the validated `GameplayCatalogueLoader` catalogues.
-- Every muzzle and impact frame, plus tracers, from the scenes in `weapon_presentations.yml`.
+- Every muzzle, projectile, tracer, and impact frame from `weapon_presentations.yml`.
+  The exporter uses the game's configured texture regions and sprite grids.
 - Enabled procedural background layers, baked by `ParallaxMotion.BakeTile` at
   default quality with seed 1. Each layer uses the strongest alpha coverage from
   the 3x3 tiles around the origin; its chosen coordinates are labeled.

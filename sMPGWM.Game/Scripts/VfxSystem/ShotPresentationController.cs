@@ -66,17 +66,14 @@ public partial class ShotPresentationController : Node2D
             var profile = assets.GetWeaponProfile(i);
             var first = i * 3;
             _pools[first] = new(this, profile.Definition.MuzzleCapacity, VfxEffectKind.Muzzle, profile.MuzzleDuration,
-                profile.Muzzle, profile.MuzzleFrameEnds, namePrefix: $"Effect{first}_",
-                visualMaterial: profile.MuzzleMaterial, animationName: profile.MuzzleAnimation);
+                profile.Muzzle, namePrefix: $"Effect{first}_");
             _pools[first + 1] = profile.Projectile != null
-                ? new(this, profile.Definition.ProjectileCapacity, VfxEffectKind.Projectile, profile.ProjectileFrameEnds![^1],
-                    profile.Projectile, profile.ProjectileFrameEnds, namePrefix: $"Effect{first + 1}_",
-                    animationName: profile.ProjectileAnimation)
+                ? new(this, profile.Definition.ProjectileCapacity, VfxEffectKind.Projectile, profile.Projectile.Duration,
+                    profile.Projectile, namePrefix: $"Effect{first + 1}_")
                 : new(this, profile.Definition.TracerCapacity, VfxEffectKind.Tracer, profile.TracerDuration,
-                    profile.Tracer, namePrefix: $"Effect{first + 1}_", visualMaterial: profile.TracerMaterial);
+                    profile.Tracer, namePrefix: $"Effect{first + 1}_");
             _pools[first + 2] = new(this, profile.Definition.ImpactCapacity, VfxEffectKind.Impact, profile.ImpactDuration,
-                profile.Impact, profile.ImpactFrameEnds, namePrefix: $"Effect{first + 2}_",
-                visualMaterial: profile.ImpactMaterial, animationName: profile.ImpactAnimation);
+                profile.Impact, namePrefix: $"Effect{first + 2}_");
         }
         _pools[^1] = new(this, 320, VfxEffectKind.Shield, ShieldDuration, namePrefix: $"Effect{_pools.Length - 1}_", zIndex: 11);
         for (var i = 0; i < _voices.Length; i++)

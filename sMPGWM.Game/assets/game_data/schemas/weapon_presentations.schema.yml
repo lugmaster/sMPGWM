@@ -17,53 +17,41 @@ properties:
     items:
       type: object
       additionalProperties: false
-      required:
-      - Id
-      - FireSoundPath
-      - MuzzleScenePath
-      - MuzzleAnimation
-      - ImpactScenePath
-      - ImpactAnimation
+      required: [Id, FireSoundPath, Muzzle, Impact]
       oneOf:
-      - required: [TracerScenePath]
-      - required: [ProjectileScenePath]
+      - title: Hitscan
+        required: [Tracer, TracerDurationMs]
+      - title: Projectile
+        required: [Projectile]
       dependencies:
-        TracerScenePath: [TracerDurationMs]
-        TracerDurationMs: [TracerScenePath]
-        TracerCapacity: [TracerScenePath]
-        TracerShaderPath: [TracerScenePath]
-        ProjectileScenePath: [ProjectileAnimation]
-        ProjectileAnimation: [ProjectileScenePath]
-        ProjectileCapacity: [ProjectileScenePath]
+        Tracer: [TracerDurationMs]
+        TracerDurationMs: [Tracer]
+        TracerCapacity: [Tracer]
+        TracerShaderPath: [Tracer]
+        ProjectileCapacity: [Projectile]
+        ProjectileShaderPath: [Projectile]
       properties:
         Id:
           $ref: '#/definitions/id'
         FireSoundPath:
           $ref: '#/definitions/sound'
-        MuzzleScenePath:
-          $ref: '#/definitions/scene'
-        MuzzleAnimation:
-          type: string
-          pattern: \S
-        TracerScenePath:
-          $ref: '#/definitions/scene'
+        Muzzle:
+          $ref: '#/definitions/sprite'
+        Tracer:
+          $ref: '#/definitions/sprite'
         TracerDurationMs:
           type: integer
           minimum: 1
           maximum: 2147483647
-        ProjectileScenePath:
-          $ref: '#/definitions/scene'
-        ProjectileAnimation:
-          type: string
-          pattern: \S
-        ImpactScenePath:
-          $ref: '#/definitions/scene'
-        ImpactAnimation:
-          type: string
-          pattern: \S
+        Projectile:
+          $ref: '#/definitions/sprite'
+        Impact:
+          $ref: '#/definitions/sprite'
         MuzzleShaderPath:
           $ref: '#/definitions/shader'
         TracerShaderPath:
+          $ref: '#/definitions/shader'
+        ProjectileShaderPath:
           $ref: '#/definitions/shader'
         ImpactShaderPath:
           $ref: '#/definitions/shader'
@@ -112,6 +100,46 @@ definitions:
   id:
     type: string
     pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+  sprite:
+    type: object
+    additionalProperties: false
+    required: [TexturePath, Columns, Rows, FrameCount, FramesPerSecond, Offset]
+    properties:
+      TexturePath:
+        type: string
+        pattern: ^res://(?!.*\.\./)[^\r\n\\]+\.(png|webp|jpg|jpeg|svg|tres|res)(?![\s\S])
+      Columns:
+        type: integer
+        minimum: 1
+        maximum: 4096
+      Rows:
+        type: integer
+        minimum: 1
+        maximum: 4096
+      FrameCount:
+        type: integer
+        minimum: 1
+        maximum: 16777216
+      FramesPerSecond:
+        type: number
+        exclusiveMinimum: 0
+        maximum: 1000
+        default: 25
+      Offset:
+        type: array
+        minItems: 2
+        maxItems: 2
+        items:
+          type: number
+      Region:
+        type: array
+        minItems: 4
+        maxItems: 4
+        items:
+        - {type: integer, minimum: 0, maximum: 2147483647}
+        - {type: integer, minimum: 0, maximum: 2147483647}
+        - {type: integer, minimum: 1, maximum: 2147483647}
+        - {type: integer, minimum: 1, maximum: 2147483647}
   scene:
     type: string
     pattern: ^res://(?!.*\.\./)[^\r\n\\]+\.(tscn|scn)(?![\s\S])

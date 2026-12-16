@@ -1,3 +1,4 @@
+using Godot;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.VfxSystem;
 
@@ -23,14 +24,11 @@ public sealed class VfxAssetProviderTests
             var profile = provider.GetWeaponProfile(index);
             Assert.That(provider.GetWeaponProfile(index), Is.SameAs(profile));
             Assert.That(profile.Id, Is.EqualTo(definitions[index].Id));
-            Assert.That(profile.Muzzle.ResourcePath, Is.EqualTo(definitions[index].MuzzleScenePath));
-            Assert.That(profile.Tracer?.ResourcePath, Is.EqualTo(definitions[index].TracerScenePath));
-            Assert.That(profile.Projectile?.ResourcePath, Is.EqualTo(definitions[index].ProjectileScenePath));
-            Assert.That(profile.ProjectileAnimation?.ToString(), Is.EqualTo(definitions[index].ProjectileAnimation));
-            Assert.That(profile.Impact.ResourcePath, Is.EqualTo(definitions[index].ImpactScenePath));
+            Assert.That(profile.Muzzle.Texture.ResourcePath, Is.EqualTo(definitions[index].Muzzle.TexturePath));
+            Assert.That(profile.Tracer?.Texture.ResourcePath, Is.EqualTo(definitions[index].Tracer?.TexturePath));
+            Assert.That(profile.Projectile?.Texture.ResourcePath, Is.EqualTo(definitions[index].Projectile?.TexturePath));
+            Assert.That(profile.Impact.Texture.ResourcePath, Is.EqualTo(definitions[index].Impact.TexturePath));
             Assert.That(profile.Audio.ResourcePath, Is.EqualTo(definitions[index].FireSoundPath));
-            Assert.That(profile.MuzzleAnimation.ToString(), Is.EqualTo(definitions[index].MuzzleAnimation));
-            Assert.That(profile.ImpactAnimation.ToString(), Is.EqualTo(definitions[index].ImpactAnimation));
             Assert.That(profile.MuzzleDuration, Is.GreaterThan(0));
             Assert.That(profile.ImpactDuration, Is.GreaterThan(0));
         }
@@ -46,25 +44,40 @@ public sealed class VfxAssetProviderTests
     }
 
     [Test]
-    public void PreparationRejectsInvalidSceneRolesAndResourceTypes()
+    public void PreparationRejectsInvalidFlightRolesAndResourceTypes()
     {
         var source = GameplayDefinitions.Current.WeaponPresentations.All[0];
-        Reject(source with { MuzzleScenePath = source.TracerScenePath! }, source.TracerScenePath!);
         var projectile = GameplayDefinitions.Current.WeaponPresentations.GetById("heavy_canon_standard");
-        Reject(projectile with { ProjectileAnimation = "missing_flight" }, "missing_flight");
-        Reject(projectile with { ProjectileScenePath = source.TracerScenePath }, source.TracerScenePath!);
-        Reject(source with { TracerScenePath = source.ImpactScenePath }, source.ImpactScenePath);
-        Reject(source with { FireSoundPath = source.MuzzleScenePath }, source.MuzzleScenePath);
+        Reject(source with { Tracer = null }, source.Id);
+        Reject(projectile with { Tracer = source.Tracer }, projectile.Id);
+        Reject(source with { Muzzle = source.Muzzle with { TexturePath = source.FireSoundPath } }, source.FireSoundPath);
+        Reject(source with { FireSoundPath = source.Muzzle.TexturePath }, source.Muzzle.TexturePath);
         Reject(source with { ImpactShaderPath = source.FireSoundPath }, source.FireSoundPath);
-        Reject(source with { MuzzleAnimation = "missing_muzzle" }, "missing_muzzle");
-        Reject(source with { ImpactAnimation = "missing_impact" }, "missing_impact");
-        var tool = GameplayDefinitions.Current.ToolPresentations.All[0] with { BeamScenePath = source.TracerScenePath! };
+        Reject(projectile with { ProjectileShaderPath = source.FireSoundPath }, source.FireSoundPath);
+        var tool = GameplayDefinitions.Current.ToolPresentations.All[0] with { BeamScenePath = source.Tracer!.TexturePath };
         Assert.That(() => new VfxAssetProvider([], [], [], [tool]),
-            Throws.InvalidOperationException.With.Message.Contains(source.TracerScenePath!));
+            Throws.InvalidOperationException.With.Message.Contains(tool.BeamScenePath));
 
         static void Reject(WeaponPresentationDefinition invalid, string path) =>
             Assert.That(() => new VfxAssetProvider([], [], [invalid], GameplayDefinitions.Current.ToolPresentations.All),
                 Throws.InvalidOperationException.With.Message.Contains(path));
+    }
+
+    [Test]
+    public void PreparationRejectsGridAndCropThatDoNotFitTheTexture()
+    {
+        var source = GameplayDefinitions.Current.WeaponPresentations.GetById("heavy_canon_standard");
+        var sprite = source.Projectile!;
+        Reject(sprite with { Columns = 16, FrameCount = 16, Region = new Rect2I(0, 0, 1792, 40) });
+        Reject(sprite with { Columns = 12 });
+        Reject(sprite with { Rows = 3 });
+        Reject(sprite with { Region = new Rect2I(1, 0, 352, 32) });
+
+        void Reject(WeaponSpriteDefinition invalid)
+        {
+            var error = Assert.Throws<ArgumentException>(() => new VfxAssetProvider([], [], [source with { Projectile = invalid }], []));
+            Assert.That(error!.Message, Does.Contain("heavy_canon_standard.Projectile").And.Contain(sprite.TexturePath));
+        }
     }
 
     [Test]

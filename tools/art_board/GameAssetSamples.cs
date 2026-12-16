@@ -94,50 +94,29 @@ public static class GameAssetSamples
         for (var index = 0; index < assets.WeaponProfileCount; index++)
         {
             var profile = assets.GetWeaponProfile(index);
-            ExportAnimation(directory, samples, profile.Id, "Muzzle", profile.Muzzle, profile.MuzzleAnimation);
-            ExportAnimation(directory, samples, profile.Id, "Impact", profile.Impact, profile.ImpactAnimation);
+            ExportWeaponSprite(directory, samples, profile.Id, "Muzzle", profile.Muzzle);
+            ExportWeaponSprite(directory, samples, profile.Id, "Impact", profile.Impact);
             if (profile.Projectile != null)
-            {
-                ExportAnimation(directory, samples, profile.Id, "Projectile", profile.Projectile, profile.ProjectileAnimation!);
-                continue;
-            }
-            var node = profile.Tracer!.Instantiate<Node2D>();
-            try
-            {
-                var sprite = node.GetNode<Sprite2D>("Visual");
-                using var image = sprite.Texture.GetImage();
-                EnsureUncompressed(image);
-                if (sprite.RegionEnabled)
-                {
-                    using var region = image.GetRegion((Rect2I)sprite.RegionRect);
-                    Save(directory, samples, region, "Weapon effects / " + profile.Id,
-                        "Tracer", profile.Id, profile.Tracer.ResourcePath);
-                }
-                else
-                    Save(directory, samples, image, "Weapon effects / " + profile.Id,
-                        "Tracer", profile.Id, profile.Tracer.ResourcePath);
-            }
-            finally { node.Free(); }
+                ExportWeaponSprite(directory, samples, profile.Id, "Projectile", profile.Projectile);
+            else
+                ExportWeaponSprite(directory, samples, profile.Id, "Tracer", profile.Tracer!);
         }
     }
 
-    private static void ExportAnimation(string directory, List<ArtBoardSample> samples,
-        string profile, string name, PackedScene scene, StringName animation)
+    private static void ExportWeaponSprite(string directory, List<ArtBoardSample> samples,
+        string profile, string name, PreparedWeaponSprite sprite)
     {
-        var node = scene.Instantiate<Node2D>();
-        try
+        using var sheet = sprite.Texture.GetImage();
+        EnsureUncompressed(sheet);
+        var definition = sprite.Definition;
+        var detail = $"{definition.Columns}x{definition.Rows} / offset {definition.Offset}";
+        if (definition.FrameCount > 1) detail += $" / {definition.FramesPerSecond} FPS";
+        for (var frame = 0; frame < definition.FrameCount; frame++)
         {
-            var sprite = node.GetNode<AnimatedSprite2D>("Visual");
-            var frames = sprite.SpriteFrames;
-            var count = frames.GetFrameCount(animation);
-            for (var frame = 0; frame < count; frame++)
-            {
-                using var image = frames.GetFrameTexture(animation, frame).GetImage();
-                Save(directory, samples, image, "Weapon effects / " + profile,
-                    name + " / frame " + (frame + 1), animation.ToString(), scene.ResourcePath);
-            }
+            using var image = sheet.GetRegion(sprite.GetFrameRegion(frame));
+            var label = definition.FrameCount == 1 ? name : name + " / frame " + (frame + 1);
+            Save(directory, samples, image, "Weapon effects / " + profile, label, detail, definition.TexturePath);
         }
-        finally { node.Free(); }
     }
 
     private static void EnsureUncompressed(Image image)

@@ -1,6 +1,6 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene format=3 uid="uid://blm0sjhjonhsk"]
 
-[ext_resource type="Texture2D" path="res://assets/vfx/impacts/metal_impact_heavy_canon_standard/metal_impact_heavy_canon_standard.png" id="1_metal_impact"]
+[ext_resource type="Texture2D" uid="uid://b6paxno6s07p4" path="res://assets/vfx/impacts/metal_impact_heavy_canon_standard/metal_impact_heavy_canon_standard.png" id="1_metal_impact"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_impact_1"]
 atlas = ExtResource("1_metal_impact")
@@ -138,15 +138,17 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_impact_19")
 }],
-"loop": false,
+"loop": 0,
 "name": &"impact",
 "speed": 25.0
 }]
 
-[node name="MetalImpact" type="Node2D"]
+[node name="MetalImpact" type="Node2D" unique_id=1635715042]
 texture_filter = 1
 
-[node name="Visual" type="AnimatedSprite2D" parent="."]
+[node name="Visual" type="AnimatedSprite2D" parent="." unique_id=1381185949]
 sprite_frames = SubResource("SpriteFrames_impact")
 animation = &"impact"
+frame = 18
+frame_progress = 1.0
 offset = Vector2(-5, 0)

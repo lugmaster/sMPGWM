@@ -146,7 +146,10 @@ export function defaultValue(schema, rootSchema = schema, depth = 0) {
     if (Object.hasOwn(source, 'const')) return clone(source.const);
     if (source.enum?.length) return clone(source.enum[0]);
     const variants = source.oneOf ?? source.anyOf;
-    if (variants) return defaultValue(variants[0], rootSchema, depth + 1);
+    if (variants) {
+        const {oneOf, anyOf, ...base} = source;
+        return defaultValue(mergeSchemas(base, resolveSchema(variants[0], rootSchema)), rootSchema, depth + 1);
+    }
     const effective = effectiveSchema(source, undefined, rootSchema);
     const types = Array.isArray(effective.type) ? effective.type : [effective.type];
     const type = types.find(value => value !== 'null') ?? 'null';

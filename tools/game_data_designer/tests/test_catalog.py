@@ -84,10 +84,29 @@ class CatalogTests(unittest.TestCase):
         profiles = documents['weapon_presentations.yml']['WeaponPresentations']
         profiles.append(profiles[0].copy())
         self.assertTrue(any('duplicate weapon_presentations' in e for e in validate_documents(documents, self.schemas)))
-        for field in ('FireSoundPath', 'MuzzleScenePath', 'TracerScenePath', 'ImpactScenePath', 'TracerShaderPath'):
+        for field in ('FireSoundPath', 'TracerShaderPath'):
             with self.subTest(field=field):
                 profiles[-1] = dict(profiles[0], Id='custom_profile', **{field: 'invalid'})
                 self.assertTrue(any(field in e for e in validate_documents(documents, self.schemas)))
+
+    def test_weapon_sprite_fields_are_checked_for_each_role(self):
+        path = 'weapon_presentations.yml'
+        for role in ('Muzzle', 'Impact', 'Tracer', 'Projectile'):
+            with self.subTest(role=role):
+                document = copy.deepcopy(self.documents[path])
+                sprite = next(row[role] for row in document['WeaponPresentations'] if role in row)
+                sprite['TexturePath'] = 'res://../outside.png'
+                errors = schema_errors(document, self.schemas['weapon_presentations.schema.yml'], path)
+                self.assertTrue(any(f'/{role}/TexturePath' in error for error in errors), errors)
+
+    def test_weapon_sprite_grid_must_fit_the_selected_region(self):
+        documents = copy.deepcopy(self.documents)
+        profiles = documents['weapon_presentations.yml']['WeaponPresentations']
+        profile = next(row for row in profiles if row['Id'] == 'heavy_canon_standard')
+        profile['Projectile'].update(Columns=3, Rows=2, FrameCount=7, Region=[0, 0, 95, 64])
+        errors = validate_documents(documents, self.schemas)
+        for field in ('FrameCount', 'Region'):
+            self.assertTrue(any('heavy_canon_standard.Projectile' in error and field in error for error in errors), errors)
 
     def test_enemy_mass_is_required(self):
         documents = copy.deepcopy(self.documents)

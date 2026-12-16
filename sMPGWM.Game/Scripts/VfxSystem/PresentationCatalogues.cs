@@ -22,16 +22,14 @@ internal sealed class PresentationCatalogues
         var weapons = CatalogueParser.Parse(document, Source, row => new WeaponPresentationDefinition(Text(row, "Id"), weaponIndex++)
         {
             FireSoundPath = Text(row, "FireSoundPath"),
-            MuzzleScenePath = Text(row, "MuzzleScenePath"),
-            MuzzleAnimation = Text(row, "MuzzleAnimation"),
-            TracerScenePath = (string?)row["TracerScenePath"],
+            Muzzle = Sprite(row["Muzzle"]!),
+            Tracer = row["Tracer"] is { } tracer ? Sprite(tracer) : null,
             TracerDurationMs = (int?)row["TracerDurationMs"] ?? 0,
-            ProjectileScenePath = (string?)row["ProjectileScenePath"],
-            ProjectileAnimation = (string?)row["ProjectileAnimation"],
-            ImpactScenePath = Text(row, "ImpactScenePath"),
-            ImpactAnimation = Text(row, "ImpactAnimation"),
+            Projectile = row["Projectile"] is { } projectile ? Sprite(projectile) : null,
+            Impact = Sprite(row["Impact"]!),
             MuzzleShaderPath = (string?)row["MuzzleShaderPath"],
             TracerShaderPath = (string?)row["TracerShaderPath"],
+            ProjectileShaderPath = (string?)row["ProjectileShaderPath"],
             ImpactShaderPath = (string?)row["ImpactShaderPath"],
             MuzzleCapacity = (int?)row["MuzzleCapacity"] ?? 192,
             TracerCapacity = (int?)row["TracerCapacity"] ?? 224,
@@ -51,6 +49,16 @@ internal sealed class PresentationCatalogues
 
     internal ToolPresentationDefinition Tool(string id) => Tools.TryGetById(id, out var presentation)
         ? presentation : throw new ArgumentException($"PresentationId: unknown tool presentation '{id}'.");
+
+    private static WeaponSpriteDefinition Sprite(JToken row)
+    {
+        var offset = row["Offset"]!;
+        var sprite = new WeaponSpriteDefinition(Text(row, "TexturePath"), (int)row["Columns"]!, (int)row["Rows"]!,
+            (int)row["FrameCount"]!, Number(row, "FramesPerSecond"), new((float)offset[0]!, (float)offset[1]!),
+            row["Region"] is { } region ? new Rect2I((int)region[0]!, (int)region[1]!, (int)region[2]!, (int)region[3]!) : null);
+        sprite.Validate(row.Path);
+        return sprite;
+    }
 
     private static Color Tint(JToken channels) => new((float)channels[0]!, (float)channels[1]!, (float)channels[2]!);
 }

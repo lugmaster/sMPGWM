@@ -31,13 +31,16 @@ public sealed class VfxAssetProvider
         for (var i = 0; i < _weapons.Length; i++)
         {
             var definition = presentations[i];
-            if ((definition.TracerScenePath == null) == (definition.ProjectileScenePath == null) ||
-                (definition.ProjectileScenePath == null) != (definition.ProjectileAnimation == null))
+            if ((definition.Tracer == null) == (definition.Projectile == null))
                 throw new InvalidOperationException("Expected a tracer or an animated projectile: " + definition.Id);
-            _weapons[i] = new(definition, Load<PackedScene>(definition.MuzzleScenePath),
-                Load<PackedScene>(definition.TracerScenePath ?? definition.ProjectileScenePath!), Load<PackedScene>(definition.ImpactScenePath),
-                Load<AudioStream>(definition.FireSoundPath), LoadMaterial(definition.MuzzleShaderPath),
-                LoadMaterial(definition.TracerShaderPath), LoadMaterial(definition.ImpactShaderPath));
+            _weapons[i] = new(definition,
+                PrepareSprite($"{definition.Id}.Muzzle", definition.Muzzle, definition.MuzzleShaderPath),
+                definition.Tracer == null ? null :
+                    PrepareSprite($"{definition.Id}.Tracer", definition.Tracer, definition.TracerShaderPath),
+                definition.Projectile == null ? null :
+                    PrepareSprite($"{definition.Id}.Projectile", definition.Projectile, definition.ProjectileShaderPath),
+                PrepareSprite($"{definition.Id}.Impact", definition.Impact, definition.ImpactShaderPath),
+                Load<AudioStream>(definition.FireSoundPath));
         }
         _tools = new ToolPresentationProfile[tools.Count];
         for (var i = 0; i < _tools.Length; i++)
@@ -66,8 +69,9 @@ public sealed class VfxAssetProvider
         _explosions.Add(definition, new(definition, Load<Texture2D>(definition.TexturePath)));
     }
 
-    private ShaderMaterial? LoadMaterial(string? path) =>
-        path == null ? null : new ShaderMaterial { Shader = LoadCanvasShader(path) };
+    private PreparedWeaponSprite PrepareSprite(string field, WeaponSpriteDefinition sprite, string? shaderPath) =>
+        new(field, sprite, Load<Texture2D>(sprite.TexturePath),
+            shaderPath == null ? null : new ShaderMaterial { Shader = LoadCanvasShader(shaderPath) });
 
     private Shader LoadCanvasShader(string path)
     {

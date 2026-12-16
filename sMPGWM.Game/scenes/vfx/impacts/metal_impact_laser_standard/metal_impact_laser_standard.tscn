@@ -1,4 +1,4 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://13m6f8s36gov"]
 
 [ext_resource type="Texture2D" uid="uid://ds6p0358mgtvx" path="res://assets/vfx/impacts/metal_impact_laser_standard/metall_impact_laser_standard.png" id="1_impact"]
 
@@ -141,14 +141,14 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_impact_17")
 }],
-"loop": false,
+"loop": 0,
 "name": &"impact",
 "speed": 40.0
 }]
 
-[node name="LaserImpactBurst" type="Node2D"]
+[node name="LaserImpactBurst" type="Node2D" unique_id=165865246]
 texture_filter = 1
 
-[node name="Visual" type="AnimatedSprite2D" parent="."]
+[node name="Visual" type="AnimatedSprite2D" parent="." unique_id=1833670439]
 sprite_frames = SubResource("SpriteFrames_impact")
 animation = &"impact"

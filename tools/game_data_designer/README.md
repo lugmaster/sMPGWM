@@ -52,9 +52,15 @@ After creating a presentation, click **Refresh**. The `PresentationId` picker on
 
 ### WeaponPresentations
 
-Set `FireSoundPath`, `MuzzleScenePath`, `TracerScenePath` and `ImpactScenePath`. For `MuzzleAnimation` and `ImpactAnimation`, enter the exact clip names on each scene's `Visual` sprite. For example, `smg_standard` uses `flash` and `impact`. Set `TracerDurationMs` to the travel time from the muzzle to the endpoint in whole milliseconds, with a minimum of 1.
+Set `FireSoundPath`, `Muzzle` and `Impact` for every profile. Choose **Hitscan** to configure `Tracer` and set `TracerDurationMs` to the travel time in whole milliseconds. Choose **Projectile** to configure the projectile sprite. Muzzle and impact animations play once. Tracers and projectiles loop during travel.
 
-Use **Add field** to override a scene's material with `MuzzleShaderPath`, `TracerShaderPath` or `ImpactShaderPath`. The optional `MuzzleCapacity`, `TracerCapacity` and `ImpactCapacity` limit the number of simultaneous effects in each pool.
+Each sprite uses the same fields. Set `TexturePath` to the sprite sheet. To use only part of the image, add `Region` as `[x, y, width, height]` in pixels from the top left. Divide the selected area into equal cells with `Columns` and `Rows`. Set `FrameCount` to the number of occupied cells in reading order, left to right and then down. Set `FramesPerSecond` for playback speed and `Offset` to shift the centered image by `[x, y]` pixels in local sprite coordinates.
+
+For example, the `heavy_canon_standard` projectile sheet measures 352×32 pixels. With 11 columns, one row and 11 frames, the game displays one 32×32 cell at a time. An offset of `[-5, 0]` aligns the bright center with the firing point.
+
+Use **Add field** to assign `MuzzleShaderPath`, `TracerShaderPath`, `ProjectileShaderPath` or `ImpactShaderPath`. The matching `MuzzleCapacity`, `TracerCapacity`, `ProjectileCapacity` and `ImpactCapacity` limit simultaneous effects in each pool.
+
+The designer reads schemas when it initializes a database. If you see the old scene fields, use a fresh database seeded from the current game files. To keep an existing Compose database, stop its service and start the designer under a new project name with `podman compose -p smpgwm-sprites -f tools/game_data_designer/compose.yml up --build -d --wait`.
 
 ### ToolPresentations
 

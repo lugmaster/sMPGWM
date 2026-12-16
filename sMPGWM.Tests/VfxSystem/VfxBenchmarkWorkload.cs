@@ -65,9 +65,9 @@ internal sealed class VfxBenchmarkWorkload
             for (var i = 0; i < 2; i++)
             {
                 var profile = VfxAssetProvider.Current.GetWeaponProfile(i);
-                emitters.Add(new(parent, pooled, VfxEffectKind.Muzzle, profile.MuzzleDuration, profile.Muzzle, profile.MuzzleFrameEnds, groupRenderer: true));
+                emitters.Add(new(parent, pooled, VfxEffectKind.Muzzle, profile.MuzzleDuration, profile.Muzzle, groupRenderer: true));
                 emitters.Add(new(parent, pooled, VfxEffectKind.Tracer, profile.TracerDuration, profile.Tracer, groupRenderer: true));
-                emitters.Add(new(parent, pooled, VfxEffectKind.Impact, profile.ImpactDuration, profile.Impact, profile.ImpactFrameEnds, groupRenderer: true));
+                emitters.Add(new(parent, pooled, VfxEffectKind.Impact, profile.ImpactDuration, profile.Impact, groupRenderer: true));
             }
             emitters.Add(new(parent, pooled, VfxEffectKind.Shield, .15, groupRenderer: true));
             emitters.Add(new(parent, pooled, VfxEffectKind.ToolBeam, .2, groupRenderer: true));

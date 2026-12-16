@@ -9,7 +9,6 @@ public sealed class VfxEffectInstance
     public Vector2 Offset { get; set; }
     public Vector2 Origin { get; set; }
     public Vector2 Endpoint { get; set; }
-    internal readonly AnimatedSprite2D? Animation;
     internal readonly Sprite2D? Sprite;
     internal readonly ToolBeamEffect? Beam;
     internal readonly Transform2D InitialTransform;
@@ -21,10 +20,9 @@ public sealed class VfxEffectInstance
     internal long ProjectileSequence;
     internal int Frame = -1;
 
-    internal VfxEffectInstance(Node2D node, AnimatedSprite2D? animation)
+    internal VfxEffectInstance(Node2D node)
     {
         Node = node;
-        Animation = animation;
         Sprite = node as Sprite2D;
         Beam = node as ToolBeamEffect;
         InitialTransform = node.Transform;

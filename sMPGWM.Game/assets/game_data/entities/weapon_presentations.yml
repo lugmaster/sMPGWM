@@ -1,48 +1,115 @@
-Version: "3.8"
+Version: "3.9"
 SchemaVersion: "3.0"
 WeaponPresentations:
-# Optional MuzzleShaderPath, TracerShaderPath and ImpactShaderPath override the scene's Visual material.
+# The grid divides the texture or optional Region [x, y, width, height] into equal cells.
+# Frames play left to right, then top to bottom. Offset [x, y] shifts the centered sprite in pixels.
+# Muzzle and Impact play once. Projectile and Tracer loop for their travel time.
 - Id: smg_standard
   FireSoundPath: res://assets/audio/sound_effects/shooting_smg_standard/shooting_smg_standard.wav
-  MuzzleScenePath: res://scenes/vfx/muzzle_flashes/muzzle_smg_standard/muzzle_smg_standard.tscn
-  MuzzleAnimation: flash
-  TracerScenePath: res://scenes/vfx/tracers/tracer_smg_standard/tracer_smg_standard.tscn
+  Muzzle:
+    TexturePath: res://assets/vfx/muzzle_flashes/muzzle_smg_standard/muzzle_smg_standard.png
+    Columns: 2
+    Rows: 1
+    FrameCount: 2
+    FramesPerSecond: 40
+    Offset: [8, 0]
+  Tracer:
+    TexturePath: res://assets/vfx/tracers/tracer_smg_standard/tracer_smg_standard.png
+    Region: [1, 3, 14, 1]
+    Columns: 1
+    Rows: 1
+    FrameCount: 1
+    FramesPerSecond: 1
+    Offset: [-7, 0]
   TracerDurationMs: 80
-  ImpactScenePath: res://scenes/vfx/impacts/metal_impact_smg_standard/metal_impact_smg_standard.tscn
-  ImpactAnimation: impact
+  Impact:
+    TexturePath: res://assets/vfx/impacts/metal_impact_smg_standard/metal_impact_smg_standard.png
+    Columns: 3
+    Rows: 3
+    FrameCount: 9
+    FramesPerSecond: 40
+    Offset: [-4, 0]
   MuzzleCapacity: 192
   TracerCapacity: 224
   ImpactCapacity: 416
 - Id: laser_standard
   FireSoundPath: res://assets/audio/sound_effects/shooting_laser_standard/shooting_laser_standard.wav
-  MuzzleScenePath: res://scenes/vfx/muzzle_flashes/muzzle_laser_standard/muzzle_laser_standard.tscn
-  MuzzleAnimation: flash
-  TracerScenePath: res://scenes/vfx/tracers/tracer_laser_standard/tracer_laser_standard.tscn
+  Muzzle:
+    TexturePath: res://assets/vfx/muzzle_flashes/muzzle_laser_standard/muzzle_laser_standard.png
+    Columns: 4
+    Rows: 1
+    FrameCount: 4
+    FramesPerSecond: 40
+    Offset: [8, 0]
+  Tracer:
+    TexturePath: res://assets/vfx/tracers/tracer_laser_standard/tracer_laser_standard.png
+    Region: [1, 3, 6, 1]
+    Columns: 1
+    Rows: 1
+    FrameCount: 1
+    FramesPerSecond: 1
+    Offset: [-3, 0]
   TracerDurationMs: 80
-  ImpactScenePath: res://scenes/vfx/impacts/metal_impact_laser_standard/metal_impact_laser_standard.tscn
-  ImpactAnimation: impact
+  Impact:
+    TexturePath: res://assets/vfx/impacts/metal_impact_laser_standard/metall_impact_laser_standard.png
+    Columns: 5
+    Rows: 1
+    FrameCount: 5
+    FramesPerSecond: 40
+    Offset: [0, 0]
   MuzzleCapacity: 128
   TracerCapacity: 128
   ImpactCapacity: 224
 - Id: heavy_canon_standard
   FireSoundPath: res://assets/audio/sound_effects/shooting_heavy_canon_standard/shooting_heavy_canon_standard.wav
-  MuzzleScenePath: res://scenes/vfx/muzzle_flashes/muzzle_heavy_canon_standard/muzzle_heavy_canon_standard.tscn
-  MuzzleAnimation: flash
-  ProjectileScenePath: res://scenes/vfx/projectiles/projectile_heavy_canon_standard/projectile_heavy_canon_standard.tscn
-  ProjectileAnimation: flight
-  ImpactScenePath: res://scenes/vfx/impacts/metal_impact_heavy_canon_standard/metal_impact_heavy_canon_standard.tscn
-  ImpactAnimation: impact
+  Muzzle:
+    TexturePath: res://assets/vfx/muzzle_flashes/muzzle_heavy_canon_standard/muzzle_heavy_canon_standard.png
+    Columns: 4
+    Rows: 1
+    FrameCount: 4
+    FramesPerSecond: 40
+    Offset: [8, 0]
+  Projectile:
+    TexturePath: res://assets/vfx/projectiles/projectile_heavy_canon_standard/projectile_heavy_canon_standard.png
+    Columns: 11
+    Rows: 1
+    FrameCount: 11
+    FramesPerSecond: 25
+    Offset: [-5, 0]
+  Impact:
+    TexturePath: res://assets/vfx/impacts/metal_impact_heavy_canon_standard/metal_impact_heavy_canon_standard.png
+    Columns: 19
+    Rows: 1
+    FrameCount: 19
+    FramesPerSecond: 25
+    Offset: [-5, 0]
   MuzzleCapacity: 64
   ProjectileCapacity: 128
   ImpactCapacity: 128
 - Id: plasma_standard
   FireSoundPath: res://assets/audio/sound_effects/shooting_plasma_standard/shooting_plasma_stanard.wav
-  MuzzleScenePath: res://scenes/vfx/muzzle_flashes/muzzle_plasma_standard/muzzle_plasma_standard.tscn
-  MuzzleAnimation: flash
-  TracerScenePath: res://scenes/vfx/tracers/tracer_plasma_standard/tracer_plasma_standard.tscn
+  Muzzle:
+    TexturePath: res://assets/vfx/muzzle_flashes/muzzle_plasma_standard/muzzle_plasma_standard.png
+    Columns: 4
+    Rows: 1
+    FrameCount: 4
+    FramesPerSecond: 40
+    Offset: [8, 0]
+  Tracer:
+    TexturePath: res://assets/vfx/tracers/tracer_plasma_standard/tracer_plasma_standard.png
+    Columns: 1
+    Rows: 1
+    FrameCount: 1
+    FramesPerSecond: 1
+    Offset: [-13, 0]
   TracerDurationMs: 80
-  ImpactScenePath: res://scenes/vfx/impacts/metal_impact_plasma_standard/metal_impact_plasma_standard.tscn
-  ImpactAnimation: impact
+  Impact:
+    TexturePath: res://assets/vfx/impacts/metal_impact_plasma_standard/metall_impact_plasma_standard.png
+    Columns: 5
+    Rows: 1
+    FrameCount: 5
+    FramesPerSecond: 40
+    Offset: [0, 0]
   MuzzleCapacity: 64
   TracerCapacity: 64
   ImpactCapacity: 96

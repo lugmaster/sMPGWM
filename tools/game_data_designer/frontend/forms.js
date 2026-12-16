@@ -152,6 +152,18 @@ export function createForm(container, {
 
         const variants = resolved.oneOf ?? resolved.anyOf;
         if (variants) {
+            const {oneOf, anyOf, ...base} = resolved;
+            function variantFields(index) {
+                const fields = mergeSchemas(base, effectiveSchema(variants[index], current, rootSchema));
+                if (pathPrefix[0] === 'WeaponPresentations' && !path.length) {
+                    const unused = fields.required.includes('Projectile') ? 'Tracer' : 'Projectile';
+                    delete fields.properties[unused];
+                    for (const [key, dependencies] of Object.entries(fields.dependencies)) {
+                        if (dependencies.includes(unused)) delete fields.properties[key];
+                    }
+                }
+                return fields;
+            }
             const selected = variantIndex(variants, current, rootSchema);
             const select = element('select', 'schema-input schema-variant');
             select.setAttribute('aria-label', `${label} variant`);
@@ -162,7 +174,7 @@ export function createForm(container, {
             });
             select.value = String(selected);
             select.addEventListener('change', () => {
-                const chosen = effectiveSchema(variants[Number(select.value)], current, rootSchema);
+                const chosen = variantFields(Number(select.value));
                 const replacement = defaultValue(chosen, rootSchema);
                 if (replacement && typeof replacement === 'object' && !Array.isArray(replacement)) {
                     for (const key of Object.keys(current ?? {})) {
@@ -174,8 +186,7 @@ export function createForm(container, {
                 assign(path, replacement, true);
             });
             wrapper.append(select);
-            const {oneOf, anyOf, ...base} = resolved;
-            renderValue(wrapper, mergeSchemas(base, effectiveSchema(variants[selected], current, rootSchema)), path, label);
+            renderValue(wrapper, variantFields(selected), path, label);
             return;
         }
         renderValue(wrapper, resolved, path, label);

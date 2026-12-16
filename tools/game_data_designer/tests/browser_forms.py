@@ -234,25 +234,47 @@ def run():
                             return record.pointer;
                         };
                     }""")
-                    profile = page.evaluate("renderRecord(snapshot.records.find(row => row.kind === 'weapon_presentations'))")
+                    profile = page.evaluate("""() => {
+                        const record = snapshot.records.find(row => row.kind === 'weapon_presentations' && row.key === 'smg_standard');
+                        const document = snapshot.documents.find(item => item.path === record.document);
+                        const schema = forms.schemaAtPointer(document.schema, record.pointer);
+                        return renderRecord(record, forms.defaultValue(schema, document.schema));
+                    }""")
+                    expect(field(page, profile + ['Muzzle', 'TexturePath'])).to_be_visible()
+                    expect(field(page, profile + ['Tracer', 'TexturePath'])).to_be_visible()
+                    page.evaluate("renderRecord(snapshot.records.find(row => row.kind === 'weapon_presentations' && row.key === 'smg_standard'))")
                     sound = field(page, profile + ['FireSoundPath'])
                     sound.fill('custom.wav')
                     assert not page.evaluate('fixtureForm.validate().valid')
                     sound.fill('res://audio/custom.wav')
                     assert page.evaluate('fixtureForm.validate().valid')
-                    for name, clip in (('MuzzleAnimation', 'custom_flash'), ('ImpactAnimation', 'custom_impact')):
-                        animation = field(page, profile + [name])
-                        animation.fill('')
+                    for role in ('Muzzle', 'Impact', 'Tracer'):
+                        texture = field(page, profile + [role, 'TexturePath'])
+                        texture.fill('sheet.png')
                         assert not page.evaluate('fixtureForm.validate().valid')
-                        animation.fill(clip)
+                        texture.fill('res://custom/sheet.png')
                         assert page.evaluate('fixtureForm.validate().valid')
-                        assert page.evaluate('fixtureForm.getValue()')[name] == clip
+                    expect(field(page, profile + ['Tracer', 'Region', 2])).to_have_value('14')
                     tracer_duration = field(page, profile + ['TracerDurationMs'])
                     for invalid in ('0', '1.5', '2147483648'):
                         tracer_duration.fill(invalid)
                         assert not page.evaluate('fixtureForm.validate().valid'), invalid
                     tracer_duration.fill('100')
                     assert page.evaluate('fixtureForm.validate().valid && fixtureForm.getValue().TracerDurationMs === 100')
+                    page.locator('#form-fixture .schema-variant').select_option(label='Projectile')
+                    expect(tracer_duration).to_have_count(0)
+                    expect(field(page, profile + ['Muzzle', 'TexturePath'])).to_have_value('res://custom/sheet.png')
+                    expect(page.locator('#form-fixture option[value="TracerShaderPath"]')).to_have_count(0)
+                    expect(page.locator('#form-fixture option[value="ProjectileShaderPath"]')).to_have_count(1)
+                    field(page, profile + ['Projectile', 'TexturePath']).fill('res://custom/flight.png')
+                    for key, value in (('Columns', 4), ('Rows', 2), ('FrameCount', 7), ('FramesPerSecond', 24)):
+                        control = field(page, profile + ['Projectile', key])
+                        control.fill('0')
+                        assert not page.evaluate('fixtureForm.validate().valid')
+                        control.fill(str(value))
+                    field(page, profile + ['Projectile', 'Offset', 0]).fill('-3')
+                    assert page.evaluate('fixtureForm.getValue().Projectile.Offset[0] === -3')
+                    assert page.evaluate('fixtureForm.validate().valid')
                     item = page.evaluate("renderRecord(snapshot.records.find(row => row.key === 'vulcan_mk1'))")
                     weapon_profile = field(page, item + ['PresentationId'])
                     expect(weapon_profile.locator('option', has_text='shader')).to_have_count(0)

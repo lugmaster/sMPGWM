@@ -10,8 +10,8 @@ public sealed class VfxEffectPool
     private readonly int[] _active;
     private readonly VfxEffectKind _kind;
     private readonly double _duration;
-    private readonly double[]? _frameEnds;
-    private readonly ExplosionDefinition? _explosion;
+    private readonly int _frameCount;
+    private readonly double _framesPerSecond;
     private int _freeCount;
     private int _highWater;
     private long _dropped;
@@ -20,26 +20,22 @@ public sealed class VfxEffectPool
     internal event Action<Vector2>? Presented;
 
     public VfxEffectPool(Node parent, int capacity, VfxEffectKind kind, double duration,
-        PackedScene? scene = null, double[]? frameEnds = null, Texture2D? texture = null,
+        PreparedWeaponSprite? weapon = null, Texture2D? texture = null,
         ExplosionDefinition? explosion = null, string namePrefix = "Effect", int zIndex = 10,
-        ShaderMaterial? visualMaterial = null, StringName? animationName = null, ToolPresentationProfile? toolProfile = null)
+        ToolPresentationProfile? toolProfile = null)
     {
         ArgumentNullException.ThrowIfNull(parent);
         if (capacity <= 0) throw new ArgumentOutOfRangeException(nameof(capacity));
         if (!double.IsFinite(duration) || duration <= 0) throw new ArgumentOutOfRangeException(nameof(duration));
         if (kind == VfxEffectKind.Explosion && (texture == null || explosion == null))
             throw new ArgumentException("Explosion pools require prepared texture and animation settings.");
-        if (kind == VfxEffectKind.ToolBeam)
-        {
-            ArgumentNullException.ThrowIfNull(toolProfile);
-            scene = toolProfile.Beam;
-        }
-        if (kind is not (VfxEffectKind.Shield or VfxEffectKind.Explosion) && scene == null)
-            throw new ArgumentException("Effect pools require a prepared scene.");
+        if (kind == VfxEffectKind.ToolBeam) ArgumentNullException.ThrowIfNull(toolProfile);
+        if (kind is VfxEffectKind.Muzzle or VfxEffectKind.Tracer or VfxEffectKind.Projectile or VfxEffectKind.Impact)
+            ArgumentNullException.ThrowIfNull(weapon);
         _kind = kind;
         _duration = duration;
-        _frameEnds = frameEnds;
-        _explosion = explosion;
+        _frameCount = weapon?.Definition.FrameCount ?? explosion?.FrameCount ?? 0;
+        _framesPerSecond = weapon?.Definition.FramesPerSecond ?? explosion?.FramesPerSecond ?? 0;
         _effects = new VfxEffectInstance[capacity];
         _free = new int[capacity];
         _active = new int[capacity];
@@ -55,24 +51,16 @@ public sealed class VfxEffectPool
                     Scale = Vector2.One * explosion.Scale,
                     TextureFilter = CanvasItem.TextureFilterEnum.Nearest
                 },
-                _ => scene!.Instantiate<Node2D>()
+                VfxEffectKind.ToolBeam => toolProfile!.Beam.Instantiate<ToolBeamEffect>(),
+                _ => weapon!.CreateSprite()
             };
             node.Name = namePrefix + i;
             node.Visible = false;
             node.ProcessMode = Node.ProcessModeEnum.Disabled;
             node.ZIndex = zIndex;
             parent.AddChild(node);
-            var visual = node.GetNodeOrNull<CanvasItem>("Visual");
-            if (visualMaterial != null)
-            {
-                visual.UseParentMaterial = false;
-                visual.Material = visualMaterial;
-            }
-            var animation = visual as AnimatedSprite2D;
-            animation?.Stop();
-            if (animationName != null) animation!.Animation = animationName;
             if (kind == VfxEffectKind.ToolBeam) ((ToolBeamEffect)node).Initialize(toolProfile!);
-            _effects[i] = new(node, animation);
+            _effects[i] = new(node);
             _free[i] = capacity - i - 1;
         }
     }
@@ -102,12 +90,6 @@ public sealed class VfxEffectPool
         effect.Node.GlobalRotation = angle;
         effect.Node.Modulate = Colors.White;
         effect.Node.SelfModulate = Colors.White;
-        if (effect.Animation != null)
-        {
-            effect.Animation.Stop();
-            effect.Animation.SpeedScale = 1;
-            effect.Animation.SetFrameAndProgress(0, 0);
-        }
         Refresh(effect, nowSeconds);
         return effect;
     }
@@ -150,21 +132,16 @@ public sealed class VfxEffectPool
         }
         else if (_kind is VfxEffectKind.Tracer or VfxEffectKind.Projectile)
             effect.Node.GlobalPosition = effect.Origin.Lerp(effect.Endpoint, (float)Math.Clamp(age / effect.Duration, 0, 1));
-        if (effect.Animation != null && _frameEnds != null)
-        {
-            if (_kind == VfxEffectKind.Projectile) age %= _frameEnds[^1];
-            var frame = 0;
-            while (frame < _frameEnds.Length - 1 && age + 1e-9 >= _frameEnds[frame]) frame++;
-            var start = frame == 0 ? 0 : _frameEnds[frame - 1];
-            effect.Animation.SetFrameAndProgress(frame, (float)Math.Clamp((age - start) / (_frameEnds[frame] - start), 0, 1));
-        }
         if (_kind == VfxEffectKind.Shield)
             effect.Node.Modulate = new Color(1, 1, 1, (float)Math.Clamp(1 - age / effect.Duration, 0, 1));
         else if (_kind == VfxEffectKind.ToolBeam)
             effect.Beam!.SetPhase((float)Math.Clamp(age / effect.Duration, 0, 1));
-        else if (_kind == VfxEffectKind.Explosion)
+        else if (_frameCount > 1)
         {
-            var frame = Math.Min((int)((age + 1e-9) * _explosion!.FramesPerSecond), _explosion.FrameCount - 1);
+            var elapsedFrames = (long)((age + 1e-9) * _framesPerSecond);
+            var frame = _kind is VfxEffectKind.Projectile or VfxEffectKind.Tracer
+                ? (int)(elapsedFrames % _frameCount)
+                : (int)Math.Min(elapsedFrames, _frameCount - 1);
             if (effect.Frame != frame)
             {
                 effect.Sprite!.Frame = frame;
@@ -206,7 +183,6 @@ public sealed class VfxEffectPool
         effect.Duration = 0;
         effect.Local = false;
         effect.Frame = -1;
-        effect.Animation?.Stop();
     }
 
     public void Clear()

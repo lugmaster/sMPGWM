@@ -12,7 +12,6 @@ namespace sMPGWM.Tests.VfxSystem;
 public partial class BaselineShotPresentationController : Node2D
 {
     public const int QueueCapacity = 512;
-    public const double TracerDuration = .08;
     public const double ShieldDuration = .15;
     private readonly NodePath _shipVisualPath = new("ShipVisuals");
     private readonly Pending[] _pending = new Pending[QueueCapacity];
@@ -63,23 +62,20 @@ public partial class BaselineShotPresentationController : Node2D
         {
             var profile = i / 3;
             var kind = i == 6 ? 3 : i % 3;
-            var scene = kind switch { 0 => _profiles[profile].Muzzle, 1 => _profiles[profile].Tracer,
+            var weapon = kind switch { 0 => _profiles[profile].Muzzle, 1 => _profiles[profile].Tracer,
                 2 => _profiles[profile].Impact, _ => null };
-            var ends = kind switch { 0 => _profiles[profile].MuzzleFrameEnds, 2 => _profiles[profile].ImpactFrameEnds, _ => null };
-            var duration = kind switch { 0 => _profiles[profile].MuzzleDuration, 1 => TracerDuration,
+            var duration = kind switch { 0 => _profiles[profile].MuzzleDuration, 1 => _profiles[profile].TracerDuration,
                 2 => _profiles[profile].ImpactDuration, _ => ShieldDuration };
-            var pool = _pools[i] = new(capacities[i], kind, duration, ends);
+            var pool = _pools[i] = new(capacities[i], kind, duration, weapon?.Definition);
             for (var slot = 0; slot < pool.Effects.Length; slot++)
             {
-                var node = scene == null ? new ShieldFlash() : scene.Instantiate<Node2D>();
+                Node2D node = weapon == null ? new ShieldFlash() : weapon.CreateSprite();
                 node.Name = "Effect" + i + "_" + slot;
                 node.Visible = false;
                 node.ProcessMode = ProcessModeEnum.Disabled;
                 node.ZIndex = kind == 3 ? 11 : 10;
                 AddChild(node);
-                var sprite = node.GetNodeOrNull<AnimatedSprite2D>("Visual");
-                sprite?.Stop();
-                pool.Effects[slot] = new(node, sprite);
+                pool.Effects[slot] = new(node);
             }
         }
         for (var i = 0; i < _voices.Length; i++)
@@ -190,12 +186,6 @@ public partial class BaselineShotPresentationController : Node2D
         effect.Node.Modulate = Colors.White;
         effect.Node.SelfModulate = Colors.White;
         effect.Node.Visible = true;
-        if (effect.Animation != null)
-        {
-            effect.Animation.Stop();
-            effect.Animation.SpeedScale = 1;
-            effect.Animation.SetFrameAndProgress(0, 0);
-        }
         UpdateEffect(pool, effect, now);
         return effect;
     }
@@ -227,12 +217,10 @@ public partial class BaselineShotPresentationController : Node2D
         }
         else if (pool.Kind == 1)
             effect.Node.GlobalPosition = effect.Origin.Lerp(effect.Endpoint, (float)Math.Clamp(age / pool.Duration, 0, 1));
-        if (effect.Animation != null && pool.FrameEnds != null)
+        if (pool.Sprite is { FrameCount: > 1 } sprite)
         {
-            var frame = 0;
-            while (frame < pool.FrameEnds.Length - 1 && age + 1e-9 >= pool.FrameEnds[frame]) frame++;
-            var start = frame == 0 ? 0 : pool.FrameEnds[frame - 1];
-            effect.Animation.SetFrameAndProgress(frame, (float)Math.Clamp((age - start) / (pool.FrameEnds[frame] - start), 0, 1));
+            var frame = (int)((age + 1e-9) * sprite.FramesPerSecond);
+            ((Sprite2D)effect.Node).Frame = pool.Kind == 1 ? frame % sprite.FrameCount : Math.Min(frame, sprite.FrameCount - 1);
         }
         if (pool.Kind == 3) effect.Node.Modulate = new Color(1, 1, 1, (float)(1 - age / pool.Duration));
     }
@@ -245,7 +233,6 @@ public partial class BaselineShotPresentationController : Node2D
         effect.Origin = Vector2.Zero;
         effect.Endpoint = Vector2.Zero;
         effect.StartTick = 0;
-        effect.Animation?.Stop();
     }
 
     public void Clear(long cutoffTick, Guid session = default)
@@ -284,30 +271,29 @@ public partial class BaselineShotPresentationController : Node2D
         public readonly int[] Active;
         public readonly int Kind;
         public readonly double Duration;
-        public readonly double[]? FrameEnds;
+        public readonly WeaponSpriteDefinition? Sprite;
         public int FreeCount;
         public int ActiveCount;
         public int HighWater;
         public long Dropped;
         public EffectPoolMetrics Metrics => new(Effects.Length, ActiveCount, HighWater, Dropped);
 
-        public Pool(int capacity, int kind, double duration, double[]? frameEnds)
+        public Pool(int capacity, int kind, double duration, WeaponSpriteDefinition? sprite)
         {
             Effects = new Effect[capacity];
             Free = new int[capacity];
             Active = new int[capacity];
             Kind = kind;
             Duration = duration;
-            FrameEnds = frameEnds;
+            Sprite = sprite;
             FreeCount = capacity;
             for (var i = 0; i < capacity; i++) Free[i] = i;
         }
     }
 
-    internal sealed class Effect(Node2D node, AnimatedSprite2D? animation)
+    internal sealed class Effect(Node2D node)
     {
         public readonly Node2D Node = node;
-        public readonly AnimatedSprite2D? Animation = animation;
         public long StartTick;
         public bool Local;
         public Vector2 Origin;

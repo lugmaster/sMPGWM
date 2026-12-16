@@ -1,6 +1,6 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene format=3 uid="uid://boiq1l73csdgp"]
 
-[ext_resource type="Texture2D" path="res://assets/vfx/muzzle_flashes/muzzle_laser_standard/muzzle_laser_standard.png" id="1_muzzle"]
+[ext_resource type="Texture2D" uid="uid://bunm3x0q4rq30" path="res://assets/vfx/muzzle_flashes/muzzle_laser_standard/muzzle_laser_standard.png" id="1_muzzle"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flash_1"]
 atlas = ExtResource("1_muzzle")
@@ -37,15 +37,17 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_flash_4")
 }],
-"loop": false,
+"loop": 0,
 "name": &"flash",
 "speed": 40.0
 }]
 
-[node name="MuzzleFlash" type="Node2D"]
+[node name="MuzzleFlash" type="Node2D" unique_id=601416364]
 texture_filter = 1
 
-[node name="Visual" type="AnimatedSprite2D" parent="."]
+[node name="Visual" type="AnimatedSprite2D" parent="." unique_id=311107581]
 sprite_frames = SubResource("SpriteFrames_flash")
 animation = &"flash"
+frame = 3
+frame_progress = 1.0
 offset = Vector2(8, 0)

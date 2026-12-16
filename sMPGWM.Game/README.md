@@ -104,12 +104,27 @@ Every `PresentationId` selects a profile in [weapon_presentations.yml](assets/ga
 
 | Collection | Used by | Resources |
 |---|---|---|
-| `WeaponPresentations` | Light, medium and heavy weapons, plus `Weapon` in `enemies.yml` | `FireSoundPath`, `MuzzleScenePath`, `TracerScenePath`, `ImpactScenePath` |
+| `WeaponPresentations` | Light, medium and heavy weapons, plus `Weapon` in `enemies.yml` | `FireSoundPath`, `Muzzle`, `Tracer` or `Projectile`, `Impact` |
 | `ToolPresentations` | Mining and repairing lasers | `BeamScenePath`, `BeamShaderPath`, optional `PulseSoundPath` |
 
-Use Godot `res://` paths. Muzzle and impact scenes need a `Node2D` root with an `AnimatedSprite2D` child named `Visual`. Set `MuzzleAnimation` and `ImpactAnimation` to clip names from each sprite's `SpriteFrames`. The bundled clips are `flash` and `impact`. Tracers use a textured `Sprite2D` named `Visual`. Set `TracerDurationMs` to change how long the tracer takes to reach the endpoint.
+Every weapon sprite uses the same settings. For example, the `heavy_canon_standard` profile uses this block for its 352×32 projectile sheet.
 
-Add `MuzzleShaderPath`, `TracerShaderPath` or `ImpactShaderPath` to replace that sprite's material with a `canvas_item` shader. Omitting these fields preserves the scene materials. Optional `MuzzleCapacity`, `TracerCapacity` and `ImpactCapacity` set how many effects the game prepares for simultaneous use.
+```yaml
+Projectile:
+  TexturePath: res://assets/vfx/projectiles/projectile_heavy_canon_standard/projectile_heavy_canon_standard.png
+  Columns: 11
+  Rows: 1
+  FrameCount: 11
+  FramesPerSecond: 25
+  Offset: [-5, 0]
+```
+
+- Set `TexturePath` to an imported Godot texture. To crop it first, add `Region: [x, y, width, height]` in pixels from the top left. Omit `Region` to use the whole sheet.
+- Divide the selected area into equal cells with `Columns` and `Rows`. Here each frame is 32×32. `FrameCount` selects cells from left to right, then top to bottom. Leave unused cells at the end. For a static sprite set all three values and `FramesPerSecond` to 1.
+- `Offset` moves the centered sprite by `[x, y]` pixels in local coordinates. Positive X moves forward and positive Y moves down before rotation. The example moves the bright center at (21, 16) back five pixels to the fixture.
+- `Muzzle` and `Impact` play once for `FrameCount / FramesPerSecond` seconds. A hitscan profile needs `Tracer` and `TracerDurationMs`. A projectile profile needs `Projectile`. Both flight animations loop during travel. Animation speed and offset leave the simulated path and contact time unchanged.
+
+Optional profile fields `MuzzleShaderPath`, `TracerShaderPath`, `ProjectileShaderPath` and `ImpactShaderPath` select a `canvas_item` shader for the matching sprite. Use `MuzzleCapacity`, `TracerCapacity`, `ProjectileCapacity` and `ImpactCapacity` to set the number of simultaneous effects for each role in the profile.
 
 The shared `shader` tool profile uses a `ToolBeamEffect` scene with a `Polygon2D` child named `Beam`. The shader receives the pulse's progress from 0 to 1 in the `phase` uniform. `MiningColor` and `RepairingColor` supply RGB tints with each channel between 0 and 1.
 

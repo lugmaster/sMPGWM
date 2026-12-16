@@ -109,6 +109,16 @@ class DesignerBackendTests(unittest.TestCase):
             document = parse_yaml((folder / record['document']).read_bytes())
             self.assertEqual('blue_smg', at_pointer(document, record['pointer'] + path))
 
+    def test_projectile_sprite_edits_survive_export(self):
+        snapshot = self.store.snapshot()
+        heavy = self.record(snapshot, 'weapon_presentations', 'heavy_canon_standard')
+        heavy['value']['Projectile'].update(TexturePath='res://custom/flight.png', Region=[4, 8, 128, 64],
+                                            Columns=4, Rows=2, FrameCount=7, FramesPerSecond=24, Offset=[-3, 1])
+        heavy['value']['ProjectileShaderPath'] = 'res://custom/glow.gdshader'
+        result = self.commit(snapshot, [heavy])
+        path = self.exports / result['export']['directory'] / 'weapon_presentations.yml'
+        self.assertIn(heavy['value'], parse_yaml(path.read_bytes())['WeaponPresentations'])
+
     def test_tool_presentation_renames_do_not_change_weapon_references(self):
         snapshot = self.store.snapshot()
         base = self.record(snapshot, 'tool_presentations', 'shader')

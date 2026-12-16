@@ -1,4 +1,5 @@
 using Godot;
+using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.VfxSystem;
 using sMPGWM.Scripts.WeaponSystem;
@@ -28,7 +29,67 @@ public sealed class CombatPresentationTests
     }
 
     [Test]
-    public void ThirdProfileMixesScenesSoundAndShadersAndKeepsTheSharedShield()
+    public void EditedPresentationSpritesShareTheSheetAndRespectTheirOwnGridsAndLifetimes()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "weapon_presentations.yml") return;
+            var rows = (JArray)document["WeaponPresentations"]!;
+            var smg = GameplayTestData.Find(rows, "smg_standard");
+            var heavy = GameplayTestData.Find(rows, "heavy_canon_standard");
+            var sprite = new JObject
+            {
+                ["TexturePath"] = smg["Impact"]!["TexturePath"],
+                ["Region"] = new JArray(4, 8, 96, 64),
+                ["Columns"] = 3, ["Rows"] = 2, ["FrameCount"] = 5,
+                ["FramesPerSecond"] = 12.5, ["Offset"] = new JArray(-2.5, 3)
+            };
+            heavy["Projectile"] = sprite;
+            heavy["ProjectileShaderPath"] = "res://assets/shaders/tool_beam.gdshader";
+            smg["Tracer"] = sprite.DeepClone();
+            smg["TracerDurationMs"] = 600;
+            smg["Muzzle"]!["FramesPerSecond"] = 4;
+            smg["Impact"]!["Offset"] = new JArray(-6, 2);
+        });
+        var provider = new VfxAssetProvider([], [], data.WeaponPresentations.All, []);
+        var session = Guid.NewGuid();
+        var effects = Create(session, provider);
+        try
+        {
+            var flight = Flight(session);
+            effects.EnqueueProjectile(flight);
+            effects.Enqueue(Shot(session) with { Item = 2 });
+            effects.Advance(10);
+            var projectile = (Sprite2D)FindVisible(effects, flight.Profile * 3 + 1)!;
+            var tracer = (Sprite2D)FindVisible(effects, 1)!;
+            var impact = (Sprite2D)FindVisible(effects, 2)!;
+            Assert.That(projectile.Texture, Is.SameAs(impact.Texture));
+            Assert.That(projectile.Material, Is.TypeOf<ShaderMaterial>());
+            Assert.That(projectile.GetRect().Size, Is.EqualTo(new Vector2(32, 32)));
+            Assert.That(projectile.Offset, Is.EqualTo(new Vector2(-2.5f, 3)));
+            Assert.That(impact.Offset, Is.EqualTo(new Vector2(-6, 2)));
+            Assert.That(impact.GetRect().Size, Is.EqualTo(new Vector2(72, 64)));
+            Assert.That(tracer.RegionRect, Is.EqualTo(new Rect2(4, 8, 96, 64)));
+            effects.Advance(30);
+            Assert.That(projectile.FrameCoords, Is.EqualTo(new Vector2I(1, 1)));
+            Assert.That(provider.GetWeaponProfile(flight.Profile).Projectile!.GetFrameRegion(4),
+                Is.EqualTo(new Rect2I(36, 40, 32, 32)));
+            Assert.That(tracer.Frame, Is.EqualTo(4));
+            Assert.That(impact.Visible, Is.False);
+            Assert.That(((Sprite2D)FindVisible(effects, 0)!).Frame, Is.EqualTo(1));
+            effects.Advance(34);
+            Assert.That(tracer.Frame, Is.Zero);
+            Assert.That(projectile.Frame, Is.Zero);
+            effects.Advance(46);
+            Assert.That(tracer.Visible, Is.False);
+            Assert.That(projectile.Visible, Is.True);
+            Assert.That(effects.MuzzleMetrics(0).Active, Is.Zero);
+        }
+        finally { effects.Free(); }
+    }
+
+    [Test]
+    public void ThirdProfileMixesSpritesSoundAndShadersAndKeepsTheSharedShield()
     {
         var data = GameplayDefinitions.Current;
         var smg = data.WeaponPresentations.All[0];
@@ -39,7 +100,7 @@ public sealed class CombatPresentationTests
             Id = "custom",
             Index = 2,
             FireSoundPath = laser.FireSoundPath,
-            TracerScenePath = laser.TracerScenePath,
+            Tracer = laser.Tracer,
             TracerDurationMs = 200,
             MuzzleShaderPath = shader,
             TracerShaderPath = "res://assets/shaders/tool_beam.gdshader",
@@ -51,9 +112,9 @@ public sealed class CombatPresentationTests
         var provider = new VfxAssetProvider([], [], [smg, laser, custom], data.ToolPresentations.All);
         var profile = provider.GetWeaponProfile(2);
         Assert.That(profile.Id, Is.EqualTo("custom"));
-        Assert.That(profile.Muzzle, Is.SameAs(provider.GetWeaponProfile(0).Muzzle));
-        Assert.That(profile.Tracer, Is.SameAs(provider.GetWeaponProfile(1).Tracer));
-        Assert.That(profile.Impact, Is.SameAs(provider.GetWeaponProfile(0).Impact));
+        Assert.That(profile.Muzzle.Texture, Is.SameAs(provider.GetWeaponProfile(0).Muzzle.Texture));
+        Assert.That(profile.Tracer!.Texture, Is.SameAs(provider.GetWeaponProfile(1).Tracer!.Texture));
+        Assert.That(profile.Impact.Texture, Is.SameAs(provider.GetWeaponProfile(0).Impact.Texture));
         Assert.That(profile.Audio, Is.SameAs(provider.GetWeaponProfile(1).Audio));
 
         var session = Guid.NewGuid();
@@ -75,7 +136,7 @@ public sealed class CombatPresentationTests
             Assert.That(ShaderPath(8), Is.EqualTo(custom.ImpactShaderPath));
             effects.Enqueue(Shot(session, 0) with { Sequence = 2 });
             effects.Advance(10);
-            Assert.That(FindVisible(effects, 0)!.GetNode<CanvasItem>("Visual").Material, Is.Null);
+            Assert.That(FindVisible(effects, 0)!.Material, Is.Null);
             Assert.That(effects.ShieldMetrics.Active, Is.EqualTo(2));
             effects.Advance(16);
             Assert.That(effects.TracerMetrics(0).Active, Is.Zero);
@@ -85,7 +146,7 @@ public sealed class CombatPresentationTests
             Assert.That(effects.TracerMetrics(2).Active, Is.Zero);
 
             string ShaderPath(int pool) =>
-                ((ShaderMaterial)FindVisible(effects, pool)!.GetNode<CanvasItem>("Visual").Material).Shader.ResourcePath;
+                ((ShaderMaterial)FindVisible(effects, pool)!.Material).Shader.ResourcePath;
         }
         finally { effects.Free(); }
     }
@@ -93,9 +154,9 @@ public sealed class CombatPresentationTests
     [TestCase("smg_standard", 9, false, false)]
     [TestCase("smg_standard", 9, true, false)]
     [TestCase("smg_standard", 9, true, true)]
-    [TestCase("laser_standard", 17, false, false)]
-    [TestCase("laser_standard", 17, true, false)]
-    [TestCase("laser_standard", 17, true, true)]
+    [TestCase("laser_standard", 5, false, false)]
+    [TestCase("laser_standard", 5, true, false)]
+    [TestCase("laser_standard", 5, true, true)]
     [TestCase("plasma_standard", 5, false, false)]
     [TestCase("plasma_standard", 5, true, false)]
     [TestCase("plasma_standard", 5, true, true)]
@@ -124,7 +185,8 @@ public sealed class CombatPresentationTests
             {
                 Assert.That(activeImpact!.GlobalPosition, Is.EqualTo(shot.Endpoint));
                 Assert.That(Mathf.Abs(Mathf.AngleDifference(activeImpact.GlobalRotation, shot.Normal.Angle())), Is.LessThan(.00001));
-                Assert.That(activeImpact.GetNode<AnimatedSprite2D>("Visual").SpriteFrames.GetFrameCount("impact"), Is.EqualTo(frames));
+                var sprite = (Sprite2D)activeImpact;
+                Assert.That(sprite.Hframes * sprite.Vframes, Is.EqualTo(frames));
             }
             effects.Advance(40);
             Assert.That(effects.ActiveEffects, Is.Zero);
@@ -149,8 +211,8 @@ public sealed class CombatPresentationTests
             effects.Advance(10, 9);
             Assert.That(effects.PendingCount, Is.EqualTo(2));
             Assert.That(FindVisible(effects, plasma * 3 + 2)!.GlobalPosition, Is.EqualTo(shot.Endpoint));
-            var flash = FindVisible(effects, plasma * 3)!.GetNode<AnimatedSprite2D>("Visual");
-            Assert.That(flash.SpriteFrames.GetFrameCount("flash"), Is.EqualTo(4));
+            var flash = (Sprite2D)FindVisible(effects, plasma * 3)!;
+            Assert.That(flash.Hframes, Is.EqualTo(4));
             var tracer = FindVisible(effects, plasma * 3 + 1)!;
             Assert.That(tracer.GlobalPosition, Is.EqualTo(shot.Origin));
             Assert.That(tracer.GlobalRotation, Is.EqualTo(Vector2.Down.Angle()).Within(.00001));
@@ -178,21 +240,22 @@ public sealed class CombatPresentationTests
             Assert.That(smg.MuzzleDuration, Is.EqualTo(.05).Within(.00001));
             Assert.That(smg.ImpactDuration, Is.EqualTo(.225).Within(.00001));
             Assert.That(laser.MuzzleDuration, Is.EqualTo(.1).Within(.00001));
-            Assert.That(laser.ImpactDuration, Is.EqualTo(.425).Within(.00001));
+            Assert.That(laser.ImpactDuration, Is.EqualTo(.125).Within(.00001));
             effects.Enqueue(Shot(session, 1));
             effects.Advance(14.5);
-            Assert.That(FindVisible(effects, 3)!.GetNode<AnimatedSprite2D>("Visual").Frame, Is.EqualTo(3));
-            Assert.That(FindVisible(effects, 5)!.GetNode<AnimatedSprite2D>("Visual").Frame, Is.EqualTo(3));
+            Assert.That(((Sprite2D)FindVisible(effects, 3)!).Frame, Is.EqualTo(3));
+            Assert.That(((Sprite2D)FindVisible(effects, 5)!).Frame, Is.EqualTo(3));
             Assert.That(FindVisible(effects, 5)!.Modulate.A, Is.EqualTo(1));
             var arc = FindVisible(effects, ShieldPool)!;
             Assert.That(arc.Modulate.A, Is.EqualTo(.5f).Within(.00001));
             Assert.That(arc.ZIndex, Is.GreaterThan(FindVisible(effects, 5)!.ZIndex));
             effects.Advance(16);
             Assert.That(effects.MuzzleMetrics(1).Active, Is.Zero);
-            effects.Advance(19);
-            Assert.That(effects.ShieldMetrics.Active, Is.Zero);
             Assert.That(effects.ImpactMetrics(1).Active, Is.EqualTo(1));
-            effects.Advance(35.5);
+            effects.Advance(17.5);
+            Assert.That(effects.ImpactMetrics(1).Active, Is.Zero);
+            Assert.That(effects.ShieldMetrics.Active, Is.EqualTo(1));
+            effects.Advance(19);
             Assert.That(effects.ActiveEffects, Is.Zero);
         }
         finally { effects.Free(); }
@@ -225,7 +288,7 @@ public sealed class CombatPresentationTests
             effects.Enqueue(shot with { Tick = 61, Sequence = 226 });
             effects.Advance(61);
             Assert.That(FindVisible(effects, ShieldPool)!.Modulate.A, Is.EqualTo(1));
-            Assert.That(FindVisible(effects, 5)!.GetNode<AnimatedSprite2D>("Visual").Frame, Is.Zero);
+            Assert.That(((Sprite2D)FindVisible(effects, 5)!).Frame, Is.Zero);
             Assert.That(effects.ActiveEffects, Is.EqualTo(4));
         }
         finally { effects.Free(); }
@@ -243,7 +306,7 @@ public sealed class CombatPresentationTests
             effects.Advance(10, 9);
             Assert.That(effects.PendingCount, Is.EqualTo(1));
             Assert.That(effects.ActiveEffects, Is.Zero);
-            effects.Advance(20, 20);
+            effects.Advance(20, 18);
             Assert.That(effects.ActiveEffects, Is.EqualTo(1));
             effects.Clear(20, session);
             effects.Enqueue(shot);
@@ -319,14 +382,20 @@ public sealed class CombatPresentationTests
             Assert.That(effects.TracerMetrics(profile).Active, Is.Zero);
             Assert.That(effects.ImpactMetrics(profile).Active, Is.Zero);
             Assert.That(effects.GetNode<AudioStreamPlayer2D>("ShotVoice0").Stream, Is.SameAs(art.Audio));
-            Assert.That(FindVisible(effects, profile * 3)!.GetNode<AnimatedSprite2D>("Visual").SpriteFrames.GetFrameCount("flash"), Is.EqualTo(4));
-            var dummy = FindVisible(effects, profile * 3 + 1)!;
-            var visual = dummy.GetNode<AnimatedSprite2D>("Visual");
-            Assert.That(visual.SpriteFrames.GetFrameCount("flight"), Is.EqualTo(16));
+            Assert.That(((Sprite2D)FindVisible(effects, profile * 3)!).Hframes, Is.EqualTo(4));
+            var dummy = (Sprite2D)FindVisible(effects, profile * 3 + 1)!;
+            Assert.That(dummy.Hframes, Is.EqualTo(11));
+            Assert.That(dummy.Vframes, Is.EqualTo(1));
+            Assert.That(dummy.GetRect().Size, Is.EqualTo(new Vector2(32, 32)));
+            Assert.That(dummy.ToGlobal(dummy.GetRect().Position + new Vector2(21, 16)), Is.EqualTo(flight.Origin));
+            for (var i = 0; i <= 11; i++)
+            {
+                effects.Advance(10 + i * 60d / 25);
+                Assert.That(dummy.Frame, Is.EqualTo(i % 11));
+            }
             effects.Advance(40);
             Assert.That(dummy.GlobalPosition, Is.EqualTo(new Vector2(410, 20)));
-            effects.Advance(52);
-            Assert.That(visual.Frame, Is.EqualTo(1));
+            Assert.That(dummy.Frame, Is.EqualTo(1));
             var impact = flight with { Tick = 53, Kind = ProjectileEventKind.Impact, Position = new(575, 20),
                 Normal = Vector2.Left, ShieldContact = true };
             effects.EnqueueProjectile(impact);
@@ -338,7 +407,7 @@ public sealed class CombatPresentationTests
             Assert.That(effects.ShieldMetrics.Active, Is.EqualTo(1));
             var hit = FindVisible(effects, profile * 3 + 2)!;
             Assert.That(hit.GlobalPosition, Is.EqualTo(impact.Position));
-            Assert.That(hit.GetNode<AnimatedSprite2D>("Visual").SpriteFrames.GetFrameCount("impact"), Is.EqualTo(19));
+            Assert.That(((Sprite2D)hit).Hframes, Is.EqualTo(19));
             Assert.That(art.ImpactDuration, Is.EqualTo(.76).Within(.00001));
             effects.Advance(99);
             Assert.That(effects.ActiveEffects, Is.Zero);
