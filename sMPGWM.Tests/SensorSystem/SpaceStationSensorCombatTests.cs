@@ -1,8 +1,10 @@
 using Godot;
 using sMPGWM.Scripts.CollisionSystem;
+using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.SensorSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
@@ -36,6 +38,32 @@ public sealed class SpaceStationSensorCombatTests
         var center = Vector2.Zero;
         foreach (var point in points) center += point;
         return station.Position + center / points.Length;
+    }
+
+    [Test]
+    public void RocketsCanTrackSelectableStationsInRangeAndHitMultiplePolygonsOnlyOnce()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var shooter = world.Players[1].ControlledShip!;
+        var station = InstallStation(world);
+        shooter.GlobalPosition = new(-2000, 0);
+        Assert.That(ProjectileTarget.Select(world, shooter, -station.Id, null), Is.EqualTo(default(ProjectileTarget)));
+        shooter.GlobalPosition = Vector2.Zero;
+        var target = ProjectileTarget.Select(world, shooter, -station.Id, null);
+        Assert.That(target.TryGetPosition(world, 1, out var position), Is.True);
+        Assert.That(position, Is.EqualTo(station.Position));
+        var radius = world.StationAssets!.Get(station.DefinitionIndex).Radius;
+        var damage = DamageRequest.Neutral(20);
+        var shield = station.Runtime.Shield;
+        Assert.That(ProjectileBlast.Apply(world, position, radius, shooter.EntityId, 1, null, 0, damage, 0), Is.False);
+        Assert.That(station.Runtime.Shield, Is.EqualTo(shield - 20));
+        Assert.That(ProjectileBlast.Apply(world, PickPoint(world, station), 1, shooter.EntityId, 1, null, station.Id, damage, 0), Is.True);
+        Assert.That(station.Runtime.Shield, Is.EqualTo(shield - 40));
+        world.DamageSpaceStation(station.Id, 100000, 0);
+        Assert.That(target.TryGetPosition(world, 1, out _), Is.False);
+        Assert.That(ProjectileTarget.Select(world, shooter, -station.Id, null), Is.EqualTo(default(ProjectileTarget)));
     }
 
     [Test]

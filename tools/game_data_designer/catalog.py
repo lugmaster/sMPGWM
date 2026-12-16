@@ -93,6 +93,7 @@ _TOOL_SCALARS = {**_GAMEPLAY_SCALARS, 'PresentationId': 'tool_presentations'}
 # The same field name can refer to different catalogues within a single row.
 ROW_REFERENCES = {
     'explosion_definitions.yml': {('ExplosionDefinitions', 'SoundId'): 'sound_effects'},
+    'weapon_presentations.yml': {('WeaponPresentations', 'ImpactExplosionId'): 'explosions'},
     'ship_presentations.yml': {('ShipPresentations', 'ExplosionId'): 'explosions'},
     'space_station_presentations.yml': {('SpaceStationPresentations', 'ExplosionId'): 'explosions'},
     'ship_definitions.yml': {('Ships', 'PresentationId'): 'ship_presentations'},

@@ -22,3 +22,73 @@ ProjectileDefinitions:
   MaxLifetimeMs: 5000
   Collision: FirstHostileShipOrWorld
   ExpireWithoutImpact: Discard
+- Id: rocket_mk1
+  DisplayName: Rocket Mk1
+  Description: "A guided rocket with a physical blast."
+  Speed: 750
+  MaxLifetimeMs: 3000
+  Collision: FirstHostileShipOrWorld
+  ExpireWithoutImpact: Discard
+  Guidance:
+    TurnRateDegreesPerSecond: 90
+    BreakAngleDegrees: 60
+  AreaDamage:
+    DamageSource: physical
+    Damage: 120
+    Radius: 100
+- Id: rocket_mk2
+  DisplayName: Rocket Mk2
+  Description: "A guided rocket with a physical blast."
+  Speed: 750
+  MaxLifetimeMs: 3000
+  Collision: FirstHostileShipOrWorld
+  ExpireWithoutImpact: Discard
+  Guidance:
+    TurnRateDegreesPerSecond: 90
+    BreakAngleDegrees: 60
+  AreaDamage:
+    DamageSource: physical
+    Damage: 190
+    Radius: 100
+- Id: rocket_mk3
+  DisplayName: Rocket Mk3
+  Description: "A guided rocket with a physical blast."
+  Speed: 750
+  MaxLifetimeMs: 3000
+  Collision: FirstHostileShipOrWorld
+  ExpireWithoutImpact: Discard
+  Guidance:
+    TurnRateDegreesPerSecond: 90
+    BreakAngleDegrees: 60
+  AreaDamage:
+    DamageSource: physical
+    Damage: 276
+    Radius: 100
+- Id: rocket_mk4
+  DisplayName: Rocket Mk4
+  Description: "A guided rocket with a physical blast."
+  Speed: 750
+  MaxLifetimeMs: 3000
+  Collision: FirstHostileShipOrWorld
+  ExpireWithoutImpact: Discard
+  Guidance:
+    TurnRateDegreesPerSecond: 90
+    BreakAngleDegrees: 60
+  AreaDamage:
+    DamageSource: physical
+    Damage: 378
+    Radius: 100
+- Id: rocket_mk5
+  DisplayName: Rocket Mk5
+  Description: "A guided rocket with a physical blast."
+  Speed: 750
+  MaxLifetimeMs: 3000
+  Collision: FirstHostileShipOrWorld
+  ExpireWithoutImpact: Discard
+  Guidance:
+    TurnRateDegreesPerSecond: 90
+    BreakAngleDegrees: 60
+  AreaDamage:
+    DamageSource: physical
+    Damage: 496
+    Radius: 100

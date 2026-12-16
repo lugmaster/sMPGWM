@@ -12,7 +12,7 @@ public static class ProjectileEventCodec
     public const long Live = -1;
 
     internal static bool IsFlight(ProjectileEventKind kind) =>
-        kind is ProjectileEventKind.Launch or ProjectileEventKind.Baseline;
+        kind is ProjectileEventKind.Launch or ProjectileEventKind.Baseline or ProjectileEventKind.Correction;
 
     public static bool IsValid(in ProjectileEvent value, int profileCount)
     {
@@ -21,7 +21,7 @@ public static class ProjectileEventCodec
             value.Entity < 0 || value.Generation is < 0 or > SnapshotEnvelope.MaxTick ||
             value.Item is 0 or >= long.MaxValue || value.Sequence is <= 0 or long.MaxValue) return false;
         if (IsFlight(value.Kind))
-            return (value.Entity > 0 || value.Kind == ProjectileEventKind.Baseline) && value.Muzzle >= 0 &&
+            return (value.Entity > 0 || value.Kind != ProjectileEventKind.Launch) && value.Muzzle >= 0 &&
                 value.Origin.IsFinite() && value.Velocity.IsFinite() && value.Velocity != default &&
                 value.DurationTicks is > 0 and < SnapshotEnvelope.MaxTick && !value.ShieldContact;
         if (!value.Position.IsFinite()) return false;

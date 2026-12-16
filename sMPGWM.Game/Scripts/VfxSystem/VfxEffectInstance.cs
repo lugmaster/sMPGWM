@@ -13,6 +13,7 @@ public sealed class VfxEffectInstance
     internal readonly ToolBeamEffect? Beam;
     internal readonly Transform2D InitialTransform;
     internal double StartSeconds;
+    internal double AnimationStartSeconds;
     internal double Duration;
     internal bool Local;
     internal bool Presented;

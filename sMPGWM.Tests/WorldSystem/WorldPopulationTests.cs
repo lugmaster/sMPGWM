@@ -33,6 +33,12 @@ public sealed class WorldPopulationTests
         Assert.That(Equipment(development, "engine")!.DefinitionId, Is.EqualTo("impuls_thruster"));
         Assert.That(CargoCount(starter, "iron_ore"), Is.Zero);
         Assert.That(CargoCount(development, "iron_ore"), Is.EqualTo(1250));
+        for (var tier = 1; tier <= 5; tier++)
+        {
+            var launcher = "rocket_launcher_mk" + tier;
+            Assert.That(CargoCount(starter, launcher), Is.Zero);
+            Assert.That(CargoCount(development, launcher), Is.EqualTo(1));
+        }
         var inventoryRevision = development.InventoryController.ItemContainer.Revision;
         var itemIdentity = Equipment(development, "engine")!.Id;
         world.ApproveSpawn(2, new PlayerStartupData("fighter"));

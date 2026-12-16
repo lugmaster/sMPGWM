@@ -37,7 +37,7 @@ public sealed class ProjectilePool
         var faction = 0;
         for (var i = 0; i < Count; i++)
         {
-            ref readonly var flight = ref _flights[i];
+            ref var flight = ref _flights[i];
             if (shooter != flight.ShooterId || faction != flight.FactionId)
             {
                 shooter = flight.ShooterId;
@@ -45,8 +45,8 @@ public sealed class ProjectilePool
                 query.Prepare(world, shooter, faction);
             }
             var origin = flight.PositionAt(_lastTick);
-            var end = flight.PositionAt(tick);
-            var contact = query.Cast(origin, end);
+            if (flight.Target != default) flight = flight.Steer(world, origin, _lastTick, tick);
+            var contact = query.Cast(origin, flight.PositionAt(tick));
             if (contact.Hit || tick - flight.LaunchTick >= flight.DurationTicks)
                 complete(flight, contact);
             else

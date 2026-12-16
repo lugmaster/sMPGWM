@@ -12,9 +12,10 @@ import yaml
 from tools.game_data_designer.catalog import describe_entities, value_at
 root = Path("sMPGWM.Game/assets/game_data/entities")
 documents = {str(path.relative_to(root).as_posix()): yaml.safe_load(path.read_text(encoding="utf-8-sig"))
-             for path in [root / "ship_definitions.yml", root / "loadouts/loadouts.yml", *root.glob("items/*.yml")]}
+             for path in [root / "ship_definitions.yml", root / "loadouts/loadouts.yml",
+                          root / "projectile_definitions.yml", *root.glob("items/*.yml")]}
 print(json.dumps([{"kind": r.kind, "id": i, "value": value_at(documents[r.document], r.pointer)}
-                  for i, r in enumerate(describe_entities(documents)) if r.kind in ("ships", "items", "loadouts")]))
+                  for i, r in enumerate(describe_entities(documents)) if r.kind in ("ships", "items", "loadouts", "projectiles")]))
 `], {cwd: new URL('../../../', import.meta.url)}));
 
 const factors = {rotation_mass_factor: 1.05, friction_mass_factor: 0.95};
@@ -76,6 +77,31 @@ test('energy budget distinguishes full fixture demand, boost and battery exhaust
   assert.equal(combined.duration, 100 / (laserDemand + 4));
   assert.equal(preview().scenarios[0].duration, 100 / 79);
   assert.equal(preview().equipment.find(entry => entry.weapon).weapon.dps, 2.8 * (60 * 60 / (236 + 90)));
+});
+
+test('area damage comes from the projectile and reload from the launcher', () => {
+  const data = structuredClone(saved);
+  data.loadouts.get('starter').value.Equipment.find(entry => entry.Slot === 'weapon_1').ItemId = 'rocket_launcher_mk1';
+  const weapon = () => preview(data).equipment.find(entry => entry.weapon).weapon;
+  assert.equal(weapon().damage, 120);
+  assert.equal(weapon().dps, 60);
+  data.projectiles.get('rocket_mk1').value.AreaDamage.Damage = 140;
+  assert.equal(weapon().dps, 70);
+});
+
+test('only hitscan weapons have a range and projectile weapons use flight time', () => {
+  const data = structuredClone(saved);
+  const slot = data.loadouts.get('starter').value.Equipment.find(entry => entry.Slot === 'weapon_1');
+  const equipped = () => preview(data).equipment.find(entry => entry.weapon);
+  slot.ItemId = 'plasma_mk1';
+  assert.equal(equipped().item.Range, 800);
+  assert.equal(equipped().weapon.maxLifetimeMs, undefined);
+  for (const [id, lifetime] of [['rocket_launcher_mk1', 3000], ['hercules_mk1', 5000]]) {
+    slot.ItemId = id;
+    const {item, weapon} = equipped();
+    assert.equal(item.Range, undefined);
+    assert.equal(weapon.maxLifetimeMs, lifetime);
+  }
 });
 
 test('tool demand is additional to installed passive demand', () => {

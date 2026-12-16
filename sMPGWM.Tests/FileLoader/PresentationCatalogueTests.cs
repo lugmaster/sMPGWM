@@ -38,6 +38,7 @@ public sealed class PresentationCatalogueTests
                     var heavy = (JObject)document["Items"]![0]!;
                     heavy.Remove("ProjectileId");
                     heavy["DeliveryType"] = "HitScan";
+                    heavy["Range"] = 800;
                     heavy["PresentationId"] = "burst";
                     break;
                 case "light_weapon.yml" or "medium_weapon.yml":
@@ -58,7 +59,7 @@ public sealed class PresentationCatalogueTests
         Assert.That(burst.TracerShaderPath, Is.EqualTo("res://custom/accent.gdshader"));
         Assert.That(burst.Muzzle.TexturePath, Is.EqualTo("res://custom/burst.png"));
         Assert.That(burst.Tracer!.Region, Is.EqualTo(new Rect2I(2, 1, 12, 4)));
-        Assert.That(burst.Impact.Offset, Is.EqualTo(new Vector2(-3, 1.5f)));
+        Assert.That(burst.Impact!.Offset, Is.EqualTo(new Vector2(-3, 1.5f)));
         Assert.That(burst.TracerDurationMs, Is.EqualTo(200));
         Assert.That(burst.MuzzleCapacity, Is.EqualTo(192));
         foreach (var id in new[] { "vulcan_mk1", "plasma_mk1", "hercules_mk1" })
@@ -114,6 +115,45 @@ public sealed class PresentationCatalogueTests
         Assert.That(sprite.FramesPerSecond, Is.EqualTo(12.5));
         Assert.That(sprite.Offset, Is.EqualTo(new Vector2(-4, 2)));
         Assert.That(sprite.Region, Is.EqualTo(new Rect2I(8, 4, 96, 64)));
+    }
+
+    [Test]
+    public void RocketImpactResolvesTheSharedExplosionAndItsSound()
+    {
+        var data = GameplayTestData.Load();
+        var rocket = data.WeaponPresentations.GetById("rocket_standard");
+        Assert.That(rocket.Impact, Is.Null);
+        Assert.That(rocket.ImpactExplosion, Is.SameAs(data.Explosions.GetById("explosion_cremation")));
+        Assert.That(rocket.ImpactExplosion!.Sound, Is.SameAs(data.SoundEffects.GetById("explosion")));
+        Assert.That(rocket.Projectile!.TexturePath,
+            Is.EqualTo("res://assets/vfx/projectiles/projectile_rocket_standard/proectile_rocket_standard.png"));
+        Assert.That(rocket.FireSoundPath,
+            Is.EqualTo("res://assets/audio/sound_effects/shooting_rocket_launcher/shooting_rocket_launcher.wav"));
+    }
+
+    [TestCase("missing")]
+    [TestCase("unknown")]
+    [TestCase("both")]
+    [TestCase("shader")]
+    [TestCase("capacity")]
+    public void InvalidExplosionImpactFailsDuringCatalogueLoad(string change)
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "weapon_presentations.yml") return;
+            var rows = (JArray)document["WeaponPresentations"]!;
+            var row = GameplayTestData.Find(rows, "rocket_standard");
+            switch (change)
+            {
+                case "missing": row.Remove("ImpactExplosionId"); break;
+                case "unknown": row["ImpactExplosionId"] = "missing_explosion"; break;
+                case "both": row["Impact"] = rows[0]!["Impact"]; break;
+                case "shader": row["ImpactShaderPath"] = "res://custom/accent.gdshader"; break;
+                case "capacity": row["ImpactCapacity"] = 4; break;
+            }
+        }));
+        Assert.That(error!.Message, Does.Contain("weapon_presentations.yml"));
+        if (change == "unknown") Assert.That(error.Message, Does.Contain("ImpactExplosionId").And.Contain("missing_explosion"));
     }
 
     [TestCase("light_weapon.yml", "shader")]

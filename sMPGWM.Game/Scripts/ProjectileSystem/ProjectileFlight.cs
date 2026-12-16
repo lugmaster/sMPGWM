@@ -3,6 +3,7 @@ using Godot;
 using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.WeaponSystem;
+using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.ProjectileSystem;
 
@@ -10,10 +11,37 @@ public readonly record struct ProjectileFlight(string ShooterId, int FactionId, 
     ulong Item, long Sequence, int Muzzle, int Profile, long LaunchTick, Vector2 Origin, Vector2 Velocity,
     double DurationTicks, DamageRequest Damage)
 {
-    internal Vector2 PositionAt(long tick) =>
-        Origin + Velocity * (float)(Math.Min(tick - LaunchTick, DurationTicks) * SimulationTiming.DeltaSeconds);
+    private const int CorrectionInterval = 4;
+    internal ProjectileTarget Target { get; init; }
+    internal ProjectileDefinition? Definition { get; init; }
+    internal long SegmentTick { get; private init; } = LaunchTick;
+    internal Vector2 SegmentOrigin { get; private init; } = Origin;
+    private double RemainingTicks => DurationTicks - (SegmentTick - LaunchTick);
+
+    internal Vector2 PositionAt(long tick) => tick == SegmentTick ? SegmentOrigin :
+        SegmentOrigin + Velocity * (float)(Math.Min(tick - SegmentTick, RemainingTicks) * SimulationTiming.DeltaSeconds);
+
+    internal ProjectileFlight Steer(GameWorld world, Vector2 position, long previousTick, long tick)
+    {
+        if (Definition?.Guidance is not { } guidance || !Target.TryGetPosition(world, FactionId, out var target))
+            return this with { Target = default };
+        var offset = target - position;
+        if (offset.IsZeroApprox()) return this;
+        var angle = Velocity.AngleTo(offset);
+        if (Mathf.Abs(angle) > Mathf.DegToRad(guidance.BreakAngleDegrees))
+            return this with { Target = default };
+        if (Mathf.IsZeroApprox(angle)) return this;
+        var steps = Math.Min(tick - previousTick, DurationTicks - (previousTick - LaunchTick));
+        var seconds = (float)(steps * SimulationTiming.DeltaSeconds);
+        var limit = Mathf.DegToRad(guidance.TurnRateDegreesPerSecond) * seconds;
+        var velocity = Velocity.Rotated(Mathf.Clamp(angle, -limit, limit)).Normalized() * (float)Definition.Speed;
+        return this with { SegmentTick = tick, SegmentOrigin = position + velocity * seconds, Velocity = velocity };
+    }
+
+    internal bool CorrectionDue(long tick) => SegmentTick > LaunchTick &&
+        (tick - LaunchTick) % CorrectionInterval == 0 && tick - SegmentTick < CorrectionInterval;
 
     internal ProjectileEvent StartEvent(Guid session, int entity, ProjectileEventKind kind) =>
-        new(session, LaunchTick, Item, Sequence, entity, Generation, Muzzle, Profile, Origin,
-            Velocity, DurationTicks, Origin, default, false, kind);
+        new(session, SegmentTick, Item, Sequence, entity, Generation, Muzzle, Profile, SegmentOrigin,
+            Velocity, RemainingTicks, SegmentOrigin, default, false, kind);
 }

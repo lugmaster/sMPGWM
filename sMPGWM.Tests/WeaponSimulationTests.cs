@@ -276,7 +276,7 @@ public sealed class WeaponSimulationTests
             Assert.That(flights[0].Kind, Is.EqualTo(ProjectileEventKind.Launch));
             Assert.That(flights[0].Origin, Is.EqualTo(origin));
             Assert.That(flights[0].Velocity, Is.EqualTo(heading * 800));
-            Assert.That(flights[0].DurationTicks, Is.EqualTo(60));
+            Assert.That(flights[0].DurationTicks, Is.EqualTo(300));
             Assert.That(world.Projectiles.Active[0].Damage, Is.EqualTo(new Scripts.CombatSystem.DamageRequest(350, .8, 1, 15)));
             ship.ClearInput();
             for (var tick = 1; tick <= 6; tick++) weapons.Step(tick, _ => true);
@@ -348,7 +348,7 @@ public sealed class WeaponSimulationTests
     }
 
     [Test]
-    public void HeavyReloadOverlapsCooldownAndMissExpiresAtRangeBeforePoolReuse()
+    public void HeavyReloadOverlapsCooldownAndMissExpiresAtLifetimeBeforePoolReuse()
     {
         var world = CreateWorld();
         using var weapons = new WeaponSimulation(world);
@@ -361,20 +361,23 @@ public sealed class WeaponSimulationTests
             weapons.ProjectileChanged = events.Add;
             FireHeavy(ship);
             var item = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_3")]!;
-            for (var tick = 0; tick <= 60; tick++)
+            for (var tick = 0; tick <= 300; tick++)
             {
                 weapons.MaintainReloads(tick, _ => true);
                 weapons.Step(tick, _ => true);
                 if (tick == 30) Assert.That(item.WeaponRuntimeState!.Rounds, Is.EqualTo(1));
-                if (tick < 60) Assert.That(events.Count, Is.EqualTo(1));
             }
-            Assert.That(events.Count, Is.EqualTo(3));
-            Assert.That(events[1].Kind, Is.EqualTo(ProjectileEventKind.Expire));
-            Assert.That(events[1].Position.DistanceTo(events[0].Origin), Is.EqualTo(800).Within(.01));
-            Assert.That(events[2].Kind, Is.EqualTo(ProjectileEventKind.Launch));
-            Assert.That(events[2].Sequence, Is.EqualTo(2));
-            Assert.That(events[2].Muzzle, Is.EqualTo(1));
-            Assert.That(world.Projectiles.HighWater, Is.EqualTo(1));
+            Assert.That(events.Count, Is.EqualTo(7));
+            Assert.That(events[1].Kind, Is.EqualTo(ProjectileEventKind.Launch));
+            Assert.That(events[1].Tick, Is.EqualTo(60));
+            Assert.That(events[1].Sequence, Is.EqualTo(2));
+            Assert.That(events[1].Muzzle, Is.EqualTo(1));
+            Assert.That(events[5].Kind, Is.EqualTo(ProjectileEventKind.Expire));
+            Assert.That(events[5].Tick, Is.EqualTo(300));
+            Assert.That(events[5].Sequence, Is.EqualTo(events[0].Sequence));
+            Assert.That(events[5].Position.DistanceTo(events[0].Origin), Is.EqualTo(4000).Within(.01));
+            Assert.That(events[6].Kind, Is.EqualTo(ProjectileEventKind.Launch));
+            Assert.That(world.Projectiles.HighWater, Is.EqualTo(5));
             Assert.That(world.Projectiles.Active[0].LaunchTick, Is.EqualTo(60));
         }
         finally { world.Clear(); world.Free(); }
@@ -407,19 +410,19 @@ public sealed class WeaponSimulationTests
             Assert.That(events[0].Session, Is.EqualTo(resumed.Session!()));
             Assert.That(events[0].Tick, Is.Zero);
             Assert.That(restored.Projectiles.Active[0], Is.EqualTo(world.Projectiles.Active[0]));
-            resumed.Step(59, _ => true);
+            resumed.Step(299, _ => true);
             Assert.That(events.Count, Is.EqualTo(1));
-            resumed.Step(60, _ => true);
+            resumed.Step(300, _ => true);
             Assert.That(events[1].Kind, Is.EqualTo(ProjectileEventKind.Expire));
             Assert.That(restored.Projectiles.Count, Is.Zero);
             Assert.That(world.Projectiles.Count, Is.EqualTo(1));
-            Assert.Throws<ArgumentException>(() => new RestoredWorldState(60, 0, 0, [], [], projectiles: [state.Projectiles[0]]));
+            Assert.Throws<ArgumentException>(() => new RestoredWorldState(300, 0, 0, [], [], projectiles: [state.Projectiles[0]]));
         }
         finally { restored.Clear(); restored.Free(); world.Clear(); world.Free(); }
     }
 
     [Test]
-    public void ProjectileLifetimeAndRangeClipTheLastSegmentBeforeCollision()
+    public void FractionalProjectileLifetimeClipsTheLastSegmentBeforeCollision()
     {
         var world = CreateWorld();
         using var weapons = new WeaponSimulation(world);
@@ -432,8 +435,6 @@ public sealed class WeaponSimulationTests
             var shortLived = weapon with { Projectile = weapon.Projectile! with { MaxLifetimeMs = 25 } };
             var plan = WeaponDefinitionCompiler.Prepare(shortLived)!;
             Assert.That(plan.FlightDurationTicks, Is.EqualTo(1.5));
-            Assert.That(WeaponDefinitionCompiler.Prepare(weapon with { Range = 20 })!.FlightDurationTicks,
-                Is.EqualTo(plan.FlightDurationTicks));
             var origin = new Vector2(10000, 10000);
             PhysicsServer2D.ShapeSetData(shape, 1f);
             AddBlocker(body, shape, ship, origin + Vector2.Right * 24);
@@ -485,6 +486,243 @@ public sealed class WeaponSimulationTests
         finally { world.Clear(); world.Free(); }
     }
 
+    private static WeaponRuntimeState FireRocket(ShipController ship, long selection)
+    {
+        var equipment = ship.EquipmentController;
+        var item = ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_4"),
+            "rocket_launcher_mk1");
+        equipment.ApplyWeaponGroupDefinition(["weapon_4"], []);
+        ship.ShipRuntime.CommitConfiguration(0);
+        ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, equipment.Revision) { WeaponTarget = selection });
+        return item.WeaponRuntimeState!;
+    }
+
+    [Test]
+    public void UnguidedRocketFliesStraightThroughReloadAndExpiresWithoutBlast()
+    {
+        var world = CreateWorld();
+        using var weapons = new WeaponSimulation(world);
+        try
+        {
+            world.ApproveSpawn(2, PlayerStartupData.Create());
+            var ship = world.Players[1].ControlledShip!;
+            var target = world.Players[2].ControlledShip!;
+            ship.GlobalPosition = new(10000, 10000);
+            var origin = ship.GlobalTransform * ship.ShipRuntime.WeaponFixturePoints[0];
+            target.ShipRuntime.SetFaction(2);
+            target.GlobalPosition = origin + new Vector2(1200, 80);
+            target.ShipRuntime.SetShieldCurrent(100);
+            var shield = target.ShipRuntime.Shield.Current;
+            var events = new List<ProjectileEvent>();
+            Configure(weapons, _ => Assert.Fail());
+            weapons.ResolveEntity = _ => target.EntityId;
+            weapons.ProjectileChanged = value => { if (value.Kind != ProjectileEventKind.Correction) events.Add(value); };
+            var state = FireRocket(ship, 0);
+            for (var tick = 0; tick <= 120; tick++)
+            {
+                weapons.MaintainReloads(tick, _ => true);
+                weapons.Step(tick, _ => true);
+                if (tick == 0)
+                {
+                    Assert.That(state.Rounds, Is.Zero);
+                    Assert.That(state.ReloadDeadlineTick, Is.EqualTo(120));
+                    ship.SetInput(ship.ShipInputState with { WeaponTarget = 2 });
+                }
+            }
+            Assert.That(events, Has.Count.EqualTo(2));
+            Assert.That(events[0].Velocity, Is.EqualTo(Vector2.Right * 750));
+            Assert.That(events[0].DurationTicks, Is.EqualTo(180));
+            Assert.That(events[1].Kind, Is.EqualTo(ProjectileEventKind.Launch));
+            Assert.That(events[1].Tick, Is.EqualTo(120));
+            Assert.That(world.Projectiles.Active[0].Target, Is.EqualTo(default(ProjectileTarget)));
+            Assert.That(world.Projectiles.Active[1].Target.ShipId, Is.EqualTo(target.EntityId));
+            ship.ClearInput();
+            target.GlobalPosition = origin + new Vector2(2250, 80);
+            for (var tick = 121; tick <= 180; tick++) weapons.Step(tick, _ => true);
+            Assert.That(events, Has.Count.EqualTo(3));
+            Assert.That(events[2].Kind, Is.EqualTo(ProjectileEventKind.Expire));
+            Assert.That(events[2].Sequence, Is.EqualTo(events[0].Sequence));
+            Assert.That(events[2].Tick, Is.EqualTo(180));
+            Assert.That(events[2].Position, Is.EqualTo(origin + Vector2.Right * 2250));
+            Assert.That(target.ShipRuntime.Shield.Current, Is.EqualTo(shield));
+            Assert.That(world.Projectiles.Count, Is.EqualTo(1));
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
+    [Test]
+    public void GuidedRocketTurnsTowardItsOriginalTargetAndRestoresMidTurn()
+    {
+        var world = CreateWorld();
+        var restored = new GameWorld { AuthoritativeItems = true };
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(restored);
+        using var weapons = new WeaponSimulation(world);
+        using var resumed = new WeaponSimulation(restored);
+        try
+        {
+            world.ApproveSpawn(2, PlayerStartupData.Create());
+            var ship = world.Players[1].ControlledShip!;
+            var target = world.Players[2].ControlledShip!;
+            ship.GlobalPosition = new(10000, 10000);
+            target.ShipRuntime.SetFaction(2);
+            target.GlobalPosition = ship.GlobalPosition + new Vector2(550, 300);
+            Configure(weapons, _ => Assert.Fail());
+            Configure(resumed, _ => Assert.Fail());
+            weapons.ResolveEntity = id => id == 2 ? target.EntityId : null;
+            var events = new List<ProjectileEvent>();
+            weapons.ProjectileChanged = events.Add;
+            FireRocket(ship, 2);
+            weapons.Step(0, _ => true);
+            ship.ClearInput();
+            for (var tick = 1; tick <= 8; tick++) weapons.Step(tick, _ => true);
+            var flight = world.Projectiles.Active[0];
+            Assert.That(flight.Velocity.Length(), Is.EqualTo(750).Within(.01));
+            Assert.That(Mathf.RadToDeg(flight.Velocity.Angle()), Is.EqualTo(12).Within(.01));
+            Assert.That(events, Has.Count.EqualTo(3));
+            Assert.That(events[2].Kind, Is.EqualTo(ProjectileEventKind.Correction));
+            Assert.That(events[2].Origin, Is.EqualTo(flight.PositionAt(8)));
+            Assert.That(events[2].DurationTicks, Is.EqualTo(172));
+            restored.RestoreState(world.CaptureState(8, 0));
+            resumed.VisitProjectiles(events.Add);
+            Assert.That(events[3].Kind, Is.EqualTo(ProjectileEventKind.Baseline));
+            Assert.That(events[3].Velocity, Is.EqualTo(flight.Velocity));
+            Assert.That(events[3].Origin, Is.EqualTo(flight.PositionAt(8)));
+            Assert.That(events[3].Tick, Is.EqualTo(8));
+            Assert.That(events[3].DurationTicks, Is.EqualTo(172));
+            resumed.Step(9, _ => true);
+            weapons.Step(9, _ => true);
+            Assert.That(restored.Projectiles.Active[0], Is.EqualTo(world.Projectiles.Active[0]));
+        }
+        finally { restored.Clear(); restored.Free(); world.Clear(); world.Free(); }
+    }
+
+    [Test]
+    public void SharpLateralBoostCanBreakLockPermanently()
+    {
+        var world = CreateWorld();
+        using var weapons = new WeaponSimulation(world);
+        try
+        {
+            world.ApproveSpawn(2, PlayerStartupData.Create());
+            var ship = world.Players[1].ControlledShip!;
+            var target = world.Players[2].ControlledShip!;
+            ship.GlobalPosition = new(10000, 10000);
+            var origin = ship.GlobalTransform * ship.ShipRuntime.WeaponFixturePoints[0];
+            target.GlobalPosition = origin + Vector2.Right * 300;
+            target.ShipRuntime.SetFaction(2);
+            Configure(weapons, _ => Assert.Fail());
+            weapons.ResolveEntity = _ => target.EntityId;
+            FireRocket(ship, 2);
+            weapons.Step(0, _ => true);
+            ship.ClearInput();
+            for (var tick = 1; tick <= 40; tick++)
+            {
+                if (tick > 8) target.GlobalPosition += Vector2.Down * (625f / 60);
+                weapons.Step(tick, _ => true);
+            }
+            var flight = world.Projectiles.Active[0];
+            Assert.That(flight.Target, Is.EqualTo(default(ProjectileTarget)));
+            Assert.That(flight.Velocity.Y, Is.GreaterThan(0));
+            target.GlobalPosition = flight.PositionAt(40) + flight.Velocity.Rotated(.2f) * .5f;
+            weapons.Step(41, _ => true);
+            Assert.That(world.Projectiles.Active[0].Velocity, Is.EqualTo(flight.Velocity));
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void RocketImpactAppliesOneBlastAtContactEvenOnWorldGeometry(bool directShip)
+    {
+        var world = CreateWorld();
+        using var weapons = new WeaponSimulation(world);
+        var body = PhysicsServer2D.BodyCreate();
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        try
+        {
+            world.ApproveSpawn(2, PlayerStartupData.Create());
+            world.ApproveSpawn(3, PlayerStartupData.Create());
+            var ship = world.Players[1].ControlledShip!;
+            var target = world.Players[2].ControlledShip!;
+            var nearby = world.Players[3].ControlledShip!;
+            ship.GlobalPosition = new(10000, 10000);
+            var origin = ship.GlobalTransform * ship.ShipRuntime.WeaponFixturePoints[0];
+            target.GlobalPosition = origin + new Vector2(1300, 140);
+            nearby.GlobalPosition = target.GlobalPosition + Vector2.Down * 65;
+            foreach (var victim in new[] { target, nearby })
+            {
+                victim.ShipRuntime.SetFaction(2);
+                victim.ShipRuntime.SetShieldCurrent(100);
+            }
+            PhysicsServer2D.ShapeSetData(shape, 15f);
+            AddBlocker(body, shape, ship, target.GlobalPosition);
+            if (directShip) PhysicsServer2D.BodyAttachObjectInstanceId(body, target.GetInstanceId());
+            var events = new List<ProjectileEvent>();
+            Configure(weapons, _ => Assert.Fail());
+            weapons.ProjectileChanged = events.Add;
+            weapons.ResolveEntity = _ => target.EntityId;
+            FireRocket(ship, 2);
+            weapons.Step(0, _ => true);
+            ship.ClearInput();
+            for (var tick = 1; tick <= 180; tick++) weapons.Step(tick, _ => true);
+            Assert.That(events[^1].Kind, Is.EqualTo(ProjectileEventKind.Impact));
+            Assert.That(events[^1].Position.DistanceTo(target.GlobalPosition), Is.EqualTo(15).Within(.1));
+            Assert.That(events[^1].ShieldContact, Is.EqualTo(directShip));
+            Assert.That(target.ShipRuntime.Shield.Current, Is.EqualTo(4).Within(1e-8));
+            Assert.That(nearby.ShipRuntime.Shield.Current, Is.EqualTo(4).Within(1e-8));
+            Assert.That(world.Projectiles.Count, Is.Zero);
+        }
+        finally
+        {
+            PhysicsServer2D.FreeRid(body); PhysicsServer2D.FreeRid(shape);
+            world.Clear(); world.Free();
+        }
+    }
+
+    [Test]
+    public void TenSimultaneousGuidedLaunchesReuseFlightAndCorrectionStorage()
+    {
+        var world = CreateWorld();
+        using var weapons = new WeaponSimulation(world);
+        try
+        {
+            var origin = new Vector2(10000, 10000);
+            var target = world.SpawnEntity(new(Guid.NewGuid().ToString("N"), "fighter",
+                origin + new Vector2(1300, 400), 0, Vector2.Zero));
+            target.ShipRuntime.SetFaction(2);
+            target.CollisionLayer = 0;
+            for (var peer = 1; peer <= 10; peer++)
+            {
+                if (peer > 1) world.ApproveSpawn(peer, PlayerStartupData.Create());
+                var ship = world.Players[peer].ControlledShip!;
+                ship.GlobalPosition = origin + Vector2.Down * (peer * 10);
+                FireRocket(ship, 11);
+            }
+            Configure(weapons, _ => Assert.Fail());
+            weapons.ResolveEntity = _ => target.EntityId;
+            var corrections = 0;
+            weapons.ProjectileChanged = value => { if (value.Kind == ProjectileEventKind.Correction) corrections++; };
+            Func<int, bool> ready = _ => true;
+            void Run(int tick)
+            {
+                target.GlobalPosition += Vector2.Down * (tick % 120 < 60 ? 2 : -2);
+                weapons.MaintainReloads(tick, ready);
+                weapons.Step(tick, ready);
+            }
+            for (var tick = 0; tick < 240; tick++) Run(tick);
+            corrections = 0;
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var tick = 240; tick < 600; tick++) Run(tick);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.That(allocated, Is.Zero);
+            Assert.That(world.Projectiles.HighWater, Is.EqualTo(20));
+            Assert.That(world.Projectiles.Rejected, Is.Zero);
+            Assert.That(weapons.AcceptedCount, Is.EqualTo(50));
+            Assert.That(corrections, Is.GreaterThan(0));
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
     private static void FireHeavy(ShipController ship)
     {
         ship.EquipmentController.ApplyWeaponGroupDefinition(["weapon_3"], []);
@@ -526,14 +764,14 @@ public sealed class WeaponSimulationTests
                 weapons.MaintainReloads(tick, ready);
                 weapons.Step(tick, ready);
             }
-            for (var tick = 0; tick < 120; tick++) Run(tick);
+            for (var tick = 0; tick < 330; tick++) Run(tick);
             var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var tick = 120; tick < 420; tick++) Run(tick);
+            for (var tick = 330; tick < 630; tick++) Run(tick);
             var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.That(world.Projectiles.HighWater, Is.EqualTo(players * 6));
+            Assert.That(world.Projectiles.HighWater, Is.EqualTo(players * 3 * 10));
             Assert.That(world.Projectiles.Rejected, Is.Zero);
-            Assert.That(weapons.AcceptedCount, Is.EqualTo(players * 3 * 14));
-            Assert.That(expired, Is.EqualTo(players * 3 * 12));
+            Assert.That(weapons.AcceptedCount, Is.EqualTo(players * 3 * 21));
+            Assert.That(expired, Is.EqualTo(players * 3 * 11));
             Assert.That(allocated, Is.Zero);
         }
         finally { world.Clear(); world.Free(); }

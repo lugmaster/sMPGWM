@@ -17,12 +17,18 @@ properties:
     items:
       type: object
       additionalProperties: false
-      required: [Id, FireSoundPath, Muzzle, Impact]
+      required: [Id, FireSoundPath, Muzzle]
       oneOf:
       - title: Hitscan
         required: [Tracer, TracerDurationMs]
       - title: Projectile
         required: [Projectile]
+      if:
+        required: [ImpactExplosionId]
+      then:
+        not: {required: [Impact]}
+      else:
+        required: [Impact]
       dependencies:
         Tracer: [TracerDurationMs]
         TracerDurationMs: [Tracer]
@@ -30,6 +36,8 @@ properties:
         TracerShaderPath: [Tracer]
         ProjectileCapacity: [Projectile]
         ProjectileShaderPath: [Projectile]
+        ImpactShaderPath: [Impact]
+        ImpactCapacity: [Impact]
       properties:
         Id:
           $ref: '#/definitions/id'
@@ -47,6 +55,8 @@ properties:
           $ref: '#/definitions/sprite'
         Impact:
           $ref: '#/definitions/sprite'
+        ImpactExplosionId:
+          $ref: '#/definitions/id'
         MuzzleShaderPath:
           $ref: '#/definitions/shader'
         TracerShaderPath:

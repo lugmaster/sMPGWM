@@ -186,7 +186,7 @@ public partial class SynchronizationCoordinator : Node
         if (NetworkManager.IsHost())
         {
             NetworkManager.PublishWorldTopology();
-            PlayerController.SampleMovementInput();
+            PlayerController.SampleMovementInput(_entityIndex ??= NetworkManager.GetNetworkEntityIndex);
             long tick = CompletedTick + 1;
             foreach (var owner in GameWorld.Participants)
             {
@@ -221,7 +221,7 @@ public partial class SynchronizationCoordinator : Node
         var local = PlayerController.PlayerSession?.ControlledShip;
         if (local == null) { _client.FinishWarmup(); return; }
         if (_prediction.AtCapacity || Math.Abs(PredictionTick - HostEstimate) > 32) { Recover(); return; }
-        PlayerController.SampleMovementInput();
+        PlayerController.SampleMovementInput(_entityIndex ??= NetworkManager.GetNetworkEntityIndex);
         long target = (long)Math.Floor(HostEstimate) + Lead;
         int steps = PredictionTick < target - 1 ? 2 : PredictionTick > target + 1 ? 0 : 1;
         for (int n = 0; n < steps; n++)

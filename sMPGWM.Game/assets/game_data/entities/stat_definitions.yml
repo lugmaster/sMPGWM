@@ -80,6 +80,18 @@ StatDefinitions:
 - Id: weapon_damage
   DisplayName: Weapon Damage
   Description: "Outgoing damage per successful weapon hit before target defenses."
+- Id: projectile_speed
+  DisplayName: Projectile Speed
+  Description: "Distance a weapon projectile travels per second."
+- Id: projectile_max_lifetime
+  DisplayName: Max Lifetime
+  Description: "Maximum flight time in milliseconds before a projectile expires without hitting a target."
+- Id: projectile_mobility
+  DisplayName: Projectile Mobility
+  Description: "Improves a guided projectile's turn rate and lock break angle by the same percentage. The angle is capped at 180 degrees."
+- Id: blast_radius
+  DisplayName: Blast Radius
+  Description: "Distance from the impact point within which a projectile deals area damage."
 - Id: reload_duration
   DisplayName: Reload Duration
   Description: "Milliseconds required for a weapon magazine reload."

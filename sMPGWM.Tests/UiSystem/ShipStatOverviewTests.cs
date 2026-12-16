@@ -117,6 +117,33 @@ public sealed class ShipStatOverviewTests
     }
 
     [Test]
+    public void RocketDetailsAttributeBothGuidanceValuesToTheSameMobilityUpgrade()
+    {
+        var ship = Data.Ships.GetById("fighter");
+        var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
+        slots[Slot("weapon_fixture")] = new(ItemEntityId.Create(), Data.Items.GetById("advanced_weapon_fixture"), 1);
+        var launcher = slots[Slot("weapon_1")] = Upgraded("rocket_launcher_mk2", "pale_cyan_shard", "blast_radius_flat");
+        var guided = slots[Slot("weapon_2")] = Upgraded("rocket_launcher_mk3", "orange_stardust", "projectile_mobility_increased");
+        var snapshot = new EquipmentSnapshot(1, slots);
+        using var runtime = CreateRuntime(ship, snapshot);
+        var view = new ShipStatOverview();
+        view.Refresh(ship, runtime, snapshot, default);
+        foreach (var row in view.Rows)
+            if (row.Item == launcher) Assert.That(row.Id, Is.Not.EqualTo("range"));
+        Assert.That(view.Rows[Find(view, "projectile_speed", launcher)].Value, Is.EqualTo("750/s"));
+        Assert.That(view.Rows[Find(view, "projectile_max_lifetime", launcher)].Value, Is.EqualTo("3000 ms"));
+        Assert.That(view.Tooltip(Find(view, "projectile_mobility", guided, "Turn rate")), Does.Contain("Base   90°/s")
+            .And.Contain("Orange Stardust").And.Contain("+3%").And.Contain("Total   92.7°/s"));
+        Assert.That(view.Tooltip(Find(view, "projectile_mobility", guided, "Lock break angle")), Does.Contain("Base   60°")
+            .And.Contain("Orange Stardust").And.Contain("+3%").And.Contain("Total   61.8°"));
+        Assert.That(view.Tooltip(Find(view, "projectile_speed", guided)), Does.Not.Contain("Orange Stardust"));
+        Assert.That(view.Tooltip(Find(view, "projectile_mobility", launcher, "Turn rate")), Does.Not.Contain("Orange Stardust"));
+        Assert.That(view.Tooltip(Find(view, "blast_radius", launcher)), Does.Contain("Base   100")
+            .And.Contain("Pale-Cyan Shard").And.Contain("+5").And.Contain("Total   105"));
+        Assert.That(ItemDisplayFormatter.Create(launcher).Tooltip, Does.Contain("Blast radius: 105"));
+    }
+
+    [Test]
     public void PlasmaDisplaysUpgradedAndTemporaryShieldDamageSeparatelyFromHullDamage()
     {
         var ship = Data.Ships.GetById("fighter");
@@ -135,6 +162,7 @@ public sealed class ShipStatOverviewTests
         Assert.That(view.Tooltip(shield), Does.Contain("Base   125%").And.Contain("Pale-Cyan Shard")
             .And.Contain("+2%").And.Contain("+5%").And.Contain("Total   132%"));
         Assert.That(view.Rows[Find(view, "hull_damage", plasma)].Value, Is.EqualTo("75%"));
+        Assert.That(view.Rows[Find(view, "range", plasma)].Value, Is.EqualTo("800"));
         Assert.That(view.Rows[Find(view, "dps", plasma)].Value, Is.EqualTo("95"));
     }
 
@@ -268,10 +296,11 @@ public sealed class ShipStatOverviewTests
         throw new AssertionException(key);
     }
 
-    private static int Find(ShipStatOverview view, string id, ItemEntity? item = null)
+    private static int Find(ShipStatOverview view, string id, ItemEntity? item = null, string? label = null)
     {
         for (var i = 0; i < view.Rows.Count; i++)
-            if (view.Rows[i].Id == id && ReferenceEquals(view.Rows[i].Item, item)) return i;
+            if (view.Rows[i].Id == id && ReferenceEquals(view.Rows[i].Item, item) &&
+                (label == null || view.Rows[i].Label == label)) return i;
         throw new AssertionException(id);
     }
 }

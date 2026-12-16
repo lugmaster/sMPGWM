@@ -104,10 +104,10 @@ internal static class GameplayTestData
         GameplayCatalogueLoader.LoadStationPresentations(source => Read(source.FileName, source.SchemaName), _ => true, LoadExplosions());
 
     internal static WeaponCatalogues LoadWeapons() =>
-        GameplayCatalogueLoader.LoadWeapons(source => Read(source.FileName, source.SchemaName));
+        GameplayCatalogueLoader.LoadWeapons(source => Read(source.FileName, source.SchemaName), LoadExplosions());
 
     internal static PresentationCatalogues LoadPresentations() =>
-        new(Read(PresentationCatalogues.Source.FileName, PresentationCatalogues.Source.SchemaName));
+        new(Read(PresentationCatalogues.Source.FileName, PresentationCatalogues.Source.SchemaName), LoadExplosions());
 
     internal static JObject ReadItems()
     {

@@ -14,7 +14,7 @@ internal sealed class PresentationCatalogues
     internal DefinitionSet<WeaponPresentationDefinition> Weapons { get; }
     internal DefinitionSet<ToolPresentationDefinition> Tools { get; }
 
-    internal PresentationCatalogues(JObject document)
+    internal PresentationCatalogues(JObject document, DefinitionSet<ExplosionDefinition> explosions)
     {
         var toolSource = Source with { RootKey = "ToolPresentations" };
         // The row order in each collection defines its one-byte network indices.
@@ -26,7 +26,8 @@ internal sealed class PresentationCatalogues
             Tracer = row["Tracer"] is { } tracer ? Sprite(tracer) : null,
             TracerDurationMs = (int?)row["TracerDurationMs"] ?? 0,
             Projectile = row["Projectile"] is { } projectile ? Sprite(projectile) : null,
-            Impact = Sprite(row["Impact"]!),
+            Impact = row["Impact"] is { } impact ? Sprite(impact) : null,
+            ImpactExplosion = OptionalReference(row, "ImpactExplosionId", explosions),
             MuzzleShaderPath = (string?)row["MuzzleShaderPath"],
             TracerShaderPath = (string?)row["TracerShaderPath"],
             ProjectileShaderPath = (string?)row["ProjectileShaderPath"],
@@ -34,7 +35,7 @@ internal sealed class PresentationCatalogues
             MuzzleCapacity = (int?)row["MuzzleCapacity"] ?? 192,
             TracerCapacity = (int?)row["TracerCapacity"] ?? 224,
             ProjectileCapacity = (int?)row["ProjectileCapacity"] ?? 128,
-            ImpactCapacity = (int?)row["ImpactCapacity"] ?? 416
+            ImpactCapacity = row["Impact"] == null ? 0 : (int?)row["ImpactCapacity"] ?? 416
         });
         var toolIndex = 0;
         var tools = CatalogueParser.Parse(document, toolSource, row => new ToolPresentationDefinition(

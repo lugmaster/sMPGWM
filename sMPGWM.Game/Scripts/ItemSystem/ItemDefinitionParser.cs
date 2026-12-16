@@ -158,17 +158,24 @@ public static class ItemDefinitionParser
             var delivery = ReadDelivery(row);
             if (delivery == WeaponDeliveryType.HitScan && row["ProjectileId"] != null)
                 throw new ArgumentException("ProjectileId: only valid for projectile delivery.");
-            var source = weapons.DamageSource(RequiredString(row, "DamageSource"));
+            if (delivery == WeaponDeliveryType.Projectile && row["Range"] != null)
+                throw new ArgumentException("Range: only valid for hitscan delivery. Projectile flight uses MaxLifetimeMs.");
+            var projectile = delivery == WeaponDeliveryType.Projectile ? weapons.Projectile(RequiredString(row, "ProjectileId")) : null;
+            var area = projectile?.AreaDamage;
+            if (area != null && (row["DamageSource"] != null || row["Damage"] != null))
+                throw new ArgumentException("DamageSource and Damage must be omitted when the projectile defines AreaDamage.");
+            var source = weapons.DamageSource(area?.DamageSource ?? RequiredString(row, "DamageSource"));
             var interaction = source.Interaction(delivery);
             return new WeaponItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
                 Mass = mass, Archetype = RequiredString(row, "Archetype"), DeliveryType = delivery,
-                Projectile = delivery == WeaponDeliveryType.Projectile ? weapons.Projectile(RequiredString(row, "ProjectileId")) : null,
+                Projectile = projectile,
                 Presentation = weapons.Presentation(RequiredString(row, "PresentationId"), delivery), DamageSource = source.Id,
                 ShieldDamageMultiplier = interaction.ShieldDamageMultiplier, HullDamageMultiplier = interaction.HullDamageMultiplier,
                 ArmorPenetrationPercent = interaction.ArmorPenetrationPercent,
-                Damage = Number(row, "Damage"), AttackSpeed = Number(row, "AttackSpeed", positive: true),
-                Range = Number(row, "Range", positive: true), SpreadDegrees = ReadSpread(row),
+                Damage = area?.Damage ?? Number(row, "Damage"), AttackSpeed = Number(row, "AttackSpeed", positive: true),
+                Range = projectile == null ? Number(row, "Range", positive: true) : double.PositiveInfinity,
+                SpreadDegrees = ReadSpread(row),
                 EnergyConsumption = Number(row, "EnergyConsumption"), Supply = ReadSupply(row)
             };
         }

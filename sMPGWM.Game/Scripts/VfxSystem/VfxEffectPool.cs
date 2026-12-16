@@ -78,6 +78,7 @@ public sealed class VfxEffectPool
         _highWater = Math.Max(_highWater, ActiveCount);
         var effect = _effects[index];
         effect.StartSeconds = startSeconds;
+        effect.AnimationStartSeconds = startSeconds;
         effect.Duration = lifetime;
         effect.Local = local;
         effect.Owner = null;
@@ -138,7 +139,7 @@ public sealed class VfxEffectPool
             effect.Beam!.SetPhase((float)Math.Clamp(age / effect.Duration, 0, 1));
         else if (_frameCount > 1)
         {
-            var elapsedFrames = (long)((age + 1e-9) * _framesPerSecond);
+            var elapsedFrames = (long)((nowSeconds - effect.AnimationStartSeconds + 1e-9) * _framesPerSecond);
             var frame = _kind is VfxEffectKind.Projectile or VfxEffectKind.Tracer
                 ? (int)(elapsedFrames % _frameCount)
                 : (int)Math.Min(elapsedFrames, _frameCount - 1);
@@ -150,15 +151,26 @@ public sealed class VfxEffectPool
         }
     }
 
-    internal void EndProjectile(ulong item, long sequence)
+    private int ProjectileIndex(ulong item, long sequence)
     {
         for (var i = 0; i < ActiveCount; i++)
         {
             var effect = _effects[_active[i]];
-            if (effect.ProjectileItem != item || effect.ProjectileSequence != sequence) continue;
-            ReleaseAt(i);
-            return;
+            if (effect.ProjectileItem == item && effect.ProjectileSequence == sequence) return i;
         }
+        return -1;
+    }
+
+    internal VfxEffectInstance? FindProjectile(ulong item, long sequence)
+    {
+        var index = ProjectileIndex(item, sequence);
+        return index < 0 ? null : _effects[_active[index]];
+    }
+
+    internal void EndProjectile(ulong item, long sequence)
+    {
+        var index = ProjectileIndex(item, sequence);
+        if (index >= 0) ReleaseAt(index);
     }
 
     private void ReleaseAt(int i)
@@ -180,6 +192,7 @@ public sealed class VfxEffectPool
         effect.ProjectileSequence = 0;
         effect.Endpoint = Vector2.Zero;
         effect.StartSeconds = 0;
+        effect.AnimationStartSeconds = 0;
         effect.Duration = 0;
         effect.Local = false;
         effect.Frame = -1;

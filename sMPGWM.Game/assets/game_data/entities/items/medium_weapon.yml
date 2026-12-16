@@ -86,3 +86,83 @@ Items:
   Supply:
     Mode: Energy
     EnergyPerShot: 5
+- Id: rocket_launcher_mk1
+  DisplayName: Rocket Launcher Mk1
+  Tier: 1
+  CategoryId: medium_weapon
+  Description: "Fires a rocket that follows a selected target and explodes on impact."
+  Mass: 5
+  Archetype: RocketLauncher
+  DeliveryType: Projectile
+  ProjectileId: rocket_mk1
+  PresentationId: rocket_standard
+  AttackSpeed: 1
+  EnergyConsumption: 5
+  Supply:
+    Mode: Ammunition
+    AmmoCapacity: 1
+    ReloadDuration: 2000
+- Id: rocket_launcher_mk2
+  DisplayName: Rocket Launcher Mk2
+  Tier: 2
+  CategoryId: medium_weapon
+  Description: "Fires a rocket that follows a selected target and explodes on impact."
+  Mass: 5
+  Archetype: RocketLauncher
+  DeliveryType: Projectile
+  ProjectileId: rocket_mk2
+  PresentationId: rocket_standard
+  AttackSpeed: 1
+  EnergyConsumption: 5
+  Supply:
+    Mode: Ammunition
+    AmmoCapacity: 1
+    ReloadDuration: 2000
+- Id: rocket_launcher_mk3
+  DisplayName: Rocket Launcher Mk3
+  Tier: 3
+  CategoryId: medium_weapon
+  Description: "Fires a rocket that follows a selected target and explodes on impact."
+  Mass: 5
+  Archetype: RocketLauncher
+  DeliveryType: Projectile
+  ProjectileId: rocket_mk3
+  PresentationId: rocket_standard
+  AttackSpeed: 1
+  EnergyConsumption: 5
+  Supply:
+    Mode: Ammunition
+    AmmoCapacity: 1
+    ReloadDuration: 2000
+- Id: rocket_launcher_mk4
+  DisplayName: Rocket Launcher Mk4
+  Tier: 4
+  CategoryId: medium_weapon
+  Description: "Fires a rocket that follows a selected target and explodes on impact."
+  Mass: 5
+  Archetype: RocketLauncher
+  DeliveryType: Projectile
+  ProjectileId: rocket_mk4
+  PresentationId: rocket_standard
+  AttackSpeed: 1
+  EnergyConsumption: 5
+  Supply:
+    Mode: Ammunition
+    AmmoCapacity: 1
+    ReloadDuration: 2000
+- Id: rocket_launcher_mk5
+  DisplayName: Rocket Launcher Mk5
+  Tier: 5
+  CategoryId: medium_weapon
+  Description: "Fires a rocket that follows a selected target and explodes on impact."
+  Mass: 5
+  Archetype: RocketLauncher
+  DeliveryType: Projectile
+  ProjectileId: rocket_mk5
+  PresentationId: rocket_standard
+  AttackSpeed: 1
+  EnergyConsumption: 5
+  Supply:
+    Mode: Ammunition
+    AmmoCapacity: 1
+    ReloadDuration: 2000

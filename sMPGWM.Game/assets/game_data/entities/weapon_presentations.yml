@@ -1,4 +1,4 @@
-Version: "3.9"
+Version: "3.10"
 SchemaVersion: "3.0"
 WeaponPresentations:
 # The grid divides the texture or optional Region [x, y, width, height] into equal cells.
@@ -84,7 +84,7 @@ WeaponPresentations:
     FramesPerSecond: 25
     Offset: [-5, 0]
   MuzzleCapacity: 64
-  ProjectileCapacity: 128
+  ProjectileCapacity: 320
   ImpactCapacity: 128
 - Id: plasma_standard
   FireSoundPath: res://assets/audio/sound_effects/shooting_plasma_standard/shooting_plasma_stanard.wav
@@ -113,6 +113,25 @@ WeaponPresentations:
   MuzzleCapacity: 64
   TracerCapacity: 64
   ImpactCapacity: 96
+- Id: rocket_standard
+  FireSoundPath: res://assets/audio/sound_effects/shooting_rocket_launcher/shooting_rocket_launcher.wav
+  Muzzle:
+    TexturePath: res://assets/vfx/muzzle_flashes/muzzle_heavy_canon_standard/muzzle_heavy_canon_standard.png
+    Columns: 4
+    Rows: 1
+    FrameCount: 4
+    FramesPerSecond: 40
+    Offset: [8, 0]
+  Projectile:
+    TexturePath: res://assets/vfx/projectiles/projectile_rocket_standard/proectile_rocket_standard.png
+    Columns: 16
+    Rows: 1
+    FrameCount: 16
+    FramesPerSecond: 25
+    Offset: [-42, 0]
+  ImpactExplosionId: explosion_cremation
+  MuzzleCapacity: 64
+  ProjectileCapacity: 128
 ToolPresentations:
 - Id: shader
   BeamScenePath: res://scenes/vfx/ToolBeam.tscn

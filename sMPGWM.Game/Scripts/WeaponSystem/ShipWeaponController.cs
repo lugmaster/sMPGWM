@@ -1,6 +1,7 @@
 using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Scripts.WeaponSystem;
@@ -65,11 +66,11 @@ public sealed class ShipWeaponController(ShipController ship)
 
     internal readonly record struct Binding(ulong Id, WeaponRuntimeState State, EffectiveWeaponValues Values,
         double Range, double SpreadDegrees, double EnergyPerShot, int Profile, byte Groups,
-        float ProjectileSpeed = 0, double FlightDurationTicks = 0)
+        float ProjectileSpeed = 0, double FlightDurationTicks = 0, ProjectileDefinition? Projectile = null)
     {
         internal Binding(ItemEntity item, WeaponItemDefinition weapon, EffectiveWeaponValues values, WeaponExecutionPlan plan, byte groups)
             : this(item.Id.Value, item.WeaponRuntimeState!, values, weapon.Range, weapon.SpreadDegrees,
                 weapon.Supply is EnergySupplyDefinition energy ? energy.EnergyPerShot : 0, plan.Profile, groups,
-                plan.ProjectileSpeed, plan.FlightDurationTicks) { }
+                plan.ProjectileSpeed, plan.FlightDurationTicks, weapon.Projectile) { }
     }
 }

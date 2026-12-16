@@ -9,14 +9,16 @@ public sealed class WeaponPresentationProfile
     public PreparedWeaponSprite Muzzle { get; }
     public PreparedWeaponSprite? Tracer { get; }
     public PreparedWeaponSprite? Projectile { get; }
-    public PreparedWeaponSprite Impact { get; }
+    public PreparedWeaponSprite? Impact { get; }
+    public ExplosionDefinition? ImpactExplosion => Definition.ImpactExplosion;
     public AudioStream Audio { get; }
     public double MuzzleDuration => Muzzle.Duration;
     public double TracerDuration => Definition.TracerDurationMs / 1000d;
-    public double ImpactDuration => Impact.Duration;
+    public double ImpactDuration => ImpactExplosion is { } explosion
+        ? explosion.FrameCount / explosion.FramesPerSecond : Impact!.Duration;
 
     internal WeaponPresentationProfile(WeaponPresentationDefinition definition, PreparedWeaponSprite muzzle,
-        PreparedWeaponSprite? tracer, PreparedWeaponSprite? projectile, PreparedWeaponSprite impact, AudioStream audio)
+        PreparedWeaponSprite? tracer, PreparedWeaponSprite? projectile, PreparedWeaponSprite? impact, AudioStream audio)
     {
         Definition = definition;
         Muzzle = muzzle;

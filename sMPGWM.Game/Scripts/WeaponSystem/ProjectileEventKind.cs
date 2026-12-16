@@ -5,5 +5,6 @@ public enum ProjectileEventKind : byte
     Launch,
     Impact,
     Expire,
-    Baseline
+    Baseline,
+    Correction
 }

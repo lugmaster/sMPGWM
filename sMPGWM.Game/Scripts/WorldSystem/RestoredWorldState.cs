@@ -62,6 +62,8 @@ public sealed class RestoredWorldState
                     flight.Sequence is <= 0 or >= long.MaxValue || !identities.Add((flight.Item, flight.Sequence)) ||
                     flight.Muzzle < 0 || flight.Profile is < 0 or > byte.MaxValue ||
                     flight.LaunchTick < 0 || flight.LaunchTick > completedTick ||
+                    flight.SegmentTick < flight.LaunchTick || flight.SegmentTick > completedTick ||
+                    !flight.SegmentOrigin.IsFinite() ||
                     !double.IsFinite(flight.DurationTicks) || flight.DurationTicks >= SnapshotEnvelope.MaxTick ||
                     completedTick - flight.LaunchTick >= flight.DurationTicks ||
                     !flight.Origin.IsFinite() || !flight.Velocity.IsFinite() || flight.Velocity == Godot.Vector2.Zero ||

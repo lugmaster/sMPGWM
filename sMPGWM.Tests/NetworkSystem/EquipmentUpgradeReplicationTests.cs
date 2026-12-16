@@ -9,6 +9,31 @@ namespace sMPGWM.Tests.NetworkSystem;
 public sealed class EquipmentUpgradeReplicationTests
 {
     [Test]
+    public void ReplicaRebuildsProjectileFlightFromTheLaunchersInstalledModifiers()
+    {
+        var data = GameplayDefinitions.Current;
+        var launcher = data.Items.GetById("rocket_launcher_mk5");
+        var shard = new AppliedIngredient((ShardItemDefinition)data.Items.GetById("pale_cyan_shard"),
+            data.ShardQualities.GetById("jagged"),
+            [data.Modifiers.GetById("projectile_speed_flat"), data.Modifiers.GetById("blast_radius_flat")]);
+        var dust = new AppliedIngredient((StardustItemDefinition)data.Items.GetById("yellow_stardust"),
+            data.StardustQualities.GetById("impure"), [data.Modifiers.GetById("projectile_max_lifetime_increased")]);
+        var mobility = new AppliedIngredient((StardustItemDefinition)data.Items.GetById("orange_stardust"),
+            data.StardustQualities.GetById("impure"), [data.Modifiers.GetById("projectile_mobility_increased")]);
+        Assert.That(ItemEntity.TryCreate(ItemEntityId.Create(), launcher, 1, null, [shard, dust, mobility], out var upgraded), Is.True);
+        var stock = new ItemEntity(ItemEntityId.Create(), launcher, 1);
+        using var rows = ItemSnapshotCodec.EncodeSlots([upgraded, stock]);
+        Assert.That(ItemSnapshotCodec.DecodeSlots(rows, [], out var received), Is.True);
+        var plan = received[0]!.WeaponExecutionPlan!;
+        Assert.That(plan.ProjectileSpeed, Is.EqualTo(800));
+        Assert.That(plan.FlightDurationTicks, Is.EqualTo(185.4).Within(1e-10));
+        Assert.That(plan.Definition.Projectile!.AreaDamage!.Radius, Is.EqualTo(105));
+        Assert.That(plan.Definition.Projectile.Guidance!.TurnRateDegreesPerSecond, Is.EqualTo(92.7f));
+        Assert.That(plan.Definition.Projectile.Guidance.BreakAngleDegrees, Is.EqualTo(61.8f));
+        Assert.That(received[1]!.WeaponExecutionPlan!.Definition.Projectile, Is.SameAs(data.Projectiles.GetById("rocket_mk5")));
+    }
+
+    [Test]
     public void UpgradeReplacesExistingSupplyWithoutRefillingOrAllowingAnOlderSnapshotToUndoIt()
     {
         using var host = new ShipItemTestContext();

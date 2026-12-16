@@ -10,12 +10,13 @@ StardustDefinitions:
   Mass: 10
   OfferedModifierIds:
   - attack_speed_increased
+  - blast_radius_increased
   - mining_impact_increased
   - repair_rate_increased
   - weapon_damage_increased
 - Id: orange_stardust
   DisplayName: Orange Stardust
-  Description: "Stardust capable of improving movement, ammunition handling and cargo capacity."
+  Description: "Stardust capable of improving movement, projectile speed and mobility, ammunition handling and cargo capacity."
   CategoryId: stardust
   BaseValue: 10
   CanStack: false
@@ -27,12 +28,14 @@ StardustDefinitions:
   - ammo_capacity_increased
   - cargo_capacity_increased
   - mass_decreased
+  - projectile_mobility_increased
+  - projectile_speed_increased
   - reload_duration_decreased
   - rotation_speed_increased
   - speed_increased
 - Id: yellow_stardust
   DisplayName: Yellow Stardust
-  Description: "Stardust capable of enhancing energy systems, mining efficiency and range."
+  Description: "Stardust capable of enhancing energy systems, mining efficiency, radar range and projectile lifetime."
   CategoryId: stardust
   BaseValue: 10
   CanStack: false
@@ -42,6 +45,7 @@ StardustDefinitions:
   - energy_per_shot_decreased
   - energy_production_increased
   - mining_efficiency_increased
+  - projectile_max_lifetime_increased
   - radar_range_increased
   - tool_energy_consumption_decreased
 - Id: purple_stardust

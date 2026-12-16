@@ -129,6 +129,22 @@ ModifierDefinitions:
   TierValues:
   - 0.03
   - 0.05
+- Id: blast_radius_flat
+  DisplayName: Blast Radius Flat
+  Description: "Adds <TierValue> to Blast Radius."
+  StatId: blast_radius
+  Operation: Flat
+  TierValues:
+  - 5
+  - 10
+- Id: blast_radius_increased
+  DisplayName: Blast Radius Percentage
+  Description: "Increases Blast Radius by <TierValue> percent."
+  StatId: blast_radius
+  Operation: Increased
+  TierValues:
+  - 0.03
+  - 0.05
 - Id: cargo_capacity_flat
   DisplayName: Cargo Capacity Flat
   Description: "Adds <TierValue> to Cargo Capacity."
@@ -301,6 +317,46 @@ ModifierDefinitions:
   DisplayName: Mining Impact Percentage
   Description: "Increases Mining Impact by <TierValue> percent."
   StatId: mining_impact
+  Operation: Increased
+  TierValues:
+  - 0.03
+  - 0.05
+- Id: projectile_max_lifetime_flat
+  DisplayName: Max Lifetime Flat
+  Description: "Adds <TierValue> ms to the projectile's maximum lifetime."
+  StatId: projectile_max_lifetime
+  Operation: Flat
+  TierValues:
+  - 100
+  - 200
+- Id: projectile_max_lifetime_increased
+  DisplayName: Max Lifetime Percentage
+  Description: "Increases the projectile's maximum lifetime by <TierValue> percent."
+  StatId: projectile_max_lifetime
+  Operation: Increased
+  TierValues:
+  - 0.03
+  - 0.05
+- Id: projectile_mobility_increased
+  DisplayName: Increased Projectile Mobility
+  Description: "Increases projectile turn rate and lock break angle by <TierValue> percent."
+  StatId: projectile_mobility
+  Operation: Increased
+  TierValues:
+  - 0.03
+  - 0.05
+- Id: projectile_speed_flat
+  DisplayName: Projectile Speed Flat
+  Description: "Adds <TierValue> units per second to Projectile Speed."
+  StatId: projectile_speed
+  Operation: Flat
+  TierValues:
+  - 50
+  - 100
+- Id: projectile_speed_increased
+  DisplayName: Projectile Speed Percentage
+  Description: "Increases Projectile Speed by <TierValue> percent."
+  StatId: projectile_speed
   Operation: Increased
   TierValues:
   - 0.03

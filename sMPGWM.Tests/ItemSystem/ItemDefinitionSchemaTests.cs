@@ -216,6 +216,7 @@ public sealed class ItemDefinitionSchemaTests
         row["DeliveryType"] = delivery;
         if (delivery == "Projectile")
         {
+            ((JObject)row).Remove("Range");
             row["ProjectileId"] = "heavy_canon_standard";
             row["PresentationId"] = "heavy_canon_standard";
         }
@@ -228,7 +229,7 @@ public sealed class ItemDefinitionSchemaTests
     [TestCase("light_weapon")]
     [TestCase("medium_weapon")]
     [TestCase("heavy_weapon")]
-    public void ProjectileReferenceIsRequiredOnlyForProjectileDelivery(string category)
+    public void ProjectileDeliveryRequiresAProjectileAndHitscanRequiresRange(string category)
     {
         var document = WeaponDocument(category);
         var row = (JObject)document["Items"]![0]!;
@@ -236,11 +237,39 @@ public sealed class ItemDefinitionSchemaTests
         AssertSchemaAndParser(document, category, false);
         row["DeliveryType"] = "Projectile";
         row["PresentationId"] = "heavy_canon_standard";
+        AssertSchemaAndParser(document, category, false);
+        row.Remove("Range");
         AssertSchemaAndParser(document, category, true);
         row.Remove("ProjectileId");
         AssertSchemaAndParser(document, category, false);
         row["ProjectileId"] = "missing";
         Assert.That(() => Parse(document), Throws.InstanceOf<ArgumentException>().With.Message.Contains("ProjectileId"));
+    }
+
+    [Test]
+    public void ProjectileDamageHasExactlyOneOwnerAtEveryWeaponSize()
+    {
+        foreach (var category in new[] { "light_weapon", "medium_weapon", "heavy_weapon" })
+        {
+            var document = WeaponDocument(category);
+            var row = (JObject)document["Items"]![0]!;
+            row["DeliveryType"] = "Projectile";
+            row.Remove("Range");
+            row["ProjectileId"] = "rocket_mk1";
+            row["PresentationId"] = "rocket_standard";
+            Assert.That(() => Parse(document), Throws.InstanceOf<ArgumentException>().With.Message.Contains("AreaDamage"));
+            row.Remove("Damage");
+            AssertRejected(document, category);
+            row.Remove("DamageSource");
+            var item = (WeaponItemDefinition)AssertAccepted(document, category)["vulcan_mk1"];
+            Assert.That(item.DamageSource, Is.EqualTo("physical"));
+            Assert.That(item.Damage, Is.EqualTo(120));
+            row["Damage"] = 120;
+            AssertRejected(document, category);
+            row.Remove("Damage");
+            row["ProjectileId"] = "heavy_canon_standard";
+            Assert.That(() => Parse(document), Throws.InstanceOf<ArgumentException>().With.Message.Contains("DamageSource"));
+        }
     }
 
     [Test]
@@ -286,7 +315,7 @@ public sealed class ItemDefinitionSchemaTests
             Assert.That(item.Damage, Is.EqualTo(300 + tier * 50));
             Assert.That(item.ShieldDamageMultiplier, Is.EqualTo(.8));
             Assert.That(item.ArmorPenetrationPercent, Is.EqualTo(15));
-            Assert.That(item.Range, Is.EqualTo(800));
+            Assert.That(item.Range, Is.EqualTo(double.PositiveInfinity));
             Assert.That(item.AttackSpeed, Is.EqualTo(1));
             Assert.That(item.Supply, Is.EqualTo(new AmmunitionSupplyDefinition(1, 500)));
         }

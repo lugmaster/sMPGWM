@@ -1,11 +1,46 @@
 using System.Buffers.Binary;
 using Godot;
 using sMPGWM.Scripts.MovementSystem;
+using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Tests.MovementSystem;
 
 public sealed class MovementWireTests
 {
+    [Test]
+    public void WeaponSelectionsTravelWithIndividualCommandsOnly()
+    {
+        var fixture = new MovementCodecFixture();
+        var id = Guid.NewGuid().ToString("N");
+        var session = Guid.NewGuid();
+        var firing = new ShipInputState { FireMask = 1, WeaponTarget = int.MaxValue };
+        MovementCommand[] commands =
+        [
+            new(1, firing),
+            new(2, firing with { WeaponTarget = 1 - long.MaxValue }),
+            new(3, firing with { WeaponTarget = 0 })
+        ];
+        var bytes = fixture.Commands(session, id, 1, commands);
+        Assert.That(fixture.ReadCommands(bytes, out _, out _, out _, out var decoded), Is.True);
+        Assert.That(decoded, Is.EqualTo(commands));
+        var sample = new MovementSample(1, id, 1, 0, Vector2.Zero, 0, Vector2.Zero, firing, 1);
+        var baseline = fixture.Snapshot(session, 3, new[] { sample });
+        Assert.That(fixture.ReadSnapshot(baseline, out _, out _, out var samples), Is.True);
+        Assert.That(samples[0].Input, Is.EqualTo(firing with { WeaponTarget = 0 }));
+    }
+
+    [TestCase(long.MinValue)]
+    [TestCase(-long.MaxValue)]
+    [TestCase(1L + int.MaxValue)]
+    public void CommandsRejectInvalidTargetDomains(long target)
+    {
+        var fixture = new MovementCodecFixture();
+        var input = new ShipInputState { FireMask = 1, WeaponTarget = target };
+        Assert.That(MovementWire.Valid(input), Is.False);
+        var bytes = fixture.Commands(Guid.NewGuid(), Guid.NewGuid().ToString("N"), 1, [new(1, input)]);
+        Assert.That(fixture.ReadCommands(bytes, out _, out _, out _, out _), Is.False);
+    }
+
     [Test]
     public void NumericIdentityRoundTripDoesNotAllocateAfterBuffersArePrepared()
     {

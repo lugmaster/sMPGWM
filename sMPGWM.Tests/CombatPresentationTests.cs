@@ -114,7 +114,7 @@ public sealed class CombatPresentationTests
         Assert.That(profile.Id, Is.EqualTo("custom"));
         Assert.That(profile.Muzzle.Texture, Is.SameAs(provider.GetWeaponProfile(0).Muzzle.Texture));
         Assert.That(profile.Tracer!.Texture, Is.SameAs(provider.GetWeaponProfile(1).Tracer!.Texture));
-        Assert.That(profile.Impact.Texture, Is.SameAs(provider.GetWeaponProfile(0).Impact.Texture));
+        Assert.That(profile.Impact!.Texture, Is.SameAs(provider.GetWeaponProfile(0).Impact!.Texture));
         Assert.That(profile.Audio, Is.SameAs(provider.GetWeaponProfile(1).Audio));
 
         var session = Guid.NewGuid();
@@ -416,6 +416,51 @@ public sealed class CombatPresentationTests
     }
 
     [Test]
+    public void RocketCorrectionsTurnOneSpriteWithoutRestartingTheFlightOrReplayingLaunch()
+    {
+        var session = Guid.NewGuid();
+        var effects = Create(session);
+        try
+        {
+            var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("rocket_standard").Index;
+            var launch = Flight(session) with { Profile = profile, Velocity = Vector2.Right * 750 };
+            effects.EnqueueProjectile(launch, local: true);
+            effects.Advance(10);
+            var rocket = (Sprite2D)FindVisible(effects, profile * 3 + 1)!;
+            Assert.That(rocket.Hframes, Is.EqualTo(16));
+            Assert.That(rocket.GetRect().Size, Is.EqualTo(new Vector2(120, 36)));
+            Assert.That(rocket.ToGlobal(rocket.GetRect().Position + new Vector2(102, 18)), Is.EqualTo(launch.Origin));
+            Assert.That(effects.GetNode<AudioStreamPlayer2D>("ShotVoice0").Stream,
+                Is.SameAs(VfxAssetProvider.Current.GetWeaponProfile(profile).Audio));
+
+            var correction = launch with { Kind = ProjectileEventKind.Correction, Tick = 22,
+                Origin = new Vector2(130, 40), Velocity = Vector2.Down * 750, DurationTicks = 48 };
+            effects.EnqueueProjectile(correction);
+            effects.EnqueueProjectile(correction with { Item = 2 });
+            effects.EnqueueProjectile(correction with { Sequence = 2 });
+            effects.Advance(24, 22);
+            Assert.That(FindVisible(effects, profile * 3 + 1), Is.SameAs(rocket));
+            Assert.That(rocket.GlobalPosition.IsEqualApprox(new Vector2(130, 65)), Is.True);
+            Assert.That(rocket.GlobalRotation, Is.EqualTo(Vector2.Down.Angle()).Within(.00001));
+            Assert.That(rocket.Frame, Is.EqualTo(5));
+            Assert.That(effects.MuzzleMetrics(profile).Active, Is.Zero);
+            Assert.That(effects.ProjectileMetrics(profile).Active, Is.EqualTo(1));
+            Assert.That(effects.GetNode<AudioStreamPlayer2D>("ShotVoice1").Stream, Is.Null);
+
+            effects.EnqueueProjectile(correction with { Tick = 21, Origin = Vector2.Zero });
+            effects.Advance(26);
+            Assert.That(rocket.GlobalPosition.IsEqualApprox(new Vector2(130, 90)), Is.True);
+            Assert.That(rocket.Frame, Is.EqualTo(6));
+            effects.Advance(70);
+            Assert.That(effects.ActiveEffects, Is.Zero);
+            effects.EnqueueProjectile(correction with { Tick = 71 });
+            effects.Advance(72);
+            Assert.That(effects.ActiveEffects, Is.Zero);
+        }
+        finally { effects.Free(); }
+    }
+
+    [Test]
     public void ActiveBaselineSkipsLaunchAndLateImpactSurvivesVisualExpiry()
     {
         var session = Guid.NewGuid();
@@ -473,6 +518,32 @@ public sealed class CombatPresentationTests
             Assert.That(FindVisible(effects, 1), Is.SameAs(original));
             Assert.That(original.GlobalPosition, Is.EqualTo(second.Origin));
             Assert.That(effects.ImpactMetrics(0).Active, Is.EqualTo(1));
+        }
+        finally { effects.Free(); }
+    }
+
+    [Test]
+    public void TenShipsCanDisplayOverlappingHeavySalvosUntilLifetimeExpiry()
+    {
+        var session = Guid.NewGuid();
+        var effects = Create(session);
+        try
+        {
+            var plan = WeaponDefinitionCompiler.Prepare(GameplayDefinitions.Current.Items.GetById("hercules_mk1"))!;
+            var flight = Flight(session) with { DurationTicks = plan.FlightDurationTicks };
+            const int weapons = 10 * 3;
+            for (var sequence = 1; sequence <= 11; sequence++)
+            {
+                var tick = sequence * 30;
+                for (var item = 1; item <= weapons; item++)
+                    effects.EnqueueProjectile(flight with { Tick = tick, Item = (ulong)item, Sequence = sequence });
+                effects.Advance(tick);
+            }
+            var metrics = effects.ProjectileMetrics(flight.Profile);
+            Assert.That(metrics.Active, Is.EqualTo(300));
+            Assert.That(metrics.Dropped, Is.Zero);
+            effects.Advance(330 + plan.FlightDurationTicks);
+            Assert.That(effects.ProjectileMetrics(flight.Profile).Active, Is.Zero);
         }
         finally { effects.Free(); }
     }

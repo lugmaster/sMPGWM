@@ -151,8 +151,23 @@ internal sealed class ShipStatOverview
             AddItem(section, item, "energy_per_shot", energy.EnergyPerShot, supply.EnergyPerShot);
             AddItem(section, item, "firing", 0, supply.EnergyPerShot * values.AttackSpeed, "/s", label: "Firing draw");
         }
-        AddItem(section, item, "range", basis.Range, weapon.Range, label: "Range");
+        if (weapon.DeliveryType == WeaponDeliveryType.HitScan)
+            AddItem(section, item, "range", basis.Range, weapon.Range, label: "Range");
         AddItem(section, item, "spread", basis.SpreadDegrees, weapon.SpreadDegrees, "°", label: "Spread");
+        if (basis.Projectile is { } original && weapon.Projectile is { } projectile)
+        {
+            AddItem(section, item, "projectile_speed", original.Speed, projectile.Speed, "/s");
+            AddItem(section, item, "projectile_max_lifetime", original.MaxLifetimeMs, projectile.MaxLifetimeMs, " ms");
+            if (original.AreaDamage is { } baseArea && projectile.AreaDamage is { } area)
+                AddItem(section, item, "blast_radius", baseArea.Radius, area.Radius);
+            if (original.Guidance is { } baseGuidance && projectile.Guidance is { } guidance)
+            {
+                AddItem(section, item, "projectile_mobility", baseGuidance.TurnRateDegreesPerSecond,
+                    guidance.TurnRateDegreesPerSecond, "°/s", label: "Turn rate");
+                AddItem(section, item, "projectile_mobility", baseGuidance.BreakAngleDegrees,
+                    guidance.BreakAngleDegrees, "°", label: "Lock break angle");
+            }
+        }
         AddItem(section, item, "mass", basis.Mass, weapon.Mass);
     }
 

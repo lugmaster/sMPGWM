@@ -27,7 +27,8 @@ public sealed class VfxAssetProviderTests
             Assert.That(profile.Muzzle.Texture.ResourcePath, Is.EqualTo(definitions[index].Muzzle.TexturePath));
             Assert.That(profile.Tracer?.Texture.ResourcePath, Is.EqualTo(definitions[index].Tracer?.TexturePath));
             Assert.That(profile.Projectile?.Texture.ResourcePath, Is.EqualTo(definitions[index].Projectile?.TexturePath));
-            Assert.That(profile.Impact.Texture.ResourcePath, Is.EqualTo(definitions[index].Impact.TexturePath));
+            Assert.That(profile.Impact?.Texture.ResourcePath, Is.EqualTo(definitions[index].Impact?.TexturePath));
+            Assert.That(profile.ImpactExplosion, Is.SameAs(definitions[index].ImpactExplosion));
             Assert.That(profile.Audio.ResourcePath, Is.EqualTo(definitions[index].FireSoundPath));
             Assert.That(profile.MuzzleDuration, Is.GreaterThan(0));
             Assert.That(profile.ImpactDuration, Is.GreaterThan(0));
@@ -74,6 +75,8 @@ public sealed class VfxAssetProviderTests
         var projectile = GameplayDefinitions.Current.WeaponPresentations.GetById("heavy_canon_standard");
         Reject(source with { Tracer = null }, source.Id);
         Reject(projectile with { Tracer = source.Tracer }, projectile.Id);
+        Reject(projectile with { Impact = null }, projectile.Id);
+        Reject(projectile with { ImpactExplosion = GameplayDefinitions.Current.Explosions.All[0] }, projectile.Id);
         Reject(source with { Muzzle = source.Muzzle with { TexturePath = source.FireSoundPath } }, source.FireSoundPath);
         Reject(source with { FireSoundPath = source.Muzzle.TexturePath }, source.Muzzle.TexturePath);
         Reject(source with { ImpactShaderPath = source.FireSoundPath }, source.FireSoundPath);

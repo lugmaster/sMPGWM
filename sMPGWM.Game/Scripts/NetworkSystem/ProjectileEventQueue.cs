@@ -38,12 +38,20 @@ internal sealed class ProjectileEventQueue
     {
         var baseline = value.Kind == ProjectileEventKind.Baseline;
         if (value.Session != _session || (baseline ? value.Tick > _cutoff : value.Tick <= _cutoff)) return;
-        var flight = ProjectileEventCodec.IsFlight(value.Kind);
-        var window = flight ? _launches : _terminations;
-        var tick = baseline ? _cutoff : value.Tick;
-        if (!window.Accept(value.Session, value.Item, value.Sequence, tick, baseline ? _cutoff : now)) return;
-        // A terminal received first must not let a delayed launch resurrect its dummy.
-        if (!flight) _launches.Accept(value.Session, value.Item, value.Sequence, tick, now);
+        if (value.Kind == ProjectileEventKind.Correction)
+        {
+            // Updates only move existing visuals and must not consume a launch or termination identity.
+            if (value.Tick < now - ShotSequenceWindow.RetentionTicks || value.Tick > now + 32) return;
+        }
+        else
+        {
+            var flight = ProjectileEventCodec.IsFlight(value.Kind);
+            var window = flight ? _launches : _terminations;
+            var tick = baseline ? _cutoff : value.Tick;
+            if (!window.Accept(value.Session, value.Item, value.Sequence, tick, baseline ? _cutoff : now)) return;
+            // A terminal received first must not let a delayed launch resurrect its dummy.
+            if (!flight) _launches.Accept(value.Session, value.Item, value.Sequence, tick, now);
+        }
         if (_count == _pending.Length) { Drops++; return; }
         _pending[_count++] = (value, shooter);
         HighWater = Math.Max(HighWater, _count);

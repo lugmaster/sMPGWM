@@ -1,5 +1,6 @@
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.WeaponSystem;
 
 namespace sMPGWM.Tests.ItemSystem;
@@ -17,6 +18,14 @@ public sealed class EquipmentUpgradeRulesTests
     [TestCase("plasma_mk2", "reload_duration_flat", false)]
     [TestCase("vulcan_mk2", "reload_duration_decreased", true)]
     [TestCase("vulcan_mk2", "energy_per_shot_flat", false)]
+    [TestCase("plasma_mk3", "projectile_speed_increased", false)]
+    [TestCase("laser_mk3", "projectile_max_lifetime_flat", false)]
+    [TestCase("hercules_mk3", "blast_radius_flat", false)]
+    [TestCase("hercules_mk3", "projectile_mobility_increased", false)]
+    [TestCase("rocket_launcher_mk3", "projectile_mobility_increased", true)]
+    [TestCase("rocket_launcher_mk3", "ammo_capacity_flat", true)]
+    [TestCase("rocket_launcher_mk3", "reload_duration_decreased", true)]
+    [TestCase("rocket_launcher_mk3", "energy_per_shot_flat", false)]
     [TestCase("mining_laser_mk1", "tool_slots_flat", false)]
     [TestCase("advanced_tool_fixture", "tool_slots_flat", true)]
     [TestCase("steel_hull", "health_flat", true)]
@@ -30,6 +39,79 @@ public sealed class EquipmentUpgradeRulesTests
         var item = _data.Items.GetById(itemId);
         var modifier = _data.Modifiers.GetById(modifierId);
         Assert.That(EquipmentUpgradeRules.IsCompatible(item, modifier, _data), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void LauncherUpgradeChangesEffectiveDamageWithoutChangingSharedProjectile()
+    {
+        var launcher = (WeaponItemDefinition)_data.Items.GetById("rocket_launcher_mk2");
+        var shard = Ingredient("pale_cyan_shard", "fractured", "weapon_damage_flat");
+        Assert.That(EquipmentUpgradeRules.TryPreview(launcher, [shard], out var preview, _data), Is.True);
+        Assert.That(EquipmentUpgradeRules.TryApply(launcher, [shard], out var result, _data), Is.True);
+        var upgraded = (WeaponItemDefinition)result;
+        Assert.That(((WeaponItemDefinition)preview).Damage, Is.EqualTo(192));
+        Assert.That(WeaponValueResolver.Resolve(upgraded).Damage, Is.EqualTo(192));
+        Assert.That(upgraded.Projectile, Is.SameAs(launcher.Projectile));
+        Assert.That(upgraded.Projectile!.AreaDamage!.Damage, Is.EqualTo(190));
+    }
+
+    [Test]
+    public void RocketUpgradesCombineShardAndStardustValuesOnTheInstalledLauncherOnly()
+    {
+        var launcher = (WeaponItemDefinition)_data.Items.GetById("rocket_launcher_mk5");
+        var shard = Ingredient("pale_cyan_shard", "ordinary", "projectile_speed_flat", "projectile_max_lifetime_flat",
+            "blast_radius_flat");
+        var orange = Ingredient("orange_stardust", "faint", "projectile_speed_increased", "projectile_mobility_increased");
+        var yellow = Ingredient("yellow_stardust", "impure", "projectile_max_lifetime_increased");
+        AppliedIngredient[] upgrades = [shard, orange, yellow];
+        Assert.That(EquipmentUpgradeRules.TryPreview(launcher, upgrades, out var preview, _data), Is.True);
+        Assert.That(EquipmentUpgradeRules.TryApply(launcher, upgrades, out var result, _data), Is.True);
+        Assert.That(result, Is.EqualTo(preview));
+        var plan = WeaponDefinitionCompiler.Prepare(result)!;
+        var rocket = plan.Definition.Projectile!;
+        Assert.That(plan.ProjectileSpeed, Is.EqualTo(824));
+        Assert.That(rocket.MaxLifetimeMs, Is.EqualTo(3193));
+        Assert.That(plan.FlightDurationTicks, Is.EqualTo(191.58).Within(1e-10));
+        Assert.That(rocket.Guidance, Is.EqualTo(new ProjectileGuidance(92.7f, 61.8f)));
+        Assert.That(rocket.AreaDamage!.Radius, Is.EqualTo(110));
+        Assert.That(launcher.Projectile, Is.SameAs(_data.Projectiles.GetById("rocket_mk5")));
+        Assert.That(launcher.Projectile!.Guidance, Is.EqualTo(new ProjectileGuidance(90, 60)));
+        Assert.That(launcher.Projectile.AreaDamage!.Radius, Is.EqualTo(100));
+        Assert.That(WeaponDefinitionCompiler.Prepare(launcher)!.FlightDurationTicks, Is.EqualTo(180));
+    }
+
+    [Test]
+    public void StackedProjectileMobilityCapsOnlyTheLockBreakAngle()
+    {
+        var launcher = (WeaponItemDefinition)_data.Items.GetById("rocket_launcher_mk5");
+        launcher = launcher with { Projectile = launcher.Projectile! with { Guidance = new(90, 179) } };
+        const string mobility = "projectile_mobility_increased";
+        var orange = Ingredient("orange_stardust", "crude", mobility, mobility, mobility);
+        var red = Ingredient("red_stardust", "faint", "blast_radius_increased", "weapon_damage_increased");
+        Assert.That(EquipmentUpgradeRules.TryApply(launcher, [orange, red], out var result, _data), Is.True);
+        var weapon = (WeaponItemDefinition)result;
+        Assert.That(weapon.Projectile!.Guidance, Is.EqualTo(new ProjectileGuidance(99.9f, 180)));
+        Assert.That(weapon.Projectile.AreaDamage!.Radius, Is.EqualTo(103));
+        Assert.That(WeaponValueResolver.Resolve(weapon).Damage, Is.EqualTo(510.88));
+    }
+
+    [Test]
+    public void HeavyCannonSpeedDoesNotShortenFlightAndMaxLifetimeExtendsIt()
+    {
+        var cannon = _data.Items.GetById("hercules_mk3");
+        var speed = Ingredient("pale_cyan_shard", "fractured", "projectile_speed_flat");
+        var lifetime = Ingredient("yellow_stardust", "impure", "projectile_max_lifetime_increased");
+        Assert.That(EquipmentUpgradeRules.TryApply(cannon, [speed], out var faster, _data), Is.True);
+        Assert.That(WeaponDefinitionCompiler.Prepare(faster)!.FlightDurationTicks, Is.EqualTo(300));
+        Assert.That(EquipmentUpgradeRules.TryApply(cannon, [speed, lifetime], out var result, _data), Is.True);
+        var plan = WeaponDefinitionCompiler.Prepare(result)!;
+        Assert.That(plan.ProjectileSpeed, Is.EqualTo(850));
+        Assert.That(plan.FlightDurationTicks, Is.EqualTo(309));
+        Assert.That(plan.Definition.Projectile!.Guidance, Is.Null);
+        Assert.That(plan.Definition.Projectile.AreaDamage, Is.Null);
+        var shared = _data.Projectiles.GetById("heavy_canon_standard");
+        Assert.That(shared.Speed, Is.EqualTo(800));
+        Assert.That(shared.MaxLifetimeMs, Is.EqualTo(5000));
     }
 
     [Test]

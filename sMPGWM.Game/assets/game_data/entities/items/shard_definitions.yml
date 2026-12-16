@@ -12,6 +12,9 @@ ShardDefinitions:
   - ammo_capacity_flat
   - armor_penetration_flat
   - attack_speed_flat
+  - blast_radius_flat
+  - projectile_max_lifetime_flat
+  - projectile_speed_flat
   - reload_duration_flat
   - shield_damage_flat
   - weapon_damage_flat

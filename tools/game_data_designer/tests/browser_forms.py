@@ -162,6 +162,17 @@ def run():
                     tier_control.select_option(label='2')
                     assert page.evaluate('fixtureForm.getValue().Tier === 2')
                     assert page.evaluate('fixtureForm.validate().valid')
+                    delivery = field(page, equipment_pointer + ['DeliveryType'])
+                    delivery.select_option(label='Projectile')
+                    expect(field(page, equipment_pointer + ['Range'])).to_have_count(0)
+                    expect(page.locator('#form-fixture option[value="Range"]')).to_have_count(0)
+                    expect(field(page, equipment_pointer + ['ProjectileId'])).to_be_visible()
+                    assert not page.evaluate('fixtureForm.validate().valid')
+                    delivery.select_option(label='HitScan')
+                    expect(field(page, equipment_pointer + ['ProjectileId'])).to_have_count(0)
+                    expect(page.locator('#form-fixture option[value="ProjectileId"]')).to_have_count(0)
+                    field(page, equipment_pointer + ['Range']).fill('800')
+                    assert page.evaluate('fixtureForm.validate().valid')
                     page.evaluate("""() => {
                         const document = snapshot.documents.find(row => row.path === 'shard_quality_definitions.yml');
                         const schema = forms.schemaAtPointer(document.schema, ['ShardQualityDefinitions', 0]);

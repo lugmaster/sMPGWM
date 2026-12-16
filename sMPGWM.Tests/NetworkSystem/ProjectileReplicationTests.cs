@@ -117,6 +117,34 @@ public sealed class ProjectileReplicationTests
     }
 
     [Test]
+    public void CourseUpdatesUseFlightPacketsAndLeaveBothLaunchAndImpactIdentitiesIntact()
+    {
+        var session = Guid.NewGuid();
+        var launch = Launch(session);
+        var correction = launch with
+        {
+            Kind = ProjectileEventKind.Correction, Tick = 104, Origin = new(58, 8), Position = new(58, 8),
+            Velocity = new(795, 75), DurationTicks = launch.DurationTicks - 4
+        };
+        var next = correction with { Tick = 108, DurationTicks = correction.DurationTicks - 4, Entity = 0 };
+        var batch = new[] { launch, correction, next };
+        var bytes = new byte[ProjectileEventCodec.HeaderBytes + batch.Length * ProjectileEventCodec.FlightBytes];
+        ProjectileEventCodec.EncodeInto(session, ProjectileEventCodec.Live, batch, bytes, Profiles);
+        var decoded = new ProjectileEvent[batch.Length];
+        Assert.That(ProjectileEventCodec.TryDecode(bytes, decoded, Profiles, out _, out _, out _), Is.True);
+        Assert.That(decoded, Is.EqualTo(batch));
+        var queue = new ProjectileEventQueue();
+        queue.Clear(session, 99);
+        foreach (var value in decoded) queue.Enqueue(value, null, 109);
+        queue.Enqueue(launch, null, 109);
+        queue.Enqueue(End(session), null, 121);
+        var delivered = new List<ProjectileEvent>();
+        queue.Present(121, 121, (value, _, _) => delivered.Add(value));
+        Assert.That(delivered, Is.EqualTo(new[] { launch, correction, next, End(session) }));
+        Assert.Throws<ArgumentException>(() => ProjectileEventCodec.EncodeInto(session, 109, batch, bytes, Profiles));
+    }
+
+    [Test]
     public void LateOrMissingLaunchDoesNotLoseImpactOrResurrectTheDummy()
     {
         var session = Guid.NewGuid();

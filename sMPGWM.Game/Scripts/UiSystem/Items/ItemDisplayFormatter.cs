@@ -115,7 +115,19 @@ internal static class ItemDisplayFormatter
                 AppendNumber(tooltip, "Hull damage", weapon.HullDamageMultiplier * 100, "%");
                 AppendNumber(tooltip, "Armor penetration", Math.Min(100, weapon.ArmorPenetrationPercent), "%");
                 AppendNumber(tooltip, nameof(weapon.AttackSpeed), weapon.AttackSpeed, " /s");
-                AppendNumber(tooltip, nameof(weapon.Range), weapon.Range);
+                if (weapon.DeliveryType == WeaponDeliveryType.HitScan)
+                    AppendNumber(tooltip, nameof(weapon.Range), weapon.Range);
+                if (weapon.Projectile is { } projectile)
+                {
+                    AppendNumber(tooltip, "Projectile speed", projectile.Speed, " /s");
+                    AppendNumber(tooltip, "Max lifetime", projectile.MaxLifetimeMs, " ms");
+                    if (projectile.AreaDamage is { } area) AppendNumber(tooltip, "Blast radius", area.Radius);
+                    if (projectile.Guidance is { } guidance)
+                    {
+                        AppendNumber(tooltip, "Turn rate", guidance.TurnRateDegreesPerSecond, " degrees/s");
+                        AppendNumber(tooltip, "Lock break angle", guidance.BreakAngleDegrees, " degrees");
+                    }
+                }
                 AppendNumber(tooltip, nameof(weapon.SpreadDegrees), weapon.SpreadDegrees, " degrees");
                 AppendNumber(tooltip, nameof(weapon.EnergyConsumption), weapon.EnergyConsumption, " /s");
                 switch (weapon.Supply)

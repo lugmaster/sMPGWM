@@ -53,7 +53,7 @@ Share the shield calculation between ships and stations. Stations currently have
 ## 2. Replace the heavy weapon data
 
 - Replace all five mocks in `items/heavy_weapon.yml` with `hercules_mk1` through `hercules_mk5`. Use the supplied Mk1 fields, including `Archetype: Canon`, plus `Tier` and `ProjectileId`. Damage is **350, 400, 450, 500, 550**. Keep the other gameplay values fixed. A one-round magazine reloads in 500 ms during the one-second firing interval.
-- Add one shared `heavy_canon_standard` projectile definition. Use 800 units/s in a straight line along the firing direction, `FirstHostileShipOrWorld` and `Discard`. Cap travel by both weapon range and projectile lifetime. At 800 range the last segment ends exactly one second after launch.
+- Use one shared `heavy_canon_standard` projectile definition with `FirstHostileShipOrWorld` and `Discard`. Each round travels at 800 units/s until impact or expiry after 5,000 ms, covering up to 4,000 units before upgrades. Projectile weapons have no range cap. [Speed and lifetime upgrades](rocket-launcher.md#equipment-upgrades) apply to individual weapons.
 - Resolve `ProjectileId` during catalogue loading. Require it for projectile weapons and reject it for hitscan. Update the weapon schemas, parser, compiler, bindings, development loadout, starting inventory and tests. Remove the mock references directly.
 
 ## 3. Simulate flight on the host
@@ -73,13 +73,13 @@ Share the shield calculation between ships and stations. Stations currently have
 ## 5. Verify
 
 - Fire Vulcan and Hercules together using the development loadout. Verify instant and delayed damage separately, with and without a local upgrade. Test temporary modifier removal in flight, exact shield break, overflow, disabled shields, zero armor, signed penetration and the 100% cap.
-- Exercise moving targets, a thin obstacle, first contact, maximum range, simultaneous lethal hits, shooter removal, pool saturation, reuse and host restoration.
+- Exercise moving targets, a thin obstacle, first contact, lifetime expiry, simultaneous lethal hits, shooter removal, pool saturation, reuse and host restoration.
 - Test duplicate and delayed messages, loss, reordering, late join and recovery. Confirm a single impact and no repeated muzzle or audio. Verify authoritative damage even with exhausted visual pools.
 - Measure five and ten players at 60 Hz physics and 30 Hz publication. Ten ships with nine slots each can launch 30 heavy shots together. Include upgraded firing rates, staggered flights and mixed hitscan fire. Record allocations, pool peaks, drops, packet size, reliable backlog and tick timing.
 
 ## Verification results
 
-- The Godot tests cover mixed Vulcan and Hercules fire, swept contact with a thin target, loss of the shooter, a fractional last step, restoration, and a full 512-slot simulation pool. The measured 300-step runs with five and ten ships each firing three upgraded heavy weapons at two shots per second reached 30 and 60 concurrent projectiles. Both recorded zero managed allocations after warmup and zero failed reservations.
-- The presentation and codec tests cover synchronized bursts at both scales. The presentation pool holds 128 heavy projectiles. A launch packet holds up to 17 events in 1,147 bytes, and a termination packet holds up to 21 events in 1,180 bytes.
+- The Godot tests cover mixed Vulcan and Hercules fire, swept contact with a thin target, loss of the shooter, a fractional last step, restoration, and a full 512-slot simulation pool. Five and ten ships each firing three upgraded heavy weapons at two shots per second can have 150 and 300 concurrent projectiles. The tests check for zero managed allocations after warmup and zero failed reservations.
+- The presentation and codec tests cover synchronized bursts at both scales. The presentation pool holds 320 heavy projectiles. A launch packet holds up to 17 events in 1,147 bytes, and a termination packet holds up to 21 events in 1,180 bytes.
 - A two-process headless ENet check used the development primary group. The client received seven launches, seven expirations, three snapshots of active flight and one shield impact. The impact tick and position matched the host. The client simulated zero gameplay projectiles and reported zero queue or dummy drops.
 - Recovery discards effects through the baseline tick. An impact coinciding with a teleport can lose its visual when that recovery replaces the scene state. Authoritative damage still survives. Steam transport, live five- and ten-player sessions, and sustained network timing remain unmeasured.

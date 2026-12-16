@@ -47,12 +47,17 @@ public class ItemDisplayTests
         Assert.That(ammunitionLines, Does.Contain("Mass: 3").And.Contain("Supply: Ammunition")
             .And.Contain("AmmoCapacity: 60").And.Contain("ReloadDuration: 1500 ms")
             .And.Contain("Damage: 2.8").And.Contain("SpreadDegrees: 6 degrees")
-            .And.Contain("EnergyConsumption: 5 /s"));
+            .And.Contain("EnergyConsumption: 5 /s").And.Contain("Range: 800"));
         Assert.That(ammunition.Tooltip, Does.Not.Contain("EnergyPerShot:"));
         Assert.That(energyLines, Does.Contain("Mass: 3").And.Contain("Supply: Energy")
             .And.Contain("EnergyPerShot: 2").And.Contain("Damage: 6").And.Contain("SpreadDegrees: 0 degrees")
             .And.Contain("EnergyConsumption: 5 /s"));
         Assert.That(energy.Tooltip, Does.Not.Contain("AmmoCapacity:").And.Not.Contain("ReloadDuration:"));
+        var launcher = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(3), definitions["rocket_launcher_mk1"], 1));
+        Assert.That(launcher.Tooltip, Does.Not.Contain("Range:"));
+        Assert.That(launcher.Tooltip.Split('\n'), Does.Contain("Supply: Ammunition").And.Contain("Damage: 120")
+            .And.Contain("Projectile speed: 750 /s").And.Contain("Max lifetime: 3000 ms").And.Contain("Blast radius: 100")
+            .And.Contain("Turn rate: 90 degrees/s").And.Contain("Lock break angle: 60 degrees"));
     }
 
     [Test]

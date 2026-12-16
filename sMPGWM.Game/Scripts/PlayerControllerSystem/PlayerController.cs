@@ -151,7 +151,7 @@ public partial class PlayerController : Node
         _camera.ResetSmoothing();
         _camera.ForceUpdateScroll();
     }
-    public void SampleMovementInput()
+    public void SampleMovementInput(Func<string, int> entityIndex)
     {
         if (_shutdown) return;
         var dockingLocked = _ship?.Docking.ControlsLocked == true;
@@ -170,10 +170,15 @@ public partial class PlayerController : Node
             if (InputController.SwitchFixtureJustPressed)
                 _activeFixture = _activeFixture == FixtureKind.Weapons ? FixtureKind.Tools : FixtureKind.Weapons;
             var aim = _ship.GetGlobalMousePosition() - _ship.GlobalPosition;
+            var fire = (byte)((InputController.PrimaryFirePressed ? 1 : 0) | (InputController.SecondaryFirePressed ? 2 : 0));
+            var selection = fire != 0 && _activeFixture == FixtureKind.Weapons ? ShipSensorController?.SelectedTarget : null;
             _ship.SetInput(new(InputController.Direction, aim.Angle(), InputController.RotateShipButtonPressed && aim.LengthSquared() > 0,
                 InputController.AfterBurnerPressed, InputController.BreakPressed, InputController.AutoBreakingEnabled,
-                (byte)((InputController.PrimaryFirePressed ? 1 : 0) | (InputController.SecondaryFirePressed ? 2 : 0)), _ship.EquipmentController.Revision)
-                { ActiveFixture = _activeFixture });
+                fire, _ship.EquipmentController.Revision)
+                {
+                    ActiveFixture = _activeFixture,
+                    WeaponTarget = selection?.Ship is { } target ? entityIndex(target.EntityId) : -selection?.Station?.Id ?? 0
+                });
         }
         else
         {

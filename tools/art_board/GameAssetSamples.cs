@@ -96,7 +96,21 @@ public static class GameAssetSamples
         {
             var profile = assets.GetWeaponProfile(index);
             ExportWeaponSprite(directory, samples, profile.Id, "Muzzle", profile.Muzzle);
-            ExportWeaponSprite(directory, samples, profile.Id, "Impact", profile.Impact);
+            if (profile.Impact != null)
+                ExportWeaponSprite(directory, samples, profile.Id, "Impact", profile.Impact);
+            else if (profile.ImpactExplosion is { } explosion)
+            {
+                using var sheet = assets.GetExplosion(explosion).Texture.GetImage();
+                EnsureUncompressed(sheet);
+                var size = new Vector2I(sheet.GetWidth() / explosion.Columns, sheet.GetHeight() / explosion.Rows);
+                for (var frame = 0; frame < explosion.FrameCount; frame++)
+                {
+                    var cell = new Vector2I(frame % explosion.Columns, frame / explosion.Columns);
+                    using var image = sheet.GetRegion(new Rect2I(cell * size, size));
+                    Save(directory, samples, image, "Weapon effects / " + profile.Id, "Impact / frame " + (frame + 1),
+                        $"{explosion.Id} / {explosion.FramesPerSecond} FPS", explosion.TexturePath);
+                }
+            }
             if (profile.Projectile != null)
                 ExportWeaponSprite(directory, samples, profile.Id, "Projectile", profile.Projectile);
             else

@@ -5,6 +5,7 @@ using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.UniverseSystem;
 using sMPGWM.Scripts.VfxSystem;
+using sMPGWM.Scripts.WeaponSystem;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Tests;
@@ -53,6 +54,52 @@ public sealed class ExplosionPresentationTests
             effects.Free();
             world.Clear();
             world.Free();
+        }
+    }
+
+    [Test]
+    public void ConfirmedRocketImpactUsesOneSharedExplosionAndExpiryIsSilent()
+    {
+        var session = Guid.NewGuid();
+        var shots = new ShotPresentationController();
+        var explosions = new ExplosionPresentationController();
+        TestRoot.AddChild(shots);
+        TestRoot.AddChild(explosions);
+        try
+        {
+            explosions.Initialize(2);
+            shots.Initialize(VfxAssetProvider.Current);
+            shots.Clear(0, session);
+            shots.ExplosionRequested += explosions.Play;
+            var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("rocket_standard");
+            var impact = new ProjectileEvent(session, 10, 1, 1, 1, 1, 0, profile.Index,
+                default, default, 0, new(250, -10), Vector2.Left, true, ProjectileEventKind.Impact);
+            shots.EnqueueProjectile(impact);
+            shots.EnqueueProjectile(impact);
+            shots.EnqueueProjectile(impact with { Item = 2, Kind = ProjectileEventKind.Expire,
+                Normal = Vector2.Zero, ShieldContact = false });
+            shots.Advance(10, 9);
+            Assert.That(explosions.ActiveEffects, Is.Zero);
+            shots.Advance(10);
+            Assert.That(explosions.ActiveEffects, Is.EqualTo(1));
+            Assert.That(shots.ImpactMetrics(profile.Index).Active, Is.Zero);
+            Assert.That(shots.ShieldMetrics.Active, Is.EqualTo(1));
+            var sprite = VisibleSprite(explosions);
+            Assert.That(sprite.GlobalPosition, Is.EqualTo(impact.Position));
+            Assert.That(sprite.Hframes, Is.EqualTo(60));
+            Assert.That(sprite.Vframes, Is.EqualTo(1));
+            Assert.That(sprite.GetRect().Size, Is.EqualTo(new Vector2(128, 128)));
+            AssertSingleVoice(explosions, profile.ImpactExplosion!, impact.Position);
+            explosions.Advance(.25);
+            Assert.That(sprite.Frame, Is.EqualTo(15));
+            explosions.Advance(.75);
+            Assert.That(explosions.ActiveEffects, Is.Zero);
+        }
+        finally
+        {
+            shots.ExplosionRequested -= explosions.Play;
+            shots.Free();
+            explosions.Free();
         }
     }
 

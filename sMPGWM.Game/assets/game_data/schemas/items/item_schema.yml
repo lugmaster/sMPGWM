@@ -408,23 +408,26 @@ definitions:
     - DisplayName
     - Description
     - CategoryId
-    - DamageSource
-    - Damage
     - AttackSpeed
     - EnergyConsumption
     - Mass
     - Archetype
     - DeliveryType
     - PresentationId
-    - Range
     - Supply
     - Tier
     if:
+      required: [DeliveryType]
       properties:
         DeliveryType: {const: Projectile}
     then:
       required: [ProjectileId]
+      not: {required: [Range]}
+      dependencies:
+        DamageSource: [Damage]
+        Damage: [DamageSource]
     else:
+      required: [DamageSource, Damage, Range]
       not: {required: [ProjectileId]}
     not:
       required:
@@ -569,23 +572,26 @@ definitions:
     - DisplayName
     - Description
     - CategoryId
-    - DamageSource
-    - Damage
     - AttackSpeed
     - EnergyConsumption
     - Mass
     - Archetype
     - DeliveryType
     - PresentationId
-    - Range
     - Supply
     - Tier
     if:
+      required: [DeliveryType]
       properties:
         DeliveryType: {const: Projectile}
     then:
       required: [ProjectileId]
+      not: {required: [Range]}
+      dependencies:
+        DamageSource: [Damage]
+        Damage: [DamageSource]
     else:
+      required: [DamageSource, Damage, Range]
       not: {required: [ProjectileId]}
     not:
       required:
@@ -730,23 +736,26 @@ definitions:
     - DisplayName
     - Description
     - CategoryId
-    - DamageSource
-    - Damage
     - AttackSpeed
     - EnergyConsumption
     - Mass
     - Archetype
     - DeliveryType
     - PresentationId
-    - Range
     - Supply
     - Tier
     if:
+      required: [DeliveryType]
       properties:
         DeliveryType: {const: Projectile}
     then:
       required: [ProjectileId]
+      not: {required: [Range]}
+      dependencies:
+        DamageSource: [Damage]
+        Damage: [DamageSource]
     else:
+      required: [DamageSource, Damage, Range]
       not: {required: [ProjectileId]}
     not:
       required:

@@ -78,7 +78,7 @@ public partial class ShipController
 
     internal MovementSample CaptureMovementSyncState(int peer, long generation, long arrival) =>
         new(peer, EntityId, generation, DiscontinuityRevision, GlobalPosition, GlobalRotation, Velocity,
-            ShipInputState, arrival, AppliedMovementFlags, MovementConfigurationRevision, MovementConfiguration);
+            ShipInputState with { WeaponTarget = 0 }, arrival, AppliedMovementFlags, MovementConfigurationRevision, MovementConfiguration);
 
     internal void ApplyMovementSyncState(MovementSample sample, bool discontinuity = false)
     {

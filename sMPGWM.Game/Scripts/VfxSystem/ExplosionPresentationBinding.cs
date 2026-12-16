@@ -8,14 +8,18 @@ public sealed class ExplosionPresentationBinding : IDisposable
 {
     private readonly GameWorld _world;
     private readonly NetworkManager _network;
+    private readonly ShotPresentationController _shots;
     private readonly ExplosionPresentationController _effects;
 
-    public ExplosionPresentationBinding(GameWorld world, NetworkManager network, ExplosionPresentationController effects)
+    public ExplosionPresentationBinding(GameWorld world, NetworkManager network, ShotPresentationController shots,
+        ExplosionPresentationController effects)
     {
         _world = world;
         _network = network;
+        _shots = shots;
         _effects = effects;
         world.ExplosionRequested += effects.Play;
+        shots.ExplosionRequested += effects.Play;
         network.ShotPresentationCleared += Clear;
     }
 
@@ -24,6 +28,7 @@ public sealed class ExplosionPresentationBinding : IDisposable
     public void Dispose()
     {
         _world.ExplosionRequested -= _effects.Play;
+        _shots.ExplosionRequested -= _effects.Play;
         _network.ShotPresentationCleared -= Clear;
         _effects.Clear();
     }

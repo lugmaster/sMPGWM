@@ -39,6 +39,7 @@ export function createForm(container, {
     let controls = new Map();
     let showErrors = false;
     const enemyWeapon = pathPrefix[0] === 'Enemies' && schema.properties?.Weapon;
+    const weaponItem = pathPrefix[0] === 'Items' && schema.properties?.DeliveryType;
     const instanceId = `schema-form-${++formSequence}`;
     const host = element('div', `schema-form${compact ? ' schema-form--compact' : ''}`);
     const fields = element('div', 'schema-form-fields');
@@ -53,6 +54,10 @@ export function createForm(container, {
             let parent = data;
             for (const part of path.slice(0, -1)) parent = parent[part];
             parent[path.at(-1)] = replacement;
+            if (weaponItem && parent === data && path.at(-1) === 'DeliveryType') {
+                if (replacement === 'Projectile') delete parent.Range;
+                else delete parent.ProjectileId;
+            }
             if (enemyWeapon && parent === data.Weapon && path.at(-1) === 'SupplyMode') {
                 const active = effectiveSchema(enemyWeapon, parent, rootSchema);
                 for (const key of magazineFields) {
@@ -286,6 +291,7 @@ export function createForm(container, {
         const properties = resolved.properties ?? {};
         const required = new Set(resolved.required ?? []);
         const hideMagazine = enemyWeapon && current === data.Weapon && current.SupplyMode === 'Energy';
+        const unused = weaponItem && current === data && (current.DeliveryType === 'Projectile' ? 'Range' : 'ProjectileId');
         const names = [...Object.keys(properties).filter(key => Object.hasOwn(current, key) || required.has(key))];
         for (const key of Object.keys(current)) if (!names.includes(key)) names.push(key);
         for (const key of names) {
@@ -293,7 +299,7 @@ export function createForm(container, {
             const field = properties[key] ?? (typeof resolved.additionalProperties === 'object' ? resolved.additionalProperties : {});
             renderNode(body, field, path.concat(key), key, required.has(key), !required.has(key));
         }
-        const missing = Object.keys(properties).filter(key => !Object.hasOwn(current, key) && !required.has(key)
+        const missing = Object.keys(properties).filter(key => key !== unused && !Object.hasOwn(current, key) && !required.has(key)
             && !(hideMagazine && magazineFields.includes(key))
             && relationOptions(pathPrefix.concat(path, key), data)?.length !== 0);
         if (missing.length) {

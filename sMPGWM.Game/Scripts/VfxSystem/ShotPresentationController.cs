@@ -17,7 +17,7 @@ public partial class ShotPresentationController : Node2D
         new (ProjectileEvent, ShipController?, bool)[ProjectilePool.Capacity * 2];
     private readonly ShotSequenceWindow _dedup = new();
     private readonly ShotSequenceWindow _terminations = new();
-    private VfxEffectPool[] _pools = [];
+    private VfxEffectPool?[] _pools = [];
     private readonly AudioStreamPlayer2D[] _voices = new AudioStreamPlayer2D[24];
     private readonly double[] _voiceTicks = new double[24];
     private VfxAssetProvider _assets = null!;
@@ -33,12 +33,13 @@ public partial class ShotPresentationController : Node2D
     public long QueueDrops { get; private set; }
     public long AudioDrops { get; private set; }
     public long IdentityDrops => _dedup.CapacityDrops + _terminations.CapacityDrops;
+    public event Action<Vector2, ExplosionDefinition>? ExplosionRequested;
     public int ActiveEffects
     {
         get
         {
             var count = 0;
-            if (_initialized) for (var i = 0; i < _pools.Length; i++) count += _pools[i].ActiveCount;
+            if (_initialized) for (var i = 0; i < _pools.Length; i++) count += _pools[i]?.ActiveCount ?? 0;
             return count;
         }
     }
@@ -47,20 +48,20 @@ public partial class ShotPresentationController : Node2D
     public EffectPoolMetrics TracerMetrics(int profile) => Metrics(profile, 1);
     public EffectPoolMetrics ProjectileMetrics(int profile) => Metrics(profile, 1, projectile: true);
     public EffectPoolMetrics ImpactMetrics(int profile) => Metrics(profile, 2);
-    public EffectPoolMetrics ShieldMetrics => _initialized ? _pools[^1].Metrics : default;
+    public EffectPoolMetrics ShieldMetrics => _initialized ? _pools[^1]!.Metrics : default;
     private EffectPoolMetrics Metrics(int profile, int kind, bool projectile = false)
     {
         if (!_initialized) return default;
         if ((uint)profile >= _assets.WeaponProfileCount) throw new ArgumentOutOfRangeException(nameof(profile));
         if (kind == 1 && projectile != (_assets.GetWeaponProfile(profile).Projectile != null)) return default;
-        return _pools[profile * 3 + kind].Metrics;
+        return _pools[profile * 3 + kind]?.Metrics ?? default;
     }
 
     public void Initialize(VfxAssetProvider assets)
     {
         if (_initialized) throw new InvalidOperationException("Weapon presentation is already initialized.");
         _assets = assets;
-        _pools = new VfxEffectPool[assets.WeaponProfileCount * 3 + 1];
+        _pools = new VfxEffectPool?[assets.WeaponProfileCount * 3 + 1];
         for (var i = 0; i < assets.WeaponProfileCount; i++)
         {
             var profile = assets.GetWeaponProfile(i);
@@ -72,8 +73,9 @@ public partial class ShotPresentationController : Node2D
                     profile.Projectile, namePrefix: $"Effect{first + 1}_")
                 : new(this, profile.Definition.TracerCapacity, VfxEffectKind.Tracer, profile.TracerDuration,
                     profile.Tracer, namePrefix: $"Effect{first + 1}_");
-            _pools[first + 2] = new(this, profile.Definition.ImpactCapacity, VfxEffectKind.Impact, profile.ImpactDuration,
-                profile.Impact, namePrefix: $"Effect{first + 2}_");
+            if (profile.Impact != null)
+                _pools[first + 2] = new(this, profile.Definition.ImpactCapacity, VfxEffectKind.Impact, profile.ImpactDuration,
+                    profile.Impact, namePrefix: $"Effect{first + 2}_");
         }
         _pools[^1] = new(this, 320, VfxEffectKind.Shield, ShieldDuration, namePrefix: $"Effect{_pools.Length - 1}_", zIndex: 11);
         for (var i = 0; i < _voices.Length; i++)
@@ -106,13 +108,16 @@ public partial class ShotPresentationController : Node2D
         if (!_initialized || !NetworkSystem.ProjectileEventCodec.IsValid(flight, _assets.WeaponProfileCount) ||
             (baseline ? flight.Tick > _cutoff : flight.Tick <= _cutoff) ||
             _assets.GetWeaponProfile(flight.Profile).Projectile == null) return;
-        var launch = baseline || flight.Kind == ProjectileEventKind.Launch;
         if (_session == Guid.Empty) _session = flight.Session;
         if (flight.Session != _session) return;
-        var now = Math.Min(_localTick, _remoteTick);
-        var window = launch ? _dedup : _terminations;
-        if (!window.Remember(flight.Item, flight.Sequence, baseline ? _cutoff : flight.Tick, now)) return;
-        if (!launch) _dedup.Remember(flight.Item, flight.Sequence, flight.Tick, now);
+        if (flight.Kind != ProjectileEventKind.Correction)
+        {
+            var launch = baseline || flight.Kind == ProjectileEventKind.Launch;
+            var now = Math.Min(_localTick, _remoteTick);
+            var window = launch ? _dedup : _terminations;
+            if (!window.Remember(flight.Item, flight.Sequence, baseline ? _cutoff : flight.Tick, now)) return;
+            if (!launch) _dedup.Remember(flight.Item, flight.Sequence, flight.Tick, now);
+        }
         if (_flightCount == _flights.Length) { QueueDrops++; return; }
         _flights[_flightCount++] = (flight, shooter, local);
         QueueHighWater = Math.Max(QueueHighWater, PendingCount);
@@ -124,7 +129,7 @@ public partial class ShotPresentationController : Node2D
         _localTick = Math.Max(_localTick, localTick);
         _remoteTick = Math.Max(_remoteTick, remoteTick);
         // Release expired slots before accepting this frame's simultaneous burst.
-        for (var i = 0; i < _pools.Length; i++) _pools[i].Advance(_localTick / 60, _remoteTick / 60);
+        for (var i = 0; i < _pools.Length; i++) _pools[i]?.Advance(_localTick / 60, _remoteTick / 60);
         for (var i = 0; i < _pendingCount;)
         {
             var pending = _pending[i];
@@ -154,7 +159,7 @@ public partial class ShotPresentationController : Node2D
         var direction = shot.Endpoint - shot.Origin;
         var angle = direction.Angle();
         PlayLaunch(shot.Profile, shot.Muzzle, shot.Tick, now, pending.Local, shot.Origin, angle, pending.Shooter);
-        var tracerPool = _pools[shot.Profile * 3 + 1];
+        var tracerPool = _pools[shot.Profile * 3 + 1]!;
         var tracer = Acquire(tracerPool, shot.Tick, now, pending.Local, shot.Origin, angle);
         if (tracer != null)
         {
@@ -167,7 +172,7 @@ public partial class ShotPresentationController : Node2D
 
     private void PlayProjectile(in ProjectileEvent flight, ShipController? shooter, bool local, double now)
     {
-        var pool = _pools[flight.Profile * 3 + 1];
+        var pool = _pools[flight.Profile * 3 + 1]!;
         if (flight.Kind is ProjectileEventKind.Impact or ProjectileEventKind.Expire)
         {
             pool.EndProjectile(flight.Item, flight.Sequence);
@@ -179,19 +184,36 @@ public partial class ShotPresentationController : Node2D
         if (flight.Kind == ProjectileEventKind.Launch)
             PlayLaunch(flight.Profile, flight.Muzzle, flight.Tick, now, local, flight.Origin, angle, shooter);
         var duration = flight.DurationTicks * SimulationTiming.DeltaSeconds;
-        var dummy = pool.Acquire(flight.Tick * SimulationTiming.DeltaSeconds, now * SimulationTiming.DeltaSeconds,
-            local, flight.Origin, angle, duration);
-        if (dummy == null) return;
-        dummy.ProjectileItem = flight.Item;
-        dummy.ProjectileSequence = flight.Sequence;
+        var start = flight.Tick * SimulationTiming.DeltaSeconds;
+        var seconds = now * SimulationTiming.DeltaSeconds;
+        VfxEffectInstance? dummy;
+        if (flight.Kind == ProjectileEventKind.Correction)
+        {
+            dummy = pool.FindProjectile(flight.Item, flight.Sequence);
+            if (dummy == null || start <= dummy.StartSeconds) return;
+            // A shooter may have left since launch. Keep the sprite on its original timeline.
+            seconds = (dummy.Local ? _localTick : _remoteTick) * SimulationTiming.DeltaSeconds;
+            if (seconds - start >= duration) return;
+            dummy.StartSeconds = start;
+            dummy.Duration = duration;
+            dummy.Origin = flight.Origin;
+            dummy.Node.GlobalRotation = angle;
+        }
+        else
+        {
+            dummy = pool.Acquire(start, seconds, local, flight.Origin, angle, duration);
+            if (dummy == null) return;
+            dummy.ProjectileItem = flight.Item;
+            dummy.ProjectileSequence = flight.Sequence;
+        }
         dummy.Endpoint = flight.Origin + flight.Velocity * (float)duration;
-        pool.Refresh(dummy, now * SimulationTiming.DeltaSeconds);
+        pool.Refresh(dummy, seconds);
     }
 
     private void PlayLaunch(int profile, int fixture, long tick, double now, bool local, Vector2 origin, float angle,
         ShipController? shooter)
     {
-        var pool = _pools[profile * 3];
+        var pool = _pools[profile * 3]!;
         var muzzle = Acquire(pool, tick, now, local, origin, angle);
         if (muzzle != null && GodotObject.IsInstanceValid(shooter) && fixture < shooter!.ShipRuntime.WeaponFixturePoints.Count)
         {
@@ -215,8 +237,11 @@ public partial class ShotPresentationController : Node2D
 
     private void PlayImpact(int profile, double tick, double now, bool local, Vector2 position, Vector2 normal, bool shield)
     {
-        Acquire(_pools[profile * 3 + 2], tick, now, local, position, normal.Angle());
-        if (shield) Acquire(_pools[^1], tick, now, local, position, normal.Angle());
+        if (_assets.GetWeaponProfile(profile).ImpactExplosion is { } explosion)
+            ExplosionRequested?.Invoke(position, explosion);
+        else
+            Acquire(_pools[profile * 3 + 2]!, tick, now, local, position, normal.Angle());
+        if (shield) Acquire(_pools[^1]!, tick, now, local, position, normal.Angle());
     }
 
     private static VfxEffectInstance? Acquire(VfxEffectPool pool, double startTick, double now, bool local, Vector2 position, float angle) =>
@@ -234,7 +259,7 @@ public partial class ShotPresentationController : Node2D
         _dedup.Clear();
         _terminations.Clear();
         if (!_initialized) return;
-        for (var i = 0; i < _pools.Length; i++) _pools[i].Clear();
+        for (var i = 0; i < _pools.Length; i++) _pools[i]?.Clear();
         for (var i = 0; i < _voices.Length; i++) { _voices[i].Stop(); _voices[i].Stream = null; _voiceTicks[i] = 0; }
     }
 

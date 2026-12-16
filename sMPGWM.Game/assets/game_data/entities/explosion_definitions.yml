@@ -17,3 +17,11 @@ ExplosionDefinitions:
   FrameCount: 33
   FramesPerSecond: 20
   Scale: 3
+- Id: explosion_cremation
+  SoundId: explosion
+  TexturePath: res://assets/vfx/explosions/explosion_cremation.png
+  Columns: 60
+  Rows: 1
+  FrameCount: 60
+  FramesPerSecond: 60
+  Scale: 3

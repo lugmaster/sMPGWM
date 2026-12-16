@@ -7,4 +7,6 @@ public readonly record struct ShipInputState(Vector2 Direction, float AimAngle, 
     byte FireMask = 0, long WeaponRevision = 0)
 {
     public FixtureKind ActiveFixture { get; init; }
+    // Command only. Positive values are ship indices, negative values are station IDs, zero means no target.
+    public long WeaponTarget { get; init; }
 }

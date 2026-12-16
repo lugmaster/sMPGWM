@@ -111,11 +111,11 @@ function renderEquipment(container, result) {
 
   const weapons = equipment.filter(entry => entry.weapon);
   if (weapons.length) {
-    const weaponsTable = table(container, 'Weapons', ['Slot', 'Weapon', 'Damage', 'Rate', 'Sustained DPS', 'Range', 'Spread', 'Magazine', 'Reload', 'Energy / shot']);
+    const weaponsTable = table(container, 'Weapons', ['Slot', 'Weapon', 'Damage', 'Rate', 'Sustained DPS', 'Hitscan range', 'Max flight time', 'Spread', 'Magazine', 'Reload', 'Energy / shot']);
     const rows = weaponsTable.createTBody();
     for (const {slot, item, weapon} of weapons) {
-      appendRow(rows, [slot, item.DisplayName, format(item.Damage), format(weapon.rate, '/s'), format(weapon.dps),
-        format(item.Range), format(item.SpreadDegrees ?? 0, '°'), format(item.Supply.AmmoCapacity),
+      appendRow(rows, [slot, item.DisplayName, format(weapon.damage), format(weapon.rate, '/s'), format(weapon.dps),
+        format(item.Range), format(weapon.maxLifetimeMs, ' ms'), format(item.SpreadDegrees ?? 0, '°'), format(item.Supply.AmmoCapacity),
         format(weapon.reloadMs, ' ms'), format(item.Supply.EnergyPerShot)]);
     }
   }

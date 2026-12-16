@@ -81,11 +81,12 @@ public sealed class ShipSensorController : IDisposable
         var y = (double)position.Y - origin.Y;
         return x * x + y * y;
     }
-    public static bool CanScan(ShipController observer, ShipController target)
-    {
-        if (ReferenceEquals(observer, target) || !observer.ShipRuntime.PoweredSystemsAvailable || !target.ShipRuntime.IsAlive) return false;
-        return observer.SensorCapabilities.InRange(DistanceSquared(observer, target));
-    }
+    public static bool CanScan(ShipController observer, ShipController target) =>
+        !ReferenceEquals(observer, target) && target.ShipRuntime.IsAlive && CanScan(observer, target.GlobalPosition);
+
+    internal static bool CanScan(ShipController observer, Vector2 position) =>
+        observer.ShipRuntime.PoweredSystemsAvailable &&
+        observer.SensorCapabilities.InRange(DistanceSquared(observer.GlobalPosition, position));
 
     public void Refresh()
     {

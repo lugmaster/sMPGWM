@@ -95,8 +95,26 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
             break
     if not errors:
         errors.extend(_sprite_rules(documents))
+        errors.extend(_projectile_damage_rules(documents))
         errors.extend(_enemy_rules(documents))
         errors.extend(_modifier_rules(documents))
+    return errors
+
+
+def _projectile_damage_rules(documents):
+    projectiles = documents.get('projectile_definitions.yml', {}).get('ProjectileDefinitions', [])
+    area = {row['Id'] for row in projectiles if 'AreaDamage' in row}
+    errors = []
+    for path, document in documents.items():
+        for item in document.get('Items', []):
+            if 'ProjectileId' not in item:
+                continue
+            owner = f"{path}: {item['Id']}"
+            if item['ProjectileId'] in area:
+                if 'Damage' in item or 'DamageSource' in item:
+                    errors.append(f"{owner}: AreaDamage already defines Damage and DamageSource")
+            elif 'Damage' not in item or 'DamageSource' not in item:
+                errors.append(f"{owner}: direct hits require Damage and DamageSource")
     return errors
 
 

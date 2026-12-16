@@ -31,13 +31,16 @@ public sealed class VfxAssetProvider
             var definition = presentations[i];
             if ((definition.Tracer == null) == (definition.Projectile == null))
                 throw new InvalidOperationException("Expected a tracer or an animated projectile: " + definition.Id);
+            if ((definition.Impact == null) == (definition.ImpactExplosion == null))
+                throw new InvalidOperationException("Expected an impact sprite or an explosion: " + definition.Id);
             _weapons[i] = new(definition,
                 PrepareSprite($"{definition.Id}.Muzzle", definition.Muzzle, definition.MuzzleShaderPath),
                 definition.Tracer == null ? null :
                     PrepareSprite($"{definition.Id}.Tracer", definition.Tracer, definition.TracerShaderPath),
                 definition.Projectile == null ? null :
                     PrepareSprite($"{definition.Id}.Projectile", definition.Projectile, definition.ProjectileShaderPath),
-                PrepareSprite($"{definition.Id}.Impact", definition.Impact, definition.ImpactShaderPath),
+                definition.Impact == null ? null :
+                    PrepareSprite($"{definition.Id}.Impact", definition.Impact, definition.ImpactShaderPath),
                 Load<AudioStream>(definition.FireSoundPath));
         }
         _tools = new ToolPresentationProfile[tools.Count];

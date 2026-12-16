@@ -16,7 +16,7 @@ public static class MovementWire
     public const int SnapshotHeaderBytes = 25, SampleBytes = 83, ConfigurationBytes = 25;
     public const int BaselineSampleBytes = SampleBytes + ConfigurationBytes;
     public const int MaxBaselineBytes = SnapshotHeaderBytes + WorldTopology.MaxEntities * BaselineSampleBytes;
-    public const int CommandHeaderBytes = 29, CommandBytes = 30, MaxCommandBytes = CommandHeaderBytes + MaxCommands * CommandBytes;
+    public const int CommandHeaderBytes = 29, CommandBytes = 38, MaxCommandBytes = CommandHeaderBytes + MaxCommands * CommandBytes;
     public const long MaxTick = SnapshotEnvelope.MaxTick;
 
     public static void SnapshotInto(Guid session, long tick, IReadOnlyList<MovementSample> samples,
@@ -97,7 +97,12 @@ public static class MovementWire
             throw new ArgumentException("Invalid movement commands or buffer size.");
         var writer = new Writer(destination);
         writer.Guid(session); writer.Int(entity); writer.Long(generation); writer.Byte((byte)commands.Length);
-        for (var i = 0; i < commands.Length; i++) { writer.Long(commands[i].Tick); writer.Input(commands[i].Input); }
+        foreach (ref readonly var command in commands)
+        {
+            writer.Long(command.Tick);
+            writer.Input(command.Input);
+            writer.Long(command.Input.WeaponTarget);
+        }
     }
 
     public static bool ReadCommands(ReadOnlySpan<byte> bytes, Span<MovementCommand> commands, out Guid session,
@@ -112,8 +117,9 @@ public static class MovementWire
         var previous = -1L;
         for (var i = 0; i < length; i++)
         {
-            var tick = reader.Long(); var input = reader.Input(out var valid);
-            if (tick <= previous || tick > MaxTick || !valid) return false;
+            var tick = reader.Long();
+            var input = reader.Input(out var valid) with { WeaponTarget = reader.Long() };
+            if (tick <= previous || tick > MaxTick || !valid || !ValidTarget(input.WeaponTarget)) return false;
             commands[i] = new(tick, input); previous = tick;
         }
         count = length;
@@ -122,7 +128,9 @@ public static class MovementWire
 
     public static bool Valid(ShipInputState input) => input.Direction.IsFinite() && input.Direction.LengthSquared() <= 1.001f &&
         float.IsFinite(input.AimAngle) && input.FireMask <= 3 && input.WeaponRevision >= 0 && input.WeaponRevision < long.MaxValue &&
-        input.ActiveFixture is FixtureKind.Weapons or FixtureKind.Tools;
+        input.ActiveFixture is FixtureKind.Weapons or FixtureKind.Tools && ValidTarget(input.WeaponTarget);
+
+    private static bool ValidTarget(long target) => target is > -long.MaxValue and <= int.MaxValue;
 
     internal ref struct Writer(Span<byte> bytes)
     {

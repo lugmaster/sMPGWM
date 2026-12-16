@@ -22,7 +22,7 @@ public static class WeaponDefinitionCompiler
             weapon.Presentation.DeliveryType != weapon.DeliveryType ||
             (weapon.DeliveryType == WeaponDeliveryType.Projectile) != (weapon.Projectile != null) ||
             !double.IsFinite(weapon.AttackSpeed) || weapon.AttackSpeed <= 0 || weapon.AttackSpeed > SimulationTiming.StepsPerSecond ||
-            !double.IsFinite(weapon.Range) || weapon.Range <= 0 || weapon.Range > float.MaxValue ||
+            weapon.DeliveryType == WeaponDeliveryType.HitScan && !(weapon.Range is > 0 and <= float.MaxValue) ||
             !double.IsFinite(weapon.Damage) || weapon.Damage < 0 ||
             !double.IsFinite(weapon.ArmorPenetrationPercent) ||
             !double.IsFinite(weapon.ShieldDamageMultiplier) || weapon.ShieldDamageMultiplier <= 0 ||
@@ -32,9 +32,10 @@ public static class WeaponDefinitionCompiler
             throw new ArgumentException("Unsupported executable weapon definition: " + weapon.Id);
         if (weapon.Projectile is not { } projectile) return new(weapon, weapon.Presentation.Index, 0, 0);
         var speed = (float)projectile.Speed;
-        var duration = Math.Min(weapon.Range / speed, projectile.MaxLifetimeMs / 1000) * SimulationTiming.StepsPerSecond;
-        if (!float.IsFinite(speed) || speed <= 0 || !double.IsFinite(duration) || duration <= 0 ||
-            duration >= SnapshotEnvelope.MaxTick || !double.IsFinite(projectile.MaxLifetimeMs))
+        var seconds = projectile.MaxLifetimeMs / 1000;
+        var duration = seconds * SimulationTiming.StepsPerSecond;
+        if (!float.IsFinite(speed) || speed <= 0 || !(duration is > 0 and < SnapshotEnvelope.MaxTick) ||
+            speed * seconds > float.MaxValue)
             throw new ArgumentException("Invalid projectile speed or flight duration: " + weapon.Id);
         return new(weapon, weapon.Presentation.Index, speed, duration);
     }

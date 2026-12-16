@@ -170,7 +170,7 @@ internal static class GameSessionFactory
         scope.Defer(() => ReleaseNode(explosions));
         world.AddChild(explosions);
         explosions.Initialize();
-        scope.Own(new VfxSystem.ExplosionPresentationBinding(gameWorld, network, explosions));
+        scope.Own(new VfxSystem.ExplosionPresentationBinding(gameWorld, network, effects, explosions));
         var weaponPresentation = new VfxSystem.WeaponPresentationBinding { Name = "WeaponPresentation" };
         scope.Defer(() => ReleaseNode(weaponPresentation));
         world.AddChild(weaponPresentation);
@@ -186,6 +186,7 @@ internal static class GameSessionFactory
         toolPresentation.Initialize(network, toolEffects);
         network.GameplaySimulation.WeaponSimulation.Session = () => network.SynchronizationCoordinator?.Session ?? Guid.Empty;
         network.GameplaySimulation.WeaponSimulation.EntityIndex = network.GetNetworkEntityIndex;
+        network.GameplaySimulation.WeaponSimulation.ResolveEntity = network.ResolveNetworkEntity;
         network.GameplaySimulation.WeaponSimulation.Accepted = network.StageShot;
         network.GameplaySimulation.WeaponSimulation.ProjectileChanged = network.StageProjectile;
         network.VisitProjectiles = network.GameplaySimulation.WeaponSimulation.VisitProjectiles;

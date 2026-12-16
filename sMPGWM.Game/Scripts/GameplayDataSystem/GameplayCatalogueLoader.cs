@@ -109,24 +109,25 @@ public static class GameplayCatalogueLoader
     private static readonly Catalogue<ConditionDefinition> Conditions = new(
         new("conditions.yml", "condition_schema.yml", "Conditions"),
         r => new(Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description")));
-    private static readonly Catalogue<ProjectileDefinition> Projectiles = new(
-        new("projectile_definitions.yml", "projectile_schema.yml", "ProjectileDefinitions"), r => new(
-            Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"),
-            Number(r, "Speed"), Number(r, "MaxLifetimeMs"),
-            EnumValue<ProjectileCollision>(r, "Collision"), EnumValue<ProjectileExpiration>(r, "ExpireWithoutImpact")));
+    private static readonly CatalogueSource ProjectileSource =
+        new("projectile_definitions.yml", "projectile_schema.yml", "ProjectileDefinitions");
     private static readonly Catalogue<DamageSourceDefinition> DamageSources = new(
         new("damage_sources.yml", "damage_source_schema.yml", "DamageSources"),
         DamageSourceDefinition.Parse);
 
-    internal static WeaponCatalogues LoadWeapons(Func<CatalogueSource, JObject> read) =>
-        new(new PresentationCatalogues(read(PresentationCatalogues.Source)),
-            new DefinitionSet<ProjectileDefinition>(CatalogueParser.Load(Projectiles, read), Projectiles.Source),
-            new DefinitionSet<DamageSourceDefinition>(CatalogueParser.Load(DamageSources, read), DamageSources.Source));
+    internal static WeaponCatalogues LoadWeapons(Func<CatalogueSource, JObject> read,
+        DefinitionSet<ExplosionDefinition> explosions)
+    {
+        var sources = new DefinitionSet<DamageSourceDefinition>(CatalogueParser.Load(DamageSources, read), DamageSources.Source);
+        var projectiles = new Catalogue<ProjectileDefinition>(ProjectileSource, row => ProjectileDefinition.Parse(row, sources));
+        return new(new PresentationCatalogues(read(PresentationCatalogues.Source), explosions),
+            new DefinitionSet<ProjectileDefinition>(CatalogueParser.Load(projectiles, read), ProjectileSource), sources);
+    }
 
     public static IReadOnlyList<CatalogueSource> Sources { get; } = Array.AsReadOnly(new[]
     {
         Abilities.Source, Effects.Source, Behaviours.Source, Targeting.Source, Classifications.Source,
-        Stats.Source, Conditions.Source, Projectiles.Source, DamageSources.Source, PresentationCatalogues.Source,
+        Stats.Source, Conditions.Source, ProjectileSource, DamageSources.Source, PresentationCatalogues.Source,
         Sounds.Source, ExplosionSource, ShipPresentationSource, SpaceStationPresentationSource, EnemySource,
         EquipmentCatalogueLoader.ModifierSource, EquipmentCatalogueLoader.CategorySource, EquipmentCatalogueLoader.TierSource,
         EquipmentCatalogueLoader.ShardQualitySource, EquipmentCatalogueLoader.StardustQualitySource,
@@ -147,9 +148,9 @@ public static class GameplayCatalogueLoader
                     throw new ArgumentException($"Category '{category.Id}' references unknown TabCategoryId '{category.TabCategoryId}'.");
             return true;
         });
-        var weapons = LoadWeapons(read);
-        var items = ItemCatalogueLoader.LoadItems(read, categories, resolveIcon, weapons);
         var (sounds, explosions) = LoadExplosions(read, textureAvailable);
+        var weapons = LoadWeapons(read, explosions);
+        var items = ItemCatalogueLoader.LoadItems(read, categories, resolveIcon, weapons);
         var (ships, shipPresentations) = LoadShips(read, textureAvailable, weapons, explosions);
         var stationPresentations = LoadStationPresentations(read, textureAvailable, explosions);
         var loadouts = LoadoutCatalogueLoader.LoadLoadouts(read);

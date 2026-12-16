@@ -172,7 +172,7 @@ public sealed class ShotReplicationTests
         var commands = new MovementCommand[MovementWire.MaxCommands];
         for (var i = 0; i < commands.Length; i++) commands[i] = new(i + 1, input);
         var bytes = codec.Commands(session, entity, 1, commands);
-        Assert.That(bytes.Length, Is.EqualTo(209));
+        Assert.That(bytes.Length, Is.EqualTo(257));
         Assert.That(codec.ReadCommands(bytes, out _, out _, out _, out var decoded), Is.True);
         Assert.That(decoded, Is.EqualTo(commands));
         Assert.That(MovementWire.Valid(input with { FireMask = 4 }), Is.False);

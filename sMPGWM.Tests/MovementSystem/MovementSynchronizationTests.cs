@@ -50,7 +50,7 @@ public class MovementSynchronizationTests
         Assert.That((session, parsedEntity, generation), Is.EqualTo((id, entity, 3L)));
         Assert.That(parsed, Is.EqualTo(commands));
         Assert.That(codec.ReadCommands(bytes[..^1], out _, out _, out _, out _), Is.False);
-        bytes[^1] = 255;
+        bytes[^(1 + sizeof(long))] = 255;
         Assert.That(codec.ReadCommands(bytes, out _, out _, out _, out _), Is.False);
         Assert.That(MovementWire.Valid(Thrust with { AimAngle = float.NaN }), Is.False);
         Assert.That(MovementWire.Valid(Thrust with { Direction = new Vector2(2, 0) }), Is.False);

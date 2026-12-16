@@ -7,7 +7,7 @@ const slots = ['engine', 'hull', 'shield_generator', 'reactor', 'battery', 'weap
   ...Array.from({length: 9}, (_, i) => 'tool_' + (i + 1))];
 
 export function statCatalogue(records, drafts = new Map(), invalid = new Map()) {
-  const catalogue = {ships: new Map(), loadouts: new Map(), items: new Map()};
+  const catalogue = {ships: new Map(), loadouts: new Map(), items: new Map(), projectiles: new Map()};
   const renamedItems = new Map();
   for (const record of records) {
     if (!Object.hasOwn(catalogue, record.kind)) continue;
@@ -75,7 +75,9 @@ function equipmentFor(loadout, items) {
   return slots.filter(slot => equipment.has(slot)).map(slot => ({slot, item: equipment.get(slot)}));
 }
 
-function weaponStats(item) {
+function weaponStats(item, projectiles) {
+  const projectile = item.ProjectileId && read(projectiles, item.ProjectileId, 'projectile');
+  const damage = projectile?.AreaDamage?.Damage ?? item.Damage;
   const rate = Math.min(steps, item.AttackSpeed);
   const supply = item.Supply;
   const magazine = supply.AmmoCapacity ?? 0;
@@ -87,7 +89,8 @@ function weaponStats(item) {
     const lastShot = Math.ceil((magazine - 1) * period - 1e-9);
     shots = magazine * steps / (lastShot + ticks);
   }
-  return {rate, reloadMs: ticks ? ticks * 1000 / steps : null, dps: shots * item.Damage, active: rate * (supply.EnergyPerShot ?? 0)};
+  return {rate, damage, maxLifetimeMs: projectile?.MaxLifetimeMs, reloadMs: ticks ? ticks * 1000 / steps : null,
+    dps: shots * damage, active: rate * (supply.EnergyPerShot ?? 0)};
 }
 
 export function previewShip(catalogue, shipKey, loadoutKey, factors) {
@@ -150,7 +153,7 @@ export function previewShip(catalogue, shipKey, loadoutKey, factors) {
   for (const entry of equipment) {
     const {item} = entry;
     if (weaponCost.has(item.CategoryId)) {
-      entry.weapon = weaponStats(item);
+      entry.weapon = weaponStats(item, catalogue.projectiles);
       entry.active = entry.weapon.active;
       firing += entry.active;
     } else if (toolCategories.has(item.CategoryId)) {

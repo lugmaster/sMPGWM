@@ -126,6 +126,50 @@ public sealed class StationUpgradingMenuTests
     }
 
     [Test]
+    public void RocketLauncherPreviewShowsUpdatedBlastRadiusAndGuidance()
+    {
+        using var fixture = new StationCraftingMenuTests.Fixture(stationId: "armory_station");
+        fixture.ClearCargo();
+        fixture.Give("rocket_launcher_mk3", 1);
+        var cargo = fixture.Inventory.ItemContainer;
+        var store = fixture.Inventory.ItemStore;
+        var target = cargo.Slots[0]!.Value;
+        Assert.That(store.CreateItems(cargo, "pale_cyan_shard", 1, "ordinary"), Is.EqualTo(InventoryResult.Success));
+        Assert.That(store.CreateItems(cargo, "orange_stardust", 1, "impure"), Is.EqualTo(InventoryResult.Success));
+        fixture.Crafting.GetNode<TabBar>("%Tabs").CurrentTab = 2;
+        var menu = fixture.Crafting.GetNode<StationUpgradingMenu>("%Upgrading");
+        Pick(menu, menu.GetNode<Button>("%SelectTarget"));
+        Pick(menu, Shard(menu));
+        Pick(menu, menu.GetNode<GridContainer>("%StardustSlots").GetChild<ClickableIconWithLabel>(0).Cell);
+        Press(Adjust(menu, "blast_radius_flat_T1"));
+        Press(Adjust(menu, "projectile_speed_flat_T1"));
+        Press(Adjust(menu, "projectile_max_lifetime_flat_T2"));
+        Press(Adjust(menu, "projectile_mobility_increased_T1"));
+        Assert.That(menu.GetNode<Label>("%Summary").Text, Does.Contain("+3%  Projectile Mobility"));
+
+        var grid = menu.GetNode<GridContainer>("%Stats");
+        var rows = new Dictionary<string, (string Current, string Preview)>();
+        for (var i = 0; i < grid.GetChildCount(); i += 3)
+        {
+            var heading = grid.GetChild<Label>(i);
+            if (heading.Visible)
+                rows.Add(heading.Text, (grid.GetChild<Label>(i + 1).Text, grid.GetChild<Label>(i + 2).Text));
+        }
+        Assert.That(rows, Does.Not.ContainKey("Range"));
+        Assert.That(rows["Projectile speed"], Is.EqualTo(("750/s", "800/s")));
+        Assert.That(rows["Max lifetime"], Is.EqualTo(("3000 ms", "3200 ms")));
+        Assert.That(rows["Blast radius"], Is.EqualTo(("100", "105")));
+        Assert.That(rows["Turn rate"], Is.EqualTo(("90°/s", "92.7°/s")));
+        Assert.That(rows["Lock break angle"], Is.EqualTo(("60°", "61.8°")));
+        Press(menu.GetNode<Button>("%Apply"));
+        fixture.Step();
+        var weapon = (WeaponItemDefinition)store.GetItem(target).ItemDefinition;
+        Assert.That(weapon.Projectile!.AreaDamage!.Radius, Is.EqualTo(105));
+        Assert.That(weapon.Projectile.Guidance!.TurnRateDegreesPerSecond, Is.EqualTo(92.7f));
+        Assert.That(weapon.Projectile.Guidance.BreakAngleDegrees, Is.EqualTo(61.8f));
+    }
+
+    [Test]
     public void PlasmaShieldUpgradePreviewMatchesTheAppliedWeaponAndKeepsHullDamage()
     {
         using var fixture = new StationCraftingMenuTests.Fixture(stationId: "armory_station");

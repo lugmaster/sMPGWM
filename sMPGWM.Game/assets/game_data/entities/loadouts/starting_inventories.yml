@@ -74,6 +74,16 @@ StartingInventories:
     Quantity: 2
   - ItemId: plasma_mk2
     Quantity: 2
+  - ItemId: rocket_launcher_mk1
+    Quantity: 1
+  - ItemId: rocket_launcher_mk2
+    Quantity: 1
+  - ItemId: rocket_launcher_mk3
+    Quantity: 1
+  - ItemId: rocket_launcher_mk4
+    Quantity: 1
+  - ItemId: rocket_launcher_mk5
+    Quantity: 1
   - ItemId: hercules_mk1
     Quantity: 1
   - ItemId: hercules_mk2

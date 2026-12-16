@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.WeaponSystem;
 
@@ -69,6 +70,9 @@ public static class EquipmentUpgradeRules
         "mining_impact" or "mining_efficiency" => equipment is MiningLaserItemDefinition,
         "repair_rate" => equipment is RepairingLaserItemDefinition,
         "attack_speed" or "weapon_damage" or "armor_penetration" or "shield_damage" => equipment is WeaponItemDefinition,
+        "projectile_speed" or "projectile_max_lifetime" => equipment is WeaponItemDefinition { Projectile: not null },
+        "projectile_mobility" => equipment is WeaponItemDefinition { Projectile.Guidance: not null },
+        "blast_radius" => equipment is WeaponItemDefinition { Projectile.AreaDamage: not null },
         "ammo_capacity" or "reload_duration" => equipment is WeaponItemDefinition { Supply: AmmunitionSupplyDefinition },
         "energy_per_shot" => equipment is WeaponItemDefinition { Supply: EnergySupplyDefinition },
         _ => false
@@ -143,12 +147,42 @@ public static class EquipmentUpgradeRules
     private static ItemDefinition ApplyLocalValues(ItemDefinition item,
         Dictionary<string, (double Flat, double Increased)> totals)
     {
+        static double Adjust(double baseline, (double Flat, double Increased) amount, int precision = 2) =>
+            Math.Round(StatValueCalculator.Calculate(baseline, amount.Flat, amount.Increased),
+                precision, MidpointRounding.AwayFromZero);
+
         double Value(string stat, double baseline, int precision = 2) => totals.Remove(stat, out var amount)
-            ? Math.Round(StatValueCalculator.Calculate(baseline, amount.Flat, amount.Increased),
-                precision, MidpointRounding.AwayFromZero)
-            : baseline;
+            ? Adjust(baseline, amount, precision) : baseline;
 
         int Count(string stat, int baseline) => checked((int)Value(stat, baseline, 0));
+
+        ProjectileDefinition? UpgradeProjectile(ProjectileDefinition? projectile)
+        {
+            if (projectile == null) return null;
+            var speed = Value("projectile_speed", projectile.Speed);
+            var lifetime = Value("projectile_max_lifetime", projectile.MaxLifetimeMs);
+            var guidance = projectile.Guidance;
+            var area = projectile.AreaDamage;
+            if (guidance != null && totals.Remove("projectile_mobility", out var mobility))
+            {
+                var rate = (float)Adjust(guidance.TurnRateDegreesPerSecond, mobility);
+                var angle = (float)Math.Min(180, Adjust(guidance.BreakAngleDegrees, mobility));
+                if (!float.IsFinite(rate) || rate <= 0 || angle <= 0)
+                    throw new InvalidOperationException("Invalid projectile guidance.");
+                if (rate != guidance.TurnRateDegreesPerSecond || angle != guidance.BreakAngleDegrees)
+                    guidance = new(rate, angle);
+            }
+            if (area != null)
+            {
+                var radius = (float)Value("blast_radius", area.Radius);
+                if (radius <= 0 || radius > MathF.Sqrt(float.MaxValue))
+                    throw new InvalidOperationException("Invalid projectile blast radius.");
+                if (radius != area.Radius) area = area with { Radius = radius };
+            }
+            if (speed == projectile.Speed && lifetime == projectile.MaxLifetimeMs &&
+                guidance == projectile.Guidance && area == projectile.AreaDamage) return projectile;
+            return projectile with { Speed = speed, MaxLifetimeMs = lifetime, Guidance = guidance, AreaDamage = area };
+        }
 
         var mass = Value("mass", item.Mass);
         if (mass > float.MaxValue / 2) throw new InvalidOperationException("Equipment mass exceeds the simulation range.");
@@ -167,6 +201,7 @@ public static class EquipmentUpgradeRules
                 var result = weapon with
                 {
                     Mass = mass, Supply = supply,
+                    Projectile = UpgradeProjectile(weapon.Projectile),
                     EnergyConsumption = Value("energy_consumption", weapon.EnergyConsumption),
                     Damage = Value("weapon_damage", weapon.Damage),
                     ShieldDamageMultiplier = weapon.ShieldDamageMultiplier + shieldDamage.Flat / 100,

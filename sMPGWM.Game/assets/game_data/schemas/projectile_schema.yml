@@ -48,6 +48,35 @@ properties:
           type: string
           enum:
           - Discard
+        Guidance:
+          type: object
+          additionalProperties: false
+          required: [TurnRateDegreesPerSecond, BreakAngleDegrees]
+          properties:
+            TurnRateDegreesPerSecond:
+              type: number
+              exclusiveMinimum: 0
+              maximum: 3.4028234663852886e+38
+            BreakAngleDegrees:
+              type: number
+              exclusiveMinimum: 0
+              maximum: 180
+        AreaDamage:
+          type: object
+          additionalProperties: false
+          required: [DamageSource, Damage, Radius]
+          properties:
+            DamageSource:
+              type: string
+              pattern: \S
+            Damage:
+              type: number
+              exclusiveMinimum: 0
+              maximum: 1.7976931348623157e+308
+            Radius:
+              type: number
+              exclusiveMinimum: 0
+              maximum: 1.8446742974197924e+19
     minItems: 1
   SchemaVersion:
     type: string
