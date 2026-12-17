@@ -88,10 +88,10 @@ class CatalogTests(unittest.TestCase):
         documents = copy.deepcopy(self.documents)
         projectiles = documents['projectile_definitions.yml']['ProjectileDefinitions']
         emp = next(row for row in projectiles if row['Id'] == 'empBall')
-        emp['Abilities'][0]['AbilityId'] = 'raiseHealth'
+        emp['Abilities'][0]['AbilityId'] = 'salvageDrones'
         documents['enemies.yml']['Enemies'][0]['Abilities'] = [dict(AbilityId='psionic_drain', CooldownMs=0, Costs=[])]
         errors = validate_documents(documents, self.schemas)
-        self.assertTrue(any('empBall' in error and 'raiseHealth' in error for error in errors), errors)
+        self.assertTrue(any('empBall' in error and 'salvageDrones' in error for error in errors), errors)
         self.assertTrue(any('alien_fighter' in error and 'psionic_drain' in error for error in errors), errors)
 
     def test_consumable_targets_follow_category_without_changing_shared_abilities(self):
@@ -100,11 +100,18 @@ class CatalogTests(unittest.TestCase):
         item = next(row for row in items if row['Id'] == 'repair_drone')
         for category, allowed, invalid in (
                 ('drone', ('shieldRecharge', 'disruptiveExplosion', 'salvageDrones'), ('shieldBlock',)),
-                ('kit', ('shieldBlock', 'disrupted', 'raiseHealth'), ('salvageDrones', 'disruptiveExplosion'))):
+                ('kit', ('shieldBlock', 'disrupted', 'raiseHealth'), ('salvageDrones', 'disruptiveExplosion', 'delayedExplosion'))):
             item['CategoryId'] = category
+            if category == 'kit':
+                del item['Targets']
             for skill in allowed + invalid + ('psionic_drain', 'shortRangeTeleport', 'cloak'):
                 with self.subTest(category=category, skill=skill):
                     item['Abilities'][0]['AbilityId'] = skill
+                    if category == 'drone' and skill == 'disruptiveExplosion':
+                        item['Targets'] = ['Enemy']
+                        item['AffectedTargets'] = ['Allied', 'Neutral']
+                    else:
+                        item.pop('AffectedTargets', None)
                     errors = validate_documents(documents, self.schemas)
                     if skill in allowed:
                         self.assertEqual([], errors)
@@ -113,15 +120,67 @@ class CatalogTests(unittest.TestCase):
                         self.assertTrue(any(all(name in error for name in expected) for error in errors), errors)
         self.assertEqual(self.documents['ability_definitions.yml'], documents['ability_definitions.yml'])
 
+    def test_ship_and_area_categories_follow_the_cast_and_its_nested_effects(self):
+        documents = copy.deepcopy(self.documents)
+        abilities = {row['Id']: row for row in documents['ability_definitions.yml']['AbilityDefinitions']}
+        abilities['raiseHealth']['Targets'] = ['Neutral', 'Enemy']
+        abilities['delayedExplosion']['AffectedTargets'] = ['Self', 'Allied']
+        abilities['disruptiveExplosion']['Targets'] = ['Self', 'Enemy']
+        abilities['disruptiveExplosion']['AffectedTargets'] = []
+        projectiles = documents['projectile_definitions.yml']['ProjectileDefinitions']
+        next(row for row in projectiles if row['Id'] == 'empBall')['Abilities'][0]['AbilityId'] = 'raiseHealth'
+        self.assertEqual([], validate_documents(documents, self.schemas))
+        for skill, field, value in (
+                ('raiseHealth', 'Targets', []), ('raiseHealth', 'Targets', ['Ally']),
+                ('raiseHealth', 'Targets', ['Enemy', 'Enemy']), ('raiseHealth', 'AffectedTargets', []),
+                ('shieldBlock', 'Targets', ['Allied']), ('salvageDrones', 'Targets', ['Self']),
+                ('psionic_drain', 'Targets', ['Enemy']), ('psionic_drain', 'AffectedTargets', []),
+                ('delayedExplosion', 'AffectedTargets', None), ('disruptiveExplosion', 'AffectedTargets', None)):
+            with self.subTest(skill=skill, field=field, value=value):
+                original = abilities[skill].copy()
+                if value is None:
+                    del abilities[skill][field]
+                else:
+                    abilities[skill][field] = value
+                errors = validate_documents(documents, self.schemas)
+                self.assertTrue(any(skill in error for error in errors), errors)
+                abilities[skill].clear()
+                abilities[skill].update(original)
+
+    def test_items_allow_independent_blast_categories_only_when_an_area_exists(self):
+        documents = copy.deepcopy(self.documents)
+        items = {row['Id']: row for path, doc in documents.items() if path.startswith('items/')
+                 for row in doc.get('Items', [])}
+        drone = items['repair_drone']
+        drone['Abilities'][0]['AbilityId'] = 'delayedExplosion'
+        drone.update(Targets=['Neutral'], AffectedTargets=['Self', 'Enemy'])
+        rocket = items['rocket_launcher_mk1']
+        rocket.update(Targets=['Enemy', 'Neutral'], AffectedTargets=[])
+        self.assertEqual([], validate_documents(documents, self.schemas))
+        for item, field, value in (
+                (drone, 'AffectedTargets', None), (rocket, 'AffectedTargets', None),
+                (items['hercules_mk1'], 'AffectedTargets', ['Enemy']),
+                (items['weapon_kit'], 'Targets', ['Self']), (items['mining_laser_mk1'], 'Targets', ['Enemy'])):
+            with self.subTest(item=item['Id'], field=field):
+                original = item.copy()
+                if value is None:
+                    del item[field]
+                else:
+                    item[field] = value
+                errors = validate_documents(documents, self.schemas)
+                self.assertTrue(any(item['Id'] in error and field in error for error in errors), errors)
+                item.clear()
+                item.update(original)
+
     def test_temporary_area_radius_must_survive_single_precision_and_square_safely(self):
         documents = copy.deepcopy(self.documents)
         targeting = documents['targeting_definitions.yml']['TargetingDefinitions']
-        profile = next(row for row in targeting if row['Id'] == 'hostileArea')
+        profile = next(row for row in targeting if row['Id'] == 'area')
         for radius in (1e-50, 2e19):
             with self.subTest(radius=radius):
                 profile['Radius'] = radius
                 errors = validate_documents(documents, self.schemas)
-                self.assertTrue(any('psionic_drain' in error and 'hostileArea' in error and 'Radius' in error
+                self.assertTrue(any('psionic_drain' in error and 'area' in error and 'Radius' in error
                                     for error in errors), errors)
 
     def test_projectile_cannot_require_a_second_direct_cast(self):

@@ -168,8 +168,8 @@ public partial class GameWorld
                     foreach (ref readonly var area in state.Areas.Span)
                     {
                         var effect = (CreateAreaEffect)GameplayDefinitions.Current.Effects.All[area.Effect];
-                        if (effect.BehaviourId != behaviour.DefinitionId || area.CasterId == saved.Entity.EntityId ||
-                            area.Faction != 0 && area.Faction == saved.Runtime.FactionId ||
+                        if (effect.BehaviourId != behaviour.DefinitionId ||
+                            !area.AffectedTargets.Allows(area.Faction, saved.Runtime.FactionId, area.CasterId == saved.Entity.EntityId) ||
                             saved.Entity.Position.DistanceSquaredTo(area.Centre) > area.Radius * area.Radius) continue;
                         covered = true;
                         break;

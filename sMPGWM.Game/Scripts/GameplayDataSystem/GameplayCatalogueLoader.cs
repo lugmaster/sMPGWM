@@ -101,7 +101,7 @@ public static class GameplayCatalogueLoader
     private static readonly Catalogue<TargetingDefinition> Targeting = new(
         new("targeting_definitions.yml", "targeting_schema.yml", "TargetingDefinitions"), r => new(
             Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"),
-            EnumValue<TargetRelation>(r, "Relation"), EnumValue<TargetLifeState>(r, "LifeState"),
+            EnumValue<TargetKind>(r, "Kind"), EnumValue<TargetLifeState>(r, "LifeState"),
             (bool)r["MechanicalOnly"]!, OptionalNumber(r, "MaxRange"), OptionalNumber(r, "Radius")));
     private static readonly Catalogue<BehaviourClassificationDefinition> Classifications = new(
         new("behaviour_classification_definitions.yml", "behaviour_classification_schema.yml", "BehaviourClassifications"),

@@ -13,6 +13,7 @@ Items:
   Mass: 5
   Archetype: Plasma
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: plasma_standard
   Range: 800
   Supply:
@@ -30,6 +31,7 @@ Items:
   Mass: 5
   Archetype: Plasma
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: plasma_standard
   Range: 800
   Supply:
@@ -47,6 +49,7 @@ Items:
   Mass: 5
   Archetype: Plasma
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: plasma_standard
   Range: 800
   Supply:
@@ -64,6 +67,7 @@ Items:
   Mass: 5
   Archetype: Plasma
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: plasma_standard
   Range: 800
   Supply:
@@ -81,6 +85,7 @@ Items:
   Mass: 5
   Archetype: Plasma
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: plasma_standard
   Range: 800
   Supply:
@@ -94,7 +99,9 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
+  Targets: [Enemy]
   ProjectileId: standard_rocket
+  AffectedTargets: [Enemy]
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -112,7 +119,9 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
+  Targets: [Enemy]
   ProjectileId: standard_rocket
+  AffectedTargets: [Enemy]
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -130,7 +139,9 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
+  Targets: [Enemy]
   ProjectileId: standard_rocket
+  AffectedTargets: [Enemy]
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -148,7 +159,9 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
+  Targets: [Enemy]
   ProjectileId: standard_rocket
+  AffectedTargets: [Enemy]
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -166,7 +179,9 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
+  Targets: [Enemy]
   ProjectileId: standard_rocket
+  AffectedTargets: [Enemy]
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -184,7 +199,9 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
+  Targets: [Enemy]
   ProjectileId: hazardous_rocket
+  AffectedTargets: [Enemy]
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -202,7 +219,9 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
+  Targets: [Enemy]
   ProjectileId: hazardous_rocket
+  AffectedTargets: [Enemy]
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -220,7 +239,9 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
+  Targets: [Enemy]
   ProjectileId: hazardous_rocket
+  AffectedTargets: [Enemy]
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -238,7 +259,9 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
+  Targets: [Enemy]
   ProjectileId: hazardous_rocket
+  AffectedTargets: [Enemy]
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -256,7 +279,9 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
+  Targets: [Enemy]
   ProjectileId: hazardous_rocket
+  AffectedTargets: [Enemy]
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5

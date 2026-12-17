@@ -35,7 +35,7 @@ public sealed class ProjectilePool
     }
 
     internal void LaunchAbility(GameWorld world, ShipController ship, ShipController target, LaunchProjectileEffect effect,
-        long instance, long tick, GameplayCatalogues data)
+        long instance, long tick, GameplayCatalogues data, TargetCategories targets, TargetCategories affectedTargets)
     {
         if (!world.AuthoritativeItems || world.Projectiles != this || Count == Capacity)
             throw new InvalidOperationException("Ability flight requires a free authoritative projectile slot.");
@@ -45,9 +45,10 @@ public sealed class ProjectilePool
         if (direction == Vector2.Zero) direction = ship.GlobalTransform.X.Normalized();
         Launch(new(ship.EntityId, ship.ShipRuntime.FactionId, ship.ControllingPlayer?.ControlGeneration ?? 0,
             ProjectileEvent.AbilityFlag | (ulong)instance, 1, 0, profile, tick, ship.GlobalPosition,
-            direction * (float)projectile.Flight.Speed, projectile.Flight.DurationTicks, DamageRequest.Neutral(0))
+            direction * (float)projectile.Flight.Speed, projectile.Flight.DurationTicks, DamageRequest.Neutral(0), targets, affectedTargets)
         {
             ShooterInstanceId = ship.ShipInstanceId,
+            IgnoreShooterUntilClear = (targets & TargetCategories.Self) != 0 && !ReferenceEquals(target, ship),
             Definition = projectile,
             Target = projectile.Flight.Guidance == null ? default : new(target.EntityId, 0, target.DiscontinuityRevision)
         });
@@ -60,6 +61,7 @@ public sealed class ProjectilePool
         var kept = 0;
         string? shooter = null;
         var faction = 0;
+        var preparedTargets = TargetCategories.None;
         for (var i = 0; i < Count; i++)
         {
             ref var flight = ref _flights[i];
@@ -69,14 +71,23 @@ public sealed class ProjectilePool
                 kept++;
                 continue;
             }
-            if (shooter != flight.ShooterId || faction != flight.FactionId)
+            var previous = Math.Max(_lastTick, flight.LaunchTick);
+            var origin = flight.PositionAt(previous);
+            var targets = flight.Targets;
+            if (flight.IgnoreShooterUntilClear)
+            {
+                if (world.Entities.TryGetValue(flight.ShooterId, out var source) &&
+                    ShipPreparation.Get(source.Definition.Presentation).ColliderBounds.HasPoint(source.ToLocal(origin)))
+                    targets &= ~TargetCategories.Self;
+                else flight = flight with { IgnoreShooterUntilClear = false };
+            }
+            if (shooter != flight.ShooterId || faction != flight.FactionId || preparedTargets != targets)
             {
                 shooter = flight.ShooterId;
                 faction = flight.FactionId;
-                query.Prepare(world, shooter, faction);
+                preparedTargets = targets;
+                query.Prepare(world, shooter, faction, targets);
             }
-            var previous = Math.Max(_lastTick, flight.LaunchTick);
-            var origin = flight.PositionAt(previous);
             if (flight.Target != default) flight = flight.Steer(world, origin, previous, tick);
             var contact = query.Cast(origin, flight.PositionAt(tick));
             if (contact.Hit || tick - flight.LaunchTick >= flight.DurationTicks)

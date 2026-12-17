@@ -1,4 +1,5 @@
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Scripts.AbilitySystem;
 
@@ -10,30 +11,27 @@ public static class AbilityEligibility
         if (CasterRejected(ability, context, out var abilityActivationResult)) return abilityActivationResult;
         var target = context.Target;
         var caster = context.Caster;
-        var validRelation = consumable != null
-            ? !consumable.TargetsSelfOnly || target == caster
-            : targeting.Relation switch
-            {
-                TargetRelation.Self or TargetRelation.Point => target == caster,
-                TargetRelation.SelfOrAlly => target.IsAllyOf(caster),
-                TargetRelation.AllyOther => target != caster && target.IsAllyOf(caster),
-                TargetRelation.Hostile => !target.IsAllyOf(caster),
-                _ => false
-            };
+        var targets = consumable?.Targets ?? ability.Targets;
+        var validRelation = targeting.Kind == TargetKind.Point ? target == caster : targets.Allows(caster, target);
         if (!validRelation || targeting.MechanicalOnly && !target.Mechanical || !target.AbilityAdmissionAvailable ||
             !target.IsVisibleTo(caster) || (targeting.LifeState == TargetLifeState.Alive
-                ? !target.IsAlive : target.IsAlive || target.Health.Capacity <= 0))
-        {
-            if (consumable != null) return AbilityActivationResult.InvalidTarget;
-            return targeting.Relation == TargetRelation.Hostile
-                ? AbilityActivationResult.TargetIsNotALivingHostile
-                : AbilityActivationResult.TargetIsNotALivingAlly;
-        }
+                ? !target.IsAlive : target.IsAlive || target.Health.Capacity <= 0 ||
+                    context.Recipient?.ControllingPlayer?.RespawnRequested == true))
+            return InvalidTarget(targets, consumable != null);
         if (!double.IsFinite(context.DistanceSquared) || context.DistanceSquared < 0 ||
             targeting.MaxRange is { } range && context.DistanceSquared > range * range)
             return AbilityActivationResult.OutOfRange;
         return null;
     }
+
+    internal static AbilityActivationResult InvalidTarget(TargetCategories targets, bool consumable) =>
+        consumable ? AbilityActivationResult.InvalidTarget : targets switch
+        {
+            TargetCategories.Enemy => AbilityActivationResult.TargetIsNotALivingHostile,
+            TargetCategories.Self or TargetCategories.Allied or (TargetCategories.Self | TargetCategories.Allied)
+                => AbilityActivationResult.TargetIsNotALivingAlly,
+            _ => AbilityActivationResult.InvalidTarget
+        };
 
     internal static bool CasterRejected(AbilityDefinition ability, AbilityActivationContext context,
         out AbilityActivationResult? abilityActivationResult)

@@ -27,6 +27,8 @@ In `items/medium_weapon.yml` each launcher selects a projectile and a presentati
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
+  Targets: [Enemy]
+  AffectedTargets: [Enemy]
   ProjectileId: hazardous_rocket
   PresentationId: rocket_standard
   DamageSource: physical
@@ -46,7 +48,7 @@ Flights:
   - Id: guided_rocket
     Speed: 750
     MaxLifetimeMs: 3000
-    Collision: FirstHostileShipOrWorld
+    Collision: FirstTargetShipOrWorld
     ExpireWithoutImpact: Discard
     Guidance:
       TurnRateDegreesPerSecond: 90
@@ -69,7 +71,9 @@ ProjectileDefinitions:
         Costs: []
 ```
 
-Omit `BlastRadius` for direct impacts such as Hercules. For a plasma launcher, set `DamageSource: plasma` on the weapon and add a `Projectile` interaction to the plasma row in `damage_sources.yml`. Each target applies its own defenses to the damage captured at launch.
+`Targets` controls which ships the rocket can track and hit directly. `AffectedTargets` controls collateral damage and impact abilities on other ships in the blast. For example, an enemy-only rocket with `AffectedTargets: [Allied, Enemy]` also damages nearby allies. Add `Self` to include the shooter or use `[]` to disable collateral effects on ships. The direct hit counts once even when both lists include its category.
+
+Omit `BlastRadius` on the projectile and `AffectedTargets` on the weapon for direct impacts such as Hercules. For a plasma launcher, set `DamageSource: plasma` on the weapon and add a `Projectile` interaction to the plasma row in `damage_sources.yml`. Each target applies its own defenses to the damage captured at launch.
 
 Impact entries execute in YAML order after physical damage. Only the original shooter can pay an energy cost, once per entry for the entire blast and only when at least one recipient accepts the effect. Free effects retain the launch faction even when the shooter has left. Distinct flights can each apply the same effect independently. Radius upgrades affect both damage and ability coverage. Stations receive physical damage only.
 

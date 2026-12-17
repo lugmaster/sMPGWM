@@ -4,7 +4,8 @@ AbilityDefinitions:
 - Id: salvageDrones
   DisplayName: Salvage Drones
   Description: "Revive the selected wreck with up to 50 health."
-  TargetingId: revivableAlly
+  TargetingId: wreck
+  Targets: [Allied]
   EffectId: revive
   Activation: Instant
   BlockedByConditions:
@@ -16,7 +17,9 @@ AbilityDefinitions:
 - Id: disruptiveExplosion
   DisplayName: Disruptive Explosion
   Description: "Fire an EMP that disrupts hostile mechanical ships within 200 units of impact."
-  TargetingId: hostileMechanical
+  TargetingId: mechanical
+  Targets: [Enemy]
+  AffectedTargets: [Enemy]
   EffectId: disruptiveExplosion
   Activation: Instant
   BlockedByConditions:
@@ -28,7 +31,8 @@ AbilityDefinitions:
 - Id: removeDisrupted
   DisplayName: Remove Disrupted
   Description: "Remove disruption and restore 10% of maximum stored energy, even if the ship was already clear."
-  TargetingId: support
+  TargetingId: ship
+  Targets: [Self, Allied]
   EffectId: removeDisrupted
   Activation: Instant
   BlockedByConditions:
@@ -40,7 +44,8 @@ AbilityDefinitions:
 - Id: infection
   DisplayName: Infection
   Description: "Slow the target and reduce its energy production and maximum health for five seconds. Stacks up to five times."
-  TargetingId: hostile
+  TargetingId: ship
+  Targets: [Enemy]
   EffectId: infection
   Activation: Instant
   BlockedByConditions:
@@ -52,7 +57,8 @@ AbilityDefinitions:
 - Id: removeInfection
   DisplayName: Remove Infection
   Description: "Remove up to three Infection stacks from the target."
-  TargetingId: support
+  TargetingId: ship
+  Targets: [Self, Allied]
   EffectId: removeInfection
   Activation: Instant
   BlockedByConditions:
@@ -65,6 +71,7 @@ AbilityDefinitions:
   DisplayName: Shield Recharge
   Description: "Restore up to half of the target's maximum shield. Requires an active shield outside downtime."
   TargetingId: self
+  Targets: [Self]
   EffectId: shieldRecharge
   Activation: Instant
   BlockedByConditions:
@@ -76,7 +83,8 @@ AbilityDefinitions:
 - Id: onDeathFailSafe
   DisplayName: Death Fail Safe
   Description: "For 20 seconds, survive one lethal hit with 10% of maximum health."
-  TargetingId: support
+  TargetingId: ship
+  Targets: [Self, Allied]
   EffectId: onDeathFailSafe
   Activation: Instant
   BlockedByConditions:
@@ -88,7 +96,9 @@ AbilityDefinitions:
 - Id: delayedExplosion
   DisplayName: Delayed Explosion
   Description: "Plant a charge that detonates after two seconds, dealing 100 physical damage to the carrier and nearby hostiles within 200 units."
-  TargetingId: hostile
+  TargetingId: ship
+  Targets: [Enemy]
+  AffectedTargets: [Enemy]
   EffectId: delayedExplosion
   Activation: Instant
   BlockedByConditions:
@@ -100,7 +110,8 @@ AbilityDefinitions:
 - Id: energyProductionSurge
   DisplayName: Energy Production Surge
   Description: "Increase energy production by 25% for 2.5 seconds."
-  TargetingId: support
+  TargetingId: ship
+  Targets: [Self, Allied]
   EffectId: energyProductionSurge
   Activation: Instant
   BlockedByConditions:
@@ -113,6 +124,8 @@ AbilityDefinitions:
   DisplayName: Psionic Drain
   Description: "Place a cloud that halves hostile energy capacity for five seconds."
   TargetingId: point
+  Targets: []
+  AffectedTargets: [Enemy]
   EffectId: psionic_drain
   Activation: Instant
   BlockedByConditions:
@@ -124,7 +137,8 @@ AbilityDefinitions:
 - Id: raiseHealth
   DisplayName: Raise Health
   Description: "Restore up to 35 health to a living ship."
-  TargetingId: support
+  TargetingId: ship
+  Targets: [Self, Allied]
   EffectId: raiseHealth
   Activation: Instant
   BlockedByConditions:
@@ -136,7 +150,8 @@ AbilityDefinitions:
 - Id: overheating
   DisplayName: Overheating
   Description: "Boost attack speed by 50% for five seconds, followed by a 75% penalty for 2.5 seconds."
-  TargetingId: support
+  TargetingId: ship
+  Targets: [Self, Allied]
   EffectId: overheating
   Activation: Instant
   BlockedByConditions:
@@ -150,7 +165,8 @@ AbilityDefinitions:
 - Id: shieldCapacityBoost
   DisplayName: Shield Capacity Boost
   Description: "Add 50 maximum shield for 30 seconds. Normal recharge fills the extra capacity."
-  TargetingId: support
+  TargetingId: ship
+  Targets: [Self, Allied]
   EffectId: shieldCapacityBoost
   Activation: Instant
   BlockedByConditions:
@@ -162,7 +178,8 @@ AbilityDefinitions:
 - Id: disrupted
   DisplayName: Disrupt
   Description: "Disrupt a mechanical ship for 1.5 seconds."
-  TargetingId: hostileMechanical
+  TargetingId: mechanical
+  Targets: [Enemy]
   EffectId: applyDisrupted
   Activation: Instant
   BlockedByConditions:
@@ -175,6 +192,7 @@ AbilityDefinitions:
   DisplayName: Cloak
   Description: "Hide from hostile targeting and drop shields. Activate again to decloak."
   TargetingId: self
+  Targets: [Self]
   EffectId: cloak
   Activation: Instant
   BlockedByConditions:
@@ -187,6 +205,7 @@ AbilityDefinitions:
   DisplayName: Shield Block
   Description: "Briefly reinforce an operational shield to absorb incoming damage."
   TargetingId: self
+  Targets: [Self]
   EffectId: shieldBlock
   Activation: Instant
   BlockedByConditions:
@@ -199,6 +218,7 @@ AbilityDefinitions:
   DisplayName: Short-Range Teleport
   Description: "Jump to an empty position in range while preserving momentum."
   TargetingId: self
+  Targets: [Self]
   EffectId: shortRangeTeleport
   Activation: Instant
   BlockedByConditions:
@@ -210,7 +230,8 @@ AbilityDefinitions:
 - Id: energyProductionPenalty
   DisplayName: Energy Production Penalty
   Description: "Reduce the target's energy production by 25% for 2.5 seconds."
-  TargetingId: hostile
+  TargetingId: ship
+  Targets: [Enemy]
   EffectId: energyProductionPenalty
   Activation: Instant
   BlockedByConditions:
@@ -223,6 +244,7 @@ AbilityDefinitions:
   DisplayName: Mining Efficiency Boost
   Description: "Increase mining efficiency by 20 percentage points for ten seconds."
   TargetingId: self
+  Targets: [Self]
   EffectId: miningEfficiencyBoost
   Activation: Instant
   BlockedByConditions:

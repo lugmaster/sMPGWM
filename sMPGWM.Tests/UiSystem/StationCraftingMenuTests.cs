@@ -6,6 +6,7 @@ using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
+using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
@@ -550,6 +551,33 @@ public sealed class StationCraftingMenuTests
         Assert.That(fixture.Network.CraftingOutcome, Is.EqualTo(CraftingCommandOutcome.Succeeded));
         Assert.That(fixture.Network.CompletedCraftingAction, Is.EqualTo(CraftingAction.PickupAll));
         Assert.That(fixture.Context.Failures, Is.Empty);
+    }
+
+    [Test]
+    public void OccupiedIncompatibleCargoSlotRejectsCraftedItemsForClickAndDrag()
+    {
+        using var fixture = new Fixture();
+        fixture.ProduceOne();
+        fixture.GiveGas(1);
+        fixture.Crafting.GetNode<TabBar>("%Tabs").CurrentTab = 1;
+        var cargo = fixture.Crafting.GetNode<InventoryContainer>("%Inventory/PlayerInventory/InventoryContainer");
+        ClickableIcon? occupied = null;
+        foreach (var cell in cargo.Cells)
+            if (cell.Binding is ItemCellBinding { Entity.DefinitionId: "mixed_gases" }) occupied = cell;
+        Assert.That(occupied, Is.Not.Null);
+        var source = fixture.OutputCell();
+        Click(source);
+        var pointer = fixture.Crafting.GetNode<ItemPointerOverlay>("Pointer");
+        pointer.UpdateTarget(occupied);
+        Assert.That(Cursors.Current, Is.EqualTo(CursorKind.Disabled));
+        Click(occupied!);
+        Assert.That(fixture.Network.CraftingPending, Is.False);
+        var empty = StationBoardingMenuTests.Empty(cargo);
+        pointer.UpdateTarget(empty);
+        Assert.That(Cursors.Current, Is.EqualTo(CursorKind.Default));
+        using var drag = source._GetDragData(Vector2.Zero);
+        Assert.That(occupied!._CanDropData(Vector2.Zero, drag), Is.False);
+        Assert.That(empty._CanDropData(Vector2.Zero, drag), Is.True);
     }
 
     [Test]

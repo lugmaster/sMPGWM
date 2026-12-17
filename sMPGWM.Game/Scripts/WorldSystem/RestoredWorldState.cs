@@ -5,6 +5,7 @@ using sMPGWM.Scripts.ItemSystem.Hotbar;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ProjectileSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WeaponSystem;
 
 namespace sMPGWM.Scripts.WorldSystem;
@@ -68,6 +69,8 @@ public sealed class RestoredWorldState
                     (flight.Item & ProjectileEvent.AbilityFlag) != 0 && (flight.Muzzle != 0 || flight.Damage.Damage != 0 ||
                         (flight.Item & ~ProjectileEvent.AbilityFlag) > (ulong)abilitySequence) ||
                     flight.Definition is not { } definition || !definition.Flight.IsValid ||
+                    flight.Targets == TargetCategories.None || !flight.Targets.IsValid() || !flight.AffectedTargets.IsValid() ||
+                    definition.BlastRadius == 0 && flight.AffectedTargets != TargetCategories.None ||
                     definition.Flight.DurationTicks != flight.DurationTicks || !float.IsFinite(definition.BlastRadius) ||
                     definition.BlastRadius < 0 || definition.BlastRadius > MathF.Sqrt(float.MaxValue) ||
                     flight.Muzzle < 0 || flight.Profile is < 0 or > byte.MaxValue ||
@@ -90,6 +93,7 @@ public sealed class RestoredWorldState
         {
             ref readonly var area = ref areas[i];
             if (area.Id <= 0 || area.Id > abilitySequence || area.Deadline <= completedTick ||
+                !area.AffectedTargets.IsValid() || area.AffectedTargets == TargetCategories.None ||
                 !Guid.TryParseExact(area.CasterId, "N", out var caster) || caster == Guid.Empty)
                 throw new ArgumentException("Invalid restored cloud identity or timing.");
             for (var j = 0; j < i; j++)

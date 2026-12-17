@@ -7,7 +7,8 @@ namespace sMPGWM.Scripts.ShipSystem;
 public sealed partial class ShipRuntime
 {
     internal AbilityActivationResult CommitAbility(AbilityRuntime runtime, in AbilityActivationContext context, AbilityExecutionPlan plan,
-        long tick, long instance, double cost, long cooldown, long deadline, long owner, ItemSystem.ItemEntity? equipment)
+        long tick, long instance, double cost, long cooldown, long deadline, long owner, ItemSystem.ItemEntity? equipment,
+        TargetCategories affectedTargets)
     {
         if (_committing || context.Target._committing) return AbilityActivationResult.Busy;
         _ = checked(Revision + 6);
@@ -27,7 +28,7 @@ public sealed partial class ShipRuntime
             if (cost > 0) _energySystem.Spend(cost);
             if (effect is not (CloakEffect or ShieldBlockEffect or TeleportEffect or LaunchProjectileEffect or CreateAreaEffect))
             {
-                var result = runtime.Execute(context.Target, effect, tick, instance, context.Origin?.EntityId, FactionId);
+                var result = runtime.Execute(context.Target, effect, tick, instance, context.Origin?.EntityId, FactionId, affectedTargets);
                 if (result != AbilityActivationResult.Accepted) return result;
             }
             accepted = true;
@@ -61,18 +62,38 @@ public sealed partial class ShipRuntime
         }
     }
 
+    internal bool IsInvulnerable => _conditions.Contains("invulnerable");
+
+    internal AbilityActivationResult? BehaviourRejection(SupportedBehaviour behaviour)
+    {
+        if (Blocked(behaviour.Definition.BlockedByConditions)) return AbilityActivationResult.BlockedByCondition;
+        foreach (var modifier in behaviour.Modifiers)
+            if (modifier.Stat == StatSystem.ShipStat.ShieldCapacity && !InstalledShipConfiguration.HasShieldGenerator)
+                return AbilityActivationResult.ShieldUnavailable;
+        return null;
+    }
+
+    internal AbilityActivationResult? RestoreRejection(RestoreResourceEffect restore, long tick,
+        out ResourceState resource, double reservedEnergy = 0)
+    {
+        resource = restore.StatId switch { "shield" => Shield, "energy_storage" => Energy, _ => Health };
+        if (Blocked(restore.BlockedByConditions)) return AbilityActivationResult.BlockedByCondition;
+        if (restore.StatId == "shield" && (!InstalledShipConfiguration.HasShieldGenerator || IsCloaked ||
+            !ShieldsAvailable || tick < ShieldDowntimeDeadline || resource.Current >= resource.Capacity))
+            return AbilityActivationResult.ShieldUnavailable;
+        var current = restore.StatId == "energy_storage" ? resource.Current - reservedEnergy : resource.Current;
+        return current >= resource.Capacity ? AbilityActivationResult.BlockedByCondition : null;
+    }
+
     internal AbilityActivationResult ApplyAbilityEffect(AbilityRuntime runtime, EffectDefinition effect,
-        long tick, long instance, string? casterId, int faction)
+        long tick, long instance, string? casterId, int faction, TargetCategories affectedTargets)
     {
         ShipEffectState.Runtime = runtime;
         if (effect is ApplyBehaviourEffect apply &&
             runtime.GameplayCatalogues.AbilityDefinitions.TryGetBehaviour(apply.BehaviourId, out var behaviour))
         {
-            if (Blocked(behaviour.Definition.BlockedByConditions)) return AbilityActivationResult.BlockedByCondition;
-            foreach (var modifier in behaviour.Modifiers)
-                if (modifier.Stat == StatSystem.ShipStat.ShieldCapacity && !InstalledShipConfiguration.HasShieldGenerator)
-                    return AbilityActivationResult.ShieldUnavailable;
-            return ApplyBehaviour(behaviour, tick, instance, out _, default, casterId, faction)
+            if (BehaviourRejection(behaviour) is { } rejection) return rejection;
+            return ApplyBehaviour(behaviour, tick, instance, out _, default, casterId, faction, affectedTargets)
                 ? AbilityActivationResult.Accepted : AbilityActivationResult.BehaviourLimit;
         }
         if (effect is RemoveBehavioursEffect remove)
@@ -87,7 +108,7 @@ public sealed partial class ShipRuntime
         }
         if (effect is DealDamageEffect damage)
         {
-            if (_conditions.Contains("invulnerable")) return AbilityActivationResult.BlockedByCondition;
+            if (IsInvulnerable) return AbilityActivationResult.BlockedByCondition;
             var interaction = runtime.GameplayCatalogues.DamageSources.GetById(damage.DamageSourceId)
                 .Interaction(ItemSystem.WeaponDeliveryType.HitScan);
             ResolveDamage(new CombatSystem.DamageRequest(damage.Amount, interaction.ShieldDamageMultiplier,
@@ -96,12 +117,7 @@ public sealed partial class ShipRuntime
         }
         if (effect is RestoreResourceEffect restore)
         {
-            if (Blocked(restore.BlockedByConditions)) return AbilityActivationResult.BlockedByCondition;
-            var resource = restore.StatId switch { "shield" => Shield, "energy_storage" => Energy, _ => Health };
-            if (restore.StatId == "shield" && (!InstalledShipConfiguration.HasShieldGenerator || IsCloaked ||
-                !ShieldsAvailable || tick < ShieldDowntimeDeadline || resource.Current >= resource.Capacity))
-                return AbilityActivationResult.ShieldUnavailable;
-            if (resource.Current >= resource.Capacity) return AbilityActivationResult.BlockedByCondition;
+            if (RestoreRejection(restore, tick, out var resource) is { } rejection) return rejection;
             var amount = restore.Amount.Kind == ResourceAmountKind.Flat ? restore.Amount.Value :
                 restore.Amount.Value * resource.Capacity;
             var current = Math.Min(resource.Capacity, resource.Current + amount);

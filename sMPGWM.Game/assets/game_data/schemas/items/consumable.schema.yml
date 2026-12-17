@@ -21,6 +21,18 @@ properties:
       - CategoryId
       - Abilities
       - Mass
+      if:
+        properties:
+          CategoryId:
+            const: drone
+      then:
+        required:
+        - Targets
+      else:
+        not:
+          anyOf:
+          - required: [Targets]
+          - required: [AffectedTargets]
       not:
         required:
         - CanStack
@@ -33,10 +45,23 @@ properties:
           type: string
           pattern: \S
         CategoryId:
-          description: Drones can target your ship, allies or enemies. Kits can only target your own ship.
+          description: Drones define their own targets. Kits always target your own ship.
           enum:
           - drone
           - kit
+        Targets:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [Self, Allied, Neutral, Enemy]
+        AffectedTargets:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [Self, Allied, Neutral, Enemy]
         Description:
           type: string
           pattern: \S

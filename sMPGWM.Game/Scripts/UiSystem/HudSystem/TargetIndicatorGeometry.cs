@@ -1,23 +1,33 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Scripts.UiSystem.HudSystem;
 
 internal static class TargetIndicatorGeometry
 {
-    internal static Rect2 ProjectBounds(Rect2 rect, Transform2D transform, Span<Vector2> corners)
+    internal static float ShipBracketWidth(ShipRelation relation, bool selected) =>
+        selected ? 2 : relation == ShipRelation.Hostile ? 1 : 0;
+
+    internal static void WriteCorners(Rect2 rect, Transform2D transform, Span<Vector2> corners)
     {
         corners[0] = transform * rect.Position;
         corners[1] = transform * new Vector2(rect.End.X, rect.Position.Y);
         corners[2] = transform * rect.End;
         corners[3] = transform * new Vector2(rect.Position.X, rect.End.Y);
+    }
+
+    internal static Rect2 ProjectBounds(Rect2 rect, Transform2D transform, Span<Vector2> corners)
+    {
+        WriteCorners(rect, transform, corners);
         var bounds = new Rect2(corners[0], Vector2.Zero);
         for (var i = 1; i < 4; i++) bounds = bounds.Expand(corners[i]);
         return bounds;
     }
 
-    internal static void WriteTriangle(Vector2 target, Rect2 viewport, float length, Span<Vector2> points)
+    internal static void WriteTriangle(Vector2 target, Rect2 viewport, bool selected, Span<Vector2> points)
     {
+        var length = selected ? 13 : 9;
         var center = viewport.GetCenter();
         var direction = (target - center).Normalized();
         if (direction.IsZeroApprox()) direction = Vector2.Up;

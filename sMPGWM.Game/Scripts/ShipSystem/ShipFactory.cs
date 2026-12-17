@@ -27,8 +27,8 @@ public static class ShipFactory
             ship.Position = position;
             ship.Rotation = rotation;
             ship.Velocity = velocity;
-            ship.GetNode<CollisionPolygon2D>("CollisionPolygon2D").Polygon = assets.Collider;
-            ship.GetNode<Sprite2D>("ShipVisuals/Sprite2D").Texture = assets.Texture;
+            ship.CollisionPolygon.Polygon = assets.Collider;
+            ship.ShipPresentation.Sprite.Texture = assets.Texture;
             ship.SetLocalControl(false);
             initialize?.Invoke(ship);
             if (authoritative && initializeResources) ship.ShipRuntime.InitializeResources();

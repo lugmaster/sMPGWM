@@ -5,6 +5,7 @@ public sealed partial class ShipRuntime
     internal void CaptureSyncState(ShipGameplaySyncState state)
     {
         state.Revision = Revision;
+        state.LastHitRevision = LastHitRevision;
         state.Current = Shield.Current;
         state.EnergyCurrent = Energy.Current;
         state.HealthCurrent = Health.Current;

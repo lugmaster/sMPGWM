@@ -24,6 +24,7 @@ properties:
       - Mass
       - Archetype
       - DeliveryType
+      - Targets
       - PresentationId
       - Supply
       - Tier
@@ -47,8 +48,9 @@ properties:
         - Damage
         - Range
         not:
-          required:
-          - ProjectileId
+          anyOf:
+          - required: [ProjectileId]
+          - required: [AffectedTargets]
       not:
         required:
         - CanStack
@@ -122,6 +124,19 @@ properties:
         Archetype:
           type: string
           pattern: \S
+        Targets:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [Self, Allied, Neutral, Enemy]
+        AffectedTargets:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [Self, Allied, Neutral, Enemy]
         DeliveryType:
           type: string
           enum:

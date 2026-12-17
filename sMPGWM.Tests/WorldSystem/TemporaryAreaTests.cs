@@ -34,7 +34,7 @@ public sealed class TemporaryAreaTests
         var target = world.AgentSpawner.Spawn("alien_fighter", new(500, 0), 0, 2);
         var runtime = target.ShipRuntime;
         var effect = (CreateAreaEffect)data.Effects.GetById("psionic_drain");
-        world.CreateArea(effect, Vector2.Zero, caster, abilities.NextIdentity(), 0, data);
+        world.CreateArea(effect, Vector2.Zero, caster, abilities.NextIdentity(), 0, data, TargetCategories.Enemy);
         Tick(world, abilities, 1);
         Assert.That(runtime.ActiveBehaviours, Is.Empty);
         Assert.That(caster.ShipRuntime.ActiveBehaviours, Is.Empty);
@@ -46,7 +46,7 @@ public sealed class TemporaryAreaTests
         Assert.That(runtime.Energy.Current, Is.EqualTo(10));
         var original = runtime.ActiveBehaviours[0].RuntimeId;
         Boost(target, abilities, 3);
-        world.CreateArea(effect, new(200, 0), caster, abilities.NextIdentity(), 3, data);
+        world.CreateArea(effect, new(200, 0), caster, abilities.NextIdentity(), 3, data, TargetCategories.Enemy);
         Tick(world, abilities, 3);
         Assert.That(runtime.ActiveBehaviours, Has.Count.EqualTo(2));
         Assert.That(runtime.Energy.Capacity, Is.EqualTo(10));
@@ -77,6 +77,30 @@ public sealed class TemporaryAreaTests
         Assert.That(runtime.ActiveBehaviours, Is.Empty);
     }
 
+    [Test]
+    public void PointAreaSeparatesCasterFromAlliesAndReevaluatesNeutralCoverage()
+    {
+        using var context = new TestWorldContext();
+        var world = context.GameWorld;
+        var data = GameplayDefinitions.Current;
+        using var abilities = new AbilityRuntime(data);
+        var caster = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 1);
+        var ally = world.AgentSpawner.Spawn("alien_fighter", new(50, 0), 0, 1);
+        var target = world.AgentSpawner.Spawn("alien_fighter", new(100, 0), 0, 2);
+        var effect = (CreateAreaEffect)data.Effects.GetById("psionic_drain");
+        world.CreateArea(effect, Vector2.Zero, caster, abilities.NextIdentity(), 0, data, TargetCategories.Self | TargetCategories.Neutral);
+        Tick(world, abilities, 1);
+        Assert.That(caster.ShipRuntime.ActiveBehaviours, Has.Count.EqualTo(1));
+        Assert.That(ally.ShipRuntime.ActiveBehaviours, Is.Empty);
+        Assert.That(target.ShipRuntime.ActiveBehaviours, Is.Empty);
+        target.ShipRuntime.SetFaction(0);
+        Tick(world, abilities, 2);
+        Assert.That(target.ShipRuntime.ActiveBehaviours, Has.Count.EqualTo(1));
+        target.ShipRuntime.SetFaction(1);
+        Tick(world, abilities, 3);
+        Assert.That(target.ShipRuntime.ActiveBehaviours[0].FadeDeadline, Is.Positive);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void RestoreCoveredAndFadingShipsWithoutReplayingHooks(bool fading)
@@ -91,7 +115,7 @@ public sealed class TemporaryAreaTests
         var caster = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 1);
         var target = world.AgentSpawner.Spawn("alien_fighter", new(50, 0), 0, 2);
         var effect = (CreateAreaEffect)data.Effects.GetById("psionic_drain");
-        world.CreateArea(effect, Vector2.Zero, caster, abilities.NextIdentity(), 0, data);
+        world.CreateArea(effect, Vector2.Zero, caster, abilities.NextIdentity(), 0, data, TargetCategories.Enemy);
         Tick(world, abilities, 1);
         Boost(target, abilities, 2);
         if (fading) target.GlobalPosition = new(500, 0);
@@ -134,7 +158,7 @@ public sealed class TemporaryAreaTests
         var caster = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 1);
         var target = world.AgentSpawner.Spawn("alien_fighter", new(50, 0), 0, 2);
         var effect = (CreateAreaEffect)data.Effects.GetById("psionic_drain");
-        world.CreateArea(effect, Vector2.Zero, caster, abilities.NextIdentity(), 0, data);
+        world.CreateArea(effect, Vector2.Zero, caster, abilities.NextIdentity(), 0, data, TargetCategories.Enemy);
         var immunity = data.Conditions.GetById("malfunctionImmune");
         target.ShipRuntime.SetCondition(immunity, true);
         Tick(world, abilities, 1);

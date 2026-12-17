@@ -128,14 +128,15 @@ public sealed class AreaEffectSimulation : IDisposable
                     !data.AbilityDefinitions.TryGetBehaviour(effect.BehaviourId, out var behaviour) ||
                     target.Blocked(behaviour.Definition.BlockedByConditions)) continue;
                 target.ShipEffectState.Runtime = runtime;
-                if (target.ApplyBehaviour(behaviour, tick, runtime.NextIdentity(), out _, source, area.CasterId, area.Faction))
+                if (target.ApplyBehaviour(behaviour, tick, runtime.NextIdentity(), out _, source, area.CasterId, area.Faction, area.AffectedTargets))
                     target.PublishChanges();
             }
         }
     }
 
     private static bool Covers(ShipController ship, TemporaryArea area, TargetingDefinition profile) =>
-        ship.EntityId != area.CasterId && AbilityRuntime.Eligible(ship.ShipRuntime, area.Faction, profile) &&
+        area.AffectedTargets.Allows(area.Faction, ship.ShipRuntime.FactionId, ship.EntityId == area.CasterId) &&
+        AbilityRuntime.Eligible(ship.ShipRuntime, profile) &&
         ship.GlobalPosition.DistanceSquaredTo(area.Centre) <= area.Radius * area.Radius;
 
     public void Step(SimulationStep step)

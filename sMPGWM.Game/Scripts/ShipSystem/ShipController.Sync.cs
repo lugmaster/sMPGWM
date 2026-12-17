@@ -16,7 +16,7 @@ public partial class ShipController
 
     internal bool ApplyGameplaySyncState(GameplaySnapshotEntry entry, bool presentDestruction = true, GameplayCatalogues? definitions = null)
     {
-        _suppressDestruction = !presentDestruction;
+        _suppressDamageEffects = !presentDestruction;
         try
         {
             return ShipRuntime.Confirm(entry.Revision,
@@ -24,9 +24,9 @@ public partial class ShipController
                 entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
                 entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent,
                 entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption,
-                (definitions ?? GameplayDefinitions.Current).AbilityDefinitions, entry.Hightech);
+                (definitions ?? GameplayDefinitions.Current).AbilityDefinitions, entry.Hightech, entry.LastHitRevision);
         }
-        finally { _suppressDestruction = false; }
+        finally { _suppressDamageEffects = false; }
     }
 
     internal bool ApplyGameplaySyncState(ShipGameplaySyncState entry, GameplayCatalogues? definitions = null) => ShipRuntime.Confirm(entry.Revision,
@@ -34,7 +34,7 @@ public partial class ShipController
         entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
         entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent,
         entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption,
-        (definitions ?? GameplayDefinitions.Current).AbilityDefinitions, entry.Hightech);
+        (definitions ?? GameplayDefinitions.Current).AbilityDefinitions, entry.Hightech, entry.LastHitRevision);
 
     private readonly ShipGameplaySyncState _incomingGameplayState = new();
 
@@ -57,6 +57,7 @@ public partial class ShipController
         state.AfterburnerActive = entry.AfterburnerActive;
         state.ToolEnergyConsumption = entry.ToolEnergyConsumption;
         state.Hightech = entry.Hightech;
+        state.LastHitRevision = entry.LastHitRevision;
         state.Behaviours.Clear(); state.Conditions.Clear(); state.Cooldowns.Clear();
         state.Behaviours.AddRange(entry.Behaviours); state.Conditions.AddRange(entry.Conditions); state.Cooldowns.AddRange(entry.Cooldowns);
         try { ShipRuntime.ValidateSyncState(state, definitions?.AbilityDefinitions); return true; }
@@ -258,7 +259,7 @@ public partial class ShipController
 
     internal void ApplyRestorationState(RestoredShipState saved)
     {
-        _suppressDestruction = true;
+        _suppressDamageEffects = true;
         try
         {
             ShipRuntime.RestoreState(saved.Runtime, GameplayDefinitions.Current);
@@ -272,6 +273,6 @@ public partial class ShipController
             if (!ShipRuntime.IsEnemy) AbilitySelection.Replace(saved.AbilitySelection);
             RestoreMovementState(saved.Movement);
         }
-        finally { _suppressDestruction = false; }
+        finally { _suppressDamageEffects = false; }
     }
 }

@@ -106,6 +106,7 @@ properties:
           additionalProperties: false
           required:
           - DeliveryType
+          - Targets
           - SupplyMode
           - PresentationId
           - DamageSource
@@ -136,6 +137,13 @@ properties:
               ReloadDuration:
                 const: 0
           properties:
+            Targets:
+              type: array
+              minItems: 1
+              uniqueItems: true
+              items:
+                type: string
+                enum: [Self, Allied, Neutral, Enemy]
             DeliveryType:
               type: string
               enum:

@@ -46,14 +46,15 @@ public sealed class EquipmentAbilityTests
     [Test]
     public void CursorVariantsAreCachedTintedAndKeepAlpha()
     {
-        var green = Cursors.GreenTargetCursor;
-        Assert.That(Cursors.GreenTargetCursor, Is.SameAs(green));
+        Assert.That(Cursors.TextureFor(CursorKind.Default).ResourcePath, Is.EqualTo("res://assets/ui/cursors/cursor_none.png"));
+        Assert.That(Cursors.TextureFor(CursorKind.Disabled).ResourcePath, Is.EqualTo("res://assets/ui/cursors/cursor_disabled.png"));
         using var source = GD.Load<Texture2D>("res://assets/ui/cursors/crosshair.png").GetImage();
         if (source.IsCompressed()) source.Decompress();
-        var textures = new[] { Cursors.RedTargetCursor, Cursors.GreenTargetCursor, Cursors.BlueTargetCursor };
-        for (var variant = 0; variant < textures.Length; variant++)
+        foreach (var variant in new[] { CursorKind.RedCrosshair, CursorKind.LightBlueCrosshair })
         {
-            using var tinted = textures[variant].GetImage();
+            var texture = Cursors.TextureFor(variant);
+            Assert.That(Cursors.TextureFor(variant), Is.SameAs(texture));
+            using var tinted = texture.GetImage();
             Assert.That(tinted.GetSize(), Is.EqualTo(source.GetSize()));
             var visible = false;
             for (var y = 0; y < source.GetHeight(); y++)
@@ -64,8 +65,10 @@ public sealed class EquipmentAbilityTests
                     Assert.That(pixel.A, Is.EqualTo(original.A).Within(.005));
                     if (original.A < .5f || original.R < .5f) continue;
                     visible = true;
-                    Assert.That(variant == 0 ? pixel.R : variant == 1 ? pixel.G : pixel.B, Is.GreaterThan(0));
-                    Assert.That(variant == 0 ? pixel.G + pixel.B : variant == 1 ? pixel.R + pixel.B : pixel.R + pixel.G, Is.Zero);
+                    var expected = original * (variant == CursorKind.RedCrosshair ? Colors.Red : new Color(.5f, .8f, 1));
+                    Assert.That(pixel.R, Is.EqualTo(expected.R).Within(.005));
+                    Assert.That(pixel.G, Is.EqualTo(expected.G).Within(.005));
+                    Assert.That(pixel.B, Is.EqualTo(expected.B).Within(.005));
                 }
             Assert.That(visible, Is.True);
         }

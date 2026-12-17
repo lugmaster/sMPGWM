@@ -145,6 +145,8 @@ public partial class ShipController : CharacterBody2D
     public byte PresentedMovementFlags { get => ShipPresentation.MovementFlags; set => ShipPresentation.MovementFlags = value; }
     private ShipPresentation? _presentation;
     public ShipPresentation ShipPresentation => _presentation ??= new(this);
+    private CollisionPolygon2D? _collisionPolygon;
+    internal CollisionPolygon2D CollisionPolygon => _collisionPolygon ??= GetNode<CollisionPolygon2D>("CollisionPolygon2D");
     internal void RestoreMovementMetadata(long revision, byte flags)
     { DiscontinuityRevision = revision; AppliedMovementFlags = flags; }
     public ShipInputState ShipInputState => _input;
@@ -188,16 +190,22 @@ public partial class ShipController : CharacterBody2D
         else ClearInput();
     }
     private bool _explosionPlayed;
-    private bool _suppressDestruction;
+    private bool _suppressDamageEffects;
+    private long _presentedHitRevision;
     private void OnRuntimeChanged()
     {
         RefreshDefensePresentation();
+        if (ShipRuntime.LastHitRevision > _presentedHitRevision)
+        {
+            _presentedHitRevision = ShipRuntime.LastHitRevision;
+            if (!_suppressDamageEffects) ShipPresentation.FlashHit();
+        }
         if (ShipRuntime.ConfigurationRevision > MovementConfigurationRevision) RefreshMovementConfiguration();
         if (ShipRuntime.IsAlive) { _explosionPlayed = false; return; }
         if (!_explosionPlayed)
         {
             _explosionPlayed = true;
-            if (!_suppressDestruction) Destroyed?.Invoke(this);
+            if (!_suppressDamageEffects) Destroyed?.Invoke(this);
         }
         ReleaseStationDocking();
         ClearInput();

@@ -12,7 +12,7 @@ internal sealed class GameplayDeltaState : IDisposable
 {
     internal static readonly int[] ConfigurationFields = [4, 6, 7, 15];
     internal static readonly int[] EffectFields = [3, 5, 17];
-    internal static readonly int[] ResourceFields = [1, 2, 8, 9, 10, 11, 12, 13, 14, 16, 18, 19];
+    internal static readonly int[] ResourceFields = [1, 2, 8, 9, 10, 11, 12, 13, 14, 16, 18, 19, 20];
     private readonly BehaviourInstance[] _behaviours = new BehaviourInstance[ShipRuntime.MaxBehaviours];
     private readonly string?[] _conditions = new string?[ShipRuntime.MaxConditions];
     private readonly AbilityCooldownState[] _cooldowns = new AbilityCooldownState[ShipRuntime.MaxAbilityCooldowns];
@@ -48,7 +48,7 @@ internal sealed class GameplayDeltaState : IDisposable
         for (var i = 0; i < _behaviourRows.Length; i++)
         {
             _behaviourRows[i] = new();
-            _behaviourRows[i].Resize(11);
+            _behaviourRows[i].Resize(12);
         }
         _effects[0] = _activeBehaviours;
         _effects[1] = _activeConditions;
@@ -100,6 +100,7 @@ internal sealed class GameplayDeltaState : IDisposable
                 row[5] = active.Faction; row[6] = active.NextTick; row[7] = active.EarnedTicks;
                 row[8] = active.Suppressed; row[9] = active.FadeDeadline;
                 row[10] = active.CasterId == null ? 0 : _entityIndex?.Invoke(active.CasterId) ?? 0;
+                row[11] = (int)active.AffectedTargets;
                 _activeBehaviours.Add(row);
             }
             for (var i = 0; i < _conditionCount; i++)
@@ -123,6 +124,7 @@ internal sealed class GameplayDeltaState : IDisposable
         _resources[7] = state.ShieldProtectionAvailable; _resources[8] = state.AfterburnerActive; _resources[9] = state.HealthCurrent;
         _resources[10] = state.ToolEnergyConsumption;
         GameplaySnapshotCodec.WriteHightech(_hightech, state.Hightech);
+        _resources[12] = state.LastHitRevision;
         _row[0] = entity; _row[1] = _configurationEpoch; _row[2] = _effectEpoch;
         _row[3] = configurationChanged ? _configurationVariant : _emptyVariant;
         _row[4] = effectsChanged ? _effectsVariant : _emptyVariant; _row[5] = _resourcesVariant;
@@ -132,7 +134,7 @@ internal sealed class GameplayDeltaState : IDisposable
     internal static bool TryReadResources(Array values, out ShipResourceUpdate update)
     {
         update = default;
-        if (values.Count != ResourceFields.Length) return false;
+        if (values.Count != ResourceFields.Length || values[12].VariantType != Variant.Type.Int) return false;
         using var value = values[11];
         if (!GameplaySnapshotCodec.TryReadHightech(value, out var hightech)) return false;
         for (var i = 0; i < 11; i++)
@@ -142,7 +144,7 @@ internal sealed class GameplayDeltaState : IDisposable
         }
         update = new(values[0].AsInt64(), values[1].AsDouble(), values[2].AsDouble(), values[3].AsInt64(),
             values[4].AsInt64(), values[5].AsInt64(), values[6].AsBool(), values[7].AsBool(), values[8].AsBool(), values[9].AsDouble())
-            { ToolEnergyConsumption = values[10].AsDouble(), Hightech = hightech };
+            { ToolEnergyConsumption = values[10].AsDouble(), Hightech = hightech, LastHitRevision = values[12].AsInt64() };
         return true;
     }
 

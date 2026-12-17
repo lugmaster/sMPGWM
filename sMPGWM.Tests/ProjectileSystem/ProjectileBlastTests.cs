@@ -1,4 +1,5 @@
 using Godot;
+using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
@@ -13,6 +14,64 @@ namespace sMPGWM.Tests.ProjectileSystem;
 [Category("Godot")]
 public sealed class ProjectileBlastTests
 {
+    [TestCase(true)]
+    [TestCase(false)]
+    public void MixedTargetProjectileOnlyIgnoresTheLaunchingHullWhenAimingAway(bool self)
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "ability_definitions.yml") return;
+            var ability = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "disruptiveExplosion");
+            ability["Targets"] = new JArray("Self", "Enemy");
+            ability["AffectedTargets"] = new JArray("Allied", "Neutral");
+        });
+        using var context = new TestWorldContext(new StartLoadout());
+        var world = context.GameWorld;
+        using var abilities = new AbilityRuntime(data);
+        abilities.Bind(world);
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var shooter = world.Players[1].ControlledShip!;
+        var target = self ? shooter : world.AgentSpawner.Spawn("alien_fighter", shooter.GlobalPosition + Vector2.Right * 300, 0, 2);
+        var cast = new AbilityActivationContext(shooter.ShipRuntime, target.ShipRuntime,
+            shooter.GlobalPosition.DistanceSquaredTo(target.GlobalPosition)) { Origin = shooter, Recipient = target };
+        Assert.That(abilities.ActivateEntry(new("disruptiveExplosion", 0, []), cast, 0, 1, null, 0),
+            Is.EqualTo(AbilityActivationResult.Accepted));
+        var flight = world.Projectiles.Active[0];
+        Assert.That(flight.Targets, Is.EqualTo(TargetCategories.Self | TargetCategories.Enemy));
+        Assert.That(flight.AffectedTargets, Is.EqualTo(TargetCategories.Allied | TargetCategories.Neutral));
+        Assert.That(flight.IgnoreShooterUntilClear, Is.EqualTo(!self));
+    }
+
+    [Test]
+    public void DirectAndCollateralMasksIndependentlyControlDamageAndEffectRecipients()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        ShipController Spawn(int faction)
+        {
+            var ship = world.SpawnEntity(new(Guid.NewGuid().ToString("N"), "fighter", Vector2.Zero, 0, Vector2.Zero));
+            ship.ShipRuntime.SetFaction(faction);
+            return ship;
+        }
+        var shooter = Spawn(1);
+        var ally = Spawn(1);
+        var neutral = Spawn(0);
+        var direct = Spawn(2);
+        var otherEnemy = Spawn(2);
+        var buffer = new ShipController[5];
+        ProjectileBlast.Apply(world, Vector2.Zero, 100, shooter.EntityId, 1, TargetCategories.Enemy,
+            TargetCategories.Allied | TargetCategories.Neutral, direct, 0, DamageRequest.Neutral(10), 0, buffer, out var count);
+        Assert.That(buffer[..count], Is.EquivalentTo(new[] { ally, neutral, direct }));
+        foreach (var ship in new[] { direct, ally, neutral })
+            Assert.That(ship.ShipRuntime.Health.Current, Is.EqualTo(ship.ShipRuntime.Health.Capacity - 10));
+        Assert.That(otherEnemy.ShipRuntime.Health.Current, Is.EqualTo(otherEnemy.ShipRuntime.Health.Capacity));
+        Assert.That(shooter.ShipRuntime.Health.Current, Is.EqualTo(shooter.ShipRuntime.Health.Capacity));
+
+        ProjectileBlast.Apply(world, Vector2.Zero, 100, shooter.EntityId, 1, TargetCategories.Neutral,
+            TargetCategories.Self | TargetCategories.Enemy, direct, 0, DamageRequest.Neutral(0), 1, buffer, out count);
+        Assert.That(buffer[..count], Is.EquivalentTo(new[] { shooter, otherEnemy }));
+    }
+
     [Test]
     public void RadiusUpgradeExpandsPhysicalAndAbilityCoverageAndEmptyBlastSpendsNothing()
     {
@@ -36,6 +95,7 @@ public sealed class ProjectileBlastTests
         void Impact(ProjectileDefinition projectile)
         {
             ProjectileBlast.Apply(world, Vector2.Zero, projectile.BlastRadius, caster.EntityId, caster.ShipRuntime.FactionId,
+                launcher.Targets, launcher.AffectedTargets,
                 null, 0, DamageRequest.Neutral(10), 100, buffer, out var count);
             var entry = new AbilitySourceEntry(projectile.Abilities[0].AbilityId, 0, [new AbilityCost("energy_storage", 3)]);
             abilities.ActivateImpact(entry, caster.ShipRuntime, caster.EntityId, caster.ShipRuntime.FactionId, buffer.AsSpan(0, count), 100);
@@ -74,7 +134,8 @@ public sealed class ProjectileBlastTests
         var overlapping = Fighter(125, 2);
         var outside = Fighter(128, 2);
         var damage = new DamageRequest(20, .8, 1, 15);
-        Assert.That(ProjectileBlast.Apply(world, Vector2.Zero, 100, shooter.EntityId, 1, direct, 0, damage, 0, new ShipController[10], out _), Is.True);
+        Assert.That(ProjectileBlast.Apply(world, Vector2.Zero, 100, shooter.EntityId, 1,
+            TargetCategories.Enemy, TargetCategories.Enemy, direct, 0, damage, 0, new ShipController[10], out _), Is.True);
         Assert.That(direct.ShipRuntime.Shield.Current, Is.EqualTo(shield - 16));
         Assert.That(shooter.ShipRuntime.Shield.Current, Is.EqualTo(shooterShield));
         Assert.That(ally.Health.Current, Is.EqualTo(ally.Health.Capacity));
@@ -90,7 +151,8 @@ public sealed class ProjectileBlastTests
         world.ApproveSpawn(1, new PlayerStartupData("fighter"));
         var ship = world.Players[1].ControlledShip!;
         var shield = ship.ShipRuntime.Shield.Current;
-        var contact = ProjectileBlast.Apply(world, ship.GlobalPosition, 1, "other", 2, null, 0, DamageRequest.Neutral(10), 0, new ShipController[10], out _);
+        var contact = ProjectileBlast.Apply(world, ship.GlobalPosition, 1, "other", 2,
+            TargetCategories.Enemy, TargetCategories.Enemy, null, 0, DamageRequest.Neutral(10), 0, new ShipController[10], out _);
         Assert.That(contact, Is.False);
         Assert.That(ship.ShipRuntime.Shield.Current, Is.EqualTo(shield - 10));
     }

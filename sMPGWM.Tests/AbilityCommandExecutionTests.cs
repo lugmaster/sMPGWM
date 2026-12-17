@@ -15,7 +15,7 @@ public sealed class AbilityCommandExecutionTests
     [TestCase("generation changed", AbilityActivationResult.CasterChanged)]
     [TestCase("not ready", AbilityActivationResult.CasterChanged)]
     [TestCase("condition changed", AbilityActivationResult.CasterIsDead)]
-    [TestCase("target removed", AbilityActivationResult.TargetIsNotALivingAlly)]
+    [TestCase("target removed", AbilityActivationResult.InvalidTarget)]
     [TestCase("deselected", AbilityActivationResult.AbilityNotSelected)]
     public void ExecutionRevalidatesQueuedCommands(string change, AbilityActivationResult expected)
     {

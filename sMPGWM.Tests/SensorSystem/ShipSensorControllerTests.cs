@@ -261,6 +261,24 @@ public sealed class ShipSensorControllerTests
         Assert.That(_sensors.ScanTarget, Is.SameAs(target));
     }
     [Test]
+    public void NeutralContactsRemainClickableWithoutEnteringEnemyOrAllyCycles()
+    {
+        var neutral = Spawn(2, 100);
+        neutral.ShipRuntime.SetFaction(0);
+        var enemy = Spawn(3, 300);
+        var ally = Spawn(4, 500, true);
+        _sensors.SelectAt(neutral.DisplayedPosition);
+        Assert.That(_sensors.ScanTarget, Is.SameAs(neutral));
+        Assert.That(_sensors.ContactCount, Is.EqualTo(3));
+        _sensors.HandleSelection(false, true);
+        Assert.That(_sensors.ScanTarget, Is.SameAs(enemy));
+        _sensors.HandleSelection(false, false);
+        Assert.That(_sensors.ScanTarget, Is.SameAs(enemy));
+        _sensors.HandleSelection(true, false);
+        Assert.That(_sensors.ScanTarget, Is.SameAs(ally));
+    }
+
+    [Test]
     public void NearestTiesAndCyclesUseStableIdentityAndKeepSelectionWhenCategoryEmpty()
     {
         var last = Spawn(4, 20);

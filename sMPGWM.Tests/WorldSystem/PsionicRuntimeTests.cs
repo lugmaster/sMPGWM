@@ -1,4 +1,5 @@
 using Godot;
+using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
@@ -59,6 +60,57 @@ public sealed class PsionicRuntimeTests
         Assert.That(world.Areas, Has.Count.EqualTo(1));
         Assert.That(world.Areas[0].Centre, Is.EqualTo(destination));
         Assert.That(world.Areas[0].Deadline, Is.EqualTo(400));
+    }
+
+    [Test]
+    public void DroneChargeUsesItsOwnPrimaryAndCollateralCategoriesAfterRestoration()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "consumable.yml") return;
+            var item = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
+            item["Abilities"]![0]!["AbilityId"] = "delayedExplosion";
+            item["Targets"] = new JArray("Neutral");
+            item["AffectedTargets"] = new JArray("Self", "Allied");
+        });
+        using var context = new TestWorldContext(new StartLoadout());
+        using var abilities = new AbilityRuntime(data);
+        var world = context.GameWorld;
+        abilities.Bind(world);
+        ShipController Spawn(int peer, int faction)
+        {
+            world.ApproveSpawn(peer, PlayerStartupData.Create());
+            var ship = world.Players[peer].ControlledShip!;
+            ship.GlobalPosition = new Vector2(1000 + 30 * peer, 1000);
+            ship.ShipRuntime.SetFaction(faction);
+            ship.ShipRuntime.CommitConfiguration(0);
+            ship.ShipRuntime.SetShieldCurrent(ship.ShipRuntime.Shield.Capacity);
+            return ship;
+        }
+        var caster = Spawn(1, 1);
+        var carrier = Spawn(2, 0);
+        var enemy = Spawn(3, 2);
+        Spawn(4, 1);
+        Spawn(5, 0);
+        var drone = new ItemEntity(ItemEntityId.Create(), data.Items.GetById("repair_drone"), 1);
+        AbilityActivationResult Cast(ShipController ship) =>
+            abilities.ActivateEntry(drone.GetAbility(0), new(caster.ShipRuntime, ship.ShipRuntime,
+                caster.GlobalPosition.DistanceSquaredTo(ship.GlobalPosition)) { Origin = caster, Recipient = ship }, 0, 1, drone, 0);
+        Assert.That(Cast(enemy), Is.EqualTo(AbilityActivationResult.InvalidTarget));
+        Assert.That(Cast(carrier), Is.EqualTo(AbilityActivationResult.Accepted));
+        var saved = world.CaptureState(1, abilities.CaptureSequence());
+        using var restored = new TestWorldContext();
+        using var resumed = new AbilityRuntime(data);
+        restored.GameWorld.RestoreState(saved);
+        resumed.RestoreSequence(saved.AbilitySequence);
+        resumed.Bind(restored.GameWorld);
+        ShipRuntime Runtime(int peer) => restored.GameWorld.Players[peer].ControlledShip!.ShipRuntime;
+        var charge = Runtime(2).ActiveBehaviours[0];
+        Assert.That(charge.AffectedTargets, Is.EqualTo(TargetCategories.Self | TargetCategories.Allied));
+        Runtime(2).ShipEffectState.Runtime = resumed;
+        Runtime(2).CommitConfiguration(charge.Deadline);
+        foreach (var peer in new[] { 1, 2, 4 }) Assert.That(Runtime(peer).Shield.Current, Is.LessThan(Runtime(peer).Shield.Capacity));
+        foreach (var peer in new[] { 3, 5 }) Assert.That(Runtime(peer).Shield.Current, Is.EqualTo(Runtime(peer).Shield.Capacity));
     }
 
     [TestCase("expiry")]

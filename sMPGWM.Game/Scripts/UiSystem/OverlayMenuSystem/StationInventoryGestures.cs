@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Godot;
 using sMPGWM.Scripts.UiSystem.Items;
+using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 using sMPGWM.Scripts.UtilitySystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
@@ -10,12 +11,12 @@ namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 
 internal sealed class StationInventoryGestures
 {
-    private readonly Control _owner, _station, _cargo;
+    private readonly Control _owner;
+    private readonly InventoryContainer _station, _cargo;
     private readonly ItemPointerOverlay _pointer;
     private readonly StackSplitDialog _split;
     private readonly Action _cancel;
     private readonly Action<ClickableIcon, InputEvent> _input;
-    private readonly Action<ClickableIcon, bool>? _hover;
     private readonly Func<ClickableIcon, Variant> _drag;
     private readonly Func<ClickableIcon, Variant, bool> _canDrop;
     private readonly Action<ClickableIcon, Variant> _drop;
@@ -31,14 +32,14 @@ internal sealed class StationInventoryGestures
     internal bool Dropping { get; set; }
     internal bool SplitVisible => _split.Visible;
 
-    internal StationInventoryGestures(Control owner, Control station, Control cargo, ItemPointerOverlay pointer,
+    internal StationInventoryGestures(Control owner, InventoryContainer station, InventoryContainer cargo, ItemPointerOverlay pointer,
         Action cancel, Action<ClickableIcon, InputEvent> input, Func<ClickableIcon, Variant> drag,
         Func<ClickableIcon, Variant, bool> canDrop, Action<ClickableIcon, Variant> drop,
-        Action<ClickableIcon, bool, int> splitConfirmed, Action<ClickableIcon, bool>? hover = null)
+        Action<ClickableIcon, bool, int> splitConfirmed)
     {
         _owner = owner; _station = station; _cargo = cargo; _pointer = pointer;
         _cancel = cancel; _input = input; _drag = drag; _canDrop = canDrop; _drop = drop;
-        _splitConfirmed = splitConfirmed; _hover = hover;
+        _splitConfirmed = splitConfirmed;
         _confirmSplit = ConfirmSplit;
         _split = new StackSplitDialog { Name = "StackSplitDialog" };
         owner.AddChild(_split);
@@ -50,11 +51,18 @@ internal sealed class StationInventoryGestures
 
     internal bool TryGetSide(ClickableIcon cell, out bool station) => _cells.TryGetValue(cell, out station);
 
+    internal bool TryGetTarget(Control? hovered, out bool station, out ClickableIcon? cell)
+    {
+        cell = hovered as ClickableIcon;
+        if (cell != null) return TryGetSide(cell, out station);
+        station = _station.IsGridTarget(hovered);
+        return station || _cargo.IsGridTarget(hovered);
+    }
+
     internal void Register(ClickableIcon cell, bool station, bool draggable = true, bool droppable = true)
     {
         if (!_cells.TryAdd(cell, station)) return;
         cell.InputReceived += _input;
-        if (_hover != null) cell.HoverChanged += _hover;
         cell.Exiting += Unregister;
         if (draggable) cell.DragRequested = _drag;
         if (!droppable) return;
@@ -72,7 +80,6 @@ internal sealed class StationInventoryGestures
     private void Detach(ClickableIcon cell)
     {
         cell.InputReceived -= _input;
-        if (_hover != null) cell.HoverChanged -= _hover;
         cell.Exiting -= Unregister;
         cell.DragRequested = null;
         cell.DropValidated = null;

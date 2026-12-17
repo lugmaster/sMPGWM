@@ -4,6 +4,7 @@ using sMPGWM.Scripts.AbilitySystem;
 using System.Text;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
 namespace sMPGWM.Scripts.UiSystem.Items;
@@ -64,21 +65,23 @@ internal static class ItemDisplayFormatter
         }
         tooltip.Append('\n').Append(data.Description);
         if (data is ConsumableItemDefinition consumable)
-            tooltip.Append(consumable.TargetsSelfOnly ? "\nFor your ship only" : "\nTargets eligible ships of any faction");
+            AppendTargets(tooltip, consumable.Targets, consumable.AffectedTargets);
         AppendNumber(tooltip, nameof(data.Mass), data.Mass);
         if (data.RuntimeSlots != null) AppendNumber(tooltip, "Runtime slots", data.RuntimeSlots.Count);
         for (var index = 0; index < (entity?.AbilityCount ?? data.Abilities.Length); index++)
         {
             var entry = entity?.GetAbility(index) ?? data.Abilities[index];
-            if (data is ConsumableItemDefinition or PsionicRuntimeItemDefinition)
+            if (data is ConsumableItemDefinition)
             {
                 AppendNumber(tooltip, "Activation energy", entry.EnergyCost);
                 AppendNumber(tooltip, "Cooldown", entry.CooldownMs / 1000, " s");
                 continue;
             }
             var ability = GameplayDefinitions.Current.AbilityDefinitions.GetById(entry.AbilityId);
-            tooltip.Append('\n').Append(ability.DisplayName);
-            foreach (var cost in entry.Costs) AppendNumber(tooltip, "Activation energy", cost.Amount);
+            if (data is not PsionicRuntimeItemDefinition) tooltip.Append('\n').Append(ability.DisplayName);
+            AppendTargets(tooltip, ability.Targets, ability.AffectedTargets);
+            if (data is PsionicRuntimeItemDefinition || entry.Costs.Count != 0)
+                AppendNumber(tooltip, "Activation energy", entry.EnergyCost);
             AppendNumber(tooltip, "Cooldown", entry.CooldownMs / 1000, " s");
             switch (GameplayDefinitions.Current.Effects.GetById(ability.EffectId))
             {
@@ -137,6 +140,7 @@ internal static class ItemDisplayFormatter
                 AppendNumber(tooltip, nameof(toolFixture.ToolSlots), toolFixture.ToolSlots);
                 break;
             case ToolItemDefinition tool:
+                AppendTargets(tooltip, tool.Targets);
                 AppendNumber(tooltip, nameof(tool.Range), tool.Range);
                 AppendNumber(tooltip, nameof(tool.PulseInterval), tool.PulseInterval, " s");
                 AppendNumber(tooltip, "Equipped energy", tool.EnergyConsumption, " /s");
@@ -150,6 +154,7 @@ internal static class ItemDisplayFormatter
                 }
                 break;
             case WeaponItemDefinition weapon:
+                AppendTargets(tooltip, weapon.Targets, weapon.Projectile is { BlastRadius: > 0 } ? weapon.AffectedTargets : null);
                 AppendText(tooltip, nameof(weapon.Archetype), weapon.Archetype);
                 AppendText(tooltip, nameof(weapon.DeliveryType), weapon.DeliveryType.ToString());
                 AppendText(tooltip, nameof(weapon.DamageSource), weapon.DamageSource);
@@ -196,6 +201,12 @@ internal static class ItemDisplayFormatter
             AppendText(tooltip, "Stack limit", limit);
         }
         return new IconDisplayData(tooltip.ToString(), data.CanStack ? quantity : null);
+    }
+
+    private static void AppendTargets(StringBuilder tooltip, TargetCategories targets, TargetCategories? affected = null)
+    {
+        AppendText(tooltip, "Targets", targets == TargetCategories.None ? "world point" : targets.DisplayName());
+        if (affected.HasValue) AppendText(tooltip, "Area affects", affected.Value.DisplayName());
     }
 
     private static void AppendNumber(StringBuilder tooltip, string name, double value, string unit = "") =>

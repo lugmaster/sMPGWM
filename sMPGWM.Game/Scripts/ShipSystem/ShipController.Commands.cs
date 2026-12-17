@@ -16,9 +16,7 @@ public partial class ShipController
         if (!AbilitySelection.Contains(ability, source)) return AbilityActivationResult.AbilityNotSelected;
         if (!source.TryResolve(ability, EquipmentController, InventoryController, out var item, out var index)) return AbilityActivationResult.AbilitySourceChanged;
         var targeting = abilities.GameplayCatalogues.Targeting.GetById(definition.TargetingId);
-        if (target == null || targeting.LifeState == TargetLifeState.RevivableWreck && target.ControllingPlayer?.RespawnRequested == true)
-            return source.Kind == AbilitySourceKind.Consumable
-                ? AbilityActivationResult.InvalidTarget : AbilityActivationResult.TargetIsNotALivingAlly;
+        if (target == null) return AbilityEligibility.InvalidTarget(definition.Targets, source.Kind == AbilitySourceKind.Consumable);
         var context = new AbilityActivationContext(ShipRuntime, target.ShipRuntime, GlobalPosition.DistanceSquaredTo(target.GlobalPosition))
             { Origin = this, Recipient = target };
         if (world != null) abilities.Bind(world);
@@ -30,7 +28,7 @@ public partial class ShipController
             if (rejection != AbilityActivationResult.Accepted) return rejection;
             context = context with { TeleportShip = this, Destination = point };
         }
-        else if (targeting.Relation == TargetRelation.Point)
+        else if (targeting.Kind == TargetKind.Point)
         {
             if (world == null || destination is not { } centre || !centre.IsFinite() || target != this)
                 return AbilityActivationResult.InvalidGameplayValues;

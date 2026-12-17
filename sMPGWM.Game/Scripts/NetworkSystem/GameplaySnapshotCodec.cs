@@ -11,7 +11,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class GameplaySnapshotCodec
 {
-    internal const int FieldCount = 20;
+    internal const int FieldCount = 21;
     internal const int StatCount = 15;
 
     internal static void WriteStats(ResolvedShipStats s, Span<double> values)
@@ -35,7 +35,7 @@ internal static class GameplaySnapshotCodec
         {
             using var row = new Godot.Collections.Array { data.Behaviours.GetIndexById(active.DefinitionId), active.RuntimeId, active.Deadline,
                 (int)active.Source.Kind, active.Source.Index, active.Faction, active.NextTick, active.EarnedTicks, active.Suppressed, active.FadeDeadline,
-                active.CasterId == null ? 0 : entityIndex?.Invoke(active.CasterId) ?? 0 };
+                active.CasterId == null ? 0 : entityIndex?.Invoke(active.CasterId) ?? 0, (int)active.AffectedTargets };
             behaviours.Add(row);
         }
         using var conditions = new Godot.Collections.Array();
@@ -56,7 +56,7 @@ internal static class GameplaySnapshotCodec
             state.FactionId, conditions, values, systems, state.EnergyCurrent, state.ConfigurationRevision,
             state.AuthoritativeTick, state.ShieldDowntimeDeadline, state.EnergyDepleted, state.ShieldProtectionAvailable, state.AfterburnerActive,
             checked((long)state.InstalledShipConfiguration.BatteryIdentity), state.HealthCurrent, cooldowns, state.ToolEnergyConsumption,
-            hightech };
+            hightech, state.LastHitRevision };
     }
 
     // Empty on idle ships. Active rows contain cloak start, draw, block deadline, reduction and tool flags.
@@ -129,7 +129,7 @@ internal static class GameplaySnapshotCodec
             row[11].VariantType != Variant.Type.Int || row[12].VariantType != Variant.Type.Bool ||
             row[13].VariantType != Variant.Type.Bool || row[14].VariantType != Variant.Type.Bool || row[15].VariantType != Variant.Type.Int ||
             row[16].VariantType != Variant.Type.Float || row[17].VariantType != Variant.Type.Array ||
-            row[18].VariantType != Variant.Type.Float) return false;
+            row[18].VariantType != Variant.Type.Float || row[20].VariantType != Variant.Type.Int) return false;
         var entity = entityValue.AsString();
         var revision = row[1].AsInt64();
         var current = row[2].AsDouble();
@@ -181,7 +181,8 @@ internal static class GameplaySnapshotCodec
             using var behaviourValue = values[j];
             if (behaviourValue.VariantType != Variant.Type.Array) return false;
             using var value = behaviourValue.AsGodotArray();
-            if (value.Count != 11 || value[10].VariantType != Variant.Type.Int || value[10].AsInt64() is < 0 or > int.MaxValue || value[0].VariantType != Variant.Type.Int ||
+            if (value.Count != 12 || value[11].VariantType != Variant.Type.Int || value[11].AsInt64() is < 0 or > (long)TargetCategories.All ||
+                value[10].VariantType != Variant.Type.Int || value[10].AsInt64() is < 0 or > int.MaxValue || value[0].VariantType != Variant.Type.Int ||
                 value[5].VariantType != Variant.Type.Int || value[6].VariantType != Variant.Type.Int ||
                 value[7].VariantType != Variant.Type.Int || value[8].VariantType != Variant.Type.Bool ||
                 value[9].VariantType != Variant.Type.Int ||
@@ -200,7 +201,7 @@ internal static class GameplaySnapshotCodec
             if (casterIndex != 0 && caster == null) return false;
             var decodedBehaviour = new BehaviourInstance(id, instance, deadline)
             {
-                Source = source, CasterId = caster,
+                Source = source, CasterId = caster, AffectedTargets = (TargetCategories)value[11].AsInt32(),
                 Faction = value[5].AsInt32(), NextTick = value[6].AsInt64(),
                 EarnedTicks = value[7].AsInt32(), Suppressed = value[8].AsBool(), FadeDeadline = value[9].AsInt64()
             };
@@ -217,6 +218,7 @@ internal static class GameplaySnapshotCodec
         using var hightechValue = row[19];
         if (!TryReadHightech(hightechValue, out var hightech)) return false;
         decoded.Hightech = hightech;
+        decoded.LastHitRevision = row[20].AsInt64();
         using var cooldownRows = row[17].AsGodotArray();
         if (cooldownRows.Count > ShipRuntime.MaxAbilityCooldowns) return false;
         decoded.Cooldowns.Clear();

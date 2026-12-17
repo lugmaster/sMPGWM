@@ -9,6 +9,7 @@ Items:
   Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: smg_standard
   DamageSource: physical
   Damage: 2.8
@@ -28,6 +29,7 @@ Items:
   Mass: 3
   Archetype: Laser
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: laser_standard
   DamageSource: laser
   Damage: 6
@@ -45,6 +47,7 @@ Items:
   Mass: 3
   Archetype: Laser
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: laser_standard
   DamageSource: laser
   Damage: 8
@@ -62,6 +65,7 @@ Items:
   Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: smg_standard
   DamageSource: physical
   Damage: 3.5
@@ -81,6 +85,7 @@ Items:
   Mass: 3
   Archetype: Laser
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: laser_standard
   DamageSource: laser
   Damage: 10
@@ -98,6 +103,7 @@ Items:
   Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: smg_standard
   DamageSource: physical
   Damage: 4
@@ -117,6 +123,7 @@ Items:
   Mass: 3
   Archetype: Laser
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: laser_standard
   DamageSource: laser
   Damage: 12
@@ -134,6 +141,7 @@ Items:
   Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: smg_standard
   DamageSource: physical
   Damage: 4.5
@@ -153,6 +161,7 @@ Items:
   Mass: 3
   Archetype: Laser
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: laser_standard
   DamageSource: laser
   Damage: 14
@@ -170,6 +179,7 @@ Items:
   Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: smg_standard
   DamageSource: physical
   Damage: 5
@@ -189,6 +199,7 @@ Items:
   Mass: 3
   Archetype: Laser
   DeliveryType: HitScan
+  Targets: [Enemy]
   PresentationId: laser_standard
   DamageSource: laser
   Damage: 16

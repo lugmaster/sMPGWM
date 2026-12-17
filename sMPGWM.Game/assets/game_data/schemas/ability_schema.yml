@@ -19,6 +19,7 @@ properties:
       - DisplayName
       - Description
       - TargetingId
+      - Targets
       - EffectId
       - Activation
       - BlockedByConditions
@@ -38,6 +39,18 @@ properties:
         TargetingId:
           type: string
           pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+        Targets:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [Self, Allied, Neutral, Enemy]
+        AffectedTargets:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [Self, Allied, Neutral, Enemy]
         EffectId:
           type: string
           pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])

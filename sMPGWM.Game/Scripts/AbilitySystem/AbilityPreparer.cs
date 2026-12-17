@@ -1,5 +1,6 @@
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.StatSystem;
 
 namespace sMPGWM.Scripts.AbilitySystem;
@@ -15,11 +16,11 @@ internal static class AbilityPreparer
         var targeting = definitions.Targeting.GetById(ability.TargetingId);
         var effect = definitions.Effects.GetById(ability.EffectId);
         if ((targeting.LifeState == TargetLifeState.RevivableWreck) != (effect is ReviveEffect) ||
-            effect is ReviveEffect && targeting.Relation != TargetRelation.AllyOther ||
-            (targeting.Relation == TargetRelation.Point) != (effect is CreateAreaEffect) ||
-            targeting.Relation == TargetRelation.Point && targeting.MaxRange is not > 0 ||
-            effect is CloakEffect or ShieldBlockEffect or TeleportEffect && targeting.Relation != TargetRelation.Self ||
-            effect is LaunchProjectileEffect && targeting.Relation != TargetRelation.Hostile)
+            effect is ReviveEffect && ability.Targets == TargetCategories.Self ||
+            (targeting.Kind == TargetKind.Point) != (effect is CreateAreaEffect) ||
+            (targeting.Kind == TargetKind.Point) != (ability.Targets == TargetCategories.None) ||
+            targeting.Kind == TargetKind.Point && (targeting.MaxRange is not > 0 || ability.AffectedTargets == TargetCategories.None) ||
+            effect is CloakEffect or ShieldBlockEffect or TeleportEffect && ability.Targets != TargetCategories.Self)
             return path + ": incompatible targeting profile.";
         SupportedBehaviour? behaviour = null;
         if (effect is ApplyBehaviourEffect apply &&

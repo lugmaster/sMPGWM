@@ -80,7 +80,7 @@ EffectDefinitions:
   DisplayName: detonate
   Description: "Explode at the behaviour owner position using original caster attribution."
   Kind: SearchArea
-  TargetingId: hostileArea
+  TargetingId: area
   EffectId: physicalExplosionDamage
 - Id: applyDisrupted
   DisplayName: applyDisrupted
@@ -112,7 +112,7 @@ EffectDefinitions:
   Description: "Create a stationary cloud that disrupts enemy batteries."
   Kind: CreateArea
   BehaviourId: energyStorageMalfunction
-  TargetingId: hostileArea
+  TargetingId: area
   DurationMs: 5000
 - Id: overheating
   DisplayName: overheating

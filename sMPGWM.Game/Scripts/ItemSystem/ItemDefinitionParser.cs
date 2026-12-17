@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using sMPGWM.Scripts.GameplayDataSystem;
 
@@ -24,9 +25,10 @@ public static class ItemDefinitionParser
     private static readonly string[] HightechFields = ["EnergyConsumption", "ArmorFlat", "ArmorFraction",
         "EnergyStorageFlat", "EnergyStorageFraction", "EnergyProductionFlat", "EnergyProductionFraction", "HeavyWeaponUpgrade"];
     private static readonly string[] ToolFixtureFields = ["ToolSlots"];
-    private static readonly string[] MiningFields = ["Archetype", "DeliveryType", "PresentationId", "Impact", "EfficiencyPercent", "Range", "EnergyConsumption", "EnergyPerSec", "PulseInterval"];
-    private static readonly string[] RepairingFields = ["Archetype", "DeliveryType", "PresentationId", "Repaired", "Range", "EnergyConsumption", "EnergyPerSec", "PulseInterval"];
-    private static readonly string[] WeaponFields = ["Archetype", "DeliveryType", "ProjectileId", "PresentationId", "DamageSource", "Damage", "AttackSpeed", "Range", "SpreadDegrees", "EnergyConsumption", "Supply"];
+    private static readonly string[] DroneFields = ["Targets", "AffectedTargets"];
+    private static readonly string[] MiningFields = ["Archetype", "DeliveryType", "Targets", "PresentationId", "Impact", "EfficiencyPercent", "Range", "EnergyConsumption", "EnergyPerSec", "PulseInterval"];
+    private static readonly string[] RepairingFields = ["Archetype", "DeliveryType", "Targets", "PresentationId", "Repaired", "Range", "EnergyConsumption", "EnergyPerSec", "PulseInterval"];
+    private static readonly string[] WeaponFields = ["Archetype", "DeliveryType", "Targets", "AffectedTargets", "ProjectileId", "PresentationId", "DamageSource", "Damage", "AttackSpeed", "Range", "SpreadDegrees", "EnergyConsumption", "Supply"];
     private static readonly string[] AmmunitionFields = ["Mode", "AmmoCapacity", "ReloadDuration"];
     private static readonly string[] EnergyFields = ["Mode", "EnergyPerShot"];
     private static readonly string[] GrantFields = ["BehaviourId", "While", "Lifetime"];
@@ -159,6 +161,7 @@ public static class ItemDefinitionParser
             },
             "mining_lasers" => new MiningLaserItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
+                Targets = TargetCategoryParser.Read(row, "Targets"),
                 Presentation = weapons.Presentations.Tool(RequiredString(row, "PresentationId")),
                 Mass = mass, Range = Number(row, "Range", positive: true),
                 EnergyConsumption = Number(row, "EnergyConsumption"),
@@ -167,6 +170,7 @@ public static class ItemDefinitionParser
             },
             "repairing_lasers" => new RepairingLaserItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
+                Targets = TargetCategoryParser.Read(row, "Targets"),
                 Presentation = weapons.Presentations.Tool(RequiredString(row, "PresentationId")),
                 Mass = mass, Range = Number(row, "Range", positive: true),
                 EnergyConsumption = Number(row, "EnergyConsumption"),
@@ -179,12 +183,19 @@ public static class ItemDefinitionParser
             "stardust" => new StardustItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             { Mass = mass, BaseValue = ReadBaseValue(row), OfferedModifierIds = EquipmentCatalogueLoader.Strings(row, "OfferedModifierIds") },
             "psionic_runtime" => new PsionicRuntimeItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
-            "drone" or "kit" => new ConsumableItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
+            "drone" or "kit" => new ConsumableItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
+            {
+                Mass = mass,
+                Targets = categoryId == "kit" ? TargetCategories.Self : TargetCategoryParser.Read(row, "Targets"),
+                AffectedTargets = row["AffectedTargets"] == null ? null : TargetCategoryParser.Read(row, "AffectedTargets", allowEmpty: true)
+            },
             "resource" => new ResourceItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass, BaseValue = ReadBaseValue(row) },
             "material" => new MaterialItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
             "product" => new ProductItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
             _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
         };
+        if (item is MiningLaserItemDefinition { Targets: not TargetCategories.Neutral })
+            throw new ArgumentException("Targets: mining lasers require Neutral for asteroids.");
         if (item is ToolItemDefinition tool &&
             (!double.IsFinite(tool.EnergyConsumption + tool.EnergyPerSec) || tool.Range > float.MaxValue / 4 ||
              tool is RepairingLaserItemDefinition repair && !double.IsFinite(repair.Repaired * tool.PulseInterval)))
@@ -199,11 +210,17 @@ public static class ItemDefinitionParser
             if (delivery == WeaponDeliveryType.Projectile && row["Range"] != null)
                 throw new ArgumentException("Range: only valid for hitscan delivery. Projectile flight uses MaxLifetimeMs.");
             var projectile = delivery == WeaponDeliveryType.Projectile ? weapons.Projectile(RequiredString(row, "ProjectileId")) : null;
+            var affectedTargets = TargetCategories.None;
+            if (projectile is { BlastRadius: > 0 })
+                affectedTargets = TargetCategoryParser.Read(row, "AffectedTargets", allowEmpty: true);
+            else if (row["AffectedTargets"] != null)
+                throw new ArgumentException("AffectedTargets: requires a projectile with a blast radius.");
             var source = weapons.DamageSource(RequiredString(row, "DamageSource"));
             var interaction = source.Interaction(delivery);
             return new WeaponItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
                 Mass = mass, Archetype = RequiredString(row, "Archetype"), DeliveryType = delivery,
+                Targets = TargetCategoryParser.Read(row, "Targets"), AffectedTargets = affectedTargets,
                 Projectile = projectile,
                 Presentation = weapons.Presentation(RequiredString(row, "PresentationId"), delivery), DamageSource = source.Id,
                 ShieldDamageMultiplier = interaction.ShieldDamageMultiplier, HullDamageMultiplier = interaction.HullDamageMultiplier,
@@ -236,7 +253,8 @@ public static class ItemDefinitionParser
         "light_weapon" or "medium_weapon" or "heavy_weapon" => WeaponFields,
         "resource" => ResourceFields,
         "shard" or "stardust" => IngredientFields,
-        "drone" or "kit" or "psionic_runtime" or "material" or "product" => Array.Empty<string>(),
+        "drone" => DroneFields,
+        "kit" or "psionic_runtime" or "material" or "product" => Array.Empty<string>(),
         _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
     };
 

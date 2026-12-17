@@ -4,12 +4,12 @@ Flights:
 - Id: unguided
   Speed: 800
   MaxLifetimeMs: 5000
-  Collision: FirstHostileShipOrWorld
+  Collision: FirstTargetShipOrWorld
   ExpireWithoutImpact: Discard
 - Id: guided_rocket
   Speed: 750
   MaxLifetimeMs: 3000
-  Collision: FirstHostileShipOrWorld
+  Collision: FirstTargetShipOrWorld
   ExpireWithoutImpact: Discard
   Guidance:
     TurnRateDegreesPerSecond: 90

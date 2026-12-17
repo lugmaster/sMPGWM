@@ -2,6 +2,7 @@ using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.StatSystem;
 
 namespace sMPGWM.Tests.ItemSystem;
@@ -19,6 +20,8 @@ public sealed class ToolDefinitionTests
             Assert.That(((ToolFixtureItemDefinition)data.Items.GetById("basic_tool_fixture")).ToolSlots, Is.EqualTo(5));
             Assert.That(mining.Mass, Is.EqualTo(8));
             Assert.That(repair.Mass, Is.EqualTo(10));
+            Assert.That(mining.Targets, Is.EqualTo(TargetCategories.Neutral));
+            Assert.That(repair.Targets, Is.EqualTo(TargetCategories.Allied | TargetCategories.Neutral | TargetCategories.Enemy));
             Assert.That(mining.Impact, Is.EqualTo(6));
             Assert.That(mining.EfficiencyPercent, Is.EqualTo(65));
             Assert.That(repair.Repaired * repair.PulseInterval, Is.EqualTo(3));
@@ -97,6 +100,7 @@ public sealed class ToolDefinitionTests
             if (file != "consumable.yml") return;
             var item = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
             item["CategoryId"] = category;
+            if (category == "kit") item.Remove("Targets");
             item["Abilities"]![0]!["AbilityId"] = skill;
         }));
         Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("consumable.yml"));
@@ -104,10 +108,10 @@ public sealed class ToolDefinitionTests
     }
 
     [TestCase("drone", "shieldRecharge", "self")]
-    [TestCase("drone", "disruptiveExplosion", "hostileMechanical")]
+    [TestCase("drone", "disruptiveExplosion", "mechanical")]
     [TestCase("kit", "shieldBlock", "self")]
-    [TestCase("kit", "disrupted", "hostileMechanical")]
-    [TestCase("kit", "raiseHealth", "support")]
+    [TestCase("kit", "disrupted", "mechanical")]
+    [TestCase("kit", "raiseHealth", "ship")]
     public void ConsumableLeavesSharedTargetingProfileIntact(string category, string skill, string targetingId)
     {
         var data = GameplayTestData.Load(edit: (file, document) =>
@@ -115,10 +119,36 @@ public sealed class ToolDefinitionTests
             if (file != "consumable.yml") return;
             var item = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
             item["CategoryId"] = category;
+            if (category == "kit") item.Remove("Targets");
+            else item["Targets"] = new JArray("Enemy");
+            if (skill == "disruptiveExplosion") item["AffectedTargets"] = new JArray("Enemy");
             item["Abilities"]![0]!["AbilityId"] = skill;
         });
-        Assert.That(data.Items.GetById("repair_drone").CategoryId, Is.EqualTo(category));
+        var consumable = (ConsumableItemDefinition)data.Items.GetById("repair_drone");
+        Assert.That(consumable.CategoryId, Is.EqualTo(category));
+        Assert.That(consumable.Targets, Is.EqualTo(category == "kit" ? TargetCategories.Self : TargetCategories.Enemy));
+        if (skill == "disruptiveExplosion")
+        {
+            Assert.That(consumable.AffectedTargets, Is.EqualTo(TargetCategories.Enemy));
+            Assert.That(data.AbilityDefinitions.GetById(skill).AffectedTargets, Is.EqualTo(TargetCategories.Enemy));
+        }
         Assert.That(data.AbilityDefinitions.GetById(skill).TargetingId, Is.EqualTo(targetingId));
+    }
+
+    [TestCase("disruptiveExplosion", false)]
+    [TestCase("raiseHealth", true)]
+    public void DroneAreaTargetsMustMatchTheAbilityEffect(string skill, bool addAreaTargets)
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "consumable.yml") return;
+            var item = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
+            item["Targets"] = new JArray("Enemy");
+            item["Abilities"]![0]!["AbilityId"] = skill;
+            if (addAreaTargets) item["AffectedTargets"] = new JArray();
+        }));
+        Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("consumable.yml"));
+        Assert.That(error.Message, Does.Contain("repair_drone").And.Contain("AffectedTargets"));
     }
 
     [TestCase("ToolSlots", "0")]
@@ -129,6 +159,8 @@ public sealed class ToolDefinitionTests
     [TestCase("EfficiencyPercent", "101")]
     [TestCase("EnergyPerSec", "-1")]
     [TestCase("DeliveryType", "\"Projectile\"")]
+    [TestCase("Targets", "['Enemy']")]
+    [TestCase("Targets", "['Neutral', 'Self']")]
     public void InvalidMiningConfigurationIsRejected(string field, string value)
     {
         var document = GameplayTestData.Read("items/mining_laser.yml", "items/mining_laser.schema.yml");

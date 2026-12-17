@@ -18,7 +18,7 @@ def export_ability_mod(store):
     skill = dict(AbilityId='raiseHealth', CooldownMs=1500, Costs=[dict(StatId='energy_storage', Amount=10)])
     runtime = dict(Id='medic_program', CategoryId='psionic_runtime', DisplayName='Medic',
                    Description='Reusable field medicine', Mass=1, Abilities=[skill])
-    drone = dict(runtime, Id='medic_widget', CategoryId='drone', StackLimit=20)
+    drone = dict(runtime, Id='medic_widget', CategoryId='drone', StackLimit=20, Targets=['Allied', 'Neutral'])
     store.create_record('items/psionic_runtime.yml', runtime)
     store.create_record('items/consumable.yml', drone)
     snapshot = store.snapshot()

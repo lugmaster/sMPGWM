@@ -109,7 +109,7 @@ properties:
         Collision:
           type: string
           enum:
-          - FirstHostileShipOrWorld
+          - FirstTargetShipOrWorld
         ExpireWithoutImpact:
           type: string
           enum:

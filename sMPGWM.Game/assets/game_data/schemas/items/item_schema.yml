@@ -402,6 +402,7 @@ definitions:
     - Mass
     - Archetype
     - DeliveryType
+    - Targets
     - PresentationId
     - Supply
     - Tier
@@ -425,8 +426,9 @@ definitions:
       - Damage
       - Range
       not:
-        required:
-        - ProjectileId
+        anyOf:
+        - required: [ProjectileId]
+        - required: [AffectedTargets]
     not:
       required:
       - CanStack
@@ -500,6 +502,10 @@ definitions:
       Archetype:
         type: string
         pattern: \S
+      Targets:
+        $ref: '#/definitions/targets'
+      AffectedTargets:
+        $ref: '#/definitions/affectedTargets'
       DeliveryType:
         type: string
         enum:
@@ -572,6 +578,7 @@ definitions:
     - Mass
     - Archetype
     - DeliveryType
+    - Targets
     - PresentationId
     - Supply
     - Tier
@@ -595,8 +602,9 @@ definitions:
       - Damage
       - Range
       not:
-        required:
-        - ProjectileId
+        anyOf:
+        - required: [ProjectileId]
+        - required: [AffectedTargets]
     not:
       required:
       - CanStack
@@ -670,6 +678,10 @@ definitions:
       Archetype:
         type: string
         pattern: \S
+      Targets:
+        $ref: '#/definitions/targets'
+      AffectedTargets:
+        $ref: '#/definitions/affectedTargets'
       DeliveryType:
         type: string
         enum:
@@ -742,6 +754,7 @@ definitions:
     - Mass
     - Archetype
     - DeliveryType
+    - Targets
     - PresentationId
     - Supply
     - Tier
@@ -765,8 +778,9 @@ definitions:
       - Damage
       - Range
       not:
-        required:
-        - ProjectileId
+        anyOf:
+        - required: [ProjectileId]
+        - required: [AffectedTargets]
     not:
       required:
       - CanStack
@@ -840,6 +854,10 @@ definitions:
       Archetype:
         type: string
         pattern: \S
+      Targets:
+        $ref: '#/definitions/targets'
+      AffectedTargets:
+        $ref: '#/definitions/affectedTargets'
       DeliveryType:
         type: string
         enum:
@@ -909,6 +927,18 @@ definitions:
     - CategoryId
     - Abilities
     - Mass
+    if:
+      properties:
+        CategoryId:
+          const: drone
+    then:
+      required:
+      - Targets
+    else:
+      not:
+        anyOf:
+        - required: [Targets]
+        - required: [AffectedTargets]
     not:
       required:
       - CanStack
@@ -921,10 +951,14 @@ definitions:
         type: string
         pattern: \S
       CategoryId:
-        description: Drones can target your ship, allies or enemies. Kits can only target your own ship.
+        description: Drones define their own targets. Kits always target your own ship.
         enum:
         - drone
         - kit
+      Targets:
+        $ref: '#/definitions/targets'
+      AffectedTargets:
+        $ref: '#/definitions/affectedTargets'
       Description:
         type: string
         pattern: \S
@@ -1551,6 +1585,7 @@ definitions:
     - CategoryId
     - Archetype
     - DeliveryType
+    - Targets
     - PresentationId
     - Range
     - EnergyConsumption
@@ -1617,6 +1652,14 @@ definitions:
         maximum: 1.7014117331926443e+38
       Archetype:
         const: MiningLaser
+      Targets:
+        type: array
+        minItems: 1
+        maxItems: 1
+        uniqueItems: true
+        items:
+          type: string
+          enum: [Neutral]
       DeliveryType:
         const: HitScan
       PresentationId:
@@ -1661,6 +1704,7 @@ definitions:
     - CategoryId
     - Archetype
     - DeliveryType
+    - Targets
     - PresentationId
     - Range
     - EnergyConsumption
@@ -1726,6 +1770,8 @@ definitions:
         maximum: 1.7014117331926443e+38
       Archetype:
         const: RepairingLaser
+      Targets:
+        $ref: '#/definitions/targets'
       DeliveryType:
         const: HitScan
       PresentationId:
@@ -2006,6 +2052,19 @@ definitions:
                     exclusiveMinimum: 0
                     maximum: 1.7976931348623157e+308
               minItems: 1
+  targets:
+    type: array
+    minItems: 1
+    uniqueItems: true
+    items:
+      type: string
+      enum: [Self, Allied, Neutral, Enemy]
+  affectedTargets:
+    type: array
+    uniqueItems: true
+    items:
+      type: string
+      enum: [Self, Allied, Neutral, Enemy]
   abilities:
     type: array
     minItems: 0

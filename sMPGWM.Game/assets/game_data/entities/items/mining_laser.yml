@@ -9,6 +9,7 @@ Items:
   Mass: 8
   Archetype: MiningLaser
   DeliveryType: HitScan
+  Targets: [Neutral]
   PresentationId: shader
   Impact: 6
   EfficiencyPercent: 65

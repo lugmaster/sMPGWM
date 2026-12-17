@@ -1,26 +1,31 @@
 using Godot;
 using sMPGWM.Scripts.ShipSystem;
-using sMPGWM.Scripts.WorldSystem;
 using GameWorld = sMPGWM.Scripts.WorldSystem.GameWorld;
 
 namespace sMPGWM.Scripts.AbilitySystem;
 
 internal static class ShipTargetPicker
 {
-    internal static ShipController? Pick(GameWorld world, Vector2 position, TargetLifeState lifeState = TargetLifeState.Alive)
+    internal static ShipController? Pick(GameWorld world, Vector2 position, TargetLifeState preferred = TargetLifeState.Alive)
     {
         ShipController? nearest = null;
+        var observer = world.LocalParticipant?.ControlledShip?.ShipRuntime;
+        var preferredFound = false;
         var distance = float.PositiveInfinity;
-        foreach (var ship in world.Entities.Values)
+        foreach (var ship in world.Ships)
         {
-            if (ship.ShipRuntime.IsAlive != (lifeState == TargetLifeState.Alive) ||
-                lifeState == TargetLifeState.RevivableWreck && ship.ControllingPlayer?.RespawnRequested == true ||
-                !ship.ShipRuntime.IsVisibleTo(world.LocalParticipant?.ControlledShip?.ShipRuntime) || !Contains(ship, position)) continue;
+            if (!ship.ShipRuntime.IsVisibleTo(observer) || !Contains(ship, position)) continue;
+            // Keep an ineligible hull hoverable for feedback, but prefer a matching ship where hulls overlap.
+            var matches = preferred == TargetLifeState.Alive ? ship.ShipRuntime.IsAlive :
+                !ship.ShipRuntime.IsAlive && ship.ControllingPlayer?.RespawnRequested != true;
+            if (preferredFound && !matches) continue;
             var candidateDistance = position.DistanceSquaredTo(ship.DisplayedPosition);
-            if (candidateDistance < distance || candidateDistance == distance && string.CompareOrdinal(ship.EntityId, nearest?.EntityId) < 0)
+            if (matches != preferredFound || candidateDistance < distance ||
+                candidateDistance == distance && string.CompareOrdinal(ship.EntityId, nearest?.EntityId) < 0)
             {
                 nearest = ship;
                 distance = candidateDistance;
+                preferredFound = matches;
             }
         }
         return nearest;
@@ -28,10 +33,11 @@ internal static class ShipTargetPicker
 
     internal static bool Contains(ShipController ship, Vector2 position)
     {
-        if (ship.GetNodeOrNull<CollisionPolygon2D>("CollisionPolygon2D") is not { } collision ||
-            collision.Disabled && ship.ShipRuntime.IsAlive) return false;
-        var visuals = ship.GetNode<Node2D>("ShipVisuals");
-        var transform = visuals.GlobalTransform * ship.GlobalTransform.AffineInverse() * collision.GlobalTransform;
-        return Geometry2D.IsPointInPolygon(transform.AffineInverse() * position, collision.Polygon);
+        if (!ship.IsVisibleInTree() || ship.IsQueuedForDeletion()) return false;
+        var collision = ship.CollisionPolygon;
+        if (collision.Disabled && ship.ShipRuntime.IsAlive) return false;
+        var local = (ship.ShipPresentation.Visuals.GlobalTransform * collision.Transform).AffineInverse() * position;
+        var assets = ShipPreparation.Get(ship.Definition.Presentation);
+        return assets.ColliderBounds.HasPoint(local) && Geometry2D.IsPointInPolygon(local, assets.Collider);
     }
 }

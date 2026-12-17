@@ -5,6 +5,7 @@ using sMPGWM.Scripts.InputSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
 using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.UiSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using PlayerController = sMPGWM.Scripts.PlayerControllerSystem.PlayerController;
@@ -19,14 +20,14 @@ public partial class AbilityTargetingController : Node
     private readonly PlayerController _player;
     private readonly UiCanvas _canvas;
     private EquipmentController? _equipment;
-    private string? _ability;
+    private AbilityTargetPreview? _aim;
+    private ShipController? _hovered;
     private AbilitySource _source;
-    private ConsumableItemDefinition? _consumable;
     private string _caster = "";
     private long _generation;
     private bool _waitForRelease;
     private TeleportPreview? _preview;
-    public bool IsTargeting => _ability != null;
+    public bool IsTargeting => _aim != null;
     public bool BlocksPointerActions => IsTargeting || _waitForRelease;
 
     public AbilityTargetingController(NetworkManager network, PlayerController player, UiCanvas canvas)
@@ -39,12 +40,12 @@ public partial class AbilityTargetingController : Node
     public override void _Ready()
     {
         _player.PlayerInputPolicy.CanControlPlayerChanged += AvailabilityChanged;
-
     }
 
     public void BindEquipment(EquipmentController? equipment)
     {
         Cancel();
+        ClearHover();
         if (_equipment != null) _equipment.Changed -= EquipmentChanged;
         _equipment = equipment;
         if (_equipment != null) _equipment.Changed += EquipmentChanged;
@@ -58,8 +59,7 @@ public partial class AbilityTargetingController : Node
         if (!_network.ItemBaselineReady || !ship.ShipRuntime.AbilityAdmissionAvailable) return;
         var slot = equipment.FindSlot(binding.SlotKey);
         if (slot < 0 || equipment.EquipmentSnapshot.Slots[slot] is not { } item ||
-            !item.TryGetAbility(binding.AbilityId, out var provider, out _) ||
-            !_network.AbilityRuntime.GameplayCatalogues.AbilityDefinitions.IsSupported(binding.AbilityId, out _)) return;
+            !item.TryGetAbility(binding.AbilityId, out var provider, out _)) return;
         Begin(binding.AbilityId, AbilitySource.Equipment(binding.SlotKey, checked((long)provider.Id.Value)));
     }
 
@@ -79,31 +79,27 @@ public partial class AbilityTargetingController : Node
     private void Begin(string abilityId, AbilitySource source)
     {
         var ship = _player.PlayerSession!.ControlledShip!;
-        if (!_network.AbilityRuntime.GameplayCatalogues.AbilityDefinitions.IsSupported(abilityId, out _) ||
-            ship.ShipRuntime.IsAbilityOnCooldown(abilityId, source, _network.AbilityPresentationTick(ship.ShipRuntime.AuthoritativeTick))) return;
-        var definition = _network.AbilityRuntime.GameplayCatalogues.AbilityDefinitions.GetById(abilityId);
-        if (!ship.ShipRuntime.AbilityAdmissionAvailable ||
-            !source.TryResolve(abilityId, ship.EquipmentController, ship.InventoryController, out var item, out _)) return;
-        var consumable = item.ItemDefinition as ConsumableItemDefinition;
         var data = _network.AbilityRuntime.GameplayCatalogues;
-        var jump = data.Effects.GetById(definition.EffectId) as TeleportEffect;
-        var targeting = data.Targeting.GetById(definition.TargetingId);
-        if (jump == null && (consumable?.TargetsSelfOnly ?? targeting.Relation == TargetRelation.Self))
+        if (!data.AbilityDefinitions.TryGetPlan(abilityId, out var plan) ||
+            ship.ShipRuntime.IsAbilityOnCooldown(abilityId, source, _network.AbilityPresentationTick(ship.ShipRuntime.AuthoritativeTick))) return;
+        if (!ship.ShipRuntime.AbilityAdmissionAvailable ||
+            !source.TryResolve(abilityId, ship.EquipmentController, ship.InventoryController, out var item, out var index)) return;
+        var consumable = item.ItemDefinition as ConsumableItemDefinition;
+        var jump = plan.Effect as TeleportEffect;
+        var targeting = plan.Targeting;
+        if (jump == null && (consumable?.Targets ?? plan.Definition.Targets) == TargetCategories.Self)
         {
             _network.ActivateAbility(abilityId, ship.EntityId, source);
             return;
         }
-        _ability = abilityId;
+        _aim = new(data, plan, consumable, item.ItemDefinition.Abilities[index].EnergyCost);
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Targeting started: ability={abilityId}, caster={ship.EntityId}.");
         _source = source;
-        _consumable = consumable;
         _caster = ship.EntityId;
         _generation = _player.PlayerSession.ControlGeneration;
         _waitForRelease = Input.IsMouseButtonPressed(MouseButton.Left);
         PublishInputState();
-        var texture = Cursors.GreenTargetCursor;
-        Input.SetCustomMouseCursor(texture, Input.CursorShape.Arrow, texture.GetSize() / 2);
-        if (data.Effects.GetById(definition.EffectId) is CreateAreaEffect area)
+        if (plan.Effect is CreateAreaEffect area)
         {
             _preview = new TeleportPreview(ship, (float)targeting.MaxRange!.Value,
                 (float)data.Targeting.GetById(area.TargetingId).Radius!.Value);
@@ -123,15 +119,14 @@ public partial class AbilityTargetingController : Node
 
     public void Cancel()
     {
-        if (_ability == null) return;
-        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Targeting ended: ability={_ability}, caster={_caster}.");
+        if (_aim == null) return;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Targeting ended: ability={_aim.Plan.Definition.Id}, caster={_caster}.");
         if (GodotObject.IsInstanceValid(_preview)) _preview!.QueueFree();
         _preview = null;
-        _ability = null;
-        _consumable = null;
+        _aim = null;
         _waitForRelease = Input.IsMouseButtonPressed(MouseButton.Left) || Input.IsMouseButtonPressed(MouseButton.Right);
         PublishInputState();
-        Input.SetCustomMouseCursor(null);
+        Cursors.SetWorld(CursorKind.Default);
         _canvas.ShowGameplayFeedback("");
     }
 
@@ -140,8 +135,8 @@ public partial class AbilityTargetingController : Node
     private bool ContextValid() => _player.InputController.IsGameplayInputAvailable &&
         _player.PlayerInputPolicy.IsContextAvailable(InputContext.AbilityTargeting) &&
         _player.PlayerSession?.ControlledShip?.EntityId == _caster && _player.PlayerSession.ControlGeneration == _generation &&
-        _ability != null && _network.ItemBaselineReady && _player.PlayerSession.ControlledShip.ShipRuntime.AbilityAdmissionAvailable &&
-        _player.PlayerSession.ControlledShip.AbilitySet.IsAvailable(_network.AbilityRuntime.GameplayCatalogues.AbilityDefinitions.GetById(_ability), _source);
+        _aim != null && _network.ItemBaselineReady &&
+        _player.PlayerSession.ControlledShip.AbilitySet.IsAvailable(_aim.Plan.Definition, _source);
 
     public override void _Process(double delta)
     {
@@ -151,6 +146,32 @@ public partial class AbilityTargetingController : Node
             PublishInputState();
         }
         if (IsTargeting && !ContextValid()) Cancel();
+        if (!_player.InputController.IsGameplayInputAvailable || !_player.PlayerInputPolicy.CanControlPlayer ||
+            _player.PlayerSession?.ControlledShip is not { } caster || _canvas.IsPointerOverInteractiveUi() ||
+            !GetViewport().GetVisibleRect().HasPoint(GetViewport().GetMousePosition()))
+        {
+            ClearHover();
+            return;
+        }
+        var point = caster.GetGlobalMousePosition();
+        var hovered = ShipTargetPicker.Pick(_network.GameWorld, point, _aim?.Plan.Targeting.LifeState ?? TargetLifeState.Alive);
+        SetHovered(hovered);
+        Cursors.SetWorld(_aim == null ? AbilityTargetPreview.Hover(caster, hovered) :
+            _aim.CursorFor(caster, hovered, point, _network.AbilityPresentationTick(caster.ShipRuntime.AuthoritativeTick)));
+    }
+
+    private void SetHovered(ShipController? ship)
+    {
+        if (ReferenceEquals(_hovered, ship)) return;
+        if (IsInstanceValid(_hovered)) _hovered!.ShipPresentation.SetHovered(false);
+        _hovered = ship;
+        ship?.ShipPresentation.SetHovered(true);
+    }
+
+    private void ClearHover()
+    {
+        SetHovered(null);
+        Cursors.SetWorld(CursorKind.Default);
     }
 
     public override void _Input(InputEvent input)
@@ -166,15 +187,16 @@ public partial class AbilityTargetingController : Node
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (!IsTargeting || input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mouse) return;
+        if (_aim is not { } aim || input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mouse) return;
         if (_waitForRelease || _canvas.IsPointerOverInteractiveUi()) return;
         GetViewport().SetInputAsHandled();
         if (!ContextValid()) { Cancel(); return; }
         var caster = _player.PlayerSession!.ControlledShip!;
-        var ability = _network.AbilityRuntime.GameplayCatalogues.AbilityDefinitions.GetById(_ability!);
-        var targeting = _network.AbilityRuntime.GameplayCatalogues.Targeting.GetById(ability.TargetingId);
+        var plan = aim.Plan;
+        var ability = plan.Definition;
+        var targeting = plan.Targeting;
         var point = caster.GetCanvasTransform().AffineInverse() * mouse.Position;
-        if (targeting.Relation == TargetRelation.Point)
+        if (targeting.Kind == TargetKind.Point)
         {
             if (!point.IsFinite() || caster.GlobalPosition.DistanceSquaredTo(point) > targeting.MaxRange * targeting.MaxRange)
             {
@@ -186,7 +208,7 @@ public partial class AbilityTargetingController : Node
             _network.ActivateAbility(ability.Id, caster.EntityId, origin, point);
             return;
         }
-        if (_network.AbilityRuntime.GameplayCatalogues.Effects.GetById(ability.EffectId) is TeleportEffect jump)
+        if (plan.Effect is TeleportEffect jump)
         {
             var outcome = TeleportPlacement.Validate(_network.GameWorld, caster, point, jump.Range);
             if (outcome != AbilityActivationResult.Accepted)
@@ -201,25 +223,27 @@ public partial class AbilityTargetingController : Node
         }
         var target = ShipTargetPicker.Pick(_network.GameWorld, point, targeting.LifeState);
         if (target == null) { _canvas.ShowGameplayFeedback("Select an eligible ship."); return; }
-        var context = new AbilityActivationContext(caster.ShipRuntime, target.ShipRuntime,
-            caster.GlobalPosition.DistanceSquaredTo(target.GlobalPosition));
-        if (AbilityEligibility.Rejection(ability, targeting, context, _consumable) is { } rejection)
+        if (aim.ShipRejection(caster, target, _network.AbilityPresentationTick(caster.ShipRuntime.AuthoritativeTick)) is { } rejection)
         {
-            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Target rejected: ability={_ability}, target={target.EntityId}, reason={rejection}.");
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Target rejected: ability={ability.Id}, target={target.EntityId}, reason={rejection}.");
             _canvas.ShowGameplayFeedback(AbilityActivationResultText.Format(rejection));
             return;
         }
-        var abilityId = _ability!;
         var source = _source;
         Cancel();
-        _network.ActivateAbility(abilityId, target.EntityId, source);
+        _network.ActivateAbility(ability.Id, target.EntityId, source);
     }
 
-    private void AvailabilityChanged(bool available) { if (!available) Cancel(); }
+    private void AvailabilityChanged(bool available)
+    {
+        if (available) return;
+        Cancel();
+        ClearHover();
+    }
     private void EquipmentChanged(EquipmentSnapshot _) { if (IsTargeting && !ContextValid()) Cancel(); }
     public override void _Notification(int what)
     {
-        if (what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut) Cancel();
+        if (what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut) AvailabilityChanged(false);
     }
     public override void _ExitTree()
     {

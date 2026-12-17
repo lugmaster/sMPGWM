@@ -17,6 +17,7 @@ public sealed class ImplementedAbilityReplicationTests
         var definitions = GameplayTestData.Load();
         using var abilities = new AbilityRuntime(definitions);
         using var host = ShipRuntimeFixture.WithCombatSystems();
+        host.SetFaction(1);
         using var enemy = new ShipRuntime(100);
         enemy.SetFaction(2);
         var caster = ability == "disrupted" ? enemy : host;

@@ -47,7 +47,7 @@ public partial class InventoryMenu : GameOverlayMenu
     private readonly InventoryPanePresenter _inventoryPresentation = new();
     private EquipmentSnapshot? _equipmentSnapshot;
     private readonly Action<ClickableIcon, InputEvent> _cellInput;
-    private readonly Action<ClickableIcon, bool> _cellHover;
+    private readonly Action<Control?> _updateFeedback;
     private readonly Action<ClickableIcon> _cellExiting;
     private readonly Func<ClickableIcon, Variant> _dragRequested;
     private readonly Func<ClickableIcon, Variant, bool> _dropValidated;
@@ -57,7 +57,7 @@ public partial class InventoryMenu : GameOverlayMenu
     public InventoryMenu()
     {
         _cellInput = OnCellInput;
-        _cellHover = OnCellHoverChanged;
+        _updateFeedback = UpdateFeedback;
         _cellExiting = UnregisterCell;
         _dragRequested = BeginNativeDrag;
         _dropValidated = CanDrop;
@@ -340,7 +340,6 @@ public partial class InventoryMenu : GameOverlayMenu
     {
         if (_presentationOnly || !_cells.Add(cell)) return;
         cell.InputReceived += _cellInput;
-        cell.HoverChanged += _cellHover;
         cell.Exiting += _cellExiting;
         cell.DragRequested = _dragRequested;
         cell.DropValidated = _dropValidated;
@@ -351,7 +350,6 @@ public partial class InventoryMenu : GameOverlayMenu
     {
         if (!_cells.Remove(cell)) return;
         cell.InputReceived -= _cellInput;
-        cell.HoverChanged -= _cellHover;
         cell.Exiting -= _cellExiting;
         cell.DragRequested = null;
         cell.DropValidated = null;
@@ -443,7 +441,7 @@ public partial class InventoryMenu : GameOverlayMenu
         _sourceIcon = icon;
         _carriedTexture = icon.IconTexture;
         _pointerOverlay?.SetDragPreviewFor(icon, icon.IconTexture);
-        UpdateFeedback(GetViewport().GuiGetHoveredControl() as ClickableIcon);
+        _pointerOverlay?.TrackTarget(_updateFeedback);
         return token.ToString();
     }
 
@@ -580,7 +578,7 @@ public partial class InventoryMenu : GameOverlayMenu
             _carriedTexture = icon.IconTexture;
         }
         if (!IsCarrying) CancelInteraction();
-        else UpdateFeedback(icon);
+        else _pointerOverlay?.TrackTarget(_updateFeedback);
         icon.AcceptEvent();
     }
 
@@ -591,7 +589,7 @@ public partial class InventoryMenu : GameOverlayMenu
         _sourceIcon = icon;
         _carriedTexture = icon.IconTexture;
         DismissTooltips();
-        UpdateFeedback(icon);
+        _pointerOverlay?.TrackTarget(_updateFeedback);
     }
 
     private void PreviewSourceDisplay()
@@ -608,8 +606,6 @@ public partial class InventoryMenu : GameOverlayMenu
             _visuals?.Apply(_sourceIcon, binding.Entity);
     }
 
-    private void OnCellHoverChanged(ClickableIcon icon, bool entered) => UpdateFeedback(entered ? icon : null);
-
     private string? PreviewMass(IReadOnlyList<ItemEntity?> slots)
     {
         var ship = NetworkManager?.GameWorld?.LocalParticipant?.ControlledShip;
@@ -620,7 +616,7 @@ public partial class InventoryMenu : GameOverlayMenu
             ? ItemDisplayFormatter.FormatMassChange(current, proposed.Value) : null;
     }
 
-    private void UpdateFeedback(ClickableIcon? hovered)
+    private void UpdateFeedback(Control? control)
     {
         RestoreHighlight(_hoverIcon);
         _hoverIcon = null;
@@ -629,6 +625,7 @@ public partial class InventoryMenu : GameOverlayMenu
         {
             _sourceIcon.Modulate = new Color(1f, 0.85f, 0.4f);
         }
+        var hovered = control as ClickableIcon;
         var target = hovered != null && _cells.Contains(hovered) ? hovered.Binding as ItemCellBinding : null;
         string? massChange = null;
         var result = target == null ? null : _interaction!.Validate(target, slots => massChange = PreviewMass(slots));
@@ -656,6 +653,6 @@ public partial class InventoryMenu : GameOverlayMenu
         if (result == TransferResult.Success && massChange != null) feedback += "\n" + massChange;
         PreviewSourceDisplay();
         var count = _interaction!.Source?.Entity == null ? "" : $"{_interaction.Quantity} x {_interaction.Source.Entity.ItemDefinition.DisplayName}: ";
-        _pointerOverlay.UpdateDisplay(_carriedTexture, count + feedback, !_nativeDrag);
+        _pointerOverlay.UpdateDisplay(_carriedTexture, count + feedback, !_nativeDrag, result == TransferResult.Success);
     }
 }

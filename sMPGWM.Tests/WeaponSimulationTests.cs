@@ -200,7 +200,7 @@ public sealed class WeaponSimulationTests
             PhysicsServer2D.AreaSetCollisionLayer(area, 1u << 6);
             PhysicsServer2D.AreaSetTransform(area, new Transform2D(0, ship.GlobalPosition + Vector2.Right * 100));
             PhysicsServer2D.AreaSetSpace(area, ship.GetWorld2D().Space);
-            query.Prepare(world, ship);
+            query.Prepare(world, ship, TargetCategories.Enemy);
             var hit = query.Cast(ship.GlobalPosition, ship.GlobalPosition + Vector2.Right * 500);
             Assert.That(hit.Target, Is.SameAs(target));
             var first = hit.Position;
@@ -236,8 +236,15 @@ public sealed class WeaponSimulationTests
                 if (actual.Hit) Assert.That(actual.Position, Is.EqualTo(expected["position"].AsVector2()));
             }
             target.ShipRuntime.SetFaction(ship.ShipRuntime.FactionId);
-            query.Prepare(world, ship);
+            query.Prepare(world, ship, TargetCategories.Enemy);
             Assert.That(query.Cast(origin, endpoint).Hit, Is.False, "Updated alliances must refresh exclusions.");
+            query.Prepare(world, ship, TargetCategories.Allied);
+            Assert.That(query.Cast(origin, endpoint).Target, Is.SameAs(target));
+            target.ShipRuntime.SetFaction(0);
+            query.Prepare(world, ship, TargetCategories.Allied | TargetCategories.Enemy);
+            Assert.That(query.Cast(origin, endpoint).Hit, Is.False);
+            query.Prepare(world, ship, TargetCategories.Neutral);
+            Assert.That(query.Cast(origin, endpoint).Target, Is.SameAs(target));
         }
         finally
         {
@@ -458,7 +465,7 @@ public sealed class WeaponSimulationTests
             PhysicsServer2D.ShapeSetData(shape, 1f);
             AddBlocker(body, shape, ship, origin + Vector2.Right * 24);
             world.Projectiles.Restore([new ProjectileFlight(ship.EntityId, 1, 0, 1, 1, 0, plan.Profile, 0,
-                origin, Vector2.Right * plan.ProjectileSpeed, plan.FlightDurationTicks, new(1, 1, 1, 0))], 0);
+                origin, Vector2.Right * plan.ProjectileSpeed, plan.FlightDurationTicks, new(1, 1, 1, 0), weapon.Targets, weapon.AffectedTargets)], 0);
             var events = new List<ProjectileEvent>();
             Configure(weapons, _ => Assert.Fail());
             weapons.ProjectileChanged = events.Add;
@@ -492,7 +499,8 @@ public sealed class WeaponSimulationTests
             var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("heavy_canon_standard").Index;
             var flights = new ProjectileFlight[ProjectilePool.Capacity];
             for (var i = 0; i < flights.Length; i++)
-                flights[i] = new(ship.EntityId, 1, 0, 1, i + 1, 0, profile, 0, ship.GlobalPosition, Vector2.Right * 800, 2, new(1, 1, 1, 0));
+                flights[i] = new(ship.EntityId, 1, 0, 1, i + 1, 0, profile, 0, ship.GlobalPosition, Vector2.Right * 800, 2, new(1, 1, 1, 0),
+                    TargetCategories.Enemy, TargetCategories.None);
             world.Projectiles.Restore(flights, 0);
             weapons.Step(1, _ => true);
             Assert.That(world.Projectiles.Rejected, Is.EqualTo(1));
@@ -810,7 +818,9 @@ public sealed class WeaponSimulationTests
             weapons.EntityIndex = resumed.EntityIndex = _ => 1;
             weapons.ProjectileChanged = resumed.ProjectileChanged = events.Add;
             var launch = (LaunchProjectileEffect)data.Effects.GetById("disruptiveExplosion");
-            world.Projectiles.LaunchAbility(world, shooter, target, launch, abilities.NextIdentity(), 1, data);
+            const TargetCategories direct = TargetCategories.Enemy | TargetCategories.Self;
+            const TargetCategories collateral = TargetCategories.Enemy | TargetCategories.Neutral;
+            world.Projectiles.LaunchAbility(world, shooter, target, launch, abilities.NextIdentity(), 1, data, direct, collateral);
             weapons.Step(1, _ => true);
             Assert.That(events, Has.Count.EqualTo(1));
             Assert.That(events[0].Kind, Is.EqualTo(ProjectileEventKind.Launch));
@@ -820,6 +830,8 @@ public sealed class WeaponSimulationTests
             Assert.That(events[0].Profile, Is.EqualTo(data.WeaponPresentations.GetById("emp_ball").Index));
             var state = world.CaptureState(1, abilities.CaptureSequence());
             restored.RestoreState(state);
+            Assert.That(restored.Projectiles.Active[0].Targets, Is.EqualTo(direct));
+            Assert.That(restored.Projectiles.Active[0].AffectedTargets, Is.EqualTo(collateral));
             resumedAbilities.RestoreSequence(state.AbilitySequence);
             resumed.VisitProjectiles(events.Add);
             Assert.That(events[1].Kind, Is.EqualTo(ProjectileEventKind.Baseline));
@@ -889,7 +901,7 @@ public sealed class WeaponSimulationTests
             {
                 if (tick % 240 == 0)
                     for (var i = 0; i < 2; i++)
-                        world.CreateArea(cloud, centre + Vector2.Down * (i * 50), ships[i], abilities.NextIdentity(), tick, data);
+                        world.CreateArea(cloud, centre + Vector2.Down * (i * 50), ships[i], abilities.NextIdentity(), tick, data, TargetCategories.Enemy);
                 simulation.Step(tick, _ => true, (_, _, _) => { });
                 if (tick % 2 != 0) return;
                 for (var i = 0; i < ships.Length; i++)
@@ -1561,6 +1573,60 @@ public sealed class WeaponSimulationTests
         finally
         {
             PhysicsServer2D.FreeRid(firstBody); PhysicsServer2D.FreeRid(secondBody); PhysicsServer2D.FreeRid(shape);
+            world.Clear(); world.Free();
+        }
+    }
+
+    [Test]
+    public void MixedWeaponGroupRebuildsExclusionsForEachTargetMask()
+    {
+        var world = CreateWorld(laser: true);
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, abilities);
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        try
+        {
+            world.ApproveSpawn(2, PlayerStartupData.Create());
+            world.ApproveSpawn(3, PlayerStartupData.Create());
+            var shooter = world.Players[1].ControlledShip!;
+            var ally = world.Players[2].ControlledShip!;
+            var enemy = world.Players[3].ControlledShip!;
+            enemy.ShipRuntime.SetFaction(2);
+            shooter.GlobalPosition = new(10000, 10000);
+            var equipment = shooter.EquipmentController;
+            var container = equipment.ItemContainer;
+            var slots = (ItemEntity?[])container.Entities.Clone();
+            var index = equipment.FindSlot("weapon_2");
+            var laser = slots[index]!;
+            var definition = (WeaponItemDefinition)laser.ItemDefinition;
+            slots[index] = new ItemEntity(laser.Id, definition with { Targets = TargetCategories.Allied }, 1);
+            Assert.That(world.ItemStore.Confirm([new(container, slots, container.Revision + 1)]), Is.True);
+
+            var origin = shooter.GlobalTransform * shooter.ShipRuntime.WeaponFixturePoints[0];
+            PhysicsServer2D.ShapeSetData(shape, 35f);
+            foreach (var target in new[] { ally, enemy })
+            {
+                target.GlobalPosition = origin + Vector2.Right * (target == ally ? 100 : 240);
+                target.ForceUpdateTransform();
+                PhysicsServer2D.BodySetMode(target.GetRid(), PhysicsServer2D.BodyMode.Static);
+                PhysicsServer2D.BodyAddShape(target.GetRid(), shape);
+                PhysicsServer2D.BodySetState(target.GetRid(), PhysicsServer2D.BodyState.Transform, target.GlobalTransform);
+            }
+            var allyShield = ally.ShipRuntime.Shield.Current;
+            var enemyShield = enemy.ShipRuntime.Shield.Current;
+            var shots = new List<AcceptedShot>();
+            Configure(weapons, shots.Add);
+            shooter.SetInput(new(Vector2.Zero, 0, false, false, false, false, 3, equipment.Revision));
+            weapons.Step(0, _ => true);
+            Assert.That(shots, Has.Count.EqualTo(2));
+            Assert.That(shots[0].Endpoint.X, Is.GreaterThan(origin.X + 180));
+            Assert.That(shots[1].Endpoint.X, Is.LessThan(origin.X + 130));
+            Assert.That(ally.ShipRuntime.Shield.Current, Is.LessThan(allyShield));
+            Assert.That(enemy.ShipRuntime.Shield.Current, Is.LessThan(enemyShield));
+        }
+        finally
+        {
+            PhysicsServer2D.FreeRid(shape);
             world.Clear(); world.Free();
         }
     }

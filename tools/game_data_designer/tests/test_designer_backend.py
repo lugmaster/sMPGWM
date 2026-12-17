@@ -168,9 +168,30 @@ class DesignerBackendTests(unittest.TestCase):
         self.assertEqual(loadout['Equipment'][-1]['RuntimeIds'], [None, 'custom_medic_program', None])
         self.assertEqual(loadout['SelectedAbilities'][1]['Key'], 'custom_medic_widget')
         self.assertEqual(exported('inventories', 'empty')['Items'][0]['ItemId'], 'custom_medic_widget')
+        self.assertEqual(exported('items', 'custom_medic_widget')['Targets'], ['Allied', 'Neutral'])
         for key in ('custom_medic_program', 'custom_medic_widget'):
             skill = dict(AbilityId='custom_raiseHealth', CooldownMs=1500, Costs=[dict(StatId='energy_storage', Amount=10)])
             self.assertEqual(exported('items', key)['Abilities'], [skill])
+
+    def test_direct_and_collateral_categories_export_independently_per_source(self):
+        snapshot = self.store.snapshot()
+        ability = self.record(snapshot, 'abilities', 'delayedExplosion')
+        ability['value'].update(Targets=['Neutral'], AffectedTargets=['Allied', 'Enemy'])
+        drone = self.record(snapshot, 'items', 'repair_drone')
+        drone['value']['Abilities'][0]['AbilityId'] = 'delayedExplosion'
+        drone['value'].update(Targets=['Enemy'], AffectedTargets=[])
+        weapon = self.record(snapshot, 'items', 'rocket_launcher_mk1')
+        weapon['value'].update(Targets=['Neutral', 'Enemy'], AffectedTargets=['Self', 'Allied'])
+        tool = self.record(snapshot, 'items', 'repairing_laser_mk1')
+        tool['value']['Targets'] = ['Self', 'Neutral']
+        enemy = self.record(snapshot, 'enemies', 'alien_fighter')
+        enemy['value']['Weapon']['Targets'] = ['Neutral', 'Allied']
+        records = [ability, drone, weapon, tool, enemy]
+        result = self.commit(snapshot, records)
+        folder = self.exports / result['export']['directory']
+        for record in records:
+            document = parse_yaml((folder / record['document']).read_bytes())
+            self.assertEqual(at_pointer(document, record['pointer']), record['value'])
 
     def test_flight_projectile_and_launch_presentation_renames(self):
         snapshot = self.store.snapshot()

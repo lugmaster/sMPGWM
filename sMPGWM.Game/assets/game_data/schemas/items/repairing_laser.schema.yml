@@ -21,6 +21,7 @@ properties:
       - CategoryId
       - Archetype
       - DeliveryType
+      - Targets
       - PresentationId
       - Range
       - EnergyConsumption
@@ -86,6 +87,13 @@ properties:
           maximum: 1.7014117331926443e+38
         Archetype:
           const: RepairingLaser
+        Targets:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [Self, Allied, Neutral, Enemy]
         DeliveryType:
           const: HitScan
         PresentationId:

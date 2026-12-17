@@ -174,11 +174,12 @@ public sealed class ShipSensorController : IDisposable
         ShipController? closest = null, first = null, next = null;
         var closestDistance = double.PositiveInfinity;
         var selectedShip = SelectedTarget?.Ship;
-        var cycle = !nearest && selectedShip != null && observer.ShipRuntime.IsAllyOf(selectedShip.ShipRuntime) == allied;
+        var relation = allied ? ShipRelation.Allied : ShipRelation.Hostile;
+        var cycle = !nearest && selectedShip != null && observer.ShipRuntime.RelationTo(selectedShip.ShipRuntime) == relation;
         for (var i = 0; i < ContactCount; i++)
         {
             var ship = _contacts[i]!;
-            if (observer.ShipRuntime.IsAllyOf(ship.ShipRuntime) != allied) continue;
+            if (observer.ShipRuntime.RelationTo(ship.ShipRuntime) != relation) continue;
             var distance = DistanceSquared(observer, ship);
             if (distance < closestDistance || distance == closestDistance && Compare(ship, closest) < 0)
             { closest = ship; closestDistance = distance; }

@@ -306,7 +306,8 @@ public sealed class WeaponSustainedDpsTests
         var definitions = GameplayTestData.Load();
         var template = definitions.Ships.GetById("alien_fighter");
         var weapon = new EnemyWeaponDefinition(WeaponDeliveryType.HitScan, EnemyWeaponSupplyMode.Ammunition,
-            definitions.WeaponPresentations.GetById("smg_standard"), "physical", 10, 15, 800, 6, AmmoCapacity: 2, ReloadDuration: 1500);
+            definitions.WeaponPresentations.GetById("smg_standard"), "physical", 10, 15, 800, 6, AmmoCapacity: 2, ReloadDuration: 1500)
+        { Targets = TargetCategories.Enemy };
         var ship = template with { Enemy = template.Enemy! with { Weapon = weapon } };
         using var runtime = new ShipRuntime(ship);
         runtime.InitializeResources();
@@ -371,7 +372,7 @@ public sealed class WeaponSustainedDpsTests
     private static WeaponItemDefinition Weapon() => new("test", "Test", "light_weapon", "", false, 1, null!)
     {
         CategoryId = "light_weapon", Mass = 0, Damage = 10, AttackSpeed = 15, Range = 800,
-        EnergyConsumption = 0, Archetype = "SMG", DeliveryType = WeaponDeliveryType.HitScan,
+        EnergyConsumption = 0, Archetype = "SMG", DeliveryType = WeaponDeliveryType.HitScan, Targets = TargetCategories.Enemy,
         Presentation = GameplayTestData.LoadPresentations().Weapon("smg_standard"),
         DamageSource = "physical", Supply = new AmmunitionSupplyDefinition(60, 1500)
     };

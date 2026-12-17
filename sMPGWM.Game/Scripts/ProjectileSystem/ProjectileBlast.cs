@@ -10,6 +10,7 @@ namespace sMPGWM.Scripts.ProjectileSystem;
 internal static class ProjectileBlast
 {
     internal static bool Apply(GameWorld world, Vector2 center, float radius, string shooterId, int factionId,
+        TargetCategories targets, TargetCategories affectedTargets,
         ShipController? directShip, long directStationId, DamageRequest damage, long tick,
         Span<ShipController> recipients, out int survivors)
     {
@@ -22,8 +23,9 @@ internal static class ProjectileBlast
         foreach (var ship in world.Ships)
         {
             var runtime = ship.ShipRuntime;
-            if (!runtime.IsAlive || ship.EntityId == shooterId || runtime.IsAlliedFaction(factionId)) continue;
             var direct = ReferenceEquals(ship, directShip);
+            var categories = direct ? targets : affectedTargets;
+            if (!runtime.IsAlive || !categories.Allows(factionId, runtime.FactionId, ship.EntityId == shooterId)) continue;
             if (!direct)
             {
                 if (radius == 0) continue;

@@ -1,3 +1,4 @@
+using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.UiSystem.Items;
@@ -49,6 +50,8 @@ public class ItemDisplayTests
             .And.Contain("Damage: 2.8").And.Contain("SpreadDegrees: 6 degrees")
             .And.Contain("EnergyConsumption: 5 /s").And.Contain("Range: 800"));
         Assert.That(ammunition.Tooltip, Does.Not.Contain("EnergyPerShot:"));
+        Assert.That(ammunitionLines, Does.Contain("Targets: Enemy"));
+        Assert.That(ammunition.Tooltip, Does.Not.Contain("Area affects:"));
         Assert.That(energyLines, Does.Contain("Mass: 3").And.Contain("Supply: Energy")
             .And.Contain("EnergyPerShot: 2").And.Contain("Damage: 6").And.Contain("SpreadDegrees: 0 degrees")
             .And.Contain("EnergyConsumption: 5 /s"));
@@ -56,6 +59,7 @@ public class ItemDisplayTests
         var launcher = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(3), definitions["rocket_launcher_mk1"], 1));
         Assert.That(launcher.Tooltip, Does.Not.Contain("Range:"));
         Assert.That(launcher.Tooltip.Split('\n'), Does.Contain("Supply: Ammunition").And.Contain("Damage: 120")
+            .And.Contain("Targets: Enemy").And.Contain("Area affects: Enemy")
             .And.Contain("Projectile speed: 750 /s").And.Contain("Max lifetime: 3000 ms").And.Contain("Blast radius: 100")
             .And.Contain("Turn rate: 90 degrees/s").And.Contain("Lock break angle: 60 degrees"));
     }
@@ -109,12 +113,32 @@ public class ItemDisplayTests
         Assert.That(display.Tooltip, Does.Contain("2147483647"));
     }
 
-    [TestCase("weapon_kit", "For your ship only")]
-    [TestCase("mining_kit", "For your ship only")]
-    [TestCase("salvage_drones", "Targets eligible ships of any faction")]
-    [TestCase("disrupter_drone", "Targets eligible ships of any faction")]
+    [Test]
+    public void DroneTooltipDistinguishesDirectTargetsAndEmptyAreaSelection()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "consumable.yml") return;
+            var drone = GameplayTestData.Find((JArray)document["Items"]!, "disrupter_drone");
+            drone["Abilities"]![0]!["AbilityId"] = "delayedExplosion";
+            drone["Targets"] = new JArray("Allied", "Neutral");
+            drone["AffectedTargets"] = new JArray();
+        });
+        var display = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(1), data.Items.GetById("disrupter_drone"), 1));
+        Assert.That(display.Tooltip.Split('\n'), Does.Contain("Targets: Allied, Neutral").And.Contain("Area affects: none"));
+    }
+
+    [TestCase("weapon_kit", "Targets: Self")]
+    [TestCase("psionic_runtime_delayed_explosion", "Targets: Enemy")]
+    [TestCase("psionic_runtime_delayed_explosion", "Area affects: Enemy")]
+    [TestCase("psionic_runtime_psionic_drain", "Targets: world point")]
+    [TestCase("mining_kit", "Targets: Self")]
+    [TestCase("salvage_drones", "Targets: all ships")]
+    [TestCase("disrupter_drone", "Targets: all ships")]
+    [TestCase("mining_laser_mk1", "Targets: Neutral")]
+    [TestCase("repairing_laser_mk1", "Targets: Allied, Neutral, Enemy")]
     [Category("Godot")]
-    public void InventoryAndHotbarShowConsumableTargetRestrictions(string itemId, string hint)
+    public void InventoryAndHotbarShowItemTargetRestrictions(string itemId, string hint)
     {
         var definition = GameplayDefinitions.Current.Items.GetById(itemId);
         var item = new ItemEntity(ItemEntityId.Create(), definition, 1);

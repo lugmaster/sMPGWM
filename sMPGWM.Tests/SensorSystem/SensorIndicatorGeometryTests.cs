@@ -1,10 +1,29 @@
 using Godot;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.UiSystem.HudSystem;
 
 namespace sMPGWM.Tests.SensorSystem;
 
 public sealed class SensorIndicatorGeometryTests
 {
+    [Test]
+    public void ShipColorsMatchRadarForAllRelations()
+    {
+        Assert.That(ShipRelationPalette.For(ShipRelation.Hostile), Is.EqualTo(new Color(1f, .25f, .25f)));
+        Assert.That(ShipRelationPalette.For(ShipRelation.Allied), Is.EqualTo(new Color(.5f, .8f, 1f)));
+        Assert.That(ShipRelationPalette.For(ShipRelation.Neutral), Is.EqualTo(new Color(1f, .6f, .15f)));
+    }
+
+    [Test]
+    public void OnlyHostilesKeepThinBracketsWhenNotSelected()
+    {
+        Assert.That(TargetIndicatorGeometry.ShipBracketWidth(ShipRelation.Hostile, false), Is.EqualTo(1));
+        Assert.That(TargetIndicatorGeometry.ShipBracketWidth(ShipRelation.Allied, false), Is.Zero);
+        Assert.That(TargetIndicatorGeometry.ShipBracketWidth(ShipRelation.Neutral, false), Is.Zero);
+        foreach (var relation in Enum.GetValues<ShipRelation>())
+            Assert.That(TargetIndicatorGeometry.ShipBracketWidth(relation, true), Is.EqualTo(2));
+    }
+
     [TestCase(2000, 300)]
     [TestCase(-1000, 300)]
     [TestCase(400, -1000)]
@@ -16,7 +35,7 @@ public sealed class SensorIndicatorGeometryTests
         var viewport = new Rect2(0, 0, 800, 600);
         var target = new Vector2(x, y);
         Span<Vector2> points = stackalloc Vector2[3];
-        TargetIndicatorGeometry.WriteTriangle(target, viewport, 13, points);
+        TargetIndicatorGeometry.WriteTriangle(target, viewport, true, points);
         var center = viewport.GetCenter();
         var towardTarget = (target - center).Normalized();
         var towardTip = (points[0] - center).Normalized();
@@ -32,8 +51,8 @@ public sealed class SensorIndicatorGeometryTests
         var viewport = new Rect2(0, 0, 800, 600);
         Span<Vector2> normal = stackalloc Vector2[3];
         Span<Vector2> selected = stackalloc Vector2[3];
-        TargetIndicatorGeometry.WriteTriangle(new(1000, 300), viewport, 9, normal);
-        TargetIndicatorGeometry.WriteTriangle(new(1000, 300), viewport, 13, selected);
+        TargetIndicatorGeometry.WriteTriangle(new(1000, 300), viewport, false, normal);
+        TargetIndicatorGeometry.WriteTriangle(new(1000, 300), viewport, true, selected);
         Assert.That(selected[0], Is.EqualTo(normal[0]));
         Assert.That(selected[1].DistanceTo(selected[2]), Is.GreaterThan(normal[1].DistanceTo(normal[2])));
     }

@@ -22,7 +22,7 @@ public sealed class ShipEffectState
     internal bool Disables(DisabledCapability capability) => (_disabledMask & (1 << (int)capability)) != 0;
 
     internal bool Apply(SupportedBehaviour definition, long tick, long identity, out bool created,
-        BehaviourSource source = default, string? casterId = null, int faction = 0)
+        BehaviourSource source = default, string? casterId = null, int faction = 0, TargetCategories affectedTargets = TargetCategories.None)
     {
         if (tick < 0 || identity <= 0) throw new ArgumentOutOfRangeException(nameof(tick));
         var data = definition.Definition;
@@ -32,6 +32,31 @@ public sealed class ShipEffectState
         var next = definition.Interval == 0 ? 0 : checked(tick + definition.Interval);
         _tick = tick;
         created = false;
+        if (!CanStack(data, source, out var refresh, out var replace)) return false;
+        if (refresh >= 0)
+        {
+            _instances[refresh] = _instances[refresh] with
+                { Deadline = deadline, CasterId = casterId, Faction = faction, AffectedTargets = affectedTargets };
+            Revision++;
+            return true;
+        }
+        if (replace >= 0) Remove(replace, BehaviourRemovalReason.Replaced);
+        if (_instances.Count >= ShipRuntime.MaxBehaviours) return false;
+        var instance = new BehaviourInstance(data.Id, identity, deadline)
+            { Source = source, NextTick = next, CasterId = casterId, Faction = faction, AffectedTargets = affectedTargets };
+        Install(_stats, definition, instance, 0, tick);
+        _instances.Add(instance);
+        _definitions.Add(definition);
+        _lastContinuousTicks.Add(-1);
+        Revision++;
+        created = true;
+        if (data.OnApplyEffectId != null) Runtime?.Hook(_owner, data.OnApplyEffectId, instance, tick);
+        return true;
+    }
+
+    internal bool CanStack(BehaviourDefinition data, BehaviourSource source, out int refresh, out int replace)
+    {
+        refresh = replace = -1;
         var first = -1;
         var count = 0;
         for (var i = 0; i < _instances.Count; i++)
@@ -41,8 +66,7 @@ public sealed class ShipEffectState
             if (data.Stacking.Policy == StackingPolicy.Discard) return false;
             if (data.Stacking.Policy == StackingPolicy.RefreshDuration)
             {
-                _instances[i] = active with { Deadline = deadline, CasterId = casterId, Faction = faction };
-                Revision++;
+                refresh = i;
                 return true;
             }
             if (first < 0) first = i;
@@ -51,19 +75,10 @@ public sealed class ShipEffectState
         if (count >= data.Stacking.MaxStacks)
         {
             if (data.Stacking.Overflow != StackOverflowPolicy.ReplaceOldest) return false;
-            Remove(first, BehaviourRemovalReason.Replaced);
+            replace = first;
+            return true;
         }
-        if (_instances.Count >= ShipRuntime.MaxBehaviours) return false;
-        var instance = new BehaviourInstance(data.Id, identity, deadline)
-            { Source = source, NextTick = next, CasterId = casterId, Faction = faction };
-        Install(_stats, definition, instance, 0, tick);
-        _instances.Add(instance);
-        _definitions.Add(definition);
-        _lastContinuousTicks.Add(-1);
-        Revision++;
-        created = true;
-        if (data.OnApplyEffectId != null) Runtime?.Hook(_owner, data.OnApplyEffectId, instance, tick);
-        return true;
+        return _instances.Count < ShipRuntime.MaxBehaviours;
     }
 
     internal static double Install(StatsController stats, SupportedBehaviour prepared, BehaviourInstance active,
@@ -152,6 +167,13 @@ public sealed class ShipEffectState
             if (!found) return false;
         }
         return true;
+    }
+
+    internal bool CanDispel(BehaviourSelector selector)
+    {
+        foreach (var prepared in _definitions)
+            if (prepared != null && Matches(prepared.Definition, selector)) return true;
+        return false;
     }
 
     internal int Dispel(RemoveBehavioursEffect effect, long tick)

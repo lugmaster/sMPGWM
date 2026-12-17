@@ -42,7 +42,7 @@ public class DefinitionPreparationTests
             Assert.That(inputs.ContainsKey(file), Is.True, file);
         Assert.That(inputs["weapon_presentations.yml"], Is.EqualTo(File.ReadAllText(ProjectSettings.GlobalizePath("user://config/gameplay/weapon_presentations.yml"))));
         Assert.That(inputs.ContainsKey("weapon_presentations.schema.yml"), Is.True);
-        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("24:ability-sources"));
+        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("25:ship-targeting-and-hits"));
         Assert.That(inputs.ContainsKey("item_schema.yml"), Is.False);
         Assert.That(inputs.ContainsKey("ItemDefinitions.yml"), Is.False);
         foreach (var file in new[] { "modifier_definitions.yml", "equipment_tier_definitions.yml", "equipment_category_definitions.yml",
@@ -85,7 +85,7 @@ public class DefinitionPreparationTests
         var previousReload = GameConfig.ReloadConfigOnStart;
         var path = ProjectSettings.GlobalizePath("user://config/gameplay/ability_definitions.yml");
         var original = File.ReadAllText(path);
-        var invalid = original.Replace("TargetingId: revivableAlly", "TargetingId: missing_targeting", StringComparison.Ordinal);
+        var invalid = original.Replace("TargetingId: wreck", "TargetingId: missing_targeting", StringComparison.Ordinal);
         Assert.That(invalid, Is.Not.EqualTo(original));
         try
         {

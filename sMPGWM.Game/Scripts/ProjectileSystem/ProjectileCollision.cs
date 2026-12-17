@@ -1,3 +1,3 @@
 namespace sMPGWM.Scripts.ProjectileSystem;
 
-public enum ProjectileCollision { FirstHostileShipOrWorld }
+public enum ProjectileCollision { FirstTargetShipOrWorld }

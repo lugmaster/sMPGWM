@@ -11,7 +11,6 @@ public partial class ClickableIcon : Button
     internal object? Binding { get; set; }
     internal Color DisplayModulate { get; set; } = Colors.White;
     internal event Action<ClickableIcon, InputEvent>? InputReceived;
-    internal event Action<ClickableIcon, bool>? HoverChanged;
     internal event Action<ClickableIcon>? Exiting;
     internal Func<ClickableIcon, Variant>? DragRequested { get; set; }
     internal Func<ClickableIcon, Variant, bool>? DropValidated { get; set; }
@@ -58,12 +57,7 @@ public partial class ClickableIcon : Button
     {
         if (what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut)
             DismissTooltip();
-        if (what == NotificationMouseEnter)
-        {
-            TooltipText = _display.Tooltip;
-            HoverChanged?.Invoke(this, true);
-        }
-        else if (what == NotificationMouseExit) HoverChanged?.Invoke(this, false);
+        if (what == NotificationMouseEnter) TooltipText = _display.Tooltip;
     }
 
     public Texture2D? IconTexture

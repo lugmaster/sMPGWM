@@ -20,6 +20,7 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: HitScan
+    Targets: [Enemy]
     SupplyMode: Energy
     PresentationId: laser_standard
     DamageSource: laser

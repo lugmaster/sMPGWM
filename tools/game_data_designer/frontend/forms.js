@@ -9,6 +9,7 @@ const copy = value => value === undefined ? undefined : structuredClone(value);
 const pointerKey = path => '/' + path.map(part => String(part).replaceAll('~', '~0').replaceAll('/', '~1')).join('/');
 const safeKey = key => key && !['__proto__', 'constructor', 'prototype'].includes(key);
 const magazineFields = ['AmmoCapacity', 'ReloadDuration'];
+const targetFields = ['Targets', 'AffectedTargets'];
 let formSequence = 0;
 
 function element(tag, className, text) {
@@ -56,7 +57,18 @@ export function createForm(container, {
             parent[path.at(-1)] = replacement;
             if (weaponItem && parent === data && path.at(-1) === 'DeliveryType') {
                 if (replacement === 'Projectile') delete parent.Range;
-                else delete parent.ProjectileId;
+                else {
+                    delete parent.ProjectileId;
+                    delete parent.AffectedTargets;
+                }
+            }
+            if (path.at(-1) === 'CategoryId' && parent === data && schema.properties?.Targets) {
+                if (replacement === 'kit') {
+                    delete parent.Targets;
+                    delete parent.AffectedTargets;
+                } else if (replacement === 'drone') {
+                    parent.Targets ??= defaultValue(schema.properties.Targets, rootSchema);
+                }
             }
             if (enemyWeapon && parent === data.Weapon && path.at(-1) === 'SupplyMode') {
                 const active = effectiveSchema(enemyWeapon, parent, rootSchema);
@@ -302,6 +314,8 @@ export function createForm(container, {
         }
         const missing = Object.keys(properties).filter(key => key !== unused && !Object.hasOwn(current, key) && !required.has(key)
             && !(hideMagazine && magazineFields.includes(key))
+            && !(current.CategoryId === 'kit' && targetFields.includes(key))
+            && !(current.DeliveryType === 'HitScan' && key === 'AffectedTargets')
             && relationOptions(pathPrefix.concat(path, key), data)?.length !== 0);
         if (missing.length) {
             const row = element('div', 'schema-add-row');
@@ -338,6 +352,28 @@ export function createForm(container, {
         const current = get(data, path);
         if (!Array.isArray(current)) {
             wrapper.append(button('Set list', () => assign(path, defaultValue({...resolved, type: 'array'}, rootSchema), true)));
+            return;
+        }
+        const categories = targetFields.includes(path.at(-1)) && resolveSchema(resolved.items, rootSchema).enum;
+        if (categories && current.every(value => categories.includes(value))) {
+            const group = element('div', 'schema-targets');
+            group.setAttribute('role', 'group');
+            group.setAttribute('aria-label', path.at(-1));
+            for (const category of categories) {
+                const label = element('label');
+                const choice = element('input');
+                choice.type = 'checkbox';
+                choice.checked = current.includes(category);
+                choice.disabled = categories.length === 1 && resolved.minItems === 1;
+                register(choice, path.concat(category));
+                choice.addEventListener('change', () => {
+                    const selected = get(data, path);
+                    assign(path, choice.checked ? [...selected, category] : selected.filter(value => value !== category));
+                });
+                label.append(choice, document.createTextNode(category));
+                group.append(label);
+            }
+            wrapper.append(group);
             return;
         }
         const body = element('div', 'schema-array');

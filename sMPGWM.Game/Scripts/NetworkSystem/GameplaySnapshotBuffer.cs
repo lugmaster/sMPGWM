@@ -13,7 +13,7 @@ internal sealed class GameplaySnapshotBuffer : ShipGameplaySyncState
         FactionId, Conditions.ToArray(), ResolvedShipStats, EnergyCurrent, EnergyDepleted, ShieldProtectionAvailable,
         ShieldDowntimeDeadline, AuthoritativeTick, ConfigurationRevision)
     {
-        AfterburnerActive = AfterburnerActive, InstalledShipConfiguration = InstalledShipConfiguration,
+        LastHitRevision = LastHitRevision, AfterburnerActive = AfterburnerActive, InstalledShipConfiguration = InstalledShipConfiguration,
         HealthCurrent = HealthCurrent, Cooldowns = Cooldowns.ToArray(), ToolEnergyConsumption = ToolEnergyConsumption, Hightech = Hightech
     };
 }

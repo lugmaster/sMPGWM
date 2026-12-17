@@ -67,7 +67,11 @@ def run():
                             const controls = new Map([...window.document.querySelectorAll('#form-fixture [data-path]')].map(control => [control.dataset.path,control]));
                             const visit = (value,path) => {
                                 if (value === null) return;
-                                if (Array.isArray(value)) { value.forEach((entry,index) => visit(entry,path.concat(index))); return; }
+                                if (Array.isArray(value)) {
+                                    const targets = ['Targets', 'AffectedTargets'].includes(path.at(-1));
+                                    value.forEach((entry,index) => visit(entry,path.concat(targets ? entry : index)));
+                                    return;
+                                }
                                 if (typeof value === 'object') { for (const [key,entry] of Object.entries(value)) visit(entry,path.concat(key)); return; }
                                 leafCount++;
                                 const control = controls.get(JSON.stringify(record.pointer.concat(path)));
@@ -246,6 +250,37 @@ def run():
                             return record.pointer;
                         };
                     }""")
+                    for kind, key, prefix in (('abilities', 'delayedExplosion', []),
+                                              ('items', 'rocket_launcher_mk1', []),
+                                              ('items', 'repairing_laser_mk1', []),
+                                              ('enemies', 'alien_fighter', ['Weapon'])):
+                        pointer = page.evaluate("""([kind,key]) => renderRecord(
+                            snapshot.records.find(row => row.kind === kind && row.key === key))""", [kind, key])
+                        targets = pointer + prefix + ['Targets']
+                        for category in ('Self', 'Allied', 'Neutral', 'Enemy'):
+                            field(page, targets + [category]).check()
+                        value = page.evaluate('fixtureForm.getValue()')
+                        if prefix:
+                            value = value['Weapon']
+                        assert set(value['Targets']) == {'Self', 'Allied', 'Neutral', 'Enemy'}
+                        if 'AffectedTargets' in value:
+                            field(page, pointer + ['AffectedTargets', 'Neutral']).check()
+                            field(page, pointer + ['AffectedTargets', 'Enemy']).uncheck()
+                            assert page.evaluate('fixtureForm.getValue().AffectedTargets') == ['Neutral']
+                            expect(field(page, targets + ['Enemy'])).to_be_checked()
+                        assert page.evaluate('fixtureForm.validate().valid')
+                    mining = page.evaluate("renderRecord(snapshot.records.find(row => row.key === 'mining_laser_mk1'))")
+                    expect(field(page, mining + ['Targets', 'Neutral'])).to_be_disabled()
+                    expect(field(page, mining + ['Targets', 'Enemy'])).to_have_count(0)
+                    drone = page.evaluate("renderRecord(snapshot.records.find(row => row.key === 'repair_drone'))")
+                    field(page, drone + ['Targets', 'Self']).uncheck()
+                    assert 'Self' not in page.evaluate('fixtureForm.getValue().Targets')
+                    field(page, drone + ['CategoryId']).select_option(label='Kits (kit)')
+                    assert 'Targets' not in page.evaluate('fixtureForm.getValue()')
+                    expect(page.locator('#form-fixture option[value="Targets"], #form-fixture option[value="AffectedTargets"]')).to_have_count(0)
+                    field(page, drone + ['CategoryId']).select_option(label='Drones (drone)')
+                    expect(field(page, drone + ['Targets', 'Self'])).to_be_visible()
+                    assert page.evaluate('fixtureForm.validate().valid')
                     loadout = page.evaluate("""() => {
                         const record = snapshot.records.find(row => row.kind === 'loadouts' && row.key === 'starter');
                         return renderRecord(record, {...record.value, Equipment: [{Slot: 'hightech_slot_1',

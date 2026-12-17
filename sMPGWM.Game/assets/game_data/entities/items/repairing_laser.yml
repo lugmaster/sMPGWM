@@ -9,6 +9,7 @@ Items:
   Mass: 10
   Archetype: RepairingLaser
   DeliveryType: HitScan
+  Targets: [Allied, Neutral, Enemy]
   PresentationId: shader
   Repaired: 6
   Range: 300

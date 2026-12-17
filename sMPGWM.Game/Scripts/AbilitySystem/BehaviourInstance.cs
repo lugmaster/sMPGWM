@@ -1,9 +1,12 @@
+using sMPGWM.Scripts.ShipSystem;
+
 namespace sMPGWM.Scripts.AbilitySystem;
 
 public readonly record struct BehaviourInstance(string DefinitionId, long RuntimeId, long Deadline)
 {
     public string? CasterId { get; init; }
     public int Faction { get; init; }
+    public TargetCategories AffectedTargets { get; init; }
     public long NextTick { get; init; }
     public int EarnedTicks { get; init; }
     public bool Suppressed { get; init; }
@@ -46,6 +49,6 @@ public readonly record struct BehaviourInstance(string DefinitionId, long Runtim
             matches < (definition.Stacking.MaxStacks ?? ShipSystem.ShipRuntime.MaxBehaviours);
     }
 
-    public bool HasValidLifetime => Faction >= 0 && NextTick >= 0 && EarnedTicks >= 0 && FadeDeadline >= 0 &&
+    public bool HasValidLifetime => Faction >= 0 && AffectedTargets.IsValid() && NextTick >= 0 && EarnedTicks >= 0 && FadeDeadline >= 0 &&
         (FadeDeadline == 0 || Source.Kind == BehaviourSourceKind.Cloud) && Source.IsValid && (IsSourceBound ? Deadline == 0 : Deadline > 0);
 }

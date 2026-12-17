@@ -18,7 +18,7 @@ properties:
       - Id
       - DisplayName
       - Description
-      - Relation
+      - Kind
       - LifeState
       - MechanicalOnly
       properties:
@@ -33,14 +33,9 @@ properties:
           type: string
           minLength: 1
           pattern: \S
-        Relation:
+        Kind:
           type: string
-          enum:
-          - Self
-          - SelfOrAlly
-          - AllyOther
-          - Hostile
-          - Point
+          enum: [Ship, Point, Area]
         LifeState:
           type: string
           enum:

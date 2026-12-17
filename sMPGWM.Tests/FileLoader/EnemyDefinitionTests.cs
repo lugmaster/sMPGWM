@@ -39,7 +39,8 @@ public sealed class EnemyDefinitionTests
             Assert.That(enemy.Abilities, Has.Count.EqualTo(((JArray)source["Abilities"]!).Count));
             Assert.That(enemy.Drops, Is.EqualTo(new[] { new EnemyDrop("iron_ore", 1) }));
             Assert.That(enemy.Weapon, Is.EqualTo(new EnemyWeaponDefinition(WeaponDeliveryType.HitScan,
-                EnemyWeaponSupplyMode.Energy, data.WeaponPresentations.GetById("laser_standard"), "laser", 2.8, 15, 800, 0) { EnergyPerShot = 2 }));
+                EnemyWeaponSupplyMode.Energy, data.WeaponPresentations.GetById("laser_standard"), "laser", 2.8, 15, 800, 0)
+                { EnergyPerShot = 2, Targets = TargetCategories.Enemy }));
             Assert.That(ship.Mechanical, Is.True);
         });
     }
@@ -75,6 +76,7 @@ public sealed class EnemyDefinitionTests
             row["Abilities"] = new JArray();
             row["Drops"] = new JArray();
             row["Weapon"]!["Damage"] = 17;
+            row["Weapon"]!["Targets"] = new JArray("Allied", "Neutral");
         });
         var enemy = data.Ships.GetById("alien_fighter").Enemy!;
         Assert.That(enemy.Stats.ShieldCapacity, Is.Zero);
@@ -82,6 +84,8 @@ public sealed class EnemyDefinitionTests
         Assert.That(enemy.Abilities, Is.Empty);
         Assert.That(enemy.Drops, Is.Empty);
         Assert.That(enemy.Weapon.Damage, Is.EqualTo(17));
+        Assert.That(enemy.Weapon.Targets, Is.EqualTo(TargetCategories.Allied | TargetCategories.Neutral));
+        Assert.That(((WeaponItemDefinition)data.Items.GetById("vulcan_mk1")).Targets, Is.EqualTo(TargetCategories.Enemy));
         Assert.That(((WeaponItemDefinition)data.Items.GetById("vulcan_mk1")).Damage, Is.EqualTo(2.8));
     }
 
@@ -108,6 +112,9 @@ public sealed class EnemyDefinitionTests
     [TestCase("Weapon.DamageSource", "\"unknown\"")]
     [TestCase("Weapon.PresentationId", "\"unknown\"")]
     [TestCase("Weapon.AttackSpeed", "61")]
+    [TestCase("Weapon.Targets", "[]")]
+    [TestCase("Weapon.Targets", "['Enemy', 'Enemy']")]
+    [TestCase("Weapon.Targets", "['Unknown']")]
     public void InvalidEnemyDefinitionsIdentifyTheSource(string field, string json)
     {
         var error = Assert.Catch<ArgumentException>(() => Edit(row =>

@@ -36,8 +36,9 @@ public sealed class AgentAbilityController
                 !runtime.GameplayCatalogues.AbilityDefinitions.TryGetPlan(id, out var plan) ||
                 AbilityEligibility.CasterRejected(plan.Definition,
                     new AbilityActivationContext(_ship.ShipRuntime, _ship.ShipRuntime, 0), out _)) continue;
-            if (targetSelf && (plan.Behaviour == null || !HasBehaviour(_ship.ShipRuntime, plan.Behaviour.Definition.Id)) &&
-                runtime.Activate(id, new(_ship.ShipRuntime, _ship.ShipRuntime, 0), tick) == AbilityActivationResult.Accepted) return true;
+            if (targetSelf && (plan.Definition.Targets & TargetCategories.Self) != 0 &&
+                (plan.Behaviour == null || !HasBehaviour(_ship.ShipRuntime, plan.Behaviour.Definition.Id)) &&
+                Activate(world, runtime, id, _ship, 0, tick)) return true;
             if (!targetCompanions || agent.SquadId == 0) continue;
             ShipController? companion = null;
             var nearest = float.PositiveInfinity;
@@ -55,10 +56,16 @@ public sealed class AgentAbilityController
                 nearest = distance;
                 companion = candidate;
             }
-            if (companion != null && runtime.Activate(id, new(_ship.ShipRuntime, companion.ShipRuntime, nearest), tick)
-                == AbilityActivationResult.Accepted) return true;
+            if (companion != null && Activate(world, runtime, id, companion, nearest, tick)) return true;
         }
         return false;
+    }
+
+    private bool Activate(GameWorld world, AbilityRuntime runtime, string id, ShipController recipient, float distanceSquared, long tick)
+    {
+        runtime.Bind(world);
+        return runtime.Activate(id, new(_ship.ShipRuntime, recipient.ShipRuntime, distanceSquared)
+            { Origin = _ship, Recipient = recipient }, tick) == AbilityActivationResult.Accepted;
     }
 
     private bool TryGetTargets(string abilityId, out bool targetSelf, out bool targetCompanions)

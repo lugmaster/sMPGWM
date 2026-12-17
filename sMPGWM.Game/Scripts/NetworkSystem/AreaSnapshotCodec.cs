@@ -2,6 +2,7 @@ using System;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.MovementSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.NetworkSystem;
@@ -9,7 +10,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 internal static class AreaSnapshotCodec
 {
     internal const int HeaderBytes = 33;
-    internal const int RowBytes = 36;
+    internal const int RowBytes = 37;
 
     internal static void EncodeInto(Guid session, long tick, long revision, ReadOnlySpan<TemporaryArea> areas,
         Func<string, int> entityIndex, Span<byte> bytes)
@@ -31,6 +32,7 @@ internal static class AreaSnapshotCodec
             writer.Long(area.Deadline);
             writer.Int(area.Faction);
             writer.Int(area.CasterId == null ? 0 : entityIndex(area.CasterId));
+            writer.Byte((byte)area.AffectedTargets);
         }
     }
 
@@ -62,7 +64,7 @@ internal static class AreaSnapshotCodec
                 (uint)effectIndex >= data.Effects.All.Count || data.Effects.All[effectIndex] is not CreateAreaEffect effect)
                 return false;
             var radius = (float)data.Targeting.GetById(effect.TargetingId).Radius!.Value;
-            var area = new TemporaryArea(id, effectIndex, centre, radius, deadline, faction, caster);
+            var area = new TemporaryArea(id, effectIndex, centre, radius, deadline, faction, caster, (TargetCategories)reader.Byte());
             if (!area.IsValid(data, tick)) return false;
             for (var j = 0; j < i; j++)
                 if (destination[j].Id == id) return false;

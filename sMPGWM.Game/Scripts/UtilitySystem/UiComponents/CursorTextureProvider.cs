@@ -1,24 +1,26 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.UiSystem.HudSystem;
 
 namespace sMPGWM.Scripts.UtilitySystem.UiComponents;
 
-public sealed class CursorTextureProvider : IDisposable
+internal sealed class CursorTextureProvider : IDisposable
 {
-    public ImageTexture Red { get; }
-    public ImageTexture Green { get; }
-    public ImageTexture Blue { get; }
+    internal Texture2D Default { get; } = Load("cursor_none");
+    internal Texture2D Disabled { get; } = Load("cursor_disabled");
+    internal ImageTexture Red { get; }
+    internal ImageTexture LightBlue { get; }
 
-    public CursorTextureProvider(string path)
+    private static Texture2D Load(string name) => ResourceLoader.Load<Texture2D>($"res://assets/ui/cursors/{name}.png")
+        ?? throw new InvalidOperationException($"Could not load cursor: {name}");
+
+    internal CursorTextureProvider()
     {
-        var texture = ResourceLoader.Load<Texture2D>(path)
-            ?? throw new InvalidOperationException($"Could not load cursor: {path}");
-        using var source = texture.GetImage();
+        using var source = Load("crosshair").GetImage();
         if (source.IsCompressed() && source.Decompress() != Error.Ok)
-            throw new InvalidOperationException($"Could not decompress cursor: {path}");
+            throw new InvalidOperationException("Could not decompress crosshair cursor.");
         Red = Tint(source, Colors.Red);
-        Green = Tint(source, Colors.Green);
-        Blue = Tint(source, Colors.Blue);
+        LightBlue = Tint(source, ShipRelationPalette.Allied);
     }
 
     private static ImageTexture Tint(Image source, Color color)
@@ -34,7 +36,6 @@ public sealed class CursorTextureProvider : IDisposable
     public void Dispose()
     {
         Red.Dispose();
-        Green.Dispose();
-        Blue.Dispose();
+        LightBlue.Dispose();
     }
 }

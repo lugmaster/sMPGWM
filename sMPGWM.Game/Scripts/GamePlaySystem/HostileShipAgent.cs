@@ -94,10 +94,12 @@ public sealed class HostileShipAgent : IDisposable
         ShipController? pingSource = null;
         var pingDistance = 700f * 700f;
         var nearest = 700f * 700f;
+        var weapon = ship.Definition.Enemy!.Weapon;
         foreach (var player in world.Participants)
         {
             var candidate = player.ControlledShip;
-            if (candidate == null || !candidate.ShipRuntime.IsAlive || candidate.ShipRuntime.FactionId == ship.ShipRuntime.FactionId) continue;
+            if (candidate == null || !candidate.ShipRuntime.IsAlive ||
+                !weapon.Targets.Allows(ship.ShipRuntime, candidate.ShipRuntime)) continue;
             if (_radar?.Entity == candidate.EntityId && (!candidate.ShipRuntime.IsCloaked || Moving(candidate))) _radar = null;
             if (candidate.ShipRuntime.IsCloaked)
             {
@@ -130,7 +132,7 @@ public sealed class HostileShipAgent : IDisposable
         var offset = (target?.GlobalPosition ?? pingSource?.CloakPing?.Position ?? _destination) - ship.GlobalPosition;
         var aim = offset.Angle();
         var distanceToGoal = offset.Length();
-        var range = (float)ship.Definition.Enemy!.Weapon.Range;
+        var range = (float)weapon.Range;
         var brake = distanceToGoal <= ship.BrakingDistance + (aiming ? Mathf.Min(260, range * .5f) : 30);
         var desired = brake ? Vector2.Zero : offset.Normalized();
         var steered = MovementSystem.ShipLocalAvoidance.Steer(world, ship, desired);

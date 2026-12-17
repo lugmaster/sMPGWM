@@ -8,6 +8,48 @@ namespace sMPGWM.Tests;
 public sealed class AbilityPreparationTests
 {
     [Test]
+    public void ModdedShipCategoriesApplyIndependentlyToAbilitiesSharingAProfile()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "ability_definitions.yml") return;
+            GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "infection")["Targets"] = new JArray("Allied", "Neutral");
+        });
+        using var runtime = new AbilityRuntime(data);
+        using var caster = ShipRuntimeFixture.WithCombatSystems();
+        using var target = ShipRuntimeFixture.WithCombatSystems();
+        caster.SetFaction(1);
+        target.SetFaction(2);
+        var cast = new AbilityActivationContext(caster, target, 0);
+        Assert.That(runtime.Cast("infection", cast, 0), Is.EqualTo(AbilityActivationResult.InvalidTarget));
+        Assert.That(runtime.Cast("infection", cast with { Target = caster }, 0), Is.EqualTo(AbilityActivationResult.InvalidTarget));
+        target.SetFaction(0);
+        Assert.That(runtime.Cast("energyProductionPenalty", cast, 0), Is.EqualTo(AbilityActivationResult.TargetIsNotALivingHostile));
+        Assert.That(runtime.Cast("infection", cast, 0), Is.EqualTo(AbilityActivationResult.Accepted));
+        target.SetFaction(1);
+        Assert.That(runtime.Cast("infection", cast, 1), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(target.ActiveBehaviours, Has.Count.EqualTo(2));
+    }
+
+    [TestCase("infection", "Targets", "[]")]
+    [TestCase("infection", "Targets", "['Enemy', 'Enemy']")]
+    [TestCase("infection", "Targets", "['Unknown']")]
+    [TestCase("infection", "AffectedTargets", "['Neutral']")]
+    [TestCase("psionic_drain", "AffectedTargets", "[]")]
+    [TestCase("delayedExplosion", "AffectedTargets", null)]
+    [TestCase("disruptiveExplosion", "AffectedTargets", null)]
+    public void InvalidDirectAndAreaCategoriesAreRejected(string id, string field, string? json)
+    {
+        Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "ability_definitions.yml") return;
+            var row = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, id);
+            if (json == null) row.Remove(field);
+            else row[field] = JArray.Parse(json);
+        }));
+    }
+
+    [Test]
     public void ModdedCapabilitiesCanDisableIndividualSystemsWithoutDisruption()
     {
         var data = GameplayTestData.Load(edit: (file, document) =>
@@ -39,9 +81,9 @@ public sealed class AbilityPreparationTests
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
             if (file != "targeting_definitions.yml") return;
-            GameplayTestData.Find((JArray)document["TargetingDefinitions"]!, "hostileArea")["Radius"] = radius;
+            GameplayTestData.Find((JArray)document["TargetingDefinitions"]!, "area")["Radius"] = radius;
         }));
-        Assert.That(error!.Message, Does.Contain("psionic_drain").And.Contain("hostileArea").And.Contain("Radius"));
+        Assert.That(error!.Message, Does.Contain("psionic_drain").And.Contain("area").And.Contain("Radius"));
     }
 
     [TestCase("AddFlat")]

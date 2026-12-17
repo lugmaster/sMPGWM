@@ -103,7 +103,19 @@ public sealed class ProjectileDefinitionTests
         Assert.That(error!.Message, Does.Contain("projectile_definitions.yml"));
     }
 
-    [TestCase("shieldCapacityBoost")]
+    [Test]
+    public void ProjectileCanDeliverASupportEffectToItsEligibleRecipients()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "projectile_definitions.yml") return;
+            var emp = GameplayTestData.Find((JArray)document["ProjectileDefinitions"]!, "empBall");
+            emp["Abilities"]![0]!["AbilityId"] = "shieldCapacityBoost";
+        });
+        Assert.That(data.Projectiles.GetById("empBall").Abilities[0].AbilityId, Is.EqualTo("shieldCapacityBoost"));
+    }
+
+    [TestCase("shieldBlock")]
     [TestCase("psionic_drain")]
     [TestCase("disruptiveExplosion")]
     [TestCase("unknownSkill")]

@@ -6,11 +6,30 @@ namespace sMPGWM.Scripts.ShipSystem;
 /// <summary>Owns visual transforms and correction offsets. Camera policy belongs to PlayerController.</summary>
 public sealed class ShipPresentation(ShipController ship)
 {
+    private static readonly StringName HoverParameter = new("hovered");
+    private static readonly StringName HitAnimation = new("hit");
     private Node2D? _visuals;
-    private Node2D Visuals => _visuals ??= ship.GetNode<Node2D>("ShipVisuals");
+    private Sprite2D? _sprite;
+    private AnimationPlayer? _hitFlash;
+    internal Node2D Visuals => _visuals ??= ship.GetNode<Node2D>("ShipVisuals");
+    internal Sprite2D Sprite => _sprite ??= Visuals.GetNode<Sprite2D>("Sprite2D");
     private Vector2 _offset;
     private float _angleOffset;
     private Color _defenseTint = Colors.White;
+
+    internal void SetHovered(bool hovered)
+    {
+        if (GodotObject.IsInstanceValid(ship)) Sprite.SetInstanceShaderParameter(HoverParameter, hovered);
+    }
+
+    internal void FlashHit()
+    {
+        var animation = _hitFlash ??= Visuals.GetNode<AnimationPlayer>("HitFlash");
+        if (animation.IsPlaying()) return;
+        animation.Play(HitAnimation);
+        animation.Advance(0);
+    }
+
     internal void ShowDefenses(ShipController? observer)
     {
         var tint = ship.ShipRuntime.IsBlocking ? new Color(.6f, 1.25f, 1.6f) : Colors.White;

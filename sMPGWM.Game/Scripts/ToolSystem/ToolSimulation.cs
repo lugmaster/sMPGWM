@@ -93,26 +93,35 @@ public sealed class ToolSimulation(GameWorld world) : IDisposable
                 if (slots[i] is not { ItemDefinition: ToolItemDefinition tool, ToolRuntimeState: { } state } item ||
                     !(tool is MiningLaserItemDefinition ? runtime.MiningActive : runtime.RepairActive) ||
                     !state.TryPulse(tick, tool.PulseInterval)) continue;
-                if (!prepared)
-                {
-                    _query.PrepareTool(world, ship);
-                    prepared = true;
-                }
                 var origin = ship.GlobalTransform * ship.ShipRuntime.ToolFixturePoint;
-                var endpoint = origin + ship.GlobalTransform.X.Normalized() * (float)tool.Range;
-                var hit = _query.Cast(origin, endpoint);
+                var repairsSelf = tool is RepairingLaserItemDefinition && (tool.Targets & TargetCategories.Self) != 0;
+                var hit = default(HitscanContact);
+                if (!repairsSelf || tool.Targets != TargetCategories.Self)
+                {
+                    if (!prepared)
+                    {
+                        _query.PrepareTool(world, ship);
+                        prepared = true;
+                    }
+                    var endpoint = origin + ship.GlobalTransform.X.Normalized() * (float)tool.Range;
+                    hit = _query.Cast(origin, endpoint);
+                }
+                if (repairsSelf && !hit.Hit)
+                    hit = new(true, ship.GlobalPosition, default, ship);
                 var durationTicks = checked((int)(state.NextPulseTick - tick));
                 Accepted?.Invoke(new(tick, ship.EntityId, item.Id.Value, state.Sequence,
                     tool is MiningLaserItemDefinition ? ToolKind.Mining : ToolKind.Repairing,
                     tool.Presentation.Index, durationTicks, origin, hit.Position));
-                if (tool is MiningLaserItemDefinition mining && hit.AsteroidInstanceId > 0)
+                if (tool is MiningLaserItemDefinition mining && (tool.Targets & TargetCategories.Neutral) != 0 &&
+                    hit.AsteroidInstanceId > 0)
                 {
                     world.MineAsteroid(hit.AsteroidInstanceId, mining,
                         durationTicks / (double)GamePlaySystem.SimulationTiming.StepsPerSecond, hit.Position, tick, ship.ShipRuntime);
                     if (world.TryGetAsteroidIdentity(hit.AsteroidInstanceId, out var field, out var generation, out var slot))
                         MiningHit?.Invoke(new(tick, ship.EntityId, item.Id.Value, state.Sequence, field, generation, slot));
                 }
-                else if (tool is RepairingLaserItemDefinition repair && hit.Target is { } target)
+                else if (tool is RepairingLaserItemDefinition repair && hit.Target is { } target &&
+                    tool.Targets.Allows(runtime, target.ShipRuntime))
                     target.ShipRuntime.Repair(repair.Repaired * ((state.NextPulseTick - tick) / (double)GamePlaySystem.SimulationTiming.StepsPerSecond));
             }
         }

@@ -1,6 +1,7 @@
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Tests.LoadoutSystem;
 
@@ -39,7 +40,7 @@ public sealed class LoadoutValidationTests
         var definitions = new ItemDefinition[items.All.Count];
         for (var index = 0; index < definitions.Length; index++)
             definitions[index] = items.All[index].Id == engine
-                ? new ConsumableItemDefinition(engine, "Invalid engine", "Consumables", "", false, 1, null!) { Mass = 0 }
+                ? new ConsumableItemDefinition(engine, "Invalid engine", "Consumables", "", false, 1, null!) { Mass = 0, Targets = TargetCategories.Self }
                 : items.All[index];
         var source = new CatalogueSource("invalid-items.yml", "items.schema.yml", "Items");
         var invalid = new DefinitionSet<ItemDefinition>(definitions, source);

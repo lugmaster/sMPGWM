@@ -52,6 +52,7 @@ public sealed partial class ShipRuntime : IDisposable
     public int FactionId { get; private set; }
     public bool IsAlive => !_disposed && !_conditions.Contains("dead");
     public long Revision { get; private set; } = 1;
+    internal long LastHitRevision { get; private set; }
     public event Action? Changed;
 
     public ShipRuntime()
@@ -333,9 +334,16 @@ public sealed partial class ShipRuntime : IDisposable
     private void ChangeShield(double current) =>
         _shieldSystem.Change(current, ResolvedShipStats, InstalledShipConfiguration.HasShieldGenerator, AuthoritativeTick);
 
-    public bool IsAllyOf(ShipRuntime other) => ReferenceEquals(this, other) || IsAlliedFaction(other.FactionId);
+    public ShipRelation RelationTo(ShipRuntime other) => ReferenceEquals(this, other)
+        ? ShipRelation.Allied : RelationBetween(FactionId, other.FactionId);
 
-    internal bool IsAlliedFaction(int factionId) => FactionId != 0 && FactionId == factionId;
+    internal static ShipRelation RelationBetween(int observerFaction, int targetFaction)
+    {
+        if (observerFaction == 0 || targetFaction == 0) return ShipRelation.Neutral;
+        return observerFaction == targetFaction ? ShipRelation.Allied : ShipRelation.Hostile;
+    }
+
+    public bool IsAllyOf(ShipRuntime other) => RelationTo(other) == ShipRelation.Allied;
 
     public bool SetFaction(int factionId)
     {
@@ -433,6 +441,7 @@ public sealed partial class ShipRuntime : IDisposable
         if (dies) EnterDeath(configurationRevision);
         else if (IsCloaked && healthDamage > 0) RecordCloakDamage(healthDamage);
         Revision = revision;
+        if (absorbed > 0 || healthDamage > 0) LastHitRevision = revision;
         if (publish) PublishChanges();
         return new(absorbed, healthDamage, protectedByShield, dies);
     }
@@ -508,14 +517,15 @@ public sealed partial class ShipRuntime : IDisposable
         if (!_committing && !_disposed) Changed?.Invoke();
     }
 
-    internal bool ApplyBehaviour(SupportedBehaviour definition, long tick, long instance, out bool created, BehaviourSource source = default, string? casterId = null, int faction = 0)
+    internal bool ApplyBehaviour(SupportedBehaviour definition, long tick, long instance, out bool created,
+        BehaviourSource source = default, string? casterId = null, int faction = 0, TargetCategories affectedTargets = TargetCategories.None)
     {
         if (!IsAlive) { created = false; return false; }
         ValidateReloadCancellation();
         var nextRevision = checked(Revision + 1);
         var previous = ResolvedShipStats;
         var movementAvailable = MovementAvailable;
-        if (!ShipEffectState.Apply(definition, tick, instance, out created, source, casterId, faction)) return false;
+        if (!ShipEffectState.Apply(definition, tick, instance, out created, source, casterId, faction, affectedTargets)) return false;
         ShipEffectState.SynchronizeConditions(_conditions);
         ApplyStatConsequences(previous, movementAvailable);
         Revision = nextRevision;
@@ -557,9 +567,10 @@ public sealed partial class ShipRuntime : IDisposable
         bool energyDepleted, bool shieldProtectionAvailable, long shieldDowntimeDeadline, long authoritativeTick,
         long configurationRevision, bool afterburnerActive, double healthCurrent,
         InstalledShipConfiguration configuration, IReadOnlyList<AbilityCooldownState>? cooldowns = null, double toolEnergyConsumption = 0,
-        AbilityDefinitions? abilities = null, HightechState hightech = default)
+        AbilityDefinitions? abilities = null, HightechState hightech = default, long lastHitRevision = 0)
     {
         if (_disposed || revision <= Revision || authoritativeTick < AuthoritativeTick || configurationRevision < ConfigurationRevision) return false;
+        if (lastHitRevision < LastHitRevision || lastHitRevision > revision) throw new ArgumentException("Invalid hit revision.");
         ValidateCooldowns(cooldowns ?? Array.Empty<AbilityCooldownState>());
         ValidateConfirmation(current, behaviours, factionId, conditions, stats, energyCurrent,
             energyDepleted, shieldProtectionAvailable, shieldDowntimeDeadline, authoritativeTick,
@@ -582,6 +593,7 @@ public sealed partial class ShipRuntime : IDisposable
         InstallHightech(hightech);
         AuthoritativeTick = authoritativeTick;
         ConfigurationRevision = configurationRevision;
+        LastHitRevision = lastHitRevision;
         _initialized = true;
         CopyConfirmedState(revision, behaviours, factionId, conditions, abilities);
         ConfirmCooldowns(cooldowns ?? Array.Empty<AbilityCooldownState>());
@@ -591,12 +603,14 @@ public sealed partial class ShipRuntime : IDisposable
 
     internal void ValidateSyncState(ShipGameplaySyncState state, AbilityDefinitions? abilities = null)
     {
+        if (state.LastHitRevision < LastHitRevision) throw new ArgumentException("Stale hit revision.");
         ValidateSyncShape(state, abilities);
     }
 
     internal static void ValidateSyncShape(ShipGameplaySyncState state, AbilityDefinitions? abilities = null)
     {
         if (state.Revision < 1) throw new ArgumentException("Invalid gameplay revision.");
+        if (state.LastHitRevision < 0 || state.LastHitRevision > state.Revision) throw new ArgumentException("Invalid hit revision.");
         ValidateCooldowns(state.Cooldowns);
         ValidateConfirmation(state.Current, state.Behaviours, state.FactionId, state.Conditions, state.ResolvedShipStats,
             state.EnergyCurrent, state.EnergyDepleted, state.ShieldProtectionAvailable, state.ShieldDowntimeDeadline,

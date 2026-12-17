@@ -7,6 +7,7 @@ public sealed record EnemyWeaponDefinition(WeaponDeliveryType DeliveryType, Enem
     WeaponPresentationDefinition Presentation, string DamageSource, double Damage, double AttackSpeed, double Range,
     double SpreadDegrees, int AmmoCapacity = 0, double ReloadDuration = 0)
 {
+    public required TargetCategories Targets { get; init; }
     public double EnergyPerShot { get; init; }
     public double ArmorPenetrationPercent { get; init; }
     public double ShieldDamageMultiplier { get; init; } = 1;

@@ -21,7 +21,7 @@ public static class AbilityActivationResultText
         AbilityActivationResult.BlockedByCondition => "Rejected: blocked by condition",
         AbilityActivationResult.TargetIsNotALivingHostile => "Rejected: target is not an eligible hostile ship",
         AbilityActivationResult.TargetIsNotALivingAlly => "Rejected: target is not an eligible ally",
-        AbilityActivationResult.InvalidTarget => "This item cannot be used on that target",
+        AbilityActivationResult.InvalidTarget => "This ability cannot be used on that target",
         AbilityActivationResult.OutOfRange => "Rejected: out of range",
         AbilityActivationResult.CasterChanged => "Rejected: caster changed",
         AbilityActivationResult.UnknownAbility => "Rejected: unknown ability",

@@ -4,6 +4,7 @@ public readonly record struct ShipResourceUpdate(long Revision, double Shield, d
     long ConfigurationRevision, long Tick, long ShieldDeadline, bool Depleted, bool Protected,
     bool Afterburner, double Health)
 {
+    public long LastHitRevision { get; init; }
     public double ToolEnergyConsumption { get; init; }
     public HightechState Hightech { get; init; }
 }

@@ -66,11 +66,12 @@ public sealed class ShipWeaponController(ShipController ship)
 
     internal readonly record struct Binding(ulong Id, WeaponRuntimeState State, EffectiveWeaponValues Values,
         double Range, double SpreadDegrees, double EnergyPerShot, int Profile, byte Groups,
+        TargetCategories Targets, TargetCategories AffectedTargets,
         float ProjectileSpeed = 0, double FlightDurationTicks = 0, ProjectileDefinition? Projectile = null)
     {
         internal Binding(ItemEntity item, WeaponItemDefinition weapon, EffectiveWeaponValues values, WeaponExecutionPlan plan, byte groups)
             : this(item.Id.Value, item.WeaponRuntimeState!, values, weapon.Range, weapon.SpreadDegrees,
                 weapon.Supply is EnergySupplyDefinition energy ? energy.EnergyPerShot : 0, plan.Profile, groups,
-                plan.ProjectileSpeed, plan.FlightDurationTicks, weapon.Projectile) { }
+                weapon.Targets, weapon.AffectedTargets, plan.ProjectileSpeed, plan.FlightDurationTicks, weapon.Projectile) { }
     }
 }

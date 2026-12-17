@@ -21,15 +21,18 @@ public sealed class HitscanQuery : IDisposable
         CollideWithBodies = true, CollideWithAreas = false, HitFromInside = true
     };
 
-    public void Prepare(GameWorld world, ShipController shooter) =>
-        Prepare(world, shooter.EntityId, shooter.ShipRuntime.FactionId);
+    public void Prepare(GameWorld world, ShipController shooter, TargetCategories targets) =>
+        Prepare(world, shooter.EntityId, shooter.ShipRuntime.FactionId, targets);
 
-    internal void Prepare(GameWorld world, string shooterId, int factionId)
+    internal void Prepare(GameWorld world, string shooterId, int factionId, TargetCategories targets)
     {
         Reset(world);
         foreach (var other in world.Ships)
-            if (other.EntityId == shooterId || other.ShipRuntime.IsAlive && other.ShipRuntime.IsAlliedFaction(factionId))
+        {
+            var self = other.EntityId == shooterId;
+            if ((self || other.ShipRuntime.IsAlive) && !targets.Allows(factionId, other.ShipRuntime.FactionId, self))
                 Exclude(other.GetRid());
+        }
     }
 
     public void PrepareTool(GameWorld world, ShipController shooter)

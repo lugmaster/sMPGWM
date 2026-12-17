@@ -696,7 +696,13 @@ public partial class StationCraftingMenu : VBoxContainer
         if (_bound) _gestures.Register(cell, collection, draggable: collection, droppable: !collection);
     }
 
-    private bool CanDropOnCell(ClickableIcon target, Variant data) => CanDrop(data);
+    private bool CanDropOnCell(ClickableIcon target, Variant data) =>
+        CanDrop(data) && target.Binding is ItemCellBinding binding && Fits(binding);
+
+    private bool Fits(ItemCellBinding? target) =>
+        target?.Entity is not { } item || _carried != null && item.ItemDefinition.CanStack &&
+        item.DefinitionId == _carried.DefinitionId && _carryQuantity <= item.ItemDefinition.StackLimit - item.Count;
+
     private void DropOnCell(ClickableIcon target, Variant data) => Drop(data, target.Binding as ItemCellBinding);
 
     private void ConfirmSplit(ClickableIcon cell, bool collection, int quantity)
@@ -746,8 +752,18 @@ public partial class StationCraftingMenu : VBoxContainer
         _carryCargoRevision = _inventory.InventorySnapshot.Revision;
         _gestures.Source = cell;
         cell.DismissTooltip();
-        _pointer.UpdateDisplay(cell.IconTexture, $"Pick up {quantity} x {item.ItemDefinition.DisplayName}: place in ship cargo", true);
+        _pointer.TrackTarget(UpdateCarryDisplay);
         return true;
+    }
+
+    private void UpdateCarryDisplay(Control? hovered)
+    {
+        if (_carried == null) return;
+        var canDrop = _gestures.TryGetTarget(hovered, out var collection, out var target) && !collection &&
+            CarryCurrent() && (target == null || target.Binding is ItemCellBinding binding && Fits(binding));
+        var message = _gestures.NativeDrag ? "Place in ship cargo" :
+            $"Pick up {_carryQuantity} x {_carried.ItemDefinition.DisplayName}: place in ship cargo";
+        _pointer.UpdateDisplay(_gestures.Source?.IconTexture, message, !_gestures.NativeDrag, canDrop);
     }
 
     private bool CarryCurrent() => _carried != null && _network?.CraftingPending == false &&
@@ -757,6 +773,7 @@ public partial class StationCraftingMenu : VBoxContainer
     private void Submit(ItemCellBinding? target = null)
     {
         if (!CarryCurrent()) { CancelCarry(); return; }
+        if (!Fits(target)) return;
         var item = _carried!;
         var quantity = _carryQuantity;
         CancelCarry();
@@ -774,7 +791,7 @@ public partial class StationCraftingMenu : VBoxContainer
     {
         if (_gestures.Source != cell || !CarryCurrent()) return default;
         var data = _gestures.BeginDrag(cell);
-        _pointer.UpdateDisplay(cell.IconTexture, "Place in ship cargo", false);
+        _pointer.TrackTarget(UpdateCarryDisplay);
         return data;
     }
 

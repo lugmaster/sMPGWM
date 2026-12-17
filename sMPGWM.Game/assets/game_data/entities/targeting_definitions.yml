@@ -3,49 +3,42 @@ SchemaVersion: "4.0"
 TargetingDefinitions:
 - Id: self
   DisplayName: Self
-  Description: "Only the living caster."
-  Relation: Self
+  Description: "Living ship without a range limit."
+  Kind: Ship
   LifeState: Alive
   MechanicalOnly: false
-- Id: support
-  DisplayName: Support
-  Description: "The caster or a living allied ship."
-  Relation: SelfOrAlly
+- Id: ship
+  DisplayName: Ship
+  Description: "A living ship in range."
+  Kind: Ship
   LifeState: Alive
   MechanicalOnly: false
   MaxRange: 600
-- Id: revivableAlly
-  DisplayName: Revivable Ally
-  Description: "Another allied wreck that has not chosen respawn."
-  Relation: AllyOther
+- Id: wreck
+  DisplayName: Revivable Wreck
+  Description: "A wreck whose pilot has not requested respawn."
+  Kind: Ship
   LifeState: RevivableWreck
   MechanicalOnly: false
   MaxRange: 600
-- Id: hostile
-  DisplayName: Hostile
-  Description: "A selected living hostile ship."
-  Relation: Hostile
-  LifeState: Alive
-  MechanicalOnly: false
-  MaxRange: 600
-- Id: hostileMechanical
-  DisplayName: Hostile Mechanical
-  Description: "A selected living hostile mechanical ship."
-  Relation: Hostile
+- Id: mechanical
+  DisplayName: Mechanical Ship
+  Description: "A living mechanical ship in range."
+  Kind: Ship
   LifeState: Alive
   MechanicalOnly: true
   MaxRange: 600
-- Id: hostileArea
-  DisplayName: Hostile Area
-  Description: "Living hostile ships around the context position; includes the carrier if eligible."
-  Relation: Hostile
+- Id: area
+  DisplayName: Area
+  Description: "Living ships around the effect centre."
+  Kind: Area
   LifeState: Alive
   MechanicalOnly: false
   Radius: 200
 - Id: point
   DisplayName: World Point
   Description: "A point in space within casting range."
-  Relation: Point
+  Kind: Point
   LifeState: Alive
   MechanicalOnly: false
   MaxRange: 600

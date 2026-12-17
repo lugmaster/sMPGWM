@@ -73,7 +73,9 @@ internal static class GameplayDefinitionParser
 
     public static AbilityDefinition Ability(JToken r) => new(
         Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"), r["Icon"] is { Type: JTokenType.String } icon ? IconReferences.GetReference((string)icon!) : null,
-        Text(r, "TargetingId"), Text(r, "EffectId"), EnumValue<ActivationKind>(r, "Activation"),
+        Text(r, "TargetingId"), TargetCategoryParser.Read(r, "Targets", allowEmpty: true),
+        r["AffectedTargets"] == null ? null : TargetCategoryParser.Read(r, "AffectedTargets", allowEmpty: true),
+        Text(r, "EffectId"), EnumValue<ActivationKind>(r, "Activation"),
         Strings(r, "BlockedByConditions"));
 
     public static AbilitySourceEntry[] Abilities(JToken? entries)

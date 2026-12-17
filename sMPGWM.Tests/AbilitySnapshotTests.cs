@@ -91,6 +91,9 @@ public sealed class AbilitySnapshotTests
         Assert.That(decoded[0].Stats.HealthCapacity, Is.EqualTo(88).Within(1e-8));
         using var stacks = row[3].AsGodotArray();
         using var first = stacks[0].AsGodotArray();
+        first[11] = 256;
+        Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out _), Is.False);
+        first[11] = 0;
         first[10] = int.MaxValue;
         Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out _), Is.False);
         first[10] = 0;

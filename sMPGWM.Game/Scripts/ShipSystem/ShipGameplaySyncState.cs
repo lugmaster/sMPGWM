@@ -6,7 +6,7 @@ namespace sMPGWM.Scripts.ShipSystem;
 
 internal class ShipGameplaySyncState
 {
-    public long Revision, ShieldDowntimeDeadline, AuthoritativeTick, ConfigurationRevision;
+    public long Revision, LastHitRevision, ShieldDowntimeDeadline, AuthoritativeTick, ConfigurationRevision;
     public double Current, EnergyCurrent, HealthCurrent, ToolEnergyConsumption;
     public int FactionId;
     public bool EnergyDepleted, ShieldProtectionAvailable, AfterburnerActive;

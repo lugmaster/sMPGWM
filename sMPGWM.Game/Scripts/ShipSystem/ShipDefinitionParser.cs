@@ -88,6 +88,8 @@ internal static class ShipDefinitionParser
         if (row["Weapon"] is not JObject weapon || row["Drops"] is not JArray drops || row["Abilities"] is not JArray abilities)
             throw new ArgumentException("Enemies require Weapon, Drops and Abilities.");
         var delivery = EnumValue<WeaponDeliveryType>(weapon, "DeliveryType");
+        if (weapon["AffectedTargets"] != null)
+            throw new ArgumentException("Enemy Weapon.AffectedTargets is not supported for hitscan delivery.");
         var source = weapons.DamageSource(Text(weapon, "DamageSource"));
         var interaction = source.Interaction(delivery);
         var attack = new EnemyWeaponDefinition(delivery,
@@ -96,6 +98,7 @@ internal static class ShipDefinitionParser
             Number(weapon, "Range"), Number(weapon, "SpreadDegrees"), (int?)weapon["AmmoCapacity"] ?? 0,
             OptionalNumber(weapon, "ReloadDuration") ?? 0)
         {
+            Targets = TargetCategoryParser.Read(weapon, "Targets"),
             EnergyPerShot = Number(weapon, "EnergyPerShot"),
             ArmorPenetrationPercent = interaction.ArmorPenetrationPercent,
             ShieldDamageMultiplier = interaction.ShieldDamageMultiplier,

@@ -4,6 +4,7 @@ using Godot;
 using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.CollisionSystem;
 using sMPGWM.Scripts.EquipmentSystem;
+using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.ToolSystem;
@@ -15,6 +16,56 @@ namespace sMPGWM.Tests;
 [Category("Godot")]
 public sealed class ToolSimulationTests
 {
+    [TestCase(TargetCategories.Self, 2, true, 53, 50)]
+    [TestCase(TargetCategories.Allied, 2, true, 50, 50)]
+    [TestCase(TargetCategories.Neutral, 0, true, 50, 53)]
+    [TestCase(TargetCategories.Self | TargetCategories.Enemy, 2, true, 50, 53)]
+    [TestCase(TargetCategories.Self | TargetCategories.Enemy, 2, false, 53, 50)]
+    public void RepairLaserRespectsItsOwnCategories(TargetCategories targets, int faction, bool inBeam,
+        int expectedSelf, int expectedOther)
+    {
+        var world = CreateWorld();
+        using var tools = new ToolSimulation(world);
+        var body = PhysicsServer2D.BodyCreate();
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        try
+        {
+            world.ApproveSpawn(2, PlayerStartupData.Create());
+            var ship = world.Players[1].ControlledShip!;
+            var target = world.Players[2].ControlledShip!;
+            target.ShipRuntime.SetFaction(faction);
+            Equip(ship, "repairing_laser_mk1", "tool_2");
+            var container = ship.EquipmentController.ItemContainer;
+            var slots = (ItemEntity?[])container.Entities.Clone();
+            var index = ship.EquipmentController.FindSlot("tool_2");
+            var item = slots[index]!;
+            var definition = (RepairingLaserItemDefinition)item.ItemDefinition;
+            slots[index] = new ItemEntity(item.Id, definition with { Targets = targets }, 1);
+            Assert.That(world.ItemStore.Confirm([new(container, slots, container.Revision + 1)]), Is.True);
+            ship.GlobalPosition = new(10000, 10000);
+            if (inBeam)
+            {
+                PhysicsServer2D.ShapeSetData(shape, 10f);
+                AddBody(body, shape, ship, ship.GlobalPosition + Vector2.Right * 100);
+                PhysicsServer2D.BodyAttachObjectInstanceId(body, target.GetInstanceId());
+            }
+            ship.ShipRuntime.SetShieldCurrent(0);
+            ship.ShipRuntime.SetHealthCurrent(50);
+            target.ShipRuntime.SetShieldCurrent(0);
+            target.ShipRuntime.SetHealthCurrent(50);
+            Toggle(ship, tools, "tool_2");
+            tools.Step(1, _ => true);
+            Assert.That(ship.ShipRuntime.Health.Current, Is.EqualTo(expectedSelf));
+            Assert.That(target.ShipRuntime.Health.Current, Is.EqualTo(expectedOther));
+        }
+        finally
+        {
+            PhysicsServer2D.FreeRid(body);
+            PhysicsServer2D.FreeRid(shape);
+            world.Clear(); world.Free();
+        }
+    }
+
     [Test]
     public void RepairHitsAlliesOnlyWhenUnshieldedAndTogglingKeepsCooldown()
     {

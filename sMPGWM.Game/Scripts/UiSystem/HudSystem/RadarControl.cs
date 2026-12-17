@@ -78,7 +78,7 @@ public partial class RadarControl : Control
         {
             var offset = sample - observer.DisplayedPosition;
             var point = center + offset * (float)(Math.Max(0, radius - 4) / Math.Max(1, _sensors.Range));
-            DrawCircle(point, 3, ShipRelationPalette.For(false), false, 1, true);
+            DrawCircle(point, 3, ShipRelationPalette.Hostile, false, 1, true);
         }
         for (var i = 0; i < _sensors.ContactCount; i++)
         {
@@ -93,7 +93,7 @@ public partial class RadarControl : Control
                 ? Math.Min(Math.Max(0, radius - 4), length / _sensors.Range * radius) / length : 0;
             x *= scale; y *= scale;
             var plotted = new Vector2((float)x, (float)y);
-            var color = ShipRelationPalette.For(observer.ShipRuntime.IsAllyOf(target.ShipRuntime));
+            var color = ShipRelationPalette.For(observer.ShipRuntime.RelationTo(target.ShipRuntime));
             DrawRect(new Rect2(center + plotted - new Vector2(2, 2), new Vector2(4, 4)), color);
             if (ReferenceEquals(target, _sensors.SelectedTarget?.Ship))
                 DrawRect(new Rect2(center + plotted - new Vector2(5, 5), new Vector2(10, 10)), color, false);

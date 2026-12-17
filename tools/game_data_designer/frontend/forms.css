@@ -23,6 +23,9 @@ textarea.schema-input { resize: vertical; min-height: 58px; }
 .schema-hint { color: #91a1b9; font-size: 0.8125rem; margin: 5px 0 0; }
 .schema-null-toggle { display: flex; align-items: center; gap: 7px; color: #91a1b9; margin-bottom: 5px; }
 .schema-null-toggle input { accent-color: var(--accent, #65cdb1); }
+.schema-targets { display: flex; flex-wrap: wrap; gap: 5px 12px; }
+.schema-targets label { display: inline-flex; align-items: center; gap: 5px; }
+.schema-targets input { margin: 0; accent-color: var(--accent, #65cdb1); }
 .schema-null-value, .schema-empty { color: #788aa3; font-style: italic; font-size: 0.8125rem; }
 .schema-variant { margin-bottom: 10px; border-color: #48667b; }
 .schema-errors { border: 1px solid #6c3e45; background: #34242b; color: #f3b2b0; border-radius: 6px; padding: 10px; margin-top: 12px; font-size: 0.8125rem; overflow-wrap: anywhere; }

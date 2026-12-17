@@ -50,21 +50,23 @@ public sealed class SpaceStationSensorCombatTests
         var shooter = world.Players[1].ControlledShip!;
         var station = InstallStation(world);
         shooter.GlobalPosition = new(-2000, 0);
-        Assert.That(ProjectileTarget.Select(world, shooter, -station.Id, null), Is.EqualTo(default(ProjectileTarget)));
+        Assert.That(ProjectileTarget.Select(world, shooter, -station.Id, null, TargetCategories.Enemy), Is.EqualTo(default(ProjectileTarget)));
         shooter.GlobalPosition = Vector2.Zero;
-        var target = ProjectileTarget.Select(world, shooter, -station.Id, null);
-        Assert.That(target.TryGetPosition(world, 1, out var position), Is.True);
+        var target = ProjectileTarget.Select(world, shooter, -station.Id, null, TargetCategories.Enemy);
+        Assert.That(target.TryGetPosition(world, shooter.EntityId, 1, TargetCategories.Enemy, out var position), Is.True);
         Assert.That(position, Is.EqualTo(station.Position));
         var radius = world.StationAssets!.Get(station.DefinitionIndex).Radius;
         var damage = DamageRequest.Neutral(20);
         var shield = station.Runtime.Shield;
-        Assert.That(ProjectileBlast.Apply(world, position, radius, shooter.EntityId, 1, null, 0, damage, 0, new ShipController[10], out _), Is.False);
+        Assert.That(ProjectileBlast.Apply(world, position, radius, shooter.EntityId, 1,
+            TargetCategories.Enemy, TargetCategories.Enemy, null, 0, damage, 0, new ShipController[10], out _), Is.False);
         Assert.That(station.Runtime.Shield, Is.EqualTo(shield - 20));
-        Assert.That(ProjectileBlast.Apply(world, PickPoint(world, station), 1, shooter.EntityId, 1, null, station.Id, damage, 0, new ShipController[10], out _), Is.True);
+        Assert.That(ProjectileBlast.Apply(world, PickPoint(world, station), 1, shooter.EntityId, 1,
+            TargetCategories.Enemy, TargetCategories.Enemy, null, station.Id, damage, 0, new ShipController[10], out _), Is.True);
         Assert.That(station.Runtime.Shield, Is.EqualTo(shield - 40));
         world.DamageSpaceStation(station.Id, 100000, 0);
-        Assert.That(target.TryGetPosition(world, 1, out _), Is.False);
-        Assert.That(ProjectileTarget.Select(world, shooter, -station.Id, null), Is.EqualTo(default(ProjectileTarget)));
+        Assert.That(target.TryGetPosition(world, shooter.EntityId, 1, TargetCategories.Enemy, out _), Is.False);
+        Assert.That(ProjectileTarget.Select(world, shooter, -station.Id, null, TargetCategories.Enemy), Is.EqualTo(default(ProjectileTarget)));
     }
 
     [Test]
@@ -139,7 +141,7 @@ public sealed class SpaceStationSensorCombatTests
             PhysicsServer2D.ShapeSetData(shape, 60f);
             PhysicsServer2D.BodyAddShape(body!.GetRid(), shape);
             PhysicsServer2D.BodySetState(body.GetRid(), PhysicsServer2D.BodyState.Transform, new Transform2D(0, station.Position));
-            query.Prepare(world, shooter);
+            query.Prepare(world, shooter, TargetCategories.Enemy);
             var hit = query.Cast(Vector2.Zero, new Vector2(1000, 0));
             Assert.That(hit.StationInstanceId, Is.EqualTo(station.Id));
             Assert.That(hit.Target, Is.Null);

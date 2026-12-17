@@ -1,5 +1,4 @@
 using Godot;
-using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.SensorSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
@@ -10,10 +9,8 @@ public partial class TargetBracketControl : Control
 {
     public ShipSensorController? ShipSensorController { get; set; }
     private readonly Vector2[] _corners = new Vector2[4];
+    private readonly Vector2[] _bracketSegments = new Vector2[16];
     private readonly Vector2[] _triangle = new Vector2[3];
-    private readonly ShipController?[] _ships = new ShipController?[WorldTopology.MaxEntities];
-    private readonly Sprite2D?[] _sprites = new Sprite2D?[WorldTopology.MaxEntities];
-    private int _cachedCount;
     private static readonly Vector2[] RangeCircle = CreateRangeCircle();
     private readonly Vector2[] _rangePoints = new Vector2[97];
 
@@ -30,35 +27,23 @@ public partial class TargetBracketControl : Control
     public override void _Draw()
     {
         var sensors = ShipSensorController;
-        var count = sensors?.IsAvailable == true ? sensors.ContactCount : 0;
-        for (var i = count; i < _cachedCount; i++) { _ships[i] = null; _sprites[i] = null; }
-        _cachedCount = count;
-        if (sensors?.Observer is not { } observer || !sensors.IsAvailable) return;
+        if (sensors?.Observer is not { } observer) return;
         var viewport = new Rect2(Vector2.Zero, Size);
         var screenToHud = GetScreenTransform().AffineInverse();
         var worldToHud = screenToHud * observer.GetScreenTransform() * observer.GlobalTransform.AffineInverse();
+        var selected = sensors.SelectedTarget?.Ship;
+        foreach (var ship in sensors.World.Ships)
+        {
+            if (ReferenceEquals(ship, observer) || ReferenceEquals(ship, selected)) continue;
+            DrawShipMarker(observer, ship, viewport, worldToHud, false);
+        }
+        if (!sensors.IsAvailable) return;
+        if (selected != null) DrawShipMarker(observer, selected, viewport, worldToHud, true);
         if (sensors.Waypoint is { } waypoint)
         {
             var point = worldToHud * waypoint.Position;
             if (point.IsFinite() && !viewport.HasPoint(point))
                 DrawIndicator(point, viewport.Grow(-18), SensorPalette.Waypoint, true);
-        }
-        for (var i = 0; i < count; i++)
-        {
-            var ship = sensors.GetContact(i);
-            if (!GodotObject.IsInstanceValid(ship) || ship.IsQueuedForDeletion() || !ship.IsInsideTree()) continue;
-            if (!ReferenceEquals(_ships[i], ship))
-            {
-                _ships[i] = ship;
-                _sprites[i] = ship.GetNodeOrNull<Sprite2D>("ShipVisuals/Sprite2D");
-            }
-            if (_sprites[i] is not { } sprite) continue;
-            var selected = ReferenceEquals(sensors.SelectedTarget?.Ship, ship);
-            var color = selected ? ShipRelationPalette.For(observer.ShipRuntime.IsAllyOf(ship.ShipRuntime)) : SensorPalette.Contact;
-            var transform = screenToHud * sprite.GetScreenTransform();
-            var bounds = TargetIndicatorGeometry.ProjectBounds(sprite.GetRect().Grow(4), transform, _corners);
-            if (!viewport.Intersects(bounds, true)) DrawIndicator(worldToHud * ship.DisplayedPosition, viewport, color, selected);
-            else if (selected) DrawBrackets(color);
         }
 
         if (sensors.SelectedTarget?.Station is { } station && sensors.World.IsSelectableSpaceStation(station) &&
@@ -96,21 +81,46 @@ public partial class TargetBracketControl : Control
         else DrawBrackets(SensorPalette.Asteroid);
     }
 
+    private void DrawShipMarker(ShipController observer, ShipController ship, Rect2 viewport, Transform2D worldToHud, bool selected)
+    {
+        if (!IsInstanceValid(ship) || ship.IsQueuedForDeletion() || !ship.IsVisibleInTree() ||
+            !ship.ShipRuntime.IsAlive || !ship.ShipRuntime.IsVisibleTo(observer.ShipRuntime)) return;
+
+        var sprite = ship.ShipPresentation.Sprite;
+        var transform = worldToHud * sprite.GlobalTransform;
+        var rect = sprite.GetRect();
+        var relation = observer.ShipRuntime.RelationTo(ship.ShipRuntime);
+        var color = ShipRelationPalette.For(relation);
+        if (!viewport.Intersects(transform * rect, true))
+        {
+            if (ShipSensorController.CanScan(observer, ship.GlobalPosition))
+                DrawIndicator(transform.Origin, viewport, color, selected);
+            return;
+        }
+        var width = TargetIndicatorGeometry.ShipBracketWidth(relation, selected);
+        if (width == 0) return;
+        TargetIndicatorGeometry.WriteCorners(rect.Grow(4), transform, _corners);
+        DrawBrackets(color, width);
+    }
+
     private void DrawIndicator(Vector2 target, Rect2 viewport, Color color, bool selected)
     {
-        TargetIndicatorGeometry.WriteTriangle(target, viewport, selected ? 13 : 9, _triangle);
+        TargetIndicatorGeometry.WriteTriangle(target, viewport, selected, _triangle);
         DrawColoredPolygon(_triangle, color);
     }
 
-    private void DrawBrackets(Color color)
+    private void DrawBrackets(Color color, float width = 2)
     {
         for (var i = 0; i < 4; i++)
         {
             var corner = _corners[i];
             var next = _corners[(i + 1) % 4] - corner;
             var previous = _corners[(i + 3) % 4] - corner;
-            DrawLine(corner, corner + next.Normalized() * Mathf.Min(12, next.Length() * .25f), color, 2, true);
-            DrawLine(corner, corner + previous.Normalized() * Mathf.Min(12, previous.Length() * .25f), color, 2, true);
+            var start = i * 4;
+            _bracketSegments[start] = _bracketSegments[start + 2] = corner;
+            _bracketSegments[start + 1] = corner + (next * .25f).LimitLength(12);
+            _bracketSegments[start + 3] = corner + (previous * .25f).LimitLength(12);
         }
+        DrawMultiline(_bracketSegments, color, width, true);
     }
 }

@@ -180,6 +180,22 @@ public sealed class StationBoardingMenuTests
     }
 
     [Test]
+    public void TradeCursorDistinguishesTheSourceCargoAndOutsideTheGrids()
+    {
+        using var fixture = new TradingMenuFixture();
+        var pointer = fixture.Menu.Trading.GetNode<ItemPointerOverlay>("TradePointer");
+        Click(fixture.Offer);
+        pointer.UpdateTarget(fixture.Offer);
+        Assert.That(Cursors.Current, Is.EqualTo(CursorKind.Disabled));
+        pointer.UpdateTarget(Empty(fixture.Cargo));
+        Assert.That(Cursors.Current, Is.EqualTo(CursorKind.Default));
+        pointer.UpdateTarget(null);
+        Assert.That(Cursors.Current, Is.EqualTo(CursorKind.Disabled));
+        fixture.Menu.Unbind();
+        Assert.That(Cursors.Current, Is.EqualTo(CursorKind.Default));
+    }
+
+    [Test]
     public void NativeDragTransfersTheWholeStackAndViewChangesInvalidateIt()
     {
         using var fixture = new TradingMenuFixture();

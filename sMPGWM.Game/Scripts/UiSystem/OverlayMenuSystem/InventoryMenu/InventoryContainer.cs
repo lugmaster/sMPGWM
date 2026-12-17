@@ -33,6 +33,8 @@ public partial class InventoryContainer : VBoxContainer
     public override bool _CanDropData(Vector2 atPosition, Variant data) => DropValidated?.Invoke(data) == true;
     public override void _DropData(Vector2 atPosition, Variant data) => DropRequested?.Invoke(data);
 
+    internal bool IsGridTarget(Control? control) => control == _grid || control is GridContainer && _grid.IsAncestorOf(control);
+
     internal bool IsToolbarControl(Control control) =>
         control == _tabs || _tabs.IsAncestorOf(control) ||
         GetNode<Control>("FilterToolbar").IsAncestorOf(control);

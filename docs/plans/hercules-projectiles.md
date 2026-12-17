@@ -53,7 +53,7 @@ Share the shield calculation between ships and stations. Stations currently have
 ## 2. Replace the heavy weapon data
 
 - Replace all five mocks in `items/heavy_weapon.yml` with `hercules_mk1` through `hercules_mk5`. Use the supplied Mk1 fields, including `Archetype: Canon`, plus `Tier` and `ProjectileId`. Damage is **350, 400, 450, 500, 550**. Keep the other gameplay values fixed. A one-round magazine reloads in 500 ms during the one-second firing interval.
-- Use one shared `heavy_canon_standard` projectile definition with `FirstHostileShipOrWorld` and `Discard`. Each round travels at 800 units/s until impact or expiry after 5,000 ms, covering up to 4,000 units before upgrades. Projectile weapons have no range cap. [Speed and lifetime upgrades](rocket-launcher.md#equipment-upgrades) apply to individual weapons.
+- Use one shared `heavy_canon_standard` projectile definition with `FirstTargetShipOrWorld` and `Discard`. Each round travels at 800 units/s until impact or expiry after 5,000 ms, covering up to 4,000 units before upgrades. Projectile weapons have no range cap. [Speed and lifetime upgrades](rocket-launcher.md#equipment-upgrades) apply to individual weapons.
 - Resolve `ProjectileId` during catalogue loading. Require it for projectile weapons and reject it for hitscan. Update the weapon schemas, parser, compiler, bindings, development loadout, starting inventory and tests. Remove the mock references directly.
 
 ## 3. Simulate flight on the host

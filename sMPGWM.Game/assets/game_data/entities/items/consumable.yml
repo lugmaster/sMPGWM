@@ -4,6 +4,7 @@ Items:
 - Id: salvage_drones
   DisplayName: Salvage Drones
   CategoryId: drone
+  Targets: [Self, Allied, Neutral, Enemy]
   Description: "Revive any eligible wreck in range with up to 50 health."
   StackLimit: 100
   Mass: 1
@@ -14,6 +15,7 @@ Items:
 - Id: repair_drone
   DisplayName: Repair Drone
   CategoryId: drone
+  Targets: [Self, Allied, Neutral, Enemy]
   Description: "Restore up to 35 health to any living ship in range, including your own."
   StackLimit: 10
   Mass: 1
@@ -24,6 +26,7 @@ Items:
 - Id: shield_stabilizing_drone
   DisplayName: Shield Stabilizing Drone
   CategoryId: drone
+  Targets: [Self, Allied, Neutral, Enemy]
   Description: "Give any living ship in range 50 extra shield capacity for 30 seconds. Normal recharge fills it."
   StackLimit: 100
   Mass: 1
@@ -34,6 +37,7 @@ Items:
 - Id: disrupter_drone
   DisplayName: Disrupter Drone
   CategoryId: drone
+  Targets: [Self, Allied, Neutral, Enemy]
   Description: "Disrupt any living mechanical ship in range for 1.5 seconds."
   StackLimit: 100
   Mass: 1
@@ -44,6 +48,7 @@ Items:
 - Id: sabotage_drone
   DisplayName: Sabotage Drone
   CategoryId: drone
+  Targets: [Self, Allied, Neutral, Enemy]
   Description: "Reduce energy production on any living ship in range by 25% for 2.5 seconds."
   StackLimit: 100
   Mass: 1
@@ -54,6 +59,7 @@ Items:
 - Id: battery_drones
   DisplayName: Battery Drones
   CategoryId: drone
+  Targets: [Self, Allied, Neutral, Enemy]
   Description: "Boost energy production on any living ship in range by 25% for 2.5 seconds."
   StackLimit: 100
   Mass: 1

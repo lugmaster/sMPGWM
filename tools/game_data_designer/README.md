@@ -88,6 +88,23 @@ The designer reads schemas when it initializes a database. If you see the old sc
 
 Set `BeamScenePath` and `BeamShaderPath` for mining and repairing lasers. Enter `MiningColor` and `RepairingColor` as red, green and blue values from 0 to 1. Add `PulseSoundPath` to play a sound with each pulse.
 
+## Choose direct and area targets
+
+Use the `Targets` checkboxes on an ability, drone, weapon, tool or enemy's inline `Weapon`. Choose one or more categories from the caster's perspective. `Self` means the caster, `Allied` means another allied ship, `Neutral` covers neutral contacts and `Enemy` covers hostiles. Mining lasers use `[Neutral]` for asteroids. Kits automatically target the user and omit both targeting fields.
+
+For an area effect, use **Add field** to add `AffectedTargets` and choose the categories that can be affected around the impact or effect centre. Set this field independently on each area ability, each drone granting one and each weapon whose projectile has a positive `BlastRadius`. This includes delayed explosions triggered by a behaviour. Omit the field for single-target effects.
+
+```yaml
+Targets: [Enemy]
+AffectedTargets: [Enemy, Neutral]
+```
+
+This example allows an enemy as the direct target and includes neutral ships in the blast. Use `AffectedTargets: []` for no collateral targets. For a point-based area, leave all `Targets` unchecked (`[]`) and select at least one category in `AffectedTargets`.
+
+The `TargetingId` profile defines the target kind (`Ship`, `Point` or `Area`), life state, range or radius and mechanical requirement. Use a ship or point profile on the ability and an area profile on a `CreateArea` or `SearchArea` effect. Cloak, shield block and teleport require `Targets: [Self]`. Revive requires an eligible wreck other than the caster.
+
+A projectile uses the launching weapon, ability or drone's categories to choose its direct hit and surrounding recipients. Its impact abilities run on those recipients, subject to life state, mechanical requirements and immunity. A delayed charge always affects its living carrier once and uses its own `AffectedTargets` for nearby ships. Both keep the original caster and faction even if the ship changes allegiance.
+
 ## Author abilities
 
 Define an ability's targeting, effect, blockers and icon once. Grant it through an `Abilities` entry on each equipment item, runtime, consumable, enemy or projectile. Set `CooldownMs` in milliseconds and use `Costs: []` for free activation. For example, the following item in `items/consumable.yml` reuses the repair effect.
@@ -96,6 +113,7 @@ Define an ability's targeting, effect, blockers and icon once. Grant it through 
 - Id: rapid_repair_drone
   DisplayName: Rapid Repair Drone
   CategoryId: drone
+  Targets: [Self, Allied, Neutral, Enemy]
   Description: "Spend 10 energy to restore up to 35 health to any living ship in range."
   StackLimit: 20
   Mass: 1
@@ -109,13 +127,13 @@ Define an ability's targeting, effect, blockers and icon once. Grant it through 
 
 The `consumable` tab contains the `drone` and `kit` categories. Each item grants exactly one ability with a positive cooldown. A new item ID gets its own timer, shared by every stack of that type. Equipping the type uses one tool fixture position.
 
-The consumable's `CategoryId` overrides the targeting profile's ship relation. A `drone` can target your ship, an ally or an enemy. A `kit` can only target your ship. Range, visibility, life state and `MechanicalOnly` still apply. For example, a salvage drone can revive an enemy wreck, while a kit using `raiseHealth` repairs only the user. Other sources keep the ability's original targeting profile. Describe the effect in the shared ability and the intended targets in the item.
+A drone's categories override the shared ability's categories. Range, visibility, life state and `MechanicalOnly` still apply. For example, a salvage drone can revive an enemy wreck when its `Targets` includes `Enemy`. A kit using `raiseHealth` repairs only the user. Other sources keep the ability's own categories.
 
-Consumables require a ship target. They cannot place areas, teleport or cloak. A drone cannot grant the caster-only `ShieldBlock` effect. A kit cannot target a wreck or aim a projectile.
+Consumables require a ship target. They cannot place areas, teleport or cloak. A drone cannot grant the caster-only `ShieldBlock` effect. A kit cannot target a wreck, aim a projectile or trigger an area effect.
 
 For a reusable skill, create an item in `items/psionic_runtime.yml` with category `psionic_runtime`, one skill, a positive cooldown and a positive energy cost. Leave stacking disabled. Set `RuntimeSlots.Count` on equipment to 1–3 and `RuntimeSlots.CategoryId` to `psionic_runtime`. The bundled `psionic_amplifier` has three positions. A loadout equipment entry can use `RuntimeIds: [null, psionic_runtime_infection, null]` to preinstall Infection in the second position. Use **Empty slot** to keep an unused position. Duplicate skills are invalid even when runtime IDs differ. Select the skill using the equipment slot key in `SelectedAbilities`.
 
-In `projectile_definitions`, create a flight for movement and guidance. Select its `FlightId` on a projectile and omit `BlastRadius` for direct contact. A projectile's abilities use the impact geometry and must target living hostile ships. Each accepted ability charges the firing ship once per impact. Set damage, damage source, presentation and reload on the weapon. To fire a projectile from a skill, use a `LaunchProjectile` effect with `ProjectileId` and `PresentationId`. Avoid chains that lead back to the same ability, including behaviour hooks.
+In `projectile_definitions`, create a flight for movement and guidance. Select its `FlightId` on a projectile and omit `BlastRadius` for direct contact. A projectile's abilities use the impact geometry and must target living ships. Each accepted ability charges the firing ship once per impact. Set damage, damage source, presentation and reload on the weapon. To fire a projectile from a skill, use a `LaunchProjectile` effect with `ProjectileId` and `PresentationId`. Avoid chains that lead back to the same ability, including behaviour hooks.
 
 For a temporary cloud, choose a `Point` targeting profile with a positive `MaxRange`. A `CreateArea` effect selects a radius profile, `DurationMs` and a shared behaviour with `UntilRemoved` and `MaxStacks: 1`. Its `FadeOutMs` starts after the last contributing area ends. For periodic stat changes, set `PeriodicAccumulator.MaxPerTarget` to the positive magnitude limit in the modifier's units. Infection uses `0.2` for a 20% aggregate cap.
 
@@ -165,7 +183,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v5` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `5` |
+| Podman named volume `designer-data-v6` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `6` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
@@ -173,7 +191,7 @@ The database stores editable documents, indexed records and references, imported
 
 Validation covers the imported version 4 schemas, duplicate identifiers, and known references. Integer fields reject fractional, string, and boolean values. Numeric values must be finite. The same schema validator protects API writes and SQLite document constraints. Validation also checks ability dependencies and targeting, runtime slots, mass class thresholds at movement precision, equipment category/tier requirements, unique quality slot tiers, total slot capacity, ingredient modifier operations, and modifier tier coverage.
 
-Authoring database format 5 uses a fresh volume seeded from the current bundled YAML and schemas. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v4.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+Authoring database format 6 uses a fresh volume seeded from the current bundled YAML and schemas. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v4.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 

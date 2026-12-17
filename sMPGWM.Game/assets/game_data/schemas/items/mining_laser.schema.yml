@@ -21,6 +21,7 @@ properties:
       - CategoryId
       - Archetype
       - DeliveryType
+      - Targets
       - PresentationId
       - Range
       - EnergyConsumption
@@ -87,6 +88,14 @@ properties:
           maximum: 1.7014117331926443e+38
         Archetype:
           const: MiningLaser
+        Targets:
+          type: array
+          minItems: 1
+          maxItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [Neutral]
         DeliveryType:
           const: HitScan
         PresentationId:

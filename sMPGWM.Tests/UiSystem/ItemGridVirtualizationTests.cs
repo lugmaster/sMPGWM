@@ -3,6 +3,7 @@ using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.UiSystem;
+using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
@@ -94,8 +95,13 @@ public sealed class ItemGridVirtualizationTests
             var id = ((ItemCellBinding)source.Binding!).Entity!.Id;
             Click(source);
             Assert.That(menu.IsCarrying, Is.True);
+            var pointer = canvas.GetNode<ItemPointerOverlay>("%ItemPointerOverlay");
+            pointer.UpdateTarget(source);
+            Assert.That(Cursors.Current, Is.EqualTo(CursorKind.Disabled));
             grid.ScrollToIndex(4031);
             Assert.That(menu.IsCarrying, Is.True, "Scrolling only remaps pooled controls, not logical item locations.");
+            pointer.UpdateTarget(source);
+            Assert.That(Cursors.Current, Is.EqualTo(CursorKind.Default), "The hovered control now represents a different slot.");
             ClickableIcon? destination = null;
             foreach (var cell in grid.Cells)
                 if (cell.Binding is ItemCellBinding { VisualSlot: 4031 }) destination = cell;

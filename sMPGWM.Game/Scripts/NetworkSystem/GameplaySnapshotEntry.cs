@@ -20,6 +20,7 @@ internal sealed record GameplaySnapshotEntry(
     long AuthoritativeTick,
     long ConfigurationRevision)
 {
+    public long LastHitRevision { get; init; }
     public InstalledShipConfiguration InstalledShipConfiguration { get; init; }
     public bool AfterburnerActive { get; init; }
     public HightechState Hightech { get; init; }

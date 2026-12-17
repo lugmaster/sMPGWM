@@ -48,7 +48,7 @@ public partial class StationTradingMenu : VBoxContainer
         _status = GetNode<Label>("%TradeStatus");
         _pointer = GetNode<ItemPointerOverlay>("TradePointer");
         _gestures = new StationInventoryGestures(this, _stationView, _playerView, _pointer, CancelCarry,
-            CellInput, BeginDrag, CanDropOnCell, DropOnCell, ConfirmSplit, CellHover);
+            CellInput, BeginDrag, CanDropOnCell, DropOnCell, ConfirmSplit);
         _stationView.Bind(_vendorState);
         _playerView.Bind(_cargoState);
         _stationView.CellCreated += RegisterVendor;
@@ -327,7 +327,7 @@ public partial class StationTradingMenu : VBoxContainer
         _gestures.Source = icon;
         icon.DismissTooltip();
         icon.Modulate = new Color(1f, 0.85f, 0.4f);
-        UpdateCarryDisplay();
+        _pointer.TrackTarget(UpdateCarryDisplay);
         return true;
     }
 
@@ -383,7 +383,7 @@ public partial class StationTradingMenu : VBoxContainer
     {
         if (_gestures.SplitVisible || _gestures.Source != icon || !CarryCurrent()) return default;
         var data = _gestures.BeginDrag(icon);
-        UpdateCarryDisplay();
+        _pointer.TrackTarget(UpdateCarryDisplay);
         return data;
     }
 
@@ -501,12 +501,7 @@ public partial class StationTradingMenu : VBoxContainer
         { Place(vendor); (vendor ? _stationView : _playerView).AcceptEvent(); }
     }
 
-    private void CellHover(ClickableIcon icon, bool entered)
-    {
-        if (_carried != null) UpdateCarryDisplay();
-    }
-
-    private void UpdateCarryDisplay()
+    private void UpdateCarryDisplay(Control? hovered)
     {
         if (_carried is not { } carry) return;
         var definition = GameplayDefinitions.Current.Items.All[carry.Definition];
@@ -531,7 +526,8 @@ public partial class StationTradingMenu : VBoxContainer
             foreach (var item in _inventory.InventorySnapshot.Slots)
                 if (item?.DefinitionId == definition.Id) cargo += item.Count;
         _totals.Text = $"{action} {carry.Quantity} x {definition.DisplayName}{total} | In cargo: {cargo}";
-        _pointer.UpdateDisplay(_gestures.Source?.IconTexture, rejection ?? $"{action} {carry.Quantity}: drop in {(carry.Purchase ? "ship cargo" : "trader inventory")}", !_gestures.NativeDrag);
+        var canDrop = _gestures.TryGetTarget(hovered, out var vendor, out var target) && CanPlace(vendor, target);
+        _pointer.UpdateDisplay(_gestures.Source?.IconTexture, rejection ?? $"{action} {carry.Quantity}: drop in {(carry.Purchase ? "ship cargo" : "trader inventory")}", !_gestures.NativeDrag, canDrop);
     }
 
     private void CancelCarry()

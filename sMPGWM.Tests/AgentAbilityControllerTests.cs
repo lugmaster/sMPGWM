@@ -30,6 +30,7 @@ public sealed class AgentAbilityControllerTests
         Assert.That(ship.ShipRuntime.IsEnemyAbilityOnCooldown("shieldCapacityBoost", deadline - 1), Is.True);
         Assert.That(ship.ShipRuntime.IsEnemyAbilityOnCooldown("shieldCapacityBoost", deadline), Is.False);
         var selfBuff = ship.ShipRuntime.ActiveBehaviours[0];
+        Assert.That(selfBuff.CasterId, Is.EqualTo(ship.EntityId));
         ship.Agent.Step(world, abilities, 2);
         Assert.That(companion.ShipRuntime.ActiveBehaviours, Is.Empty);
         Assert.That(ship.ShipInputState.FireMask, Is.EqualTo(1));

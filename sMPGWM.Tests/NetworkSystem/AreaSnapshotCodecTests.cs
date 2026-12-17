@@ -2,6 +2,7 @@ using Godot;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Tests.NetworkSystem;
@@ -18,7 +19,8 @@ public sealed class AreaSnapshotCodecTests
     public void Prepare()
     {
         _data = GameplayTestData.Load();
-        _area = new(7, _data.Effects.GetIndexById("psionic_drain"), new Vector2(32, -40), 200, 320, 3, _caster);
+        _area = new(7, _data.Effects.GetIndexById("psionic_drain"), new Vector2(32, -40), 200, 320, 3, _caster,
+            TargetCategories.Enemy | TargetCategories.Neutral);
     }
 
     private byte[] Packet(params TemporaryArea[] rows)
@@ -63,6 +65,8 @@ public sealed class AreaSnapshotCodecTests
             _area with { Deadline = 321 },
             _area with { CasterId = "unknown" },
             _area with { Faction = -1 },
+            _area with { AffectedTargets = TargetCategories.None },
+            _area with { AffectedTargets = (TargetCategories)16 },
             _area with { Centre = new(float.NaN, 0) },
             _area with { Centre = new(0, float.PositiveInfinity) }
         }) Assert.That(Decode(Packet(row)), Is.False);

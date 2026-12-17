@@ -177,7 +177,7 @@ public sealed class AbilityArchitectureTests
             .And.Contain("disruptiveExplosion").And.Contain("delayedExplosion"));
     }
 
-    [TestCase("raiseHealth")]
+    [TestCase("salvageDrones")]
     [TestCase("psionic_drain")]
     [TestCase("disruptiveExplosion")]
     public void ImpactsCannotRequireAnotherSelection(string id)

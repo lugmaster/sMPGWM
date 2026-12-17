@@ -12,12 +12,26 @@ def ability_errors(documents, entities):
             for node, entity in entities.items()}
     errors = []
     dependencies = {}
+    area_effects = set()
 
     def label(node):
         return f'{entities[node].document}: {node[0]} {node[1]}'
 
     def target_for(ability):
         return rows['targeting', ability['TargetingId']]
+
+    def has_blast(row):
+        return 'ProjectileId' in row and rows['projectiles', row['ProjectileId']].get('BlastRadius', 0) > 0
+
+    def check_affected(owner, row, is_area):
+        if is_area != ('AffectedTargets' in row):
+            errors.append(f"{owner}: AffectedTargets is {'required for area effects' if is_area else 'only valid for area effects'}")
+
+    def check_targets(owner, action, targets):
+        if action == 'Revive' and targets == ['Self']:
+            errors.append(f'{owner}: Revive Targets must include a ship other than Self')
+        if action in ('Cloak', 'ShieldBlock', 'Teleport') and targets != ['Self']:
+            errors.append(f'{owner}: {action} requires Targets [Self]')
 
     def modifier(owner, value):
         pools = {'health', 'shield', 'energy_storage'}
@@ -46,38 +60,50 @@ def ability_errors(documents, entities):
                 action = rows['effects', ability['EffectId']]['Kind']
                 if kind == 'items' and row['CategoryId'] in ('drone', 'kit'):
                     category = row['CategoryId']
-                    if (target['Relation'] == 'Point' or action in ('Teleport', 'Cloak')
+                    if (target['Kind'] != 'Ship' or action in ('Teleport', 'Cloak')
                             or category == 'drone' and action == 'ShieldBlock'
-                            or category == 'kit' and (target['LifeState'] != 'Alive' or action == 'LaunchProjectile')):
+                            or category == 'kit' and (target['LifeState'] != 'Alive' or action == 'LaunchProjectile'
+                                                      or 'AffectedTargets' in ability)):
                         errors.append(f"{owner}: {skill} targeting {target['Id']} with effect {ability['EffectId']} "
                                       f"is incompatible with category {category}")
+                    elif category == 'drone':
+                        source = f'{owner}: drone ability {skill}'
+                        check_targets(source, action, row['Targets'])
+                        check_affected(source, row, 'AffectedTargets' in ability)
                 if kind == 'projectiles':
                     dependencies.setdefault(node, []).append(('abilities', skill))
-                    if target['Relation'] != 'Hostile' or target['LifeState'] != 'Alive':
-                        errors.append(f'{owner}: impact ability {skill} requires a living hostile ship')
+                    if target['Kind'] != 'Ship' or target['LifeState'] != 'Alive':
+                        errors.append(f'{owner}: impact ability {skill} requires a living ship')
                 if kind == 'enemies':
-                    if target['Relation'] not in ('Self', 'SelfOrAlly', 'AllyOther') or action in ('Teleport', 'Cloak'):
+                    if (target['Kind'] != 'Ship' or set(ability['Targets']) - {'Self', 'Allied'}
+                            or action in ('Teleport', 'Cloak')):
                         errors.append(f'{owner}: AI cannot select targets for {skill}')
+            if kind == 'items' and row['CategoryId'] in ('light_weapon', 'medium_weapon', 'heavy_weapon'):
+                check_affected(owner, row, has_blast(row))
             if 'ProjectileId' in row and 'Projectile' not in rows['weapon_presentations', row['PresentationId']]:
                 errors.append(f"{owner}: {row['PresentationId']} requires a Projectile sprite")
         elif kind == 'abilities':
             dependencies[node] = [('effects', row['EffectId'])]
             target = target_for(row)
-            relation = target['Relation']
+            point = target['Kind'] == 'Point'
+            targets = row['Targets']
             action = rows['effects', row['EffectId']]['Kind']
-            if ('Radius' in target or (relation == 'Point') != (action == 'CreateArea')
-                    or (relation == 'Point' and 'MaxRange' not in target)
-                    or (target['LifeState'] == 'RevivableWreck') != (action == 'Revive')
-                    or (action == 'Revive' and relation != 'AllyOther')
-                    or (action == 'LaunchProjectile' and relation != 'Hostile')
-                    or (action in ('Cloak', 'ShieldBlock', 'Teleport') and relation != 'Self')):
+            if (target['Kind'] == 'Area' or 'Radius' in target or point != (action == 'CreateArea')
+                    or (point and 'MaxRange' not in target)
+                    or (target['LifeState'] == 'RevivableWreck') != (action == 'Revive')):
                 errors.append(f"{owner}: {row['TargetingId']} is incompatible with {row['EffectId']}")
+            check_targets(owner, action, targets)
+            if point and (targets or not row.get('AffectedTargets')):
+                errors.append(f'{owner}: point targeting requires empty Targets and nonempty AffectedTargets')
+            elif not point and not targets:
+                errors.append(f'{owner}: ship targeting requires nonempty Targets')
         elif kind == 'effects':
             action = row['Kind']
             if action in ('CreateArea', 'SearchArea'):
+                area_effects.add(node)
                 target = target_for(row)
-                if 'Radius' not in target or target['Relation'] != 'Hostile' or target['LifeState'] != 'Alive':
-                    errors.append(f"{owner}: {row['TargetingId']} requires a radius and living hostile ship targets")
+                if 'Radius' not in target or target['Kind'] != 'Area' or target['LifeState'] != 'Alive':
+                    errors.append(f"{owner}: {row['TargetingId']} requires an area profile with a radius and living targets")
                 elif action == 'CreateArea':
                     radius = c_float(target['Radius']).value
                     if radius <= 0 or not math.isfinite(c_float(radius * radius).value):
@@ -98,6 +124,8 @@ def ability_errors(documents, entities):
                 dependencies[node] = [('effects', child) for child in row['EffectIds']]
             elif action == 'LaunchProjectile':
                 dependencies[node] = [('projectiles', row['ProjectileId'])]
+                if has_blast(row):
+                    area_effects.add(node)
                 if 'Projectile' not in rows['weapon_presentations', row['PresentationId']]:
                     errors.append(f"{owner}: {row['PresentationId']} requires a Projectile sprite")
             elif action == 'RestoreResource' and row['StatId'] not in ('health', 'shield', 'energy_storage'):
@@ -144,6 +172,11 @@ def ability_errors(documents, entities):
             if depth[node] > 32:
                 errors.append(f'{label(node)}: gameplay dependency graph exceeds 32 levels')
                 break
+            # Impact abilities own their area rules independently of the projectile's blast.
+            if node[0] != 'projectiles' and any(child in area_effects for child in dependencies.get(node, ())):
+                area_effects.add(node)
+            if node[0] == 'abilities':
+                check_affected(label(node), rows[node], node in area_effects)
     except CycleError as error:
         errors.append('Dependency cycle through ' + ' -> '.join(label(node) for node in error.args[1]))
     direct = {'Cloak', 'ShieldBlock', 'Teleport', 'LaunchProjectile', 'CreateArea', 'Revive'}

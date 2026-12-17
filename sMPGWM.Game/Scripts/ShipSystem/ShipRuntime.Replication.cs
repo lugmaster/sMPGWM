@@ -8,6 +8,7 @@ public sealed partial class ShipRuntime
     {
         var dead = !IsAlive;
         return update.Revision > 0 && update.ConfigurationRevision > 0 && update.Tick >= 0 && update.ShieldDeadline >= 0 &&
+            update.LastHitRevision >= LastHitRevision && update.LastHitRevision <= update.Revision &&
             ShieldSystem.ShieldSystem.IsValid(update.Shield, ResolvedShipStats.ShieldCapacity, update.ShieldDeadline) &&
             EnergySystem.EnergySystem.IsValid(update.Energy, ResolvedShipStats.EnergyStorage) &&
             HealthSystem.HealthSystem.IsValid(update.Health, ResolvedShipStats.HealthCapacity) &&
@@ -35,6 +36,7 @@ public sealed partial class ShipRuntime
         ToolEnergyConsumption = update.ToolEnergyConsumption;
         InstallHightech(update.Hightech);
         Revision = update.Revision;
+        LastHitRevision = update.LastHitRevision;
         PublishInstalledState();
         return true;
     }

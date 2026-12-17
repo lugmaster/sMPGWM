@@ -1,6 +1,7 @@
 using System.Collections;
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.ShipSystem;
 using static sMPGWM.Tests.ItemSystem.ItemSchemaTestData;
 
 namespace sMPGWM.Tests.ItemSystem;
@@ -106,6 +107,64 @@ public sealed class ItemDefinitionSchemaTests
             entry["Costs"] = new JArray(new JObject { ["StatId"] = "health", ["Amount"] = 1 });
             AssertRejected(document, file);
         }
+    }
+
+    [Test]
+    public void BlastWeaponsRequireAnExplicitAreaSelectionEvenWhenEmpty()
+    {
+        var document = Read("medium_weapon");
+        var row = GameplayTestData.Find((JArray)document["Items"]!, "rocket_launcher_mk1");
+        document["Items"] = new JArray(row);
+        row = (JObject)document["Items"]![0]!;
+        row.Remove("AffectedTargets");
+        Assert.That(() => Parse(document), Throws.InstanceOf<ArgumentException>().With.Message.Contains("AffectedTargets"));
+        row["AffectedTargets"] = new JArray();
+        var weapon = (WeaponItemDefinition)AssertAccepted(document, "medium_weapon")["rocket_launcher_mk1"];
+        Assert.That(weapon.AffectedTargets, Is.EqualTo(TargetCategories.None));
+        row["AffectedTargets"] = new JArray("Allied", "Allied");
+        AssertRejected(document, "medium_weapon");
+
+        var cannon = Read("heavy_weapon");
+        cannon["Items"]![0]!["AffectedTargets"] = new JArray("Enemy");
+        Assert.That(() => Parse(cannon), Throws.InstanceOf<ArgumentException>().With.Message.Contains("AffectedTargets"));
+    }
+
+    [TestCase("light_weapon", "Targets", "[]")]
+    [TestCase("light_weapon", "Targets", "['Enemy', 'Enemy']")]
+    [TestCase("light_weapon", "AffectedTargets", "['Enemy']")]
+    [TestCase("consumable", "Targets", "['Hostile']")]
+    [TestCase("consumable", "Targets", "[]")]
+    [TestCase("repairing_laser", "Targets", "'Allied'")]
+    [TestCase("mining_laser", "Targets", "['Neutral', 'Enemy']")]
+    public void BothSchemasAndParserRejectInvalidTargetLists(string category, string field, string json)
+    {
+        var document = Read(category);
+        document["Items"]![0]![field] = JToken.Parse(json);
+        AssertRejected(document, category);
+    }
+
+    [Test]
+    public void DronesRequireTargetsAndKitsCannotOverrideSelf()
+    {
+        var document = Read("consumable");
+        var drone = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
+        var kit = GameplayTestData.Find((JArray)document["Items"]!, "weapon_kit");
+        drone.Remove("Targets");
+        AssertRejected(document, "consumable");
+        drone["Targets"] = new JArray("Allied");
+        drone["Abilities"]![0]!["AbilityId"] = "delayedExplosion";
+        drone["AffectedTargets"] = new JArray();
+        var definitions = AssertAccepted(document, "consumable");
+        var item = (ConsumableItemDefinition)definitions["repair_drone"];
+        Assert.That(item.Targets, Is.EqualTo(TargetCategories.Allied));
+        Assert.That(item.AffectedTargets, Is.EqualTo(TargetCategories.None));
+        Assert.That(((ConsumableItemDefinition)definitions["disrupter_drone"]).AffectedTargets, Is.Null);
+        Assert.That(((ConsumableItemDefinition)definitions["weapon_kit"]).Targets, Is.EqualTo(TargetCategories.Self));
+        kit["Targets"] = new JArray("Self");
+        AssertRejected(document, "consumable");
+        kit.Remove("Targets");
+        kit["AffectedTargets"] = new JArray();
+        AssertRejected(document, "consumable");
     }
 
     [Test]
@@ -308,10 +367,14 @@ public sealed class ItemDefinitionSchemaTests
             row["DeliveryType"] = "Projectile";
             row.Remove("Range");
             row["ProjectileId"] = "standard_rocket";
+            row["Targets"] = new JArray("Allied", "Enemy");
+            row["AffectedTargets"] = new JArray("Self", "Neutral");
             row["PresentationId"] = "rocket_standard";
             row["Damage"] = 142.5;
             row["DamageSource"] = "physical";
             var item = (WeaponItemDefinition)AssertAccepted(document, category)["vulcan_mk1"];
+            Assert.That(item.Targets, Is.EqualTo(TargetCategories.Allied | TargetCategories.Enemy));
+            Assert.That(item.AffectedTargets, Is.EqualTo(TargetCategories.Self | TargetCategories.Neutral));
             Assert.That(item.DamageSource, Is.EqualTo("physical"));
             Assert.That(item.Damage, Is.EqualTo(142.5));
             row.Remove("Damage");
@@ -377,6 +440,7 @@ public sealed class ItemDefinitionSchemaTests
     }
 
     [TestCase("Archetype")]
+    [TestCase("Targets")]
     [TestCase("DeliveryType")]
     [TestCase("PresentationId")]
     [TestCase("DamageSource")]

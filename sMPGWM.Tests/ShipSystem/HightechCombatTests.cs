@@ -120,7 +120,7 @@ public sealed class HightechCombatTests
         using var ship = Create();
         ship.StartCloak("cloak", 1, 40, 360, 1, null);
         var binding = new ShipWeaponController.Binding(1, new WeaponRuntimeState(3, 60), new(default, 1, 3, 60, 1),
-            200, 0, cost, 0, 1);
+            200, 0, cost, 0, 1, TargetCategories.Enemy, TargetCategories.None);
         Assert.That(ship.CommitShotAdmission(new(binding, 1, 50)), Is.False);
         Assert.That(ship.IsCloaked, Is.True);
         Assert.That(ship.CommitShotAdmission(new(binding, 1, cost)), Is.True);
