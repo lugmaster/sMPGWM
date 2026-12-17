@@ -80,7 +80,7 @@ public class ShipRegistryTests
     [Test]
     public void DuplicateNamesAndUnavailableTexturesFail()
     {
-        var document = new JObject { ["Version"] = "3.0", ["SchemaVersion"] = "3.0", ["Ships"] = new JArray(Definition(), Definition()) };
+        var document = new JObject { ["Version"] = "4.0", ["SchemaVersion"] = "4.0", ["Ships"] = new JArray(Definition(), Definition()) };
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.LoadShips(document));
         Assert.That(error!.Message, Does.Contain("ship_definitions.yml").And.Contain("fighter").And.Contain("duplicate"));
         Assert.Throws<ArgumentException>(() => ShipPresentationDefinition.Parse(Presentation(), _ => false, GameplayTestData.LoadExplosions()));

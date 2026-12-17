@@ -6,6 +6,7 @@ const dashed = '—';
 const format = (value, unit = '') => value == null ? dashed : numbers.format(value) + unit;
 const percent = share => format(Math.round(share * 10000) / 100, '%');
 const sign = value => value > 0 ? 'surplus' : value < 0 ? 'deficit' : '';
+const massClassName = entry => entry.Id.replaceAll('_', ' ').replace(/\b[a-z]/g, letter => letter.toUpperCase());
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -83,6 +84,18 @@ function renderStats(container, result) {
   grid.parentElement.after(element('p', 'Expand a stat to inspect its sources. Base includes the ship’s initial values. Loadout presets have no upgrade slots filled or active effects.', 'muted'));
 }
 
+function renderMovement(container, {movement, stats}) {
+  const {massClass, nextClass, rows, brakeRate} = movement;
+  const grid = table(container, `Movement · ${massClassName(massClass)}`, ['Stat', 'Base', 'Class factor', 'Effective']);
+  const body = grid.createTBody();
+  for (const {name, base, factor, effective} of rows)
+    appendRow(body, [name, format(base), percent(factor), element('strong', format(effective))]);
+  const boundary = nextClass ? `${massClassName(nextClass)} starts at a total mass of ${format(nextClass.MinMass)}.` : 'Highest mass class.';
+  const braking = brakeRate == null ? 'Normal top speed is below the braking threshold.'
+    : `Braking rate varies with speed. The table uses the unboosted top speed of ${format(stats.Speed)}.`;
+  grid.parentElement.after(element('p', `${boundary} ${braking}`, 'muted'));
+}
+
 function renderEnergy(container, result) {
   const grid = table(container, 'Energy budget', ['Scenario', 'Extra demand', 'Total demand', 'Net energy', 'Battery']);
   const body = grid.createTBody();
@@ -95,7 +108,7 @@ function renderEnergy(container, result) {
 }
 
 function renderEquipment(container, result) {
-  const {ship, stats, equipment, movement} = result;
+  const {ship, stats, equipment} = result;
   const grid = table(container, 'Mass & energy by slot', ['Slot', 'Source', 'Mass', 'Share', 'Production', 'Passive', 'Active']);
   const body = grid.createTBody();
   appendRow(body, ['ship', ship.Name, format(ship.Mass), percent(stats.Mass ? ship.Mass / stats.Mass : 0),
@@ -104,11 +117,6 @@ function renderEquipment(container, result) {
     appendRow(body, [slot, item.DisplayName, format(item.Mass), percent(share), format(item.EnergyProduction, '/s'),
       format(item.EnergyConsumption, '/s'), format(active, '/s')]);
   }
-  const summary = movement
-    ? `Inverse rotation inertia · ${percent(movement.inverseInertia)}   /   Friction · ${format(movement.friction)}`
-    : 'Movement factors unavailable. Check the game config mount.';
-  grid.parentElement.after(element('p', summary, 'muted'));
-
   const weapons = equipment.filter(entry => entry.weapon);
   if (weapons.length) {
     const weaponsTable = table(container, 'Weapons', ['Slot', 'Weapon', 'Damage', 'Rate', 'Sustained DPS', 'Hitscan range', 'Max flight time', 'Spread', 'Magazine', 'Reload', 'Energy / shot']);
@@ -132,13 +140,15 @@ function renderEquipment(container, result) {
 
 function renderResults(container, result) {
   const summary = element('div', null, 'stats-summary');
-  for (const [name, value] of [['Total mass', element('strong', format(result.stats.Mass))],
+  const mass = `${format(result.stats.Mass)} · ${massClassName(result.movement.massClass)}`;
+  for (const [name, value] of [['Total mass', element('strong', mass)],
     ['Idle balance', balance(result.scenarios[0].balance)], ['Afterburner balance', balance(result.scenarios[1].balance)]]) {
     const card = element('div');
     card.append(element('span', name), value);
     summary.append(card);
   }
   container.append(summary);
+  renderMovement(container, result);
   renderEnergy(container, result);
   renderEquipment(container, result);
   renderStats(container, result);
@@ -176,7 +186,7 @@ export function renderStatBrowser(snapshot, drafts, invalid, stale) {
     function recalculate() {
       container.replaceChildren();
       try {
-        const result = previewShip(catalogue, ships.value, loadouts.value, snapshot.movement_factors);
+        const result = previewShip(catalogue, ships.value, loadouts.value);
         renderResults(container, result);
       } catch (error) { showError(error); }
     }

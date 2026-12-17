@@ -34,26 +34,26 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(list(self.exports.iterdir()), [])
         self.assertIsNone(self.store.status()["last_export"])
         result = self.store.export()
-        self.assertEqual(result["version"], "3.1")
+        self.assertEqual(result["version"], "4.1")
         destination = self.exports / result["directory"]
-        originals = {path.relative_to(SEED / "entities"): {**parse_yaml(path.read_bytes()), "Version": "3.1"} for path in (SEED / "entities").rglob("*.yml")}
+        originals = {path.relative_to(SEED / "entities"): {**parse_yaml(path.read_bytes()), "Version": "4.1"} for path in (SEED / "entities").rglob("*.yml")}
         actual = {path.relative_to(destination): parse_yaml(path.read_bytes()) for path in destination.rglob("*") if path.is_file()}
         self.assertEqual(originals, actual)
         self.assertEqual(result["file_count"], len(originals))
 
-    def test_successful_exports_increment_version_three_revisions(self):
-        self.assertEqual(self.store.export()["version"], "3.1")
-        self.assertEqual(self.store.export()["version"], "3.2")
-        self.assertEqual(self.store.export()["version"], "3.3")
+    def test_successful_exports_increment_version_four_revisions(self):
+        self.assertEqual(self.store.export()["version"], "4.1")
+        self.assertEqual(self.store.export()["version"], "4.2")
+        self.assertEqual(self.store.export()["version"], "4.3")
 
     def test_fresh_database_reserves_existing_export_versions_without_importing_them(self):
-        existing = self.exports / "game_data_v3.1"
+        existing = self.exports / "game_data_v4.1"
         existing.mkdir()
         (existing / "example.yml").write_text("different data", encoding="utf-8")
         self.store.close()
         self.store = Store(self.root / "fresh.sqlite3", SEED, self.exports)
         self.assertIsNone(self.store.status()["last_export"])
-        self.assertEqual(self.store.export()["version"], "3.2")
+        self.assertEqual(self.store.export()["version"], "4.2")
         self.assertEqual((existing / "example.yml").read_text(encoding="utf-8"), "different data")
 
     def test_restart_keeps_changes_and_does_not_read_seed_again(self):
@@ -64,7 +64,7 @@ class StoreTests(unittest.TestCase):
         self.store.close()
         self.store = Store(self.database, self.root / "missing-seed", self.exports)
         self.assertEqual(self.record("ships", "fighter")["value"]["Health"], 175)
-        self.assertEqual(self.store.export()["version"], "3.2")
+        self.assertEqual(self.store.export()["version"], "4.2")
 
     def test_crud_is_persistent_without_generating_yaml(self):
         value = self.record("ships", "fighter")["value"]
@@ -91,7 +91,7 @@ class StoreTests(unittest.TestCase):
             self.store.delete_record(item["id"])
         result = self.store.export()
         exported = parse_yaml((self.exports / result["directory"] / "loadouts/loadouts.yml").read_bytes())
-        self.assertEqual(exported, {**loadouts, "Version": "3.1"})
+        self.assertEqual(exported, {**loadouts, "Version": "4.1"})
 
     def test_rename_celestial_type_updates_world_references(self):
         record = self.record("celestial_types", "dark")
@@ -146,10 +146,10 @@ class StoreTests(unittest.TestCase):
                 self.store.export()
         self.assertEqual(list(self.exports.iterdir()), [])
         self.assertEqual(self.store.list_exports(), [])
-        self.assertEqual(self.store.export()["version"], "3.1")
+        self.assertEqual(self.store.export()["version"], "4.1")
 
     def test_existing_directory_is_never_overwritten(self):
-        directory = self.exports / "game_data_v3.1"
+        directory = self.exports / "game_data_v4.1"
         directory.mkdir()
         sentinel = directory / "keep.txt"
         sentinel.write_text("keep", encoding="utf-8")
@@ -163,13 +163,13 @@ class StoreTests(unittest.TestCase):
         self.store._db.execute("UPDATE exports SET state = 'pending'")
         self.store.close()
         self.store = Store(self.database, SEED, self.exports)
-        self.assertEqual(self.store.status()["last_export"], "3.1")
-        self.assertEqual(self.store.export()["version"], "3.2")
+        self.assertEqual(self.store.status()["last_export"], "4.1")
+        self.assertEqual(self.store.export()["version"], "4.2")
 
     def test_parallel_export_requests_get_distinct_versions(self):
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(lambda _: self.store.export(), range(2)))
-        self.assertEqual({value["version"] for value in results}, {"3.1", "3.2"})
+        self.assertEqual({value["version"] for value in results}, {"4.1", "4.2"})
 
     def test_interruption_immediately_after_publish_keeps_recovery_record(self):
         rename = Path.rename
@@ -183,8 +183,8 @@ class StoreTests(unittest.TestCase):
                 self.store.export()
         self.store.close()
         self.store = Store(self.database, SEED, self.exports)
-        self.assertEqual(self.store.status()["last_export"], "3.1")
-        self.assertEqual(self.store.export()["version"], "3.2")
+        self.assertEqual(self.store.status()["last_export"], "4.1")
+        self.assertEqual(self.store.export()["version"], "4.2")
 
     def test_schema_files_are_read_only(self):
         with self.assertRaises(DesignerError):
@@ -193,7 +193,7 @@ class StoreTests(unittest.TestCase):
     def test_seed_requires_separate_entity_and_schema_directories(self):
         seed = self.root / "seed"
         shutil.copytree(SEED, seed)
-        (seed / "misplaced.yml").write_text('Version: "3.0"\n', encoding="utf-8")
+        (seed / "misplaced.yml").write_text('Version: "4.0"\n', encoding="utf-8")
         with self.assertRaisesRegex(DesignerError, "YAML must be under entities/ or schemas/"):
             Store(self.root / "new.sqlite3", seed, self.exports)
 
@@ -205,7 +205,7 @@ class StoreTests(unittest.TestCase):
         with self.assertRaisesRegex(DesignerError, "missing schema"):
             Store(self.root / "new.sqlite3", seed, self.exports)
 
-    def test_sqlite_enforces_version_three_quality_constraints(self):
+    def test_sqlite_enforces_version_four_quality_constraints(self):
         path = "shard_quality_definitions.yml"
         original = self.store.get_document(path)
         for field, value in (("Tier", 1.0), ("Tier", True), ("Slots", 0), ("Slots", 2147483648)):
@@ -214,7 +214,7 @@ class StoreTests(unittest.TestCase):
                 document["ShardQualityDefinitions"][0]["ModifierSlots"][0][field] = value
                 with self.assertRaises(sqlite3.IntegrityError):
                     self.store._db.execute("UPDATE files SET body_json = ? WHERE path = ?", (encode(document), path))
-        for field, value in (("Version", "2.0"), ("SchemaVersion", "2.0")):
+        for field, value in (("Version", "3.0"), ("SchemaVersion", "3.0")):
             with self.subTest(field=field):
                 document = dict(original, **{field: value})
                 with self.assertRaises(sqlite3.IntegrityError):
@@ -224,7 +224,7 @@ class StoreTests(unittest.TestCase):
     def test_export_database_constraint_rejects_other_major_versions(self):
         self.store.export()
         with self.assertRaises(sqlite3.IntegrityError):
-            self.store._db.execute("UPDATE exports SET major = 2")
+            self.store._db.execute("UPDATE exports SET major = 3")
 
 
 if __name__ == "__main__":

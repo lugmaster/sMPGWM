@@ -153,9 +153,11 @@ public sealed class EquipmentModifierCatalogueTests
 
     [TestCase("Version", "2.0")]
     [TestCase("Version", "1.0")]
-    [TestCase("Version", "3.0.1")]
-    [TestCase("SchemaVersion", "2.0")]
-    public void OlderFormatsAndPatchVersionsAreRejected(string field, string version)
+    [TestCase("Version", "3.8")]
+    [TestCase("Version", "4.0.1")]
+    [TestCase("SchemaVersion", "3.0")]
+    [TestCase("SchemaVersion", "4.1")]
+    public void UnsupportedVersionsAreRejected(string field, string version)
     {
         Assert.Throws<CatalogueLoadException>(() => Load((_, document) => document[field] = version));
     }
@@ -163,7 +165,7 @@ public sealed class EquipmentModifierCatalogueTests
     [Test]
     public void CurrentMajorVersionAcceptsDesignerRevisions()
     {
-        var data = Load((_, document) => document["Version"] = "3.12");
+        var data = Load((_, document) => document["Version"] = "4.12");
         Assert.That(data.EquipmentTiers.GetByTier(5).StardustSlots, Is.EqualTo(2));
     }
 

@@ -4,45 +4,78 @@ using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.MovementSystem;
 public class EquipmentMovementTests
 {
     [Test, Category("Godot")]
-    public void MassChangesRefreshCachedRotationAndBraking()
+    public void LighterBatteryRestoresHeavyHandlingWithBothToolsMounted()
     {
-        var world = new GameWorld();
-        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
-        try
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        context.GameWorld.ApproveSpawn(1, new("fighter_m"));
+        var ship = context.GameWorld.Players[1].ControlledShip!;
+        var equipment = ship.EquipmentController;
+        var store = equipment.ItemStore;
+        var container = equipment.ItemContainer;
+        Assert.That(ship.MovementConfiguration.Mass, Is.EqualTo(543));
+        ItemFixture.Place(store, container, equipment.FindSlot("tool_fixture"), "advanced_tool_fixture");
+        ItemFixture.Place(store, container, equipment.FindSlot("tool_1"), "mining_laser_mk1");
+        ItemFixture.Place(store, container, equipment.FindSlot("tool_2"), "repairing_laser_mk1");
+        CheckTurn(581, .17f);
+
+        var battery = equipment.FindSlot("battery");
+        ItemFixture.MoveAway(store, container, battery);
+        ItemFixture.Place(store, container, battery, "lithium_graphene_battery");
+        CheckTurn(579, .21f);
+
+        void CheckTurn(float mass, float factor)
         {
-            world.ApproveSpawn(1, new("fighter"));
-            var ship = world.Players[1].ControlledShip!;
-            (float Mass, float Rotation, float Speed)[] cases =
-            [
-                (0, 0.53333333f, 291.75f),
-                (219, 0.16164065f, 292.25653f),
-                (233, 0.15474636f, 292.26661f),
-                (0, 0.53333333f, 291.75f)
-            ];
-            foreach (var sample in cases)
-            {
-                ship.InstallMovementConfiguration(ship.MovementConfigurationRevision + 1,
-                    new() { Speed = 350, RotationSpeed = 32, Mass = sample.Mass, HasEngine = true, OperatingPermission = true });
-                ship.Restore(new Vector2(10000, 10000), 0, new Vector2(300, 0),
-                    new(Vector2.Zero, 1, true, false, false, true));
-
-                ship.Simulate(1d / 60);
-
-                Assert.That(ship.GlobalRotation, Is.EqualTo(sample.Rotation).Within(0.000001f));
-                Assert.That(ship.Velocity.X, Is.EqualTo(sample.Speed).Within(0.0001f));
-                Assert.That(ship.Velocity.Y, Is.Zero);
-            }
+            Assert.That(ship.MovementConfiguration.Mass, Is.EqualTo(mass));
+            ship.Restore(new Vector2(10000, 10000), 0, Vector2.Zero, new(Vector2.Zero, 1, true, false, false, false));
+            ship.Simulate(1d / 60);
+            Assert.That(ship.GlobalRotation, Is.EqualTo(39 * factor / 60).Within(.000001f));
         }
-        finally { world.Free(); }
     }
 
-    [TestCase(219, 20), Category("Godot")]
-    [TestCase(233, 21)]
+    [Test, Category("Godot")]
+    public void ClassChangesRefreshRotationAndBrakingInBothDirections()
+    {
+        using var context = new TestWorldContext(authoritative: false);
+        context.GameWorld.ApproveSpawn(1, new("fighter"));
+        var ship = context.GameWorld.Players[1].ControlledShip!;
+        (float Mass, float Rotation, float Braking)[] cases =
+        [
+            (0, .30f, 1),
+            (499.99f, .30f, 1),
+            (500, .25f, .95f),
+            (539.99f, .25f, .95f),
+            (540, .21f, .90f),
+            (579.99f, .21f, .90f),
+            (580, .17f, .85f),
+            (900, .17f, .85f),
+            (458, .30f, 1)
+        ];
+        foreach (var sample in cases)
+        {
+            ship.InstallMovementConfiguration(ship.MovementConfigurationRevision + 1,
+                new() { Speed = 350, RotationSpeed = 32, Mass = sample.Mass, HasEngine = true, OperatingPermission = true });
+            ship.Restore(new Vector2(10000, 10000), 0, new Vector2(300, 0),
+                new(Vector2.Zero, 1, true, false, false, true));
+            Assert.That(ship.BrakingDistance, Is.EqualTo(269.14028f / sample.Braking).Within(.001f));
+
+            ship.Simulate(1d / 60);
+
+            Assert.That(ship.GlobalRotation, Is.EqualTo(32 * sample.Rotation / 60).Within(0.000001f));
+            Assert.That(ship.Velocity.X, Is.EqualTo(300 - 7.75f * sample.Braking).Within(0.0001f));
+            Assert.That(ship.Velocity.Y, Is.Zero);
+        }
+    }
+
+    [TestCase(458, 20), Category("Godot")]
+    [TestCase(500, 24)]
+    [TestCase(540, 29)]
+    [TestCase(580, 35)]
     public void LoadedShipCompletesHalfTurnWithoutOvershooting(float mass, int steps)
     {
         var world = new GameWorld();
@@ -63,6 +96,68 @@ public class EquipmentMovementTests
             Assert.That(Mathf.Abs(Mathf.AngleDifference(ship.GlobalRotation, Mathf.Pi)), Is.LessThan(0.000001f));
         }
         finally { world.Free(); }
+    }
+
+    [TestCase(458, 1f), Category("Godot")]
+    [TestCase(500, .92f)]
+    [TestCase(540, .84f)]
+    [TestCase(580, .76f)]
+    public void ClassScalesBothAccelerationsAndPreservesBothTopSpeeds(float mass, float factor)
+    {
+        using var context = new TestWorldContext(authoritative: false);
+        context.GameWorld.ApproveSpawn(1, new("fighter"));
+        var ship = context.GameWorld.Players[1].ControlledShip!;
+        ship.InstallMovementConfiguration(ship.MovementConfigurationRevision + 1,
+            new(360, 600, 32, 2, 4, mass, true, true));
+        CheckThrust(false, 12 * factor, 360);
+        CheckThrust(true, 40 * factor, 600);
+
+        void CheckThrust(bool afterburner, float firstStep, float topSpeed)
+        {
+            var start = new Vector2(10000, 10000);
+            ship.Restore(start, 0, Vector2.Zero, new(Vector2.Right, 0, false, afterburner, false, false));
+            ship.Simulate(1d / 60);
+            Assert.That(ship.Velocity.X, Is.EqualTo(firstStep).Within(.0001f));
+            ship.Restore(start, 0, new Vector2(topSpeed, 0), ship.ShipInputState);
+            ship.Simulate(1d / 60);
+            Assert.That(ship.Velocity.X, Is.EqualTo(topSpeed));
+        }
+    }
+
+    [Test, Category("Godot")]
+    public void MassModifierChangesHandlingAndReplicatesUnadjustedEngineStats()
+    {
+        using var host = new TestWorldContext(new StartLoadout());
+        using var client = new TestWorldContext(authoritative: false);
+        client.GameWorld.Spawn(host.GameWorld.ApproveSpawn(1, new("fighter")));
+        var ship = host.GameWorld.Players[1].ControlledShip!;
+        var replica = client.GameWorld.Players[1].ControlledShip!;
+        var initial = ship.MovementConfiguration;
+        var source = new StatContributionSource(StatContributionKind.Player, 1);
+        Assert.That(initial.Mass, Is.EqualTo(458));
+        Assert.That(ship.ShipRuntime.SetStatModifiers(source,
+            [new StatModifier(ShipStat.Mass, StatModifierOperation.Flat, 42.5)]), Is.True);
+        Assert.That(ship.MovementConfiguration, Is.EqualTo(initial with { Mass = 500.5f }));
+
+        var start = new Vector2(10000, 10000);
+        ship.Restore(start, 0, Vector2.Zero, new(Vector2.Right, 1, true, false, false, false));
+        var codec = new MovementCodecFixture();
+        var sample = MovementStateAdapter.Capture(1, host.GameWorld.Players[1], 0);
+        var packet = codec.Snapshot(Guid.NewGuid(), 0, [sample]);
+        Assert.That(codec.ReadSnapshot(packet, out _, out _, out var decoded), Is.True);
+        MovementStateAdapter.Restore(replica, decoded[0] with { Position = -start });
+        Assert.That(replica.MovementConfiguration, Is.EqualTo(ship.MovementConfiguration));
+        ship.Simulate(1d / 60);
+        replica.Simulate(1d / 60);
+        Assert.That(ship.GlobalRotation, Is.EqualTo(32 * .25f / 60).Within(.000001f));
+        Assert.That(replica.GlobalRotation, Is.EqualTo(ship.GlobalRotation));
+        Assert.That(replica.Velocity, Is.EqualTo(ship.Velocity));
+
+        Assert.That(ship.ShipRuntime.RemoveStatModifiers(source), Is.True);
+        Assert.That(ship.MovementConfiguration, Is.EqualTo(initial));
+        ship.Restore(start, 0, Vector2.Zero, sample.Input);
+        ship.Simulate(1d / 60);
+        Assert.That(ship.GlobalRotation, Is.EqualTo(.16f).Within(.000001f));
     }
 
     [Test, Category("Godot")]
@@ -95,14 +190,13 @@ public class EquipmentMovementTests
     [Test]
     public void UnpoweredMovementPreservesVelocityDespiteEveryControl()
     {
-        var codec = new sMPGWM.Tests.MovementSystem.MovementCodecFixture();
         var velocity = new Vector2(300, -180);
         var result = MovementPhysics.MovementStep(velocity, Vector2.One, Vector2.Right, Vector2.Down,
-            900, 50, .15f, 1f / 60, true, false);
+            900, 50, .85f, 1f / 60, true, false);
         Assert.That(result, Is.EqualTo(velocity));
         var slow = new Vector2(1, 2);
         Assert.That(MovementPhysics.MovementStep(slow, Vector2.Zero, Vector2.Right, Vector2.Down,
-            900, 0, .15f, 1f / 60, true, false), Is.EqualTo(slow));
+            900, 0, .85f, 1f / 60, true, false), Is.EqualTo(slow));
     }
     [Test]
     public void TenConfiguredShipsFitAndRoundTrip()

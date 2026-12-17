@@ -63,7 +63,7 @@ public sealed class UnifiedCatalogueTests
     public void CommonParserUsesSourceIdentityAndRejectsDuplicateRows(string identity, string root)
     {
         var source = new CatalogueSource("definitions.yml", "schema.yml", root, identity);
-        var document = new JObject { ["Version"] = "3.0", ["SchemaVersion"] = "3.0", [root] = new JArray(new JObject { [identity] = "same" }, new JObject { [identity] = "same" }) };
+        var document = new JObject { ["Version"] = "4.0", ["SchemaVersion"] = "4.0", [root] = new JArray(new JObject { [identity] = "same" }, new JObject { [identity] = "same" }) };
         var error = Assert.Throws<CatalogueLoadException>(() => CatalogueParser.Parse(document, source, row => (string)row[identity]!));
         Assert.That(error!.CatalogueSource, Is.SameAs(source));
         Assert.That(error.Message, Does.Contain(identity).And.Contain("duplicate").And.Contain("same"));
@@ -75,7 +75,7 @@ public sealed class UnifiedCatalogueTests
     public void InvalidIdentityShapeHasRowAndSourceContext(string rows)
     {
         var source = new CatalogueSource("broken.yml", "schema.yml", "Items");
-        var document = new JObject { ["Version"] = "3.0", ["SchemaVersion"] = "3.0", ["Items"] = JArray.Parse(rows) };
+        var document = new JObject { ["Version"] = "4.0", ["SchemaVersion"] = "4.0", ["Items"] = JArray.Parse(rows) };
         var error = Assert.Throws<CatalogueLoadException>(() => CatalogueParser.Parse(document, source, _ => 0));
         Assert.That(error!.CatalogueSource, Is.SameAs(source));
         Assert.That(error.Message, Does.Contain("row 0").And.Contain("broken.yml"));

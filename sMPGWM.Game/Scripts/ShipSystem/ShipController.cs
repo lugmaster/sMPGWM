@@ -3,7 +3,7 @@ using sMPGWM.Scripts.StatSystem;
 using System;
 using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
-using sMPGWM.Scripts.GameConfigSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -12,10 +12,6 @@ namespace sMPGWM.Scripts.ShipSystem;
 public partial class ShipController : CharacterBody2D
 {
     private static readonly ContextLogger Log = new(nameof(ShipController));
-
-    private static double RotationMassFactor => GameConfig.RotationMassFactor;
-    private static double FrictionMassFactor => GameConfig.FrictionMassFactor;
-    
 
     private object? _owner;
     private bool _released;
@@ -61,8 +57,10 @@ public partial class ShipController : CharacterBody2D
     private AbilitySystem.AbilitySelection? _abilitySelection;
     public AbilitySystem.AbilitySelection AbilitySelection => _abilitySelection ??= new(this);
     private ShipDefinition _data = null!;
-    private float _inverseRotationInertia;
-    private float _friction;
+    private float _rotationSpeed;
+    private float _acceleration;
+    private float _afterBurnerAcceleration;
+    private float _brakingFactor;
     public ResolvedShipStats ResolvedShipStats => ShipRuntime.ResolvedShipStats;
     private WeaponSystem.ShipWeaponController? _weapons;
     public WeaponSystem.ShipWeaponController ShipWeaponController => _weapons ??= new(this);
@@ -118,7 +116,7 @@ public partial class ShipController : CharacterBody2D
 
     public MovementConfiguration MovementConfiguration { get; private set; }
     public bool MovementEnabled => MovementConfiguration.OperatingPermission;
-    internal float BrakingDistance => MovementPhysics.ComputeBrakeDistance(Velocity.Length(), _friction);
+    internal float BrakingDistance => MovementPhysics.ComputeBrakeDistance(Velocity.Length(), _brakingFactor);
     public long MovementConfigurationRevision { get; private set; }
 
     public void RefreshMovementConfiguration()
@@ -130,10 +128,13 @@ public partial class ShipController : CharacterBody2D
     {
         if (revision < MovementConfigurationRevision) return;
         if (revision < 0 || !configuration.IsValid) throw new ArgumentException("Invalid movement configuration.");
+        var massClass = GameplayDefinitions.Current.MassClasses.Resolve(configuration.Mass);
         MovementConfiguration = configuration;
         MovementConfigurationRevision = revision;
-        _inverseRotationInertia = (float)(1d / (1d + configuration.Mass * RotationMassFactor * 0.01));
-        _friction = (float)(0.15d / (1d + configuration.Mass * FrictionMassFactor * 0.01));
+        _rotationSpeed = configuration.RotationSpeed * massClass.RotationFactor;
+        _acceleration = configuration.Acceleration * massClass.AccelerationFactor;
+        _afterBurnerAcceleration = configuration.AfterBurnerAcceleration * massClass.AccelerationFactor;
+        _brakingFactor = massClass.BrakingFactor;
     }
     private ShipInputState _input;
     public byte AppliedMovementFlags { get; private set; }
@@ -236,11 +237,11 @@ public partial class ShipController : CharacterBody2D
             var stats = MovementConfiguration;
             if (_input.HasAim)
                 GlobalRotation = MovementPhysics.RotationStep(GlobalRotation, _input.AimAngle,
-                    stats.RotationSpeed, _inverseRotationInertia, (float)delta);
+                    _rotationSpeed, (float)delta);
             Velocity = MovementPhysics.MovementStep(Velocity, _input.Brake ? Vector2.Zero : _input.Direction,
                 GlobalTransform.X.Normalized(), GlobalTransform.Y.Normalized(),
-                _input.Afterburner ? stats.AfterBurnerAcceleration : stats.Acceleration,
-                _input.Afterburner ? stats.AfterBurnerSpeed : stats.Speed, _friction, (float)delta,
+                _input.Afterburner ? _afterBurnerAcceleration : _acceleration,
+                _input.Afterburner ? stats.AfterBurnerSpeed : stats.Speed, _brakingFactor, (float)delta,
                 _input.Brake || _input.AutomaticBraking);
         }
         bool thrust = MovementEnabled && !_input.Brake && _input.Direction.LengthSquared() > .01f;

@@ -57,7 +57,7 @@ public sealed class UniverseSizeCatalogTests
     {
         var preset = ReadIdentityBaseline();
         Assert.That(preset.Name, Is.EqualTo("small_1.1"));
-        Assert.That(preset.Identity, Is.EqualTo("220899e1add84267ad0dcb840f426d1f71f937269d196a04876b77f3d673b923"));
+        Assert.That(preset.Identity, Is.EqualTo("7c8e82858c35ecc192649b40847c3c7296b975ea18560cdf3ad3354a594815e0"));
     }
 
     [Test]
@@ -147,6 +147,7 @@ public sealed class UniverseSizeCatalogTests
     [TestCase("true")]
     [TestCase("null")]
     [TestCase("\"invalid\"")]
+    [TestCase("\"3.8\"")]
     [TestCase("NaN")]
     [TestCase("Infinity")]
     [TestCase("1e309")]
@@ -156,9 +157,9 @@ public sealed class UniverseSizeCatalogTests
         Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), text, "small"));
     }
 
-    [TestCase("\"3.1\"")]
-    [TestCase("\"3.8\"")]
-    [TestCase("\"3.99\"")]
+    [TestCase("\"4.1\"")]
+    [TestCase("\"4.8\"")]
+    [TestCase("\"4.99\"")]
     public void DesignerVersionsChangeCompatibilityWithoutChangingGeneratedWorld(string version)
     {
         var original = ReadIdentityBaseline();
@@ -231,7 +232,7 @@ public sealed class UniverseSizeCatalogTests
 
     // Keep the reference hash stable when the designer exports a new catalogue version.
     private static UniversePreset ReadIdentityBaseline()
-        => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), ReadCelestialsWithVersion("\"3.0\""), "small");
+        => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), ReadCelestialsWithVersion("\"4.0\""), "small");
 
     private static string ReadCelestialsWithVersion(string version)
     {

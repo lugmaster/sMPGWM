@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
@@ -105,10 +106,10 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
         else Feedback = result;
     }
 
-    internal TransferResult? Validate(ItemCellBinding target)
+    internal TransferResult? Validate(ItemCellBinding target, Action<IReadOnlyList<ItemEntity?>>? previewEquipment = null)
     {
         if (Source == null) return null;
-        var result = Evaluate(target, false);
+        var result = Evaluate(target, false, previewEquipment);
         if (IsStale(result)) Cancel();
         return result;
     }
@@ -119,7 +120,7 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
     internal static bool SameCell(ItemCellBinding left, ItemCellBinding right) =>
         left.IsHotbar == right.IsHotbar && (left.IsHotbar ? left.HotbarPosition == right.HotbarPosition : left.Location == right.Location);
 
-    private TransferResult Evaluate(ItemCellBinding target, bool commit)
+    private TransferResult Evaluate(ItemCellBinding target, bool commit, Action<IReadOnlyList<ItemEntity?>>? previewEquipment = null)
     {
         var source = Source!;
         if (!target.IsHotbar)
@@ -127,7 +128,7 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
             if (source.IsHotbar) return TransferResult.IncompatiblePlacement;
             if (target.Revision != (target.Location.InventoryAddress.HasValue ? _inventoryRevision : _equipmentRevision))
                 return TransferResult.StaleRevision;
-            var transferValidation = transfers.Validate(Request(target));
+            var transferValidation = transfers.Validate(Request(target), previewEquipment);
             if (transferValidation != TransferResult.Success) return transferValidation;
             var placement = Placement?.Invoke(source, target, commit);
             if (placement.HasValue) return placement.Value;

@@ -117,7 +117,7 @@ internal static class GameplayTestData
             var part = Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
             foreach (var row in (JArray)part[source.RootKey]!) rows.Add(row.DeepClone());
         }
-        return new JObject { ["Version"] = "3.0", ["SchemaVersion"] = "3.0", ["Items"] = rows };
+        return new JObject { ["Version"] = "4.0", ["SchemaVersion"] = "4.0", ["Items"] = rows };
     }
 
     internal static JObject Read(string file, string schema)

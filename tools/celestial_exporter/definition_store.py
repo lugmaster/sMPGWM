@@ -18,7 +18,7 @@ CELESTIAL_FIELDS = {"id", "name", "game_type", "supports_space_station", "scene_
                     "layers", "palette_groups", "colors", "roles", "sizes", "weight"}
 
 YAML_FIELDS = {key: "".join(part.capitalize() for part in key.split("_"))
-               for key in CELESTIAL_FIELDS | {"version", "celestials", "node", "uniform", "offset", "count"}}
+               for key in CELESTIAL_FIELDS | {"version", "schema_version", "celestials", "node", "uniform", "offset", "count"}}
 
 
 def yaml_fields(value, reading=False):
@@ -146,7 +146,8 @@ def validate_definition(value):
     if len(name) > 120 or name != name.strip():
         raise ValueError("Definition names must contain at most 120 characters without surrounding spaces")
     definition_key(name)
-    require_number(value["version"], "Version")
+    if not isinstance(value["version"], str) or not re.fullmatch(r"4\.[0-9]+", value["version"]):
+        raise ValueError("Version must be 4 followed by a period and a numeric revision, such as 4.0")
     entries = value["celestials"]
     if not isinstance(entries, list) or not 1 <= len(entries) <= 256:
         raise ValueError("A definition requires 1..256 celestials")
@@ -255,7 +256,7 @@ class DefinitionStore:
     def export(self, key):
         with self.lock:
             document = self._read(key)
-            exported = {field: document[field] for field in ("version", "celestials")}
+            exported = {"version": document["version"], "schema_version": "4.0", "celestials": document["celestials"]}
             self._write(self.root / "export" / "celestial_definitions.yml", exported)
             return {"path": "export/celestial_definitions.yml", "version": document["version"],
                     "count": len(document["celestials"])}

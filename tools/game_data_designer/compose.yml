@@ -7,12 +7,9 @@ services:
       dockerfile: Dockerfile
     ports:
       - "127.0.0.1:8766:8766"
-    environment:
-      DESIGNER_CONFIG: /config.cfg
     volumes:
-      - designer-data-v3-station-presentations:/data
+      - designer-data-v4:/data
       - ../../sMPGWM.Game/assets/game_data:/seed:ro
-      - ../../sMPGWM.Game/config/config.cfg:/config.cfg:ro
       - ./exports:/exports
     restart: unless-stopped
     healthcheck:
@@ -23,4 +20,4 @@ services:
       start_period: 30s
 
 volumes:
-  designer-data-v3-station-presentations:
+  designer-data-v4:

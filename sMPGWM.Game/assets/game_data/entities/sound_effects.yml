@@ -1,5 +1,5 @@
-Version: "3.9"
-SchemaVersion: "3.0"
+Version: "4.0"
+SchemaVersion: "4.0"
 SoundEffects:
 - Id: explosion_long
   SoundPath: res://assets/audio/sound_effects/explosion_long.wav

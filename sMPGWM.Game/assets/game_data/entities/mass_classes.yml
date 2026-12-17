@@ -1,0 +1,23 @@
+Version: "4.0"
+SchemaVersion: "4.0"
+MassClasses:
+- Id: light
+  MinMass: 0
+  RotationFactor: 0.30
+  AccelerationFactor: 1.00
+  BrakingFactor: 1.00
+- Id: medium
+  MinMass: 500
+  RotationFactor: 0.25
+  AccelerationFactor: 0.92
+  BrakingFactor: 0.95
+- Id: heavy
+  MinMass: 540
+  RotationFactor: 0.21
+  AccelerationFactor: 0.84
+  BrakingFactor: 0.90
+- Id: very_heavy
+  MinMass: 580
+  RotationFactor: 0.17
+  AccelerationFactor: 0.76
+  BrakingFactor: 0.85

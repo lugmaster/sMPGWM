@@ -12,10 +12,10 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^3\.[0-9]+(?![\s\S])
+    pattern: ^4\.[0-9]+(?![\s\S])
   SchemaVersion:
     type: string
-    const: '3.0'
+    const: '4.0'
   Seed:
     type: integer
     exclusiveMinimum: -9007199254740992
@@ -299,4 +299,4 @@ properties:
                   type: integer
                   minimum: 0
                   maximum: 10
-Version: '3.0'
+Version: '4.0'

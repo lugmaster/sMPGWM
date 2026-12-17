@@ -420,7 +420,7 @@ def run():
                     item.select_option(label='Red Stardust (red_stardust)')
                     expect(page.locator('#form-fixture option[value="QualityId"]')).to_have_count(1)
                     assert not errors, errors
-                    print(f"PASS: {result['recordCount']} real record forms, {result['leafCount']} visible scalar values, conditional fields, variants, nullable optional fields, v3 schema constraints and modifier relations")
+                    print(f"PASS: {result['recordCount']} real record forms, {result['leafCount']} visible scalar values, conditional fields, variants, nullable optional fields, v4 schema constraints and modifier relations")
                 finally:
                     browser.close()
         finally:

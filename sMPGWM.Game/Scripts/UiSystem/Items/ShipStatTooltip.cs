@@ -19,6 +19,8 @@ internal static class ShipStatTooltip
         EquipmentSnapshot equipment, EquipmentStatContribution[] contributions, double firingDemand, List<TooltipHighlight>? highlights)
     {
         if (!row.Available) return row.Label + "\nRequired equipment missing";
+        if (row.Id is "mass_class" or "next_mass_class" or "mass_to_next_class")
+            return MassClassDetails(data, (float)runtime.ResolvedShipStats.Mass);
         var text = new StringBuilder(row.Label);
         if (row.Stat == ShipStat.EnergyConsumption)
         {
@@ -54,6 +56,14 @@ internal static class ShipStatTooltip
                 AppendUpgrades(text, boost, equipment, highlights);
                 AppendEffects(text, runtime, data, boost.Stat!.Value, boost, highlights);
             }
+            if (row.Stat == ShipStat.Mass)
+                text.Append("\n\n").Append(MassClassDetails(data, (float)runtime.ResolvedShipStats.Mass));
+            if (row.Stat is ShipStat.Acceleration or ShipStat.RotationSpeed)
+            {
+                var massClass = data.MassClasses.Resolve((float)runtime.ResolvedShipStats.Mass);
+                var factor = row.Stat == ShipStat.Acceleration ? massClass.AccelerationFactor : massClass.RotationFactor;
+                text.Append("\n\n").Append(massClass.DisplayName).Append(" mass class   ×").Append(FormatStat(factor));
+            }
             if (row.Stat == ShipStat.Armor)
             {
                 var armor = runtime.ResolvedShipStats.Armor;
@@ -67,6 +77,17 @@ internal static class ShipStatTooltip
             if (row.Id == "attack_speed") text.Append("\n\nLimit   ").Append(SimulationTiming.StepsPerSecond).Append("/s");
         }
         return text.Append("\n\nTotal   ").Append(row.Value).ToString();
+    }
+
+    internal static string MassClassDetails(GameplayCatalogues data, float mass)
+    {
+        var current = data.MassClasses.Resolve(mass, out var next);
+        var threshold = next == null ? "Highest mass class" :
+            $"{next.DisplayName} starts at {FormatStat(next.MinMass)} ({FormatStat(next.MinMass - mass)} more)";
+        return $"Mass class   {current.DisplayName} from {FormatStat(current.MinMass)}\n{threshold}\n\n" +
+               $"Turning   ×{FormatStat(current.RotationFactor)}\n" +
+               $"Acceleration (normal and boost)   ×{FormatStat(current.AccelerationFactor)}\n" +
+               $"Braking   ×{FormatStat(current.BrakingFactor)}\nTop speeds are unchanged.";
     }
 
     private static void AppendShipBase(StringBuilder text, ShipStatRow row, ShipDefinition ship, EquipmentSnapshot equipment,

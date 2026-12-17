@@ -8,10 +8,10 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^3\.[0-9]+(?![\s\S])
+    pattern: ^4\.[0-9]+(?![\s\S])
   SchemaVersion:
     type: string
-    const: '3.0'
+    const: '4.0'
   ShardDefinitions:
     type: array
     minItems: 1
@@ -100,4 +100,4 @@ properties:
             type: string
             pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
             maxLength: 64
-Version: '3.0'
+Version: '4.0'

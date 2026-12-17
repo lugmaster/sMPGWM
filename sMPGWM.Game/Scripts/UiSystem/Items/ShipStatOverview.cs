@@ -71,16 +71,22 @@ internal sealed class ShipStatOverview
                 case RadarScannerItemDefinition: radar = item; break;
             }
         }
+        var mass = (float)_stats.Mass;
+        var massClass = GameplayDefinitions.Current.MassClasses.Resolve(mass, out var next);
         AddShipStat("Ship", ShipStat.HealthCapacity, "health", label: "Max health");
         AddShipStat("Ship", ShipStat.Speed, "speed");
-        AddShipStat("Ship", ShipStat.Acceleration, "acceleration");
-        AddShipStat("Ship", ShipStat.RotationSpeed, "rotation_speed", label: "Rotation speed");
+        AddShipStat("Ship", ShipStat.Acceleration, "acceleration", factor: massClass.AccelerationFactor);
+        AddShipStat("Ship", ShipStat.RotationSpeed, "rotation_speed", label: "Rotation speed", factor: massClass.RotationFactor);
         AddShipStat("Ship", ShipStat.Mass, "mass", label: "Combined mass");
         if (radar == null)
             _rows.Add(new("Ship", "Radar range", "0", true, "radar_range", ""));
         else
             AddItem("Ship", radar, "radar_range", ((RadarScannerItemDefinition)radar.BaseDefinition).Range,
                 ((RadarScannerItemDefinition)radar.ItemDefinition).Range, label: "Radar range");
+        _rows.Add(new("Ship", "Mass class", massClass.DisplayName, true, "mass_class", ""));
+        _rows.Add(new("Ship", "Next class", next?.DisplayName ?? "—", true, "next_mass_class", ""));
+        _rows.Add(new("Ship", "Mass to next class", next == null ? "—" : FormatStat(next.MinMass - mass),
+            true, "mass_to_next_class", ""));
 
         AddShipStat("Defense", ShipStat.Armor, "armor");
         AddShipStat("Defense", ShipStat.ShieldCapacity, "shield", label: "Max shield");
@@ -110,7 +116,7 @@ internal sealed class ShipStatOverview
     internal string Tooltip(int index, List<TooltipHighlight>? highlights = null) =>
         ShipStatTooltip.Format(_rows[index], GameplayDefinitions.Current, _ship!, _runtime!, _equipment!, _baseEquipment, _firingDemand, highlights);
 
-    private void AddShipStat(string section, ShipStat stat, string id, string unit = "", string? label = null)
+    private void AddShipStat(string section, ShipStat stat, string id, string unit = "", string? label = null, float factor = 1)
     {
         var available = StatsController.IsAvailable(_stats, _configuration, stat);
         var value = StatsController.GetValue(_stats, stat);
@@ -118,7 +124,8 @@ internal sealed class ShipStatOverview
         {
             ShipStat.Armor => FormatArmor(value),
             ShipStat.Speed => $"{FormatStat(value)} ({FormatStat(_stats.AfterBurnerSpeed)})",
-            ShipStat.Acceleration => $"{FormatStat(value)} ({FormatStat(_stats.AfterBurnerAcceleration)})",
+            ShipStat.Acceleration => $"{FormatStat(_stats.Acceleration * factor)} ({FormatStat(_stats.AfterBurnerAcceleration * factor)})",
+            ShipStat.RotationSpeed => FormatStat(_stats.RotationSpeed * factor),
             _ => FormatStat(value) + unit
         };
         _rows.Add(new(section, label ?? GameplayDefinitions.Current.Stats.GetById(id).DisplayName, display, available, id, unit, stat));

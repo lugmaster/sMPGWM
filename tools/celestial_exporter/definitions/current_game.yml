@@ -1,5 +1,5 @@
 Name: Current Game
-Version: 1.2
+Version: "4.0"
 Celestials:
   - Id: "dark_celestial"
     GameType: dark

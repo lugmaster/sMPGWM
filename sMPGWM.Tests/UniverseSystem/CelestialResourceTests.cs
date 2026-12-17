@@ -35,7 +35,7 @@ public sealed class CelestialResourceTests
     public void DifferentDefinitionsOfTheSameTypeShareResources()
     {
         var definitions = new[] { Definition("ice_one"), Definition("ice_two") };
-        var resources = CelestialResourceCatalogue.Parse("Version: \"3.0\"\nSchemaVersion: \"3.0\"\nCelestials:\n- GameType: ice\n  Resources: [iron_ore]", definitions, Resources);
+        var resources = CelestialResourceCatalogue.Parse("Version: \"4.0\"\nSchemaVersion: \"4.0\"\nCelestials:\n- GameType: ice\n  Resources: [iron_ore]", definitions, Resources);
         var first = Body(0, 0);
         var second = Body(1, 1);
         var manifest = new UniverseManifest(1, "test", new Vector2(10000, 10000), Vector2.Zero, 0,
@@ -101,7 +101,7 @@ public sealed class CelestialResourceTests
     }
 
     private static CelestialResourceCatalogue Parse(string entries) =>
-        CelestialResourceCatalogue.Parse("Version: \"3.0\"\nSchemaVersion: \"3.0\"\nCelestials:\n" + entries, Definitions, Resources);
+        CelestialResourceCatalogue.Parse("Version: \"4.0\"\nSchemaVersion: \"4.0\"\nCelestials:\n" + entries, Definitions, Resources);
 
     private static UniverseManifest Manifest(UniverseBody[] bodies, CelestialResourceCatalogue resources) =>
         new(1, "test", new Vector2(10000, 10000), Vector2.Zero, 0, bodies, [], Definitions)

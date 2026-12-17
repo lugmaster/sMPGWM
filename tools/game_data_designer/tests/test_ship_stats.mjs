@@ -13,14 +13,16 @@ from tools.game_data_designer.catalog import describe_entities, value_at
 root = Path("sMPGWM.Game/assets/game_data/entities")
 documents = {str(path.relative_to(root).as_posix()): yaml.safe_load(path.read_text(encoding="utf-8-sig"))
              for path in [root / "ship_definitions.yml", root / "loadouts/loadouts.yml",
-                          root / "projectile_definitions.yml", *root.glob("items/*.yml")]}
-print(json.dumps([{"kind": r.kind, "id": i, "value": value_at(documents[r.document], r.pointer)}
-                  for i, r in enumerate(describe_entities(documents)) if r.kind in ("ships", "items", "loadouts", "projectiles")]))
+                          root / "projectile_definitions.yml", root / "mass_classes.yml", *root.glob("items/*.yml")]}
+records = [{"kind": r.kind, "id": i, "value": value_at(documents[r.document], r.pointer)}
+           for i, r in enumerate(describe_entities(documents)) if r.kind in ("ships", "items", "loadouts", "projectiles")]
+records.append({"kind": "settings", "id": "document:mass_classes.yml", "document": "mass_classes.yml",
+                "value": documents["mass_classes.yml"]})
+print(json.dumps(records))
 `], {cwd: new URL('../../../', import.meta.url)}));
 
-const factors = {rotation_mass_factor: 1.05, friction_mass_factor: 0.95};
 const saved = statCatalogue(records);
-const preview = (catalogue = saved, loadout = 'starter') => previewShip(catalogue, 'fighter', loadout, factors);
+const preview = (catalogue = saved, loadout = 'starter') => previewShip(catalogue, 'fighter', loadout);
 
 test('all bundled ships and loadouts match the C# runtime', () => {
   const expected = JSON.parse(readFileSync(new URL('./ship_stats_expected.json', import.meta.url)));
@@ -31,7 +33,7 @@ test('all bundled ships and loadouts match the C# runtime', () => {
       // C# stores movement as floats and writes the shortest round-tripping decimal.
       for (const key of ['Speed', 'AfterBurnerSpeed', 'Acceleration', 'AfterBurnerAcceleration', 'RotationSpeed'])
         values[key] = Math.fround(values[key]);
-      assert.deepEqual(previewShip(saved, ship, loadout, factors).stats, values, ship + ' + ' + loadout);
+      assert.deepEqual(previewShip(saved, ship, loadout).stats, values, ship + ' + ' + loadout);
     }
   }
 });
@@ -58,9 +60,45 @@ test('preview includes ship, loadout and item drafts without changing saved valu
   assert.equal(result.stats.Mass, 30);
   assert.equal(result.stats.ShieldCapacity, 0);
   assert.equal(result.rows.find(row => row.name === 'Shield capacity').total, null);
-  assert.equal(result.movement.inverseInertia, Math.fround(1 / (1 + 30 * 1.05 * .01)));
-  assert.equal(result.movement.friction, Math.fround(.15 / (1 + 30 * .95 * .01)));
+  assert.equal(result.movement.massClass.Id, 'light');
   assert.equal(preview().stats.Speed, 500);
+});
+
+test('mass thresholds are inclusive at movement precision, with constant handling inside a class', () => {
+  const data = structuredClone(saved);
+  const ship = data.ships.get('fighter').value;
+  const equipped = preview().stats.Mass - ship.Mass;
+  const movement = mass => {
+    ship.Mass = mass - equipped;
+    return preview(data).movement;
+  };
+  for (const [minimum, current, previous] of [[500, 'medium', 'light'], [540, 'heavy', 'medium'], [580, 'very_heavy', 'heavy']]) {
+    assert.equal(movement(minimum - .001).massClass.Id, previous);
+    assert.equal(movement(minimum - .001).nextClass.MinMass, minimum);
+    assert.equal(movement(minimum).massClass.Id, current);
+    assert.deepEqual(movement(minimum - .000001), movement(minimum));
+    assert.deepEqual(movement(minimum + 10), movement(minimum));
+  }
+  assert.equal(movement(1000).nextClass, undefined);
+});
+
+test('mass class drafts scale turning, both accelerations and the full brake rate without changing engine stats', () => {
+  const {id, value} = saved.settings.get('mass_classes.yml');
+  const custom = {Id: 'custom', MinMass: 458, RotationFactor: .5, AccelerationFactor: .25, BrakingFactor: .75};
+  const drafts = new Map([[id, {value: {...value, MassClasses: [value.MassClasses[0], custom]}}]]);
+  const result = preview(statCatalogue(records, drafts));
+  assert.deepEqual(result.stats, preview().stats);
+  assert.equal(result.movement.massClass.Id, 'custom');
+  assert.equal(result.movement.nextClass, undefined);
+  const effective = name => result.movement.rows.find(row => row.name === name).effective;
+  assert.equal(effective('Rotation speed'), 16);
+  assert.equal(effective('Acceleration'), Math.fround(1.3 / 4));
+  assert.equal(effective('Afterburner acceleration'), Math.fround(1.8 / 4));
+  assert.equal(effective('Braking rate at top speed'), Math.fround(Math.fround(.05 + .005 * 500) * .75));
+  assert.equal(preview().movement.massClass.Id, 'light');
+  custom.MinMass = 0;
+  assert.throws(() => preview(statCatalogue(records, drafts)), /MinMass/);
+  assert.throws(() => preview(statCatalogue(records, drafts, new Map([[id, []]]))), /Invalid draft/);
 });
 
 test('energy budget distinguishes full fixture demand, boost and battery exhaustion', () => {
@@ -124,6 +162,7 @@ test('rejects invalid resolved recharge, clamps movement and rounds reload to si
   data.items.get('vulcan_mk1').value.Supply.ReloadDuration = 1;
   const result = preview(data);
   assert.equal(result.stats.Speed, 0);
+  assert.equal(result.movement.rows.find(row => row.name === 'Braking rate at top speed').effective, null);
   assert.equal(result.stats.RechargeTime, 1);
   assert.equal(result.equipment.find(entry => entry.weapon).weapon.reloadMs, 1000 / 60);
 });

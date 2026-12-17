@@ -13,7 +13,7 @@ namespace sMPGWM.Tests.ShipSystem;
 public class EnemySpawningTests
 {
     [Test]
-    public void AlienFighterUsesItsLoadedMassForSteeringAndBraking()
+    public void AlienFighterUsesItsMassClassForSteeringAndPatrolBraking()
     {
         using var host = new TestWorldContext();
         var world = host.GameWorld;
@@ -21,15 +21,21 @@ public class EnemySpawningTests
         Assert.That(ship.MovementConfiguration.Mass, Is.EqualTo(200));
         ship.Velocity = new Vector2(300, 0);
 
-        // The patrol waypoint is 285 units ahead, beyond the braking threshold of a massless ship.
-        ship.Position = new Vector2(-45, 0);
+        // The waypoint is 310 units ahead, between the light and heavy braking thresholds.
+        ship.Position = new Vector2(-70, 0);
         ship.Agent!.Step(world);
-        Assert.That(ship.ShipInputState.Brake, Is.True);
+        Assert.That(ship.ShipInputState.Brake, Is.False);
 
         ship.SetInput(new(Vector2.Zero, 1, true, false, true, true));
         ship.Simulate(1d / 60);
-        Assert.That(ship.GlobalRotation, Is.EqualTo(0.17204301f).Within(0.000001f));
-        Assert.That(ship.Velocity.X, Is.EqualTo(292.24136f).Within(0.0001f));
+        Assert.That(ship.GlobalRotation, Is.EqualTo(0.16f).Within(0.000001f));
+        Assert.That(ship.Velocity.X, Is.EqualTo(292.25f).Within(0.0001f));
+
+        ship.InstallMovementConfiguration(ship.MovementConfigurationRevision + 1,
+            ship.MovementConfiguration with { Mass = 540 });
+        ship.Restore(new Vector2(-70, 0), 0, new Vector2(300, 0), default);
+        ship.Agent!.Step(world);
+        Assert.That(ship.ShipInputState.Brake, Is.True);
     }
 
     [Test]

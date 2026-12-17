@@ -5,17 +5,19 @@ namespace sMPGWM.Scripts.MovementSystem;
 public static class MovementPhysics
 {
     private const float VelocityStopperSq = 5000f;
+    private const float BaseFriction = 0.05f;
     private const float DragSpeedCoefficient = 0.005f;
+
+    private static float BrakeRate(float speed) => BaseFriction + DragSpeedCoefficient * speed;
 
     public static float RotationStep(
         float currentRotation,
         float targetRotationAngle,
         float rotationSpeedPerSecond,
-        float inverseRotationInertia,
         float delta,
         float angleEpsilon = 0.001f)
     {
-        var rotationSpeedPerFrame = rotationSpeedPerSecond * inverseRotationInertia * delta;
+        var rotationSpeedPerFrame = rotationSpeedPerSecond * delta;
 
         var signedDeltaAngle = Mathf.PosMod(
             targetRotationAngle - currentRotation + Mathf.Pi,
@@ -37,7 +39,7 @@ public static class MovementPhysics
         Vector2 basisY,
         float currentAcceleration,
         float maxSpeed,
-        float currentFriction,
+        float brakingFactor,
         float delta,
         bool enableFriction,
         bool powered = true
@@ -76,7 +78,7 @@ public static class MovementPhysics
             if (enableFriction || startedAboveMaxSpeed)
             {
                 currentSpeed = Mathf.Sqrt(currentSpeedSquared);
-                var deceleration = (currentFriction + DragSpeedCoefficient * currentSpeed) * delta;
+                var deceleration = BrakeRate(currentSpeed) * brakingFactor * delta;
 
                 if (deceleration >= 1f)
                     return Vector2.Zero;
@@ -101,12 +103,11 @@ public static class MovementPhysics
         return velocity;
     }
     
-    public static float ComputeBrakeDistance(float speed, float friction)
+    public static float ComputeBrakeDistance(float speed, float brakingFactor)
     {
         var stopperSpeed = Mathf.Sqrt(VelocityStopperSq);
         if (speed <= stopperSpeed) return 0f;
-        return Mathf.Log((friction + DragSpeedCoefficient * speed) /
-            (friction + DragSpeedCoefficient * stopperSpeed)) / DragSpeedCoefficient;
+        return Mathf.Log(BrakeRate(speed) / BrakeRate(stopperSpeed)) / (DragSpeedCoefficient * brakingFactor);
     }
 
     public static float ComputeBrakeTime(float speed, float friction, float drag, float stopperSpeed)

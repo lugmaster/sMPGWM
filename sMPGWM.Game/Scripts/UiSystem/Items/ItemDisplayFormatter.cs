@@ -23,6 +23,13 @@ internal static class ItemDisplayFormatter
     internal static string FormatStat(double value, bool signed = false) =>
         value.ToString(signed ? "+0.##;-0.##;0" : "0.##", CultureInfo.InvariantCulture);
 
+    internal static string FormatMassChange(double current, double proposed)
+    {
+        var classes = GameplayDefinitions.Current.MassClasses;
+        return $"Mass {FormatStat(current)} ({classes.Resolve((float)current).DisplayName}) → " +
+               $"{FormatStat(proposed)} ({classes.Resolve((float)proposed).DisplayName})";
+    }
+
     internal static string FormatArmor(double armor) =>
         $"{FormatStat(armor)} ({FormatStat(HealthSystem.HealthSystem.ArmorReductionPercent(armor))}%)";
 

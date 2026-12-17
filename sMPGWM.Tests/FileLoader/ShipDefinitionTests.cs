@@ -27,7 +27,7 @@ public class ShipDefinitionTests
         var ship = result.Value!.GetById("fighter");
         Assert.Multiple(() =>
         {
-            Assert.That((string)GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml")["Version"]!, Is.EqualTo("3.8"));
+            Assert.That((string)GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml")["Version"]!, Is.EqualTo("4.0"));
             Assert.That(ship.Name, Is.EqualTo("fighter"));
             Assert.That(ship.Description, Is.EqualTo("An agile combat ship with bonuses to speed, acceleration, and handling."));
             Assert.That(ship.Presentation.Id, Is.EqualTo("fighter"));
@@ -42,7 +42,7 @@ public class ShipDefinitionTests
             Assert.That(ship.StatModifiers.Acceleration, Is.EqualTo(0.1));
             Assert.That(ship.StatModifiers.AfterBurnerAcceleration, Is.EqualTo(0.1));
             Assert.That(ship.Health, Is.EqualTo(150));
-            Assert.That(ship.Mass, Is.EqualTo(1));
+            Assert.That(ship.Mass, Is.EqualTo(200));
         });
     }
 

@@ -13,6 +13,34 @@ public sealed class ShipStatOverviewTests
 {
     private static GameplayCatalogues Data => GameplayDefinitions.Current;
 
+    [Test]
+    public void MassClassRefreshesHandlingAndShowsTheLastThreshold()
+    {
+        var ship = Data.Ships.GetById("fighter_m");
+        var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
+        slots[Slot("engine")] = new(ItemEntityId.Create(), Data.Items.GetById("ion_thruster"), 1);
+        var snapshot = new EquipmentSnapshot(1, slots);
+        using var runtime = CreateRuntime(ship, snapshot);
+        var view = new ShipStatOverview();
+        view.Refresh(ship, runtime, snapshot, default);
+        Assert.That(view.Rows[Find(view, "mass_class")].Value, Is.EqualTo("Light"));
+        Assert.That(view.Rows[Find(view, "rotation_speed")].Value, Is.EqualTo("9.6"));
+        var source = new StatContributionSource(StatContributionKind.Player, 1);
+        runtime.SetStatModifiers(source, [new(ShipStat.Mass, StatModifierOperation.Flat, 269.5)]);
+        Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
+        Assert.That(view.Rows[Find(view, "mass_class")].Value, Is.EqualTo("Heavy"));
+        Assert.That(view.Rows[Find(view, "next_mass_class")].Value, Is.EqualTo("Very Heavy"));
+        Assert.That(view.Rows[Find(view, "mass_to_next_class")].Value, Is.EqualTo("0.5"));
+        Assert.That(view.Rows[Find(view, "acceleration")].Value, Is.EqualTo("1.09 (1.51)"));
+        Assert.That(view.Rows[Find(view, "rotation_speed")].Value, Is.EqualTo("6.72"));
+        Assert.That(view.Tooltip(Find(view, "mass")), Does.Contain("Braking   ×0.9").And.Contain("Very Heavy starts at 580"));
+        runtime.SetStatModifiers(source, [new(ShipStat.Mass, StatModifierOperation.Flat, 270)]);
+        Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
+        Assert.That(view.Rows[Find(view, "mass_class")].Value, Is.EqualTo("Very Heavy"));
+        Assert.That(view.Rows[Find(view, "next_mass_class")].Value, Is.EqualTo("—"));
+        Assert.That(view.Tooltip(Find(view, "mass_class")), Does.Contain("Highest mass class"));
+    }
+
     [TestCase(0, "0 (0%)")]
     [TestCase(15, "15 (13.04%)")]
     [TestCase(100, "100 (50%)")]

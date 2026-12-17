@@ -1,9 +1,12 @@
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.UtilitySystem;
 using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 using sMPGWM.Tests.Support;
@@ -49,6 +52,56 @@ public class ItemInteractionControllerTests
         _equipment.EquipmentSnapshot.Slots[_equipment.FindSlot(key)], _equipment.Revision);
     private void Click(ItemCellBinding target, long mapping = 0) =>
         _controller.Click(target, _inventory.Revision, _equipment.Revision, mapping);
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void HoverPreviewsFixtureReturnsAndMassModifiersWithoutCommitting(bool fromEquipment)
+    {
+        var ship = GameplayDefinitions.Current.Ships.GetById("fighter");
+        using var runtime = new ShipRuntime(ship);
+        _equipment.PrepareShipChange = slots => runtime.PrepareEquipmentChange(ship, _equipment, slots, true);
+        Seed(("advanced_tool_fixture", 1), ("mining_laser_mk1", 1), ("repairing_laser_mk1", 1), ("basic_tool_fixture", 1));
+        Click(Bag(0));
+        Click(Slot("tool_fixture"));
+        Click(Bag(1));
+        Click(Slot("tool_1"));
+        Click(Bag(2));
+        Click(Slot("tool_9"));
+        runtime.SetStatModifiers(new(StatContributionKind.Player, 1), [new(ShipStat.Mass, StatModifierOperation.Increased, 1.2)]);
+        var inventory = _inventory.InventorySnapshot;
+        var equipment = _equipment.EquipmentSnapshot;
+        var target = fromEquipment ? Bag(3) : Slot("tool_fixture");
+        Click(fromEquipment ? Slot("tool_fixture") : Bag(3));
+        double? projected = null;
+        Assert.That(_controller.Validate(target, slots => projected = runtime.PreviewEquipmentMass(ship, _equipment, slots)),
+            Is.EqualTo(TransferResult.Success));
+        Assert.That(projected, Is.Not.Null);
+        Assert.That(ItemDisplayFormatter.FormatMassChange(runtime.ResolvedShipStats.Mass, projected!.Value),
+            Is.EqualTo("Mass 523.6 (Medium) → 490.6 (Light)"));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(inventory));
+        Assert.That(_equipment.EquipmentSnapshot, Is.SameAs(equipment));
+        Click(target);
+        Assert.That(runtime.ResolvedShipStats.Mass, Is.EqualTo(projected));
+        Assert.That(Slot("tool_9").Entity, Is.Null);
+    }
+
+    [Test]
+    public void HoverSkipsInvalidTargetsCargoMovesAndUnconfirmedShipMass()
+    {
+        Seed(("ion_thruster", 1));
+        Click(Bag(0));
+        Assert.That(_controller.Validate(Slot("hull"), _ => Assert.Fail()), Is.EqualTo(TransferResult.IncompatiblePlacement));
+        Assert.That(_controller.Validate(Bag(1), _ => Assert.Fail()), Is.EqualTo(TransferResult.Success));
+        var ship = GameplayDefinitions.Current.Ships.GetById("fighter");
+        using var replica = new ShipRuntime(ship);
+        var previews = 0;
+        Assert.That(_controller.Validate(Slot("engine"), slots =>
+        {
+            previews++;
+            Assert.That(replica.PreviewEquipmentMass(ship, _equipment, slots), Is.Null);
+        }), Is.EqualTo(TransferResult.Success));
+        Assert.That(previews, Is.EqualTo(1));
+    }
 
     [Test]
     public void SplitPickupPreservesSourceUntilPlacedAndCreatesDistinctStack()

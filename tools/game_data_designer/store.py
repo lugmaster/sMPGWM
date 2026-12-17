@@ -23,7 +23,9 @@ from .yaml_io import at_pointer, encode, parse_yaml, render_yaml, schema_valid, 
 
 
 class Store:
-    DATABASE_FORMAT = "3-station-presentations"
+    DATABASE_FORMAT = "4"
+    EXPORT_MAJOR = 4
+    EXPORT_DIRECTORY = re.compile(rf"game_data_v{EXPORT_MAJOR}\.([0-9]+)")
 
     def __init__(self, database_path, seed_path, export_path):
         self.database_path = Path(database_path)
@@ -108,9 +110,9 @@ class Store:
         self._reindex(documents)
         # A fresh authoring volume can share its export directory with earlier databases.
         versions = [int(match[1]) for path in self.export_path.iterdir()
-                    if (match := re.fullmatch(r"game_data_v3\.([0-9]+)", path.name)) and path.is_dir()]
+                    if (match := self.EXPORT_DIRECTORY.fullmatch(path.name)) and path.is_dir()]
         if versions:
-            self._db.execute("INSERT INTO metadata VALUES ('version_floor', ?)", (encode((3, max(versions))),))
+            self._db.execute("INSERT INTO metadata VALUES ('version_floor', ?)", (encode((self.EXPORT_MAJOR, max(versions))),))
         self._db.execute("INSERT INTO metadata VALUES ('initialized', ?)", (self.DATABASE_FORMAT,))
 
     @staticmethod
@@ -452,10 +454,10 @@ class Store:
             known = {row["directory"]: self._export_result(row) for row in self._db.execute("SELECT * FROM exports WHERE state = 'complete'")}
             options = []
             for directory in self.export_path.iterdir():
-                match = re.fullmatch(r"game_data_v(3)\.([0-9]+)", directory.name)
+                match = self.EXPORT_DIRECTORY.fullmatch(directory.name)
                 if not match or not directory.is_dir() or directory.is_symlink():
                     continue
-                info = known.get(directory.name, {"directory": directory.name, "version": f"{int(match[1])}.{int(match[2])}",
+                info = known.get(directory.name, {"directory": directory.name, "version": f"{self.EXPORT_MAJOR}.{int(match[1])}",
                                                   "file_count": sum(1 for path in directory.rglob('*.yml') if path.is_file()), "created_at": None})
                 options.append({**info, "verified_history": directory.name in known})
             return sorted(options, key=lambda item: tuple(int(part) for part in item["version"].split('.')), reverse=True)
@@ -463,7 +465,7 @@ class Store:
     def restore(self, directory, database_id, revision):
         with self._lock, self._transaction():
             self._check_revision(database_id, revision)
-            if not isinstance(directory, str) or re.fullmatch(r"game_data_v(3)\.([0-9]+)", directory) is None:
+            if not isinstance(directory, str) or self.EXPORT_DIRECTORY.fullmatch(directory) is None:
                 raise DesignerError("Choose a version folder from the export directory", 422)
             source = self._output_path(directory)
             if not source.is_dir():
@@ -566,7 +568,7 @@ class Store:
         if floor is not None:
             floor = tuple(json.loads(floor[0]))
             previous = max(previous, floor) if previous else floor
-        version = (3, 1) if previous is None else (3, previous[1] + 1)
+        version = (self.EXPORT_MAJOR, 1 if previous is None else previous[1] + 1)
         name = f"game_data_v{version[0]}.{version[1]}"
         if self._output_path(name).exists():
             raise DesignerError(f"Export already exists: {name}", 409)

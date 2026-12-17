@@ -238,7 +238,8 @@ public sealed partial class ItemStore
     }
 
     public TransferResult TransferItem(ItemEntityId itemId, ItemLocation expectedSource, ItemLocation destination,
-        long sourceRevision, long destinationRevision, ItemEntityId? expectedDestination = null, bool commit = true, int? quantity = null)
+        long sourceRevision, long destinationRevision, ItemEntityId? expectedDestination = null, bool commit = true, int? quantity = null,
+        (ItemContainer Container, Action<IReadOnlyList<ItemEntity?>> Report)? preview = null)
     {
         // Multiplayer: request this transfer from the host and apply its confirmed result on clients.
         if (Publishing) return TransferResult.PublicationInProgress;
@@ -282,7 +283,7 @@ public sealed partial class ItemStore
             !targetContainer.Accepts(destination.SlotIndex, nextTarget.ItemDefinition, targetCount)) return TransferResult.IncompatiblePlacement;
         if (sourceContainer.Revision == long.MaxValue || targetContainer.Revision == long.MaxValue)
             return TransferResult.CapacityExceeded;
-        if (!commit && sourceContainer.PrepareChange == null && targetContainer.PrepareChange == null &&
+        if (!commit && preview == null && sourceContainer.PrepareChange == null && targetContainer.PrepareChange == null &&
             sourceContainer.ValidateState == null && targetContainer.ValidateState == null &&
             sourceContainer.PrepareTransfer == null && targetContainer.PrepareTransfer == null)
             return TransferResult.Success;
@@ -308,7 +309,11 @@ public sealed partial class ItemStore
         catch (OverflowException) { return TransferResult.CapacityExceeded; }
         catch (ArgumentException) { return TransferResult.IncompatiblePlacement; }
         catch (InvalidOperationException) { return TransferResult.IncompatiblePlacement; }
-        if (!commit) return TransferResult.Success;
+        if (!commit)
+        {
+            if (preview is { } view && changes.TryGetValue(view.Container, out var slots)) view.Report(slots);
+            return TransferResult.Success;
+        }
         transaction.Commit();
         Publish(changes.Keys);
         return TransferResult.Success;

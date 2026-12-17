@@ -539,6 +539,16 @@ public partial class InventoryMenu : GameOverlayMenu
 
     private void OnCellHoverChanged(ClickableIcon icon, bool entered) => UpdateFeedback(entered ? icon : null);
 
+    private string? PreviewMass(IReadOnlyList<ItemEntity?> slots)
+    {
+        var ship = NetworkManager?.GameWorld?.LocalParticipant?.ControlledShip;
+        if (ship == null || !ReferenceEquals(ship.EquipmentController, _equipment)) return null;
+        var current = ship.ResolvedShipStats.Mass;
+        var proposed = ship.ShipRuntime.PreviewEquipmentMass(ship.Definition, ship.EquipmentController, slots);
+        return proposed.HasValue && proposed.Value != current
+            ? ItemDisplayFormatter.FormatMassChange(current, proposed.Value) : null;
+    }
+
     private void UpdateFeedback(ClickableIcon? hovered)
     {
         RestoreHighlight(_hoverIcon);
@@ -549,7 +559,8 @@ public partial class InventoryMenu : GameOverlayMenu
             _sourceIcon.Modulate = new Color(1f, 0.85f, 0.4f);
         }
         var target = hovered != null && _cells.Contains(hovered) ? hovered.Binding as ItemCellBinding : null;
-        var result = target == null ? null : _interaction!.Validate(target);
+        string? massChange = null;
+        var result = target == null ? null : _interaction!.Validate(target, slots => massChange = PreviewMass(slots));
         if (!IsCarrying) { CancelInteraction(); return; }
         if (target != null && hovered != _sourceIcon)
         {
@@ -568,6 +579,7 @@ public partial class InventoryMenu : GameOverlayMenu
             null => "Choose a slot - Right-click to cancel",
             _ => "Placement unavailable"
         };
+        if (result == TransferResult.Success && massChange != null) feedback += "\n" + massChange;
         PreviewSourceDisplay();
         var count = _interaction!.Source?.Entity == null ? "" : $"{_interaction.Quantity} x {_interaction.Source.Entity.ItemDefinition.DisplayName}: ";
         _pointerOverlay.UpdateDisplay(_carriedTexture, count + feedback, !_nativeDrag);

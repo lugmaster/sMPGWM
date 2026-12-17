@@ -1,6 +1,8 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
 namespace sMPGWM.Scripts.UiSystem.HudSystem;
@@ -106,7 +108,14 @@ public partial class PlayerStatsPanel : PanelContainer
         SetValue(0, ship?.Velocity.Length() ?? 0);
         SetValue(1, ship?.ResolvedShipStats.Armor ?? 0);
         SetValue(2, state == null ? 0 : state.ResolvedShipStats.EnergyProduction - state.EnergyConsumption);
-        SetValue(3, ship?.ResolvedShipStats.Mass ?? 0);
+        var mass = ship?.ResolvedShipStats.Mass ?? -1;
+        if (_displayed[3] != mass)
+        {
+            _displayed[3] = mass;
+            _values[3].Text = ship == null ? "0" : ItemDisplayFormatter.FormatStat(mass);
+            _values[3].GetParent<Control>().TooltipText = ship == null ? "Mass" :
+                ShipStatTooltip.MassClassDetails(GameplayDefinitions.Current, (float)mass);
+        }
         _shield.Modulate = state?.ShieldProtectionAvailable == true ? Colors.White : new Color(0.65f, 0.65f, 0.65f);
     }
 

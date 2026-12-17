@@ -77,7 +77,7 @@ public sealed class TraderPopulationTests
     {
         var definitions = GameplayTestData.Load();
         var manifest = Manifest();
-        var resources = CelestialResourceCatalogue.Parse("Version: \"3.0\"\nSchemaVersion: \"3.0\"\nCelestials:\n- GameType: planet\n  Resources: [ion_thruster]",
+        var resources = CelestialResourceCatalogue.Parse("Version: \"4.0\"\nSchemaVersion: \"4.0\"\nCelestials:\n- GameType: planet\n  Resources: [ion_thruster]",
             manifest.Celestials, new Dictionary<string, string> { ["ion_thruster"] = "Engine" });
         Assert.Throws<ArgumentException>(() => TraderPopulationService.BuildCatalogue(
             manifest with { Resources = resources }, 0, definitions.Items));
@@ -109,8 +109,8 @@ public sealed class TraderPopulationTests
     {
         UniverseCelestialDefinition[] celestials = [Definition("planet"), Definition("moon"), Definition("sun"), Definition("foreign")];
         var resources = CelestialResourceCatalogue.Parse("""
-            Version: "3.0"
-            SchemaVersion: "3.0"
+            Version: "4.0"
+            SchemaVersion: "4.0"
             Celestials:
               - GameType: planet
                 Resources: [iron_ore]

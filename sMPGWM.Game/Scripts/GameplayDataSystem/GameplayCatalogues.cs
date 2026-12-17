@@ -8,6 +8,7 @@ using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.ConditionSystem;
 using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.VfxSystem;
@@ -16,6 +17,7 @@ namespace sMPGWM.Scripts.GameplayDataSystem;
 
 public sealed class GameplayCatalogues
 {
+    public MassClassDefinitions MassClasses { get; internal init; } = null!;
     public DefinitionSet<EquipmentModifierDefinition> Modifiers { get; internal init; } = null!;
     public DefinitionSet<EquipmentCategoryDefinition> EquipmentCategories { get; internal init; } = null!;
     public EquipmentTierDefinitions EquipmentTiers { get; internal init; } = null!;

@@ -1,12 +1,12 @@
-Version: "3.8"
-SchemaVersion: "3.0"
+Version: "4.0"
+SchemaVersion: "4.0"
 Items:
 - Id: repairing_laser_mk1
   DisplayName: Repairing Laser Mk1
   Tier: 1
   CategoryId: repairing_lasers
   Description: "Precise laser firing continuously repairing damaged ships. Only works when shield is off."
-  Mass: 3
+  Mass: 10
   Archetype: RepairingLaser
   DeliveryType: HitScan
   PresentationId: shader

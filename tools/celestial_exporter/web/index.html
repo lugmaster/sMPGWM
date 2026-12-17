@@ -27,8 +27,8 @@
         </div>
         <form id="catalogue-form" class="catalogue-fields">
           <label class="field">Definition name<input id="definition-name" type="text" maxlength="120" required placeholder="Current Game"></label>
-          <label class="field version-field">Version<input id="definition-version" type="number" step="any" min="0" required value="1.1"></label>
-          <p class="hint">Versions are entered manually. Saving and exporting never increment them.</p>
+          <label class="field version-field">Version<input id="definition-version" type="text" pattern="4\.[0-9]+" required value="4.0"></label>
+          <p class="hint">Enter a version such as 4.0 or 4.10. Saving and exporting keep this value.</p>
         </form>
       </fieldset>
     </section>

@@ -1,12 +1,12 @@
-Version: "3.8"
-SchemaVersion: "3.0"
+Version: "4.0"
+SchemaVersion: "4.0"
 Items:
 - Id: mining_laser_mk1
   DisplayName: Mining Laser Mk1
   Tier: 1
   CategoryId: mining_lasers
   Description: "Precise laser firing continuously cutting resources from asteroids."
-  Mass: 3
+  Mass: 8
   Archetype: MiningLaser
   DeliveryType: HitScan
   PresentationId: shader

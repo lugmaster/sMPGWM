@@ -143,6 +143,10 @@ function selectMember(index) {
   availability();
 }
 
+function newCatalogue() {
+  installCatalogue({ key: null, name: "New Definition", version: $("definition-version").defaultValue, celestials: [] }, true);
+}
+
 function installCatalogue(document, isDirty = false) {
   resetPreview();
   catalogue = document;
@@ -302,11 +306,9 @@ function validForm(form, controls) {
   const fieldset = $(controls);
   const disabled = fieldset.disabled;
   fieldset.disabled = false;
-  for (const id of ["definition-version", "weight"]) {
-    const input = $(id);
-    const value = Number(input.value);
-    input.setCustomValidity(!Number.isFinite(value) || value <= 0 ? "Enter a positive number." : "");
-  }
+  const weight = $("weight");
+  const value = Number(weight.value);
+  weight.setCustomValidity(!Number.isFinite(value) || value <= 0 ? "Enter a positive number." : "");
   const valid = $(form).reportValidity();
   fieldset.disabled = disabled;
   return valid;
@@ -379,7 +381,7 @@ async function pollPreview(id, generation, requestedSnapshot) {
 }
 
 $("definition-name").addEventListener("input", () => { catalogue.name = $("definition-name").value; markDirty(); });
-$("definition-version").addEventListener("input", () => { catalogue.version = Number($("definition-version").value); markDirty(); });
+$("definition-version").addEventListener("input", () => { catalogue.version = $("definition-version").value; markDirty(); });
 for (const [id, key, numeric] of [["game-type", "game_type", false], ["celestial-name", "name", false], ["celestial-id", "id", false], ["source-resolution", "source_resolution", true], ["weight", "weight", true]]) {
   $(id).addEventListener("input", () => {
     celestial()[key] = numeric ? Number($(id).value) : $(id).value;
@@ -416,7 +418,7 @@ action("load-definition", async () => {
 });
 action("new-definition", () => {
   if (!discardChanges()) return;
-  installCatalogue({ key: null, name: "New Definition", version: 1.2, celestials: [] }, true);
+  newCatalogue();
   $("definition-name").focus();
 });
 action("save-definition", () => save());
@@ -426,7 +428,7 @@ action("delete-definition", async () => {
   await api("/api/definitions/delete", { key: catalogue.key });
   await refreshDefinitions();
   if (bootstrap.definitions.length) installCatalogue(await api(`/api/definitions/${encodeURIComponent(bootstrap.definitions[0].key)}`));
-  else installCatalogue({ key: null, name: "New Definition", version: 1.2, celestials: [] }, true);
+  else newCatalogue();
 });
 action("add-celestial", () => {
   const type = bootstrap.types.find(item => item.id === "terran_dry") || bootstrap.types[0];
@@ -502,7 +504,7 @@ async function start() {
     await refreshDefinitions();
     const initial = bootstrap.definitions.find(item => item.key === "current_game") || bootstrap.definitions[0];
     if (initial) installCatalogue(await api(`/api/definitions/${encodeURIComponent(initial.key)}`));
-    else installCatalogue({ key: null, name: "New Definition", version: 1.2, celestials: [] }, true);
+    else newCatalogue();
   } catch (error) { showError(error); }
   finally { busy = false; availability(); }
 }

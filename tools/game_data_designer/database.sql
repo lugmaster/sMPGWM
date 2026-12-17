@@ -30,7 +30,7 @@ CREATE INDEX IF NOT EXISTS references_target ON entity_references(target_id);
 
 CREATE TABLE IF NOT EXISTS exports (
     id INTEGER PRIMARY KEY,
-    major INTEGER NOT NULL CHECK (major = 3),
+    major INTEGER NOT NULL CHECK (major = 4),
     minor INTEGER NOT NULL CHECK (minor >= 0),
     state TEXT NOT NULL CHECK (state IN ('pending', 'complete')),
     directory TEXT NOT NULL UNIQUE,

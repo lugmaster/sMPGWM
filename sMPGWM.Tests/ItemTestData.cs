@@ -41,8 +41,7 @@ internal static class ItemTestData
         foreach (var property in document.Properties())
             if (property.Name != "SchemaVersion" && property.Name != "Version" && property.Name != source.RootKey)
                 throw new ArgumentException($"{source.FileName}: unexpected field '{property.Name}'.");
-        if (document["Version"]?.Type != JTokenType.String || !System.Version.TryParse((string?)document["Version"], out var version) || version.Major != 3 || version.Build != -1 || (string?)document["SchemaVersion"] != "3.0")
-            throw new ArgumentException("Expected Version string and SchemaVersion 3.0.");
+        GameDataVersion.Require(document);
         if (source.RootKey == "Categories" && document[source.RootKey] is JArray { Count: 0 })
             throw new ArgumentException("Categories: expected at least one category.");
     }

@@ -1,5 +1,5 @@
-Version: "3.9"
-SchemaVersion: "3.0"
+Version: "4.0"
+SchemaVersion: "4.0"
 ExplosionDefinitions:
 - Id: explosion_red
   SoundId: explosion_long

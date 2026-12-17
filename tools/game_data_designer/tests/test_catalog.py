@@ -21,10 +21,20 @@ class CatalogTests(unittest.TestCase):
 
     def test_bundled_documents_and_all_reference_pointers_are_valid(self):
         self.assertEqual([], validate_documents(self.documents, self.schemas))
-        self.assertEqual(54, len(self.documents))
-        self.assertEqual(55, len(self.schemas))
+        self.assertEqual(55, len(self.documents))
+        self.assertEqual(56, len(self.schemas))
         for reference in describe_references(self.documents):
             self.assertEqual(reference.target_key, value_at(self.documents[reference.document], reference.pointer))
+
+    def test_mass_classes_require_unique_ids_and_increasing_thresholds_from_zero(self):
+        for index, field, value in ((0, 'MinMass', 1), (2, 'MinMass', 450), (2, 'MinMass', 500.000001),
+                                    (1, 'Id', 'light'), (0, 'AccelerationFactor', 0), (0, 'RotationFactor', 1.01),
+                                    (0, 'BrakingFactor', 1e-50)):
+            with self.subTest(index=index, field=field, value=value):
+                document = copy.deepcopy(self.documents['mass_classes.yml'])
+                document['MassClasses'][index][field] = value
+                errors = validate_documents({'mass_classes.yml': document}, self.schemas)
+                self.assertTrue(any('mass_classes.yml' in error and field in error for error in errors), errors)
 
     def test_collection_metadata_points_to_editable_lists(self):
         for collection in describe_collections(self.documents):
@@ -241,16 +251,18 @@ class CatalogTests(unittest.TestCase):
         kinds = {e.kind for e in describe_entities(self.documents)}
         self.assertTrue({'modifiers', 'equipment_tiers', 'equipment_categories', 'shard_qualities', 'stardust_qualities'} <= kinds)
 
-    def test_version_three_rejects_old_headers_and_accepts_export_revisions(self):
+    def test_version_four_rejects_old_headers_and_accepts_export_revisions(self):
         for field in ('Version', 'SchemaVersion'):
-            for value in ('1.0', '2.0', '4.0', '3.0\n', 3):
+            for value in ('1.0', '2.0', '3.0', '5.0', '4.0\n', 4):
                 with self.subTest(field=field, value=value):
                     documents = copy.deepcopy(self.documents)
                     documents['items/engine.yml'][field] = value
                     self.assertTrue(validate_documents(documents, self.schemas))
         documents = copy.deepcopy(self.documents)
-        documents['items/engine.yml']['Version'] = '3.12'
+        documents['items/engine.yml']['Version'] = '4.12'
         self.assertEqual([], validate_documents(documents, self.schemas))
+        documents['items/engine.yml']['SchemaVersion'] = '4.12'
+        self.assertTrue(validate_documents(documents, self.schemas))
 
     def test_counts_and_tiers_require_integer_values(self):
         targets = [
@@ -299,7 +311,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertTrue(schema_errors(candidate, self.schemas['modifier_definitions.schema.yml'], path))
 
     def test_every_schema_requires_current_version_and_supported_dialect(self):
-        for field, value in (('Version', '2.0'), ('Version', '3.1'), ('Version', 3), ('Version', None),
+        for field, value in (('Version', '3.0'), ('Version', '4.1'), ('Version', 4), ('Version', None),
                              ('$schema', 'https://json-schema.org/draft/2020-12/schema')):
             with self.subTest(field=field, value=value):
                 schemas = copy.deepcopy(self.schemas)

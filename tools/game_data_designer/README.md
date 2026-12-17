@@ -18,7 +18,7 @@ If a Compose provider is already available, the equivalent command is:
 podman compose -f tools/game_data_designer/compose.yml up --build -d --wait
 ```
 
-The build installs the Python dependencies inside the image. Startup creates the SQLite database and imports current YAML from `sMPGWM.Game/assets/game_data/entities` and `schemas` only when the database is empty. Each entity document must have its mapped schema; YAML outside these directories is rejected. All imported schemas must declare `Version: "3.0"` and conform to JSON Schema draft-07. Restarting or rebuilding keeps existing edits and export versions; it does not reimport source files or produce an export.
+The build installs the Python dependencies inside the image. Startup creates the SQLite database and imports current YAML from `sMPGWM.Game/assets/game_data/entities` and `schemas` only when the database is empty. Each entity document must have its mapped schema. YAML outside these directories is rejected. All imported schemas must declare `Version: "4.0"` and conform to JSON Schema draft-07. Restarting or rebuilding preserves existing edits and export versions.
 
 Open the designer at **http://127.0.0.1:8766/**. Interactive REST documentation remains at **http://127.0.0.1:8766/docs**. Both are bound to the local machine. Frontend assets and the schema validator are bundled locally; the browser needs no CDN or internet access.
 
@@ -34,7 +34,7 @@ Choose **Expand** in a node header for a larger editor. Fields use the available
 
 ## Stat Browser
 
-Choose **Stat Browser** on the toolbar and select a player ship and loadout. **Include drafts** starts enabled and applies local ship, loadout and item edits over the current board snapshot. Uncheck it to compare with the saved values. Close the dialog to edit the board, then reopen it to see the updated numbers. Use **Refresh** to fetch new entries or changes saved elsewhere.
+Choose **Stat Browser** on the toolbar and select a player ship and loadout. **Include drafts** starts enabled and applies local ship, loadout, item and mass class edits over the current board snapshot. Uncheck it to compare with the saved values. Close the dialog to edit the board, then reopen it to see the updated numbers. Use **Refresh** to fetch new entries or changes saved elsewhere.
 
 The browser shows mass and energy by slot, battery endurance, movement factors, weapon and tool values, and sortable resolved stats. Expand a stat to see each source. Ship `StatModifiers` are part of the base together with the original equipment values. Loadout presets have no upgrades or temporary effects. Missing systems show a dash. Shield times use milliseconds. Reload and pulse times round up to simulation steps.
 
@@ -42,7 +42,13 @@ Armor shows the rating followed by its damage reduction in parentheses. Expand A
 
 Energy scenarios estimate all equipped weapons firing at their sustained rate or all tools active, independently of assigned fire groups. The game activates one fixture at a time. Battery times use the full capacity and average energy flow. They do not predict whether the battery can cover each individual shot.
 
-Compose mounts `sMPGWM.Game/config/config.cfg` read-only for the two movement factors. When running directly, set `DESIGNER_CONFIG` if the config is outside its usual location. Missing or invalid factors leave the other stats available.
+## Configure mass classes
+
+Open `mass_classes` to edit the ordered list. Give each entry a unique `Id`. Start the first `MinMass` at zero and increase it for every subsequent entry. The game adds the ship’s mass and all equipped items, then selects the last class whose `MinMass` is at or below that total. The bundled fighter starts at 458 with the starter loadout. It enters `medium` at exactly 500.
+
+Set each factor above zero and at most one. `RotationFactor` scales turning speed. `AccelerationFactor` scales normal and afterburner acceleration. `BrakingFactor` scales the full braking rate, including speed-dependent drag. Both top speeds stay unchanged.
+
+The **Movement** table shows the active class, the next threshold, and the effective values after applying class factors. The braking example uses the normal top speed. **Resolved stats** shows the values before class factors.
 
 ## Configure ship and station presentations
 
@@ -84,7 +90,7 @@ Set `BeamScenePath` and `BeamShaderPath` for mining and repairing lasers. Enter 
 
 ## Configure enemies
 
-Open `enemies` to edit `alien_fighter` or create a new enemy. Use a unique `Name` across enemies and player ships. Set health, armor, movement and shield values directly. Enter the ship's total `Mass` as a nonnegative number. It affects turning and drift.
+Open `enemies` to edit `alien_fighter` or create a new enemy. Use a unique `Name` across enemies and player ships. Set health, armor, movement and shield values directly. Enter the ship's total `Mass` as a nonnegative number. Its mass class affects turning, acceleration and braking.
 
 Shield recharge and downtime use milliseconds. Set all three shield fields to zero for an unshielded ship.
 
@@ -118,9 +124,9 @@ Commit publishes a complete export before atomically applying its candidate data
 
 ## Restore a fallback
 
-Choose **Restore export**, select a `game_data_v3.<minor>` folder, and confirm replacement of the currently saved data. Restore validates the complete file set, current schemas, identifiers, and references before making changes. Known exports are also checked against their recorded hashes. Invalid or incomplete folders leave the database untouched.
+Choose **Restore export**, select a `game_data_v4.<minor>` folder, and confirm replacement of the currently saved data. Restore validates the complete file set, current schemas, identifiers, and references before making changes. Known exports are also checked against their recorded hashes. Invalid or incomplete folders leave the database untouched.
 
-Restore replaces authored data and advances the dataset revision. It does not create an export or rewind export history. For example, restoring `3.0` after exporting `3.2` means the next commit exports `3.3`. Browser drafts remain local; Refresh afterward to load restored entries and resolve any conflicts. Export folders must use the current schema format; restore does not migrate old formats.
+Restore replaces authored data and advances the dataset revision. It does not create an export or rewind export history. For example, restoring `4.1` after exporting `4.2` means the next commit exports `4.3`. Browser drafts remain local. Refresh afterward to load restored entries and resolve any conflicts. Export folders must use the current schema format.
 
 To use a copied backup, place its complete version folder under `tools/game_data_designer/exports`. It appears in the restore picker even if this database has no export-history record for it. Restoring a copied higher version establishes a version floor so subsequent exports advance beyond it. This restores game data, not the database's internal record IDs or local browser drafts.
 
@@ -128,15 +134,15 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v3-station-presentations` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `3-station-presentations` |
+| Podman named volume `designer-data-v4` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `4` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
 The database stores editable documents, indexed records and references, imported schemas, and original source bytes. Imported schemas are enforced by a SQLite `CHECK` calling the registered Python JSON Schema validator. Foreign keys and unique indices protect the reference index. Use the REST API for writes so document updates and reference index updates remain one transaction.
 
-Validation covers the imported version 3 schemas, duplicate identifiers, and known references. Integer fields reject fractional, string, and boolean values; numeric values must be finite. The same schema validator protects API writes and SQLite document constraints. Validation also checks equipment category/tier requirements, unique quality slot tiers, total slot capacity, ingredient modifier operations, and modifier tier coverage. Other gameplay rules such as effect cycles and resource-pool semantics remain the responsibility of the game's startup validation.
+Validation covers the imported version 4 schemas, duplicate identifiers, and known references. Integer fields reject fractional, string, and boolean values. Numeric values must be finite. The same schema validator protects API writes and SQLite document constraints. Validation also checks mass class thresholds at movement precision, equipment category/tier requirements, unique quality slot tiers, total slot capacity, ingredient modifier operations, and modifier tier coverage. Other gameplay rules such as effect cycles and resource-pool semantics remain the responsibility of the game's startup validation.
 
-The station presentation, explosion and sound catalogues use a fresh volume seeded from the current bundled YAML and schemas. Earlier volumes, including `designer-data-v3-ship-presentations`, stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v3.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+Version 4 uses a fresh volume seeded from the current bundled YAML and schemas. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v4.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 
@@ -177,7 +183,7 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8766/exports' `
     -ContentType 'application/json' -Body '{}'
 ```
 
-With an empty export directory, exports start at `game_data_v3.1` and increment the minor revision. Each exported document's `Version` matches its export revision. `SchemaVersion` must remain `"3.0"`. Older document formats and authoring databases are rejected. Regenerate development data instead of migrating it.
+With an empty export directory, exports start at `game_data_v4.1` and increment the minor revision. Each exported document's `Version` matches its export revision. `SchemaVersion` must remain `"4.0"`. Older document formats and authoring databases are rejected. Regenerate development data instead of migrating it.
 
 Only entities are exported. Copy them into `assets/game_data/entities`. Schemas live in the mirrored `assets/game_data/schemas` tree and must be maintained manually alongside database constraints. Exports serialize YAML; comments and original formatting are not preserved. Recreate development databases when adopting this format; no migration is provided.
 

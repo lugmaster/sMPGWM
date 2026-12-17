@@ -1,7 +1,6 @@
 """Local REST service for authoring and explicitly exporting game data."""
 
 from contextlib import asynccontextmanager
-import math
 import os
 from pathlib import Path
 from typing import Any
@@ -14,33 +13,9 @@ from .errors import DesignerError
 from .store import Store
 
 
-def movement_factors(path):
-    # Godot config files also contain multiline variants. Only read the two
-    # numeric settings used by the ship controller in the general section.
-    factors = {}
-    general = False
-    try:
-        for line in path.read_text(encoding="utf-8-sig").splitlines():
-            line = line.partition(";")[0].strip()
-            if line.startswith("["):
-                general = line == "[general]"
-            if general:
-                key, _, value = line.partition("=")
-                key = key.strip()
-                if key in ("rotation_mass_factor", "friction_mass_factor"):
-                    factor = float(value)
-                    if not math.isfinite(factor) or factor < 0:
-                        return None
-                    factors[key] = factor
-    except (OSError, ValueError):
-        return None
-    return factors if len(factors) == 2 else None
-
-
 def create_app(database_path=None, seed_path=None, export_path=None):
     database_path = Path(database_path or os.environ.get("DESIGNER_DATABASE", "/data/designer.sqlite3"))
     seed_path = Path(seed_path or os.environ.get("DESIGNER_SEED", "/seed"))
-    config_path = Path(os.environ.get("DESIGNER_CONFIG", seed_path.parent.parent / "config/config.cfg"))
     export_path = Path(export_path or os.environ.get("DESIGNER_EXPORTS", "/exports"))
 
     @asynccontextmanager
@@ -51,7 +26,7 @@ def create_app(database_path=None, seed_path=None, export_path=None):
         finally:
             app.state.store.close()
 
-    app = FastAPI(title="sMPGWM Game Data Designer", version="3.0", lifespan=lifespan)
+    app = FastAPI(title="sMPGWM Game Data Designer", version="4.0", lifespan=lifespan)
 
     @app.exception_handler(DesignerError)
     async def designer_error(_request: Request, error: DesignerError):
@@ -106,12 +81,12 @@ def create_app(database_path=None, seed_path=None, export_path=None):
     @app.post("/exports", status_code=201)
     def export(body: dict[str, Any] = Body(default={})):
         if body:
-            raise DesignerError("The export body must be empty; version 3 exports increment the minor revision.", 422)
+            raise DesignerError("Leave the export body empty. Exports increment the minor revision.", 422)
         return app.state.store.export()
 
     @app.get("/designer/snapshot")
     def designer_snapshot():
-        return {**app.state.store.snapshot(), "movement_factors": movement_factors(config_path)}
+        return app.state.store.snapshot()
 
     @app.post("/designer/validate")
     def designer_validate(body: dict[str, Any] = Body()):

@@ -8,7 +8,7 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^3\.[0-9]+(?![\s\S])
+    pattern: ^4\.[0-9]+(?![\s\S])
   SpaceStations:
     type: array
     items:
@@ -99,6 +99,6 @@ properties:
     maxItems: 16384
   SchemaVersion:
     type: string
-    const: '3.0'
+    const: '4.0'
 title: Space station definitions
-Version: '3.0'
+Version: '4.0'

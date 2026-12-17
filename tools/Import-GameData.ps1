@@ -6,12 +6,12 @@ $repositoryPath = Split-Path $PSScriptRoot -Parent
 $entitiesPath = Join-Path $repositoryPath 'sMPGWM.Game\assets\game_data\entities'
 
 $latest = Get-ChildItem -LiteralPath $exportsPath -Directory |
-    Where-Object { $_.Name -match '^game_data_v[0-9]+\.[0-9]+$' } |
+    Where-Object { $_.Name -match '^game_data_v4\.[0-9]+$' } |
     Sort-Object { [version]$_.Name.Substring('game_data_v'.Length) } -Descending |
     Select-Object -First 1
 
 if ($null -eq $latest) {
-    throw "No versioned game data export found in $exportsPath"
+    throw "No game data 4.x export found in $exportsPath"
 }
 
 New-Item -ItemType Directory -Path $entitiesPath -Force | Out-Null

@@ -1,5 +1,5 @@
-Version: "3.8"
-SchemaVersion: "3.0"
+Version: "4.0"
+SchemaVersion: "4.0"
 StatDefinitions:
 - Id: health
   DisplayName: Health
@@ -41,7 +41,7 @@ StatDefinitions:
   Description: "Weapon capacity supplied by the installed weapon fixture; modified only by flat slot bonuses."
 - Id: mass
   DisplayName: Mass
-  Description: "The higher the mass, the more the values of the engine are reduced"
+  Description: "Ship and equipped item mass determine the handling class. Cargo is excluded."
 - Id: speed
   DisplayName: Speed
   Description: "The maximum speed a ship can reach"
@@ -66,7 +66,7 @@ StatDefinitions:
   Description: "Weapon attack rate; increasing this value makes attacks faster."
 - Id: rotation_speed
   DisplayName: Rotation Speed
-  Description: "Engine rotation rate before mass inertia."
+  Description: "How fast the ship turns after applying its mass class."
 - Id: energy_consumption
   DisplayName: Energy Consumption
   Description: "Total equipped passive energy demand per second, including idle and unpowered systems."

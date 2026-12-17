@@ -31,6 +31,8 @@ def item_rows(documents):
 
 def validate(documents, schemas):
     errors = validate_documents(documents, schemas)
+    if 'mass_classes.yml' not in documents:
+        errors.append('Missing mass_classes.yml')
     if errors:
         return errors
     indices = {}
@@ -165,6 +167,11 @@ def negative_checks(documents, schemas):
         ('infinite ship health', lambda d: d['ship_definitions.yml']['Ships'][0].update(Health=float('inf'))),
         ('NaN ship health', lambda d: d['ship_definitions.yml']['Ships'][0].update(Health=float('nan'))),
         ('invalid intrinsic mass', lambda d: d['ship_definitions.yml']['Ships'][0].update(Mass=-1)),
+        ('missing mass classes', lambda d: d.pop('mass_classes.yml')),
+        ('missing mass baseline', lambda d: d['mass_classes.yml']['MassClasses'][0].update(MinMass=1)),
+        ('zero braking factor', lambda d: d['mass_classes.yml']['MassClasses'][0].update(BrakingFactor=0)),
+        ('invalid acceleration factor', lambda d: d['mass_classes.yml']['MassClasses'][0].update(AccelerationFactor=1.1)),
+        ('negative rotation factor', lambda d: d['mass_classes.yml']['MassClasses'][0].update(RotationFactor=-1)),
         ('infinite modifier', lambda d: d['ship_definitions.yml']['Ships'][0]['StatModifiers'].update(Speed=float('inf'))),
         ('zero recharge time', lambda d: next(i for i in item_rows(d) if i['CategoryId']=='shield_generator').update(RechargeTime=0)),
         ('negative downtime', lambda d: next(i for i in item_rows(d) if i['CategoryId']=='shield_generator').update(DownTime=-1)),
@@ -173,8 +180,8 @@ def negative_checks(documents, schemas):
         ('missing consumable mass', lambda d: next(i for i in item_rows(d) if i['CategoryId']=='consumable').pop('Mass')),
         ('infinite item mass', lambda d: d['items/engine.yml']['Items'][0].update(Mass=float('inf'))),
         ('NaN item mass', lambda d: d['items/engine.yml']['Items'][0].update(Mass=float('nan'))),
-        ('old item version', lambda d: d['items/engine.yml'].update(Version='2.0')),
-        ('old category schema version', lambda d: d['items/item_category_definitions.yml'].update(SchemaVersion='2.0')),
+        ('old item version', lambda d: d['items/engine.yml'].update(Version='3.8')),
+        ('old category schema version', lambda d: d['items/item_category_definitions.yml'].update(SchemaVersion='3.0')),
         ('unknown weapon damage source', lambda d: next(i for i in item_rows(d) if i['Id']=='vulcan_mk1').update(DamageSource='missing')),
         ('missing hitscan range', lambda d: next(i for i in item_rows(d) if i['Id']=='plasma_mk1').pop('Range')),
         ('range on area projectile weapon', lambda d: next(i for i in item_rows(d) if i['Id']=='rocket_launcher_mk1').update(Range=1200)),

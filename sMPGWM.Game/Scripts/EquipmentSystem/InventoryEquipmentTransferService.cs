@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.UtilitySystem;
@@ -55,7 +56,8 @@ public sealed class InventoryEquipmentTransferService : IDisposable, IItemTransf
     }
 
     public void RevokeEditSession() => _session = 0UL;
-    public TransferResult Validate(TransferRequest request) => Execute(request, false);
+    public TransferResult Validate(TransferRequest request, Action<IReadOnlyList<ItemEntity?>>? previewEquipment = null) =>
+        Execute(request, false, previewEquipment);
     public TransferResult Transfer(TransferRequest request)
     {
         var validation = Execute(request, false);
@@ -63,7 +65,7 @@ public sealed class InventoryEquipmentTransferService : IDisposable, IItemTransf
         return _authority != null ? _authority(request) : Execute(request, true);
     }
 
-    private TransferResult Execute(TransferRequest request, bool commit)
+    private TransferResult Execute(TransferRequest request, bool commit, Action<IReadOnlyList<ItemEntity?>>? previewEquipment = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (_disposed) return TransferResult.Disposed;
@@ -78,7 +80,8 @@ public sealed class InventoryEquipmentTransferService : IDisposable, IItemTransf
         var sourceRevision = request.Source.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision;
         var destinationRevision = request.Destination.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision;
         return _inventory.ItemStore.TransferItem(request.SourceEntity, source, destination,
-            sourceRevision, destinationRevision, request.DestinationEntity, commit, request.Quantity);
+            sourceRevision, destinationRevision, request.DestinationEntity, commit, request.Quantity,
+            previewEquipment == null || source.ContainerId == destination.ContainerId ? null : (_equipment.ItemContainer, previewEquipment));
     }
 
     public void Dispose() { RevokeEditSession(); _disposed = true; }

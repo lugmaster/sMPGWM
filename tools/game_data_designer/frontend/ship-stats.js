@@ -7,14 +7,14 @@ const slots = ['engine', 'hull', 'shield_generator', 'reactor', 'battery', 'weap
   ...Array.from({length: 9}, (_, i) => 'tool_' + (i + 1))];
 
 export function statCatalogue(records, drafts = new Map(), invalid = new Map()) {
-  const catalogue = {ships: new Map(), loadouts: new Map(), items: new Map(), projectiles: new Map()};
+  const catalogue = {ships: new Map(), loadouts: new Map(), items: new Map(), projectiles: new Map(), settings: new Map()};
   const renamedItems = new Map();
   for (const record of records) {
     if (!Object.hasOwn(catalogue, record.kind)) continue;
     const id = String(record.id);
     const draft = drafts.get(id);
     const value = draft ? draft.value : record.value;
-    const key = record.kind === 'ships' ? value.Name : value.Id;
+    const key = record.kind === 'settings' ? record.document : record.kind === 'ships' ? value.Name : value.Id;
     const group = catalogue[record.kind];
     if (group.has(key)) throw new Error(`Duplicate ${record.kind} identifier “${key}”. Check the drafts.`);
     const error = draft?.conflict ? 'Conflicting draft' : draft && invalid.has(id) ? 'Invalid draft' : '';
@@ -93,7 +93,41 @@ function weaponStats(item, projectiles) {
     dps: shots * damage, active: rate * (supply.EnergyPerShot ?? 0)};
 }
 
-export function previewShip(catalogue, shipKey, loadoutKey, factors) {
+function movementStats(stats, classes) {
+  // Match the single-precision movement configuration while keeping the summed stat intact.
+  const mass = Math.fround(stats.Mass);
+  if (stats.Mass > 1.7014117331926443e38) throw new Error('Mass exceeds the game’s numeric range.');
+  if (!classes.length || classes[0].MinMass !== 0)
+    throw new Error('The first mass class must start at zero.');
+  const ids = new Set();
+  let index = 0;
+  for (const [i, entry] of classes.entries()) {
+    const minimum = Math.fround(entry.MinMass);
+    if (ids.has(entry.Id)) throw new Error(`Duplicate mass class “${entry.Id}”.`);
+    ids.add(entry.Id);
+    if (!Number.isFinite(minimum) || (i && minimum <= Math.fround(classes[i - 1].MinMass)))
+      throw new Error(`Mass class “${entry.Id}” needs a higher MinMass than the previous class.`);
+    for (const field of ['RotationFactor', 'AccelerationFactor', 'BrakingFactor']) {
+      if (!(Math.fround(entry[field]) > 0 && entry[field] <= 1))
+        throw new Error(`Mass class “${entry.Id}” requires ${field} above zero and at most one.`);
+    }
+    if (mass >= minimum) index = i;
+  }
+  const massClass = classes[index];
+  const drag = Math.fround(Math.fround(.005) * stats.Speed);
+  const brakeRate = Math.fround(stats.Speed * stats.Speed) > 5000 ? Math.fround(Math.fround(.05) + drag) : null;
+  const rows = [];
+  function add(name, base, factor) {
+    rows.push({name, base, factor, effective: base == null ? null : Math.fround(base * Math.fround(factor))});
+  }
+  add('Rotation speed', stats.RotationSpeed, massClass.RotationFactor);
+  add('Acceleration', stats.Acceleration, massClass.AccelerationFactor);
+  add('Afterburner acceleration', stats.AfterBurnerAcceleration, massClass.AccelerationFactor);
+  add('Braking rate at top speed', brakeRate, massClass.BrakingFactor);
+  return {massClass, nextClass: classes[index + 1], rows, brakeRate};
+}
+
+export function previewShip(catalogue, shipKey, loadoutKey) {
   const ship = read(catalogue.ships, shipKey, 'ship');
   const loadout = read(catalogue.loadouts, loadoutKey, 'loadout');
   const equipment = equipmentFor(loadout, catalogue.items);
@@ -173,9 +207,7 @@ export function previewShip(catalogue, shipKey, loadoutKey, factors) {
     const duration = balance && stats.EnergyStorage ? stats.EnergyStorage / Math.abs(balance) : null;
     return {label, extra, demand, balance, duration};
   });
-  const movement = factors && {
-    inverseInertia: Math.fround(1 / (1 + stats.Mass * factors.rotation_mass_factor * 0.01)),
-    friction: Math.fround(0.15 / (1 + stats.Mass * factors.friction_mass_factor * 0.01)),
-  };
+  const settings = read(catalogue.settings, 'mass_classes.yml', 'settings document');
+  const movement = movementStats(stats, settings.MassClasses);
   return {ship, stats, rows, equipment, movement, scenarios};
 }

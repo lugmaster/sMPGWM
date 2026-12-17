@@ -58,9 +58,8 @@ public sealed class CelestialResourceCatalogue
     {
         var parsed = YamlParser.ParseToken(text, DefaultPath);
         if (!parsed.IsSuccess || parsed.Value is not JObject document || document.Count != 3 ||
-            (string?)document["SchemaVersion"] != "3.0" ||
             document["Celestials"] is not JArray rows)
-            throw new ArgumentException("Expected celestial resource schema version 3.0 and a celestials array.");
+            throw new ArgumentException("Expected a celestial resource catalogue with a Celestials array.");
         sMPGWM.Scripts.GameplayDataSystem.GameDataVersion.Require(document);
         var known = new HashSet<string>(StringComparer.Ordinal);
         foreach (var celestial in celestials) known.Add(celestial.GameType);

@@ -9,7 +9,7 @@ import yaml
 from definition_store import DefinitionStore, validate_celestial, validate_definition, yaml_fields
 
 
-def catalogue(name="Current Game", version=1.1):
+def catalogue(name="Current Game", version="4.0"):
     return {"name": name, "version": version, "celestials": [{
         "id": "sun_two", "name": "Sun II", "game_type": "sun", "supports_space_station": False, "scene_type": "star",
         "scene": "res://assets/world/celestial/PixelPlanets/Planets/Star/Star.tscn",
@@ -31,19 +31,19 @@ class DefinitionStoreTests(unittest.TestCase):
         return self.store.save({"key": key, "save_as": save_as, **(document or catalogue())})
 
     def test_save_reload_preserves_explicit_ids_and_versions(self):
-        original = catalogue(version=2.7)
+        original = catalogue(version="4.10")
         saved = self.save(original)
         self.assertEqual(saved, self.store.load("current_game"))
         self.assertEqual(saved["celestials"][0]["id"], "sun_two")
         self.assertEqual(saved["celestials"][0]["name"], "Sun II")
-        self.assertEqual(saved["version"], 2.7)
-        self.assertEqual(self.store.list(), [{"key": "current_game", "name": "Current Game", "version": 2.7}])
+        self.assertEqual(saved["version"], "4.10")
+        self.assertEqual(self.store.list(), [{"key": "current_game", "name": "Current Game", "version": "4.10"}])
         self.assertEqual(yaml.safe_load((self.root / "definitions/current_game.yml").read_text()), yaml_fields(original))
         self.assertEqual(list((self.root / "definitions").iterdir()), [self.root / "definitions/current_game.yml"])
 
     def test_save_overwrites_without_revisions(self):
         self.save()
-        changed = catalogue(version=3)
+        changed = catalogue(version="4.3")
         changed["celestials"][0]["name"] = "Blue Sun"
         self.save(changed, "current_game")
         self.assertEqual(self.store.load("current_game")["celestials"][0]["name"], "Blue Sun")
@@ -63,7 +63,7 @@ class DefinitionStoreTests(unittest.TestCase):
         saved = self.save()
         for request in [(None, False), ("current_game", True)]:
             with self.subTest(request=request), self.assertRaisesRegex(ValueError, "already exists"):
-                self.save(catalogue(version=9), *request)
+                self.save(catalogue(version="4.9"), *request)
         self.assertEqual(self.store.load("current_game"), saved)
 
     def test_export_contains_only_game_fields_and_overwrites_single_file(self):
@@ -73,11 +73,14 @@ class DefinitionStoreTests(unittest.TestCase):
         self.save()
         result = self.store.export("current_game")
         output = self.root / result["path"]
-        self.assertEqual(set(yaml.safe_load(output.read_text())), {"Version", "Celestials"})
-        self.assertEqual(result, {"path": "export/celestial_definitions.yml", "version": 1.1, "count": 1})
-        self.save(catalogue("Other Catalogue", 7))
+        self.assertEqual(yaml.safe_load(output.read_text()),
+                         {"Version": "4.0", "SchemaVersion": "4.0", "Celestials": yaml_fields(catalogue()["celestials"])})
+        self.assertEqual(result, {"path": "export/celestial_definitions.yml", "version": "4.0", "count": 1})
+        self.save(catalogue("Other Catalogue", "4.10"))
         self.store.export("other_catalogue")
-        self.assertEqual(yaml.safe_load(output.read_text())["Version"], 7)
+        exported = yaml.safe_load(output.read_text())
+        self.assertEqual(exported["Version"], "4.10")
+        self.assertEqual(exported["SchemaVersion"], "4.0")
         self.assertEqual(list(output.parent.iterdir()), [output])
         self.assertEqual(game.read_text(), "designer deployed data")
 
@@ -109,7 +112,7 @@ class DefinitionStoreTests(unittest.TestCase):
         self.store.export("current_game")
         output = self.root / "export/celestial_definitions.yml"
         previous = output.read_bytes()
-        self.save(catalogue(version=8), "current_game")
+        self.save(catalogue(version="4.8"), "current_game")
         with patch("definition_store.os.replace", side_effect=OSError("disk error")), self.assertRaises(OSError):
             self.store.export("current_game")
         self.assertEqual(output.read_bytes(), previous)
@@ -155,10 +158,10 @@ class DefinitionValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing fields"):
             validate_definition(document)
 
-    def test_positive_finite_manual_versions_only(self):
-        for version in (1, 1.1, 2.8, 999):
+    def test_only_current_game_version_strings_are_valid(self):
+        for version in ("4.0", "4.1", "4.10", "4.999"):
             validate_definition(catalogue(version=version))
-        for version in (True, False, None, "1.1", 0, -1, float("nan"), float("inf"), 10 ** 400):
+        for version in (True, None, 4, 4.0, "3.8", "5.0", "4", "4.", "4.-1", "4.1.1", "4.1\n"):
             with self.subTest(version=str(version)[:20]), self.assertRaises(ValueError):
                 validate_definition(catalogue(version=version))
 

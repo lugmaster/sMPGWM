@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.StatSystem;
@@ -11,12 +12,24 @@ public sealed partial class ShipRuntime
     private StatContributionSource?[] _equipmentSources = Array.Empty<StatContributionSource?>();
     private EquipmentController? _coordinatedEquipment;
 
+    private static ResolvedShipStats EquipmentStats(ShipDefinition definition, EquipmentController equipment,
+        IReadOnlyList<ItemEntity?> slots) =>
+        EquipmentStatCalculator.Calculate(definition.StatModifiers, definition.Mass, slots, equipment.Definitions)
+            with { HealthCapacity = definition.Health };
+
+    internal double? PreviewEquipmentMass(ShipDefinition definition, EquipmentController equipment, IReadOnlyList<ItemEntity?> slots)
+    {
+        // Replicas receive final totals and can be missing modifier sources or a matching equipment snapshot.
+        if (_coordinatedEquipment == null && EquipmentStats(definition, equipment, equipment.EquipmentSnapshot.Slots).Mass != BaseStats.Mass)
+            return null;
+        return _stats.Preview(EquipmentStats(definition, equipment, slots), InstalledShipConfiguration.FromEquipment(slots)).Mass;
+    }
+
     internal Action PrepareEquipmentChange(ShipDefinition definition, EquipmentController equipment, ItemEntity?[] slots, bool authoritative)
     {
         var sourceItems = _equipmentSourceItems.Length == slots.Length ? _equipmentSourceItems : new ItemEntityId?[slots.Length];
         var sources = _equipmentSources.Length == slots.Length ? _equipmentSources : new StatContributionSource?[slots.Length];
-        var stats = authoritative ? EquipmentStatCalculator.Calculate(definition.StatModifiers, definition.Mass,
-            slots, equipment.Definitions) with { HealthCapacity = definition.Health } : default;
+        var stats = authoritative ? EquipmentStats(definition, equipment, slots) : default;
         var configuration = InstalledShipConfiguration.FromEquipment(slots);
         var contributions = EquipmentStatCalculator.CaptureContributions(slots);
         if (authoritative) ValidateConfiguration(stats, configuration);

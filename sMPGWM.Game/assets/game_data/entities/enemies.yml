@@ -1,5 +1,5 @@
-Version: "3.8"
-SchemaVersion: "3.0"
+Version: "4.0"
+SchemaVersion: "4.0"
 Enemies:
 - Name: alien_fighter
   Description: "An agile hostile fighter with a rapid-fire laser."

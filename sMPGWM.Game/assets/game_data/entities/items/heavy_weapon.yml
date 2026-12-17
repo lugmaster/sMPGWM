@@ -1,5 +1,5 @@
-Version: "3.8"
-SchemaVersion: "3.0"
+Version: "4.0"
+SchemaVersion: "4.0"
 Items:
 - Id: hercules_mk1
   DisplayName: Hercules Mk1
@@ -7,7 +7,7 @@ Items:
   CategoryId: heavy_weapon
   Description: Slow firing devastating weapon.
   DamageSource: physical
-  Mass: 1
+  Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
   ProjectileId: heavy_canon_standard
@@ -25,7 +25,7 @@ Items:
   CategoryId: heavy_weapon
   Description: Slow firing devastating weapon.
   DamageSource: physical
-  Mass: 1
+  Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
   ProjectileId: heavy_canon_standard
@@ -43,7 +43,7 @@ Items:
   CategoryId: heavy_weapon
   Description: Slow firing devastating weapon.
   DamageSource: physical
-  Mass: 1
+  Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
   ProjectileId: heavy_canon_standard
@@ -61,7 +61,7 @@ Items:
   CategoryId: heavy_weapon
   Description: Slow firing devastating weapon.
   DamageSource: physical
-  Mass: 1
+  Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
   ProjectileId: heavy_canon_standard
@@ -79,7 +79,7 @@ Items:
   CategoryId: heavy_weapon
   Description: Slow firing devastating weapon.
   DamageSource: physical
-  Mass: 1
+  Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
   ProjectileId: heavy_canon_standard

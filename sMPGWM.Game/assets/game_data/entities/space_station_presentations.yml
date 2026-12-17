@@ -1,5 +1,5 @@
-Version: "3.9"
-SchemaVersion: "3.0"
+Version: "4.0"
+SchemaVersion: "4.0"
 SpaceStationPresentations:
 - Id: standard_station
   TexturePath: res://assets/mocks/building_spacestation.png

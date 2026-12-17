@@ -24,10 +24,8 @@ public static class AsteroidTypeLoader
         CatalogueParser.WithSource(Source, () =>
         {
             var document = read(Source);
-            GameDataVersion.Require(document);
-            if ((string?)document["Format"] != "smpgwm_asteroid_types" ||
-                (string?)document["SchemaVersion"] != "3.0")
-                throw new ArgumentException("Unsupported asteroid type format or SchemaVersion.");
+            if ((string?)document["Format"] != "smpgwm_asteroid_types")
+                throw new ArgumentException("Unsupported asteroid type format.");
             var definitions = CatalogueParser.Parse(document, Source, Parse);
             if (definitions.Length < 2) throw new ArgumentException("Expected plain and at least one resource type.");
             Array.Sort(definitions, (left, right) => StringComparer.Ordinal.Compare(left.Id, right.Id));

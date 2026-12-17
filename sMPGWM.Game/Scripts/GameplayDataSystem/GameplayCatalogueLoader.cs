@@ -13,6 +13,7 @@ using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using sMPGWM.Scripts.VfxSystem;
 
@@ -22,6 +23,8 @@ namespace sMPGWM.Scripts.GameplayDataSystem;
 
 public static class GameplayCatalogueLoader
 {
+    private static readonly Catalogue<MassClassDefinition> MassClasses = new(
+        new("mass_classes.yml", "mass_classes.schema.yml", "MassClasses"), MassClassDefinition.Parse);
     private static readonly Catalogue<SoundEffectDefinition> Sounds = new(
         new("sound_effects.yml", "sound_effects.schema.yml", "SoundEffects"),
         row => new(Text(row, "Id"), Text(row, "SoundPath")));
@@ -127,7 +130,7 @@ public static class GameplayCatalogueLoader
     public static IReadOnlyList<CatalogueSource> Sources { get; } = Array.AsReadOnly(new[]
     {
         Abilities.Source, Effects.Source, Behaviours.Source, Targeting.Source, Classifications.Source,
-        Stats.Source, Conditions.Source, ProjectileSource, DamageSources.Source, PresentationCatalogues.Source,
+        Stats.Source, MassClasses.Source, Conditions.Source, ProjectileSource, DamageSources.Source, PresentationCatalogues.Source,
         Sounds.Source, ExplosionSource, ShipPresentationSource, SpaceStationPresentationSource, EnemySource,
         EquipmentCatalogueLoader.ModifierSource, EquipmentCatalogueLoader.CategorySource, EquipmentCatalogueLoader.TierSource,
         EquipmentCatalogueLoader.ShardQualitySource, EquipmentCatalogueLoader.StardustQualitySource,
@@ -168,6 +171,8 @@ public static class GameplayCatalogueLoader
             SoundEffects = sounds,
             Explosions = explosions,
             ShipPresentations = shipPresentations,
+            MassClasses = CatalogueParser.WithSource(MassClasses.Source,
+                () => new MassClassDefinitions(CatalogueParser.Load(MassClasses, read))),
             SpaceStationPresentations = stationPresentations,
             Modifiers = EquipmentCatalogueLoader.LoadModifiers(read),
             EquipmentCategories = EquipmentCatalogueLoader.LoadCategories(read),

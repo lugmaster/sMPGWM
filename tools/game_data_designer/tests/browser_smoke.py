@@ -66,7 +66,12 @@ def check_stat_browser(page, output):
     dialog = page.locator('#stats-dialog')
     dialog.locator('#stats-ship').select_option('fighter')
     dialog.locator('#stats-loadout').select_option('starter')
+    mass = dialog.locator('.stats-summary div').filter(has_text='Total mass').locator('strong')
+    expect(mass).to_have_text('458 · Light')
     expect(dialog.locator('.stats-summary')).to_contain_text('+79/s')
+    light = dialog.get_by_role('table', name='Movement · Light')
+    expect(light.get_by_role('row').filter(has_text='Rotation speed').locator('td').last).to_have_text('9.6')
+    expect(dialog).to_contain_text('Medium starts at a total mass of 500.')
     radar = dialog.get_by_role('row').filter(has_text='Radar range').locator('td').last
     expect(radar).to_have_text('0')
     health = dialog.get_by_role('row').filter(has_text='Health capacity').locator('td').last
@@ -75,7 +80,15 @@ def check_stat_browser(page, output):
     expect(health).to_have_text('150')
     dialog.locator('#stats-drafts').check()
     dialog.locator('#stats-loadout').select_option('development')
+    expect(mass).to_have_text('523 · Medium')
+    dialog.locator('#stats-ship').select_option('fighter_m')
+    expect(mass).to_have_text('543 · Heavy')
+    dialog.locator('#stats-ship').select_option('fighter')
+    expect(mass).to_have_text('523 · Medium')
     expect(dialog.locator('.stats-summary')).to_contain_text('+25/s')
+    medium = dialog.get_by_role('table', name='Movement · Medium')
+    expect(medium.get_by_role('row').filter(has_text='Afterburner acceleration').locator('td').last).to_have_text('2.024')
+    expect(dialog).to_contain_text('Heavy starts at a total mass of 540.')
     expect(radar).to_have_text('1,500')
     armor = dialog.get_by_role('row').filter(has_text='Armor')
     expect(armor.locator('td').last).to_have_text('15 (13.04%)')
@@ -90,6 +103,24 @@ def check_stat_browser(page, output):
     expect(dialog.locator('th[aria-sort="ascending"]')).to_have_text('Total')
     page.keyboard.press('Escape')
     expect(page.locator('#draft-count')).to_have_text('1')
+
+
+def check_mass_class_draft(page):
+    page.locator('#entity-select').select_option('mass_classes.yml')
+    threshold = field(page.locator('.graph-node'), ['MassClasses', 1, 'MinMass'])
+    threshold.fill('458')
+    page.locator('#stats-open').click()
+    dialog = page.locator('#stats-dialog')
+    dialog.locator('#stats-loadout').select_option('starter')
+    mass = dialog.locator('.stats-summary div').filter(has_text='Total mass').locator('strong')
+    expect(mass).to_have_text('458 · Medium')
+    expect(dialog.get_by_role('table', name='Movement · Medium')).to_be_visible()
+    dialog.locator('#stats-drafts').uncheck()
+    expect(mass).to_have_text('458 · Light')
+    expect(dialog.get_by_role('table', name='Movement · Light')).to_be_visible()
+    page.keyboard.press('Escape')
+    threshold.fill('500')
+    expect(page.locator('#draft-count')).to_have_text('0')
 
 
 def run():
@@ -123,7 +154,7 @@ def run():
                     expect(page.locator('.graph-node')).to_have_count(3)
                     assert page.request.post('http://127.0.0.1:8767/exports', data={}).status == 201
                     page.locator('#refresh').click()
-                    expect(page.locator('#version-label')).to_contain_text('v3.1')
+                    expect(page.locator('#version-label')).to_contain_text('v4.1')
                     snapshot = page.request.get('http://127.0.0.1:8767/designer/snapshot').json()
                     fighter = next(record for record in snapshot['records'] if record['kind'] == 'ships' and record['key'] == 'fighter')
                     fighter_node = page.locator(f'.graph-node[data-record-id="{fighter["id"]}"]')
@@ -152,7 +183,7 @@ def run():
                     expect(page.locator('.graph-node')).to_have_count(4)
                     expect(page.locator('#draft-count')).to_have_text('1')
                     page.locator('#commit').click()
-                    expect(page.locator('#version-label')).to_contain_text('v3.2')
+                    expect(page.locator('#version-label')).to_contain_text('v4.2')
                     expect(page.locator('#draft-count')).to_have_text('0')
 
                     page.locator('#entity-select').select_option('crafting/crafting_recipe_definitions.yml')
@@ -192,10 +223,10 @@ def run():
                     expect(page.locator('.draft-comparison')).to_have_count(1)
                     page.get_by_role('button', name='Keep my draft', exact=True).click()
                     page.get_by_role('button', name='Commit all drafts', exact=True).click()
-                    expect(page.locator('#version-label')).to_contain_text('v3.3')
+                    expect(page.locator('#version-label')).to_contain_text('v4.3')
 
                     page.locator('#restore-open').click()
-                    page.locator('#restore-version').select_option('game_data_v3.1')
+                    page.locator('#restore-version').select_option('game_data_v4.1')
                     page.locator('#restore-confirm').check()
                     page.locator('#restore-submit').click()
                     expect(page.locator('#restore-dialog')).not_to_be_visible()
@@ -204,8 +235,9 @@ def run():
                     expect(page.locator('.graph-node')).to_have_count(3)
                     expect(field(page.locator(f'.graph-node[data-record-id="{fighter["id"]}"]'), ['Ships', 0, 'Health'])).to_have_value('150')
                     exports = page.request.get('http://127.0.0.1:8767/exports').json()
-                    assert [item['version'] for item in exports] == ['3.1', '3.2', '3.3']
+                    assert [item['version'] for item in exports] == ['4.1', '4.2', '4.3']
                     check_expanded_editor(page)
+                    check_mass_class_draft(page)
                     page.locator('#entity-select').select_option('crafting/crafting_recipe_definitions.yml')
                     recipes = [record for record in snapshot['records'] if record['kind'] == 'recipes']
                     producers = {record['value']['Output']['ItemId']: record for record in recipes}

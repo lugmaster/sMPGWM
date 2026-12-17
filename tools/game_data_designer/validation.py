@@ -1,6 +1,7 @@
 """Schema and reference checks; runtime gameplay validation remains in the game."""
 
 import math
+from ctypes import c_float
 from functools import lru_cache
 import json
 
@@ -41,8 +42,8 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
     errors = []
 
     for path, schema in schemas.items():
-        if not isinstance(schema, dict) or schema.get('Version') != '3.0':
-            errors.append(f'{path}: schema Version must be 3.0')
+        if not isinstance(schema, dict) or schema.get('Version') != '4.0':
+            errors.append(f'{path}: schema Version must be 4.0')
             continue
         if schema.get('$schema', 'http://json-schema.org/draft-07/schema#') != 'http://json-schema.org/draft-07/schema#':
             errors.append(f'{path}: expected a draft-07 schema')
@@ -97,7 +98,29 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
         errors.extend(_sprite_rules(documents))
         errors.extend(_projectile_damage_rules(documents))
         errors.extend(_enemy_rules(documents))
+        errors.extend(_mass_class_rules(documents))
         errors.extend(_modifier_rules(documents))
+    return errors
+
+
+def _mass_class_rules(documents):
+    seen = set()
+    errors = []
+    previous = -1
+    for index, row in enumerate(documents.get('mass_classes.yml', {}).get('MassClasses', [])):
+        owner = f"mass_classes.yml: {row['Id']}"
+        if row['Id'] in seen:
+            errors.append(f'{owner}: duplicate mass class Id')
+        seen.add(row['Id'])
+        minimum = c_float(row['MinMass']).value
+        if index == 0 and row['MinMass'] != 0:
+            errors.append(f'{owner}: first MinMass must be zero')
+        if minimum <= previous:
+            errors.append(f'{owner}: MinMass must increase at single precision')
+        previous = minimum
+        for field in ('RotationFactor', 'AccelerationFactor', 'BrakingFactor'):
+            if c_float(row[field]).value <= 0:
+                errors.append(f'{owner}: {field} must stay positive at single precision')
     return errors
 
 

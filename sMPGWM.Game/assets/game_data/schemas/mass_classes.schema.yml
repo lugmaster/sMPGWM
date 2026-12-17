@@ -1,0 +1,42 @@
+$schema: http://json-schema.org/draft-07/schema#
+type: object
+additionalProperties: false
+required:
+- Version
+- SchemaVersion
+- MassClasses
+properties:
+  Version:
+    type: string
+    pattern: ^4\.[0-9]+(?![\s\S])
+  SchemaVersion:
+    type: string
+    const: '4.0'
+  MassClasses:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - Id
+      - MinMass
+      - RotationFactor
+      - AccelerationFactor
+      - BrakingFactor
+      properties:
+        Id:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+          maxLength: 64
+        MinMass:
+          type: number
+          minimum: 0
+          maximum: 1.7014117331926443e+38
+        RotationFactor: &factor
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1
+        AccelerationFactor: *factor
+        BrakingFactor: *factor
+Version: '4.0'

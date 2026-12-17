@@ -1,5 +1,5 @@
-Version: "3.8"
-SchemaVersion: "3.0"
+Version: "4.0"
+SchemaVersion: "4.0"
 Items:
 - Id: ion_thruster
   DisplayName: Ion Thruster
@@ -12,7 +12,7 @@ Items:
   RotationSpeed: 30
   Acceleration: 1.2
   AfterBurnerAcceleration: 1.7
-  Mass: 10
+  Mass: 90
 - Id: impuls_thruster
   DisplayName: Impuls Thruster
   Tier: 2
@@ -24,4 +24,4 @@ Items:
   RotationSpeed: 37
   Acceleration: 1.5
   AfterBurnerAcceleration: 2.1
-  Mass: 115
+  Mass: 110

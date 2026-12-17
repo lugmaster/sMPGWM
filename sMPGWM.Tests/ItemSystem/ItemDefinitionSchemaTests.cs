@@ -309,6 +309,7 @@ public sealed class ItemDefinitionSchemaTests
         {
             var item = (WeaponItemDefinition)data.Items.GetById("hercules_mk" + tier);
             Assert.That(item.Tier, Is.EqualTo(tier));
+            Assert.That(item.Mass, Is.EqualTo(7));
             Assert.That(item.Projectile, Is.SameAs(projectile));
             Assert.That(item.Presentation.Id, Is.EqualTo("heavy_canon_standard"));
             Assert.That(item.DeliveryType, Is.EqualTo(WeaponDeliveryType.Projectile));

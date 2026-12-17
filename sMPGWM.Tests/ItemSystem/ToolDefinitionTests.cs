@@ -18,6 +18,8 @@ public sealed class ToolDefinitionTests
         {
             Assert.That(mining.ToolSlots, Is.EqualTo(2));
             Assert.That(repair.ToolSlots, Is.EqualTo(3));
+            Assert.That(mining.Mass, Is.EqualTo(8));
+            Assert.That(repair.Mass, Is.EqualTo(10));
             Assert.That(mining.Impact, Is.EqualTo(6));
             Assert.That(mining.EfficiencyPercent, Is.EqualTo(65));
             Assert.That(repair.Repaired * repair.PulseInterval, Is.EqualTo(3));
@@ -96,16 +98,17 @@ public sealed class ToolDefinitionTests
         var data = GameplayTestData.Load();
         var slots = EquipmentSlotDefinition.Defaults;
         var entities = new ItemEntity?[slots.Count];
+        var mining = data.Items.GetById("mining_laser_mk1");
         for (var index = 0; index < slots.Count; index++)
             if (slots[index].AcceptedCategory == "tool")
             {
-                entities[index] = new ItemEntity(default, data.Items.GetById("mining_laser_mk1"), 1);
+                entities[index] = new ItemEntity(default, mining, 1);
                 break;
             }
         var ship = data.Ships.GetById("fighter");
         var stats = EquipmentStatCalculator.Calculate(ship.StatModifiers, ship.Mass, entities, slots);
         Assert.That(stats.EnergyConsumption, Is.EqualTo(5));
-        Assert.That(stats.Mass, Is.EqualTo(ship.Mass + 3));
+        Assert.That(stats.Mass, Is.EqualTo(ship.Mass + mining.Mass));
     }
 
     [Test]
