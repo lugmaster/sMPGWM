@@ -32,6 +32,8 @@ public partial class StationCraftingMenu : VBoxContainer
     private ComponentView _outputComponent = null!;
     private Label _itemName = null!, _description = null!, _amountLabel = null!, _totals = null!;
     private HBoxContainer _queueItems = null!;
+    private ScrollContainer _queueScroll = null!;
+    private Label _queueLabel = null!;
     private Label _billOfMaterials = null!;
     private const int VisibleQueueBatches = 8;
     private readonly ComponentView[] _queueComponents = new ComponentView[VisibleQueueBatches];
@@ -87,6 +89,8 @@ public partial class StationCraftingMenu : VBoxContainer
         _takeAll = GetNode<Button>("%TakeAll");
         _takeAll.Pressed += TakeAll;
         _queueItems = GetNode<HBoxContainer>("%QueueItems");
+        _queueScroll = GetNode<ScrollContainer>("Navigation/QueueScroll");
+        _queueLabel = GetNode<Label>("%QueueLabel");
         _billOfMaterials = GetNode<Label>("%BillOfMaterials");
         _feedback = GetNode<Label>("%Feedback");
         _production = GetNode<Label>("%ProductionStatus");
@@ -177,8 +181,8 @@ public partial class StationCraftingMenu : VBoxContainer
         _network.CraftingChanged += RefreshCrafting;
         foreach (var cell in _collection.Cells) RegisterCollection(cell);
         foreach (var cell in _cargo.Cells) RegisterCargo(cell);
-        GetNode<Label>("%Inventory/StationInventory/InventoryLabel").Text = stationName + " - Your items";
-        GetNode<Label>("%Inventory/PlayerInventory/InventoryLabel").Text = "Ship Cargo";
+        _collection.GetNode<Label>("%InventoryLabel").Text = stationName + " - Your items";
+        _cargo.GetNode<Label>("%InventoryLabel").Text = "Ship Cargo";
         _collectionPresentation.Invalidate();
         _cargoPresentation.Invalidate();
         PrepareRecipeDetails();
@@ -614,6 +618,7 @@ public partial class StationCraftingMenu : VBoxContainer
     {
         var queue = _network?.CurrentCrafting?.Queue;
         var count = queue?.Length ?? 0;
+        _queueLabel.Visible = count > 0;
         var remaining = Math.Max(0, count - _queueComponents.Length);
         _remainingQueue.Visible = remaining > 0;
         _remainingQueue.Text = remaining > 0 ? $"+{remaining} queued" : "";
@@ -678,7 +683,7 @@ public partial class StationCraftingMenu : VBoxContainer
         _inventoryTab.Visible = _hasCrafting && tab == 1;
         _takeAll.Visible = _inventoryHint.Visible = _inventoryTab.Visible;
         _feedback.Visible = !upgrading;
-        _queueItems.GetParent<Control>().Visible = !upgrading;
+        _queueScroll.Visible = !upgrading;
         _upgrading.Visible = upgrading;
     }
 

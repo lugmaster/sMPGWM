@@ -9,11 +9,13 @@ namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 
 public partial class UniverseMapPlot : Control
 {
-    private static readonly Color SunColor = new(1, .77f, .3f);
-    private static readonly Color PlanetColor = new(.43f, .7f, 1);
-    private static readonly Color MoonColor = new(.48f, .55f, .65f);
+    internal static readonly Color SunColor = new(1, .77f, .3f);
+    internal static readonly Color PlanetColor = new(.43f, .7f, 1);
+    internal static readonly Color MoonColor = new(.48f, .55f, .65f);
+    internal static readonly Color AsteroidColor = new(.75f, .63f, .4f);
     private static readonly string[] MarkerLabels = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
     private GameWorld? _world;
+    private StyleBox _background = null!;
     private ShipSensorController? _sensors;
     private UniverseManifest? _preview;
     private bool[] _previewDiscovered = Array.Empty<bool>();
@@ -123,6 +125,7 @@ public partial class UniverseMapPlot : Control
 
     public override void _Ready()
     {
+        _background = GetThemeStylebox("panel", "MapPlot");
         MouseFilter = MouseFilterEnum.Stop;
         MouseForcePassScrollEvents = false;
         ClipContents = true;
@@ -261,7 +264,7 @@ public partial class UniverseMapPlot : Control
 
     public override void _Draw()
     {
-        DrawRect(new Rect2(Vector2.Zero, Size), new Color(.025f, .035f, .06f));
+        DrawStyleBox(_background, new Rect2(Vector2.Zero, Size));
         if (!TryGetProjection(out var projection)) return;
         var universe = (_preview ?? _world!.Universe!);
         var bodyScale = projection.Scale / universe.ParallaxFactor;
@@ -310,7 +313,7 @@ public partial class UniverseMapPlot : Control
                 var marker = projection.Project(field.Center);
                 var radius = Math.Max(3, field.Radius * projection.Scale);
                 DrawCircle(marker, radius, new Color(.65f, .52f, .3f, .22f));
-                DrawArc(marker, radius, 0, Mathf.Tau, 48, new Color(.75f, .63f, .4f, .8f), 1, true);
+                DrawArc(marker, radius, 0, Mathf.Tau, 48, new Color(AsteroidColor, .8f), 1, true);
             }
         if (_preview == null && ReferenceEquals(_sensors?.World, _world) && _sensors?.Waypoint is { } waypoint)
         {

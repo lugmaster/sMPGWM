@@ -12,6 +12,7 @@ layout_mode = 2
 autowrap_mode = 3
 max_lines_visible = 2
 text_overrun_behavior = 3
+theme_type_variation = &"SectionTitle"
 text = "No message selected"
 mouse_filter = 2
 [node name="SenderLabel" type="Label" parent="."]

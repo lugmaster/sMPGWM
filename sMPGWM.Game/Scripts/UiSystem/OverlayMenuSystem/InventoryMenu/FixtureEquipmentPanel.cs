@@ -47,15 +47,13 @@ public partial class FixtureEquipmentPanel : VBoxContainer
         var capacity = GetNode<Control>("Capacity");
         capacity.TooltipText = tools ? "Free tool slots / fixture capacity" : "Free weapon mounts / total mounts";
         capacity.GetNode<TextureRect>("Icon").Texture = ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.GetById(category));
-        _mounts = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        _mounts = new Label { HorizontalAlignment = HorizontalAlignment.Center, ThemeTypeVariation = "Subheading" };
         AddChild(_mounts);
         MoveChild(_mounts, _slots.GetIndex());
-        _slots.GetNode<GridContainer>("%SlotGrid").Columns = 2;
         _slots.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         _groups.Visible = !tools;
         if (!tools)
         {
-            GetNode<Label>("Groups/Header/ItemLabel").Text = "Weapon";
             AddChild(new HSeparator());
             _weaponPower = new Label { Name = "WeaponPower", HorizontalAlignment = HorizontalAlignment.Center };
             AddChild(_weaponPower);
@@ -65,13 +63,14 @@ public partial class FixtureEquipmentPanel : VBoxContainer
             _attackAllied = AddPermission(permissions, "AttackAllied", "Attack allied", TargetCategories.Allied);
             return;
         }
-        AddChild(new Label { Text = "Consumables" });
-        var cells = new GridContainer { Columns = 5 };
+        AddChild(new Label { Text = "Consumables", ThemeTypeVariation = "SectionTitle", HorizontalAlignment = HorizontalAlignment.Center });
+        var cells = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        cells.AddThemeConstantOverride("separation", 8);
         AddChild(cells);
         for (var i = 0; i < ToolSlotPolicy.MaxSlots; i++)
         {
             var cell = HudProvider.CreateClickableIcon();
-            cell.IconSize = IconSize.Compact;
+            cell.IconSize = IconSize.Medium;
             cell.Visible = false;
             cells.AddChild(cell);
             _consumables.Add(cell);
@@ -79,6 +78,7 @@ public partial class FixtureEquipmentPanel : VBoxContainer
         AddChild(new Label
         {
             Text = "Drag a stack here to equip its type. Drag an equipped icon to the hotbar. Right-click to unequip.",
+            HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart
         });
     }

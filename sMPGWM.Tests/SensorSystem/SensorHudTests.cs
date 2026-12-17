@@ -25,7 +25,9 @@ public sealed class SensorHudTests
         Assert.That(image.Texture, Is.Null);
         Assert.That(image.Visible, Is.False);
         Assert.That(scanner.GetNode<Label>("Stats").Visible, Is.False);
-        Assert.That(scanner.GetNode<Label>("Unavailable").Visible, Is.True);
+        Assert.That(scanner.Visible, Is.False);
+        Assert.That(scanner.IsProcessing(), Is.False);
+        Assert.That(scanner.GetParent<Control>().MouseFilter, Is.EqualTo(Control.MouseFilterEnum.Ignore));
         Assert.That(scanner.GetNode<PanelContainer>("DetailsPanel").Visible, Is.False);
         Assert.That(scanner.GetNode<Label>("DetailsPanel/Scroll/Details").AutowrapMode,
             Is.EqualTo(TextServer.AutowrapMode.WordSmart));

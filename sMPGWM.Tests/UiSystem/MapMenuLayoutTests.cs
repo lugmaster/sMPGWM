@@ -9,51 +9,23 @@ public sealed class MapMenuLayoutTests
     [Test]
     public void MapFillsAvailableSpaceAndStaysInsideTheClippedParentAfterResize()
     {
-        var boundary = new Control { Size = new Vector2(1200, 800), ClipContents = true };
-        var scroll = new ScrollContainer
+        using var scene = new UiWindowManagerTests.MenuScene();
+        var boundary = scene.Canvas.GetNode<Control>("%UiContainer");
+        boundary.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft);
+        scene.Canvas.OpenMenu(UiWindowId.MapMenu);
+        var menu = (MapMenu)scene.VisibleMenu!;
+        foreach (var size in new[] { new Vector2(1200, 800), new Vector2(720, 520), new Vector2(1344, 832) })
         {
-            Position = new Vector2(0, 30), Size = boundary.Size,
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
-        };
-        var row = new CenterContainer
-        {
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter
-        };
-        boundary.AddChild(scroll);
-        scroll.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        scroll.OffsetTop = 30;
-        scroll.OffsetBottom = 30;
-        scroll.AddChild(row);
-        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(boundary);
-        try
-        {
-            var menu = GD.Load<PackedScene>("res://scenes/ui/menu/game_overlay_menu/map_menu.tscn").Instantiate<MapMenu>();
-            row.AddChild(menu);
+            boundary.Size = size;
             SortLayout(boundary);
-            AssertContainedAndExpanded(boundary, menu);
-
-            boundary.Size = new Vector2(720, 520);
-            SortLayout(boundary);
-            AssertContainedAndExpanded(boundary, menu);
+            Assert.That(menu.GetGlobalRect(), Is.EqualTo(boundary.GetGlobalRect()));
+            Assert.That(menu.GetNode<Control>("CenterContainer/MenuPanel").GetGlobalRect(), Is.EqualTo(boundary.GetGlobalRect()));
+            AssertPlotFillsContent(menu);
         }
-        finally { boundary.Free(); }
     }
 
-    private static void AssertContainedAndExpanded(Control boundary, MapMenu menu)
+    private static void AssertPlotFillsContent(MapMenu menu)
     {
-        var area = boundary.GetGlobalRect();
-        var window = menu.GetGlobalRect();
-        var panel = menu.GetNode<Control>("CenterContainer/MenuPanel");
-        Assert.That(window.Position.X, Is.GreaterThanOrEqualTo(area.Position.X - 1));
-        Assert.That(window.Position.Y, Is.GreaterThanOrEqualTo(area.Position.Y - 1));
-        Assert.That(window.End.X, Is.LessThanOrEqualTo(area.End.X + 1),
-            $"boundary={area}; scroll={((Control)menu.GetParent().GetParent()).GetGlobalRect()}; " +
-            $"row={((Control)menu.GetParent()).GetGlobalRect()}; menu={window}, min={menu.GetCombinedMinimumSize()}; " +
-            $"panel={panel.GetGlobalRect()}, panelMin={panel.GetCombinedMinimumSize()}");
-        Assert.That(window.End.Y, Is.LessThanOrEqualTo(area.End.Y + 1));
-        Assert.That(window.Size.X, Is.GreaterThan(area.Size.X * 0.9f));
-        Assert.That(window.Size.Y, Is.GreaterThan(area.Size.Y * 0.8f));
         var view = menu.GetNode<UniverseMapView>("%ContentContainer/UniverseMap");
         var plot = view.GetNode<Control>("Plot");
         Assert.That(plot.Size.Y, Is.GreaterThan(view.Size.Y - 1));

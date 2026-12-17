@@ -7,7 +7,6 @@ namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 
 public partial class ShipStatEntry : PanelContainer
 {
-    [Export] public StyleBox TooltipStyle { get; set; } = null!;
     private Label _caption = null!;
     private Label _value = null!;
     private ShipStatOverview _overview = null!;
@@ -52,7 +51,7 @@ public partial class ShipStatEntry : PanelContainer
     {
         SetProcess(true);
         var compact = _overview != null && _index < _overview.Rows.Count && _overview.Rows[_index].Id == "energy_consumption";
-        return _tooltip.Create(forText, _highlights, TooltipStyle, compact ? 14 : null);
+        return _tooltip.Create(forText, _highlights, compact ? 14 : null);
     }
 
     public override void _Process(double delta)

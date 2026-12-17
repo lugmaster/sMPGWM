@@ -14,6 +14,8 @@ namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 
 public partial class EquipmentContainer : TabContainer
 {
+    [Export] public PackedScene ShipSlotScene { get; set; } = null!;
+    private readonly List<Label?> _itemNames = new();
     private readonly List<ClickableIcon> _cells = new();
     private readonly List<ClickableIcon> _runtimeCells = new();
     private readonly List<AbilityCooldownLabel> _runtimeTimers = new();
@@ -95,9 +97,11 @@ public partial class EquipmentContainer : TabContainer
             var definition = definitions[index];
             EnsureCell(definition, index, weaponIndex, toolIndex);
             var icon = _cells[index];
-            icon.IconSize = IconSize.Compact;
             if (!definition.IsFixtureSlot)
+            {
                 icon.Binding = ItemCellBinding.Equipment(definition.Key, snapshot.Slots[index], snapshot.Revision);
+                _itemNames[index]!.Text = snapshot.Slots[index]?.ItemDefinition.DisplayName ?? "Empty";
+            }
             var heavy = definition.Key == "weapon_2" && upgraded;
             var label = heavy ? "Heavy weapon" : definition.DisplayName;
             visuals.Apply(icon, snapshot.Slots[index], label);
@@ -185,20 +189,20 @@ public partial class EquipmentContainer : TabContainer
     private void EnsureCell(EquipmentSlotDefinition definition, int index, int weaponIndex, int toolIndex)
     {
         if (index != _cells.Count) return;
+        Label? itemName = null;
         if (definition.IsWeaponSlot) _cells.Add(_weapons.Cells[weaponIndex]);
         else if (definition.IsToolSlot) _cells.Add(_tools.Cells[toolIndex]);
         else
         {
-            var cell = HudProvider.CreateClickableIconWithLabel();
-            cell.LabelText = definition.DisplayName;
-            _cells.Add(cell.Cell);
-            _shipSlots.AddChild(cell);
+            var slot = ShipSlotScene.Instantiate<PanelContainer>();
+            slot.GetNode<Label>("Content/SlotName").Text = definition.DisplayName;
+            itemName = slot.GetNode<Label>("Content/ItemName");
+            _cells.Add(slot.GetNode<ClickableIcon>("Content/Icon"));
+            _shipSlots.AddChild(slot);
             if (definition.AcceptedCategory == "hightech_slot")
-            {
-                cell.GetNode<Label>("%Label").AddThemeColorOverride("font_color", new Color(.45f, .92f, 1f));
-                _shipSlots.MoveChild(cell, definition.Key == "hightech_slot_1" ? 0 : 1);
-            }
+                _shipSlots.MoveChild(slot, definition.Key == "hightech_slot_1" ? 0 : 1);
         }
+        _itemNames.Add(itemName);
         CellCreated?.Invoke(_cells[index]);
     }
 }

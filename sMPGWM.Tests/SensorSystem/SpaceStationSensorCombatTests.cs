@@ -93,8 +93,10 @@ public sealed class SpaceStationSensorCombatTests
         {
             scanner.Size = new Vector2(256, 256);
             scanner.Bind(sensors, null);
+            Assert.That(scanner.Visible, Is.False);
             sensors.SelectAt(PickPoint(world, station));
             scanner._Process(.1);
+            Assert.That(scanner.IsVisibleInTree(), Is.True);
             Assert.That(sensors.SelectedTarget?.Station, Is.SameAs(station));
             Assert.That(sensors.ScanTarget, Is.Null);
             Assert.That(sensors.ContactCount, Is.Zero);
@@ -119,6 +121,7 @@ public sealed class SpaceStationSensorCombatTests
             Assert.That(world.ApplySpaceStations([inactive], false), Is.True);
             sensors.Refresh();
             Assert.That(sensors.SelectedTarget, Is.Null);
+            Assert.That(scanner.Visible, Is.False);
             Assert.That(image.Texture, Is.Null);
             Assert.That(icon.Visible, Is.False);
         }

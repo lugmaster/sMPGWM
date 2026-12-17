@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/base/clickable_icon.tscn" id="2"]
 
 [node name="Upgrading" type="VBoxContainer"]
-custom_minimum_size = Vector2(940, 455)
+custom_minimum_size = Vector2(1050, 520)
 theme_override_constants/separation = 12
 script = ExtResource("1")
 
@@ -15,185 +15,169 @@ theme_override_constants/separation = 14
 
 [node name="Equipment" type="PanelContainer" parent="Columns"]
 layout_mode = 2
-custom_minimum_size = Vector2(238, 0)
+theme_type_variation = &"MenuSection"
+custom_minimum_size = Vector2(265, 0)
 
-[node name="Padding" type="MarginContainer" parent="Columns/Equipment"]
-layout_mode = 2
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_left = 10
-theme_override_constants/margin_bottom = 10
-theme_override_constants/margin_right = 10
-
-[node name="Content" type="VBoxContainer" parent="Columns/Equipment/Padding"]
+[node name="Content" type="VBoxContainer" parent="Columns/Equipment"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Title" type="Label" parent="Columns/Equipment/Padding/Content"]
+[node name="Title" type="Label" parent="Columns/Equipment/Content"]
 layout_mode = 2
 text = "Item to upgrade"
-theme_override_font_sizes/font_size = 16
+theme_type_variation = &"SectionTitle"
 
-[node name="Target" type="HBoxContainer" parent="Columns/Equipment/Padding/Content"]
+[node name="Target" type="HBoxContainer" parent="Columns/Equipment/Content"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TargetIcon" parent="Columns/Equipment/Padding/Content/Target" instance=ExtResource("2")]
+[node name="TargetIcon" parent="Columns/Equipment/Content/Target" instance=ExtResource("2")]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="Item" type="VBoxContainer" parent="Columns/Equipment/Padding/Content/Target"]
+[node name="Item" type="VBoxContainer" parent="Columns/Equipment/Content/Target"]
 layout_mode = 2
 size_flags_horizontal = 3
 alignment = 1
 
-[node name="SelectTarget" type="Button" parent="Columns/Equipment/Padding/Content/Target/Item"]
+[node name="SelectTarget" type="Button" parent="Columns/Equipment/Content/Target/Item"]
 unique_name_in_owner = true
 layout_mode = 2
 clip_text = true
 text = "Choose from cargo"
 
-[node name="Category" type="Label" parent="Columns/Equipment/Padding/Content/Target/Item"]
+[node name="Category" type="Label" parent="Columns/Equipment/Content/Target/Item"]
 unique_name_in_owner = true
 layout_mode = 2
 clip_text = true
-self_modulate = Color(0.75, 0.75, 0.75, 1)
+theme_type_variation = &"Muted"
 
-[node name="Divider" type="HSeparator" parent="Columns/Equipment/Padding/Content"]
+[node name="Divider" type="HSeparator" parent="Columns/Equipment/Content"]
 layout_mode = 2
 
-[node name="Slots" type="ScrollContainer" parent="Columns/Equipment/Padding/Content"]
+[node name="Slots" type="ScrollContainer" parent="Columns/Equipment/Content"]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="Groups" type="VBoxContainer" parent="Columns/Equipment/Padding/Content/Slots"]
+[node name="Groups" type="VBoxContainer" parent="Columns/Equipment/Content/Slots"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="ShardTitle" type="Label" parent="Columns/Equipment/Padding/Content/Slots/Groups"]
+[node name="ShardTitle" type="Label" parent="Columns/Equipment/Content/Slots/Groups"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"Subheading"
 text = "Shard slots"
 
-[node name="ShardSlots" type="GridContainer" parent="Columns/Equipment/Padding/Content/Slots/Groups"]
+[node name="ShardSlots" type="GridContainer" parent="Columns/Equipment/Content/Slots/Groups"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 columns = 2
 theme_override_constants/h_separation = 8
 
-[node name="StardustTitle" type="Label" parent="Columns/Equipment/Padding/Content/Slots/Groups"]
+[node name="StardustTitle" type="Label" parent="Columns/Equipment/Content/Slots/Groups"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"Subheading"
 text = "Stardust slots"
 
-[node name="StardustSlots" type="GridContainer" parent="Columns/Equipment/Padding/Content/Slots/Groups"]
+[node name="StardustSlots" type="GridContainer" parent="Columns/Equipment/Content/Slots/Groups"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 columns = 2
 theme_override_constants/h_separation = 8
 
-[node name="Capacity" type="Label" parent="Columns/Equipment/Padding/Content"]
+[node name="Capacity" type="Label" parent="Columns/Equipment/Content"]
 unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 2
 
 [node name="Modifiers" type="PanelContainer" parent="Columns"]
 layout_mode = 2
+theme_type_variation = &"MenuSection"
 custom_minimum_size = Vector2(344, 0)
 size_flags_horizontal = 3
 
-[node name="Padding" type="MarginContainer" parent="Columns/Modifiers"]
-layout_mode = 2
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_left = 10
-theme_override_constants/margin_bottom = 10
-theme_override_constants/margin_right = 10
-
-[node name="Content" type="VBoxContainer" parent="Columns/Modifiers/Padding"]
+[node name="Content" type="VBoxContainer" parent="Columns/Modifiers"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Title" type="Label" parent="Columns/Modifiers/Padding/Content"]
+[node name="Title" type="Label" parent="Columns/Modifiers/Content"]
 layout_mode = 2
 text = "Available modifiers"
-theme_override_font_sizes/font_size = 16
+theme_type_variation = &"SectionTitle"
 
-[node name="Allocation" type="Label" parent="Columns/Modifiers/Padding/Content"]
+[node name="Allocation" type="Label" parent="Columns/Modifiers/Content"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Allocated modifiers"
 clip_text = true
 
-[node name="Progress" type="ProgressBar" parent="Columns/Modifiers/Padding/Content"]
+[node name="Progress" type="ProgressBar" parent="Columns/Modifiers/Content"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 10)
 show_percentage = false
 step = 1.0
 
-[node name="Divider" type="HSeparator" parent="Columns/Modifiers/Padding/Content"]
+[node name="Divider" type="HSeparator" parent="Columns/Modifiers/Content"]
 layout_mode = 2
 
-[node name="Scroll" type="ScrollContainer" parent="Columns/Modifiers/Padding/Content"]
+[node name="Scroll" type="ScrollContainer" parent="Columns/Modifiers/Content"]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="ModifierRows" type="VBoxContainer" parent="Columns/Modifiers/Padding/Content/Scroll"]
+[node name="ModifierRows" type="VBoxContainer" parent="Columns/Modifiers/Content/Scroll"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 3
+theme_override_constants/separation = 4
 
-[node name="Remaining" type="Label" parent="Columns/Modifiers/Padding/Content"]
+[node name="Remaining" type="Label" parent="Columns/Modifiers/Content"]
 unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 2
-self_modulate = Color(0.75, 0.75, 0.75, 1)
+theme_type_variation = &"Muted"
 
 [node name="Result" type="PanelContainer" parent="Columns"]
 layout_mode = 2
-custom_minimum_size = Vector2(304, 0)
+theme_type_variation = &"MenuSection"
+custom_minimum_size = Vector2(335, 0)
 
-[node name="Padding" type="MarginContainer" parent="Columns/Result"]
-layout_mode = 2
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_left = 10
-theme_override_constants/margin_bottom = 10
-theme_override_constants/margin_right = 10
-
-[node name="Content" type="VBoxContainer" parent="Columns/Result/Padding"]
+[node name="Content" type="VBoxContainer" parent="Columns/Result"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Title" type="Label" parent="Columns/Result/Padding/Content"]
+[node name="Title" type="Label" parent="Columns/Result/Content"]
 layout_mode = 2
 text = "Result preview"
-theme_override_font_sizes/font_size = 16
+theme_type_variation = &"SectionTitle"
 
-[node name="TargetName" type="Label" parent="Columns/Result/Padding/Content"]
+[node name="TargetName" type="Label" parent="Columns/Result/Content"]
 unique_name_in_owner = true
 layout_mode = 2
 clip_text = true
-self_modulate = Color(0.75, 0.75, 0.75, 1)
+theme_type_variation = &"Muted"
 
-[node name="Divider" type="HSeparator" parent="Columns/Result/Padding/Content"]
+[node name="Divider" type="HSeparator" parent="Columns/Result/Content"]
 layout_mode = 2
 
-[node name="Scroll" type="ScrollContainer" parent="Columns/Result/Padding/Content"]
+[node name="Scroll" type="ScrollContainer" parent="Columns/Result/Content"]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="Details" type="VBoxContainer" parent="Columns/Result/Padding/Content/Scroll"]
+[node name="Details" type="VBoxContainer" parent="Columns/Result/Content/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="Stats" type="GridContainer" parent="Columns/Result/Padding/Content/Scroll/Details"]
+[node name="Stats" type="GridContainer" parent="Columns/Result/Content/Scroll/Details"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -201,18 +185,19 @@ columns = 3
 theme_override_constants/h_separation = 8
 theme_override_constants/v_separation = 2
 
-[node name="Divider" type="HSeparator" parent="Columns/Result/Padding/Content/Scroll/Details"]
+[node name="Divider" type="HSeparator" parent="Columns/Result/Content/Scroll/Details"]
 layout_mode = 2
 
-[node name="SummaryHeading" type="Label" parent="Columns/Result/Padding/Content/Scroll/Details"]
+[node name="SummaryHeading" type="Label" parent="Columns/Result/Content/Scroll/Details"]
 layout_mode = 2
+theme_type_variation = &"Subheading"
 text = "Combined new modifiers"
 
-[node name="Summary" type="Label" parent="Columns/Result/Padding/Content/Scroll/Details"]
+[node name="Summary" type="Label" parent="Columns/Result/Content/Scroll/Details"]
 unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 2
-self_modulate = Color(0.75, 0.75, 0.75, 1)
+theme_type_variation = &"Muted"
 
 [node name="Divider" type="HSeparator" parent="."]
 layout_mode = 2
@@ -224,7 +209,7 @@ theme_override_constants/separation = 14
 [node name="Cost" type="Label" parent="Actions"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(238, 40)
+custom_minimum_size = Vector2(265, 40)
 autowrap_mode = 2
 vertical_alignment = 1
 
@@ -238,6 +223,7 @@ text = "Clear selection"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"PrimaryButton"
 text = "Apply upgrades"
 disabled = true
 

@@ -1,16 +1,25 @@
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EconomySystem;
+using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.ItemSystem.Hotbar;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.ParallaxSystem;
+using sMPGWM.Scripts.SensorSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Scripts.InventorySystem;
+using sMPGWM.Scripts.UiSystem;
+using sMPGWM.Tests.Support;
 using sMPGWM.Scripts.UiSystem.HudSystem;
 using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
+using sMPGWM.Scripts.UniverseSystem;
+using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
 namespace sMPGWM.Tests;
 
@@ -32,6 +41,7 @@ public static class StationUiRenderingTests
         try
         {
             var hud = GD.Load<PackedScene>("res://scenes/ui/player_hud/player_hud.tscn").Instantiate<PlayerHud>();
+            AddPreviewBackground(viewport);
             viewport.AddChild(hud);
             tree.Root.GetNode("Tests").AddChild(viewport);
             hud.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -49,7 +59,6 @@ public static class StationUiRenderingTests
             AssertPixels(viewport, commsRect);
             Capture(viewport, "communications");
             communications.Close();
-            await VerifyActiveEffects(tree, viewport, stats, world.LocalParticipant.ControlledShip.ShipRuntime);
 
             var host = new CenterContainer();
             viewport.AddChild(host);
@@ -119,10 +128,215 @@ public static class StationUiRenderingTests
             splitDialog.EmitSignal(StackSplitDialog.SignalName.Canceled);
         }
         finally { viewport.Free(); network.Free(); world.Free(); }
+        await VerifyMenus(tree);
         await UiSystem.TradingGestureInputTests.Verify(tree);
     }
 
-    private static async Task VerifyActiveEffects(SceneTree tree, SubViewport viewport, PlayerStatsPanel stats, ShipRuntime ship)
+    private static async Task VerifyMenus(SceneTree tree)
+    {
+        var viewport = new SubViewport { Size = new Vector2I(1920, 1080), RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+        tree.Root.GetNode("Tests").AddChild(viewport);
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        var network = new NetworkManager { GameWorld = world };
+        try
+        {
+            var start = GD.Load<PackedScene>("res://scenes/start_scene.tscn").Instantiate();
+            viewport.AddChild(start);
+            await DrawFrame(tree);
+            Capture(viewport, "start");
+            start.GetNode<Button>("StartMenu/%HostButton").EmitSignal(Button.SignalName.Pressed);
+            start.GetChild<Control>(-1).GetNode<Button>("%HostLanGameButton").EmitSignal(Button.SignalName.Pressed);
+            await DrawFrame(tree);
+            var hostPanel = start.GetChild<Control>(-1).GetNode<Control>("CenterContainer/MenuPanel");
+            Assert.That(new Rect2(Vector2.Zero, viewport.Size).Encloses(hostPanel.GetGlobalRect()), Is.True);
+            Capture(viewport, "host");
+            start.Free();
+
+            AddPreviewBackground(viewport);
+            world.InstallUniverse(UniverseGenerator.GenerateDefault());
+            world.BindLocalPeer(1);
+            world.EnrollPlayer(1, "test:menus");
+            world.ApproveSpawn(1, PlayerStartupData.Create());
+            var ship = world.LocalParticipant!.ControlledShip!;
+            var canvas = GD.Load<PackedScene>("res://scenes/game/ui_canvas.tscn").Instantiate<UiCanvas>();
+            viewport.AddChild(canvas);
+            using var transfers = new InventoryEquipmentTransferService(ship.InventoryController, ship.EquipmentController);
+            using var hotbar = new ItemHotbarController(ship.InventoryController, ship.EquipmentController, transfers);
+            canvas.BindGameplay(network);
+            canvas.BindInventory(ship.InventoryController, ship.EquipmentController, transfers);
+            canvas.BindHotbar(hotbar, Array.Empty<IconDefinition>());
+            canvas.SetNavigationEnabled(true);
+            await VerifyToolbar(tree, viewport, canvas);
+            canvas.OpenMenu(UiWindowId.InventoryMenu);
+            await DrawFrame(tree);
+            Capture(viewport, "equipment");
+            var row = canvas.GetNode<Control>("%MenuHost/WindowScroll/WindowRow");
+            var menu = row.GetChild<InventoryMenu>(0);
+            var area = canvas.GetNode<Control>("%UiContainer");
+            AssertShipLayout(menu, area);
+            Assert.That(area.GetGlobalRect().Intersects(canvas.GetNode<Control>("%PlayerHud/%PlayerStatsPanel").GetGlobalRect()), Is.False);
+            Assert.That(area.GetGlobalRect().Intersects(canvas.GetNode<Control>("%PlayerHud/%HotbarControl").GetGlobalRect()), Is.False);
+            var tabs = menu.GetNode<EquipmentContainer>("%EquipmentSection/%EquipmentContainer");
+            tabs.CurrentTab = 1;
+            await DrawFrame(tree);
+            AssertShipLayout(menu, area);
+            Capture(viewport, "weapons");
+            tabs.CurrentTab = 2;
+            await DrawFrame(tree);
+            AssertShipLayout(menu, area);
+            Capture(viewport, "tools");
+            tabs.CurrentTab = 4;
+            await DrawFrame(tree);
+            AssertShipLayout(menu, area);
+            Capture(viewport, "stats");
+            canvas.OpenMenu(UiWindowId.MapMenu);
+            var map = row.GetChild<MapMenu>(-1);
+            await DrawFrame(tree);
+            Assert.That(map.GetGlobalRect(), Is.EqualTo(area.GetGlobalRect()));
+            Capture(viewport, "map");
+            await VerifyActiveEffects(tree, viewport, canvas.GetNode<PlayerStatsPanel>("%PlayerHud/%PlayerStatsPanel"),
+                ship.ShipRuntime, map.GetGlobalRect());
+            canvas.OpenMenu(UiWindowId.MainMenu);
+            await DrawFrame(tree);
+            Capture(viewport, "main");
+            row.GetChild<MainMenu>(-1).GetNode<Button>("%ContentContainer/Settings").EmitSignal(Button.SignalName.Pressed);
+            await DrawFrame(tree);
+            Capture(viewport, "settings");
+            Assert.That(area.GetGlobalRect().Encloses(row.GetChild<SettingsOverlayMenu>(-1).GetGlobalRect()), Is.True);
+            canvas.CloseAllMenus();
+            await VerifyShipScanner(tree, viewport, canvas, world, ship);
+            tabs.CurrentTab = 0;
+            viewport.Size = new Vector2I(2560, 1080);
+            canvas.OpenMenu(UiWindowId.InventoryMenu);
+            await DrawFrame(tree);
+            AssertShipLayout(menu, area);
+            canvas.UnbindInventory();
+        }
+        finally { viewport.Free(); network.Free(); }
+    }
+
+    private static async Task VerifyToolbar(SceneTree tree, SubViewport viewport, UiCanvas canvas)
+    {
+        var toolbar = canvas.GetNode<MenuToolbarControl>("%PlayerHud/%MenuToolbar");
+        var messages = toolbar.GetNode<Button>("%NotificationIcon");
+        var buttons = toolbar.GetNode<Control>("%MenuButtonContainer");
+        var away = new Vector2(100, 900);
+        viewport.NotifyMouseEntered();
+        await DrawFrame(tree);
+        var collapsed = toolbar.GetGlobalRect();
+        var icon = messages.GetGlobalRect();
+        Assert.That(collapsed.Encloses(icon), Is.True);
+        Assert.That(collapsed.Size.X, Is.LessThan(icon.Size.X + 10));
+        Assert.That(buttons.IsVisibleInTree(), Is.False);
+        Capture(viewport, "hud");
+
+        MovePointer(icon.GetCenter());
+        Assert.That(viewport.GuiGetHoveredControl(), Is.SameAs(messages));
+        Assert.That(toolbar.IsProcessing(), Is.True);
+        toolbar._Process(.1);
+        Assert.That(buttons.IsVisibleInTree(), Is.False);
+        using var click = new InputEventMouseButton
+        {
+            Position = icon.GetCenter(), GlobalPosition = icon.GetCenter(), ButtonIndex = MouseButton.Left, Pressed = true
+        };
+        viewport.PushInput(click, true);
+        click.Pressed = false;
+        viewport.PushInput(click, true);
+        Assert.That(canvas.HasBlockingWindow, Is.True);
+        canvas.CloseAllMenus();
+        MovePointer(away);
+        Assert.That(canvas.IsPointerOverInteractiveUi(), Is.False);
+        Assert.That(toolbar.IsProcessing(), Is.False);
+
+        MovePointer(icon.GetCenter());
+        await tree.ToSignal(tree.CreateTimer(.55), Godot.Timer.SignalName.Timeout);
+        await DrawFrame(tree);
+        Assert.That(buttons.IsVisibleInTree(), Is.True);
+        Assert.That(toolbar.GetGlobalRect().Encloses(buttons.GetGlobalRect()), Is.True);
+        Assert.That(messages.GetGlobalRect(), Is.EqualTo(icon));
+        var inventory = buttons.GetNode<Button>("InventoryButton");
+        MovePointer(inventory.GetGlobalRect().GetCenter());
+        Assert.That(viewport.GuiGetHoveredControl(), Is.SameAs(inventory));
+        await DrawFrame(tree);
+        Assert.That(toolbar.IsProcessing(), Is.False);
+        Capture(viewport, "toolbar-expanded");
+        MovePointer(away);
+        await tree.ToSignal(tree.CreateTimer(.4), Godot.Timer.SignalName.Timeout);
+        await DrawFrame(tree);
+        Assert.That(buttons.IsVisibleInTree(), Is.False);
+        Assert.That(toolbar.GetGlobalRect(), Is.EqualTo(collapsed));
+        Assert.That(toolbar.IsProcessing(), Is.False);
+        viewport.NotifyMouseExited();
+
+        void MovePointer(Vector2 position)
+        {
+            using var motion = new InputEventMouseMotion { Position = position, GlobalPosition = position };
+            viewport.PushInput(motion, true);
+        }
+    }
+
+    private sealed class ScanSource : IScannerSummarySource
+    {
+        public ScannerSummary? ScannerSummary { get; set; }
+    }
+
+    private static async Task VerifyShipScanner(SceneTree tree, SubViewport viewport, UiCanvas canvas,
+        GameWorld world, ShipController observer)
+    {
+        var scanner = canvas.GetNode<ScannerControl>("%PlayerHud/ScannerAnchor/ScannerControl");
+        var target = world.SpawnEntity(new EntitySpawnRecord("00000000000000000000000000000002", "fighter",
+            observer.GlobalPosition + new Vector2(200, 0), 0, Vector2.Zero));
+        using var sensors = new ShipSensorController(world);
+        var source = new ScanSource();
+        sensors.Bind(observer);
+        scanner.Bind(sensors, source);
+        sensors.SelectAt(target.DisplayedPosition);
+        Assert.That(sensors.ScanTarget, Is.SameAs(target));
+        await DrawFrame(tree);
+        Assert.That(scanner.Visible, Is.False);
+        var summary = new ScannerSummaryService().GetSummary(target);
+        source.ScannerSummary = summary;
+        await DrawFrame(tree);
+        Assert.That(scanner.IsVisibleInTree(), Is.True);
+        Capture(viewport, "scanner");
+        source.ScannerSummary = null;
+        await DrawFrame(tree);
+        Assert.That(scanner.Visible, Is.False);
+        source.ScannerSummary = summary;
+        await DrawFrame(tree);
+        Assert.That(scanner.IsVisibleInTree(), Is.True);
+        observer.ShipRuntime.SetCondition(new Scripts.ConditionSystem.ConditionDefinition("disrupted", "Disrupted", ""), true);
+        Assert.That(scanner.Visible, Is.False);
+        Assert.That(scanner.IsProcessing(), Is.False);
+    }
+
+    private static void AssertShipLayout(InventoryMenu menu, Control area)
+    {
+        var panel = menu.GetNode<PanelContainer>("CenterContainer/MenuPanel");
+        var equipment = menu.GetNode<PanelContainer>("%EquipmentSection");
+        var inventory = menu.GetNode<PanelContainer>("%PlayerInventory");
+        Assert.That(panel.GetGlobalRect(), Is.EqualTo(area.GetGlobalRect()));
+        Assert.That(equipment.Size.X, Is.EqualTo(inventory.Size.X * 2).Within(2));
+        Assert.That(equipment.Size.Y, Is.EqualTo(inventory.Size.Y));
+        Assert.That(panel.GetGlobalRect().Encloses(equipment.GetGlobalRect()), Is.True);
+        Assert.That(panel.GetGlobalRect().Encloses(inventory.GetGlobalRect()), Is.True);
+        var frame = (StyleBoxFlat)panel.GetThemeStylebox("panel");
+        var section = (StyleBoxFlat)equipment.GetThemeStylebox("panel");
+        Assert.That(frame.BgColor.A, Is.EqualTo(1));
+        Assert.That(frame.BorderWidthLeft, Is.GreaterThan(section.BorderWidthLeft));
+        Assert.That(section.BorderWidthLeft, Is.EqualTo(1));
+        Assert.That(inventory.GetThemeStylebox("panel"), Is.SameAs(section));
+    }
+
+    internal static void AddPreviewBackground(SubViewport viewport)
+    {
+        if (!string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable("SMPGWM_STATION_UI_CAPTURE")))
+            viewport.AddChild(new ParallaxMotion());
+    }
+
+    private static async Task VerifyActiveEffects(SceneTree tree, SubViewport viewport, PlayerStatsPanel stats,
+        ShipRuntime ship, Rect2 menu)
     {
         var idleSize = stats.Size;
         var data = GameplayDefinitions.Current;
@@ -148,6 +362,7 @@ public static class StationUiRenderingTests
             var label = cell.GetNode<Label>("Value");
             Assert.That(label.GetGlobalRect().Position.Y, Is.GreaterThanOrEqualTo(cell.GetNode<Control>("Icon").GetGlobalRect().End.Y));
             Assert.That(stats.GetGlobalRect().Encloses(cell.GetGlobalRect()), Is.True);
+            Assert.That(menu.Intersects(cell.GetGlobalRect()), Is.False);
         }
         abilities.RemoveSourceBehaviour(ship, "sunExposure", BehaviourSource.Area(1));
         ship.Expire(600);
@@ -186,13 +401,13 @@ public static class StationUiRenderingTests
         Assert.That(foreground, Is.GreaterThan(20), "Each inventory grid must render its item icons inside the capture.");
     }
 
-    private static void Capture(SubViewport viewport, string name, Rect2I? region = null)
+    internal static void Capture(SubViewport viewport, string name, Rect2I? region = null)
     {
         var directory = System.Environment.GetEnvironmentVariable("SMPGWM_STATION_UI_CAPTURE");
         if (string.IsNullOrWhiteSpace(directory)) return;
         Directory.CreateDirectory(directory);
         using var image = viewport.GetTexture().GetImage();
         using var section = region.HasValue ? image.GetRegion(region.Value) : null;
-        (section ?? image).SavePng(Path.Combine(directory, name + ".png"));
+        Assert.That((section ?? image).SavePng(Path.Combine(directory, name + ".png")), Is.EqualTo(Error.Ok));
     }
 }

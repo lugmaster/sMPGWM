@@ -9,6 +9,7 @@ namespace sMPGWM.Scripts.UtilitySystem.UiComponents;
 
 public partial class ItemGrid : ScrollContainer
 {
+    [Export] public IconSize CellSize { get; set; } = IconSize.Compact;
     private const int DenseSlotLimit = 256;
     private const int OverscanRows = 2;
     private GridContainer _slotGrid = null!;
@@ -89,7 +90,11 @@ public partial class ItemGrid : ScrollContainer
         };
         if (_extent == null)
         {
-            _extent = new Control { Name = "ScrollExtent", MouseFilter = MouseFilterEnum.Ignore };
+            _extent = new Control
+            {
+                Name = "ScrollExtent", MouseFilter = MouseFilterEnum.Ignore,
+                SizeFlagsHorizontal = _slotGrid.SizeFlagsHorizontal
+            };
             var owner = _slotGrid.Owner;
             RemoveChild(_slotGrid);
             AddChild(_extent);
@@ -136,7 +141,7 @@ public partial class ItemGrid : ScrollContainer
         if (count <= DenseSlotLimit && _extent == null) return count;
         var stride = _cells.Count > 0
             ? _cells[0].GetCombinedMinimumSize().Y + _slotGrid.GetThemeConstant("v_separation")
-            : IconSize.Compact.Pixels() + _slotGrid.GetThemeConstant("v_separation");
+            : CellSize.Pixels() + _slotGrid.GetThemeConstant("v_separation");
         var rows = Math.Max(1, (int)Math.Ceiling(Math.Max(Size.Y, CustomMinimumSize.Y) / stride));
         return Math.Min(count, (rows + OverscanRows * 2) * _slotGrid.Columns);
     }
@@ -144,7 +149,7 @@ public partial class ItemGrid : ScrollContainer
     private void CreateCell()
     {
         var cell = HudProvider.CreateClickableIcon();
-        cell.IconSize = IconSize.Compact;
+        cell.IconSize = CellSize;
         _cells.Add(cell);
         _slotGrid.AddChild(cell);
         CellCreated?.Invoke(cell);
@@ -177,7 +182,7 @@ public partial class ItemGrid : ScrollContainer
             if (_cells.Count == 0 && _logicalCount > 0) CreateCell();
             var columns = _slotGrid.Columns;
             var gap = _slotGrid.GetThemeConstant("v_separation");
-            var cellSize = _cells.Count > 0 ? _cells[0].GetCombinedMinimumSize() : IconSize.Compact.Vector();
+            var cellSize = _cells.Count > 0 ? _cells[0].GetCombinedMinimumSize() : CellSize.Vector();
             _rowStride = cellSize.Y + gap;
             var rows = (_logicalCount + columns - 1) / columns;
             _extent.CustomMinimumSize = new Vector2(

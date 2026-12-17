@@ -5,28 +5,25 @@
 [ext_resource type="Script" uid="uid://dtpwforot5ika" path="res://Scripts/UiSystem/OverlayMenuSystem/InventoryMenu/ShipStatsPanel.cs" id="3_stats"]
 [ext_resource type="PackedScene" path="res://scenes/ui/base/ship_stat_section.tscn" id="4_section"]
 [ext_resource type="PackedScene" path="res://scenes/ui/base/ship_stat_entry.tscn" id="5_entry"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_content"]
-content_margin_top = 4.0
+[ext_resource type="PackedScene" path="res://scenes/ui/base/ship_equipment_slot.tscn" id="6_slot"]
 
 [node name="EquipmentContainer" type="TabContainer" unique_id=1604407974]
 size_flags_horizontal = 3
-size_flags_vertical = 0
-theme_override_styles/panel = SubResource("StyleBoxEmpty_content")
-current_tab = 1
-clip_tabs = false
-use_hidden_tabs_for_min_size = true
+size_flags_vertical = 3
+theme_type_variation = &"EquipmentTabs"
+current_tab = 0
 script = ExtResource("1_equipment")
+ShipSlotScene = ExtResource("6_slot")
 
 [node name="Ship" type="GridContainer" parent="." unique_id=1154619501]
-visible = false
 layout_mode = 2
-theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 8
-columns = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 12
+columns = 3
 metadata/_tab_index = 0
 
 [node name="Weapons" parent="." unique_id=1923567281 instance=ExtResource("2_fixture")]
+visible = false
 metadata/_tab_index = 1
 
 [node name="Tools" parent="." unique_id=364235009 instance=ExtResource("2_fixture")]

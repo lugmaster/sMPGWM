@@ -3,8 +3,9 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/menu/game_overlay_menu/player_inventory.tscn" id="1"]
 
 [node name="Inventories" type="HBoxContainer"]
-theme_override_constants/separation = 20
+theme_override_constants/separation = 14
 size_flags_horizontal = 3
+size_flags_vertical = 3
 
 [node name="StationInventory" parent="." instance=ExtResource("1")]
 layout_mode = 2

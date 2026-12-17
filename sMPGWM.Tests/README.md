@@ -8,6 +8,13 @@ dotnet test sMPGWM.Tests
 
 The default run includes managed tests, headless Godot groups and rendered checks. Each Godot process uses a disposable project and user directory. The run settings keep native fixtures inside Godot. Use `--no-build` for repeat runs or `--filter 'FullyQualifiedName~Inventory'` for managed cases.
 
+To save PNGs of the menus and HUD with the rendered checks, set `SMPGWM_STATION_UI_CAPTURE` to an absolute output directory.
+
+```powershell
+$env:SMPGWM_STATION_UI_CAPTURE = Join-Path $PWD 'artifacts/ui-theme'
+dotnet test sMPGWM.Tests --filter 'FullyQualifiedName~GodotIntegrationTests.Rendering'
+```
+
 ## Optional integrations
 
 Run the four local ENet station scenarios or the designer export check separately. The latter requires Python and `tools/gameplay-validation-requirements.txt`. These commands clear the default category filter so NUnit can select explicit cases.

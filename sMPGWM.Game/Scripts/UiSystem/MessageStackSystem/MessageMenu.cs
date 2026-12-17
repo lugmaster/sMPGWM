@@ -116,6 +116,7 @@ public partial class MessageMenu : GameOverlayMenu
     {
         GetNode<Button>("%CloseButton").Visible = _requiredId == null;
         _ok.Visible = _requiredId != null;
+        _ok.GetParent<Control>().Visible = _ok.Visible;
     }
 
     private bool _okPressed;

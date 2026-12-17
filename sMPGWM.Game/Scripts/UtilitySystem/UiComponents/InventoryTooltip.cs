@@ -11,7 +11,7 @@ internal struct InventoryTooltip
     internal readonly Control? Active =>
         GodotObject.IsInstanceValid(_content) && _content!.IsInsideTree() ? _content : null;
 
-    internal GodotObject Create(string text, List<TooltipHighlight>? highlights = null, StyleBox? style = null, int? fontSize = null)
+    internal GodotObject Create(string text, List<TooltipHighlight>? highlights = null, int? fontSize = null)
     {
         if (string.IsNullOrEmpty(text)) return null!;
         if (highlights == null)
@@ -19,7 +19,6 @@ internal struct InventoryTooltip
         else
         {
             var label = new RichTextLabel { FitContent = true, ScrollActive = false, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            if (style != null) label.AddThemeStyleboxOverride("normal", style);
             label.AddThemeFontOverride("normal_font", label.GetThemeFont("font", "TooltipLabel"));
             label.AddThemeFontSizeOverride("normal_font_size", fontSize ?? label.GetThemeFontSize("font_size", "TooltipLabel"));
             label.AddThemeColorOverride("default_color", label.GetThemeColor("font_color", "TooltipLabel"));

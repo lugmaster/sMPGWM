@@ -81,7 +81,7 @@ public sealed class AsteroidScannerHudTests
                 .And.Contain("[Recoverable: 65 at 65%]"));
             Assert.That(scanner.GetNode<SubViewport>("ScannerViewport").RenderTargetUpdateMode,
                 Is.EqualTo(SubViewport.UpdateMode.Disabled));
-            Assert.That(scanner.GetNode<Label>("Unavailable").Visible, Is.False);
+            Assert.That(scanner.IsVisibleInTree(), Is.True);
 
             state.Mine(50, 1, 65, 0, _ => true);
             Assert.That(world.ApplyAsteroidMining(state.Snapshot with { Revision = 3 }), Is.True);
@@ -93,16 +93,19 @@ public sealed class AsteroidScannerHudTests
             sensors.SelectAt(ship.DisplayedPosition);
             scanner._Process(.1);
             Assert.That(sensors.SelectedTarget?.Ship, Is.SameAs(ship));
+            Assert.That(scanner.Visible, Is.False);
             Assert.That(image.Texture, Is.Null);
             Assert.That(stats.Visible, Is.False);
             Assert.That(scanner.GetNode<Label>("DetailsPanel/Scroll/Details").Text, Is.Empty);
             sensors.SelectAt(hit);
             scanner._Process(.1);
             Assert.That(image.Texture, Is.Not.Null);
+            Assert.That(scanner.IsVisibleInTree(), Is.True);
             sensors.SelectAt(new(0, 1000));
             Assert.That(image.Texture, Is.Null);
             Assert.That(stats.Visible, Is.False);
-            Assert.That(scanner.GetNode<Label>("Unavailable").Visible, Is.True);
+            Assert.That(scanner.Visible, Is.False);
+            Assert.That(scanner.IsProcessing(), Is.False);
         }
         finally { scanner.Free(); }
     }

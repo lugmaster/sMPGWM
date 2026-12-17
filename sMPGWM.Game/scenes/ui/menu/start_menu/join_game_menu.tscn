@@ -8,16 +8,18 @@ script = ExtResource("2_rrtd0")
 
 [node name="ButtonList" type="VBoxContainer" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer" parent_id_path=PackedInt32Array(2135748070) index="0" unique_id=68950629]
 layout_mode = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 14
 
 [node name="JoinLanGameButton" type="Button" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/ButtonList" index="0" unique_id=544397088]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 64)
+theme_type_variation = &"MenuButtonLarge"
 layout_mode = 2
-text = "Join Lan Game"
+text = "Join LAN Game"
 
 [node name="JoinSteamGameButton" type="Button" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/ButtonList" index="1" unique_id=743448741]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 64)
+theme_type_variation = &"MenuButtonLarge"
 layout_mode = 2
 text = "Join Steam Game"

@@ -10,15 +10,16 @@ theme_override_constants/separation = 9
 [node name="ActionLabel" type="Label" parent="." unique_id=537832943]
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Accelerate"
 vertical_alignment = 1
 
 [node name="PrimaryBindingButton" type="Button" parent="." unique_id=491817091]
-custom_minimum_size = Vector2(110, 36)
+custom_minimum_size = Vector2(148, 36)
 layout_mode = 2
 text = "W"
 
 [node name="SecondaryBindingButton" type="Button" parent="." unique_id=1612400297]
-custom_minimum_size = Vector2(110, 36)
+custom_minimum_size = Vector2(148, 36)
 layout_mode = 2
 text = "Up"

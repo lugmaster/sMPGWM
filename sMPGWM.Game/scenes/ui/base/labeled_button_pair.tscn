@@ -4,7 +4,7 @@
 offset_right = 338.0
 offset_bottom = 36.0
 size_flags_horizontal = 3
-theme_override_constants/separation = -5
+theme_override_constants/separation = 8
 
 [node name="Label" type="Label" parent="." unique_id=537832943]
 layout_mode = 2
@@ -14,11 +14,11 @@ vertical_alignment = 1
 clip_text = true
 
 [node name="FirstButton" type="CheckButton" parent="." unique_id=2093310232]
+custom_minimum_size = Vector2(80, 0)
 layout_mode = 2
-text = "
-"
 clip_text = true
 
 [node name="SecondButton" type="CheckButton" parent="." unique_id=2144323167]
+custom_minimum_size = Vector2(80, 0)
 layout_mode = 2
 clip_text = true

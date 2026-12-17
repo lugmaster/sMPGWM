@@ -59,14 +59,14 @@ public sealed class UiWindowManagerTests
     public void ToolbarSwitchesDirectlyBetweenMenusIncludingMainMenu()
     {
         using var scene = new MenuScene();
-        var buttons = scene.Canvas.GetNode<Control>("%PlayerHud/%MenuToolbar/ButtonContainer");
-        buttons.GetNode<Button>("MenuButtonContainer/InventoryButton").EmitSignal(Button.SignalName.Pressed);
+        var toolbar = scene.Canvas.GetNode<Control>("%PlayerHud/%MenuToolbar");
+        toolbar.GetNode<Button>("%MenuButtonContainer/InventoryButton").EmitSignal(Button.SignalName.Pressed);
         Assert.That(scene.VisibleMenu, Is.TypeOf<InventoryMenu>());
-        buttons.GetNode<Button>("MenuButtonContainer/MapButton").EmitSignal(Button.SignalName.Pressed);
+        toolbar.GetNode<Button>("%MenuButtonContainer/MapButton").EmitSignal(Button.SignalName.Pressed);
         Assert.That(scene.VisibleMenu, Is.TypeOf<MapMenu>());
-        buttons.GetNode<Button>("NotificationContainer/NotificationIcon").EmitSignal(Button.SignalName.Pressed);
+        toolbar.GetNode<Button>("%NotificationIcon").EmitSignal(Button.SignalName.Pressed);
         Assert.That(scene.VisibleMenu, Is.TypeOf<MessageMenu>());
-        buttons.GetNode<Button>("MenuButtonContainer/MainMenuButton").EmitSignal(Button.SignalName.Pressed);
+        toolbar.GetNode<Button>("%MenuButtonContainer/MainMenuButton").EmitSignal(Button.SignalName.Pressed);
         Assert.That(scene.VisibleMenu, Is.TypeOf<MainMenu>());
     }
 

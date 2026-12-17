@@ -34,16 +34,9 @@ internal partial class StackSplitDialog : Control
         AddChild(backdrop);
         backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _panel = new Panel { MouseFilter = MouseFilterEnum.Stop };
-        _panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color(0.08f, 0.09f, 0.11f),
-            BorderColor = new Color(0.3f, 0.32f, 0.36f),
-            BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
-            CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4
-        });
         AddChild(_panel);
         _content = new VBoxContainer { Name = "Content", CustomMinimumSize = new Vector2(288, 0) };
-        _content.AddChild(new Label { Text = "Split stack" });
+        _content.AddChild(new Label { Text = "Split stack", ThemeTypeVariation = "SectionTitle" });
         _content.AddChild(new Label { Text = "Quantity to pick up" });
         _slider = new HSlider { Name = "QuantitySlider", MinValue = 1, Step = 1 };
         _amount = new SpinBox { Name = "Quantity", MinValue = 1, Step = 1 };
@@ -51,7 +44,7 @@ internal partial class StackSplitDialog : Control
         _content.AddChild(_amount);
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         var cancel = new Button { Text = "Cancel" };
-        var confirm = new Button { Text = "Pick up" };
+        var confirm = new Button { Text = "Pick up", ThemeTypeVariation = "PrimaryButton" };
         buttons.AddChild(cancel);
         buttons.AddChild(confirm);
         _content.AddChild(buttons);

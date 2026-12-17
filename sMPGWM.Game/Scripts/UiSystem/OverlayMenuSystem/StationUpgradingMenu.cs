@@ -358,8 +358,8 @@ public partial class StationUpgradingMenu : VBoxContainer
                 TooltipText = ItemDisplayFormatter.ModifierDescription(modifier, option.Tier)
             };
             var value = new Label { Text = FormatValue(modifier, modifier.TierValues[option.Tier - 1]) };
-            Minus = new Button { Name = "Minus", Text = "−", CustomMinimumSize = new Vector2(28, 25) };
-            Plus = new Button { Name = "Plus", Text = "+", CustomMinimumSize = new Vector2(28, 25) };
+            Minus = new Button { Name = "Minus", Text = "−", ThemeTypeVariation = "StepButton", CustomMinimumSize = new Vector2(28, 28) };
+            Plus = new Button { Name = "Plus", Text = "+", ThemeTypeVariation = "StepButton", CustomMinimumSize = new Vector2(28, 28) };
             _amount = new Label { CustomMinimumSize = new Vector2(44, 0), HorizontalAlignment = HorizontalAlignment.Center };
             parent.AddChild(row);
             row.AddChild(label);

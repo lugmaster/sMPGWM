@@ -2,12 +2,8 @@
 
 [ext_resource type="PackedScene" uid="uid://bc4wl8fu0vbyw" path="res://scenes/ui/base/inventory_container.tscn" id="1_w7py7"]
 
-[node name="InventorySection" type="VBoxContainer" unique_id=1851448290]
-
-[node name="InventoryLabel" type="Label" parent="." unique_id=1073213294]
-layout_mode = 2
-text = "Inventory"
-horizontal_alignment = 1
+[node name="InventorySection" type="PanelContainer" unique_id=1851448290]
+theme_type_variation = &"MenuSection"
 
 [node name="InventoryContainer" parent="." unique_id=1381080431 instance=ExtResource("1_w7py7")]
 unique_name_in_owner = true

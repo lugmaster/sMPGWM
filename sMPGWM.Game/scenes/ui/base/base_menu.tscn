@@ -9,7 +9,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="CenterContainer" type="CenterContainer" parent="." unique_id=446755785]
+[node name="CenterContainer" type="MarginContainer" parent="." unique_id=446755785]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -20,6 +20,9 @@ mouse_filter = 2
 
 [node name="MenuPanel" type="PanelContainer" parent="CenterContainer" unique_id=85467077]
 layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+theme_type_variation = &"MenuPanel"
 mouse_filter = 2
 
 [node name="MarginContainer" type="MarginContainer" parent="CenterContainer/MenuPanel" unique_id=1349206848]
@@ -44,8 +47,8 @@ mouse_filter = 2
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 42
-text = "<Titel>"
+theme_type_variation = &"StartTitle"
+text = "Menu"
 horizontal_alignment = 1
 
 [node name="ContentContainer" type="VBoxContainer" parent="CenterContainer/MenuPanel/MarginContainer/RootContent" unique_id=2135748070]

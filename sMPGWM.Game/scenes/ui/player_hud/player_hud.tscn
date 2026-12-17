@@ -72,27 +72,23 @@ mouse_filter = 2
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="MenuToolbarAnchor" type="Control" parent="." unique_id=2110197295]
-unique_name_in_owner = true
+[node name="MenuToolbarAnchor" type="MarginContainer" parent="." unique_id=2110197295]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -560.0
-offset_bottom = 48.0
+offset_left = -16.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 16.0
 grow_horizontal = 0
 mouse_filter = 2
 
 [node name="MenuToolbar" parent="MenuToolbarAnchor" unique_id=28515710 instance=ExtResource("5_emtwj")]
 unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_bottom = 0.0
-offset_left = -220.0
-offset_bottom = 48.0
-grow_horizontal = 0
-grow_vertical = 1
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
 
 [node name="ScannerAnchor" type="Control" parent="." unique_id=1680171601]
 layout_mode = 1
@@ -105,6 +101,7 @@ offset_right = 272.0
 offset_bottom = -24.0
 grow_horizontal = 0
 grow_vertical = 0
+mouse_filter = 2
 
 [node name="ScannerControl" parent="ScannerAnchor" unique_id=1057477566 instance=ExtResource("6_4hd2l")]
 custom_minimum_size = Vector2(128, 128)

@@ -15,6 +15,7 @@ size_flags_horizontal = 3
 [node name="SectionLabel" type="Label" parent="SectionHeader" unique_id=1654172639]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"SectionTitle"
 text = "Movement"
 
 [node name="HSeparator" type="HSeparator" parent="." unique_id=354829399]

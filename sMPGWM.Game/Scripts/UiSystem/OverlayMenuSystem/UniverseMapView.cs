@@ -62,7 +62,7 @@ public partial class UniverseMapView : HBoxContainer
         AddChild(_plot);
         var crewScroll = new ScrollContainer
         {
-            Name = "CrewScroll", CustomMinimumSize = new Vector2(200, 0),
+            Name = "CrewScroll", ThemeTypeVariation = "SectionScroll", CustomMinimumSize = new Vector2(246, 0),
             SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
         };
         AddChild(crewScroll);
@@ -70,9 +70,9 @@ public partial class UniverseMapView : HBoxContainer
         {
             Name = "Players", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill
         };
-        roster.AddThemeConstantOverride("separation", 4);
+        roster.AddThemeConstantOverride("separation", 8);
         crewScroll.AddChild(roster);
-        roster.AddChild(new Label { Text = "CREW POSITIONS" });
+        roster.AddChild(new Label { Text = "Crew positions", ThemeTypeVariation = "SectionTitle" });
         for (var i = 0; i < _playerLabels.Length; i++)
         {
             var label = new Label { Name = "Player" + i, Visible = false };
@@ -83,7 +83,14 @@ public partial class UniverseMapView : HBoxContainer
         roster.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
         _summary = new Label { Name = "Summary", Text = "Waiting for universe…" };
         roster.AddChild(_summary);
-        roster.AddChild(new Label { Text = "Gold · Suns\nBlue · Planets\nGrey · Moons\nBrown · Asteroid fields\n+ · Starting position" });
+        roster.AddChild(new Label { Text = "Legend", ThemeTypeVariation = "SectionTitle" });
+        var legend = new RichTextLabel { FitContent = true, ScrollActive = false, MouseFilter = MouseFilterEnum.Ignore };
+        roster.AddChild(legend);
+        AddMarker(legend, UniverseMapPlot.SunColor, "Suns");
+        AddMarker(legend, UniverseMapPlot.PlanetColor, "Planets");
+        AddMarker(legend, UniverseMapPlot.MoonColor, "Moons");
+        AddMarker(legend, UniverseMapPlot.AsteroidColor, "Asteroid fields");
+        legend.AddText("+    Starting position");
         var orbits = new CheckButton { Text = "Show orbits", ButtonPressed = true };
         orbits.Toggled += enabled => { _plot.ShowOrbits = enabled; _plot.QueueRedraw(); };
         roster.AddChild(orbits);
@@ -96,7 +103,8 @@ public partial class UniverseMapView : HBoxContainer
             asteroidReveal.Toggled += enabled => { GameConfig.UseDevAsteroidReveal = enabled; _plot.QueueRedraw(); };
             roster.AddChild(asteroidReveal);
         }
-        roster.AddChild(new Label { Text = "Mouse wheel: zoom\nLeft drag: pan\nLeft click: mark waypoint\nRight click: clear waypoint" });
+        roster.AddChild(new HSeparator());
+        roster.AddChild(new Label { ThemeTypeVariation = "Muted", Text = "Mouse wheel: zoom\nLeft drag: pan\nLeft click: mark waypoint\nRight click: clear waypoint" });
         _waypointStatus = new Label
         {
             Name = "WaypointStatus", CustomMinimumSize = new Vector2(200, 0),
@@ -107,6 +115,14 @@ public partial class UniverseMapView : HBoxContainer
         _plot.Bind(_world);
         _plot.BindSensors(_sensors);
         Refresh();
+    }
+
+    private static void AddMarker(RichTextLabel legend, Color color, string text)
+    {
+        legend.PushColor(color);
+        legend.AddText("●");
+        legend.Pop();
+        legend.AddText("    " + text + "\n");
     }
 
     public override void _Process(double delta)

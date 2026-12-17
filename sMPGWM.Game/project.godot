@@ -47,6 +47,10 @@ project/assembly_name="sMPGWM"
 
 enabled=PackedStringArray("res://addons/asteroid_export/plugin.cfg", "res://addons/godot_advanced_logger/plugin.cfg")
 
+[gui]
+
+theme/custom="res://assets/ui/game_theme.tres"
+
 [input]
 
 MessageMenu={

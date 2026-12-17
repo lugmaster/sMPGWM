@@ -33,6 +33,8 @@ internal sealed class GodotProject : IDisposable
             DefinitionStartup="*res://Scripts/GameplayDataSystem/DefinitionStartup.cs"
             [dotnet]
             project/assembly_name="sMPGWM"
+            [gui]
+            theme/custom="res://assets/ui/game_theme.tres"
             [rendering]
             renderer/rendering_method="gl_compatibility"
             """);

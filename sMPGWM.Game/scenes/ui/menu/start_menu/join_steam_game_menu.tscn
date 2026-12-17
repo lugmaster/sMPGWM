@@ -13,6 +13,7 @@ text = "Join Game"
 [node name="LobbyListPanel" type="PanelContainer" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer" parent_id_path=PackedInt32Array(2135748070) index="0" unique_id=2119488882]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 250)
+theme_type_variation = &"MenuSection"
 layout_mode = 2
 script = ExtResource("6_list")
 
@@ -55,5 +56,6 @@ theme_override_constants/separation = 4
 [node name="JoinSteamGameButton" type="Button" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer" parent_id_path=PackedInt32Array(2135748070) index="1" unique_id=728622055]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 64)
+theme_type_variation = &"StartAction"
 layout_mode = 2
 text = "Join Steam Game"

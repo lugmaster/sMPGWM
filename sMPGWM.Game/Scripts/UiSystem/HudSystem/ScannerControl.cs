@@ -11,7 +11,7 @@ using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Scripts.UiSystem.HudSystem;
 
-public partial class ScannerControl : Control
+public partial class ScannerControl : Panel
 {
     private ShipSensorController? _sensors;
     private IScannerSummarySource? _summarySource;
@@ -22,7 +22,6 @@ public partial class ScannerControl : Control
     private TextureRect _image = null!;
     private TextureRect _stationIcon = null!;
     private Label _stats = null!;
-    private Label _unavailable = null!;
     private PanelContainer _dropdown = null!;
     private Label _details = null!;
     private double _renderTime, _readoutTime;
@@ -53,71 +52,77 @@ public partial class ScannerControl : Control
         AddChild(_stationIcon);
         _stats = GetNode<Label>("Stats");
         _stats.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _unavailable = GetNode<Label>("Unavailable");
         _dropdown = GetNode<PanelContainer>("DetailsPanel");
         _details = GetNode<Label>("DetailsPanel/Scroll/Details");
         _camera.MakeCurrent();
         Resized += ApplyLayout;
-        RenderingServer.FramePostDraw += FrameDrawn;
+        SetProcess(false);
         ApplyLayout();
         ClearDisplay();
         SensorsChanged();
     }
     private void ApplyLayout()
     {
-        _stats.Size = new(Mathf.Max(1, Size.X - 8), 0);
-        _imageHeight = Mathf.Max(32, Size.Y - Mathf.Max(100, _stats.GetMinimumSize().Y + 8));
-        _image.Size = new(Size.X, _imageHeight);
-        _stats.Position = new(4, _imageHeight + 4);
-        _unavailable.Position = new(0, _imageHeight * .5f);
-        _unavailable.Size = new(Size.X, 24);
-        _viewport.Size = new Vector2I(Math.Max(2, (int)Size.X), Math.Max(2, (int)_imageHeight));
+        const int padding = 8;
+        var width = Mathf.Max(2, Size.X - padding * 2);
+        _stats.Size = new(width, 0);
+        _imageHeight = Mathf.Max(32, Size.Y - Mathf.Max(100, _stats.GetMinimumSize().Y + padding * 3));
+        _image.Position = new(padding, padding);
+        _image.Size = new(width, _imageHeight);
+        _stats.Position = new(padding, _imageHeight + padding * 2);
+        _viewport.Size = new Vector2I((int)width, (int)_imageHeight);
         _renderTime = 0;
-        QueueRedraw();
     }
     private void SensorsChanged()
     {
-        var target = _sensors?.SelectedTarget;
+        var target = _sensors is { IsAvailable: true } ? _sensors.SelectedTarget : null;
         if (ReferenceEquals(target, _target)) return;
+        if (_target?.Ship != null) RenderingServer.FramePostDraw -= FrameDrawn;
         _target = target;
+        SetProcess(target != null);
+        if (target?.Ship != null) RenderingServer.FramePostDraw += FrameDrawn;
         _sprite = target?.Ship?.GetNodeOrNull<Sprite2D>("ShipVisuals/Sprite2D");
         ClearDisplay();
         _viewport.World2D = target?.Ship?.GetWorld2D();
         _image.StretchMode = target?.Asteroid != null || target?.Station != null ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.Scale;
-        if (target != null)
-        {
-            _renderTime = 0; _readoutTime = 0;
-        }
     }
     private void ClearDisplay()
     {
         _viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
-        _image.Texture = null; _image.Hide(); _stats.Hide(); _dropdown.Hide(); _unavailable.Show();
+        Hide();
+        _image.Texture = null; _image.Hide(); _stats.Hide(); _dropdown.Hide();
         _details.Text = "";
         _stationIcon.Texture = null; _stationIcon.Hide();
         _shownSummary = null; _framePending = false;
-        _readoutTime = 0;
+        _renderTime = 0; _readoutTime = 0;
+    }
+    private void ShowDisplay()
+    {
+        if (Visible) return;
+        _image.Show(); _stats.Show();
+        Show();
     }
     private void FrameDrawn()
     {
         if (!_framePending || _target?.Ship == null || _summarySource?.ScannerSummary == null) return;
         _framePending = false;
         if (_image.Texture == null) _image.Texture = _viewport.GetTexture();
-        _image.Show(); _stats.Show(); _unavailable.Hide();
+        ShowDisplay();
     }
     public override void _Process(double delta)
     {
-        if (_target?.Station != null && IsVisibleInTree())
+        if (_target == null || GetParent() is CanvasItem parent && !parent.IsVisibleInTree()) return;
+        if (_target.Station != null)
         {
             PresentStation(delta);
             return;
         }
-        if (_target?.Asteroid != null && IsVisibleInTree())
+        if (_target.Asteroid != null)
         {
             PresentAsteroid(delta);
             return;
         }
-        if (_target?.Ship == null || _summarySource?.ScannerSummary == null || !IsVisibleInTree())
+        if (_target.Ship == null || _summarySource?.ScannerSummary == null)
         {
             if (_image.Texture != null || _framePending) ClearDisplay();
             return;
@@ -136,7 +141,7 @@ public partial class ScannerControl : Control
                 var extent = new Vector2(
                     Mathf.Max(Mathf.Abs(rect.Position.X), Mathf.Abs(rect.End.X)) * Mathf.Abs(sprite.GlobalScale.X),
                     Mathf.Max(Mathf.Abs(rect.Position.Y), Mathf.Abs(rect.End.Y)) * Mathf.Abs(sprite.GlobalScale.Y)).Length();
-                if (extent > 0) zoom = Mathf.Min(zoom, Mathf.Min(Size.X, _imageHeight) / (extent * 2 + 24));
+                if (extent > 0) zoom = Mathf.Min(zoom, Mathf.Min(_image.Size.X, _imageHeight) / (extent * 2 + 24));
             }
             _camera.Zoom = Vector2.One * Mathf.Max(.001f, zoom);
             _camera.ForceUpdateScroll();
@@ -187,7 +192,7 @@ public partial class ScannerControl : Control
         }
         var texture = assets.Get(station.DefinitionIndex).Texture;
         if (_image.Texture != texture) _image.Texture = texture;
-        _image.Show(); _stats.Show(); _unavailable.Hide();
+        ShowDisplay();
         _stationIcon.Texture = station.Definition.Icon?.IconTexture;
         _stationIcon.Visible = _stationIcon.Texture != null;
         _readoutTime -= delta;
@@ -218,7 +223,7 @@ public partial class ScannerControl : Control
         }
         var texture = assets.Appearances[record.AppearanceIndex].Texture;
         if (_image.Texture != texture) _image.Texture = texture;
-        _image.Show(); _stats.Show(); _unavailable.Hide();
+        ShowDisplay();
         _readoutTime -= delta;
         if (_readoutTime <= 0)
         {
@@ -314,11 +319,10 @@ public partial class ScannerControl : Control
         }
         _details.Text = _text.ToString();
     }
-    public override void _Draw() => DrawRect(new Rect2(Vector2.Zero, Size), new Color(.35f, .5f, .6f), false);
     public override void _ExitTree()
     {
         Resized -= ApplyLayout;
-        RenderingServer.FramePostDraw -= FrameDrawn;
+        if (_target?.Ship != null) RenderingServer.FramePostDraw -= FrameDrawn;
         if (_sensors != null) _sensors.Changed -= SensorsChanged;
         _sensors = null; _summarySource = null; _target = null; _sprite = null;
     }

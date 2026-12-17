@@ -36,7 +36,6 @@ public partial class AlertModal: GameOverlayMenu
     {
         base.OnReady();
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        GetNode<Button>("%CloseButton").Text = "X";
         var okButton = GetNode<Button>("%ContentContainer/OkButton");
         okButton.Pressed += Confirm;
         okButton.FocusMode = FocusModeEnum.All;

@@ -4,12 +4,14 @@
 [ext_resource type="Script" uid="uid://cairqx8tgn3rn" path="res://Scripts/UiSystem/OverlayMenuSystem/MapMenu.cs" id="2_qarg2"]
 
 [node name="map_menu" unique_id=1431156458 instance=ExtResource("1_qarg2")]
+size_flags_horizontal = 3
+size_flags_vertical = 3
 mouse_filter = 0
 script = ExtResource("2_qarg2")
 
+[node name="MenuPanel" parent="CenterContainer" index="0"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
 [node name="TitleLabel" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/HeaderContainer" parent_id_path=PackedInt32Array(20106782) index="0" unique_id=1532561777]
 text = "Navigation Map"
-
-[node name="CloseButton" parent="CenterContainer/MenuPanel/MarginContainer/RootContent/HeaderContainer" parent_id_path=PackedInt32Array(20106782) index="1" unique_id=334895891]
-custom_minimum_size = Vector2(0, 0)
-size_flags_horizontal = 1

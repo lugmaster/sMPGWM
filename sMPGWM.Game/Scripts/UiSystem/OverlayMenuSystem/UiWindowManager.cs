@@ -16,7 +16,7 @@ public partial class UiWindowManager : Control
     private readonly HashSet<UiWindowId> _pressedMenuActions = new();
     private (UiWindowId Id, GameOverlayMenu View)? _active;
     private ScrollContainer _scrollContainer = null!;
-    private CenterContainer _windowRow = null!;
+    private MarginContainer _windowRow = null!;
     private bool _navigationEnabled;
     private Control _modalBlocker = null!;
     private GameOverlayMenu? _inventoryWindow;
@@ -68,7 +68,7 @@ public partial class UiWindowManager : Control
         MouseFilter = MouseFilterEnum.Ignore;
         _modalBlocker = GetNode<Control>("../../ModalBlocker");
         _scrollContainer = GetNode<ScrollContainer>("WindowScroll");
-        _windowRow = GetNode<CenterContainer>("WindowScroll/WindowRow");
+        _windowRow = GetNode<MarginContainer>("WindowScroll/WindowRow");
     }
 
     public override void _ExitTree()

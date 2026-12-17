@@ -6,7 +6,7 @@ namespace sMPGWM.Scripts.StartMenuSystem;
 public partial class JoinLanGameMenu: BaseStartMenu
 {
     private Button _joinLanGameButton = null!;
-    protected override string ScreenTitle => "Start Lan Game";
+    protected override string ScreenTitle => "Join LAN Game";
 
     protected override void OnEnterTree()
     {

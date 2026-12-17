@@ -90,8 +90,8 @@ public partial class StationTradingMenu : VBoxContainer
             _network.TradingChanged += RefreshTrading;
             _network.ItemFeedback += ItemTransferFeedback;
         }
-        GetNode<Label>("%Inventories/StationInventory/InventoryLabel").Text = stationName;
-        GetNode<Label>("%Inventories/PlayerInventory/InventoryLabel").Text = "Ship Cargo";
+        _stationView.GetNode<Label>("%InventoryLabel").Text = stationName;
+        _playerView.GetNode<Label>("%InventoryLabel").Text = "Ship Cargo";
         _network?.OpenTrading(stationId);
         RefreshTrading();
     }

@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/ui/base/clickable_icon.tscn" id="1_icon"]
+
+[node name="ShipEquipmentSlot" type="PanelContainer"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_type_variation = &"EquipmentSlot"
+
+[node name="Content" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="SlotName" type="Label" parent="Content"]
+layout_mode = 2
+theme_type_variation = &"Subheading"
+horizontal_alignment = 1
+text_overrun_behavior = 3
+
+[node name="Icon" parent="Content" instance=ExtResource("1_icon")]
+layout_mode = 2
+IconSize = 2
+
+[node name="ItemName" type="Label" parent="Content"]
+layout_mode = 2
+horizontal_alignment = 1
+text_overrun_behavior = 3

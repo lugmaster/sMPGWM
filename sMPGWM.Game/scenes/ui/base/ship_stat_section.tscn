@@ -6,7 +6,7 @@ theme_override_constants/separation = 3
 
 [node name="Heading" type="Label" parent="." unique_id=1311462004]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_type_variation = &"SectionTitle"
 horizontal_alignment = 1
 text_overrun_behavior = 3
 

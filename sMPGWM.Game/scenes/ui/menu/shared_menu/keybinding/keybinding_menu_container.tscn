@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://c8vwq4w4k8r1h" path="res://scenes/ui/menu/shared_menu/keybinding/keybinding_section.tscn" id="1_pq2wy"]
 
 [node name="KeybindingMenuContainer" type="VBoxContainer" unique_id=1820696206]
-custom_minimum_size = Vector2(650, 400)
+custom_minimum_size = Vector2(684, 514)
 script = ExtResource("1_n6b7t")
 
 [node name="MenuContainer" type="VBoxContainer" parent="." index="0"]
@@ -19,18 +19,22 @@ theme_override_constants/separation = 9
 
 [node name="ActionColumnLabel" type="Label" parent="MenuContainer/ColumnHeader" index="0" unique_id=1474958815]
 custom_minimum_size = Vector2(220, 0)
+size_flags_horizontal = 3
 layout_mode = 2
+theme_type_variation = &"Subheading"
 text = "Action"
 
 [node name="PrimaryColumnLabel" type="Label" parent="MenuContainer/ColumnHeader" index="1" unique_id=101110032]
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(148, 0)
 layout_mode = 2
+theme_type_variation = &"Subheading"
 text = "Primary"
 horizontal_alignment = 1
 
 [node name="SecondaryColumnLabel" type="Label" parent="MenuContainer/ColumnHeader" index="2" unique_id=1751321759]
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(148, 0)
 layout_mode = 2
+theme_type_variation = &"Subheading"
 text = "Secondary"
 horizontal_alignment = 1
 
@@ -47,7 +51,6 @@ horizontal_scroll_mode = 0
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/margin_top = 12
 
 [node name="SectionsContainer" type="VBoxContainer" parent="MenuContainer/ScrollContainer/MarginContainer" index="0" unique_id=907398595]
 layout_mode = 2
@@ -74,4 +77,5 @@ text = "Reset Defaults"
 [node name="ApplyButton" type="Button" parent="MenuContainer/ActionsContainer" index="1" unique_id=1805927526]
 custom_minimum_size = Vector2(110, 36)
 layout_mode = 2
+theme_type_variation = &"PrimaryButton"
 text = "Apply"

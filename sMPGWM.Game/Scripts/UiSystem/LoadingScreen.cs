@@ -26,16 +26,10 @@ public partial class LoadingScreen : TextureRect
             _statusLabel.GetThemeConstant("line_spacing") * (_statusLabel.MaxLinesVisible - 1));
         _stepsPanel = new PanelContainer
         {
-            Name = "LoadingSteps", AnchorLeft = 0.1f, AnchorTop = 0.15f,
+            Name = "LoadingSteps", ThemeTypeVariation = "MenuSection", AnchorLeft = 0.1f, AnchorTop = 0.15f,
             AnchorRight = 0.9f, AnchorBottom = 1, OffsetBottom = -200,
             Visible = false
         };
-        _stepsPanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color(0.02f, 0.03f, 0.05f, 0.88f),
-            ContentMarginLeft = 16, ContentMarginRight = 16,
-            ContentMarginTop = 12, ContentMarginBottom = 12
-        });
         _stepsScroll = new ScrollContainer
         {
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
@@ -47,7 +41,6 @@ public partial class LoadingScreen : TextureRect
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             AutowrapMode = TextServer.AutowrapMode.WordSmart
         };
-        _stepsLabel.AddThemeColorOverride("font_color", new Color(0.9f, 0.94f, 1));
         AddChild(_stepsPanel);
         _stepsPanel.AddChild(_stepsScroll);
         _stepsScroll.AddChild(_stepsLabel);

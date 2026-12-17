@@ -8,7 +8,7 @@ public partial class StartMenu : BaseStartMenu
 {
     private static readonly ContextLogger Log = new(nameof(StartMenu));
 
-    protected override string ScreenTitle => "SettingsMenu";
+    protected override string ScreenTitle => "Main Menu";
     private Button _joinButton = null!;
     private Button _hostButton = null!;
     private Button _settingsButton = null!;

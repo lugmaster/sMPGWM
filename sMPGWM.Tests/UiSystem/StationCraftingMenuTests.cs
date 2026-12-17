@@ -37,6 +37,7 @@ public sealed class StationCraftingMenuTests
         {
             sMPGWM.Scripts.AsteroidSystem.AsteroidPreparation.PrepareAsync(() => Task.CompletedTask, (_, _) => { }).GetAwaiter().GetResult();
             tree.Root.GetNode("Tests").AddChild(viewport);
+            StationUiRenderingTests.AddPreviewBackground(viewport);
             var center = new CenterContainer();
             viewport.AddChild(center);
             center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -54,6 +55,7 @@ public sealed class StationCraftingMenuTests
                 Assert.That(slider.Size.X / totals.Size.X, Is.InRange(1.8f, 2.2f));
                 fixture.Crafting.GetNode<TabBar>("%Tabs").CurrentTab = 1;
                 await AssertFits(fixture.Menu);
+                StationUiRenderingTests.Capture(viewport, "collection");
             }
             {
                 using var fixture = new Fixture(center, "manufacturing_station");
@@ -68,6 +70,7 @@ public sealed class StationCraftingMenuTests
                 fixture.Step();
                 fixture.Crafting.GetNode<HSlider>("%AmountSlider").Value = 2;
                 await AssertFits(fixture.Menu);
+                StationUiRenderingTests.Capture(viewport, "crafting");
                 Assert.That(checkbox.IsVisibleInTree(), Is.True);
                 Assert.That(VisibleQueueCount(fixture.Crafting.GetNode<HBoxContainer>("%QueueItems")), Is.EqualTo(2));
                 Assert.That(fixture.Crafting.GetNode<Button>("%CancelAll").GetGlobalRect().Position.Y,
@@ -79,6 +82,8 @@ public sealed class StationCraftingMenuTests
                 using var fixture = new Fixture(center, "armory_station");
                 var upgrading = StationUpgradingMenuTests.PrepareCombinedUpgrade(fixture);
                 await AssertFits(upgrading);
+                await AssertFits(fixture.Menu);
+                StationUiRenderingTests.Capture(viewport, "upgrading");
             }
             result.SetAttributeValue("result", "Passed");
             exit = 0;
