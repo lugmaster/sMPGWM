@@ -10,6 +10,74 @@ namespace sMPGWM.Tests;
 [Category("Godot")]
 public sealed class ImplementedAbilityReplicationTests
 {
+    [Test]
+    public void ReplicaBreakdownTracksCappedInfectionAndFadingDrainWithoutChangingTotals()
+    {
+        var data = GameplayTestData.Load();
+        using var runtime = new AbilityRuntime(data);
+        using var host = ShipRuntimeFixture.WithCombatSystems();
+        using var caster = ShipRuntimeFixture.WithCombatSystems();
+        host.SetFaction(1);
+        caster.SetFaction(2);
+        for (var i = 0; i < 3; i++)
+            Assert.That(runtime.Cast("infection", new(caster, host, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
+
+        const string id = "energyStorageMalfunction";
+        Assert.That(data.AbilityDefinitions.TryGetBehaviour(id, out var drain), Is.True);
+        var source = new BehaviourSource(BehaviourSourceKind.Cloud, data.Behaviours.GetIndexById(id) + 1);
+        Assert.That(host.ApplyBehaviour(drain, 0, runtime.NextIdentity(), out _, source), Is.True);
+        host.Expire(240);
+        host.SetCoverage(id, false, 240);
+        using var context = new TestWorldContext(authoritative: false);
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var ship = world.Players[1].ControlledShip!;
+        using var publisher = new GameplayDeltaState();
+        using var receiver = new GameplayDeltaReceiver();
+        string? Resolve(int index) => index == 1 ? ship.EntityId : null;
+        foreach (var tick in new[] { 240, 270, 300 })
+        {
+            host.Expire(tick);
+            using var rows = new Godot.Collections.Array { publisher.Encode(1, host.CaptureForSync())! };
+            Assert.That(receiver.Apply(rows, world, data, Resolve), Is.True);
+            var replica = ship.ShipRuntime;
+            Assert.That(replica.ResolvedShipStats, Is.EqualTo(host.ResolvedShipStats));
+            Assert.That(replica.ExplainStat(ShipStat.HealthCapacity).Modifiers,
+                Is.EqualTo(host.ExplainStat(ShipStat.HealthCapacity).Modifiers));
+            Assert.That(replica.ExplainStat(ShipStat.EnergyStorage).Modifiers,
+                Is.EqualTo(host.ExplainStat(ShipStat.EnergyStorage).Modifiers));
+        }
+    }
+
+    [Test]
+    public void ConfigurationDeltaAfterCasterLeavesKeepsTheEffectWithoutAStaleReference()
+    {
+        var data = GameplayTestData.Load();
+        using var runtime = new AbilityRuntime(data);
+        using var host = ShipRuntimeFixture.WithCombatSystems();
+        using var context = new TestWorldContext(authoritative: false);
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var ship = world.Players[1].ControlledShip!;
+        var caster = Guid.NewGuid().ToString("N");
+        var present = true;
+        string? Resolve(int index) => index == 1 ? ship.EntityId : index == 2 && present ? caster : null;
+        using var publisher = new GameplayDeltaState(id => id == caster && present ? 2 : 0);
+        using var receiver = new GameplayDeltaReceiver();
+        Assert.That(data.AbilityDefinitions.TryGetBehaviour("infection", out var infection), Is.True);
+        Assert.That(host.ApplyBehaviour(infection, 0, runtime.NextIdentity(), out _, casterId: caster), Is.True);
+        using var initial = publisher.Encode(1, host.CaptureForSync())!.Duplicate(true);
+        using var baseline = new Godot.Collections.Array { initial };
+        Assert.That(receiver.Apply(baseline, world, data, Resolve), Is.True);
+        Assert.That(ship.ShipRuntime.ActiveBehaviours[0].CasterId, Is.EqualTo(caster));
+        present = false;
+        host.SetFaction(2);
+        using var changed = new Godot.Collections.Array { publisher.Encode(1, host.CaptureForSync())! };
+        Assert.That(receiver.Apply(changed, world, data, Resolve), Is.True);
+        Assert.That(ship.ShipRuntime.ActiveBehaviours[0].CasterId, Is.Null);
+        Assert.That(ship.ShipRuntime.Conditions, Does.Contain("infected"));
+    }
+
     [TestCase("disrupted", 91)]
     [TestCase("energyProductionSurge", 151)]
     public void EffectsAndExpirationReachExistingAndLateReplicas(string ability, long expiration)

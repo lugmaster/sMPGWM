@@ -39,7 +39,7 @@ public partial class NetworkManager
     {
         if (!IsHostMessage() || !_clientJoin.HasWorld || SynchronizationCoordinator == null ||
             !AreaSnapshotCodec.TryDecode(bytes, SynchronizationCoordinator.Session, _receivedAreaTick,
-                GameWorld.AreaRevision, AbilityRuntime.GameplayCatalogues, _areaEntity ??= ResolveNetworkEntity,
+                _receivedAreaTick < 0 ? -1 : GameWorld.AreaRevision, AbilityRuntime.GameplayCatalogues, _areaEntity ??= ResolveNetworkEntity,
                 _decodedAreas, out var tick, out var revision, out var count)) return;
         _receivedAreaTick = tick;
         GameWorld.ReplaceAreas(_decodedAreas.AsSpan(0, count), revision);

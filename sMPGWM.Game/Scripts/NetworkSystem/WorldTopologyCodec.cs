@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.ShipSystem;
 using Array = Godot.Collections.Array;
@@ -8,7 +9,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class WorldTopologyCodec
 {
-    // Rows: [peer, generation, entity index]; [entity index, ship definition, x, y, rotation, vx, vy].
+    // Rows: [peer, generation, entity index]; [entity index, ship index, x, y, rotation, vx, vy].
     internal static Array Encode(WorldTopology topology, Func<string, int> indexOf)
     {
         using var participants = new Array();
@@ -21,7 +22,7 @@ internal static class WorldTopologyCodec
         using var entities = new Array();
         foreach (var entity in topology.Entities)
         {
-            using var row = new Array { indexOf(entity.EntityId), entity.ShipId, entity.Position.X, entity.Position.Y,
+            using var row = new Array { indexOf(entity.EntityId), GameplayDefinitions.Current.Ships.GetIndexById(entity.ShipId), entity.Position.X, entity.Position.Y,
                 entity.Rotation, entity.Velocity.X, entity.Velocity.Y };
             entities.Add(row);
         }
@@ -54,9 +55,12 @@ internal static class WorldTopologyCodec
             if (entityRows[i].VariantType != Variant.Type.Array) return false;
             using var row = entityRows[i].AsGodotArray();
             if (row.Count != 7 || row[0].VariantType != Variant.Type.Int || row[0].AsInt64() is <= 0 or > int.MaxValue ||
-                row[1].VariantType != Variant.Type.String || resolve(row[0].AsInt32()) is not { } entity) return false;
+                row[1].VariantType != Variant.Type.Int || resolve(row[0].AsInt32()) is not { } entity) return false;
+            var shipIndex = row[1].AsInt64();
+            var ships = GameplayDefinitions.Current.Ships.All;
+            if (shipIndex < 0 || shipIndex >= ships.Count) return false;
             for (var field = 2; field < 7; field++) if (row[field].VariantType != Variant.Type.Float) return false;
-            entities[i] = new(entity, row[1].AsString(), new(row[2].AsSingle(), row[3].AsSingle()),
+            entities[i] = new(entity, ships[(int)shipIndex].Id, new(row[2].AsSingle(), row[3].AsSingle()),
                 row[4].AsSingle(), new(row[5].AsSingle(), row[6].AsSingle()));
         }
         topology = new(participants, entities);

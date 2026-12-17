@@ -6,24 +6,6 @@ namespace sMPGWM.Tests.UiSystem;
 [TestFixture]
 public class PlayerActionControllerTests
 {
-    [TestCase(false, false, true, false)]
-    [TestCase(true, true, true, false)]
-    [TestCase(true, false, false, false)]
-    [TestCase(true, false, true, true)]
-    public void HotbarActivation_RespectsSessionWindowsAndInputAvailability(
-        bool active, bool blocking, bool inputAvailable, bool expected)
-    {
-        var policy = new PlayerInputPolicy();
-        policy.SetSessionActive(active);
-        policy.SetHasBlockingWindow(blocking);
-        var activations = new List<int>();
-        var controller = new PlayerActionController(policy, activations.Add, () => inputAvailable);
-
-        controller.RequestHotbarActivation(3);
-
-        Assert.That(activations, Is.EqualTo(expected ? new[] { 3 } : Array.Empty<int>()));
-    }
-
     [Test]
     public void Requests_ReadCurrentPolicyAndFocusRatherThanCachedValues()
     {
@@ -31,6 +13,7 @@ public class PlayerActionControllerTests
         var focused = true;
         var activations = new List<int>();
         var controller = new PlayerActionController(policy, activations.Add, () => focused);
+        controller.RequestHotbarActivation(4);
         policy.SetSessionActive(true);
         controller.RequestHotbarActivation(0);
         policy.SetHasBlockingWindow(true);

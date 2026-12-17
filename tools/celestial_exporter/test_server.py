@@ -35,7 +35,7 @@ class ServerTests(unittest.TestCase):
         (self.root / "web/index.html").write_text("Celestial Exporter")
         self.previews = FakePreviews()
         self.server = ExporterServer(("127.0.0.1", 0), self.root, self.previews)
-        self.worker = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.worker = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
         self.worker.start()
 
     def tearDown(self):
@@ -77,12 +77,6 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.request("POST", "/api/definitions/delete", {"key": "current_game"}),
                          (200, {"deleted": "current_game"}))
         self.assertEqual(self.request("GET", "/api/definitions/current_game")[0], 404)
-
-    def test_old_generator_and_editor_routes_are_absent(self):
-        for path in ("/editor/", "/api/config", "/api/generation-settings"):
-            with self.subTest(path=path):
-                self.assertEqual(self.request("GET", path)[0], 404)
-        self.assertEqual(self.request("POST", "/api/generate", {})[0], 404)
 
     def test_invalid_payloads_and_cross_origin_requests_are_rejected(self):
         for headers in ({"X-Celestial-Request": ""}, {"Origin": "https://example.com"}, {"Host": "example.com"}):

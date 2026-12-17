@@ -16,7 +16,7 @@ namespace sMPGWM.Tests.UiSystem;
 public sealed class StationBoardingLifecycleTests
 {
     [Test]
-    public void LoadingPreparesBothPanesWithoutOpeningAndBindingReplacementDiscardsThem()
+    public void CancelledBoardingCanPrepareBothPanesOnRetryAndReleaseThemOnUnbind()
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.ItemStore);
@@ -24,6 +24,15 @@ public sealed class StationBoardingLifecycleTests
         try
         {
             canvas.BindInventory(inventory, equipment);
+            using var cancellation = new CancellationTokenSource();
+            Assert.ThrowsAsync<OperationCanceledException>(() => canvas.PrepareInventoryPresentationAsync(cancellation.Token, () =>
+            {
+                if (canvas.GetNodeOrNull<Control>("Root/StationBoardingHost") != null) cancellation.Cancel();
+                return Task.CompletedTask;
+            }));
+            Assert.That(canvas.GetNodeOrNull<Control>("Root/StationBoardingHost"), Is.Null);
+            Assert.That(canvas.HasBlockingWindow, Is.False);
+
             canvas.PrepareInventoryPresentationAsync(CancellationToken.None).GetAwaiter().GetResult();
             var host = canvas.GetNode<Control>("Root/StationBoardingHost");
             var menu = host.GetChild<StationBoardingMenu>(0);
@@ -40,29 +49,6 @@ public sealed class StationBoardingLifecycleTests
             canvas.UnbindInventory();
             Assert.That(canvas.GetNodeOrNull<Control>("Root/StationBoardingHost"), Is.Null);
             Assert.That(host.IsQueuedForDeletion(), Is.True);
-        }
-        finally { canvas.Free(); }
-    }
-
-    [Test]
-    public void CancellationDuringBoardingPreparationDiscardsPartialPresentation()
-    {
-        using var inventory = new InventoryController();
-        using var equipment = new EquipmentController(inventory.ItemStore);
-        using var cancellation = new CancellationTokenSource();
-        var canvas = CreateCanvas();
-        try
-        {
-            canvas.BindInventory(inventory, equipment);
-            Assert.ThrowsAsync<OperationCanceledException>(() => canvas.PrepareInventoryPresentationAsync(cancellation.Token, () =>
-            {
-                if (canvas.GetNodeOrNull<Control>("Root/StationBoardingHost") != null) cancellation.Cancel();
-                return Task.CompletedTask;
-            }));
-            Assert.That(canvas.GetNodeOrNull<Control>("Root/StationBoardingHost"), Is.Null);
-            Assert.That(canvas.HasBlockingWindow, Is.False);
-            canvas.PrepareInventoryPresentationAsync(CancellationToken.None).GetAwaiter().GetResult();
-            Assert.That(canvas.GetNode<Control>("Root/StationBoardingHost").Visible, Is.False);
         }
         finally { canvas.Free(); }
     }

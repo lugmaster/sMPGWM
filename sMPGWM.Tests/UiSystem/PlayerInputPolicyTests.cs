@@ -97,63 +97,41 @@ public class PlayerInputPolicyTests
             Assert.That(policy.IsContextAvailable(context), Is.False);
     }
 
-    [TestCase(InputRestriction.None, false, true)]
-    [TestCase(InputRestriction.TextEntry, false, false)]
-    [TestCase(InputRestriction.TextEntry, true, true)]
-    [TestCase(InputRestriction.BindingCapture, true, false)]
-    [TestCase(InputRestriction.BindingCapture | InputRestriction.TextEntry, true, false)]
-    [TestCase(InputRestriction.RequiredAcknowledgement, true, false)]
-    [TestCase(InputRestriction.RequiredAcknowledgement, false, false)]
-    public void MenuRestrictionsPreserveEscapeForTextEntryOnly(InputRestriction restrictions, bool mainMenu, bool allowed)
+    [Test]
+    public void TextEntryPermitsOnlyEscapeWhileCaptureAndAcknowledgementBlockAllShortcuts()
     {
-        Assert.That(PlayerInputPolicy.AllowsMenuShortcut(restrictions, mainMenu), Is.EqualTo(allowed));
-    }
-
-    [TestCase(false, false, false)]
-    [TestCase(false, true, false)]
-    [TestCase(true, true, false)]
-    [TestCase(true, false, true)]
-    public void Availability_RequiresActiveSessionAndNoBlockingWindows(bool active, bool blocking, bool expected)
-    {
-        var policy = new PlayerInputPolicy();
-        policy.SetSessionActive(active);
-        policy.SetHasBlockingWindow(blocking);
-
-        Assert.That(policy.CanControlPlayer, Is.EqualTo(expected));
+        Assert.That(PlayerInputPolicy.AllowsMenuShortcut(InputRestriction.None, false), Is.True);
+        Assert.That(PlayerInputPolicy.AllowsMenuShortcut(InputRestriction.TextEntry, false), Is.False);
+        Assert.That(PlayerInputPolicy.AllowsMenuShortcut(InputRestriction.TextEntry, true), Is.True);
+        InputRestriction[] blocked = [InputRestriction.BindingCapture, InputRestriction.RequiredAcknowledgement,
+            InputRestriction.BindingCapture | InputRestriction.TextEntry];
+        foreach (var reason in blocked)
+        {
+            Assert.That(PlayerInputPolicy.AllowsMenuShortcut(reason, true), Is.False, $"Escape with {reason}");
+            Assert.That(PlayerInputPolicy.AllowsMenuShortcut(reason, false), Is.False, $"Shortcut with {reason}");
+        }
     }
 
     [Test]
-    public void ClosingWindowsDuringInactiveSession_DoesNotEnableControls()
+    public void BlockingAndSessionChangesOnlyNotifyWhenControlAvailabilityChanges()
     {
         var policy = new PlayerInputPolicy();
         var changes = new List<bool>();
         policy.CanControlPlayerChanged += changes.Add;
+        Assert.That(policy.CanControlPlayer, Is.False);
         policy.SetSessionActive(true);
+        policy.SetSessionActive(true);
+        policy.SetHasBlockingWindow(true);
+        policy.SetHasBlockingWindow(true);
+        policy.SetHasBlockingWindow(false);
+        Assert.That(policy.CanControlPlayer, Is.True);
+
         policy.SetHasBlockingWindow(true);
         policy.SetSessionActive(false);
         policy.SetHasBlockingWindow(false);
-
         Assert.That(policy.CanControlPlayer, Is.False);
-        Assert.That(changes, Is.EqualTo(new[] { true, false }));
         policy.SetSessionActive(true);
         Assert.That(policy.CanControlPlayer, Is.True);
-    }
-
-    [Test]
-    public void RepeatedBlockingCycles_NotifyOnlyActualAvailabilityChanges()
-    {
-        var policy = new PlayerInputPolicy();
-        var changes = new List<bool>();
-        policy.CanControlPlayerChanged += changes.Add;
-        policy.SetSessionActive(true);
-        policy.SetSessionActive(true);
-        for (var cycle = 0; cycle < 3; cycle++)
-        {
-            policy.SetHasBlockingWindow(true);
-            policy.SetHasBlockingWindow(true);
-            policy.SetHasBlockingWindow(false);
-        }
-
-        Assert.That(changes, Is.EqualTo(new[] { true, false, true, false, true, false, true }));
+        Assert.That(changes, Is.EqualTo(new[] { true, false, true, false, true }));
     }
 }

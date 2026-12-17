@@ -21,6 +21,12 @@ public partial class NetworkManager
 
     private Godot.Collections.Array NetworkEntityMap()
     {
+        // A join can capture state between a despawn and the next topology publication.
+        _removedEntityNames.Clear();
+        foreach (var entity in _entityRegistry.Names)
+            if (!GameWorld.Entities.ContainsKey(entity)) _removedEntityNames.Add(entity);
+        foreach (var entity in _removedEntityNames) _entityRegistry.Remove(entity);
+
         var rows = new Godot.Collections.Array();
         foreach (var entity in GameWorld.Entities.Keys)
         {
@@ -35,10 +41,6 @@ public partial class NetworkManager
         using var rows = NetworkEntityMap();
         foreach (var (peer, join) in _joins.Snapshot())
             if (join.ReceivesWorld && CanSendToPeer(peer)) RpcId(peer, nameof(ReceiveNetworkEntityMap), SynchronizationCoordinator!.SessionWireIdentity, rows);
-        _removedEntityNames.Clear();
-        foreach (var entity in _entityRegistry.Names)
-            if (!GameWorld.Entities.ContainsKey(entity)) _removedEntityNames.Add(entity);
-        foreach (var entity in _removedEntityNames) _entityRegistry.Remove(entity);
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]

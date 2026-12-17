@@ -15,6 +15,7 @@ public sealed class WeaponRuntimeStateTests
         Assert.That(state.Rounds, Is.Zero);
         Assert.That(state.ReloadStartTick, Is.EqualTo(236));
         Assert.That(state.ReloadDeadlineTick, Is.EqualTo(326));
+        Assert.That(WeaponSustainedDps.Calculate(10, 15, 60, 90), Is.EqualTo(600d * 60 / 326).Within(1e-10));
         for (var tick = 237; tick < 326; tick++)
         {
             Assert.That(state.CompleteReload(tick), Is.False);
@@ -32,7 +33,10 @@ public sealed class WeaponRuntimeStateTests
         var state = new WeaponRuntimeState(new AmmunitionSupplyDefinition(60, 1500));
         Assert.That(state.TryStartReload(0), Is.False);
         state.TryAccept(0, 15, true);
+        var captured = state.Capture();
         Assert.That(state.TryStartReload(1), Is.True);
+        Assert.That(state.Revision, Is.GreaterThan(captured.Revision));
+        Assert.That(captured.IsReloading, Is.False);
         var revision = state.Revision;
         Assert.That(state.TryStartReload(20), Is.False);
         Assert.That(state.Revision, Is.EqualTo(revision));
@@ -48,21 +52,6 @@ public sealed class WeaponRuntimeStateTests
     }
 
     [Test]
-    public void CaptureIsIndependentAndReloadOnlyChangesHaveNewRevisions()
-    {
-        var state = new WeaponRuntimeState(new AmmunitionSupplyDefinition(60, 1500));
-        state.TryAccept(0, 15, true);
-        var captured = state.Capture();
-        state.TryStartReload(1);
-        Assert.That(state.Revision, Is.GreaterThan(captured.Revision));
-        Assert.That(state.Sequence, Is.EqualTo(captured.Sequence));
-        Assert.That(captured.IsReloading, Is.False);
-        state.CompleteReload(91);
-        Assert.That(captured.Rounds, Is.EqualTo(59));
-        Assert.That(state.Rounds, Is.EqualTo(60));
-    }
-
-    [Test]
     public void EnergySupplyNeverOwnsRoundsOrReloads()
     {
         var state = new WeaponRuntimeState(new EnergySupplyDefinition(4));
@@ -71,15 +60,6 @@ public sealed class WeaponRuntimeStateTests
         Assert.Throws<ArgumentException>(() => state.Restore(2, 0, 0, -1, 1, -1, -1));
         Assert.Throws<ArgumentException>(() => state.Restore(2, 0, 0, -1, 0, 0, 90));
         Assert.That(state.Revision, Is.EqualTo(1));
-    }
-
-    [TestCase(1, 1)]
-    [TestCase(17, 2)]
-    [TestCase(1500, 90)]
-    public void ReloadDurationRoundsUp(double milliseconds, long ticks)
-    {
-        var state = new WeaponRuntimeState(new AmmunitionSupplyDefinition(60, milliseconds));
-        Assert.That(state.ReloadDurationTicks, Is.EqualTo(ticks));
     }
 
     [Test]

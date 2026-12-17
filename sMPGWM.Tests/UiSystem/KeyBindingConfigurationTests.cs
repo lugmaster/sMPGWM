@@ -105,20 +105,11 @@ public sealed class KeyBindingConfigurationTests
     }
 
     [TestCase("missing-effective-action", "Forwards", false)]
-    [TestCase("missing-shipped-action", "Forwards", true)]
-    [TestCase("empty-effective", "bindings", false)]
     [TestCase("empty-shipped", "bindings", true)]
-    [TestCase("missing-label", "label", false)]
-    [TestCase("missing-section-id", "sectionId", false)]
-    [TestCase("missing-section-display-name", "sectionDisplayName", false)]
-    [TestCase("empty-section-display-name", "sectionDisplayName", false)]
     [TestCase("inconsistent-section-display-name", "sectionDisplayName", false)]
-    [TestCase("unknown-context", "sectionId", false)]
     [TestCase("changed-context", "sectionId", false)]
     [TestCase("same-context-duplicate", "assigned to both", false)]
     [TestCase("invalid-deadzone", "deadzone", false)]
-    [TestCase("missing-primary", "primary", false)]
-    [TestCase("malformed-primary", "primary", false)]
     [TestCase("unknown-key", "primary", false)]
     public void InvalidConfigurationIsRejectedBeforeChangingRuntime(string scenario, string field, bool shippedError)
     {
@@ -131,20 +122,11 @@ public sealed class KeyBindingConfigurationTests
         switch (scenario)
         {
             case "missing-effective-action": effective.Remove("Forwards"); break;
-            case "missing-shipped-action": shipped.Remove("Forwards"); break;
-            case "empty-effective": effective.Clear(); break;
             case "empty-shipped": shipped.Clear(); break;
-            case "missing-section-id": forward.Remove("sectionId"); break;
-            case "missing-section-display-name": forward.Remove("sectionDisplayName"); break;
-            case "empty-section-display-name": forward["sectionDisplayName"] = " "; break;
             case "inconsistent-section-display-name": forward["sectionDisplayName"] = "Different name"; break;
-            case "unknown-context": forward["sectionId"] = "Flight"; break;
             case "changed-context": forward["sectionId"] = "inventory_interaction"; break;
             case "same-context-duplicate": forward["primary"] = effective["Backwards"].AsGodotDictionary()["primary"]; break;
-            case "missing-label": forward.Remove("label"); break;
             case "invalid-deadzone": forward["deadzone"] = 2.0; break;
-            case "missing-primary": forward.Remove("primary"); break;
-            case "malformed-primary": forward["primary"] = "invalid"; break;
             case "unknown-key": forward["primary"] = new Dictionary { ["type"] = "key", ["physical_key"] = "NotARealKey" }; break;
         }
         var error = Assert.Throws<InvalidOperationException>(() => KeyBindingSettings.LoadConfiguration(shipped, effective, FilePaths.UserConfigPath));

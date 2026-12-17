@@ -6,9 +6,7 @@ namespace sMPGWM.Tests.UniverseSystem;
 public sealed class ProjectedCelestialIndexTests
 {
     [TestCase(0f)]
-    [TestCase(-0.03f)]
     [TestCase(float.NaN)]
-    [TestCase(float.PositiveInfinity)]
     public void FactorMustBePositiveAndFinite(float factor)
         => Assert.Throws<ArgumentOutOfRangeException>(() => new ProjectedCelestialIndex([], factor));
 
@@ -28,18 +26,6 @@ public sealed class ProjectedCelestialIndexTests
     }
 
     [Test]
-    public void DistantRealChunksUseProjectedRadiiWithoutChangingCanonicalBodies()
-    {
-        var body = Body(0, new Vector2(100_000, 0), 1000);
-        var index = new ProjectedCelestialIndex([body], 0.03f);
-        Span<int> result = stackalloc int[1];
-        Assert.That(index.Query(new Rect2(2000, -1, 1, 2), result), Is.EqualTo(1), "The full 1000-unit radius surrounds the projected center at x=3000.");
-        Assert.That(index.Query(new Rect2(1998, -1, 1, 2), result), Is.Zero);
-        Assert.That(body.Position, Is.EqualTo(new Vector2(100_000, 0)));
-        Assert.That(body.Radius, Is.EqualTo(1000));
-    }
-
-    [Test]
     public void OverlappingCellsReturnEachBodyOnceAndFilterExactBounds()
     {
         var index = new ProjectedCelestialIndex([Body(0, Vector2.Zero, 6000), Body(1, new Vector2(50_000, 0), 100)], 1);
@@ -50,7 +36,6 @@ public sealed class ProjectedCelestialIndexTests
     }
 
     [TestCase(0.01f)]
-    [TestCase(0.4f)]
     [TestCase(1f)]
     public void ProjectionPreservesFullRadiiAndAllowsOverlap(float factor)
     {

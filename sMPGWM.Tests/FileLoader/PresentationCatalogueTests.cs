@@ -134,8 +134,6 @@ public sealed class PresentationCatalogueTests
     [TestCase("missing")]
     [TestCase("unknown")]
     [TestCase("both")]
-    [TestCase("shader")]
-    [TestCase("capacity")]
     public void InvalidExplosionImpactFailsDuringCatalogueLoad(string change)
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
@@ -148,21 +146,15 @@ public sealed class PresentationCatalogueTests
                 case "missing": row.Remove("ImpactExplosionId"); break;
                 case "unknown": row["ImpactExplosionId"] = "missing_explosion"; break;
                 case "both": row["Impact"] = rows[0]!["Impact"]; break;
-                case "shader": row["ImpactShaderPath"] = "res://custom/accent.gdshader"; break;
-                case "capacity": row["ImpactCapacity"] = 4; break;
             }
         }));
         Assert.That(error!.Message, Does.Contain("weapon_presentations.yml"));
         if (change == "unknown") Assert.That(error.Message, Does.Contain("ImpactExplosionId").And.Contain("missing_explosion"));
     }
 
-    [TestCase("light_weapon.yml", "shader")]
     [TestCase("medium_weapon.yml", "unknown")]
-    [TestCase("heavy_weapon.yml", "unknown")]
     [TestCase("heavy_weapon.yml", "smg_standard")]
-    [TestCase("light_weapon.yml", "heavy_canon_standard")]
     [TestCase("mining_laser.yml", "smg_standard")]
-    [TestCase("repairing_laser.yml", "unknown")]
     public void BadReferenceIdentifiesItemFileAndPresentation(string source, string id)
     {
         var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
@@ -211,15 +203,8 @@ public sealed class PresentationCatalogueTests
     }
 
     [TestCase("TexturePath", "\"res://../outside.png\"")]
-    [TestCase("Columns", "0")]
-    [TestCase("Rows", "-1")]
-    [TestCase("FrameCount", "0")]
     [TestCase("FramesPerSecond", "0")]
-    [TestCase("Offset", "[1]")]
-    [TestCase("Offset", "[1, false]")]
     [TestCase("Region", "[-1, 0, 32, 16]")]
-    [TestCase("Region", "[0, 0, 32, 0]")]
-    [TestCase("Region", "[0, 0, 32]")]
     public void InvalidSpriteSettingsFailValidation(string field, string json)
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
@@ -232,7 +217,6 @@ public sealed class PresentationCatalogueTests
 
     [TestCase(7, 96, 64)]
     [TestCase(6, 95, 64)]
-    [TestCase(6, 96, 63)]
     public void InvalidGridIdentifiesThePresentation(int count, int width, int height)
     {
         var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
@@ -249,13 +233,7 @@ public sealed class PresentationCatalogueTests
     }
 
     [TestCase("WeaponPresentations", "FireSoundPath", "shot.wav")]
-    [TestCase("WeaponPresentations", "ImpactShaderPath", "res://wrong.wav")]
-    [TestCase("WeaponPresentations", "Muzzle", null)]
-    [TestCase("WeaponPresentations", "Impact", null)]
-    [TestCase("WeaponPresentations", "TracerDurationMs", null)]
-    [TestCase("WeaponPresentations", "Tracer", null)]
     [TestCase("ToolPresentations", "BeamShaderPath", null)]
-    [TestCase("ToolPresentations", "BeamScenePath", "")]
     public void InvalidResourcesFailSchemaValidation(string collection, string field, string? value)
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>

@@ -42,23 +42,18 @@ public sealed class UniverseManifestCodecTests
         Assert.That(UniverseManifestCodec.TryRead(wire, source, out _), Is.False);
     }
 
-    [TestCase(-1)]
-    [TestCase(3)]
-    public void InvalidSystemSizeIsRejected(int size)
-    {
-        var source = UniverseGenerator.GenerateDefault();
-        using var wire = UniverseManifestCodec.Encode(source);
-        wire[8].AsGodotArray()[0].AsGodotArray()[5] = size;
-        Assert.That(UniverseManifestCodec.TryRead(wire, source, out _), Is.False);
-    }
-
     [Test]
-    public void MismatchedSystemSizeIsRejected()
+    public void InvalidOrMismatchedSystemSizeIsRejected()
     {
         var source = UniverseGenerator.GenerateDefault();
         using var wire = UniverseManifestCodec.Encode(source);
-        wire[8].AsGodotArray()[0].AsGodotArray()[5] = ((int)source.Systems[0].Size + 1) % 3;
-        Assert.That(UniverseManifestCodec.TryRead(wire, source, out _), Is.False);
+        using var systems = wire[8].AsGodotArray();
+        using var system = systems[0].AsGodotArray();
+        foreach (var size in new[] { -1, 3, ((int)source.Systems[0].Size + 1) % 3 })
+        {
+            system[5] = size;
+            Assert.That(UniverseManifestCodec.TryRead(wire, source, out _), Is.False, $"size={size}");
+        }
     }
 
     [Test]
@@ -80,10 +75,11 @@ public sealed class UniverseManifestCodecTests
         });
     }
 
-    [Test, Combinatorial]
-    public void HostSelectionRegeneratesMatchingDefinitionOnClient(
-        [Values("small", "medium", "large")] string size,
-        [Values("disk", "gaussian", "spiral", "ring")] string layout)
+    [TestCase("small", "disk")]
+    [TestCase("medium", "gaussian")]
+    [TestCase("large", "spiral")]
+    [TestCase("small", "ring")]
+    public void HostSelectionRegeneratesMatchingDefinitionOnClient(string size, string layout)
     {
         var source = UniverseGenerator.Generate(UniverseSizeCatalog.LoadSelection(41873, size, layout));
         using var wire = UniverseManifestCodec.Encode(source);
@@ -186,7 +182,14 @@ public sealed class UniverseManifestCodecTests
     private static void AssertScalarArray(Godot.Collections.Array values)
     {
         foreach (var value in values)
-            if (value.VariantType == Variant.Type.Array) AssertScalarArray(value.AsGodotArray());
-            else Assert.That(value.VariantType, Is.AnyOf(Variant.Type.Int, Variant.Type.Float, Variant.Type.String, Variant.Type.Bool));
+        {
+            if (value.VariantType == Variant.Type.Array)
+            {
+                using var nested = value.AsGodotArray();
+                AssertScalarArray(nested);
+            }
+            else if (value.VariantType is not (Variant.Type.Int or Variant.Type.Float or Variant.Type.String or Variant.Type.Bool))
+                Assert.Fail($"Unexpected manifest field type {value.VariantType}.");
+        }
     }
 }

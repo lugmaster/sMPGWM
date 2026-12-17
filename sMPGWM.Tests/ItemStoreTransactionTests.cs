@@ -128,13 +128,12 @@ public sealed class ItemStoreTransactionTests
         var unrelated = store.CreateContainer(2048);
         Assert.That(store.CreateItems(unrelated, "ion_thruster", 2048), Is.EqualTo(InventoryResult.Success));
         var populated = MeasureTransfers(store, source, destination);
-        TestContext.Out.WriteLine($"512 transfers: baseline={baseline.Bytes} bytes/{baseline.Milliseconds:F3} ms/gen0={baseline.Collections}; 2048 unrelated items={populated.Bytes} bytes/{populated.Milliseconds:F3} ms/gen0={populated.Collections}");
-        Assert.That(populated.Bytes, Is.EqualTo(baseline.Bytes));
+        Assert.That(populated, Is.EqualTo(baseline));
         Assert.That(unrelated.Slots[0], Is.Not.Null);
         Assert.That(unrelated.Slots[2047], Is.Not.Null);
     }
 
-    private static (long Bytes, double Milliseconds, int Collections) MeasureTransfers(ItemStore store, ItemContainer source, ItemContainer destination)
+    private static long MeasureTransfers(ItemStore store, ItemContainer source, ItemContainer destination)
     {
         var id = source.Slots[0]!.Value;
         var from = new ItemLocation(source.Id, 0);
@@ -145,8 +144,6 @@ public sealed class ItemStoreTransactionTests
                 store.TransferItem(id, to, from, destination.Revision, source.Revision) != TransferResult.Success)
                 Assert.Fail("Warm-up transfer failed.");
         }
-        var started = System.Diagnostics.Stopwatch.GetTimestamp();
-        var gen0 = GC.CollectionCount(0);
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var i = 0; i < 256; i++)
         {
@@ -155,11 +152,9 @@ public sealed class ItemStoreTransactionTests
                 Assert.Fail("Measured transfer failed.");
         }
         var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-        var milliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        var collections = GC.CollectionCount(0) - gen0;
         Assert.That(store.GetLocation(id), Is.EqualTo(from));
         Assert.That(destination.Slots[0], Is.Null);
-        return (bytes, milliseconds, collections);
+        return bytes;
     }
 }
 

@@ -22,7 +22,7 @@ public static class ProjectileEventCodec
             !ProjectileEvent.ValidSource(value.Item, value.Sequence) || value.IsAbility && value.Muzzle != 0) return false;
         if (IsFlight(value.Kind))
             return (value.Entity > 0 || value.Kind != ProjectileEventKind.Launch) && value.Muzzle >= 0 &&
-                value.Origin.IsFinite() && value.Velocity.IsFinite() && value.Velocity != default &&
+                value.Origin.IsFinite() && value.Velocity.LengthSquared() is > 0 and <= float.MaxValue &&
                 value.DurationTicks is > 0 and < SnapshotEnvelope.MaxTick && !value.ShieldContact;
         if (!value.Position.IsFinite()) return false;
         return value.Kind switch

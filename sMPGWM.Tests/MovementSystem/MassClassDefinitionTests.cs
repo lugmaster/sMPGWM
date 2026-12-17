@@ -42,21 +42,24 @@ public sealed class MassClassDefinitionTests
         Assert.That(next.BrakingFactor, Is.EqualTo(.73f));
     }
 
-    [TestCase(0, "MinMass", 1)]
-    [TestCase(1, "MinMass", -1)]
-    [TestCase(2, "MinMass", 499)]
-    [TestCase(2, "MinMass", 500)]
-    [TestCase(2, "MinMass", 500.000001)]
-    [TestCase(1, "RotationFactor", 0)]
-    [TestCase(1, "AccelerationFactor", 1.01)]
-    [TestCase(1, "BrakingFactor", 1e-50)]
-    [TestCase(1, "Id", "light")]
-    public void InvalidClassesFailWithTheirSource(int index, string field, object value)
+    [Test]
+    public void InvalidThresholdsAndFactorsIdentifyTheSourceFile()
     {
-        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        Reject(0, "MinMass", 1);
+        Reject(2, "MinMass", 499);
+        Reject(2, "MinMass", 500.000001); // Collides with 500 at snapshot precision.
+        Reject(1, "RotationFactor", 0);
+        Reject(1, "AccelerationFactor", 1.01);
+        Reject(1, "BrakingFactor", 1e-50);
+        Reject(1, "Id", "light");
+
+        static void Reject(int index, string field, object value)
         {
-            if (file == "mass_classes.yml") document["MassClasses"]![index]![field] = JToken.FromObject(value);
-        }));
-        Assert.That(error!.Message, Does.Contain("mass_classes.yml"));
+            var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+            {
+                if (file == "mass_classes.yml") document["MassClasses"]![index]![field] = JToken.FromObject(value);
+            }), $"{field} = {value}");
+            Assert.That(error!.Message, Does.Contain("mass_classes.yml"));
+        }
     }
 }

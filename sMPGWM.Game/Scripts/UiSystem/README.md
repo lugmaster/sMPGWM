@@ -114,14 +114,6 @@ Startup receives exactly one nonblocking System message: `Welcome` / `Welcome, t
 
 `MessageController` tracks blocking arrivals independently of read flags. The pending gate in `PlayerInputPolicy` is set before ordinary menus close. Blocking arrival cancels inventory carrying/native drag, closes every menu (including Main Menu), and displays the arrival with a full HUD/world input barrier. Subsequent blockers queue by arrival sequence; nonblocking arrivals cannot steal selection. Browsing and the ordinary close control are disabled. Manager-level guards reject Escape, shortcuts, toolbar actions, and public canvas close/toggle/replacement attempts. Only an actual pointer click on the footer OK acknowledges one message; keyboard button activation cannot acknowledge. Each OK advances the queue, and the final OK closes Messages without restoring interrupted menus. Controls resume only when session/window policy also allows them. The session stays active, world physics keeps running, and the tree never pauses. Replacing or unbinding the message store during a required acknowledgement throws `InvalidOperationException`; rebinding the same store is a no-op that preserves the requirement. `EndMessageSession` is the separate internal teardown path that releases the presentation lock and detaches the store; the controller releases its input gate.
 
-The opt-in `MessageSmokeFixture` supplies Station Command, Trading Guild, Security Office, same-name sender, long-text, empty-binding, large-count, and blocking cases. Normal startup uses only the welcome message. `message_menu_smoke.gd` exercises real pointer/keyboard events at 1920x1080 and 2560x1440 over the unchanged 1280x720 world viewport, including keyboard focus through arrivals and read transitions, row reuse and selection styling with over 1,000 messages, rapid rebinding with queued callbacks, rejection of binding changes during acknowledgement, and teardown with a pending requirement. For rendered evidence:
-
-```powershell
-& $godotExecutable --path sMPGWM.Game --script ../sMPGWM.Tests/UiSystem/message_menu_smoke.gd -- --capture-visuals
-```
-
-Captures go to `artifacts/messages-*.png`. Keep the OS pointer idle during a rendered run. Headless mode runs the same assertions without screenshots. See the completion record in `docs/plans/message-menu-and-toolbar.md` for commands and outcomes.
-
 ## Adding features
 
 The public window boundary is `UiCanvas.OpenMenu`, `CloseMenu`, `ToggleMenu`, and `CloseAllMenus`. Window manager operations, HUD configuration, and gameplay integration members are internal; event-forwarding helpers are private. Godot lifecycle overrides remain public. The registry and scene provider are internal, with `InternalsVisibleTo` granting NUnit access to the registry's state logic.
@@ -135,23 +127,3 @@ For example, gameplay code holding a canvas reference opens inventory with `canv
 Route feature requests to the owning gameplay controller: inventory views request item moves, trade views request offer changes, and passive tree views request allocations. Those systems validate and change authoritative state; the views refresh from the resulting state. Keep selections, hover states, and drag previews in the views.
 
 Hotbar buttons use `PlayerActionController.RequestHotbarActivation`. Future keyboard hotbar bindings should call the same method. Gameplay resolves each display position to its original mock action or its currently available item link. Item effects and networking remain deferred.
-
-## Verification
-
-From the repository root:
-
-```powershell
-dotnet build sMPGWM.sln
-dotnet test sMPGWM.Tests/sMPGWM.Tests.csproj
-& $godotExecutable --headless --path sMPGWM.Game --script ../sMPGWM.Tests/UiSystem/ui_architecture_smoke.gd
-& $godotExecutable --headless --path sMPGWM.Game --script ../sMPGWM.Tests/UiSystem/icon_sizing_smoke.gd
-& $godotExecutable --headless --path sMPGWM.Game --script ../sMPGWM.Tests/UiSystem/inventory_smoke.gd
-```
-
-Set `$godotExecutable` to the Godot .NET console executable. The smoke script loads the actual game scene twice and checks row placement, scrolling, window navigation, focus, input blocking, hotbar interaction, and teardown. It runs the project's normal autoloads, including Steam initialization.
-
-The sizing smoke checks hotbar, inventory, and equipment at both viewport sizes with 16-, 64-, and 256-pixel textures, a rectangular texture, and empty slots. It verifies that texture changes preserve the configured slot dimensions, including the hotbar while inventory is open.
-
-New players receive standard components and Vulcan Mk1 with an empty inventory. Setting general.use_dev_loadout=true adds one Laser Mk1. Restored state takes precedence; equipment abilities initialize the new-player hotbar automatically.
-
-New players receive standard components and Vulcan Mk1 with an empty inventory. Setting general.use_dev_loadout=true adds one Laser Mk1. Restored state takes precedence; equipment abilities initialize the new-player hotbar automatically.

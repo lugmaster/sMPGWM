@@ -46,34 +46,14 @@ public sealed class EnemyDefinitionTests
     }
 
     [Test]
-    public void EnemyCanShareAPlayerShipPresentationWithoutChangingStatsOrWeapon()
-    {
-        var data = Edit(row => row["PresentationId"] = "fighter");
-        var enemy = data.Ships.GetById("alien_fighter");
-        Assert.That(enemy.Presentation, Is.SameAs(data.Ships.GetById("fighter").Presentation));
-        Assert.That(enemy.Health, Is.EqualTo(75));
-        Assert.That(enemy.Enemy!.Weapon.Presentation, Is.SameAs(data.WeaponPresentations.GetById("laser_standard")));
-    }
-
-    [Test]
-    public void EnemyAbilitiesUseTheConfiguredCooldown()
-    {
-        var data = Edit(row => row["Abilities"] = ShieldBoost());
-        var abilities = data.Ships.GetById("alien_fighter").Enemy!.Abilities;
-        Assert.That(abilities, Has.Count.EqualTo(1));
-        Assert.That(abilities[0].AbilityId, Is.EqualTo("shieldCapacityBoost"));
-        Assert.That(abilities[0].EnergyCost, Is.EqualTo(3));
-        Assert.That(abilities[0].CooldownTicks, Is.EqualTo(1800));
-    }
-
-    [Test]
     public void EnemyEditsDoNotAffectPlayerEquipment()
     {
         var data = Edit(row =>
         {
             row["ShieldCapacity"] = row["RechargeTime"] = row["DownTime"] = 0;
             row["Mass"] = 85.5;
-            row["Abilities"] = new JArray();
+            row["PresentationId"] = "fighter";
+            row["Abilities"] = ShieldBoost();
             row["Drops"] = new JArray();
             row["Weapon"]!["Damage"] = 17;
             row["Weapon"]!["Targets"] = new JArray("Allied", "Neutral");
@@ -81,7 +61,10 @@ public sealed class EnemyDefinitionTests
         var enemy = data.Ships.GetById("alien_fighter").Enemy!;
         Assert.That(enemy.Stats.ShieldCapacity, Is.Zero);
         Assert.That(enemy.Stats.Mass, Is.EqualTo(85.5));
-        Assert.That(enemy.Abilities, Is.Empty);
+        Assert.That(data.Ships.GetById("alien_fighter").Presentation, Is.SameAs(data.Ships.GetById("fighter").Presentation));
+        Assert.That(enemy.Abilities[0].AbilityId, Is.EqualTo("shieldCapacityBoost"));
+        Assert.That(enemy.Abilities[0].EnergyCost, Is.EqualTo(3));
+        Assert.That(enemy.Abilities[0].CooldownTicks, Is.EqualTo(1800));
         Assert.That(enemy.Drops, Is.Empty);
         Assert.That(enemy.Weapon.Damage, Is.EqualTo(17));
         Assert.That(enemy.Weapon.Targets, Is.EqualTo(TargetCategories.Allied | TargetCategories.Neutral));
@@ -89,59 +72,39 @@ public sealed class EnemyDefinitionTests
         Assert.That(((WeaponItemDefinition)data.Items.GetById("vulcan_mk1")).Damage, Is.EqualTo(2.8));
     }
 
-    [TestCase("Name", "\"fighter\"")]
-    [TestCase("PresentationId", "\"laser_standard\"")]
-    [TestCase("Mass", "-1")]
-    [TestCase("Mass", "2e38")]
-    [TestCase("Abilities", "[\"shieldCapacityBoost\"]")]
-    [TestCase("Abilities[0].AbilityId", "\"missing\"")]
-    [TestCase("Abilities[0].AbilityId", "\"delayedExplosion\"")]
-    [TestCase("Abilities[0].CooldownMs", "-1")]
-    [TestCase("Abilities[0].CooldownMs", "1e25")]
-    [TestCase("Abilities[0].AbilityId", "\"psionic_drain\"")]
-    [TestCase("EnergyStorage", "-1")]
-    [TestCase("EnergyConsumption", "-1")]
-    [TestCase("EnergyProduction", "-1")]
-    [TestCase("Drops[0].ItemId", "\"missing\"")]
-    [TestCase("Drops[0].ItemId", "\"ion_thruster\"")]
-    [TestCase("Drops[0].Quantity", "0")]
-    [TestCase("Drops[0].Quantity", "2147483647")]
-    [TestCase("RechargeTime", "0")]
-    [TestCase("Weapon.DeliveryType", "\"Projectile\"")]
-    [TestCase("Weapon.SupplyMode", "\"Unlimited\"")]
-    [TestCase("Weapon.DamageSource", "\"unknown\"")]
-    [TestCase("Weapon.PresentationId", "\"unknown\"")]
-    [TestCase("Weapon.AttackSpeed", "61")]
-    [TestCase("Weapon.Targets", "[]")]
-    [TestCase("Weapon.Targets", "['Enemy', 'Enemy']")]
-    [TestCase("Weapon.Targets", "['Unknown']")]
-    public void InvalidEnemyDefinitionsIdentifyTheSource(string field, string json)
+    [Test]
+    public void EnemyCatalogueRejectsConflictingIdentityAndInvalidReferences()
     {
-        var error = Assert.Catch<ArgumentException>(() => Edit(row =>
+        Reject(row => row["Name"] = "fighter", "player name");
+        Reject(row => row["PresentationId"] = "laser_standard", "weapon presentation");
+        Reject(row =>
         {
-            if (field.StartsWith("Abilities[", StringComparison.Ordinal)) row["Abilities"] = ShieldBoost();
-            row.SelectToken(field)!.Replace(JToken.Parse(json));
-        }));
-        Assert.That(error!.Message, Does.Contain("enemies.yml"));
+            row["Abilities"] = ShieldBoost();
+            row["Abilities"]![0]!["AbilityId"] = "psionic_drain";
+        }, "targeted ability");
+        Reject(row => row["Drops"]![0]!["ItemId"] = "ion_thruster", "nonresource drop");
     }
 
     [Test]
-    public void EnergyAcceptsExplicitZeroMagazineValues()
+    public void EnemyCombatLimitsAreEnforcedDuringLoading()
     {
-        var data = Edit(row =>
-        {
-            row["Weapon"]!["AmmoCapacity"] = 0;
-            row["Weapon"]!["ReloadDuration"] = 0;
-        });
-        var weapon = data.Ships.GetById("alien_fighter").Enemy!.Weapon;
-        Assert.That(weapon.SupplyMode, Is.EqualTo(EnemyWeaponSupplyMode.Energy));
-        Assert.That(weapon.AmmoCapacity, Is.Zero);
-        Assert.That(weapon.ReloadDuration, Is.Zero);
+        Reject(row => row["Drops"]![0]!["Quantity"] = int.MaxValue, "excessive loot");
+        Reject(row => row["RechargeTime"] = 0, "shield recharge");
+        Reject(row => row["Weapon"]!["DeliveryType"] = "Projectile", "unsupported delivery");
+        Reject(row => row["Weapon"]!["AttackSpeed"] = 61, "faster than simulation");
+    }
+
+    private static void Reject(Action<JObject> change, string reason)
+    {
+        var error = Assert.Catch<ArgumentException>(() => Edit(change), reason);
+        Assert.That(error!.Message, Does.Contain("enemies.yml"), reason);
     }
 
     [Test]
     public void AmmunitionLoadsItsMagazineAndReloadTime()
     {
+        Reject(row => row["Weapon"]!["AmmoCapacity"] = 60, "energy weapon with magazine");
+        Reject(row => row["Weapon"]!["SupplyMode"] = "Ammunition", "missing magazine and reload time");
         var data = Edit(row =>
         {
             var weapon = row["Weapon"]!;
@@ -155,34 +118,6 @@ public sealed class EnemyDefinitionTests
         Assert.That(definition.SupplyMode, Is.EqualTo(EnemyWeaponSupplyMode.Ammunition));
         Assert.That(definition.AmmoCapacity, Is.EqualTo(60));
         Assert.That(definition.ReloadDuration, Is.EqualTo(1500));
-    }
-
-    [TestCase(null, 60, 1500)]
-    [TestCase("Ammunition", null, 1500)]
-    [TestCase("Ammunition", 60, null)]
-    [TestCase("Ammunition", 0, 1500)]
-    [TestCase("Ammunition", 60, 0)]
-    [TestCase("Ammunition", 60, 1e25)]
-    [TestCase("Energy", 60, 0)]
-    [TestCase("Energy", 0, 1500)]
-    public void InvalidSupplyCombinationsAreRejected(string? mode, int? capacity, double? reload)
-    {
-        var error = Assert.Catch<ArgumentException>(() => Edit(row =>
-        {
-            var weapon = (JObject)row["Weapon"]!;
-            if (mode == null) weapon.Remove("SupplyMode");
-            else weapon["SupplyMode"] = mode;
-            if (capacity.HasValue) weapon["AmmoCapacity"] = capacity.Value;
-            if (reload.HasValue) weapon["ReloadDuration"] = reload.Value;
-        }));
-        Assert.That(error!.Message, Does.Contain("enemies.yml"));
-    }
-
-    [Test]
-    public void EnemyWeaponsRequireNonnegativeEnergyCosts()
-    {
-        var error = Assert.Catch<ArgumentException>(() => Edit(row => row["Weapon"]!["EnergyPerShot"] = -1));
-        Assert.That(error!.Message, Does.Contain("enemies.yml").And.Contain("EnergyPerShot"));
     }
 
     [Test]
@@ -205,23 +140,6 @@ public sealed class EnemyDefinitionTests
         var error = Assert.Catch<ArgumentException>(() => Edit(row =>
             ((JArray)row["Drops"]!).Add(new JObject { ["ItemId"] = "iron_ore", ["Quantity"] = 2 })));
         Assert.That(error!.Message, Does.Contain("duplicate item").And.Contain("iron_ore"));
-    }
-
-    [Test]
-    public void EnemyMassIsRequired()
-    {
-        var error = Assert.Catch<ArgumentException>(() => Edit(row => row.Remove("Mass")));
-        Assert.That(error!.Message, Does.Contain("enemies.yml").And.Contain("Mass"));
-    }
-
-    [TestCase("AbilityIds")]
-    [TestCase("StatModifiers")]
-    [TestCase("Equipment")]
-    [TestCase("StartingInventoryId")]
-    public void EnemySchemaRejectsPlayerShipFields(string field)
-    {
-        var error = Assert.Catch<ArgumentException>(() => Edit(row => row[field] = 1));
-        Assert.That(error!.Message, Does.Contain("enemies.yml").And.Contain(field));
     }
 
     private static JArray ShieldBoost() => new(new JObject

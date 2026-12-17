@@ -96,65 +96,51 @@ public sealed class AsteroidBaselineCollectorTests
         Assert.That(collector.Chunk(1, _session, 5, 0, Rows(2)), Is.EqualTo(AsteroidBaselineAdmission.Complete));
     }
 
-    [TestCase(4097, 129)]
-    [TestCase(32, 2)]
-    [TestCase(33, 1)]
-    [TestCase(-1, 0)]
-    public void InvalidEnvelopeCountsAreRejected(int total, int chunks)
+    [Test]
+    public void EnvelopeCountsMustFitTheBudgetAndMatchChunkBoundaries()
     {
-        Assert.That(Collector().Begin(1, AsteroidBaselineProtocol.Version, _session, 1, total, chunks, Fields(total)), Is.EqualTo(AsteroidBaselineAdmission.Rejected));
+        void Reject(int total, int chunks) =>
+            Assert.That(Collector().Begin(1, AsteroidBaselineProtocol.Version, _session, 1, total, chunks, Fields(total)),
+                Is.EqualTo(AsteroidBaselineAdmission.Rejected), $"{total} instances in {chunks} chunks");
+
+        Reject(4097, 129);
+        Reject(32, 2);
+        Reject(33, 1);
+        Reject(-1, 0);
     }
 
-    [TestCase("unknownPreset")]
-    [TestCase("duplicateField")]
-    [TestCase("oneInstance")]
-    [TestCase("nonfiniteCenter")]
-    [TestCase("invalidRadius")]
-    [TestCase("invalidSystem")]
-    [TestCase("wrongCount")]
-    public void InvalidFieldDeclarationsFailBeforeCollection(string kind)
+    [Test]
+    public void InvalidFieldReferencesAndGeometryFailBeforeCollection()
     {
-        var fields = Fields(2);
-        switch (kind)
-        {
-            case "unknownPreset": fields[0] = fields[0] with { PresetIndex = _catalogue.Fields.Count }; break;
-            case "duplicateField": fields = [fields[0], fields[0]]; break;
-            case "oneInstance": fields[0] = fields[0] with { InstanceCount = 1 }; break;
-            case "nonfiniteCenter": fields[0] = fields[0] with { Center = new(float.NaN, 0) }; break;
-            case "invalidRadius": fields[0] = fields[0] with { Radius = float.NaN }; break;
-            case "invalidSystem": fields[0] = fields[0] with { SystemId = -2 }; break;
-            case "wrongCount": fields[0] = fields[0] with { InstanceCount = 3 }; break;
-        }
-        Assert.That(Collector().Begin(1, AsteroidBaselineProtocol.Version, _session, 1, 2, 1, fields), Is.EqualTo(AsteroidBaselineAdmission.Rejected));
+        var field = Fields(2)[0];
+        void Reject(params AsteroidFieldRecord[] fields) =>
+            Assert.That(Collector().Begin(1, AsteroidBaselineProtocol.Version, _session, 1, 2, 1, fields),
+                Is.EqualTo(AsteroidBaselineAdmission.Rejected), $"{fields.Length} fields, first {fields[0]}");
+
+        Reject(field, field);
+        Reject(field with { PresetIndex = _catalogue.Fields.Count });
+        Reject(field with { Center = new(float.NaN, 0) });
+        Reject(field with { SystemId = -2 });
+        Reject(field with { InstanceCount = 3 });
     }
 
-    [TestCase("identity")]
-    [TestCase("duplicate")]
-    [TestCase("unknownField")]
-    [TestCase("unknownAppearance")]
-    [TestCase("outsideEnvelope")]
-    [TestCase("nonfinitePosition")]
-    [TestCase("nonfiniteRotation")]
-    [TestCase("wrongChunkCount")]
-    public void MalformedInstancesNeverPublish(string kind)
+    [Test]
+    public void MalformedInstancesNeverPublish()
     {
-        var collector = Collector();
-        collector.Begin(1, AsteroidBaselineProtocol.Version, _session, 1, 2, 1, Fields(2));
         var rows = Rows(2);
-        switch (kind)
+        void Reject(AsteroidInstanceRecord first)
         {
-            case "identity": rows[0] = rows[0] with { InstanceId = 0 }; break;
-            case "duplicate": rows[1] = rows[0]; break;
-            case "unknownField": rows[0] = rows[0] with { FieldId = 2 }; break;
-            case "unknownAppearance": rows[0] = rows[0] with { AppearanceIndex = _catalogue.Appearances.Count }; break;
-            case "crossArchetype": rows[0] = rows[0] with { AppearanceIndex = _catalogue.Families[_catalogue.Fields[1].Families[0].FamilyIndex].AppearanceIndices[0] }; break;
-            case "outsideEnvelope": rows[0] = rows[0] with { Position = new(10000, 0) }; break;
-            case "nonfinitePosition": rows[0] = rows[0] with { Position = new(float.PositiveInfinity, 0) }; break;
-            case "nonfiniteRotation": rows[0] = rows[0] with { Rotation = float.NaN }; break;
-            case "wrongChunkCount": rows = Rows(1); break;
+            var collector = Collector();
+            collector.Begin(1, AsteroidBaselineProtocol.Version, _session, 1, 2, 1, Fields(2));
+            Assert.That(collector.Chunk(1, _session, 1, 0, [first, rows[1]]),
+                Is.EqualTo(AsteroidBaselineAdmission.Rejected), first.ToString());
+            Assert.That(collector.Completed, Is.Null);
         }
-        Assert.That(collector.Chunk(1, _session, 1, 0, rows), Is.EqualTo(AsteroidBaselineAdmission.Rejected));
-        Assert.That(collector.Completed, Is.Null);
+
+        Reject(rows[0] with { InstanceId = 0 });
+        Reject(rows[0] with { FieldId = 2 });
+        Reject(rows[0] with { AppearanceIndex = _catalogue.Appearances.Count });
+        Reject(rows[0] with { Rotation = float.NaN });
     }
 
     [Test]

@@ -36,15 +36,22 @@ public sealed class ReplicationBoundaryTests
         Assert.That(client.Confirm(next.Revision, next.Current, next.Behaviours, next.FactionId, next.Conditions, next.Stats, next.EnergyCurrent, next.EnergyDepleted, next.ShieldProtectionAvailable, next.ShieldDowntimeDeadline, next.AuthoritativeTick, next.ConfigurationRevision, next.AfterburnerActive, 0, next.InstalledShipConfiguration), Is.True);
         Assert.That(client.IsAlive, Is.True);
         Assert.That(client.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.InstalledShipConfiguration), Is.False);
-        foreach (var mode in new[] { "unknown", "duplicate", "faction", "tooMany" })
+        var dead = data.Conditions.GetIndexById("dead");
+        using var encoded = rows[0].AsGodotArray();
+        using var encodedConditions = encoded[5].AsGodotArray();
+        Assert.That(encodedConditions[0].VariantType, Is.EqualTo(Godot.Variant.Type.Int));
+        Assert.That(encodedConditions[0].AsInt32(), Is.EqualTo(dead));
+        foreach (var mode in new[] { "unknown", "negative", "name", "duplicate", "faction", "tooMany" })
         {
             var malformed = rows.Duplicate(true);
             var row = malformed[0].AsGodotArray();
             var conditions = row[5].AsGodotArray();
-            if (mode == "unknown") conditions[0] = "not-a-condition";
-            else if (mode == "duplicate") conditions.Add("dead");
+            if (mode == "unknown") conditions[0] = data.Conditions.All.Count;
+            else if (mode == "negative") conditions[0] = -1;
+            else if (mode == "name") conditions[0] = "dead";
+            else if (mode == "duplicate") conditions.Add(dead);
             else if (mode == "faction") row[4] = -1L;
-            else for (var i = 0; i < ShipRuntime.MaxConditions; i++) conditions.Add("dead");
+            else for (var i = 0; i < ShipRuntime.MaxConditions; i++) conditions.Add(dead);
             Assert.That(GameplaySnapshotCodec.TryDecode(malformed, data, out var rejected), Is.False, mode);
             Assert.That(rejected, Is.Empty);
         }

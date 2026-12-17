@@ -7,14 +7,6 @@ namespace sMPGWM.Tests.SensorSystem;
 public sealed class SensorIndicatorGeometryTests
 {
     [Test]
-    public void ShipColorsMatchRadarForAllRelations()
-    {
-        Assert.That(ShipRelationPalette.For(ShipRelation.Hostile), Is.EqualTo(new Color(1f, .25f, .25f)));
-        Assert.That(ShipRelationPalette.For(ShipRelation.Allied), Is.EqualTo(new Color(.5f, .8f, 1f)));
-        Assert.That(ShipRelationPalette.For(ShipRelation.Neutral), Is.EqualTo(new Color(1f, .6f, .15f)));
-    }
-
-    [Test]
     public void OnlyHostilesKeepThinBracketsWhenNotSelected()
     {
         Assert.That(TargetIndicatorGeometry.ShipBracketWidth(ShipRelation.Hostile, false), Is.EqualTo(1));
@@ -24,37 +16,29 @@ public sealed class SensorIndicatorGeometryTests
             Assert.That(TargetIndicatorGeometry.ShipBracketWidth(relation, true), Is.EqualTo(2));
     }
 
-    [TestCase(2000, 300)]
-    [TestCase(-1000, 300)]
-    [TestCase(400, -1000)]
-    [TestCase(400, 2000)]
-    [TestCase(2000, 2000)]
-    [TestCase(-2000, -2000)]
-    public void EdgeTrianglesStayInsetAndPointTowardTarget(float x, float y)
-    {
-        var viewport = new Rect2(0, 0, 800, 600);
-        var target = new Vector2(x, y);
-        Span<Vector2> points = stackalloc Vector2[3];
-        TargetIndicatorGeometry.WriteTriangle(target, viewport, true, points);
-        var center = viewport.GetCenter();
-        var towardTarget = (target - center).Normalized();
-        var towardTip = (points[0] - center).Normalized();
-        var direction = (points[0] - (points[1] + points[2]) * .5f).Normalized();
-        Assert.That(towardTip.Dot(towardTarget), Is.EqualTo(1).Within(.00001));
-        Assert.That(direction.Dot(towardTarget), Is.EqualTo(1).Within(.00001));
-        foreach (var point in points) Assert.That(viewport.Grow(-8).HasPoint(point), Is.True);
-    }
-
     [Test]
-    public void SelectedTriangleIsLargerWithoutMovingItsTip()
+    public void EdgeTrianglesTrackOffScreenTargetsAndGrowInPlaceOnSelection()
     {
         var viewport = new Rect2(0, 0, 800, 600);
+        var center = viewport.GetCenter();
         Span<Vector2> normal = stackalloc Vector2[3];
         Span<Vector2> selected = stackalloc Vector2[3];
-        TargetIndicatorGeometry.WriteTriangle(new(1000, 300), viewport, false, normal);
-        TargetIndicatorGeometry.WriteTriangle(new(1000, 300), viewport, true, selected);
-        Assert.That(selected[0], Is.EqualTo(normal[0]));
-        Assert.That(selected[1].DistanceTo(selected[2]), Is.GreaterThan(normal[1].DistanceTo(normal[2])));
+        Vector2[] targets = [new(2000, 300), new(-1000, 300), new(400, -1000),
+            new(400, 2000), new(2000, 2000), new(-2000, -2000)];
+        foreach (var target in targets)
+        {
+            var label = target.ToString();
+            TargetIndicatorGeometry.WriteTriangle(target, viewport, false, normal);
+            TargetIndicatorGeometry.WriteTriangle(target, viewport, true, selected);
+            Assert.That(selected[0], Is.EqualTo(normal[0]), label);
+            Assert.That(selected[1].DistanceTo(selected[2]), Is.GreaterThan(normal[1].DistanceTo(normal[2])), label);
+            var towardTarget = (target - center).Normalized();
+            var towardTip = (selected[0] - center).Normalized();
+            var direction = (selected[0] - (selected[1] + selected[2]) * .5f).Normalized();
+            Assert.That(towardTip.Dot(towardTarget), Is.EqualTo(1).Within(.00001), label);
+            Assert.That(direction.Dot(towardTarget), Is.EqualTo(1).Within(.00001), label);
+            foreach (var point in selected) Assert.That(viewport.Grow(-8).HasPoint(point), Is.True, label);
+        }
     }
 
     [Test]

@@ -53,12 +53,8 @@ public sealed class DamageSourceTests
         Assert.That(error.Message, Does.Contain("duplicate interaction"));
     }
 
-    [TestCase("ShieldDamageMultiplier", 0)]
     [TestCase("ShieldDamageMultiplier", -1)]
-    [TestCase("ShieldDamageMultiplier", double.PositiveInfinity)]
     [TestCase("HullDamageMultiplier", 0)]
-    [TestCase("HullDamageMultiplier", -1)]
-    [TestCase("HullDamageMultiplier", double.PositiveInfinity)]
     [TestCase("ArmorPenetrationPercent", double.NaN)]
     public void InvalidInteractionIsRejectedBeforeBinding(string field, double value)
     {

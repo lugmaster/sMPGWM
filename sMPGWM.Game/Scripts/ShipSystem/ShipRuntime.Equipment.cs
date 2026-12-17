@@ -28,11 +28,11 @@ public sealed partial class ShipRuntime
     internal Action PrepareEquipmentChange(ShipDefinition definition, EquipmentController equipment, ItemEntity?[] slots, bool authoritative)
     {
         var stats = authoritative ? EquipmentStats(definition, equipment, slots) : default;
-        var configuration = InstalledShipConfiguration.FromEquipment(slots);
-        var contributions = EquipmentStatCalculator.CaptureContributions(slots, modifiers: definition.StatModifiers);
-        if (authoritative) ValidateConfiguration(stats, configuration);
+        var configuration = authoritative ? InstalledShipConfiguration.FromEquipment(slots) : default;
+        var contributions = authoritative ? EquipmentStatCalculator.CaptureContributions(slots, modifiers: definition.StatModifiers) : [];
         if (authoritative)
         {
+            ValidateConfiguration(stats, configuration);
             _stats.ValidateWeaponEquipment(slots);
             ValidateReloadCancellation();
             for (var i = 0; i < slots.Length; i++)

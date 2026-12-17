@@ -7,25 +7,23 @@ namespace sMPGWM.Tests.LoadoutSystem;
 
 public sealed class LoadoutValidationTests
 {
+    private GameplayCatalogues _data = null!;
+
+    [OneTimeSetUp]
+    public void Load() => _data = GameplayTestData.Load();
+
     [TestCase("Starter")]
     [TestCase("Development")]
-    public void PackagedDefinitionsValidateThroughInterface(string name)
+    public void PackagedDefinitionsRequireTheirConfiguredEngine(string name)
     {
         var loadout = CreateLoadout(name);
-        var items = GameplayTestData.Load().Items;
+        var items = _data.Items;
 
         Assert.DoesNotThrow(() => loadout.ValidateDefinitions(items));
-    }
-
-    [TestCase("Starter")]
-    [TestCase("Development")]
-    public void MissingEquipmentReportsLoadoutNameSlotAndItem(string name)
-    {
-        var loadout = CreateLoadout(name);
         var engine = name == "Development" ? "impuls_thruster" : "ion_thruster";
-        var items = Without(GameplayTestData.Load().Items, engine);
+        var missing = Without(items, engine);
 
-        var error = Assert.Throws<ArgumentException>(() => loadout.ValidateDefinitions(items));
+        var error = Assert.Throws<ArgumentException>(() => loadout.ValidateDefinitions(missing));
 
         Assert.That(error!.Message, Does.Contain(name + " loadout").And.Contain("engine").And.Contain(engine));
     }
@@ -35,7 +33,7 @@ public sealed class LoadoutValidationTests
     public void IncompatibleEquipmentPreservesSourceAndLoadoutName(string name)
     {
         var loadout = CreateLoadout(name);
-        var items = GameplayTestData.Load().Items;
+        var items = _data.Items;
         var engine = name == "Development" ? "impuls_thruster" : "ion_thruster";
         var definitions = new ItemDefinition[items.All.Count];
         for (var index = 0; index < definitions.Length; index++)
@@ -54,7 +52,7 @@ public sealed class LoadoutValidationTests
     [Test]
     public void DevelopmentFixtureRemainsIndependentOfStarterMapping()
     {
-        var items = Without(GameplayTestData.Load().Items, "advanced_tool_fixture");
+        var items = Without(_data.Items, "advanced_tool_fixture");
 
         Assert.DoesNotThrow(() => CreateLoadout("Starter").ValidateDefinitions(items));
         var error = Assert.Throws<ArgumentException>(() => CreateLoadout("Development").ValidateDefinitions(items));
@@ -65,7 +63,7 @@ public sealed class LoadoutValidationTests
     [Test]
     public void DevelopmentAlsoValidatesInventoryOnlyItems()
     {
-        var items = Without(GameplayTestData.Load().Items, "repair_drone");
+        var items = Without(_data.Items, "repair_drone");
 
         Assert.DoesNotThrow(() => CreateLoadout("Starter").ValidateDefinitions(items));
         var error = Assert.Throws<ArgumentException>(() => CreateLoadout("Development").ValidateDefinitions(items));
@@ -73,17 +71,10 @@ public sealed class LoadoutValidationTests
         Assert.That(error!.Message, Does.Contain("Development inventory").And.Contain("repair_drone"));
     }
 
-    private static ILoadout CreateLoadout(string name)
+    private ILoadout CreateLoadout(string name)
     {
-        var catalogues = GameplayTestData.Load();
-        var id = name switch
-        {
-            "Starter" => "starter",
-            "Development" => "development",
-            _ => throw new ArgumentException("Unknown loadout: " + name)
-        };
-        var definition = catalogues.Loadouts.GetById(id);
-        return new DefinitionLoadout(definition, catalogues.StartingInventories.GetById(definition.StartingInventoryId));
+        var definition = _data.Loadouts.GetById(name.ToLowerInvariant());
+        return new DefinitionLoadout(definition, _data.StartingInventories.GetById(definition.StartingInventoryId));
     }
 
     private static DefinitionSet<ItemDefinition> Without(DefinitionSet<ItemDefinition> items, string excluded)

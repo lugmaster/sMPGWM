@@ -57,7 +57,7 @@ public sealed class ScannerSubscriptionTests
     }
 
     [Test]
-    public void TargetChangesReplaceSummaryAndReturningToRangeCreatesANewSummary()
+    public void TargetChangesAndRangeRefreshTheSummaryUntilSessionStop()
     {
         var initial = Network.ScannerSummary;
         _context.GameWorld.ApproveSpawn(3, PlayerStartupData.Create());
@@ -79,6 +79,11 @@ public sealed class ScannerSubscriptionTests
         Network.UpdateScanTarget(second);
         Assert.That(Network.ScannerSummary, Is.Not.Null);
         Assert.That(Network.ScannerSummary, Is.Not.SameAs(secondSummary));
+
+        Network.StopSession();
+        Assert.That(Network.ScannerSummary, Is.Null);
+        Network.UpdateScanTarget(_target);
+        Assert.That(Network.ScannerSummary, Is.Null);
     }
 
     [Test]
@@ -92,19 +97,10 @@ public sealed class ScannerSubscriptionTests
     }
 
     [Test]
-    public void PowerLossClearsSummaryImmediately()
+    public void PowerLossClearsAnActiveSelectionImmediately()
     {
         _observer.ShipRuntime.SetCondition(GameplayDefinitions.Current.Conditions.GetById("disrupted"), true);
         Assert.That(Sensors.ScanTarget, Is.Null);
-        Assert.That(Network.ScannerSummary, Is.Null);
-    }
-
-    [Test]
-    public void SessionStopClearsSummaryAndPreventsFurtherUpdates()
-    {
-        Network.StopSession();
-        Assert.That(Network.ScannerSummary, Is.Null);
-        Network.UpdateScanTarget(_target);
         Assert.That(Network.ScannerSummary, Is.Null);
     }
 

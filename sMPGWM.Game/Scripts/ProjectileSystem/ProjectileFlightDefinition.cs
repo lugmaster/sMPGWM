@@ -12,8 +12,16 @@ public sealed record ProjectileFlightDefinition(string Id, double Speed, double 
     : GameplayDefinition(Id, Id, "", null)
 {
     internal double DurationTicks => MaxLifetimeMs / 1000 * SimulationTiming.StepsPerSecond;
-    internal bool IsValid => (float)Speed is > 0 and <= float.MaxValue &&
-        DurationTicks is > 0 and < SnapshotEnvelope.MaxTick && Speed * (MaxLifetimeMs / 1000) <= float.MaxValue;
+    internal bool IsValid
+    {
+        get
+        {
+            // Steering and restoration measure velocity using single-precision squared lengths.
+            var speed = (float)Speed;
+            return speed > 0 && speed * speed is > 0 and <= float.MaxValue &&
+                DurationTicks is > 0 and < SnapshotEnvelope.MaxTick;
+        }
+    }
 
     internal static ProjectileFlightDefinition Parse(JToken row)
     {

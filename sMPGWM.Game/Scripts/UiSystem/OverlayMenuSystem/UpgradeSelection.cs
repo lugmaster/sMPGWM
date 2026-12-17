@@ -51,8 +51,12 @@ internal sealed class UpgradeSelection(ItemEntity target)
         if (remaining <= 0) return false;
         foreach (var selected in _ingredients)
             if (selected.Id == item.Id) return false;
-        foreach (var id in ingredient.OfferedModifierIds)
-            if (EquipmentUpgradeRules.IsCompatible(Target.BaseDefinition, GameplayDefinitions.Current.Modifiers.GetById(id))) return true;
+        var modifiers = GameplayDefinitions.Current.Modifiers;
+        for (var i = 0; i < ingredient.OfferedModifierIds.Count; i++)
+        {
+            var modifier = modifiers.GetById(ingredient.OfferedModifierIds[i]);
+            if (EquipmentUpgradeRules.IsNative(Target.BaseDefinition, modifier.StatId)) return true;
+        }
         return false;
     }
 
@@ -61,13 +65,14 @@ internal sealed class UpgradeSelection(ItemEntity target)
         if (!Accepts(item)) return false;
         _ingredients.Add(item);
         var ingredient = (IngredientItemDefinition)item.BaseDefinition;
+        var modifiers = GameplayDefinitions.Current.Modifiers;
         foreach (var group in item.Quality!.ModifierSlots)
         {
             var choices = new List<Option>();
-            foreach (var id in ingredient.OfferedModifierIds)
+            for (var index = 0; index < ingredient.OfferedModifierIds.Count; index++)
             {
-                var modifier = GameplayDefinitions.Current.Modifiers.GetById(id);
-                if (!EquipmentUpgradeRules.IsCompatible(Target.BaseDefinition, modifier)) continue;
+                var modifier = modifiers.GetById(ingredient.OfferedModifierIds[index]);
+                if (!EquipmentUpgradeRules.IsNative(Target.BaseDefinition, modifier.StatId)) continue;
                 var option = FindOrAdd(modifier, group.Tier);
                 option.Capacity += group.Slots;
                 choices.Add(option);

@@ -4,7 +4,6 @@ using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.NetworkSystem;
-using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Tests.Support;
 using Array = Godot.Collections.Array;
@@ -68,10 +67,7 @@ public sealed class CraftingCommandTests
         using var fixture = new Fixture();
         var account = fixture.Context.GameWorld.Players[1].Account!;
         var balance = account.Balance;
-        var forbidden = -1;
-        var recipes = GameplayDefinitions.Current.CraftingRecipes.All;
-        for (var index = 0; index < recipes.Count; index++)
-            if (recipes[index].Id == "laser_mk1_recipe") forbidden = index;
+        var forbidden = GameplayDefinitions.Current.CraftingRecipes.GetIndexById("laser_mk1_recipe");
         using (var request = CraftingCommandCodec.Encode(fixture.Command(1, CraftingAction.Enqueue, 1) with { Recipe = forbidden }))
             Deliver(fixture.Network, request);
         fixture.Step();
@@ -264,23 +260,11 @@ public sealed class CraftingCommandTests
         internal Fixture(string stationId = "refinery_station", string recipeId = "hydrogen_recipe")
         {
             var world = Context.GameWorld;
-            world.EnrollPlayer(1, "test:crafting-host");
-            world.ApproveSpawn(1, PlayerStartupData.Create());
+            Station = Context.SpawnAndDock(stationId, out Tick);
             var player = world.Players[1];
             var ship = player.ControlledShip!;
-            Station = null!;
-            foreach (var station in world.SpaceStations)
-                if (station.Definition.Id == stationId) { Station = station; break; }
-            Assert.That(Station, Is.Not.Null);
-            ship.GlobalPosition = Station.Position;
-            Assert.That(Network.RequestStationPermission(Station.Id), Is.True);
-            ship.GlobalPosition = Station.GetHubPosition(ship.Docking.HubIndex);
-            Assert.That(Network.RequestStationLanding(), Is.True);
-            Tick = ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks;
-            world.StepStationDocking(new(Tick));
             Recipe = GameplayDefinitions.Current.CraftingRecipes.GetById(recipeId);
-            var recipes = GameplayDefinitions.Current.CraftingRecipes.All;
-            for (var index = 0; index < recipes.Count; index++) if (recipes[index].Id == Recipe.Id) RecipeIndex = index;
+            RecipeIndex = GameplayDefinitions.Current.CraftingRecipes.GetIndexById(recipeId);
             Assert.That(world.ItemStore.CreateItems(ship.InventoryController.ItemContainer, "mixed_gases", 10), Is.EqualTo(InventoryResult.Success));
             Network.OpenCrafting(Station.Id);
             Assert.That(Network.CurrentCrafting, Is.Not.Null);

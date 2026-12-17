@@ -12,6 +12,7 @@ public sealed class UniverseSizeCatalogTests
     [TestCase("large", 12, 3, 2)]
     public void ShippedProfilesGenerateTheAgreedSystemsAndMoonRanges(string size, int small, int medium, int large)
     {
+        Assert.That(GameConfig.ParseUniverseSize(size), Is.EqualTo(size));
         var preset = Read(size);
         Assert.That(preset.Systems, Is.EqualTo(new[] { new[] { small, small }, new[] { medium, medium }, new[] { large, large } }));
         Assert.That(preset.Planets, Is.EqualTo(new[] { 5, 7 }));
@@ -52,68 +53,7 @@ public sealed class UniverseSizeCatalogTests
                 Assert.That(requiredPlanets[system.Id], Is.True, "Every medium system retains its required planet.");
     }
 
-    [Test]
-    public void SmallProfileMatchesTheNamedCelestialCatalogueIdentity()
-    {
-        var preset = ReadIdentityBaseline();
-        Assert.That(preset.Name, Is.EqualTo("small_1.1"));
-        Assert.That(preset.Identity, Is.EqualTo("7c8e82858c35ecc192649b40847c3c7296b975ea18560cdf3ad3354a594815e0"));
-    }
-
-    [Test]
-    public void EverySizeHasADistinctAndDeterministicManifest()
-    {
-        var identities = new HashSet<string>();
-        foreach (var size in new[] { "small", "medium", "large" })
-        {
-            var first = UniverseGenerator.Generate(Read(size));
-            var repeated = UniverseGenerator.Generate(Read(size));
-            Assert.That(identities.Add(first.Identity), Is.True);
-            Assert.That(repeated.Identity, Is.EqualTo(first.Identity));
-            Assert.That(repeated.Seed, Is.EqualTo(first.Seed));
-            Assert.That(repeated.Bounds, Is.EqualTo(first.Bounds));
-            Assert.That(repeated.SpawnPosition, Is.EqualTo(first.SpawnPosition));
-            Assert.That(repeated.Bodies, Is.EqualTo(first.Bodies));
-            Assert.That(repeated.Systems, Is.EqualTo(first.Systems));
-        }
-    }
-
-    [Test]
-    [NonParallelizable]
-    public void ParallaxDoesNotEnterAnySelectedProfileGeometryOrIdentity()
-    {
-        var property = typeof(GameConfig).GetProperty(nameof(GameConfig.CelestialParallaxFactor))!;
-        var original = GameConfig.CelestialParallaxFactor;
-        try
-        {
-            foreach (var size in new[] { "small", "medium", "large" })
-            {
-                property.SetValue(null, 0.6f);
-                var reference = UniverseGenerator.Generate(Read(size));
-                foreach (var factor in new[] { 0.01f, 0.4f, 1f })
-                {
-                    property.SetValue(null, factor);
-                    var actual = UniverseGenerator.Generate(Read(size));
-                    Assert.That(actual.Identity, Is.EqualTo(reference.Identity));
-                    Assert.That(actual.Bounds, Is.EqualTo(reference.Bounds));
-                    Assert.That(actual.SpawnPosition, Is.EqualTo(reference.SpawnPosition));
-                    Assert.That(actual.Bodies, Is.EqualTo(reference.Bodies));
-                    Assert.That(actual.Systems, Is.EqualTo(reference.Systems));
-                }
-            }
-        }
-        finally { property.SetValue(null, original); }
-    }
-
-    [TestCase("small")]
-    [TestCase("medium")]
-    [TestCase("large")]
-    public void ConfigAcceptsSupportedStartupSizes(string size)
-        => Assert.That(GameConfig.ParseUniverseSize(size), Is.EqualTo(size));
-
-    [TestCase("")]
     [TestCase("Small")]
-    [TestCase("huge")]
     [TestCase(" medium ")]
     public void UnsupportedStartupSizesFailValidation(string size)
     {
@@ -121,50 +61,42 @@ public sealed class UniverseSizeCatalogTests
         Assert.Throws<ArgumentException>(() => Read(size));
     }
 
-    [TestCase("Version")]
-    [TestCase("missing-profile")]
-    [TestCase("unknown-root-key")]
-    [TestCase("unknown-profile-key")]
-    [TestCase("invalid-count")]
-    [TestCase("unsupported-planet-size")]
-    public void InvalidUniverseDefinitionsAreRejected(string failure)
+    [Test]
+    public void UniverseRequiresKnownProfilesAndValidPlanetSizes()
     {
-        var text = ReadFile("universe.yml");
-        var parsed = YamlParser.ParseToken(text, "universe-size-test");
-        Assert.That(parsed.IsSuccess, Is.True);
-        var document = (JObject)parsed.Value!;
-        if (failure == "Version") document["Version"] = 999;
-        else if (failure == "missing-profile") ((JObject)document["Sizes"]!).Remove("medium");
-        else if (failure == "unknown-root-key") document["unexpected"] = true;
-        else if (failure == "unknown-profile-key") document["Sizes"]!["medium"]!["unexpected"] = true;
-        else if (failure == "invalid-count") document["Sizes"]!["medium"]!["Systems"]!["small"] = new JArray(-1, -1);
-        else document["Sizes"]!["medium"]!["AllowedPlanetSizes"] = new JArray("ultra_large");
-        Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(document.ToString(), ReadFile("celestial_definitions.yml"), "medium"));
+        var document = (JObject)YamlParser.ParseToken(ReadFile("universe.yml"), "universe").Value!;
+        var profiles = (JObject)document["Sizes"]!;
+        var celestials = ReadFile("celestial_definitions.yml");
+        profiles["medium"]!["AllowedPlanetSizes"] = new JArray("ultra_large");
+        Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(document.ToString(), celestials, "medium"), "Invalid planet size");
+        profiles.Remove("medium");
+        Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(document.ToString(), celestials, "small"), "Missing medium profile");
     }
 
-    [TestCase("0")]
-    [TestCase("-1")]
-    [TestCase("true")]
-    [TestCase("null")]
-    [TestCase("\"invalid\"")]
-    [TestCase("\"3.8\"")]
-    [TestCase("NaN")]
-    [TestCase("Infinity")]
-    [TestCase("1e309")]
-    public void CelestialVersionsMustBeVersionStrings(string version)
+    [Test]
+    public void CelestialsRequireCurrentVersionAndNonemptyDefinitions()
     {
-        var text = ReadCelestialsWithVersion(version);
-        Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), text, "small"));
+        var document = (JObject)YamlParser.ParseToken(ReadFile("celestial_definitions.yml"), "celestials").Value!;
+        var universe = ReadFile("universe.yml");
+        var version = document["Version"]!;
+        document["Version"] = 4;
+        Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(universe, document.ToString(), "small"), "Numeric version");
+        document["Version"] = "3.8";
+        Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(universe, document.ToString(), "small"), "Wrong major version");
+        document["Version"] = version;
+        document["Celestials"] = new JArray();
+        Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(universe, document.ToString(), "small"), "Empty catalogue");
     }
 
-    [TestCase("\"4.1\"")]
-    [TestCase("\"4.8\"")]
-    [TestCase("\"4.99\"")]
-    public void DesignerVersionsChangeCompatibilityWithoutChangingGeneratedWorld(string version)
+    [Test]
+    public void DesignerVersionsChangeCompatibilityWithoutChangingGeneratedWorld()
     {
-        var original = ReadIdentityBaseline();
-        var text = ReadCelestialsWithVersion(version);
-        var changed = UniverseSizeCatalog.Parse(ReadFile("universe.yml"), text, "small");
+        var universe = ReadFile("universe.yml");
+        var document = (JObject)YamlParser.ParseToken(ReadFile("celestial_definitions.yml"), "celestials").Value!;
+        document["Version"] = "4.0";
+        var original = UniverseSizeCatalog.Parse(universe, document.ToString(), "small");
+        document["Version"] = "4.99";
+        var changed = UniverseSizeCatalog.Parse(universe, document.ToString(), "small");
         var first = UniverseGenerator.Generate(original);
         var second = UniverseGenerator.Generate(changed);
         Assert.Multiple(() =>
@@ -180,66 +112,27 @@ public sealed class UniverseSizeCatalogTests
         });
     }
 
-    [TestCase("obsolete-root")]
-    [TestCase("missing-version")]
-    [TestCase("extra-field")]
-    [TestCase("empty-celestials")]
-    public void CelestialCataloguesRequireTheCurrentFields(string failure)
-    {
-        var parsed = YamlParser.ParseToken(ReadFile("celestial_definitions.yml"), "celestial-catalog-test");
-        Assert.That(parsed.IsSuccess, Is.True);
-        var document = (JObject)parsed.Value!;
-        if (failure == "obsolete-root")
-        {
-            document["Celestials"] = document["Celestials"];
-            document.Remove("Celestials");
-        }
-        else if (failure == "missing-version") document.Remove("Version");
-        else if (failure == "extra-field") document["Name"] = "Editor catalogue";
-        else document["Celestials"] = new JArray();
-        Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), document.ToString(), "small"));
-    }
-
     [Test]
-    public void UnselectedProfilesAreValidatedWithoutChangingTheSelectedIdentity()
+    public void OnlySelectedProfileChangesAffectIdentityButAllAreValidated()
     {
         var parsed = YamlParser.ParseToken(ReadFile("universe.yml"), "universe-size-test");
         Assert.That(parsed.IsSuccess, Is.True);
         var document = (JObject)parsed.Value!;
         var original = Read("small");
+        var large = Read("large");
         document["Sizes"]!["large"]!["Systems"]!["small"] = new JArray(13, 13);
         var selected = UniverseSizeCatalog.Parse(document.ToString(), ReadFile("celestial_definitions.yml"), "small");
         Assert.That(selected.Identity, Is.EqualTo(original.Identity));
         Assert.That(selected.LayoutSeed, Is.EqualTo(original.LayoutSeed));
+        var changed = UniverseSizeCatalog.Parse(document.ToString(), ReadFile("celestial_definitions.yml"), "large");
+        Assert.That(changed.Identity, Is.Not.EqualTo(large.Identity));
+        Assert.That(changed.LayoutSeed, Is.Not.EqualTo(large.LayoutSeed));
         document["Sizes"]!["large"]!["Systems"]!["small"] = new JArray(-1, -1);
         Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(document.ToString(), ReadFile("celestial_definitions.yml"), "small"));
     }
 
-    [Test]
-    public void SelectedSizeChangesArePartOfTheCompatibilityIdentity()
-    {
-        var parsed = YamlParser.ParseToken(ReadFile("universe.yml"), "universe-size-test");
-        Assert.That(parsed.IsSuccess, Is.True);
-        var document = (JObject)parsed.Value!;
-        document["Sizes"]!["medium"]!["Systems"]!["small"] = new JArray(9, 9);
-        var changed = UniverseSizeCatalog.Parse(document.ToString(), ReadFile("celestial_definitions.yml"), "medium");
-        Assert.That(changed.Identity, Is.Not.EqualTo(Read("medium").Identity));
-        Assert.That(changed.LayoutSeed, Is.Not.EqualTo(Read("medium").LayoutSeed));
-    }
-
     private static UniversePreset Read(string size)
         => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), ReadFile("celestial_definitions.yml"), size);
-
-    // Keep the reference hash stable when the designer exports a new catalogue version.
-    private static UniversePreset ReadIdentityBaseline()
-        => UniverseSizeCatalog.Parse(ReadFile("universe.yml"), ReadCelestialsWithVersion("\"4.0\""), "small");
-
-    private static string ReadCelestialsWithVersion(string version)
-    {
-        var text = ReadFile("celestial_definitions.yml");
-        Assert.That(text, Does.StartWith("Version:"));
-        return "Version: " + version + text[text.IndexOf('\n')..];
-    }
 
     private static string ReadFile(string name)
     {

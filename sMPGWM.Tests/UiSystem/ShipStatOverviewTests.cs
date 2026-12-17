@@ -96,6 +96,38 @@ public sealed class ShipStatOverviewTests
     }
 
     [Test]
+    public void MassBreakdownIncludesRuntimesInstalledInAnAmplifier()
+    {
+        var ship = Data.Ships.GetById("fighter");
+        var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
+        var amplifier = new ItemEntity(ItemEntityId.Create(), Data.Items.GetById("psionic_amplifier"), 1);
+        amplifier.RuntimeSlots[0] = new(ItemEntityId.Create(), Data.Items.GetById("psionic_runtime_infection"), 1);
+        slots[Slot("hightech_slot_1")] = amplifier;
+        var snapshot = new EquipmentSnapshot(1, slots);
+        using var runtime = CreateRuntime(ship, snapshot);
+        var view = new ShipStatOverview();
+        view.Refresh(ship, runtime, snapshot, default);
+        Assert.That(view.Tooltip(Find(view, "mass")), Does.Contain("Infection Runtime   1"));
+    }
+
+    [Test]
+    public void MiningEfficiencyBuffDisplaysTheFlatIncreaseInPercentagePoints()
+    {
+        var ship = Data.Ships.GetById("fighter");
+        var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
+        slots[Slot("tool_fixture")] = new(ItemEntityId.Create(), Data.Items.GetById("basic_tool_fixture"), 1);
+        var laser = slots[Slot("tool_1")] = new ItemEntity(ItemEntityId.Create(), Data.Items.GetById("mining_laser_mk1"), 1);
+        var snapshot = new EquipmentSnapshot(1, slots);
+        using var runtime = CreateRuntime(ship, snapshot);
+        Assert.That(Data.AbilityDefinitions.TryGetBehaviour("miningEfficiencyBoost", out var boost), Is.True);
+        Assert.That(runtime.ApplyBehaviour(boost, 0, 1, out _), Is.True);
+        var view = new ShipStatOverview();
+        view.Refresh(ship, runtime, snapshot, default);
+        Assert.That(view.Tooltip(Find(view, "mining_efficiency", laser)),
+            Does.Contain("Base   65%").And.Contain("+20 pp").And.Contain("Total   85%"));
+    }
+
+    [Test]
     public void LocalUpgradesAndPerWeaponEffectsUseTheCorrectSourceAndBaseline()
     {
         var ship = Data.Ships.GetById("fighter");

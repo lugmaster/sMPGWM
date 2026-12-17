@@ -15,8 +15,8 @@ internal partial class TeleportPreview : Node2D
         _ship = ship;
         _range = range;
         _radius = radius;
-        _outline = ship.GetNode<CollisionPolygon2D>("CollisionPolygon2D").Polygon;
-        _projected = new Vector2[_outline.Length + 1];
+        _outline = radius > 0 ? [] : ShipPreparation.Get(ship.Definition.Presentation).Collider;
+        _projected = _outline.Length == 0 ? [] : new Vector2[_outline.Length + 1];
         ZIndex = 20;
         TopLevel = true;
     }
@@ -25,7 +25,7 @@ internal partial class TeleportPreview : Node2D
 
     public override void _Draw()
     {
-        if (!GodotObject.IsInstanceValid(_ship) || !_ship.IsInsideTree() || _outline.Length == 0) return;
+        if (!GodotObject.IsInstanceValid(_ship) || !_ship.IsInsideTree()) return;
         var origin = ToLocal(_ship.GlobalPosition);
         var point = GetLocalMousePosition();
         var tint = point.DistanceSquaredTo(origin) <= _range * _range
@@ -36,7 +36,9 @@ internal partial class TeleportPreview : Node2D
             DrawArc(point, _radius, 0, Mathf.Tau, 96, tint, 2, true);
             return;
         }
-        var transform = new Transform2D(_ship.GlobalRotation, point);
+        var transform = _ship.GlobalTransform;
+        transform.Origin = point;
+        transform *= _ship.CollisionPolygon.Transform;
         for (var i = 0; i < _outline.Length; i++) _projected[i] = transform * _outline[i];
         _projected[^1] = _projected[0];
         DrawPolyline(_projected, tint, 2, true);

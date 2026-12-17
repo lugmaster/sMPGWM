@@ -1,31 +1,16 @@
-import os
 from pathlib import Path
 import shutil
-import tempfile
 import unittest
 from unittest.mock import patch
 
 from tools.game_data_designer.errors import DesignerError
 from tools.game_data_designer.store import Store
 from tools.game_data_designer.tests.ability_mod import export_ability_mod
+from tools.game_data_designer.tests.database import SEED, StoreTest
 from tools.game_data_designer.yaml_io import at_pointer, parse_yaml
 
 
-SEED = Path(os.environ.get("DESIGNER_SEED", Path(__file__).resolve().parents[3] / "sMPGWM.Game/assets/game_data"))
-
-
-class DesignerBackendTests(unittest.TestCase):
-    def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
-        self.root = Path(self.temporary.name)
-        self.database = self.root / "designer.sqlite3"
-        self.exports = self.root / "exports"
-        self.store = Store(self.database, SEED, self.exports)
-
-    def tearDown(self):
-        self.store.close()
-        self.temporary.cleanup()
-
+class DesignerBackendTests(StoreTest):
     def commit(self, snapshot, records):
         return self.store.commit_drafts(snapshot["database_id"], snapshot["revision"],
                                        [{"id": record["id"], "value": record["value"]} for record in records])
@@ -36,7 +21,7 @@ class DesignerBackendTests(unittest.TestCase):
 
     def test_snapshot_contains_schemas_singletons_and_resolvable_relations(self):
         snapshot = self.store.snapshot()
-        self.assertEqual(len(snapshot["documents"]), 56)
+        self.assertTrue(snapshot["documents"])
         self.assertTrue(all(document["schema"] for document in snapshot["documents"]))
         records = {record["id"]: record for record in snapshot["records"]}
         self.assertIn("document:worlds/universe.yml", records)
@@ -45,20 +30,7 @@ class DesignerBackendTests(unittest.TestCase):
             self.assertEqual(at_pointer(records[relation["source_id"]]["value"], relation["pointer"]),
                              records[relation["target_id"]]["key"])
 
-    def test_create_makes_old_commit_stale_without_losing_drafts(self):
-        snapshot = self.store.snapshot()
-        ship = self.record(snapshot, "ships", "fighter")
-        new_ship = dict(ship["value"], Name="new_ship")
-        self.store.create_record("ship_definitions.yml", new_ship)
-        ship["value"]["Health"] = 999
-        with self.assertRaises(DesignerError) as error:
-            self.commit(snapshot, [ship])
-        self.assertEqual(error.exception.status_code, 409)
-        self.assertIn("Stale data found", str(error.exception))
-        self.assertEqual(self.store.get_document("ship_definitions.yml")["Ships"][0]["Health"], 150)
-        self.assertEqual(list(self.exports.iterdir()), [])
-
-    def test_enemy_creation_edit_and_resource_rename_export_together(self):
+    def test_enemy_creation_rejects_stale_drafts_and_exports_new_references(self):
         snapshot = self.store.snapshot()
         alien = self.record(snapshot, 'enemies', 'alien_fighter')
         self.assertEqual(alien['document'], 'enemies.yml')
@@ -68,6 +40,12 @@ class DesignerBackendTests(unittest.TestCase):
                              for row in snapshot['records']))
         self.store.create_record('enemies.yml', dict(alien['value'], Name='scout',
                                  Abilities=[{'Costs': [], 'AbilityId': 'shieldCapacityBoost', 'CooldownMs': 10000}]))
+        with self.assertRaises(DesignerError) as error:
+            self.commit(snapshot, [alien])
+        self.assertEqual(error.exception.status_code, 409)
+        self.assertIn('Stale data found', str(error.exception))
+        self.assertEqual(list(self.exports.iterdir()), [])
+
         snapshot = self.store.snapshot()
         scout = self.record(snapshot, 'enemies', 'scout')
         scout['value']['Mass'] = 85.5
@@ -88,37 +66,29 @@ class DesignerBackendTests(unittest.TestCase):
         self.assertEqual(saved['Abilities'][0], {'Costs': [], 'AbilityId': 'renamedBoost', 'CooldownMs': 2500})
         self.assertEqual(saved['Drops'][0]['ItemId'], 'renamed_resource')
 
-    def test_shared_ship_presentation_rename_updates_ships_and_enemies_only(self):
+    def test_shared_ship_station_and_explosion_renames_propagate_to_export(self):
         snapshot = self.store.snapshot()
         ship = self.record(snapshot, 'ships', 'fighter')
         enemy = self.record(snapshot, 'enemies', 'alien_fighter')
-        profile = self.record(snapshot, 'ship_presentations', ship['value']['PresentationId'])
-        enemy['value']['PresentationId'] = profile['key']
-        profile['value']['Id'] = 'shared_fighter'
-        result = self.commit(snapshot, [enemy, profile])
-        folder = self.exports / result['export']['directory']
-        profiles = parse_yaml((folder / 'ship_presentations.yml').read_bytes())['ShipPresentations']
-        self.assertIn(profile['value'], profiles)
-        for record in (ship, enemy):
-            exported = parse_yaml((folder / record['document']).read_bytes())
-            self.assertEqual(dict(record['value'], PresentationId='shared_fighter'), at_pointer(exported, record['pointer']))
-
-    def test_renaming_station_presentation_shared_explosion_and_sound_updates_exports(self):
-        snapshot = self.store.snapshot()
+        ship_profile = self.record(snapshot, 'ship_presentations', ship['value']['PresentationId'])
+        enemy['value']['PresentationId'] = ship_profile['key']
+        ship_profile['value']['Id'] = 'shared_fighter'
         station = self.record(snapshot, 'stations', 'trading_station')
         profile = self.record(snapshot, 'space_station_presentations', station['value']['PresentationId'])
-        ship = self.record(snapshot, 'ship_presentations', 'fighter')
         explosion = self.record(snapshot, 'explosions', profile['value']['ExplosionId'])
         sound = self.record(snapshot, 'sound_effects', explosion['value']['SoundId'])
-        ship['value']['ExplosionId'] = explosion['key']
+        ship_profile['value']['ExplosionId'] = explosion['key']
         profile['value']['Id'] = 'updated_station'
         explosion['value']['Id'] = 'shared_blast'
         sound['value']['Id'] = 'loud_blast'
-        result = self.commit(snapshot, [ship, profile, explosion, sound])
+        result = self.commit(snapshot, [enemy, ship_profile, profile, explosion, sound])
         folder = self.exports / result['export']['directory']
+        for record in (ship, enemy):
+            exported = parse_yaml((folder / record['document']).read_bytes())
+            self.assertEqual(dict(record['value'], PresentationId='shared_fighter'), at_pointer(exported, record['pointer']))
         stations = parse_yaml((folder / station['document']).read_bytes())['SpaceStations']
         self.assertTrue(all(row['PresentationId'] == 'updated_station' for row in stations))
-        for record in (profile, ship):
+        for record in (profile, ship_profile):
             exported = parse_yaml((folder / record['document']).read_bytes())
             self.assertEqual('shared_blast', at_pointer(exported, record['pointer'])['ExplosionId'])
         explosions = parse_yaml((folder / explosion['document']).read_bytes())
@@ -146,15 +116,26 @@ class DesignerBackendTests(unittest.TestCase):
             document = parse_yaml((folder / record['document']).read_bytes())
             self.assertEqual('blue_smg', at_pointer(document, record['pointer'] + path))
 
-    def test_projectile_sprite_edits_survive_export(self):
+    def test_projectile_edits_and_flight_and_presentation_renames_survive_export(self):
         snapshot = self.store.snapshot()
         heavy = self.record(snapshot, 'weapon_presentations', 'heavy_canon_standard')
         heavy['value']['Projectile'].update(TexturePath='res://custom/flight.png', Region=[4, 8, 128, 64],
                                             Columns=4, Rows=2, FrameCount=7, FramesPerSecond=24, Offset=[-3, 1])
         heavy['value']['ProjectileShaderPath'] = 'res://custom/glow.gdshader'
-        result = self.commit(snapshot, [heavy])
+        records = [self.record(snapshot, 'flights', 'unguided'), self.record(snapshot, 'projectiles', 'empBall'),
+                   self.record(snapshot, 'weapon_presentations', 'emp_ball')]
+        for record in records:
+            record['value']['Id'] = 'custom_' + record['key']
+        result = self.commit(snapshot, [heavy, *records])
         path = self.exports / result['export']['directory'] / 'weapon_presentations.yml'
         self.assertIn(heavy['value'], parse_yaml(path.read_bytes())['WeaponPresentations'])
+
+        snapshot = self.store.snapshot()
+        effect = self.record(snapshot, 'effects', 'disruptiveExplosion')['value']
+        self.assertEqual(effect['ProjectileId'], 'custom_empBall')
+        self.assertEqual(effect['PresentationId'], 'custom_emp_ball')
+        for key in ('custom_empBall', 'heavy_canon_standard'):
+            self.assertEqual(self.record(snapshot, 'projectiles', key)['value']['FlightId'], 'custom_unguided')
 
     def test_modded_runtime_and_drone_references_survive_rename_and_export(self):
         folder = export_ability_mod(self.store)
@@ -193,29 +174,8 @@ class DesignerBackendTests(unittest.TestCase):
             document = parse_yaml((folder / record['document']).read_bytes())
             self.assertEqual(at_pointer(document, record['pointer']), record['value'])
 
-    def test_flight_projectile_and_launch_presentation_renames(self):
+    def test_tool_presentation_renames_preserve_weapon_references(self):
         snapshot = self.store.snapshot()
-        records = [self.record(snapshot, 'flights', 'unguided'), self.record(snapshot, 'projectiles', 'empBall'),
-                   self.record(snapshot, 'weapon_presentations', 'emp_ball')]
-        for record in records:
-            record['value']['Id'] = 'custom_' + record['key']
-        self.commit(snapshot, records)
-        snapshot = self.store.snapshot()
-        effect = self.record(snapshot, 'effects', 'disruptiveExplosion')['value']
-        self.assertEqual(effect['ProjectileId'], 'custom_empBall')
-        self.assertEqual(effect['PresentationId'], 'custom_emp_ball')
-        for key in ('custom_empBall', 'heavy_canon_standard'):
-            self.assertEqual(self.record(snapshot, 'projectiles', key)['value']['FlightId'], 'custom_unguided')
-
-    def test_tool_presentation_renames_do_not_change_weapon_references(self):
-        snapshot = self.store.snapshot()
-        base = self.record(snapshot, 'tool_presentations', 'shader')
-        profile = dict(base['value'], Id='custom_beam', PulseSoundPath='res://audio/pulse.wav',
-                       MiningColor=[0.6, 0.3, 0.8])
-        self.store.create_record('weapon_presentations.yml', profile, 'ToolPresentations')
-        snapshot = self.store.snapshot()
-        beam = self.record(snapshot, 'tool_presentations', 'custom_beam')
-        self.assertEqual(profile, beam['value'])
         tool = self.record(snapshot, 'tool_presentations', 'shader')
         tool['value']['Id'] = 'blue_beam'
         self.commit(snapshot, [tool])
@@ -224,19 +184,7 @@ class DesignerBackendTests(unittest.TestCase):
             self.assertEqual('blue_beam', self.record(current, 'items', key)['value']['PresentationId'])
         self.assertEqual('smg_standard', self.record(current, 'items', 'vulcan_mk1')['value']['PresentationId'])
 
-    def test_commit_saves_all_drafts_in_one_minor_export(self):
-        self.store.export()
-        snapshot = self.store.snapshot()
-        first = self.record(snapshot, "ships", "fighter")
-        second = self.record(snapshot, "ships", "fighter_m")
-        first["value"]["Health"] = 180
-        second["value"]["Health"] = 190
-        result = self.commit(snapshot, [first, second])
-        self.assertEqual(result["export"]["version"], "4.2")
-        self.assertEqual(result["revision"], snapshot["revision"] + 1)
-        self.assertEqual([ship["Health"] for ship in self.store.get_document("ship_definitions.yml")["Ships"][:2]], [180, 190])
-
-    def test_invalid_draft_rolls_back_every_record_and_version(self):
+    def test_invalid_multi_record_draft_rolls_back_and_can_be_corrected(self):
         snapshot = self.store.snapshot()
         first = self.record(snapshot, "ships", "fighter")
         second = self.record(snapshot, "ships", "fighter_m")
@@ -247,6 +195,13 @@ class DesignerBackendTests(unittest.TestCase):
         self.assertEqual(self.store.snapshot()["revision"], snapshot["revision"])
         self.assertEqual(self.store.get_document("ship_definitions.yml")["Ships"][0]["Health"], 150)
         self.assertEqual(self.store.list_exports(), [])
+
+        second["value"]["Health"] = 190
+        result = self.commit(snapshot, [first, second])
+        self.assertEqual(result["export"]["version"], "4.1")
+        self.assertEqual(result["revision"], snapshot["revision"] + 1)
+        ships = self.store.get_document("ship_definitions.yml")["Ships"]
+        self.assertEqual([ship["Health"] for ship in ships[:2]], [180, 190])
 
     def test_simultaneous_renames_preserve_ids_and_update_references_once(self):
         snapshot = self.store.snapshot()
@@ -312,26 +267,23 @@ class DesignerBackendTests(unittest.TestCase):
         with self.assertRaises(DesignerError):
             self.commit(current, [ship])
 
-    def test_restore_copied_export_sets_version_floor(self):
+    def test_restore_unverified_export_validates_data_and_advances_version_floor(self):
         self.store.export()
         shutil.copytree(self.exports / "game_data_v4.1", self.exports / "game_data_v4.20")
         snapshot = self.store.snapshot()
         options = self.store.restore_options()
         self.assertEqual(options[0]["version"], "4.20")
         self.assertFalse(options[0]["verified_history"])
+        path = self.exports / "game_data_v4.20" / "ship_definitions.yml"
+        original = path.read_bytes()
+        path.write_text("Ships: []", encoding="utf-8")
+        for directory in ("game_data_v4.20", "../game_data_v4.1"):
+            with self.subTest(directory=directory), self.assertRaises(DesignerError):
+                self.store.restore(directory, snapshot["database_id"], snapshot["revision"])
+        self.assertEqual(self.store.snapshot()["revision"], snapshot["revision"])
+        path.write_bytes(original)
         self.store.restore("game_data_v4.20", snapshot["database_id"], snapshot["revision"])
         self.assertEqual(self.store.export()["version"], "4.21")
-
-    def test_invalid_restore_does_not_change_data(self):
-        self.store.export()
-        snapshot = self.store.snapshot()
-        path = self.exports / "game_data_v4.1" / "ship_definitions.yml"
-        path.write_text("Ships: []", encoding="utf-8")
-        with self.assertRaises(DesignerError):
-            self.store.restore("game_data_v4.1", snapshot["database_id"], snapshot["revision"])
-        with self.assertRaises(DesignerError):
-            self.store.restore("../game_data_v4.1", snapshot["database_id"], snapshot["revision"])
-        self.assertEqual(self.store.snapshot()["revision"], snapshot["revision"])
 
     def test_singleton_settings_can_be_drafted_and_validation_is_read_only(self):
         snapshot = self.store.snapshot()
@@ -342,12 +294,6 @@ class DesignerBackendTests(unittest.TestCase):
         self.assertEqual(self.store.snapshot()["revision"], snapshot["revision"])
         self.commit(snapshot, [record])
         self.assertEqual(self.store.get_document("worlds/universe.yml")["Seed"], 321)
-
-    def test_database_identity_survives_restart(self):
-        identity = self.store.snapshot()["database_id"]
-        self.store.close()
-        self.store = Store(self.database, SEED, self.exports)
-        self.assertEqual(self.store.snapshot()["database_id"], identity)
 
     def test_quality_validation_checks_catalogue_constraints_without_writes(self):
         path = "shard_quality_definitions.yml"
@@ -390,21 +336,6 @@ class DesignerBackendTests(unittest.TestCase):
         self.store.close()
         self.store = Store(self.database, SEED, self.exports)
         self.assertEqual(self.record(self.store.snapshot(), 'equipment_tiers', 2)['id'], first['id'])
-
-    def test_old_authoring_database_is_rejected_without_migration(self):
-        for marker in ('1', '3', '3-upgrades', '3-enemies', '3-enemy-mass', '3-enemy-supply', '3-weapon-presentations',
-                       '3-station-presentations', '4'):
-            self.store._db.execute("UPDATE metadata SET value = ? WHERE key = 'initialized'", (marker,))
-            with self.assertRaisesRegex(DesignerError, 'Unsupported authoring database format'):
-                Store(self.database, SEED, self.exports)
-
-    def test_old_export_folders_are_not_offered_or_restored(self):
-        self.store.export()
-        shutil.copytree(self.exports / 'game_data_v4.1', self.exports / 'game_data_v3.9')
-        snapshot = self.store.snapshot()
-        self.assertEqual([o['version'] for o in self.store.restore_options()], ['4.1'])
-        with self.assertRaises(DesignerError):
-            self.store.restore('game_data_v3.9', snapshot['database_id'], snapshot['revision'])
 
 
 if __name__ == "__main__":

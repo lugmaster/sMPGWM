@@ -74,45 +74,36 @@ public class EquipmentMovementTests
         }
     }
 
-    [TestCase(458, 20), Category("Godot")]
-    [TestCase(500, 24)]
-    [TestCase(540, 29)]
-    [TestCase(580, 35)]
-    public void LoadedShipCompletesHalfTurnWithoutOvershooting(float mass, int steps)
+    [Test, Category("Godot")]
+    public void HeavyShipCompletesHalfTurnWithoutOvershooting()
     {
-        var world = new GameWorld();
-        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
-        try
-        {
-            world.ApproveSpawn(1, new("fighter"));
-            var ship = world.Players[1].ControlledShip!;
-            ship.InstallMovementConfiguration(ship.MovementConfigurationRevision + 1,
-                new() { RotationSpeed = 32, Mass = mass, HasEngine = true, OperatingPermission = true });
-            ship.SetInput(new(Vector2.Zero, Mathf.Pi, true, false, false, false));
-            for (var step = 1; step < steps; step++) ship.Simulate(1d / 60);
-            Assert.That(Mathf.Abs(Mathf.AngleDifference(ship.GlobalRotation, Mathf.Pi)), Is.GreaterThan(0.001f));
-
-            ship.Simulate(1d / 60);
-            Assert.That(Mathf.Abs(Mathf.AngleDifference(ship.GlobalRotation, Mathf.Pi)), Is.LessThan(0.000001f));
-            ship.Simulate(1d / 60);
-            Assert.That(Mathf.Abs(Mathf.AngleDifference(ship.GlobalRotation, Mathf.Pi)), Is.LessThan(0.000001f));
-        }
-        finally { world.Free(); }
+        using var context = new TestWorldContext();
+        context.GameWorld.ApproveSpawn(1, new("fighter"));
+        var ship = context.GameWorld.Players[1].ControlledShip!;
+        ship.InstallMovementConfiguration(ship.MovementConfigurationRevision + 1,
+            new() { RotationSpeed = 32, Mass = 580, HasEngine = true, OperatingPermission = true });
+        ship.SetInput(new(Vector2.Zero, Mathf.Pi, true, false, false, false));
+        for (var step = 1; step < 35; step++) ship.Simulate(1d / 60);
+        Assert.That(Mathf.Abs(Mathf.AngleDifference(ship.GlobalRotation, Mathf.Pi)), Is.GreaterThan(.001f));
+        ship.Simulate(1d / 60);
+        Assert.That(Mathf.Abs(Mathf.AngleDifference(ship.GlobalRotation, Mathf.Pi)), Is.LessThan(.000001f));
+        ship.Simulate(1d / 60);
+        Assert.That(Mathf.Abs(Mathf.AngleDifference(ship.GlobalRotation, Mathf.Pi)), Is.LessThan(.000001f));
     }
 
-    [TestCase(458, 1f), Category("Godot")]
-    [TestCase(500, .92f)]
-    [TestCase(540, .84f)]
-    [TestCase(580, .76f)]
-    public void ClassScalesBothAccelerationsAndPreservesBothTopSpeeds(float mass, float factor)
+    [Test, Category("Godot")]
+    public void ChangingMassScalesBothAccelerationsAndPreservesBothTopSpeeds()
     {
         using var context = new TestWorldContext(authoritative: false);
         context.GameWorld.ApproveSpawn(1, new("fighter"));
         var ship = context.GameWorld.Players[1].ControlledShip!;
-        ship.InstallMovementConfiguration(ship.MovementConfigurationRevision + 1,
-            new(360, 600, 32, 2, 4, mass, true, true));
-        CheckThrust(false, 12 * factor, 360);
-        CheckThrust(true, 40 * factor, 600);
+        foreach (var (mass, factor) in new[] { (458, 1f), (500, .92f), (540, .84f), (580, .76f) })
+        {
+            ship.InstallMovementConfiguration(ship.MovementConfigurationRevision + 1,
+                new(360, 600, 32, 2, 4, mass, true, true));
+            CheckThrust(false, 12 * factor, 360);
+            CheckThrust(true, 40 * factor, 600);
+        }
 
         void CheckThrust(bool afterburner, float firstStep, float topSpeed)
         {

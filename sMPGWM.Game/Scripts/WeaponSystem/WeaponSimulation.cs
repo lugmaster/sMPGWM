@@ -17,7 +17,8 @@ public sealed class WeaponSimulation : IDisposable
     private readonly AbilityRuntime _abilities;
     private readonly ShipController[] _recipients = new ShipController[NetworkSystem.WorldTopology.MaxEntities];
     private readonly HitscanQuery _query = new();
-    private readonly ShipController?[] _shooters = new ShipController[NetworkSystem.WorldTopology.MaxEntities];
+    private readonly ShipController[] _shooters = new ShipController[NetworkSystem.WorldTopology.MaxEntities];
+    private long _shooterTopologyRevision = -1;
     private readonly PendingHit[] _hits = new PendingHit[NetworkSystem.WorldTopology.MaxEntities * WeaponSlotPolicy.MaxSlots + ProjectilePool.Capacity];
     private readonly Action<ProjectileFlight, HitscanContact> _completeFlight;
     private Guid _session;
@@ -42,6 +43,7 @@ public sealed class WeaponSimulation : IDisposable
     public void MaintainReloads(long tick, Func<int, bool> ready)
     {
         foreach (var ship in _world.Ships) ship.ShipRuntime.MaintainReloads(tick);
+        if (ReloadCommandProcessor.Count == 0) return;
         ReloadCommandProcessor.Step(tick, ready);
         foreach (var ship in _world.Ships) ship.ShipRuntime.MaintainReloads(tick);
     }
@@ -51,18 +53,15 @@ public sealed class WeaponSimulation : IDisposable
         if (EntityIndex == null || Session == null) return;
         var session = Session();
         if (session == Guid.Empty) return;
-        var count = 0;
-        foreach (var ship in _world.Ships)
+        var shooters = _shooters.AsSpan(0, _world.Ships.Count);
+        if (_shooterTopologyRevision != _world.TopologyRevision)
         {
-            ship.ForceUpdateTransform();
-            if (ship.ControllingPlayer is { } player ? !ready(player.ControllingPeerId) : !_world.AuthoritativeItems || ship.Agent == null)
-                continue;
-            if (count == _shooters.Length) throw new InvalidOperationException("Weapon shooter capacity exceeded.");
-            var at = count++;
-            while (at > 0 && string.CompareOrdinal(_shooters[at - 1]!.EntityId, ship.EntityId) > 0)
-            { _shooters[at] = _shooters[at - 1]; at--; }
-            _shooters[at] = ship;
+            _world.Ships.CopyTo(_shooters, 0);
+            _shooters.AsSpan(shooters.Length).Clear();
+            shooters.Sort(static (left, right) => string.CompareOrdinal(left.EntityId, right.EntityId));
+            _shooterTopologyRevision = _world.TopologyRevision;
         }
+        foreach (var ship in shooters) ship.ForceUpdateTransform();
         _session = session;
         _tick = tick;
         _hitCount = 0;
@@ -71,11 +70,15 @@ public sealed class WeaponSimulation : IDisposable
         var completed = _hitCount;
         var firstLaunch = pool.Count;
         while (firstLaunch > 0 && pool.Active[firstLaunch - 1].LaunchTick == tick) firstLaunch--;
-        for (var i = 0; i < count; i++) Fire(_shooters[i]!, tick, session);
+        foreach (var ship in shooters)
+        {
+            if (ship.ControllingPlayer is { } player ? !ready(player.ControllingPeerId) : !_world.AuthoritativeItems || ship.Agent == null)
+                continue;
+            Fire(ship, tick, session);
+        }
         ResolveContacts(tick);
         PresentShots(session, tick, completed, firstLaunch);
         Array.Clear(_hits, 0, _hitCount);
-        Array.Clear(_shooters, 0, count);
     }
 
     private void ResolveContacts(long tick)

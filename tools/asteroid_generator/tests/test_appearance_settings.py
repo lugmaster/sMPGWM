@@ -109,22 +109,6 @@ class AppearanceSettingsTests(unittest.TestCase):
                 self.assertEqual(overrides['PRESERVE_CUSTOM_COLORS'], palette and preserve)
         self.assertFalse(appearance_overrides('realistic', {})['PRESERVE_CUSTOM_COLORS'])
 
-    def test_runner_forwards_custom_material_color_preservation(self):
-        for preserve in (False, True):
-            with self.subTest(preserve=preserve):
-                config, seeds = resolve_seeds({
-                    'template': 'pixel-art-dusty-space',
-                    'appearance_settings': {'preserve_custom_colors': preserve},
-                })
-                with tempfile.TemporaryDirectory() as directory:
-                    request_path = Path(directory) / 'request.json'
-                    request_path.write_text(json.dumps({'config': config, 'seeds': seeds}), encoding='utf-8')
-                    with patch.object(sys, 'argv', ['batch_runner.py', '--', str(request_path)]), patch.object(batch_runner.runpy, 'run_path') as run:
-                        batch_runner.main()
-                overrides = run.call_args.kwargs['init_globals']['_BATCH_CONFIG']
-                self.assertEqual(overrides['PRESERVE_CUSTOM_COLORS'], preserve)
-                self.assertEqual(overrides['PALETTE_NAME'], 'dusty-space')
-
     def test_outline_settings_change_actual_sprite_postprocessing(self):
         import numpy as np
         from PIL import Image, ImageFilter

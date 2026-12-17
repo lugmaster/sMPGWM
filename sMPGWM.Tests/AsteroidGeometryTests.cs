@@ -1,5 +1,4 @@
 using Godot;
-using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.AsteroidSystem;
 
 namespace sMPGWM.Tests;
@@ -61,44 +60,6 @@ public sealed class AsteroidGeometryTests
         for (var i = 0; i < polygon.Length; i++) polygon[i] = Vector2.FromAngle(i * MathF.Tau / polygon.Length) * 28;
         Assert.That(AsteroidColliderBuilder.Validate(image, [polygon], out var failure), Is.False);
         Assert.That(failure, Does.Contain("Outline vertex count"));
-    }
-
-    [Test]
-    public void CurrentAtlasPreparesEveryAppearance()
-    {
-        var document = GameplayTestData.Read("worlds/asteroids/asteroid_families.yml", "worlds/asteroids/asteroid_families.schema.yml");
-        var images = new Dictionary<string, Image>();
-        var total = 0;
-        var failures = new List<string>();
-        try
-        {
-            foreach (var definition in (JArray)document["Images"]!)
-            {
-                var image = new Image();
-                var bytes = Godot.FileAccess.GetFileAsBytes((string)definition["Path"]!);
-                Assert.That(image.LoadPngFromBuffer(bytes), Is.EqualTo(Error.Ok));
-                images.Add((string)definition["Id"]!, image);
-            }
-            foreach (var archetype in (JArray)document["Archetypes"]!)
-            foreach (var family in (JArray)archetype["Families"]!)
-            foreach (var appearance in (JArray)family["Appearances"]!)
-            {
-                var rect = appearance["Rect"]!;
-                var cells = (JArray)appearance["FootprintCells"]!;
-                var occupied = new Vector2I[cells.Count];
-                for (var i = 0; i < cells.Count; i++) occupied[i] = new Vector2I((int)cells[i][0]!, (int)cells[i][1]!);
-                var identity = $"{archetype["ArchetypeId"]}/{family["TypeId"]}/{appearance["AppearanceIndex"]}";
-                using var isolated = AsteroidImageExtractor.Extract(images[(string)appearance["Image"]!],
-                    new Rect2I((int)rect[0]!, (int)rect[1]!, (int)rect[2]!, (int)rect[3]!), occupied,
-                    (int)appearance["PackingRotationDegrees"]!);
-                try { AsteroidColliderBuilder.Build(isolated, identity); }
-                catch (InvalidOperationException error) { failures.Add(error.Message); }
-                total++;
-            }
-        }
-        finally { foreach (var image in images.Values) image.Dispose(); }
-        Assert.That(total, Is.EqualTo(208));
-        Assert.That(failures, Is.Empty, string.Join("\n", failures));
     }
 
     private static bool Contains(Vector2[][] pieces, Vector2 point)

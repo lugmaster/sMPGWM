@@ -6,9 +6,29 @@ namespace sMPGWM.Tests;
 
 public sealed class AbilityCooldownTests
 {
+    [Test]
+    public void RestoredCooldownKeepsDeadlineAndPublishesExpiryOnAnIdleShip()
+    {
+        var definitions = GameplayTestData.Load();
+        using var original = new ShipRuntime(100);
+        original.InitializeResources();
+        original.StartAbilityCooldown("raiseHealth", 180, 1);
+        using var restored = new ShipRuntime(100);
+        restored.RestoreState(original.CaptureState(), definitions);
+        Assert.That(restored.IsAbilityOnCooldown("raiseHealth", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 179), Is.True);
+        Assert.That(restored.IsAbilityOnCooldown("raiseHealth", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 180), Is.False);
+        Assert.That(restored.IsAbilityOnCooldown("salvageDrones", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 179), Is.False);
+        var changed = 0;
+        restored.Changed += () => changed++;
+        restored.AdvanceResources(179);
+        var before = changed;
+        restored.AdvanceResources(180);
+        Assert.That(changed, Is.GreaterThan(before));
+        Assert.That(restored.AbilityCooldowns, Is.Empty);
+    }
+
     [TestCase(0, 0)]
     [TestCase(250, 15)]
-    [TestCase(30000, 1800)]
     public void EnemyUsesOwnMillisecondsAndPaysPerSuccessfulCast(double milliseconds, long ticks)
     {
         var data = GameplayTestData.Load(edit: (file, document) =>

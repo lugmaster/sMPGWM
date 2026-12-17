@@ -43,7 +43,7 @@ internal static class ShipStatTooltip
                     .Append("\n  ").Append(row.Item.BaseDefinition.DisplayName);
             }
             else
-                AppendShipBase(text, row, ship, equipment, contributions);
+                AppendShipBase(text, row, ship, data, contributions);
             AppendUpgrades(text, row, equipment, highlights);
             if (row.Stat is { } stat) AppendEffects(text, runtime, data, stat, row, highlights);
             if (row.Stat is ShipStat.Speed or ShipStat.Acceleration)
@@ -52,7 +52,7 @@ internal static class ShipStatTooltip
                     ? row with { Stat = ShipStat.AfterBurnerSpeed, Id = "afterburner_speed" }
                     : row with { Stat = ShipStat.AfterBurnerAcceleration, Id = "afterburner_acceleration" };
                 text.Append("\n\nAfterburner (in brackets)");
-                AppendShipBase(text, boost, ship, equipment, contributions);
+                AppendShipBase(text, boost, ship, data, contributions);
                 AppendUpgrades(text, boost, equipment, highlights);
                 AppendEffects(text, runtime, data, boost.Stat!.Value, boost, highlights);
             }
@@ -90,7 +90,7 @@ internal static class ShipStatTooltip
                $"Braking   ×{FormatStat(current.BrakingFactor)}\nTop speeds are unchanged.";
     }
 
-    private static void AppendShipBase(StringBuilder text, ShipStatRow row, ShipDefinition ship, EquipmentSnapshot equipment,
+    private static void AppendShipBase(StringBuilder text, ShipStatRow row, ShipDefinition ship, GameplayCatalogues data,
         EquipmentStatContribution[] contributions)
     {
         var intrinsic = InitialValue(ship, row.Stat!.Value);
@@ -102,12 +102,8 @@ internal static class ShipStatTooltip
         foreach (var source in contributions)
         {
             if (source.Stat != row.Stat || source.Value == 0) continue;
-            foreach (var item in equipment.Slots)
-            {
-                if (item?.Id.Value != source.ItemIdentity) continue;
-                text.Append("\n  ").Append(item.BaseDefinition.DisplayName).Append("   ").Append(FormatStat(source.Value)).Append(row.Unit);
-                break;
-            }
+            var item = data.Items.GetById(source.DefinitionId);
+            text.Append("\n  ").Append(item.DisplayName).Append("   ").Append(FormatStat(source.Value)).Append(row.Unit);
         }
     }
 
@@ -200,6 +196,7 @@ internal static class ShipStatTooltip
             var start = text.Length;
             if (entry.Operation == StatModifierOperation.More) text.Append('×').Append(FormatStat(1 + entry.Value));
             else if (entry.Operation == StatModifierOperation.Increased) text.Append(FormatStat(entry.Value * 100, true)).Append('%');
+            else if (stat == ShipStat.MiningEfficiency) text.Append(FormatStat(entry.Value * 100, true)).Append(" pp");
             else text.Append(FormatStat(entry.Value, true)).Append(row.Unit);
             if (!entry.Active) text.Append(" (inactive)");
             highlights?.Add(new(start, text.Length, entry.Active ? ChangeColor(row.Id, entry.Value) : Colors.Gray));

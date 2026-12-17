@@ -13,6 +13,8 @@ public sealed class EquipmentStatCalculatorTests
     {
         var sensor = new RadarScannerItemDefinition("sensor", "Radar Scanner", "radar_scanner", "", false, 1, null!)
         { CategoryId = "radar_scanner", Range = 2500, EnergyConsumption = 50, Mass = 20 };
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = sensor with { Range = double.NaN });
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = sensor with { Range = -1 });
         var slots = new[] { new EquipmentSlotDefinition("radar_scanner", "Radar Scanner", "radar_scanner") };
         var equipment = new ItemEntity?[] { new(ItemEntityId.FromNetwork(1), sensor, 1) };
         var stats = EquipmentStatCalculator.Calculate(new(), 10, equipment, slots);
@@ -72,8 +74,14 @@ public sealed class EquipmentStatCalculatorTests
         var equipment = new ItemEntity?[] { new(ItemEntityId.FromNetwork(42), engine, 1) };
         var slots = new[] { new EquipmentSlotDefinition("engine", "Engine", "engine") };
         var stats = new StatsController();
-        stats.SetBaseStats(EquipmentStatCalculator.Calculate(new ShipStatModifiersDefinition { Speed = 50 }, 10, equipment, slots),
-            InstalledShipConfiguration.FromEquipment(equipment));
+        var modifiers = new ShipStatModifiersDefinition { Speed = 50 };
+        var baseline = EquipmentStatCalculator.Calculate(modifiers, 10, equipment, slots);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var recalculated = EquipmentStatCalculator.Calculate(modifiers, 10, equipment, slots);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.That(allocated, Is.Zero);
+        Assert.That(recalculated, Is.EqualTo(baseline));
+        stats.SetBaseStats(baseline, InstalledShipConfiguration.FromEquipment(equipment));
         stats.SetEquipmentContributions(EquipmentStatCalculator.CaptureContributions(equipment));
         var explanation = stats.Explain(ShipStat.Speed);
         Assert.That(explanation.EquipmentContributions, Has.Count.EqualTo(1));

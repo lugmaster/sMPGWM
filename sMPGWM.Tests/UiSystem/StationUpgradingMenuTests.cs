@@ -66,10 +66,8 @@ public sealed class StationUpgradingMenuTests
     }
 
     [Test]
-    public void UpgradesAreStationSpecificAndSelectionIsClearedWhenRebinding()
+    public void UpgradePreviewIsPreservedAcrossTabsButNeverSavedOrRestoredOnRebinding()
     {
-        using var refinery = new StationCraftingMenuTests.Fixture();
-        Assert.That(refinery.Crafting.GetNode<TabBar>("%Tabs").TabCount, Is.EqualTo(2));
         using var fixture = new StationCraftingMenuTests.Fixture(stationId: "armory_station");
         var menu = PrepareUpgrade(fixture);
         var tabs = fixture.Crafting.GetNode<TabBar>("%Tabs");
@@ -77,30 +75,23 @@ public sealed class StationUpgradingMenuTests
         Assert.That(menu.Visible, Is.False);
         tabs.CurrentTab = 2;
         Assert.That(menu.GetNode<Label>("%Allocation").Text, Does.Contain("3 / 5"));
-        fixture.Reopen();
-        Assert.That(tabs.CurrentTab, Is.Zero);
-        tabs.CurrentTab = 2;
-        Assert.That(menu.GetNode<Button>("%Apply").Disabled, Is.True);
-        Assert.That(menu.GetNode<GridContainer>("%ShardSlots").GetChildCount(), Is.Zero);
-    }
 
-    [Test]
-    public void RestoringCargoDuringAPreviewKeepsTheUnspentIngredientAndOriginalItem()
-    {
-        using var fixture = new StationCraftingMenuTests.Fixture(stationId: "armory_station");
-        var menu = PrepareUpgrade(fixture);
-        Assert.That(menu.GetNode<Label>("%Allocation").Text, Does.Contain("3 / 5"));
         var cargo = fixture.Inventory.ItemContainer;
         var saved = fixture.Inventory.ItemStore.Capture(cargo);
         var copy = new ItemStore();
         var restored = copy.CreateContainer(cargo.Capacity, cargo.GrowthChunk);
         copy.Restore([new(restored, saved)]);
-
         Assert.That(restored.Slots, Is.EqualTo(cargo.Slots));
         var item = copy.GetItem(cargo.Slots[0]!.Value);
         Assert.That(item.Upgrades, Is.Empty);
         Assert.That(item.ItemDefinition, Is.SameAs(item.BaseDefinition));
         Assert.That(copy.GetItem(cargo.Slots[1]!.Value).Quality!.Id, Is.EqualTo("pristine"));
+
+        fixture.Reopen();
+        Assert.That(tabs.CurrentTab, Is.Zero);
+        tabs.CurrentTab = 2;
+        Assert.That(menu.GetNode<Button>("%Apply").Disabled, Is.True);
+        Assert.That(menu.GetNode<GridContainer>("%ShardSlots").GetChildCount(), Is.Zero);
     }
 
     [Test]
@@ -123,6 +114,40 @@ public sealed class StationUpgradingMenuTests
         Assert.That(menu.GetNode<Label>("%Allocation").Text, Does.Contain("0 / 0"));
         Assert.That(menu.GetNode<Button>("%Apply").Disabled, Is.True);
         store.DestroyContainer(elsewhere);
+    }
+
+    [Test]
+    public void RoundedMagazineBonusWarnsUntilAFlatUpgradeMakesItEffective()
+    {
+        using var fixture = new StationCraftingMenuTests.Fixture(stationId: "armory_station");
+        fixture.ClearCargo();
+        fixture.Give("hercules_mk3", 1);
+        var cargo = fixture.Inventory.ItemContainer;
+        var store = fixture.Inventory.ItemStore;
+        var target = cargo.Slots[0]!.Value;
+        Assert.That(store.CreateItems(cargo, "orange_stardust", 1, "impure"), Is.EqualTo(InventoryResult.Success));
+        Assert.That(store.CreateItems(cargo, "pale_cyan_shard", 1, "ordinary"), Is.EqualTo(InventoryResult.Success));
+        fixture.Crafting.GetNode<TabBar>("%Tabs").CurrentTab = 2;
+        var menu = fixture.Crafting.GetNode<StationUpgradingMenu>("%Upgrading");
+        Pick(menu, menu.GetNode<Button>("%SelectTarget"));
+        Pick(menu, menu.GetNode<GridContainer>("%StardustSlots").GetChild<ClickableIconWithLabel>(0).Cell);
+        Press(Adjust(menu, "ammo_capacity_increased_T1"));
+        var status = menu.GetNode<Label>("%Remaining");
+        Assert.That(status.Text, Does.Contain("No stats change yet"));
+        Press(menu.GetNode<Button>("%Apply"));
+        fixture.Step();
+        Assert.That(store.GetItem(target).WeaponRuntimeState!.Capacity, Is.EqualTo(1));
+
+        Pick(menu, Shard(menu));
+        Press(Adjust(menu, "ammo_capacity_flat_T1"));
+        Press(Adjust(menu, "ammo_capacity_flat_T1"));
+        Press(Adjust(menu, "ammo_capacity_flat_T2"));
+        Assert.That(status.Text, Does.Not.Contain("No stats change yet"));
+        Press(menu.GetNode<Button>("%Apply"));
+        fixture.Step();
+        var weapon = store.GetItem(target).WeaponRuntimeState!;
+        Assert.That(weapon.Capacity, Is.EqualTo(22));
+        Assert.That(weapon.Rounds, Is.EqualTo(1));
     }
 
     [Test]

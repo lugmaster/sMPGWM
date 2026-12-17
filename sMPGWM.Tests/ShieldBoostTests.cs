@@ -7,25 +7,21 @@ namespace sMPGWM.Tests;
 public sealed class ShieldBoostTests
 {
     [Test]
-    public void TenShipTickCostAndCapacityClamp()
+    public void StackedBoostsClampCurrentShieldAsEachExpires()
     {
-        var states = new ShipRuntime[10];
         using var runtime = new AbilityRuntime(GameplayTestData.Load(variants: true));
-        for (var i = 0; i < states.Length; i++)
-        {
-            states[i] = ShipRuntimeFixture.WithShield(100, 40);
-            runtime.Cast("shieldCapacityBoost", new(states[i], states[i], 0), 0);
-            runtime.Cast("shieldVariant", new(states[i], states[i], 0), 0);
-        }
-        states[0].SetShieldCurrent(140);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        for (var tick = 1; tick <= 3600; tick++)
-            foreach (var state in states) state.Expire(tick);
-        clock.Stop();
-        TestContext.Out.WriteLine($"Shield ticks: 10 ships, two behaviours each, 3600 steps, {clock.Elapsed.TotalMilliseconds:F3} ms, {GC.GetAllocatedBytesForCurrentThread() - before} bytes");
-        Assert.That(states[0].Shield.Current, Is.EqualTo(100));
-        foreach (var state in states) Assert.That(state.Shield.Capacity, Is.EqualTo(100));
+        using var ship = ShipRuntimeFixture.WithShield(100, 40);
+        runtime.Cast("shieldCapacityBoost", new(ship, ship, 0), 0);
+        runtime.Cast("shieldVariant", new(ship, ship, 0), 0);
+        Assert.That(ship.Shield.Capacity, Is.EqualTo(175));
+        ship.SetShieldCurrent(170);
+
+        ship.Expire(600);
+        Assert.That(ship.Shield.Capacity, Is.EqualTo(150));
+        Assert.That(ship.Shield.Current, Is.EqualTo(150));
+        ship.Expire(1800);
+        Assert.That(ship.Shield.Capacity, Is.EqualTo(100));
+        Assert.That(ship.Shield.Current, Is.EqualTo(100));
     }
 
     [Test]

@@ -8,9 +8,9 @@ public static class AbilityEligibility
     public static AbilityActivationResult? Rejection(AbilityDefinition ability, TargetingDefinition targeting,
         in AbilityActivationContext context, ConsumableItemDefinition? consumable = null)
     {
-        if (CasterRejected(ability, context, out var abilityActivationResult)) return abilityActivationResult;
         var target = context.Target;
         var caster = context.Caster;
+        if (CasterRejection(ability, caster) is { } rejection) return rejection;
         var targets = consumable?.Targets ?? ability.Targets;
         var validRelation = targeting.Kind == TargetKind.Point ? target == caster : targets.Allows(caster, target);
         if (!validRelation || targeting.MechanicalOnly && !target.Mechanical || !target.AbilityAdmissionAvailable ||
@@ -33,40 +33,17 @@ public static class AbilityEligibility
             _ => AbilityActivationResult.InvalidTarget
         };
 
-    internal static bool CasterRejected(AbilityDefinition ability, AbilityActivationContext context,
-        out AbilityActivationResult? abilityActivationResult)
+    internal static AbilityActivationResult? CasterRejection(AbilityDefinition ability, ShipRuntime caster)
     {
-        if (!context.Caster.IsAlive)
-        {
-            abilityActivationResult = AbilityActivationResult.CasterIsDead;
-            return true;
-        }
+        if (!caster.IsAlive) return AbilityActivationResult.CasterIsDead;
+        if (caster.IsDisrupted || caster.ShipEffectState.Disables(DisabledCapability.Abilities) ||
+            caster.Blocked(ability.BlockedByConditions)) return AbilityActivationResult.BlockedByCondition;
+        return null;
+    }
 
-        if (context.Caster.ShipEffectState.Disables(DisabledCapability.Abilities))
-        {
-            abilityActivationResult = AbilityActivationResult.BlockedByCondition;
-            return true;
-        }
-
-        var conditions = context.Caster.Conditions;
-        for (var index = 0; index < conditions.Count; index++)
-        {
-            var condition = conditions[index];
-            if (condition == "disrupted")
-            {
-                abilityActivationResult = AbilityActivationResult.BlockedByCondition;
-                return true;
-            }
-
-            for (var blocked = 0; blocked < ability.BlockedByConditions.Count; blocked++)
-                if (condition == ability.BlockedByConditions[blocked])
-                {
-                    abilityActivationResult = AbilityActivationResult.BlockedByCondition;
-                    return true;
-                }
-        }
-
-        abilityActivationResult = null;
-        return false;
+    internal static bool CanPay(ShipRuntime caster, EffectDefinition effect, double energyCost, out double cost)
+    {
+        cost = effect is CloakEffect && caster.IsCloaked ? 0 : energyCost;
+        return cost == 0 || caster.PoweredSystemsAvailable && cost <= caster.Energy.Current;
     }
 }

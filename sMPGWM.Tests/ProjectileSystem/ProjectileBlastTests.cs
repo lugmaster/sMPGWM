@@ -14,6 +14,32 @@ namespace sMPGWM.Tests.ProjectileSystem;
 [Category("Godot")]
 public sealed class ProjectileBlastTests
 {
+    [Test]
+    public void DirectImpactOnlyPassesALivingAllowedContactToImpactAbilities()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        var target = world.SpawnEntity(new(Guid.NewGuid().ToString("N"), "fighter", Vector2.Zero, 0, Vector2.Zero));
+        target.ShipRuntime.SetFaction(2);
+        var buffer = new ShipController[1];
+        var health = target.ShipRuntime.Health.Current;
+
+        int Hit(TargetCategories targets, double damage)
+        {
+            ProjectileBlast.Apply(world, Vector2.Zero, 0, "shooter", 1, targets, TargetCategories.None,
+                target, 0, DamageRequest.Neutral(damage), 1, buffer, out var count);
+            return count;
+        }
+
+        Assert.That(Hit(TargetCategories.Allied, 10), Is.Zero);
+        Assert.That(target.ShipRuntime.Health.Current, Is.EqualTo(health));
+        Assert.That(Hit(TargetCategories.Enemy, 0), Is.EqualTo(1));
+        Assert.That(buffer[0], Is.SameAs(target));
+        Assert.That(Hit(TargetCategories.Enemy, 100000), Is.Zero);
+        Assert.That(buffer[0], Is.Null);
+        Assert.That(Hit(TargetCategories.Enemy, 0), Is.Zero);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void MixedTargetProjectileOnlyIgnoresTheLaunchingHullWhenAimingAway(bool self)

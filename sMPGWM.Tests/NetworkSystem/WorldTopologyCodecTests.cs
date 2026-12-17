@@ -1,7 +1,6 @@
 using Godot;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.NetworkSystem;
-using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Tests.NetworkSystem;
 
@@ -29,9 +28,13 @@ public sealed class WorldTopologyCodecTests
     [TestCase("zero")]
     [TestCase("overflow")]
     [TestCase("legacyString")]
+    [TestCase("shipName")]
+    [TestCase("shipOverflow")]
     [TestCase("vector")]
     [TestCase("nonfinite")]
     [TestCase("duplicate")]
+    [TestCase("invalidPeer")]
+    [TestCase("sharedShip")]
     public void MalformedTopologyIsRejected(string kind)
     {
         GameConfig.EnsureCompatibilityData();
@@ -48,9 +51,15 @@ public sealed class WorldTopologyCodecTests
             case "zero": row[0] = 0; break;
             case "overflow": row[0] = (long)int.MaxValue + 1; break;
             case "legacyString": participant[2] = entity; break;
+            case "shipName": row[1] = "fighter"; break;
+            case "shipOverflow": row[1] = long.MaxValue; break;
             case "vector": row[2] = Vector2.Zero; break;
             case "nonfinite": row[2] = double.PositiveInfinity; break;
             case "duplicate": entities.Add(row); break;
+            case "invalidPeer": participant[0] = 0; break;
+            case "sharedShip":
+                using (var second = new Godot.Collections.Array { 2, 1, 7 }) participants.Add(second);
+                break;
         }
         Assert.That(WorldTopologyCodec.TryRead(wire, index => index == 7 ? entity : null, out _), Is.False);
     }
@@ -64,7 +73,7 @@ public sealed class WorldTopologyCodecTests
                 using var nested = value.AsGodotArray();
                 AssertScalars(nested);
             }
-            else Assert.That(value.VariantType, Is.AnyOf(Variant.Type.Int, Variant.Type.Float, Variant.Type.String, Variant.Type.Bool));
+            else Assert.That(value.VariantType, Is.AnyOf(Variant.Type.Int, Variant.Type.Float));
         }
     }
 }

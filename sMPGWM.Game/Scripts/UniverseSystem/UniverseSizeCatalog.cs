@@ -28,10 +28,6 @@ public static class UniverseSizeCatalog
     // Tests: sMPGWM.Tests.UniverseSystem.UniverseGenerationTests
     // Tests: sMPGWM.Tests.AsteroidFieldGeneratorTests
     // Tests: sMPGWM.Tests.UniverseSystem.ProjectedCelestialIndexTests
-    // Tests: sMPGWM.Tests.UniverseSystem.CelestialOverlapTests
-    // Tests: sMPGWM.Tests.UniverseSystem.UniverseScaleExplorationTests
-    // Tests: sMPGWM.Tests.UniverseSystem.UniverseCameraBorderExplorationTests
-    // Tests: sMPGWM.Tests.UniverseSystem.ProposedUniverseSizeTests
     public static string ComposePresetDocument(string universeText, string celestialText, string size)
     {
         Read(universeText, celestialText, size, out var document);

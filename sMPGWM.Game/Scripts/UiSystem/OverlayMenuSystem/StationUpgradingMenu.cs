@@ -290,6 +290,7 @@ public partial class StationUpgradingMenu : VBoxContainer
             maximum == 0 ? "This equipment tier has no upgrade slots." :
             capacity == 0 && after == maximum ? "All upgrade slots are filled." :
             capacity == 0 ? "Choose an empty slot to insert an ingredient from ship cargo." :
+            used == capacity && preview == current ? "No stats change yet. Applying still consumes the ingredients and slots." :
             used == capacity ? "All modifiers allocated. Applying consumes the selected ingredients." :
             $"{capacity - used} modifier {(capacity - used == 1 ? "selection" : "selections")} remaining";
     }

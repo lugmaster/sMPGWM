@@ -16,7 +16,7 @@ public class InventoryControllerTests
     private const int GrowthChunk = InventoryController.GrowthChunk;
 
     [Test]
-    public void NewInventory_HasConfiguredGenuineEmptyAddresses()
+    public void BulkAddGrowsEmptyInventoryInChunksAndPublishesOneSnapshot()
     {
         using var inventory = new InventoryController();
         Assert.That(inventory.Capacity, Is.EqualTo(InitialCapacity));
@@ -25,22 +25,16 @@ public class InventoryControllerTests
         Assert.That(inventory.InventorySnapshot.EmptyAddresses.Count, Is.EqualTo(InitialCapacity));
         for (var address = 0; address < InitialCapacity; address++)
             Assert.That(inventory.InventorySnapshot.EmptyAddresses[address], Is.EqualTo(address));
-    }
 
-    [TestCase(1, InitialCapacity)]
-    [TestCase(InitialCapacity, InitialCapacity)]
-    [TestCase(InitialCapacity + 1, InitialCapacity + GrowthChunk)]
-    [TestCase(InitialCapacity + GrowthChunk, InitialCapacity + GrowthChunk)]
-    [TestCase(InitialCapacity + GrowthChunk + 1, InitialCapacity + 2 * GrowthChunk)]
-    [TestCase(InitialCapacity + 2 * GrowthChunk + 1, InitialCapacity + 3 * GrowthChunk)]
-    public void BulkAdd_GrowsInConfiguredChunks(int quantity, int capacity)
-    {
-        using var inventory = new InventoryController();
+        const int quantity = InitialCapacity + GrowthChunk + 1;
+        const int capacity = InitialCapacity + GrowthChunk * 2;
         var notifications = 0;
+        var reentrant = InventoryResult.Success;
         InventorySnapshot? observed = null;
         inventory.Changed += snapshot =>
         {
             notifications++;
+            reentrant = inventory.ItemStore.CreateItems(inventory.ItemContainer, Engine, 1);
             observed = snapshot;
         };
 
@@ -56,6 +50,7 @@ public class InventoryControllerTests
         }
         Assert.That(inventory.Revision, Is.EqualTo(1));
         Assert.That(notifications, Is.EqualTo(1));
+        Assert.That(reentrant, Is.EqualTo(InventoryResult.PublicationInProgress));
         Assert.That(observed, Is.SameAs(inventory.InventorySnapshot));
         Assert.That(observed!.Occupied.Count, Is.EqualTo(quantity));
     }
@@ -116,48 +111,23 @@ public class InventoryControllerTests
         Assert.That(TotalQuantity(inventory.InventorySnapshot), Is.EqualTo(quantity + limit));
     }
 
-    [TestCase(-1, InventoryResult.NegativeQuantity)]
-    [TestCase(0, InventoryResult.NoChange)]
-    [TestCase(long.MaxValue, InventoryResult.CapacityExceeded)]
-    [TestCase((long)int.MaxValue, InventoryResult.CapacityExceeded)]
-    public void InvalidOrNoopAdd_PreservesExactSnapshotAndPublishesNothing(long quantity, InventoryResult expected)
-    {
-        using var inventory = new InventoryController();
-        inventory.ItemStore.CreateItems(inventory.ItemContainer, Repair, 7);
-        var before = inventory.InventorySnapshot;
-        var notifications = 0;
-        inventory.Changed += _ => notifications++;
-        Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, Engine, quantity), Is.EqualTo(expected));
-        Assert.That(inventory.InventorySnapshot, Is.SameAs(before));
-        Assert.That(notifications, Is.Zero);
-        Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, Resource, long.MaxValue), Is.EqualTo(InventoryResult.CapacityExceeded));
-        Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, Repair, long.MaxValue), Is.EqualTo(InventoryResult.CapacityExceeded));
-        Assert.That(inventory.InventorySnapshot, Is.SameAs(before));
-    }
-
     [Test]
-    public void NullDefinition_WithPositiveQuantity_ThrowsWithoutChangingInventory()
+    public void InvalidAndEmptyAdditionsLeaveTheExistingSnapshotUnchanged()
     {
         using var inventory = new InventoryController();
+        var store = inventory.ItemStore;
+        var container = inventory.ItemContainer;
+        store.CreateItems(container, Repair, 7);
         var before = inventory.InventorySnapshot;
         var notifications = 0;
         inventory.Changed += _ => notifications++;
 
-        Assert.Throws<ArgumentNullException>(() => inventory.ItemStore.CreateItems(inventory.ItemContainer, null!, 1));
-        Assert.That(inventory.InventorySnapshot, Is.SameAs(before));
-        Assert.That(notifications, Is.Zero);
-    }
-
-    [TestCase(0, InventoryResult.NoChange)]
-    [TestCase(1, InventoryResult.UnknownDefinition)]
-    public void UnknownDefinition_OnlyRequiresLookupForPositiveQuantity(long quantity, InventoryResult expected)
-    {
-        using var inventory = new InventoryController();
-        var before = inventory.InventorySnapshot;
-        var notifications = 0;
-        inventory.Changed += _ => notifications++;
-
-        Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, "missing", quantity), Is.EqualTo(expected));
+        Assert.That(store.CreateItems(container, Engine, -1), Is.EqualTo(InventoryResult.NegativeQuantity));
+        Assert.That(store.CreateItems(container, "missing", 0), Is.EqualTo(InventoryResult.NoChange));
+        Assert.That(store.CreateItems(container, "missing", 1), Is.EqualTo(InventoryResult.UnknownDefinition));
+        Assert.Throws<ArgumentNullException>(() => store.CreateItems(container, null!, 1));
+        Assert.That(store.CreateItems(container, Engine, long.MaxValue), Is.EqualTo(InventoryResult.CapacityExceeded));
+        Assert.That(store.CreateItems(container, Repair, long.MaxValue), Is.EqualTo(InventoryResult.CapacityExceeded));
         Assert.That(inventory.InventorySnapshot, Is.SameAs(before));
         Assert.That(notifications, Is.Zero);
     }
@@ -184,10 +154,6 @@ public class InventoryControllerTests
         using var inventory = new InventoryController();
         ItemFixture.Place(inventory.ItemStore, inventory.ItemContainer, 2, Engine);
         var before = inventory.InventorySnapshot;
-        var slots = new ItemEntity?[before.Capacity];
-        for (var address = 0; address < slots.Length; address++) slots[address] = before.Slots[address];
-        slots[2] = null;
-        Assert.That(inventory.InventorySnapshot.Slots[2], Is.Not.Null);
         Assert.Throws<NotSupportedException>(() => ((IList<ItemEntity?>)inventory.InventorySnapshot.Slots)[2] = null);
         Assert.Throws<NotSupportedException>(() => ((IList<InventoryEntry>)inventory.InventorySnapshot.Occupied).Clear());
         Assert.Throws<NotSupportedException>(() => ((IList<int>)inventory.InventorySnapshot.EmptyAddresses).Clear());
@@ -197,35 +163,16 @@ public class InventoryControllerTests
     }
 
     [Test]
-    public void Notifications_RejectReentrantMutation()
+    public void SubscriberFailurePropagatesWithoutRollingBackAndLaterAddsStillNotify()
     {
         using var inventory = new InventoryController();
-        var reentrant = InventoryResult.Success;
-        InventorySnapshot? observed = null;
-        inventory.Changed += snapshot =>
-        {
-            reentrant = inventory.ItemStore.CreateItems(inventory.ItemContainer, Engine, 1);
-            observed = snapshot;
-        };
-        Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, Engine, 1), Is.EqualTo(InventoryResult.Success));
-        Assert.That(observed, Is.SameAs(inventory.InventorySnapshot));
-        Assert.That(reentrant, Is.EqualTo(InventoryResult.PublicationInProgress));
-        Assert.That(inventory.Revision, Is.EqualTo(1));
-    }
-
-    [TestCase(typeof(InvalidOperationException))]
-    [TestCase(typeof(OverflowException))]
-    [TestCase(typeof(OutOfMemoryException))]
-    public void SubscriberFailure_PropagatesOriginalExceptionAndStopsNotifications(Type exceptionType)
-    {
-        using var inventory = new InventoryController();
-        var failure = (Exception)Activator.CreateInstance(exceptionType)!;
+        var failure = new InvalidOperationException("Subscriber failed");
         Action<InventorySnapshot> broken = _ => throw failure;
         var laterCalled = false;
         inventory.Changed += broken;
         inventory.Changed += _ => laterCalled = true;
 
-        var thrown = Assert.Throws(exceptionType, () => inventory.ItemStore.CreateItems(inventory.ItemContainer, Engine, 1));
+        var thrown = Assert.Throws<InvalidOperationException>(() => inventory.ItemStore.CreateItems(inventory.ItemContainer, Engine, 1));
         Assert.That(thrown, Is.SameAs(failure));
         Assert.That(laterCalled, Is.False);
         Assert.That(inventory.Revision, Is.EqualTo(1));

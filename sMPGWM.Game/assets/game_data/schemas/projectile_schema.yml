@@ -100,8 +100,9 @@ properties:
           pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
         Speed:
           type: number
-          exclusiveMinimum: 0
-          maximum: 3.4028234663852886e+38
+          description: The squared speed must remain positive and finite at single precision.
+          minimum: 2.6469782757140506e-23
+          maximum: 1.8446742974197924e+19
         MaxLifetimeMs:
           type: number
           exclusiveMinimum: 0

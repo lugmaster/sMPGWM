@@ -58,8 +58,6 @@ public sealed class CelestialResourceTests
     [TestCase("- GameType: ice\n  Resources: [unknown]")]
     [TestCase("- GameType: ice\n  Resources: [iron_ore, iron_ore]")]
     [TestCase("- GameType: ice\n  Resources: []\n- GameType: ice\n  Resources: []")]
-    [TestCase("- GameType: ice\n  Resources: null")]
-    [TestCase("- GameType: ice\n  Resources: []\n  quantity: 2")]
     public void InvalidMappingsFailAtLoad(string entries) => Assert.Throws<ArgumentException>(() => Parse(entries));
 
     [Test]

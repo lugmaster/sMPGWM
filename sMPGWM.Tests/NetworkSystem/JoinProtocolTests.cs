@@ -80,19 +80,24 @@ internal class JoinProtocolTests
         Assert.That(host.Snapshot().Single().Value.Expired(160), Is.True);
     }
 
-    [TestCase(PeerJoinPhase.Connected)]
-    [TestCase(PeerJoinPhase.Verified)]
-    [TestCase(PeerJoinPhase.Spawning)]
-    public void HostTimesOutEveryPendingPhase(PeerJoinPhase phase)
+    [Test]
+    public void PendingPeersExpireAtTheirOwnPhaseDeadlines()
     {
         var host = new HostJoinProtocol(100);
         host.Begin(2, 0);
-        if (phase != PeerJoinPhase.Connected)
-            host.Advance(2, PeerJoinPhase.Connected, PeerJoinPhase.Verified, 0);
-        if (phase == PeerJoinPhase.Spawning)
-            host.Advance(2, PeerJoinPhase.Verified, PeerJoinPhase.Spawning, 0);
-        Assert.That(host.Snapshot().Single().Value.Expired(99), Is.False);
-        Assert.That(host.Snapshot().Single().Value.Expired(100), Is.True);
+        host.Begin(3, 0);
+        host.Begin(4, 0);
+        Assert.That(host.Advance(3, PeerJoinPhase.Connected, PeerJoinPhase.Verified, 10), Is.True);
+        Assert.That(host.Advance(4, PeerJoinPhase.Connected, PeerJoinPhase.Verified, 10), Is.True);
+        Assert.That(host.Advance(4, PeerJoinPhase.Verified, PeerJoinPhase.Spawning, 20), Is.True);
+        var peers = host.Snapshot();
+        Assert.That(peers.Length, Is.EqualTo(3));
+        foreach (var peer in peers)
+        {
+            var deadline = peer.Key switch { 2 => 100UL, 3 => 110UL, _ => 120UL };
+            Assert.That(peer.Value.Expired(deadline - 1), Is.False, peer.Value.Phase.ToString());
+            Assert.That(peer.Value.Expired(deadline), Is.True, peer.Value.Phase.ToString());
+        }
     }
 
     [Test]
@@ -158,23 +163,28 @@ internal class JoinProtocolTests
         Assert.That(client.Expired(10000), Is.False);
     }
 
-    [TestCase(ClientJoinPhase.AwaitingHello)]
-    [TestCase(ClientJoinPhase.AwaitingSnapshot)]
-    [TestCase(ClientJoinPhase.AwaitingItems)]
-    [TestCase(ClientJoinPhase.AwaitingCompletion)]
-    public void ClientCannotAdvanceAfterDeadline(ClientJoinPhase phase)
+    [Test]
+    public void ClientCannotAdvanceAfterDeadline()
     {
         var client = new ClientJoinProtocol(100);
         client.Begin("token", 0);
-        if (phase != ClientJoinPhase.AwaitingHello) client.AcceptHello("token", 0);
-        if (phase is ClientJoinPhase.AwaitingItems or ClientJoinPhase.AwaitingCompletion) client.ApplySnapshot(0);
-        if (phase == ClientJoinPhase.AwaitingCompletion) client.ApplyItems(0);
-        Assert.That(client.Expired(99), Is.False);
-        Assert.That(client.Expired(100), Is.True);
         Assert.That(client.AcceptHello("token", 100), Is.False);
-        Assert.That(client.ApplySnapshot(100), Is.False);
-        Assert.That(client.Complete(100), Is.False);
-        Assert.That(client.ApplyItems(100), Is.False);
+        Assert.That(client.Expired(100), Is.True);
+
+        client = new ClientJoinProtocol(100);
+        client.Begin("token", 0);
+        client.AcceptHello("token", 10);
+        Assert.That(client.ApplySnapshot(110), Is.False);
+        Assert.That(client.Expired(110), Is.True);
+
+        client = new ClientJoinProtocol(100);
+        client.Begin("token", 0);
+        client.AcceptHello("token", 10);
+        client.ApplySnapshot(20);
+        client.ApplyItems(30);
+        Assert.That(client.Expired(109), Is.False);
+        Assert.That(client.Complete(110), Is.False);
+        Assert.That(client.Expired(110), Is.True);
     }
 
     [Test]

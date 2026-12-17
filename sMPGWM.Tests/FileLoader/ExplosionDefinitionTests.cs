@@ -40,7 +40,6 @@ public sealed class ExplosionDefinitionTests
     }
 
     [TestCase("ship_presentations.yml", "ShipPresentations", "ExplosionId")]
-    [TestCase("space_station_presentations.yml", "SpaceStationPresentations", "ExplosionId")]
     [TestCase("explosion_definitions.yml", "ExplosionDefinitions", "SoundId")]
     [TestCase("space_station_definitions.yml", "SpaceStations", "PresentationId")]
     public void MissingReferenceReportsItsSourceAndField(string source, string root, string field)

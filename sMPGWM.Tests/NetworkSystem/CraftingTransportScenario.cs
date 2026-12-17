@@ -1,7 +1,5 @@
 using System.Reflection;
-using System.Text.Json;
 using Godot;
-using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using sMPGWM.Scripts.CraftingSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.InventorySystem;
@@ -12,28 +10,17 @@ using Session = sMPGWM.Tests.NetworkSystem.TradingTransportScenario.Session;
 
 namespace sMPGWM.Tests.NetworkSystem;
 
-public static class CraftingTransportScenario
+internal static class CraftingTransportScenario
 {
-    public static async Task<int> Run(Node host, string output, string mode, int port)
-    {
-        var evidence = new List<string>();
-        try
+    internal static Task Run(Node host, string output, string mode, int port) =>
+        mode switch
         {
-            if (mode == "server") await Server(host, output, port, evidence);
-            else if (mode == "observer") await Observer(host, output, port, evidence);
-            else await Client(host, output, port, evidence);
-            Write(output, mode + ".json", new { passed = true, transport = "ENet", participants = 3, evidence });
-            return 0;
-        }
-        catch (Exception error)
-        {
-            Write(output, mode + ".json", new { passed = false, error = error.ToString(), evidence });
-            LogManager.Error("Scenario failed.", error, channel: nameof(CraftingTransportScenario));
-            return 1;
-        }
-    }
+            "server" => Server(host, output, port),
+            "observer" => Observer(host, output, port),
+            _ => Client(host, output, port)
+        };
 
-    private static async Task Server(Node host, string output, int port, List<string> evidence)
+    private static async Task Server(Node host, string output, int port)
     {
         using var session = await Session.Start(host, false, port);
         var network = session.Network;
@@ -76,14 +63,12 @@ public static class CraftingTransportScenario
         Require(!world.Crafting.TryGet(station.Id, client.Account.RuntimeId, out _) &&
                 !world.Crafting.TryGet(station.Id, world.Players[observerPeer].Account!.RuntimeId, out _),
             "Destroyed station retained player queues.");
-        evidence.Add("Host reserved components, refunded canceled production, then completed one new unit for its owning account.");
-        evidence.Add("Station destruction removed host completed output and another player's active/pending work.");
         Mark(output, "destroyed");
         await session.Until(() => Exists(output, "client.done") && Exists(output, "observer.done"), "client destruction convergence");
         Mark(output, "server.done");
     }
 
-    private static async Task Client(Node host, string output, int port, List<string> evidence)
+    private static async Task Client(Node host, string output, int port)
     {
         using var session = await Session.Start(host, true, port);
         var network = session.Network;
@@ -172,9 +157,6 @@ public static class CraftingTransportScenario
         Require(atomicFailure == null, atomicFailure ?? "Atomic observers failed.");
         Require(observed.Contains("enqueue") && observed.Contains("cancel") && observed.Contains("pickup"),
             "Inventory observers did not exercise every aggregate transition.");
-        evidence.Add("Real RPC enqueue, cancel and pickup were each replayed before and after acknowledgment without duplication.");
-        evidence.Add("Inventory observers saw coherent wallet, queue and collection state for every accepted transaction.");
-        evidence.Add("Closing/reopening the menu preserved production and revealed exactly one private completed item.");
         Mark(output, "client.picked-up");
         await session.Until(() => Exists(output, "destroyed") && network.CurrentCrafting == null && !owner.ControlledShip.Docking.IsDocked,
             "replicated station destruction");
@@ -182,7 +164,7 @@ public static class CraftingTransportScenario
         await session.Until(() => Exists(output, "server.done"), "server acceptance");
     }
 
-    private static async Task Observer(Node host, string output, int port, List<string> evidence)
+    private static async Task Observer(Node host, string output, int port)
     {
         using var session = await Session.Start(host, true, port);
         var network = session.Network;
@@ -206,8 +188,6 @@ public static class CraftingTransportScenario
         Require(network.CraftingFeedback == CraftingResult.UnknownItem.ToString() && Empty(network.CurrentCrafting!.InventorySnapshot) &&
                 owner.Account.Balance == balance && Quantity(owner.ControlledShip.InventoryController.InventorySnapshot, "mixed_gases") == gas,
             "Cross-player pickup changed observer state.");
-        evidence.Add("Station recipe authorization and foreign-item pickup were rejected by the host without changing inventory/currency.");
-        evidence.Add("A second client never received the first client's queue or host/client finished output.");
         Mark(output, "observer.privacy-checked");
         await session.Until(() => Exists(output, "client.picked-up"), "first client collection");
         Require(network.RequestCraft(RecipeIndex("oxygen_recipe"), 2), "Observer independent queue request failed.");
@@ -266,7 +246,6 @@ public static class CraftingTransportScenario
         throw new InvalidOperationException("Missing item " + id);
     }
 
-    private static void Write(string output, string name, object value) => File.WriteAllText(Path.Combine(output, name), JsonSerializer.Serialize(value));
     private static bool Exists(string output, string name) => File.Exists(Path.Combine(output, name));
     private static void Mark(string output, string name) => File.WriteAllText(Path.Combine(output, name), "ready");
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }

@@ -90,7 +90,7 @@ public sealed class AreaEffectSimulation : IDisposable
 
     internal static void StepTemporary(GameWorld world, AbilityRuntime runtime, long tick)
     {
-        if (!world.AuthoritativeItems) return;
+        if (!world.AuthoritativeItems || world.Areas.Count == 0) return;
         var areas = world.Areas;
         var data = runtime.GameplayCatalogues;
         for (var i = areas.Count - 1; i >= 0; i--)

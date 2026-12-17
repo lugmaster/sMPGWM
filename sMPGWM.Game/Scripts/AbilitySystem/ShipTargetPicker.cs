@@ -35,9 +35,13 @@ internal static class ShipTargetPicker
     {
         if (!ship.IsVisibleInTree() || ship.IsQueuedForDeletion()) return false;
         var collision = ship.CollisionPolygon;
-        if (collision.Disabled && ship.ShipRuntime.IsAlive) return false;
-        var local = (ship.ShipPresentation.Visuals.GlobalTransform * collision.Transform).AffineInverse() * position;
+        var transform = ship.ShipPresentation.Visuals.GlobalTransform * collision.Transform;
         var assets = ShipPreparation.Get(ship.Definition.Presentation);
+        // The sum of squared axis lengths bounds the stretch even with skew or nonuniform scale.
+        var scaleSquared = transform.X.LengthSquared() + transform.Y.LengthSquared();
+        if (position.DistanceSquaredTo(transform.Origin) > assets.ColliderRadiusSquared * scaleSquared) return false;
+        if (collision.Disabled && ship.ShipRuntime.IsAlive) return false;
+        var local = transform.AffineInverse() * position;
         return assets.ColliderBounds.HasPoint(local) && Geometry2D.IsPointInPolygon(local, assets.Collider);
     }
 }

@@ -10,6 +10,22 @@ namespace sMPGWM.Tests;
 public sealed class AbilitySnapshotTests
 {
     [Test]
+    public void FullGameplaySnapshotUsesTheSameShipLimitAsWorldTopology()
+    {
+        var data = GameplayTestData.Load();
+        using var ship = ShipRuntimeFixture.WithCombatSystems();
+        using var rows = new Godot.Collections.Array();
+        for (var i = 0; i <= WorldTopology.MaxEntities; i++)
+        {
+            if (i == WorldTopology.MaxEntities)
+                Assert.That(GameplaySnapshotCodec.TryDecode(rows, data, out _), Is.True);
+            using var row = GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), ship.CaptureForSync(), data);
+            rows.Add(row);
+        }
+        Assert.That(GameplaySnapshotCodec.TryDecode(rows, data, out _), Is.False);
+    }
+
+    [Test]
     public void MultipleBehavioursRoundTripAndMalformedSnapshotsAreRejected()
     {
         var data = GameplayTestData.Load(variants: true);
@@ -43,9 +59,18 @@ public sealed class AbilitySnapshotTests
         {
             var row = GameplaySnapshotCodec.Encode(entity, host.CaptureForSync(), data);
             var behaviours = row[3].AsGodotArray();
-            if (mode == "unknown") behaviours[0].AsGodotArray()[0] = "missing";
-            else if (mode == "duplicateDefinition") behaviours.Add(new Godot.Collections.Array { "shieldCapacityBoost", 999L, 1800L, 0, 0 });
-            else if (mode == "duplicateInstance") behaviours.Add(new Godot.Collections.Array { "shieldVariant", host.ActiveBehaviours[0].RuntimeId, 1800L, 0, 0 });
+            if (mode == "unknown") behaviours[0].AsGodotArray()[0] = data.Behaviours.All.Count;
+            else if (mode is "duplicateDefinition" or "duplicateInstance")
+            {
+                using var duplicate = behaviours[0].AsGodotArray().Duplicate();
+                if (mode == "duplicateDefinition") duplicate[1] = 999L;
+                else
+                {
+                    duplicate[0] = data.Behaviours.GetIndexById("shieldVariant");
+                    duplicate[2] = host.AuthoritativeTick + 600;
+                }
+                behaviours.Add(duplicate);
+            }
             else if (mode == "negativeDeadline") behaviours[0].AsGodotArray()[2] = -1L;
             else if (mode == "nan") row[2] = double.NaN;
             else for (var i = 0; i <= ShipRuntime.MaxBehaviours; i++) behaviours.Add(new Godot.Collections.Array());
@@ -63,7 +88,6 @@ public sealed class AbilitySnapshotTests
         Assert.That(GameplaySnapshotCodec.TryDecode(tenShips, data, out entries), Is.True);
         Assert.That(entries.Length, Is.EqualTo(10));
         var bytes = GD.VarToBytes(tenShips).Length;
-        TestContext.Out.WriteLine($"Gameplay snapshot: ten ships, two behaviours each, {bytes} bytes.");
         // Include held-tool demand, stack progress, attribution and fade state.
         Assert.That(bytes, Is.LessThan(4096 + 10 * 12 + 20 * 64));
     }
@@ -129,9 +153,9 @@ public sealed class AbilitySnapshotTests
             if (mode == "sameSource") second[4] = 1;
             else if (mode == "zeroSource") second[4] = 0;
             else if (mode == "negativeSource") second[4] = -1;
-            else if (mode == "unknownKind") second[3] = 2;
+            else if (mode == "unknownKind") second[3] = int.MaxValue;
             else if (mode == "timedSource") second[2] = 100;
-            else second[0] = "shieldCapacityBoost";
+            else second[0] = data.Behaviours.GetIndexById("shieldCapacityBoost");
             using var invalid = new Godot.Collections.Array { row };
             Assert.That(GameplaySnapshotCodec.TryDecode(invalid, data, out _), Is.False, mode);
         }

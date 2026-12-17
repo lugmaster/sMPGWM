@@ -853,7 +853,7 @@ public sealed class WeaponSimulationTests
     }
 
     [Test]
-    public void TenShipCombatMeasuresOverlappingCloudsStackedInfectionAndLateJoin()
+    public void TenShipCombatReplicatesOverlappingCloudsAndStackedInfectionToLateJoiners()
     {
         var world = CreateWorld();
         var data = GameplayDefinitions.Current;
@@ -909,18 +909,9 @@ public sealed class WeaponSimulationTests
             }
             for (var tick = 0; tick < 240; tick++) Run(tick);
             impacts = rows = 0;
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            var start = System.Diagnostics.Stopwatch.GetTimestamp();
             for (var tick = 240; tick <= 366; tick++) Run(tick);
-            var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start);
-            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            MeasureLateJoin(world, weapons, ships, session, 366, Index);
-            before = GC.GetAllocatedBytesForCurrentThread();
-            start = System.Diagnostics.Stopwatch.GetTimestamp();
+            VerifyLateJoin(world, weapons, ships, session, 366, Index);
             for (var tick = 367; tick < 600; tick++) Run(tick);
-            elapsed += System.Diagnostics.Stopwatch.GetElapsedTime(start);
-            allocated += GC.GetAllocatedBytesForCurrentThread() - before;
-            TestContext.Out.WriteLine($"360 steps, 180 network ticks, {impacts} impacts, {rows} gameplay deltas, {elapsed.TotalMilliseconds:F2} ms, {allocated} managed bytes");
             Assert.That(impacts, Is.EqualTo(6));
             Assert.That(rows, Is.Positive);
             Assert.That(world.Projectiles.Rejected, Is.Zero);
@@ -933,12 +924,10 @@ public sealed class WeaponSimulationTests
         }
     }
 
-    private static void MeasureLateJoin(GameWorld world, WeaponSimulation weapons, ShipController[] ships,
+    private static void VerifyLateJoin(GameWorld world, WeaponSimulation weapons, ShipController[] ships,
         Guid session, long tick, Func<string, int> index)
     {
         var data = GameplayDefinitions.Current;
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var start = System.Diagnostics.Stopwatch.GetTimestamp();
         using var snapshot = new Godot.Collections.Array();
         foreach (var ship in ships)
         {
@@ -959,9 +948,6 @@ public sealed class WeaponSimulationTests
         packet = new byte[ProjectileEventCodec.HeaderBytes + flights.Length * ProjectileEventCodec.FlightBytes];
         ProjectileEventCodec.EncodeInto(session, tick, flights, packet, profileCount);
         valid &= ProjectileEventCodec.TryDecode(packet, flights, profileCount, out _, out _, out var flightCount);
-        var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        TestContext.Out.WriteLine($"Late join encode/decode {elapsed.TotalMilliseconds:F2} ms, {allocated} managed bytes");
         Assert.That(valid, Is.True);
         Assert.That(flightCount, Is.EqualTo(2));
         Assert.That(areaCount, Is.EqualTo(2));

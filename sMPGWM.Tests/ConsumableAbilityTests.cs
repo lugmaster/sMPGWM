@@ -110,10 +110,11 @@ public sealed class ConsumableAbilityTests
         EquipHeal(context);
         using var transfers = new InventoryEquipmentTransferService(context.InventoryController, context.EquipmentController);
         var ready = true;
+        var checks = 0;
         using var hotbar = new ItemHotbarController(context.InventoryController, context.EquipmentController, transfers)
         {
             SupportsAbility = id => GameplayDefinitions.Current.AbilityDefinitions.IsSupported(id, out _),
-            AbilityAvailable = (_, _) => ready
+            AbilityAvailable = (_, _) => { checks++; return ready; }
         };
         context.ItemStore.CreateItems(context.InventoryController.ItemContainer, "repair_drone", 2);
         var session = transfers.OpenEditSession();
@@ -121,6 +122,9 @@ public sealed class ConsumableAbilityTests
         Assert.That(hotbar.Assign(new(session, hotbar.Revision, 0, ItemCellAddress.Inventory(0),
             context.InventoryController.InventorySnapshot.Slots[0]!.Id, context.InventoryController.Revision, context.EquipmentController.Revision)), Is.EqualTo(HotbarResult.Success));
         Assert.That(hotbar.CaptureAbilitySelection(), Is.EqualTo(new[] { new AbilitySelectionEntry("raiseHealth", AbilitySourceKind.Consumable, "repair_drone") }));
+        checks = 0;
+        for (var i = 0; i < hotbar.Entries.Count; i++) hotbar.Resolve(i);
+        Assert.That(checks, Is.EqualTo(1), "Each hotbar cell should only check its own ability.");
         ready = false;
         Assert.That(hotbar.Resolve(0).Available, Is.False);
         Assert.That(hotbar.Activate(0, _ => Assert.Fail(), _ => Assert.Fail()), Is.EqualTo(HotbarResult.Unavailable));

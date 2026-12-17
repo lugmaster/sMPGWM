@@ -50,7 +50,7 @@ public sealed class TradingServiceTests
     }
 
     [Test]
-    public void PurchaseAndSaleCommitExactStackWithAllBalancesBeforeObservers()
+    public void PurchaseCommitsTheExactStackAndBalancesBeforeNotifyingObservers()
     {
         var quantity = _resource.StackLimit;
         var source = Source(true);
@@ -90,26 +90,19 @@ public sealed class TradingServiceTests
     }
 
     [Test]
-    public void PartialPurchaseLeavesSourceIdentityAndMovesNewSplitIdentity()
-    {
-        var source = Source(true);
-        Assert.That(Trade(12), Is.EqualTo(TradeResult.Success));
-        Assert.That(_store.GetItem(source).Count, Is.EqualTo(_resource.StackLimit - 12));
-        Assert.That(_store.GetLocation(source).ContainerId, Is.EqualTo(_trader.Inventory.ItemContainer.Id));
-        Assert.That(_cargo.Entities[0]!.Id, Is.Not.EqualTo(source));
-        Assert.That(_cargo.Entities[0]!.Count, Is.EqualTo(12));
-    }
-
-    [Test]
-    public void TargetedDropDoesNotMergeIntoOtherSlotsOrPartiallyFulfil()
+    public void TargetedPurchaseSplitsTheVendorStackOnlyWhenTheWholeOrderFits()
     {
         _store.CreateItems(_cargo, _resource.Id, _resource.StackLimit - 2);
         var first = _cargo.Entities[0]!;
+        var source = Source(true);
         Assert.That(Trade(3, destinationSlot: 0), Is.EqualTo(TradeResult.CargoFull));
         Assert.That(_cargo.Entities[0], Is.SameAs(first));
         Assert.That(Trade(3, destinationSlot: 3), Is.EqualTo(TradeResult.Success));
         Assert.That(_cargo.Entities[0], Is.SameAs(first));
         Assert.That(_cargo.Entities[3]!.Count, Is.EqualTo(3));
+        Assert.That(_cargo.Entities[3]!.Id, Is.Not.EqualTo(source));
+        Assert.That(_store.GetItem(source).Count, Is.EqualTo(_resource.StackLimit - 3));
+        Assert.That(_store.GetLocation(source).ContainerId, Is.EqualTo(_trader.Inventory.ItemContainer.Id));
     }
 
     [TestCase(1)]
@@ -205,7 +198,7 @@ public sealed class TradingServiceTests
     }
 
     [Test]
-    public void ReplenishmentRefillsInOneStepAndPreservesMoney()
+    public void RestockFillsShortagesButPreservesResaleSurplusAndAccountBalances()
     {
         Assert.That(Trade(7), Is.EqualTo(TradeResult.Success));
         var balance = _trader.Account.Balance;
@@ -216,23 +209,14 @@ public sealed class TradingServiceTests
         Assert.That(_trader.Account.Balance, Is.EqualTo(balance));
         Assert.That(_trader.Account.Revision, Is.EqualTo(1));
         Assert.That(_trader.Revision, Is.EqualTo(2));
-    }
 
-    [Test]
-    public void ReplenishmentPreservesSurplusBoughtFromPlayer()
-    {
-        Assert.That(_store.CreateItems(_cargo, _resource.Id, 7), Is.EqualTo(InventoryResult.Success));
         Assert.That(Trade(7, false), Is.EqualTo(TradeResult.Success));
-        var balance = _trader.Account.Balance;
-        Assert.That(_service.Replenish(_trader, 300), Is.True);
-        Assert.Multiple(() =>
-        {
-            Assert.That(_trader.Stock[0], Is.EqualTo(_trader.RestockTarget + 7));
-            Assert.That(_trader.NextReplenishmentTick, Is.EqualTo(600));
-            Assert.That(_trader.Account.Balance, Is.EqualTo(balance));
-            Assert.That(_trader.Account.Revision, Is.EqualTo(1));
-            Assert.That(_trader.Revision, Is.EqualTo(2));
-        });
+        balance = _trader.Account.Balance;
+        Assert.That(_service.Replenish(_trader, 1200), Is.True);
+        Assert.That(_trader.Stock[0], Is.EqualTo(_trader.RestockTarget + 7));
+        Assert.That(_trader.NextReplenishmentTick, Is.EqualTo(1500));
+        Assert.That(_trader.Account.Balance, Is.EqualTo(balance));
+        Assert.That(_trader.Account.Revision, Is.EqualTo(2));
         Assert.That(Trade(7), Is.EqualTo(TradeResult.Success));
         Assert.That(_trader.Stock[0], Is.EqualTo(_trader.RestockTarget));
         Assert.That(Quantity(), Is.EqualTo(7));
@@ -273,7 +257,10 @@ public sealed class TradingServiceTests
         _trader.Account.Install(unitPrice * 3, 0);
         Assert.That(Trade(2, false), Is.EqualTo(TradeResult.Success));
         Assert.That(_trader.Stock[0], Is.EqualTo(_trader.RestockTarget + 2));
+        var revision = _cargo.Revision;
         Assert.That(Trade(2, false), Is.EqualTo(TradeResult.InsufficientTraderFunds));
+        Assert.That(_cargo.Revision, Is.EqualTo(revision));
+        Assert.That(Quantity(), Is.EqualTo(3));
         Assert.That(Trade(1, false), Is.EqualTo(TradeResult.Success));
         Assert.That(Trade(1, false), Is.EqualTo(TradeResult.InsufficientTraderFunds));
         Assert.Multiple(() =>
@@ -309,22 +296,6 @@ public sealed class TradingServiceTests
         Assert.That(_trader.Revision, Is.Zero);
         Assert.That(_cargo.Revision, Is.Zero);
         Assert.That(_player.Balance, Is.EqualTo(1000000000));
-    }
-
-    [Test]
-    public void SaleRejectsMissingCargoAndTraderFundsWithoutMutation()
-    {
-        _store.CreateItems(_cargo, _resource.Id, 3);
-        Assert.That(Trade(9, false), Is.EqualTo(TradeResult.InsufficientCargo));
-        _trader.Account.Install(0, _trader.Account.Revision);
-        var balance = _player.Balance;
-        var revision = _cargo.Revision;
-        Assert.That(Trade(1, false), Is.EqualTo(TradeResult.InsufficientTraderFunds));
-        Assert.That(Quantity(), Is.EqualTo(3));
-        Assert.That(_player.Balance, Is.EqualTo(balance));
-        Assert.That(_cargo.Revision, Is.EqualTo(revision));
-        Assert.That(_trader.Stock[0], Is.EqualTo(_trader.RestockTarget));
-        Assert.That(_trader.Revision, Is.Zero);
     }
 
     [Test]

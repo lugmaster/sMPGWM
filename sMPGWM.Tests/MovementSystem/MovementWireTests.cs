@@ -27,18 +27,13 @@ public sealed class MovementWireTests
         var baseline = fixture.Snapshot(session, 3, new[] { sample });
         Assert.That(fixture.ReadSnapshot(baseline, out _, out _, out var samples), Is.True);
         Assert.That(samples[0].Input, Is.EqualTo(firing with { WeaponTarget = 0 }));
-    }
-
-    [TestCase(long.MinValue)]
-    [TestCase(-long.MaxValue)]
-    [TestCase(1L + int.MaxValue)]
-    public void CommandsRejectInvalidTargetDomains(long target)
-    {
-        var fixture = new MovementCodecFixture();
-        var input = new ShipInputState { FireMask = 1, WeaponTarget = target };
-        Assert.That(MovementWire.Valid(input), Is.False);
-        var bytes = fixture.Commands(Guid.NewGuid(), Guid.NewGuid().ToString("N"), 1, [new(1, input)]);
-        Assert.That(fixture.ReadCommands(bytes, out _, out _, out _, out _), Is.False);
+        foreach (var target in new[] { -long.MaxValue, 1L + int.MaxValue })
+        {
+            var invalid = firing with { WeaponTarget = target };
+            Assert.That(MovementWire.Valid(invalid), Is.False);
+            var rejected = fixture.Commands(session, id, 1, [new(1, invalid)]);
+            Assert.That(fixture.ReadCommands(rejected, out _, out _, out _, out _), Is.False, $"Target {target}");
+        }
     }
 
     [Test]

@@ -9,7 +9,7 @@ from batch_config import DEFAULTS, atlas_layout, frame_dimensions, resolve_seeds
 
 
 class BatchConfigTests(unittest.TestCase):
-    def test_default_atlas_contains_every_rotation_frame(self):
+    def test_atlas_size_uses_defaults_and_partial_overrides(self):
         config = validate_config({})
         layout = atlas_layout(config)
         self.assertEqual(config, DEFAULTS)
@@ -17,7 +17,6 @@ class BatchConfigTests(unittest.TestCase):
             "columns": 12, "rows": 12, "width": 768, "height": 768, "frame_count": 136,
         })
 
-    def test_partial_settings_merge_without_mutating_defaults(self):
         config = validate_config({"variants": "plain", "frame_count": 3, "atlas_columns": 2})
         self.assertEqual(atlas_layout(config)["rows"], 2)
         self.assertEqual(DEFAULTS["variants"], "all")
@@ -36,7 +35,6 @@ class BatchConfigTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 validate_config(payload)
 
-    def test_render_and_atlas_budgets(self):
         for payload in (
             {"asteroid_count": 16, "frame_count": 64},
             {"frame_count": 64, "resolution": 256},
@@ -59,7 +57,6 @@ class BatchConfigTests(unittest.TestCase):
                 self.assertEqual(effective['resolution'], resolution)
                 self.assertEqual(resolve_seeds(effective), (effective, seeds))
 
-    def test_invalid_frame_size_types_and_unsupported_rectangles(self):
         for resolution in (True, 64.0, '64', '64x64', '32x64', '128x256',
                            '64X128', '64 x 128', None, [64, 128], {'width': 64}):
             with self.subTest(resolution=resolution), self.assertRaises(ValueError):

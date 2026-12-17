@@ -104,6 +104,41 @@ public sealed class LocalBindingIntegrationTests
     }
 
     [Test]
+    public void CloakRemainsSelectableWhileChargingAndDecloakingCostsNoEnergy()
+    {
+        WithHost((session, _, canvas) =>
+        {
+            var ship = session.PlayerController.PlayerSession!.ControlledShip!;
+            var runtime = ship.ShipRuntime;
+            var equipment = ship.EquipmentController;
+            const string slot = "hightech_slot_2";
+            var module = Support.ItemFixture.Place(ship.InventoryController.ItemStore, equipment.ItemContainer,
+                equipment.FindSlot(slot), "cloaking_device");
+            var hotbar = session.ItemHotbarController;
+            var transfers = (InventoryEquipmentTransferService)CanvasBinding(canvas, "_transfers")!;
+            var edit = transfers.OpenEditSession();
+            hotbar.SetEditSession(edit);
+            Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, ItemCellAddress.Equipment(slot), module.Id,
+                ship.InventoryController.Revision, equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+            var source = AbilitySource.Equipment(slot, checked((long)module.Id.Value));
+            Assert.That(hotbar.Resolve(0).Available, Is.True);
+            Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "cloak", source, ship, 1),
+                Is.EqualTo(AbilityActivationResult.InsufficientEnergy));
+            for (var tick = 1; tick <= 120; tick++) runtime.AdvanceResources(tick);
+            Assert.That(hotbar.Resolve(0).Available, Is.True);
+            Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "cloak", source, ship, 121),
+                Is.EqualTo(AbilityActivationResult.Accepted));
+            Assert.That(runtime.TrySpendEnergy(runtime.Energy.Current - 1), Is.True);
+            Assert.That(runtime.IsCloaked, Is.True);
+            Assert.That(hotbar.Resolve(0).Available, Is.True);
+            Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "cloak", source, ship, 122),
+                Is.EqualTo(AbilityActivationResult.Accepted));
+            Assert.That(runtime.Energy.Current, Is.EqualTo(1).Within(1e-8));
+            Assert.That(hotbar.Resolve(0).Available, Is.False);
+        });
+    }
+
+    [Test]
     public void ShipDeathDisablesAbilitiesAndDetachmentClearsPresentation()
     {
         WithHost((session, world, canvas) =>

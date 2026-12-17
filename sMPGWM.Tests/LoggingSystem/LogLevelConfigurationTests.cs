@@ -26,48 +26,34 @@ public sealed class LogLevelConfigurationTests
         LogManager.Instance.MinLogLevel = _originalLevel;
     }
 
-    [TestCase("Trace", LogLevel.Trace)]
-    [TestCase("Debug", LogLevel.Debug)]
-    [TestCase("Info", LogLevel.Info)]
-    [TestCase("Warning", LogLevel.Warning)]
-    [TestCase("Error", LogLevel.Error)]
-    [TestCase(" info ", LogLevel.Info)]
-    public void ConfigOverridesAddonMinimum(string name, LogLevel expected)
-    {
-        ConfigLoader.Instance.SetValue("general", "log_level_value", name);
-        ConfigLoader.Instance.ApplyLogLevel();
-        Assert.That(LogManager.Instance.MinLogLevel, Is.EqualTo(expected));
-        Assert.That(LogManager.IsLevelEnabled(LogLevel.Error, "ConfigTest"), Is.True);
-    }
-
-    [TestCase("")]
-    [TestCase("Verbose")]
-    [TestCase("1")]
-    [TestCase("17")]
-    [TestCase("Debug, Info")]
-    public void InvalidNamesFailWithoutChangingLevel(string name)
-    {
-        ConfigLoader.Instance.SetValue("general", "log_level_value", name);
-        Assert.Throws<InvalidOperationException>(() => ConfigLoader.Instance.ApplyLogLevel());
-        Assert.That(LogManager.Instance.MinLogLevel, Is.EqualTo(_originalLevel));
-    }
-
     [Test]
-    public void NumericConfigValuesAreRejected()
-    {
-        ConfigLoader.Instance.SetValue("general", "log_level_value", 2);
-        Assert.Throws<InvalidOperationException>(() => ConfigLoader.Instance.ApplyLogLevel());
-    }
-
-    [Test]
-    public void VerbosityDoesNotChangeMultiplayerCompatibility()
+    public void ChangingLogLevelUpdatesFilteringWithoutAffectingMultiplayerCompatibility()
     {
         var loader = ConfigLoader.Instance;
         var before = ChecksumGenerator.Compute(loader.CaptureValues());
-        foreach (var level in new[] { "Trace", "Debug", "Info", "Warning", "Error" })
+        foreach (var expected in new[] { LogLevel.Trace, LogLevel.Debug, LogLevel.Info, LogLevel.Warning, LogLevel.Error })
         {
-            loader.SetValue("general", "log_level_value", level);
-            Assert.That(ChecksumGenerator.Compute(loader.CaptureValues()), Is.EqualTo(before));
+            var name = expected == LogLevel.Info ? " info " : expected.ToString();
+            loader.SetValue("general", "log_level_value", name);
+            loader.ApplyLogLevel();
+            Assert.That(LogManager.Instance.MinLogLevel, Is.EqualTo(expected), name);
+            Assert.That(LogManager.IsLevelEnabled(LogLevel.Error, "ConfigTest"), Is.True, name);
+            Assert.That(ChecksumGenerator.Compute(loader.CaptureValues()), Is.EqualTo(before), name);
         }
+    }
+
+    [Test]
+    public void InvalidNamesAndNumericValuesLeaveTheCurrentLevelIntact()
+    {
+        var loader = ConfigLoader.Instance;
+        foreach (var name in new[] { "", "Verbose", "1", "17", "Debug, Info" })
+        {
+            loader.SetValue("general", "log_level_value", name);
+            Assert.Throws<InvalidOperationException>(() => loader.ApplyLogLevel(), name);
+            Assert.That(LogManager.Instance.MinLogLevel, Is.EqualTo(_originalLevel), name);
+        }
+        loader.SetValue("general", "log_level_value", 2);
+        Assert.Throws<InvalidOperationException>(() => loader.ApplyLogLevel());
+        Assert.That(LogManager.Instance.MinLogLevel, Is.EqualTo(_originalLevel));
     }
 }

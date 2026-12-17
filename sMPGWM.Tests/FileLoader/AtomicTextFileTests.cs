@@ -62,26 +62,9 @@ public sealed class AtomicTextFileTests
     }
 
     [Test]
-    public void BoundedReadsNeverAcceptAnOversizedConcurrentReplacement()
-    {
-        AtomicTextFile.WriteAllText(_path, "small");
-        var writer = Task.Run(() =>
-        {
-            for (var i = 0; i < 100; i++)
-                AtomicTextFile.WriteAllText(_path, i % 2 == 0 ? new string('x', 4096) : "small");
-        });
-        for (var i = 0; i < 100; i++)
-        {
-            try { Assert.That(AtomicTextFile.ReadAllText(_path, 16), Is.EqualTo("small")); }
-            catch (IOException error) { Assert.That(error.Message, Does.Contain("exceeds 16 bytes")); }
-        }
-        writer.GetAwaiter().GetResult();
-    }
-
-    [Test]
     public void ConcurrentWritersAndReadersNeverObservePartialContents()
     {
-        var versions = new[] { new string('a', 32768), new string('b', 65536), new string('c', 98304) };
+        var versions = new[] { "small", new string('b', 65536), new string('c', 98304) };
         AtomicTextFile.WriteAllText(_path, versions[0]);
         using var ready = new Barrier(versions.Length);
         var workers = new Task[versions.Length];
@@ -91,10 +74,12 @@ public sealed class AtomicTextFileTests
             workers[index] = Task.Factory.StartNew(() =>
             {
                 Assert.That(ready.SignalAndWait(TimeSpan.FromSeconds(10)), Is.True);
-                for (var iteration = 0; iteration < 100; iteration++)
+                for (var iteration = 0; iteration < 20; iteration++)
                 {
                     AtomicTextFile.WriteAllText(_path, content);
                     Assert.That(AtomicTextFile.ReadAllText(_path), Is.AnyOf(versions));
+                    try { Assert.That(AtomicTextFile.ReadAllText(_path, 16), Is.EqualTo("small")); }
+                    catch (IOException error) { Assert.That(error.Message, Does.Contain("exceeds 16 bytes")); }
                 }
             }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }

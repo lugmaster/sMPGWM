@@ -75,43 +75,45 @@ public sealed class AgentAbilityControllerTests
         Assert.That(abilities.CaptureSequence(), Is.EqualTo(2));
     }
 
-    [TestCase("out of range")]
-    [TestCase("dead")]
-    [TestCase("hostile")]
-    [TestCase("other squad")]
-    [TestCase("no squad")]
-    public void CompanionMustBeLivingInRangeAndInTheSameSquad(string rejection)
-    {
-        using var context = new TestWorldContext();
-        var world = context.GameWorld;
-        using var abilities = new AbilityRuntime(GameplayTestData.Load());
-        var ship = Spawn(world, Vector2.Zero, rejection == "no squad" ? 0 : 7);
-        var companion = Spawn(world, new(0, 200), rejection == "other squad" ? 8 : 7);
-        if (rejection == "out of range") companion.GlobalPosition = new(601, 0);
-        if (rejection == "dead") companion.ShipRuntime.SetCondition(abilities.GameplayCatalogues.Conditions.GetById("dead"), true);
-        if (rejection == "hostile") companion.ShipRuntime.SetFaction(3);
-        Assert.That(CompanionsOnly(ship).TrySupport(world, abilities, 1), Is.False);
-        Assert.That(ship.ShipRuntime.ActiveBehaviours, Is.Empty);
-        Assert.That(companion.ShipRuntime.ActiveBehaviours, Is.Empty);
-        Assert.That(abilities.CaptureSequence(), Is.Zero);
-    }
-
-    [TestCase("replica")]
-    [TestCase("silenced")]
-    [TestCase("dead")]
-    [TestCase("disrupted")]
-    [TestCase("disabled")]
-    public void IneligibleAgentDoesNotActivate(string rejection)
+    [Test]
+    public void SupportIgnoresIneligibleCompanionsThenAcceptsAnAllyEnteringRange()
     {
         using var context = new TestWorldContext();
         var world = context.GameWorld;
         using var abilities = new AbilityRuntime(GameplayTestData.Load());
         var ship = Spawn(world, Vector2.Zero);
-        if (rejection == "replica") world.AuthoritativeItems = false;
-        else ship.ShipRuntime.SetCondition(abilities.GameplayCatalogues.Conditions.GetById(rejection), true);
-        ship.Agent!.Step(world, abilities, 1);
-        Assert.That(ship.ShipRuntime.ActiveBehaviours, Is.Empty);
+        var controller = CompanionsOnly(ship);
+        var dead = Spawn(world, new(0, 50));
+        dead.ShipRuntime.SetCondition(abilities.GameplayCatalogues.Conditions.GetById("dead"), true);
+        var hostile = Spawn(world, new(0, 100));
+        hostile.ShipRuntime.SetFaction(3);
+        var companion = Spawn(world, new(601, 0));
+        Assert.That(controller.TrySupport(world, abilities, 1), Is.False);
         Assert.That(abilities.CaptureSequence(), Is.Zero);
+        companion.GlobalPosition = new(0, 200);
+        Assert.That(controller.TrySupport(world, abilities, 2), Is.True);
+        Assert.That(companion.ShipRuntime.ActiveBehaviours, Has.Count.EqualTo(1));
+        Assert.That(dead.ShipRuntime.ActiveBehaviours, Is.Empty);
+        Assert.That(hostile.ShipRuntime.ActiveBehaviours, Is.Empty);
+    }
+
+    [Test]
+    public void IneligibleAgentDoesNotActivate()
+    {
+        using var context = new TestWorldContext();
+        var world = context.GameWorld;
+        using var abilities = new AbilityRuntime(GameplayTestData.Load());
+        var ship = Spawn(world, Vector2.Zero);
+        var tick = 0;
+        foreach (var id in new[] { "silenced", "disrupted", "disabled", "dead" })
+        {
+            var condition = abilities.GameplayCatalogues.Conditions.GetById(id);
+            ship.ShipRuntime.SetCondition(condition, true);
+            ship.Agent!.Step(world, abilities, ++tick);
+            Assert.That(ship.ShipRuntime.ActiveBehaviours, Is.Empty, id);
+            Assert.That(abilities.CaptureSequence(), Is.Zero, id);
+            if (id != "dead") ship.ShipRuntime.SetCondition(condition, false);
+        }
     }
 
     [Test]

@@ -335,13 +335,11 @@ public partial class NetworkManager
             if (send(peer, request, feedback, state) != Error.Ok) return;
         }
         else if (peer == 1) ApplyTradingState(request, feedback, state, true);
-        else
-        {
-            if (RpcId(peer, nameof(ReceiveTradingState), SynchronizationCoordinator!.SessionWireIdentity,
-                    request, feedback, state) != Error.Ok) return;
+        else if (RpcId(peer, nameof(ReceiveTradingState), SynchronizationCoordinator!.SessionWireIdentity,
+                     request, feedback, state) != Error.Ok) return;
+        if (peer != 1)
             _publishedItemRevisions[peer] = (owner.ControlGeneration, owner.ControlledShip!.InventorySyncRevision,
                 owner.ControlledShip.EquipmentSyncRevision);
-        }
         session.PublishedRevision = trader.Revision;
     }
 

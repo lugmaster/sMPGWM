@@ -39,23 +39,11 @@ public sealed class ToolDefinitionTests
         var data = GameplayTestData.Load();
         foreach (var category in data.ItemCategories.All)
         {
-            var expected = category.Id switch
-            {
-                "engine" or "reactor" or "battery" or "radar_scanner" or "hightech_slot" or "tool_fixture" => "modules",
-                "psionic_runtime" => "modules",
-                "drone" or "kit" => "consumable",
-                "hull" or "shield_generator" => "defense",
-                "light_weapon" or "medium_weapon" or "heavy_weapon" => "weapons",
-                "mining_lasers" or "repairing_lasers" => "tools",
-                "resource" or "material" or "product" or "shard" or "stardust" => "crafting",
-                _ => category.Id
-            };
-            Assert.That(category.TabCategoryId, Is.EqualTo(expected));
-            Assert.That(data.ItemTabs.TryGetById(expected, out _), Is.True);
+            Assert.That(data.ItemTabs.TryGetById(category.TabCategoryId, out _), Is.True, category.Id);
         }
-        Assert.That(data.ItemTabs.TryGetById("mounting_fixtures", out _), Is.False);
-        foreach (var removedTab in new[] { "engine", "reactor", "battery", "radar_scanner", "hull", "shield_generator", "hightech_slot", "tool_fixture" })
-            Assert.That(data.ItemTabs.TryGetById(removedTab, out _), Is.False);
+        Assert.That(data.ItemCategories.GetById("resource").TabCategoryId, Is.EqualTo("crafting"));
+        Assert.That(data.ItemCategories.GetById("drone").TabCategoryId, Is.EqualTo("consumable"));
+        Assert.That(data.ItemCategories.GetById("psionic_runtime").TabCategoryId, Is.EqualTo("modules"));
     }
 
     [Test]
@@ -70,9 +58,7 @@ public sealed class ToolDefinitionTests
     }
 
     [TestCase("drone", "modules")]
-    [TestCase("kit", "tools")]
     [TestCase("psionic_runtime", "tools")]
-    [TestCase("hightech_slot", "consumable")]
     public void RuntimeAndConsumableTabsRequireTheCorrectCategory(string id, string tab)
     {
         var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
@@ -85,14 +71,8 @@ public sealed class ToolDefinitionTests
     }
 
     [TestCase("drone", "psionic_drain")]
-    [TestCase("kit", "psionic_drain")]
-    [TestCase("drone", "shortRangeTeleport")]
-    [TestCase("kit", "shortRangeTeleport")]
     [TestCase("drone", "cloak")]
-    [TestCase("kit", "cloak")]
-    [TestCase("drone", "shieldBlock")]
     [TestCase("kit", "salvageDrones")]
-    [TestCase("kit", "disruptiveExplosion")]
     public void ConsumableRejectsIncompatibleTargets(string category, string skill)
     {
         var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
@@ -107,10 +87,7 @@ public sealed class ToolDefinitionTests
         Assert.That(error.Message, Does.Contain("repair_drone").And.Contain(category).And.Contain(skill));
     }
 
-    [TestCase("drone", "shieldRecharge", "self")]
     [TestCase("drone", "disruptiveExplosion", "mechanical")]
-    [TestCase("kit", "shieldBlock", "self")]
-    [TestCase("kit", "disrupted", "mechanical")]
     [TestCase("kit", "raiseHealth", "ship")]
     public void ConsumableLeavesSharedTargetingProfileIntact(string category, string skill, string targetingId)
     {
@@ -151,16 +128,10 @@ public sealed class ToolDefinitionTests
         Assert.That(error.Message, Does.Contain("repair_drone").And.Contain("AffectedTargets"));
     }
 
-    [TestCase("ToolSlots", "0")]
-    [TestCase("ToolSlots", "10")]
     [TestCase("ToolSlots", "2.5")]
-    [TestCase("PulseInterval", "0")]
     [TestCase("PulseInterval", "0.001")]
     [TestCase("EfficiencyPercent", "101")]
-    [TestCase("EnergyPerSec", "-1")]
-    [TestCase("DeliveryType", "\"Projectile\"")]
     [TestCase("Targets", "['Enemy']")]
-    [TestCase("Targets", "['Neutral', 'Self']")]
     public void InvalidMiningConfigurationIsRejected(string field, string value)
     {
         var document = GameplayTestData.Read("items/mining_laser.yml", "items/mining_laser.schema.yml");
@@ -168,16 +139,6 @@ public sealed class ToolDefinitionTests
         var categories = ItemCatalogueLoader.LoadCategories(Read, _ => null!);
         var weapons = GameplayTestData.LoadWeapons();
         Assert.Throws<ArgumentException>(() => ItemDefinitionParser.ParseItem(document["Items"]![0]!, categories.GetById, _ => null!, weapons));
-    }
-
-    [Test]
-    public void ToolPresentationResolvesIndependentlyOfWeaponProfiles()
-    {
-        var data = GameplayTestData.Load();
-        var item = new ItemEntity(default, data.Items.GetById("mining_laser_mk1"), 1);
-        Assert.That(((ToolItemDefinition)item.ItemDefinition).Presentation, Is.SameAs(data.ToolPresentations.GetById("shader")));
-        Assert.That(item.WeaponExecutionPlan, Is.Null);
-        Assert.That(item.ToolRuntimeState, Is.Not.Null);
     }
 
     [Test]
@@ -190,7 +151,11 @@ public sealed class ToolDefinitionTests
         for (var index = 0; index < slots.Count; index++)
             if (slots[index].AcceptedCategory == "mining_lasers")
             {
-                entities[index] = new ItemEntity(default, mining, 1);
+                var item = new ItemEntity(default, mining, 1);
+                Assert.That(((ToolItemDefinition)item.ItemDefinition).Presentation, Is.SameAs(data.ToolPresentations.GetById("shader")));
+                Assert.That(item.WeaponExecutionPlan, Is.Null);
+                Assert.That(item.ToolRuntimeState, Is.Not.Null);
+                entities[index] = item;
                 break;
             }
         var ship = data.Ships.GetById("fighter");

@@ -25,7 +25,18 @@ public sealed class AsteroidFieldReservationTests
         var reservations = AsteroidWorldReservations.Create(catalogue, population, stations);
         var layout = await AsteroidFieldGenerator.GenerateUniverseAsync(catalogue, universe, reservations, 256 * 1024 * 1024, () => Task.CompletedTask);
         Assert.That(stations, Is.Not.Empty);
-        Assert.That(layout.Fields, Is.Not.Empty);
+        var generation = catalogue.Generation;
+        var systems = universe.Systems.Length;
+        var openFields = (int)Math.Ceiling(systems * generation.OpenSpaceFieldsPerSystem);
+        Assert.That(layout.Fields.Count, Is.InRange(systems * generation.SystemFieldCount.Min + openFields,
+            systems * generation.SystemFieldCount.Max + openFields));
+
+        var resident = AsteroidResidencyDemand.Estimate(layout.Fields, 10);
+        var cached = AsteroidResidencyDemand.Estimate(layout.Fields, 10, UniverseStreamingConfig.CacheRadius);
+        Assert.That(resident.TotalBodies, Is.EqualTo(layout.Instances.Count));
+        Assert.That(resident.GreedyBodies, Is.LessThanOrEqualTo(resident.ConservativeBodies));
+        Assert.That(resident.ConservativeBodies, Is.LessThanOrEqualTo(resident.TotalBodies));
+        Assert.That(cached.ConservativeBodies, Is.GreaterThanOrEqualTo(resident.ConservativeBodies));
         foreach (var field in layout.Fields)
         {
             foreach (var reservation in reservations)

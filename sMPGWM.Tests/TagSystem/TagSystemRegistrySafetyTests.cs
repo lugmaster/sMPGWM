@@ -6,29 +6,21 @@ namespace sMPGWM.Tests.TagSystem;
 [TestFixture]
 public class TagSystemRegistrySafetyTests
 {
-    [TestCase("All", 0)]
-    [TestCase("All", 65)]
-    [TestCase("Any", 0)]
-    [TestCase("Any", 65)]
-    [TestCase("None", 0)]
-    [TestCase("None", 65)]
-    public void RegistryHash_ChangesWhenQueryTagChanges(string clause, int tagIndex)
+    [Test]
+    public void RegistryHashIncludesEveryQueryClauseAcrossMaskWords()
     {
-        TagRegistry Build(int selectedIndex)
+        static TagRegistry Build(int all, int any, int none)
         {
             var builder = CreateBuilder(70);
-            string[] tags = [$"Condition.Tag{selectedIndex:D3}"];
             builder.RegisterQuery("query.test", "Conditions",
-                all: clause == "All" ? tags : null,
-                any: clause == "Any" ? tags : null,
-                none: clause == "None" ? tags : null,
-                matchAll: clause == "None");
+                all: [$"Condition.Tag{all:D3}"], any: [$"Condition.Tag{any:D3}"], none: [$"Condition.Tag{none:D3}"]);
             return builder.CompileAndFreeze();
         }
 
-        var first = Build(tagIndex);
-        var second = Build(tagIndex + 1);
-        Assert.That(second.RegistryHash, Is.Not.EqualTo(first.RegistryHash));
+        var hash = Build(0, 1, 65).RegistryHash;
+        Assert.That(Build(2, 1, 65).RegistryHash, Is.Not.EqualTo(hash));
+        Assert.That(Build(0, 3, 65).RegistryHash, Is.Not.EqualTo(hash));
+        Assert.That(Build(0, 1, 66).RegistryHash, Is.Not.EqualTo(hash));
     }
 
     [Test]
@@ -64,41 +56,31 @@ public class TagSystemRegistrySafetyTests
             Is.EqualTo(first.Queries.Select(q => (q.Id, q.QueryKey))));
     }
 
-    [TestCase(2, 2, false)]
-    [TestCase(2, 2, true)]
-    [TestCase(70, 2, false)]
-    [TestCase(2, 70, false)]
-    public void Query_RejectsForeignRegistryBeforeReadingMasks(int localCount, int foreignCount, bool shiftBits)
+    [Test]
+    public void QueryRejectsForeignRegistriesEvenWithMatchingHashes()
     {
-        var local = CreateBuilder(localCount)
+        static TagRegistry Compile(int count) => CreateBuilder(count)
             .RegisterQuery("query.test", "Conditions", all: ["Condition.Tag000"])
             .CompileAndFreeze();
-        var foreignBuilder = CreateBuilder(foreignCount);
-        if (shiftBits)
-        {
-            foreignBuilder.RegisterTag("Conditions", "Condition.Aardvark");
-        }
 
-        var foreign = foreignBuilder
-            .RegisterQuery("query.test", "Conditions", all: ["Condition.Tag000"])
-            .CompileAndFreeze();
+        var local = Compile(2);
         var set = local.CreateTagSet("Conditions");
         set.Add(local.GetTagId("Condition.Tag000"));
-        var query = foreign.GetQuery(foreign.GetQueryId("query.test"));
-        Assert.That(query.DomainId, Is.EqualTo(set.DomainId));
-        if (localCount == foreignCount && !shiftBits)
+        var identical = Compile(2);
+        Assert.That(identical.RegistryHash, Is.EqualTo(local.RegistryHash));
+        foreach (var foreign in new[] { identical, Compile(70) })
         {
-            Assert.That(foreign.RegistryHash, Is.EqualTo(local.RegistryHash));
+            var query = foreign.GetQuery(foreign.GetQueryId("query.test"));
+            Assert.That(query.DomainId, Is.EqualTo(set.DomainId));
+            Assert.Throws<TagException>(() => set.Matches(query));
+            Assert.That(set.TryMatches(query, out var matches), Is.False);
+            Assert.That(matches, Is.False);
         }
-
-        Assert.Throws<TagException>(() => set.Matches(query));
-        Assert.That(set.TryMatches(query, out var matches), Is.False);
-        Assert.That(matches, Is.False);
         var localQueryId = local.GetQueryId("query.test");
         Assert.That(set.Matches(localQueryId), Is.True);
         Assert.That(set.Matches(local.GetQuery(localQueryId)), Is.True);
-        Assert.That(set.TryMatches(local.GetQuery(localQueryId), out matches), Is.True);
-        Assert.That(matches, Is.True);
+        Assert.That(set.TryMatches(local.GetQuery(localQueryId), out var localMatch), Is.True);
+        Assert.That(localMatch, Is.True);
     }
 
     [Test]

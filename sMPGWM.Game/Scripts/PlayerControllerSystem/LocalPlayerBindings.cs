@@ -82,13 +82,10 @@ internal sealed class LocalPlayerBindings : IDisposable
     private bool AbilityAvailable(AbilitySourceEntry entry, AbilitySource source)
     {
         var id = entry.AbilityId;
-        if (!_network.ItemBaselineReady || _boundShip?.ShipRuntime is not { IsAlive: true, AbilityAdmissionAvailable: true } runtime ||
+        if (!_network.ItemBaselineReady || _boundShip?.ShipRuntime is not { AbilityAdmissionAvailable: true } runtime ||
             runtime.IsAbilityOnCooldown(id, source, _network.AbilityPresentationTick(runtime.AuthoritativeTick))) return false;
-        var ability = _network.AbilityRuntime.GameplayCatalogues.AbilityDefinitions.GetById(id);
-        for (var blocked = 0; blocked < ability.BlockedByConditions.Count; blocked++)
-            for (var condition = 0; condition < runtime.Conditions.Count; condition++)
-                if (ability.BlockedByConditions[blocked] == runtime.Conditions[condition]) return false;
-        return true;
+        return _network.AbilityRuntime.GameplayCatalogues.AbilityDefinitions.TryGetPlan(id, out var plan) &&
+            AbilityEligibility.CasterRejection(plan.Definition, runtime) == null;
     }
 
     public void InitializeAbilitySelection(ItemHotbarSnapshot? savedHotbar)

@@ -6,14 +6,22 @@ namespace sMPGWM.Tests;
 
 public static class GodotTestRunner
 {
-    public static async Task<int> Run(string reportPath)
+    public static async Task<int> Run(Godot.Node host, string[] args)
     {
-        if (Environment.GetEnvironmentVariable("SMPGWM_CRAFTING_RENDER") == "1")
-            return await UiSystem.StationCraftingMenuTests.RenderPreview(reportPath);
-        if (Environment.GetEnvironmentVariable("SMPGWM_STATION_RENDER") == "1")
-            return await SpaceStationRenderingTests.Run(reportPath);
-        if (Environment.GetEnvironmentVariable("SMPGWM_ASTEROID_RENDER") == "1")
-            return await AsteroidRenderingTests.Run(reportPath);
+        if (args[0] == "transport")
+        {
+            await NetworkSystem.StationTransportTests.RunPeer(host, args[1], args[2], int.Parse(args[3]));
+            return 0;
+        }
+        var reportPath = args[0];
+        switch (Environment.GetEnvironmentVariable("SMPGWM_RENDER_SCENE"))
+        {
+            case "crafting": return await UiSystem.StationCraftingMenuTests.RenderPreview(reportPath);
+            case "station": return await SpaceStationRenderingTests.Run(reportPath);
+            case "asteroid": return await AsteroidRenderingTests.Run(reportPath);
+            case null: break;
+            default: throw new InvalidOperationException("Unknown rendering test scene.");
+        }
         sMPGWM.Scripts.AsteroidSystem.AsteroidPreparation.PrepareAsync(() => Task.CompletedTask, (_, _) => { }).GetAwaiter().GetResult();
         var runner = new NUnitTestAssemblyRunner(new DefaultTestAssemblyBuilder());
         runner.Load(typeof(GodotTestRunner).Assembly, new Dictionary<string, object>

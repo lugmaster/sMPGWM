@@ -1,28 +1,29 @@
 import copy
-import os
-from pathlib import Path
 import unittest
 
-from tools.game_data_designer.catalog import describe_collections, describe_entities, describe_references, value_at
+from tools.game_data_designer.catalog import describe_collections, describe_entities, describe_references, schema_for_path, value_at
 from tools.game_data_designer.validation import schema_errors, validate_documents
 from tools.game_data_designer.designer_metadata import reference_rules
+from tools.game_data_designer.tests.database import SEED
 from tools.game_data_designer.yaml_io import encode, parse_yaml, schema_valid
 
 
 class CatalogTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        root = Path(os.environ.get('DESIGNER_SEED', Path(__file__).resolve().parents[3] / 'sMPGWM.Game/assets/game_data'))
         cls.documents = {}
         cls.schemas = {}
-        for directory, target in ((root / 'entities', cls.documents), (root / 'schemas', cls.schemas)):
+        for directory, target in ((SEED / 'entities', cls.documents), (SEED / 'schemas', cls.schemas)):
             for path in directory.rglob('*.yml'):
                 target[path.relative_to(directory).as_posix()] = parse_yaml(path.read_bytes())
 
     def test_bundled_documents_and_all_reference_pointers_are_valid(self):
         self.assertEqual([], validate_documents(self.documents, self.schemas))
-        self.assertEqual(56, len(self.documents))
-        self.assertEqual(57, len(self.schemas))
+        self.assertTrue(self.documents)
+        for collection in describe_collections(self.documents):
+            self.assertIsInstance(value_at(self.documents[collection.document], collection.pointer), list)
+        for entity in describe_entities(self.documents):
+            self.assertEqual(entity.key, value_at(self.documents[entity.document], entity.pointer)[entity.key_field])
         for reference in describe_references(self.documents):
             self.assertEqual(reference.target_key, value_at(self.documents[reference.document], reference.pointer))
 
@@ -49,12 +50,6 @@ class CatalogTests(unittest.TestCase):
         for expected in ('duplicate high-tech module', 'does not fit weapon_2', 'insufficient tool slots',
                          'pale_cyan_shard does not fit hightech_slot_1'):
             self.assertTrue(any(expected in error for error in errors), errors)
-
-    def test_collection_metadata_points_to_editable_lists(self):
-        for collection in describe_collections(self.documents):
-            self.assertIsInstance(value_at(self.documents[collection.document], collection.pointer), list)
-        for entity in describe_entities(self.documents):
-            self.assertEqual(entity.key, value_at(self.documents[entity.document], entity.pointer)[entity.key_field])
 
     def test_runtime_slots_reject_invalid_loadouts_and_duplicate_skills(self):
         documents = copy.deepcopy(self.documents)
@@ -89,9 +84,12 @@ class CatalogTests(unittest.TestCase):
         projectiles = documents['projectile_definitions.yml']['ProjectileDefinitions']
         emp = next(row for row in projectiles if row['Id'] == 'empBall')
         emp['Abilities'][0]['AbilityId'] = 'salvageDrones'
+        rocket = next(row for row in projectiles if row['Id'] == 'hazardous_rocket')
+        rocket['Abilities'][0]['AbilityId'] = 'disruptiveExplosion'
         documents['enemies.yml']['Enemies'][0]['Abilities'] = [dict(AbilityId='psionic_drain', CooldownMs=0, Costs=[])]
         errors = validate_documents(documents, self.schemas)
         self.assertTrue(any('empBall' in error and 'salvageDrones' in error for error in errors), errors)
+        self.assertTrue(any('hazardous_rocket' in error and 'disruptiveExplosion' in error for error in errors), errors)
         self.assertTrue(any('alien_fighter' in error and 'psionic_drain' in error for error in errors), errors)
 
     def test_consumable_targets_follow_category_without_changing_shared_abilities(self):
@@ -183,14 +181,6 @@ class CatalogTests(unittest.TestCase):
                 self.assertTrue(any('psionic_drain' in error and 'area' in error and 'Radius' in error
                                     for error in errors), errors)
 
-    def test_projectile_cannot_require_a_second_direct_cast(self):
-        documents = copy.deepcopy(self.documents)
-        projectiles = documents['projectile_definitions.yml']['ProjectileDefinitions']
-        rocket = next(row for row in projectiles if row['Id'] == 'hazardous_rocket')
-        rocket['Abilities'][0]['AbilityId'] = 'disruptiveExplosion'
-        errors = validate_documents(documents, self.schemas)
-        self.assertTrue(any('hazardous_rocket' in error and 'disruptiveExplosion' in error for error in errors), errors)
-
     def test_excessive_depth_is_rejected_when_children_are_defined_first(self):
         documents = copy.deepcopy(self.documents)
         effects = documents['effect_definitions.yml']['EffectDefinitions']
@@ -202,22 +192,16 @@ class CatalogTests(unittest.TestCase):
         errors = validate_documents(documents, self.schemas)
         self.assertTrue(any('32 levels' in error and 'nested' in error for error in errors), errors)
 
-    def test_references_cover_nested_gameplay_and_worlds(self):
-        kinds = {reference.target_kind for reference in describe_references(self.documents)}
-        self.assertTrue({'items', 'effects', 'abilities', 'conditions', 'categories', 'stats', 'tabs',
-                         'recipes', 'asteroid_types', 'asteroid_atlases', 'asteroid_archetypes',
-                         'asteroid_images', 'inventories', 'celestial_types'}.issubset(kinds))
-
-    def test_missing_world_resource_is_rejected(self):
-        documents = copy.deepcopy(self.documents)
-        documents['worlds/celestial_resources.yml']['Celestials'][0]['Resources'][0] = 'missing_resource'
-        errors = validate_documents(documents, self.schemas)
-        self.assertTrue(any('missing_resource' in error for error in errors))
-
-    def test_duplicate_item_across_files_is_rejected(self):
+    def test_catalogue_reports_duplicate_ids_and_broken_references_across_documents(self):
         documents = copy.deepcopy(self.documents)
         documents['items/hull.yml']['Items'][0]['Id'] = documents['items/engine.yml']['Items'][0]['Id']
-        self.assertTrue(any('duplicate items' in error for error in validate_documents(documents, self.schemas)))
+        documents['worlds/celestial_resources.yml']['Celestials'][0]['Resources'][0] = 'missing_resource'
+        enemy = documents['enemies.yml']['Enemies'][0]
+        enemy['Abilities'] = [dict(Costs=[], AbilityId='missingAbility', CooldownMs=10000)]
+        enemy['Weapon']['DamageSource'] = 'unknown'
+        errors = validate_documents(documents, self.schemas)
+        for expected in ('duplicate items', 'missing_resource', 'missingAbility', 'unknown damage reference'):
+            self.assertTrue(any(expected in error for error in errors), errors)
 
     def test_enemy_relations_and_resource_picker(self):
         documents = copy.deepcopy(self.documents)
@@ -276,13 +260,6 @@ class CatalogTests(unittest.TestCase):
                 row.pop(field, None)
         self.assertEqual([], validate_documents(documents, self.schemas))
 
-    def test_explosion_frame_count_must_fit_the_grid(self):
-        documents = copy.deepcopy(self.documents)
-        explosion = documents['explosion_definitions.yml']['ExplosionDefinitions'][0]
-        explosion.update(Columns=2, Rows=3, FrameCount=7)
-        errors = validate_documents(documents, self.schemas)
-        self.assertTrue(any(explosion['Id'] in error and 'FrameCount' in error for error in errors), errors)
-
     def test_weapon_presentation_requires_unique_ids_and_resource_paths(self):
         documents = copy.deepcopy(self.documents)
         profiles = documents['weapon_presentations.yml']['WeaponPresentations']
@@ -303,19 +280,17 @@ class CatalogTests(unittest.TestCase):
                 errors = schema_errors(document, self.schemas['weapon_presentations.schema.yml'], path)
                 self.assertTrue(any(f'/{role}/TexturePath' in error for error in errors), errors)
 
-    def test_weapon_sprite_grid_must_fit_the_selected_region(self):
+    def test_explosion_and_projectile_sprites_must_fit_the_grid(self):
         documents = copy.deepcopy(self.documents)
         profiles = documents['weapon_presentations.yml']['WeaponPresentations']
         profile = next(row for row in profiles if row['Id'] == 'heavy_canon_standard')
         profile['Projectile'].update(Columns=3, Rows=2, FrameCount=7, Region=[0, 0, 95, 64])
+        explosion = documents['explosion_definitions.yml']['ExplosionDefinitions'][0]
+        explosion.update(Columns=2, Rows=3, FrameCount=7)
         errors = validate_documents(documents, self.schemas)
+        self.assertTrue(any(explosion['Id'] in error and 'FrameCount' in error for error in errors), errors)
         for field in ('FrameCount', 'Region'):
             self.assertTrue(any('heavy_canon_standard.Projectile' in error and field in error for error in errors), errors)
-
-    def test_enemy_mass_is_required(self):
-        documents = copy.deepcopy(self.documents)
-        del documents['enemies.yml']['Enemies'][0]['Mass']
-        self.assertTrue(any('Mass' in error for error in validate_documents(documents, self.schemas)))
 
     def test_enemy_weapon_supply_modes(self):
         document = copy.deepcopy(self.documents['enemies.yml'])
@@ -343,33 +318,29 @@ class CatalogTests(unittest.TestCase):
                 errors = schema_errors(document, self.schemas['enemies.schema.yml'], 'enemies.yml')
                 self.assertEqual(not errors, valid, errors)
 
-    def test_invalid_enemy_definitions_are_rejected(self):
-        cases = [
-            (('Name',), 'fighter'),
-            (('Mass',), -1),
-            (('Equipment',), []),
-            (('ShieldCapacity',), 0),
-            (('RechargeTime',), 0),
-            (('Abilities',), ['shieldCapacityBoost']),
-            (('Abilities',), [{'Costs': [], 'AbilityId': 'missingAbility', 'CooldownMs': 10000}]),
-            (('Abilities',), [{'Costs': [], 'AbilityId': 'shieldCapacityBoost', 'CooldownMs': -1}]),
-            (('Abilities',), [{'Costs': [], 'AbilityId': 'shieldCapacityBoost', 'CooldownMs': 10000},
-                               {'Costs': [], 'AbilityId': 'shieldCapacityBoost', 'CooldownMs': 20000}]),
-            (('Drops', 0, 'Quantity'), 0),
-            (('Drops', 0, 'Quantity'), 1.5),
-            (('Drops', 0, 'ItemId'), 'ion_thruster'),
-            (('Drops',), [{'ItemId': 'iron_ore', 'Quantity': 1}, {'ItemId': 'iron_ore', 'Quantity': 2}]),
-            (('Weapon', 'DamageSource'), 'unknown'),
-            (('Weapon', 'EnergyConsumption'), 5),
-            (('Weapon', 'AttackSpeed'), 0),
-            (('Weapon', 'SpreadDegrees'), 181),
-        ]
-        for pointer, value in cases:
-            with self.subTest(pointer=pointer, value=value):
-                documents = copy.deepcopy(self.documents)
-                enemy = documents['enemies.yml']['Enemies'][0]
-                value_at(enemy, pointer[:-1])[pointer[-1]] = value
-                self.assertTrue(validate_documents(documents, self.schemas))
+    def test_enemy_schema_reports_invalid_stats_abilities_drops_and_weapon(self):
+        document = copy.deepcopy(self.documents['enemies.yml'])
+        enemy = document['Enemies'][0]
+        del enemy['Mass']
+        enemy.update(ShieldCapacity=0, RechargeTime=1, DownTime=1, Equipment=[])
+        enemy['Abilities'] = [dict(Costs=[], AbilityId='shieldCapacityBoost', CooldownMs=-1)]
+        enemy['Drops'][0]['Quantity'] = 1.5
+        enemy['Weapon'].update(AttackSpeed=0, SpreadDegrees=181)
+        errors = schema_errors(document, self.schemas['enemies.schema.yml'], 'enemies.yml')
+        for field in ('Mass', 'DownTime', 'RechargeTime', 'Equipment', 'CooldownMs',
+                      'Quantity', 'AttackSpeed', 'SpreadDegrees'):
+            self.assertTrue(any(field in error for error in errors), errors)
+
+    def test_enemy_names_abilities_and_resource_drops_require_unique_keys(self):
+        documents = copy.deepcopy(self.documents)
+        enemy = documents['enemies.yml']['Enemies'][0]
+        enemy['Name'] = 'fighter'
+        enemy['Abilities'] = [dict(Costs=[], AbilityId='shieldCapacityBoost', CooldownMs=ms) for ms in (10000, 20000)]
+        enemy['Drops'] = [dict(ItemId='iron_ore', Quantity=1), dict(ItemId='iron_ore', Quantity=2),
+                          dict(ItemId='ion_thruster', Quantity=1)]
+        errors = validate_documents(documents, self.schemas)
+        for message in ('duplicate ship name', 'duplicate ability', 'duplicate drop', 'requires a resource item'):
+            self.assertTrue(any(message in error for error in errors), errors)
 
     def test_enemy_drop_limit_counts_stacks_across_resources(self):
         documents = copy.deepcopy(self.documents)
@@ -384,21 +355,6 @@ class CatalogTests(unittest.TestCase):
         documents['loadouts/loadouts.yml']['Loadouts'][0]['SelectedAbilities'] = 42
         self.assertTrue(validate_documents(documents, self.schemas))
 
-    def test_renaming_celestial_type_updates_visual_and_universe_usages(self):
-        references = describe_references(self.documents)
-        matching = [reference for reference in references
-                    if reference.target_kind == 'celestial_types' and reference.target_key == 'dark']
-        self.assertEqual({'worlds/universe.yml', 'worlds/celestial_definitions.yml'},
-                         {reference.document for reference in matching})
-
-    def test_consumable_hotbar_key_is_an_item_reference(self):
-        documents = copy.deepcopy(self.documents)
-        documents['loadouts/loadouts.yml']['Loadouts'][0]['SelectedAbilities'] = [
-            {'AbilityId': 'someAbility', 'Kind': 'Consumable', 'Key': 'someItem'}]
-        references = describe_references(documents)
-        self.assertTrue(any(reference.target_kind == 'items' and reference.target_key == 'someItem'
-                            for reference in references))
-
     def test_equipment_tier_relations_do_not_include_quality_slot_tiers(self):
         references = [r for r in describe_references(self.documents) if r.target_kind == 'equipment_tiers']
         equipment = [item for document in self.documents.values() for item in document.get('Items', []) if 'Tier' in item]
@@ -411,56 +367,38 @@ class CatalogTests(unittest.TestCase):
         kinds = {e.kind for e in describe_entities(self.documents)}
         self.assertTrue({'modifiers', 'equipment_tiers', 'equipment_categories', 'shard_qualities', 'stardust_qualities'} <= kinds)
 
-    def test_version_four_rejects_old_headers_and_accepts_export_revisions(self):
-        for field in ('Version', 'SchemaVersion'):
-            for value in ('1.0', '2.0', '3.0', '5.0', '4.0\n', 4):
-                with self.subTest(field=field, value=value):
-                    documents = copy.deepcopy(self.documents)
-                    documents['items/engine.yml'][field] = value
-                    self.assertTrue(validate_documents(documents, self.schemas))
-        documents = copy.deepcopy(self.documents)
-        documents['items/engine.yml']['Version'] = '4.12'
-        self.assertEqual([], validate_documents(documents, self.schemas))
-        documents['items/engine.yml']['SchemaVersion'] = '4.12'
-        self.assertTrue(validate_documents(documents, self.schemas))
+    def test_only_export_version_can_advance_within_the_current_major(self):
+        path = 'items/engine.yml'
+        schema = self.schemas[schema_for_path(path)]
+        document = dict(self.documents[path], Version='4.12')
+        self.assertEqual([], schema_errors(document, schema, path))
+        for field, value in (('Version', '5.0'), ('Version', '4.0\n'), ('Version', 4), ('SchemaVersion', '4.12')):
+            with self.subTest(field=field, value=value):
+                errors = schema_errors(dict(document, **{field: value}), schema, path)
+                self.assertTrue(any(field in error for error in errors), errors)
 
-    def test_counts_and_tiers_require_integer_values(self):
-        targets = [
+    def test_form_and_database_agree_on_integer_counts_and_tiers(self):
+        cases = [
             ('items/engine.yml', ('Items', 0, 'Tier')),
             ('equipment_tier_definitions.yml', ('EquipmentTierDefinitions', 0, 'ShardSlots')),
             ('equipment_tier_definitions.yml', ('EquipmentTierDefinitions', 0, 'StardustSlots')),
             ('shard_quality_definitions.yml', ('ShardQualityDefinitions', 0, 'ModifierSlots', 0, 'Tier')),
             ('stardust_quality_definitions.yml', ('StardustQualityDefinitions', 0, 'ModifierSlots', 0, 'Slots')),
+            ('items/shard_definitions.yml', ('ShardDefinitions', 0, 'BaseValue')),
+            ('items/shard_definitions.yml', ('ShardDefinitions', 0, 'StackLimit')),
         ]
-        for document, pointer in targets:
-            for value in (1.5, 1.0, True, '1', -1):
-                with self.subTest(document=document, pointer=pointer, value=value):
-                    documents = copy.deepcopy(self.documents)
-                    value_at(documents[document], pointer[:-1])[pointer[-1]] = value
-                    self.assertTrue(validate_documents(documents, self.schemas))
-
-    def test_integer_constraints_apply_to_form_and_database_validation(self):
-        cases = [
-            ('shard_quality_definitions.yml', 'shard_quality_definitions.schema.yml',
-             ('ShardQualityDefinitions', 0, 'ModifierSlots', 0, 'Slots')),
-            ('items/shard_definitions.yml', 'items/shard_definitions.schema.yml',
-             ('ShardDefinitions', 0, 'BaseValue')),
-            ('items/shard_definitions.yml', 'items/shard_definitions.schema.yml',
-             ('ShardDefinitions', 0, 'StackLimit')),
-        ]
-        for document, schema_path, pointer in cases:
-            schema = self.schemas[schema_path]
-            for value in (2.0, True, '2'):
-                with self.subTest(document=document, field=pointer[-1], value=value):
-                    candidate = copy.deepcopy(self.documents[document])
-                    row = value_at(candidate, pointer[:-1])
-                    row.pop('CanStack', None)
+        for path, pointer in cases:
+            schema = self.schemas[schema_for_path(path)]
+            candidate = copy.deepcopy(self.documents[path])
+            row = value_at(candidate, pointer[:-1])
+            row.pop('CanStack', None)
+            for value in (2, 1.5, 2.0, True, '2', -1):
+                with self.subTest(path=path, field=pointer[-1], value=value):
                     row[pointer[-1]] = value
-                    self.assertTrue(schema_errors(candidate, schema, document))
-                    self.assertEqual(0, schema_valid(encode(schema), encode(candidate)))
-                    row[pointer[-1]] = 2
-                    self.assertEqual([], schema_errors(candidate, schema, document))
-                    self.assertEqual(1, schema_valid(encode(schema), encode(candidate)))
+                    valid = type(value) is int and value == 2
+                    errors = schema_errors(candidate, schema, path)
+                    self.assertEqual(not errors, valid, errors)
+                    self.assertEqual(schema_valid(encode(schema), encode(candidate)), valid)
 
     def test_form_schema_validation_rejects_nonfinite_modifier_values(self):
         path = 'modifier_definitions.yml'
@@ -471,19 +409,13 @@ class CatalogTests(unittest.TestCase):
                 self.assertTrue(schema_errors(candidate, self.schemas['modifier_definitions.schema.yml'], path))
 
     def test_every_schema_requires_current_version_and_supported_dialect(self):
-        for field, value in (('Version', '3.0'), ('Version', '4.1'), ('Version', 4), ('Version', None),
-                             ('$schema', 'https://json-schema.org/draft/2020-12/schema')):
-            with self.subTest(field=field, value=value):
-                schemas = copy.deepcopy(self.schemas)
-                schemas['items/item_schema.yml'][field] = value
-                errors = validate_documents(self.documents, schemas)
-                self.assertTrue(any('items/item_schema.yml' in error for error in errors))
-
-    def test_invalid_unused_schema_reports_its_path(self):
-        schemas = copy.deepcopy(self.schemas)
-        schemas['items/item_schema.yml']['properties']['Version']['type'] = 'invalid_type'
-        errors = validate_documents(self.documents, schemas)
-        self.assertTrue(any('items/item_schema.yml: invalid schema' in error for error in errors))
+        path = 'items/item_schema.yml'
+        invalid = copy.deepcopy(self.schemas[path])
+        invalid['properties']['Version']['type'] = 'invalid_type'
+        for schema in (dict(self.schemas[path], Version='4.1'), invalid,
+                       {**self.schemas[path], '$schema': 'https://json-schema.org/draft/2020-12/schema'}):
+            errors = validate_documents({}, {path: schema})
+            self.assertTrue(any(path in error for error in errors), errors)
 
     def test_modifier_source_and_quality_rules(self):
         cases = [

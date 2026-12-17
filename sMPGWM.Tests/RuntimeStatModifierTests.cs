@@ -82,10 +82,8 @@ public sealed class RuntimeStatModifierTests
         Assert.That(ship.ConfigurationRevision, Is.EqualTo(configurationRevision + 2));
     }
 
-    [TestCase("overflow")]
-    [TestCase("identity")]
-    [TestCase("effect")]
-    public void RejectedModifierChangeLeavesStatsResourcesAndRevisionsUntouched(string invalid)
+    [Test]
+    public void RejectedModifierChangesLeaveStatsResourcesAndRevisionsUntouched()
     {
         using var ship = new ShipRuntime();
         ship.ApplyTestStats(Equipment, 1);
@@ -102,18 +100,11 @@ public sealed class RuntimeStatModifierTests
         var configurationRevision = ship.ConfigurationRevision;
         var notifications = 0;
         ship.Changed += () => notifications++;
-        var rejectedSource = invalid switch
-        {
-            "identity" => new StatContributionSource(StatContributionKind.Player, 0),
-            "effect" => new StatContributionSource(StatContributionKind.Effect, 3),
-            _ => source
-        };
-        var value = invalid == "overflow" ? double.MaxValue : 1;
-
-        Assert.Catch<Exception>(() => ship.SetStatModifiers(rejectedSource, new StatModifier[]
-        {
-            new(ShipStat.Speed, StatModifierOperation.Increased, value)
-        }));
+        StatModifier[] modifiers = [new(ShipStat.Speed, StatModifierOperation.Increased, 1)];
+        Assert.Catch<ArgumentException>(() => ship.SetStatModifiers(new(StatContributionKind.Player, 0), modifiers));
+        Assert.Catch<ArgumentException>(() => ship.SetStatModifiers(new(StatContributionKind.Effect, 3), modifiers));
+        Assert.Throws<InvalidOperationException>(() => ship.SetStatModifiers(source,
+            [new(ShipStat.Speed, StatModifierOperation.Increased, double.MaxValue)]));
 
         Assert.That(ship.ResolvedShipStats, Is.EqualTo(stats));
         Assert.That(ship.Shield, Is.EqualTo(shield));

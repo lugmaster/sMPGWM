@@ -16,6 +16,7 @@ internal sealed class ProjectileEventQueue
     private long _cutoff;
     internal int HighWater { get; private set; }
     internal long Drops { get; private set; }
+    internal int BaselineCount { get; private set; } = -1;
 
     internal void Clear(Guid session, long cutoff)
     {
@@ -23,6 +24,7 @@ internal sealed class ProjectileEventQueue
         _cutoff = cutoff;
         Array.Clear(_pending, 0, _count);
         _count = 0;
+        BaselineCount = -1;
         _launches.Clear(session, -1);
         _terminations.Clear(session, -1);
     }
@@ -31,6 +33,7 @@ internal sealed class ProjectileEventQueue
     {
         if (session != _session || cutoff < _cutoff) return false;
         if (cutoff > _cutoff) Clear(session, cutoff);
+        if (BaselineCount < 0) BaselineCount = 0;
         return true;
     }
 
@@ -54,6 +57,7 @@ internal sealed class ProjectileEventQueue
         }
         if (_count == _pending.Length) { Drops++; return; }
         _pending[_count++] = (value, shooter);
+        if (baseline) BaselineCount++;
         HighWater = Math.Max(HighWater, _count);
     }
 

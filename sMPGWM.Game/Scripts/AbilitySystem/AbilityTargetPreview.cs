@@ -10,24 +10,20 @@ internal sealed class AbilityTargetPreview(GameplayCatalogues data, AbilityExecu
     ConsumableItemDefinition? consumable, double energyCost)
 {
     internal AbilityExecutionPlan Plan => plan;
+    internal bool UsesDestination => plan.Targeting.Kind == TargetKind.Point || plan.Effect is TeleportEffect;
 
     internal static CursorKind Hover(ShipController caster, ShipController? hovered) =>
         hovered == null || hovered == caster ? CursorKind.Default : Crosshair(caster, hovered);
 
     internal CursorKind CursorFor(ShipController caster, ShipController? hovered, Vector2 point, long tick)
     {
-        if (plan.Effect is TeleportEffect jump)
-            return caster.GlobalPosition.DistanceSquaredTo(point) > jump.Range * jump.Range ||
-                point == caster.GlobalPosition || hovered != null && hovered != caster
-                ? CursorKind.Disabled : CursorKind.LightBlueCrosshair;
-        if (plan.Targeting.Kind == TargetKind.Point)
-        {
-            if (caster.GlobalPosition.DistanceSquaredTo(point) > plan.Targeting.MaxRange * plan.Targeting.MaxRange)
-                return CursorKind.Disabled;
-            return Crosshair(plan.Definition.AffectedTargets!.Value);
-        }
-        if (hovered == null) return Crosshair(consumable?.Targets ?? plan.Definition.Targets);
-        return ShipRejection(caster, hovered, tick) == null ? Crosshair(caster, hovered) : CursorKind.Disabled;
+        var target = UsesDestination ? caster : hovered;
+        if (target == null) return Crosshair(consumable?.Targets ?? plan.Definition.Targets);
+        if (Rejection(caster, target, point, tick) != null) return CursorKind.Disabled;
+        if (plan.Effect is TeleportEffect)
+            return hovered != null && hovered != caster ? CursorKind.Disabled : CursorKind.LightBlueCrosshair;
+        return plan.Targeting.Kind == TargetKind.Point
+            ? Crosshair(plan.Definition.AffectedTargets!.Value) : Crosshair(caster, target);
     }
 
     private static CursorKind Crosshair(ShipController caster, ShipController target) =>
@@ -37,15 +33,22 @@ internal sealed class AbilityTargetPreview(GameplayCatalogues data, AbilityExecu
     private static CursorKind Crosshair(TargetCategories categories) => (categories & TargetCategories.Enemy) != 0
         ? CursorKind.RedCrosshair : CursorKind.LightBlueCrosshair;
 
-    internal AbilityActivationResult? ShipRejection(ShipController caster, ShipController target, long tick)
+    internal AbilityActivationResult? Rejection(ShipController caster, ShipController target, Vector2 point, long tick)
     {
+        if (plan.Effect is TeleportEffect jump)
+        {
+            if (!point.IsFinite() || caster.GlobalPosition.DistanceSquaredTo(point) > jump.Range * jump.Range)
+                return AbilityActivationResult.OutOfRange;
+            if (point == caster.GlobalPosition) return AbilityActivationResult.DestinationBlocked;
+        }
+        var position = plan.Targeting.Kind == TargetKind.Point ? point : target.GlobalPosition;
         var context = new AbilityActivationContext(caster.ShipRuntime, target.ShipRuntime,
-            caster.GlobalPosition.DistanceSquaredTo(target.GlobalPosition)) { Recipient = target };
+            caster.GlobalPosition.DistanceSquaredTo(position)) { Recipient = target };
         if (AbilityEligibility.Rejection(plan.Definition, plan.Targeting, context, consumable) is { } rejection)
             return rejection;
-        if (energyCost > 0 && (!context.Caster.PoweredSystemsAvailable || energyCost > context.Caster.Energy.Current))
+        if (!AbilityEligibility.CanPay(context.Caster, plan.Effect, energyCost, out var cost))
             return AbilityActivationResult.InsufficientEnergy;
-        return EffectRejection(plan.Effect, context.Target, tick, caster == target ? energyCost : 0);
+        return EffectRejection(plan.Effect, context.Target, tick, caster == target ? cost : 0);
     }
 
     private AbilityActivationResult? EffectRejection(EffectDefinition effect, ShipRuntime target, long tick, double reservedEnergy)

@@ -34,7 +34,7 @@ public sealed class ClientScanSubscriptionTests
     public void TearDown() => _context.Dispose();
 
     [Test]
-    public void UnchangedTargetPreservesIdentityAndRetriesAtTheDeadline()
+    public void RetriesStopAfterTheNewestSummaryArrivesAndClearingReleasesTheShips()
     {
         var identity = _subscription.Identity;
         Assert.That(_subscription.ShouldSend(100), Is.True);
@@ -43,16 +43,17 @@ public sealed class ClientScanSubscriptionTests
         Assert.That(_subscription.Identity, Is.EqualTo(identity));
         Assert.That(_subscription.ShouldSend(199), Is.False);
         Assert.That(_subscription.ShouldSend(200), Is.True);
-    }
-
-    [Test]
-    public void OlderSummaryCannotReplaceAcceptedRevision()
-    {
         var summary = new ScannerSummary(2, [], []);
         _subscription.Receive(summary);
         _subscription.Receive(new ScannerSummary(1, [], []));
         Assert.That(_subscription.ScannerSummary, Is.SameAs(summary));
         Assert.That(_subscription.Pending, Is.False);
+
+        _subscription.Clear();
+        Assert.That(_subscription.Observer, Is.Null);
+        Assert.That(_subscription.Target, Is.Null);
+        Assert.That(_subscription.ScannerSummary, Is.Null);
+        Assert.That(_subscription.ShouldSend(200), Is.False);
     }
 
     [TestCase("target")]
@@ -71,16 +72,5 @@ public sealed class ClientScanSubscriptionTests
         Assert.That(_subscription.Matches(1, identity), Is.False);
         Assert.That(_subscription.ScannerSummary, Is.Null);
         Assert.That(_subscription.Pending, Is.True);
-    }
-
-    [Test]
-    public void ClearingReleasesShipsAndStopsRetries()
-    {
-        _subscription.Receive(new ScannerSummary(1, [], []));
-        _subscription.Clear();
-        Assert.That(_subscription.Observer, Is.Null);
-        Assert.That(_subscription.Target, Is.Null);
-        Assert.That(_subscription.ScannerSummary, Is.Null);
-        Assert.That(_subscription.ShouldSend(200), Is.False);
     }
 }

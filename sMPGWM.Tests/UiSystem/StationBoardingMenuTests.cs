@@ -5,8 +5,6 @@ using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.NetworkSystem;
-using sMPGWM.Scripts.ShipSystem;
-using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
@@ -121,47 +119,29 @@ public sealed class StationBoardingMenuTests
         Assert.That(fixture.Trader.Account.Balance, Is.EqualTo(traderBalance));
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public void CrossInventoryDropPreservesChosenEmptyVisualSlot(bool purchase)
+    [Test]
+    public void BuyingAndSellingBackPreservesTheStackAndChosenSlots()
     {
         using var fixture = new TradingMenuFixture();
-        if (!purchase)
+        var offer = fixture.Offer;
+        var item = ((ItemCellBinding)offer.Binding!).Entity!;
+
+        void Move(ClickableIcon source, ClickableIcon target)
         {
-            var cargo = fixture.Context.GameWorld.LocalParticipant!.InventoryController!;
-            cargo.ItemStore.CreateItems(cargo.ItemContainer, fixture.Resource.Id, 7);
+            Click(source);
+            Click(target);
+            fixture.Step();
+            Assert.That(((ItemCellBinding)target.Binding!).Entity?.Id, Is.EqualTo(item.Id));
+            Assert.That(((ItemCellBinding)target.Binding!).Entity?.Count, Is.EqualTo(item.Count));
         }
-        var source = purchase ? fixture.Offer : fixture.CargoCell;
-        var item = ((ItemCellBinding)source.Binding!).Entity!;
-        var target = Empty(purchase ? fixture.Cargo : fixture.Vendor, 4);
-        Click(source);
-        Click(target);
-        fixture.Step();
-        Assert.That(((ItemCellBinding)target.Binding!).Entity?.Id, Is.EqualTo(item.Id));
-        Assert.That(((ItemCellBinding)target.Binding!).Entity?.Count, Is.EqualTo(item.Count));
+
+        var cargo = Empty(fixture.Cargo, 4);
+        Move(offer, cargo);
+        Move(cargo, Empty(fixture.Vendor, 4));
     }
 
     [Test]
-    public void SplitDialogDefaultsToHalfAndOneItemCanBeBoughtByPickingOne()
-    {
-        using var fixture = new TradingMenuFixture();
-        var count = ((ItemCellBinding)fixture.Offer.Binding!).Entity!.Count;
-        Click(fixture.Offer, shift: true);
-        var dialog = fixture.Menu.Trading.GetNode<StackSplitDialog>("StackSplitDialog");
-        Assert.That(dialog.Visible, Is.True);
-        var slider = (HSlider)dialog.FindChild("QuantitySlider", true, false);
-        var amount = (SpinBox)dialog.FindChild("Quantity", true, false);
-        Assert.That(slider.Value, Is.EqualTo(count / 2));
-        Assert.That(slider.MaxValue, Is.EqualTo(count - 1));
-        amount.Value = 1;
-        dialog.EmitSignal(StackSplitDialog.SignalName.Confirmed);
-        Click(Empty(fixture.Cargo));
-        fixture.Step();
-        Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + 1));
-    }
-
-    [Test]
-    public void CancelledOrStaleSplitDialogCannotTrade()
+    public void SplitPurchaseRequiresActiveDialogAndHonoursSelectedQuantity()
     {
         using var fixture = new TradingMenuFixture();
         var stock = fixture.Trader.Stock[fixture.ResourceSlot];
@@ -177,10 +157,23 @@ public sealed class StationBoardingMenuTests
         Click(Empty(fixture.Cargo));
         Assert.That(fixture.Network.TradePending, Is.False);
         Assert.That(fixture.Trader.Stock[fixture.ResourceSlot], Is.EqualTo(stock));
+
+        var count = ((ItemCellBinding)fixture.Offer.Binding!).Entity!.Count;
+        Click(fixture.Offer, shift: true);
+        Assert.That(dialog.Visible, Is.True);
+        var slider = (HSlider)dialog.FindChild("QuantitySlider", true, false);
+        var amount = (SpinBox)dialog.FindChild("Quantity", true, false);
+        Assert.That(slider.Value, Is.EqualTo(count / 2));
+        Assert.That(slider.MaxValue, Is.EqualTo(count - 1));
+        amount.Value = 1;
+        dialog.EmitSignal(StackSplitDialog.SignalName.Confirmed);
+        Click(Empty(fixture.Cargo));
+        fixture.Step();
+        Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + 1));
     }
 
     [Test]
-    public void TradeCursorDistinguishesTheSourceCargoAndOutsideTheGrids()
+    public void ClosingDuringDragResetsCursorAndInvalidatesTheTransfer()
     {
         using var fixture = new TradingMenuFixture();
         var pointer = fixture.Menu.Trading.GetNode<ItemPointerOverlay>("TradePointer");
@@ -191,8 +184,18 @@ public sealed class StationBoardingMenuTests
         Assert.That(Cursors.Current, Is.EqualTo(CursorKind.Default));
         pointer.UpdateTarget(null);
         Assert.That(Cursors.Current, Is.EqualTo(CursorKind.Disabled));
+
+        var offer = fixture.Offer;
+        var target = Empty(fixture.Cargo);
+        using var drag = offer._GetDragData(Vector2.Zero);
         fixture.Menu.Unbind();
         Assert.That(Cursors.Current, Is.EqualTo(CursorKind.Default));
+        Assert.That(offer.DragRequested, Is.Null);
+        Assert.That(offer.DropRequested, Is.Null);
+        Assert.That(target.DropValidated, Is.Null);
+        Assert.That(target._CanDropData(Vector2.Zero, drag), Is.False);
+        Click(offer, control: true);
+        Assert.That(fixture.Network.TradePending, Is.False);
     }
 
     [Test]
@@ -216,69 +219,31 @@ public sealed class StationBoardingMenuTests
     }
 
     [Test]
-    public void ClosingReleasesCellHandlersAndInvalidatesOutstandingDrag()
+    public void ReopeningRestoresTooltipsWithoutStalePanePopups()
     {
         using var fixture = new TradingMenuFixture();
-        var offer = fixture.Offer;
-        Click(offer);
-        using var drag = offer._GetDragData(Vector2.Zero);
-        var target = Empty(fixture.Cargo);
-        fixture.Menu.Unbind();
-        Assert.That(offer.DragRequested, Is.Null);
-        Assert.That(offer.DropRequested, Is.Null);
-        Assert.That(target.DropValidated, Is.Null);
-        Assert.That(target._CanDropData(Vector2.Zero, drag), Is.False);
-        Click(offer, control: true);
-        Assert.That(fixture.Network.TradePending, Is.False);
-    }
-
-    [TestCase(true, true)]
-    [TestCase(true, false)]
-    [TestCase(false, true)]
-    [TestCase(false, false)]
-    public void ClosingRetainedBoardingDismissesPanePopup(bool vendor, bool weapons)
-    {
-        using var fixture = new TradingMenuFixture();
-        var pane = vendor ? fixture.Vendor : fixture.Cargo;
-        var popup = weapons ? pane.GetNode<MenuButton>("FilterToolbar/WeaponFilter").GetPopup()
-            : pane.GetNode<OptionButton>("FilterToolbar/SortSelector").GetPopup();
-        popup.Popup();
-        Assert.That(popup.Visible, Is.True);
-        fixture.Menu.Unbind();
-        Assert.That(popup.Visible, Is.False);
-    }
-
-    [Test]
-    public void ClosingRetainedBoardingDismissesHoveredTooltipAndReopeningRestoresIt()
-    {
-        using var fixture = new TradingMenuFixture();
+        var inventory = fixture.Context.GameWorld.LocalParticipant!.InventoryController!;
         var cell = fixture.Offer;
         var tooltipText = cell.TooltipText;
-        cell._Notification((int)Control.NotificationMouseEnter);
-        Assert.That(cell.TooltipText, Is.Not.Empty);
-        fixture.Menu.Unbind();
-        Assert.That(cell.TooltipText, Is.Empty);
-        var inventory = fixture.Context.GameWorld.LocalParticipant!.InventoryController!;
-        fixture.Menu.Bind(inventory, "Retained trader", fixture.Network, fixture.Trader.StationId);
-        Assert.That(fixture.Offer, Is.SameAs(cell));
-        cell._Notification((int)Control.NotificationMouseEnter);
-        Assert.That(cell.TooltipText, Is.EqualTo(tooltipText));
-    }
+        foreach (var popup in new[]
+        {
+            fixture.Vendor.GetNode<MenuButton>("FilterToolbar/WeaponFilter").GetPopup(),
+            fixture.Cargo.GetNode<OptionButton>("FilterToolbar/SortSelector").GetPopup()
+        })
+        {
+            cell._Notification((int)Control.NotificationMouseEnter);
+            Assert.That(cell.TooltipText, Is.Not.Empty);
+            popup.Popup();
+            Assert.That(popup.Visible, Is.True);
+            fixture.Menu.Unbind();
+            Assert.That(popup.Visible, Is.False);
+            Assert.That(cell.TooltipText, Is.Empty);
 
-    [Test]
-    public void PreparedFilteredVendorCanRefreshAndLoseItsBaseline()
-    {
-        using var fixture = new TradingMenuFixture();
-        var inventory = fixture.Context.GameWorld.LocalParticipant!.InventoryController!;
-        fixture.Menu.PrepareAsync(inventory, () => Task.CompletedTask).GetAwaiter().GetResult();
-        fixture.Menu.Bind(inventory, "Prepared trader", fixture.Network, fixture.Trader.StationId);
-        Search(fixture.Vendor, "No matching resource");
-        var refresh = typeof(StationTradingMenu).GetMethod("RefreshTrading", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        refresh.Invoke(fixture.Menu.Trading, null);
-        typeof(NetworkManager).GetProperty("CurrentTrader")!.SetValue(fixture.Network, null);
-        refresh.Invoke(fixture.Menu.Trading, null);
-        fixture.Menu.Unbind();
-        foreach (var cell in fixture.Vendor.Cells) Assert.That(cell.DragRequested, Is.Null);
+            fixture.Menu.Bind(inventory, "Retained trader", fixture.Network, fixture.Trader.StationId);
+            Assert.That(fixture.Offer, Is.SameAs(cell));
+            cell._Notification((int)Control.NotificationMouseEnter);
+            Assert.That(cell.TooltipText, Is.EqualTo(tooltipText));
+        }
     }
 
     [TestCase(true)]
@@ -323,7 +288,10 @@ public sealed class StationBoardingMenuTests
         Assert.That(search.Text, Is.EqualTo("No matching resources!"));
         Assert.That(search.CaretColumn, Is.EqualTo(7));
         Assert.That(search.GetSelectedText(), Is.EqualTo("matc"));
-        Assert.That(focusLosses, Is.Zero, "Refreshing must preserve focus continuously rather than reclaiming it afterward.");
+        Assert.That(focusLosses, Is.Zero, "Refreshing must preserve focus continuously.");
+        SetView(fixture.Network, fixture.Menu, null);
+        fixture.Menu.Unbind();
+        foreach (var cell in pane.Cells) Assert.That(cell.DragRequested, Is.Null);
         Assert.That(fixture.Context.Failures, Is.Empty);
     }
 
@@ -381,24 +349,11 @@ public sealed class StationBoardingMenuTests
         return menu;
     }
 
-    private static int DefinitionIndex(string id)
-    {
-        var definitions = GameplayDefinitions.Current.Items.All;
-        for (var index = 0; index < definitions.Count; index++) if (definitions[index].Id == id) return index;
-        throw new AssertionException("Missing definition " + id);
-    }
-
     private static ClickableIcon FindOffer(InventoryContainer vendor, int definition)
     {
         foreach (var cell in vendor.Cells)
             if (cell.Binding is ItemCellBinding { Entity: { } item } && item.DefinitionId == GameplayDefinitions.Current.Items.All[definition].Id) return cell;
         throw new AssertionException("Missing vendor cell.");
-    }
-
-    private static int FindTab(TabBar tabs, string id)
-    {
-        for (var index = 1; index < tabs.TabCount; index++) if (tabs.GetTabMetadata(index).AsString() == id) return index;
-        throw new AssertionException("Missing category tab " + id);
     }
 
     private static void Search(InventoryContainer view, string value)
@@ -414,7 +369,7 @@ public sealed class StationBoardingMenuTests
         cell._GuiInput(pressed);
     }
 
-    private static void SetView(NetworkManager network, StationBoardingMenu menu, TraderView view)
+    private static void SetView(NetworkManager network, StationBoardingMenu menu, TraderView? view)
     {
         typeof(NetworkManager).GetProperty("CurrentTrader")!.SetValue(network, view);
         typeof(StationTradingMenu).GetMethod("RefreshTrading", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(menu.Trading, null);
@@ -457,26 +412,14 @@ public sealed class StationBoardingMenuTests
 
         internal TradingMenuFixture(Node? menuParent = null)
         {
-            var world = Context.GameWorld;
-            world.EnrollPlayer(1, "test:trading-grid");
-            world.ApproveSpawn(1, PlayerStartupData.Create());
-            var ship = world.LocalParticipant!.ControlledShip!;
-            var station = world.SpaceStations[0];
-            foreach (var candidate in world.SpaceStations)
-                if (world.Traders.TryGetValue(candidate.Id, out var trader) && trader.Catalogue.Count > 0) { station = candidate; break; }
-            Trader = world.Traders[station.Id];
+            var station = Context.SpawnAndDock("trading_station", out _tick);
+            Trader = Context.GameWorld.Traders[station.Id];
             Assert.That(Trader.Catalogue.Count, Is.GreaterThan(0));
             ResourceSlot = 0;
             Resource = (ResourceItemDefinition)GameplayDefinitions.Current.Items.All[ResourceIndex];
             InitialCargo = CargoQuantity;
-            ship.GlobalPosition = station.Position;
-            Assert.That(Network.RequestStationPermission(station.Id), Is.True);
-            ship.GlobalPosition = station.GetHubPosition(ship.Docking.HubIndex);
-            Assert.That(Network.RequestStationLanding(), Is.True);
-            _tick = ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks;
-            world.StepStationDocking(new(_tick));
             Menu = CreateMenu(menuParent);
-            Menu.Bind(ship.InventoryController, station.Definition.DisplayName, Network, station.Id);
+            Menu.Bind(Context.GameWorld.LocalParticipant!.InventoryController!, station.Definition.DisplayName, Network, station.Id);
             Assert.That(Network.CurrentTrader, Is.Not.Null);
         }
 

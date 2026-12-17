@@ -32,35 +32,17 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(icons[0]["reference"], "IconsOne.Group.Star")
         self.assertEqual(icons[0]["rect"], [21, 1, 16, 16])
 
-    def test_grid_integer_division_and_row_wrap(self):
-        icons = self.parse_fixture("IconsTwo", """
-var icons = new IconDefinition[3];
-for (var index = 0; index < icons.Length; index++)
-    icons[index] = atlasProvider.CreateIcon(0, index % 2 * 60 + 2, index / 2 * 60 + 2, 56, 56);
-return icons;""", "\n".join(
-            f"public static IconDefinition Icon{i} => IconDefinitions.GetIconTwo({i});" for i in range(3)
-        ))
-        self.assertEqual([icon["rect"] for icon in icons], [[2, 2, 56, 56], [62, 2, 56, 56], [2, 62, 56, 56]])
-
-    def test_out_of_bounds_rejected(self):
-        with self.assertRaisesRegex(ValueError, "Out-of-bounds"):
-            self.parse_fixture("IconsOne", "return [atlasProvider.CreateIcon(0, 120, 1, 16, 16)];",
-                               "public static IconDefinition Star => IconDefinitions.GetIcon(0);")
-
-    def test_missing_reference_rejected(self):
-        with self.assertRaisesRegex(ValueError, "Incomplete"):
-            self.parse_fixture("IconsOne", "return [atlasProvider.CreateIcon(0, 1, 1, 16, 16)];", "")
-
-    def test_duplicate_index_rejected(self):
-        with self.assertRaisesRegex(ValueError, "Duplicate or invalid"):
-            self.parse_fixture("IconsOne", "return [atlasProvider.CreateIcon(0, 1, 1, 16, 16)];", """
-public static IconDefinition Star => IconDefinitions.GetIcon(0);
-public static IconDefinition Moon => IconDefinitions.GetIcon(0);""")
-
-    def test_invalid_index_rejected(self):
-        with self.assertRaisesRegex(ValueError, "Duplicate or invalid"):
-            self.parse_fixture("IconsOne", "return [atlasProvider.CreateIcon(0, 1, 1, 16, 16)];",
-                               "public static IconDefinition Star => IconDefinitions.GetIcon(1);")
+    def test_invalid_regions_and_references_are_rejected(self):
+        star = "public static IconDefinition Star => IconDefinitions.GetIcon(0);"
+        moon = "public static IconDefinition Moon => IconDefinitions.GetIcon(0);"
+        for x, references, error in (
+            (120, star, "Out-of-bounds"),
+            (1, "", "Incomplete"),
+            (1, star + "\n" + moon, "Duplicate or invalid"),
+            (1, star.replace("(0)", "(1)"), "Duplicate or invalid"),
+        ):
+            with self.subTest(x=x, references=references), self.assertRaisesRegex(ValueError, error):
+                self.parse_fixture("IconsOne", f"return [atlasProvider.CreateIcon(0, {x}, 1, 16, 16)];", references)
 
     def test_repository_grid_mapping(self):
         icons = build_catalog.parse_icons(build_catalog.UI / "IconsTwo.cs")

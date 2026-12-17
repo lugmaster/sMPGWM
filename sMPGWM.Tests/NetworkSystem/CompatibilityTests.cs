@@ -28,27 +28,30 @@ public class CompatibilityTests
         }
     }
 
-    [TestCase(true, true)]
-    [TestCase(false, false)]
-    public void BuildMismatchFollowsDevelopmentPolicy(bool development, bool expected)
+    [Test]
+    public void OnlyValidDevelopmentBuildIdsMayDifferBetweenPeers()
     {
-        var local = new Dictionary<string, string> { ["development"] = development ? "true" : "false", ["build"] = Guid.NewGuid().ToString("N") };
-        var remote = new Dictionary<string, string>(local) { ["build"] = Guid.NewGuid().ToString("N") };
-        Assert.That(Compatibility.Matches(local, key => remote[key]), Is.EqualTo(expected));
-    }
+        var local = new Dictionary<string, string>
+        {
+            ["development"] = "true", ["build"] = Guid.NewGuid().ToString("N"),
+            ["handshake"] = "3", ["protocol"] = "31", ["version"] = "1",
+            ["config"] = "config", ["data"] = "data", ["mode"] = "game", ["game_id"] = "local"
+        };
+        var remote = new Dictionary<string, string>(local);
+        bool Matches() => Compatibility.Matches(local, key => remote[key]);
 
-    [TestCase("development")]
-    [TestCase("config")]
-    [TestCase("data")]
-    [TestCase("version")]
-    [TestCase("mode")]
-    [TestCase("game_id")]
-    [TestCase("protocol")]
-    public void RequiredFieldMismatchRejects(string field)
-    {
-        var local = new Dictionary<string, string> { ["development"] = "true", [field] = "expected" };
-        var remote = new Dictionary<string, string>(local) { [field] = "different" };
-        Assert.That(Compatibility.Matches(local, key => remote[key]), Is.False);
+        Assert.That(Matches(), Is.True);
+        foreach (var field in local.Keys)
+        {
+            remote[field] = "different";
+            Assert.That(Matches(), Is.False, field);
+            remote[field] = local[field];
+        }
+
+        remote["build"] = Guid.NewGuid().ToString("N");
+        Assert.That(Matches(), Is.True);
+        local["development"] = remote["development"] = "false";
+        Assert.That(Matches(), Is.False);
     }
 
     [Test]

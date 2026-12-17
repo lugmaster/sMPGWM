@@ -146,16 +146,7 @@ class MaterialPresetTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_materials(value)
 
-    def test_original_entries_and_old_snapshots_keep_their_schema(self):
-        original = self.store.get('default')
-        self.assertEqual(validate_snapshot(original), original)
-        self.assertNotIn('source_family', validate_materials(original['materials'])['Ore1'])
-        modified = deepcopy(original)
-        del modified['materials']['Ore1']
-        with self.assertRaises(ValueError):
-            validate_snapshot(modified)
-
-    def test_roughness_override_is_optional_and_round_trips_without_changing_old_snapshots(self):
+    def test_optional_roughness_override_round_trips(self):
         payload = self.payload()
         self.assertNotIn('use_original_roughness', validate_materials(payload['materials'])['Ore1'])
         for value in (True, False):

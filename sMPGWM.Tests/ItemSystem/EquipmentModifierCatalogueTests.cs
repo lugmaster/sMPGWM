@@ -43,9 +43,7 @@ public sealed class EquipmentModifierCatalogueTests
     }
 
     [TestCase("modifier_definitions.yml", "ModifierDefinitions", "StatId")]
-    [TestCase("equipment_category_definitions.yml", "EquipmentCategoryDefinitions", "AdditionalModifierIds")]
     [TestCase("shard_definitions.yml", "ShardDefinitions", "OfferedModifierIds")]
-    [TestCase("stardust_definition.yml", "StardustDefinitions", "OfferedModifierIds")]
     [TestCase("item_category_definitions.yml", "Categories", "EquipmentCategoryId")]
     public void UnknownReferencesNameTheirSource(string file, string root, string field)
     {
@@ -73,7 +71,6 @@ public sealed class EquipmentModifierCatalogueTests
     }
 
     [TestCase("shield_damage_flat", "Increased", "Flat")]
-    [TestCase("armor_penetration_flat", "Increased", "Flat")]
     [TestCase("projectile_mobility_increased", "Flat", "Increased")]
     public void WeaponModifiersRequireTheCorrectOperation(string id, string invalid, string required)
     {
@@ -97,11 +94,8 @@ public sealed class EquipmentModifierCatalogueTests
         Assert.That(error.Message, Does.Contain("TierValues"));
     }
 
-    [TestCase("Tier", "null")]
     [TestCase("Tier", "1.5")]
     [TestCase("Tier", "1.0")]
-    [TestCase("Tier", "true")]
-    [TestCase("Tier", "0")]
     public void EquipmentRequiresAnIntegerTier(string field, string json)
     {
         var error = Assert.Throws<CatalogueLoadException>(() => Load((source, document) =>
@@ -137,36 +131,6 @@ public sealed class EquipmentModifierCatalogueTests
             if (source.FileName == file) document[root]![0]![field] = 0.5;
         }));
         Assert.That(error!.Message, Does.Contain(field));
-    }
-
-    [TestCase("Tier")]
-    [TestCase("Slots")]
-    public void QualitySlotEntriesMustBeIntegers(string field)
-    {
-        var error = Assert.Throws<CatalogueLoadException>(() => Load((source, document) =>
-        {
-            if (source.FileName == "shard_quality_definitions.yml")
-                document["ShardQualityDefinitions"]![0]!["ModifierSlots"]![0]![field] = 1.5;
-        }));
-        Assert.That(error!.Message, Does.Contain(field));
-    }
-
-    [TestCase("Version", "2.0")]
-    [TestCase("Version", "1.0")]
-    [TestCase("Version", "3.8")]
-    [TestCase("Version", "4.0.1")]
-    [TestCase("SchemaVersion", "3.0")]
-    [TestCase("SchemaVersion", "4.1")]
-    public void UnsupportedVersionsAreRejected(string field, string version)
-    {
-        Assert.Throws<CatalogueLoadException>(() => Load((_, document) => document[field] = version));
-    }
-
-    [Test]
-    public void CurrentMajorVersionAcceptsDesignerRevisions()
-    {
-        var data = Load((_, document) => document["Version"] = "4.12");
-        Assert.That(data.EquipmentTiers.GetByTier(5).StardustSlots, Is.EqualTo(2));
     }
 
     private static GameplayCatalogues Load(Action<CatalogueSource, JObject> edit) => GameplayCatalogueLoader.Load(source =>

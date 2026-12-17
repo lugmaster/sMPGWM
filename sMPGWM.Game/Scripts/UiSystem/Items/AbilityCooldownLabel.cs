@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
 
@@ -50,7 +51,8 @@ internal partial class AbilityCooldownLabel : Label
         var tick = Controller?.Tick?.Invoke() ?? 0;
         var deadline = _abilityId == null ? 0 : Controller?.Deadline?.Invoke(_abilityId, _source) ?? 0;
         if (_runtime != null) deadline = Math.Max(deadline, _runtime.CooldownDeadlineTicks[0]);
-        var tenths = Math.Max(0, deadline - tick + 5) / 6;
+        const int ticksPerTenth = SimulationTiming.StepsPerSecond / 10;
+        var tenths = deadline <= tick ? 0 : 1 + (deadline - tick - 1) / ticksPerTenth;
         if (_tenths == tenths) return;
         _tenths = tenths;
         Text = tenths == 0 ? "" : $"{tenths / 10d:0.#}s";

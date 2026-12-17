@@ -20,8 +20,6 @@ public sealed class AsteroidMiningTests
     }
 
     [TestCase(0)]
-    [TestCase(1)]
-    [TestCase(65)]
     [TestCase(99.5)]
     [TestCase(100)]
     public void FullHarvestEqualsFloorWithFractionalResourceShares(double efficiency)

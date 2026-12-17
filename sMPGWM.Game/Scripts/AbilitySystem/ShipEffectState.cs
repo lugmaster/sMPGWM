@@ -12,13 +12,21 @@ public sealed class ShipEffectState
     private readonly List<long> _lastContinuousTicks = new(ShipRuntime.MaxBehaviours);
     private readonly List<string> _grantedConditions = new(ShipRuntime.MaxConditions);
     private readonly StatsController _stats;
-    public IReadOnlyList<BehaviourInstance> Active { get; }
-    internal long Revision { get; private set; }
-    internal ShipEffectState(StatsController stats, ShipRuntime owner) { _owner = owner; _stats = stats; Active = _instances.AsReadOnly(); }
     private readonly ShipRuntime _owner;
-    internal AbilityRuntime? Runtime { get; set; }
+    private StatModifier[][]? _replicaModifiers;
     private long _tick;
     private int _disabledMask;
+
+    internal ShipEffectState(StatsController stats, ShipRuntime owner)
+    {
+        _owner = owner;
+        _stats = stats;
+        Active = _instances.AsReadOnly();
+    }
+
+    public IReadOnlyList<BehaviourInstance> Active { get; }
+    internal long Revision { get; private set; }
+    internal AbilityRuntime? Runtime { get; set; }
     internal bool Disables(DisabledCapability capability) => (_disabledMask & (1 << (int)capability)) != 0;
 
     internal bool Apply(SupportedBehaviour definition, long tick, long identity, out bool created,
@@ -91,6 +99,14 @@ public sealed class ShipEffectState
             return used;
         }
         Span<StatModifier> modifiers = stackalloc StatModifier[StatsController.MaximumModifiersPerSource];
+        var count = CalculateModifiers(prepared, active, tick, modifiers, ref used);
+        stats.SetSource(source, modifiers[..count]);
+        return used;
+    }
+
+    private static int CalculateModifiers(SupportedBehaviour prepared, in BehaviourInstance active,
+        long tick, Span<StatModifier> modifiers, ref double used)
+    {
         var scale = active.FadeDeadline == 0 ? 1 : Math.Clamp((active.FadeDeadline - tick) / (double)prepared.FadeTicks, 0, 1);
         var count = 0;
         foreach (var m in prepared.Modifiers) modifiers[count++] = m with { Value = m.Value * scale };
@@ -101,7 +117,16 @@ public sealed class ShipEffectState
             used += value;
             modifiers[count++] = periodic with { Value = Math.CopySign(value * scale, periodic.Value) };
         }
-        stats.SetSource(source, modifiers[..count]);
+        return count;
+    }
+
+    private static double UsedBefore(IReadOnlyList<BehaviourInstance> active, int index, SupportedBehaviour prepared)
+    {
+        if (prepared.Periodic is not { } periodic) return 0;
+        var used = 0d;
+        for (var i = 0; i < index; i++)
+            if (active[i].DefinitionId == prepared.Definition.Id && !active[i].Suppressed)
+                used += Math.Abs(periodic.Value) * active[i].EarnedTicks;
         return used;
     }
 
@@ -109,14 +134,7 @@ public sealed class ShipEffectState
         IReadOnlyList<SupportedBehaviour> prepared, long tick)
     {
         for (var i = 0; i < active.Count; i++)
-        {
-            var used = 0d;
-            if (prepared[i].Periodic is { } periodic)
-                for (var j = 0; j < i; j++)
-                    if (active[j].DefinitionId == active[i].DefinitionId && !active[j].Suppressed)
-                        used += Math.Abs(periodic.Value) * active[j].EarnedTicks;
-            Install(stats, prepared[i], active[i], used, tick);
-        }
+            Install(stats, prepared[i], active[i], UsedBefore(active, i, prepared[i]), tick);
     }
 
     private void Recompute(SupportedBehaviour prepared)
@@ -276,9 +294,8 @@ public sealed class ShipEffectState
         {
             if (_definitions[i]?.Definition is not { } definition) continue;
             var blocked = false;
-            foreach (var blocker in definition.BlockedByConditions)
-                for (var j = 0; j < conditions.Count; j++)
-                    if (conditions[j] == blocker) blocked = true;
+            for (var j = 0; j < definition.BlockedByConditions.Count && !blocked; j++)
+                blocked = Includes(conditions, definition.BlockedByConditions[j]);
             if (definition.BlockedPolicy == BlockedBehaviourPolicy.Suppress)
             {
                 if (blocked == _instances[i].Suppressed) continue;
@@ -326,20 +343,44 @@ public sealed class ShipEffectState
         health = 0;
         return false;
     }
+
+    private void ConfirmModifiers(SupportedBehaviour prepared, int index)
+    {
+        var active = _instances[index];
+        var modifiers = prepared.Modifiers;
+        if (active.FadeDeadline != 0 || prepared.Periodic != null)
+        {
+            // Compiled modifiers are shared by every ship. Only dynamic values need a per-replica buffer.
+            _replicaModifiers ??= new StatModifier[ShipRuntime.MaxBehaviours][];
+            var count = modifiers.Length + (prepared.Periodic == null ? 0 : 1);
+            if (_replicaModifiers[index]?.Length != count) _replicaModifiers[index] = new StatModifier[count];
+            modifiers = _replicaModifiers[index];
+            var used = UsedBefore(_instances, index, prepared);
+            CalculateModifiers(prepared, active, _tick, modifiers, ref used);
+            StatsController.SortCompiledModifiers(modifiers);
+        }
+        _stats.ConfirmEffect(active.RuntimeId, modifiers);
+    }
+
     internal void Confirm(IReadOnlyList<BehaviourInstance> instances, IReadOnlyList<SupportedBehaviour>? definitions = null, long completedTick = -1,
         AbilityDefinitions? abilities = null)
     {
         var changed = instances.Count != _instances.Count;
         for (var i = 0; !changed && i < instances.Count; i++)
-            changed = instances[i] != _instances[i];
+            changed = instances[i] != _instances[i] || instances[i].FadeDeadline != 0 && completedTick != _tick;
         if (changed) Revision++;
+        _tick = completedTick;
         Clear();
         for (var i = 0; i < instances.Count; i++)
         {
             _instances.Add(instances[i]);
             var prepared = definitions?[i];
             if (prepared == null && abilities != null) abilities.TryGetBehaviour(instances[i].DefinitionId, out prepared);
-            if (!instances[i].Suppressed && prepared != null) _disabledMask |= prepared.DisabledMask;
+            if (!instances[i].Suppressed && prepared != null)
+            {
+                _disabledMask |= prepared.DisabledMask;
+                if (abilities != null) ConfirmModifiers(prepared, i);
+            }
             _definitions.Add(prepared);
             _lastContinuousTicks.Add(completedTick);
         }

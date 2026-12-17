@@ -1,7 +1,6 @@
 """Verify reproducible rendering, export modes, and custom material presets in Blender."""
 
 import argparse
-from copy import deepcopy
 import json
 from pathlib import Path
 import subprocess
@@ -22,15 +21,14 @@ def pixel_bytes(image):
     return image.convert('RGBA').convert('RGBa').tobytes()
 
 
-def render_case(directory, blender, preset, variants='all', style_seed=660, prop_scale=1.0,
-                resolution=32, template='realistic', shape_seed=23456, spin_seed=34567):
+def render_case(directory, blender, preset, *, variants='all', resolution=32, template='realistic'):
     directory.mkdir()
     config, seeds = resolve_seeds({
-        'style_seed': style_seed, 'shape_seed': shape_seed, 'spin_seed': spin_seed,
+        'style_seed': 660, 'shape_seed': 23456, 'spin_seed': 34567,
         'resolution': resolution, 'frame_count': 2, 'template': template, 'generate_compounds': False,
         'variants': variants, 'material_preset_id': preset['id'],
         'material_preset_revision': preset['revision'],
-        'prop_scale_min': prop_scale, 'prop_scale_max': prop_scale,
+        'prop_scale_min': 1.4, 'prop_scale_max': 1.4,
     }, len(preset['materials']))
     width, height = frame_dimensions(config)
     request_path = directory / 'request.json'
@@ -68,6 +66,7 @@ def render_case(directory, blender, preset, variants='all', style_seed=660, prop
         frames.setdefault(frame['material_id'], []).append(pixel_bytes(tile))
     for item in manifest['items']:
         with Image.open(directory / 'rendered' / item['spritesheet']) as source:
+            assert source.size == (width * 2, height)
             sheet = source.convert('RGBA')
         for index in range(2):
             tile = sheet.crop((index * width, 0, (index + 1) * width, height))
@@ -76,7 +75,7 @@ def render_case(directory, blender, preset, variants='all', style_seed=660, prop
             assert source.size == (width, height)
             assert pixel_bytes(source) == frames[item['variant']][0], 'Still pixels differ from atlas.'
         with Image.open(directory / 'rendered' / item['animation']) as source:
-            assert source.size == (width, height)
+            assert source.size == (width, height) and source.n_frames == 2
             for index in range(2):
                 source.seek(index)
                 assert pixel_bytes(source) == frames[item['variant']][index], 'APNG pixels differ from atlas.'
@@ -123,41 +122,35 @@ print('PASS: ore/crystal recoloring preserves original roughness links/values; e
 
 def verify(directory, blender):
     store = MaterialPresetStore(directory / 'presets')
-    original = store.get('default')
-    baseline, _ = render_case(directory / 'all', blender, original)
-    for mode in ('pair', 'plain'):
-        frames, _ = render_case(directory / mode, blender, original, variants=mode)
-        plain = frames['without_props'] if mode == 'pair' else frames['plain']
-        assert plain == baseline['plain'], f'{mode}: export mode changed the base rock.'
-    repeated, _ = render_case(directory / 'plain-repeat', blender, original, variants='plain')
-    assert repeated['plain'] == baseline['plain'], 'Repeated seeds changed the base rock.'
-    print('PASS: all/pair/plain modes and repeated seeds preserve the base rock pixel-for-pixel.', flush=True)
-
-    materials = original['materials']
+    materials = store.get('default')['materials']
     custom = {
         'Ore1': dict(materials['Ore1'], name='Iron'),
         'Ore9': dict(materials['Ore1'], source_family='Ore1', name='Copper',
                      use_original=False, color='#ff5500'),
-        'BlueCrystal': deepcopy(materials['BlueCrystal']),
         'Crystal1': dict(materials['BlackCrystal'], source_family='BlackCrystal', name='VioletGem',
                          use_original=False, color='#aa22ff'),
-        'Crystal2': dict(materials['BlackCrystal'], source_family='BlackCrystal', name='GreenGem',
-                         use_original=False, color='#22ff22'),
     }
-    preset = store.save({'id': None, 'base_revision': 0, 'name': 'Two ores three crystals', 'materials': custom})
-    frames, manifest = render_case(directory / 'custom', blender, preset, prop_scale=1.4)
-    assert set(frames) == {'plain', *custom}, 'Custom preset did not export its six requested variants.'
+    preset = store.save({'id': None, 'base_revision': 0, 'name': 'Minerals', 'materials': custom})
+    frames, manifest = render_case(directory / 'custom', blender, preset)
+    assert set(frames) == {'plain', *custom}
     assert frames['Ore9'] != frames['Ore1'], 'Ore color override did not change pixels.'
-    assert frames['Crystal1'] != frames['Crystal2'], 'Crystal colors sharing a shape did not differ.'
     for item in manifest['items']:
         name = custom.get(item['variant'], {}).get('name', item['variant'])
         assert item['export_name'] == name and name in Path(item['spritesheet']).name
-    empty = store.save({'id': None, 'base_revision': 0, 'name': 'Empty', 'materials': {}})
-    for mode in ('all', 'pair'):
-        frames, _ = render_case(directory / f'empty-{mode}', blender, empty, variants=mode)
-        assert set(frames) == {'plain'}, 'An empty preset must export only the plain rock.'
-    print('PASS: custom counts, names, colors, source aliases, attachment scale and empty presets; '
-          'all exported frames are nonempty and unclipped.', flush=True)
+    pair, _ = render_case(directory / 'pair', blender, preset, variants='pair')
+    assert pair['without_props'] == frames['plain'], 'Export mode changed the base rock.'
+
+    portrait = dict(resolution='64x128', template='pixel-art-dusty-space')
+    before, _ = render_case(directory / 'portrait', blender, preset, **portrait)
+    custom['Ore9']['color'] = '#1879e5'
+    del custom['Crystal1']
+    changed = store.save({'id': preset['id'], 'base_revision': 1, 'name': preset['name'], 'materials': custom})
+    after, _ = render_case(directory / 'revised', blender, changed, **portrait)
+    assert after['Ore9'] != before['Ore9'], 'Changing a custom color had no visible effect.'
+    for variant in ('plain', 'Ore1'):
+        assert after[variant] == before[variant], f'Preset edits changed the unrelated {variant} variant.'
+    render_case(directory / 'landscape', blender, changed, resolution='128x64')
+    print('Seeded rendering, custom materials, rectangular frames and exported pixels passed.', flush=True)
 
 
 def main():

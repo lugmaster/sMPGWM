@@ -65,6 +65,8 @@ public sealed class HealthResourceTests
     [Test]
     public void InitializesAndPublishesValidatedHealthChanges()
     {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ShipRuntime(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ShipRuntime(double.PositiveInfinity));
         using var ship = new ShipRuntime(150);
         Assert.That(ship.Health, Is.EqualTo(new ResourceState(150, 150, 0)));
         ship.InitializeResources();
@@ -72,6 +74,11 @@ public sealed class HealthResourceTests
         var notifications = 0;
         ship.Changed += () => notifications++;
         var revision = ship.Revision;
+        Assert.Throws<ArgumentOutOfRangeException>(() => ship.SetHealthCurrent(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ship.SetHealthCurrent(150.1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ship.SetHealthCurrent(double.NaN));
+        Assert.That(ship.Health.Current, Is.EqualTo(150));
+        Assert.That(notifications, Is.Zero);
         Assert.That(ship.SetHealthCurrent(87.5), Is.True);
         Assert.That(ship.Health.Current, Is.EqualTo(87.5));
         Assert.That(ship.Revision, Is.EqualTo(revision + 1));
@@ -91,35 +98,6 @@ public sealed class HealthResourceTests
         Assert.That(ship.SetHealthCurrent(20), Is.False);
         Assert.That(ship.Health.Capacity, Is.Zero);
         Assert.That(ship.Revision, Is.EqualTo(disposedRevision));
-    }
-
-    [TestCase(0d)]
-    [TestCase(-1d)]
-    [TestCase(double.NaN)]
-    [TestCase(double.PositiveInfinity)]
-    [TestCase(double.NegativeInfinity)]
-    public void RejectsInvalidShipHealthCapacity(double capacity)
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ShipRuntime(capacity));
-    }
-
-    [TestCase(-1d)]
-    [TestCase(150.1d)]
-    [TestCase(double.NaN)]
-    [TestCase(double.PositiveInfinity)]
-    [TestCase(double.NegativeInfinity)]
-    public void RejectsInvalidCurrentWithoutPublishing(double current)
-    {
-        using var ship = new ShipRuntime(150);
-        ship.InitializeResources();
-        var before = ship.Health;
-        var revision = ship.Revision;
-        var notifications = 0;
-        ship.Changed += () => notifications++;
-        Assert.Throws<ArgumentOutOfRangeException>(() => ship.SetHealthCurrent(current));
-        Assert.That(ship.Health, Is.EqualTo(before));
-        Assert.That(ship.Revision, Is.EqualTo(revision));
-        Assert.That(notifications, Is.Zero);
     }
 
     [Test]

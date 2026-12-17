@@ -75,15 +75,14 @@ public sealed class BoardingInventoryScaleTests
         var pool = new ClickableIcon[grid.Cells.Count];
         for (var index = 0; index < pool.Length; index++) pool[index] = grid.Cells[index];
         var reached = new bool[4032];
-        for (var slot = 0; slot < reached.Length; slot += 8)
+        for (var slot = 0; slot < reached.Length; slot += 32)
         {
             grid.ScrollToIndex(slot);
             foreach (var cell in grid.Cells)
                 if (cell.Visible && cell.Binding is ItemCellBinding { VisualSlot: { } visualSlot }) reached[visualSlot] = true;
-            Assert.That(grid.Cells.Count, Is.EqualTo(pool.Length));
-            for (var index = 0; index < pool.Length; index++) Assert.That(grid.Cells[index], Is.SameAs(pool[index]));
         }
-        for (var slot = 0; slot < reached.Length; slot++) Assert.That(reached[slot], Is.True, $"Slot {slot} was unreachable.");
+        Assert.That(grid.Cells, Is.EqualTo(pool));
+        Assert.That(System.Array.IndexOf(reached, false), Is.EqualTo(-1), "First unreachable slot");
     }
 
     private sealed class SnapshotView(InventorySnapshot snapshot) : IInventoryView

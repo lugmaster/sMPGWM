@@ -1,5 +1,4 @@
 using Newtonsoft.Json.Linq;
-using sMPGWM.Scripts.FileLoadingSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
@@ -60,8 +59,11 @@ public sealed class CatalogueIconTests
                 case "behaviour_definitions.yml":
                     GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "disrupted")["Icon"] = "IconsTwo.Andymeneely.Riposte";
                     break;
+                default:
+                    return document;
             }
-            return Validate(document, source);
+            SchemaAssertions.AssertSchema(document, source.DefaultDirectory + source.SchemaName, true);
+            return document;
         }, IconReferences.Get, _ => true);
 
         Assert.That(catalogues.ItemCategories.GetById("battery").Icon, Is.SameAs(IconsTwo.Andymeneely.PoliceBadge));
@@ -69,20 +71,6 @@ public sealed class CatalogueIconTests
         Assert.That(catalogues.Items.GetById("lithium_graphene_battery").Icon, Is.SameAs(IconsTwo.Andymeneely.Riposte));
         Assert.That(catalogues.AbilityDefinitions.GetById("salvageDrones").Icon!.IconTexture, Is.SameAs(IconsTwo.Andymeneely.PoliceBadge.IconTexture));
         Assert.That(catalogues.Behaviours.GetById("disrupted").Icon!.IconTexture, Is.SameAs(IconsTwo.Andymeneely.Riposte.IconTexture));
-    }
-
-    [Test]
-    public void MissingCategoryIconUsesFirstSetFallbackAndItemsInheritIt()
-    {
-        var catalogues = GameplayCatalogueLoader.Load(source =>
-        {
-            var document = Read(source);
-            if (source.FileName == "item_category_definitions.yml")
-                GameplayTestData.Find((JArray)document["Categories"]!, "battery").Remove("Icon");
-            return Validate(document, source);
-        }, IconReferences.Get, _ => true);
-        Assert.That(catalogues.ItemCategories.GetById("battery").Icon, Is.SameAs(IconsOne.Software.WarningSignCircleQuestionMarkHelp));
-        Assert.That(catalogues.Items.GetById("lithium_graphite_battery").Icon, Is.SameAs(IconsOne.Software.WarningSignCircleQuestionMarkHelp));
     }
 
     private static void AssertIcon(IconDefinition? actual, string? key)
@@ -99,12 +87,4 @@ public sealed class CatalogueIconTests
 
     private static JObject Read(CatalogueSource source) =>
         GameplayTestData.Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
-
-    private static JObject Validate(JObject document, CatalogueSource source)
-    {
-        var schema = File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "schemas", source.DefaultDirectory + source.SchemaName));
-        var result = YamlParser.ValidateAndReturn(document.ToString(), schema, source.FileName, source.SchemaName);
-        Assert.That(result.IsSuccess, Is.True, result.Error?.ToDisplayString());
-        return (JObject)result.Value!;
-    }
 }

@@ -43,28 +43,6 @@ class AtlasTests(unittest.TestCase):
     def write_manifest(self):
         self.manifest_path.write_text(json.dumps(self.manifest), encoding="utf-8")
 
-    def test_groups_families_and_exports_custom_names(self):
-        from material_presets import FAMILY_NAMES
-        self.config['variants'] = 'all'
-        store = MaterialPresetStore(self.root / 'presets')
-        preset = store.get('default', 1)
-        preset['id'] = 'a' * 32
-        preset['read_only'] = False
-        preset['name'] = 'Custom'
-        preset['materials']['BlackCrystal']['name'] = 'PurpleGem'
-        self.config['material_preset_id'] = preset['id']
-        self.config['material_preset_revision'] = 1
-        self.manifest['material_preset'] = preset
-        template = self.manifest['items'][0]
-        self.manifest['items'] = [dict(template, variant=name)
-                                  for name in reversed(('plain', *FAMILY_NAMES))]
-        self.write_manifest()
-        assemble_atlas(self.manifest_path, self.output, self.config)
-        frames = json.loads((self.output / 'atlas.json').read_text())['frames']
-        self.assertEqual([frame['source_family'] for frame in frames[::3]],
-                         ['plain', *FAMILY_NAMES])
-        self.assertEqual(frames[27]['variant'], 'PurpleGem')
-
     def configure_material_sequences(self, materials, variants, mode='all'):
         store = MaterialPresetStore(self.root / 'presets')
         preset = store.save({'id': None, 'base_revision': 0, 'name': 'Variable entries',
@@ -101,6 +79,7 @@ class AtlasTests(unittest.TestCase):
         metadata = json.loads((self.output / 'atlas.json').read_text())
         frames = metadata['frames']
         self.assertEqual([frame['material_id'] for frame in frames[::3]], ['plain', *names])
+        self.assertEqual([frame['source_family'] for frame in frames[::3]], ['plain', *names])
         self.assertEqual(frames[9]['variant'], 'PurpleGem')
         with Image.open(self.output / 'atlas.png') as atlas:
             for frame in frames:
@@ -138,7 +117,7 @@ class AtlasTests(unittest.TestCase):
                 frames = json.loads((self.output / 'atlas.json').read_text())['frames']
                 self.assertEqual([frame['variant'] for frame in frames], ['plain'] * 3)
 
-    def test_packs_every_frame_with_exact_rgba_and_frame_coordinates(self):
+    def test_repeatable_packing_preserves_every_pixel_and_frame_coordinate(self):
         result = assemble_atlas(self.manifest_path, self.output, self.config)
         self.assertEqual(result, {
             "columns": 4, "rows": 2, "width": 128, "height": 64,
@@ -156,6 +135,10 @@ class AtlasTests(unittest.TestCase):
                 self.assertEqual(frame["variant"], "with_props" if index < 3 else "without_props")
                 self.assertEqual(image.getpixel((x + 10, y + 10)), self.colors[index])
             self.assertEqual(image.getpixel((100, 40)), (0, 0, 0, 0))
+        original = (self.output / "atlas.png").read_bytes()
+        assemble_atlas(self.manifest_path, self.output, self.config)
+        self.assertEqual((self.output / "atlas.png").read_bytes(), original)
+        self.assertEqual(json.loads((self.output / "atlas.json").read_text()), metadata)
 
     def configure_rectangular_sheets(self, width, height):
         self.config['resolution'] = f'{width}x{height}'
@@ -212,14 +195,6 @@ class AtlasTests(unittest.TestCase):
             transposed.save(self.root / 'sheet_0.png')
         with self.assertRaises(ValueError):
             assemble_atlas(self.manifest_path, self.output, self.config)
-
-    def test_repeated_pack_is_identical(self):
-        assemble_atlas(self.manifest_path, self.output, self.config)
-        png = (self.output / "atlas.png").read_bytes()
-        metadata = (self.output / "atlas.json").read_bytes()
-        assemble_atlas(self.manifest_path, self.output, self.config)
-        self.assertEqual((self.output / "atlas.png").read_bytes(), png)
-        self.assertEqual((self.output / "atlas.json").read_bytes(), metadata)
 
     def test_atlas_owns_applied_preset_and_rejects_mismatch(self):
         store = MaterialPresetStore(self.root / 'presets')

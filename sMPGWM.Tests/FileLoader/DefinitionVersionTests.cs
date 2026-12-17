@@ -1,58 +1,52 @@
 using Newtonsoft.Json.Linq;
-using sMPGWM.Scripts.FileLoadingSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
-using sMPGWM.Scripts.ItemSystem;
+using static sMPGWM.Tests.FileLoader.SchemaAssertions;
 
 namespace sMPGWM.Tests.FileLoader;
 
-public class DefinitionVersionTests
+public sealed class DefinitionVersionTests
 {
-    private static IEnumerable<TestCaseData> Sources()
+    private const string ShipSchema = "ship_schema.yml";
+
+    [Test]
+    public void AllCataloguesRequireTheSameVersionMetadata()
     {
-        yield return SourceCase(GameplayCatalogueLoader.ShipSource);
-        yield return SourceCase(ItemCatalogueLoader.CategorySource);
-        foreach (var source in GameplayCatalogueLoader.Sources)
-            yield return SourceCase(source);
-        foreach (var source in ItemCatalogueLoader.ItemSources)
-            yield return SourceCase(source);
+        var expected = ReadSchema(ShipSchema)["properties"]!;
+        foreach (var source in CatalogueSources())
+        {
+            var path = source.DefaultDirectory + source.SchemaName;
+            var schema = ReadSchema(path);
+            foreach (var field in new[] { "Version", "SchemaVersion" })
+            {
+                Assert.That((JArray)schema["required"]!, Does.Contain(new JValue(field)), path);
+                Assert.That(JToken.DeepEquals(schema["properties"]![field], expected[field]), Is.True, $"{path} {field}");
+            }
+        }
     }
 
-    private static TestCaseData SourceCase(CatalogueSource source) =>
-        new(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
-
-    [TestCaseSource(nameof(Sources))]
-    public void VersionMetadataIsRequiredAndValidated(string file, string schema)
+    [Test]
+    public void SchemaAndLoaderAcceptMinorUpdatesOnlyForTheDataVersion()
     {
-        var directory = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory,
-            "../../../../sMPGWM.Game/assets/game_data"));
-        var yaml = File.ReadAllText(Path.Combine(directory, "entities", file));
-        var schemaText = File.ReadAllText(Path.Combine(directory, "schemas", schema));
-        var result = YamlParser.ValidateAndReturn(yaml, schemaText, file, schema);
-        Assert.That(result.IsSuccess, Is.True, result.Error?.ToDisplayString());
-        Assert.That((string?)result.Value!["Version"], Does.Match(@"^4\.[0-9]+$"));
-        Assert.That((string?)result.Value!["SchemaVersion"], Is.EqualTo("4.0"));
+        var document = GameplayTestData.Read("ship_definitions.yml", ShipSchema);
+        document["Version"] = "4.12";
+        AssertSchema(document, ShipSchema, true);
+        GameDataVersion.Require(document);
 
-        var document = (JObject)result.Value!;
         document.Remove("Version");
-        AssertRejected(document.ToString(), schemaText, file, schema);
-        foreach (var invalid in new JToken[] { new JValue(1), new JValue(1d), new JValue("invalid"), new JValue("1.0"),
-                     new JValue("2.0"), new JValue("3.8"), new JValue("4.0.0"), JValue.CreateNull() })
+        AssertRejected(document);
+        foreach (var invalid in new JToken[] { 4.0, "3.8", "4", "4.1.0", "4.1\n" })
         {
             document["Version"] = invalid;
-            AssertRejected(document.ToString(), schemaText, file, schema);
+            AssertRejected(document);
         }
-        document["Version"] = "4.1";
-        Assert.That(YamlParser.ValidateAndReturn(document.ToString(), schemaText, file, schema).IsSuccess, Is.True);
-        document["SchemaVersion"] = "3.0";
-        AssertRejected(document.ToString(), schemaText, file, schema);
+        document["Version"] = "4.12";
         document["SchemaVersion"] = "4.1";
-        AssertRejected(document.ToString(), schemaText, file, schema);
+        AssertRejected(document);
     }
 
-    private static void AssertRejected(string yaml, string schemaText, string file, string schema)
+    private static void AssertRejected(JObject document)
     {
-        var result = YamlParser.ValidateAndReturn(yaml, schemaText, file, schema);
-        Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
-        Assert.That(result.IsSuccess, Is.False, yaml);
+        AssertSchema(document, ShipSchema, false);
+        Assert.Throws<ArgumentException>(() => GameDataVersion.Require(document));
     }
 }

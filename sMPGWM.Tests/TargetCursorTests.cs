@@ -100,6 +100,38 @@ public sealed class TargetCursorTests
     }
 
     [Test]
+    public void DestinationPreviewUsesPointRangeAndIgnoresShipRelationsForAreaCasts()
+    {
+        var cloud = Aim("psionic_drain");
+        var jump = Aim("shortRangeTeleport");
+        var position = _target.DisplayedPosition;
+        Assert.That(cloud.CursorFor(_caster, _target, position, 0), Is.EqualTo(CursorKind.RedCrosshair));
+        Assert.That(jump.CursorFor(_caster, _target, position, 0), Is.EqualTo(CursorKind.Disabled));
+        Assert.That(jump.CursorFor(_caster, _caster, _caster.GlobalPosition, 0), Is.EqualTo(CursorKind.Disabled));
+        Assert.That(cloud.CursorFor(_caster, null, new(600, 0), 0), Is.EqualTo(CursorKind.RedCrosshair));
+        Assert.That(cloud.CursorFor(_caster, null, new(601, 0), 0), Is.EqualTo(CursorKind.Disabled));
+        Assert.That(jump.CursorFor(_caster, null, new(450, 0), 0), Is.EqualTo(CursorKind.LightBlueCrosshair));
+        Assert.That(jump.CursorFor(_caster, null, new(451, 0), 0), Is.EqualTo(CursorKind.Disabled));
+    }
+
+    [TestCase("psionic_drain")]
+    [TestCase("shortRangeTeleport")]
+    public void DestinationPreviewAndConfirmationRejectInvalidCasts(string ability)
+    {
+        var data = GameplayDefinitions.Current;
+        var aim = Aim(ability);
+        var point = new Vector2(100, 0);
+        var runtime = _caster.ShipRuntime;
+        var expensive = new AbilityTargetPreview(data, aim.Plan, null, runtime.Energy.Current + 1);
+        Assert.That(expensive.CursorFor(_caster, null, point, 0), Is.EqualTo(CursorKind.Disabled));
+        Assert.That(expensive.Rejection(_caster, _caster, point, 0), Is.EqualTo(AbilityActivationResult.InsufficientEnergy));
+        Assert.That(aim.CursorFor(_caster, null, new(float.NaN, 0), 0), Is.EqualTo(CursorKind.Disabled));
+        runtime.SetCondition(data.Conditions.GetById("silenced"), true);
+        Assert.That(aim.CursorFor(_caster, null, point, 0), Is.EqualTo(CursorKind.Disabled));
+        Assert.That(aim.Rejection(_caster, _caster, point, 0), Is.EqualTo(AbilityActivationResult.BlockedByCondition));
+    }
+
+    [Test]
     public void PickingFollowsRenderedHullsAndPrefersMatchingShipsUnderThePointer()
     {
         var world = _context.GameWorld;

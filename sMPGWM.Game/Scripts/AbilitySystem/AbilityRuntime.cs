@@ -31,7 +31,7 @@ public sealed class AbilityRuntime : IDisposable
         if (!target.IsAlive) return AbilityActivationResult.TargetIsNotALivingAlly;
         if (target.Blocked(behaviour.Definition.BlockedByConditions)) return AbilityActivationResult.BlockedByCondition;
         if (target.ShipEffectState.Contains(behaviourId, source)) return AbilityActivationResult.Accepted;
-        var identity = checked(++_nextInstance);
+        var identity = NextIdentity();
         if (!target.ApplyBehaviour(behaviour, tick, identity, out _, source)) return AbilityActivationResult.BehaviourLimit;
         target.PublishChanges();
         return AbilityActivationResult.Accepted;
@@ -86,8 +86,7 @@ public sealed class AbilityRuntime : IDisposable
                 _ = checked(tick + SimulationTiming.MillisecondsToTicks(timedBlock.DurationMs));
             var cooldown = entry.CooldownTicks;
             var deadline = checked(tick + cooldown);
-            var cost = plan.Effect is CloakEffect && context.Caster.IsCloaked ? 0 : entry.EnergyCost;
-            if (cost > 0 && (!context.Caster.PoweredSystemsAvailable || cost > context.Caster.Energy.Current))
+            if (!AbilityEligibility.CanPay(context.Caster, plan.Effect, entry.EnergyCost, out var cost))
                 return AbilityActivationResult.InsufficientEnergy;
             if (plan.Effect is LaunchProjectileEffect && (_world == null || context.Origin == null ||
                 context.Recipient == null || !_world.Projectiles.CanLaunch())) return AbilityActivationResult.Busy;
@@ -103,20 +102,17 @@ public sealed class AbilityRuntime : IDisposable
                 context.Caster.ValidateAbilityCooldown(abilityId, deadline, owner);
             }
             // Reserve identity before publishing state changes; observers may activate another ability.
-            var instance = checked(++_nextInstance);
-            var targets = consumable?.Targets ?? plan.Definition.Targets;
+            var instance = NextIdentity();
             var affectedTargets = consumable?.AffectedTargets ?? plan.Definition.AffectedTargets ?? TargetCategories.None;
             var result = context.Caster.CommitAbility(this, context, plan, tick, instance, cost, cooldown, deadline, owner, equipment, affectedTargets);
-            if (result == AbilityActivationResult.Accepted)
-            {
-                if (equipment != null && plan.Effect is not CloakEffect) equipment.CooldownDeadlineTicks[index] = cooldown == 0 ? 0 : deadline;
-                if (plan.Effect is LaunchProjectileEffect launch)
-                    _world!.Projectiles.LaunchAbility(_world, context.Origin!, context.Recipient!, launch, instance, tick,
-                        GameplayCatalogues, targets, affectedTargets);
-                if (plan.Effect is CreateAreaEffect area)
-                    _world!.CreateArea(area, context.Destination, context.Origin!, instance, tick, GameplayCatalogues, affectedTargets);
-            }
             if (result != AbilityActivationResult.Accepted) return result;
+            if (equipment != null && plan.Effect is not CloakEffect)
+                equipment.CooldownDeadlineTicks[index] = cooldown == 0 ? 0 : deadline;
+            if (plan.Effect is LaunchProjectileEffect launch)
+                _world!.Projectiles.LaunchAbility(_world, context.Origin!, context.Recipient!, launch, instance, tick,
+                    GameplayCatalogues, consumable?.Targets ?? plan.Definition.Targets, affectedTargets);
+            else if (plan.Effect is CreateAreaEffect area)
+                _world!.CreateArea(area, context.Destination, context.Origin!, instance, tick, GameplayCatalogues, affectedTargets);
         }
         catch (Exception error) when (error is OverflowException or InvalidOperationException or ArgumentOutOfRangeException)
         { return AbilityActivationResult.InvalidGameplayValues; }

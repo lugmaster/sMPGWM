@@ -26,40 +26,36 @@ public sealed class ShipEquipmentLifecycleTests
             InstalledShipConfiguration.FromEquipment(equipment));
     }
 
-    [TestCase("engine")]
-    [TestCase("hull")]
-    [TestCase("shield_generator")]
-    [TestCase("reactor")]
-    [TestCase("battery")]
-    public void InstalledEquipmentDeterminesCapabilitiesAndRemovalReturnsToBareShip(string category)
+    [Test]
+    public void StrippingALoadoutClearsHardwareCapabilitiesAndBatteryIdentity()
     {
-        var definitionId = category switch
+        var items = GameplayTestData.Load().Items;
+        string[] ids = ["ion_thruster", "iron_hull", "electromagnetic_deflector", "neutron_reactor", "lithium_graphite_battery"];
+        var slots = new EquipmentSlotDefinition[ids.Length];
+        var equipment = new ItemEntity?[ids.Length];
+        for (var index = 0; index < ids.Length; index++)
         {
-            "engine" => "ion_thruster",
-            "hull" => "iron_hull",
-            "shield_generator" => "electromagnetic_deflector",
-            "reactor" => "neutron_reactor",
-            "battery" => "lithium_graphite_battery",
-            _ => throw new ArgumentOutOfRangeException(nameof(category))
-        };
-        var definition = GameplayTestData.Load().Items.GetById(definitionId);
-        Assert.That(definition.CategoryId, Is.EqualTo(category));
-        var item = new ItemEntity(ItemEntityId.FromNetwork(42), definition, 1);
-        var slots = new[] { new EquipmentSlotDefinition(category, category, category) };
-        var equipment = new ItemEntity?[] { item };
+            var definition = items.GetById(ids[index]);
+            var category = definition.CategoryId;
+            slots[index] = new EquipmentSlotDefinition(category, category, category);
+            equipment[index] = new ItemEntity(ItemEntityId.FromNetwork(index + 1), definition, 1);
+        }
+
         using var ship = new ShipRuntime();
-        ship.ApplyConfiguration(EquipmentStatCalculator.Calculate(new(), 10, equipment, slots),
-            InstalledShipConfiguration.FromEquipment(equipment));
+        Apply();
         var installed = ship.InstalledShipConfiguration;
-        Assert.That(installed.HasEngine, Is.EqualTo(category == "engine"));
-        Assert.That(installed.HasHull, Is.EqualTo(category == "hull"));
-        Assert.That(installed.HasShieldGenerator, Is.EqualTo(category == "shield_generator"));
-        Assert.That(installed.HasReactor, Is.EqualTo(category == "reactor"));
-        Assert.That(installed.HasBattery, Is.EqualTo(category == "battery"));
-        Assert.That(installed.BatteryIdentity, Is.EqualTo(category == "battery" ? 42UL : 0UL));
-        equipment[0] = null;
-        ship.ApplyConfiguration(EquipmentStatCalculator.Calculate(new(), 10, equipment, slots),
+        Assert.That(installed.HasEngine && installed.HasHull && installed.HasShieldGenerator, Is.True);
+        Assert.That(installed.HasReactor && installed.HasBattery, Is.True);
+        Assert.That(installed.BatteryIdentity, Is.EqualTo(5UL));
+        equipment[4] = null;
+        Apply();
+        Assert.That(ship.InstalledShipConfiguration, Is.EqualTo(installed with { HasBattery = false, BatteryIdentity = 0 }));
+        Array.Clear(equipment);
+        Apply();
+
+        void Apply() => ship.ApplyConfiguration(EquipmentStatCalculator.Calculate(new(), 10, equipment, slots),
             InstalledShipConfiguration.FromEquipment(equipment));
+
         Assert.That(ship.InstalledShipConfiguration, Is.EqualTo(default(InstalledShipConfiguration)));
         Assert.That(ship.ResolvedShipStats.Mass, Is.EqualTo(10));
         Assert.That(ship.PoweredSystemsAvailable, Is.True);

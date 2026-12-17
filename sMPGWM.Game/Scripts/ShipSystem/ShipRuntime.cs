@@ -40,7 +40,8 @@ public sealed partial class ShipRuntime : IDisposable
     public bool EnergyDepleted => _energySystem.Depleted;
     public bool AfterburnerActive { get; private set; }
     public double EnergyConsumption => ResolvedShipStats.GetEnergyConsumption(AfterburnerActive) + ToolEnergyConsumption + _hightech.CloakEnergyConsumption;
-    public bool PoweredSystemsAvailable => IsAlive && !EnergyDepleted && !_conditions.Contains("disrupted");
+    internal bool IsDisrupted => _conditions.Contains("disrupted");
+    public bool PoweredSystemsAvailable => IsAlive && !EnergyDepleted && !IsDisrupted;
     public bool WeaponsAvailable => !DockingControlsLocked && PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Weapons);
     public bool MovementAvailable => InstalledShipConfiguration.HasEngine && PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Movement);
     private bool ShieldsAvailable => PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Shields);
@@ -576,15 +577,6 @@ public sealed partial class ShipRuntime : IDisposable
             energyDepleted, shieldProtectionAvailable, shieldDowntimeDeadline, authoritativeTick,
             configurationRevision, afterburnerActive, healthCurrent, configuration, toolEnergyConsumption, hightech, abilities);
         _stats.Confirm(stats, configuration);
-        if (abilities != null)
-        {
-            for (var i = 0; i < behaviours.Count; i++)
-            {
-                var instance = behaviours[i];
-                if (!instance.Suppressed && abilities.TryGetBehaviour(instance.DefinitionId, out var behaviour))
-                    _stats.ConfirmEffect(instance.RuntimeId, behaviour.Modifiers);
-            }
-        }
         _shieldSystem.Install(current, shieldDowntimeDeadline);
         _energySystem.Install(energyCurrent, configuration.BatteryIdentity, energyDepleted);
         _healthSystem.Install(healthCurrent);
@@ -696,7 +688,7 @@ public sealed partial class ShipRuntime : IDisposable
 
     private void CopyConfirmedState(long revision, IReadOnlyList<BehaviourInstance> behaviours, int factionId, IReadOnlyList<string> conditions, AbilityDefinitions? abilities)
     {
-        ShipEffectState.Confirm(behaviours, abilities: abilities);
+        ShipEffectState.Confirm(behaviours, completedTick: AuthoritativeTick, abilities: abilities);
         if (!ReferenceEquals(conditions, Conditions))
         {
             _conditions.Clear();

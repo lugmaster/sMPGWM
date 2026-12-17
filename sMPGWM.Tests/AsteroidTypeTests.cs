@@ -34,8 +34,8 @@ public sealed class AsteroidTypeTests
         Assert.Throws<CatalogueLoadException>(() => AsteroidTypeLoader.Load(_ => document));
     }
 
-    private static JObject Document() => (JObject)GameplayTestData.Read(
-        "worlds/asteroids/asteroid_types.yml", "worlds/asteroids/asteroid_types.schema.yml").DeepClone();
+    private static JObject Document() => GameplayTestData.Read(
+        "worlds/asteroids/asteroid_types.yml", "worlds/asteroids/asteroid_types.schema.yml");
 
     [Test]
     public void CurrentContentLoadsInOrdinalOrder()

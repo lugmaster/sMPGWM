@@ -1,4 +1,3 @@
-using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System.Diagnostics;
 using System.Xml.Linq;
 using Godot;
@@ -442,12 +441,9 @@ public static class CelestialAreaSimulationTests
         areas.SetActive(1, true);
         await Frames();
         for (var tick = 1; tick <= 128; tick++) areas.Step(new(tick));
-        var started = Stopwatch.GetTimestamp();
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var tick = 129; tick <= 384; tick++) areas.Step(new(tick));
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        var elapsed = Stopwatch.GetElapsedTime(started);
-        LogManager.Info($"Native area: {count} ships, 256 ticks, {allocated} managed bytes, {elapsed.TotalMilliseconds:F3} ms.", channel: "CelestialAreaSimulationTests");
         Assert.That(allocated, Is.Zero);
         Assert.That(areas.IsOccupied(1), Is.True);
         foreach (var ship in context.GameWorld.Ships)

@@ -52,7 +52,8 @@ public static class EquipmentUpgradeRules
         return false;
     }
 
-    private static bool IsNative(ItemDefinition equipment, string stat) => stat switch
+    // The station can apply native stats only. Category bonuses still need ship-wide consumers.
+    internal static bool IsNative(ItemDefinition equipment, string stat) => stat switch
     {
         "mass" => equipment.Tier.HasValue,
         "energy_consumption" => equipment is EngineItemDefinition or ShieldGeneratorItemDefinition or
@@ -132,7 +133,6 @@ public static class EquipmentUpgradeRules
         try
         {
             var result = ApplyLocalValues(baseDefinition, totals);
-            // Non-native category bonuses need a ship-wide consumer before an ingredient can be spent on them.
             if (totals.Count != 0) return false;
             effective = result;
             return true;

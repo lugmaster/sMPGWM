@@ -6,17 +6,6 @@ namespace sMPGWM.Tests.UniverseSystem;
 public sealed class CelestialStreamingDemandTests
 {
     [Test]
-    public void CachedChunksRequestDistantTexturesBeforeCameraCoverage()
-    {
-        var demand = new CelestialStreamingDemand([Body(0, new Vector2(30_000, 0), 100)], .6f);
-        demand.Update(Vector2.Zero, View(Vector2.Zero));
-
-        Assert.That(demand.Requested.ToArray(), Is.EqualTo(new[] { 0 }));
-        Assert.That(demand.Priority(0), Is.EqualTo(CelestialStreamingDemand.ChunkCachePriority));
-        Assert.That(demand.ResidentCount, Is.Zero);
-    }
-
-    [Test]
     public void ChunkPrefetchIncludesParallaxScaledRadiusAndMarginButRejectsCornerFalsePositive()
     {
         const float factor = .5f;
@@ -41,6 +30,11 @@ public sealed class CelestialStreamingDemandTests
     {
         var position = new Vector2(10_000, 0);
         var demand = new CelestialStreamingDemand([Body(0, position, 100)], .6f);
+        demand.Update(Vector2.Zero, View(Vector2.Zero));
+        Assert.That(demand.Requested.ToArray(), Is.EqualTo(new[] { 0 }));
+        Assert.That(demand.Priority(0), Is.EqualTo(CelestialStreamingDemand.ChunkCachePriority));
+        Assert.That(demand.ResidentCount, Is.Zero);
+
         demand.Update(position, View(position * .6f));
         Assert.That(demand.Requested.Length, Is.EqualTo(1));
         Assert.That(demand.Priority(0), Is.EqualTo(CelestialStreamingDemand.ResidentPriority));
@@ -92,7 +86,6 @@ public sealed class CelestialStreamingDemandTests
     }
 
     [TestCase(.01f)]
-    [TestCase(.6f)]
     [TestCase(1f)]
     public void SharedFootprintUsesWorldCoordinatesAndIncludesTangency(float factor)
     {

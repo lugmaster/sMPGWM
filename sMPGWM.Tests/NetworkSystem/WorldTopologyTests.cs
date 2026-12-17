@@ -69,7 +69,7 @@ public class WorldTopologyTests
             player.AssignShip(null);
             Assert.That(ship.GetParent(), Is.SameAs(world));
             Assert.That(ship.IsQueuedForDeletion(), Is.False);
-            Assert.That(world.CaptureTopology().Entities.Single().EntityId, Is.EqualTo(record.EntityId));
+            Assert.That(world.CaptureTopology().Entities, Is.EqualTo(new[] { EntitySpawnRecord.From(record) }));
             world.Clear();
             Assert.That(ship.IsQueuedForDeletion(), Is.True);
         }
@@ -85,14 +85,17 @@ public class WorldTopologyTests
             var first = Record(1); source.Spawn(first); source.Spawn(Record(2));
             source.Players[1].AssignShip(null);
             var topology = source.CaptureTopology();
-            using var payload = topology.ToVariant();
-            Assert.That(WorldTopology.TryRead(payload, out var parsed), Is.True);
+            var registry = new SessionEntityRegistry();
+            using var payload = WorldTopologyCodec.Encode(topology, registry.GetOrAdd);
+            Assert.That(WorldTopologyCodec.TryRead(payload, registry.Resolve, out var parsed), Is.True);
             joined.ApplyTopology(parsed);
             Assert.That(joined.Players.Keys, Is.EquivalentTo(new[] { 1, 2 }));
             Assert.That(joined.Players[1].ControlledShip, Is.Null);
             Assert.That(joined.Players[1].ControlGeneration, Is.EqualTo(2));
             Assert.That(joined.Entities.ContainsKey(first.EntityId), Is.True);
-            Assert.That(joined.CaptureTopology().Identity, Is.EqualTo(topology.Identity));
+            var restored = joined.CaptureTopology();
+            Assert.That(restored.Participants, Is.EquivalentTo(topology.Participants));
+            Assert.That(restored.Entities, Is.EquivalentTo(topology.Entities));
         }
         finally { source.Free(); joined.Free(); }
     }
@@ -160,23 +163,27 @@ public class WorldTopologyTests
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
         try
         {
-            for (int peer = 1; peer <= 3; peer++) world.Spawn(Record(peer));
+            for (var peer = 1; peer <= 3; peer++) world.Spawn(Record(peer));
             var owner = world.Players[1]; owner.ControlledShip!.SetLocalControl(true);
             var prediction = new LocalMovementPrediction();
             var baseline = MovementStateAdapter.Capture(1, owner, 0);
             prediction.ApplyBaseline(0, baseline, owner.ControlledShip);
-            for (int i = 0; i < 4; i++) prediction.Step(1, owner);
-            var samples = world.Players.Select(p => MovementStateAdapter.Capture(p.Key, p.Value, 0) with
-                { Position = p.Value.ControlledShip!.GlobalPosition + new Vector2(10, 0), AppliedFlags = 4 }).ToArray();
+            for (var i = 0; i < 4; i++) prediction.Step(1, owner);
+            var samples = new MovementSample[world.Players.Count];
+            var index = 0;
+            foreach (var (peer, player) in world.Players)
+                samples[index++] = MovementStateAdapter.Capture(peer, player, 0) with
+                    { Position = player.ControlledShip!.GlobalPosition + new Vector2(10, 0), AppliedFlags = 4 };
             if (reverse) Array.Reverse(samples);
             var presentation = new RemoteMovementPresentation();
-            int replays = 0;
+            var replays = 0;
             MovementSnapshotApplication.Apply(samples, world.Players,
                 (remote, sample) => presentation.Apply(sample.Peer, remote.ControlledShip!, 2, sample, false),
                 (local, sample) =>
                 {
-                    foreach (var proxy in samples.Where(s => s.Peer != 1))
-                        Assert.That(world.Players[proxy.Peer].ControlledShip!.GlobalPosition, Is.EqualTo(proxy.Position));
+                    foreach (var proxy in samples)
+                        if (proxy.Peer != 1)
+                            Assert.That(world.Players[proxy.Peer].ControlledShip!.GlobalPosition, Is.EqualTo(proxy.Position));
                     Assert.That(prediction.Reconcile(1, local, 2, sample), Is.True);
                     replays++;
                 });

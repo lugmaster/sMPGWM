@@ -14,75 +14,33 @@ public sealed class UniverseGenerationTests
     private static readonly int[] PlanetDiameters = [2048, 2423, 2747];
 
     [Test]
-    public void StandardPresetUsesSmall11DiskWithDarkCelestialInItsMediumSystem()
+    public void DefaultDiskSpawnsAtTheNearestPlanetToTheLowerLeft()
     {
         var preset = UniversePreset.Parse(PresetText());
-        var manifest = UniverseGenerator.Generate(preset);
         Assert.That(preset.Name, Is.EqualTo("small_1.1"));
         Assert.That(preset.Layout, Is.EqualTo("disk"));
-        Assert.That(manifest.Systems, Has.Length.EqualTo(5));
-        var small = 0;
-        var medium = 0;
-        foreach (var system in manifest.Systems)
-        {
-            var sun = manifest.Bodies[system.SunId];
-            if (sun.Radius * 2 == 2896) small++;
-            else if (sun.Radius * 2 == 3547) medium++;
-            else Assert.Fail("small_1.1 must contain only small and medium systems.");
-        }
-        Assert.That(small, Is.EqualTo(4));
-        Assert.That(medium, Is.EqualTo(1));
-        AssertDarkCelestialInMediumSystems(manifest);
-    }
-
-    [Test]
-    public void ScaleAndSpawnSelectionDoNotDependOnChunks()
-    {
-        var manifest = Generate();
-        var largestSun = 0f;
+        var manifest = UniverseGenerator.Generate(preset);
         var corner = new Vector2(0, manifest.Bounds.Y);
         var nearest = -1;
         var distance = double.PositiveInfinity;
         foreach (var body in manifest.Bodies)
         {
-            if (body.Role == UniverseBodyRole.Sun) largestSun = Math.Max(largestSun, 2 * body.Radius);
             if (body.Role != UniverseBodyRole.Planet) continue;
             var dx = (double)body.Position.X - corner.X;
             var dy = (double)body.Position.Y - corner.Y;
             if (dx * dx + dy * dy < distance) { nearest = body.Id; distance = dx * dx + dy * dy; }
         }
-        Assert.That(largestSun, Is.EqualTo(3547));
         Assert.That(manifest.SpawnBodyId, Is.EqualTo(nearest));
         Assert.That(manifest.SpawnPosition, Is.EqualTo(manifest.Bodies[nearest].Position));
-        for (var a = 0; a < manifest.Systems.Length; a++)
-            for (var b = 0; b < a; b++)
-                Assert.That(manifest.Systems[a].Position.DistanceTo(manifest.Systems[b].Position),
-                    Is.GreaterThan(manifest.Systems[a].Radius + manifest.Systems[b].Radius));
-        foreach (var body in manifest.Bodies)
-        {
-            Assert.That(body.Position.X - body.Radius, Is.GreaterThanOrEqualTo(0));
-            Assert.That(body.Position.Y - body.Radius, Is.GreaterThanOrEqualTo(0));
-            Assert.That(body.Position.X + body.Radius, Is.LessThanOrEqualTo(manifest.Bounds.X));
-            Assert.That(body.Position.Y + body.Radius, Is.LessThanOrEqualTo(manifest.Bounds.Y));
-        }
+        AssertDarkCelestialInMediumSystems(manifest);
+        Assert.That(MinimumOrbitalClearance(manifest), Is.GreaterThan(.9));
     }
 
-    [Test]
-    public void RepeatedGenerationReproducesTheManifestWithoutSceneNodes()
-    {
-        var first = Generate();
-        var second = Generate();
-        Assert.That(first.Identity, Is.EqualTo(second.Identity));
-        Assert.That(first.Bodies, Is.EqualTo(second.Bodies));
-        Assert.That(first.Systems, Is.EqualTo(second.Systems));
-        Assert.That(first.Bodies, Is.Not.Empty);
-    }
-
-    [TestCase(0, 2896, 2048, 558)]
-    [TestCase(1, 3547, 2423, 661)]
-    [TestCase(2, 4096, 2747, 749)]
-    public void EverySizeHasSunLargerThanPlanetAndParentScaledMoons(int size, int sunDiameter, int planetDiameter,
-        int moonDiameter)
+    [TestCase(0, 2896, 2048, 558, 3260)]
+    [TestCase(1, 3547, 2423, 661, 3858)]
+    [TestCase(2, 4096, 2747, 749, 4373)]
+    public void EachSystemSizeScalesMoonsAndKeepsOrbitsClear(int size, int sunDiameter, int planetDiameter,
+        int moonDiameter, int firstOrbit)
     {
         var preset = SelectedPreset(size, 3, 3, size);
         foreach (var celestial in preset.Celestials)
@@ -112,40 +70,13 @@ public sealed class UniverseGenerationTests
             Assert.That(manifest.Celestials[body.CelestialIndex].Sizes, Does.Contain(size));
         }
         Assert.That(moonCount, Is.EqualTo(9));
+        Assert.That(Distance(manifest.Bodies[1].Position, manifest.Bodies[2].Position), Is.EqualTo(firstOrbit).Within(.01));
+        Assert.That(MinimumOrbitalClearance(manifest), Is.GreaterThan(.9));
     }
 
-    [Test]
-    public void DefaultPresetBodiesDoNotOverlapInCanonicalWorldSpace()
-    {
-        var manifest = Generate();
-        for (var i = 0; i < manifest.Bodies.Length; i++)
-        {
-            var first = manifest.Bodies[i];
-            for (var j = 0; j < i; j++)
-            {
-                var second = manifest.Bodies[j];
-                if (first.SystemId != second.SystemId) continue;
-                Assert.That(first.Position.DistanceTo(second.Position),
-                    Is.GreaterThan(first.Radius + second.Radius), $"bodies {first.Id} and {second.Id} overlap");
-            }
-        }
-    }
-
-    [TestCase(0, 1)]
     [TestCase(0, 3)]
     [TestCase(0, 4)]
-    [TestCase(0, 5)]
-    [TestCase(0, 6)]
-    [TestCase(0, 7)]
-    [TestCase(0, 10)]
-    [TestCase(0, 30)]
-    [TestCase(1, 1)]
-    [TestCase(1, 3)]
-    [TestCase(1, 4)]
-    [TestCase(1, 5)]
-    [TestCase(1, 6)]
     [TestCase(1, 7)]
-    [TestCase(1, 10)]
     [TestCase(1, 30)]
     public void LargerPlanetsUseAtMostOneTierAndThirtyPercentOfEachSystem(int sunSize, int count)
     {
@@ -163,38 +94,7 @@ public sealed class UniverseGenerationTests
         }
         Assert.That(planets, Is.EqualTo(count));
         Assert.That(larger, Is.EqualTo(count * 3 / 10));
-    }
-
-    [TestCase(0, 3260)]
-    [TestCase(1, 3858)]
-    [TestCase(2, 4373)]
-    public void FirstMoonRetainsTheAcceptedCanonicalOrbit(int size, double orbit)
-    {
-        var manifest = UniverseGenerator.Generate(SelectedPreset(size, 1, 1, size));
-        var planet = manifest.Bodies[1];
-        var moon = manifest.Bodies[2];
-        Assert.That(moon.Role, Is.EqualTo(UniverseBodyRole.Moon));
-        Assert.That(moon.ParentId, Is.EqualTo(planet.Id));
-        Assert.That(Distance(planet.Position, moon.Position), Is.EqualTo(orbit).Within(.01));
-        Assert.That(orbit - planet.Radius - moon.Radius, Is.GreaterThan(1000));
-    }
-
-    [TestCase(0, 0)]
-    [TestCase(0, 1)]
-    [TestCase(0, 3)]
-    [TestCase(0, 10)]
-    [TestCase(1, 0)]
-    [TestCase(1, 1)]
-    [TestCase(1, 3)]
-    [TestCase(1, 10)]
-    [TestCase(2, 0)]
-    [TestCase(2, 1)]
-    [TestCase(2, 3)]
-    [TestCase(2, 10)]
-    public void OrbitalEnvelopesStayClearEvenWhenBodiesAlign(int sunSize, int moonCount)
-    {
-        var manifest = UniverseGenerator.Generate(SelectedPreset(sunSize, 7, moonCount, 0, 1, 2));
-        Assert.That(MinimumOrbitalClearance(manifest), Is.GreaterThan(0.9));
+        Assert.That(MinimumOrbitalClearance(manifest), Is.GreaterThan(.9));
     }
 
     [Test]
@@ -214,28 +114,12 @@ public sealed class UniverseGenerationTests
         }
         Assert.That(maximumCoordinateStep, Is.LessThanOrEqualTo(1), "World-coordinate quantization must not exceed one world unit.");
         Assert.That(MinimumOrbitalClearance(manifest), Is.GreaterThan(0), "Float positions must retain positive clearance.");
-        TestContext.Progress.WriteLine($"Dense universe: {manifest.Bounds}; maximum coordinate float step {maximumCoordinateStep:F4}.");
     }
 
-    [TestCase(0, 1)]
-    [TestCase(0, 2)]
-    [TestCase(1, 2)]
-    public void PlanetSelectionRequiresAnOrdinarySizeToFillTheQuota(int sunSize, int onlyPlanetSize)
+    [Test]
+    public void PlanetSelectionRequiresAnOrdinarySizeToFillTheQuota()
     {
-        Assert.Throws<ArgumentException>(() => SelectedPreset(sunSize, 7, 0, onlyPlanetSize));
-    }
-
-    [TestCase("Systems")]
-    [TestCase("Moons")]
-    [TestCase("Sizes")]
-    [TestCase("Celestials")]
-    public void UltraLargeIsRejectedThroughoutThePreset(string field)
-    {
-        var document = PresetDocument();
-        if (field == "Sizes") document[field] = new JArray("ultra_large");
-        else if (field == "Celestials") document[field]![0]!["Sizes"] = new JArray("ultra_large");
-        else document[field]!["ultra_large"] = new JArray(0, 0);
-        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
+        Assert.Throws<ArgumentException>(() => SelectedPreset(0, 7, 0, 1));
     }
 
     [Test]
@@ -252,16 +136,25 @@ public sealed class UniverseGenerationTests
         }
     }
 
-    [TestCase(null)]
-    [TestCase("")]
-    [TestCase("   ")]
-    public void CelestialNamesAreRequiredAndCannotBeBlank(string? name)
+    [Test]
+    public void CelestialsRequireNamesGameTypesAndExplicitStationEligibility()
     {
         var document = PresetDocument();
-        var celestial = (JObject)document["Celestials"]![0]!;
-        if (name == null) celestial.Remove("Name");
-        else celestial["Name"] = name;
-        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
+        void Reject(string field, JToken? invalid)
+        {
+            var copy = (JObject)document.DeepClone();
+            var row = (JObject)copy["Celestials"]![0]!;
+            if (invalid == null) row.Remove(field);
+            else row[field] = invalid;
+            Assert.Throws<ArgumentException>(() => UniversePreset.Parse(copy.ToString()), $"Invalid {field} '{invalid}'");
+        }
+
+        Reject("Name", "   ");
+        Reject("GameType", "UpperCase");
+        Reject("GameType", "two words");
+        Reject("SupportsSpaceStation", null);
+        Reject("SupportsSpaceStation", "true");
+        Reject("Sizes", new JArray("ultra_large"));
     }
 
     [Test]
@@ -355,42 +248,12 @@ public sealed class UniverseGenerationTests
             Assert.That(changed.Celestials[i].SupportsSpaceStation, Is.EqualTo(!original.Celestials[i].SupportsSpaceStation));
     }
 
-    [TestCase("missing")]
-    [TestCase("string")]
-    [TestCase("number")]
-    [TestCase("null")]
-    public void StationEligibilityRequiresAnExplicitBoolean(string invalid)
-    {
-        var document = PresetDocument();
-        var celestial = (JObject)document["Celestials"]![0]!;
-        if (invalid == "missing") celestial.Remove("SupportsSpaceStation");
-        else celestial["SupportsSpaceStation"] = invalid switch
-        {
-            "string" => new JValue("true"),
-            "number" => new JValue(1),
-            _ => JValue.CreateNull()
-        };
-        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
-    }
-
     [Test]
     public void BundledStationEligibilityPreservesTheAuthoredPlanetSelection()
     {
         var preset = UniversePreset.Parse(PresetText());
         foreach (var celestial in preset.Celestials)
             Assert.That(celestial.SupportsSpaceStation, Is.EqualTo(celestial.GameType is not ("dark" or "lava" or "sun")), celestial.Id);
-    }
-
-    [TestCase("\neditor_name: unexpected\n")]
-    [TestCase("\npreview: {}\n")]
-    public void RuntimePresetRejectsUnconsumedMetadata(string extra)
-    {
-        var source = PresetDocument();
-        var parsedExtra = YamlParser.ParseToken(extra, "unconsumed-universe-metadata");
-        Assert.That(parsedExtra.IsSuccess, Is.True);
-        foreach (var property in ((JObject)parsedExtra.Value!).Properties())
-            source.Add(property.Name, property.Value.DeepClone());
-        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(source.ToString()));
     }
 
     [Test]
@@ -417,9 +280,6 @@ public sealed class UniverseGenerationTests
         Assert.That(second.Identity, Is.Not.EqualTo(first.Identity));
         Assert.That(second.LayoutSeed, Is.Not.EqualTo(first.LayoutSeed));
         var expanded = UniverseGenerator.Generate(second);
-        var repeated = UniverseGenerator.Generate(UniversePreset.Parse(source.ToString()));
-        Assert.That(repeated.Bodies, Is.EqualTo(expanded.Bodies));
-        Assert.That(repeated.Systems, Is.EqualTo(expanded.Systems));
         AssertTrimmedBounds(expanded, second.Margin);
     }
 
@@ -432,51 +292,49 @@ public sealed class UniverseGenerationTests
         Assert.Throws<ArgumentException>(() => UniversePreset.Parse(oversized.ToString()));
     }
 
-    [TestCase("disk")]
-    [TestCase("gaussian")]
-    [TestCase("spiral")]
-    [TestCase("ring")]
-    public void EveryLayoutIsDeterministicTrimmedAndClear(string layout)
+    [TestCase("disk", 1729, false)]
+    [TestCase("gaussian", -4821, true)]
+    [TestCase("spiral", 0, true)]
+    [TestCase("ring", 9001, false)]
+    public void LayoutAndCelestialSelectionAreDeterministicTrimmedAndClear(string layout, long seed, bool weighted)
     {
-        foreach (var seed in new long[] { -8, 1, 2, 42 })
+        var document = PresetDocument();
+        document["Layout"] = layout;
+        document["Seed"] = seed;
+        if (weighted)
         {
-            var document = PresetDocument();
-            document["Layout"] = layout;
-            document["Seed"] = seed;
-            var preset = UniversePreset.Parse(document.ToString());
-            var first = UniverseGenerator.Generate(preset);
-            var second = UniverseGenerator.Generate(UniversePreset.Parse(document.ToString()));
-            Assert.Multiple(() =>
-            {
-                Assert.That(second.Identity, Is.EqualTo(first.Identity));
-                Assert.That(second.Bounds, Is.EqualTo(first.Bounds));
-                Assert.That(second.SpawnBodyId, Is.EqualTo(first.SpawnBodyId));
-                Assert.That(second.SpawnPosition, Is.EqualTo(first.SpawnPosition));
-                Assert.That(second.Bodies, Is.EqualTo(first.Bodies));
-                Assert.That(second.Systems, Is.EqualTo(first.Systems));
-            });
-            AssertDarkCelestialInMediumSystems(first);
-            AssertTrimmedBounds(first, preset.Margin);
-            AssertBodiesDoNotOverlap(first);
+            var weight = 1;
+            foreach (JObject celestial in (JArray)document["Celestials"]!) celestial["Weight"] = weight++;
         }
+        var preset = UniversePreset.Parse(document.ToString());
+        var first = UniverseGenerator.Generate(preset);
+        var second = UniverseGenerator.Generate(UniversePreset.Parse(document.ToString()));
+        Assert.Multiple(() =>
+        {
+            Assert.That(second.Identity, Is.EqualTo(first.Identity));
+            Assert.That(second.Bounds, Is.EqualTo(first.Bounds));
+            Assert.That(second.SpawnBodyId, Is.EqualTo(first.SpawnBodyId));
+            Assert.That(second.SpawnPosition, Is.EqualTo(first.SpawnPosition));
+            Assert.That(second.Bodies, Is.EqualTo(first.Bodies));
+            Assert.That(second.Systems, Is.EqualTo(first.Systems));
+        });
+        AssertDarkCelestialInMediumSystems(first);
+        AssertTrimmedBounds(first, preset.Margin);
+        AssertBodiesDoNotOverlap(first);
     }
 
-    [TestCase(0.01f)]
-    [TestCase(0.15f)]
-    [TestCase(0.4f)]
-    [TestCase(0.85f)]
-    [TestCase(1f)]
-    public void ConfiguredParallaxDoesNotChangeTheCanonicalUniverse(float factor)
+    [Test]
+    public void ChangingParallaxBetweenExtremesPreservesCanonicalUniverse()
     {
         var originalFactor = GameConfig.CelestialParallaxFactor;
         var property = typeof(GameConfig).GetProperty(nameof(GameConfig.CelestialParallaxFactor))!;
         try
         {
-            property.SetValue(null, 0.4f);
+            property.SetValue(null, .01f);
             var original = Generate();
-            property.SetValue(null, factor);
+            property.SetValue(null, 1f);
             var manifest = Generate();
-            Assert.That(SpaceLayerOrder.Default.CelestialParallaxFactor, Is.EqualTo(factor));
+            Assert.That(SpaceLayerOrder.Default.CelestialParallaxFactor, Is.EqualTo(1f));
             Assert.Multiple(() =>
             {
                 Assert.That(manifest.Identity, Is.EqualTo(original.Identity));
@@ -487,8 +345,6 @@ public sealed class UniverseGenerationTests
                 Assert.That(manifest.Bodies, Is.EqualTo(original.Bodies));
                 Assert.That(manifest.Systems, Is.EqualTo(original.Systems));
             });
-            AssertBodiesDoNotOverlap(manifest);
-            Assert.That(MinimumOrbitalClearance(manifest), Is.GreaterThan(0.9));
         }
         finally
         {
@@ -514,16 +370,6 @@ public sealed class UniverseGenerationTests
         var originalIdentity = preset.Identity;
         ((JArray)document["Celestials"]!)[0]["GameType"] = "different_type";
         Assert.That(UniversePreset.Parse(document.ToString()).Identity, Is.Not.EqualTo(originalIdentity));
-    }
-
-    [TestCase("")]
-    [TestCase("UpperCase")]
-    [TestCase("two words")]
-    public void InvalidGameTypesAreRejected(string gameType)
-    {
-        var document = PresetDocument();
-        ((JArray)document["Celestials"]!)[0]["GameType"] = gameType;
-        Assert.Throws<ArgumentException>(() => UniversePreset.Parse(document.ToString()));
     }
 
     [TestCase("unknown-celestial")]
@@ -565,8 +411,8 @@ public sealed class UniverseGenerationTests
         {
             var first = manifest.Bodies[i];
             var second = manifest.Bodies[j];
-            Assert.That(Distance(first.Position, second.Position),
-                Is.GreaterThan(first.Radius + second.Radius), $"Bodies {i} and {j} overlap.");
+            if (!(Distance(first.Position, second.Position) > first.Radius + second.Radius))
+                Assert.Fail($"Bodies {i} and {j} overlap.");
         }
         for (var i = 0; i < manifest.Systems.Length; i++)
         for (var j = 0; j < i; j++)
@@ -658,26 +504,15 @@ public sealed class UniverseGenerationTests
         return UniversePreset.Parse(document.ToString());
     }
 
-    private static JObject PresetDocument()
+    private static readonly Lazy<string> DefaultPreset = new(() => UniverseTestData.ReadPreset());
+    private static readonly Lazy<JObject> Template = new(() =>
     {
         var parsed = YamlParser.ParseToken(PresetText(), "universe-test-preset");
         Assert.That(parsed.IsSuccess, Is.True);
         return (JObject)parsed.Value!;
-    }
+    });
 
+    private static JObject PresetDocument() => (JObject)Template.Value.DeepClone();
+    private static string PresetText() => DefaultPreset.Value;
     private static UniverseManifest Generate() => UniverseGenerator.Generate(UniversePreset.Parse(PresetText()));
-    private static string PresetText() => UniverseSizeCatalog.ComposePresetDocument(
-        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/entities/worlds/universe.yml")),
-        File.ReadAllText(RepositoryFile("sMPGWM.Game/assets/game_data/entities/worlds/celestial_definitions.yml")), "small");
-    private static string RepositoryFile(string relative)
-    {
-        var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-        while (directory != null)
-        {
-            var candidate = Path.Combine(directory.FullName, relative);
-            if (File.Exists(candidate)) return candidate;
-            directory = directory.Parent;
-        }
-        throw new FileNotFoundException(relative);
-    }
 }

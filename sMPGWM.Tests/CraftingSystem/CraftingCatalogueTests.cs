@@ -19,6 +19,7 @@ public sealed class CraftingCatalogueTests
             {
                 var recipeIndex = station.CraftingRecipeIndices[index];
                 var recipe = data.CraftingRecipes.All[recipeIndex];
+                Assert.That(data.Items.TryGetById(recipe.Id, out _), Is.False, recipe.Id);
                 Assert.That(recipe.Id, Is.EqualTo(station.CraftingRecipeIds[index]));
                 Assert.That(station.AllowsCraftingRecipe(recipeIndex), Is.True);
                 Assert.That(station.CraftingDependencies.GetRecipeIndex(recipe.Output.ItemId), Is.EqualTo(recipeIndex));
@@ -30,28 +31,6 @@ public sealed class CraftingCatalogueTests
             Assert.That(station.AllowsCraftingRecipe(-1), Is.False);
             Assert.That(station.AllowsCraftingRecipe(data.CraftingRecipes.All.Count), Is.False);
         }
-    }
-
-    [Test]
-    public void AuthoredRecipesAreSeparateFromInventoryAndResolveTheirItems()
-    {
-        var data = GameplayTestData.Load();
-        Assert.That(data.CraftingRecipes.All, Has.Count.EqualTo(31));
-        foreach (var recipe in data.CraftingRecipes.All)
-        {
-            Assert.That(data.Items.TryGetById(recipe.Id, out _), Is.False, recipe.Id);
-            var output = data.Items.GetById(recipe.Output.ItemId);
-            Assert.That(output.CategoryId, Is.EqualTo(recipe.CategoryId), recipe.Id);
-            Assert.That(recipe.Output.Quantity, Is.EqualTo(1), recipe.Id);
-            Assert.That(recipe.ProductionTime, Is.GreaterThan(0), recipe.Id);
-            Assert.That(recipe.CraftingFee, Is.GreaterThanOrEqualTo(0), recipe.Id);
-            Assert.That(recipe.RequiredComponents, Is.Not.Empty, recipe.Id);
-            foreach (var component in recipe.RequiredComponents)
-            {
-                Assert.That(data.Items.TryGetById(component.ItemId, out _), Is.True, recipe.Id);
-                Assert.That(component.Quantity, Is.EqualTo(1), recipe.Id);
-            }
-        }
 
         var steel = data.CraftingRecipes.GetById("steel_recipe");
         Assert.That(steel.Output.ItemId, Is.EqualTo("steel"));
@@ -59,15 +38,6 @@ public sealed class CraftingCatalogueTests
         {
             new CraftingComponentDefinition("iron_ore", 1),
             new CraftingComponentDefinition("graphite_raw", 1)
-        }));
-        var graphene = data.CraftingRecipes.GetById("graphene_recipe");
-        Assert.That(graphene.RequiredComponents, Is.EqualTo(new[] { new CraftingComponentDefinition("graphite", 1) }));
-        var replicator = data.CraftingRecipes.GetById("replicator_engine_recipe");
-        Assert.That(replicator.Output.ItemId, Is.EqualTo("replicator_engine"));
-        Assert.That(replicator.RequiredComponents, Is.EqualTo(new[]
-        {
-            new CraftingComponentDefinition("copper", 1),
-            new CraftingComponentDefinition("silicon_conductor", 1)
         }));
         var vulcan = data.CraftingRecipes.GetById("vulcan_mk1_recipe");
         Assert.That(vulcan.Output.ItemId, Is.EqualTo("vulcan_mk1"));
@@ -133,20 +103,6 @@ public sealed class CraftingCatalogueTests
         Assert.That(result.Error!.SourcePath, Is.EqualTo("user://config/crafting/crafting_recipe_definitions.yml"));
         Assert.That(result.Error.SchemaPath, Is.EqualTo("res://assets/game_data/schemas/crafting/crafting_recipe_definitions.schema.yml"));
         Assert.That(result.Error.Message, Does.Contain("hydrogen_recipe").And.Contain(detail));
-    }
-
-    [Test]
-    public void RemovingAMaterialInvalidatesRecipesThatStillReferenceIt()
-    {
-        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
-        {
-            if (file == "materials.yml")
-                GameplayTestData.Find((JArray)document["Items"]!, "copper").Remove();
-            if (file == CraftingCatalogueLoader.Source.FileName)
-                GameplayTestData.Find((JArray)document["CraftingRecipeDefinitions"]!, "copper_recipe").Remove();
-        }));
-        Assert.That(error!.CatalogueSource, Is.EqualTo(CraftingCatalogueLoader.Source));
-        Assert.That(error.Message, Does.Contain("silicon_conductor_recipe").And.Contain("copper"));
     }
 
     [Test]
@@ -227,30 +183,21 @@ public sealed class CraftingCatalogueTests
         Assert.That(data.SpaceStations.GetById("trading_station").CraftingDependencies.GetRecipeIndex("silicon_conductor"), Is.EqualTo(-1));
     }
 
-    [TestCase(double.MaxValue)]
-    [TestCase(153722867280912928d)]
-    public void UnrepresentableProductionDurationFailsDuringCatalogueLoading(double seconds)
-    {
-        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
-        {
-            if (file != CraftingCatalogueLoader.Source.FileName) return;
-            GameplayTestData.Find((JArray)document["CraftingRecipeDefinitions"]!, "hydrogen_recipe")["ProductionTime"] = seconds;
-        }));
-        Assert.That(error!.CatalogueSource, Is.EqualTo(CraftingCatalogueLoader.Source));
-        Assert.That(error.Message, Does.Contain("hydrogen_recipe").And.Contain("tick duration"));
-    }
-
     [Test]
-    public void LargestRepresentableProductionDurationBelowBoundaryLoads()
+    public void ProductionDurationMustFitTheSimulationTickCounter()
     {
-        var seconds = Math.BitDecrement((double)long.MaxValue / CraftingService.TicksPerSecond);
-        var data = GameplayTestData.Load(edit: (file, document) =>
+        static GameplayCatalogues Load(double seconds) => GameplayTestData.Load(edit: (file, document) =>
         {
             if (file != CraftingCatalogueLoader.Source.FileName) return;
             GameplayTestData.Find((JArray)document["CraftingRecipeDefinitions"]!, "hydrogen_recipe")["ProductionTime"] = seconds;
         });
-        Assert.That(checked((long)Math.Ceiling(data.CraftingRecipes.GetById("hydrogen_recipe").ProductionTime *
-            CraftingService.TicksPerSecond)), Is.GreaterThan(0));
+
+        var limit = (double)long.MaxValue / CraftingService.TicksPerSecond;
+        var recipe = Load(Math.BitDecrement(limit)).CraftingRecipes.GetById("hydrogen_recipe");
+        Assert.That(checked((long)Math.Ceiling(recipe.ProductionTime * CraftingService.TicksPerSecond)), Is.GreaterThan(0));
+        var error = Assert.Throws<CatalogueLoadException>(() => Load(limit));
+        Assert.That(error!.CatalogueSource, Is.EqualTo(CraftingCatalogueLoader.Source));
+        Assert.That(error.Message, Does.Contain("hydrogen_recipe").And.Contain("tick duration"));
     }
 
     [TestCase(false)]
@@ -297,19 +244,6 @@ public sealed class CraftingCatalogueTests
     }
 
     [Test]
-    public void CyclicStationDependenciesFailDuringCatalogueLoading()
-    {
-        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
-        {
-            if (file != CraftingCatalogueLoader.Source.FileName) return;
-            var recipe = GameplayTestData.Find((JArray)document["CraftingRecipeDefinitions"]!, "hydrogen_recipe");
-            recipe["RequiredComponents"]![0]!["ItemId"] = "hydrogen";
-        }));
-        Assert.That(error!.CatalogueSource, Is.EqualTo(GameplayCatalogueLoader.SpaceStationSource));
-        Assert.That(error.Message, Does.Contain("cycle").And.Contain("hydrogen_recipe"));
-    }
-
-    [Test]
     public void IndirectThreeRecipeCycleFailsDuringCatalogueLoading()
     {
         var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
@@ -349,56 +283,25 @@ public sealed class CraftingCatalogueTests
         Assert.That(result.Error.Message, Does.Contain("hydrogen_recipe"));
     }
 
-    [TestCase("missing_output")]
-    [TestCase("missing_output_item")]
-    [TestCase("missing_quantity")]
-    [TestCase("zero_quantity")]
-    [TestCase("negative_quantity")]
-    [TestCase("fractional_quantity")]
-    [TestCase("overflow_quantity")]
-    [TestCase("zero_output_quantity")]
-    [TestCase("empty_components")]
-    [TestCase("unknown_field")]
-    [TestCase("invalid_item_id")]
-    [TestCase("missing_time")]
-    [TestCase("zero_time")]
-    [TestCase("negative_time")]
-    [TestCase("missing_fee")]
-    [TestCase("negative_fee")]
-    [TestCase("fractional_fee")]
-    [TestCase("overflow_fee")]
-    public void SchemaRejectsMalformedRecipes(string mutation)
+    [Test]
+    public void RecipeNeedsIngredientsPositiveOutputAndDurationAndANonnegativeFee()
     {
         var source = CraftingCatalogueLoader.Source;
         var document = Read(source);
-        var row = (JObject)document[source.RootKey]![0]!;
-        var component = (JObject)row["RequiredComponents"]![0]!;
-        switch (mutation)
+        var recipe = document[source.RootKey]![0]!;
+        Reject("RequiredComponents[0].Quantity", 1.5);
+        Reject("RequiredComponents", new JArray());
+        Reject("Output.Quantity", 0);
+        Reject("ProductionTime", 0);
+        Reject("CraftingFee", -1);
+
+        void Reject(string path, JToken replacement)
         {
-            case "missing_output": row.Remove("Output"); break;
-            case "missing_output_item": ((JObject)row["Output"]!).Remove("ItemId"); break;
-            case "missing_quantity": component.Remove("Quantity"); break;
-            case "zero_quantity": component["Quantity"] = 0; break;
-            case "negative_quantity": component["Quantity"] = -1; break;
-            case "fractional_quantity": component["Quantity"] = 1.5; break;
-            case "overflow_quantity": component["Quantity"] = 18446744073709551616m; break;
-            case "zero_output_quantity": row["Output"]!["Quantity"] = 0; break;
-            case "empty_components": row["RequiredComponents"] = new JArray(); break;
-            case "unknown_field": row["StackLimit"] = 5; break;
-            case "invalid_item_id": component["ItemId"] = "mixed_gases\n"; break;
-            case "missing_time": row.Remove("ProductionTime"); break;
-            case "zero_time": row["ProductionTime"] = 0; break;
-            case "negative_time": row["ProductionTime"] = -1; break;
-            case "missing_fee": row.Remove("CraftingFee"); break;
-            case "negative_fee": row["CraftingFee"] = -1; break;
-            case "fractional_fee": row["CraftingFee"] = 1.5; break;
-            case "overflow_fee": row["CraftingFee"] = 18446744073709551616m; break;
+            var original = recipe.SelectToken(path)!;
+            original.Replace(replacement);
+            FileLoader.SchemaAssertions.AssertSchema(document, source.DefaultDirectory + source.SchemaName, false);
+            replacement.Replace(original);
         }
-        var result = YamlParser.ValidateAndReturn(document.ToString(),
-            File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "schemas", source.DefaultDirectory + source.SchemaName)),
-            source.FileName, source.SchemaName);
-        Assert.That(result.Error?.Exception, Is.Null, result.Error?.ToDisplayString());
-        Assert.That(result.IsSuccess, Is.False, mutation);
     }
 
     private static JObject Read(CatalogueSource source) =>

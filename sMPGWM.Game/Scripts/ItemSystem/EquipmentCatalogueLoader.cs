@@ -164,13 +164,23 @@ internal static class EquipmentCatalogueLoader
     {
         CatalogueParser.WithSource(source, () =>
         {
+            var highestTier = 0;
+            var qualityId = "";
             foreach (var quality in qualities.All)
                 foreach (var slot in quality.ModifierSlots)
-                    foreach (var item in data.Items.All)
-                        if (item is IngredientItemDefinition ingredient && (item is ShardItemDefinition) == shards)
-                            foreach (var id in ingredient.OfferedModifierIds)
-                                if (slot.Tier > data.Modifiers.GetById(id).TierValues.Count)
-                                    throw new ArgumentException($"Quality '{quality.Id}' Tier {slot.Tier} exceeds TierValues for modifier '{id}'.");
+                {
+                    if (slot.Tier <= highestTier) continue;
+                    highestTier = slot.Tier;
+                    qualityId = quality.Id;
+                }
+
+            foreach (var item in data.Items.All)
+            {
+                if (item is not IngredientItemDefinition ingredient || (item is ShardItemDefinition) != shards) continue;
+                foreach (var id in ingredient.OfferedModifierIds)
+                    if (highestTier > data.Modifiers.GetById(id).TierValues.Count)
+                        throw new ArgumentException($"Quality '{qualityId}' Tier {highestTier} exceeds TierValues for modifier '{id}'.");
+            }
             return true;
         });
     }

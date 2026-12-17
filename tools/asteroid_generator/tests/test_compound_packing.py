@@ -60,13 +60,6 @@ class CompoundPackingTests(unittest.TestCase):
                         result = pack_compounds(items, cell_width, cell_height, 1, 3)
                         self.assert_valid_layout(result, items, cell_width, cell_height)
 
-    def test_rotated_triplets_share_a_six_cell_rectangle(self):
-        items = [compound(0, 'top_left'), compound(1, 'top_left')]
-        result = pack_compounds(items, 64, 64, 1, 3)
-        self.assertEqual(result[:2], (3, 2))
-        self.assertTrue(any(frame['rotation_degrees'] for frame in result[2]))
-        self.assert_valid_layout(result, items, 64, 64)
-
     def test_packing_is_deterministic_and_does_not_mutate_construction(self):
         items = [compound(index, shape) for index, shape in enumerate(
             ('horizontal', 'top_left', 'vertical', 'bottom_right', 'top_right', 'horizontal'))]
@@ -89,20 +82,16 @@ class CompoundPackingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             pack_compounds([compound(0, 'top_left')], 64, 64, 1, 129)
 
-    def test_pixel_budget_counts_actual_packing_area(self):
+    def test_rotated_triplets_share_a_six_cell_pixel_budget(self):
         items = [compound(0, 'top_left'), compound(1, 'top_left')]
         with patch('compound_packing.MAX_PIXELS', 6 * 64 * 64):
-            self.assertEqual(pack_compounds(items, 64, 64, 1, 3)[:2], (3, 2))
+            layout = pack_compounds(items, 64, 64, 1, 3)
+            self.assertEqual(layout[:2], (3, 2))
+            self.assertTrue(any(frame['rotation_degrees'] for frame in layout[2]))
+            self.assert_valid_layout(layout, items, 64, 64)
         with patch('compound_packing.MAX_PIXELS', 6 * 64 * 64 - 1):
             with self.assertRaises(ValueError):
                 pack_compounds(items, 64, 64, 1, 3)
-
-    def test_legacy_frame_extracts_its_rectangle(self):
-        with Image.new('RGBA', (16, 16), (50, 60, 70, 128)) as atlas:
-            frame = {'x': 4, 'y': 2, 'width': 8, 'height': 12}
-            with extract_compound_frame(atlas, frame, 4, 4, True) as extracted:
-                self.assertEqual(extracted.size, (8, 12))
-                self.assertEqual(extracted.tobytes(), atlas.crop((4, 2, 12, 14)).tobytes())
 
     def test_masked_extraction_restores_original_pixels_after_rotation(self):
         rotations = {90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180,

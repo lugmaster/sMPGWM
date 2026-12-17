@@ -30,14 +30,17 @@ public class PlayerSpawningTests
     }
 
     [Test]
-    public void ApprovedRecordRoundTripsAndRejectsMalformedPayloads()
+    public void ApprovedSpawnKeepsControlAssignmentSeparateFromConstructionState()
     {
-        var original = new ShipSpawnRecord(2, Guid.NewGuid().ToString("N"), "fighter", new Vector2(12, 30), 1.5f, Vector2.Zero);
-        using var payload = original.ToVariant();
-        Assert.That(ShipSpawnRecord.TryFromVariant(payload, out var parsed), Is.True);
-        Assert.That(parsed, Is.EqualTo(original));
-        Assert.That(ShipSpawnRecord.TryFromVariant("fighter", out _), Is.False);
-        Assert.That(GameplayDefinitions.Current.Ships.TryGetById(PlayerStartupData.Create().ShipId, out _), Is.True);
+        var world = new GameWorld();
+        try
+        {
+            var approved = world.ApproveSpawn(2, PlayerStartupData.Create());
+            var topology = world.CaptureTopology();
+            Assert.That(topology.Participants, Is.EqualTo(new[] { new ParticipantBinding(2, 1, approved.EntityId) }));
+            Assert.That(topology.Entities, Is.EqualTo(new[] { EntitySpawnRecord.From(approved) }));
+        }
+        finally { world.Free(); }
     }
     [Test]
     public void ThreeConfiguredShipsHaveIndependentStateAndIdempotentSpawns()
@@ -45,9 +48,13 @@ public class PlayerSpawningTests
         var gameWorld = new GameWorld();
         try
         {
-            var records = Enumerable.Range(1, 3).Select(peer => new ShipSpawnRecord(peer,
-                Guid.NewGuid().ToString("N"), "fighter", new Vector2(peer * 140, 300), 0, Vector2.Zero)).ToArray();
-            foreach (var record in records) gameWorld.Spawn(record);
+            var records = new ShipSpawnRecord[3];
+            for (var i = 0; i < records.Length; i++)
+            {
+                var peer = i + 1;
+                records[i] = new(peer, Guid.NewGuid().ToString("N"), "fighter", new Vector2(peer * 140, 300), 0, Vector2.Zero);
+                gameWorld.Spawn(records[i]);
+            }
             var ship = gameWorld.Players[2].ControlledShip!;
             ship.Position = new Vector2(900, 600);
             gameWorld.Spawn(records[1]);

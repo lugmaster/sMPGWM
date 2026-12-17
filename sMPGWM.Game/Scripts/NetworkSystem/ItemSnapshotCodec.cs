@@ -17,16 +17,19 @@ internal static class ItemSnapshotCodec
 
     internal static Array Encode(PlayerSession player)
     {
-        var state = player.ControlledShip?.CaptureItemSyncState();
-        using var inventory = state != null ? EncodeSlots(state.InventorySlots) : new Array();
-        using var equipment = state != null ? EncodeSlots(state.EquipmentSlots) : new Array();
-        using var groups = WeaponGroupSnapshotCodec.Encode(state?.Groups ?? WeaponGroupConfiguration.Empty,
-            state?.EquippedConsumables ?? System.Array.Empty<string>());
+        var ship = player.ControlledShip;
+        var cargo = ship?.InventoryController.InventorySnapshot;
+        var loadout = ship?.EquipmentController.EquipmentSnapshot;
+        using var inventory = cargo == null ? new Array() : EncodeSlots(cargo.Slots);
+        using var equipment = loadout == null ? new Array() : EncodeSlots(loadout.Slots);
+        using var groups = WeaponGroupSnapshotCodec.Encode(loadout?.WeaponGroupConfiguration ?? WeaponGroupConfiguration.Empty,
+            loadout?.EquippedConsumables ?? System.Array.Empty<string>());
         return new Array
         {
-            player.ControllingPeerId, player.ControlGeneration, player.ControlledShip?.EntityId ?? "",
-            checked((long)(state?.InventoryIdentity ?? 0)), checked((long)(state?.EquipmentIdentity ?? 0)),
-            state?.InventoryRevision ?? 0, state?.EquipmentRevision ?? 0, inventory, equipment, groups
+            player.ControllingPeerId, player.ControlGeneration, ship?.EntityId ?? "",
+            checked((long)(ship?.InventoryController.ItemContainer.Id.Value ?? 0)),
+            checked((long)(ship?.EquipmentController.ItemContainer.Id.Value ?? 0)),
+            cargo?.Revision ?? 0, loadout?.Revision ?? 0, inventory, equipment, groups
         };
     }
 
@@ -36,9 +39,9 @@ internal static class ItemSnapshotCodec
     internal static Array EncodeSlots(IReadOnlyList<ItemEntity?> slots)
     {
         var rows = new Array();
-        foreach (var item in slots)
+        for (var i = 0; i < slots.Count; i++)
         {
-            using var row = item == null ? new Array() : EncodeSlot(item);
+            using var row = slots[i] is { } item ? EncodeSlot(item) : new Array();
             rows.Add(row);
         }
         return rows;

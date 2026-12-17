@@ -1,27 +1,29 @@
 # Running tests
 
-Run the full suite from the repository root:
+Run from the repository root with .NET 8 and Godot 4.7.2 .NET. Import the game in Godot once so its imported assets are available. Set `GODOT_BIN` to the Godot console executable if needed.
 
 ```powershell
-python tools/run_tests.py
+dotnet test sMPGWM.Tests
 ```
 
-The runner builds once, then starts five separate test-host processes: one each for
-`ItemDefinitionSchemaTests`, `DefinitionValueBoundsTests`, `DefinitionVersionTests`,
-and `GameplayDefinitionSchemaTests`, plus one for all remaining tests. The schema-heavy fixtures each stay below Newtonsoft's
-1,000-validations-per-hour process quota. Increasing NUnit's thread count does
-not isolate that counter.
+The default run includes managed tests, headless Godot groups and rendered checks. Each Godot process uses a disposable project and user directory. The run settings keep native fixtures inside Godot. Use `--no-build` for repeat runs or `--filter 'FullyQualifiedName~Inventory'` for managed cases.
 
-The groups run sequentially and all groups run even if an earlier group fails.
-Any failed group makes the command fail. Each group writes its own TRX report
-under `sMPGWM.Tests/TestResults`. Godot cases still run through the existing
-`GodotIntegrationTests` wrapper; explicit tests remain opt-in.
+## Optional integrations
 
-Use `--no-build` with an up-to-date build, `--configuration Release` for a release
-build, or `--filter 'FullyQualifiedName~Inventory'` to narrow the selection.
-Filters intersect each group and preserve the Godot category exclusion.
+Run the four local ENet station scenarios or the designer export check separately. The latter requires Python and `tools/gameplay-validation-requirements.txt`. These commands clear the default category filter so NUnit can select explicit cases.
 
-Individual fixtures can still be run with `dotnet test --filter ...` or Rider.
-Running the entire assembly in one test-host process can exhaust the schema
-quota. If a fixture grows beyond the quota on its own, split its test group
-further or revisit the validator choice.
+```powershell
+dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~StationTransportTests'
+dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~DesignerAbilityExportTests'
+```
+
+## Python tools
+
+Use Python 3.11 or newer with Pillow, NumPy and the packages in `tools/game_data_designer/requirements.txt`. Discover each tool separately because some test modules share names.
+
+```powershell
+foreach ($folder in 'linux', 'art_board', 'asset_browser', 'asteroid_generator/tests', 'celestial_exporter', 'game_data_designer/tests') {
+    python -m unittest discover -s "tools/$folder"
+    if ($LASTEXITCODE) { throw "Tests failed in $folder" }
+}
+```

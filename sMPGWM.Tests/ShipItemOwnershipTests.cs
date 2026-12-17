@@ -98,50 +98,6 @@ public sealed class ShipItemOwnershipTests
         finally { world.Free(); }
     }
 
-    [TestCase(5, false)]
-    [TestCase(5, true)]
-    [TestCase(10, false)]
-    [TestCase(10, true)]
-    public void TransferCostAtSessionScale(int players, bool shared)
-    {
-        var common = new ItemStore();
-        var inventories = new InventoryController[players];
-        var equipment = new EquipmentController[players];
-        try
-        {
-            for (var i = 0; i < players; i++)
-            {
-                var store = shared ? common : new ItemStore();
-                inventories[i] = new(store);
-                equipment[i] = new(store);
-                Assert.That(store.CreateItems(inventories[i].ItemContainer, "ion_thruster", 128), Is.EqualTo(InventoryResult.Success));
-            }
-            var inventory = inventories[0];
-            var installed = equipment[0];
-            var engine = installed.FindSlot("engine");
-            var id = inventory.InventorySnapshot.Slots[0]!.Id;
-            var from = new ItemLocation(inventory.ItemContainer.Id, 0);
-            var to = new ItemLocation(installed.ItemContainer.Id, engine);
-            var allocated = GC.GetAllocatedBytesForCurrentThread();
-            var gen0 = GC.CollectionCount(0);
-            var started = System.Diagnostics.Stopwatch.GetTimestamp();
-            for (var i = 0; i < 200; i++)
-            {
-                if (inventory.ItemStore.TransferItem(id, from, to, inventory.Revision, installed.Revision) != TransferResult.Success ||
-                    inventory.ItemStore.TransferItem(id, to, from, installed.Revision, inventory.Revision) != TransferResult.Success)
-                    Assert.Fail("Transfer benchmark command failed.");
-            }
-            var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-            var bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
-            var collections = GC.CollectionCount(0) - gen0;
-            TestContext.Out.WriteLine($"Transfer cost: players={players} shared={shared} transfers=400 ms={elapsed:F3} bytes={bytes} gen0={collections}");
-            Assert.That(inventory.ItemStore.GetLocation(id), Is.EqualTo(from));
-        }
-        finally
-        {
-            for (var i = 0; i < players; i++) { equipment[i]?.Dispose(); inventories[i]?.Dispose(); }
-        }
-    }
     [Test]
     public void PrivateBaselinesRejectConflictingScopesAndOldControlAndSupportNoShip()
     {

@@ -71,7 +71,6 @@ if (-not (Test-Path -LiteralPath $gameExe -PathType Leaf)) {
     throw "Export did not produce $gameExe"
 }
 
-# Build only. Steam sign-in and Linux tests are separate, explicitly requested actions.
 $temporaryLinuxZip = $exportPath + '_linux.zip'
 & python $linuxBuilder build --configuration Debug --zip $temporaryLinuxZip
 if ($LASTEXITCODE -ne 0) { throw "Linux export failed with exit code $LASTEXITCODE." }

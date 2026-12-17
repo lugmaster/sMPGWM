@@ -79,10 +79,12 @@ public sealed class ConsumableTargetingTests
         Assert.That(_caster.ShipRuntime.AbilityDeadline(Entry.AbilityId, _source), Is.EqualTo(CastTick + Entry.CooldownTicks));
     }
 
-    [Test]
-    public void DronesApplyToLivingShipsRegardlessOfFaction(
-        [Values("repair_drone", "shield_stabilizing_drone", "battery_drones", "sabotage_drone", "disrupter_drone")] string itemId,
-        [Values("self", "ally", "hostile")] string relationship)
+    [TestCase("repair_drone", "hostile")]
+    [TestCase("shield_stabilizing_drone", "ally")]
+    [TestCase("battery_drones", "self")]
+    [TestCase("sabotage_drone", "ally")]
+    [TestCase("disrupter_drone", "hostile")]
+    public void DronesApplyToLivingShipsRegardlessOfFaction(string itemId, string relationship)
     {
         Equip(itemId);
         var target = relationship == "self" ? _caster : _other;

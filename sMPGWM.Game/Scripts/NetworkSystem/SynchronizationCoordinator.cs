@@ -32,12 +32,6 @@ public partial class SynchronizationCoordinator : Node
     public string SessionWireIdentity { get; private set; } = Guid.Empty.ToString("N");
     public long CompletedTick { get; private set; }
     public long PredictionTick => _prediction.Tick;
-    // TEST-SUPPORT: NETWORK-METRICS-001
-    // Tests: sMPGWM.Tests.PerformanceProcessTests
-    public double Rtt => _clock.Rtt;
-    // TEST-SUPPORT: NETWORK-METRICS-002
-    // Tests: sMPGWM.Tests.PerformanceProcessTests
-    public double Jitter => _clock.Jitter;
     public int Lead => _clock.Lead;
     public double HostEstimate => _clock.HostEstimate;
     public double PresentationTick => NetworkManager.IsHost() ? CompletedTick : _clock.PresentationTick;

@@ -29,7 +29,8 @@ public partial class NetworkManager
     public event Action? CraftingChanged;
 
     // TEST-SUPPORT: CRAFTING-STATE-DELIVERY-1
-    // Tests: sMPGWM.Tests.NetworkSystem.StationServiceSessionSafetyTests
+    // Tests: sMPGWM.Tests.NetworkSystem.CraftingSessionSafetyTests
+    // Tests: sMPGWM.Tests.NetworkSystem.StationTransactionNetworkTests
     internal Func<int, long, string, Array, Error>? CraftingStateSender { get; set; }
 
     public void OpenCrafting(long station)
@@ -243,16 +244,18 @@ public partial class NetworkManager
         using var items = StationItemCodec.EncodeItems(owner, GetNetworkEntityIndex(ship.EntityId));
         using var state = CraftingStateCodec.Encode(queue, session?.Token ?? 0,
             Math.Max(0, Math.Max(SynchronizationCoordinator.CompletedTick, GameplaySimulation.TransactionTick)), account, items, openGeneration, outcome);
+        // TEST-SUPPORT: CRAFTING-STATE-DELIVERY-2
+        // Tests: sMPGWM.Tests.NetworkSystem.CraftingSessionSafetyTests
+        // Tests: sMPGWM.Tests.NetworkSystem.StationTransactionNetworkTests
         if (CraftingStateSender is { } send)
         {
             if (send(peer, request, feedback, state) != Error.Ok) return;
         }
         else if (peer == 1) ApplyCraftingState(request, feedback, state, true);
-        else
-        {
-            if (RpcId(peer, nameof(ReceiveCraftingState), SynchronizationCoordinator.SessionWireIdentity, request, feedback, state) != Error.Ok) return;
+        else if (RpcId(peer, nameof(ReceiveCraftingState), SynchronizationCoordinator.SessionWireIdentity,
+                     request, feedback, state) != Error.Ok) return;
+        if (peer != 1)
             _publishedItemRevisions[peer] = (owner.ControlGeneration, ship.InventorySyncRevision, ship.EquipmentSyncRevision);
-        }
         if (session != null)
         {
             session.PublishedRevision = queue?.Revision ?? -1;

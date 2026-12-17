@@ -33,26 +33,25 @@ public sealed class WeaponCapacityTests
         Assert.That(state.NextEligibleTick, Is.EqualTo(4));
     }
 
-    [TestCase("vulcan_mk1", true, true, true)]
-    [TestCase("plasma_mk1", true, false, true)]
-    [TestCase("hercules_mk1", false, false, true)]
-    public void MountSizesAreEnforcedWithAndWithoutUpgrade(string id, bool first, bool second, bool upgraded)
+    [Test]
+    public void UpgradingTheSecondMountAllowsHeavyWeaponsOnlyThere()
     {
-        foreach (var upgrade in new[] { false, true })
-        foreach (var slot in new[] { "weapon_1", "weapon_2" })
-        {
-            using var inventory = new InventoryController();
-            using var equipment = new EquipmentController(inventory.ItemStore);
-            if (upgrade)
-                Assert.That(Equip(inventory, equipment, Add(inventory, "heavy_weapon_upgrade"), "hightech_slot_2"), Is.EqualTo(TransferResult.Success));
-            var weapon = Add(inventory, id);
-            var expected = slot == "weapon_1" ? first : upgrade ? upgraded : second;
-            var before = equipment.EquipmentSnapshot;
-            Assert.That(Equip(inventory, equipment, weapon, slot),
-                Is.EqualTo(expected ? TransferResult.Success : TransferResult.IncompatiblePlacement), slot);
-            Assert.That(equipment.EquipmentSnapshot.MaxWeaponSlots, Is.EqualTo(2));
-            if (!expected) Assert.That(equipment.EquipmentSnapshot, Is.SameAs(before));
-        }
+        using var inventory = new InventoryController();
+        using var equipment = new EquipmentController(inventory.ItemStore);
+        var heavy = Add(inventory, "hercules_mk1");
+        var medium = Add(inventory, "plasma_mk1");
+        var light = Add(inventory, "vulcan_mk1");
+        var before = equipment.EquipmentSnapshot;
+        Assert.That(Equip(inventory, equipment, heavy, "weapon_1"), Is.EqualTo(TransferResult.IncompatiblePlacement));
+        Assert.That(Equip(inventory, equipment, medium, "weapon_2"), Is.EqualTo(TransferResult.IncompatiblePlacement));
+        Assert.That(equipment.EquipmentSnapshot, Is.SameAs(before));
+        Assert.That(Equip(inventory, equipment, light, "weapon_2"), Is.EqualTo(TransferResult.Success));
+        Assert.That(Equip(inventory, equipment, medium, "weapon_1"), Is.EqualTo(TransferResult.Success));
+        Assert.That(Equip(inventory, equipment, Add(inventory, "heavy_weapon_upgrade"), "hightech_slot_2"), Is.EqualTo(TransferResult.Success));
+        Assert.That(Equip(inventory, equipment, heavy, "weapon_1"), Is.EqualTo(TransferResult.IncompatiblePlacement));
+        Assert.That(Equip(inventory, equipment, heavy, "weapon_2"), Is.EqualTo(TransferResult.Success));
+        Assert.That(equipment.EquipmentSnapshot.MaxWeaponSlots, Is.EqualTo(2));
+        Assert.That(inventory.ItemStore.GetLocation(light.Id).ContainerId, Is.EqualTo(inventory.ItemContainer.Id));
     }
 
     [TestCase("vulcan_mk1", false)]

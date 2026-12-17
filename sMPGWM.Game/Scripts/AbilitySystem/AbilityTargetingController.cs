@@ -194,44 +194,22 @@ public partial class AbilityTargetingController : Node
         var caster = _player.PlayerSession!.ControlledShip!;
         var plan = aim.Plan;
         var ability = plan.Definition;
-        var targeting = plan.Targeting;
         var point = caster.GetCanvasTransform().AffineInverse() * mouse.Position;
-        if (targeting.Kind == TargetKind.Point)
-        {
-            if (!point.IsFinite() || caster.GlobalPosition.DistanceSquaredTo(point) > targeting.MaxRange * targeting.MaxRange)
-            {
-                _canvas.ShowGameplayFeedback("Select a point in range.");
-                return;
-            }
-            var origin = _source;
-            Cancel();
-            _network.ActivateAbility(ability.Id, caster.EntityId, origin, point);
-            return;
-        }
-        if (plan.Effect is TeleportEffect jump)
-        {
-            var outcome = TeleportPlacement.Validate(_network.GameWorld, caster, point, jump.Range);
-            if (outcome != AbilityActivationResult.Accepted)
-            {
-                _canvas.ShowGameplayFeedback(AbilityActivationResultText.Format(outcome));
-                return;
-            }
-            var origin = _source;
-            Cancel();
-            _network.ActivateAbility(ability.Id, caster.EntityId, origin, point);
-            return;
-        }
-        var target = ShipTargetPicker.Pick(_network.GameWorld, point, targeting.LifeState);
+        var target = aim.UsesDestination ? caster : ShipTargetPicker.Pick(_network.GameWorld, point, plan.Targeting.LifeState);
         if (target == null) { _canvas.ShowGameplayFeedback("Select an eligible ship."); return; }
-        if (aim.ShipRejection(caster, target, _network.AbilityPresentationTick(caster.ShipRuntime.AuthoritativeTick)) is { } rejection)
+        var tick = _network.AbilityPresentationTick(caster.ShipRuntime.AuthoritativeTick);
+        var outcome = aim.Rejection(caster, target, point, tick) ?? AbilityActivationResult.Accepted;
+        if (outcome == AbilityActivationResult.Accepted && plan.Effect is TeleportEffect jump)
+            outcome = TeleportPlacement.Validate(_network.GameWorld, caster, point, jump.Range);
+        if (outcome != AbilityActivationResult.Accepted)
         {
-            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Target rejected: ability={ability.Id}, target={target.EntityId}, reason={rejection}.");
-            _canvas.ShowGameplayFeedback(AbilityActivationResultText.Format(rejection));
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Target rejected: ability={ability.Id}, target={target.EntityId}, reason={outcome}.");
+            _canvas.ShowGameplayFeedback(AbilityActivationResultText.Format(outcome));
             return;
         }
         var source = _source;
         Cancel();
-        _network.ActivateAbility(ability.Id, target.EntityId, source);
+        _network.ActivateAbility(ability.Id, target.EntityId, source, aim.UsesDestination ? point : null);
     }
 
     private void AvailabilityChanged(bool available)

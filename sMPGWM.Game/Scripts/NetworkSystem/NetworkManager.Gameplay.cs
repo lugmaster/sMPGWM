@@ -20,7 +20,6 @@ public partial class NetworkManager
     private long _pendingGeneration;
     private long _nextRequest;
     public AbilityRuntime AbilityRuntime { get; init; } = null!;
-    private bool _gameplayDirty = true;
     public event Action<AbilityActivationResult>? AbilityFeedback;
 
     // An idle ship can go several seconds without a gameplay delta.
@@ -34,17 +33,14 @@ public partial class NetworkManager
     public void ActivateAbility(string ability, string targetEntity, AbilitySource source, Vector2? destination = null)
     {
         if (_stopped || SynchronizationCoordinator == null || !source.IsValid ||
-            GameWorld.LocalParticipant?.ControlledShip is not { } ship ||
-            (!IsHost() && (_clientJoin.Phase != ClientJoinPhase.Ready ||
-                source.Kind is AbilitySourceKind.Equipment or AbilitySourceKind.Consumable && !ItemBaselineReady))) return;
-        var owner = GameWorld.LocalParticipant;
+            GameWorld.LocalParticipant is not { ControlledShip: { } ship } owner ||
+            !IsHost() && (_clientJoin.Phase != ClientJoinPhase.Ready || !ItemBaselineReady)) return;
         if (!FlushAbilitySelection()) return;
         var caster = GetNetworkEntityIndex(ship.EntityId);
         var target = GetNetworkEntityIndex(targetEntity);
         if (caster == 0 || target == 0)
         {
-            AbilityFeedback?.Invoke(source.Kind == AbilitySourceKind.Consumable
-                ? AbilityActivationResult.InvalidTarget : AbilityActivationResult.TargetIsNotALivingAlly);
+            AbilityFeedback?.Invoke(MissingAbilityTarget(ability, source.Kind));
             return;
         }
         _pendingCaster = ship.EntityId; _pendingGeneration = owner.ControlGeneration;
@@ -59,6 +55,11 @@ public partial class NetworkManager
                      destination.HasValue, point.X, point.Y) != Error.Ok)
             AbilityFeedback?.Invoke(AbilityActivationResult.SendFailed);
     }
+
+    private AbilityActivationResult MissingAbilityTarget(string ability, AbilitySourceKind kind) =>
+        AbilityRuntime.GameplayCatalogues.AbilityDefinitions.TryGetById(ability, out var definition)
+            ? AbilityEligibility.InvalidTarget(definition.Targets, kind == AbilitySourceKind.Consumable)
+            : AbilityActivationResult.UnknownAbility;
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void RequestAbility(string session, long request, int caster, long generation, int target,
@@ -83,14 +84,13 @@ public partial class NetworkManager
         { ReplyAbility(peer, request, result); return; }
         if (ResolveNetworkEntity(target) is not { } targetEntity || !GameWorld.Entities.ContainsKey(targetEntity))
         {
-            CompleteAbility(peer, request, origin.Kind == AbilitySourceKind.Consumable
-                ? AbilityActivationResult.InvalidTarget : AbilityActivationResult.TargetIsNotALivingAlly);
+            CompleteAbility(peer, request, MissingAbilityTarget(ability, origin.Kind));
             return;
         }
         if (GameplaySimulation.AbilityCommandProcessor.Count >= 32)
         {
-            history.Complete(request, AbilityActivationResult.Busy);
-            ReplyAbility(peer, request, AbilityActivationResult.Busy); return;
+            CompleteAbility(peer, request, AbilityActivationResult.Busy);
+            return;
         }
         GameplaySimulation.AbilityCommandProcessor.Enqueue((peer, request, casterEntity, generation, targetEntity, ability, origin), hasPoint ? new Vector2(x, y) : null);
     }
@@ -124,6 +124,9 @@ public partial class NetworkManager
         foreach (var ship in GameWorld.Ships)
         {
             ship.CaptureGameplaySyncState(_gameplayCapture);
+            // A baseline between network ticks can contain an effect that ends before the next delta.
+            if (_gameplayPublishers.TryGetValue(ship.EntityId, out var publisher) &&
+                publisher.PublishedRevision != _gameplayCapture.Revision) publisher.Invalidate();
             using var row = GameplaySnapshotCodec.Encode(ship.EntityId, _gameplayCapture, AbilityRuntime.GameplayCatalogues, GetNetworkEntityIndex);
             row[0] = GetNetworkEntityIndex(ship.EntityId);
             rows.Add(row);

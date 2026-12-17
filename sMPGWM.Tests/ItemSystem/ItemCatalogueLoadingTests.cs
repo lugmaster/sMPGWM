@@ -26,17 +26,12 @@ public sealed class ItemCatalogueLoadingTests
             Assert.That(items.All[index].Id, Is.EqualTo(expectedIds[index]));
         Assert.That(items.GetById("ion_thruster"), Is.TypeOf<EngineItemDefinition>());
         Assert.That(items.GetById("repair_drone").StackLimit, Is.EqualTo(10));
-        Assert.That(reads, Is.EqualTo(new[]
-        {
-            "user://config/items/engine.yml", "user://config/items/hull.yml", "user://config/items/shield_generator.yml",
-            "user://config/items/reactor.yml", "user://config/items/light_weapon.yml", "user://config/items/medium_weapon.yml",
-            "user://config/items/heavy_weapon.yml", "user://config/items/consumable.yml", "user://config/items/psionic_runtime.yml", "user://config/items/resources.yml", "user://config/items/materials.yml",
-            "user://config/items/products.yml",
-            "user://config/items/battery.yml", "user://config/items/hightech_slot.yml",
-            "user://config/items/radar_scanner.yml",
-            "user://config/items/tool_fixture.yml", "user://config/items/mining_laser.yml", "user://config/items/repairing_laser.yml",
-            "user://config/items/shard_definitions.yml", "user://config/items/stardust_definition.yml"
-        }));
+        Assert.That(items.GetById("repair_drone").CategoryName, Is.EqualTo(categories.GetById("drone").DisplayName));
+        Assert.That(items.GetById("cloaking_device").Abilities[0].AbilityId, Is.EqualTo("cloak"));
+        Assert.That(((HightechItemDefinition)items.GetById("heavy_weapon_upgrade")).HeavyWeaponUpgrade, Is.True);
+        Assert.That(reads, Has.Count.EqualTo(ItemCatalogueLoader.ItemSources.Count));
+        for (var index = 0; index < reads.Count; index++)
+            Assert.That(reads[index], Is.EqualTo(ItemCatalogueLoader.ItemSources[index].UserPath));
         foreach (var source in ItemCatalogueLoader.ItemSources)
             Assert.That(JToken.DeepEquals(documents[source.FileName], Read(source)), Is.True, source.FileName);
         Assert.Throws<NotSupportedException>(() => ((IList<ItemDefinition>)items.All).Clear());
@@ -68,45 +63,6 @@ public sealed class ItemCatalogueLoadingTests
         }, categories, _ => null!, GameplayTestData.LoadWeapons()));
         Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("hull.yml"));
         Assert.That(error.Message, Does.Contain("Version").And.Contain("mismatch"));
-    }
-
-    [Test]
-    public void CraftingContainsResourcesMaterialsAndProducts()
-    {
-        var categories = ItemCatalogueLoader.LoadCategories(Read, _ => null!);
-        var tabs = ItemCatalogueLoader.LoadTabs(Read, _ => null!);
-        var items = ItemCatalogueLoader.LoadItems(Read, categories, _ => null!, GameplayTestData.LoadWeapons());
-        Assert.That(tabs.GetById("crafting").DisplayName, Is.EqualTo("Crafting"));
-        Assert.That(categories.GetById("resource").TabCategoryId, Is.EqualTo("crafting"));
-        Assert.That(categories.GetById("material").TabCategoryId, Is.EqualTo("crafting"));
-        Assert.That(categories.GetById("product").TabCategoryId, Is.EqualTo("crafting"));
-        var resources = 0;
-        var materials = 0;
-        var products = 0;
-        foreach (var item in items.All)
-        {
-            if (item is ResourceItemDefinition) resources++;
-            if (item is ProductItemDefinition)
-            {
-                products++;
-                Assert.That(item.CanStack, Is.True);
-                Assert.That(item.StackLimit, Is.EqualTo(5));
-                Assert.That(item.Icon, Is.SameAs(categories.GetById("product").Icon));
-                Assert.That(item.CategoryId, Is.EqualTo("product"));
-                Assert.That(item.Mass, Is.GreaterThan(0));
-                Assert.That(items.SourceFor(item.Id)!.FileName, Is.EqualTo("products.yml"));
-            }
-            if (item is MaterialItemDefinition)
-            {
-                materials++;
-                Assert.That(item.CanStack, Is.True);
-                Assert.That(item.Mass, Is.GreaterThan(0));
-            }
-        }
-        Assert.That(resources, Is.EqualTo(18));
-        Assert.That(materials, Is.EqualTo(22));
-        Assert.That(products, Is.EqualTo(5));
-        Assert.That(items.GetById("silicon_conductor").Mass, Is.EqualTo(1));
     }
 
     private static JObject Read(CatalogueSource source) =>

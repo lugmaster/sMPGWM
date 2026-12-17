@@ -2,7 +2,6 @@ using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using sMPGWM.Scripts.GameplayDataSystem;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Godot;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.NetworkSystem.NetworkInternal;
@@ -252,11 +251,25 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         {
             ReportInitialization("Network: applying initial ships, movement and gameplay state");
             if (!_universeReceived) { FailSession("Universe manifest must arrive before the initial world."); return; }
-            if (!WorldTopologyCodec.TryRead(snapshot, ResolveNetworkEntity, out var topology) || !topology.Participants.Any(p => p.Peer == 1))
+            if (!WorldTopologyCodec.TryRead(snapshot, ResolveNetworkEntity, out var topology))
                 { FailSession("Invalid initial world topology."); return; }
-            var own = topology.Participants.SingleOrDefault(p => p.Peer == Multiplayer.GetUniqueId());
-            if (own == null || !topology.Entities.Any(e => e.EntityId == own.Entity && e.ShipId == _startup!.PlayerStartupData.ShipId))
-                { FailSession("Missing local ship."); return; }
+            var localPeer = Multiplayer.GetUniqueId();
+            var hasHost = false;
+            string? localEntity = null;
+            foreach (var participant in topology.Participants)
+            {
+                if (participant.Peer == 1) hasHost = true;
+                if (participant.Peer == localPeer) localEntity = participant.Entity;
+            }
+            if (!hasHost) { FailSession("Invalid initial world topology."); return; }
+            var hasLocalShip = false;
+            foreach (var entity in topology.Entities)
+            {
+                if (entity.EntityId != localEntity) continue;
+                hasLocalShip = entity.ShipId == _startup!.PlayerStartupData.ShipId;
+                break;
+            }
+            if (!hasLocalShip) { FailSession("Missing local ship."); return; }
             GameWorld.ApplyTopology(topology);
             if (GameWorld.LocalParticipant?.ControlledShip == null)
                 throw new InvalidOperationException("Local controls were not bound.");
@@ -297,8 +310,9 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             return;
         }
         if (!SendWorldResourceBaseline(peer) || !SendItems(peer)) return;
-        if (!SendProjectileBaseline(peer) ||
-            RpcId(peer, nameof(JoinComplete), GameConfig.LobbyName, session, entity, generation) != Error.Ok)
+        if (!PublishRemoteEquipment(peer) || !SendProjectileBaseline(peer) ||
+            RpcId(peer, nameof(JoinComplete), GameConfig.LobbyName, session, entity, generation,
+                SynchronizationCoordinator.CompletedTick, GameWorld.Projectiles.Count, GameWorld.AreaRevision) != Error.Ok)
         {
             RejectJoin(peer, "Join completion send failed.");
             return;
@@ -315,12 +329,21 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void JoinComplete(string gameName, string session, int entity, long generation)
+    private void JoinComplete(string gameName, string session, int entity, long generation,
+        long cutoff, int projectileCount, long areaRevision)
     {
-        if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
+        if (!IsHostMessage() || _clientJoin.Phase != ClientJoinPhase.AwaitingCompletion ||
+            SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
             GameWorld.LocalParticipant is not { } owner || owner.ControlledShip is not { } ship ||
-            entity <= 0 || ResolveNetworkEntity(entity) != ship.EntityId ||
-            generation != owner.ControlGeneration || !_hasItemBaseline || !_hasEntityMap || !_hasAsteroidBaseline || !_hasResourceBaseline || !_hasDockingBaseline || !_clientJoin.Complete(Time.GetTicksMsec())) return;
+            entity <= 0 || ResolveNetworkEntity(entity) != ship.EntityId || generation != owner.ControlGeneration) return;
+        if (cutoff != WeaponBaselineCutoff || projectileCount < 0 || projectileCount != _projectileQueue.BaselineCount ||
+            cutoff != _receivedAreaTick || areaRevision != GameWorld.AreaRevision)
+        {
+            FailSession("Incomplete projectile or area snapshot.");
+            return;
+        }
+        if (!_hasItemBaseline || !_hasEntityMap || !_hasAsteroidBaseline || !_hasResourceBaseline ||
+            !_hasDockingBaseline || !_clientJoin.Complete(Time.GetTicksMsec())) return;
         ReportInitialization("Network: initial world synchronization complete");
         _initialJoinComplete = true;
         _heartbeat!.ActivateClient();
@@ -385,6 +408,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (Array.IndexOf(Multiplayer.GetPeers(), peer) >= 0)
             ((SceneMultiplayer)Multiplayer).DisconnectPeer(peer);
         _abilityResults.Remove(peer);
+        _reloadResults.Remove(peer);
         _stationCommands.Remove(peer);
         RemovePeerAsteroids(peer);
         _sentDiscoveryRevision.Remove(peer);
@@ -429,7 +453,6 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         var topology = GameWorld.CaptureTopology();
         _publishedTopologyRevision = GameWorld.TopologyRevision;
         PruneGameplayDeltas();
-        _gameplayDirty = true;
         using var payload = WorldTopologyCodec.Encode(topology, GetNetworkEntityIndex);
         PublishNetworkEntityMap();
         using Variant payloadValue = payload;
@@ -533,9 +556,10 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             // Reliable item snapshots already precede this movement baseline when their versions match.
             if (ItemsNeedPublication(GameWorld.Players[peer]) && !SendItems(peer)) return;
             using var entityMap = NetworkEntityMap();
-            RpcId(peer, nameof(ReceiveNetworkEntityMap), SynchronizationCoordinator.SessionWireIdentity, entityMap);
-            if (RpcId(peer, nameof(ReceiveBaseline), request, SynchronizationCoordinator.Baseline()) == Error.Ok)
-                SendProjectileBaseline(peer);
+            if (RpcId(peer, nameof(ReceiveNetworkEntityMap), SynchronizationCoordinator.SessionWireIdentity, entityMap) != Error.Ok ||
+                RpcId(peer, nameof(ReceiveBaseline), request, SynchronizationCoordinator.Baseline()) != Error.Ok ||
+                !SendProjectileBaseline(peer))
+                DepartPeer(peer, "Movement recovery send failed.");
         }
     }
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]

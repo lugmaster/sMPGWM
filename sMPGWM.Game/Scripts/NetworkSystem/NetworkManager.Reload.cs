@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.WeaponSystem;
 
 namespace sMPGWM.Scripts.NetworkSystem;
@@ -20,18 +20,18 @@ public partial class NetworkManager
         if (_stopped || SynchronizationCoordinator == null || GameWorld.LocalParticipant is not { } owner ||
             owner.ControlledShip is not { } ship ||
             (!IsHost() && (_clientJoin.Phase != ClientJoinPhase.Ready || !ItemBaselineReady))) return;
-        var items = new Godot.Collections.Array();
-        Span<ulong> targets = stackalloc ulong[9];
+        Span<ulong> targets = stackalloc ulong[WeaponSlotPolicy.MaxSlots];
         var targetCount = ship.CaptureReloadTargets(targets);
-        for (var i = 0; i < targetCount; i++) items.Add(checked((long)targets[i]));
-        if (items.Count == 0 || items.Count > 9) return;
+        if (targetCount == 0) return;
         var entity = GetNetworkEntityIndex(ship.EntityId);
         if (entity == 0 || _nextReloadRequest >= long.MaxValue - 1) return;
+        using var items = new Godot.Collections.Array();
+        for (var i = 0; i < targetCount; i++) items.Add(checked((long)targets[i]));
         var request = ++_nextReloadRequest;
         _pendingReloadEntity = entity;
         _pendingReloadGeneration = owner.ControlGeneration;
         _pendingReloadEquipment = ship.EquipmentSyncRevision;
-        var payload = new Godot.Collections.Array { SynchronizationCoordinator.SessionWireIdentity, entity,
+        using var payload = new Godot.Collections.Array { SynchronizationCoordinator.SessionWireIdentity, entity,
             owner.ControlGeneration, request, ship.EquipmentSyncRevision, items };
         ReloadFeedback?.Invoke(ReloadResult.Pending);
         if (IsHost()) QueueReload(1, payload);
@@ -48,10 +48,11 @@ public partial class NetworkManager
             payload[1].VariantType != Variant.Type.Int || payload[1].AsInt64() is <= 0 or > int.MaxValue ||
             payload[2].VariantType != Variant.Type.Int || payload[2].AsInt64() <= 0 ||
             payload[3].VariantType != Variant.Type.Int || payload[3].AsInt64() is <= 0 or long.MaxValue ||
-            payload[4].VariantType != Variant.Type.Int || payload[4].AsInt64() <= 0 ||
-            payload[5].VariantType != Variant.Type.Array) return;
-        var values = payload[5].AsGodotArray();
-        if (values.Count is < 1 or > 9) return;
+            payload[4].VariantType != Variant.Type.Int || payload[4].AsInt64() <= 0) return;
+        using var targets = payload[5];
+        if (targets.VariantType != Variant.Type.Array) return;
+        using var values = targets.AsGodotArray();
+        if (values.Count is < 1 or > WeaponSlotPolicy.MaxSlots) return;
         var items = new ulong[values.Count];
         for (var i = 0; i < values.Count; i++)
         {
@@ -73,11 +74,8 @@ public partial class NetworkManager
             var command = new PendingReload(peer, request, entity, payload[2].AsInt64(), payload[4].AsInt64(), items);
             var commands = GameplaySimulation.WeaponSimulation.ReloadCommandProcessor;
             commands.Completed = CompleteReload;
-            if (commands.ValidBinding(command))
-            {
-                if (commands.TryEnqueue(command)) return;
-                result = ReloadResult.Busy;
-            }
+            if (commands.TryEnqueue(command)) return;
+            if (commands.ValidBinding(command)) result = ReloadResult.Busy;
         }
         CompleteReload(peer, request, result);
     }

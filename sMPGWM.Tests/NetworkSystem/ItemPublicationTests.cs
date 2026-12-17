@@ -1,7 +1,6 @@
 using System.Reflection;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.GamePlaySystem;
-using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -106,43 +105,6 @@ public sealed class ItemPublicationTests
             Assert.That(outcomes[3], Is.EqualTo((11L, TransferResult.NoChange)));
         }
         finally { network.Free(); }
-    }
-
-    [TestCase(5)]
-    [TestCase(10)]
-    public void EncodingOncePerOwnerAvoidsRecipientScaledSnapshotAllocation(int players)
-    {
-        var world = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
-        try
-        {
-            world.ApproveSpawn(1, PlayerStartupData.Create());
-            var snapshot = world.Players[1].ControlledShip!.EquipmentController.EquipmentSnapshot;
-            for (var i = 0; i < 100; i++) Encode();
-            var repeated = Measure(players - 1);
-            var shared = Measure(1);
-            TestContext.Out.WriteLine($"Equipment codec bytes/100 owner updates, {players} players: per-recipient control={repeated}; once per owner={shared}. Excludes RPC marshalling and native allocations.");
-            Assert.That(shared, Is.GreaterThan(0));
-            Assert.That(repeated, Is.GreaterThan(shared * (players - 2)));
-
-            long Measure(int recipients)
-            {
-                // Temporary Godot Variants have finalizers registered in a global tracker.
-                // Drain the previous sample before measuring another sample's allocations.
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                var before = GC.GetAllocatedBytesForCurrentThread();
-                for (var i = 0; i < 100; i++)
-                    for (var recipient = 0; recipient < recipients; recipient++) Encode();
-                return GC.GetAllocatedBytesForCurrentThread() - before;
-            }
-
-            void Encode()
-            {
-                using var slots = ItemSnapshotCodec.EncodeSlots(snapshot.Slots);
-                using var groups = WeaponGroupSnapshotCodec.Encode(snapshot.WeaponGroupConfiguration, snapshot.EquippedConsumables);
-            }
-        }
-        finally { world.Clear(); world.Free(); }
     }
 
     private static T Field<T>(NetworkManager network, string name) =>

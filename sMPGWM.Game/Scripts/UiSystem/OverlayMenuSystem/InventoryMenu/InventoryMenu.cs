@@ -28,6 +28,7 @@ public partial class InventoryMenu : GameOverlayMenu
     private ItemVisuals _visuals = null!;
     private ItemInteractionController? _interaction;
     private ItemHotbarController? _hotbar;
+    private long _hotbarRevision;
     private ItemPointerOverlay? _pointerOverlay;
     private StackSplitDialog _splitDialog = null!;
     private PopupMenu _abilityChooser = null!;
@@ -77,14 +78,22 @@ public partial class InventoryMenu : GameOverlayMenu
         _hotbar = controller;
         if (_equipmentView != null) _equipmentView.RuntimeHotbar = controller;
         _interaction?.BindHotbar(controller);
-        if (_hotbar != null) _hotbar.Changed += OnViewChanging;
+        _hotbarRevision = controller.Revision;
+        controller.Changed += OnHotbarChanged;
         foreach (var icon in view.Icons) RegisterCell(icon);
+    }
+
+    private void OnHotbarChanged()
+    {
+        if (_hotbar == null || _hotbarRevision == _hotbar.Revision) return;
+        _hotbarRevision = _hotbar.Revision;
+        OnViewChanging();
     }
 
     internal void UnbindHotbar()
     {
         CancelInteraction();
-        if (_hotbar != null) _hotbar.Changed -= OnViewChanging;
+        if (_hotbar != null) _hotbar.Changed -= OnHotbarChanged;
         _hotbar = null;
         if (_equipmentView != null) _equipmentView.RuntimeHotbar = null;
         _interaction?.BindHotbar(null);

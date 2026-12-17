@@ -8,7 +8,9 @@ using Godot;
 namespace sMPGWM.Scripts.UtilitySystem.Mocks;
 
 /// <summary>Hosts the NUnit integration suite inside the engine, without a test-specific registry.</summary>
-// TEST-SUPPORT-CLASS: HEADLESS-HOST-001 | Tests: sMPGWM.Tests.GodotIntegrationTests
+// TEST-SUPPORT-CLASS: HEADLESS-HOST-001
+// Tests: sMPGWM.Tests.GodotIntegrationTests
+// Tests: sMPGWM.Tests.NetworkSystem.StationTransportTests
 public partial class HeadlessTestHost : Node
 {
     private int _exitCode = 1;
@@ -30,7 +32,7 @@ public partial class HeadlessTestHost : Node
             };
             var tests = context.LoadFromAssemblyPath(assemblyPath);
             var result = tests.GetType("sMPGWM.Tests.GodotTestRunner")!.GetMethod("Run")!
-                .Invoke(null, new object[] { args[1] });
+                .Invoke(null, new object[] { this, args[1..] });
             _exitCode = await (Task<int>)result!;
         }
         catch (Exception exception)

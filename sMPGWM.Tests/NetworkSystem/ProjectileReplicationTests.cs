@@ -55,6 +55,7 @@ public sealed class ProjectileReplicationTests
             flight with { Session = Guid.Empty }, flight with { Item = 0 }, flight with { Sequence = -1 },
             flight with { Entity = 0 }, flight with { Muzzle = -1 }, flight with { Generation = -1 },
             flight with { Origin = new(float.NaN, 0) }, flight with { Velocity = default },
+            flight with { Velocity = new(1e20f, 0) }, flight with { Velocity = new(0, 1e-30f) },
             flight with { DurationTicks = double.NaN }, flight with { DurationTicks = double.PositiveInfinity },
             flight with { DurationTicks = -1 }, flight with { ShieldContact = true },
             hit with { Normal = default }, hit with { Position = new(float.PositiveInfinity, 0) },

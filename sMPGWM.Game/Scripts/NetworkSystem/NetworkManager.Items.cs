@@ -211,6 +211,22 @@ public partial class NetworkManager
 
     private void PublishItemChanges()
     {
+        if (!PublishRemoteEquipment())
+        {
+            FailSession("Equipment snapshot send failed.");
+            return;
+        }
+        foreach (var player in GameWorld.Participants)
+        {
+            var peer = player.ControllingPeerId;
+            if (_joins.Is(peer, PeerJoinPhase.Ready) && ItemsNeedPublication(player) && !SendItems(peer)) return;
+        }
+    }
+
+    private bool PublishRemoteEquipment(int? joiningPeer = null)
+    {
+        var recipients = _joins.Snapshot();
+        if (recipients.Length == 0) return true;
         foreach (var participant in GameWorld.Participants)
         {
             if (participant.ControlledShip is not { } ship) continue;
@@ -220,25 +236,22 @@ public partial class NetworkManager
             Variant slotsValue = default, groupsValue = default;
             try
             {
-                foreach (var recipientPlayer in GameWorld.Participants)
+                foreach (var (recipient, join) in recipients)
                 {
-                    var recipient = recipientPlayer.ControllingPeerId;
-                    if (recipient == 1 || recipient == owner ||
-                        !(_joins.Is(recipient, PeerJoinPhase.Spawning) || _joins.Is(recipient, PeerJoinPhase.Ready))) continue;
+                    if (recipient == owner || (joiningPeer.HasValue ? recipient != joiningPeer : join.Phase != PeerJoinPhase.Ready)) continue;
                     var key = (recipient, owner);
                     if (_groupPublished.TryGetValue(key, out var previous) && previous == version) continue;
                     if (slots == null)
                     {
-                        var snapshot = ship.CaptureItemSyncState();
-                        slots = ItemSnapshotCodec.EncodeSlots(snapshot.EquipmentSlots);
-                        groups = WeaponGroupSnapshotCodec.Encode(snapshot.Groups, snapshot.EquippedConsumables);
+                        var snapshot = ship.EquipmentController.EquipmentSnapshot;
+                        slots = ItemSnapshotCodec.EncodeSlots(snapshot.Slots);
+                        groups = WeaponGroupSnapshotCodec.Encode(snapshot.WeaponGroupConfiguration, snapshot.EquippedConsumables);
                         slotsValue = slots;
                         groupsValue = groups;
                     }
                     if (RpcId(recipient, nameof(ReceiveRemoteEquipment), (ReadOnlySpan<Variant>)[
                             SynchronizationCoordinator!.SessionWireIdentity, owner, participant.ControlGeneration,
-                            ship.EquipmentSyncRevision, slotsValue, groupsValue]) != Error.Ok)
-                    { FailSession("Equipment snapshot send failed."); return; }
+                            ship.EquipmentSyncRevision, slotsValue, groupsValue]) != Error.Ok) return false;
                     _groupPublished[key] = version;
                 }
             }
@@ -249,13 +262,7 @@ public partial class NetworkManager
             }
         }
 
-        foreach (var player in GameWorld.Participants)
-        {
-            var peer = player.ControllingPeerId;
-            if (peer == 1 || !(_joins.Is(peer, PeerJoinPhase.Spawning) || _joins.Is(peer, PeerJoinPhase.Ready))) continue;
-            if (ItemsNeedPublication(player))
-                if (!SendItems(peer)) return;
-        }
+        return true;
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]

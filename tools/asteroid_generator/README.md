@@ -402,72 +402,6 @@ committing; `.blend` files are currently ignored.
 - Downloads, working blends, and generated output are ignored by Git. Preserve
   these local folders when moving this setup to another machine.
 
-Verified on 2026-11-21 with Blender 5.3: two all-types runs each produced all 17
-variants and 51 PNG files. Checks confirmed 64 x 64 stills and eight-frame APNGs,
-512 x 64 spritesheets, nonempty frames with transparent borders, and first-frame
-stills matching their APNGs. Runtime checks confirmed the same base mesh, material,
-scale, and rotation, with only the requested family's copies visible. All 51 files
-had identical decoded pixels on the repeat run. Every family differed visibly
-from plain in pixel comparison; plain, Ore5, and BlueCrystal were also inspected
-visually. Large standalone batches and other standalone templates have not been
-verified.
-
-Backend verification: 26 tests passed for configuration, material presets,
-revision snapshots, atlas packing, and HTTP
-behavior. Actual HTTP checks verified cancellation and a two-asteroid,
-two-frame plain Sweetie batch at 64 px. A real Edge browser run rendered two
-asteroids with all 17 variants and four frames each: 136 frames in one 768 x 768
-atlas. Desktop and 390 px mobile checks passed, including PNG download, zoom,
-history selection, cancellation, size-limit validation, and no JavaScript errors.
-The launcher's bundled Python also passed the backend import check.
-Custom material verification also passed in Edge: create, reload, update, discard
-unsaved edits, and select a historical preset revision at desktop and 390 px mobile
-widths. A real all-types render changed Ore5 and BlueCrystal colors; pixel comparison
-confirmed every other variant, including plain, stayed identical to the original
-materials render. Saving revision two during the run left revision one in the batch
-and atlas metadata. The source Blender file's checksum stayed unchanged. The saved
-`Copper & cobalt` preset is available as an editable example.
-
-Variable preset verification: 37 backend tests passed, including reduced and
-expanded presets, empty presets, exact atlas pixels/order, admission limits, and
-revision snapshots. Headless Edge checks at desktop and 390 px widths covered
-add/remove, saving two ores plus three crystals, adding beyond eight ores, and
-reopening saved revisions. A real Blender render of two ores plus three crystals
-produced six variants and 12 frames; entries sharing the same source shape kept
-their distinct colors and custom export names.
-
-The opt-in rendering regression checks current seeded repeatability, preset-independent
-rock pixels and framing, custom counts/names/colors, and material roughness preservation.
-It compares current outputs across presets and export modes rather than matching
-an older generator's random sequence.
-Run it from the repository root with:
-
-```powershell
-python tools/asteroid_generator/tests/verify_default_rendering.py
-```
-
-Preset stability verification uses the reported seed triplet and compares 0, 1,
-14, and 17 materials, color changes, source geometry changes, empty presets, all
-export modes, and rectangular cells with large attachments. It checks identical
-plain rocks and unchanged material variants, stable texture/framing, matching
-export pixels, and unclipped output:
-
-```powershell
-python tools/asteroid_generator/tests/verify_preset_stability.py
-```
-
-Rectangular frame verification: 45 backend tests passed. Four real Blender runs
-covered both orientations with realistic and pixel-art appearances, verifying
-still/APNG/spritesheet/atlas dimensions and visible pixels, frame order, names,
-unclipped borders, and consistent proportions. Repeat the rectangular checks with:
-
-```powershell
-python tools/asteroid_generator/tests/verify_rectangular_frames.py
-```
-
-This is a standalone asset-authoring tool. It does not add asteroid recipes to
-Universe Workshop or modify its collection, selection, or export contracts.
-
 New web batches enable compounds by default. Disable **Generate compounds** for
 normal-only output or batches with fewer than three rotation frames. Overlap,
 seam blur, seam half-width, packing columns and an optional compound seed are
@@ -475,8 +409,14 @@ frozen at submission. Normal output remains downloadable while compounds run
 and after a compound error. The output tabs select normal or static compound
 atlases; selecting historical output does not generate compounds.
 
-Implementation verification (2026-11-21): backend integration and output controls
-have been added. Exact compound packing admission before Blender, comprehensive
-stage/route regression tests, real browser checks and real-render visual
-comparisons remain outstanding. Do not treat these changes as full acceptance
-of IMPLEMENTATION_PLAN.md yet.
+## Tests
+
+Run the backend tests with Pillow and NumPy installed. The optional rendering
+check also needs the local Blender workshop setup. It uses a temporary folder
+to check seeded variants, material colors and roughness, rectangular frames,
+and pixel agreement between stills, animations, spritesheets and the atlas.
+
+```powershell
+python -m unittest discover -s tools/asteroid_generator/tests
+python tools/asteroid_generator/tests/verify_default_rendering.py
+```

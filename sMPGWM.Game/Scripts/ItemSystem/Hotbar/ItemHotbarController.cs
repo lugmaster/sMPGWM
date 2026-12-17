@@ -6,6 +6,7 @@ using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.InventorySystem;
 
 namespace sMPGWM.Scripts.ItemSystem.Hotbar;
+
 public sealed class ItemHotbarController : IDisposable
 {
     private readonly ItemHotbarState _state;
@@ -52,9 +53,12 @@ public sealed class ItemHotbarController : IDisposable
         return false;
     }
 
-    private bool Ready(HotbarBinding binding) => TrySource(binding, out var entry, out var source) &&
-        SupportsAbility?.Invoke(entry.AbilityId) != false && AbilityAvailable?.Invoke(entry, source) != false;
     private int _abilityAvailabilityMask = -1;
+
+    private bool Ready(HotbarBinding binding) =>
+        TrySource(binding, out var entry, out var source) &&
+        (binding is not ConsumableHotbarBinding consumable || ItemHotbarPolicy.IsEquipped(_equipment!, consumable.DefinitionId)) &&
+        SupportsAbility?.Invoke(entry.AbilityId) != false && AbilityAvailable?.Invoke(entry, source) != false;
 
     internal void RefreshAbilityAvailability()
     {
@@ -451,7 +455,6 @@ public sealed class ItemHotbarController : IDisposable
 
     public HotbarAvailability Resolve(int position)
     {
-        RefreshAbilityAvailability();
         if (position is < 0 or >= ItemHotbarState.PositionCount) return InvalidPosition;
         if (_inventory == null || _equipment == null) return UnboundPosition;
         var inventorySnapshot = _inventory.InventorySnapshot;
@@ -469,7 +472,14 @@ public sealed class ItemHotbarController : IDisposable
         }
         var binding = _state.Entries[position];
         if (binding == null) return EmptyPosition;
-        if (_availability.TryGetValue(binding, out var cached)) return cached;
+        if (_availability.TryGetValue(binding, out var cached))
+        {
+            if (AbilityAvailable == null || binding is not (EquipmentAbilityHotbarBinding or ConsumableHotbarBinding))
+                return cached;
+            var ready = (binding is not EquipmentAbilityHotbarBinding || equipmentAvailable) && Ready(binding);
+            if (cached.Available == ready) return cached;
+            return _availability[binding] = cached with { Available = ready };
+        }
         var availability = ResolveBinding(binding, inventorySnapshot, equipmentSnapshot);
         _availability.Add(binding, availability);
         return availability;
@@ -487,12 +497,11 @@ public sealed class ItemHotbarController : IDisposable
                 return new(source?.DefinitionId, null, definition.DisplayName, _cachedEquipmentAvailability && Ready(binding));
             case ConsumableHotbarBinding consumable:
                 long quantity = 0;
-                foreach (var entity in inventorySnapshot.Slots)
-                    if (entity?.DefinitionId == consumable.DefinitionId) quantity = checked(quantity + entity.Count);
+                for (var i = 0; i < inventorySnapshot.Slots.Count; i++)
+                    if (inventorySnapshot.Slots[i] is { } entity && entity.DefinitionId == consumable.DefinitionId)
+                        quantity = checked(quantity + entity.Count);
                 var consumableDefinition = GameplayDefinitions.Current.Items.GetById(consumable.DefinitionId);
-                var consumableAvailable = quantity > 0 && ItemHotbarPolicy.IsEquipped(_equipment!, consumable.DefinitionId);
-                consumableAvailable &= Ready(binding);
-                return new(consumable.DefinitionId, quantity, consumableDefinition.DisplayName, consumableAvailable);
+                return new(consumable.DefinitionId, quantity, consumableDefinition.DisplayName, quantity > 0 && Ready(binding));
             case ToolHotbarBinding tool:
                 var toolSlot = FindEquipmentSlot(tool.SlotKey);
                 if (toolSlot < 0) return new(null, null, tool.SlotKey, false);

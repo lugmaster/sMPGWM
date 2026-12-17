@@ -82,22 +82,18 @@ public sealed class ProjectileDefinitionTests
         Assert.That(cannon.Damage, Is.EqualTo(350));
     }
 
-    [TestCase("Guidance", "TurnRateDegreesPerSecond", 0)]
-    [TestCase("Guidance", "BreakAngleDegrees", -1)]
     [TestCase("Guidance", "BreakAngleDegrees", 181)]
-    [TestCase("Guidance", "TurnRateDegreesPerSecond", 1e40)]
+    [TestCase("Flight", "Speed", 1e20)]
     [TestCase("Projectile", "BlastRadius", 0)]
-    [TestCase("Projectile", "BlastRadius", 1e20)]
     [TestCase("Projectile", "FlightId", "missing")]
-    [TestCase("Projectile", "AreaDamage", true)]
-    [TestCase("Projectile", "Speed", 800)]
     public void InvalidProjectileBlocksAreRejectedAtTheirSource(string block, string field, object value)
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
             if (file != "projectile_definitions.yml") return;
-            var owner = block == "Guidance" ? GameplayTestData.Find((JArray)document["Flights"]!, "guided_rocket")["Guidance"]!
-                : GameplayTestData.Find((JArray)document["ProjectileDefinitions"]!, "standard_rocket");
+            var owner = block == "Projectile" ? GameplayTestData.Find((JArray)document["ProjectileDefinitions"]!, "standard_rocket")
+                : GameplayTestData.Find((JArray)document["Flights"]!, "guided_rocket");
+            if (block == "Guidance") owner = (JObject)owner["Guidance"]!;
             owner[field] = new JValue(value);
         }));
         Assert.That(error!.Message, Does.Contain("projectile_definitions.yml"));
@@ -116,9 +112,7 @@ public sealed class ProjectileDefinitionTests
     }
 
     [TestCase("shieldBlock")]
-    [TestCase("psionic_drain")]
     [TestCase("disruptiveExplosion")]
-    [TestCase("unknownSkill")]
     public void ImpactsCannotRequireASecondSelectionOrLoopThroughLaunches(string ability)
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>

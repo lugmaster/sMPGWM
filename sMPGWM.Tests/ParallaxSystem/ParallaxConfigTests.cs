@@ -5,25 +5,18 @@ namespace sMPGWM.Tests.ParallaxSystem;
 public sealed class ParallaxConfigTests
 {
     [Test]
-    public void DefaultConfigurationIsValidAndRepeatablyIdentified()
+    public void QualityAndCacheBudgetsPreserveFieldIdentityUntilTheGeneratorChanges()
     {
-        var first = new ParallaxMotionConfig();
-        var second = new ParallaxMotionConfig();
-
-        Assert.DoesNotThrow(first.Validate);
-        Assert.That(first.AppearanceFingerprint, Is.EqualTo(second.AppearanceFingerprint));
-    }
-
-    [Test]
-    public void QualityPresetsPreserveFieldIdentityAndHaveValidBudgets()
-    {
-        var presets = new[] { ParallaxMotionConfig.Low(), ParallaxMotionConfig.Medium(), ParallaxMotionConfig.High() };
-        var expected = presets[0].AppearanceFingerprint;
-        foreach (var preset in presets)
+        var normal = new ParallaxMotionConfig();
+        normal.Validate();
+        var reduced = new ParallaxMotionConfig { DetailResolution = 128, MaxResidentTiles = 96 };
+        foreach (var preset in new[] { ParallaxMotionConfig.Low(), ParallaxMotionConfig.Medium(), ParallaxMotionConfig.High(), reduced })
         {
-            Assert.DoesNotThrow(preset.Validate);
-            Assert.That(preset.AppearanceFingerprint, Is.EqualTo(expected));
+            preset.Validate();
+            Assert.That(preset.AppearanceFingerprint, Is.EqualTo(normal.AppearanceFingerprint));
         }
+        var changed = new ParallaxMotionConfig { GeneratorVersion = normal.GeneratorVersion + 1 };
+        Assert.That(changed.AppearanceFingerprint, Is.Not.EqualTo(normal.AppearanceFingerprint));
     }
 
     [Test]
@@ -54,25 +47,6 @@ public sealed class ParallaxConfigTests
             Assert.DoesNotThrow(config.Validate);
             Assert.That(config.LayerCount, Is.Zero);
         }
-    }
-
-    [Test]
-    public void CacheCapacityAndBakeResolutionDoNotChangeFieldIdentity()
-    {
-        var normal = new ParallaxMotionConfig();
-        var reduced = new ParallaxMotionConfig { DetailResolution = 128, MaxResidentTiles = 96 };
-
-        Assert.DoesNotThrow(reduced.Validate);
-        Assert.That(reduced.AppearanceFingerprint, Is.EqualTo(normal.AppearanceFingerprint));
-    }
-
-    [Test]
-    public void GenerationVersionChangesFieldIdentity()
-    {
-        var normal = new ParallaxMotionConfig();
-        var changed = new ParallaxMotionConfig { GeneratorVersion = normal.GeneratorVersion + 1 };
-
-        Assert.That(changed.AppearanceFingerprint, Is.Not.EqualTo(normal.AppearanceFingerprint));
     }
 
     [Test]

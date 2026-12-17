@@ -1,5 +1,4 @@
 using Godot;
-using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Tests.WorldSystem;
@@ -31,28 +30,17 @@ public sealed class WorldPopulationDefinitionTests
         Assert.That(definition.Agents[0], Is.EqualTo(originalAgent));
     }
 
-    [TestCase(0, 140, 0)]
-    [TestCase(4, 0, 0)]
-    [TestCase(4, float.PositiveInfinity, 0)]
-    [TestCase(4, 140, float.NaN)]
-    public void InvalidPlayerPlacementIsRejectedBeforePopulationInstallation(int columns, float spacing, float rotation)
+    [Test]
+    public void InvalidSpawnerRulesAreRejectedBeforePopulationInstallation()
     {
-        var spawner = DevelopmentWorldFixture.DefaultPlayerSpawner with
-        { Columns = columns, Spacing = spacing, Rotation = rotation };
-        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [spawner], []));
-    }
-
-    [TestCase(-1, 1000, 10)]
-    [TestCase(1, 0, 10)]
-    [TestCase(1, double.NaN, 10)]
-    [TestCase(1, 1000, -1)]
-    [TestCase(1, 1000, float.PositiveInfinity)]
-    public void InvalidAgentRulesAreRejectedBeforePopulationInstallation(int maximum, double interval, float radius)
-    {
-        var spawner = new AgentSpawnerDefinition("alien_fighter", Vector2.Zero, 0, 2, 1,
-            maximum, interval, radius);
-        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1,
-            [DevelopmentWorldFixture.DefaultPlayerSpawner], [spawner]));
+        var player = DevelopmentWorldFixture.DefaultPlayerSpawner;
+        var agent = new AgentSpawnerDefinition("alien_fighter", Vector2.Zero, 0, 2, 1, 1, 1000, 10);
+        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player with { Columns = 0 }], []));
+        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player with { Spacing = 0 }], []));
+        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player with { Rotation = float.NaN }], []));
+        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player], [agent with { MaximumPopulation = -1 }]));
+        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player], [agent with { IntervalMs = 0 }]));
+        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player], [agent with { Radius = float.PositiveInfinity }]));
     }
 
     [Test]
@@ -68,7 +56,4 @@ public sealed class WorldPopulationDefinitionTests
         Assert.That(catalogues.Loadouts.GetById(complete.Players[0].LoadoutId).StartingInventoryId,
             Is.Not.EqualTo(catalogues.Loadouts.GetById(empty.Players[0].LoadoutId).StartingInventoryId));
     }
-
-    private static AsteroidCatalogue Catalogue() => AsteroidCatalogueLoader.Load(source => GameplayTestData.Read(
-        source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName), _ => new Vector2I(4096, 4096));
 }

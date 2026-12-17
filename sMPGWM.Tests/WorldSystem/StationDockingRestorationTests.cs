@@ -1,10 +1,9 @@
 using Godot;
-using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
-using sMPGWM.Scripts.UniverseSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.WorldSystem;
 
@@ -112,12 +111,10 @@ public sealed class StationDockingRestorationTests
 
     private static GameWorld CreateSource(out ShipController ship)
     {
-        SpaceStationPreparation.Prepare(GameplayDefinitions.Current.SpaceStations.All);
         var world = new GameWorld { AuthoritativeItems = true };
         try
         {
-            world.InstallUniverse(UniverseGenerator.GenerateDefault());
-            world.GenerateSpaceStations();
+            TestSessionContext.InstallStations(world);
             var station = world.SpaceStations[0];
             world.Spawn(new ShipSpawnRecord(1, Guid.NewGuid().ToString("N"), "fighter",
                 station.Position + new Vector2(400, 0), 0, Vector2.Zero));

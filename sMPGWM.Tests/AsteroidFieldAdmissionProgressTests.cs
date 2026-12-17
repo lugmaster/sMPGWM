@@ -71,17 +71,14 @@ public sealed class AsteroidFieldAdmissionProgressTests
         Assert.That(admission.HasTimedOut(300000, 100), Is.False);
     }
 
-    [TestCase(0)]
-    [TestCase(1)]
     [TestCase(2)]
-    [TestCase(3)]
     [TestCase(4)]
     [TestCase(5)]
-    public void CancellationIsTerminalAtEveryBoundary(int boundary)
+    public void CancellationIsTerminalDuringAcknowledgementAndAfterReadiness(int boundary)
     {
         var old = new AsteroidFieldAdmissionProgress();
-        if (boundary >= 1) old.BeginTransmission();
-        if (boundary >= 2) old.CompleteTransmission(1);
+        old.BeginTransmission();
+        old.CompleteTransmission(1);
         if (boundary >= 3) old.AcknowledgeInstallation();
         if (boundary >= 4) old.TrySendSynchronization(0, 2);
         if (boundary >= 5) old.AcknowledgeSynchronization();

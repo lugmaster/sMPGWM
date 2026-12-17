@@ -1,5 +1,3 @@
-using GodotAdvancedLogger.addons.godot_advanced_logger.core;
-using System.Text.Json;
 using Godot;
 using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.EconomySystem;
@@ -15,26 +13,10 @@ using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Tests.NetworkSystem;
 
-public static class TradingTransportScenario
+internal static class TradingTransportScenario
 {
-    public static async Task<int> Run(Node host, string output, string mode, int port)
-    {
-        try
-        {
-            if (OS.GetEnvironment("SMPGWM_TRADING_SCENARIO") == "upgrading")
-                await UpgradeTransportScenario.Run(host, output, mode, port);
-            else if (mode == "server") await Server(host, output, port);
-            else await Client(host, output, port);
-            File.WriteAllText(Path.Combine(output, mode + ".json"), JsonSerializer.Serialize(new { passed = true, transport = "ENet" }));
-            return 0;
-        }
-        catch (Exception error)
-        {
-            File.WriteAllText(Path.Combine(output, mode + ".json"), JsonSerializer.Serialize(new { passed = false, error = error.ToString() }));
-            LogManager.Error("Scenario failed.", error, channel: "TradingTransportScenario");
-            return 1;
-        }
-    }
+    internal static Task Run(Node host, string output, string mode, int port) =>
+        mode == "server" ? Server(host, output, port) : Client(host, output, port);
 
     private static async Task Server(Node host, string output, int port)
     {

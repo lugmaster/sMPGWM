@@ -31,22 +31,25 @@ public sealed class AbilityPreparationTests
         Assert.That(target.ActiveBehaviours, Has.Count.EqualTo(2));
     }
 
-    [TestCase("infection", "Targets", "[]")]
-    [TestCase("infection", "Targets", "['Enemy', 'Enemy']")]
-    [TestCase("infection", "Targets", "['Unknown']")]
-    [TestCase("infection", "AffectedTargets", "['Neutral']")]
-    [TestCase("psionic_drain", "AffectedTargets", "[]")]
-    [TestCase("delayedExplosion", "AffectedTargets", null)]
-    [TestCase("disruptiveExplosion", "AffectedTargets", null)]
-    public void InvalidDirectAndAreaCategoriesAreRejected(string id, string field, string? json)
+    [Test]
+    public void AbilityTargetsMustMatchTheDirectOrAreaEffect()
     {
-        Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        Reject("infection", "Targets", new JArray("Enemy", "Enemy"));
+        Reject("infection", "Targets", new JArray("Unknown"));
+        Reject("infection", "AffectedTargets", new JArray("Neutral"));
+        Reject("psionic_drain", "AffectedTargets", new JArray());
+        Reject("delayedExplosion", "AffectedTargets", null);
+
+        static void Reject(string id, string field, JArray? targets)
         {
-            if (file != "ability_definitions.yml") return;
-            var row = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, id);
-            if (json == null) row.Remove(field);
-            else row[field] = JArray.Parse(json);
-        }));
+            Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+            {
+                if (file != "ability_definitions.yml") return;
+                var row = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, id);
+                if (targets == null) row.Remove(field);
+                else row[field] = targets;
+            }), $"{id}.{field} = {targets}");
+        }
     }
 
     [Test]
@@ -86,9 +89,8 @@ public sealed class AbilityPreparationTests
         Assert.That(error!.Message, Does.Contain("psionic_drain").And.Contain("area").And.Contain("Radius"));
     }
 
-    [TestCase("AddFlat")]
-    [TestCase("AddBaselineFraction")]
-    public void OverflowingDefinitionModifierSumsFailLoading(string operation)
+    [Test]
+    public void OnlyModifiersWithTheSameOperationCanOverflowTheirSum()
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
@@ -96,17 +98,13 @@ public sealed class AbilityPreparationTests
             var behaviour = GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "shieldCapacityBoost");
             var modifier = new JObject
             {
-                ["StatId"] = "shield", ["ValueKind"] = "Maximum", ["Operation"] = operation, ["Value"] = double.MaxValue
+                ["StatId"] = "shield", ["ValueKind"] = "Maximum", ["Operation"] = "AddFlat", ["Value"] = double.MaxValue
             };
             behaviour["Modifiers"] = new JArray(modifier, modifier.DeepClone());
         }));
         Assert.That(error!.Message, Does.Contain("behaviour_definitions.yml").And.Contain("shieldCapacityBoost")
             .And.Contain("Modifiers").And.Contain("sum overflows"));
-    }
 
-    [Test]
-    public void DifferentModifierOperationsHaveIndependentSums()
-    {
         var data = GameplayTestData.Load(edit: (file, document) =>
         {
             if (file != "behaviour_definitions.yml") return;

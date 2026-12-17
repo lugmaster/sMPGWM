@@ -45,7 +45,7 @@ public sealed class GameplayDeltaTests
     }
 
     [Test]
-    public void ResourcePublicationReusesStorageWithinMeasuredAllocationBudget()
+    public void ResourcePublicationReusesStorageWithoutAllocating()
     {
         using var host = new ShipRuntime(100);
         host.InitializeResources();
@@ -57,22 +57,6 @@ public sealed class GameplayDeltaTests
             publisher.Encode(1, host.CaptureForSync());
         }
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1000; i++) host.SetHealthCurrent(90 + i % 2);
-        var runtimeAllocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        using var wrapperProbe = new Godot.Collections.Array();
-        using var nested = new Godot.Collections.Array();
-        wrapperProbe.Resize(3);
-        for (var i = 0; i < 100; i++)
-        {
-            wrapperProbe[0] = nested; wrapperProbe[1] = nested; wrapperProbe[2] = nested;
-        }
-        before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1000; i++)
-        {
-            wrapperProbe[0] = nested; wrapperProbe[1] = nested; wrapperProbe[2] = nested;
-        }
-        var nestedArrayAllocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        before = GC.GetAllocatedBytesForCurrentThread();
         Godot.Collections.Array? last = null;
         for (var i = 0; i < 1000; i++)
         {
@@ -80,7 +64,6 @@ public sealed class GameplayDeltaTests
             last = publisher.Encode(1, host.CaptureForSync());
         }
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        TestContext.Out.WriteLine($"Resource publication bytes/1000: {allocated}; runtime only: {runtimeAllocated}; three nested-array assignments: {nestedArrayAllocated}.");
         // Cached array Variants eliminate the warmed resource encoder wrapper allocations.
         Assert.That(allocated, Is.Zero);
         Assert.That(last, Is.SameAs(first));
@@ -250,7 +233,6 @@ public sealed class GameplayDeltaTests
                 var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
                 if (i >= 100) allocated += bytes;
             }
-            TestContext.Out.WriteLine($"Configuration/effect reception bytes/1000: {allocated}.");
             Assert.That(valid, Is.True);
             Assert.That(allocated, Is.LessThanOrEqualTo(3_600_000));
             Assert.That(ship.ShipRuntime.FactionId, Is.EqualTo(host.FactionId));

@@ -71,6 +71,6 @@ find assets/game_data -type f -name '*.yml' > "$check/files.txt"
 echo config/config.cfg >> "$check/files.txt"
 find assets/world/asteroids -type f -name 'atlas.png' >> "$check/files.txt"
 cd "$check"
-run_godot --script verify.gd -- "$dist" "$mode" "$project"
+run_godot --script verify.gd -- "$dist" "$project"
 grep -q '^SMPGWM_EXPORT_OK' "$work/godot.log" || fail "Export verification did not finish."
 cp -R "$dist/." /out/

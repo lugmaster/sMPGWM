@@ -47,10 +47,9 @@ public static class ShipPreparation
 
     internal static float MaximumHullRadius(IReadOnlyList<ShipDefinition> ships)
     {
-        var radius = 0f;
+        var radiusSquared = 0f;
         for (var i = 0; i < ships.Count; i++)
-            foreach (var point in Get(ships[i].Presentation).Collider)
-                radius = Math.Max(radius, point.Length());
-        return radius;
+            radiusSquared = Math.Max(radiusSquared, Get(ships[i].Presentation).ColliderRadiusSquared);
+        return Mathf.Sqrt(radiusSquared);
     }
 }

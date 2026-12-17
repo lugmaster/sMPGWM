@@ -16,25 +16,36 @@ internal static class ProjectileBlast
     {
         survivors = 0;
         if (!world.AuthoritativeItems) return false;
+        bool Allows(ShipController ship, TargetCategories categories) => ship.ShipRuntime.IsAlive &&
+            categories.Allows(factionId, ship.ShipRuntime.FactionId, ship.EntityId == shooterId);
+
+        var time = tick * SimulationTiming.DeltaSeconds;
         var shieldContact = false;
-        var extent = Vector2.One * radius;
-        var bounds = new Rect2(center - extent, extent * 2);
         var count = 0;
-        foreach (var ship in world.Ships)
+        if (radius == 0)
         {
-            var runtime = ship.ShipRuntime;
-            var direct = ReferenceEquals(ship, directShip);
-            var categories = direct ? targets : affectedTargets;
-            if (!runtime.IsAlive || !categories.Allows(factionId, runtime.FactionId, ship.EntityId == shooterId)) continue;
-            if (!direct)
+            if (directStationId > 0) return damage.Damage > 0 && world.DamageSpaceStation(directStationId, damage, time).ShieldContact;
+            if (directShip == null || !world.Entities.TryGetValue(directShip.EntityId, out var current) ||
+                !ReferenceEquals(current, directShip) || !Allows(directShip, targets)) return false;
+            recipients[count++] = directShip;
+        }
+        else
+        {
+            var extent = Vector2.One * radius;
+            var bounds = new Rect2(center - extent, extent * 2);
+            foreach (var ship in world.Ships)
             {
-                if (radius == 0) continue;
-                var assets = ShipPreparation.Get(ship.Definition.Presentation);
-                var transform = ship.GlobalTransform;
-                if (!bounds.Intersects(transform * assets.ColliderBounds, true) ||
-                    !Overlaps(assets.Collider, transform, center, radius)) continue;
+                var direct = ReferenceEquals(ship, directShip);
+                if (!Allows(ship, direct ? targets : affectedTargets)) continue;
+                if (!direct)
+                {
+                    var assets = ShipPreparation.Get(ship.Definition.Presentation);
+                    var transform = ship.GlobalTransform;
+                    if (!bounds.Intersects(transform * assets.ColliderBounds, true) ||
+                        !Overlaps(assets.Collider, transform, center, radius)) continue;
+                }
+                recipients[count++] = ship;
             }
-            recipients[count++] = ship;
         }
 
         for (var i = 0; i < count; i++)
@@ -50,7 +61,7 @@ internal static class ProjectileBlast
         }
         recipients[survivors..count].Clear();
 
-        if (damage.Damage == 0) return shieldContact;
+        if (radius == 0 || damage.Damage == 0) return shieldContact;
         var stations = world.SpaceStations;
         for (var i = 0; i < stations.Count; i++)
         {
@@ -59,7 +70,6 @@ internal static class ProjectileBlast
             var direct = station.Id == directStationId;
             if (!direct)
             {
-                if (radius == 0) continue;
                 var assets = world.StationAssets!.Get(station.DefinitionIndex);
                 var reach = radius + assets.Radius;
                 var offset = center - station.Position;
@@ -73,7 +83,7 @@ internal static class ProjectileBlast
                 }
                 if (!overlaps) continue;
             }
-            var result = world.DamageSpaceStation(station.Id, damage, tick * SimulationTiming.DeltaSeconds);
+            var result = world.DamageSpaceStation(station.Id, damage, time);
             if (direct) shieldContact = result.ShieldContact;
         }
         return shieldContact;

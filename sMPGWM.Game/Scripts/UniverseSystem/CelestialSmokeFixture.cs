@@ -1,7 +1,4 @@
-using System;
-using System.Globalization;
 using Godot;
-using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.ParallaxSystem;
 
 namespace sMPGWM.Scripts.UniverseSystem;
@@ -15,22 +12,7 @@ public partial class CelestialSmokeFixture : Node
 
     public override void _Ready()
     {
-        const string factorArgument = "--celestial-factor=";
-        const string sizeArgument = "--universe-size=";
-        const string presetArgument = "--celestial-preset=";
-        string? presetPath = null;
-        foreach (var argument in OS.GetCmdlineUserArgs())
-        {
-            if (argument.StartsWith(sizeArgument, StringComparison.Ordinal))
-                typeof(GameConfig).GetProperty(nameof(GameConfig.UniverseSize))!.SetValue(null,
-                    GameConfig.ParseUniverseSize(argument[sizeArgument.Length..]));
-            if (argument.StartsWith(presetArgument, StringComparison.Ordinal)) presetPath = argument[presetArgument.Length..];
-            if (!argument.StartsWith(factorArgument, StringComparison.Ordinal)) continue;
-            var factor = GameConfig.ParseCelestialParallaxPercent(double.Parse(argument[factorArgument.Length..], CultureInfo.InvariantCulture) * 100);
-            typeof(GameConfig).GetProperty(nameof(GameConfig.CelestialParallaxFactor))!.SetValue(null, factor);
-        }
-        _manifest = presetPath == null ? UniverseGenerator.GenerateDefault()
-            : UniverseGenerator.Generate(UniversePreset.Parse(FileAccess.GetFileAsString(presetPath)));
+        _manifest = UniverseGenerator.GenerateDefault();
         var presenter = new CelestialPresenter
         {
             Name = "Presenter",

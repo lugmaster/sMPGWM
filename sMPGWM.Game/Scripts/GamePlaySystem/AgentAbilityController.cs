@@ -34,8 +34,7 @@ public sealed class AgentAbilityController
             if (!TryGetTargets(id, out var targetSelf, out var targetCompanions) ||
                 _ship.ShipRuntime.IsEnemyAbilityOnCooldown(id, tick) ||
                 !runtime.GameplayCatalogues.AbilityDefinitions.TryGetPlan(id, out var plan) ||
-                AbilityEligibility.CasterRejected(plan.Definition,
-                    new AbilityActivationContext(_ship.ShipRuntime, _ship.ShipRuntime, 0), out _)) continue;
+                AbilityEligibility.CasterRejection(plan.Definition, _ship.ShipRuntime) != null) continue;
             if (targetSelf && (plan.Definition.Targets & TargetCategories.Self) != 0 &&
                 (plan.Behaviour == null || !HasBehaviour(_ship.ShipRuntime, plan.Behaviour.Definition.Id)) &&
                 Activate(world, runtime, id, _ship, 0, tick)) return true;

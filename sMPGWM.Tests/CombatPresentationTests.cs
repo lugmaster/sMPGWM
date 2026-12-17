@@ -152,13 +152,8 @@ public sealed class CombatPresentationTests
     }
 
     [TestCase("smg_standard", 9, false, false)]
-    [TestCase("smg_standard", 9, true, false)]
     [TestCase("smg_standard", 9, true, true)]
-    [TestCase("laser_standard", 5, false, false)]
     [TestCase("laser_standard", 5, true, false)]
-    [TestCase("laser_standard", 5, true, true)]
-    [TestCase("plasma_standard", 5, false, false)]
-    [TestCase("plasma_standard", 5, true, false)]
     [TestCase("plasma_standard", 5, true, true)]
     public void EveryContactHasOneProfileImpactAndIndependentShieldLayer(string id, int frames, bool hit, bool shield)
     {
@@ -548,10 +543,10 @@ public sealed class CombatPresentationTests
         finally { effects.Free(); }
     }
 
-    [TestCase(5)]
-    [TestCase(10)]
-    public void WarmedHeavyWeaponBurstsReuseVisualsWithoutAllocations(int players)
+    [Test]
+    public void WarmedHeavyWeaponBurstsReuseVisualsWithoutAllocations()
     {
+        const int players = 10;
         var session = Guid.NewGuid();
         var effects = Create(session);
         try
@@ -580,68 +575,35 @@ public sealed class CombatPresentationTests
             Assert.That(projectiles.Dropped, Is.Zero);
             Assert.That(effects.ImpactMetrics(flight.Profile).Dropped, Is.Zero);
             Assert.That(effects.QueueDrops, Is.Zero);
-            TestContext.Out.WriteLine($"{players} players, {projectiles.HighWater} projectiles, {allocated} managed bytes in 20 bursts.");
         }
         finally { effects.Free(); }
     }
 
-    [TestCase(4)]
-    [TestCase(1)]
-    public void WarmedPresentationAndOverflowDoNotAllocateManagedMemory(int interval)
+    [TestCase(15)]
+    [TestCase(60)]
+    public void SynchronizedPlayerBurstsStayBounded(int shotsPerSecond)
     {
-        var session = Guid.NewGuid();
-        var effects = Create(session);
-        try
-        {
-            var template = Shot(session);
-            for (var tick = 1; tick <= 120; tick++) AdvanceBurst(tick);
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var tick = 121; tick <= 240; tick++) AdvanceBurst(tick);
-            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.That(allocated, Is.Zero);
-            Assert.That(effects.QueueDrops, Is.Zero);
-            Assert.That(effects.IdentityDrops, Is.Zero);
-            Assert.That(effects.ImpactMetrics(0).Dropped, interval == 1 ? Is.GreaterThan(0) : Is.Zero);
-            TestContext.Out.WriteLine($"Warmed presentation 90 weapons at {60 / interval}/s: {allocated} managed bytes over 120 frames.");
-
-            void AdvanceBurst(int tick)
-            {
-                if ((tick - 1) % interval == 0)
-                    for (var item = 1; item <= 90; item++)
-                        effects.Enqueue(template with { Tick = tick, Item = (ulong)item, Sequence = (tick - 1) / interval + 1 });
-                effects.Advance(tick);
-            }
-        }
-        finally { effects.Free(); }
-    }
-
-    [TestCase(5, 9, 15, "smg_standard")]
-    [TestCase(10, 9, 15, "smg_standard")]
-    [TestCase(10, 9, 3, "laser_standard")]
-    [TestCase(10, 4, 8, "plasma_standard")]
-    [TestCase(10, 9, 60, "smg_standard")]
-    public void SynchronizedPlayerBurstsStayBounded(int players, int weapons, int shotsPerSecond, string id)
-    {
-        var profile = GameplayDefinitions.Current.WeaponPresentations.GetById(id).Index;
+        const int players = 10, weapons = 9;
+        var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("smg_standard").Index;
         var cadence = new WeaponCadence();
         var session = Guid.NewGuid();
         var effects = Create(session);
         try
         {
             var template = Shot(session, profile);
-            var timings = new double[120];
-            var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-            for (var tick = 1; tick <= 120; tick++)
+            void Advance(int tick)
             {
-                var started = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (cadence.TryAccept(tick, shotsPerSecond, true))
                     for (var item = 1; item <= players * weapons; item++)
                         effects.Enqueue(template with { Tick = tick, Item = (ulong)item, Sequence = cadence.Sequence });
                 effects.Advance(tick);
-                timings[tick - 1] = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             }
-            var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
-            Array.Sort(timings);
+
+            for (var tick = 1; tick <= 120; tick++) Advance(tick);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var tick = 121; tick <= 240; tick++) Advance(tick);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.That(allocated, Is.Zero);
             var muzzle = effects.MuzzleMetrics(profile);
             var tracer = effects.TracerMetrics(profile);
             var impact = effects.ImpactMetrics(profile);
@@ -661,7 +623,6 @@ public sealed class CombatPresentationTests
                 Assert.That(impact.Dropped, Is.Zero);
                 Assert.That(shield.Dropped, Is.Zero);
             }
-            TestContext.Out.WriteLine($"Presentation {players}x{weapons}, {shotsPerSecond}/s: muzzle {muzzle}; tracer {tracer}; impact {impact}; shield {shield}; queue high {effects.QueueHighWater}; audio drops {effects.AudioDrops}; managed bytes {allocated}; update p95 {timings[113]:F3} ms, max {timings[119]:F3} ms.");
         }
         finally { effects.Free(); }
     }

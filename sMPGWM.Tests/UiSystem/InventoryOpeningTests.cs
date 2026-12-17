@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
@@ -14,11 +13,10 @@ namespace sMPGWM.Tests.UiSystem;
 [Category("Godot")]
 public sealed class InventoryOpeningTests
 {
-    [TestCase(false)]
-    [TestCase(true)]
-    public void PreparationRetainsPresentationWithoutOpeningOrEnablingInteraction(bool restored)
+    [Test]
+    public void RestoredLargeInventoryPreparesHiddenAndReusesBindingsOnFirstOpen()
     {
-        using var fixture = new InventoryPreparationFixture(restored);
+        using var fixture = new InventoryPreparationFixture(restoreLargeInventory: true);
         var inventory = fixture.Inventory;
         var equipment = fixture.Equipment;
         var transfers = fixture.Transfers;
@@ -88,9 +86,8 @@ public sealed class InventoryOpeningTests
         finally { canvas.Free(); }
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void EquivalentReplicatedSnapshotsReusePreparedBindings(bool openDuringUpdate)
+    [Test]
+    public void EquivalentReplicatedSnapshotsReuseBindingsBeforeAndAfterOpening()
     {
         using var fixture = new InventoryPreparationFixture();
         var views = new SnapshotViews(fixture.Inventory, fixture.Equipment);
@@ -100,7 +97,6 @@ public sealed class InventoryOpeningTests
             canvas.BindInventory(views, views);
             canvas.PrepareInventoryPresentationAsync(CancellationToken.None).GetAwaiter().GetResult();
             canvas.SetNavigationEnabled(true);
-            if (openDuringUpdate) canvas.OpenMenu(UiWindowId.InventoryMenu);
             var menu = canvas.GetNode<Control>("Root/MenuLayer/UiContainer/MenuHost/WindowScroll/WindowRow").GetChild<InventoryMenu>(0);
             var cargo = menu.GetNode<InventoryContainer>("%PlayerInventory/%InventoryContainer").Cells;
             var equipment = menu.GetNode<EquipmentContainer>("%EquipmentSection/%EquipmentContainer").Cells;
@@ -108,17 +104,19 @@ public sealed class InventoryOpeningTests
             var equipmentBindings = new object?[equipment.Count];
             for (var index = 0; index < cargo.Count; index++) cargoBindings[index] = cargo[index].Binding;
             for (var index = 0; index < equipment.Count; index++) equipmentBindings[index] = equipment[index].Binding;
-            var oldCargo = views.InventorySnapshot;
-            var oldEquipment = views.EquipmentSnapshot;
             views.Renew();
-            Assert.That(views.InventorySnapshot, Is.Not.SameAs(oldCargo));
-            Assert.That(views.EquipmentSnapshot, Is.Not.SameAs(oldEquipment));
-            Assert.That(views.InventorySnapshot.Occupied[0].Entity, Is.Not.SameAs(oldCargo.Occupied[0].Entity));
-            if (!openDuringUpdate) canvas.OpenMenu(UiWindowId.InventoryMenu);
-            for (var index = 0; index < cargo.Count; index++)
-                Assert.That(cargo[index].Binding, Is.SameAs(cargoBindings[index]), "Equivalent replica must preserve cargo projection.");
-            for (var index = 0; index < equipment.Count; index++)
-                Assert.That(equipment[index].Binding, Is.SameAs(equipmentBindings[index]), "Equivalent replica must preserve equipment bindings.");
+            canvas.OpenMenu(UiWindowId.InventoryMenu);
+            AssertBindingsUnchanged();
+            views.Renew();
+            AssertBindingsUnchanged();
+
+            void AssertBindingsUnchanged()
+            {
+                for (var index = 0; index < cargo.Count; index++)
+                    Assert.That(cargo[index].Binding, Is.SameAs(cargoBindings[index]), "Equivalent replica must preserve cargo projection.");
+                for (var index = 0; index < equipment.Count; index++)
+                    Assert.That(equipment[index].Binding, Is.SameAs(equipmentBindings[index]), "Equivalent replica must preserve equipment bindings.");
+            }
         }
         finally { canvas.Free(); }
     }
@@ -224,43 +222,6 @@ public sealed class InventoryOpeningTests
     }
 
     [Test]
-    public void MissingBindingsPreparationCanRecoverAfterBinding()
-    {
-        using var inventory = new InventoryController();
-        using var equipment = new EquipmentController(inventory.ItemStore);
-        var canvas = CreateCanvas();
-        try
-        {
-            Assert.ThrowsAsync<InvalidOperationException>(() => canvas.PrepareInventoryPresentationAsync(CancellationToken.None));
-            canvas.BindInventory(inventory, equipment);
-            canvas.PrepareInventoryPresentationAsync(CancellationToken.None).GetAwaiter().GetResult();
-            canvas.SetNavigationEnabled(true);
-            canvas.OpenMenu(UiWindowId.InventoryMenu);
-            Assert.That(canvas.GetNode<UiWindowManager>("Root/MenuLayer/UiContainer/MenuHost").HasBlockingWindow, Is.True);
-        }
-        finally { canvas.Free(); }
-    }
-
-    [Test]
-    public void CancelledPreparationBeforeConstructionCreatesNoWindow()
-    {
-        using var inventory = new InventoryController();
-        using var equipment = new EquipmentController(inventory.ItemStore);
-        var canvas = CreateCanvas();
-        try
-        {
-            canvas.BindInventory(inventory, equipment);
-            using var cancellation = new CancellationTokenSource();
-            cancellation.Cancel();
-            Assert.ThrowsAsync<OperationCanceledException>(() => canvas.PrepareInventoryPresentationAsync(cancellation.Token));
-            var manager = canvas.GetNode<UiWindowManager>("Root/MenuLayer/UiContainer/MenuHost");
-            Assert.That(manager.GetNode<Control>("WindowScroll/WindowRow").GetChildCount(), Is.Zero);
-            Assert.That(manager.HasBlockingWindow, Is.False);
-        }
-        finally { canvas.Free(); }
-    }
-
-    [Test]
     public void ReplacingPreparedBindingsDiscardsOldCargoAndUsesNewPresentation()
     {
         using var previousInventory = new InventoryController();
@@ -351,58 +312,40 @@ public sealed class InventoryOpeningTests
         finally { canvas.Free(); }
     }
 
-    [TestCase(1)]
-    [TestCase(2)]
-    [TestCase(4)]
-    [TestCase(-1)]
-    public void CancellationAtPreparationYieldDiscardsPartialViewAndAllowsFreshAttempt(int cancelAt)
+    [Test]
+    public void FailedAndCancelledPreparationDiscardPartialViewsAndAllowRetry()
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.ItemStore);
         var canvas = CreateCanvas();
         try
         {
+            var manager = canvas.GetNode<UiWindowManager>("Root/MenuLayer/UiContainer/MenuHost");
+            var row = manager.GetNode<Control>("WindowScroll/WindowRow");
+            Assert.ThrowsAsync<InvalidOperationException>(() => canvas.PrepareInventoryPresentationAsync(CancellationToken.None));
             canvas.BindInventory(inventory, equipment);
+            Assert.ThrowsAsync<OperationCanceledException>(() => canvas.PrepareInventoryPresentationAsync(new CancellationToken(true)));
+            Assert.That(row.GetChildCount(), Is.Zero);
+
             using var cancellation = new CancellationTokenSource();
-            var yields = 0;
             Assert.ThrowsAsync<OperationCanceledException>(() => canvas.PrepareInventoryPresentationAsync(cancellation.Token, () =>
             {
-                if (++yields == cancelAt || cancelAt == -1 && EquipmentIsPrepared(canvas)) cancellation.Cancel();
+                if (row.GetChildCount() != 0) cancellation.Cancel();
                 return Task.CompletedTask;
             }));
-            var manager = canvas.GetNode<UiWindowManager>("Root/MenuLayer/UiContainer/MenuHost");
-            Assert.That(manager.GetNode<Control>("WindowScroll/WindowRow").GetChildCount(), Is.Zero);
+            Assert.That(row.GetChildCount(), Is.Zero);
             Assert.That(manager.HasBlockingWindow, Is.False);
-            canvas.PrepareInventoryPresentationAsync(CancellationToken.None).GetAwaiter().GetResult();
-            canvas.SetNavigationEnabled(true);
-            canvas.OpenMenu(UiWindowId.InventoryMenu);
-            Assert.That(manager.HasBlockingWindow, Is.True);
-        }
-        finally { canvas.Free(); }
-    }
 
-    [TestCase(1)]
-    [TestCase(2)]
-    [TestCase(4)]
-    [TestCase(-1)]
-    public void PreparationFailureDiscardsPartialViewAndAllowsFreshAttempt(int failAt)
-    {
-        using var inventory = new InventoryController();
-        using var equipment = new EquipmentController(inventory.ItemStore);
-        var canvas = CreateCanvas();
-        try
-        {
-            canvas.BindInventory(inventory, equipment);
-            var yields = 0;
-            Assert.ThrowsAsync<InvalidOperationException>(() => canvas.PrepareInventoryPresentationAsync(CancellationToken.None, () =>
+            var failure = new InvalidOperationException("Injected preparation failure");
+            var thrown = Assert.ThrowsAsync<InvalidOperationException>(() => canvas.PrepareInventoryPresentationAsync(CancellationToken.None, () =>
             {
-                if (++yields == failAt || failAt == -1 && EquipmentIsPrepared(canvas))
-                    throw new InvalidOperationException("Injected preparation failure");
+                if (EquipmentIsPrepared(canvas)) throw failure;
                 return Task.CompletedTask;
             }));
-            var manager = canvas.GetNode<UiWindowManager>("Root/MenuLayer/UiContainer/MenuHost");
-            Assert.That(manager.GetNode<Control>("WindowScroll/WindowRow").GetChildCount(), Is.Zero);
+            Assert.That(thrown, Is.SameAs(failure));
+            Assert.That(row.GetChildCount(), Is.Zero);
             Assert.That(manager.HasBlockingWindow, Is.False);
+
             canvas.PrepareInventoryPresentationAsync(CancellationToken.None).GetAwaiter().GetResult();
             canvas.SetNavigationEnabled(true);
             canvas.OpenMenu(UiWindowId.InventoryMenu);
@@ -422,10 +365,10 @@ public sealed class InventoryOpeningTests
         try
         {
             canvas.BindInventory(previousInventory, previousEquipment);
-            var yields = 0;
+            var row = canvas.GetNode<Control>("Root/MenuLayer/UiContainer/MenuHost/WindowScroll/WindowRow");
             Assert.ThrowsAsync<OperationCanceledException>(() => canvas.PrepareInventoryPresentationAsync(CancellationToken.None, () =>
             {
-                if (++yields == 2) canvas.BindInventory(currentInventory, currentEquipment);
+                if (row.GetChildCount() != 0) canvas.BindInventory(currentInventory, currentEquipment);
                 return Task.CompletedTask;
             }));
             canvas.PrepareInventoryPresentationAsync(CancellationToken.None).GetAwaiter().GetResult();
@@ -477,8 +420,7 @@ public sealed class InventoryOpeningTests
         using var equipment = new EquipmentController(inventory.ItemStore);
         Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, "hydrogen", 25),
             Is.EqualTo(InventoryResult.Success));
-        var canvas = GD.Load<PackedScene>("res://scenes/game/ui_canvas.tscn").Instantiate<UiCanvas>();
-        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(canvas);
+        var canvas = CreateCanvas();
         try
         {
             canvas.BindInventory(inventory, equipment);
@@ -502,42 +444,6 @@ public sealed class InventoryOpeningTests
         finally { canvas.Free(); }
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void ClosingAllWindowsDismissesInventoryPopup(bool weapons)
-    {
-        using var inventory = new InventoryController();
-        using var equipment = new EquipmentController(inventory.ItemStore);
-        var canvas = GD.Load<PackedScene>("res://scenes/game/ui_canvas.tscn").Instantiate<UiCanvas>();
-        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(canvas);
-        try
-        {
-            canvas.BindInventory(inventory, equipment);
-            canvas.SetNavigationEnabled(true);
-            canvas.OpenMenu(UiWindowId.InventoryMenu);
-            var manager = canvas.GetNode<UiWindowManager>("Root/MenuLayer/UiContainer/MenuHost");
-            var menu = manager.GetNode<Control>("WindowScroll/WindowRow").GetChild<InventoryMenu>(0);
-            var view = menu.GetNode<InventoryContainer>("%PlayerInventory/%InventoryContainer");
-            if (weapons)
-            {
-                var tabs = view.GetNode<TabBar>("%CategoryTabs");
-                for (var index = 1; index < tabs.TabCount; index++)
-                    if (tabs.GetTabMetadata(index).AsString() == "weapons") tabs.CurrentTab = index;
-            }
-            var popup = weapons
-                ? view.GetNode<MenuButton>("FilterToolbar/WeaponFilter").GetPopup()
-                : view.GetNode<OptionButton>("FilterToolbar/SortSelector").GetPopup();
-            popup.Popup();
-            Assert.That(popup.Visible, Is.True);
-            manager.CloseAll();
-            Assert.That(menu.Visible, Is.False);
-            Assert.That(popup.Visible, Is.False, "A retained inventory must not leave a separate popup window open.");
-            canvas.OpenMenu(UiWindowId.InventoryMenu);
-            Assert.That(popup.Visible, Is.False);
-        }
-        finally { canvas.Free(); }
-    }
-
     [Test]
     public void ReopeningReusesCellsAndRefreshesCargoWithoutHiddenSubscriptions()
     {
@@ -547,17 +453,14 @@ public sealed class InventoryOpeningTests
         foreach (var item in GameplayDefinitions.Current.StartingInventories.GetById("development").Items)
             Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, item.ItemId, item.Quantity),
                 Is.EqualTo(InventoryResult.Success));
-        var canvas = GD.Load<PackedScene>("res://scenes/game/ui_canvas.tscn").Instantiate<UiCanvas>();
-        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(canvas);
+        var canvas = CreateCanvas();
         try
         {
             canvas.BindInventory(inventory, equipment, transfers);
             canvas.SetNavigationEnabled(true);
             var manager = canvas.GetNode<UiWindowManager>("Root/MenuLayer/UiContainer/MenuHost");
             var row = manager.GetNode<Control>("WindowScroll/WindowRow");
-            var watch = Stopwatch.StartNew();
             canvas.OpenMenu(UiWindowId.InventoryMenu);
-            var firstOpenMs = watch.Elapsed.TotalMilliseconds;
             var menu = row.GetChild<InventoryMenu>(0);
             var view = menu.GetNode<InventoryContainer>("%PlayerInventory/%InventoryContainer");
             Assert.That(view.Cells.Count, Is.InRange(1, inventory.Capacity));
@@ -566,19 +469,24 @@ public sealed class InventoryOpeningTests
             canvas.SetInventoryEditSession(transfers.OpenEditSession());
             Assert.That(firstCell.DragRequested, Is.Not.Null);
 
-            var reopenedMs = 0d;
-            for (var iteration = 0; iteration < 3; iteration++)
+            foreach (var popup in new[]
             {
-                canvas.CloseMenu(UiWindowId.InventoryMenu);
+                view.GetNode<OptionButton>("FilterToolbar/SortSelector").GetPopup(),
+                view.GetNode<MenuButton>("FilterToolbar/WeaponFilter").GetPopup()
+            })
+            {
+                popup.Popup();
+                Assert.That(popup.Visible, Is.True);
+                manager.CloseAll();
+                Assert.That(popup.Visible, Is.False);
                 Assert.That(menu.Visible, Is.False);
                 Assert.That(firstCell.DragRequested, Is.Null);
                 Assert.That(manager.HasBlockingWindow, Is.False);
                 Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, "hydrogen", 1),
                     Is.EqualTo(InventoryResult.Success));
                 Assert.That(firstCell.Binding, Is.SameAs(binding), "Closed inventory must not render cargo changes.");
-                watch.Restart();
                 canvas.OpenMenu(UiWindowId.InventoryMenu);
-                reopenedMs += watch.Elapsed.TotalMilliseconds;
+                Assert.That(popup.Visible, Is.False);
                 Assert.That(row.GetChild(0), Is.SameAs(menu));
                 Assert.That(menu.Visible, Is.True);
                 Assert.That(view.Cells[0], Is.SameAs(firstCell));
@@ -586,7 +494,6 @@ public sealed class InventoryOpeningTests
                 Assert.That(binding.Revision, Is.EqualTo(inventory.Revision));
                 Assert.That(view.Cells.Count, Is.InRange(1, inventory.Capacity));
             }
-            TestContext.Out.WriteLine($"Inventory opening: first={firstOpenMs:F3}ms; mean reopen={reopenedMs / 3:F3}ms.");
             var closed = 0;
             manager.WindowClosed += _ => closed++;
             menu.GetNode<Button>("%CloseButton").EmitSignal(Button.SignalName.Pressed);

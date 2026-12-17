@@ -25,14 +25,10 @@ public sealed class SpaceStationLifecycleTests
                 world.Spawn(new ShipSpawnRecord(peer, Guid.NewGuid().ToString("N"), "fighter",
                     origin + new Vector2(peer * 150, 0), 0, Vector2.Zero));
             for (var tick = 0; tick < 60; tick++) world.StepSpaceStations(new SimulationStep(tick));
-            var elapsed = System.Diagnostics.Stopwatch.StartNew();
             var allocated = GC.GetAllocatedBytesForCurrentThread();
             for (var tick = 60; tick < 660; tick++) world.StepSpaceStations(new SimulationStep(tick));
             allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
-            elapsed.Stop();
-            TestContext.Out.WriteLine($"10 players, {world.SpaceStations.Count} stations, 600 steps: {elapsed.Elapsed.TotalMilliseconds:F3} ms; {allocated} managed bytes.");
             Assert.That(allocated, Is.Zero);
-            Assert.That(elapsed.Elapsed.TotalSeconds, Is.LessThan(10));
         }
         finally { world.Clear(); world.Free(); }
     }

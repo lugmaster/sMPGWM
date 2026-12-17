@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.StatSystem;
 using Array = Godot.Collections.Array;
@@ -31,6 +32,13 @@ internal sealed class GameplayDeltaState : IDisposable
     internal Variant RowVariant { get; }
 
     private readonly Func<string, int>? _entityIndex;
+    internal long PublishedRevision => _revision;
+
+    internal void Invalidate()
+    {
+        _revision = 0;
+        _behaviourCount = -1;
+    }
 
     public GameplayDeltaState(Func<string, int>? entityIndex = null)
     {
@@ -48,14 +56,14 @@ internal sealed class GameplayDeltaState : IDisposable
         for (var i = 0; i < _behaviourRows.Length; i++)
         {
             _behaviourRows[i] = new();
-            _behaviourRows[i].Resize(12);
+            _behaviourRows[i].Resize(GameplaySnapshotCodec.BehaviourFields);
         }
         _effects[0] = _activeBehaviours;
         _effects[1] = _activeConditions;
         for (var i = 0; i < _cooldownRows.Length; i++)
         {
             _cooldownRows[i] = new();
-            _cooldownRows[i].Resize(3);
+            _cooldownRows[i].Resize(GameplaySnapshotCodec.CooldownFields);
         }
         _effects[2] = _activeCooldowns;
     }
@@ -69,9 +77,18 @@ internal sealed class GameplayDeltaState : IDisposable
             _cooldownCount != state.Cooldowns.Count;
         if (!effectsChanged)
         {
-            for (var i = 0; i < _behaviourCount; i++) if (_behaviours[i] != state.Behaviours[i]) { effectsChanged = true; break; }
-            for (var i = 0; i < _conditionCount; i++) if (_conditions[i] != state.Conditions[i]) { effectsChanged = true; break; }
-            for (var i = 0; i < _cooldownCount; i++) if (_cooldowns[i] != state.Cooldowns[i]) { effectsChanged = true; break; }
+            for (var i = 0; i < _behaviourCount && !effectsChanged; i++)
+            {
+                ref readonly var active = ref _behaviours[i];
+                // A configuration delta reuses the cached effect rows, even if a caster has left the world.
+                effectsChanged = active != state.Behaviours[i] ||
+                    configurationChanged && active.CasterId != null && _entityIndex != null &&
+                    _entityIndex(active.CasterId) != _behaviourRows[i][GameplaySnapshotCodec.CasterField].AsInt32();
+            }
+            for (var i = 0; i < _conditionCount && !effectsChanged; i++)
+                effectsChanged = _conditions[i] != state.Conditions[i];
+            for (var i = 0; i < _cooldownCount && !effectsChanged; i++)
+                effectsChanged = _cooldowns[i] != state.Cooldowns[i];
         }
         if (configurationChanged)
         {
@@ -87,6 +104,7 @@ internal sealed class GameplayDeltaState : IDisposable
         }
         if (effectsChanged)
         {
+            var data = GameplayDefinitions.Current;
             _activeBehaviours.Clear(); _activeConditions.Clear();
             _activeCooldowns.Clear();
             System.Array.Clear(_conditions);
@@ -95,24 +113,21 @@ internal sealed class GameplayDeltaState : IDisposable
             {
                 var active = _behaviours[i] = state.Behaviours[i];
                 var row = _behaviourRows[i];
-                row[0] = GameplayDataSystem.GameplayDefinitions.Current.Behaviours.GetIndexById(active.DefinitionId); row[1] = active.RuntimeId; row[2] = active.Deadline;
-                row[3] = (int)active.Source.Kind; row[4] = active.Source.Index;
-                row[5] = active.Faction; row[6] = active.NextTick; row[7] = active.EarnedTicks;
-                row[8] = active.Suppressed; row[9] = active.FadeDeadline;
-                row[10] = active.CasterId == null ? 0 : _entityIndex?.Invoke(active.CasterId) ?? 0;
-                row[11] = (int)active.AffectedTargets;
+                GameplaySnapshotCodec.WriteBehaviour(row, active, data, _entityIndex);
                 _activeBehaviours.Add(row);
             }
             for (var i = 0; i < _conditionCount; i++)
-                _activeConditions.Add(_conditions[i] = state.Conditions[i]);
+            {
+                _conditions[i] = state.Conditions[i];
+                _activeConditions.Add(data.Conditions.GetIndexById(state.Conditions[i]));
+            }
             _cooldownCount = state.Cooldowns.Count;
             System.Array.Clear(_cooldowns);
             for (var i = 0; i < _cooldownCount; i++)
             {
                 var cooldown = _cooldowns[i] = state.Cooldowns[i];
                 var row = _cooldownRows[i];
-                row[0] = GameplayDataSystem.GameplayDefinitions.Current.AbilityDefinitions.GetIndexById(cooldown.AbilityId);
-                row[1] = cooldown.Deadline; row[2] = cooldown.Owner;
+                GameplaySnapshotCodec.WriteCooldown(row, cooldown, data);
                 _activeCooldowns.Add(row);
             }
             _effectEpoch = state.Revision;

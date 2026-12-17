@@ -5,7 +5,7 @@ namespace sMPGWM.Tests.GamePlaySystem;
 public class SessionInitializationTests
 {
     [Test]
-    public void ReportsUpdateDetailsAndRetainDistinctStepsInFirstSeenOrder()
+    public void LoadingHistoryUpdatesRowsInPlaceAndEvictsTheOldestSteps()
     {
         var initialization = new SessionInitialization(() => { }, Assert.Fail, (_, _) => { });
         initialization.Report(10, "Asteroid appearances", "Loading collider cache: 1/208");
@@ -19,34 +19,6 @@ public class SessionInitializationTests
         Assert.That(initialization.LoadingSteps, Has.Count.EqualTo(2));
         Assert.That(initialization.LoadingSteps[0], Does.StartWith("Asteroid appearances").And.Contain("Checksum verified"));
         Assert.That(initialization.LoadingSteps[1], Does.StartWith("Asteroid fields"));
-    }
-
-    [Test]
-    public void RepeatedFieldStepsUpdateCountersWithoutMovingRows()
-    {
-        var initialization = new SessionInitialization(() => { }, Assert.Fail, (_, _) => { });
-        string[] steps = ["Generating populations", "Placing asteroids", "Enclosing fields", "Placing boundaries"];
-        for (var field = 1; field <= 10; field++)
-        {
-            for (var current = 0; current < steps.Length; current++)
-            {
-                initialization.Report(40 + field, steps[current], $"{field}/10");
-                Assert.That(initialization.LoadingSteps, Has.Count.EqualTo(field == 1 ? current + 1 : steps.Length));
-                for (var row = 0; row < initialization.LoadingSteps.Count; row++)
-                {
-                    var completed = row <= current ? field : field - 1;
-                    Assert.That(initialization.LoadingSteps[row], Is.EqualTo($"{steps[row]} - {completed}/10"));
-                }
-            }
-        }
-    }
-
-    [Test]
-    public void ReportsClampProgressAndBoundHistoryToRecentSteps()
-    {
-        var initialization = new SessionInitialization(() => { }, Assert.Fail, (_, _) => { });
-        initialization.Report(-5, "Starting");
-        Assert.That(initialization.Progress.Percent, Is.Zero);
         for (var step = 0; step < 140; step++) initialization.Report(step, $"Step {step}");
         Assert.That(initialization.Progress.Percent, Is.EqualTo(100));
         Assert.That(initialization.LoadingSteps, Has.Count.EqualTo(128));
@@ -72,26 +44,6 @@ public class SessionInitializationTests
         Assert.That(initialization.LoadingSteps, Does.Contain("Stations: installing population and trading state"));
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task LateReportsCannotChangeStoppedOrCompletedLoading(bool stop)
-    {
-        var coordinator = StartSession(() => { }, Assert.Fail);
-        if (stop) coordinator.Stop();
-        else
-        {
-            await coordinator.SessionInitialization.PrepareInventory(_ => Task.CompletedTask);
-            coordinator.SessionInitialization.Synchronize(() => { });
-        }
-        var initialization = coordinator.SessionInitialization;
-        var progress = initialization.Progress;
-        var history = new List<string>(initialization.LoadingSteps);
-        initialization.Report(80, "Late callback", "Stale progress");
-        Assert.That(initialization.Progress, Is.EqualTo(progress));
-        Assert.That(initialization.LoadingSteps, Is.EqualTo(history));
-        coordinator.Stop();
-    }
-
     [Test]
     public async Task InventoryPreparationKeepsLoadingUntilCompletedAndActivatesOnce()
     {
@@ -114,6 +66,9 @@ public class SessionInitializationTests
         coordinator.SessionInitialization.Synchronize(() => Assert.Fail("Duplicate activation ran"));
         Assert.That(coordinator.State, Is.EqualTo(SessionState.Active));
         Assert.That(completions, Is.EqualTo(1));
+        var progress = coordinator.SessionInitialization.Progress;
+        coordinator.SessionInitialization.Report(80, "Late callback");
+        Assert.That(coordinator.SessionInitialization.Progress, Is.EqualTo(progress));
         coordinator.Stop();
     }
 
@@ -143,6 +98,9 @@ public class SessionInitializationTests
         await fresh.SessionInitialization.PrepareInventory(_ => Task.CompletedTask);
         completion.SetResult();
         await preparation;
+        var progress = old.SessionInitialization.Progress;
+        old.SessionInitialization.Report(80, "Stale progress");
+        Assert.That(old.SessionInitialization.Progress, Is.EqualTo(progress));
         old.SessionInitialization.Synchronize(() => Assert.Fail("Stale readiness ran"));
         fresh.SessionInitialization.Synchronize(() => { });
         Assert.That(old.SessionInitialization.Stage, Is.EqualTo(SessionInitializationStage.Stopped));

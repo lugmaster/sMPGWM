@@ -8,41 +8,28 @@ public sealed class ConvexOverlapDepthTests
     private static Vector2[] Box(float left, float top, float right, float bottom) =>
         [new(left, top), new(right, top), new(right, bottom), new(left, bottom)];
 
-    [TestCase(10f, 0.0)]
-    [TestCase(9.74f, 0.26)]
-    [TestCase(9f, 1.0)]
-    [TestCase(11f, 0.0)]
-    public void ContactDepthDistinguishesTouchingShallowDeepAndDisjoint(float left, double expected)
+    [Test]
+    public void ContactDepthIsSymmetricAndInvariantUnderRotationAndWinding()
     {
-        var first = Box(0, 0, 10, 10);
-        var second = Box(left, 2, left + 10, 8);
-        Assert.That(ConvexOverlapDepth.Measure(first, second), Is.EqualTo(expected).Within(0.00001));
-        Assert.That(ConvexOverlapDepth.Measure(second, first), Is.EqualTo(expected).Within(0.00001));
+        var box = Box(0, 0, 10, 10);
+        var overlapping = Box(9.74f, 2, 19.74f, 8);
+        Assert.That(ConvexOverlapDepth.Measure(box, Box(11, 2, 21, 8)), Is.Zero, "Separated");
+        Assert.That(ConvexOverlapDepth.Measure(box, Box(10, 2, 20, 8)), Is.Zero, "Edge contact");
+        Assert.That(ConvexOverlapDepth.Measure(box, Box(10, 10, 20, 20)), Is.Zero, "Corner contact");
+        Assert.That(ConvexOverlapDepth.Measure(box, overlapping), Is.EqualTo(.26).Within(.00001));
+        Array.Reverse(overlapping);
+        Assert.That(ConvexOverlapDepth.Measure(overlapping, box), Is.EqualTo(.26).Within(.00001));
+        Assert.That(ConvexOverlapDepth.Measure(Rotate(box, 1.2f), Rotate(overlapping, 1.2f)), Is.EqualTo(.26).Within(.00001));
     }
 
     [Test]
-    public void ContainmentMeasuresSeparationDistanceRatherThanIntersectionWidth()
+    public void ContainmentMeasuresDistanceToTheNearestExit()
     {
-        var outer = Box(-5, -5, 5, 5);
-        var inner = Box(-1, -1, 1, 1);
-        Assert.That(ConvexOverlapDepth.Measure(outer, inner), Is.EqualTo(6).Within(0.00001));
-        Assert.That(ConvexOverlapDepth.Measure(inner, outer), Is.EqualTo(6).Within(0.00001));
-    }
-
-    [Test]
-    public void OffCenterContainmentUsesTheNearestExit()
-    {
-        Assert.That(ConvexOverlapDepth.Measure(Box(0, 0, 10, 10), Box(1, 4, 2, 6)), Is.EqualTo(2).Within(0.00001));
-    }
-
-    [TestCase(0.37f)]
-    [TestCase(1.2f)]
-    [TestCase(2.8f)]
-    public void RotationPreservesPenetrationDepth(float rotation)
-    {
-        var first = Rotate(Box(0, 0, 10, 10), rotation);
-        var second = Rotate(Box(9.74f, 2, 19.74f, 8), rotation);
-        Assert.That(ConvexOverlapDepth.Measure(first, second), Is.EqualTo(0.26).Within(0.00001));
+        var outer = Box(0, 0, 10, 10);
+        var inner = Box(4, 4, 6, 6);
+        Assert.That(ConvexOverlapDepth.Measure(outer, inner), Is.EqualTo(6).Within(.00001));
+        Assert.That(ConvexOverlapDepth.Measure(inner, outer), Is.EqualTo(6).Within(.00001));
+        Assert.That(ConvexOverlapDepth.Measure(outer, Box(1, 4, 2, 6)), Is.EqualTo(2).Within(.00001));
     }
 
     [Test]
@@ -52,21 +39,6 @@ public sealed class ConvexOverlapDepthTests
         var second = Rotate(Box(-3, 0.35f, 3, 0.85f), MathF.PI / 4);
         Assert.That(ConvexOverlapDepth.Measure(first, second), Is.Zero);
         Assert.That(ConvexOverlapDepth.Measure(second, first), Is.Zero);
-    }
-
-    [Test]
-    public void CornerContactHasNoPenetration()
-    {
-        Assert.That(ConvexOverlapDepth.Measure(Box(0, 0, 1, 1), Box(1, 1, 2, 2)), Is.Zero);
-    }
-
-    [Test]
-    public void WindingDoesNotChangeDepth()
-    {
-        var first = Box(0, 0, 10, 10);
-        var second = Box(9, 2, 19, 8);
-        Array.Reverse(second);
-        Assert.That(ConvexOverlapDepth.Measure(first, second), Is.EqualTo(1).Within(0.00001));
     }
 
     [Test]

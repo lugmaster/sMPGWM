@@ -90,4 +90,4 @@ desktop.ini
 **/TestResults/
 **/__pycache__/
 *.pyc
-/docs/measurements/
+/tools/asteroid_generator/view_test/

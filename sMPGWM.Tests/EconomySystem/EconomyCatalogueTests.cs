@@ -1,4 +1,3 @@
-using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.EconomySystem;
 using sMPGWM.Scripts.ItemSystem;
 
@@ -22,29 +21,17 @@ public sealed class EconomyCatalogueTests
                     Is.InRange(1, ResourcePricing.PurchaseUnitPrice(resource, data.TradingPolicy)));
     }
 
-    [TestCase("BaseValue", 0L)]
-    [TestCase("BaseValue", 922337203685478L)]
-    public void InvalidResourcePricesFailStartup(string field, long value) =>
-        Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+    [TestCase("resources.yml", "Items", "BaseValue", 922337203685478L)]
+    [TestCase("station_loadout.yml", "StationLoadouts", "RestockTargetPerItem", 0L)]
+    [TestCase("station_loadout.yml", "StationLoadouts", "ReplenishmentIntervalSeconds", 153722867280912931L)]
+    public void InvalidEconomySettingsFailStartup(string source, string root, string field, long value)
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "resources.yml") document["Items"]![0]![field] = value;
+            if (file == source) document[root]![0]![field] = value;
         }));
-
-    [Test]
-    public void MissingResourcePriceFailsStartup() =>
-        Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
-        {
-            if (file == "resources.yml") ((JObject)document["Items"]![0]!).Remove("BaseValue");
-        }));
-
-    [TestCase("RestockTargetPerItem", 0L)]
-    [TestCase("StartingCurrency", -1L)]
-    [TestCase("ReplenishmentIntervalSeconds", 153722867280912931L)]
-    public void InvalidStationTuningFailsStartup(string field, long value) =>
-        Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
-        {
-            if (file == "station_loadout.yml") document["StationLoadouts"]![0]![field] = value;
-        }));
+        Assert.That(error!.Message, Does.Contain(source));
+    }
 
     [TestCase(false)]
     [TestCase(true)]

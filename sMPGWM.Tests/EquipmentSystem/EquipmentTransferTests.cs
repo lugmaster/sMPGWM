@@ -327,21 +327,19 @@ public class EquipmentTransferTests
         Assert.That(_inventoryImpl.InventorySnapshot, Is.SameAs(inventoryBefore));
     }
 
-    [TestCase(false, typeof(InvalidOperationException))]
-    [TestCase(true, typeof(InvalidOperationException))]
-    [TestCase(false, typeof(OverflowException))]
-    [TestCase(true, typeof(OutOfMemoryException))]
-    public void SubscriberFailure_PropagatesAfterAtomicCommit(bool equipmentFails, Type exceptionType)
+    [TestCase(false)]
+    [TestCase(true)]
+    public void SubscriberFailure_PropagatesAfterAtomicCommit(bool equipmentFails)
     {
         Seed((0, "ion_thruster", 1));
         var request = Request(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("engine"));
-        var failure = (Exception)Activator.CreateInstance(exceptionType)!;
+        var failure = new InvalidOperationException();
         if (equipmentFails) _equipmentImpl.Changed += _ => throw failure;
         else _inventoryImpl.Changed += _ => throw failure;
         var laterCalled = false;
         _equipmentImpl.Changed += _ => laterCalled = true;
 
-        var thrown = Assert.Throws(exceptionType, () => _transfers.Transfer(request));
+        var thrown = Assert.Throws<InvalidOperationException>(() => _transfers.Transfer(request));
         Assert.That(thrown, Is.SameAs(failure));
         Assert.That(laterCalled, Is.False);
         Assert.That(_inventoryImpl.InventorySnapshot.Slots[0], Is.Null);

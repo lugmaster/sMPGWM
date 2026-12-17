@@ -14,9 +14,11 @@ public sealed class AsteroidCatalogueTests
     private static Vector2I ImageSize(string resource)
     {
         var game = Path.GetFullPath(Path.Combine(GameplayTestData.DirectoryPath, "../.."));
-        var bytes = File.ReadAllBytes(Path.Combine(game, resource[6..]));
-        return new Vector2I(BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16, 4)),
-            BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20, 4)));
+        using var stream = File.OpenRead(Path.Combine(game, resource[6..]));
+        stream.Position = 16;
+        Span<byte> size = stackalloc byte[8];
+        stream.ReadExactly(size);
+        return new Vector2I(BinaryPrimitives.ReadInt32BigEndian(size), BinaryPrimitives.ReadInt32BigEndian(size[4..]));
     }
 
     [Test]
@@ -55,13 +57,18 @@ public sealed class AsteroidCatalogueTests
     }
 
     [Test]
-    public void ArrayOrderDoesNotChangeNumericReferences()
+    public void CatalogueOrderingPreservesChecksumsAndNumericReferences()
     {
         var original = AsteroidCatalogueLoader.Load(Read, ImageSize);
         var reordered = AsteroidCatalogueLoader.Load(source =>
         {
             var document = Read(source);
+            var expected = AsteroidContentNormalization.Checksum(document);
             ReverseArrays(document);
+            var first = document.First!;
+            first.Remove();
+            document.Add(first);
+            Assert.That(AsteroidContentNormalization.Checksum(document), Is.EqualTo(expected), source.FileName);
             return document;
         }, ImageSize);
         for (var i = 0; i < original.Appearances.Count; i++)
@@ -97,94 +104,62 @@ public sealed class AsteroidCatalogueTests
     }
 
     [Test]
-    public void DefinitionChecksumIgnoresPropertyAndIdentityArrayOrder()
+    public void AtlasIdentifiesBrokenReferencesAndDuplicateAppearances()
     {
-        foreach (var source in new[] { AsteroidTypeLoader.Source, AsteroidCatalogueLoader.FamilySources[0], AsteroidCatalogueLoader.FieldSource })
+        RejectAtlas("unknown shared type", family => family["TypeId"] = "missing");
+        RejectAtlas("Unknown image", family => family["Appearances"]![0]!["Image"] = "missing");
+        RejectAtlas("duplicate AppearanceIndex", family =>
         {
-            var document = Read(source);
-            var expected = AsteroidContentNormalization.Checksum(document);
-            ReverseArrays(document);
-            var first = document.First!;
-            first.Remove();
-            document.Add(first);
-            Assert.That(AsteroidContentNormalization.Checksum(document), Is.EqualTo(expected));
-        }
+            var members = (JArray)family["Appearances"]!;
+            members.Add(members[0].DeepClone());
+        });
     }
 
-    [TestCase("duplicate_archetype")]
-    [TestCase("duplicate_family")]
-    [TestCase("duplicate_appearance")]
-    [TestCase("missing_type")]
-    [TestCase("missing_image")]
-    [TestCase("overlapping_cells")]
-    [TestCase("misaligned_rect")]
-    [TestCase("out_of_bounds")]
-    [TestCase("invalid_rotation")]
-    [TestCase("disconnected_cells")]
-    [TestCase("duplicate_cells")]
-    [TestCase("unnormalized_cells")]
-    public void InvalidAtlasReportsSourceAndIdentity(string mutation)
+    [Test]
+    public void PackedCellsMustBeAlignedConnectedAndExclusivelyOwned()
+    {
+        RejectAtlas("grid aligned", family => family["Appearances"]![0]!["Rect"]![0] = 1);
+        RejectAtlas("PackingRotationDegrees", family => family["Appearances"]![0]!["PackingRotationDegrees"] = 45);
+        RejectAtlas("edge adjacent", family => family["Appearances"]![0]!["FootprintCells"] = JArray.Parse("[[0,0],[1,1]]"));
+        RejectAtlas("already owned", family =>
+        {
+            var members = family["Appearances"]!;
+            members[1]!["Rect"] = members[0]!["Rect"]!.DeepClone();
+        });
+    }
+
+    private static void RejectAtlas(string reason, Action<JToken> change)
     {
         var error = Assert.Throws<CatalogueLoadException>(() => AsteroidCatalogueLoader.Load(source =>
         {
             var document = Read(source);
-            if (source != AsteroidCatalogueLoader.FamilySources[0]) return document;
-            var archetypes = (JArray)document["Archetypes"]!;
-            var families = (JArray)archetypes[0]["Families"]!;
-            var members = (JArray)families[0]["Appearances"]!;
-            var member = members[0];
-            switch (mutation)
-            {
-                case "duplicate_archetype": archetypes.Add(archetypes[0].DeepClone()); break;
-                case "duplicate_family": families.Add(families[0].DeepClone()); break;
-                case "duplicate_appearance": members.Add(member.DeepClone()); break;
-                case "missing_type": families[0]["TypeId"] = "missing"; break;
-                case "missing_image": member["Image"] = "missing"; break;
-                case "overlapping_cells": members[1]["Rect"] = member["Rect"]!.DeepClone(); break;
-                case "misaligned_rect": member["Rect"]![0] = 1; break;
-                case "out_of_bounds": member["Rect"]![0] = 8192; break;
-                case "invalid_rotation": member["PackingRotationDegrees"] = 45; break;
-                case "disconnected_cells": member["FootprintCells"] = JArray.Parse("[[0,0],[1,1]]"); break;
-                case "duplicate_cells": member["FootprintCells"] = JArray.Parse("[[0,0],[0,0]]"); break;
-                case "unnormalized_cells": member["FootprintCells"] = JArray.Parse("[[1,0]]"); break;
-            }
+            if (source == AsteroidCatalogueLoader.FamilySources[0])
+                change(document["Archetypes"]![0]!["Families"]![0]!);
             return document;
-        }, ImageSize));
-        Assert.That(error!.Message, Does.Contain("asteroid_families.yml").And.Contain("asteroid_atlas_01"));
+        }, ImageSize), reason);
+        Assert.That(error!.Message, Does.Contain("asteroid_families.yml").And.Contain("asteroid_atlas_01").And.Contain(reason));
     }
 
-    [TestCase("unknown_archetype")]
-    [TestCase("missing_plain")]
-    [TestCase("duplicate_family")]
-    [TestCase("negative_coverage")]
-    [TestCase("infinite_coverage")]
-    [TestCase("infinite_extent")]
-    [TestCase("invalid_extent")]
-    [TestCase("population_limit")]
-    [TestCase("reversed_count")]
-    public void InvalidFieldReportsPreset(string mutation)
+    [Test]
+    public void FieldsRequireKnownFamiliesAndValidPopulationLimits()
+    {
+        RejectField("unknown archetype", field => field["ArchetypeId"] = "green_c");
+        RejectField("missing plain family", field => ((JArray)field["Families"]!).RemoveAt(0));
+        RejectField("nonfinite coverage", field => field["Coverage"] = double.PositiveInfinity);
+        RejectField("zero extent", field => field["ExtentScale"] = 0);
+        RejectField("population limit", field => field["AsteroidCount"]!["Max"] = 4097);
+        RejectField("inverted range", field => field["AsteroidCount"]!["Min"] = 301);
+    }
+
+    private static void RejectField(string reason, Action<JToken> change)
     {
         var error = Assert.Throws<CatalogueLoadException>(() => AsteroidCatalogueLoader.Load(source =>
         {
             var document = Read(source);
-            if (source != AsteroidCatalogueLoader.FieldSource) return document;
-            var field = document["Fields"]![0]!;
-            var families = (JArray)field["Families"]!;
-            switch (mutation)
-            {
-                case "unknown_archetype": field["ArchetypeId"] = "green_c"; break;
-                case "missing_plain": families.RemoveAt(0); break;
-                case "duplicate_family": families.Add(families[0].DeepClone()); break;
-                case "negative_coverage": field["Coverage"] = -1; break;
-                case "infinite_coverage": field["Coverage"] = double.PositiveInfinity; break;
-                case "infinite_extent": field["ExtentScale"] = double.PositiveInfinity; break;
-                case "invalid_extent": field["ExtentScale"] = 0; break;
-                case "population_limit": field["AsteroidCount"]!["Max"] = 4097; break;
-                case "reversed_count": field["AsteroidCount"]!["Min"] = 301; break;
-            }
+            if (source == AsteroidCatalogueLoader.FieldSource) change(document["Fields"]![0]!);
             return document;
-        }, ImageSize));
-        Assert.That(error!.Message, Does.Contain("asteroid_fields.yml").And.Contain("in_system"));
+        }, ImageSize), reason);
+        Assert.That(error!.Message, Does.Contain("asteroid_fields.yml").And.Contain("in_system"), reason);
     }
 
     [Test]

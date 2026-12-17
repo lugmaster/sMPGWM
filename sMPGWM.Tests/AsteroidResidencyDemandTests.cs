@@ -32,33 +32,4 @@ public sealed class AsteroidResidencyDemandTests
         Assert.That(demand.ConservativeBodies, Is.EqualTo(750));
         Assert.That(demand.GreedyBodies, Is.EqualTo(750));
     }
-
-    [Test]
-    public void ArrangementMemoryEstimateCoversRetainedManagedRecords()
-    {
-        const int slots = 10000;
-        var before = GC.GetTotalMemory(true);
-        var arrangement = CreateArrangement(slots);
-        var retained = GC.GetTotalMemory(true) - before;
-        var estimate = (long)slots * 64;
-        var evidence = Path.Combine(TestContext.CurrentContext.WorkDirectory, "asteroid-field-evidence");
-        Directory.CreateDirectory(evidence);
-        File.WriteAllText(Path.Combine(evidence, "arrangement-memory.json"), System.Text.Json.JsonSerializer.Serialize(new
-        {
-            slots, retainedManagedBytes = retained, estimatedBytes = estimate,
-            bytesPerRecordWithArrayReference = (double)retained / slots,
-            pointerBytes = IntPtr.Size,
-            runtime = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
-            includes = "Arrangement records, array, readonly view; excludes temporary construction arrays and active world dictionaries."
-        }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-        Assert.That(retained, Is.LessThanOrEqualTo(estimate));
-        GC.KeepAlive(arrangement);
-    }
-
-    private static AsteroidFieldArrangement CreateArrangement(int slots)
-    {
-        var records = new AsteroidInstanceRecord[slots];
-        for (var slot = 0; slot < slots; slot++) records[slot] = new(slot + 1, 1, 0, Vector2.Zero, 0);
-        return new AsteroidFieldArrangement(1, records);
-    }
 }

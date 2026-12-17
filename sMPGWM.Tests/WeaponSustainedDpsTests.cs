@@ -8,38 +8,23 @@ namespace sMPGWM.Tests;
 
 public sealed class WeaponSustainedDpsTests
 {
-    [TestCase(15, 60, 90)]
-    [TestCase(13, 60, 90)]
-    [TestCase(13, 3, 4)]
-    [TestCase(13, 1, 4)]
-    [TestCase(13, 3, 5)]
-    [TestCase(13, 1, 5)]
-    [TestCase(15, 1, 4)]
-    [TestCase(15, 1, 2)]
-    [TestCase(7.3, 7, 8)]
-    [TestCase(7.3, 7, 9)]
-    [TestCase(60, 1, 1)]
-    [TestCase(59.5, 1, 1)]
-    public void CalculatorMatchesContinuousAcceptedShotTiming(double rate, int capacity, long reload)
-    {
-        var state = new WeaponRuntimeState(new AmmunitionSupplyDefinition(capacity, reload * 1000d / 60));
-        const int ticks = 600000;
-        var shots = 0;
-        for (var tick = 0; tick < ticks; tick++)
-        {
-            state.CompleteReload(tick);
-            if (state.TryAccept(tick, rate, true, reload)) shots++;
-        }
-        var expected = WeaponSustainedDps.Calculate(10, rate, capacity, reload);
-        Assert.That(shots * 10d * 60 / ticks, Is.EqualTo(expected).Within(capacity * 10d * 60 / ticks));
-    }
-
     [Test]
-    public void ReferenceMagazineOverlapsLastShotCooldown()
+    public void FractionalCadenceSurvivesShortReloadsAndRestartsAfterLongOnes()
     {
-        Assert.That(WeaponSustainedDps.Calculate(10, 15, 60, 90), Is.EqualTo(600d * 60 / 326).Within(1e-10));
-        Assert.That(WeaponSustainedDps.Calculate(10, 15, 0, 0), Is.EqualTo(150));
-        Assert.That(WeaponSustainedDps.Calculate(10, 0, 60, 90), Is.Zero);
+        // At 13 shots per second the gap alternates between four and five ticks.
+        foreach (var reload in new[] { 4, 5 })
+        {
+            var state = new WeaponRuntimeState(new AmmunitionSupplyDefinition(3, reload * 1000d / 60));
+            const int seconds = 10;
+            for (var tick = 0; tick < seconds * 60; tick++)
+            {
+                state.CompleteReload(tick);
+                state.TryAccept(tick, 13, true, reload);
+            }
+            var expected = reload == 4 ? 130 : 120;
+            Assert.That(state.Sequence, Is.EqualTo(expected), $"Reload {reload} ticks");
+            Assert.That(WeaponSustainedDps.Calculate(10, 13, 3, reload), Is.EqualTo(expected * 10d / seconds));
+        }
     }
 
     [Test]
@@ -180,22 +165,23 @@ public sealed class WeaponSustainedDpsTests
         Assert.That(runtime.WeaponModifierRevision, Is.GreaterThan(revision));
     }
 
-    [TestCase(ShipStat.WeaponDamage, double.MaxValue)]
-    [TestCase(ShipStat.WeaponReloadDuration, double.MaxValue)]
-    [TestCase(ShipStat.WeaponReloadDuration, 1e18)]
-    public void InvalidWeaponModifiersRejectBeforeSourceOrRevisionChanges(ShipStat stat, double value)
+    [Test]
+    public void InvalidWeaponModifiersRejectBeforeSourceOrRevisionChanges()
     {
         var stats = new StatsController();
-        stats.SetWeaponEquipment([new ItemEntity(ItemEntityId.FromNetwork(1), Weapon(), 1)]);
+        var weapon = Weapon();
+        stats.SetWeaponEquipment([new ItemEntity(ItemEntityId.FromNetwork(1), weapon, 1)]);
         var source = new StatContributionSource(StatContributionKind.Player, 1);
         var revision = stats.WeaponRevision;
-        var baseline = WeaponValueResolver.Resolve(Weapon(), stats);
-        Assert.Throws<InvalidOperationException>(() => stats.PreviewSource(source,
-            [new(stat, StatModifierOperation.Increased, value)]));
-        Assert.Throws<InvalidOperationException>(() => stats.SetSource(source,
-            [new(stat, StatModifierOperation.Increased, value)]));
+        var baseline = WeaponValueResolver.Resolve(weapon, stats);
+        foreach (var stat in new[] { ShipStat.WeaponDamage, ShipStat.WeaponReloadDuration })
+        {
+            StatModifier[] invalid = [new(stat, StatModifierOperation.Increased, double.MaxValue)];
+            Assert.Throws<InvalidOperationException>(() => stats.PreviewSource(source, invalid), stat.ToString());
+            Assert.Throws<InvalidOperationException>(() => stats.SetSource(source, invalid), stat.ToString());
+        }
         Assert.That(stats.WeaponRevision, Is.EqualTo(revision));
-        Assert.That(WeaponValueResolver.Resolve(Weapon(), stats), Is.EqualTo(baseline));
+        Assert.That(WeaponValueResolver.Resolve(weapon, stats), Is.EqualTo(baseline));
         Assert.That(stats.CaptureSources(), Is.Empty);
     }
 

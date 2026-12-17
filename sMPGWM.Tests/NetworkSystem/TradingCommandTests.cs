@@ -3,8 +3,6 @@ using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.NetworkSystem;
-using sMPGWM.Scripts.SpaceStationSystem;
-using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Tests.Support;
 using Array = Godot.Collections.Array;
 
@@ -17,23 +15,11 @@ public sealed class TradingCommandTests
     public void QueuedHostPurchaseSaleReplayAndLiftoffUseAuthoritativePath()
     {
         using var context = new TestSessionContext();
-        var world = context.GameWorld;
         var network = context.GameSession.NetworkManager;
-        world.EnrollPlayer(1, "test:trading-host");
-        world.ApproveSpawn(1, PlayerStartupData.Create());
-        var player = world.Players[1];
+        var station = context.SpawnAndDock("trading_station", out var tick);
+        var player = context.GameWorld.Players[1];
         var ship = player.ControlledShip!;
-        var station = world.SpaceStations[0];
-        foreach (var candidate in world.SpaceStations)
-            if (world.Traders.TryGetValue(candidate.Id, out var candidateTrader) && candidateTrader.Catalogue.Count > 0) { station = candidate; break; }
-        var trader = world.Traders[station.Id];
-        Assert.That(trader.Catalogue, Is.Not.Empty);
-        ship.GlobalPosition = station.Position;
-        Assert.That(network.RequestStationPermission(station.Id), Is.True);
-        ship.GlobalPosition = station.GetHubPosition(ship.Docking.HubIndex);
-        Assert.That(network.RequestStationLanding(), Is.True);
-        var tick = ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks;
-        world.StepStationDocking(new(tick));
+        var trader = context.GameWorld.Traders[station.Id];
         network.OpenTrading(station.Id);
         Assert.That(network.CurrentTrader, Is.Not.Null);
         var resource = trader.Catalogue[0];
@@ -117,22 +103,11 @@ public sealed class TradingCommandTests
     public void QueuedVendorSplitMovesOnlySelectedQuantityWithoutCurrencyAndRejectsStaleReplay()
     {
         using var context = new TestSessionContext();
-        var world = context.GameWorld;
         var network = context.GameSession.NetworkManager;
-        world.EnrollPlayer(1, "test:trading-split");
-        world.ApproveSpawn(1, PlayerStartupData.Create());
-        var player = world.Players[1];
+        var station = context.SpawnAndDock("trading_station", out var tick);
+        var player = context.GameWorld.Players[1];
         var ship = player.ControlledShip!;
-        var station = world.SpaceStations[0];
-        foreach (var candidate in world.SpaceStations)
-            if (world.Traders.TryGetValue(candidate.Id, out var candidateTrader) && candidateTrader.Catalogue.Count > 0) { station = candidate; break; }
-        var trader = world.Traders[station.Id];
-        ship.GlobalPosition = station.Position;
-        Assert.That(network.RequestStationPermission(station.Id), Is.True);
-        ship.GlobalPosition = station.GetHubPosition(ship.Docking.HubIndex);
-        Assert.That(network.RequestStationLanding(), Is.True);
-        var tick = ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks;
-        world.StepStationDocking(new(tick));
+        var trader = context.GameWorld.Traders[station.Id];
         network.OpenTrading(station.Id);
         var snapshot = trader.Inventory.InventorySnapshot;
         var source = snapshot.Occupied[0];
@@ -168,20 +143,11 @@ public sealed class TradingCommandTests
     public void IdleDockedSessionRenewsWithoutChangingTokenOrRejectingItsNextTrade()
     {
         using var context = new TestSessionContext();
-        var world = context.GameWorld;
         var network = context.GameSession.NetworkManager;
-        world.EnrollPlayer(1, "test:idle-trading");
-        world.ApproveSpawn(1, PlayerStartupData.Create());
-        var player = world.Players[1];
+        var station = context.SpawnAndDock("trading_station", out _);
+        var player = context.GameWorld.Players[1];
         var ship = player.ControlledShip!;
-        var station = world.SpaceStations[0];
-        foreach (var candidate in world.SpaceStations)
-            if (world.Traders.TryGetValue(candidate.Id, out var candidateTrader) && candidateTrader.Catalogue.Count > 0) { station = candidate; break; }
-        ship.GlobalPosition = station.Position;
-        Assert.That(network.RequestStationPermission(station.Id), Is.True);
-        ship.GlobalPosition = station.GetHubPosition(ship.Docking.HubIndex);
-        Assert.That(network.RequestStationLanding(), Is.True);
-        world.StepStationDocking(new(ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks));
+        var trader = context.GameWorld.Traders[station.Id];
         network.OpenTrading(station.Id);
         var token = network.CurrentTrader!.Token;
         var notifications = 0;
@@ -194,21 +160,15 @@ public sealed class TradingCommandTests
         }
         Assert.That(network.CurrentTrader.Token, Is.EqualTo(token));
         Assert.That(notifications, Is.Zero, "Renewing access does not retransmit inventories or interrupt carrying.");
-        var trader = world.Traders[station.Id];
         trader.SetReplenishmentDeadline(10000);
         var resource = trader.Catalogue[0];
         Assert.That(network.RequestTrade(resource, Find(trader.Inventory.InventorySnapshot, resource).Id, 1, true), Is.True);
-        var command = (TradeCommand)typeof(NetworkManager).GetField("_pendingTradeCommand", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(network)!;
-        Assert.That(command.AccountRevision, Is.EqualTo(player.Account!.Revision));
-        Assert.That(command.InventoryRevision, Is.EqualTo(ship.InventoryController.ItemContainer.Revision));
-        Assert.That(command.TraderRevision, Is.EqualTo(trader.Revision));
         network.GameplaySimulation.Step(7201, _ => true, (_, _, _) => { });
         Assert.That(network.TradePending, Is.False);
-        Assert.That(network.TradeFeedback, Is.EqualTo("Trade completed."),
-            $"Before {command.AccountRevision}/{command.InventoryRevision}/{command.TraderRevision}, after {player.Account.Revision}/{ship.InventoryController.ItemContainer.Revision}/{trader.Revision}; replenish {trader.NextReplenishmentTick}");
+        Assert.That(network.TradeFeedback, Is.EqualTo("Trade completed."));
         var cargo = ship.InventoryController.InventorySnapshot;
-        var balance = player.Account.Balance;
-        Assert.That(world.ItemStore.CreateItems(trader.Inventory.ItemContainer,
+        var balance = player.Account!.Balance;
+        Assert.That(context.GameWorld.ItemStore.CreateItems(trader.Inventory.ItemContainer,
             GameplayDefinitions.Current.Items.All[resource].Id, 1), Is.EqualTo(InventoryResult.Success));
         using (var observer = TradeStateCodec.EncodeView(trader, token))
         {

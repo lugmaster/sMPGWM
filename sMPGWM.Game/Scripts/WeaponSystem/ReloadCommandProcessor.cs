@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -22,14 +22,16 @@ public sealed class ReloadCommandProcessor(GameWorld world)
 
     public bool ValidBinding(PendingReload command)
     {
-        if (command.Request <= 0 || command.Request == long.MaxValue || command.Items == null || command.Items.Length is < 1 or > 9 ||
+        if (command.Request <= 0 || command.Request == long.MaxValue || command.Items == null ||
+            command.Items.Length is < 1 or > WeaponSlotPolicy.MaxSlots ||
             !world.Players.TryGetValue(command.Peer, out var owner) || owner.ControlGeneration != command.Generation ||
             owner.ControlledShip is not { } ship || ship.EntityId != command.Entity || ship.EquipmentController.Revision != command.EquipmentRevision)
             return false;
         var at = 0;
-        foreach (var item in ship.EquipmentController.EquipmentSnapshot.Slots)
+        var slots = ship.EquipmentController.EquipmentSnapshot.Slots;
+        for (var i = 0; i < slots.Count && at < command.Items.Length; i++)
         {
-            if (at == command.Items.Length) break;
+            var item = slots[i];
             if (item?.Id.Value != command.Items[at]) continue;
             if (item.WeaponExecutionPlan == null || item.WeaponRuntimeState == null) return false;
             at++;
@@ -46,38 +48,32 @@ public sealed class ReloadCommandProcessor(GameWorld world)
             if (ready(command.Peer) && ValidBinding(command))
             {
                 var ship = world.Players[command.Peer].ControlledShip!;
-                result = ReloadResult.Unavailable;
-                if (!ship.Docking.ControlsLocked && ship.ShipRuntime.IsAlive && ship.ShipRuntime.PoweredSystemsAvailable &&
-                    CanStartBatch(ship, command.Items, tick))
-                {
-                    var at = 0;
-                    foreach (var item in ship.EquipmentController.EquipmentSnapshot.Slots)
-                    {
-                        if (at == command.Items.Length) break;
-                        if (item?.Id.Value != command.Items[at]) continue;
-                        item.WeaponRuntimeState!.TryStartReload(tick, ship.ShipRuntime.ResolveWeaponValues((WeaponItemDefinition)item.ItemDefinition).ReloadDurationTicks);
-                        at++;
-                    }
-                    result = ReloadResult.Applied;
-                }
+                result = ship.ShipRuntime.WeaponsAvailable && TryStartBatch(ship, command.Items, tick)
+                    ? ReloadResult.Applied : ReloadResult.Unavailable;
             }
             Completed?.Invoke(command.Peer, command.Request, result);
         }
     }
 
-    private static bool CanStartBatch(ShipController ship, ulong[] items, long tick)
+    private static bool TryStartBatch(ShipController ship, ulong[] items, long tick)
     {
+        var slots = ship.EquipmentController.EquipmentSnapshot.Slots;
+        Span<(int Slot, long Duration)> reloads = stackalloc (int, long)[WeaponSlotPolicy.MaxSlots];
+        var count = 0;
         var at = 0;
-        foreach (var item in ship.EquipmentController.EquipmentSnapshot.Slots)
+        for (var i = 0; i < slots.Count && at < items.Length; i++)
         {
-            if (at == items.Length) break;
+            var item = slots[i];
             if (item?.Id.Value != items[at]) continue;
             var state = item.WeaponRuntimeState!;
             at++;
             if (state.Capacity == 0 || state.Rounds == state.Capacity || state.IsReloading) continue;
-            if (tick < 0 || tick > SnapshotEnvelope.MaxTick - ship.ShipRuntime.ResolveWeaponValues((WeaponItemDefinition)item.ItemDefinition).ReloadDurationTicks || state.Revision >= long.MaxValue - 1)
-                return false;
+            var duration = ship.ShipWeaponController.GetEffectiveValues(i).ReloadDurationTicks;
+            if (tick < 0 || tick > SnapshotEnvelope.MaxTick - duration || state.Revision >= long.MaxValue - 1) return false;
+            reloads[count++] = (i, duration);
         }
+        foreach (var (slot, duration) in reloads[..count])
+            slots[slot]!.WeaponRuntimeState!.TryStartReload(tick, duration);
         return true;
     }
 

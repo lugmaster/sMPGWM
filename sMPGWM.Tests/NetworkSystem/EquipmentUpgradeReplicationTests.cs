@@ -61,6 +61,40 @@ public sealed class EquipmentUpgradeReplicationTests
     }
 
     [Test]
+    public void UpgradeCannotChangeMagazineCapacityWithoutAdvancingWeaponRevision()
+    {
+        using var host = new ShipItemTestContext();
+        using var replica = new ShipItemTestContext();
+        var data = GameplayDefinitions.Current;
+        var cargo = host.InventoryController.ItemContainer;
+        Assert.That(host.ItemStore.CreateItems(cargo, "vulcan_mk2", 1), Is.EqualTo(InventoryResult.Success));
+        Assert.That(host.ItemStore.CreateItems(cargo, "pale_cyan_shard", 1, "fractured"), Is.EqualTo(InventoryResult.Success));
+        var weapon = cargo.Entities[0]!;
+        var state = weapon.WeaponRuntimeState!;
+        Assert.That(state.TryAccept(1, 20, true), Is.True);
+        Assert.That(state.TryStartReload(2), Is.True);
+        using var baseline = ItemSnapshotCodec.Encode(host.PlayerSession);
+        Assert.That(ItemSnapshotCodec.Apply(baseline, replica.PlayerSession), Is.True);
+        var before = replica.InventoryController.InventorySnapshot;
+        Assert.That(host.ItemStore.TryUpgrade(cargo, weapon.Id, [cargo.Entities[1]!.Id],
+            [data.Modifiers.GetIndexById("ammo_capacity_flat")], data.SpaceStations.GetById("armory_station")), Is.True);
+        using var update = ItemSnapshotCodec.Encode(host.PlayerSession);
+        using var inventory = update[7].AsGodotArray();
+        using var row = inventory[0].AsGodotArray();
+        row[6] = state.Revision - 1;
+        Assert.That(ItemSnapshotCodec.Apply(update, replica.PlayerSession), Is.False);
+        row[6] = state.Revision;
+        Assert.That(ItemSnapshotCodec.Apply(update, replica.PlayerSession), Is.False);
+        Assert.That(replica.InventoryController.InventorySnapshot, Is.SameAs(before));
+
+        row[6] = state.Revision + 1;
+        Assert.That(ItemSnapshotCodec.Apply(update, replica.PlayerSession), Is.True);
+        var received = replica.InventoryController.InventorySnapshot.Slots[0]!.WeaponRuntimeState!;
+        Assert.That(received.Capacity, Is.EqualTo(85));
+        Assert.That(received.ReloadDeadlineTick, Is.EqualTo(state.ReloadDeadlineTick));
+    }
+
+    [Test]
     public void RestoredCargoRetainsIngredientQualityAndInstalledChoicesOnTheReplica()
     {
         using var host = new ShipItemTestContext();

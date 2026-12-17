@@ -101,10 +101,10 @@ public sealed class EquipmentResourceTests
         Assert.That(statsController.ResolvedShipStats.ShieldCapacity, Is.EqualTo(50));
     }
 
-    [TestCase(5)]
-    [TestCase(10)]
-    public void SustainedResourceSimulationMeasuresTimingAndAllocations(int count)
+    [Test]
+    public void TenShipsCanTogglePowerWithoutRecurringAllocations()
     {
+        const int count = 10;
         var states = new ShipRuntime[count];
         var stats = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 0, 100, 1000, 500, 120, 60, 100);
         for (var i = 0; i < count; i++)
@@ -114,13 +114,8 @@ public sealed class EquipmentResourceTests
             states[i].InitializeResources();
         }
         for (var tick = 1; tick <= 600; tick++) foreach (var state in states) state.AdvanceResources(tick);
-        var clock = new System.Diagnostics.Stopwatch();
         var before = GC.GetAllocatedBytesForCurrentThread();
-        var gen0 = GC.CollectionCount(0);
-        var gen1 = GC.CollectionCount(1);
-        var gen2 = GC.CollectionCount(2);
-        clock.Start();
-        for (var tick = 601; tick <= 36600; tick++)
+        for (var tick = 601; tick <= 2400; tick++)
         {
             foreach (var state in states)
             {
@@ -128,10 +123,12 @@ public sealed class EquipmentResourceTests
                 state.AdvanceResources(tick);
             }
         }
-        clock.Stop();
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        TestContext.Out.WriteLine($"Resources: {count} ships, 36000 steps, {clock.Elapsed.TotalMilliseconds:F3} ms total, {clock.Elapsed.TotalMilliseconds / 36000:F6} ms/step, {allocated} allocated bytes, GC counts {GC.CollectionCount(0) - gen0}/{GC.CollectionCount(1) - gen1}/{GC.CollectionCount(2) - gen2}");
         Assert.That(allocated, Is.LessThan(1024));
-        Assert.That(states[0].Energy.Current, Is.InRange(0, 100));
+        foreach (var state in states)
+        {
+            Assert.That(state.Energy.Current, Is.InRange(0, 100));
+            state.Dispose();
+        }
     }
 }

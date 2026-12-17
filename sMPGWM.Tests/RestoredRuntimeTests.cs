@@ -45,31 +45,34 @@ public sealed class RestoredRuntimeTests
         Assert.That(restored.Shield.Capacity, Is.EqualTo(inputs.ShieldCapacity));
     }
 
-    [TestCase("resources")]
-    [TestCase("behaviour")]
-    [TestCase("cooldown")]
-    [TestCase("equipment")]
-    public void RejectedStateDoesNotMutatePreparedRuntime(string invalid)
+    [Test]
+    public void RestoreRejectsCorruptStateAtomicallyThenAcceptsTheIntactSave()
     {
         var definitions = GameplayTestData.Load();
         using var source = ShipRuntimeFixture.WithShield(100, 0);
         source.InitializeResources();
         var saved = source.CaptureState();
-        saved = invalid switch
-        {
-            "resources" => saved with { ShieldCurrent = double.NaN },
-            "behaviour" => saved with { Behaviours = new[] { new BehaviourInstance("missing", 1, 20) } },
-            "cooldown" => saved with { Cooldowns = [new("shieldCapacityBoost", 20, 0)] },
-            _ => saved with { Configuration = saved.Configuration with { BatteryIdentity = 1 } }
-        };
         using var target = ShipRuntimeFixture.WithShield(100, 12);
         var before = target.Shield;
         var revision = target.Revision;
-        Assert.Throws<ArgumentException>(() => target.RestoreState(saved, definitions));
-        Assert.That(target.Shield, Is.EqualTo(before));
-        Assert.That(target.Revision, Is.EqualTo(revision));
-        Assert.That(target.ActiveBehaviours, Is.Empty);
-        target.RestoreState(source.CaptureState(), definitions);
+        foreach (var invalid in new[]
+        {
+            saved with { ShieldCurrent = double.NaN },
+            saved with { Behaviours = [new BehaviourInstance("missing", 1, 20)] },
+            saved with { Cooldowns = [new("shieldCapacityBoost", 20, 0)] },
+            saved with { Cooldowns = [new("missing", 180, 1)] },
+            saved with { Cooldowns = [new("raiseHealth", 180, 1), new("raiseHealth", 200, 1)] },
+            saved with { Cooldowns = [new("raiseHealth", -1, 1)] },
+            saved with { Configuration = saved.Configuration with { BatteryIdentity = 1 } }
+        })
+        {
+            Assert.Throws<ArgumentException>(() => target.RestoreState(invalid, definitions), invalid.ToString());
+            Assert.That(target.Shield, Is.EqualTo(before));
+            Assert.That(target.Revision, Is.EqualTo(revision));
+            Assert.That(target.ActiveBehaviours, Is.Empty);
+            Assert.That(target.AbilityCooldowns, Is.Empty);
+        }
+        target.RestoreState(saved, definitions);
         Assert.That(target.Shield, Is.EqualTo(source.Shield));
     }
 

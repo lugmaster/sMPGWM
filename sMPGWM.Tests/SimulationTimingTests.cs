@@ -5,13 +5,13 @@ namespace sMPGWM.Tests;
 
 public sealed class SimulationTimingTests
 {
-    [TestCase(0, 0)]
-    [TestCase(1, 1)]
-    [TestCase(1000, 60)]
-    [TestCase(1001, 61)]
-    public void DeadlinesRoundUpToTheNextPhysicsStep(double milliseconds, long expected)
+    [Test]
+    public void DeadlinesRoundUpOnlyBetweenPhysicsSteps()
     {
-        Assert.That(SimulationTiming.MillisecondsToTicks(milliseconds), Is.EqualTo(expected));
+        Assert.That(SimulationTiming.MillisecondsToTicks(0), Is.Zero);
+        Assert.That(SimulationTiming.MillisecondsToTicks(1), Is.EqualTo(1));
+        Assert.That(SimulationTiming.MillisecondsToTicks(1000), Is.EqualTo(60));
+        Assert.That(SimulationTiming.MillisecondsToTicks(1001), Is.EqualTo(61));
     }
 
     [Test]

@@ -30,7 +30,7 @@ class DefinitionStoreTests(unittest.TestCase):
     def save(self, document=None, key=None, save_as=False):
         return self.store.save({"key": key, "save_as": save_as, **(document or catalogue())})
 
-    def test_save_reload_preserves_explicit_ids_and_versions(self):
+    def test_save_reload_and_overwrite_preserve_ids_and_versions(self):
         original = catalogue(version="4.10")
         saved = self.save(original)
         self.assertEqual(saved, self.store.load("current_game"))
@@ -41,8 +41,6 @@ class DefinitionStoreTests(unittest.TestCase):
         self.assertEqual(yaml.safe_load((self.root / "definitions/current_game.yml").read_text()), yaml_fields(original))
         self.assertEqual(list((self.root / "definitions").iterdir()), [self.root / "definitions/current_game.yml"])
 
-    def test_save_overwrites_without_revisions(self):
-        self.save()
         changed = catalogue(version="4.3")
         changed["celestials"][0]["name"] = "Blue Sun"
         self.save(changed, "current_game")
@@ -76,10 +74,14 @@ class DefinitionStoreTests(unittest.TestCase):
         self.assertEqual(yaml.safe_load(output.read_text()),
                          {"Version": "4.0", "SchemaVersion": "4.0", "Celestials": yaml_fields(catalogue()["celestials"])})
         self.assertEqual(result, {"path": "export/celestial_definitions.yml", "version": "4.0", "count": 1})
-        self.save(catalogue("Other Catalogue", "4.10"))
+        document = catalogue("Other Catalogue", "4.10")
+        document["celestials"][0]["supports_space_station"] = True
+        self.save(document)
+        self.assertTrue(self.store.load("other_catalogue")["celestials"][0]["supports_space_station"])
         self.store.export("other_catalogue")
         exported = yaml.safe_load(output.read_text())
         self.assertEqual(exported["Version"], "4.10")
+        self.assertIs(exported["Celestials"][0]["SupportsSpaceStation"], True)
         self.assertEqual(exported["SchemaVersion"], "4.0")
         self.assertEqual(list(output.parent.iterdir()), [output])
         self.assertEqual(game.read_text(), "designer deployed data")
@@ -95,17 +97,6 @@ class DefinitionStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate celestial"):
             self.store.export("current_game")
         self.assertEqual(output.read_bytes(), previous)
-
-    def test_station_eligibility_survives_save_reload_and_export(self):
-        for enabled in (False, True):
-            with self.subTest(enabled=enabled):
-                document = catalogue()
-                document["celestials"][0]["supports_space_station"] = enabled
-                self.save(document, "current_game" if enabled else None)
-                self.assertIs(self.store.load("current_game")["celestials"][0]["supports_space_station"], enabled)
-                result = self.store.export("current_game")
-                exported = yaml.safe_load((self.root / result["path"]).read_text())
-                self.assertIs(exported["Celestials"][0]["SupportsSpaceStation"], enabled)
 
     def test_failed_replace_preserves_previous_export_and_cleans_temporary(self):
         self.save()

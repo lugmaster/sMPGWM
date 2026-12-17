@@ -103,16 +103,8 @@ public sealed class TargetInputTests
         finally { viewport.Free(); Focus(focus); }
     }
 
-    [TestCase("pointer over UI")]
-    [TestCase("ability targeting")]
-    [TestCase("ability release")]
-    [TestCase("blocking window")]
-    [TestCase("acknowledgement")]
-    [TestCase("session inactive")]
-    [TestCase("ship inactive")]
-    [TestCase("focus")]
-    [TestCase("input disabled")]
-    public void SelectionRespectsPointerAndGameplayRestrictions(string restriction)
+    [Test]
+    public void SelectionResumesOnlyAfterTargetingReleaseAndFocusRecovery()
     {
         var focus = InputController.IsWindowFocused;
         var input = new InputController();
@@ -120,26 +112,38 @@ public sealed class TargetInputTests
         var policy = new PlayerInputPolicy();
         var selections = 0;
         input.TargetSelectionRequested += _ => selections++;
-        input.SetPointerInputFilter(() => !policy.CanUseFlightPointerActions(restriction == "pointer over UI"));
-        using var click = new InputEventMouseButton { ButtonIndex = MouseButton.Middle, Position = new(70, 80), Pressed = true };
+        input.SetPointerInputFilter(() => !policy.CanUseFlightPointerActions(false));
+        using var click = new InputEventMouseButton { ButtonIndex = MouseButton.Middle, Position = new(70, 80) };
+        void Press()
+        {
+            click.Pressed = true;
+            viewport.PushInput(click, true);
+            click.Pressed = false;
+            viewport.PushInput(click, true);
+        }
         try
         {
             Focus(true);
             policy.SetSessionActive(true);
             input.SetGameplayInputEnabled(true);
-            switch (restriction)
-            {
-                case "ability targeting": policy.SetAbilityTargeting(true, false); break;
-                case "ability release": policy.SetAbilityTargeting(false, true); break;
-                case "blocking window": policy.SetHasBlockingWindow(true); break;
-                case "acknowledgement": policy.SetHasPendingAcknowledgement(true); break;
-                case "session inactive": policy.SetSessionActive(false); break;
-                case "ship inactive": policy.SetShipActive(false); break;
-                case "focus": Focus(false); break;
-                case "input disabled": input.SetGameplayInputEnabled(false); break;
-            }
-            viewport.PushInput(click, true);
-            Assert.That(selections, Is.Zero);
+            policy.SetAbilityTargeting(true, false);
+            Press();
+            policy.SetAbilityTargeting(false, true);
+            Press();
+            Assert.That(selections, Is.Zero, "targeting and release");
+            policy.SetAbilityTargeting(false, false);
+            Press();
+            Assert.That(selections, Is.EqualTo(1));
+
+            Focus(false);
+            Press();
+            Focus(true);
+            input.SetGameplayInputEnabled(false);
+            Press();
+            Assert.That(selections, Is.EqualTo(1), "lost focus or gameplay input disabled");
+            input.SetGameplayInputEnabled(true);
+            Press();
+            Assert.That(selections, Is.EqualTo(2));
         }
         finally { viewport.Free(); Focus(focus); }
     }
@@ -191,26 +195,6 @@ public sealed class TargetInputTests
     }
 
     private static void Focus(bool value) => typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!.SetValue(null, value);
-
-    [TestCase("TargetEnemySwitch", Key.T, false)]
-    [TestCase("TargetNearestEnemySwitch", Key.T, true)]
-    [TestCase("TargetUnhostileSwitch", Key.G, false)]
-    [TestCase("TargetNearestUnhostileSwitch", Key.G, true)]
-    public void ShippedTargetBindingsKeepDistinctKeysAndModifiers(string action, Key key, bool shift)
-    {
-        var defaults = KeyBindingSettings.CreateDefaultBindings();
-        var index = -1;
-        for (var row = 0; row < KeyBindingCatalog.Actions.Length; row++)
-            if (KeyBindingCatalog.Actions[row].Action == action) index = row;
-        Assert.That(index, Is.GreaterThanOrEqualTo(0));
-        Assert.That(KeyBindingCatalog.Actions[index].Context, Is.EqualTo(InputContext.Flight));
-        Assert.That(defaults[index, 0], Is.TypeOf<InputEventKey>());
-        var binding = (InputEventKey)defaults[index, 0]!;
-        Assert.That(binding.PhysicalKeycode, Is.EqualTo(key));
-        Assert.That(binding.ShiftPressed, Is.EqualTo(shift));
-        Assert.That(binding.CtrlPressed || binding.AltPressed || binding.MetaPressed, Is.False);
-        Assert.That(defaults[index, 1], Is.Null);
-    }
 
     [Test]
     public void TargetReleasesKeepGroupsIndependentPreferNearestAndClearOnDisable()

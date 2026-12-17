@@ -98,19 +98,6 @@ public partial class ShipController
     internal TransferResult RequestWeaponGroups(int slot, ItemEntityId identity, long revision, bool primary, bool secondary) =>
         EquipmentController.SetWeaponGroups(slot, identity, revision, primary, secondary);
 
-    internal ShipItemSyncState CaptureItemSyncState() => new(InventoryController.ItemContainer.Id.Value, EquipmentController.ItemContainer.Id.Value,
-        InventoryController.Revision, EquipmentController.Revision, CopySyncItems(InventoryController.InventorySnapshot.Slots),
-        CopySyncItems(EquipmentController.EquipmentSnapshot.Slots), EquipmentController.EquipmentSnapshot.WeaponGroupConfiguration,
-        EquipmentController.EquipmentSnapshot.EquippedConsumables);
-
-    private static ItemEntity?[] CopySyncItems(IReadOnlyList<ItemEntity?> slots)
-    {
-        var result = new ItemEntity?[slots.Count];
-        for (var i = 0; i < slots.Count; i++)
-            result[i] = slots[i]?.Copy();
-        return result;
-    }
-
     internal bool ApplyItemSyncState(ItemEntity?[] inventory, long inventoryRevision,
         ItemEntity?[] equipment, long equipmentRevision, WeaponGroupConfiguration groups, IReadOnlyList<string> equippedConsumables, Action? installAggregate = null)
     {

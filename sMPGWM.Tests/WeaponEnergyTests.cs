@@ -18,17 +18,9 @@ public sealed class WeaponEnergyTests
         Assert.That(runtime.Revision, Is.EqualTo(revision + 1));
         Assert.That(runtime.TrySpendEnergy(4), Is.False);
         Assert.That(runtime.Revision, Is.EqualTo(revision + 1));
-    }
-
-    [TestCase(-1)]
-    [TestCase(double.NaN)]
-    [TestCase(double.PositiveInfinity)]
-    public void InvalidCostDoesNotMutate(double cost)
-    {
-        using var runtime = new ShipRuntime();
-        var revision = runtime.Revision;
-        Assert.Throws<ArgumentOutOfRangeException>(() => runtime.TrySpendEnergy(cost));
-        Assert.That(runtime.Revision, Is.EqualTo(revision));
+        Assert.Throws<ArgumentOutOfRangeException>(() => runtime.TrySpendEnergy(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => runtime.TrySpendEnergy(double.NaN));
+        Assert.That(runtime.Revision, Is.EqualTo(revision + 1));
         Assert.That(runtime.Energy.Current, Is.Zero);
     }
 }

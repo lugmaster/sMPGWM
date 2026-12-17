@@ -411,10 +411,13 @@ public sealed partial class ItemStore
                 }
                 if (incoming.WeaponRuntimeState is not { } next || !_items.TryGetValue(incoming.Id, out var known) || known.WeaponRuntimeState is not { } current) continue;
                 if (incoming.DefinitionId != known.DefinitionId) return false;
-                if (next.Revision == current.Revision && !next.SameAs(current)) return false;
-                if (next.Revision > current.Revision && (next.Sequence < current.Sequence ||
-                    next.LastAcceptedTick < current.LastAcceptedTick || next.NextEligibleTick < current.NextEligibleTick)) return false;
-                if (next.Revision <= current.Revision && incoming.SameUpgrades(known)) incoming.WeaponRuntimeState = current;
+                if (next.Revision <= current.Revision)
+                {
+                    if (!incoming.SameUpgrades(known) || next.Revision == current.Revision && !next.SameAs(current)) return false;
+                    incoming.WeaponRuntimeState = current;
+                }
+                else if (next.Sequence < current.Sequence || next.LastAcceptedTick < current.LastAcceptedTick ||
+                         next.NextEligibleTick < current.NextEligibleTick) return false;
             }
         }
         PreparedTransaction transaction;

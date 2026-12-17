@@ -1,5 +1,4 @@
 using sMPGWM.Scripts.TagSystem;
-using sMPGWM.Scripts.TagSystem.Ids;
 using sMPGWM.Scripts.TagSystem.Queries;
 
 namespace sMPGWM.Tests.TagSystem;
@@ -48,16 +47,6 @@ internal static class TagSystemFixtureFactory
             .RegisterDomain(CooldownGroup, "Cooldown", "Shared cooldown identity metadata.")
             .RegisterDomain(DamageKind, "Damage", "Damage taxonomy.")
             .RegisterDomain(FactionRelation, "Faction", "Relationship or disposition metadata.");
-    }
-
-    public static TagId Tag(TagRegistry registry, string canonicalName)
-    {
-        return registry.GetTagId(canonicalName);
-    }
-
-    public static TagQueryId Query(TagRegistry registry, string queryKey)
-    {
-        return registry.GetQueryId(queryKey);
     }
 
     private static void RegisterEntityConditions(TagRegistryBuilder builder)

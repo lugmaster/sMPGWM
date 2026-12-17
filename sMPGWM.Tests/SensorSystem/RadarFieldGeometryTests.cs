@@ -5,35 +5,33 @@ namespace sMPGWM.Tests.SensorSystem;
 
 public sealed class RadarFieldGeometryTests
 {
-    [TestCase(0, 0, 50)]
-    [TestCase(0, 0, 200)]
-    [TestCase(110, 0, 50)]
-    [TestCase(-80, -60, 120)]
-    [TestCase(0, 110, 50)]
-    [TestCase(60, -80, 1)]
-    public void FilledFieldAreaStaysInsideBothRadarAndField(double x, double y, double radius)
+    [Test]
+    public void ClippedFieldHasPositiveAreaInsideBothDiscsUntilTangency()
     {
-        var radarCenter = new Vector2(130, 120);
-        var fieldCenter = radarCenter + new Vector2((float)x, (float)y);
+        var radar = new Vector2(130, 120);
         Span<Vector2> points = stackalloc Vector2[RadarFieldGeometry.Capacity];
-        var count = RadarFieldGeometry.IntersectDiscs(radarCenter, 100, fieldCenter, radius, points);
-        Assert.That(count, Is.InRange(3, points.Length));
-        var twiceArea = 0d;
-        for (var i = 0; i < count; i++)
+        (Vector2 Offset, double Radius)[] fields =
+        [
+            (Vector2.Zero, 50), (new(110, 0), 50), (new(-80, -60), 120),
+            (new(0, 110), 50), (new(60, -80), 1)
+        ];
+        foreach (var (offset, radius) in fields)
         {
-            Assert.That(points[i].DistanceTo(radarCenter), Is.LessThanOrEqualTo(100.0001));
-            Assert.That(points[i].DistanceTo(fieldCenter), Is.LessThanOrEqualTo(radius + .0001));
-            twiceArea += points[i].Cross(points[(i + 1) % count]);
+            var label = $"Offset {offset}, radius {radius}";
+            var field = radar + offset;
+            var count = RadarFieldGeometry.IntersectDiscs(radar, 100, field, radius, points);
+            Assert.That(count, Is.InRange(3, points.Length), label);
+            var twiceArea = 0d;
+            for (var i = 0; i < count; i++)
+            {
+                Assert.That(points[i].DistanceTo(radar), Is.LessThanOrEqualTo(100.0001), label);
+                Assert.That(points[i].DistanceTo(field), Is.LessThanOrEqualTo(radius + .0001), label);
+                twiceArea += points[i].Cross(points[(i + 1) % count]);
+            }
+            Assert.That(twiceArea, Is.GreaterThan(0), label);
         }
-        Assert.That(twiceArea, Is.GreaterThan(0));
-    }
-
-    [TestCase(150)]
-    [TestCase(151)]
-    public void DistantOrTangentFieldsHaveNoVisibleArea(float x)
-    {
-        Span<Vector2> points = stackalloc Vector2[RadarFieldGeometry.Capacity];
-        Assert.That(RadarFieldGeometry.IntersectDiscs(Vector2.Zero, 100, new(x, 0), 50, points), Is.Zero);
+        Assert.That(RadarFieldGeometry.IntersectDiscs(radar, 100, radar + new Vector2(150, 0), 50, points), Is.Zero);
+        Assert.That(RadarFieldGeometry.IntersectDiscs(radar, 100, radar + new Vector2(151, 0), 50, points), Is.Zero);
     }
 
     [Test]

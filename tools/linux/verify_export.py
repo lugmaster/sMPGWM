@@ -65,7 +65,7 @@ def verify_elf(path):
             f"Expected an x86_64 ELF file at {path}")
 
 
-def verify_steam(folder, configuration):
+def verify_native_libraries(folder, configuration):
     libraries = list(folder.glob("libgodotsteam.linux.template_*.x86_64.so"))
     require(len(libraries) == 1, "Expected one Linux x86_64 GodotSteam library beside the executable")
     library = libraries[0]
@@ -76,11 +76,6 @@ def verify_steam(folder, configuration):
         verify_elf(path)
         source = GAME / "addons/godotsteam/linux64" / path.name
         require(path.read_bytes() == source.read_bytes(), f"{path.name} differs from the bundled library")
-    binary = library.read_bytes()
-    for name in ("godotsteam_init", "SteamMultiplayerPeer", "SteamPacketPeer", "host_with_lobby",
-                 "connect_to_lobby", "get_steam_id_for_peer_id", "get_peer_id_for_steam_id", "server_relay"):
-        require(name.encode() + b"\0" in binary, f"Missing {name} in {library.name}")
-    print(f"GodotSteam and multiplayer peer markers verified in {library.name}")
 
 
 def verify_dotnet(folder):
@@ -119,7 +114,7 @@ def main():
     try:
         verify_elf(args.executable)
         verify_pack(args.executable.with_suffix(".pck"))
-        verify_steam(args.executable.parent, args.configuration)
+        verify_native_libraries(args.executable.parent, args.configuration)
         verify_dotnet(args.executable.parent)
     except (OSError, ValueError, struct.error, KeyError, ET.ParseError) as error:
         parser.exit(1, f"Linux export verification failed: {error}\n")

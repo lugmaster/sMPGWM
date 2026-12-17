@@ -10,18 +10,21 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class ScannerSummaryCodec
 {
-    // [revision, [[slot (-1 for built-in), fire groups, item or enemy definition ID, DPS, damage source ID]], [ability IDs]]
+    // [revision, [[slot (-1 for built-in), fire groups, item or ship index, DPS]], [ability indices]]
     internal static Array Encode(ScannerSummary summary)
     {
+        var data = GameplayDefinitions.Current;
         using var weapons = new Array();
         foreach (var weapon in summary.Weapons)
         {
-            using var row = new Array { weapon.Slot, weapon.Groups, weapon.DefinitionId, weapon.SustainedDps, weapon.DamageSource };
+            var index = weapon.Slot == ScannerWeaponSummary.BuiltInSlot
+                ? data.Ships.GetIndexById(weapon.DefinitionId) : data.Items.GetIndexById(weapon.DefinitionId);
+            using var row = new Array { weapon.Slot, weapon.Groups, index, weapon.SustainedDps };
             weapons.Add(row);
         }
         var ids = new int[summary.AbilityDefinitionIds.Length];
         for (var i = 0; i < ids.Length; i++)
-            ids[i] = GameplayDefinitions.Current.AbilityDefinitions.GetIndexById(summary.AbilityDefinitionIds[i]);
+            ids[i] = data.AbilityDefinitions.GetIndexById(summary.AbilityDefinitionIds[i]);
         return new Array { summary.Revision, weapons, ids };
     }
 
@@ -39,27 +42,26 @@ internal static class ScannerSummaryCodec
         {
             if (rows[i].VariantType != Variant.Type.Array) return false;
             using var row = rows[i].AsGodotArray();
-            if (row.Count != 5 || row[0].VariantType != Variant.Type.Int || row[1].VariantType != Variant.Type.Int ||
-                row[2].VariantType != Variant.Type.String || row[3].VariantType != Variant.Type.Float ||
-                row[4].VariantType != Variant.Type.String) return false;
+            if (row.Count != 4 || row[0].VariantType != Variant.Type.Int || row[1].VariantType != Variant.Type.Int ||
+                row[2].VariantType != Variant.Type.Int || row[3].VariantType != Variant.Type.Float) return false;
             var slot = row[0].AsInt64();
             var groups = row[1].AsInt64();
-            var id = row[2].AsString();
+            var index = row[2].AsInt64();
             var dps = row[3].AsDouble();
-            var source = row[4].AsString();
-            if (!double.IsFinite(dps) || dps < 0 || id.Length is < 1 or > 64 || source.Length is < 1 or > 64 ||
-                !definitions.DamageSources.TryGetById(source, out _)) return false;
+            if (!double.IsFinite(dps) || dps < 0 || index < 0) return false;
             if (slot == ScannerWeaponSummary.BuiltInSlot)
             {
-                if (rows.Count != 1 || groups != 1 || !definitions.Ships.TryGetById(id, out var ship) ||
-                    ship.Enemy?.Weapon.DamageSource != source) return false;
+                if (rows.Count != 1 || groups != 1 || index >= definitions.Ships.All.Count) return false;
+                var ship = definitions.Ships.All[(int)index];
+                if (ship.Enemy == null) return false;
+                weapons[i] = new(ScannerWeaponSummary.BuiltInSlot, 1, ship.Id, dps, ship.Enemy.Weapon.DamageSource);
+                continue;
             }
-            else if (slot <= previousSlot || slot >= EquipmentSlotDefinition.Defaults.Count ||
+            if (slot <= previousSlot || slot >= EquipmentSlotDefinition.Defaults.Count ||
                 !EquipmentSlotDefinition.Defaults[(int)slot].IsWeaponSlot || groups is < 1 or > 3 ||
-                !definitions.Items.TryGetById(id, out var item) || item is not WeaponItemDefinition weapon ||
-                weapon.DamageSource != source) return false;
+                index >= definitions.Items.All.Count || definitions.Items.All[(int)index] is not WeaponItemDefinition weapon) return false;
             previousSlot = (int)slot;
-            weapons[i] = new((int)slot, (byte)groups, id, dps, source);
+            weapons[i] = new(previousSlot, (byte)groups, weapon.Id, dps, weapon.DamageSource);
         }
         var abilities = new string[ids.Length];
         for (var i = 0; i < abilities.Length; i++)

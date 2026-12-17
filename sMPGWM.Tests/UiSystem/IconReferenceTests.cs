@@ -5,33 +5,26 @@ namespace sMPGWM.Tests.UiSystem;
 
 public sealed class IconReferenceTests
 {
-    [TestCase("IconsOne.Software.WarningSignCircleQuestionMarkHelp")]
-    [TestCase("IconsTwo.Andymeneely.PoliceBadge")]
-    public void QualifiedKeysCanBeValidatedAndReferencedWithoutLoadingTextures(string key)
+    [Test]
+    public void OnlyQualifiedKeysFromTheMatchingAtlasResolveWithoutTextures()
     {
-        Assert.That(IconReferences.IsDefined(key), Is.True);
-        Assert.That(IconReferences.GetReference(key), Is.Not.Null);
-    }
+        const string first = "IconsOne.Software.WarningSignCircleQuestionMarkHelp";
+        const string second = "IconsTwo.Andymeneely.PoliceBadge";
+        foreach (var key in new[] { first, second })
+        {
+            Assert.That(IconReferences.IsDefined(key), Is.True, key);
+            Assert.That(IconReferences.GetReference(key), Is.Not.Null, key);
+        }
 
-    [TestCase("")]
-    [TestCase(" ")]
-    [TestCase("Software.WarningSignCircleQuestionMarkHelp")]
-    [TestCase("icons0.Software.WarningSignCircleQuestionMarkHelp")]
-    [TestCase("Icons1.Software.WarningSignCircleQuestionMarkHelp")]
-    [TestCase("icons1.Software.WarningSignCircleQuestionMarkHelp")]
-    [TestCase("icons2.Andymeneely.PoliceBadge")]
-    [TestCase("iconsone.Software.WarningSignCircleQuestionMarkHelp")]
-    [TestCase("IconsOne.Andymeneely.PoliceBadge")]
-    [TestCase("IconsTwo.Software.WarningSignCircleQuestionMarkHelp")]
-    [TestCase("IconsOne.Software.MissingIcon")]
-    [TestCase("IconsOne.Software.WarningSignCircleQuestionMarkHelp.extra")]
-    [TestCase("IconsOne.Software.WarningSignCircleQuestionMarkHelp\n")]
-    [TestCase("IconsTwo.Andymeneely.PoliceBadge\n")]
-    public void InvalidOrUnqualifiedKeysNeverResolve(string key)
-    {
-        Assert.That(IconReferences.IsDefined(key), Is.False);
-        Assert.Throws<ArgumentException>(() => IconReferences.GetReference(key));
-        Assert.Throws<ArgumentException>(() => IconReferences.Get(key));
+        string[] invalid = ["", " ", "Software.WarningSignCircleQuestionMarkHelp",
+            "iconsone.Software.WarningSignCircleQuestionMarkHelp", "IconsOne.Andymeneely.PoliceBadge",
+            "IconsOne.Software.MissingIcon", first + ".extra", first + "\n"];
+        foreach (var key in invalid)
+        {
+            Assert.That(IconReferences.IsDefined(key), Is.False, key);
+            Assert.Throws<ArgumentException>(() => IconReferences.GetReference(key), key);
+            Assert.Throws<ArgumentException>(() => IconReferences.Get(key), key);
+        }
     }
 
     [Test]

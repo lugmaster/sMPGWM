@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ShipSystem;
-using sMPGWM.Scripts.WeaponSystem;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.NetworkSystem;
@@ -13,19 +13,19 @@ public partial class NetworkManager
     {
         internal long Generation, EquipmentRevision;
         internal int Ship, Count;
-        internal readonly ulong[] Ids = new ulong[9];
-        internal readonly long[] Revisions = new long[9];
+        internal readonly ulong[] Ids = new ulong[WeaponSlotPolicy.MaxSlots];
+        internal readonly long[] Revisions = new long[WeaponSlotPolicy.MaxSlots];
     }
 
     private readonly Dictionary<int, PublishedWeaponStates> _publishedWeaponStateTicks = new(MovementSystem.MovementWire.MaxPlayers);
     private readonly Godot.Collections.Array _weaponStatePayload = new();
     private readonly Godot.Collections.Array[] _weaponStateRows = CreateWeaponStateRows();
-    private readonly ShipWeaponSyncState[] _capturedWeapons = new ShipWeaponSyncState[9];
-    private readonly ShipWeaponSyncState[] _decodedWeapons = new ShipWeaponSyncState[9];
+    private readonly ShipWeaponSyncState[] _capturedWeapons = new ShipWeaponSyncState[WeaponSlotPolicy.MaxSlots];
+    private readonly ShipWeaponSyncState[] _decodedWeapons = new ShipWeaponSyncState[WeaponSlotPolicy.MaxSlots];
 
     private static Godot.Collections.Array[] CreateWeaponStateRows()
     {
-        var rows = new Godot.Collections.Array[9];
+        var rows = new Godot.Collections.Array[WeaponSlotPolicy.MaxSlots];
         for (var i = 0; i < rows.Length; i++)
             rows[i] = new() { 0L, 0L, 0.0, 0L, -1L, 0, -1L, -1L };
         return rows;
@@ -33,7 +33,7 @@ public partial class NetworkManager
 
     private void PrepareWeaponReplication(PlayerSession player)
     {
-        if (player.ControlledShip is not { } ship) return;
+        if (player.ControlledShip == null) return;
         if (IsHost() && !_publishedWeaponStateTicks.ContainsKey(player.ControllingPeerId))
             _publishedWeaponStateTicks.Add(player.ControllingPeerId, new());
     }
@@ -46,11 +46,12 @@ public partial class NetworkManager
             if (peer == 1 || !_joins.Is(peer, PeerJoinPhase.Ready) || !CanSendToPeer(peer) || player.ControlledShip is not { } ship) continue;
             var published = _publishedWeaponStateTicks[peer];
             var shipIndex = GetNetworkEntityIndex(ship.EntityId);
-            var changed = published.Ship != shipIndex || published.Generation != player.ControlGeneration || published.EquipmentRevision != ship.EquipmentSyncRevision;
             var count = ship.CaptureWeaponSyncState(_capturedWeapons);
-            for (var i = 0; i < count; i++)
-                changed |= published.Ids[i] != _capturedWeapons[i].Item || published.Revisions[i] != _capturedWeapons[i].Revision;
-            if (!changed && published.Count == count) continue;
+            var changed = published.Count != count || published.Ship != shipIndex ||
+                published.Generation != player.ControlGeneration || published.EquipmentRevision != ship.EquipmentSyncRevision;
+            for (var i = 0; i < count && !changed; i++)
+                changed = published.Ids[i] != _capturedWeapons[i].Item || published.Revisions[i] != _capturedWeapons[i].Revision;
+            if (!changed) continue;
             _weaponStatePayload.Clear();
             for (var i = 0; i < count; i++)
             {
@@ -67,8 +68,8 @@ public partial class NetworkManager
             published.EquipmentRevision = ship.EquipmentSyncRevision; published.Count = count;
             for (var i = 0; i < count; i++)
             {
-                published.Ids[i] = (ulong)_weaponStateRows[i]![0].AsInt64();
-                published.Revisions[i] = _weaponStateRows[i]![1].AsInt64();
+                published.Ids[i] = _capturedWeapons[i].Item;
+                published.Revisions[i] = _capturedWeapons[i].Revision;
             }
         }
     }
@@ -78,13 +79,14 @@ public partial class NetworkManager
     {
         if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity || !ItemBaselineReady ||
             GameWorld.LocalParticipant is not { } player || player.ControlGeneration != generation ||
-            player.ControlledShip is not { } ship || ship.EquipmentSyncRevision != revision || rows.Count > 9 ||
+            player.ControlledShip is not { } ship || ship.EquipmentSyncRevision != revision || rows.Count > WeaponSlotPolicy.MaxSlots ||
             ResolveNetworkEntity(shipIndex) != ship.EntityId ||
             tick < 0 || tick > SnapshotEnvelope.MaxTick) return;
         for (var i = 0; i < rows.Count; i++)
         {
-            if (rows[i].VariantType != Variant.Type.Array) return;
-            var row = rows[i].AsGodotArray();
+            using var value = rows[i];
+            if (value.VariantType != Variant.Type.Array) return;
+            using var row = value.AsGodotArray();
             if (row.Count != 8) return;
             for (var field = 0; field < 8; field++)
                 if (row[field].VariantType != (field == 2 ? Variant.Type.Float : Variant.Type.Int)) return;

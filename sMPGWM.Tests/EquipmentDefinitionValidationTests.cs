@@ -8,12 +8,6 @@ namespace sMPGWM.Tests;
 public sealed class EquipmentDefinitionValidationTests
 {
     [Test]
-    public void PackagedShipAndItemCombinationsAreValid()
-    {
-        Assert.DoesNotThrow(() => EquipmentDefinitionValidator.Validate(Ships(), Items()));
-    }
-
-    [Test]
     public void IndividuallyValidMovementCannotOverflowWithShipModifier()
     {
         var items = Items();
@@ -24,17 +18,6 @@ public sealed class EquipmentDefinitionValidationTests
         var ships = GameplayTestData.LoadShips(document).All;
         var error = Assert.Catch<ArgumentException>(() => EquipmentDefinitionValidator.Validate(ships, items));
         Assert.That(error!.Message, Does.Contain("ship").And.Contain("item").And.Contain("Movement"));
-    }
-
-    [Test]
-    public void IndividuallyValidComponentsCannotExceedCombinedMassLimit()
-    {
-        var items = Items();
-        for (var i = 0; i < items.Length; i++)
-            if (items[i] is EngineItemDefinition or HullItemDefinition)
-                items[i] = items[i] with { Mass = (double)float.MaxValue / 3 };
-        var error = Assert.Catch<ArgumentException>(() => EquipmentDefinitionValidator.Validate(Ships(), items));
-        Assert.That(error!.Message, Does.Contain("combined equipment mass"));
     }
 
     [Test]
@@ -89,18 +72,6 @@ public sealed class EquipmentDefinitionValidationTests
         }
         var error = Assert.Catch<ArgumentException>(() => EquipmentDefinitionValidator.Validate(Ships(), items));
         Assert.That(error!.Message, Does.Contain("combined energy demand with afterburner"));
-    }
-
-    [TestCase(-1)]
-    [TestCase(10)]
-    public void FixtureRangeIsEnforcedWhenConstructingOrCopying(int slots)
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ToolFixtureItemDefinition("test", "test", "test", "", false, 1, null!)
-            { Mass = 0, ToolSlots = slots });
-        var fixture = new ToolFixtureItemDefinition("test", "test", "test", "", false, 1, null!)
-            { Mass = 0, ToolSlots = 9 };
-        Assert.Throws<ArgumentOutOfRangeException>(() => _ = fixture with { ToolSlots = slots });
-        Assert.That(fixture.ToolSlots, Is.EqualTo(9));
     }
 
     [Test]

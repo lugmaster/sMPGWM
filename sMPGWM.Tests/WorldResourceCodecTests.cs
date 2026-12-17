@@ -20,22 +20,21 @@ public sealed class WorldResourceCodecTests
         Assert.That(decoded.Stations, Is.EqualTo(new[] { station }));
     }
 
-    [TestCase(0, -1)]
-    [TestCase(1, -1)]
-    [TestCase(2, -1)]
-    [TestCase(5, -1)]
-    [TestCase(6, -1)]
-    [TestCase(7, -1)]
-    [TestCase(8, -1)]
-    [TestCase(11, 0)]
-    public void InvalidStationScalarsAreRejected(int index, int value)
+    [Test]
+    public void StationUpdatesRejectNegativeFieldsAndMissingRevision()
     {
         var station = new SpaceStationSnapshot(12, 0, 8, Vector2.Zero, 1200, 0, 6, 21.5, false, false, 44);
         using var packet = WorldResourceCodec.Encode("session", 1, true, 0, 1, [], [], [station]);
         using var rows = packet[8].AsGodotArray();
         using var row = rows[0].AsGodotArray();
-        row[index] = value;
-        Assert.That(WorldResourceCodec.TryDecode(packet, "session", out _), Is.False);
+        foreach (var index in new[] { 0, 1, 2, 5, 6, 7, 8, 11 })
+        {
+            var original = row[index];
+            row[index] = index == 11 ? 0 : -1;
+            Assert.That(WorldResourceCodec.TryDecode(packet, "session", out _), Is.False, $"Station field {index}");
+            row[index] = original;
+        }
+        Assert.That(WorldResourceCodec.TryDecode(packet, "session", out _), Is.True);
     }
 
     [Test]
@@ -72,23 +71,22 @@ public sealed class WorldResourceCodecTests
         Assert.DoesNotThrow(() => WorldLootStore.Validate(decoded.Loot));
     }
 
-    [TestCase("session")]
-    [TestCase("version")]
-    [TestCase("batch")]
-    [TestCase("chunk")]
-    [TestCase("baselineRemoval")]
-    public void InvalidResourceStateIsRejected(string mutation)
+    [Test]
+    public void BaselineRequiresMatchingSessionValidHeaderAndNoRemovals()
     {
-        var session = Guid.NewGuid().ToString("N");
+        const string session = "session";
         using var packet = WorldResourceCodec.Encode(session, 1, true, 0, 1, [], [], []);
-        switch (mutation)
+        Assert.That(WorldResourceCodec.TryDecode(packet, "other", out _), Is.False);
+        foreach (var (index, value) in new[] { (0, WorldResourceCodec.Version + 1), (2, 0), (4, 1) })
         {
-            case "session": packet[1] = Guid.NewGuid().ToString("N"); break;
-            case "version": packet[0] = WorldResourceCodec.Version + 1; break;
-            case "batch": packet[2] = 0; break;
-            case "chunk": packet[4] = 1; break;
-            case "baselineRemoval": using (var removed = packet[7].AsGodotArray()) removed.Add(1); break;
+            var original = packet[index];
+            packet[index] = value;
+            Assert.That(WorldResourceCodec.TryDecode(packet, session, out _), Is.False, $"Header field {index}");
+            packet[index] = original;
         }
+        Assert.That(WorldResourceCodec.TryDecode(packet, session, out _), Is.True);
+        using var removed = packet[7].AsGodotArray();
+        removed.Add(1);
         Assert.That(WorldResourceCodec.TryDecode(packet, session, out _), Is.False);
     }
 

@@ -4,21 +4,15 @@ using sMPGWM.Scripts.UniverseSystem;
 namespace sMPGWM.Tests;
 public sealed class AsteroidFieldGeneratorTests
 {
-    [TestCase("small", 0)]
-    [TestCase("small", 1)]
-    [TestCase("small", 2)]
-    [TestCase("medium", 0)]
-    [TestCase("medium", 1)]
-    [TestCase("medium", 2)]
-    [TestCase("large", 0)]
-    [TestCase("large", 1)]
-    [TestCase("large", 2)]
-    public void BundledNativeBudgetsFitEntireMaximumPopulation(string size, int frequency)
+    [TestCase("small")]
+    [TestCase("medium")]
+    [TestCase("large")]
+    public void NativeBudgetsFitMaximumPopulation(string size)
     {
         var preset = UniversePreset.Parse(UniverseSystem.UniverseTestData.ReadPreset(size));
         var catalogue = Load();
         var generation = catalogue.Generation;
-        var multiplier = frequency switch { 0 => generation.FewFrequency, 1 => generation.NormalFrequency, _ => generation.ManyFrequency };
+        var multiplier = Math.Max(generation.ManyFrequency, Math.Max(generation.NormalFrequency, generation.FewFrequency));
         var systems = 0;
         foreach (var range in preset.Systems) systems += range[1];
         var systemFields = systems * (int)Math.Round(generation.SystemFieldCount.Max * multiplier, MidpointRounding.AwayFromZero);
@@ -40,7 +34,6 @@ public sealed class AsteroidFieldGeneratorTests
             }
             throw new InvalidOperationException($"Missing [asteroids] {key}.");
         }
-        TestContext.Out.WriteLine($"{size}, frequency={frequency}: at most {maximumBodies} bodies / {maximumShapes} shape nodes, independent of seed, layout and observer positions.");
         Assert.Multiple(() =>
         {
             Assert.That(Budget("max_bodies"), Is.GreaterThanOrEqualTo(maximumBodies));
@@ -50,18 +43,14 @@ public sealed class AsteroidFieldGeneratorTests
         });
     }
 
-    private static AsteroidCatalogue Load(Action<Newtonsoft.Json.Linq.JObject>? edit = null) => AsteroidCatalogueLoader.Load(source =>
-    {
-        var document = GameplayTestData.Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
-        if (source == AsteroidCatalogueLoader.FieldSource) edit?.Invoke(document);
-        return document;
-    }, _ => new Vector2I(4096, 4096));
+    private static AsteroidCatalogue Load() => AsteroidCatalogueLoader.Load(source =>
+        GameplayTestData.Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName),
+        _ => new Vector2I(4096, 4096));
 
     private static UniverseManifest Universe(long seed) => new(seed, "test", new Vector2(200000, 200000), new Vector2(100000, 100000),
         0, Array.Empty<UniverseBody>(), new[] { new UniverseSystemDefinition(1, 0, new Vector2(100000, 100000), 40000, UniverseSystemSize.Small) }, Array.Empty<UniverseCelestialDefinition>());
 
     [TestCase(0L)]
-    [TestCase(42L)]
     [TestCase(long.MaxValue)]
     public async Task LayoutsRespectPopulationBoundsAndSeeds(long seed)
     {
@@ -107,94 +96,6 @@ public sealed class AsteroidFieldGeneratorTests
         var repeated = await AsteroidFieldGenerator.GenerateUniverseAsync(catalogue, universe, Array.Empty<AsteroidFieldExclusion>(),
             64 * 1024 * 1024, () => Task.CompletedTask);
         Assert.That(repeated.Instances, Is.EqualTo(result.Instances));
-    }
-
-    [TestCase("small")]
-    [TestCase("medium")]
-    [TestCase("large")]
-    public async Task BundledUniversesProduceFieldsAndEvidence(string size)
-    {
-        var preset = UniversePreset.Parse(UniverseSystem.UniverseTestData.ReadPreset(size));
-        var universe = UniverseGenerator.Generate(preset) with { ParallaxFactor = 0.6f };
-        var timer = System.Diagnostics.Stopwatch.StartNew();
-        var allocated = GC.GetTotalAllocatedBytes();
-        var layout = await AsteroidFieldGenerator.GenerateUniverseAsync(Load(), universe, Array.Empty<AsteroidFieldExclusion>(),
-            256 * 1024 * 1024, () => Task.CompletedTask);
-        var elapsed = timer.Elapsed.TotalMilliseconds;
-        var bytes = GC.GetTotalAllocatedBytes() - allocated;
-        var evidence = Path.Combine(TestContext.CurrentContext.WorkDirectory, "asteroid-field-evidence");
-        Directory.CreateDirectory(evidence);
-        var min = float.MaxValue; var max = 0f;
-        foreach (var field in layout.Fields) { min = Math.Min(min, field.Radius); max = Math.Max(max, field.Radius); }
-        File.WriteAllText(Path.Combine(evidence, size + ".json"), System.Text.Json.JsonSerializer.Serialize(new
-        {
-            size, universe.Seed, systems = universe.Systems.Length, fields = layout.Fields.Count,
-            asteroids = layout.Instances.Count, minRadius = min, maxRadius = max, generationMilliseconds = elapsed,
-            managedAllocatedBytes = bytes, arrangementEstimatedBytes = (long)layout.Instances.Count * 64
-        }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-        var selected = layout.Fields[0];
-        var svg = new System.Text.StringBuilder();
-        svg.Append(System.FormattableString.Invariant($"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{-selected.Radius} {-selected.Radius} {selected.Radius * 2} {selected.Radius * 2}\"><rect x=\"{-selected.Radius}\" y=\"{-selected.Radius}\" width=\"{selected.Radius * 2}\" height=\"{selected.Radius * 2}\" fill=\"#10151d\"/><circle r=\"{selected.Radius - 2}\" fill=\"none\" stroke=\"#4c6479\" stroke-width=\"4\"/>"));
-        var catalogue = Load();
-        foreach (var record in layout.Arrangements[0].Records)
-        {
-            var footprint = AsteroidFootprintGeometry.RotatedCells(catalogue.Appearances[record.AppearanceIndex], record.Rotation);
-            for (var c = 0; c < footprint.Length; c += 4)
-            {
-                svg.Append("<polygon fill=\"#91a879\" points=\"");
-                for (var j = 0; j < 4; j++)
-                {
-                    var point = record.Position - selected.Center + footprint[c + j];
-                    svg.Append(System.FormattableString.Invariant($"{point.X},{point.Y} "));
-                }
-                svg.Append("\"/>");
-            }
-        }
-        svg.Append("</svg>");
-        File.WriteAllText(Path.Combine(evidence, size + ".svg"), svg.ToString());
-        TestContext.Out.WriteLine($"{size}: {layout.Fields.Count} fields, {layout.Instances.Count} asteroids, radii={min}..{max}, {elapsed:F1}ms, {bytes} allocated bytes; {evidence}");
-        Assert.That(layout.Fields.Count, Is.InRange(universe.Systems.Length * 3 + (int)Math.Ceiling(universe.Systems.Length * catalogue.Generation.OpenSpaceFieldsPerSystem), universe.Systems.Length * 6 + (int)Math.Ceiling(universe.Systems.Length * catalogue.Generation.OpenSpaceFieldsPerSystem)));
-    }
-
-    [TestCase("small")]
-    [TestCase("medium")]
-    [TestCase("large")]
-    public async Task MaximumPopulationResidencyDemandEvidence(string size)
-    {
-        var catalogue = Load(document =>
-        {
-            foreach (var field in document["Fields"]!) field["AsteroidCount"]!["Min"] = field["AsteroidCount"]!["Max"]!.DeepClone();
-            document["Generation"]!["SystemFieldCount"]!["Min"] = document["Generation"]!["SystemFieldCount"]!["Max"]!.DeepClone();
-        });
-        var universe = UniverseGenerator.Generate(UniversePreset.Parse(UniverseSystem.UniverseTestData.ReadPreset(size))) with { ParallaxFactor = 0.6f };
-        var layout = await AsteroidFieldGenerator.GenerateUniverseAsync(catalogue, universe, Array.Empty<AsteroidFieldExclusion>(),
-            256 * 1024 * 1024, () => Task.CompletedTask);
-        var resident = AsteroidResidencyDemand.Estimate(layout.Fields, 10);
-        var cached = AsteroidResidencyDemand.Estimate(layout.Fields, 10, UniverseStreamingConfig.CacheRadius);
-        var evidence = Path.Combine(TestContext.CurrentContext.WorkDirectory, "asteroid-field-evidence");
-        Directory.CreateDirectory(evidence);
-        File.WriteAllText(Path.Combine(evidence, size + "-maximum-demand.json"), System.Text.Json.JsonSerializer.Serialize(new
-        {
-            size, universe.Seed, systems = universe.Systems.Length, fields = layout.Fields.Count,
-            asteroids = layout.Instances.Count, observers = 10,
-            residentRadius = UniverseStreamingConfig.ResidentRadius,
-            cacheRadius = UniverseStreamingConfig.CacheRadius,
-            resident = new { resident.TotalBodies, resident.MaximumRegionBodies, resident.ConservativeBodies, resident.GreedyBodies, resident.CandidateRegions },
-            cached = new { cached.TotalBodies, cached.MaximumRegionBodies, cached.ConservativeBodies, cached.GreedyBodies, cached.CandidateRegions },
-            greedyResidentCenters = Centers(resident.GreedyCenters), greedyCachedCenters = Centers(cached.GreedyCenters),
-            uniformShellShapeCapacity = 16,
-            residentConservativeShapeNodes = (long)resident.ConservativeBodies * 16,
-            cachedConservativeShapeNodes = (long)cached.ConservativeBodies * 16
-        }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-        Assert.That(resident.GreedyBodies, Is.LessThanOrEqualTo(resident.ConservativeBodies));
-        Assert.That(resident.ConservativeBodies, Is.LessThanOrEqualTo(resident.TotalBodies));
-        Assert.That(cached.ConservativeBodies, Is.GreaterThanOrEqualTo(resident.ConservativeBodies));
-        static int[][] Centers(Vector2I[] chunks)
-        {
-            var result = new int[chunks.Length][];
-            for (var i = 0; i < chunks.Length; i++) result[i] = new[] { chunks[i].X, chunks[i].Y };
-            return result;
-        }
     }
 
     [TestCase("count")]

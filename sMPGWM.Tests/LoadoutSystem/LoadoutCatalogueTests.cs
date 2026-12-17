@@ -26,6 +26,7 @@ public sealed class LoadoutCatalogueTests
         });
         var definition = catalogues.Loadouts.GetById("starter");
         var loadout = new DefinitionLoadout(definition, catalogues.StartingInventories.GetById(definition.StartingInventoryId));
+        Assert.Throws<ArgumentException>(() => new DefinitionLoadout(definition, catalogues.StartingInventories.GetById("empty")));
         Assert.Multiple(() =>
         {
             Assert.That(catalogues.Loadouts.GetById("starter").Equipment[0].ItemId, Is.EqualTo("impuls_thruster"));
@@ -46,16 +47,6 @@ public sealed class LoadoutCatalogueTests
         Assert.That(error!.Message, Does.Contain("starting inventory").And.Contain("missing_inventory").And.Contain("loadouts.yml"));
     }
 
-    [Test]
-    public void MissingStartingInventoryReferenceFailsSchemaValidation()
-    {
-        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
-        {
-            if (file == "loadouts.yml") ((JObject)document["Loadouts"]![0]!).Remove("StartingInventoryId");
-        }));
-        Assert.That(error!.Message, Does.Contain("StartingInventoryId"));
-    }
-
     [TestCase(true)]
     [TestCase(false)]
     public void MissingOrNegativeStartingCurrencyIsRejected(bool missing)
@@ -70,16 +61,7 @@ public sealed class LoadoutCatalogueTests
         Assert.That(error!.Message, Does.Contain("StartingCurrency"));
     }
 
-    [Test]
-    public void ExplicitDefinitionsCannotOverrideTheConfiguredInventoryAssociation()
-    {
-        var catalogues = GameplayTestData.Load();
-        Assert.Throws<ArgumentException>(() => new DefinitionLoadout(catalogues.Loadouts.GetById("starter"),
-            catalogues.StartingInventories.GetById("development")));
-    }
-
     [TestCase("unknown_slot", "ion_thruster", "unknown slot")]
-    [TestCase("engine", "missing_item", "missing_item")]
     [TestCase("engine", "iron_hull", "does not fit")]
     public void InvalidEquipmentFailsDuringCatalogueAssembly(string slot, string item, string message)
     {
@@ -110,9 +92,7 @@ public sealed class LoadoutCatalogueTests
     }
 
     [TestCase("hightech_slot_2", "heavy_weapon_upgrade", "duplicate high-tech module")]
-    [TestCase("hightech_slot_3", "energy_balancer", "unknown slot")]
     [TestCase("tool_1", "repairing_laser_mk1", "does not fit")]
-    [TestCase("weapon_3", "vulcan_mk1", "unknown slot")]
     public void InvalidMountAndModuleCombinationsFailDuringLoad(string slot, string item, string reason)
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>

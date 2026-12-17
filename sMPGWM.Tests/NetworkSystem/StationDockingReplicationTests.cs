@@ -1,10 +1,9 @@
 using Godot;
-using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
-using sMPGWM.Scripts.UniverseSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 using Array = Godot.Collections.Array;
 
 namespace sMPGWM.Tests.NetworkSystem;
@@ -78,7 +77,7 @@ public sealed class StationDockingReplicationTests
     }
 
     [Test]
-    public void InvalidMixedPacketAndDuplicateHubLeaveAllShipsUnchanged()
+    public void HubChangesAreAtomicAndAllowReassignmentInOneBatch()
     {
         var world = CreateWorld();
         try
@@ -96,20 +95,7 @@ public sealed class StationDockingReplicationTests
             Assert.That(receiver.Apply(world, duplicate, Resolve, false), Is.False);
             Assert.That(first.Docking, Is.EqualTo(StationDockingState.Empty));
             Assert.That(second.Docking, Is.EqualTo(StationDockingState.Empty));
-        }
-        finally { world.Clear(); world.Free(); }
-    }
 
-    [Test]
-    public void HubReassignmentIsValidatedAgainstFinalBatchRegardlessOfRowOrder()
-    {
-        var world = CreateWorld();
-        try
-        {
-            var first = world.Players[1].ControlledShip!;
-            var second = world.Players[2].ControlledShip!;
-            string? Resolve(int index) => index == 1 ? first.EntityId : index == 2 ? second.EntityId : null;
-            var receiver = new StationDockingReceiver();
             var assigned = Assigned(world, first, 0);
             using var grant = new Array { StationDockingCodec.Encode(1, assigned) };
             Assert.That(receiver.Apply(world, grant, Resolve, false), Is.True);
@@ -128,10 +114,8 @@ public sealed class StationDockingReplicationTests
 
     private static GameWorld CreateWorld()
     {
-        SpaceStationPreparation.Prepare(GameplayDefinitions.Current.SpaceStations.All);
         var world = new GameWorld { AuthoritativeItems = true };
-        world.InstallUniverse(UniverseGenerator.GenerateDefault());
-        world.GenerateSpaceStations();
+        TestSessionContext.InstallStations(world);
         for (var peer = 1; peer <= 2; peer++)
             world.Spawn(new ShipSpawnRecord(peer, Guid.NewGuid().ToString("N"), "fighter",
                 world.SpaceStations[0].Position, 0, Vector2.Zero));

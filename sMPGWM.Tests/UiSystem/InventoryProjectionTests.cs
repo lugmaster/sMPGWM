@@ -43,22 +43,17 @@ public class InventoryProjectionTests
         Assert.That(InventoryProjection.Create(inventory.InventorySnapshot, state).Count, Is.EqualTo(InitialCapacity - 1));
     }
 
-    [TestCase(10, "engine-name", InitialCapacity - 7)]
-    [TestCase(InitialCapacity, "missing", 0)]
-    [TestCase(0, "missing", InitialCapacity)]
-    [TestCase(10, "", InitialCapacity)]
-    public void Browsing_PreservesGenuineCapacityAndSourceBindings(int occupied, string search, int expected)
+    [Test]
+    public void SearchingAndSwitchingTabsKeepsOnlyMatchingItemsAndGenuineEmptyAddresses()
     {
-        var resource = "lithium_ore";
         using var inventory = new InventoryController();
-        for (var index = 0; index < occupied; index++)
-            ItemFixture.Place(inventory.ItemStore, inventory.ItemContainer, index, index < 3 ? Engine : resource);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, Engine, 3);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "impuls_thruster", 7);
         var before = inventory.InventorySnapshot;
         var engineName = GameplayDefinitions.Current.Items.GetById(Engine).DisplayName;
-        if (search == "engine-name") search = " " + engineName.ToUpperInvariant() + " ";
-        var state = new InventoryViewState { SearchText = search };
+        var state = new InventoryViewState { SearchText = " " + engineName.ToUpperInvariant() + " " };
         var cells = InventoryProjection.Create(before, state);
-        Assert.That(cells.Count, Is.EqualTo(expected));
+        Assert.That(cells.Count, Is.EqualTo(InitialCapacity - 7));
         var emptyAddresses = new List<int>();
         foreach (var cell in cells)
         {
@@ -95,17 +90,13 @@ public class InventoryProjectionTests
             var definitions = StringComparer.Ordinal.Compare(left.DefinitionId, right.DefinitionId);
             return definitions != 0 ? definitions : left.Id.Value.CompareTo(right.Id.Value);
         });
-        for (var repeat = 0; repeat < 3; repeat++)
+        var position = 0;
+        foreach (var cell in InventoryProjection.Create(before, state))
         {
-            var index = 0;
-            foreach (var cell in InventoryProjection.Create(before, state))
-            {
-                if (cell.Entity == null) continue;
-                Assert.That(index, Is.LessThan(expected.Length));
-                Assert.That(cell.Entity.Id, Is.EqualTo(expected[index++].Id));
-            }
-            Assert.That(index, Is.EqualTo(expected.Length));
+            if (cell.Entity == null) continue;
+            Assert.That(cell.Entity.Id, Is.EqualTo(expected[position++].Id));
         }
+        Assert.That(position, Is.EqualTo(expected.Length));
         Assert.That(inventory.InventorySnapshot, Is.SameAs(before));
     }
 
@@ -174,20 +165,6 @@ public class InventoryProjectionTests
 
 
     [Test]
-    public void EmptyInventory_ProjectsConfiguredGenuineAddresses()
-    {
-        using var inventory = new InventoryController();
-        var cells = InventoryProjection.Create(inventory.InventorySnapshot);
-        Assert.That(cells.Count, Is.EqualTo(InitialCapacity));
-        for (var index = 0; index < cells.Count; index++)
-        {
-            Assert.That(cells[index].Address, Is.EqualTo(index));
-            Assert.That(cells[index].Entity, Is.Null);
-            Assert.That(cells[index].Revision, Is.Zero);
-        }
-    }
-
-    [Test]
     public void Holes_PackOccupiedCellsThenTrueEmptiesWithoutMutatingStorage()
     {
         using var inventory = new InventoryController();
@@ -215,31 +192,28 @@ public class InventoryProjectionTests
         Assert.That(snapshot.Slots[2], Is.Null);
     }
 
-    [TestCase(InitialCapacity, InitialCapacity)]
-    [TestCase(InitialCapacity + 1, InitialCapacity + GrowthChunk)]
-    [TestCase(InitialCapacity + GrowthChunk, InitialCapacity + GrowthChunk)]
-    [TestCase(InitialCapacity + GrowthChunk + 1, InitialCapacity + 2 * GrowthChunk)]
-    public void GrowthAndFullInventories_KeepExactCapacityAndIdentity(int count, int capacity)
+    [Test]
+    public void FillingThenGrowingTheInventoryKeepsEarlierProjectionsAndItemIdentity()
     {
         using var inventory = new InventoryController();
         var before = InventoryProjection.Create(inventory.InventorySnapshot);
-        inventory.ItemStore.CreateItems(inventory.ItemContainer, Engine, count);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, Engine, InitialCapacity);
+        var full = inventory.InventorySnapshot;
+        Assert.That(InventoryProjection.Create(full).Count, Is.EqualTo(InitialCapacity));
+        Assert.That(InventoryProjection.Create(full, new InventoryViewState { SearchText = "missing" }), Is.Empty);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, Engine, 1);
         var cells = InventoryProjection.Create(inventory.InventorySnapshot);
-
-        Assert.That(cells.Count, Is.EqualTo(capacity));
-        var occupied = 0;
-        foreach (var cell in cells)
-            if (cell.Entity != null) occupied++;
-        Assert.That(occupied, Is.EqualTo(count));
-        Assert.That(cells.Count - occupied, Is.EqualTo(capacity - count));
+        Assert.That(cells.Count, Is.EqualTo(InitialCapacity + GrowthChunk));
+        Assert.That(inventory.InventorySnapshot.Occupied.Count, Is.EqualTo(InitialCapacity + 1));
         Assert.That(before.Count, Is.EqualTo(InitialCapacity));
-        foreach (var cell in before)
+        for (var index = 0; index < before.Count; index++)
         {
-            Assert.That(cell.Entity, Is.Null);
-            Assert.That(cell.Revision, Is.Zero);
+            Assert.That(before[index].Address, Is.EqualTo(index));
+            Assert.That(before[index].Entity, Is.Null);
+            Assert.That(before[index].Revision, Is.Zero);
+            Assert.That(cells[index].Entity, Is.SameAs(full.Slots[index]));
         }
-        for (var index = 0; index < count; index++)
-            Assert.That(cells[index].Entity, Is.SameAs(inventory.InventorySnapshot.Slots[index]));
+        Assert.That(cells[InitialCapacity].Entity, Is.SameAs(inventory.InventorySnapshot.Slots[InitialCapacity]));
         Assert.Throws<NotSupportedException>(() => ((IList<ItemCellBinding>)cells).Clear());
     }
 }

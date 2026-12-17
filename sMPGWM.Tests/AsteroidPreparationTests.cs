@@ -52,7 +52,6 @@ public sealed class AsteroidPreparationTests
         Assert.That(progress, Is.EqualTo(208));
         Assert.That(warm.Metrics.CacheHits, Is.EqualTo(208));
         Assert.That(warm.Checksum, Is.EqualTo(cold.Checksum));
-        TestContext.Out.WriteLine($"Asteroid preparation machine={System.Environment.MachineName} engine={Engine.GetVersionInfo()["string"]} cold={cold.Metrics} warm={warm.Metrics}");
     }
 
     [Test]

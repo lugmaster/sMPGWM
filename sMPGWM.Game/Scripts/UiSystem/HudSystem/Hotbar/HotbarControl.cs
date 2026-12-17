@@ -112,13 +112,8 @@ public partial class HotbarControl : PanelContainer
     internal void SetGameplayInputEnabled(bool enabled)
     {
         _isProcessingInput = enabled;
-        var children = _buttonContainer.GetChildren();
-        for (var i = 0; i < children.Count; i++)
-        {
-            if (children[i] is ClickableIcon child)
-                child.Disabled = !_canEdit && (!_isProcessingInput || _controller?.Resolve(i).Available == false);
-        }
-
+        for (var i = 0; i < _icons.Length; i++)
+            _icons[i].Disabled = !_canEdit && (!enabled || _controller?.Resolve(i).Available == false);
     }
 
     internal void SetEditing(bool enabled)

@@ -76,7 +76,6 @@ public sealed class ItemTransactionTests
         var small = Measure(64);
         var large = Measure(ItemContainer.MaxCapacity);
         var mixed = Measure(64, ItemContainer.MaxCapacity);
-        TestContext.Progress.WriteLine($"100 warmed item transfers: 64 slots={small} bytes; 4096 slots={large} bytes.");
         Assert.That(large, Is.LessThanOrEqualTo(small + 4096));
         Assert.That(mixed, Is.LessThanOrEqualTo(small + 4096));
     }

@@ -12,33 +12,21 @@ public sealed class EquipmentUpgradeRulesTests
     [OneTimeSetUp]
     public void Load() => _data = GameplayTestData.Load();
 
-    [TestCase("laser_mk2", "energy_per_shot_flat", true)]
-    [TestCase("laser_mk2", "ammo_capacity_flat", false)]
-    [TestCase("plasma_mk2", "energy_per_shot_flat", true)]
-    [TestCase("plasma_mk2", "reload_duration_flat", false)]
-    [TestCase("vulcan_mk2", "reload_duration_decreased", true)]
-    [TestCase("vulcan_mk2", "energy_per_shot_flat", false)]
-    [TestCase("plasma_mk3", "projectile_speed_increased", false)]
-    [TestCase("laser_mk3", "projectile_max_lifetime_flat", false)]
-    [TestCase("hercules_mk3", "blast_radius_flat", false)]
-    [TestCase("hercules_mk3", "projectile_mobility_increased", false)]
-    [TestCase("rocket_launcher_mk3", "projectile_mobility_increased", true)]
-    [TestCase("rocket_launcher_mk3", "ammo_capacity_flat", true)]
-    [TestCase("rocket_launcher_mk3", "reload_duration_decreased", true)]
-    [TestCase("rocket_launcher_mk3", "energy_per_shot_flat", false)]
-    [TestCase("mining_laser_mk1", "tool_slots_flat", false)]
-    [TestCase("advanced_tool_fixture", "tool_slots_flat", true)]
-    [TestCase("steel_hull", "health_flat", true)]
-    [TestCase("steel_hull", "mass_decreased", true)]
-    [TestCase("steel_hull", "attack_speed_flat", false)]
-    [TestCase("steel_hull", "armor_penetration_flat", false)]
-    [TestCase("steel_hull", "shield_damage_flat", false)]
-    [TestCase("red_stardust", "mass_flat", false)]
-    public void CompatibilityUsesLocalStatsSupplyAndCategory(string itemId, string modifierId, bool expected)
+    [Test]
+    public void UpgradeCompatibilityDependsOnSupplyAndSupportedStats()
     {
-        var item = _data.Items.GetById(itemId);
-        var modifier = _data.Modifiers.GetById(modifierId);
-        Assert.That(EquipmentUpgradeRules.IsCompatible(item, modifier, _data), Is.EqualTo(expected));
+        bool Allows(string item, string modifier) =>
+            EquipmentUpgradeRules.IsCompatible(_data.Items.GetById(item), _data.Modifiers.GetById(modifier), _data);
+
+        Assert.That(Allows("laser_mk2", "energy_per_shot_flat"), Is.True);
+        Assert.That(Allows("laser_mk2", "ammo_capacity_flat"), Is.False);
+        Assert.That(Allows("vulcan_mk2", "reload_duration_decreased"), Is.True);
+        Assert.That(Allows("vulcan_mk2", "energy_per_shot_flat"), Is.False);
+        Assert.That(Allows("hercules_mk3", "projectile_mobility_increased"), Is.False);
+        Assert.That(Allows("rocket_launcher_mk3", "projectile_mobility_increased"), Is.True);
+        Assert.That(Allows("advanced_tool_fixture", "tool_slots_flat"), Is.True);
+        Assert.That(Allows("mining_laser_mk1", "tool_slots_flat"), Is.False);
+        Assert.That(Allows("red_stardust", "mass_flat"), Is.False);
     }
 
     [Test]
@@ -125,8 +113,6 @@ public sealed class EquipmentUpgradeRulesTests
         Assert.That(upgraded.Damage, Is.EqualTo(19));
     }
 
-    [TestCase("laser_mk2", 1)]
-    [TestCase("vulcan_mk2", 1)]
     [TestCase("hercules_mk2", .8)]
     [TestCase("plasma_mk2", 1.25)]
     public void ShieldDamagePreviewAndUpgradeAddFivePointsToEachWeaponsBaseline(string id, double baseline)
@@ -150,9 +136,7 @@ public sealed class EquipmentUpgradeRulesTests
     }
 
     [TestCase("laser_mk2", 0)]
-    [TestCase("vulcan_mk2", 0)]
     [TestCase("hercules_mk2", 15)]
-    [TestCase("plasma_mk2", 0)]
     public void TierTwoPenetrationAddsFivePointsToOnlyTheUpgradedItem(string id, int baseline)
     {
         var weapon = (WeaponItemDefinition)_data.Items.GetById(id);

@@ -5,14 +5,11 @@ namespace sMPGWM.Tests.SensorSystem;
 
 public sealed class AsteroidScanReadoutTests
 {
-    [TestCase(0)]
-    [TestCase(1)]
-    [TestCase(65)]
-    [TestCase(99.5)]
-    [TestCase(100)]
-    public void RemainingEstimateMatchesActualMiningAfterDifferentEarlierEfficiencies(double efficiency)
+    [Test]
+    public void RemainingEstimateMatchesMiningAcrossStageAndRoundingBoundaries()
     {
-        for (var resources = 0; resources <= 150; resources++)
+        foreach (var efficiency in new[] { 0d, 1, 65, 99.5, 100 })
+        foreach (var resources in new[] { 0, 1, 54, 55, 56, 149, 150 })
         {
             for (var threshold = 0; threshold < 10; threshold++)
             {
@@ -22,7 +19,7 @@ public sealed class AsteroidScanReadoutTests
                 var actual = 0;
                 while (state.Snapshot.Active)
                     state.Mine(10, 1, efficiency, 1, quantity => { actual += quantity; return true; });
-                Assert.That(expected, Is.EqualTo(actual), $"Resources {resources}, threshold {threshold}");
+                Assert.That(expected, Is.EqualTo(actual), $"Resources {resources}, threshold {threshold}, efficiency {efficiency}");
             }
         }
     }

@@ -1,12 +1,11 @@
 using Godot;
 using sMPGWM.Scripts.CollisionSystem;
-using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
-using sMPGWM.Scripts.UniverseSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.WorldSystem;
 
@@ -22,10 +21,8 @@ public sealed class StationDockingTests
     [SetUp]
     public void SetUp()
     {
-        SpaceStationPreparation.Prepare(GameplayDefinitions.Current.SpaceStations.All);
         _world = new GameWorld { AuthoritativeItems = true, Loadout = new StartLoadout() };
-        _world.InstallUniverse(UniverseGenerator.GenerateDefault());
-        _world.GenerateSpaceStations();
+        TestSessionContext.InstallStations(_world);
         _station = _world.SpaceStations[0];
         _ship = Spawn(1);
         _world.StepSpaceStations(new SimulationStep(0));
@@ -114,11 +111,13 @@ public sealed class StationDockingTests
     }
 
     [Test]
-    public void CaptureLocksImmediatelyAndFinishesAfterPermissionDeadline()
+    public void LandingLocksInputThroughExpiryAndIgnoresStaleMovementWhileDocked()
     {
         _world.RequestLandingPermission(_ship, _station.Id, 0);
         _ship.Position = Hub + new Vector2(25, 0);
         Assert.That(_world.TryLand(_ship, 2999), Is.EqualTo(StationDockingResult.OutsideHub));
+        Assert.That(_ship.CollisionMask & CollisionLayers.Structure, Is.Zero);
+        Assert.That(CollisionLayers.Hitscan & CollisionLayers.Structure, Is.Not.Zero);
         _ship.Position = Hub + new Vector2(24, 0);
         Assert.That(_world.TryLand(_ship, 2999), Is.EqualTo(StationDockingResult.Landed));
         _ship.SetInput(new ShipInputState(Vector2.One, 1, true, true, true, false));
@@ -133,6 +132,13 @@ public sealed class StationDockingTests
         Assert.That(_ship.Position, Is.EqualTo(Hub));
         _world.StepStationDocking(new SimulationStep(6000));
         Assert.That(_ship.Docking.IsDocked, Is.True);
+        var hub = Hub;
+        _ship.Restore(hub + new Vector2(100, 100), 2, Vector2.One * 100,
+            new ShipInputState(Vector2.One, 1, true, true, true, false));
+        _ship.Simulate(1d / 60);
+        Assert.That(_ship.Position, Is.EqualTo(hub));
+        Assert.That(_ship.Velocity, Is.EqualTo(Vector2.Zero));
+        Assert.That(_ship.ShipInputState.Direction, Is.EqualTo(Vector2.Zero));
     }
 
     [Test]
@@ -183,13 +189,6 @@ public sealed class StationDockingTests
     }
 
     [Test]
-    public void ShipMovementMaskExcludesStationsButHitscanRetainsThem()
-    {
-        Assert.That(_ship.CollisionMask & CollisionLayers.Structure, Is.Zero);
-        Assert.That(CollisionLayers.Hitscan & CollisionLayers.Structure, Is.Not.Zero);
-    }
-
-    [Test]
     public void DockedEnergyReceivesProductionWithoutEquipmentConsumption()
     {
         using var runtime = ShipRuntimeFixture.WithCombatSystems();
@@ -201,18 +200,5 @@ public sealed class StationDockingTests
         for (var tick = 60; tick < 120; tick++) runtime.AdvanceResources(tick);
         Assert.That(runtime.Energy.Current, Is.EqualTo(2 * runtime.ResolvedShipStats.EnergyProduction -
             runtime.ResolvedShipStats.EnergyConsumption).Within(.00001));
-    }
-
-    [Test]
-    public void StaleMovementCannotMoveDockedShipOrRestoreItsInput()
-    {
-        Dock();
-        var hub = Hub;
-        _ship.Restore(hub + new Vector2(100, 100), 2, Vector2.One * 100,
-            new ShipInputState(Vector2.One, 1, true, true, true, false));
-        _ship.Simulate(1d / 60);
-        Assert.That(_ship.Position, Is.EqualTo(hub));
-        Assert.That(_ship.Velocity, Is.EqualTo(Vector2.Zero));
-        Assert.That(_ship.ShipInputState.Direction, Is.EqualTo(Vector2.Zero));
     }
 }

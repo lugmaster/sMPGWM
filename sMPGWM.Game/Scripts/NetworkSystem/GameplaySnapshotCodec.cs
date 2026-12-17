@@ -13,6 +13,9 @@ internal static class GameplaySnapshotCodec
 {
     internal const int FieldCount = 21;
     internal const int StatCount = 15;
+    internal const int BehaviourFields = 12;
+    internal const int CasterField = 10;
+    internal const int CooldownFields = 3;
 
     internal static void WriteStats(ResolvedShipStats s, Span<double> values)
     {
@@ -27,23 +30,49 @@ internal static class GameplaySnapshotCodec
         (s.HasEngine ? 1 : 0) | (s.HasHull ? 2 : 0) | (s.HasShieldGenerator ? 4 : 0) |
         (s.HasReactor ? 8 : 0) | (s.HasBattery ? 16 : 0);
 
+    internal static void WriteBehaviour(Godot.Collections.Array row, in BehaviourInstance active,
+        GameplayCatalogues data, Func<string, int>? entityIndex)
+    {
+        row[0] = data.Behaviours.GetIndexById(active.DefinitionId);
+        row[1] = active.RuntimeId;
+        row[2] = active.Deadline;
+        row[3] = (int)active.Source.Kind;
+        row[4] = active.Source.Index;
+        row[5] = active.Faction;
+        row[6] = active.NextTick;
+        row[7] = active.EarnedTicks;
+        row[8] = active.Suppressed;
+        row[9] = active.FadeDeadline;
+        row[CasterField] = active.CasterId == null ? 0 : entityIndex?.Invoke(active.CasterId) ?? 0;
+        row[11] = (int)active.AffectedTargets;
+    }
+
+    internal static void WriteCooldown(Godot.Collections.Array row, AbilityCooldownState cooldown, GameplayCatalogues data)
+    {
+        row[0] = data.AbilityDefinitions.GetIndexById(cooldown.AbilityId);
+        row[1] = cooldown.Deadline;
+        row[2] = cooldown.Owner;
+    }
+
     internal static Godot.Collections.Array Encode(string entity, ShipGameplaySyncState state, GameplayCatalogues? data = null, Func<string, int>? entityIndex = null)
     {
         data ??= GameplayDefinitions.Current;
         using var behaviours = new Godot.Collections.Array();
         foreach (var active in state.Behaviours)
         {
-            using var row = new Godot.Collections.Array { data.Behaviours.GetIndexById(active.DefinitionId), active.RuntimeId, active.Deadline,
-                (int)active.Source.Kind, active.Source.Index, active.Faction, active.NextTick, active.EarnedTicks, active.Suppressed, active.FadeDeadline,
-                active.CasterId == null ? 0 : entityIndex?.Invoke(active.CasterId) ?? 0, (int)active.AffectedTargets };
+            using var row = new Godot.Collections.Array();
+            row.Resize(BehaviourFields);
+            WriteBehaviour(row, active, data, entityIndex);
             behaviours.Add(row);
         }
         using var conditions = new Godot.Collections.Array();
-        foreach (var condition in state.Conditions) conditions.Add(condition);
+        foreach (var condition in state.Conditions) conditions.Add(data.Conditions.GetIndexById(condition));
         using var cooldowns = new Godot.Collections.Array();
         foreach (var cooldown in state.Cooldowns)
         {
-            using var row = new Godot.Collections.Array { data.AbilityDefinitions.GetIndexById(cooldown.AbilityId), cooldown.Deadline, cooldown.Owner };
+            using var row = new Godot.Collections.Array();
+            row.Resize(CooldownFields);
+            WriteCooldown(row, cooldown, data);
             cooldowns.Add(row);
         }
         var s = state.ResolvedShipStats;
@@ -94,7 +123,7 @@ internal static class GameplaySnapshotCodec
     internal static bool TryDecode(Godot.Collections.Array rows, GameplayCatalogues definitions, out GameplaySnapshotEntry[] entries, Func<int, string?>? resolve = null)
     {
         entries = Array.Empty<GameplaySnapshotEntry>();
-        if (rows.Count > 64) return false;
+        if (rows.Count > WorldTopology.MaxEntities) return false;
         var decoded = new GameplaySnapshotEntry[rows.Count];
         var entities = new HashSet<string>(StringComparer.Ordinal);
         var instances = new HashSet<long>();
@@ -164,11 +193,11 @@ internal static class GameplaySnapshotCodec
         for (var j = 0; j < conditionRows.Count; j++)
         {
             using var conditionValue = conditionRows[j];
-            if (conditionValue.VariantType != Variant.Type.String) return false;
-            var id = conditionValue.AsString();
-            if (id.Length > 64 || !definitions.Conditions.TryGetById(id, out _)) return false;
-            for (var k = 0; k < j; k++)
-                if (conditions[k] == id) return false;
+            if (conditionValue.VariantType != Variant.Type.Int) return false;
+            var index = conditionValue.AsInt64();
+            if (index < 0 || index >= definitions.Conditions.All.Count) return false;
+            var id = definitions.Conditions.All[(int)index].Id;
+            if (conditions.Contains(id)) return false;
             conditions.Add(id);
         }
         if (!Guid.TryParseExact(entity, "N", out _)) return false;
@@ -181,8 +210,8 @@ internal static class GameplaySnapshotCodec
             using var behaviourValue = values[j];
             if (behaviourValue.VariantType != Variant.Type.Array) return false;
             using var value = behaviourValue.AsGodotArray();
-            if (value.Count != 12 || value[11].VariantType != Variant.Type.Int || value[11].AsInt64() is < 0 or > (long)TargetCategories.All ||
-                value[10].VariantType != Variant.Type.Int || value[10].AsInt64() is < 0 or > int.MaxValue || value[0].VariantType != Variant.Type.Int ||
+            if (value.Count != BehaviourFields || value[11].VariantType != Variant.Type.Int || value[11].AsInt64() is < 0 or > (long)TargetCategories.All ||
+                value[CasterField].VariantType != Variant.Type.Int || value[CasterField].AsInt64() is < 0 or > int.MaxValue || value[0].VariantType != Variant.Type.Int ||
                 value[5].VariantType != Variant.Type.Int || value[6].VariantType != Variant.Type.Int ||
                 value[7].VariantType != Variant.Type.Int || value[8].VariantType != Variant.Type.Bool ||
                 value[9].VariantType != Variant.Type.Int ||
@@ -196,7 +225,7 @@ internal static class GameplaySnapshotCodec
             var kind = value[3].AsInt64(); var sourceIndex = value[4].AsInt64();
             if (kind < 0 || kind > (int)BehaviourSourceKind.Cloud || sourceIndex < 0 || sourceIndex > int.MaxValue) return false;
             var source = new BehaviourSource((BehaviourSourceKind)kind, (int)sourceIndex);
-            var casterIndex = value[10].AsInt32();
+            var casterIndex = value[CasterField].AsInt32();
             var caster = casterIndex == 0 ? null : resolve?.Invoke(casterIndex);
             if (casterIndex != 0 && caster == null) return false;
             var decodedBehaviour = new BehaviourInstance(id, instance, deadline)
@@ -227,7 +256,7 @@ internal static class GameplaySnapshotCodec
             using var cooldownValue = cooldownRows[i];
             if (cooldownValue.VariantType != Variant.Type.Array) return false;
             using var cooldown = cooldownValue.AsGodotArray();
-            if (cooldown.Count != 3 || cooldown[0].VariantType != Variant.Type.Int || cooldown[2].VariantType != Variant.Type.Int ||
+            if (cooldown.Count != CooldownFields || cooldown[0].VariantType != Variant.Type.Int || cooldown[2].VariantType != Variant.Type.Int ||
                 cooldown[1].VariantType != Variant.Type.Int) return false;
             var abilityIndex = cooldown[0].AsInt64();
             if (abilityIndex < 0 || abilityIndex >= definitions.AbilityDefinitions.All.Count) return false;

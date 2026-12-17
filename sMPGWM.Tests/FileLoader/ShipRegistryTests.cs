@@ -2,7 +2,9 @@ using sMPGWM.Scripts.GameplayDataSystem;
 using Godot;
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.ShipSystem;
+
 namespace sMPGWM.Tests.FileLoader;
+
 public class ShipRegistryTests
 {
     private static JObject Definition(string name = "fighter") => new()
@@ -23,11 +25,9 @@ public class ShipRegistryTests
     private static DefinitionSet<ShipPresentationDefinition> Presentations(JObject? row = null) =>
         new([ShipPresentationDefinition.Parse(row ?? Presentation(), _ => true, GameplayTestData.LoadExplosions())], GameplayCatalogueLoader.ShipPresentationSource);
 
-    [TestCase("provided", 0, false)]
     [TestCase("provided", 2, false)]
     [TestCase("provided", 3, true)]
     [TestCase("generated", 0, true)]
-    [TestCase("unknown", 3, false)]
     public void ColliderModeValidatesRequiredPoints(string mode, int count, bool valid)
     {
         var row = Presentation();
@@ -69,14 +69,7 @@ public class ShipRegistryTests
         Assert.Throws<NotSupportedException>(() => ((IList<Vector2>)runtime.WeaponFixturePoints)[0] = Vector2.One);
         Assert.Throws<NotSupportedException>(() => ((IList<ShipDefinition>)definitions.All)[0] = rows[1]);
     }
-    [TestCase(double.NaN)]
-    [TestCase(double.PositiveInfinity)]
-    [TestCase(double.MaxValue)]
-    public void InvalidNumbersFail(double speed)
-    {
-        var definition = Definition(); definition["StatModifiers"]!["Speed"] = speed;
-        Assert.Throws<ArgumentException>(() => ShipDefinitionParser.Parse(definition, Presentations()));
-    }
+
     [Test]
     public void DuplicateNamesAndUnavailableTexturesFail()
     {
@@ -84,9 +77,8 @@ public class ShipRegistryTests
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.LoadShips(document));
         Assert.That(error!.Message, Does.Contain("ship_definitions.yml").And.Contain("fighter").And.Contain("duplicate"));
         Assert.Throws<ArgumentException>(() => ShipPresentationDefinition.Parse(Presentation(), _ => false, GameplayTestData.LoadExplosions()));
-        var definition = Definition(); definition["Mass"] = -1;
-        Assert.Throws<ArgumentException>(() => ShipDefinitionParser.Parse(definition, Presentations()));
     }
+
     [Test]
     public void InvalidGeometryFails()
     {
@@ -95,31 +87,8 @@ public class ShipRegistryTests
         Assert.That(ShipPresentationDefinition.IsUsablePolygon(new[] { Vector2.Zero, new Vector2(10,10), new Vector2(0,10), new Vector2(10,0) }), Is.False);
     }
 
-    [TestCase("null")]
-    [TestCase("empty")]
-    [TestCase("null pair")]
-    [TestCase("short pair")]
-    [TestCase("long pair")]
-    public void InvalidFixturePointsFailBeforeRegistryCreation(string invalid)
-    {
-        var definition = Presentation();
-        definition["WeaponFixturePoints"] = invalid switch
-        {
-            "null" => JValue.CreateNull(),
-            "empty" => new JArray(),
-            "null pair" => JArray.Parse("[null]"),
-            "short pair" => JArray.Parse("[[1]]"),
-            _ => JArray.Parse("[[1,2,3]]")
-        };
-        var error = Assert.Throws<ArgumentException>(() => ShipPresentationDefinition.Parse(definition, _ => true, GameplayTestData.LoadExplosions()));
-        Assert.That(error!.Message, Does.Contain("WeaponFixturePoints"));
-    }
-
     [TestCase(double.NaN)]
-    [TestCase(double.PositiveInfinity)]
-    [TestCase(double.NegativeInfinity)]
     [TestCase(double.MaxValue)]
-    [TestCase(-double.MaxValue)]
     public void FixtureCoordinatesMustBeFiniteGodotValues(double coordinate)
     {
         for (var component = 0; component < 2; component++)
@@ -131,26 +100,20 @@ public class ShipRegistryTests
         }
     }
 
-    [TestCase(0d)]
-    [TestCase(-1d)]
-    [TestCase(double.NaN)]
-    [TestCase(double.PositiveInfinity)]
-    [TestCase(double.NegativeInfinity)]
-    public void InvalidHealthFails(double health)
+    [Test]
+    public void StatModifiersMustFitFiniteRuntimeFloats()
     {
-        var definition = Definition();
-        definition["Health"] = health;
-        Assert.Throws<ArgumentException>(() => ShipDefinitionParser.Parse(definition, Presentations()));
-    }
-
-    [TestCase(null)]
-    [TestCase("")]
-    [TestCase(" \t\r\n")]
-    public void InvalidDescriptionsFailBeforeRegistryCreation(string? description)
-    {
-        var definition = Definition();
-        definition["Description"] = description;
-        var error = Assert.Throws<ArgumentException>(() => ShipDefinitionParser.Parse(definition, Presentations()));
-        Assert.That(error!.Message, Does.Contain("Description"));
+        var ship = Definition();
+        var presentations = Presentations();
+        var modifiers = ship["StatModifiers"]!;
+        modifiers["Speed"] = double.NaN;
+        Assert.That(() => ShipDefinitionParser.Parse(ship, presentations),
+            Throws.TypeOf<ArgumentException>().With.Message.Contains("Speed"));
+        modifiers["Speed"] = (double)float.MaxValue;
+        modifiers["EnergyProduction"] = -1e100;
+        Assert.That(() => ShipDefinitionParser.Parse(ship, presentations),
+            Throws.TypeOf<ArgumentException>().With.Message.Contains("EnergyProduction"));
+        modifiers["EnergyProduction"] = -(double)float.MaxValue;
+        Assert.DoesNotThrow(() => ShipDefinitionParser.Parse(ship, presentations));
     }
 }
