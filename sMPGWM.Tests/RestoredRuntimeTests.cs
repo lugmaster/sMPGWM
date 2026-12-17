@@ -17,8 +17,7 @@ public sealed class RestoredRuntimeTests
         source.InitializeResources();
         source.SetShieldCurrent(30);
         source.AdvanceResources(10);
-        source.AbilityGrants.SetSource("player", new[] { "shieldCapacityBoost" });
-        Assert.That(abilities.Activate("shieldCapacityBoost", new(source, source, 0), 10), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(abilities.Cast("shieldCapacityBoost", new(source, source, 0), 10), Is.EqualTo(AbilityActivationResult.Accepted));
         var saved = source.CaptureState();
         using var restored = new ShipRuntime();
         restored.ApplyTestStats(inputs, 23);
@@ -28,7 +27,6 @@ public sealed class RestoredRuntimeTests
         Assert.That(restored.Revision, Is.EqualTo(source.Revision));
         Assert.That(restored.ConfigurationRevision, Is.EqualTo(source.ConfigurationRevision));
         Assert.That(restored.ActiveBehaviours, Is.EqualTo(source.ActiveBehaviours));
-        Assert.That(restored.AbilityGrants.ContainsSource("player", "shieldCapacityBoost"), Is.True);
         Assert.That(restored.AdvanceResources(10), Is.False);
         restored.InitializeResources();
         Assert.That(restored.Shield.Current, Is.EqualTo(source.Shield.Current));
@@ -49,7 +47,7 @@ public sealed class RestoredRuntimeTests
 
     [TestCase("resources")]
     [TestCase("behaviour")]
-    [TestCase("grants")]
+    [TestCase("cooldown")]
     [TestCase("equipment")]
     public void RejectedStateDoesNotMutatePreparedRuntime(string invalid)
     {
@@ -61,7 +59,7 @@ public sealed class RestoredRuntimeTests
         {
             "resources" => saved with { ShieldCurrent = double.NaN },
             "behaviour" => saved with { Behaviours = new[] { new BehaviourInstance("missing", 1, 20) } },
-            "grants" => saved with { Grants = new[] { new AbilityGrantState(null, new(StatContributionKind.Equipment, 5), new[] { "shieldCapacityBoost" }) } },
+            "cooldown" => saved with { Cooldowns = [new("shieldCapacityBoost", 20, 0)] },
             _ => saved with { Configuration = saved.Configuration with { BatteryIdentity = 1 } }
         };
         using var target = ShipRuntimeFixture.WithShield(100, 12);
@@ -71,7 +69,6 @@ public sealed class RestoredRuntimeTests
         Assert.That(target.Shield, Is.EqualTo(before));
         Assert.That(target.Revision, Is.EqualTo(revision));
         Assert.That(target.ActiveBehaviours, Is.Empty);
-        Assert.That(target.AbilityGrants.Contains("shieldCapacityBoost"), Is.False);
         target.RestoreState(source.CaptureState(), definitions);
         Assert.That(target.Shield, Is.EqualTo(source.Shield));
     }
@@ -83,12 +80,11 @@ public sealed class RestoredRuntimeTests
         using var abilities = new AbilityRuntime(definitions);
         using var source = ShipRuntimeFixture.WithShield(100, 0);
         source.InitializeResources();
-        source.AbilityGrants.SetSource("player", new[] { "shieldCapacityBoost" });
-        Assert.That(abilities.Activate("shieldCapacityBoost", new(source, source, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(abilities.Cast("shieldCapacityBoost", new(source, source, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
         source.Expire(source.ActiveBehaviours[0].Deadline);
         using var resumed = new AbilityRuntime(definitions);
         resumed.RestoreSequence(abilities.CaptureSequence());
-        Assert.That(resumed.Activate("shieldCapacityBoost", new(source, source, 0), 2000), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(resumed.Cast("shieldCapacityBoost", new(source, source, 0), 2000), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(source.ActiveBehaviours[0].RuntimeId, Is.EqualTo(2));
         Assert.Throws<ArgumentOutOfRangeException>(() => resumed.RestoreSequence(0));
     }

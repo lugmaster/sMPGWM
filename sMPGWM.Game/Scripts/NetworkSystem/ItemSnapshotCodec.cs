@@ -12,8 +12,8 @@ namespace sMPGWM.Scripts.NetworkSystem;
 internal static class ItemSnapshotCodec
 {
     internal const int MaxInventorySlots = ItemContainer.MaxCapacity;
-    internal const int SlotFields = 12;
-    private const int Quality = 10, Upgrades = 11;
+    internal const int SlotFields = 14;
+    private const int Quality = 10, Upgrades = 11, Cooldowns = 12, Runtimes = 13;
 
     internal static Array Encode(PlayerSession player)
     {
@@ -59,12 +59,21 @@ internal static class ItemSnapshotCodec
                 entry.Add(data.Modifiers.GetIndexById(upgrade.Modifiers[j].Id));
             upgrades.Add(entry);
         }
+        using var deadlines = new Array();
+        foreach (var deadline in item.CooldownDeadlineTicks) deadlines.Add(deadline);
+        using var runtimes = new Array();
+        foreach (var runtime in item.RuntimeSlots)
+        {
+            using var slot = runtime == null ? new Array() :
+                new Array { checked((long)runtime.Id.Value), data.Items.GetIndexById(runtime.DefinitionId), runtime.CooldownDeadlineTicks[0] };
+            runtimes.Add(slot);
+        }
         return new Array { checked((long)item.Id.Value), data.Items.GetIndexById(item.DefinitionId), item.Count,
             item.WeaponRuntimeState?.NextEligibleTick ?? (double)(item.ToolRuntimeState?.NextPulseTick ?? 0),
             item.WeaponRuntimeState?.Sequence ?? item.ToolRuntimeState?.Sequence ?? 0, item.WeaponRuntimeState?.LastAcceptedTick ?? -1,
             item.WeaponRuntimeState?.Revision ?? item.ToolRuntimeState?.Sequence ?? 0, item.WeaponRuntimeState?.Rounds ?? 0,
             item.WeaponRuntimeState?.ReloadStartTick ?? -1, item.WeaponRuntimeState?.ReloadDeadlineTick ?? -1,
-            quality, upgrades };
+            quality, upgrades, deadlines, runtimes };
     }
 
     internal static bool Apply(Array rows, PlayerSession player, System.Action? installAggregate = null)
@@ -103,7 +112,7 @@ internal static class ItemSnapshotCodec
         if (inventoryIdentity <= 0) return false;
         if (inventoryRows.Count < InventoryController.InitialCapacity || inventoryRows.Count > MaxInventorySlots ||
             equipmentRows.Count != ship.EquipmentSyncSlotCount) return false;
-        var identities = new HashSet<long>();
+        var identities = new HashSet<long> { inventoryIdentity, equipmentIdentity };
         if (!DecodeSlots(inventoryRows, identities, out var inventorySlots) ||
             !DecodeSlots(equipmentRows, identities, out var equipmentSlots) ||
             !WeaponGroupSnapshotCodec.TryDecode(groupRows, out var groups, out var equippedConsumables)) return false;
@@ -116,6 +125,8 @@ internal static class ItemSnapshotCodec
 
     internal static bool DecodeSlots(Array rows, HashSet<long> identities, out ItemEntity?[] slots)
     {
+        slots = [];
+        if (rows.Count > MaxInventorySlots) return false;
         slots = new ItemEntity?[rows.Count];
         for (var i = 0; i < rows.Count; i++)
         {
@@ -130,7 +141,8 @@ internal static class ItemSnapshotCodec
             var count = row[2].AsInt64();
             if (id is <= 0 or long.MaxValue || !identities.Add(id) ||
                 !TryResolve(row[1], GameplayDefinitions.Current.Items, out var definition) || count <= 0 || count > definition.StackLimit ||
-                !TryDecodeItem(row, ItemEntityId.FromNetwork(id), definition, (int)count, out slots[i])) return false;
+                !TryDecodeItem(row, ItemEntityId.FromNetwork(id), definition, (int)count, out slots[i]) ||
+                !DecodeAbilities(row, slots[i]!, identities)) return false;
             var next = row[3].AsDouble(); var sequence = row[4].AsInt64(); var last = row[5].AsInt64();
             if (!double.IsFinite(next) || next < 0 || next > SnapshotEnvelope.MaxTick || sequence < 0 || sequence == long.MaxValue ||
                 last < -1 || last > SnapshotEnvelope.MaxTick) return false;
@@ -150,6 +162,35 @@ internal static class ItemSnapshotCodec
             }
             else if (next != 0 || sequence != 0 || last != -1 || row[6].AsInt64() != 0 || row[7].AsInt64() != 0 ||
                 row[8].AsInt64() != -1 || row[9].AsInt64() != -1) return false;
+        }
+        return true;
+    }
+
+    private static bool DecodeAbilities(Array row, ItemEntity item, HashSet<long> identities)
+    {
+        if (row[Cooldowns].VariantType != Variant.Type.Array || row[Runtimes].VariantType != Variant.Type.Array) return false;
+        using var deadlines = row[Cooldowns].AsGodotArray();
+        using var runtimes = row[Runtimes].AsGodotArray();
+        if (deadlines.Count != item.CooldownDeadlineTicks.Length || runtimes.Count != item.RuntimeSlots.Length) return false;
+        for (var index = 0; index < deadlines.Count; index++)
+        {
+            if (deadlines[index].VariantType != Variant.Type.Int || deadlines[index].AsInt64() is < 0 or > SnapshotEnvelope.MaxTick)
+                return false;
+            item.CooldownDeadlineTicks[index] = deadlines[index].AsInt64();
+        }
+        for (var index = 0; index < runtimes.Count; index++)
+        {
+            if (runtimes[index].VariantType != Variant.Type.Array) return false;
+            using var slot = runtimes[index].AsGodotArray();
+            if (slot.Count == 0) continue;
+            if (slot.Count != 3 || slot[0].VariantType != Variant.Type.Int || slot[2].VariantType != Variant.Type.Int ||
+                slot[0].AsInt64() is <= 0 or long.MaxValue || !identities.Add(slot[0].AsInt64()) ||
+                slot[2].AsInt64() is < 0 or > SnapshotEnvelope.MaxTick ||
+                !TryResolve(slot[1], GameplayDefinitions.Current.Items, out var definition) || !item.CanInstall(index, definition))
+                return false;
+            var runtime = new ItemEntity(ItemEntityId.FromNetwork(slot[0].AsInt64()), definition, 1);
+            runtime.CooldownDeadlineTicks[0] = slot[2].AsInt64();
+            item.RuntimeSlots[index] = runtime;
         }
         return true;
     }

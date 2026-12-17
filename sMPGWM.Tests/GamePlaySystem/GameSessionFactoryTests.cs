@@ -268,7 +268,7 @@ public class GameSessionFactoryTests
             Assert.That(float.IsFinite(ship.GlobalRotation), Is.True);
             Assert.That(ship.Velocity.IsFinite(), Is.True);
             Assert.That(ship.ShipRuntime.IsEnemy, Is.True);
-            Assert.That(ship.ShipRuntime.Energy.Capacity, Is.Zero);
+            Assert.That(ship.ShipRuntime.Energy.Capacity, Is.EqualTo(20));
             Assert.That(ship.GetNode<Sprite2D>("ShipVisuals/Sprite2D").IsVisibleInTree(), Is.True);
         }
         Assert.That(aliens, Is.EqualTo(enabled ? 2 : 0));

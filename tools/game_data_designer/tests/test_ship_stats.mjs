@@ -15,7 +15,7 @@ documents = {str(path.relative_to(root).as_posix()): yaml.safe_load(path.read_te
              for path in [root / "ship_definitions.yml", root / "loadouts/loadouts.yml",
                           root / "projectile_definitions.yml", root / "mass_classes.yml", *root.glob("items/*.yml")]}
 records = [{"kind": r.kind, "id": i, "value": value_at(documents[r.document], r.pointer)}
-           for i, r in enumerate(describe_entities(documents)) if r.kind in ("ships", "items", "loadouts", "projectiles")]
+           for i, r in enumerate(describe_entities(documents)) if r.kind in ("ships", "items", "loadouts", "projectiles", "flights")]
 records.append({"kind": "settings", "id": "document:mass_classes.yml", "document": "mass_classes.yml",
                 "value": documents["mass_classes.yml"]})
 print(json.dumps(records))
@@ -118,14 +118,34 @@ test('energy budget distinguishes firing demand, boost and battery exhaustion', 
   assert.equal(preview().equipment.find(entry => entry.weapon).weapon.dps, 2.8 * (60 * 60 / (236 + 90)));
 });
 
-test('area damage comes from the projectile and reload from the launcher', () => {
+test('area damage and reload come from the launcher', () => {
   const data = structuredClone(saved);
   data.loadouts.get('starter').value.Equipment.find(entry => entry.Slot === 'weapon_1').ItemId = 'rocket_launcher_mk1';
   const weapon = () => preview(data).equipment.find(entry => entry.weapon).weapon;
   assert.equal(weapon().damage, 120);
   assert.equal(weapon().dps, 60);
-  data.projectiles.get('rocket_mk1').value.AreaDamage.Damage = 140;
+  data.items.get('rocket_launcher_mk1').value.Damage = 140;
   assert.equal(weapon().dps, 70);
+  for (const [tier, damage] of [90, 142.5, 207, 283.5, 372].entries()) {
+    const slot = data.loadouts.get('starter').value.Equipment.find(entry => entry.Slot === 'weapon_1');
+    slot.ItemId = 'hazardous_rocket_launcher_mk' + (tier + 1);
+    assert.equal(weapon().damage, damage);
+    assert.equal(weapon().dps, damage / 2);
+    assert.equal(weapon().maxLifetimeMs, 3000);
+  }
+});
+
+test('a renamed runtime keeps its slot and contributes mass once', () => {
+  const data = structuredClone(records);
+  const starter = data.find(record => record.kind === 'loadouts' && record.value.Id === 'starter');
+  const amp = {Slot: 'hightech_slot_1', ItemId: 'psionic_amplifier', RuntimeIds: [null, 'psionic_runtime_infection']};
+  starter.value.Equipment.push(amp);
+  const runtime = data.find(record => record.kind === 'items' && record.value.Id === amp.RuntimeIds[1]);
+  const drafts = new Map([[String(runtime.id), {value: {...runtime.value, Id: 'custom_infection', Mass: 7}}]]);
+  const result = () => preview(statCatalogue(data, drafts));
+  assert.equal(result().stats.Mass, preview().stats.Mass + 15 + 7);
+  amp.RuntimeIds[0] = amp.RuntimeIds[1];
+  assert.throws(result, /Duplicate runtime ability/);
 });
 
 test('only hitscan weapons have a range and projectile weapons use flight time', () => {
@@ -153,7 +173,7 @@ test('lasers and consumable types share tool capacity', () => {
   const data = structuredClone(saved);
   const loadout = data.loadouts.get('starter').value;
   data.items.get('basic_tool_fixture').value.ToolSlots = 1;
-  loadout.SelectedAbilities.push({Kind: 'Consumable', Key: 'heal-mock-item', AbilityId: 'heal'});
+  loadout.SelectedAbilities.push({Kind: 'Consumable', Key: 'repair_drone', AbilityId: 'raiseHealth'});
   assert.doesNotThrow(() => preview(data));
   loadout.Equipment.push({Slot: 'tool_1', ItemId: 'mining_laser_mk1'});
   assert.throws(() => preview(data), /Insufficient tool slots/);

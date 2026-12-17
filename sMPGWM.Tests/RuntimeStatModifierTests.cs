@@ -139,8 +139,7 @@ public sealed class RuntimeStatModifierTests
             new(ShipStat.Speed, StatModifierOperation.Increased, .2),
             new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 25)
         });
-        original.AbilityGrants.SetSource("player", new[] { "shieldCapacityBoost" });
-        Assert.That(abilities.Activate("shieldCapacityBoost", new(original, original, 0), 0),
+        Assert.That(abilities.Cast("shieldCapacityBoost", new(original, original, 0), 0),
             Is.EqualTo(AbilityActivationResult.Accepted));
         var saved = original.CaptureState();
         using var restored = new ShipRuntime();
@@ -190,7 +189,6 @@ public sealed class RuntimeStatModifierTests
         var weapon = (WeaponItemDefinition)definitions.Items.GetById("vulcan_mk1");
         var heavy = (WeaponItemDefinition)definitions.Items.GetById("hercules_mk1");
         var original = host.ResolveWeaponValues(weapon);
-        host.AbilityGrants.SetSource("player", ["shieldCapacityBoost"]);
 
         void Confirm()
         {
@@ -202,7 +200,7 @@ public sealed class RuntimeStatModifierTests
         }
 
         var revision = replica.StatSourceRevision;
-        Assert.That(abilities.Activate("shieldCapacityBoost", new(host, host, 0), 0),
+        Assert.That(abilities.Cast("shieldCapacityBoost", new(host, host, 0), 0),
             Is.EqualTo(AbilityActivationResult.Accepted));
         Confirm();
         Assert.That(replica.StatSourceRevision, Is.GreaterThan(revision));
@@ -338,8 +336,7 @@ public sealed class RuntimeStatModifierTests
         {
             new(ShipStat.Speed, StatModifierOperation.Flat, 30)
         });
-        original.AbilityGrants.SetSource("player", new[] { "shieldCapacityBoost" });
-        Assert.That(abilities.Activate("shieldCapacityBoost", new(original, original, 0), 0),
+        Assert.That(abilities.Cast("shieldCapacityBoost", new(original, original, 0), 0),
             Is.EqualTo(AbilityActivationResult.Accepted));
         var valid = original.CaptureState();
         var rejectedSource = new StatContributionSource(
@@ -375,7 +372,6 @@ public sealed class RuntimeStatModifierTests
         Assert.That(target.Revision, Is.EqualTo(revision));
         Assert.That(target.ConfigurationRevision, Is.EqualTo(configurationRevision));
         Assert.That(target.ActiveBehaviours, Is.Empty);
-        Assert.That(target.AbilityGrants.Contains("shieldCapacityBoost"), Is.False);
         Assert.That(notifications, Is.Zero);
         target.RestoreState(valid, definitions);
         Assert.That(target.ResolvedShipStats, Is.EqualTo(original.ResolvedShipStats));

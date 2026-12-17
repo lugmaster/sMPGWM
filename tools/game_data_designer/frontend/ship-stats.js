@@ -8,8 +8,8 @@ const categories = {hightech_slot_1: 'hightech_slot', hightech_slot_2: 'hightech
   tool_1: 'mining_lasers', tool_2: 'repairing_lasers'};
 
 export function statCatalogue(records, drafts = new Map(), invalid = new Map()) {
-  const catalogue = {ships: new Map(), loadouts: new Map(), items: new Map(), projectiles: new Map(), settings: new Map()};
-  const renamedItems = new Map();
+  const catalogue = {ships: new Map(), loadouts: new Map(), items: new Map(), projectiles: new Map(), flights: new Map(), settings: new Map()};
+  const renames = {items: new Map(), projectiles: new Map(), flights: new Map()};
   for (const record of records) {
     if (!Object.hasOwn(catalogue, record.kind)) continue;
     const id = String(record.id);
@@ -20,15 +20,25 @@ export function statCatalogue(records, drafts = new Map(), invalid = new Map()) 
     if (group.has(key)) throw new Error(`Duplicate ${record.kind} identifier “${key}”. Check the drafts.`);
     const error = draft?.conflict ? 'Conflicting draft' : draft && invalid.has(id) ? 'Invalid draft' : '';
     group.set(key, {id, value, error});
-    if (record.kind === 'items' && record.value.Id !== key) renamedItems.set(record.value.Id, key);
+    if (renames[record.kind] && record.value.Id !== key) renames[record.kind].set(record.value.Id, key);
   }
   // Apply the same reference rewrites as Store._draft_documents without editing the board.
-  if (renamedItems.size) {
+  if (renames.items.size) {
+    const renamed = id => renames.items.get(id) ?? id;
     for (const loadout of catalogue.loadouts.values()) {
       if (loadout.error) continue;
-      const equipment = loadout.value.Equipment.map(entry => renamedItems.has(entry.ItemId)
-        ? {...entry, ItemId: renamedItems.get(entry.ItemId)} : entry);
+      const equipment = loadout.value.Equipment.map(entry => ({
+        ...entry, ItemId: renamed(entry.ItemId), RuntimeIds: entry.RuntimeIds?.map(renamed),
+      }));
       loadout.value = {...loadout.value, Equipment: equipment};
+    }
+  }
+  for (const [changes, records, field] of [[renames.projectiles, catalogue.items, 'ProjectileId'],
+    [renames.flights, catalogue.projectiles, 'FlightId']]) {
+    if (!changes.size) continue;
+    for (const record of records.values()) {
+      if (!record.error && changes.has(record.value[field]))
+        record.value = {...record.value, [field]: changes.get(record.value[field])};
     }
   }
   return catalogue;
@@ -45,7 +55,7 @@ function equipmentFor(loadout, items) {
   const equipment = new Map();
   const consumables = loadout.SelectedAbilities.filter(entry => entry.Kind === 'Consumable');
   let usedTools = new Set(consumables.map(entry => entry.Key)).size;
-  for (const {Slot: slot, ItemId: id} of loadout.Equipment) {
+  for (const {Slot: slot, ItemId: id, RuntimeIds: runtimes = []} of loadout.Equipment) {
     if (!slots.includes(slot)) throw new Error(`Unknown slot “${slot}”.`);
     if (equipment.has(slot)) throw new Error(`Duplicate slot “${slot}”.`);
     const item = read(items, id, `item for ${slot}`);
@@ -54,7 +64,20 @@ function equipmentFor(loadout, items) {
       : (categories[slot] ?? slot) === category;
     if (!accepts) throw new Error(item.DisplayName + ' does not fit ' + slot + '.');
     if (toolCategories.has(category)) usedTools++;
-    equipment.set(slot, item);
+    if (runtimes.length > (item.RuntimeSlots?.Count ?? 0)) throw new Error('Too many runtimes in ' + slot + '.');
+    let mass = item.Mass;
+    const skills = new Set(item.Abilities?.map(entry => entry.AbilityId));
+    for (const runtimeId of runtimes) {
+      if (runtimeId === null) continue;
+      const runtime = read(items, runtimeId, 'runtime');
+      if (runtime.CategoryId !== item.RuntimeSlots.CategoryId)
+        throw new Error(runtime.DisplayName + ' does not fit ' + item.DisplayName + '.');
+      const skill = runtime.Abilities[0].AbilityId;
+      if (skills.has(skill)) throw new Error('Duplicate runtime ability ' + skill + '.');
+      skills.add(skill);
+      mass += runtime.Mass;
+    }
+    equipment.set(slot, mass === item.Mass ? item : {...item, Mass: mass});
   }
   const first = equipment.get('hightech_slot_1'), second = equipment.get('hightech_slot_2');
   if (first && first.Id === second?.Id) throw new Error('Duplicate high-tech module ' + first.Id + '.');
@@ -76,9 +99,10 @@ function equipmentFor(loadout, items) {
   return slots.filter(slot => equipment.has(slot)).map(slot => ({slot, item: equipment.get(slot)}));
 }
 
-function weaponStats(item, projectiles) {
+function weaponStats(item, {projectiles, flights}) {
   const projectile = item.ProjectileId && read(projectiles, item.ProjectileId, 'projectile');
-  const damage = projectile?.AreaDamage?.Damage ?? item.Damage;
+  const flight = projectile && read(flights, projectile.FlightId, 'flight');
+  const damage = item.Damage;
   const rate = Math.min(steps, item.AttackSpeed);
   const supply = item.Supply;
   const magazine = supply.AmmoCapacity ?? 0;
@@ -90,7 +114,7 @@ function weaponStats(item, projectiles) {
     const lastShot = Math.ceil((magazine - 1) * period - 1e-9);
     shots = magazine * steps / (lastShot + ticks);
   }
-  return {rate, damage, maxLifetimeMs: projectile?.MaxLifetimeMs, reloadMs: ticks ? ticks * 1000 / steps : null,
+  return {rate, damage, maxLifetimeMs: flight?.MaxLifetimeMs, reloadMs: ticks ? ticks * 1000 / steps : null,
     dps: shots * damage, active: rate * (supply.EnergyPerShot ?? 0)};
 }
 
@@ -203,7 +227,7 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
   for (const entry of equipment) {
     const {item} = entry;
     if (weaponCategories.has(item.CategoryId)) {
-      entry.weapon = weaponStats(item, catalogue.projectiles);
+      entry.weapon = weaponStats(item, catalogue);
       entry.active = entry.weapon.active;
       firing += entry.active;
     } else if (toolCategories.has(item.CategoryId)) {

@@ -205,7 +205,7 @@ public class EquipmentTransferTests
     [TestCase(7, 10, 7, 10)]
     public void Merges_ConserveCountsAndExpectedIdentities(int sourceCount, int destinationCount, int remaining, int total)
     {
-        Seed((0, "mock_standard_consumable", sourceCount), (1, "mock_standard_consumable", destinationCount));
+        Seed((0, "repair_drone", sourceCount), (1, "repair_drone", destinationCount));
         var before = _inventoryImpl.InventorySnapshot;
         var result = Move(ItemCellAddress.Inventory(0), ItemCellAddress.Inventory(1));
         Assert.That(result, Is.EqualTo(destinationCount == 10 ? TransferResult.NoChange : TransferResult.Success));
@@ -226,7 +226,7 @@ public class EquipmentTransferTests
     [Test]
     public void DifferentDefinitions_SwapAndEmptyDestinationsMoveWithoutGrowing()
     {
-        Seed((0, "mock_standard_consumable", 7), (1, "lithium_ore", 8));
+        Seed((0, "repair_drone", 7), (1, "lithium_ore", 8));
         var before = _inventoryImpl.InventorySnapshot;
         Assert.That(Move(ItemCellAddress.Inventory(0), ItemCellAddress.Inventory(1)), Is.EqualTo(TransferResult.Success));
         Assert.That(_inventoryImpl.InventorySnapshot.Slots[0], Is.SameAs(before.Slots[1]));
@@ -387,7 +387,7 @@ public class EquipmentTransferTests
     [Test]
     public void HoverValidation_DoesNotAllocateOrPublishEvenForPartialMerges()
     {
-        Seed((0, "mock_standard_consumable", 7), (1, "mock_standard_consumable", 8));
+        Seed((0, "repair_drone", 7), (1, "repair_drone", 8));
         var request = Request(ItemCellAddress.Inventory(0), ItemCellAddress.Inventory(1));
         var before = _inventoryImpl.InventorySnapshot;
         var notifications = 0;

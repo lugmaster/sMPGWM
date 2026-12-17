@@ -16,7 +16,7 @@ EffectDefinitions:
     Value: 0.1
 - Id: shieldRecharge
   DisplayName: shieldRecharge
-  Description: "Restore 50% maximum Shield; self-only restriction belongs to its ability."
+  Description: "Restore 50% of the target's maximum shield."
   Kind: RestoreResource
   StatId: shield
   Amount:
@@ -107,16 +107,13 @@ EffectDefinitions:
   Description: "Apply energyProductionSurge using its admission and stacking rules."
   Kind: ApplyBehaviour
   BehaviourId: energyProductionSurge
-- Id: energyStorageMalfunction
-  DisplayName: energyStorageMalfunction
-  Description: "Apply energyStorageMalfunction using its admission and stacking rules."
-  Kind: ApplyBehaviour
+- Id: psionic_drain
+  DisplayName: Psionic Drain
+  Description: "Create a stationary cloud that disrupts enemy batteries."
+  Kind: CreateArea
   BehaviourId: energyStorageMalfunction
-- Id: maxHealthRot
-  DisplayName: maxHealthRot
-  Description: "Apply maxHealthRot using its admission and stacking rules."
-  Kind: ApplyBehaviour
-  BehaviourId: maxHealthRot
+  TargetingId: hostileArea
+  DurationMs: 5000
 - Id: overheating
   DisplayName: overheating
   Description: "Apply overheating using its admission and stacking rules."
@@ -132,24 +129,12 @@ EffectDefinitions:
   Description: "Apply shieldCapacityBoost using its admission and stacking rules."
   Kind: ApplyBehaviour
   BehaviourId: shieldCapacityBoost
-- Id: disruptionArea
-  DisplayName: disruptionArea
-  Description: "Apply disruption to hostile mechanical ships in the impact area."
-  Kind: SearchArea
-  TargetingId: hostileMechanicalArea
-  EffectId: applyDisrupted
 - Id: disruptiveExplosion
   DisplayName: disruptiveExplosion
-  Description: "Deliver an EMP projectile; impact performs an area search."
+  Description: "Launch a projectile that disrupts hostile mechanical ships in the blast."
   Kind: LaunchProjectile
   ProjectileId: empBall
-  ImpactEffectId: disruptionArea
-- Id: infectionProjectile
-  DisplayName: infectionProjectile
-  Description: "Deliver the same Infection application through a projectile."
-  Kind: LaunchProjectile
-  ProjectileId: infectionBolt
-  ImpactEffectId: infection
+  PresentationId: emp_ball
 - Id: cloak
   DisplayName: Cloak
   Description: "Hide from hostile targeting and drop shields. Activate again to decloak."
@@ -166,3 +151,13 @@ EffectDefinitions:
   Description: "Jump to an empty position in range while preserving momentum."
   Kind: Teleport
   Range: 450
+- Id: energyProductionPenalty
+  DisplayName: Energy Production Penalty
+  Description: "Reduce the target's energy production by 25% for 2.5 seconds."
+  Kind: ApplyBehaviour
+  BehaviourId: energyProductionPenalty
+- Id: miningEfficiencyBoost
+  DisplayName: Mining Efficiency Boost
+  Description: "Increase mining efficiency by 20 percentage points for ten seconds."
+  Kind: ApplyBehaviour
+  BehaviourId: miningEfficiencyBoost

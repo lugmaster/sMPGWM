@@ -41,14 +41,6 @@ properties:
           - string
           - 'null'
           pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
-        AbilityIds:
-          type: array
-          uniqueItems: true
-          items:
-            type: string
-            pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
-            maxLength: 64
-          minItems: 1
         BehaviourGrants:
           type: array
           items:
@@ -111,6 +103,57 @@ properties:
           type: integer
           minimum: 1
           maximum: 5
+        Abilities:
+          type: array
+          minItems: 0
+          maxItems: 64
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - AbilityId
+            - CooldownMs
+            - Costs
+            properties:
+              AbilityId:
+                type: string
+                pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+                maxLength: 64
+              CooldownMs:
+                type: number
+                title: Cooldown (ms)
+                maximum: 3600000
+                minimum: 0
+              Costs:
+                type: array
+                default: []
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - StatId
+                  - Amount
+                  properties:
+                    StatId:
+                      const: energy_storage
+                    Amount:
+                      type: number
+                      exclusiveMinimum: 0
+                      maximum: 1.7976931348623157e+308
+        RuntimeSlots:
+          type: object
+          additionalProperties: false
+          required:
+          - Count
+          - CategoryId
+          properties:
+            Count:
+              type: integer
+              minimum: 1
+              maximum: 3
+              default: 3
+            CategoryId:
+              const: psionic_runtime
   SchemaVersion:
     type: string
     const: '4.0'

@@ -27,13 +27,15 @@ internal static class GameplaySnapshotCodec
         (s.HasEngine ? 1 : 0) | (s.HasHull ? 2 : 0) | (s.HasShieldGenerator ? 4 : 0) |
         (s.HasReactor ? 8 : 0) | (s.HasBattery ? 16 : 0);
 
-    internal static Godot.Collections.Array Encode(string entity, ShipGameplaySyncState state)
+    internal static Godot.Collections.Array Encode(string entity, ShipGameplaySyncState state, GameplayCatalogues? data = null, Func<string, int>? entityIndex = null)
     {
+        data ??= GameplayDefinitions.Current;
         using var behaviours = new Godot.Collections.Array();
         foreach (var active in state.Behaviours)
         {
-            using var row = new Godot.Collections.Array { active.DefinitionId, active.RuntimeId, active.Deadline,
-                (int)active.Source.Kind, active.Source.Index };
+            using var row = new Godot.Collections.Array { data.Behaviours.GetIndexById(active.DefinitionId), active.RuntimeId, active.Deadline,
+                (int)active.Source.Kind, active.Source.Index, active.Faction, active.NextTick, active.EarnedTicks, active.Suppressed, active.FadeDeadline,
+                active.CasterId == null ? 0 : entityIndex?.Invoke(active.CasterId) ?? 0 };
             behaviours.Add(row);
         }
         using var conditions = new Godot.Collections.Array();
@@ -41,7 +43,7 @@ internal static class GameplaySnapshotCodec
         using var cooldowns = new Godot.Collections.Array();
         foreach (var cooldown in state.Cooldowns)
         {
-            using var row = new Godot.Collections.Array { cooldown.AbilityId, cooldown.Deadline };
+            using var row = new Godot.Collections.Array { data.AbilityDefinitions.GetIndexById(cooldown.AbilityId), cooldown.Deadline, cooldown.Owner };
             cooldowns.Add(row);
         }
         var s = state.ResolvedShipStats;
@@ -89,7 +91,7 @@ internal static class GameplaySnapshotCodec
         return true;
     }
 
-    internal static bool TryDecode(Godot.Collections.Array rows, GameplayCatalogues definitions, out GameplaySnapshotEntry[] entries)
+    internal static bool TryDecode(Godot.Collections.Array rows, GameplayCatalogues definitions, out GameplaySnapshotEntry[] entries, Func<int, string?>? resolve = null)
     {
         entries = Array.Empty<GameplaySnapshotEntry>();
         if (rows.Count > 64) return false;
@@ -102,7 +104,7 @@ internal static class GameplaySnapshotCodec
             using var rowValue = rows[i];
             if (rowValue.VariantType != Variant.Type.Array) return false;
             using var row = rowValue.AsGodotArray();
-            if (!TryDecodeRow(row, definitions, buffer) || !entities.Add(buffer.Entity)) return false;
+            if (!TryDecodeRow(row, definitions, buffer, resolve) || !entities.Add(buffer.Entity)) return false;
             for (var j = 0; j < buffer.Behaviours.Count; j++)
                 if (!instances.Add(buffer.Behaviours[j].RuntimeId)) return false;
             decoded[i] = buffer.ToEntry();
@@ -111,7 +113,7 @@ internal static class GameplaySnapshotCodec
         return true;
     }
 
-    internal static bool TryDecodeRow(Godot.Collections.Array row, GameplayCatalogues definitions, GameplaySnapshotBuffer decoded)
+    internal static bool TryDecodeRow(Godot.Collections.Array row, GameplayCatalogues definitions, GameplaySnapshotBuffer decoded, Func<int, string?>? resolve = null)
     {
         if (row.Count != FieldCount) return false;
         using var entityValue = row[0];
@@ -179,18 +181,30 @@ internal static class GameplaySnapshotCodec
             using var behaviourValue = values[j];
             if (behaviourValue.VariantType != Variant.Type.Array) return false;
             using var value = behaviourValue.AsGodotArray();
-            if (value.Count != 5 || value[0].VariantType != Variant.Type.String ||
+            if (value.Count != 11 || value[10].VariantType != Variant.Type.Int || value[10].AsInt64() is < 0 or > int.MaxValue || value[0].VariantType != Variant.Type.Int ||
+                value[5].VariantType != Variant.Type.Int || value[6].VariantType != Variant.Type.Int ||
+                value[7].VariantType != Variant.Type.Int || value[8].VariantType != Variant.Type.Bool ||
+                value[9].VariantType != Variant.Type.Int ||
                 value[1].VariantType != Variant.Type.Int || value[2].VariantType != Variant.Type.Int ||
                 value[3].VariantType != Variant.Type.Int || value[4].VariantType != Variant.Type.Int) return false;
-            var id = value[0].AsString(); var instance = value[1].AsInt64(); var deadline = value[2].AsInt64();
+            var defIndex = value[0].AsInt64();
+            if (defIndex < 0 || defIndex >= definitions.Behaviours.All.Count ||
+                value[5].AsInt64() is < 0 or > int.MaxValue || value[7].AsInt64() is < 0 or > int.MaxValue) return false;
+            var id = definitions.Behaviours.All[(int)defIndex].Id;
+            var instance = value[1].AsInt64(); var deadline = value[2].AsInt64();
             var kind = value[3].AsInt64(); var sourceIndex = value[4].AsInt64();
-            if (kind < 0 || kind > (int)BehaviourSourceKind.Area || sourceIndex < 0 || sourceIndex > int.MaxValue) return false;
+            if (kind < 0 || kind > (int)BehaviourSourceKind.Cloud || sourceIndex < 0 || sourceIndex > int.MaxValue) return false;
             var source = new BehaviourSource((BehaviourSourceKind)kind, (int)sourceIndex);
-            var decodedBehaviour = new BehaviourInstance(id, instance, deadline) { Source = source };
-            if (id.Length > 64 || !definitions.Behaviours.TryGetById(id, out var definition) || instance <= 0 ||
-                !decodedBehaviour.HasValidLifetime || decodedBehaviour.IsSourceBound != (definition.ContinuousDamage != null)) return false;
-            for (var k = 0; k < behaviours.Count; k++)
-                if (behaviours[k].DefinitionId == id && behaviours[k].Source == source || behaviours[k].RuntimeId == instance) return false;
+            var casterIndex = value[10].AsInt32();
+            var caster = casterIndex == 0 ? null : resolve?.Invoke(casterIndex);
+            if (casterIndex != 0 && caster == null) return false;
+            var decodedBehaviour = new BehaviourInstance(id, instance, deadline)
+            {
+                Source = source, CasterId = caster,
+                Faction = value[5].AsInt32(), NextTick = value[6].AsInt64(),
+                EarnedTicks = value[7].AsInt32(), Suppressed = value[8].AsBool(), FadeDeadline = value[9].AsInt64()
+            };
+            if (!decodedBehaviour.ValidFor(definitions, tick, behaviours, behaviours.Count)) return false;
             behaviours.Add(decodedBehaviour);
         }
         decoded.Entity = entity; decoded.Revision = revision; decoded.Current = current;
@@ -211,16 +225,19 @@ internal static class GameplaySnapshotCodec
             using var cooldownValue = cooldownRows[i];
             if (cooldownValue.VariantType != Variant.Type.Array) return false;
             using var cooldown = cooldownValue.AsGodotArray();
-            if (cooldown.Count != 2 || cooldown[0].VariantType != Variant.Type.String ||
+            if (cooldown.Count != 3 || cooldown[0].VariantType != Variant.Type.Int || cooldown[2].VariantType != Variant.Type.Int ||
                 cooldown[1].VariantType != Variant.Type.Int) return false;
-            var ability = cooldown[0].AsString();
+            var abilityIndex = cooldown[0].AsInt64();
+            if (abilityIndex < 0 || abilityIndex >= definitions.AbilityDefinitions.All.Count) return false;
+            var ability = definitions.AbilityDefinitions.All[(int)abilityIndex].Id;
+            var owner = cooldown[2].AsInt64();
             var deadline = cooldown[1].AsInt64();
-            if (!definitions.AbilityDefinitions.TryGetById(ability, out _) || deadline <= 0) return false;
+            if (!new AbilityCooldownState(ability, deadline, owner).ValidFor(definitions, tick)) return false;
             for (var j = 0; j < decoded.Cooldowns.Count; j++)
-                if (decoded.Cooldowns[j].AbilityId == ability) return false;
-            decoded.Cooldowns.Add(new(ability, deadline));
+                if (decoded.Cooldowns[j].AbilityId == ability && decoded.Cooldowns[j].Owner == owner) return false;
+            decoded.Cooldowns.Add(new(ability, deadline, owner));
         }
-        try { ShipRuntime.ValidateSyncShape(decoded); }
+        try { ShipRuntime.ValidateSyncShape(decoded, definitions.AbilityDefinitions); }
         catch (ArgumentException) { return false; }
         return true;
     }

@@ -30,6 +30,9 @@ public partial class InventoryMenu : GameOverlayMenu
     private ItemHotbarController? _hotbar;
     private ItemPointerOverlay? _pointerOverlay;
     private StackSplitDialog _splitDialog = null!;
+    private PopupMenu _abilityChooser = null!;
+    private HotbarAssignmentRequest? _pendingAssignment;
+    private ItemEntity? _pendingSource;
     private ClickableIcon? _sourceIcon;
     private Texture2D? _carriedTexture;
     private ClickableIcon? _hoverIcon;
@@ -72,6 +75,7 @@ public partial class InventoryMenu : GameOverlayMenu
         UnbindHotbar();
         if (controller == null) return;
         _hotbar = controller;
+        if (_equipmentView != null) _equipmentView.RuntimeHotbar = controller;
         _interaction?.BindHotbar(controller);
         if (_hotbar != null) _hotbar.Changed += OnViewChanging;
         foreach (var icon in view.Icons) RegisterCell(icon);
@@ -82,6 +86,7 @@ public partial class InventoryMenu : GameOverlayMenu
         CancelInteraction();
         if (_hotbar != null) _hotbar.Changed -= OnViewChanging;
         _hotbar = null;
+        if (_equipmentView != null) _equipmentView.RuntimeHotbar = null;
         _interaction?.BindHotbar(null);
         foreach (var cell in new List<ClickableIcon>(_cells))
             if (cell.Binding is ItemCellBinding { IsHotbar: true }) UnregisterCell(cell);
@@ -95,12 +100,41 @@ public partial class InventoryMenu : GameOverlayMenu
         if (_interaction != null)
         {
             _interaction.Placement = PlaceVisual;
+            _interaction.ChooseAbility = ChooseAbility;
             _interaction.EquipConsumable = EquipConsumable;
             _interaction.PlacementCompleted = result =>
             {
                 if (result is not (TransferResult.Success or TransferResult.Pending)) _viewState.ClearPendingPlacement();
             };
         }
+    }
+
+    private void ChooseAbility(ItemEntity source, HotbarAssignmentRequest assignment)
+    {
+        _pendingAssignment = assignment;
+        _pendingSource = source;
+        _abilityChooser.Clear();
+        for (var index = 0; index < source.AbilityCount; index++)
+        {
+            var entry = source.GetAbility(index);
+            var ability = GameplayDataSystem.GameplayDefinitions.Current.AbilityDefinitions.GetById(entry.AbilityId);
+            var text = $"{ability.DisplayName}    {entry.EnergyCost:0.##} energy    {entry.CooldownMs / 1000:0.##} s";
+            if (ability.Icon?.IconTexture is { } icon) _abilityChooser.AddIconItem(icon, text, index);
+            else _abilityChooser.AddItem(text, index);
+        }
+        _abilityChooser.AddSeparator();
+        _abilityChooser.AddItem("Cancel", source.AbilityCount);
+        _abilityChooser.Position = (Vector2I)GetViewport().GetMousePosition();
+        _abilityChooser.Popup();
+    }
+
+    private void ConfirmAbility(long index)
+    {
+        if (_pendingSource == null || _pendingAssignment is not { } assignment ||
+            (ulong)index >= (ulong)_pendingSource.AbilityCount) return;
+        _hotbar?.Assign(assignment with { AbilityId = _pendingSource.GetAbility((int)index).AbilityId });
+        _pendingSource = null;
+        _pendingAssignment = null;
     }
 
     private TransferResult EquipConsumable(string id, long revision, bool commit)
@@ -154,6 +188,8 @@ public partial class InventoryMenu : GameOverlayMenu
         foreach (var cell in _inventoryView.Cells) RegisterCell(cell);
         foreach (var cell in _equipmentView.Cells) RegisterCell(cell);
         foreach (var cell in _equipmentView.ConsumableCells) RegisterCell(cell);
+        foreach (var cell in _equipmentView.RuntimeCells) RegisterCell(cell);
+        _equipmentView.RuntimeHotbar = _hotbar;
     }
 
     private void BindPresentation(IInventoryView inventory, IEquipmentView equipment, InventoryViewState state)
@@ -207,6 +243,9 @@ public partial class InventoryMenu : GameOverlayMenu
     protected override void OnReady()
     {
         base.OnReady();
+        _abilityChooser = new PopupMenu { Name = "AbilityChooser" };
+        AddChild(_abilityChooser);
+        _abilityChooser.IdPressed += ConfirmAbility;
         _splitDialog = new StackSplitDialog { Name = "StackSplitDialog" };
         AddChild(_splitDialog);
         _inventoryView = GetNode<InventoryContainer>("%PlayerInventory/%InventoryContainer");
@@ -252,6 +291,9 @@ public partial class InventoryMenu : GameOverlayMenu
 
     internal void Suspend()
     {
+        if (IsInstanceValid(_abilityChooser)) _abilityChooser.Hide();
+        _pendingSource = null;
+        _pendingAssignment = null;
         _equipmentView?.Stats.Bind(null);
         DismissTooltips();
         _viewState?.ClearPendingPlacement();
@@ -360,7 +402,20 @@ public partial class InventoryMenu : GameOverlayMenu
         if (_inventory != null) _equipmentView.RenderConsumables(snapshot, _inventory.InventorySnapshot);
     }
     private void RefreshView() => RenderInventory(_inventory!.InventorySnapshot);
-    private void OnViewChanging() { _mappingVersion++; CancelInteraction(); }
+    private void OnViewChanging()
+    {
+        if (_pendingAssignment is { } assignment &&
+            (assignment.InventoryRevision != _inventory?.InventorySnapshot.Revision ||
+             assignment.EquipmentRevision != _equipment?.EquipmentSnapshot.Revision ||
+             assignment.HotbarRevision != _hotbar?.Revision))
+        {
+            _abilityChooser.Hide();
+            _pendingSource = null;
+            _pendingAssignment = null;
+        }
+        _mappingVersion++;
+        CancelInteraction();
+    }
     private void OnUserViewChanging() { _viewState.ClearPendingPlacement(); OnViewChanging(); }
     private void ItemTransferRejected(string _) => _viewState.ClearPendingPlacement();
 
@@ -585,6 +640,7 @@ public partial class InventoryMenu : GameOverlayMenu
         }
         var feedback = result switch
         {
+            TransferResult.Success when target!.RuntimeSlot != null => "Install runtime",
             TransferResult.Success when target!.IsConsumableCell => "Equip this consumable type",
             TransferResult.NoChange when target?.IsConsumableCell == true => "Already equipped",
             TransferResult.Success => target!.IsHotbar ? "Assign or move hotbar link" : "Place item",

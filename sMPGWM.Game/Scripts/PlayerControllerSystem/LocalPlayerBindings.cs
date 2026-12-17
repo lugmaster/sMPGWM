@@ -38,6 +38,9 @@ internal sealed class LocalPlayerBindings : IDisposable
         hotbar.Changed += HotbarChanged;
         hotbar.EquipmentAbilitiesAvailable = () => _network.ItemBaselineReady && _boundShip?.ShipRuntime is { IsAlive: true, AbilityAdmissionAvailable: true };
         hotbar.AbilityAvailable = AbilityAvailable;
+        hotbar.Deadline = (id, source) => _boundShip?.ShipRuntime.AbilityDeadline(id, source) ?? 0;
+        hotbar.Tick = transfers.Tick = () => _boundShip == null ? 0 :
+            _network.AbilityPresentationTick(_boundShip.ShipRuntime.AuthoritativeTick);
         Bind(player.PlayerSession);
     }
 
@@ -76,10 +79,11 @@ internal sealed class LocalPlayerBindings : IDisposable
         _hotbar.InvalidateAvailability();
     }
 
-    private bool AbilityAvailable(string id)
+    private bool AbilityAvailable(AbilitySourceEntry entry, AbilitySource source)
     {
+        var id = entry.AbilityId;
         if (!_network.ItemBaselineReady || _boundShip?.ShipRuntime is not { IsAlive: true, AbilityAdmissionAvailable: true } runtime ||
-            runtime.IsAbilityOnCooldown(id, runtime.AuthoritativeTick)) return false;
+            runtime.IsAbilityOnCooldown(id, source, _network.AbilityPresentationTick(runtime.AuthoritativeTick))) return false;
         var ability = _network.AbilityRuntime.GameplayCatalogues.AbilityDefinitions.GetById(id);
         for (var blocked = 0; blocked < ability.BlockedByConditions.Count; blocked++)
             for (var condition = 0; condition < runtime.Conditions.Count; condition++)
@@ -181,6 +185,8 @@ internal sealed class LocalPlayerBindings : IDisposable
         UnbindPresentation();
         _hotbar.EquipmentAbilitiesAvailable = null;
         _hotbar.AbilityAvailable = null;
+        _hotbar.Deadline = null;
+        _hotbar.Tick = _transfers.Tick = null;
         _selectionShip = null;
     }
 }

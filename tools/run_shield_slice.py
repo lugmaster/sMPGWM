@@ -80,7 +80,8 @@ for staged_file in sorted((project / 'Scripts').rglob('*.cs')): # TEST-SUPPORT: 
 staged_metadata = f"sourceSha256={staged_digest.hexdigest()} detachedLateJoin={options.detached_latejoin} baseline={options.baseline} comparison={options.comparison_workload} players={players} impaired={options.impaired} movement={options.movement} stagedUtc={time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}\n" # TEST-SUPPORT: SCENARIO-SOURCE-5 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 scenario_config = project / 'config/config.cfg' # TEST-SUPPORT: SHIELD-ISOLATE-SPAWNS-001 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 scenario_config.write_text(scenario_config.read_text().replace('use_dev_spawning_fixture=true', 'use_dev_spawning_fixture=false')) # TEST-SUPPORT: SHIELD-ISOLATE-SPAWNS-002 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-subprocess.run(['dotnet', 'build', str(project / 'sMPGWM.csproj')], check=True, stdout=subprocess.DEVNULL) # TEST-SUPPORT: EQUIP-STAGE-008 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+print(f'Staged project: {project}', flush=True)
+subprocess.run(['dotnet', 'build', str(project / 'sMPGWM.csproj'), '-clp:ErrorsOnly'], check=True) # TEST-SUPPORT: EQUIP-STAGE-008 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 if options.variants: # TEST-SUPPORT: ABILITY-PROCESS-005 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     import yaml # TEST-SUPPORT: ABILITY-PROCESS-006 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     import copy # TEST-SUPPORT: ABILITY-PROCESS-007 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
@@ -98,10 +99,13 @@ if options.variants: # TEST-SUPPORT: ABILITY-PROCESS-005 | Tests: sMPGWM.Tests.A
             variant['Modifiers'][0]['Value'] = 25 # TEST-SUPPORT: ABILITY-PROCESS-021 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         rows.append(variant) # TEST-SUPPORT: ABILITY-PROCESS-022 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         file.write_text(yaml.safe_dump(document, sort_keys=False), encoding='utf-8') # TEST-SUPPORT: ABILITY-PROCESS-023 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+if not options.baseline:
+    import yaml
     item_file = project / 'assets/game_data/entities/items/shield_generator.yml' # TEST-SUPPORT: EQUIP-STAGE-009 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     item_data = yaml.safe_load(item_file.read_text()) # TEST-SUPPORT: EQUIP-STAGE-010 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     for item in item_data['Items']: # TEST-SUPPORT: EQUIP-STAGE-011 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-        if item['Id'] == 'plasma_field_deflector': item['AbilityIds'] = ['shieldVariant'] # TEST-SUPPORT: EQUIP-STAGE-012 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+        skill = 'shieldVariant' if options.variants and item['Id'] == 'plasma_field_deflector' else 'shieldCapacityBoost'
+        item['Abilities'] = [{'AbilityId': skill, 'CooldownMs': 0, 'Costs': []}] # TEST-SUPPORT: EQUIP-STAGE-012 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     item_file.write_text(yaml.safe_dump(item_data, sort_keys=False), encoding='utf-8') # TEST-SUPPORT: EQUIP-STAGE-013 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 processes = [] # TEST-SUPPORT: SHIELD-PROCESS-021 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
 stop_proxy = threading.Event() # TEST-SUPPORT: SHIELD-PROCESS-022 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
@@ -154,12 +158,13 @@ try: # TEST-SUPPORT: SHIELD-PROCESS-065 | Tests: sMPGWM.Tests.AbilityGameplayPro
         time.sleep(max(0, started + delay - time.monotonic())) # TEST-SUPPORT: SHIELD-PROCESS-068 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         stream = (logs / (name + '.log')).open('w', encoding='utf-8') # TEST-SUPPORT: SHIELD-PROCESS-069 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         environment = dict(os.environ, APPDATA=str(logs / name / 'userdata')) # TEST-SUPPORT: SHIELD-PROCESS-070 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+        environment['SMPGWM_TEST_CLIENT_INDEX'] = name.removeprefix('client-') if role == 'client' else '0'
         process = subprocess.Popen([engine, '--headless', '--path', str(project), '--', '--shield-check-' + role] + (['--detached-latejoin'] if options.detached_latejoin else []) + (['--comparison-workload'] if options.comparison_workload else []) + (['--steam-smoke'] if options.steam_smoke else []) + (['--exercise-movement'] if options.movement else []) + (['--ability-variants'] if options.variants else []) + (['--shield-check-proxy'] if options.impaired and role == 'client' else []), stdout=stream, stderr=subprocess.STDOUT, env=environment) # TEST-SUPPORT: ABILITY-PROCESS-026 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         processes.append((name, process, stream)) # TEST-SUPPORT: SHIELD-PROCESS-072 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         print(f'{name}: started at {time.monotonic() - started:.1f}s', flush=True) # TEST-SUPPORT: SHIELD-PROCESS-073 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     success = True # TEST-SUPPORT: SHIELD-PROCESS-074 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
     for name, process, stream in processes: # TEST-SUPPORT: SHIELD-PROCESS-075 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
-        code = process.wait(timeout=105) # TEST-SUPPORT: SHIELD-PROCESS-076 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
+        code = process.wait(timeout=160) # TEST-SUPPORT: SHIELD-PROCESS-076 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         stream.close() # TEST-SUPPORT: SHIELD-PROCESS-077 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         print(f'{name}: exit={code}', flush=True) # TEST-SUPPORT: SHIELD-PROCESS-078 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests
         content = (logs / (name + ".log")).read_text(encoding="utf-8") # TEST-SUPPORT: SHIELD-PROCESS-079 | Tests: sMPGWM.Tests.AbilityGameplayProcessTests

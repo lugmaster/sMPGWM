@@ -54,6 +54,7 @@ public class EnemySpawningTests
         ship.CaptureGameplaySyncState(state);
         Assert.That(replica.ApplyGameplaySyncState(state), Is.True);
         Assert.That(replica.ResolvedShipStats, Is.EqualTo(ship.Definition.Enemy!.Stats));
+        Assert.That(replica.ShipRuntime.Energy.Current, Is.EqualTo(20));
         Assert.That(replica.MovementEnabled, Is.True);
         Assert.That(replica.ShipRuntime.ShieldProtectionAvailable, Is.True);
         Assert.That(replica.ShipRuntime.WeaponsAvailable, Is.True);
@@ -101,6 +102,7 @@ public class EnemySpawningTests
             Assert.That(world.Entities[ship.EntityId], Is.SameAs(ship));
             Assert.That(ship.EntityId, Is.Not.EqualTo(identity));
             Assert.That(ship.ShipRuntime.IsAlive, Is.True);
+            Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(20));
             Assert.That(ship.Visible, Is.True);
             Assert.That(world.Loot.Drops, Has.Count.EqualTo(1));
             ship.ShipRuntime.SetHealthCurrent(0);
@@ -126,19 +128,21 @@ public class EnemySpawningTests
             var agentState = ship.Agent.CaptureState();
             Assert.That(agentState.Waypoint, Is.EqualTo(1));
             using var abilities = new AbilityRuntime(GameplayTestData.Load());
+            ship.ShipRuntime.CommitConfiguration(1);
             ship.Agent.Step(world, abilities, 1);
             var saved = world.CaptureState(1, abilities.CaptureSequence());
             Assert.That(saved.Ships[0].Equipment, Is.Null);
             Assert.That(saved.Ships[0].Inventory, Is.Null);
-            Assert.That(saved.Ships[0].Runtime.Grants, Is.Empty);
+            Assert.That(saved.Ships[0].Runtime.EnergyCurrent, Is.EqualTo(15));
             Assert.That(saved.Ships[0].AbilitySelection, Is.Empty);
             restored.RestoreState(saved);
             var replica = restored.Entities[ship.EntityId];
             Assert.That(restored.ItemStore.IsEmpty, Is.True);
+            Assert.That(replica.ShipRuntime.Energy.Current, Is.EqualTo(15));
             Assert.That(replica.Agent!.ControlledShip, Is.SameAs(replica));
             Assert.That(replica.Agent.CaptureState(), Is.EqualTo(agentState));
-            Assert.That(replica.ShipRuntime.IsAbilityOnCooldown("shieldCapacityBoost", 1800), Is.True);
-            Assert.That(replica.ShipRuntime.IsAbilityOnCooldown("shieldCapacityBoost", 1801), Is.False);
+            Assert.That(replica.ShipRuntime.IsEnemyAbilityOnCooldown("shieldCapacityBoost", 1800), Is.True);
+            Assert.That(replica.ShipRuntime.IsEnemyAbilityOnCooldown("shieldCapacityBoost", 1801), Is.False);
         }
         finally { world.Free(); restored.Free(); }
     }

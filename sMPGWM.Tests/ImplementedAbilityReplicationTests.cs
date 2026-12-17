@@ -17,10 +17,8 @@ public sealed class ImplementedAbilityReplicationTests
         var definitions = GameplayTestData.Load();
         using var abilities = new AbilityRuntime(definitions);
         using var host = ShipRuntimeFixture.WithCombatSystems();
-        host.AbilityGrants.SetSource("skill", new[] { ability });
         using var enemy = new ShipRuntime(100);
         enemy.SetFaction(2);
-        enemy.AbilityGrants.SetSource("skill", new[] { ability });
         var caster = ability == "disrupted" ? enemy : host;
         using var context = new TestWorldContext(authoritative: false);
         var world = context.GameWorld;
@@ -31,7 +29,7 @@ public sealed class ImplementedAbilityReplicationTests
         string? Resolve(int index) => index == 1 ? replica.EntityId : null;
         using (var baseline = new Godot.Collections.Array { publisher.Encode(1, host.CaptureForSync())! })
             Assert.That(receiver.Apply(baseline, world, definitions, Resolve), Is.True);
-        Assert.That(abilities.Activate(ability, new(caster, host, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(abilities.Cast(ability, new(caster, host, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
         host.AdvanceResources(1);
         using (var changed = new Godot.Collections.Array { publisher.Encode(1, host.CaptureForSync())! })
             Assert.That(receiver.Apply(changed, world, definitions, Resolve), Is.True);
@@ -59,13 +57,13 @@ public sealed class ImplementedAbilityReplicationTests
         Assert.That(replica.ShipRuntime.ShieldProtectionAvailable, Is.True);
         Assert.That(replica.ShipRuntime.ResolvedShipStats.EnergyProduction, Is.EqualTo(20));
         Assert.That(replica.ShipRuntime.ExplainStat(ShipStat.EnergyProduction).Modifiers, Is.Empty);
-        Assert.That(replica.ShipRuntime.IsAbilityOnCooldown(ability, expiration), Is.EqualTo(ability != "disrupted"));
+        Assert.That(replica.ShipRuntime.IsAbilityOnCooldown(ability, new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), expiration), Is.EqualTo(ability != "disrupted"));
     }
 
     private static void AssertEffect(ShipRuntime runtime, string ability)
     {
         Assert.That(runtime.ActiveBehaviours, Has.Count.EqualTo(1));
-        Assert.That(runtime.IsAbilityOnCooldown(ability, 1), Is.EqualTo(ability != "disrupted"));
+        Assert.That(runtime.IsAbilityOnCooldown(ability, new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 1), Is.EqualTo(ability != "disrupted"));
         if (ability == "disrupted")
         {
             Assert.That(runtime.Conditions, Does.Contain("disrupted"));

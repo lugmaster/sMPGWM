@@ -133,8 +133,7 @@ public sealed class HealthResourceTests
         ship.InitializeResources();
         ship.SetHealthCurrent(74);
         var health = ship.Health;
-        ship.AbilityGrants.SetSource("player", new[] { "shieldCapacityBoost" });
-        Assert.That(abilities.Activate("shieldCapacityBoost", new(ship, ship, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(abilities.Cast("shieldCapacityBoost", new(ship, ship, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(ship.Health, Is.EqualTo(health));
         ship.ApplyTestStats(inputs with { Armor = 80, ShieldCapacity = 200, EnergyStorage = 300 }, 2);
         Assert.That(ship.Health, Is.EqualTo(health));

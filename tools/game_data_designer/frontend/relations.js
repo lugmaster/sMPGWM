@@ -19,8 +19,9 @@ export function relationChoices(snapshot, document, prefix) {
         if (rule.only_when) restricted = true;
         continue;
       }
+      const where = rule.target_where;
       return snapshot.records.filter(record => record.kind === rule.target_kind &&
-        (!rule.target_where || record.value[rule.target_where.field] === rule.target_where.equals)).map(record => ({
+        (!where || (where.in ?? [where.equals]).includes(record.value[where.field]))).map(record => ({
         value: record.key,
         label: record.value.DisplayName || record.value.Name ? `${record.value.DisplayName || record.value.Name} (${record.key})` : String(record.key),
       }));

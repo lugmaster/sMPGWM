@@ -79,12 +79,23 @@ Categories:
   DisplayName: Heavy Weapons
   Icon: IconsOne.Warfare.AmmoRocketMissileRPG
   Description: "Requires the heavy weapon upgrade and the second mount."
-- Id: consumable
+- Id: psionic_runtime
+  TabCategoryId: modules
+  DisplayName: Psionic Runtimes
+  Icon: IconsTwo.Lorc.Brain
+  Description: "Install in a psionic amplifier to grant a reusable skill."
+- Id: drone
   TabCategoryId: consumable
   CanStack: true
-  DisplayName: Consumables
+  DisplayName: Drones
   Icon: IconsOne.Alchemy.PotionVialBottleHeartHealthLifeFull
-  Description: "An item that can be consumed to trigger an effect."
+  Description: "Use a drone on your own ship, an ally or an enemy. Each drone has its own target requirements."
+- Id: kit
+  TabCategoryId: consumable
+  CanStack: true
+  DisplayName: Kits
+  Icon: IconsTwo.Delapouite.Lockpicks
+  Description: "Use a kit on your own ship only."
 - Id: resource
   TabCategoryId: crafting
   CanStack: true

@@ -12,10 +12,10 @@ public sealed class AbilitySelectionCodecTests
     {
         AbilitySelectionEntry[] entries =
         [
-            new("shieldCapacityBoost", AbilitySourceKind.Equipment, "shield_generator"),
-            new("shieldCapacityBoost", AbilitySourceKind.Grant, "pilot"),
-            new("revive", AbilitySourceKind.AllShips, ""),
-            new("heal", AbilitySourceKind.Consumable, "heal-mock-item")
+            new("shieldRecharge", AbilitySourceKind.Equipment, "shield_generator"),
+            new("shieldCapacityBoost", AbilitySourceKind.Consumable, "shield_stabilizing_drone"),
+            new("salvageDrones", AbilitySourceKind.Consumable, "salvage_drones"),
+            new("raiseHealth", AbilitySourceKind.Consumable, "repair_drone")
         ];
         using var rows = AbilitySelectionCodec.Encode(entries);
         Assert.That(AbilitySelectionCodec.TryDecode(rows, out var decoded), Is.True);
@@ -35,7 +35,7 @@ public sealed class AbilitySelectionCodecTests
     [TestCase("too many")]
     public void MalformedPlayerSelectionIsRejected(string fault)
     {
-        using var row = new Array { "shieldCapacityBoost", (int)AbilitySourceKind.Equipment, "shield_generator" };
+        using var row = new Array { 0, (int)AbilitySourceKind.Equipment, 2 };
         using var rows = new Array { row };
         switch (fault)
         {
@@ -43,9 +43,9 @@ public sealed class AbilitySelectionCodecTests
             case "extra field": row.Add(1); break;
             case "kind overflow": row[1] = (long)uint.MaxValue + 1; break;
             case "unknown kind": row[1] = -1; break;
-            case "empty slot": row[2] = ""; break;
-            case "named global": row[1] = (int)AbilitySourceKind.AllShips; break;
-            case "oversized id": row[0] = new string('x', 65); break;
+            case "empty slot": row[2] = -1; break;
+            case "named global": row[1] = 99; break;
+            case "oversized id": row[0] = long.MaxValue; break;
             case "too many": for (var i = 0; i < 20; i++) rows.Add(row); break;
         }
         Assert.That(AbilitySelectionCodec.TryDecode(rows, out var entries), Is.False);

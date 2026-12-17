@@ -41,7 +41,8 @@ public sealed class CloakDetectionTests
         Assert.That(sensors.ScanTarget, Is.SameAs(target));
         var locked = ProjectileTarget.Select(world, observer, 2, _ => target.EntityId);
         Assert.That(locked.ShipId, Is.EqualTo(target.EntityId));
-        target.ShipRuntime.StartCloak("cloak", 1, 40, 360);
+        var device = target.EquipmentController.EquipmentSnapshot.Slots[moduleSlot]!;
+        target.ShipRuntime.StartCloak("cloak", 1, 40, 360, (long)device.Id.Value, device);
         Assert.That(sensors.ScanTarget, Is.Null);
         Assert.That(sensors.ContactCount, Is.Zero);
         Assert.That(visuals.Modulate.A, Is.Zero);
@@ -52,7 +53,7 @@ public sealed class CloakDetectionTests
         Assert.That(sensors.CloakPings.Length, Is.EqualTo(1));
         Assert.That(sensors.CloakPings[0], Is.EqualTo(new Vector2(200, 0)));
         var health = target.ShipRuntime.Health.Current;
-        ProjectileBlast.Apply(world, target.GlobalPosition, 10, observer.EntityId, 1, null, 0, DamageRequest.Neutral(5), 1);
+        ProjectileBlast.Apply(world, target.GlobalPosition, 10, observer.EntityId, 1, null, 0, DamageRequest.Neutral(5), 1, new ShipController[10], out _);
         Assert.That(target.ShipRuntime.Health.Current, Is.LessThan(health));
         Assert.That(target.ShipRuntime.IsCloaked, Is.True);
         target.Position += new Vector2(0, 30);
@@ -81,7 +82,9 @@ public sealed class CloakDetectionTests
         Assert.That(visuals.Modulate.A, Is.InRange(.1f, .9f));
         ItemFixture.MoveAway(world.ItemStore, target.EquipmentController.ItemContainer, moduleSlot);
         Assert.That(target.ShipRuntime.IsCloaked, Is.False);
-        Assert.That(target.ShipRuntime.IsAbilityOnCooldown("cloak", 122), Is.True);
+        Assert.That(target.ShipRuntime.AbilityCooldowns, Is.Empty);
+        Assert.That(world.ItemStore.GetItem(device.Id).CooldownDeadlineTicks[0],
+            Is.EqualTo(target.ShipRuntime.AuthoritativeTick + 360));
         Assert.That(visuals.Modulate.A, Is.EqualTo(1));
     }
 
@@ -108,7 +111,7 @@ public sealed class CloakDetectionTests
             PhysicsServer2D.BodySetMode(target.GetRid(), PhysicsServer2D.BodyMode.Static);
             PhysicsServer2D.BodyAddShape(target.GetRid(), shape);
             PhysicsServer2D.BodySetState(target.GetRid(), PhysicsServer2D.BodyState.Transform, target.GlobalTransform);
-            target.ShipRuntime.StartCloak("cloak", 1, 40, 360);
+            target.ShipRuntime.StartCloak("cloak", 1, 40, 360, 1, null);
             Assert.That(target.ShipRuntime.IsCloaked, Is.True);
             ray.Prepare(world, observer);
             Assert.That(ray.Cast(observer.GlobalPosition, observer.GlobalPosition + Vector2.Right * 400).Target, Is.SameAs(target));
@@ -128,7 +131,7 @@ public sealed class CloakDetectionTests
         var slot = equipment.FindSlot("tool_1");
         var laser = ItemFixture.Place(world.ItemStore, equipment.ItemContainer, slot, "mining_laser_mk1");
         ship.AdvanceResources(new SimulationStep(0));
-        ship.ShipRuntime.StartCloak("cloak", 1, 40, 360);
+        ship.ShipRuntime.StartCloak("cloak", 1, 40, 360, 1, null);
         using var tools = new ToolSimulation(world);
         ship.SelectedTools = ToolSelection.Mining;
         tools.QueueToggle(1, player.ControlGeneration, equipment.Revision - 1, slot, (long)laser.Id.Value);
@@ -151,7 +154,7 @@ public sealed class CloakDetectionTests
         using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
         target.GlobalPosition = new Vector2(200, 0);
         target.AdvanceResources(new SimulationStep(0));
-        target.ShipRuntime.StartCloak("cloak", 1, 40, 360);
+        target.ShipRuntime.StartCloak("cloak", 1, 40, 360, 1, null);
         void Step(long tick)
         {
             target.AdvanceResources(new SimulationStep(tick));

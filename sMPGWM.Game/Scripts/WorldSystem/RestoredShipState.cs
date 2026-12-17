@@ -11,6 +11,7 @@ namespace sMPGWM.Scripts.WorldSystem;
 public sealed record RestoredShipState(EntitySpawnRecord Entity, ItemContainerState? Inventory, ItemContainerState? Equipment,
     ShipRuntimeState Runtime, ShipMovementState Movement)
 {
+    internal Guid ShipInstanceId { get; init; }
     public StationDockingState Docking { get; init; }
     internal SensorSystem.CloakRadarSample? CloakPing { get; init; }
     public GamePlaySystem.HostileShipAgentState? HostileShipAgentState { get; init; }

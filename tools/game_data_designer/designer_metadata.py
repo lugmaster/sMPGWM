@@ -31,6 +31,8 @@ def reference_rules(documents):
             rules.append(rule)
         for field, kind in arrays.items():
             rule = {'document': document, 'path': ['**', field, '*'], 'target_kind': kind}
+            if field == 'RuntimeIds':
+                rule['target_where'] = {'field': 'CategoryId', 'equals': 'psionic_runtime'}
             if field == 'OfferedModifierIds':
                 if document == 'items/shard_definitions.yml':
                     rule['target_where'] = {'field': 'Operation', 'equals': 'Flat'}
@@ -45,5 +47,6 @@ def reference_rules(documents):
                               'target_kind': kind, 'when': {'sibling': 'ItemId', 'equals': item_id}, 'only_when': True})
         if document == 'loadouts/loadouts.yml':
             rules.append({'document': document, 'path': ['Loadouts', '*', 'SelectedAbilities', '*', 'Key'],
-                          'target_kind': 'items', 'when': {'sibling': 'Kind', 'equals': 'Consumable'}})
+                          'target_kind': 'items', 'when': {'sibling': 'Kind', 'equals': 'Consumable'},
+                          'target_where': {'field': 'CategoryId', 'in': ['drone', 'kit']}})
     return rules

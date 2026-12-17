@@ -74,8 +74,44 @@ internal static class GameplayDefinitionParser
     public static AbilityDefinition Ability(JToken r) => new(
         Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"), r["Icon"] is { Type: JTokenType.String } icon ? IconReferences.GetReference((string)icon!) : null,
         Text(r, "TargetingId"), Text(r, "EffectId"), EnumValue<ActivationKind>(r, "Activation"),
-        Number(r, "CooldownMs"), List(r["Costs"], c => new AbilityCost(Text(c, "StatId"), Number(c, "Amount"))),
-        EnumValue<AbilityAvailability>(r, "Availability"), Strings(r, "BlockedByConditions"));
+        Strings(r, "BlockedByConditions"));
+
+    public static AbilitySourceEntry[] Abilities(JToken? entries)
+    {
+        if (entries == null) return Array.Empty<AbilitySourceEntry>();
+        if (entries is not JArray rows || rows.Count > ShipSystem.ShipRuntime.MaxAbilityCooldowns)
+            throw new ArgumentException($"{entries.Path}: invalid ability list.");
+        var result = new AbilitySourceEntry[rows.Count];
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            if (row is not JObject { Count: 3 } || row["AbilityId"]?.Type != JTokenType.String ||
+                row["CooldownMs"]?.Type is not (JTokenType.Integer or JTokenType.Float))
+                throw new ArgumentException($"{row.Path}: invalid ability entry.");
+            var id = Text(row, "AbilityId");
+            if (id.Length is < 1 or > 64 || !char.IsAsciiLetter(id[0]))
+                throw new ArgumentException($"{row.Path}: invalid ability id '{id}'.");
+            foreach (var c in id)
+                if (!char.IsAsciiLetterOrDigit(c) && c != '_') throw new ArgumentException($"{row.Path}: invalid ability id '{id}'.");
+            if (row["Costs"] is not JArray costs || row["CooldownMs"] == null)
+                throw new ArgumentException($"{row.Path}: '{id}' requires CooldownMs and Costs.");
+            foreach (var cost in costs)
+                if (cost is not JObject { Count: 2 } || cost["StatId"]?.Type != JTokenType.String ||
+                    cost["Amount"]?.Type is not (JTokenType.Integer or JTokenType.Float))
+                    throw new ArgumentException($"{cost.Path}: invalid cost for '{id}'.");
+            var entry = new AbilitySourceEntry(id, Number(row, "CooldownMs"),
+                List(costs, c => new AbilityCost(Text(c, "StatId"), Number(c, "Amount"))));
+            if (entry.CooldownMs is < 0 or > 3600000 || !double.IsFinite(entry.EnergyCost))
+                throw new ArgumentException($"{row.Path}: invalid cooldown or cost for '{id}'.");
+            foreach (var cost in entry.Costs)
+                if (cost.StatId != "energy_storage" || cost.Amount <= 0)
+                    throw new ArgumentException($"{row.Path}: invalid cost '{cost.StatId}' for '{id}'.");
+            for (var j = 0; j < i; j++)
+                if (result[j].AbilityId == id) throw new ArgumentException($"{row.Path}: duplicate ability '{id}'.");
+            result[i] = entry;
+        }
+        return result;
+    }
 
     private static ModifierDefinition Modifier(JToken r) => new(Text(r, "StatId"),
         EnumValue<ModifierValueKind>(r, "ValueKind"), EnumValue<ModifierOperation>(r, "Operation"), Number(r, "Value"));
@@ -101,8 +137,10 @@ internal static class GameplayDefinitionParser
             lethal == null ? null : new(Number(lethal, "HealthFraction"), (bool)lethal["ConsumeOnSuccess"]!),
             periodic == null ? null : new(Number(periodic, "IntervalMs"), EnumValue<PeriodicFirstTick>(periodic, "FirstTick"),
                 (bool)periodic["TickAtExpiration"]!, Modifier(periodic["Modifier"]!),
-                Strings(periodic, "BlockedByConditions"), EnumValue<BlockedTickPolicy>(periodic, "BlockedTickPolicy")))
+                Strings(periodic, "BlockedByConditions"), EnumValue<BlockedTickPolicy>(periodic, "BlockedTickPolicy"),
+                Number(periodic, "MaxPerTarget")))
         {
+            FadeOutMs = OptionalNumber(r, "FadeOutMs") ?? 0,
             ContinuousDamage = continuous == null ? null : new(Text(continuous, "DamageSourceId"),
                 Number(continuous, "DamagePerSecond"), EnumValue<AreaIntensityFalloff>(continuous, "Falloff"))
         };
@@ -130,7 +168,8 @@ internal static class GameplayDefinitionParser
             case "Sequence": return new SequenceEffect(id, name, description, Strings(r, "EffectIds"), (bool)r["ContinueOnFailure"]!);
             case "DealDamage": return new DealDamageEffect(id, name, description, Text(r, "DamageSourceId"), Number(r, "Amount"));
             case "SearchArea": return new SearchAreaEffect(id, name, description, Text(r, "TargetingId"), Text(r, "EffectId"));
-            case "LaunchProjectile": return new LaunchProjectileEffect(id, name, description, Text(r, "ProjectileId"), Text(r, "ImpactEffectId"));
+            case "CreateArea": return new CreateAreaEffect(id, name, description, Text(r, "TargetingId"), Text(r, "BehaviourId"), Number(r, "DurationMs"));
+            case "LaunchProjectile": return new LaunchProjectileEffect(id, name, description, Text(r, "ProjectileId"), Text(r, "PresentationId"));
             default: throw new ArgumentException($"Kind: unknown effect '{r["Kind"]}'.");
         }
     }

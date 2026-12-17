@@ -52,13 +52,6 @@ properties:
           type: integer
           minimum: 2
           maximum: 2147483646
-        AbilityIds:
-          type: array
-          items:
-            type: string
-            pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
-            maxLength: 64
-          minItems: 1
         BehaviourGrants:
           type: array
           items:

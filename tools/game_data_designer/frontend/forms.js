@@ -141,7 +141,8 @@ export function createForm(container, {
         checkbox.checked = current === null;
         checkbox.addEventListener('change', () => assign(path,
             checkbox.checked ? null : defaultValue({...resolved, type: resolved.type.filter(type => type !== 'null')}, rootSchema), true));
-        row.append(checkbox, document.createTextNode('Null'));
+        const runtimeSlot = path.at(-2) === 'RuntimeIds';
+        row.append(checkbox, document.createTextNode(runtimeSlot ? 'Empty slot' : 'Null'));
         wrapper.append(row);
         return current === null;
     }
@@ -200,7 +201,7 @@ export function createForm(container, {
     function renderValue(wrapper, resolved, path, label) {
         const current = get(data, path);
         if (nullableSwitch(wrapper, resolved, current, path)) {
-            wrapper.append(element('span', 'schema-null-value', 'null'));
+            if (path.at(-2) !== 'RuntimeIds') wrapper.append(element('span', 'schema-null-value', 'null'));
             return;
         }
         const type = fieldType(resolved, current);
@@ -343,7 +344,10 @@ export function createForm(container, {
         wrapper.append(body);
         for (let index = 0; index < current.length; index++) {
             const itemSchema = Array.isArray(resolved.items) ? resolved.items[index] ?? resolved.additionalItems ?? {} : resolved.items ?? {};
-            renderNode(body, itemSchema, path.concat(index), `[${index}]`, false, current.length > (resolved.minItems ?? 0));
+            const runtime = path.at(-1) === 'RuntimeIds';
+            const label = runtime ? `Runtime slot ${index + 1}` : `[${index}]`;
+            const removable = current.length > (resolved.minItems ?? 0) && (!runtime || index === current.length - 1);
+            renderNode(body, itemSchema, path.concat(index), label, false, removable);
         }
         const maximum = resolved.maxItems ?? (Array.isArray(resolved.items) && resolved.additionalItems === false ? resolved.items.length : Infinity);
         const addButton = button('Add item', () => {

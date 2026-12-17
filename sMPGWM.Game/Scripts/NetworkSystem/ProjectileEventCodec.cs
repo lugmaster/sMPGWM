@@ -19,7 +19,7 @@ public static class ProjectileEventCodec
         if (profileCount is < 1 or > ShotEventCodec.MaxProfiles || (uint)value.Profile >= profileCount ||
             value.Session == Guid.Empty || value.Tick is < 0 or > SnapshotEnvelope.MaxTick ||
             value.Entity < 0 || value.Generation is < 0 or > SnapshotEnvelope.MaxTick ||
-            value.Item is 0 or >= long.MaxValue || value.Sequence is <= 0 or long.MaxValue) return false;
+            !ProjectileEvent.ValidSource(value.Item, value.Sequence) || value.IsAbility && value.Muzzle != 0) return false;
         if (IsFlight(value.Kind))
             return (value.Entity > 0 || value.Kind != ProjectileEventKind.Launch) && value.Muzzle >= 0 &&
                 value.Origin.IsFinite() && value.Velocity.IsFinite() && value.Velocity != default &&
@@ -52,7 +52,7 @@ public static class ProjectileEventCodec
             if (!MatchesBatch(value, session, cutoff, flight, profileCount))
                 throw new ArgumentException("Invalid projectile event.");
             writer.Byte((byte)value.Kind); writer.Byte((byte)value.Profile);
-            writer.Long(value.Tick); writer.Long((long)value.Item); writer.Long(value.Sequence);
+            writer.Long(value.Tick); writer.Long(unchecked((long)value.Item)); writer.Long(value.Sequence);
             writer.Int(value.Entity); writer.Long(value.Generation);
             if (flight)
             {

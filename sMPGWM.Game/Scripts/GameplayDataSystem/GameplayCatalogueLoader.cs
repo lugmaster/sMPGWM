@@ -122,9 +122,13 @@ public static class GameplayCatalogueLoader
         DefinitionSet<ExplosionDefinition> explosions)
     {
         var sources = new DefinitionSet<DamageSourceDefinition>(CatalogueParser.Load(DamageSources, read), DamageSources.Source);
-        var projectiles = new Catalogue<ProjectileDefinition>(ProjectileSource, row => ProjectileDefinition.Parse(row, sources));
+        var document = read(ProjectileSource);
+        var flightSource = ProjectileSource with { RootKey = "Flights" };
+        var flights = new DefinitionSet<ProjectileFlightDefinition>(
+            CatalogueParser.Parse(document, flightSource, ProjectileFlightDefinition.Parse), flightSource);
+        var projectiles = CatalogueParser.Parse(document, ProjectileSource, row => ProjectileDefinition.Parse(row, flights));
         return new(new PresentationCatalogues(read(PresentationCatalogues.Source), explosions),
-            new DefinitionSet<ProjectileDefinition>(CatalogueParser.Load(projectiles, read), ProjectileSource), sources);
+            new DefinitionSet<ProjectileDefinition>(projectiles, ProjectileSource), sources);
     }
 
     public static IReadOnlyList<CatalogueSource> Sources { get; } = Array.AsReadOnly(new[]
@@ -147,8 +151,14 @@ public static class GameplayCatalogueLoader
         CatalogueParser.WithSource(ItemCatalogueLoader.CategorySource, () =>
         {
             foreach (var category in categories.All)
+            {
                 if (!tabs.TryGetById(category.TabCategoryId, out _))
                     throw new ArgumentException($"Category '{category.Id}' references unknown TabCategoryId '{category.TabCategoryId}'.");
+                if ((category.Id is "drone" or "kit") != (category.TabCategoryId == "consumable"))
+                    throw new ArgumentException($"Category '{category.Id}', TabCategoryId '{category.TabCategoryId}': only drone and kit belong in consumable.");
+                if (category.Id == "psionic_runtime" && (category.TabCategoryId != "modules" || category.CanStack))
+                    throw new ArgumentException("Category 'psionic_runtime' requires TabCategoryId 'modules' and cannot stack.");
+            }
             return true;
         });
         var (sounds, explosions) = LoadExplosions(read, textureAvailable);

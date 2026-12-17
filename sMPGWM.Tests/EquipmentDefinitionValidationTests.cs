@@ -62,15 +62,20 @@ public sealed class EquipmentDefinitionValidationTests
     }
 
     [Test]
-    public void HightechAbilityRequiresActivationCost()
+    public void HightechModuleCanProvideAFreeSkillWithoutADelay()
     {
-        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        var data = GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file != "ability_definitions.yml") return;
-            var abilities = (Newtonsoft.Json.Linq.JArray)document["AbilityDefinitions"]!;
-            GameplayTestData.Find(abilities, "cloak")["Costs"] = new Newtonsoft.Json.Linq.JArray();
-        }));
-        Assert.That(error!.Message, Does.Contain("cloaking_device").And.Contain("energy cost"));
+            if (file != "hightech_slot.yml") return;
+            var items = (Newtonsoft.Json.Linq.JArray)document["Items"]!;
+            var entry = GameplayTestData.Find(items, "cloaking_device")["Abilities"]![0]!;
+            entry["Costs"] = new Newtonsoft.Json.Linq.JArray();
+            entry["CooldownMs"] = 0;
+        });
+        var skill = data.Items.GetById("cloaking_device").Abilities[0];
+        Assert.That(skill.AbilityId, Is.EqualTo("cloak"));
+        Assert.That(skill.EnergyCost, Is.Zero);
+        Assert.That(skill.CooldownTicks, Is.Zero);
     }
 
     [Test]

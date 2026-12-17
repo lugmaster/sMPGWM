@@ -1,3 +1,3 @@
 namespace sMPGWM.Scripts.AbilitySystem;
 
-public enum TargetRelation { Self, SelfOrAlly, AllyOther, Hostile }
+public enum TargetRelation { Self, SelfOrAlly, AllyOther, Hostile, Point }

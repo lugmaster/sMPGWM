@@ -8,6 +8,9 @@ public sealed partial class ShipRuntime
     private long _statSourceRevision;
     public long StatSourceRevision => _statSourceRevision + ShipEffectState.Revision;
 
+    public double MiningEfficiency(double upgradedPercent) =>
+        Math.Clamp(_stats.ResolveWeaponValue(ShipStat.MiningEfficiency, upgradedPercent / 100) * 100, 0, 100);
+
     public StatBreakdown ExplainStat(ShipStat stat) => _stats.Explain(stat);
 
     public bool SetStatModifiers(StatContributionSource source, ReadOnlySpan<StatModifier> modifiers)

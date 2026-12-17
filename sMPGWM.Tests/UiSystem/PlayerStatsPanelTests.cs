@@ -122,9 +122,9 @@ public sealed class PlayerStatsPanelTests
             panel._Process(1d / 60);
             Assert.That(value.Text, Is.EqualTo("18/100"));
             Assert.That(healthValue.Text, Is.EqualTo("82/150"));
-            ship.ShipRuntime.AbilityGrants.SetSource("skill:pilot", new[] { "shieldCapacityBoost" });
-            Assert.That(runtime.Activate("shieldCapacityBoost", new(ship.ShipRuntime, ship.ShipRuntime, 0), 1),
-                Is.EqualTo(AbilityActivationResult.Accepted));
+            Assert.That(runtime.Execute(ship.ShipRuntime, runtime.GameplayCatalogues.Effects.GetById("shieldCapacityBoost"),
+                1, runtime.NextIdentity(), ship.EntityId, 0), Is.EqualTo(AbilityActivationResult.Accepted));
+            ship.ShipRuntime.PublishChanges();
             panel._Process(1d / 60);
             Assert.That(value.Text, Is.EqualTo("18/150"));
             Assert.That(healthValue.Text, Is.EqualTo("82/150"));

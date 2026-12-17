@@ -9,8 +9,12 @@ Items:
   Description: "Conceals the ship from hostile targeting and suppresses shields. Drains extra energy while active."
   Mass: 15
   EnergyConsumption: 5
-  AbilityIds:
-  - cloak
+  Abilities:
+  - AbilityId: cloak
+    CooldownMs: 6000
+    Costs:
+    - StatId: energy_storage
+      Amount: 20
 - Id: shield_blocker
   DisplayName: Shield Blocker
   Tier: 1
@@ -19,8 +23,12 @@ Items:
   Description: "Infuses an operational shield to reduce incoming damage by 70% for 300 ms."
   Mass: 12
   EnergyConsumption: 5
-  AbilityIds:
-  - shieldBlock
+  Abilities:
+  - AbilityId: shieldBlock
+    CooldownMs: 4000
+    Costs:
+    - StatId: energy_storage
+      Amount: 20
 - Id: armore_reinforcement
   DisplayName: Armor Reinforcement
   Tier: 1
@@ -31,14 +39,17 @@ Items:
   EnergyConsumption: 0
   ArmorFlat: 5
   ArmorFraction: 0.2
-- Id: psyionic_amplifier
+- Id: psionic_amplifier
   DisplayName: Psionic Amplifier
   Tier: 1
   CategoryId: hightech_slot
   Icon: IconsTwo.Lorc.Brain
-  Description: "Reserved for future psionic abilities. Currently draws power without granting an ability."
+  Description: "Equip up to three different runtimes to activate their psionic skills."
   Mass: 15
   EnergyConsumption: 5
+  RuntimeSlots:
+    Count: 3
+    CategoryId: psionic_runtime
 - Id: energy_balancer
   DisplayName: Energy Balancer
   Tier: 1
@@ -68,5 +79,9 @@ Items:
   Description: "Jumps the ship to a nearby empty location while preserving velocity and facing."
   Mass: 20
   EnergyConsumption: 5
-  AbilityIds:
-  - shortRangeTeleport
+  Abilities:
+  - AbilityId: shortRangeTeleport
+    CooldownMs: 8000
+    Costs:
+    - StatId: energy_storage
+      Amount: 35

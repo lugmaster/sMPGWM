@@ -2,7 +2,6 @@ using System;
 using System.Runtime.CompilerServices;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
-using sMPGWM.Scripts.NetworkSystem;
 
 namespace sMPGWM.Scripts.WeaponSystem;
 
@@ -31,12 +30,8 @@ public static class WeaponDefinitionCompiler
             weapon.Supply is not (AmmunitionSupplyDefinition or EnergySupplyDefinition))
             throw new ArgumentException("Unsupported executable weapon definition: " + weapon.Id);
         if (weapon.Projectile is not { } projectile) return new(weapon, weapon.Presentation.Index, 0, 0);
-        var speed = (float)projectile.Speed;
-        var seconds = projectile.MaxLifetimeMs / 1000;
-        var duration = seconds * SimulationTiming.StepsPerSecond;
-        if (!float.IsFinite(speed) || speed <= 0 || !(duration is > 0 and < SnapshotEnvelope.MaxTick) ||
-            speed * seconds > float.MaxValue)
+        if (!projectile.Flight.IsValid)
             throw new ArgumentException("Invalid projectile speed or flight duration: " + weapon.Id);
-        return new(weapon, weapon.Presentation.Index, speed, duration);
+        return new(weapon, weapon.Presentation.Index, (float)projectile.Flight.Speed, projectile.Flight.DurationTicks);
     }
 }

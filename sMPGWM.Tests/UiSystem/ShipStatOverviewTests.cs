@@ -88,7 +88,7 @@ public sealed class ShipStatOverviewTests
         Assert.That(view.Tooltip(shield), Does.Contain("Base   150").And.Contain("Fighter   30")
             .And.Contain("Plasma Field Deflector   120").And.Contain("Modifiers").And.Contain("+50")
             .And.Not.Contain("Buffs / Debuffs"));
-        var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 1800, 0, .5);
+        var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 1800) { Modifiers = [new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, .5)] };
         Assert.That(runtime.ApplyBehaviour(effect, 0, 1, out _), Is.True);
         Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
         Assert.That(view.Tooltip(shield), Does.Contain("Base   150").And.Contain("Buffs / Debuffs")
@@ -111,7 +111,7 @@ public sealed class ShipStatOverviewTests
             .And.Not.Contain("Pale-Cyan Shard"));
         var damage = Find(view, "weapon_damage", slots[Slot("weapon_2")]);
         Assert.That(view.Tooltip(damage), Does.Contain("Base   3.5").And.Contain("Pale-Cyan Shard").And.Contain("Total   5.5"));
-        var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 30, 0, 0)
+        var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 30)
             { Modifiers = [new(ShipStat.WeaponDamage, StatModifierOperation.Increased, .2)] };
         runtime.ApplyBehaviour(effect, 0, 1, out _);
         Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
@@ -132,7 +132,7 @@ public sealed class ShipStatOverviewTests
         var weapon = slots[Slot("weapon_2")] = Upgraded("hercules_mk2", "pale_cyan_shard", "armor_penetration_flat");
         var snapshot = new EquipmentSnapshot(1, slots);
         using var runtime = CreateRuntime(ship, snapshot);
-        var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 30, 0, 0)
+        var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 30)
             { Modifiers = [new(ShipStat.WeaponArmorPenetration, StatModifierOperation.Flat, 5)] };
         runtime.ApplyBehaviour(effect, 0, 1, out _);
         var view = new ShipStatOverview();
@@ -178,7 +178,7 @@ public sealed class ShipStatOverviewTests
         var plasma = slots[Slot("weapon_1")] = Upgraded("plasma_mk2", "pale_cyan_shard", "shield_damage_flat");
         var snapshot = new EquipmentSnapshot(1, slots);
         using var runtime = CreateRuntime(ship, snapshot);
-        var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 30, 0, 0)
+        var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 30)
             { Modifiers = [new(ShipStat.WeaponShieldDamage, StatModifierOperation.Flat, 5)] };
         Assert.That(runtime.ApplyBehaviour(effect, 0, 1, out _), Is.True);
         var view = new ShipStatOverview();
@@ -253,7 +253,7 @@ public sealed class ShipStatOverviewTests
         runtime.Expire(20);
         view.Refresh(ship, runtime, snapshot, input);
         Assert.That(view.Rows[index].Value, Is.EqualTo("8.88/s"));
-        var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 30, 0, 0)
+        var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 30)
         {
             Modifiers = [new(ShipStat.EnergyConsumption, StatModifierOperation.Flat, 2),
                 new(ShipStat.WeaponAttackSpeed, StatModifierOperation.Increased, .5)]

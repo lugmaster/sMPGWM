@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ProjectileSystem;
+using sMPGWM.Scripts.WeaponSystem;
 
 namespace sMPGWM.Scripts.WorldSystem;
 
@@ -20,12 +22,15 @@ public sealed class RestoredWorldState
     public RestoredSpaceStationState? SpaceStations { get; }
     public IReadOnlyList<WorldLootSnapshot> Loot { get; }
     public IReadOnlyList<ProjectileFlight> Projectiles { get; }
+    public ReadOnlyMemory<TemporaryArea> Areas { get; }
+    public long AreaRevision { get; }
     public UniverseSystem.UniverseManifest? Universe { get; init; }
 
     public RestoredWorldState(long completedTick, long abilitySequence, int nextSpawnIndex,
         IReadOnlyList<RestoredShipState> ships, IReadOnlyList<RestoredPlayerState> players,
         ItemHotbarSnapshot? localHotbar = null, RestoredAsteroidState? asteroids = null, IReadOnlyList<WorldLootSnapshot>? loot = null,
-        RestoredSpaceStationState? spaceStations = null, ReadOnlySpan<ProjectileFlight> projectiles = default)
+        RestoredSpaceStationState? spaceStations = null, ReadOnlySpan<ProjectileFlight> projectiles = default,
+        ReadOnlySpan<TemporaryArea> areas = default, long areaRevision = 0)
     {
         if (ships.Count > WorldTopology.MaxEntities || players.Count > MovementWire.MaxPlayers ||
             completedTick < 0 || completedTick >= MovementWire.MaxTick || abilitySequence < 0 ||
@@ -58,8 +63,13 @@ public sealed class RestoredWorldState
             foreach (ref readonly var flight in projectiles)
             {
                 if (!Guid.TryParseExact(flight.ShooterId, "N", out _) || flight.FactionId < 0 ||
-                    flight.Generation is < 0 or > SnapshotEnvelope.MaxTick || flight.Item is 0 or >= long.MaxValue ||
-                    flight.Sequence is <= 0 or >= long.MaxValue || !identities.Add((flight.Item, flight.Sequence)) ||
+                    flight.ShooterInstanceId == Guid.Empty || flight.Generation is < 0 or > SnapshotEnvelope.MaxTick ||
+                    !ProjectileEvent.ValidSource(flight.Item, flight.Sequence) || !identities.Add((flight.Item, flight.Sequence)) ||
+                    (flight.Item & ProjectileEvent.AbilityFlag) != 0 && (flight.Muzzle != 0 || flight.Damage.Damage != 0 ||
+                        (flight.Item & ~ProjectileEvent.AbilityFlag) > (ulong)abilitySequence) ||
+                    flight.Definition is not { } definition || !definition.Flight.IsValid ||
+                    definition.Flight.DurationTicks != flight.DurationTicks || !float.IsFinite(definition.BlastRadius) ||
+                    definition.BlastRadius < 0 || definition.BlastRadius > MathF.Sqrt(float.MaxValue) ||
                     flight.Muzzle < 0 || flight.Profile is < 0 or > byte.MaxValue ||
                     flight.LaunchTick < 0 || flight.LaunchTick > completedTick ||
                     flight.SegmentTick < flight.LaunchTick || flight.SegmentTick > completedTick ||
@@ -67,10 +77,25 @@ public sealed class RestoredWorldState
                     !double.IsFinite(flight.DurationTicks) || flight.DurationTicks >= SnapshotEnvelope.MaxTick ||
                     completedTick - flight.LaunchTick >= flight.DurationTicks ||
                     !flight.Origin.IsFinite() || !flight.Velocity.IsFinite() || flight.Velocity == Godot.Vector2.Zero ||
+                    !Godot.Mathf.IsEqualApprox(flight.Velocity.Length(), (float)definition.Flight.Speed) ||
+                    !flight.Target.IsValid || definition.Flight.Guidance == null && flight.Target != default ||
                     !flight.PositionAt(completedTick).IsFinite() || !flight.Damage.IsValid)
                     throw new ArgumentException("Invalid restored projectile identity, timing or damage.");
             }
         }
         Projectiles = Array.AsReadOnly(projectiles.ToArray());
+        if (areas.Length > GameWorld.MaximumAreas || areaRevision < areas.Length || areaRevision == long.MaxValue)
+            throw new ArgumentException("Invalid restored cloud count or revision.");
+        for (var i = 0; i < areas.Length; i++)
+        {
+            ref readonly var area = ref areas[i];
+            if (area.Id <= 0 || area.Id > abilitySequence || area.Deadline <= completedTick ||
+                !Guid.TryParseExact(area.CasterId, "N", out var caster) || caster == Guid.Empty)
+                throw new ArgumentException("Invalid restored cloud identity or timing.");
+            for (var j = 0; j < i; j++)
+                if (areas[j].Id == area.Id) throw new ArgumentException("Duplicate restored cloud identity.");
+        }
+        Areas = areas.ToArray();
+        AreaRevision = areaRevision;
     }
 }

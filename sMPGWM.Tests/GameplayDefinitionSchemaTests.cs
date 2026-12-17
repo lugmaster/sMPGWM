@@ -96,11 +96,10 @@ public sealed class GameplayDefinitionSchemaTests
         AssertSchema(document, schema, false);
     }
 
-    [TestCase("ability_definitions.yml", "ability_schema.yml", "AbilityDefinitions", "revive", "BlockedByConditions[0]")]
+    [TestCase("ability_definitions.yml", "ability_schema.yml", "AbilityDefinitions", "salvageDrones", "BlockedByConditions[0]")]
     [TestCase("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions", "disrupted", "GrantedConditions[0]")]
     [TestCase("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions", "disrupted", "BlockedByConditions[0]")]
-    [TestCase("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions", "maxHealthRot", "GrantedConditionsAfterFirstTick[0]")]
-    [TestCase("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions", "maxHealthRot", "PeriodicAccumulator.BlockedByConditions[0]")]
+    [TestCase("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions", "infection", "PeriodicAccumulator.BlockedByConditions[0]")]
     [TestCase("effect_definitions.yml", "effect_definition_schema.yml", "EffectDefinitions", "shieldRecharge", "BlockedByConditions[0]")]
     [TestCase("effect_definitions.yml", "effect_definition_schema.yml", "EffectDefinitions", "applyDisrupted", "BehaviourId")]
     public void ReferencesUseTheSameIdBounds(string file, string schema, string root, string id, string path)
@@ -139,6 +138,33 @@ public sealed class GameplayDefinitionSchemaTests
         AssertSchema(document, "behaviour_schema.yml", false);
         row.Remove("OnExpireEffectId");
         AssertSchema(document, "behaviour_schema.yml", true);
+    }
+
+    [TestCase("Costs")]
+    [TestCase("CooldownMs")]
+    [TestCase("Availability")]
+    public void ActivationTermsCannotBePlacedOnAbilities(string field)
+    {
+        var document = GameplayTestData.Read("ability_definitions.yml", "ability_schema.yml");
+        document["AbilityDefinitions"]![0]![field] = field switch
+        {
+            "Costs" => new JArray(),
+            "CooldownMs" => new JValue(1000),
+            _ => new JValue("AllShips")
+        };
+        AssertSchema(document, "ability_schema.yml", false);
+    }
+
+    [Test]
+    public void PeriodicCapacityLimitsArePositiveAndMandatory()
+    {
+        var document = GameplayTestData.Read("behaviour_definitions.yml", "behaviour_schema.yml");
+        var row = GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "infection");
+        var periodic = (JObject)row["PeriodicAccumulator"]!;
+        periodic["MaxPerTarget"] = 0;
+        AssertSchema(document, "behaviour_schema.yml", false);
+        periodic.Remove("MaxPerTarget");
+        AssertSchema(document, "behaviour_schema.yml", false);
     }
 
     [Test]

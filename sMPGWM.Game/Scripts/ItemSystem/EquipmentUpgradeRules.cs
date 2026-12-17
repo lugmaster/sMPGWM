@@ -70,8 +70,8 @@ public static class EquipmentUpgradeRules
         "repair_rate" => equipment is RepairingLaserItemDefinition,
         "attack_speed" or "weapon_damage" or "armor_penetration" or "shield_damage" => equipment is WeaponItemDefinition,
         "projectile_speed" or "projectile_max_lifetime" => equipment is WeaponItemDefinition { Projectile: not null },
-        "projectile_mobility" => equipment is WeaponItemDefinition { Projectile.Guidance: not null },
-        "blast_radius" => equipment is WeaponItemDefinition { Projectile.AreaDamage: not null },
+        "projectile_mobility" => equipment is WeaponItemDefinition { Projectile.Flight.Guidance: not null },
+        "blast_radius" => equipment is WeaponItemDefinition { Projectile.BlastRadius: > 0 },
         "ammo_capacity" or "reload_duration" => equipment is WeaponItemDefinition { Supply: AmmunitionSupplyDefinition },
         "energy_per_shot" => equipment is WeaponItemDefinition { Supply: EnergySupplyDefinition },
         _ => false
@@ -158,10 +158,11 @@ public static class EquipmentUpgradeRules
         ProjectileDefinition? UpgradeProjectile(ProjectileDefinition? projectile)
         {
             if (projectile == null) return null;
-            var speed = Value("projectile_speed", projectile.Speed);
-            var lifetime = Value("projectile_max_lifetime", projectile.MaxLifetimeMs);
-            var guidance = projectile.Guidance;
-            var area = projectile.AreaDamage;
+            var flight = projectile.Flight;
+            var speed = Value("projectile_speed", flight.Speed);
+            var lifetime = Value("projectile_max_lifetime", flight.MaxLifetimeMs);
+            var guidance = flight.Guidance;
+            var radius = projectile.BlastRadius;
             if (guidance != null && totals.Remove("projectile_mobility", out var mobility))
             {
                 var rate = (float)Adjust(guidance.TurnRateDegreesPerSecond, mobility);
@@ -171,16 +172,16 @@ public static class EquipmentUpgradeRules
                 if (rate != guidance.TurnRateDegreesPerSecond || angle != guidance.BreakAngleDegrees)
                     guidance = new(rate, angle);
             }
-            if (area != null)
+            if (radius > 0)
             {
-                var radius = (float)Value("blast_radius", area.Radius);
+                radius = (float)Value("blast_radius", radius);
                 if (radius <= 0 || radius > MathF.Sqrt(float.MaxValue))
                     throw new InvalidOperationException("Invalid projectile blast radius.");
-                if (radius != area.Radius) area = area with { Radius = radius };
             }
-            if (speed == projectile.Speed && lifetime == projectile.MaxLifetimeMs &&
-                guidance == projectile.Guidance && area == projectile.AreaDamage) return projectile;
-            return projectile with { Speed = speed, MaxLifetimeMs = lifetime, Guidance = guidance, AreaDamage = area };
+            if (speed != flight.Speed || lifetime != flight.MaxLifetimeMs || guidance != flight.Guidance)
+                flight = flight with { Speed = speed, MaxLifetimeMs = lifetime, Guidance = guidance };
+            return flight == projectile.Flight && radius == projectile.BlastRadius
+                ? projectile : projectile with { Flight = flight, BlastRadius = radius };
         }
 
         var mass = Value("mass", item.Mass);

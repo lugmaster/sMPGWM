@@ -1,23 +1,34 @@
-using System;
+using sMPGWM.Scripts.ItemSystem;
 
 namespace sMPGWM.Scripts.AbilitySystem;
 
 public static class AbilityEligibility
 {
     public static AbilityActivationResult? Rejection(AbilityDefinition ability, TargetingDefinition targeting,
-        in AbilityActivationContext context)
+        in AbilityActivationContext context, ConsumableItemDefinition? consumable = null)
     {
         if (CasterRejected(ability, context, out var abilityActivationResult)) return abilityActivationResult;
-        if (!context.Target.AbilityAdmissionAvailable || !context.Target.IsVisibleTo(context.Caster) ||
-            (targeting.LifeState == TargetLifeState.Alive ? !context.Target.IsAlive : context.Target.IsAlive || context.Target.Health.Capacity <= 0) ||
-            (targeting.Relation == TargetRelation.Hostile
-                ? context.Target == context.Caster || context.Target.IsAllyOf(context.Caster)
-                : !context.Target.IsAllyOf(context.Caster)) ||
-            targeting.Relation == TargetRelation.Self && context.Target != context.Caster ||
-            targeting.Relation == TargetRelation.AllyOther && context.Target == context.Caster)
+        var target = context.Target;
+        var caster = context.Caster;
+        var validRelation = consumable != null
+            ? !consumable.TargetsSelfOnly || target == caster
+            : targeting.Relation switch
+            {
+                TargetRelation.Self or TargetRelation.Point => target == caster,
+                TargetRelation.SelfOrAlly => target.IsAllyOf(caster),
+                TargetRelation.AllyOther => target != caster && target.IsAllyOf(caster),
+                TargetRelation.Hostile => !target.IsAllyOf(caster),
+                _ => false
+            };
+        if (!validRelation || targeting.MechanicalOnly && !target.Mechanical || !target.AbilityAdmissionAvailable ||
+            !target.IsVisibleTo(caster) || (targeting.LifeState == TargetLifeState.Alive
+                ? !target.IsAlive : target.IsAlive || target.Health.Capacity <= 0))
+        {
+            if (consumable != null) return AbilityActivationResult.InvalidTarget;
             return targeting.Relation == TargetRelation.Hostile
                 ? AbilityActivationResult.TargetIsNotALivingHostile
                 : AbilityActivationResult.TargetIsNotALivingAlly;
+        }
         if (!double.IsFinite(context.DistanceSquared) || context.DistanceSquared < 0 ||
             targeting.MaxRange is { } range && context.DistanceSquared > range * range)
             return AbilityActivationResult.OutOfRange;
@@ -30,6 +41,12 @@ public static class AbilityEligibility
         if (!context.Caster.IsAlive)
         {
             abilityActivationResult = AbilityActivationResult.CasterIsDead;
+            return true;
+        }
+
+        if (context.Caster.ShipEffectState.Disables(DisabledCapability.Abilities))
+        {
+            abilityActivationResult = AbilityActivationResult.BlockedByCondition;
             return true;
         }
 

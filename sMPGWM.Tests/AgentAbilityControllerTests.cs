@@ -24,16 +24,37 @@ public sealed class AgentAbilityControllerTests
         Assert.That(ship.ShipRuntime.Shield.Capacity, Is.EqualTo(150));
         Assert.That(companion.ShipRuntime.ActiveBehaviours, Is.Empty);
         Assert.That(ship.ShipInputState.FireMask, Is.Zero);
-        Assert.That(ship.ShipRuntime.Energy.Capacity, Is.Zero);
+        Assert.That(ship.ShipRuntime.Energy.Capacity, Is.EqualTo(20));
+        Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(15));
         var deadline = 1 + 30 * SimulationTiming.StepsPerSecond;
-        Assert.That(ship.ShipRuntime.IsAbilityOnCooldown("shieldCapacityBoost", deadline - 1), Is.True);
-        Assert.That(ship.ShipRuntime.IsAbilityOnCooldown("shieldCapacityBoost", deadline), Is.False);
+        Assert.That(ship.ShipRuntime.IsEnemyAbilityOnCooldown("shieldCapacityBoost", deadline - 1), Is.True);
+        Assert.That(ship.ShipRuntime.IsEnemyAbilityOnCooldown("shieldCapacityBoost", deadline), Is.False);
         var selfBuff = ship.ShipRuntime.ActiveBehaviours[0];
         ship.Agent.Step(world, abilities, 2);
         Assert.That(companion.ShipRuntime.ActiveBehaviours, Is.Empty);
         Assert.That(ship.ShipInputState.FireMask, Is.EqualTo(1));
         Assert.That(ship.ShipRuntime.ActiveBehaviours[0], Is.EqualTo(selfBuff));
         Assert.That(abilities.CaptureSequence(), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void UnaffordableSupportDoesNotSpendOrStartACooldownAndRetriesWhenCharged()
+    {
+        using var context = new TestWorldContext();
+        var world = context.GameWorld;
+        using var abilities = new AbilityRuntime(GameplayTestData.Load());
+        var ship = Spawn(world, Vector2.Zero);
+        Assert.That(ship.ShipRuntime.TrySpendEnergy(16), Is.True);
+        ship.Agent!.Step(world, abilities, 1);
+        Assert.That(ship.ShipRuntime.ActiveBehaviours, Is.Empty);
+        Assert.That(ship.ShipRuntime.AbilityCooldowns, Is.Empty);
+        Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(4));
+        ship.ShipRuntime.AdvanceResources(2);
+        ship.ShipRuntime.AdvanceResources(3);
+        ship.Agent.Step(world, abilities, 3);
+        Assert.That(ship.ShipRuntime.Energy.Current, Is.Zero);
+        Assert.That(ship.ShipRuntime.ActiveBehaviours, Has.Count.EqualTo(1));
+        Assert.That(ship.ShipRuntime.AbilityCooldowns, Has.Count.EqualTo(1));
     }
 
     [Test]
@@ -143,10 +164,10 @@ public sealed class AgentAbilityControllerTests
         var world = context.GameWorld;
         using var abilities = new AbilityRuntime(GameplayTestData.Load());
         var ship = Spawn(world, Vector2.Zero);
-        var controller = new AgentAbilityController(ship, [new("heal")]);
+        var controller = new AgentAbilityController(ship, [new("raiseHealth")]);
         var self = new AbilityActivationContext(ship.ShipRuntime, ship.ShipRuntime, 0);
         Assert.That(controller.TrySupport(world, abilities, 1), Is.False);
-        Assert.That(abilities.Activate("heal", self, 1), Is.EqualTo(AbilityActivationResult.AbilityNotGranted));
+        Assert.That(abilities.Activate("raiseHealth", self, 1), Is.EqualTo(AbilityActivationResult.AbilityNotGranted));
         Assert.That(abilities.CaptureSequence(), Is.Zero);
         ship.Agent!.Step(world, abilities, 2);
         Assert.That(ship.ShipRuntime.Shield.Capacity, Is.EqualTo(150));
@@ -190,7 +211,7 @@ public sealed class AgentAbilityControllerTests
         var ship = Spawn(world, Vector2.Zero);
         var companion = Spawn(world, new(0, 200));
         var controller = CompanionsOnly(ship);
-        if (reason == "cooldown") ship.ShipRuntime.StartAbilityCooldown("shieldCapacityBoost", 60);
+        if (reason == "cooldown") ship.ShipRuntime.StartAbilityCooldown("shieldCapacityBoost", 60, 0);
         else if (reason == "silenced")
             ship.ShipRuntime.SetCondition(abilities.GameplayCatalogues.Conditions.GetById("silenced"), true);
         else

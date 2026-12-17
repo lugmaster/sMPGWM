@@ -11,12 +11,12 @@ public sealed class AbilityCooldownStateTests
         var definitions = GameplayTestData.Load();
         using var original = new ShipRuntime(100);
         original.InitializeResources();
-        original.StartAbilityCooldown("heal", 180);
+        original.StartAbilityCooldown("raiseHealth", 180, 1);
         using var restored = new ShipRuntime(100);
         restored.RestoreState(original.CaptureState(), definitions);
-        Assert.That(restored.IsAbilityOnCooldown("heal", 179), Is.True);
-        Assert.That(restored.IsAbilityOnCooldown("heal", 180), Is.False);
-        Assert.That(restored.IsAbilityOnCooldown("revive", 179), Is.False);
+        Assert.That(restored.IsAbilityOnCooldown("raiseHealth", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 179), Is.True);
+        Assert.That(restored.IsAbilityOnCooldown("raiseHealth", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 180), Is.False);
+        Assert.That(restored.IsAbilityOnCooldown("salvageDrones", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 179), Is.False);
         var changed = 0;
         restored.Changed += () => changed++;
         restored.AdvanceResources(179);
@@ -36,9 +36,9 @@ public sealed class AbilityCooldownStateTests
         source.InitializeResources();
         var cooldowns = invalid switch
         {
-            "unknown" => new[] { new AbilityCooldownState("missing", 180) },
-            "duplicate" => new[] { new AbilityCooldownState("heal", 180), new AbilityCooldownState("heal", 200) },
-            _ => new[] { new AbilityCooldownState("heal", -1) }
+            "unknown" => new[] { new AbilityCooldownState("missing", 180, 1) },
+            "duplicate" => new[] { new AbilityCooldownState("raiseHealth", 180, 1), new AbilityCooldownState("raiseHealth", 200, 1) },
+            _ => new[] { new AbilityCooldownState("raiseHealth", -1, 1) }
         };
         using var restored = new ShipRuntime(100);
         var before = restored.Revision;

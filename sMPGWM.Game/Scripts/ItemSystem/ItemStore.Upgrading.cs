@@ -45,6 +45,7 @@ public sealed partial class ItemStore
                 weapon.LastAcceptedTick, weapon.Rounds, weapon.ReloadStartTick, weapon.ReloadDeadlineTick);
         }
         upgraded.ToolRuntimeState = target.ToolRuntimeState;
+        upgraded.CopyAbilitiesFrom(target);
         slots[location.SlotIndex] = upgraded;
         if (!Valid(cargo, slots)) return false;
         PrepareItems(cargo, slots).Install();

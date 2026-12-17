@@ -1,4 +1,5 @@
 using System;
+using sMPGWM.Scripts.AbilitySystem;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 
@@ -14,9 +15,76 @@ public sealed record ItemEntity
         internal readonly IngredientQualityDefinition? Quality = quality;
         internal readonly IReadOnlyList<AppliedIngredient> Upgrades = upgrades;
         internal readonly WeaponSystem.WeaponExecutionPlan? Plan = plan;
+        internal readonly ItemEntity?[] Runtimes = baseDefinition.RuntimeSlots is { } slots ? new ItemEntity?[slots.Count] : [];
+        internal readonly long[] Deadlines = baseDefinition.Abilities.Length > 0 && baseDefinition is not ConsumableItemDefinition
+            ? new long[baseDefinition.Abilities.Length] : [];
     }
 
-    private readonly ItemDetails? _details;
+    private ItemDetails? _details;
+    internal ItemEntity?[] RuntimeSlots => _details?.Runtimes ?? Array.Empty<ItemEntity?>();
+    internal long[] CooldownDeadlineTicks => _details?.Deadlines ?? Array.Empty<long>();
+
+    public int AbilityCount
+    {
+        get
+        {
+            var count = ItemDefinition.Abilities.Length;
+            foreach (var runtime in RuntimeSlots)
+                if (runtime != null) count++;
+            return count;
+        }
+    }
+
+    public AbilitySourceEntry GetAbility(int ordinal)
+    {
+        if ((uint)ordinal < ItemDefinition.Abilities.Length) return ItemDefinition.Abilities[ordinal];
+        ordinal -= ItemDefinition.Abilities.Length;
+        foreach (var runtime in RuntimeSlots)
+            if (runtime != null && ordinal-- == 0) return runtime.ItemDefinition.Abilities[0];
+        throw new ArgumentOutOfRangeException(nameof(ordinal));
+    }
+
+    public bool TryGetAbility(string abilityId, [NotNullWhen(true)] out ItemEntity? source, out int index)
+    {
+        for (index = 0; index < ItemDefinition.Abilities.Length; index++)
+            if (ItemDefinition.Abilities[index].AbilityId == abilityId)
+            {
+                source = this;
+                return true;
+            }
+        foreach (var runtime in RuntimeSlots)
+            if (runtime != null && runtime.ItemDefinition.Abilities[0].AbilityId == abilityId)
+            {
+                source = runtime;
+                index = 0;
+                return true;
+            }
+        source = null;
+        index = -1;
+        return false;
+    }
+
+    internal bool SameRuntimes(ItemEntity other)
+    {
+        if (RuntimeSlots.Length != other.RuntimeSlots.Length) return false;
+        for (var i = 0; i < RuntimeSlots.Length; i++)
+            if (RuntimeSlots[i]?.Id != other.RuntimeSlots[i]?.Id ||
+                RuntimeSlots[i]?.DefinitionId != other.RuntimeSlots[i]?.DefinitionId) return false;
+        return true;
+    }
+
+    internal bool CanInstall(int slot, ItemDefinition definition)
+    {
+        if ((uint)slot >= RuntimeSlots.Length || ItemDefinition.RuntimeSlots?.Accepts(definition) != true) return false;
+        var skill = definition.Abilities[0].AbilityId;
+        foreach (var entry in ItemDefinition.Abilities)
+            if (entry.AbilityId == skill) return false;
+        for (var i = 0; i < RuntimeSlots.Length; i++)
+            if (i != slot && RuntimeSlots[i] is { } other &&
+                (other.DefinitionId == definition.Id || other.ItemDefinition.Abilities[0].AbilityId == skill))
+                return false;
+        return true;
+    }
     public ItemEntityId Id { get; }
     public ItemDefinition BaseDefinition => _details?.BaseDefinition ?? ItemDefinition;
     public ItemDefinition ItemDefinition { get; }
@@ -30,7 +98,7 @@ public sealed record ItemEntity
 
     // Mutable execution state is not part of item placement/value equality.
     public bool Equals(ItemEntity? other) => ReferenceEquals(this, other) || other != null && Id == other.Id &&
-        BaseDefinition == other.BaseDefinition && Count == other.Count && Quality == other.Quality && SameUpgrades(other);
+        BaseDefinition == other.BaseDefinition && Count == other.Count && Quality == other.Quality && SameUpgrades(other) && SameRuntimes(other);
     public override int GetHashCode() => HashCode.Combine(Id, BaseDefinition, Count, Quality, Upgrades.Count);
 
     internal bool SameUpgrades(ItemEntity other)
@@ -42,11 +110,27 @@ public sealed record ItemEntity
         return true;
     }
 
-    internal ItemEntity Copy() => this with
+    internal ItemEntity Copy()
     {
-        WeaponRuntimeState = WeaponRuntimeState?.Capture(),
-        ToolRuntimeState = ToolRuntimeState?.Capture()
-    };
+        var copy = this with
+        {
+            WeaponRuntimeState = WeaponRuntimeState?.Capture(),
+            ToolRuntimeState = ToolRuntimeState?.Capture()
+        };
+        if (CooldownDeadlineTicks.Length != 0 || RuntimeSlots.Length != 0)
+        {
+            copy._details = new(BaseDefinition, Quality, Upgrades, WeaponExecutionPlan);
+            copy.CopyAbilitiesFrom(this);
+        }
+        return copy;
+    }
+
+    internal void CopyAbilitiesFrom(ItemEntity original)
+    {
+        original.CooldownDeadlineTicks.CopyTo(CooldownDeadlineTicks, 0);
+        for (var slot = 0; slot < RuntimeSlots.Length; slot++)
+            RuntimeSlots[slot] = original.RuntimeSlots[slot]?.Copy();
+    }
 
     internal ItemEntity(ItemEntityId id, ItemDefinition definition, int count, IngredientQualityDefinition? quality = null)
         : this(id, definition, count, quality ?? (definition is IngredientItemDefinition ingredient
@@ -58,7 +142,8 @@ public sealed record ItemEntity
         Id = id;
         ItemDefinition = definition;
         Count = count;
-        if (quality != null || upgrades.Count != 0 || definition is WeaponItemDefinition)
+        if (quality != null || upgrades.Count != 0 || definition is WeaponItemDefinition ||
+            definition.RuntimeSlots != null || definition.Abilities.Length != 0 && definition is not ConsumableItemDefinition)
             _details = new ItemDetails(baseDefinition, quality, upgrades, WeaponSystem.WeaponDefinitionCompiler.Prepare(definition));
         if (definition is WeaponItemDefinition weapon) WeaponRuntimeState = new(weapon.Supply);
         if (definition is ToolItemDefinition) ToolRuntimeState = new();

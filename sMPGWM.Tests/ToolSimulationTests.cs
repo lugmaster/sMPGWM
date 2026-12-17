@@ -1,3 +1,5 @@
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.AbilitySystem;
 using Godot;
 using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.CollisionSystem;
@@ -18,7 +20,8 @@ public sealed class ToolSimulationTests
     {
         var world = CreateWorld();
         using var tools = new ToolSimulation(world);
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         var body = PhysicsServer2D.BodyCreate();
         var shape = PhysicsServer2D.CircleShapeCreate();
         try
@@ -126,7 +129,8 @@ public sealed class ToolSimulationTests
     {
         var world = CreateWorld();
         using var tools = new ToolSimulation(world);
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         try
         {
             var ship = world.Players[1].ControlledShip!;

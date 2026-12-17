@@ -1,5 +1,4 @@
 using System;
-using sMPGWM.Scripts.StatSystem;
 
 namespace sMPGWM.Scripts.AbilitySystem;
 
@@ -17,6 +16,6 @@ internal static class SourceBehaviourPreparer
             definition.OnRemove != null || definition.LethalProtection != null || definition.PeriodicAccumulator != null ||
             definition.BlockedPolicy is not (null or BlockedBehaviourPolicy.Remove))
             throw new ArgumentException($"Behaviour '{definition.Id}': continuous damage requires a source-bound, until-removed, non-dispellable behaviour without additional contributions or hooks.");
-        return new(definition, 0, 0, 0) { Modifiers = Array.Empty<StatModifier>() };
+        return new(definition, 0);
     }
 }

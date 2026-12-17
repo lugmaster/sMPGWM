@@ -8,6 +8,8 @@ public readonly record struct AbilityActivationContext(
     ShipRuntime Target,
     double DistanceSquared)
 {
+    internal ShipController? Origin { get; init; }
+    internal ShipController? Recipient { get; init; }
     internal ShipController? TeleportShip { get; init; }
     internal Godot.Vector2 Destination { get; init; }
 }

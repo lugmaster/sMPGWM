@@ -55,7 +55,7 @@ public sealed class CatalogueIconTests
                     GameplayTestData.Find((JArray)document["Items"]!, "lithium_graphene_battery")["Icon"] = "IconsTwo.Andymeneely.Riposte";
                     break;
                 case "ability_definitions.yml":
-                    GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "revive")["Icon"] = "IconsTwo.Andymeneely.PoliceBadge";
+                    GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "salvageDrones")["Icon"] = "IconsTwo.Andymeneely.PoliceBadge";
                     break;
                 case "behaviour_definitions.yml":
                     GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "disrupted")["Icon"] = "IconsTwo.Andymeneely.Riposte";
@@ -67,7 +67,7 @@ public sealed class CatalogueIconTests
         Assert.That(catalogues.ItemCategories.GetById("battery").Icon, Is.SameAs(IconsTwo.Andymeneely.PoliceBadge));
         Assert.That(catalogues.Items.GetById("lithium_graphite_battery").Icon, Is.SameAs(IconsTwo.Andymeneely.PoliceBadge));
         Assert.That(catalogues.Items.GetById("lithium_graphene_battery").Icon, Is.SameAs(IconsTwo.Andymeneely.Riposte));
-        Assert.That(catalogues.AbilityDefinitions.GetById("revive").Icon!.IconTexture, Is.SameAs(IconsTwo.Andymeneely.PoliceBadge.IconTexture));
+        Assert.That(catalogues.AbilityDefinitions.GetById("salvageDrones").Icon!.IconTexture, Is.SameAs(IconsTwo.Andymeneely.PoliceBadge.IconTexture));
         Assert.That(catalogues.Behaviours.GetById("disrupted").Icon!.IconTexture, Is.SameAs(IconsTwo.Andymeneely.Riposte.IconTexture));
     }
 

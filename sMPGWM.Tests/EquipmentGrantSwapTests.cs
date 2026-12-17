@@ -19,9 +19,9 @@ public sealed class EquipmentGrantSwapTests
         {
             world.ApproveSpawn(1, new("fighter"));
             var items = world.Players[1];
-            var grants = world.Players[1].ControlledShip!.ShipRuntime.AbilityGrants;
+            var ship = items.ControlledShip!;
             var weapon = (WeaponItemDefinition)GameplayDefinitions.Current.Items.GetById("vulcan_mk1") with
-                { AbilityIds = Array.AsReadOnly(new[] { "shieldCapacityBoost" }) };
+                { Abilities = [new("shieldRecharge", 2000, [])] };
             var first = new ItemEntity(ItemEntityId.Create(), weapon, 1);
             var second = new ItemEntity(ItemEntityId.Create(), weapon, 1);
             var equipment = new ItemEntity?[items.ControlledShip!.EquipmentController.Definitions.Count];
@@ -29,13 +29,13 @@ public sealed class EquipmentGrantSwapTests
             equipment[items.ControlledShip!.EquipmentController.FindSlot("weapon_2")] = second;
             Assert.That(items.ControlledShip!.InventoryController.ItemStore.Confirm(items.ControlledShip!.InventoryController.ItemContainer, new ItemEntity?[items.ControlledShip!.InventoryController.Capacity], 1,
                 items.ControlledShip!.EquipmentController.ItemContainer, equipment, 1), Is.True);
-            Assert.That(grants.ContainsSource("item:" + first.Id, "shieldCapacityBoost"), Is.True);
-            Assert.That(grants.ContainsSource("item:" + second.Id, "shieldCapacityBoost"), Is.True);
+            Assert.That(ship.ProvidesEquipmentAbility("weapon_1", (long)first.Id.Value, "shieldRecharge"), Is.True);
+            Assert.That(ship.ProvidesEquipmentAbility("weapon_2", (long)second.Id.Value, "shieldRecharge"), Is.True);
             Assert.That(items.Transfer(new(0, ItemCellAddress.Equipment("weapon_1"), first.Id,
                 ItemCellAddress.Equipment("weapon_2"), second.Id, items.ControlledShip!.InventoryController.Revision, items.ControlledShip!.EquipmentController.Revision)),
                 Is.EqualTo(TransferResult.Success));
-            Assert.That(grants.ContainsSource("item:" + first.Id, "shieldCapacityBoost"), Is.True);
-            Assert.That(grants.ContainsSource("item:" + second.Id, "shieldCapacityBoost"), Is.True);
+            Assert.That(ship.ProvidesEquipmentAbility("weapon_2", (long)first.Id.Value, "shieldRecharge"), Is.True);
+            Assert.That(ship.ProvidesEquipmentAbility("weapon_1", (long)second.Id.Value, "shieldRecharge"), Is.True);
         }
         finally
         {

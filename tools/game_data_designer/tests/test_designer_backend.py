@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from tools.game_data_designer.errors import DesignerError
 from tools.game_data_designer.store import Store
+from tools.game_data_designer.tests.ability_mod import export_ability_mod
 from tools.game_data_designer.yaml_io import at_pointer, parse_yaml
 
 
@@ -35,7 +36,7 @@ class DesignerBackendTests(unittest.TestCase):
 
     def test_snapshot_contains_schemas_singletons_and_resolvable_relations(self):
         snapshot = self.store.snapshot()
-        self.assertEqual(len(snapshot["documents"]), 55)
+        self.assertEqual(len(snapshot["documents"]), 56)
         self.assertTrue(all(document["schema"] for document in snapshot["documents"]))
         records = {record["id"]: record for record in snapshot["records"]}
         self.assertIn("document:worlds/universe.yml", records)
@@ -66,13 +67,13 @@ class DesignerBackendTests(unittest.TestCase):
         self.assertFalse(any(row['kind'] in ('ships', 'loadouts') and row['key'] == 'alien_fighter'
                              for row in snapshot['records']))
         self.store.create_record('enemies.yml', dict(alien['value'], Name='scout',
-                                 AbilityIds=[{'ability': 'shieldCapacityBoost', 'cooldown': 10}]))
+                                 Abilities=[{'Costs': [], 'AbilityId': 'shieldCapacityBoost', 'CooldownMs': 10000}]))
         snapshot = self.store.snapshot()
         scout = self.record(snapshot, 'enemies', 'scout')
         scout['value']['Mass'] = 85.5
         scout['value']['Weapon'].update(SupplyMode='Ammunition', AmmoCapacity=7, ReloadDuration=900)
-        scout['value']['AbilityIds'][0]['cooldown'] = 2.5
-        ability = self.record(snapshot, 'abilities', scout['value']['AbilityIds'][0]['ability'])
+        scout['value']['Abilities'][0]['CooldownMs'] = 2500
+        ability = self.record(snapshot, 'abilities', scout['value']['Abilities'][0]['AbilityId'])
         ability['value']['Id'] = 'renamedBoost'
         resource = self.record(snapshot, 'items', scout['value']['Drops'][0]['ItemId'])
         resource['value']['Id'] = 'renamed_resource'
@@ -84,7 +85,7 @@ class DesignerBackendTests(unittest.TestCase):
         saved = next(row for row in exported['Enemies'] if row['Name'] == 'scout')
         self.assertEqual(saved['Mass'], 85.5)
         self.assertEqual(saved['Weapon'], scout['value']['Weapon'])
-        self.assertEqual(saved['AbilityIds'][0], {'ability': 'renamedBoost', 'cooldown': 2.5})
+        self.assertEqual(saved['Abilities'][0], {'Costs': [], 'AbilityId': 'renamedBoost', 'CooldownMs': 2500})
         self.assertEqual(saved['Drops'][0]['ItemId'], 'renamed_resource')
 
     def test_shared_ship_presentation_rename_updates_ships_and_enemies_only(self):
@@ -154,6 +155,36 @@ class DesignerBackendTests(unittest.TestCase):
         result = self.commit(snapshot, [heavy])
         path = self.exports / result['export']['directory'] / 'weapon_presentations.yml'
         self.assertIn(heavy['value'], parse_yaml(path.read_bytes())['WeaponPresentations'])
+
+    def test_modded_runtime_and_drone_references_survive_rename_and_export(self):
+        folder = export_ability_mod(self.store)
+        snapshot = self.store.snapshot()
+
+        def exported(kind, key):
+            record = self.record(snapshot, kind, key)
+            return at_pointer(parse_yaml((folder / record['document']).read_bytes()), record['pointer'])
+
+        loadout = exported('loadouts', 'starter')
+        self.assertEqual(loadout['Equipment'][-1]['RuntimeIds'], [None, 'custom_medic_program', None])
+        self.assertEqual(loadout['SelectedAbilities'][1]['Key'], 'custom_medic_widget')
+        self.assertEqual(exported('inventories', 'empty')['Items'][0]['ItemId'], 'custom_medic_widget')
+        for key in ('custom_medic_program', 'custom_medic_widget'):
+            skill = dict(AbilityId='custom_raiseHealth', CooldownMs=1500, Costs=[dict(StatId='energy_storage', Amount=10)])
+            self.assertEqual(exported('items', key)['Abilities'], [skill])
+
+    def test_flight_projectile_and_launch_presentation_renames(self):
+        snapshot = self.store.snapshot()
+        records = [self.record(snapshot, 'flights', 'unguided'), self.record(snapshot, 'projectiles', 'empBall'),
+                   self.record(snapshot, 'weapon_presentations', 'emp_ball')]
+        for record in records:
+            record['value']['Id'] = 'custom_' + record['key']
+        self.commit(snapshot, records)
+        snapshot = self.store.snapshot()
+        effect = self.record(snapshot, 'effects', 'disruptiveExplosion')['value']
+        self.assertEqual(effect['ProjectileId'], 'custom_empBall')
+        self.assertEqual(effect['PresentationId'], 'custom_emp_ball')
+        for key in ('custom_empBall', 'heavy_canon_standard'):
+            self.assertEqual(self.record(snapshot, 'projectiles', key)['value']['FlightId'], 'custom_unguided')
 
     def test_tool_presentation_renames_do_not_change_weapon_references(self):
         snapshot = self.store.snapshot()
@@ -341,7 +372,7 @@ class DesignerBackendTests(unittest.TestCase):
 
     def test_old_authoring_database_is_rejected_without_migration(self):
         for marker in ('1', '3', '3-upgrades', '3-enemies', '3-enemy-mass', '3-enemy-supply', '3-weapon-presentations',
-                       '3-station-presentations'):
+                       '3-station-presentations', '4'):
             self.store._db.execute("UPDATE metadata SET value = ? WHERE key = 'initialized'", (marker,))
             with self.assertRaisesRegex(DesignerError, 'Unsupported authoring database format'):
                 Store(self.database, SEED, self.exports)

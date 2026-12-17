@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.GamePlaySystem;
@@ -9,12 +10,15 @@ namespace sMPGWM.Scripts.ProjectileSystem;
 internal static class ProjectileBlast
 {
     internal static bool Apply(GameWorld world, Vector2 center, float radius, string shooterId, int factionId,
-        ShipController? directShip, long directStationId, DamageRequest damage, long tick)
+        ShipController? directShip, long directStationId, DamageRequest damage, long tick,
+        Span<ShipController> recipients, out int survivors)
     {
+        survivors = 0;
         if (!world.AuthoritativeItems) return false;
         var shieldContact = false;
         var extent = Vector2.One * radius;
         var bounds = new Rect2(center - extent, extent * 2);
+        var count = 0;
         foreach (var ship in world.Ships)
         {
             var runtime = ship.ShipRuntime;
@@ -22,15 +26,29 @@ internal static class ProjectileBlast
             var direct = ReferenceEquals(ship, directShip);
             if (!direct)
             {
+                if (radius == 0) continue;
                 var assets = ShipPreparation.Get(ship.Definition.Presentation);
                 var transform = ship.GlobalTransform;
                 if (!bounds.Intersects(transform * assets.ColliderBounds, true) ||
                     !Overlaps(assets.Collider, transform, center, radius)) continue;
             }
-            var result = runtime.ResolveDamage(damage);
-            if (direct) shieldContact = result.ShieldContact;
+            recipients[count++] = ship;
         }
 
+        for (var i = 0; i < count; i++)
+        {
+            var ship = recipients[i];
+            var runtime = ship.ShipRuntime;
+            if (damage.Damage > 0)
+            {
+                var result = runtime.ResolveDamage(damage);
+                if (ReferenceEquals(ship, directShip)) shieldContact = result.ShieldContact;
+            }
+            if (runtime.IsAlive) recipients[survivors++] = ship;
+        }
+        recipients[survivors..count].Clear();
+
+        if (damage.Damage == 0) return shieldContact;
         var stations = world.SpaceStations;
         for (var i = 0; i < stations.Count; i++)
         {
@@ -39,6 +57,7 @@ internal static class ProjectileBlast
             var direct = station.Id == directStationId;
             if (!direct)
             {
+                if (radius == 0) continue;
                 var assets = world.StationAssets!.Get(station.DefinitionIndex);
                 var reach = radius + assets.Radius;
                 var offset = center - station.Position;

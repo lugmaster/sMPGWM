@@ -14,11 +14,14 @@ public partial class ShipController
     {
         if (!abilities.GameplayCatalogues.AbilityDefinitions.TryGetById(ability, out var definition)) return AbilityActivationResult.UnknownAbility;
         if (!AbilitySelection.Contains(ability, source)) return AbilityActivationResult.AbilityNotSelected;
-        if (!AbilitySet.IsAvailable(definition, source)) return AbilityActivationResult.AbilitySourceChanged;
-        if (target == null) return AbilityActivationResult.TargetIsNotALivingAlly;
-        if (abilities.GameplayCatalogues.Targeting.GetById(definition.TargetingId).LifeState == TargetLifeState.RevivableWreck &&
-            target.ControllingPlayer?.RespawnRequested == true) return AbilityActivationResult.TargetIsNotALivingAlly;
-        var context = new AbilityActivationContext(ShipRuntime, target.ShipRuntime, GlobalPosition.DistanceSquaredTo(target.GlobalPosition));
+        if (!source.TryResolve(ability, EquipmentController, InventoryController, out var item, out var index)) return AbilityActivationResult.AbilitySourceChanged;
+        var targeting = abilities.GameplayCatalogues.Targeting.GetById(definition.TargetingId);
+        if (target == null || targeting.LifeState == TargetLifeState.RevivableWreck && target.ControllingPlayer?.RespawnRequested == true)
+            return source.Kind == AbilitySourceKind.Consumable
+                ? AbilityActivationResult.InvalidTarget : AbilityActivationResult.TargetIsNotALivingAlly;
+        var context = new AbilityActivationContext(ShipRuntime, target.ShipRuntime, GlobalPosition.DistanceSquaredTo(target.GlobalPosition))
+            { Origin = this, Recipient = target };
+        if (world != null) abilities.Bind(world);
         if (abilities.GameplayCatalogues.Effects.GetById(definition.EffectId) is TeleportEffect jump)
         {
             if (world == null || destination is not { } point || target != this)
@@ -27,27 +30,35 @@ public partial class ShipController
             if (rejection != AbilityActivationResult.Accepted) return rejection;
             context = context with { TeleportShip = this, Destination = point };
         }
+        else if (targeting.Relation == TargetRelation.Point)
+        {
+            if (world == null || destination is not { } centre || !centre.IsFinite() || target != this)
+                return AbilityActivationResult.InvalidGameplayValues;
+            context = context with { Destination = centre, DistanceSquared = GlobalPosition.DistanceSquaredTo(centre) };
+        }
         else if (destination.HasValue) return AbilityActivationResult.InvalidGameplayValues;
         if (source.Kind == AbilitySourceKind.Consumable)
         {
             var result = AbilityActivationResult.AbilitySourceChanged;
             InventoryController.ItemStore.UseOne(InventoryController.ItemContainer, ItemEntityId.FromNetwork(source.Entity), commit =>
             {
-                result = abilities.Activate(ability, context, tick, sourceValidated: true, commitSource: commit);
+                result = abilities.ActivateEntry(item.ItemDefinition.Abilities[index], context, tick, source.Owner(abilities.GameplayCatalogues), item, index, commit);
                 return result == AbilityActivationResult.Accepted;
             });
             return result;
         }
-        return abilities.Activate(ability, context, tick);
+        return abilities.ActivateEntry(item.ItemDefinition.Abilities[index], context, tick, source.Entity, item, index);
     }
 
-    internal TransferResult RequestItemTransfer(TransferRequest request)
+    internal TransferResult RequestItemTransfer(TransferRequest request, long tick = 0)
     {
         var inventory = InventoryController;
         var equipment = EquipmentController;
         if (!ReferenceEquals(inventory.ItemStore, equipment.ItemStore) ||
             !ItemCellResolver.TryResolve(request.Source, inventory, equipment, out var from) ||
             !ItemCellResolver.TryResolve(request.Destination, inventory, equipment, out var to)) return TransferResult.InvalidLocation;
+        if (request.RuntimeSlot.HasValue)
+            return request.TransferRuntime(inventory.ItemStore, from, to, tick, true);
         return inventory.ItemStore.TransferItem(request.SourceEntity, from, to,
             request.Source.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision,
             request.Destination.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision, request.DestinationEntity, quantity: request.Quantity);

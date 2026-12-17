@@ -52,7 +52,7 @@ public sealed class EquipmentUpgradeRulesTests
         Assert.That(((WeaponItemDefinition)preview).Damage, Is.EqualTo(192));
         Assert.That(WeaponValueResolver.Resolve(upgraded).Damage, Is.EqualTo(192));
         Assert.That(upgraded.Projectile, Is.SameAs(launcher.Projectile));
-        Assert.That(upgraded.Projectile!.AreaDamage!.Damage, Is.EqualTo(190));
+        Assert.That(launcher.Damage, Is.EqualTo(190));
     }
 
     [Test]
@@ -70,13 +70,13 @@ public sealed class EquipmentUpgradeRulesTests
         var plan = WeaponDefinitionCompiler.Prepare(result)!;
         var rocket = plan.Definition.Projectile!;
         Assert.That(plan.ProjectileSpeed, Is.EqualTo(824));
-        Assert.That(rocket.MaxLifetimeMs, Is.EqualTo(3193));
+        Assert.That(rocket.Flight.MaxLifetimeMs, Is.EqualTo(3193));
         Assert.That(plan.FlightDurationTicks, Is.EqualTo(191.58).Within(1e-10));
-        Assert.That(rocket.Guidance, Is.EqualTo(new ProjectileGuidance(92.7f, 61.8f)));
-        Assert.That(rocket.AreaDamage!.Radius, Is.EqualTo(110));
-        Assert.That(launcher.Projectile, Is.SameAs(_data.Projectiles.GetById("rocket_mk5")));
-        Assert.That(launcher.Projectile!.Guidance, Is.EqualTo(new ProjectileGuidance(90, 60)));
-        Assert.That(launcher.Projectile.AreaDamage!.Radius, Is.EqualTo(100));
+        Assert.That(rocket.Flight.Guidance, Is.EqualTo(new ProjectileGuidance(92.7f, 61.8f)));
+        Assert.That(rocket.BlastRadius, Is.EqualTo(110));
+        Assert.That(launcher.Projectile, Is.SameAs(_data.Projectiles.GetById("standard_rocket")));
+        Assert.That(launcher.Projectile!.Flight.Guidance, Is.EqualTo(new ProjectileGuidance(90, 60)));
+        Assert.That(launcher.Projectile.BlastRadius, Is.EqualTo(100));
         Assert.That(WeaponDefinitionCompiler.Prepare(launcher)!.FlightDurationTicks, Is.EqualTo(180));
     }
 
@@ -84,14 +84,14 @@ public sealed class EquipmentUpgradeRulesTests
     public void StackedProjectileMobilityCapsOnlyTheLockBreakAngle()
     {
         var launcher = (WeaponItemDefinition)_data.Items.GetById("rocket_launcher_mk5");
-        launcher = launcher with { Projectile = launcher.Projectile! with { Guidance = new(90, 179) } };
+        launcher = launcher with { Projectile = launcher.Projectile! with { Flight = launcher.Projectile.Flight with { Guidance = new(90, 179) } } };
         const string mobility = "projectile_mobility_increased";
         var orange = Ingredient("orange_stardust", "crude", mobility, mobility, mobility);
         var red = Ingredient("red_stardust", "faint", "blast_radius_increased", "weapon_damage_increased");
         Assert.That(EquipmentUpgradeRules.TryApply(launcher, [orange, red], out var result, _data), Is.True);
         var weapon = (WeaponItemDefinition)result;
-        Assert.That(weapon.Projectile!.Guidance, Is.EqualTo(new ProjectileGuidance(99.9f, 180)));
-        Assert.That(weapon.Projectile.AreaDamage!.Radius, Is.EqualTo(103));
+        Assert.That(weapon.Projectile!.Flight.Guidance, Is.EqualTo(new ProjectileGuidance(99.9f, 180)));
+        Assert.That(weapon.Projectile.BlastRadius, Is.EqualTo(103));
         Assert.That(WeaponValueResolver.Resolve(weapon).Damage, Is.EqualTo(510.88));
     }
 
@@ -107,11 +107,11 @@ public sealed class EquipmentUpgradeRulesTests
         var plan = WeaponDefinitionCompiler.Prepare(result)!;
         Assert.That(plan.ProjectileSpeed, Is.EqualTo(850));
         Assert.That(plan.FlightDurationTicks, Is.EqualTo(309));
-        Assert.That(plan.Definition.Projectile!.Guidance, Is.Null);
-        Assert.That(plan.Definition.Projectile.AreaDamage, Is.Null);
+        Assert.That(plan.Definition.Projectile!.Flight.Guidance, Is.Null);
+        Assert.That(plan.Definition.Projectile.BlastRadius, Is.Zero);
         var shared = _data.Projectiles.GetById("heavy_canon_standard");
-        Assert.That(shared.Speed, Is.EqualTo(800));
-        Assert.That(shared.MaxLifetimeMs, Is.EqualTo(5000));
+        Assert.That(shared.Flight.Speed, Is.EqualTo(800));
+        Assert.That(shared.Flight.MaxLifetimeMs, Is.EqualTo(5000));
     }
 
     [Test]

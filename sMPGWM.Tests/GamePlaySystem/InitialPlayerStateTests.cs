@@ -151,16 +151,19 @@ public sealed class InitialPlayerStateTests
             ship.AbilitySelection.Replace(hotbar.CaptureAbilitySelection());
             Assert.That(hotbar.Entries[0], Is.TypeOf<EquipmentAbilityHotbarBinding>());
             Assert.That(hotbar.Resolve(0).Available, Is.True);
+            for (var tick = 1; tick <= 60; tick++) ship.ShipRuntime.AdvanceResources(tick);
+            ship.ShipRuntime.SetShieldCurrent(10);
             var activated = false;
             Assert.That(hotbar.Activate(0, _ => Assert.Fail("Unexpected action binding."), request =>
             {
                 var binding = (EquipmentAbilityHotbarBinding)request.Binding;
                 Assert.That(ship.RequestAbility(abilities, binding.AbilityId,
-                    AbilitySource.Equipment(binding.SlotKey, checked((long)sourceItem.Id.Value)), ship, 0),
+                    AbilitySource.Equipment(binding.SlotKey, checked((long)sourceItem.Id.Value)), ship, 61),
                     Is.EqualTo(AbilityActivationResult.Accepted));
                 activated = true;
             }), Is.EqualTo(HotbarResult.Success));
             Assert.That(activated, Is.True);
+            Assert.That(ship.ShipRuntime.Shield.Current, Is.EqualTo(60));
             ship.SetInput(new ShipInputState(Vector2.Right, 0, false, false, false, true));
             ship.Simulate(1d / 60);
             Assert.That(ship.Velocity.Length(), Is.GreaterThan(0));

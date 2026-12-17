@@ -30,7 +30,7 @@ public class ItemSystemTests
     }
 
     private const string Engine = "ion_thruster";
-    private const string Consumable = "mock_standard_consumable";
+    private const string Consumable = "repair_drone";
 
     [Test]
     public void ContainerSubscriberFailure_PropagatesAndResetsPublicationGuard()

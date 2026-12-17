@@ -10,6 +10,7 @@ public sealed class ScannerSummaryService
     public const int MaximumWeapons = EquipmentSystem.WeaponSlotPolicy.MaxSlots;
     private ShipController? _target;
     private long _weaponsRevision = -1;
+    private long _equipmentRevision, _cargoRevision;
     private long _selectionRevision = -1;
     private long _revision;
     private ScannerSummary? _summary;
@@ -18,11 +19,15 @@ public sealed class ScannerSummaryService
     {
         var weaponsRevision = target.ShipWeaponController.EffectiveRevision;
         var selectionRevision = target.ShipRuntime.IsEnemy ? 0 : target.AbilitySelection.Revision;
-        if (ReferenceEquals(target, _target) && weaponsRevision == _weaponsRevision &&
+        var equipment = target.ShipRuntime.IsEnemy ? 0 : target.EquipmentController.EquipmentSnapshot.Revision;
+        var cargo = target.ShipRuntime.IsEnemy ? 0 : target.InventoryController.InventorySnapshot.Revision;
+        if (equipment == _equipmentRevision && cargo == _cargoRevision && ReferenceEquals(target, _target) && weaponsRevision == _weaponsRevision &&
             selectionRevision == _selectionRevision && _summary != null) return _summary;
         var weapons = ReadWeapons(target);
         var abilities = ReadAbilities(target);
         _target = target;
+        _equipmentRevision = equipment;
+        _cargoRevision = cargo;
         _weaponsRevision = weaponsRevision;
         _selectionRevision = selectionRevision;
         return _summary = ScannerSummary.TakeOwnership(checked(++_revision), weapons, abilities);
@@ -33,7 +38,7 @@ public sealed class ScannerSummaryService
         if (target.Definition.Enemy is { } enemy)
         {
             var ids = new string[enemy.Abilities.Count];
-            for (var i = 0; i < ids.Length; i++) ids[i] = enemy.Abilities[i].Ability;
+            for (var i = 0; i < ids.Length; i++) ids[i] = enemy.Abilities[i].AbilityId;
             return ids;
         }
         var entries = target.AbilitySelection.Entries;
@@ -41,6 +46,7 @@ public sealed class ScannerSummaryService
         var count = 0;
         foreach (var entry in entries)
         {
+            if (!target.AbilitySelection.TryGetSource(entry, out _)) continue;
             var duplicate = false;
             for (var i = 0; i < count; i++) if (abilities[i] == entry.AbilityId) { duplicate = true; break; }
             if (duplicate) continue;

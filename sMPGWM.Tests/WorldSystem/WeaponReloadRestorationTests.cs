@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.AbilitySystem;
 using Godot;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
@@ -134,7 +135,8 @@ public sealed class WeaponReloadRestorationTests
             var deadline = 10 + state.ReloadDurationTicks;
             Assert.That(restored.ReloadDeadlineTick, Is.EqualTo(deadline));
             Assert.That(restored.Revision, Is.EqualTo(state.Revision));
-            using var simulation = new WeaponSimulation(target);
+            using var simulationAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+            using var simulation = new WeaponSimulation(target, simulationAbilities);
             simulation.MaintainReloads(deadline - 1, _ => false);
             Assert.That(restored.IsReloading, Is.True);
             target.Players[1].AssignShip(null);
@@ -160,7 +162,8 @@ public sealed class WeaponReloadRestorationTests
             state.TryStartReload(1);
             var deadline = 1 + state.ReloadDurationTicks;
             Assert.That(state.ReloadDeadlineTick, Is.EqualTo(deadline));
-            using var simulation = new WeaponSimulation(world);
+            using var simulationAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+            using var simulation = new WeaponSimulation(world, simulationAbilities);
             var removed = EquipmentTransitions.Remove(ship, component);
             var battery = component == "reactor" ? EquipmentTransitions.Remove(ship, "battery") : -1;
             ship.ShipRuntime.CommitConfiguration(deadline);

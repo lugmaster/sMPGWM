@@ -1,0 +1,75 @@
+Version: "4.0"
+SchemaVersion: "4.0"
+Items:
+- Id: psionic_runtime_disruptive_explosion
+  DisplayName: Disruptive Explosion Runtime
+  CategoryId: psionic_runtime
+  Description: "Launch an EMP that disrupts hostile mechanical ships within 200 units of impact."
+  Mass: 1
+  Icon: IconsOne.Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
+  Abilities:
+  - AbilityId: disruptiveExplosion
+    CooldownMs: 4000
+    Costs:
+    - StatId: energy_storage
+      Amount: 20
+- Id: psionic_runtime_remove_disrupted
+  DisplayName: Remove Disrupted Runtime
+  CategoryId: psionic_runtime
+  Description: "Cleanse disruption and restore 10% of maximum stored energy."
+  Mass: 1
+  Icon: IconsOne.Software.WiFiWirelessSignal2
+  Abilities:
+  - AbilityId: removeDisrupted
+    CooldownMs: 3000
+    Costs:
+    - StatId: energy_storage
+      Amount: 10
+- Id: psionic_runtime_infection
+  DisplayName: Infection Runtime
+  CategoryId: psionic_runtime
+  Description: "Slow a hostile ship and reduce its energy production and maximum health for five seconds."
+  Mass: 1
+  Icon: IconsOne.Hats.GasMaskCommando
+  Abilities:
+  - AbilityId: infection
+    CooldownMs: 3000
+    Costs:
+    - StatId: energy_storage
+      Amount: 15
+- Id: psionic_runtime_remove_infection
+  DisplayName: Remove Infection Runtime
+  CategoryId: psionic_runtime
+  Description: "Cleanse up to three Infection stacks from yourself or an ally."
+  Mass: 1
+  Icon: IconsOne.Misc.HeartbeatLine1
+  Abilities:
+  - AbilityId: removeInfection
+    CooldownMs: 3000
+    Costs:
+    - StatId: energy_storage
+      Amount: 10
+- Id: psionic_runtime_delayed_explosion
+  DisplayName: Delayed Explosion Runtime
+  CategoryId: psionic_runtime
+  Description: "Attach a charge that detonates after two seconds for 100 physical damage within 200 units."
+  Mass: 1
+  Icon: IconsOne.Warfare.ExplosionBomb
+  Abilities:
+  - AbilityId: delayedExplosion
+    CooldownMs: 5000
+    Costs:
+    - StatId: energy_storage
+      Amount: 25
+- Id: psionic_runtime_psionic_drain
+  DisplayName: Psionic Drain Runtime
+  CategoryId: psionic_runtime
+  Description: "Place a cloud that halves hostile energy capacity for five seconds."
+  Mass: 1
+  Icon: IconsOne.Software.MobileCarrierSignalNoneDisabled
+  Abilities:
+  - AbilityId: psionic_drain
+    CooldownMs: 8000
+    Costs:
+    - StatId: energy_storage
+      Amount: 25

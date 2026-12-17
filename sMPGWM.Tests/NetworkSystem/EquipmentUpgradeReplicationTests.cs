@@ -27,10 +27,10 @@ public sealed class EquipmentUpgradeReplicationTests
         var plan = received[0]!.WeaponExecutionPlan!;
         Assert.That(plan.ProjectileSpeed, Is.EqualTo(800));
         Assert.That(plan.FlightDurationTicks, Is.EqualTo(185.4).Within(1e-10));
-        Assert.That(plan.Definition.Projectile!.AreaDamage!.Radius, Is.EqualTo(105));
-        Assert.That(plan.Definition.Projectile.Guidance!.TurnRateDegreesPerSecond, Is.EqualTo(92.7f));
-        Assert.That(plan.Definition.Projectile.Guidance.BreakAngleDegrees, Is.EqualTo(61.8f));
-        Assert.That(received[1]!.WeaponExecutionPlan!.Definition.Projectile, Is.SameAs(data.Projectiles.GetById("rocket_mk5")));
+        Assert.That(plan.Definition.Projectile!.BlastRadius, Is.EqualTo(105));
+        Assert.That(plan.Definition.Projectile.Flight.Guidance!.TurnRateDegreesPerSecond, Is.EqualTo(92.7f));
+        Assert.That(plan.Definition.Projectile.Flight.Guidance.BreakAngleDegrees, Is.EqualTo(61.8f));
+        Assert.That(received[1]!.WeaponExecutionPlan!.Definition.Projectile, Is.SameAs(data.Projectiles.GetById("standard_rocket")));
     }
 
     [Test]

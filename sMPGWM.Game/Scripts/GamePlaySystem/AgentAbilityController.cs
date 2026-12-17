@@ -9,7 +9,7 @@ namespace sMPGWM.Scripts.GamePlaySystem;
 public sealed class AgentAbilityController
 {
     private readonly ShipController _ship;
-    private readonly IReadOnlyList<EnemyAbility> _abilities;
+    private readonly IReadOnlyList<AbilitySourceEntry> _abilities;
     private readonly AgentAbilityPolicy[]? _policies;
 
     public AgentAbilityController(ShipController ship, IReadOnlyList<AgentAbilityPolicy>? policies = null)
@@ -30,9 +30,9 @@ public sealed class AgentAbilityController
             !ReferenceEquals(registered, _ship)) return false;
         for (var index = 0; index < _abilities.Count; index++)
         {
-            var id = _abilities[index].Ability;
+            var id = _abilities[index].AbilityId;
             if (!TryGetTargets(id, out var targetSelf, out var targetCompanions) ||
-                runtime.IsOnCooldown(_ship.ShipRuntime, id, tick) ||
+                _ship.ShipRuntime.IsEnemyAbilityOnCooldown(id, tick) ||
                 !runtime.GameplayCatalogues.AbilityDefinitions.TryGetPlan(id, out var plan) ||
                 AbilityEligibility.CasterRejected(plan.Definition,
                     new AbilityActivationContext(_ship.ShipRuntime, _ship.ShipRuntime, 0), out _)) continue;

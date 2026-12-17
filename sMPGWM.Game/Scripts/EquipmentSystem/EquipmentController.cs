@@ -155,7 +155,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
         {
             var id = equippedConsumables[i];
             if (string.IsNullOrEmpty(id) || !GameplayDefinitions.Current.Items.TryGetById(id, out var item) ||
-                item is not ConsumableItemDefinition || Array.IndexOf(selections, id, 0, i) >= 0)
+                !ItemSystem.Hotbar.ItemHotbarPolicy.IsConsumable(item) || Array.IndexOf(selections, id, 0, i) >= 0)
                 throw new ArgumentException("Invalid or duplicate consumable type.");
             selections[i] = id;
             same = same && id == EquippedConsumables[i];
@@ -184,7 +184,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
         if (Availability != TransferResult.Success) return Availability;
         if (revision != Revision || revision == long.MaxValue) return TransferResult.StaleRevision;
         if (string.IsNullOrEmpty(definitionId) || !GameplayDefinitions.Current.Items.TryGetById(definitionId, out var item) ||
-            item is not ConsumableItemDefinition) return TransferResult.IncompatiblePlacement;
+            !ItemSystem.Hotbar.ItemHotbarPolicy.IsConsumable(item)) return TransferResult.IncompatiblePlacement;
         var current = EquippedConsumables;
         var index = -1;
         for (var i = 0; i < current.Count; i++)

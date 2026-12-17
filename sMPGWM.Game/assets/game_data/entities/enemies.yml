@@ -13,7 +13,11 @@ Enemies:
   ShieldCapacity: 50
   RechargeTime: 1500
   DownTime: 2000
-  AbilityIds: []
+  Mechanical: true
+  EnergyProduction: 40
+  EnergyConsumption: 10
+  EnergyStorage: 20
+  Abilities: []
   Weapon:
     DeliveryType: HitScan
     SupplyMode: Energy
@@ -21,6 +25,7 @@ Enemies:
     DamageSource: laser
     Damage: 2.8
     AttackSpeed: 15
+    EnergyPerShot: 2
     Range: 800
     SpreadDegrees: 0
   Drops:

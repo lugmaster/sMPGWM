@@ -164,9 +164,9 @@ public sealed class StationUpgradingMenuTests
         Press(menu.GetNode<Button>("%Apply"));
         fixture.Step();
         var weapon = (WeaponItemDefinition)store.GetItem(target).ItemDefinition;
-        Assert.That(weapon.Projectile!.AreaDamage!.Radius, Is.EqualTo(105));
-        Assert.That(weapon.Projectile.Guidance!.TurnRateDegreesPerSecond, Is.EqualTo(92.7f));
-        Assert.That(weapon.Projectile.Guidance.BreakAngleDegrees, Is.EqualTo(61.8f));
+        Assert.That(weapon.Projectile!.BlastRadius, Is.EqualTo(105));
+        Assert.That(weapon.Projectile.Flight.Guidance!.TurnRateDegreesPerSecond, Is.EqualTo(92.7f));
+        Assert.That(weapon.Projectile.Flight.Guidance.BreakAngleDegrees, Is.EqualTo(61.8f));
     }
 
     [Test]

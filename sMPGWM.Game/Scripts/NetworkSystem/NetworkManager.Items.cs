@@ -50,18 +50,18 @@ public partial class NetworkManager
         _pendingItemRequest = ++_nextItemRequest;
         var result = RpcId(1, nameof(TransferItems), SynchronizationCoordinator.SessionWireIdentity, _pendingItemRequest,
             entityIndex, player.ControlGeneration,
-            request.Source.InventoryAddress ?? -1, request.Source.EquipmentSlotKey ?? "", checked((long)request.SourceEntity.Value),
-            request.Destination.InventoryAddress ?? -1, request.Destination.EquipmentSlotKey ?? "",
+            request.Source.InventoryAddress ?? -1, EquipmentIndex(request.Source), checked((long)request.SourceEntity.Value),
+            request.Destination.InventoryAddress ?? -1, EquipmentIndex(request.Destination),
             request.DestinationEntity is { } target ? checked((long)target.Value) : 0L,
-            request.InventoryRevision, request.EquipmentRevision, request.Quantity ?? 0);
+            request.InventoryRevision, request.EquipmentRevision, request.Quantity ?? 0, request.RuntimeSlot ?? -1);
         if (result == Error.Ok) return TransferResult.Pending;
         _pendingItemRequest = 0;
         return TransferResult.InvalidSession;
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void TransferItems(string session, long request, int entity, long generation, int sourceIndex, string sourceSlot, long sourceId,
-        int targetIndex, string targetSlot, long targetId, long inventoryRevision, long equipmentRevision, int quantity)
+    private void TransferItems(string session, long request, int entity, long generation, int sourceIndex, int sourceSlot, long sourceId,
+        int targetIndex, int targetSlot, long targetId, long inventoryRevision, long equipmentRevision, int quantity, int runtimeSlot)
     {
         var peer = Multiplayer.GetRemoteSenderId();
         if (!IsHost() || !MovementReady(peer) || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
@@ -77,12 +77,12 @@ public partial class NetworkManager
         if (!_itemRequests.TryGetValue(peer, out var previous) || request > previous)
         {
             _itemRequests[peer] = request;
-            if (sourceId <= 0 || targetId < 0 || quantity < 0 || !ValidCell(sourceIndex, sourceSlot) || !ValidCell(targetIndex, targetSlot))
+            if (sourceId <= 0 || targetId < 0 || quantity < 0 || runtimeSlot is < -1 or >= RuntimeSlotDefinition.Maximum || !ValidCell(sourceIndex, sourceSlot) || !ValidCell(targetIndex, targetSlot))
                 result = TransferResult.InvalidLocation;
             else
             {
                 var transfer = new TransferRequest(0, Cell(sourceIndex, sourceSlot), ItemEntityId.FromNetwork(sourceId),
-                    Cell(targetIndex, targetSlot), targetId == 0 ? null : ItemEntityId.FromNetwork(targetId), inventoryRevision, equipmentRevision, quantity == 0 ? null : quantity);
+                    Cell(targetIndex, targetSlot), targetId == 0 ? null : ItemEntityId.FromNetwork(targetId), inventoryRevision, equipmentRevision, quantity == 0 ? null : quantity, runtimeSlot == -1 ? null : runtimeSlot);
                 if (GameplaySimulation.QueueTransfer(peer, entityName, generation, transfer,
                     outcome => ReplyItemTransfer(peer, request, outcome, entity, generation))) return;
                 result = TransferResult.PublicationInProgress;
@@ -173,10 +173,20 @@ public partial class NetworkManager
         ReplyItemTransfer(peer, request, result, GetNetworkEntityIndex(ship.EntityId), player.ControlGeneration);
     }
 
-    private static bool ValidCell(int index, string slot) =>
-        index >= 0 && index < ItemSnapshotCodec.MaxInventorySlots && slot.Length == 0 ||
-        index == -1 && slot.Length is > 0 and <= 64;
-    private static ItemCellAddress Cell(int index, string slot) => index >= 0 ? ItemCellAddress.Inventory(index) : ItemCellAddress.Equipment(slot);
+    private static int EquipmentIndex(ItemCellAddress cell)
+    {
+        if (cell.EquipmentSlotKey == null) return -1;
+        var slots = EquipmentSlotDefinition.Defaults;
+        for (var index = 0; index < slots.Count; index++)
+            if (slots[index].Key == cell.EquipmentSlotKey) return index;
+        return -2;
+    }
+
+    private static bool ValidCell(int index, int slot) =>
+        index >= 0 && index < ItemSnapshotCodec.MaxInventorySlots && slot == -1 ||
+        index == -1 && (uint)slot < EquipmentSlotDefinition.Defaults.Count;
+    private static ItemCellAddress Cell(int index, int slot) => index >= 0 ? ItemCellAddress.Inventory(index) :
+        ItemCellAddress.Equipment(EquipmentSlotDefinition.Defaults[slot].Key);
 
     private bool SendItems(int peer)
     {

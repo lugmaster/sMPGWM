@@ -15,6 +15,21 @@ namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 public partial class EquipmentContainer : TabContainer
 {
     private readonly List<ClickableIcon> _cells = new();
+    private readonly List<ClickableIcon> _runtimeCells = new();
+    private readonly List<AbilityCooldownLabel> _runtimeTimers = new();
+    private VBoxContainer _runtimes = null!;
+    internal IReadOnlyList<ClickableIcon> RuntimeCells => _runtimeCells;
+    private ItemSystem.Hotbar.ItemHotbarController? _runtimeHotbar;
+    internal ItemSystem.Hotbar.ItemHotbarController? RuntimeHotbar
+    {
+        get => _runtimeHotbar;
+        set
+        {
+            _runtimeHotbar = value;
+            foreach (var timer in _runtimeTimers) timer.Controller = value;
+        }
+    }
+
     private GridContainer _shipSlots = null!;
     private FixtureEquipmentPanel _weapons = null!;
     private FixtureEquipmentPanel _tools = null!;
@@ -35,6 +50,16 @@ public partial class EquipmentContainer : TabContainer
         _weapons = GetNode<FixtureEquipmentPanel>("Weapons");
         _tools = GetNode<FixtureEquipmentPanel>("Tools");
         Stats = GetNode<ShipStatsPanel>("Stats");
+        var scroll = new ScrollContainer { Name = "Runtimes", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        AddChild(scroll);
+        _runtimes = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        scroll.AddChild(_runtimes);
+        _runtimes.AddChild(new Label
+        {
+            Text = "Install runtimes from cargo. Drag a skill to the hotbar or return a ready runtime to an empty cargo slot.",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        });
+        SetTabHidden(GetTabCount() - 1, true);
         _weapons.Configure(false);
         _tools.Configure(true);
         SetTabIcon(0, IconsOne.Travel.SpaceshipJetShooter.IconTexture);
@@ -60,6 +85,7 @@ public partial class EquipmentContainer : TabContainer
 
     internal void Render(IReadOnlyList<EquipmentSlotDefinition> definitions, EquipmentSnapshot snapshot, ItemVisuals visuals)
     {
+        RenderRuntimes(definitions, snapshot, visuals);
         _weapons.Render(definitions, snapshot);
         _tools.Render(definitions, snapshot);
         var weaponIndex = 0;
@@ -88,6 +114,50 @@ public partial class EquipmentContainer : TabContainer
             if (definition.IsWeaponSlot) weaponIndex++;
             else if (definition.IsToolSlot) toolIndex++;
         }
+    }
+
+    private void RenderRuntimes(IReadOnlyList<EquipmentSlotDefinition> definitions, EquipmentSnapshot snapshot, ItemVisuals visuals)
+    {
+        var count = 0;
+        for (var index = 0; index < definitions.Count; index++)
+        {
+            if (snapshot.Slots[index] is not { } module) continue;
+            for (var slot = 0; slot < module.RuntimeSlots.Length; slot++)
+            {
+                if (count == _runtimeCells.Count)
+                {
+                    var row = new HBoxContainer();
+                    var icon = HudProvider.CreateClickableIcon();
+                    icon.IconSize = IconSize.Compact;
+                    row.AddChild(icon);
+                    row.AddChild(new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart });
+                    _runtimes.AddChild(row);
+                    var timer = new AbilityCooldownLabel { Controller = RuntimeHotbar };
+                    icon.AddChild(timer);
+                    _runtimeTimers.Add(timer);
+                    _runtimeCells.Add(icon);
+                    CellCreated?.Invoke(icon);
+                }
+                var cell = _runtimeCells[count];
+                var runtime = module.RuntimeSlots[slot];
+                var key = definitions[index].Key;
+                cell.Binding = ItemCellBinding.Runtime(key, module, slot, snapshot.Revision);
+                visuals.Apply(cell, runtime, "Install runtime from cargo");
+                var parent = cell.GetParent<Control>();
+                parent.GetChild<Label>(1).Text = $"{module.ItemDefinition.DisplayName} {slot + 1}\n{runtime?.ItemDefinition.DisplayName ?? "Empty"}";
+                parent.Show();
+                _runtimeTimers[count].BindRuntime(key, runtime);
+                count++;
+            }
+        }
+        for (var i = count; i < _runtimeCells.Count; i++)
+        {
+            _runtimeCells[i].Binding = null;
+            _runtimeCells[i].GetParent<Control>().Hide();
+            _runtimeTimers[i].BindRuntime("", null);
+        }
+        if (count == 0 && CurrentTab == GetTabCount() - 1) CurrentTab = 0;
+        SetTabHidden(GetTabCount() - 1, count == 0);
     }
 
     internal async Task PrepareAsync(IReadOnlyList<EquipmentSlotDefinition> definitions, EquipmentSnapshot snapshot,

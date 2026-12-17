@@ -13,7 +13,7 @@ public sealed class AbilityGameplayProcessTests
             WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true
         };
-        foreach (var argument in new[] { "tools/run_shield_slice.py", "--players", "10", "--impaired", "--variants" })
+        foreach (var argument in new[] { "tools/run_shield_slice.py", "--players", "10", "--impaired", "--variants", "--evidence-prefix", "ability-rework-" })
             start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();

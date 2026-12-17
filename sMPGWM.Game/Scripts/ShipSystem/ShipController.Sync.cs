@@ -38,14 +38,14 @@ public partial class ShipController
 
     private readonly ShipGameplaySyncState _incomingGameplayState = new();
 
-    internal bool ValidateGameplaySyncState(ShipGameplaySyncState entry)
+    internal bool ValidateGameplaySyncState(ShipGameplaySyncState entry, GameplayCatalogues? definitions = null)
     {
         if (entry.Revision <= ShipRuntime.Revision) return true;
-        try { ShipRuntime.ValidateSyncState(entry); return true; }
+        try { ShipRuntime.ValidateSyncState(entry, definitions?.AbilityDefinitions); return true; }
         catch (ArgumentException) { return false; }
     }
 
-    internal bool ValidateGameplaySyncState(GameplaySnapshotEntry entry)
+    internal bool ValidateGameplaySyncState(GameplaySnapshotEntry entry, GameplayCatalogues? definitions = null)
     {
         if (entry.Revision <= ShipRuntime.Revision) return true;
         var state = _incomingGameplayState;
@@ -59,7 +59,7 @@ public partial class ShipController
         state.Hightech = entry.Hightech;
         state.Behaviours.Clear(); state.Conditions.Clear(); state.Cooldowns.Clear();
         state.Behaviours.AddRange(entry.Behaviours); state.Conditions.AddRange(entry.Conditions); state.Cooldowns.AddRange(entry.Cooldowns);
-        try { ShipRuntime.ValidateSyncState(state); return true; }
+        try { ShipRuntime.ValidateSyncState(state, definitions?.AbilityDefinitions); return true; }
         catch (ArgumentException) { return false; }
     }
 
@@ -238,6 +238,7 @@ public partial class ShipController
         _entityInventory?.ItemStore.Capture(_entityInventory.ItemContainer),
         _equipment?.ItemStore.Capture(_equipment.ItemContainer), ShipRuntime.CaptureState(), CaptureMovementState())
         {
+            ShipInstanceId = ShipInstanceId,
             CloakPing = CloakPing,
             EquippedConsumables = _equipment?.EquipmentSnapshot.EquippedConsumables ?? Array.Empty<string>(),
             WeaponGroupConfiguration = _equipment?.EquipmentSnapshot.WeaponGroupConfiguration ?? WeaponGroupConfiguration.Empty,
@@ -261,6 +262,7 @@ public partial class ShipController
         try
         {
             ShipRuntime.RestoreState(saved.Runtime, GameplayDefinitions.Current);
+            ShipInstanceId = saved.ShipInstanceId;
             if (saved.CloakPing is { } sample)
             {
                 if (!ShipRuntime.IsCloaked || !sample.Position.IsFinite() || sample.Tick != CloakPing?.Tick)

@@ -29,6 +29,17 @@ internal static class LoadoutDefinitionValidator
                 if (items.SourceFor(item.Id) is { } source) throw new CatalogueLoadException(source, message);
                 throw new ArgumentException(message);
             }
+            if (entry.RuntimeIds.Length > (item.RuntimeSlots?.Count ?? 0))
+                throw new ArgumentException($"{loadout.DisplayName} loadout: too many RuntimeIds for '{entry.ItemId}'.");
+            if (entry.RuntimeIds.Length != 0)
+            {
+                var skills = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var ability in item.Abilities) skills.Add(ability.AbilityId);
+                foreach (var runtime in entry.RuntimeIds)
+                    if (runtime != null && (!items.TryGetById(runtime, out var installed) ||
+                        !item.RuntimeSlots!.Accepts(installed) || !skills.Add(installed.Abilities[0].AbilityId)))
+                        throw new ArgumentException($"{loadout.DisplayName} loadout: invalid or duplicate runtime '{runtime}' for '{entry.ItemId}'.");
+            }
             if (item is HightechItemDefinition hightech)
             {
                 if (module == item.Id) throw new ArgumentException($"{loadout.DisplayName} loadout: duplicate high-tech module '{item.Id}'.");
@@ -75,7 +86,7 @@ internal static class LoadoutDefinitionValidator
         var selections = new HashSet<AbilitySelectionEntry>();
         foreach (var entry in loadout.SelectedAbilities)
         {
-            if (!selections.Add(entry) || !catalogues.AbilityDefinitions.TryGetById(entry.AbilityId, out var ability))
+            if (!selections.Add(entry) || !catalogues.AbilityDefinitions.TryGetById(entry.AbilityId, out _))
                 throw new ArgumentException($"{loadout.DisplayName} loadout: duplicate or unknown ability '{entry.AbilityId}'.");
             var valid = false;
             switch (entry.Kind)
@@ -83,23 +94,25 @@ internal static class LoadoutDefinitionValidator
                 case AbilitySourceKind.Equipment:
                     foreach (var equipped in loadout.Equipment)
                         if (equipped.Slot == entry.Key)
-                            valid = Provides(catalogues.Items.GetById(equipped.ItemId).AbilityIds, entry.AbilityId);
+                        {
+                            valid = Provides(catalogues.Items.GetById(equipped.ItemId).Abilities, entry.AbilityId);
+                            foreach (var runtime in equipped.RuntimeIds)
+                                if (runtime != null && Provides(catalogues.Items.GetById(runtime).Abilities, entry.AbilityId))
+                                    valid = true;
+                        }
                     break;
                 case AbilitySourceKind.Consumable:
                     valid = catalogues.Items.TryGetById(entry.Key, out var item) &&
-                        item is ConsumableItemDefinition && Provides(item.AbilityIds, entry.AbilityId);
-                    break;
-                case AbilitySourceKind.AllShips:
-                    valid = entry.Key == "" && ability.Availability == AbilityAvailability.AllShips;
+                        item is ConsumableItemDefinition && Provides(item.Abilities, entry.AbilityId);
                     break;
             }
             if (!valid) throw new ArgumentException($"{loadout.DisplayName} loadout: ability '{entry.AbilityId}' is not provided by {entry.Kind} '{entry.Key}'.");
         }
     }
 
-    private static bool Provides(IReadOnlyList<string> ids, string id)
+    private static bool Provides(AbilitySourceEntry[] ids, string id)
     {
-        foreach (var candidate in ids) if (candidate == id) return true;
+        foreach (var candidate in ids) if (candidate.AbilityId == id) return true;
         return false;
     }
 

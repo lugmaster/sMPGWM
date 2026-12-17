@@ -10,7 +10,7 @@ namespace sMPGWM.Tests;
 public sealed class AbilityCommandExecutionTests
 {
     [TestCase("accepted", AbilityActivationResult.Accepted)]
-    [TestCase("grant revoked", AbilityActivationResult.AbilitySourceChanged)]
+    [TestCase("forged identity", AbilityActivationResult.AbilitySourceChanged)]
     [TestCase("unequipped", AbilityActivationResult.AbilitySourceChanged)]
     [TestCase("generation changed", AbilityActivationResult.CasterChanged)]
     [TestCase("not ready", AbilityActivationResult.CasterChanged)]
@@ -27,34 +27,27 @@ public sealed class AbilityCommandExecutionTests
         var ship = owner.ControlledShip!;
         var targetRecord = world.ApproveSpawn(2, new("fighter"));
         var target = world.Entities[targetRecord.EntityId];
-        ship.ShipRuntime.AbilityGrants.SetSource("skill:pilot", new[] { "shieldCapacityBoost" });
-        var source = AbilitySource.Grant("skill:pilot");
-        Assert.That(owner.ControlledShip!.InventoryController.ItemStore.CreateItems(owner.ControlledShip!.InventoryController.ItemContainer, "electromagnetic_deflector", 1),
-            Is.EqualTo(InventoryResult.Success));
-        var generator = owner.ControlledShip!.InventoryController.InventorySnapshot.Slots[0]!;
-        if (change == "unequipped")
-        {
-            Assert.That(owner.Transfer(new(0, ItemCellAddress.Inventory(0), generator.Id,
-                ItemCellAddress.Equipment("shield_generator"), null, owner.ControlledShip!.InventoryController.Revision, ship.EquipmentController.Revision)),
-                Is.EqualTo(TransferResult.Success));
-            source = AbilitySource.Equipment("shield_generator", (long)generator.Id.Value);
-        }
+        var equipment = ship.EquipmentController;
+        ItemFixture.Place(world.ItemStore, equipment.ItemContainer, equipment.FindSlot("tool_fixture"), "basic_tool_fixture");
+        Assert.That(equipment.SetConsumable("repair_drone", true, equipment.Revision), Is.EqualTo(TransferResult.Success));
+        var cargo = ship.InventoryController;
+        Assert.That(cargo.ItemStore.CreateItems(cargo.ItemContainer, "repair_drone", 1), Is.EqualTo(InventoryResult.Success));
+        var stack = cargo.InventorySnapshot.Slots[0]!;
+        var source = AbilitySource.Consumable(stack.DefinitionId, change == "forged identity" ? long.MaxValue : (long)stack.Id.Value);
+        target.ShipRuntime.InitializeResources();
+        target.ShipRuntime.SetHealthCurrent(10);
+        ship.ShipRuntime.SetFaction(1);
+        target.ShipRuntime.SetFaction(1);
         var processor = new AbilityCommandProcessor();
-        ship.AbilitySelection.Replace([new("shieldCapacityBoost", source.Kind, source.Key)]);
-        processor.Enqueue((1, 42, record.EntityId, owner.ControlGeneration, targetRecord.EntityId, "shieldCapacityBoost", source));
+        ship.AbilitySelection.Replace([new("raiseHealth", source.Kind, source.Key)]);
+        processor.Enqueue((1, 42, record.EntityId, owner.ControlGeneration, targetRecord.EntityId, "raiseHealth", source));
         switch (change)
         {
             case "deselected":
                 ship.AbilitySelection.Replace([]);
                 break;
-            case "grant revoked":
-                ship.ShipRuntime.AbilityGrants.RemoveSource("skill:pilot");
-                ship.ShipRuntime.AbilityGrants.SetSource("another grant", new[] { "shieldCapacityBoost" });
-                break;
             case "unequipped":
-                Assert.That(owner.Transfer(new(0, ItemCellAddress.Equipment("shield_generator"), generator.Id,
-                    ItemCellAddress.Inventory(0), null, owner.ControlledShip!.InventoryController.Revision, ship.EquipmentController.Revision)),
-                    Is.EqualTo(TransferResult.Success));
+                Assert.That(equipment.SetConsumable("repair_drone", false, equipment.Revision), Is.EqualTo(TransferResult.Success));
                 break;
             case "generation changed":
                 owner.AssignShip(null);
@@ -72,7 +65,7 @@ public sealed class AbilityCommandExecutionTests
             _ => change != "not ready", (peer, request, result) => completions.Add((peer, request, result)));
         Assert.That(completions, Is.EqualTo(new[] { (1, 42L, expected) }));
         Assert.That(processor.Count, Is.Zero);
-        Assert.That(target.ShipRuntime.ActiveBehaviours.Count, Is.EqualTo(expected == AbilityActivationResult.Accepted ? 1 : 0));
+        Assert.That(cargo.InventorySnapshot.Slots[0] == null, Is.EqualTo(expected == AbilityActivationResult.Accepted));
     }
 }
 

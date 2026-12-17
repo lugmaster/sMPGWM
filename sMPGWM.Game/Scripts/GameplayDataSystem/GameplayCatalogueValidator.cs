@@ -20,7 +20,17 @@ public static class GameplayCatalogueValidator
             bool ValidateItem()
             {
                 var owner = $"item '{item.Id}'";
-                foreach (var id in item.AbilityIds) Reference(data.AbilityDefinitions, id, owner, "AbilityIds");
+                foreach (var entry in item.Abilities)
+                {
+                    var ability = Reference(data.AbilityDefinitions, entry.AbilityId, owner, "Abilities");
+                    if (item is not ConsumableItemDefinition) continue;
+                    var target = data.Targeting.GetById(ability.TargetingId);
+                    var effect = data.Effects.GetById(ability.EffectId);
+                    if (target.Relation == TargetRelation.Point || effect is TeleportEffect or CloakEffect ||
+                        item.CategoryId == "drone" && effect is ShieldBlockEffect ||
+                        item.CategoryId == "kit" && (target.LifeState != TargetLifeState.Alive || effect is LaunchProjectileEffect))
+                        throw new ArgumentException($"{owner}, Abilities: '{ability.Id}' targeting '{target.Id}' with effect '{effect.Id}' is incompatible with category '{item.CategoryId}'.");
+                }
                 foreach (var grant in item.BehaviourGrants) Reference(data.Behaviours, grant.BehaviourId, owner, "BehaviourGrants");
                 if (item is WeaponItemDefinition weapon)
                     Reference(data.DamageSources, weapon.DamageSource, owner, nameof(weapon.DamageSource));
@@ -45,14 +55,16 @@ public static class GameplayCatalogueValidator
                 var owner = $"enemy '{ship.Id}'";
                 Reference(data.DamageSources, enemy.Weapon.DamageSource, owner, "Weapon.DamageSource");
                 if (enemy.Abilities.Count > ShipRuntime.MaxAbilityCooldowns)
-                    throw new ArgumentException($"{owner}: too many AbilityIds.");
+                    throw new ArgumentException($"{owner}: too many Abilities.");
                 var ids = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var entry in enemy.Abilities)
                 {
-                    if (!ids.Add(entry.Ability))
-                        throw new ArgumentException($"{owner}, AbilityIds: duplicate ability '{entry.Ability}'.");
-                    if (!data.AbilityDefinitions.TryGetPlan(entry.Ability, out _))
-                        throw new ArgumentException($"{owner}, AbilityIds: unknown or unsupported ability '{entry.Ability}'.");
+                    if (!ids.Add(entry.AbilityId))
+                        throw new ArgumentException($"{owner}, Abilities: duplicate ability '{entry.AbilityId}'.");
+                    if (!data.AbilityDefinitions.TryGetPlan(entry.AbilityId, out var plan) ||
+                        plan.Targeting.Relation is TargetRelation.Hostile or TargetRelation.Point ||
+                        plan.Effect is TeleportEffect or CloakEffect)
+                        throw new ArgumentException($"{owner}, Abilities: unknown or unsupported ability '{entry.AbilityId}'.");
                     _ = entry.CooldownTicks;
                 }
 
@@ -78,6 +90,14 @@ public static class GameplayCatalogueValidator
     internal static void Validate(GameplayCatalogues data)
     {
         var graph = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        CatalogueLoadException? incompatibleChild = null;
+        void CheckChild(CatalogueSource source, string owner, string id)
+        {
+            if (data.Effects.GetById(id) is LaunchProjectileEffect or CreateAreaEffect or TeleportEffect
+                or ShieldBlockEffect or CloakEffect or ReviveEffect)
+                incompatibleChild ??= new CatalogueLoadException(source,
+                    $"{owner}: effect '{id}' requires a direct cast and cannot run as a nested or impact action.");
+        }
         void Edge(string source, string destination)
         {
             if (!graph.TryGetValue(source, out var edges)) graph.Add(source, edges = new());
@@ -102,12 +122,25 @@ public static class GameplayCatalogueValidator
                 if (target.Radius != null) throw new ArgumentException($"{owner}, TargetingId: selected-target ability cannot use an area profile.");
                 Reference(data.Effects, ability.EffectId, owner, "EffectId");
                 Conditions(ability.BlockedByConditions, owner, "BlockedByConditions");
-                foreach (var cost in ability.Costs)
+                Edge("ability:" + ability.Id, "effect:" + ability.EffectId);
+                return true;
+            });
+        }
+        foreach (var projectile in data.Projectiles.All)
+        {
+            var source = data.Projectiles.SourceFor(projectile.Id)!;
+            CatalogueParser.WithSource(source, () =>
+            {
+                var owner = $"projectile '{projectile.Id}'";
+                foreach (var entry in projectile.Abilities)
                 {
-                    var stat = Reference(data.Stats, cost.StatId, owner, "Costs.StatId");
-                    if (!stat.IsResource) throw new ArgumentException($"{owner}, Costs.StatId: requires a resource pool.");
+                    var ability = Reference(data.AbilityDefinitions, entry.AbilityId, owner, "Abilities");
+                    var profile = data.Targeting.GetById(ability.TargetingId);
+                    if (profile.Relation != TargetRelation.Hostile || profile.LifeState != TargetLifeState.Alive)
+                        throw new ArgumentException($"{owner}: incompatible impact ability '{entry.AbilityId}' targeting '{profile.Id}'.");
+                    CheckChild(source, $"{owner}, ability '{entry.AbilityId}'", ability.EffectId);
+                    Edge("projectile:" + projectile.Id, "ability:" + ability.Id);
                 }
-
                 return true;
             });
         }
@@ -120,12 +153,14 @@ public static class GameplayCatalogueValidator
                 void EffectReference(string id, string field)
                 {
                     Reference(data.Effects, id, owner, field);
+                    CheckChild(data.Effects.SourceFor(effect.Id)!, owner, id);
                     Edge(node, "effect:" + id);
                 }
                 switch (effect)
                 {
                     case ApplyBehaviourEffect apply:
-                        Reference(data.Behaviours, apply.BehaviourId, owner, "BehaviourId");
+                        if (Reference(data.Behaviours, apply.BehaviourId, owner, "BehaviourId").Lifetime.Kind != BehaviourLifetimeKind.Timed)
+                            throw new ArgumentException($"{owner}: BehaviourId '{apply.BehaviourId}' requires a timed lifetime.");
                         Edge(node, "behaviour:" + apply.BehaviourId);
                         break;
                     case SequenceEffect sequence:
@@ -133,16 +168,31 @@ public static class GameplayCatalogueValidator
                         break;
                     case SearchAreaEffect area:
                         var target = Reference(data.Targeting, area.TargetingId, owner, "TargetingId");
-                        if (target.Radius == null) throw new ArgumentException($"{owner}, TargetingId: area search requires a radius.");
+                        if (target.Radius is not > 0 || target.Relation != TargetRelation.Hostile || target.LifeState != TargetLifeState.Alive)
+                            throw new ArgumentException($"{owner}, TargetingId '{target.Id}': area search requires a radius and living hostile ship targets.");
                         EffectReference(area.EffectId, "EffectId");
                         break;
                     case LaunchProjectileEffect projectile:
                         Reference(data.Projectiles, projectile.ProjectileId, owner, "ProjectileId");
-                        EffectReference(projectile.ImpactEffectId, "ImpactEffectId");
+                        if (Reference(data.WeaponPresentations, projectile.PresentationId, owner, "PresentationId").DeliveryType != WeaponDeliveryType.Projectile)
+                            throw new ArgumentException($"{owner}: invalid projectile presentation.");
+                        Edge(node, "projectile:" + projectile.ProjectileId);
+                        break;
+                    case CreateAreaEffect cloud:
+                        var profile = Reference(data.Targeting, cloud.TargetingId, owner, "TargetingId");
+                        var status = Reference(data.Behaviours, cloud.BehaviourId, owner, "BehaviourId");
+                        if (!TemporaryArea.IsValidRadius((float)profile.Radius.GetValueOrDefault()))
+                            throw new ArgumentException($"{owner}, TargetingId '{profile.Id}': Radius must be positive with a finite square at single precision.");
+                        if (profile.Relation != TargetRelation.Hostile || profile.LifeState != TargetLifeState.Alive ||
+                            status.Lifetime.Kind != BehaviourLifetimeKind.UntilRemoved || status.ContinuousDamage != null ||
+                            status.Stacking.MaxStacks != 1 || cloud.DurationMs is <= 0 or > 3600000)
+                            throw new ArgumentException($"{owner}: invalid area profile '{profile.Id}' or behaviour '{status.Id}'.");
+                        Edge(node, "behaviour:" + status.Id);
                         break;
                     case RestoreResourceEffect restore:
-                        if (!Reference(data.Stats, restore.StatId, owner, "StatId").IsResource)
-                            throw new ArgumentException($"{owner}, StatId: restoration requires a resource pool.");
+                        if (!Reference(data.Stats, restore.StatId, owner, "StatId").IsResource ||
+                            restore.StatId is not ("health" or "energy_storage" or "shield"))
+                            throw new ArgumentException($"{owner}, StatId: cannot restore '{restore.StatId}'.");
                         Conditions(restore.BlockedByConditions, owner, "BlockedByConditions");
                         break;
                     case DealDamageEffect damage:
@@ -196,6 +246,7 @@ public static class GameplayCatalogueValidator
                 {
                     if (id == null) return;
                     Reference(data.Effects, id, owner, field);
+                    CheckChild(data.Behaviours.SourceFor(behaviour.Id)!, owner, id);
                     Edge("behaviour:" + behaviour.Id, "effect:" + id);
                 }
                 Hook(behaviour.OnApplyEffectId, "OnApplyEffectId");
@@ -207,21 +258,24 @@ public static class GameplayCatalogueValidator
                 return true;
             });
         }
-        var visited = new HashSet<string>(StringComparer.Ordinal);
+        var depths = new Dictionary<string, int>(StringComparer.Ordinal);
         var visiting = new HashSet<string>(StringComparer.Ordinal);
-        void Visit(string node, int depth)
+        int Visit(string node, int depth)
         {
-            if (visited.Contains(node)) return;
-            if (depth > 256) throw new ArgumentException($"Gameplay dependency graph exceeds 256 levels at '{node}'.");
-            if (!visiting.Add(node)) throw new ArgumentException($"effect_definitions.yml / behaviour_definitions.yml: dependency cycle at '{node}'.");
+            if (depth > 32) throw new ArgumentException($"Gameplay dependency graph exceeds 32 levels at '{node}'.");
+            if (depths.TryGetValue(node, out var remaining)) return remaining;
+            if (!visiting.Add(node)) throw new ArgumentException($"Gameplay dependency cycle at '{node}' through {string.Join(" -> ", visiting)}.");
             if (graph.TryGetValue(node, out var edges))
-                foreach (var edge in edges) Visit(edge, depth + 1);
+                foreach (var edge in edges) remaining = Math.Max(remaining, 1 + Visit(edge, depth + 1));
             visiting.Remove(node);
-            visited.Add(node);
+            if (remaining > 32) throw new ArgumentException($"Gameplay dependency graph exceeds 32 levels at '{node}'.");
+            depths.Add(node, remaining);
+            return remaining;
         }
         CatalogueParser.WithSource(new CatalogueSource("effect_definitions.yml", "effect_definition_schema.yml", "EffectDefinitions"), () =>
         {
             foreach (var node in graph.Keys) Visit(node, 0);
+            if (incompatibleChild != null) throw incompatibleChild;
             return true;
         });
     }

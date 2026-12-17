@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.GameplayDataSystem;
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GameConfigSystem;
@@ -27,7 +28,8 @@ public sealed class PlayerRespawnTests
     public void FirstShotAfterRespawnFiresAndReachesNetworkAndEffects(bool automatic)
     {
         var world = CreateWorld();
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         var effects = new ShotPresentationController();
         world.AddChild(effects);
         effects.Initialize(VfxAssetProvider.Current);
@@ -99,15 +101,14 @@ public sealed class PlayerRespawnTests
             var state = weapon.WeaponRuntimeState!;
             Assert.That(state.TryAccept(0, 15, true), Is.True);
             Assert.That(state.TryStartReload(1), Is.True);
-            ship.ShipRuntime.AbilityGrants.SetSource("test", ["shieldCapacityBoost"]);
-            Assert.That(abilities.Activate("shieldCapacityBoost", new(ship.ShipRuntime, ship.ShipRuntime, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
+            Assert.That(abilities.Cast("shieldCapacityBoost", new(ship.ShipRuntime, ship.ShipRuntime, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
             ship.Teleport(new(2000, 3000), 2, new(100, 200));
             ship.ShipRuntime.SetHealthCurrent(0);
             ship.SetInput(new(Vector2.Right, 2, true, true, false, false, 3, equipment.Revision));
             ship.Simulate(1d / 60);
             Assert.That(ship.Velocity, Is.EqualTo(Vector2.Zero));
             Assert.That(ship.MovementEnabled, Is.False);
-            Assert.That(abilities.Activate("shieldCapacityBoost", new(ship.ShipRuntime, ship.ShipRuntime, 0), 2), Is.EqualTo(AbilityActivationResult.CasterIsDead));
+            Assert.That(abilities.Cast("shieldCapacityBoost", new(ship.ShipRuntime, ship.ShipRuntime, 0), 2), Is.EqualTo(AbilityActivationResult.CasterIsDead));
             Assert.That(world.RequestRespawn(1, entity, generation + 1), Is.False);
             Assert.That(world.RequestRespawn(2, entity, generation), Is.False);
             Assert.That(world.RequestRespawn(1, entity, generation), Is.True);

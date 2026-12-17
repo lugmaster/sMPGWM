@@ -246,6 +246,30 @@ def run():
                             return record.pointer;
                         };
                     }""")
+                    loadout = page.evaluate("""() => {
+                        const record = snapshot.records.find(row => row.kind === 'loadouts' && row.key === 'starter');
+                        return renderRecord(record, {...record.value, Equipment: [{Slot: 'hightech_slot_1',
+                            ItemId: 'psionic_amplifier', RuntimeIds: [null, 'psionic_runtime_infection', null]}],
+                            SelectedAbilities: [{Kind: 'Consumable', Key: 'repair_drone', AbilityId: 'raiseHealth'}]});
+                    }""")
+                    runtime = field(page, loadout + ['Equipment', 0, 'RuntimeIds', 1])
+                    expect(runtime.locator('option:checked')).to_contain_text('psionic_runtime_infection')
+                    expect(runtime.locator('option', has_text='Repair Drone')).to_have_count(0)
+                    consumable = field(page, loadout + ['SelectedAbilities', 0, 'Key'])
+                    expect(consumable.locator('option:checked')).to_contain_text('repair_drone')
+                    expect(consumable.locator('option', has_text='Infection Runtime')).to_have_count(0)
+                    empty_slots = page.locator('#form-fixture').get_by_label('Empty slot')
+                    expect(empty_slots).to_have_count(3)
+                    empty_slots.nth(1).check()
+                    assert page.evaluate('fixtureForm.getValue().Equipment[0].RuntimeIds') == [None] * 3
+                    empty_slots.nth(1).uncheck()
+                    runtime.select_option(label='Infection Runtime (psionic_runtime_infection)')
+                    assert page.evaluate('fixtureForm.getValue().Equipment[0].RuntimeIds') == [None, 'psionic_runtime_infection', None]
+                    assert page.evaluate('fixtureForm.validate().valid')
+                    projectile = page.evaluate("renderRecord(snapshot.records.find(row => row.key === 'empBall'))")
+                    field(page, projectile + ['FlightId']).select_option(label='guided_rocket')
+                    assert page.evaluate("fixtureForm.getValue().FlightId === 'guided_rocket'")
+                    expect(field(page, projectile + ['Abilities', 0, 'AbilityId']).locator('option:checked')).to_contain_text('disrupted')
                     station = page.evaluate("renderRecord(snapshot.records.find(row => row.kind === 'stations'))")
                     expect(field(page, station + ['PresentationId']).locator('option:checked')).to_have_text('standard_station')
                     for kind, field_name, choice in (
@@ -315,7 +339,7 @@ def run():
                     enemy = page.evaluate("""() => {
                         const record = snapshot.records.find(row => row.kind === 'enemies' && row.key === 'alien_fighter');
                         return renderRecord(record, {...record.value, Mass: 219,
-                            AbilityIds: [{ability: 'shieldCapacityBoost', cooldown: 30}]});
+                            Abilities: [{AbilityId: 'shieldCapacityBoost', CooldownMs: 30000, Costs: []}]});
                     }""")
                     ship_profile = field(page, enemy + ['PresentationId'])
                     expect(ship_profile.locator('option:checked')).to_have_text('alien_fighter')
@@ -332,13 +356,13 @@ def run():
                     expect(drop.locator('option:checked')).to_have_text('Iron Ore (iron_ore)')
                     expect(drop.locator('option', has_text='Ion Thruster')).to_have_count(0)
                     drop.select_option(label='Lithium Ore (lithium_ore)')
-                    ability = enemy + ['AbilityIds', 0]
-                    expect(field(page, ability + ['ability']).locator('option:checked')).to_contain_text('shieldCapacityBoost')
-                    cooldown = field(page, ability + ['cooldown'])
-                    expect(cooldown).to_have_value('30')
-                    assert 'seconds' in cooldown.evaluate('(input) => input.labels[0].textContent')
-                    cooldown.fill('2.5')
-                    assert page.evaluate('fixtureForm.getValue().AbilityIds[0].cooldown === 2.5')
+                    ability = enemy + ['Abilities', 0]
+                    expect(field(page, ability + ['AbilityId']).locator('option:checked')).to_contain_text('shieldCapacityBoost')
+                    cooldown = field(page, ability + ['CooldownMs'])
+                    expect(cooldown).to_have_value('30000')
+                    assert 'ms' in cooldown.evaluate('(input) => input.labels[0].textContent')
+                    cooldown.fill('2500')
+                    assert page.evaluate('fixtureForm.getValue().Abilities[0].CooldownMs === 2500')
                     weapon = enemy + ['Weapon']
                     original = page.evaluate('fixtureForm.getValue().Weapon')
                     expect(field(page, weapon + ['PresentationId']).locator('option:checked')).to_have_text(original['PresentationId'])

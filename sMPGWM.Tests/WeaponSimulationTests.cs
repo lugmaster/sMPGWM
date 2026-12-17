@@ -1,9 +1,11 @@
+using sMPGWM.Scripts.AbilitySystem;
 using Godot;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.StatSystem;
@@ -20,7 +22,8 @@ public sealed class WeaponSimulationTests
     public void EnergyPublicationIncludesCommittedShotSequence()
     {
         var world = CreateWorld(laser: true);
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         try
         {
             var ship = world.Players[1].ControlledShip!;
@@ -49,7 +52,8 @@ public sealed class WeaponSimulationTests
     public void IdleWeaponStepsDoNotAllocateAfterPreparation(bool fullSimulation)
     {
         var world = CreateWorld();
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         using var abilities = new sMPGWM.Scripts.AbilitySystem.AbilityRuntime(GameplayDefinitions.Current);
         using var simulation = new GameplaySimulation(world, abilities);
         try
@@ -76,7 +80,8 @@ public sealed class WeaponSimulationTests
     public void AuthoredHitscanWeaponExecutesWithoutANameWhitelist()
     {
         var world = CreateWorld();
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         try
         {
             var ship = world.Players[1].ControlledShip!;
@@ -102,7 +107,8 @@ public sealed class WeaponSimulationTests
     public void PlasmaHitsShieldsImmediatelyAlongsideVulcanAndSpendsEnergyOnMisses()
     {
         var world = CreateWorld();
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         var body = PhysicsServer2D.BodyCreate();
         var shape = PhysicsServer2D.CircleShapeCreate();
         try
@@ -245,7 +251,8 @@ public sealed class WeaponSimulationTests
     public void MixedPhysicalFireResolvesInstantHitAndIndependentDelayedContact()
     {
         var world = CreateWorld();
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         var body = PhysicsServer2D.BodyCreate();
         var shape = PhysicsServer2D.CircleShapeCreate();
         try
@@ -305,7 +312,8 @@ public sealed class WeaponSimulationTests
     public void ThinMovingTargetUsesDefensesAtImpactAndModifiersAtLaunchAfterShooterLeaves()
     {
         var world = CreateWorld();
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         var body = PhysicsServer2D.BodyCreate();
         var shape = PhysicsServer2D.CircleShapeCreate();
         try
@@ -353,7 +361,8 @@ public sealed class WeaponSimulationTests
     public void HeavyReloadOverlapsCooldownAndMissExpiresAtLifetimeBeforePoolReuse()
     {
         var world = CreateWorld();
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         try
         {
             var ship = world.Players[1].ControlledShip!;
@@ -391,8 +400,10 @@ public sealed class WeaponSimulationTests
         var world = CreateWorld();
         var restored = new GameWorld { AuthoritativeItems = true };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(restored);
-        using var weapons = new WeaponSimulation(world);
-        using var resumed = new WeaponSimulation(restored);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
+        using var resumedAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var resumed = new WeaponSimulation(restored, resumedAbilities);
         try
         {
             var ship = world.Players[1].ControlledShip!;
@@ -418,7 +429,12 @@ public sealed class WeaponSimulationTests
             Assert.That(events[1].Kind, Is.EqualTo(ProjectileEventKind.Expire));
             Assert.That(restored.Projectiles.Count, Is.Zero);
             Assert.That(world.Projectiles.Count, Is.EqualTo(1));
-            Assert.Throws<ArgumentException>(() => new RestoredWorldState(300, 0, 0, [], [], projectiles: [state.Projectiles[0]]));
+            var flight = state.Projectiles[0];
+            Assert.Throws<ArgumentException>(() => new RestoredWorldState(300, 0, 0, [], [], projectiles: [flight]));
+            Assert.Throws<ArgumentException>(() => new RestoredWorldState(10, 0, 0, [], [],
+                projectiles: [flight with { Velocity = flight.Velocity * 2 }]));
+            Assert.Throws<ArgumentException>(() => new RestoredWorldState(10, 0, 0, [], [],
+                projectiles: [flight with { Target = new(ship.EntityId, 5, 0) }]));
         }
         finally { restored.Clear(); restored.Free(); world.Clear(); world.Free(); }
     }
@@ -427,14 +443,15 @@ public sealed class WeaponSimulationTests
     public void FractionalProjectileLifetimeClipsTheLastSegmentBeforeCollision()
     {
         var world = CreateWorld();
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         var body = PhysicsServer2D.BodyCreate();
         var shape = PhysicsServer2D.CircleShapeCreate();
         try
         {
             var ship = world.Players[1].ControlledShip!;
             var weapon = (WeaponItemDefinition)GameplayDefinitions.Current.Items.GetById("hercules_mk1");
-            var shortLived = weapon with { Projectile = weapon.Projectile! with { MaxLifetimeMs = 25 } };
+            var shortLived = weapon with { Projectile = weapon.Projectile! with { Flight = weapon.Projectile.Flight with { MaxLifetimeMs = 25 } } };
             var plan = WeaponDefinitionCompiler.Prepare(shortLived)!;
             Assert.That(plan.FlightDurationTicks, Is.EqualTo(1.5));
             var origin = new Vector2(10000, 10000);
@@ -463,7 +480,8 @@ public sealed class WeaponSimulationTests
     public void FullPoolPreservesSupplyAndCadenceUntilCapacityReturns()
     {
         var world = CreateWorld();
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         try
         {
             var ship = world.Players[1].ControlledShip!;
@@ -488,12 +506,12 @@ public sealed class WeaponSimulationTests
         finally { world.Clear(); world.Free(); }
     }
 
-    private static WeaponRuntimeState FireRocket(ShipController ship, long selection)
+    private static WeaponRuntimeState FireRocket(ShipController ship, long selection, bool hazardous = false)
     {
         var equipment = ship.EquipmentController;
         ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_2"));
         var item = ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_2"),
-            "rocket_launcher_mk1");
+            hazardous ? "hazardous_rocket_launcher_mk1" : "rocket_launcher_mk1");
         equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
         ship.ShipRuntime.CommitConfiguration(0);
         ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, equipment.Revision) { WeaponTarget = selection });
@@ -504,7 +522,8 @@ public sealed class WeaponSimulationTests
     public void UnguidedRocketFliesStraightThroughReloadAndExpiresWithoutBlast()
     {
         var world = CreateWorld();
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         try
         {
             world.ApproveSpawn(2, PlayerStartupData.Create());
@@ -559,8 +578,10 @@ public sealed class WeaponSimulationTests
         var world = CreateWorld();
         var restored = new GameWorld { AuthoritativeItems = true };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(restored);
-        using var weapons = new WeaponSimulation(world);
-        using var resumed = new WeaponSimulation(restored);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
+        using var resumedAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var resumed = new WeaponSimulation(restored, resumedAbilities);
         try
         {
             world.ApproveSpawn(2, PlayerStartupData.Create());
@@ -603,7 +624,8 @@ public sealed class WeaponSimulationTests
     public void SharpLateralBoostCanBreakLockPermanently()
     {
         var world = CreateWorld();
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         try
         {
             world.ApproveSpawn(2, PlayerStartupData.Create());
@@ -633,12 +655,15 @@ public sealed class WeaponSimulationTests
         finally { world.Clear(); world.Free(); }
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public void RocketImpactAppliesOneBlastAtContactEvenOnWorldGeometry(bool directShip)
+    [TestCase(true, true)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(false, false)]
+    public void RocketImpactAppliesOneBlastAtContactEvenOnWorldGeometry(bool directShip, bool hazardous)
     {
         var world = CreateWorld();
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         var body = PhysicsServer2D.BodyCreate();
         var shape = PhysicsServer2D.CircleShapeCreate();
         try
@@ -664,15 +689,21 @@ public sealed class WeaponSimulationTests
             Configure(weapons, _ => Assert.Fail());
             weapons.ProjectileChanged = events.Add;
             weapons.ResolveEntity = _ => target.EntityId;
-            FireRocket(ship, 2);
+            FireRocket(ship, 2, hazardous);
             weapons.Step(0, _ => true);
             ship.ClearInput();
             for (var tick = 1; tick <= 180; tick++) weapons.Step(tick, _ => true);
             Assert.That(events[^1].Kind, Is.EqualTo(ProjectileEventKind.Impact));
             Assert.That(events[^1].Position.DistanceTo(target.GlobalPosition), Is.EqualTo(15).Within(.1));
             Assert.That(events[^1].ShieldContact, Is.EqualTo(directShip));
-            Assert.That(target.ShipRuntime.Shield.Current, Is.EqualTo(4).Within(1e-8));
-            Assert.That(nearby.ShipRuntime.Shield.Current, Is.EqualTo(4).Within(1e-8));
+            Assert.That(target.ShipRuntime.Shield.Current, Is.EqualTo(hazardous ? 28 : 4).Within(1e-8));
+            Assert.That(nearby.ShipRuntime.Shield.Current, Is.EqualTo(hazardous ? 28 : 4).Within(1e-8));
+            foreach (var victim in new[] { target, nearby })
+            {
+                Assert.That(victim.ShipRuntime.ActiveBehaviours, Has.Count.EqualTo(hazardous ? 1 : 0));
+                if (hazardous)
+                    Assert.That(victim.ShipRuntime.ActiveBehaviours[0].DefinitionId, Is.EqualTo("infection"));
+            }
             Assert.That(world.Projectiles.Count, Is.Zero);
         }
         finally
@@ -682,11 +713,262 @@ public sealed class WeaponSimulationTests
         }
     }
 
+    [TestCase(3, false, false, 1)]
+    [TestCase(3, false, false, 2)]
+    [TestCase(30, false, false, 1)]
+    [TestCase(3, true, false, 1)]
+    [TestCase(3, false, true, 1)]
+    [TestCase(0, false, true, 1)]
+    public void PaidBlastChecksOnceForAllSurvivorsAndChargesOnlyTheOriginalShip(int cost, bool immune, bool replaced, int rockets)
+    {
+        var world = CreateWorld();
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, abilities);
+        var body = PhysicsServer2D.BodyCreate();
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        try
+        {
+            var shooter = world.Players[1].ControlledShip!;
+            shooter.GlobalPosition = new(10000, 10000);
+            var origin = shooter.GlobalTransform * shooter.ShipRuntime.WeaponFixturePoints[0];
+            var point = origin + Vector2.Right * 900;
+            var victims = new ShipController[3];
+            for (var index = 0; index < victims.Length; index++)
+            {
+                world.ApproveSpawn(index + 2, PlayerStartupData.Create());
+                var victim = world.Players[index + 2].ControlledShip!;
+                victims[index] = victim;
+                victim.GlobalPosition = point + Vector2.Down * (60 + 10 * index);
+                victim.ShipRuntime.SetFaction(2);
+                victim.ShipRuntime.SetShieldCurrent(100);
+                if (immune) victim.ShipRuntime.SetCondition(GameplayDefinitions.Current.Conditions.GetById("infectionImmune"), true);
+            }
+            world.ApproveSpawn(5, PlayerStartupData.Create());
+            var ally = world.Players[5].ControlledShip!;
+            ally.GlobalPosition = point + Vector2.Up * 60;
+            var allyShield = ally.ShipRuntime.Shield.Current;
+            PhysicsServer2D.ShapeSetData(shape, 15f);
+            AddBlocker(body, shape, shooter, point);
+            Configure(weapons, _ => Assert.Fail());
+            FireRocket(shooter, 0, true);
+            weapons.Step(0, _ => true);
+            shooter.ClearInput();
+            var charge = shooter.ShipRuntime.Energy.Current;
+            var flight = world.Projectiles.Active[0];
+            var entry = new AbilitySourceEntry("infection", 30000,
+                cost == 0 ? [] : [new AbilityCost("energy_storage", cost)]);
+            flight = flight with
+            {
+                ShooterInstanceId = replaced ? Guid.NewGuid() : flight.ShooterInstanceId,
+                Definition = flight.Definition! with { Abilities = [entry] }
+            };
+            world.Projectiles.Restore(rockets == 1 ? [flight] : [flight, flight with { Sequence = 2 }], 0);
+            for (var tick = 1; tick <= 180; tick++) weapons.Step(tick, _ => true);
+            var accepted = !immune && (cost == 0 || !replaced && charge >= cost);
+            Assert.That(shooter.ShipRuntime.Energy.Current, Is.EqualTo(accepted ? charge - cost * rockets : charge));
+            Assert.That(shooter.ShipRuntime.AbilityCooldowns, Is.Empty);
+            Assert.That(ally.ShipRuntime.ActiveBehaviours, Is.Empty);
+            Assert.That(ally.ShipRuntime.Shield.Current, Is.EqualTo(allyShield));
+            foreach (var victim in victims)
+            {
+                Assert.That(victim.ShipRuntime.Shield.Current, Is.EqualTo(rockets == 1 ? 28 : 0).Within(1e-8));
+                Assert.That(victim.ShipRuntime.ActiveBehaviours, Has.Count.EqualTo(accepted ? rockets : 0));
+            }
+        }
+        finally
+        {
+            PhysicsServer2D.FreeRid(body); PhysicsServer2D.FreeRid(shape);
+            world.Clear(); world.Free();
+        }
+    }
+
+    [Test]
+    public void EmpUsesTheFlightPoolAndRestoresWithoutReplayingLaunchOrApplyingDamage()
+    {
+        var world = CreateWorld();
+        var restored = new GameWorld { AuthoritativeItems = true };
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(restored);
+        var data = GameplayDefinitions.Current;
+        using var abilities = new AbilityRuntime(data);
+        using var weapons = new WeaponSimulation(world, abilities);
+        using var resumedAbilities = new AbilityRuntime(data);
+        using var resumed = new WeaponSimulation(restored, resumedAbilities);
+        var body = PhysicsServer2D.BodyCreate();
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        try
+        {
+            world.ApproveSpawn(2, PlayerStartupData.Create());
+            var shooter = world.Players[1].ControlledShip!;
+            var target = world.Players[2].ControlledShip!;
+            target.ShipRuntime.SetFaction(2);
+            shooter.GlobalPosition = new(10000, 10000);
+            target.GlobalPosition = shooter.GlobalPosition + Vector2.Right * 400;
+            var shield = target.ShipRuntime.Shield.Current;
+            var events = new List<ProjectileEvent>();
+            Configure(weapons, _ => Assert.Fail());
+            Configure(resumed, _ => Assert.Fail());
+            weapons.EntityIndex = resumed.EntityIndex = _ => 1;
+            weapons.ProjectileChanged = resumed.ProjectileChanged = events.Add;
+            var launch = (LaunchProjectileEffect)data.Effects.GetById("disruptiveExplosion");
+            world.Projectiles.LaunchAbility(world, shooter, target, launch, abilities.NextIdentity(), 1, data);
+            weapons.Step(1, _ => true);
+            Assert.That(events, Has.Count.EqualTo(1));
+            Assert.That(events[0].Kind, Is.EqualTo(ProjectileEventKind.Launch));
+            Assert.That(events[0].IsAbility, Is.True);
+            Assert.That(events[0].Velocity, Is.EqualTo(Vector2.Right * 800));
+            Assert.That(events[0].DurationTicks, Is.EqualTo(300));
+            Assert.That(events[0].Profile, Is.EqualTo(data.WeaponPresentations.GetById("emp_ball").Index));
+            var state = world.CaptureState(1, abilities.CaptureSequence());
+            restored.RestoreState(state);
+            resumedAbilities.RestoreSequence(state.AbilitySequence);
+            resumed.VisitProjectiles(events.Add);
+            Assert.That(events[1].Kind, Is.EqualTo(ProjectileEventKind.Baseline));
+            var victim = restored.Entities[target.EntityId];
+            PhysicsServer2D.ShapeSetData(shape, 10f);
+            AddBlocker(body, shape, restored.Entities[shooter.EntityId], victim.GlobalPosition - Vector2.Right * 160);
+            for (var tick = 2; tick <= 40; tick++) resumed.Step(tick, _ => true);
+            Assert.That(events, Has.Count.EqualTo(3));
+            Assert.That(events[2].Kind, Is.EqualTo(ProjectileEventKind.Impact));
+            Assert.That(victim.ShipRuntime.Conditions, Does.Contain("disrupted"));
+            Assert.That(victim.ShipRuntime.Shield.Current, Is.EqualTo(shield));
+        }
+        finally
+        {
+            PhysicsServer2D.FreeRid(body); PhysicsServer2D.FreeRid(shape);
+            restored.Clear(); restored.Free();
+            world.Clear(); world.Free();
+        }
+    }
+
+    [Test]
+    public void TenShipCombatMeasuresOverlappingCloudsStackedInfectionAndLateJoin()
+    {
+        var world = CreateWorld();
+        var data = GameplayDefinitions.Current;
+        using var abilities = new AbilityRuntime(data);
+        using var simulation = new GameplaySimulation(world, abilities);
+        var body = PhysicsServer2D.BodyCreate();
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        var publishers = new GameplayDeltaState[10];
+        var ships = new ShipController[10];
+        try
+        {
+            var origin = new Vector2(10000, 10000);
+            var centre = origin + Vector2.Right * 600;
+            for (var i = 0; i < ships.Length; i++)
+            {
+                if (i > 0) world.ApproveSpawn(i + 1, PlayerStartupData.Create());
+                var ship = ships[i] = world.Players[i + 1].ControlledShip!;
+                publishers[i] = new();
+                ship.CollisionLayer = ship.CollisionMask = 0;
+                if (i < 2)
+                {
+                    ship.GlobalPosition = origin + Vector2.Down * (8 * i);
+                    FireRocket(ship, 0, true);
+                    continue;
+                }
+                ship.GlobalPosition = centre + Vector2.Down * ((i - 5) * 12);
+                ship.ShipRuntime.SetFaction(2);
+                ship.ShipRuntime.SetStatModifiers(new(StatContributionKind.Player, i),
+                    [new(ShipStat.HealthCapacity, StatModifierOperation.Flat, 5000)]);
+                ship.ShipRuntime.SetHealthCurrent(5000);
+            }
+            // Both alternating muzzle positions must cross the obstruction.
+            PhysicsServer2D.ShapeSetData(shape, 45f);
+            AddBlocker(body, shape, ships[0], centre);
+            var cloud = (CreateAreaEffect)data.Effects.GetById("psionic_drain");
+            var session = Guid.NewGuid();
+            int Index(string id) => world.Entities[id].ControllingPlayer!.ControllingPeerId;
+            var weapons = simulation.WeaponSimulation;
+            var impacts = 0;
+            weapons.Session = () => session;
+            weapons.EntityIndex = Index;
+            weapons.ProjectileChanged = value => { if (value.Kind == ProjectileEventKind.Impact) impacts++; };
+            var rows = 0;
+            void Run(int tick)
+            {
+                if (tick % 240 == 0)
+                    for (var i = 0; i < 2; i++)
+                        world.CreateArea(cloud, centre + Vector2.Down * (i * 50), ships[i], abilities.NextIdentity(), tick, data);
+                simulation.Step(tick, _ => true, (_, _, _) => { });
+                if (tick % 2 != 0) return;
+                for (var i = 0; i < ships.Length; i++)
+                    if (publishers[i].Encode(i + 1, ships[i].ShipRuntime.CaptureForSync()) != null) rows++;
+            }
+            for (var tick = 0; tick < 240; tick++) Run(tick);
+            impacts = rows = 0;
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            for (var tick = 240; tick <= 366; tick++) Run(tick);
+            var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            MeasureLateJoin(world, weapons, ships, session, 366, Index);
+            before = GC.GetAllocatedBytesForCurrentThread();
+            start = System.Diagnostics.Stopwatch.GetTimestamp();
+            for (var tick = 367; tick < 600; tick++) Run(tick);
+            elapsed += System.Diagnostics.Stopwatch.GetElapsedTime(start);
+            allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+            TestContext.Out.WriteLine($"360 steps, 180 network ticks, {impacts} impacts, {rows} gameplay deltas, {elapsed.TotalMilliseconds:F2} ms, {allocated} managed bytes");
+            Assert.That(impacts, Is.EqualTo(6));
+            Assert.That(rows, Is.Positive);
+            Assert.That(world.Projectiles.Rejected, Is.Zero);
+        }
+        finally
+        {
+            foreach (var publisher in publishers) publisher?.Dispose();
+            PhysicsServer2D.FreeRid(body); PhysicsServer2D.FreeRid(shape);
+            world.Clear(); world.Free();
+        }
+    }
+
+    private static void MeasureLateJoin(GameWorld world, WeaponSimulation weapons, ShipController[] ships,
+        Guid session, long tick, Func<string, int> index)
+    {
+        var data = GameplayDefinitions.Current;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        using var snapshot = new Godot.Collections.Array();
+        foreach (var ship in ships)
+        {
+            using var row = GameplaySnapshotCodec.Encode(ship.EntityId, ship.ShipRuntime.CaptureForSync());
+            snapshot.Add(row);
+        }
+        var valid = GameplaySnapshotCodec.TryDecode(snapshot, data, out var decoded);
+        var areas = new TemporaryArea[world.Areas.Count];
+        var packet = new byte[AreaSnapshotCodec.HeaderBytes + areas.Length * AreaSnapshotCodec.RowBytes];
+        AreaSnapshotCodec.EncodeInto(session, tick, world.AreaRevision,
+            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(world.Areas), index, packet);
+        valid &= AreaSnapshotCodec.TryDecode(packet, session, -1, 0, data, id => ships[id - 1].EntityId,
+            areas, out _, out _, out var areaCount);
+        var flights = new ProjectileEvent[world.Projectiles.Count];
+        var offset = 0;
+        weapons.VisitProjectiles(value => flights[offset++] = value);
+        var profileCount = data.WeaponPresentations.All.Count;
+        packet = new byte[ProjectileEventCodec.HeaderBytes + flights.Length * ProjectileEventCodec.FlightBytes];
+        ProjectileEventCodec.EncodeInto(session, tick, flights, packet, profileCount);
+        valid &= ProjectileEventCodec.TryDecode(packet, flights, profileCount, out _, out _, out var flightCount);
+        var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        TestContext.Out.WriteLine($"Late join encode/decode {elapsed.TotalMilliseconds:F2} ms, {allocated} managed bytes");
+        Assert.That(valid, Is.True);
+        Assert.That(flightCount, Is.EqualTo(2));
+        Assert.That(areaCount, Is.EqualTo(2));
+        Assert.That(decoded, Has.Length.EqualTo(10));
+        for (var i = 2; i < decoded.Length; i++)
+        {
+            var stacks = 0;
+            foreach (var status in decoded[i].Behaviours)
+                if (status.DefinitionId == "infection") stacks++;
+            Assert.That(stacks, Is.GreaterThanOrEqualTo(2));
+        }
+    }
+
     [Test]
     public void TenSimultaneousGuidedLaunchesReuseFlightAndCorrectionStorage()
     {
         var world = CreateWorld();
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         try
         {
             var origin = new Vector2(10000, 10000);
@@ -738,7 +1020,8 @@ public sealed class WeaponSimulationTests
     {
         var world = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         try
         {
             for (var peer = 1; peer <= players; peer++)
@@ -796,7 +1079,8 @@ public sealed class WeaponSimulationTests
     public void GroupsUseIndependentCadenceAndPaySupply(byte mask)
     {
         var world = CreateWorld(laser: true);
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         try
         {
             var ship = world.Players[1].ControlledShip!;
@@ -842,7 +1126,8 @@ public sealed class WeaponSimulationTests
     public void BothMembershipFiresOnceAndMuzzlesUseAuthoritativeTransform()
     {
         var world = CreateWorld(laser: true);
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         try
         {
             var ship = world.Players[1].ControlledShip!;
@@ -879,7 +1164,8 @@ public sealed class WeaponSimulationTests
     public void StaleConfigurationUnreadyPeerAndMissingPowerCannotFire()
     {
         var world = CreateWorld();
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         try
         {
             var ship = world.Players[1].ControlledShip!;
@@ -902,7 +1188,8 @@ public sealed class WeaponSimulationTests
     public void NearestWorldBlockerWinsAndOriginInsideStillHits()
     {
         var world = CreateWorld(laser: true);
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         var near = PhysicsServer2D.BodyCreate();
         var far = PhysicsServer2D.BodyCreate();
         var shape = PhysicsServer2D.CircleShapeCreate();
@@ -947,7 +1234,8 @@ public sealed class WeaponSimulationTests
     public void ShieldContactRecordsDamageTimeAvailability(bool charged, bool powered, bool boosted)
     {
         var world = CreateWorld(laser: true);
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         var body = PhysicsServer2D.BodyCreate();
         var shape = PhysicsServer2D.CircleShapeCreate();
         try
@@ -1007,7 +1295,8 @@ public sealed class WeaponSimulationTests
     public void LivingAllyIsExcludedButItsWreckBlocks()
     {
         var world = CreateWorld(laser: true);
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         var shape = PhysicsServer2D.CircleShapeCreate();
         try
         {
@@ -1047,8 +1336,10 @@ public sealed class WeaponSimulationTests
         var root = ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests");
         root.AddChild(world);
         root.AddChild(restored);
-        using var weapons = new WeaponSimulation(world);
-        using var resumed = new WeaponSimulation(restored);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
+        using var resumedAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var resumed = new WeaponSimulation(restored, resumedAbilities);
         try
         {
             var ship = world.AgentSpawner.Spawn("alien_fighter", new(10000, 10000), 0, 2);
@@ -1059,7 +1350,12 @@ public sealed class WeaponSimulationTests
             var fire = new ShipInputState(Vector2.Zero, 0, true, false, false, true, 1);
             ship.SetInput(fire);
             const int lastShot = 240;
-            for (var tick = 0; tick <= lastShot; tick++) weapons.Step(tick, _ => false);
+            for (var tick = 0; tick <= lastShot; tick++)
+            {
+                ship.ShipRuntime.AdvanceResources(tick);
+                weapons.Step(tick, _ => false);
+            }
+            Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(18));
             Assert.That(shots.Count, Is.EqualTo(61));
             Assert.That(shots[^1].Tick, Is.EqualTo(lastShot));
             var presentations = GameplayDefinitions.Current.WeaponPresentations.All;
@@ -1072,9 +1368,12 @@ public sealed class WeaponSimulationTests
             Assert.That(restored.ItemStore.IsEmpty, Is.True);
             Configure(resumed, shots.Add);
             resumed.EntityIndex = _ => 1;
-            restored.Entities[ship.EntityId].SetInput(fire);
+            var restoredShip = restored.Entities[ship.EntityId];
+            Assert.That(restoredShip.ShipRuntime.Energy.Current, Is.EqualTo(18));
+            restoredShip.SetInput(fire);
             for (var tick = lastShot + 1; tick <= lastShot + 4; tick++)
             {
+                restoredShip.ShipRuntime.AdvanceResources(tick);
                 resumed.MaintainReloads(tick, _ => false);
                 resumed.Step(tick, _ => false);
             }
@@ -1094,8 +1393,10 @@ public sealed class WeaponSimulationTests
         var source = CreateWorld(laser: true);
         var restored = new GameWorld { AuthoritativeItems = true };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(restored);
-        using var weapons = new WeaponSimulation(source);
-        using var restoredWeapons = new WeaponSimulation(restored);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(source, weaponsAbilities);
+        using var restoredWeaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var restoredWeapons = new WeaponSimulation(restored, restoredWeaponsAbilities);
         try
         {
             var owner = source.Players[1];
@@ -1141,7 +1442,8 @@ public sealed class WeaponSimulationTests
     public void CapturedItemsKeepIndependentCadenceAfterSourceContinuesFiring()
     {
         var world = CreateWorld(laser: true);
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         try
         {
             var ship = world.Players[1].ControlledShip!;
@@ -1220,7 +1522,8 @@ public sealed class WeaponSimulationTests
     public void AcceptedHitsTradeWithoutCosmeticConsumer()
     {
         var world = CreateWorld(laser: true);
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         var firstBody = PhysicsServer2D.BodyCreate();
         var secondBody = PhysicsServer2D.BodyCreate();
         var shape = PhysicsServer2D.CircleShapeCreate();
@@ -1266,7 +1569,8 @@ public sealed class WeaponSimulationTests
     public void LaterSameTickHitSeesShieldDepletedByEarlierSlot()
     {
         var world = CreateWorld(laser: true);
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         var body = PhysicsServer2D.BodyCreate();
         var shape = PhysicsServer2D.CircleShapeCreate();
         try

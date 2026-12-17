@@ -16,7 +16,7 @@ internal static class ItemCatalogueLoader
     internal static IReadOnlyList<CatalogueSource> ItemSources { get; } = Array.AsReadOnly(new CatalogueSource[]
     {
         Source("engine"), Source("hull"), Source("shield_generator"), Source("reactor"),
-        Source("light_weapon"), Source("medium_weapon"), Source("heavy_weapon"), Source("consumable"),
+        Source("light_weapon"), Source("medium_weapon"), Source("heavy_weapon"), Source("consumable"), Source("psionic_runtime"),
         Source("resources"), Source("materials"), Source("products"), Source("battery"), Source("hightech_slot"), Source("radar_scanner"),
         Source("tool_fixture"), Source("mining_laser"), Source("repairing_laser"),
         new("shard_definitions.yml", "shard_definitions.schema.yml", "ShardDefinitions", UserDirectory: "items/", DefaultDirectory: "items/"),

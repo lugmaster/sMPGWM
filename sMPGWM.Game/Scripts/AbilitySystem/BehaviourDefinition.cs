@@ -15,5 +15,6 @@ public sealed record BehaviourDefinition(
     LethalProtectionDefinition? LethalProtection, PeriodicAccumulatorDefinition? PeriodicAccumulator)
     : GameplayDefinition(Id, DisplayName, Description, Icon)
 {
+    public double FadeOutMs { get; init; }
     public ContinuousDamageDefinition? ContinuousDamage { get; init; }
 }

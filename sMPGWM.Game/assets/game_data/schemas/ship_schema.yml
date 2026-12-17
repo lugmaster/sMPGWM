@@ -21,6 +21,7 @@ properties:
       - PresentationId
       - Mass
       - Health
+      - Mechanical
       - StatModifiers
       properties:
         Name:
@@ -36,6 +37,8 @@ properties:
           type: number
           minimum: 0
           maximum: 1.7014117331926443e+38
+        Mechanical:
+          type: boolean
         Health:
           description: Ship-defined maximum Health, independent of installed equipment.
           type: number

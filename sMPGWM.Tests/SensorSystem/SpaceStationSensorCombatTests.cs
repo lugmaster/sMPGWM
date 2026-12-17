@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.AbilitySystem;
 using Godot;
 using sMPGWM.Scripts.CollisionSystem;
 using sMPGWM.Scripts.CombatSystem;
@@ -57,9 +58,9 @@ public sealed class SpaceStationSensorCombatTests
         var radius = world.StationAssets!.Get(station.DefinitionIndex).Radius;
         var damage = DamageRequest.Neutral(20);
         var shield = station.Runtime.Shield;
-        Assert.That(ProjectileBlast.Apply(world, position, radius, shooter.EntityId, 1, null, 0, damage, 0), Is.False);
+        Assert.That(ProjectileBlast.Apply(world, position, radius, shooter.EntityId, 1, null, 0, damage, 0, new ShipController[10], out _), Is.False);
         Assert.That(station.Runtime.Shield, Is.EqualTo(shield - 20));
-        Assert.That(ProjectileBlast.Apply(world, PickPoint(world, station), 1, shooter.EntityId, 1, null, station.Id, damage, 0), Is.True);
+        Assert.That(ProjectileBlast.Apply(world, PickPoint(world, station), 1, shooter.EntityId, 1, null, station.Id, damage, 0, new ShipController[10], out _), Is.True);
         Assert.That(station.Runtime.Shield, Is.EqualTo(shield - 40));
         world.DamageSpaceStation(station.Id, 100000, 0);
         Assert.That(target.TryGetPosition(world, 1, out _), Is.False);
@@ -130,7 +131,8 @@ public sealed class SpaceStationSensorCombatTests
         Assert.That(body, Is.Not.Null);
         var shape = PhysicsServer2D.CircleShapeCreate();
         using var query = new HitscanQuery();
-        using var weapons = new WeaponSimulation(world);
+        using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, weaponsAbilities);
         try
         {
             // Install a synchronous surface; scene shape changes settle on the next engine frame.

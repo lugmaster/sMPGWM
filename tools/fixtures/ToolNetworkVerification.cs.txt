@@ -74,7 +74,7 @@ public partial class ToolNetworkVerification : Node
                 }
                 else if (_stage == 3 && local.ShipRuntime.MiningActive)
                 {
-                    if (local.ShipRuntime.IsCloaked || !local.ShipRuntime.IsAbilityOnCooldown("cloak", local.ShipRuntime.AuthoritativeTick))
+                    if (local.ShipRuntime.IsCloaked || !local.AbilitySet.TryGetSource("cloak", out var cloak) || !local.ShipRuntime.IsAbilityOnCooldown("cloak", cloak, local.ShipRuntime.AuthoritativeTick))
                         throw new InvalidOperationException("Activating the mining laser must break cloak and begin cooldown.");
                     network.RequestAbilitySelection(local.AbilitySelection.Entries, ToolSelection.None);
                     _stage = 4;

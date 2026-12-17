@@ -75,6 +75,7 @@ public partial class HotbarControl : PanelContainer
             shortcut.AddThemeColorOverride("font_outline_color", Colors.Black);
             shortcut.AddThemeConstantOverride("outline_size", 3);
             icon.AddChild(shortcut);
+            icon.AddChild(new AbilityCooldownLabel { Name = "Cooldown" });
         }
         RefreshShortcuts();
     }
@@ -176,6 +177,7 @@ public partial class HotbarControl : PanelContainer
             var icon = icons[position];
             icon.Binding = ItemCellBinding.Hotbar(position, _controller.Revision);
             var availability = _controller.Resolve(position);
+            icon.GetNode<AbilityCooldownLabel>("Cooldown").BindHotbar(_controller, _controller.Entries[position]);
             icon.Disabled = !_canEdit && (!_isProcessingInput || !availability.Available);
             if (_controller.Entries[position] is ActionHotbarBinding action)
             {
@@ -190,7 +192,10 @@ public partial class HotbarControl : PanelContainer
             {
                 var definition = GameplayDefinitions.Current.AbilityDefinitions.GetById(ability.AbilityId);
                 var texture = (definition.Icon ?? UtilitySystem.UiComponents.IconsOne.Software.WarningSignCircleQuestionMarkHelp).IconTexture;
-                icon.SetDisplay(texture, new IconDisplayData(availability.Label));
+                var label = availability.Label;
+                if (_controller.TrySource(ability, out var entry, out _))
+                    label += $"\n{entry.EnergyCost:0.##} energy    {entry.CooldownMs / 1000:0.##} s";
+                icon.SetDisplay(texture, new IconDisplayData(label));
                 icon.DisplayModulate = Colors.White;
                 icon.Modulate = availability.Available ? Colors.White : new Color(1, 1, 1, .35f);
             }

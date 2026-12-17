@@ -56,7 +56,7 @@ public sealed class StationDockingTests
     public void CloakSurvivesPermissionAndRejectedLandingButEndsOnAcceptedLanding()
     {
         _ship.ShipRuntime.AdvanceResources(0);
-        _ship.ShipRuntime.StartCloak("cloak", 1, 40, 360);
+        _ship.ShipRuntime.StartCloak("cloak", 1, 40, 360, 1, null);
         Assert.That(_world.RequestLandingPermission(_ship, _station.Id, 1), Is.EqualTo(StationDockingResult.Granted));
         _ship.Position = Hub + new Vector2(25, 0);
         Assert.That(_world.TryLand(_ship, 2), Is.EqualTo(StationDockingResult.OutsideHub));
@@ -64,8 +64,8 @@ public sealed class StationDockingTests
         _ship.Position = Hub;
         Assert.That(_world.TryLand(_ship, 3), Is.EqualTo(StationDockingResult.Landed));
         Assert.That(_ship.ShipRuntime.IsCloaked, Is.False);
-        Assert.That(_ship.ShipRuntime.IsAbilityOnCooldown("cloak", 362), Is.True);
-        Assert.That(_ship.ShipRuntime.IsAbilityOnCooldown("cloak", 363), Is.False);
+        Assert.That(_ship.ShipRuntime.IsAbilityOnCooldown("cloak", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 362), Is.True);
+        Assert.That(_ship.ShipRuntime.IsAbilityOnCooldown("cloak", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 363), Is.False);
     }
 
     [Test]

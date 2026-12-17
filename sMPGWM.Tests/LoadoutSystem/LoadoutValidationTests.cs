@@ -64,12 +64,12 @@ public sealed class LoadoutValidationTests
     [Test]
     public void DevelopmentAlsoValidatesInventoryOnlyItems()
     {
-        var items = Without(GameplayTestData.Load().Items, "heal-mock-item");
+        var items = Without(GameplayTestData.Load().Items, "repair_drone");
 
         Assert.DoesNotThrow(() => CreateLoadout("Starter").ValidateDefinitions(items));
         var error = Assert.Throws<ArgumentException>(() => CreateLoadout("Development").ValidateDefinitions(items));
 
-        Assert.That(error!.Message, Does.Contain("Development inventory").And.Contain("heal-mock-item"));
+        Assert.That(error!.Message, Does.Contain("Development inventory").And.Contain("repair_drone"));
     }
 
     private static ILoadout CreateLoadout(string name)

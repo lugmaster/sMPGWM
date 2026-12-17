@@ -39,6 +39,8 @@ public sealed class ToolDefinitionTests
             var expected = category.Id switch
             {
                 "engine" or "reactor" or "battery" or "radar_scanner" or "hightech_slot" or "tool_fixture" => "modules",
+                "psionic_runtime" => "modules",
+                "drone" or "kit" => "consumable",
                 "hull" or "shield_generator" => "defense",
                 "light_weapon" or "medium_weapon" or "heavy_weapon" => "weapons",
                 "mining_lasers" or "repairing_lasers" => "tools",
@@ -62,6 +64,61 @@ public sealed class ToolDefinitionTests
         }));
         Assert.That(error!.CatalogueSource, Is.EqualTo(ItemCatalogueLoader.CategorySource));
         Assert.That(error.Message, Does.Contain("TabCategoryId").And.Contain("missing"));
+    }
+
+    [TestCase("drone", "modules")]
+    [TestCase("kit", "tools")]
+    [TestCase("psionic_runtime", "tools")]
+    [TestCase("hightech_slot", "consumable")]
+    public void RuntimeAndConsumableTabsRequireTheCorrectCategory(string id, string tab)
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "item_category_definitions.yml")
+                GameplayTestData.Find((JArray)document["Categories"]!, id)["TabCategoryId"] = tab;
+        }));
+        Assert.That(error!.CatalogueSource, Is.EqualTo(ItemCatalogueLoader.CategorySource));
+        Assert.That(error.Message, Does.Contain("TabCategoryId").And.Contain(id));
+    }
+
+    [TestCase("drone", "psionic_drain")]
+    [TestCase("kit", "psionic_drain")]
+    [TestCase("drone", "shortRangeTeleport")]
+    [TestCase("kit", "shortRangeTeleport")]
+    [TestCase("drone", "cloak")]
+    [TestCase("kit", "cloak")]
+    [TestCase("drone", "shieldBlock")]
+    [TestCase("kit", "salvageDrones")]
+    [TestCase("kit", "disruptiveExplosion")]
+    public void ConsumableRejectsIncompatibleTargets(string category, string skill)
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "consumable.yml") return;
+            var item = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
+            item["CategoryId"] = category;
+            item["Abilities"]![0]!["AbilityId"] = skill;
+        }));
+        Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("consumable.yml"));
+        Assert.That(error.Message, Does.Contain("repair_drone").And.Contain(category).And.Contain(skill));
+    }
+
+    [TestCase("drone", "shieldRecharge", "self")]
+    [TestCase("drone", "disruptiveExplosion", "hostileMechanical")]
+    [TestCase("kit", "shieldBlock", "self")]
+    [TestCase("kit", "disrupted", "hostileMechanical")]
+    [TestCase("kit", "raiseHealth", "support")]
+    public void ConsumableLeavesSharedTargetingProfileIntact(string category, string skill, string targetingId)
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "consumable.yml") return;
+            var item = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
+            item["CategoryId"] = category;
+            item["Abilities"]![0]!["AbilityId"] = skill;
+        });
+        Assert.That(data.Items.GetById("repair_drone").CategoryId, Is.EqualTo(category));
+        Assert.That(data.AbilityDefinitions.GetById(skill).TargetingId, Is.EqualTo(targetingId));
     }
 
     [TestCase("ToolSlots", "0")]

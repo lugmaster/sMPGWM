@@ -21,17 +21,17 @@ public class ItemRegistryTests
         Assert.That(upgrade.HeavyWeaponUpgrade, Is.True);
         Assert.That(upgrade.Mass, Is.EqualTo(30));
         Assert.That(upgrade.EnergyConsumption, Is.EqualTo(8));
-        Assert.That(items["cloaking_device"].AbilityIds, Is.EqualTo(new[] { "cloak" }));
-        Assert.That(items["shield_blocker"].AbilityIds, Is.EqualTo(new[] { "shieldBlock" }));
-        Assert.That(items["short_range_teleporter"].AbilityIds, Is.EqualTo(new[] { "shortRangeTeleport" }));
-        Assert.That(items["psyionic_amplifier"].AbilityIds, Is.Empty);
+        Assert.That(items["cloaking_device"].Abilities[0].AbilityId, Is.EqualTo("cloak"));
+        Assert.That(items["shield_blocker"].Abilities[0].AbilityId, Is.EqualTo("shieldBlock"));
+        Assert.That(items["short_range_teleporter"].Abilities[0].AbilityId, Is.EqualTo("shortRangeTeleport"));
+        Assert.That(items["psionic_amplifier"].Abilities, Is.Empty);
         Assert.That(items["lithium_graphite_battery"], Is.TypeOf<BatteryItemDefinition>());
         Assert.That(items["lithium_graphene_battery"], Is.TypeOf<BatteryItemDefinition>());
         Assert.That(items["ion_thruster"].CanStack, Is.False);
         Assert.That(items["ion_thruster"].StackLimit, Is.EqualTo(1));
-        Assert.That(items["mock_standard_consumable"].CanStack, Is.True);
-        Assert.That(items["mock_standard_consumable"].StackLimit, Is.EqualTo(10));
-        Assert.That(items["mock_standard_consumable"].CategoryName, Is.EqualTo(categories["consumable"].DisplayName));
+        Assert.That(items["repair_drone"].CanStack, Is.True);
+        Assert.That(items["repair_drone"].StackLimit, Is.EqualTo(10));
+        Assert.That(items["repair_drone"].CategoryName, Is.EqualTo(categories["drone"].DisplayName));
     }
 
     [Test]
@@ -43,7 +43,7 @@ public class ItemRegistryTests
         Assert.Catch<ArgumentException>(() => ItemTestData.ParseItems(items, categories, _ => null!));
         items = GameplayTestData.ReadItems();
         foreach (var item in items["Items"]!)
-            if ((string?)item["CategoryId"] == "consumable") ((JObject)item).Remove("AbilityIds");
+            if ((string?)item["CategoryId"] is "drone" or "kit") ((JObject)item).Remove("Abilities");
         Assert.Catch<ArgumentException>(() => ItemTestData.ParseItems(items, categories, _ => null!));
     }
 

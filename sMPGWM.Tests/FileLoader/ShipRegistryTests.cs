@@ -8,7 +8,7 @@ public class ShipRegistryTests
     private static JObject Definition(string name = "fighter") => new()
     {
         ["Name"] = name, ["Description"] = "A test ship.", ["PresentationId"] = "fighter",
-        ["Health"] = 150, ["Mass"] = 1, ["StatModifiers"] = new JObject()
+        ["Health"] = 150, ["Mass"] = 1, ["Mechanical"] = true, ["StatModifiers"] = new JObject()
     };
 
     private static JObject Presentation() => new()

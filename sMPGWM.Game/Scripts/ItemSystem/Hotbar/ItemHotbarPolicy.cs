@@ -1,4 +1,3 @@
-using sMPGWM.Scripts.GameplayDataSystem;
 namespace sMPGWM.Scripts.ItemSystem.Hotbar;
 
 internal static class ItemHotbarPolicy
@@ -11,8 +10,6 @@ internal static class ItemHotbarPolicy
         return false;
     }
 
-    public static bool IsConsumable(string category) => category == GameplayDefinitions.Current.ItemCategories.GetById("consumable").DisplayName;
-    public static bool IsWeapon(string category) => category == GameplayDefinitions.Current.ItemCategories.GetById("light_weapon").DisplayName ||
-        category == GameplayDefinitions.Current.ItemCategories.GetById("medium_weapon").DisplayName ||
-        category == GameplayDefinitions.Current.ItemCategories.GetById("heavy_weapon").DisplayName;
+    public static bool IsConsumable(ItemDefinition item) =>
+        item is ConsumableItemDefinition && item.CategoryId is "drone" or "kit";
 }

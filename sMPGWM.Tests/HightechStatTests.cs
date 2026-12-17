@@ -34,7 +34,7 @@ public sealed class HightechStatTests
         Assert.That(ship.ResolvedShipStats.Armor, Is.Zero);
         Assert.That(ship.ResolvedShipStats.EnergyProduction, Is.Zero);
         Assert.That(ship.Energy.Capacity, Is.Zero);
-        Set(4, "psyionic_amplifier");
+        Set(4, "psionic_amplifier");
         Set(0, "iron_hull");
         Set(1, "neutron_reactor");
         Set(2, "lithium_graphite_battery");

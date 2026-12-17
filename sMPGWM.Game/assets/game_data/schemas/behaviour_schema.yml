@@ -64,6 +64,10 @@ properties:
                 type: string
                 enum:
                 - UntilRemoved
+        FadeOutMs:
+          type: number
+          minimum: 0
+          maximum: 3600000
         Stacking:
           oneOf:
           - type: object
@@ -77,6 +81,8 @@ properties:
                 enum:
                 - PerTargetDefinition
                 - PerTargetDefinitionSource
+              MaxStacks:
+                const: 1
               Policy:
                 type: string
                 enum:
@@ -264,12 +270,17 @@ properties:
           additionalProperties: false
           required:
           - IntervalMs
+          - MaxPerTarget
           - FirstTick
           - TickAtExpiration
           - Modifier
           - BlockedByConditions
           - BlockedTickPolicy
           properties:
+            MaxPerTarget:
+              description: Maximum absolute contribution of all active stacks on one ship.
+              type: number
+              exclusiveMinimum: 0
             IntervalMs:
               type: number
               exclusiveMinimum: 0

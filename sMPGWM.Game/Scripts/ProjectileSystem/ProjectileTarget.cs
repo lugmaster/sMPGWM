@@ -8,6 +8,10 @@ namespace sMPGWM.Scripts.ProjectileSystem;
 
 internal readonly record struct ProjectileTarget(string? ShipId, long StationId, long DiscontinuityRevision)
 {
+    internal bool IsValid => ShipId == null
+        ? StationId is >= 0 and < long.MaxValue && DiscontinuityRevision == 0
+        : StationId == 0 && Guid.TryParseExact(ShipId, "N", out _) && DiscontinuityRevision is >= 0 and < long.MaxValue;
+
     internal static ProjectileTarget Select(GameWorld world, ShipController shooter, long selection, Func<int, string?>? resolveEntity)
     {
         if (selection is > 0 and <= int.MaxValue && resolveEntity?.Invoke((int)selection) is { } id &&

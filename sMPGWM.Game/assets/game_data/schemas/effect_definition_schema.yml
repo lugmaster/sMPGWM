@@ -15,6 +15,17 @@ properties:
       oneOf:
       - type: object
         additionalProperties: false
+        required: [Id, DisplayName, Description, Kind, TargetingId, BehaviourId, DurationMs]
+        properties:
+          Id: {type: string, pattern: '^[a-z][A-Za-z0-9_]*(?![\s\S])'}
+          DisplayName: {type: string, pattern: '\S'}
+          Description: {type: string, pattern: '\S'}
+          Kind: {const: CreateArea}
+          TargetingId: {type: string, pattern: '^[a-z][A-Za-z0-9_]*(?![\s\S])'}
+          BehaviourId: {type: string, pattern: '^[a-z][A-Za-z0-9_]*(?![\s\S])', maxLength: 64}
+          DurationMs: {type: number, exclusiveMinimum: 0, maximum: 3600000}
+      - type: object
+        additionalProperties: false
         required: [Id, DisplayName, Description, Kind, EnergyPerSec]
         properties:
           Id: {type: string, pattern: '^[a-z][A-Za-z0-9_]*(?![\s\S])'}
@@ -319,7 +330,7 @@ properties:
         - Description
         - Kind
         - ProjectileId
-        - ImpactEffectId
+        - PresentationId
         properties:
           Id:
             type: string
@@ -339,7 +350,7 @@ properties:
           ProjectileId:
             type: string
             pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
-          ImpactEffectId:
+          PresentationId:
             type: string
             pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
     minItems: 1

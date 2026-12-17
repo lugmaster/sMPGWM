@@ -255,8 +255,9 @@ public partial class PerformanceVerification : Node // TEST-SUPPORT: PERF-WORKLO
                     var equipped = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("shield_generator")]; // TEST-SUPPORT: PERF-WORKLOAD-0144 | Tests: sMPGWM.Tests.PerformanceProcessTests
                     if (equipped != null) // TEST-SUPPORT: PERF-WORKLOAD-0145 | Tests: sMPGWM.Tests.PerformanceProcessTests
                     { // TEST-SUPPORT: PERF-WORKLOAD-0146 | Tests: sMPGWM.Tests.PerformanceProcessTests
-                        foreach (var ability in equipped.ItemDefinition.AbilityIds) // TEST-SUPPORT: PERF-WORKLOAD-0147 | Tests: sMPGWM.Tests.PerformanceProcessTests
+                        foreach (var entry in equipped.ItemDefinition.Abilities) // TEST-SUPPORT: PERF-WORKLOAD-0147 | Tests: sMPGWM.Tests.PerformanceProcessTests
                         { // TEST-SUPPORT: PERF-WORKLOAD-0148 | Tests: sMPGWM.Tests.PerformanceProcessTests
+                            var ability = entry.AbilityId;
                             if (!network.AbilityRuntime.GameplayCatalogues.AbilityDefinitions.IsSupported(ability, out _)) continue; // TEST-SUPPORT: PERF-WORKLOAD-0149 | Tests: sMPGWM.Tests.PerformanceProcessTests
                             // TEST-SUPPORT: PERF-ABILITY-SELECTION-001
                             // Tests: sMPGWM.Tests.PerformanceProcessTests

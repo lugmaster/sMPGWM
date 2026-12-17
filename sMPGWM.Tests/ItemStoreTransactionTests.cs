@@ -24,7 +24,7 @@ public sealed class ItemStoreTransactionTests
                 Assert.That(item.Count, Is.EqualTo(1));
                 Assert.That(item.WeaponRuntimeState, Is.Null);
                 Assert.That(item.ToolRuntimeState, Is.Null);
-                Assert.That(definition.AbilityIds, Is.Empty);
+                Assert.That(definition.Abilities, Is.Empty);
                 Assert.That(definition.BehaviourGrants, Is.Empty);
                 Assert.That(definition.Tier, Is.Null);
             });

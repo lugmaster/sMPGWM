@@ -13,7 +13,7 @@ public sealed class AbilitySet
     public bool Contains(string abilityId) => TryGetSource(abilityId, out _);
 
     public bool IsAvailable(AbilityDefinition definition, AbilitySource source) =>
-        source.IsAvailable(definition, _ship.ShipRuntime, _ship.EquipmentController, _ship.InventoryController);
+        _ship.ShipRuntime.AbilityAdmissionAvailable && source.TryResolve(definition.Id, _ship.EquipmentController, _ship.InventoryController, out _, out _);
 
     public bool TryGetSource(string abilityId, out AbilitySource source)
     {
@@ -30,34 +30,19 @@ public sealed class AbilitySet
         for (var slot = 0; slot < slots.Count; slot++)
         {
             if (slots[slot] is not { } item) continue;
-            var ids = item.ItemDefinition.AbilityIds;
-            for (var index = 0; index < ids.Count; index++)
-            {
-                if (ids[index] != definition.Id) continue;
-                source = AbilitySource.Equipment(equipment.Definitions[slot].Key, checked((long)item.Id.Value));
-                return true;
-            }
+            if (!item.TryGetAbility(definition.Id, out var provider, out _)) continue;
+            source = AbilitySource.Equipment(equipment.Definitions[slot].Key, checked((long)provider!.Id.Value));
+            return true;
         }
         var inventory = _ship.InventoryController.InventorySnapshot.Slots;
         for (var slot = 0; slot < inventory.Count; slot++)
         {
-            var item = inventory[slot];
-            if (item == null || !ItemSystem.Hotbar.ItemHotbarPolicy.IsEquipped(equipment, item.DefinitionId)) continue;
-            var ids = item.ItemDefinition.AbilityIds;
-            for (var index = 0; index < ids.Count; index++)
-            {
-                if (ids[index] != definition.Id) continue;
-                source = AbilitySource.Consumable(item.DefinitionId, checked((long)item.Id.Value));
-                return true;
-            }
-        }
-        if (_ship.ShipRuntime.AbilityGrants.TryGetNamedSource(definition.Id, out var name))
-        {
-            source = AbilitySource.Grant(name);
+            if (inventory[slot] is not { } item || !ItemSystem.Hotbar.ItemHotbarPolicy.IsConsumable(item.ItemDefinition) ||
+                item.ItemDefinition.Abilities[0].AbilityId != definition.Id ||
+                !ItemSystem.Hotbar.ItemHotbarPolicy.IsEquipped(equipment, item.DefinitionId)) continue;
+            source = AbilitySource.Consumable(item.DefinitionId, checked((long)item.Id.Value));
             return true;
         }
-        if (definition.Availability != AbilityAvailability.AllShips) return false;
-        source = AbilitySource.AllShips;
-        return true;
+        return false;
     }
 }

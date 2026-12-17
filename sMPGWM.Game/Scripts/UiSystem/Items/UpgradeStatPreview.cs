@@ -74,11 +74,11 @@ internal static class UpgradeStatPreview
                 Row("Spread", a.SpreadDegrees, b.SpreadDegrees, "°");
                 if (a.Projectile is { } projectile && b.Projectile is { } nextProjectile)
                 {
-                    Row("Projectile speed", projectile.Speed, nextProjectile.Speed, "/s");
-                    Row("Max lifetime", projectile.MaxLifetimeMs, nextProjectile.MaxLifetimeMs, " ms");
-                    if (projectile.AreaDamage is { } area && nextProjectile.AreaDamage is { } nextArea)
-                        Row("Blast radius", area.Radius, nextArea.Radius);
-                    if (projectile.Guidance is { } guidance && nextProjectile.Guidance is { } nextGuidance)
+                    Row("Projectile speed", projectile.Flight.Speed, nextProjectile.Flight.Speed, "/s");
+                    Row("Max lifetime", projectile.Flight.MaxLifetimeMs, nextProjectile.Flight.MaxLifetimeMs, " ms");
+                    if (projectile.BlastRadius > 0)
+                        Row("Blast radius", projectile.BlastRadius, nextProjectile.BlastRadius);
+                    if (projectile.Flight.Guidance is { } guidance && nextProjectile.Flight.Guidance is { } nextGuidance)
                     {
                         Row("Turn rate", guidance.TurnRateDegreesPerSecond, nextGuidance.TurnRateDegreesPerSecond, "°/s");
                         Row("Lock break angle", guidance.BreakAngleDegrees, nextGuidance.BreakAngleDegrees, "°");

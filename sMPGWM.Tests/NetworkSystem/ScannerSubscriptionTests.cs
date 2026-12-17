@@ -1,4 +1,4 @@
-﻿using Godot;
+using Godot;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.LoadoutSystem;
@@ -63,11 +63,11 @@ public sealed class ScannerSubscriptionTests
         _context.GameWorld.ApproveSpawn(3, PlayerStartupData.Create());
         var second = _context.GameWorld.Players[3].ControlledShip!;
         second.GlobalPosition = new Vector2(200, 0);
-        second.AbilitySelection.Replace([new("revive", AbilitySourceKind.AllShips, "")]);
+        second.AbilitySelection.Replace([new("shieldRecharge", AbilitySourceKind.Equipment, "shield_generator")]);
 
         Network.UpdateScanTarget(second);
         Assert.That(Network.ScannerSummary, Is.Not.SameAs(initial));
-        Assert.That(Network.ScannerSummary!.AbilityDefinitionIds.ToArray(), Is.EqualTo(new[] { "revive" }));
+        Assert.That(Network.ScannerSummary!.AbilityDefinitionIds.ToArray(), Is.EqualTo(new[] { "shieldRecharge" }));
         var secondSummary = Network.ScannerSummary;
         second.GlobalPosition = new Vector2(1500, 0);
         Network.UpdateScanTarget(second);
@@ -119,7 +119,7 @@ public sealed class ScannerSubscriptionTests
         Sensors.Changed += () => changes++;
         Sensors.SelectionChanged += () => changes++;
 
-        _target.AbilitySelection.Replace([new("revive", AbilitySourceKind.AllShips, "")]);
+        _target.AbilitySelection.Replace([new("shieldRecharge", AbilitySourceKind.Equipment, "shield_generator")]);
         Sensors.Refresh();
         Assert.That(changes, Is.Zero);
         Network._PhysicsProcess(1d / 60);
@@ -127,6 +127,6 @@ public sealed class ScannerSubscriptionTests
         Network._PhysicsProcess(1d / 60);
         Assert.That(changes, Is.Zero);
         Assert.That(Network.ScannerSummary, Is.Not.SameAs(initial));
-        Assert.That(Network.ScannerSummary!.AbilityDefinitionIds.ToArray(), Is.EqualTo(new[] { "revive" }));
+        Assert.That(Network.ScannerSummary!.AbilityDefinitionIds.ToArray(), Is.EqualTo(new[] { "shieldRecharge" }));
     }
 }

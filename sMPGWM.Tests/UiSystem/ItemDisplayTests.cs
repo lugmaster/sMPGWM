@@ -86,7 +86,7 @@ public class ItemDisplayTests
     }
 
     [TestCase("lithium_ore", 10)]
-    [TestCase("mock_standard_consumable", 1)]
+    [TestCase("repair_drone", 1)]
     public void StackableItemTooltipsShowPerItemMassAndQuantity(string id, int mass)
     {
         var categories = ItemTestData.ParseCategories(
@@ -109,12 +109,25 @@ public class ItemDisplayTests
         Assert.That(display.Tooltip, Does.Contain("2147483647"));
     }
 
+    [TestCase("weapon_kit", "For your ship only")]
+    [TestCase("mining_kit", "For your ship only")]
+    [TestCase("salvage_drones", "Targets eligible ships of any faction")]
+    [TestCase("disrupter_drone", "Targets eligible ships of any faction")]
+    [Category("Godot")]
+    public void InventoryAndHotbarShowConsumableTargetRestrictions(string itemId, string hint)
+    {
+        var definition = GameplayDefinitions.Current.Items.GetById(itemId);
+        var item = new ItemEntity(ItemEntityId.Create(), definition, 1);
+        Assert.That(ItemDisplayFormatter.Create(item).Tooltip.Split('\n'), Does.Contain(hint));
+        Assert.That(ItemDisplayFormatter.Create(itemId, 1).Tooltip.Split('\n'), Does.Contain(hint));
+    }
+
     [TestCase(0L)]
     [TestCase(4294967294L)]
     [Category("Godot")]
     public void HotbarTooltipSupportsZeroAndAggregateQuantities(long quantity)
     {
-        var definition = GameplayDefinitions.Current.Items.GetById("mock_standard_consumable");
+        var definition = GameplayDefinitions.Current.Items.GetById("repair_drone");
         var display = ItemDisplayFormatter.Create( definition.Id, quantity);
         Assert.That(display.Quantity, Is.EqualTo(quantity));
         Assert.That(display.Tooltip, Does.Contain($"Quantity: {quantity}").And.Contain("Stack limit: 10"));

@@ -26,4 +26,5 @@ public enum AbilityActivationResult
     InsufficientEnergy = 21,
     ShieldUnavailable = 22,
     DestinationBlocked = 23,
+    InvalidTarget = 24,
 }

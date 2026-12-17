@@ -23,10 +23,7 @@ internal sealed class ShipItemTestContext : IDisposable
     public TransferResult Transfer(TransferRequest request) => PlayerSession.Transfer(request);
     public bool Provides(string slot, long source, string ability)
     {
-        var index = EquipmentController.FindSlot(slot);
-        if (index < 0 || source <= 0 || EquipmentController.EquipmentSnapshot.Slots[index] is not { } item || item.Id.Value != (ulong)source) return false;
-        foreach (var id in item.ItemDefinition.AbilityIds) if (id == ability) return true;
-        return false;
+        return _ship.ProvidesEquipmentAbility(slot, source, ability);
     }
     public void Dispose()
     {

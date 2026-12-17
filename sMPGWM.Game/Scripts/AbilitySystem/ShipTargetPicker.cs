@@ -7,13 +7,14 @@ namespace sMPGWM.Scripts.AbilitySystem;
 
 internal static class ShipTargetPicker
 {
-    internal static ShipController? Pick(GameWorld world, Vector2 position, bool includeDead = false)
+    internal static ShipController? Pick(GameWorld world, Vector2 position, TargetLifeState lifeState = TargetLifeState.Alive)
     {
         ShipController? nearest = null;
         var distance = float.PositiveInfinity;
         foreach (var ship in world.Entities.Values)
         {
-            if (!includeDead && !ship.ShipRuntime.IsAlive ||
+            if (ship.ShipRuntime.IsAlive != (lifeState == TargetLifeState.Alive) ||
+                lifeState == TargetLifeState.RevivableWreck && ship.ControllingPlayer?.RespawnRequested == true ||
                 !ship.ShipRuntime.IsVisibleTo(world.LocalParticipant?.ControlledShip?.ShipRuntime) || !Contains(ship, position)) continue;
             var candidateDistance = position.DistanceSquaredTo(ship.DisplayedPosition);
             if (candidateDistance < distance || candidateDistance == distance && string.CompareOrdinal(ship.EntityId, nearest?.EntityId) < 0)

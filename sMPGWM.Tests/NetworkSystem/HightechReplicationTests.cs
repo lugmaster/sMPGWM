@@ -39,7 +39,7 @@ public sealed class HightechReplicationTests
             for (var i = 0; i < 100; i++) host.AdvanceResources(i);
             host.StartShieldBlock(100, 18, .7);
             Publish();
-            host.StartCloak("cloak", 101, 40, 360);
+            host.StartCloak("cloak", 101, 40, 360, 1, null);
             Publish();
             host.AdvanceResources(118);
             Publish();

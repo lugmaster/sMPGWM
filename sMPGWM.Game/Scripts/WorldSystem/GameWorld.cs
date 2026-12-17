@@ -316,6 +316,7 @@ public partial class GameWorld : Node
     public void Clear()
     {
         Projectiles.Clear();
+        ReplaceAreas([], 0);
         ClearPlayerAccounts();
         ClearSpaceStations();
         ClearCelestials();

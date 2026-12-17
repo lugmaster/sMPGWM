@@ -62,7 +62,7 @@ StartingInventories:
     Quantity: 1
   - ItemId: armore_reinforcement
     Quantity: 1
-  - ItemId: psyionic_amplifier
+  - ItemId: psionic_amplifier
     Quantity: 1
   - ItemId: energy_balancer
     Quantity: 1
@@ -100,20 +100,44 @@ StartingInventories:
     Quantity: 1
   - ItemId: hercules_mk2
     Quantity: 2
-  - ItemId: mock_standard_consumable
-    Quantity: 27
-  - ItemId: mock_advanced_consumable
-    Quantity: 1250
-  - ItemId: heal-mock-item
+  - ItemId: psionic_runtime_disruptive_explosion
+    Quantity: 1
+  - ItemId: psionic_runtime_remove_disrupted
+    Quantity: 1
+  - ItemId: psionic_runtime_infection
+    Quantity: 1
+  - ItemId: psionic_runtime_remove_infection
+    Quantity: 1
+  - ItemId: psionic_runtime_delayed_explosion
+    Quantity: 1
+  - ItemId: psionic_runtime_psionic_drain
+    Quantity: 1
+  - ItemId: salvage_drones
     Quantity: 20
-  - ItemId: disrupted-mock-item
+  - ItemId: repair_drone
     Quantity: 20
-  - ItemId: revive-mock-item
+  - ItemId: shield_stabilizing_drone
     Quantity: 20
-  - ItemId: onDeathFailSafe-mock-item
+  - ItemId: disrupter_drone
     Quantity: 20
-  - ItemId: energyProductionSurge-mock-item
+  - ItemId: sabotage_drone
     Quantity: 20
+  - ItemId: battery_drones
+    Quantity: 20
+  - ItemId: weapon_kit
+    Quantity: 20
+  - ItemId: mining_kit
+    Quantity: 20
+  - ItemId: hazardous_rocket_launcher_mk1
+    Quantity: 1
+  - ItemId: hazardous_rocket_launcher_mk2
+    Quantity: 1
+  - ItemId: hazardous_rocket_launcher_mk3
+    Quantity: 1
+  - ItemId: hazardous_rocket_launcher_mk4
+    Quantity: 1
+  - ItemId: hazardous_rocket_launcher_mk5
+    Quantity: 1
   - ItemId: lithium_ore
     Quantity: 27
   - ItemId: iron_ore

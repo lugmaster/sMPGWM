@@ -18,7 +18,7 @@ public sealed partial class ShipRuntime
             update.Depleted == EnergySystem.EnergySystem.IsDepleted(update.Energy, ResolvedShipStats.EnergyProduction,
                 ResolvedShipStats.GetEnergyConsumption(update.Afterburner) + update.ToolEnergyConsumption + update.Hightech.CloakEnergyConsumption) &&
             _conditions.Contains("energyDepleted") == update.Depleted &&
-            update.Protected == ShieldSystem.ShieldSystem.ProtectionAvailable(InstalledShipConfiguration.HasShieldGenerator, !dead && !update.Depleted && !_conditions.Contains("disrupted"), update.Shield, update.Tick, update.ShieldDeadline);
+            update.Protected == ShieldSystem.ShieldSystem.ProtectionAvailable(InstalledShipConfiguration.HasShieldGenerator, ShieldsAvailable, update.Shield, update.Tick, update.ShieldDeadline);
     }
 
     internal bool ConfirmResources(ShipResourceUpdate update)

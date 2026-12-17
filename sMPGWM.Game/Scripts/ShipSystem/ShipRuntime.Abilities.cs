@@ -6,24 +6,31 @@ namespace sMPGWM.Scripts.ShipSystem;
 
 public sealed partial class ShipRuntime
 {
-    internal AbilityActivationResult CommitAbility(ShipRuntime target, AbilityExecutionPlan plan,
-        long tick, long instance, double cost, long cooldown, long deadline)
+    internal AbilityActivationResult CommitAbility(AbilityRuntime runtime, in AbilityActivationContext context, AbilityExecutionPlan plan,
+        long tick, long instance, double cost, long cooldown, long deadline, long owner, ItemSystem.ItemEntity? equipment)
     {
-        if (_committing) return AbilityActivationResult.Busy;
+        if (_committing || context.Target._committing) return AbilityActivationResult.Busy;
         _ = checked(Revision + 6);
         _ = checked(ConfigurationRevision + 3);
         if (cost > 0) ValidateReloadCancellation();
         var effect = plan.Effect;
         if (IsCloaked && effect is not CloakEffect && cooldown > 0 && _abilityCooldowns.Count >= MaxAbilityCooldowns - 1)
             return AbilityActivationResult.Busy;
-        _committing = true;
+        var energy = _energySystem.Current;
+        var depleted = EnergyDepleted;
+        var couldMove = MovementAvailable;
+        var accepted = false;
+        _committing = context.Target._committing = true;
         try
         {
-            if (effect is not (CloakEffect or ShieldBlockEffect or TeleportEffect))
+            // Reserve the cost first so a self-restore sees the energy already spent.
+            if (cost > 0) _energySystem.Spend(cost);
+            if (effect is not (CloakEffect or ShieldBlockEffect or TeleportEffect or LaunchProjectileEffect or CreateAreaEffect))
             {
-                var result = target.ApplyAbilityEffect(plan, tick, instance);
+                var result = runtime.Execute(context.Target, effect, tick, instance, context.Origin?.EntityId, FactionId);
                 if (result != AbilityActivationResult.Accepted) return result;
             }
+            accepted = true;
             if (IsCloaked)
             {
                 Decloak(tick);
@@ -31,48 +38,90 @@ public sealed partial class ShipRuntime
             }
             if (cost > 0)
             {
-                var couldMove = MovementAvailable;
-                _energySystem.Spend(cost);
                 RefreshPower();
                 if (couldMove != MovementAvailable) ConfigurationRevision++;
                 Revision++;
             }
             if (effect is CloakEffect cloak)
             {
-                StartCloak(plan.Definition.Id, tick, cloak.EnergyPerSec, cooldown);
+                StartCloak(plan.Definition.Id, tick, cloak.EnergyPerSec, cooldown, owner, equipment);
             }
             else
             {
                 if (effect is ShieldBlockEffect block)
                     StartShieldBlock(tick, SimulationTiming.MillisecondsToTicks(block.DurationMs), block.Reduction);
-                if (cooldown > 0) StartAbilityCooldown(plan.Definition.Id, deadline);
+                if (cooldown > 0) StartAbilityCooldown(plan.Definition.Id, deadline, owner);
             }
             return AbilityActivationResult.Accepted;
         }
-        finally { _committing = false; }
+        finally
+        {
+            if (!accepted && cost > 0) _energySystem.Install(energy, _energySystem.BatteryIdentity, depleted);
+            _committing = context.Target._committing = false;
+        }
     }
 
-    private AbilityActivationResult ApplyAbilityEffect(AbilityExecutionPlan plan, long tick, long instance)
+    internal AbilityActivationResult ApplyAbilityEffect(AbilityRuntime runtime, EffectDefinition effect,
+        long tick, long instance, string? casterId, int faction)
     {
-        if (plan.Behaviour is { } behaviour)
+        ShipEffectState.Runtime = runtime;
+        if (effect is ApplyBehaviourEffect apply &&
+            runtime.GameplayCatalogues.AbilityDefinitions.TryGetBehaviour(apply.BehaviourId, out var behaviour))
         {
-            foreach (var blocked in behaviour.Definition.BlockedByConditions)
-                if (_conditions.Contains(blocked)) return AbilityActivationResult.BlockedByCondition;
-            return ApplyBehaviour(behaviour, tick, instance, out _)
+            if (Blocked(behaviour.Definition.BlockedByConditions)) return AbilityActivationResult.BlockedByCondition;
+            foreach (var modifier in behaviour.Modifiers)
+                if (modifier.Stat == StatSystem.ShipStat.ShieldCapacity && !InstalledShipConfiguration.HasShieldGenerator)
+                    return AbilityActivationResult.ShieldUnavailable;
+            return ApplyBehaviour(behaviour, tick, instance, out _, default, casterId, faction)
                 ? AbilityActivationResult.Accepted : AbilityActivationResult.BehaviourLimit;
         }
-        if (plan.Effect is RestoreResourceEffect restore)
+        if (effect is RemoveBehavioursEffect remove)
         {
-            foreach (var blocked in restore.BlockedByConditions)
-                if (_conditions.Contains(blocked)) return AbilityActivationResult.BlockedByCondition;
+            var previous = ResolvedShipStats;
+            var movement = MovementAvailable;
+            if (ShipEffectState.Dispel(remove, tick) == 0) return AbilityActivationResult.BlockedByCondition;
+            ShipEffectState.SynchronizeConditions(_conditions);
+            ApplyStatConsequences(previous, movement);
+            Revision++;
+            return AbilityActivationResult.Accepted;
+        }
+        if (effect is DealDamageEffect damage)
+        {
+            if (_conditions.Contains("invulnerable")) return AbilityActivationResult.BlockedByCondition;
+            var interaction = runtime.GameplayCatalogues.DamageSources.GetById(damage.DamageSourceId)
+                .Interaction(ItemSystem.WeaponDeliveryType.HitScan);
+            ResolveDamage(new CombatSystem.DamageRequest(damage.Amount, interaction.ShieldDamageMultiplier,
+                interaction.HullDamageMultiplier, interaction.ArmorPenetrationPercent), false);
+            return AbilityActivationResult.Accepted;
+        }
+        if (effect is RestoreResourceEffect restore)
+        {
+            if (Blocked(restore.BlockedByConditions)) return AbilityActivationResult.BlockedByCondition;
+            var resource = restore.StatId switch { "shield" => Shield, "energy_storage" => Energy, _ => Health };
+            if (restore.StatId == "shield" && (!InstalledShipConfiguration.HasShieldGenerator || IsCloaked ||
+                !ShieldsAvailable || tick < ShieldDowntimeDeadline || resource.Current >= resource.Capacity))
+                return AbilityActivationResult.ShieldUnavailable;
+            if (resource.Current >= resource.Capacity) return AbilityActivationResult.BlockedByCondition;
             var amount = restore.Amount.Kind == ResourceAmountKind.Flat ? restore.Amount.Value :
-                restore.Amount.Value * ResolvedShipStats.HealthCapacity;
+                restore.Amount.Value * resource.Capacity;
+            var current = Math.Min(resource.Capacity, resource.Current + amount);
             var revision = checked(Revision + 1);
-            _healthSystem.Install(Math.Min(ResolvedShipStats.HealthCapacity, Health.Current + amount));
+            switch (restore.StatId)
+            {
+                case "shield": ChangeShield(current); break;
+                case "energy_storage":
+                    var movement = MovementAvailable;
+                    _energySystem.Install(current, _energySystem.BatteryIdentity, false);
+                    RefreshPower();
+                    if (movement != MovementAvailable) ConfigurationRevision++;
+                    break;
+                case "health": _healthSystem.Install(current); break;
+                default: return AbilityActivationResult.UnsupportedAbility;
+            }
             Revision = revision;
             return AbilityActivationResult.Accepted;
         }
-        if (plan.Effect is ReviveEffect revive)
+        if (effect is ReviveEffect revive)
         {
             if (IsAlive || ResolvedShipStats.HealthCapacity <= 0) return AbilityActivationResult.TargetIsNotALivingAlly;
             var revision = checked(Revision + 1);
@@ -86,5 +135,24 @@ public sealed partial class ShipRuntime
             return AbilityActivationResult.Accepted;
         }
         return AbilityActivationResult.UnsupportedAbility;
+    }
+
+    internal void SetCoverage(string id, bool covered, long tick)
+    {
+        var revision = ShipEffectState.Revision;
+        var previous = ResolvedShipStats;
+        var movement = MovementAvailable;
+        ShipEffectState.SetCoverage(id, covered, tick);
+        if (revision == ShipEffectState.Revision) return;
+        ShipEffectState.SynchronizeConditions(_conditions);
+        ApplyStatConsequences(previous, movement);
+        Revision++;
+        PublishChanges();
+    }
+
+    internal bool Blocked(System.Collections.Generic.IReadOnlyList<string> blockers)
+    {
+        for (var i = 0; i < blockers.Count; i++) if (_conditions.Contains(blockers[i])) return true;
+        return false;
     }
 }

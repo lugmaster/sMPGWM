@@ -1,6 +1,5 @@
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.AbilitySystem;
-using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -19,11 +18,11 @@ public sealed class AbilityArchitectureTests
         });
         var ability = data.AbilityDefinitions.GetById("shieldCapacityBoost");
         Assert.That(data.Effects.GetById(ability.EffectId), Is.TypeOf<ApplyBehaviourEffect>());
-        Assert.That(data.Effects.GetById("infectionProjectile"), Is.TypeOf<LaunchProjectileEffect>());
+        Assert.That(data.Effects.GetById("disruptiveExplosion"), Is.TypeOf<LaunchProjectileEffect>());
         Assert.That(data.Effects.GetById("removeDisrupted"), Is.TypeOf<SequenceEffect>());
         Assert.That(data.Behaviours.GetById("overheating").OnRemove!.EffectId, Is.EqualTo("overheatingCooldown"));
-        Assert.That(data.Behaviours.GetById("maxHealthRot").PeriodicAccumulator!.IntervalMs, Is.EqualTo(1000));
-        Assert.That(data.Projectiles.GetById("empBall").Speed, Is.EqualTo(800));
+        Assert.That(data.Behaviours.GetById("infection").PeriodicAccumulator!.IntervalMs, Is.EqualTo(1000));
+        Assert.That(data.Projectiles.GetById("empBall").Flight.Speed, Is.EqualTo(800));
         Assert.That(data.DamageSources.GetById("physical").Id, Is.EqualTo("physical"));
         Assert.That(data.Conditions.GetById("dead").Id, Is.EqualTo("dead"));
         Assert.That(data.Classifications.GetById("infection").Id, Is.EqualTo("infection"));
@@ -83,7 +82,7 @@ public sealed class AbilityArchitectureTests
         Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
             if (file == "effect_definitions.yml")
-                GameplayTestData.Find((JArray)document["EffectDefinitions"]!, "disruptionArea")["TargetingId"] = "self";
+                GameplayTestData.Find((JArray)document["EffectDefinitions"]!, "detonate")["TargetingId"] = "self";
         }));
     }
 
@@ -93,22 +92,21 @@ public sealed class AbilityArchitectureTests
         var data = GameplayTestData.Load(variants: true);
         using var runtime = new AbilityRuntime(data);
         var state = ShipRuntimeFixture.WithShield(100, 40);
-        state.AbilityGrants.SetSource("skill", new[] { "shieldCapacityBoost", "shieldAlias" });
-        state.AbilityGrants.SetSource("item:1", new[] { "shieldVariant" });
+        AbilityActivationResult Cast(string skill, AbilityActivationContext target, long tick) =>
+            runtime.ActivateEntry(new(skill, 0, []), target, tick, 1, null, 0);
         var context = new AbilityActivationContext(state, state, 0);
-        Assert.That(runtime.Activate("shieldCapacityBoost", context, 100), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(Cast("shieldCapacityBoost", context, 100), Is.EqualTo(AbilityActivationResult.Accepted));
         var first = state.ActiveBehaviours[0];
-        Assert.That(runtime.Activate("shieldVariant", context, 200), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(Cast("shieldVariant", context, 200), Is.EqualTo(AbilityActivationResult.Accepted));
         var second = state.ActiveBehaviours[1];
         Assert.That(state.Shield.Capacity, Is.EqualTo(175));
         Assert.That(state.Shield.Current, Is.EqualTo(40));
         Assert.That(first.RuntimeId, Is.Not.EqualTo(second.RuntimeId));
-        Assert.That(runtime.Activate("shieldAlias", context, 300), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(Cast("shieldAlias", context, 300), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(state.ActiveBehaviours.Count, Is.EqualTo(2));
         Assert.That(state.ActiveBehaviours[0].RuntimeId, Is.EqualTo(first.RuntimeId));
         Assert.That(state.ActiveBehaviours[0].Deadline, Is.EqualTo(2100));
         Assert.That(state.ActiveBehaviours[1], Is.EqualTo(second));
-        state.AbilityGrants.RemoveSource("item:1");
         Assert.That(runtime.Activate("shieldVariant", context, 400), Is.EqualTo(AbilityActivationResult.AbilityNotGranted));
         Assert.That(state.ActiveBehaviours[1], Is.EqualTo(second));
         Assert.That(state.Expire(799), Is.False);
@@ -117,22 +115,17 @@ public sealed class AbilityArchitectureTests
         Assert.That(state.Expire(2099), Is.False);
         Assert.That(state.Expire(2100), Is.True);
         Assert.That(state.Shield.Capacity, Is.EqualTo(100));
-        Assert.That(runtime.Activate("shieldCapacityBoost", context, 2100), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(Cast("shieldCapacityBoost", context, 2100), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(state.ActiveBehaviours[0].RuntimeId, Is.Not.EqualTo(first.RuntimeId));
         Assert.That(state.ActiveBehaviours[0].Deadline, Is.EqualTo(3900));
 
         var ally = ShipRuntimeFixture.WithShield(100, 40);
         state.SetFaction(1);
         ally.SetFaction(1);
-        Assert.That(runtime.Activate("shieldCapacityBoost", context with { Target = ally, DistanceSquared = 360000 }, 2200), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(Cast("shieldCapacityBoost", context with { Target = ally, DistanceSquared = 360000 }, 2200), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(ally.ActiveBehaviours[0].Deadline, Is.EqualTo(4000));
         Assert.That(state.ActiveBehaviours[0].Deadline, Is.EqualTo(3900));
         Assert.That(data.Behaviours.GetById("shieldCapacityBoost").Lifetime.DurationMs, Is.EqualTo(30000));
-        state.AbilityGrants.SetSource("secondSkill", new[] { "shieldCapacityBoost" });
-        state.AbilityGrants.RemoveSource("skill");
-        Assert.That(runtime.Activate("shieldCapacityBoost", context, 2300), Is.EqualTo(AbilityActivationResult.Accepted));
-        state.AbilityGrants.RemoveSource("secondSkill");
-        Assert.That(runtime.Activate("shieldCapacityBoost", context, 2400), Is.EqualTo(AbilityActivationResult.AbilityNotGranted));
         runtime.Dispose();
         Assert.That(runtime.Activate("shieldCapacityBoost", context, 2500), Is.EqualTo(AbilityActivationResult.SessionEnded));
         using var nextSession = new AbilityRuntime(data);
@@ -148,33 +141,84 @@ public sealed class AbilityArchitectureTests
         var revision = state.Revision;
         var context = new AbilityActivationContext(state, state, 0);
         Assert.That(runtime.Activate("shieldCapacityBoost", context, 0), Is.EqualTo(AbilityActivationResult.AbilityNotGranted));
-        Assert.That(runtime.GameplayCatalogues.AbilityDefinitions.IsSupported("delayedExplosion", out var reason), Is.False);
-        Assert.That(reason, Does.Contain("delayedExplosion"));
-        state.AbilityGrants.SetSource("fixture", new[] { "shieldCapacityBoost", "delayedExplosion" });
-        Assert.That(runtime.Activate("delayedExplosion", context, 0), Is.EqualTo(AbilityActivationResult.UnsupportedAbility));
+        Assert.That(runtime.GameplayCatalogues.AbilityDefinitions.IsSupported("delayedExplosion", out _), Is.True);
+        Assert.That(runtime.Activate("delayedExplosion", context, 0), Is.EqualTo(AbilityActivationResult.AbilityNotGranted));
+        var entry = runtime.GameplayCatalogues.Items.GetById("shield_stabilizing_drone").Abilities[0];
         var silenced = ShipRuntimeFixture.WithShield(100, 40);
-        silenced.AbilityGrants.SetSource("fixture", new[] { "shieldCapacityBoost" });
         silenced.SetCondition(runtime.GameplayCatalogues.Conditions.GetById("silenced"), true);
-        Assert.That(runtime.Activate("shieldCapacityBoost", context with { Caster = silenced }, 0), Is.EqualTo(AbilityActivationResult.BlockedByCondition));
-        Assert.That(runtime.Activate("shieldCapacityBoost", context with { Target = ShipRuntimeFixture.WithShield(100, 40) }, 0), Is.EqualTo(AbilityActivationResult.TargetIsNotALivingAlly));
-        Assert.That(runtime.Activate("shieldCapacityBoost", context with { DistanceSquared = 360001 }, 0), Is.EqualTo(AbilityActivationResult.OutOfRange));
+        Assert.That(runtime.ActivateEntry(entry, context with { Caster = silenced }, 0, 1, null, 0),
+            Is.EqualTo(AbilityActivationResult.BlockedByCondition));
+        Assert.That(runtime.ActivateEntry(entry, context with { Target = ShipRuntimeFixture.WithShield(100, 40) }, 0, 1, null, 0),
+            Is.EqualTo(AbilityActivationResult.TargetIsNotALivingAlly));
+        Assert.That(runtime.ActivateEntry(entry, context with { DistanceSquared = 360001 }, 0, 1, null, 0),
+            Is.EqualTo(AbilityActivationResult.OutOfRange));
         Assert.That(state.Revision, Is.EqualTo(revision));
         Assert.That(state.ActiveBehaviours, Is.Empty);
-        foreach (var field in new[] { "Costs", "TargetingId" })
-        {
-            using var unsupported = new AbilityRuntime(GameplayTestData.Load(edit: (file, document) =>
-            {
-                if (field == "TargetingId" && file == "enemies.yml") document["Enemies"]![0]!["AbilityIds"] = new JArray();
-                if (file != "ability_definitions.yml") return;
-                var ability = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "shieldCapacityBoost");
-                if (field == "Costs") ability[field] = new JArray(new JObject { ["StatId"] = "health", ["Amount"] = 1 });
-                else ability[field] = "hostileMechanical";
-            }));
-            Assert.That(unsupported.GameplayCatalogues.AbilityDefinitions.IsSupported("shieldCapacityBoost", out _), Is.False, field);
-            Assert.That(unsupported.Activate("shieldCapacityBoost", context, 1), Is.EqualTo(AbilityActivationResult.UnsupportedAbility));
-        }
         Assert.That(state.Shield.Capacity, Is.EqualTo(100));
     }
+
+    [Test]
+    public void CyclesThroughProjectileImpactAndBehaviourExpiryFailAtLoad()
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "projectile_definitions.yml")
+            {
+                var projectile = GameplayTestData.Find((JArray)document["ProjectileDefinitions"]!, "empBall");
+                projectile["Abilities"]![0]!["AbilityId"] = "delayedExplosion";
+            }
+            if (file == "behaviour_definitions.yml")
+            {
+                var behaviour = GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "delayedExplosion");
+                behaviour["OnExpireEffectId"] = "disruptiveExplosion";
+            }
+        }));
+        Assert.That(error!.Message, Does.Contain("cycle").And.Contain("empBall")
+            .And.Contain("disruptiveExplosion").And.Contain("delayedExplosion"));
+    }
+
+    [TestCase("raiseHealth")]
+    [TestCase("psionic_drain")]
+    [TestCase("disruptiveExplosion")]
+    public void ImpactsCannotRequireAnotherSelection(string id)
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "projectile_definitions.yml") return;
+            var rocket = GameplayTestData.Find((JArray)document["ProjectileDefinitions"]!, "hazardous_rocket");
+            rocket["Abilities"]![0]!["AbilityId"] = id;
+        }));
+        Assert.That(error!.Message, Does.Contain("projectile_definitions.yml").And.Contain("hazardous_rocket").And.Contain(id));
+    }
+
+    [Test]
+    public void IncompatibleTargetingFailsBeforeAssignment()
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "ability_definitions.yml") return;
+            GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "onDeathFailSafe")["TargetingId"] = "point";
+        }));
+        Assert.That(error!.Message, Does.Contain("ability_definitions.yml").And.Contain("onDeathFailSafe").And.Contain("point"));
+    }
+
+    [Test]
+    public void ExcessiveEffectDepthFailsEvenWhenChildrenAppearFirst()
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "effect_definitions.yml") return;
+            var effects = (JArray)document["EffectDefinitions"]!;
+            var child = "restoreEnergy";
+            for (var index = 0; index < 33; index++)
+            {
+                var sequence = (JObject)GameplayTestData.Find(effects, "removeDisrupted").DeepClone();
+                sequence["Id"] = "nested" + index;
+                sequence["EffectIds"] = new JArray(child);
+                effects.Add(sequence);
+                child = (string)sequence["Id"]!;
+            }
+        }));
+        Assert.That(error!.Message, Does.Contain("32 levels").And.Contain("nested"));
+    }
 }
-
-

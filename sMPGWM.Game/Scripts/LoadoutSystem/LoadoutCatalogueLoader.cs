@@ -22,7 +22,11 @@ internal static class LoadoutCatalogueLoader
     {
         var rows = (JArray)row["Equipment"]!;
         var equipment = new LoadoutEquipmentEntry[rows.Count];
-        for (var i = 0; i < rows.Count; i++) equipment[i] = new((string)rows[i]["Slot"]!, (string)rows[i]["ItemId"]!);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var runtimes = rows[i]["RuntimeIds"]?.ToObject<string?[]>() ?? [];
+            equipment[i] = new((string)rows[i]["Slot"]!, (string)rows[i]["ItemId"]!) { RuntimeIds = runtimes };
+        }
         rows = (JArray)row["SelectedAbilities"]!;
         var abilities = new AbilitySelectionEntry[rows.Count];
         for (var i = 0; i < rows.Count; i++) abilities[i] = new((string)rows[i]["AbilityId"]!,

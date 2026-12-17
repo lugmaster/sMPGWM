@@ -1,34 +1,35 @@
 using System;
-using System.Collections.Generic;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
+
 namespace sMPGWM.Scripts.AbilitySystem;
+
 public sealed class AbilityRuntime : IDisposable
 {
     private long _nextInstance;
     private bool _disposed;
-    private readonly Dictionary<string, SupportedBehaviour> _sourceBehaviours = new(StringComparer.Ordinal);
-    public bool IsOnCooldown(ShipRuntime caster, string abilityId, long tick) =>
-        caster.IsAbilityOnCooldown(abilityId, tick);
+    private GameWorld? _world;
+    private int _depth;
+    internal void Bind(GameWorld world) => _world = world;
+    internal long NextIdentity() => checked(++_nextInstance);
     public GameplayCatalogues GameplayCatalogues { get; }
 
     public AbilityRuntime(GameplayCatalogues definitions)
     {
         GameplayCatalogues = definitions;
-        foreach (var behaviour in definitions.Behaviours.All)
-            if (behaviour.ContinuousDamage != null) _sourceBehaviours.Add(behaviour.Id, SourceBehaviourPreparer.Prepare(behaviour));
     }
     public AbilityActivationResult ApplySourceBehaviour(ShipRuntime target, string behaviourId, BehaviourSource source, long tick)
     {
         if (_disposed) return AbilityActivationResult.SessionEnded;
         if (!source.IsValid || source.Kind == BehaviourSourceKind.None || tick < 0)
             return AbilityActivationResult.InvalidGameplayValues;
-        if (!_sourceBehaviours.TryGetValue(behaviourId, out var behaviour)) return AbilityActivationResult.UnsupportedAbility;
+        if (source.Kind != BehaviourSourceKind.Area || !GameplayCatalogues.AbilityDefinitions.TryGetBehaviour(behaviourId, out var behaviour) ||
+            behaviour.Definition.ContinuousDamage == null) return AbilityActivationResult.UnsupportedAbility;
         if (!target.IsAlive) return AbilityActivationResult.TargetIsNotALivingAlly;
-        foreach (var blocked in behaviour.Definition.BlockedByConditions)
-            foreach (var condition in target.Conditions)
-                if (blocked == condition) return AbilityActivationResult.BlockedByCondition;
+        if (target.Blocked(behaviour.Definition.BlockedByConditions)) return AbilityActivationResult.BlockedByCondition;
         if (target.ShipEffectState.Contains(behaviourId, source)) return AbilityActivationResult.Accepted;
         var identity = checked(++_nextInstance);
         if (!target.ApplyBehaviour(behaviour, tick, identity, out _, source)) return AbilityActivationResult.BehaviourLimit;
@@ -57,42 +58,41 @@ public sealed class AbilityRuntime : IDisposable
         _nextInstance = sequence;
     }
     public AbilityActivationResult Activate(string abilityId, in AbilityActivationContext context, long tick)
-        => Activate(abilityId, context, tick, false);
-
-    internal AbilityActivationResult Activate(string abilityId, in AbilityActivationContext context, long tick,
-        bool sourceValidated, Action? commitSource = null)
     {
+        if (_disposed) return AbilityActivationResult.SessionEnded;
+        if (context.Caster.Enemy is not { } enemy || !enemy.TryGetAbility(abilityId, out var entry))
+            return AbilityActivationResult.AbilityNotGranted;
+        return ActivateEntry(entry, context, tick, 0, null, 0);
+    }
+
+    internal AbilityActivationResult ActivateEntry(AbilitySourceEntry entry, in AbilityActivationContext context,
+        long tick, long owner, ItemEntity? provider, int index, Action? commitSource = null)
+    {
+        var abilityId = entry.AbilityId;
         if (_disposed) return AbilityActivationResult.SessionEnded;
         if (!context.Caster.AbilityAdmissionAvailable || context.Caster.DockingControlsLocked) return AbilityActivationResult.AbilityNotGranted;
         if (!GameplayCatalogues.AbilityDefinitions.TryGetPlan(abilityId, out var plan))
             return GameplayCatalogues.AbilityDefinitions.TryGetById(abilityId, out _) ? AbilityActivationResult.UnsupportedAbility : AbilityActivationResult.AbilityNotGranted;
-        var enemyAbility = default(EnemyAbility);
-        if (context.Caster.Enemy is { } enemy)
-        {
-            if (!enemy.TryGetAbility(abilityId, out enemyAbility)) return AbilityActivationResult.AbilityNotGranted;
-        }
-        else
-        {
-            if (!sourceValidated && !AbilityAdmissionSystem.Allows(plan.Definition, context.Caster.AbilityGrants))
-                return AbilityActivationResult.AbilityNotGranted;
-        }
-        if (AbilityEligibility.Rejection(plan.Definition, plan.Targeting, context) is { } rejection) return rejection;
-        if (IsOnCooldown(context.Caster, abilityId, tick)) return AbilityActivationResult.OnCooldown;
+        var consumable = provider?.ItemDefinition as ConsumableItemDefinition;
+        var equipment = consumable == null ? provider : null;
+        if (AbilityEligibility.Rejection(plan.Definition, plan.Targeting, context, consumable) is { } rejection) return rejection;
+        if (tick < 0) return AbilityActivationResult.InvalidGameplayValues;
+        if (tick < context.Caster.Deadline(abilityId, owner) || equipment != null && tick < equipment.CooldownDeadlineTicks[index]) return AbilityActivationResult.OnCooldown;
         try
         {
-            if (tick < 0 || (plan.Effect is CloakEffect or ShieldBlockEffect or TeleportEffect && tick < context.Caster.AuthoritativeTick))
+            if (plan.Effect is CloakEffect or ShieldBlockEffect or TeleportEffect && tick < context.Caster.AuthoritativeTick)
                 return AbilityActivationResult.InvalidGameplayValues;
             if (plan.Effect is ShieldBlockEffect timedBlock)
                 _ = checked(tick + SimulationTiming.MillisecondsToTicks(timedBlock.DurationMs));
-            var cooldown = context.Caster.IsEnemy ? enemyAbility.CooldownTicks : SimulationTiming.MillisecondsToTicks(plan.Definition.CooldownMs);
+            var cooldown = entry.CooldownTicks;
             var deadline = checked(tick + cooldown);
-            var cost = 0d;
-            if (!context.Caster.IsEnemy && !(plan.Effect is CloakEffect && context.Caster.IsCloaked))
-            {
-                for (var i = 0; i < plan.Definition.Costs.Count; i++) cost += plan.Definition.Costs[i].Amount;
-                if (cost > 0 && (!context.Caster.PoweredSystemsAvailable || cost > context.Caster.Energy.Current))
-                    return AbilityActivationResult.InsufficientEnergy;
-            }
+            var cost = plan.Effect is CloakEffect && context.Caster.IsCloaked ? 0 : entry.EnergyCost;
+            if (cost > 0 && (!context.Caster.PoweredSystemsAvailable || cost > context.Caster.Energy.Current))
+                return AbilityActivationResult.InsufficientEnergy;
+            if (plan.Effect is LaunchProjectileEffect && (_world == null || context.Origin == null ||
+                context.Recipient == null || !_world.Projectiles.CanLaunch())) return AbilityActivationResult.Busy;
+            if (plan.Effect is CreateAreaEffect && (_world == null || context.Origin == null ||
+                !_world.CanCreateArea)) return AbilityActivationResult.Busy;
             if (plan.Effect is ShieldBlockEffect && !context.Caster.ShieldProtectionAvailable)
                 return AbilityActivationResult.ShieldUnavailable;
             if (plan.Effect is TeleportEffect && context.TeleportShip == null)
@@ -100,11 +100,19 @@ public sealed class AbilityRuntime : IDisposable
             if (cooldown > 0)
             {
                 _ = checked(context.Caster.Revision + 2);
-                context.Caster.ValidateAbilityCooldown(abilityId, deadline);
+                context.Caster.ValidateAbilityCooldown(abilityId, deadline, owner);
             }
             // Reserve identity before publishing state changes; observers may activate another ability.
             var instance = checked(++_nextInstance);
-            var result = context.Caster.CommitAbility(context.Target, plan, tick, instance, cost, cooldown, deadline);
+            var result = context.Caster.CommitAbility(this, context, plan, tick, instance, cost, cooldown, deadline, owner, equipment);
+            if (result == AbilityActivationResult.Accepted)
+            {
+                if (equipment != null && plan.Effect is not CloakEffect) equipment.CooldownDeadlineTicks[index] = cooldown == 0 ? 0 : deadline;
+                if (plan.Effect is LaunchProjectileEffect launch)
+                    _world!.Projectiles.LaunchAbility(_world, context.Origin!, context.Recipient!, launch, instance, tick, GameplayCatalogues);
+                if (plan.Effect is CreateAreaEffect area)
+                    _world!.CreateArea(area, context.Destination, context.Origin!, instance, tick, GameplayCatalogues);
+            }
             if (result != AbilityActivationResult.Accepted) return result;
         }
         catch (Exception error) when (error is OverflowException or InvalidOperationException or ArgumentOutOfRangeException)
@@ -119,6 +127,81 @@ public sealed class AbilityRuntime : IDisposable
         context.Target.PublishChanges();
         if (!ReferenceEquals(context.Target, context.Caster)) context.Caster.PublishChanges();
         return AbilityActivationResult.Accepted;
+    }
+
+    internal void ActivateImpact(AbilitySourceEntry entry, ShipRuntime? caster, string shooterId, int factionId,
+        ReadOnlySpan<ShipController> targets, long tick)
+    {
+        if (_disposed || !GameplayCatalogues.AbilityDefinitions.TryGetPlan(entry.AbilityId, out var plan)) return;
+        var cost = entry.EnergyCost;
+        if (cost > 0 && (caster == null || !caster.PoweredSystemsAvailable || caster.DockingControlsLocked ||
+            caster.Energy.Current < cost)) return;
+        var charged = false;
+        foreach (var target in targets)
+        {
+            var ship = target.ShipRuntime;
+            if (!Eligible(ship, factionId, plan.Targeting) || ship == caster ||
+                Execute(ship, plan.Effect, tick, NextIdentity(), shooterId, factionId) != AbilityActivationResult.Accepted) continue;
+            if (!charged && cost > 0)
+            {
+                caster!.TrySpendEnergy(cost);
+                charged = true;
+            }
+            ship.PublishChanges();
+        }
+    }
+
+    internal static bool Eligible(ShipRuntime target, int faction, TargetingDefinition profile) =>
+        target.IsAlive && !target.IsAlliedFaction(faction) && (!profile.MechanicalOnly || target.Mechanical);
+
+    internal void Hook(ShipRuntime target, string effect, BehaviourInstance active, long tick)
+    {
+        if (!_disposed && target.IsAlive)
+            Execute(target, GameplayCatalogues.Effects.GetById(effect), tick, NextIdentity(), active.CasterId, active.Faction);
+    }
+
+    internal AbilityActivationResult Execute(ShipRuntime target, EffectDefinition effect, long tick, long instance,
+        string? casterId, int faction)
+    {
+        if (_depth >= 32) return AbilityActivationResult.InvalidGameplayValues;
+        _depth++;
+        try
+        {
+            if (effect is SequenceEffect sequence)
+            {
+                var result = AbilityActivationResult.BlockedByCondition;
+                for (var i = 0; i < sequence.EffectIds.Count; i++)
+                {
+                    var child = GameplayCatalogues.Effects.GetById(sequence.EffectIds[i]);
+                    var outcome = Execute(target, child, tick, NextIdentity(), casterId, faction);
+                    if (outcome == AbilityActivationResult.Accepted) result = outcome;
+                    else if (!sequence.ContinueOnFailure)
+                        return result == AbilityActivationResult.Accepted ? result : outcome;
+                }
+                return result;
+            }
+            if (effect is SearchAreaEffect area && _world != null)
+            {
+                var profile = GameplayCatalogues.Targeting.GetById(area.TargetingId);
+                var radius = profile.Radius!.Value;
+                var child = GameplayCatalogues.Effects.GetById(area.EffectId);
+                foreach (var carrier in _world.Ships)
+                {
+                    if (carrier.ShipRuntime != target) continue;
+                    var centre = carrier.GlobalPosition;
+                    foreach (var ship in _world.Ships)
+                    {
+                        if (ship.EntityId == casterId || !Eligible(ship.ShipRuntime, faction, profile) ||
+                            ship.GlobalPosition.DistanceSquaredTo(centre) > radius * radius) continue;
+                        if (Execute(ship.ShipRuntime, child, tick, NextIdentity(), casterId, faction) == AbilityActivationResult.Accepted)
+                            ship.ShipRuntime.PublishChanges();
+                    }
+                    return AbilityActivationResult.Accepted;
+                }
+            }
+            return target.ApplyAbilityEffect(this, effect, tick, instance, casterId, faction);
+        }
+        finally { _depth--; }
     }
 
     public void Dispose()

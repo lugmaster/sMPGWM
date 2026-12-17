@@ -4,6 +4,7 @@ Ships:
 - Name: fighter
   Description: "An agile combat ship with bonuses to speed, acceleration, and handling."
   PresentationId: fighter
+  Mechanical: true
   Mass: 200
   Health: 150
   StatModifiers:
@@ -15,6 +16,7 @@ Ships:
 - Name: fighter_m
   Description: "An agile combat ship with bonuses to speed, acceleration, and handling."
   PresentationId: fighter_m
+  Mechanical: true
   Mass: 220
   Health: 200
   StatModifiers:
@@ -26,6 +28,7 @@ Ships:
 - Name: allied_fighter
   Description: "An agile combat ship with bonuses to speed, acceleration, and handling."
   PresentationId: allied_fighter
+  Mechanical: true
   Mass: 200
   Health: 150
   StatModifiers:

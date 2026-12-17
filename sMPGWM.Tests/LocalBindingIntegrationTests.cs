@@ -65,42 +65,61 @@ public sealed class LocalBindingIntegrationTests
         }
     }
 
+    [TestCase("weapon_kit", false)]
+    [TestCase("mining_kit", false)]
+    [TestCase("repair_drone", true)]
+    [TestCase("disrupter_drone", true)]
+    public void OnlyDronesOpenTheShipPicker(string id, bool selectTarget)
+    {
+        WithHost((session, world, canvas) =>
+        {
+            var ship = session.PlayerController.PlayerSession!.ControlledShip!;
+            var equipment = ship.EquipmentController;
+            var inventory = ship.InventoryController;
+            Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, id, 1), Is.EqualTo(InventoryResult.Success));
+            Assert.That(equipment.SetConsumable(id, true, equipment.Revision), Is.EqualTo(TransferResult.Success));
+            var slot = 0;
+            while (slot < inventory.Capacity && inventory.InventorySnapshot.Slots[slot]?.DefinitionId != id) slot++;
+            Assert.That(slot, Is.LessThan(inventory.Capacity));
+            var item = inventory.InventorySnapshot.Slots[slot]!;
+            var hotbar = session.ItemHotbarController;
+            var transfers = (InventoryEquipmentTransferService)CanvasBinding(canvas, "_transfers")!;
+            var edit = transfers.OpenEditSession();
+            hotbar.SetEditSession(edit);
+            Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, ItemCellAddress.Inventory(slot), item.Id,
+                inventory.Revision, equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+            var targeting = world.GetNode<AbilityTargetingController>("AbilityTargeting");
+            Assert.That(hotbar.Activate(0, _ => Assert.Fail(), request => targeting.Begin((ConsumableHotbarBinding)request.Binding)),
+                Is.EqualTo(HotbarResult.Success));
+            Assert.That(targeting.IsTargeting, Is.EqualTo(selectTarget));
+            if (selectTarget)
+            {
+                targeting.Cancel();
+                Assert.That(session.NetworkManager.GameplaySimulation.AbilityCommandProcessor.Count, Is.Zero);
+                return;
+            }
+            session.NetworkManager.SynchronizationCoordinator!._PhysicsProcess(1d / 60);
+            Assert.That(ship.ShipRuntime.ActiveBehaviours[0].DefinitionId, Is.EqualTo(item.GetAbility(0).AbilityId));
+        });
+    }
+
     [Test]
     public void ShipDeathDisablesAbilitiesAndDetachmentClearsPresentation()
     {
-        var parent = new Node();
-        var world = new Node2D();
-        var canvas = GD.Load<PackedScene>("res://scenes/game/ui_canvas.tscn").Instantiate<UiCanvas>();
-        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(parent);
-        parent.AddChild(world);
-        parent.AddChild(canvas);
-        var errors = new List<string>();
-        var coordinator = new SessionCoordinator(() => { }, errors.Add, e => errors.Add(e.Message), (_, _) => { });
-        using var socket = new UdpClient(0);
-        var port = ((IPEndPoint)socket.Client.LocalEndPoint!).Port;
-        socket.Close();
-        GameSession? session = null;
-        try
+        WithHost((session, world, canvas) =>
         {
-            coordinator.SessionInitialization.PrepareDefinitions(GameConfigSystem.GameConfig.EnsureCompatibilityData);
-            coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
-            coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
-                new(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port) { AsteroidLayout = new AsteroidFieldLayout(0, 1, [], []) }, coordinator));
-            session!.NetworkManager.CreateNetwork();
-            Assert.That(errors, Is.Empty);
-            session.PlayerController.SetSessionActive(true);
-            typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!.SetValue(null, true);
             var owner = session.PlayerController.PlayerSession!;
             var ship = owner.ControlledShip!;
+            var module = Support.ItemFixture.Place(ship.InventoryController.ItemStore, ship.EquipmentController.ItemContainer,
+                ship.EquipmentController.FindSlot("hightech_slot_2"), "short_range_teleporter");
             var originalInventory = ship.InventoryController.InventorySnapshot;
             var hotbar = (ItemHotbarController)typeof(UiCanvas).GetField("_hotbar", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(canvas)!;
             var transfers = (InventoryEquipmentTransferService)typeof(UiCanvas).GetField("_transfers", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(canvas)!;
             var targeting = world.GetNode<AbilityTargetingController>("AbilityTargeting");
-            var slot = ItemCellAddress.Equipment("shield_generator");
-            var generator = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("shield_generator")]!;
+            var slot = ItemCellAddress.Equipment("hightech_slot_2");
             var edit = transfers.OpenEditSession();
             hotbar.SetEditSession(edit);
-            Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, slot, generator.Id, owner.InventoryController!.Revision, ship.EquipmentController.Revision)), Is.EqualTo(HotbarResult.Success));
+            Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, slot, module.Id, owner.InventoryController!.Revision, ship.EquipmentController.Revision)), Is.EqualTo(HotbarResult.Success));
             var selection = ship.AbilitySelection.Entries;
             Assert.That(selection, Has.Count.EqualTo(1));
             var binding = (EquipmentAbilityHotbarBinding)hotbar.Entries[0]!;
@@ -130,7 +149,7 @@ public sealed class LocalBindingIntegrationTests
             Assert.That(CanvasBinding(canvas, "_inventory"), Is.Null);
             Assert.That(transfers.Ready, Is.False);
             Assert.That(transfers.OpenEditSession(), Is.Zero);
-            Assert.That(transfers.Transfer(new(edit, slot, generator.Id, ItemCellAddress.Inventory(0), null,
+            Assert.That(transfers.Transfer(new(edit, slot, module.Id, ItemCellAddress.Inventory(0), null,
                 ship.InventoryController.Revision, ship.EquipmentController.Revision)), Is.EqualTo(TransferResult.InvalidSession));
             var staleNotifications = 0;
             void OnHotbarChanged() => staleNotifications++;
@@ -139,6 +158,34 @@ public sealed class LocalBindingIntegrationTests
             ship.ReleaseEquipment();
             Assert.That(staleNotifications, Is.Zero, "Detached containers must not notify the local hotbar.");
             hotbar.Changed -= OnHotbarChanged;
+        });
+    }
+
+    private static void WithHost(Action<GameSession, Node2D, UiCanvas> exercise)
+    {
+        var parent = new Node();
+        var world = new Node2D();
+        var canvas = GD.Load<PackedScene>("res://scenes/game/ui_canvas.tscn").Instantiate<UiCanvas>();
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(parent);
+        parent.AddChild(world);
+        parent.AddChild(canvas);
+        var errors = new List<string>();
+        var coordinator = new SessionCoordinator(() => { }, errors.Add, e => errors.Add(e.Message), (_, _) => { });
+        using var socket = new UdpClient(0);
+        var port = ((IPEndPoint)socket.Client.LocalEndPoint!).Port;
+        socket.Close();
+        GameSession? session = null;
+        try
+        {
+            coordinator.SessionInitialization.PrepareDefinitions(GameConfigSystem.GameConfig.EnsureCompatibilityData);
+            coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
+            coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
+                new(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port) { AsteroidLayout = new AsteroidFieldLayout(0, 1, [], []) }, coordinator));
+            session!.NetworkManager.CreateNetwork();
+            Assert.That(errors, Is.Empty);
+            session.PlayerController.SetSessionActive(true);
+            typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!.SetValue(null, true);
+            exercise(session, world, canvas);
             Assert.That(errors, Is.Empty);
             coordinator.Stop();
             coordinator.Stop();

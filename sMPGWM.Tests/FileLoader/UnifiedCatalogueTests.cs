@@ -54,8 +54,9 @@ public sealed class UnifiedCatalogueTests
         Assert.That(data.ItemCategories.All, Is.Not.Empty);
         Assert.That(data.Ships.All, Is.Not.Empty);
         Assert.That(data.SpaceStations.GetById("trading_station").HealthRegeneration, Is.EqualTo(50));
-        Assert.That(data.AbilityDefinitions.TryGetPlan("shieldCapacityBoost", out _), Is.True);
-        Assert.That(data.SupportDiagnostics, Is.Not.Empty);
+        foreach (var ability in data.AbilityDefinitions.All)
+            Assert.That(data.AbilityDefinitions.TryGetPlan(ability.Id, out _), Is.True, ability.Id);
+        Assert.That(data.SupportDiagnostics, Is.Empty);
     }
 
     [TestCase("Name", "Ships")]

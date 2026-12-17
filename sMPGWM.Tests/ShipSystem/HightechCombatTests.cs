@@ -27,7 +27,7 @@ public sealed class HightechCombatTests
         ship.SetTools(true, true, 12);
         ship.SetShieldCurrent(0);
         Assert.That(ship.ShieldDowntimeDeadline, Is.Positive);
-        ship.StartCloak("cloak", 0, 40, 360);
+        ship.StartCloak("cloak", 0, 40, 360, 1, null);
         Assert.That(ship.IsCloaked, Is.True);
         Assert.That(ship.MiningActive || ship.RepairActive, Is.False);
         Assert.That(ship.EnergyConsumption, Is.EqualTo(45));
@@ -36,12 +36,12 @@ public sealed class HightechCombatTests
         for (var tick = 1; tick <= 420; tick++) ship.AdvanceResources(tick);
         Assert.That(ship.IsCloaked, Is.True);
         Assert.That(ship.Shield.Current, Is.Zero);
-        Assert.That(ship.IsAbilityOnCooldown("cloak", 420), Is.False);
+        Assert.That(ship.IsAbilityOnCooldown("cloak", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 420), Is.False);
         ship.Decloak(420);
         Assert.That(ship.EnergyConsumption, Is.EqualTo(5));
         Assert.That(ship.Shield.Current, Is.Zero);
-        Assert.That(ship.IsAbilityOnCooldown("cloak", 779), Is.True);
-        Assert.That(ship.IsAbilityOnCooldown("cloak", 780), Is.False);
+        Assert.That(ship.IsAbilityOnCooldown("cloak", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 779), Is.True);
+        Assert.That(ship.IsAbilityOnCooldown("cloak", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 780), Is.False);
         ship.AdvanceResources(421);
         Assert.That(ship.Shield.Current, Is.EqualTo(10d / 60).Within(1e-10));
         Assert.That(ship.ShieldProtectionAvailable, Is.True);
@@ -51,20 +51,20 @@ public sealed class HightechCombatTests
     public void ReachingZeroEndsCloakEvenWhenRemovingItsDemandRestoresPower()
     {
         using var ship = Create();
-        ship.StartCloak("cloak", 1, 120, 360);
+        ship.StartCloak("cloak", 1, 120, 360, 1, null);
         ship.AdvanceResources(1);
         Assert.That(ship.Energy.Current, Is.Zero);
         Assert.That(ship.EnergyDepleted, Is.False);
         Assert.That(ship.IsCloaked, Is.False);
-        Assert.That(ship.IsAbilityOnCooldown("cloak", 360), Is.True);
-        Assert.That(ship.IsAbilityOnCooldown("cloak", 361), Is.False);
+        Assert.That(ship.IsAbilityOnCooldown("cloak", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 360), Is.True);
+        Assert.That(ship.IsAbilityOnCooldown("cloak", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 361), Is.False);
     }
 
     [Test]
     public void DamageWindowUsesActualHullLossAcrossTicksAndRestoration()
     {
         using var ship = Create(100);
-        ship.StartCloak("cloak", 1, 40, 360);
+        ship.StartCloak("cloak", 1, 40, 360, 1, null);
         ship.ResolveDamage(8);
         ship.ResolveDamage(4);
         Assert.That(ship.IsCloaked, Is.True);
@@ -80,15 +80,15 @@ public sealed class HightechCombatTests
         restored.RestoreState(saved, catalogues);
         restored.ResolveDamage(2);
         Assert.That(restored.IsCloaked, Is.False);
-        Assert.That(restored.IsAbilityOnCooldown("cloak", 389), Is.True);
-        Assert.That(restored.IsAbilityOnCooldown("cloak", 390), Is.False);
+        Assert.That(restored.IsAbilityOnCooldown("cloak", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 389), Is.True);
+        Assert.That(restored.IsAbilityOnCooldown("cloak", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 390), Is.False);
         ship.AdvanceResources(31);
         ship.ResolveDamage(2);
         Assert.That(ship.IsCloaked, Is.True);
         ship.ResolveDamage(12);
         Assert.That(ship.IsCloaked, Is.False);
         ship.AdvanceResources(391);
-        ship.StartCloak("cloak", 391, 40, 360);
+        ship.StartCloak("cloak", 391, 40, 360, 1, null);
         ship.ResolveDamage(2);
         Assert.That(ship.IsCloaked, Is.True);
         ship.ResolveDamage(1000);
@@ -118,7 +118,7 @@ public sealed class HightechCombatTests
     public void OnlyAnAcceptedShotEndsCloak(double cost)
     {
         using var ship = Create();
-        ship.StartCloak("cloak", 1, 40, 360);
+        ship.StartCloak("cloak", 1, 40, 360, 1, null);
         var binding = new ShipWeaponController.Binding(1, new WeaponRuntimeState(3, 60), new(default, 1, 3, 60, 1),
             200, 0, cost, 0, 1);
         Assert.That(ship.CommitShotAdmission(new(binding, 1, 50)), Is.False);

@@ -10,7 +10,7 @@ namespace sMPGWM.Tests.InventorySystem;
 public class InventoryControllerTests
 {
     private static readonly string Engine = "ion_thruster";
-    private static readonly string Repair = "mock_standard_consumable";
+    private static readonly string Repair = "repair_drone";
     private static readonly string Resource = "lithium_ore";
     private const int InitialCapacity = InventoryController.InitialCapacity;
     private const int GrowthChunk = InventoryController.GrowthChunk;

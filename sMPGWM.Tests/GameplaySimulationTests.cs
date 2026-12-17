@@ -78,7 +78,7 @@ public sealed class GameplaySimulationTests
         var world = new GameWorld();
         using var abilities = new AbilityRuntime(GameplayTestData.Load());
         var commands = new AbilityCommandProcessor();
-        var command = (1, 1L, "missing", 0L, "missing", "shieldCapacityBoost", AbilitySource.AllShips);
+        var command = (1, 1L, "missing", 0L, "missing", "shieldCapacityBoost", AbilitySource.Equipment("shield_generator", 1));
         commands.Enqueue(command);
         var completed = 0;
         try

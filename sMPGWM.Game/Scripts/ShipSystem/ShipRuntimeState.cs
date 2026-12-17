@@ -19,14 +19,14 @@ public sealed record ShipRuntimeState(
     bool AfterburnerActive,
     bool Initialized,
     IReadOnlyList<BehaviourInstance> Behaviours,
-    IReadOnlyList<string> Conditions,
-    IReadOnlyList<AbilityGrantState> Grants)
+    IReadOnlyList<string> Conditions)
 {
     public double HealthCurrent { get; init; }
     internal ShipWeaponSyncState? EnemyWeapon { get; init; }
     public double ToolEnergyConsumption { get; init; }
     public HightechState Hightech { get; init; }
     public string CloakAbilityId { get; init; } = "";
+    public long CloakOwner { get; init; }
     public long CloakCooldownTicks { get; init; }
     public IReadOnlyList<CloakDamageSample> CloakDamage { get; init; } = Array.Empty<CloakDamageSample>();
     public IReadOnlyList<AbilityCooldownState> Cooldowns { get; init; } = Array.Empty<AbilityCooldownState>();

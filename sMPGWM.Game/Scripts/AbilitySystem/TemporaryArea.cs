@@ -1,0 +1,20 @@
+using Godot;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.NetworkSystem;
+
+namespace sMPGWM.Scripts.AbilitySystem;
+
+public readonly record struct TemporaryArea(long Id, int Effect, Vector2 Centre, float Radius,
+    long Deadline, int Faction, string? CasterId)
+{
+    internal static bool IsValidRadius(float radius) => radius > 0 && float.IsFinite(radius * radius);
+
+    internal bool IsValid(GameplayCatalogues data, long tick) =>
+        Id is > 0 and < long.MaxValue && Faction >= 0 && Centre.IsFinite() &&
+        IsValidRadius(Radius) &&
+        (uint)Effect < data.Effects.All.Count && data.Effects.All[Effect] is CreateAreaEffect effect &&
+        Deadline > tick && Deadline <= SnapshotEnvelope.MaxTick &&
+        Deadline - tick <= SimulationTiming.MillisecondsToTicks(effect.DurationMs) &&
+        Radius == (float)data.Targeting.GetById(effect.TargetingId).Radius!.Value;
+}

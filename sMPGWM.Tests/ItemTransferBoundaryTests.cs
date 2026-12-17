@@ -41,7 +41,7 @@ public sealed class ItemTransferBoundaryTests
         transfers.RevokeEditSession();
         Assert.That(transfers.Transfer(request with { EditSession = edit }), Is.EqualTo(TransferResult.InvalidSession));
         Assert.That(items.Transfer(request), Is.EqualTo(TransferResult.Success));
-        Assert.That(items.Provides("shield_generator", (long)generator.Id.Value, "shieldCapacityBoost"), Is.True);
+        Assert.That(items.Provides("shield_generator", (long)generator.Id.Value, "shieldRecharge"), Is.True);
         Assert.That(items.Transfer(request), Is.EqualTo(TransferResult.StaleRevision));
     }
 }

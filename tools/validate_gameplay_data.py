@@ -46,59 +46,6 @@ def validate(documents, schemas):
             if not math.isfinite(value) or abs(value) > 3.4028234663852886e38:
                 errors.append(f'ships:{name}: {field} must be a finite float-representable value')
 
-    graph = {}
-
-    def modifier(value, owner):
-        pools = {'health', 'shield', 'energy_storage', 'oxygen', 'food', 'water'}
-        if value['ValueKind'] == 'Maximum' and value['StatId'] not in pools:
-            errors.append(f'{owner}: Maximum requires a resource pool')
-
-    def edge(owner, kind, id):
-        graph.setdefault(owner, []).append(f'{kind}:{id}')
-
-    for id, ability in indices['abilities'].items():
-        owner = f'abilities:{id}'
-        if 'Radius' in indices['targeting'].get(ability['TargetingId'], {}):
-            errors.append(f'{owner}: selected-target abilities cannot use an area profile')
-        for cost in ability['Costs']:
-            if cost['StatId'] not in {'health', 'shield', 'energy_storage', 'oxygen', 'food', 'water'}:
-                errors.append(f'{owner}: ability cost requires a resource pool')
-
-    for id, effect in indices['effects'].items():
-        owner = f'effects:{id}'
-        kind = effect['Kind']
-        if kind == 'ApplyBehaviour':
-            edge(owner, 'behaviours', effect['BehaviourId'])
-        elif kind == 'Sequence':
-            for child in effect['EffectIds']:
-                edge(owner, 'effects', child)
-        elif kind == 'SearchArea':
-            if 'Radius' not in indices['targeting'].get(effect['TargetingId'], {}):
-                errors.append(f'{owner}: area search requires a radius profile')
-            edge(owner, 'effects', effect['EffectId'])
-        elif kind == 'LaunchProjectile':
-            edge(owner, 'effects', effect['ImpactEffectId'])
-        elif kind == 'RestoreResource':
-            if effect['StatId'] not in {'health', 'shield', 'energy_storage', 'oxygen', 'food', 'water'}:
-                errors.append(f'{owner}: resource restoration requires a pool')
-
-    for id, behaviour in indices['behaviours'].items():
-        owner = f'behaviours:{id}'
-        for value in behaviour.get('Modifiers', []):
-            modifier(value, owner)
-        if 'PeriodicAccumulator' in behaviour:
-            periodic = behaviour['PeriodicAccumulator']
-            modifier(periodic['Modifier'], owner)
-            if behaviour['Lifetime']['Kind'] == 'Timed' and periodic['IntervalMs'] >= behaviour['Lifetime']['DurationMs']:
-                errors.append(f'{owner}: no periodic tick can run before expiration')
-        for key in ('OnApplyEffectId', 'OnExpireEffectId'):
-            if key in behaviour:
-                edge(owner, 'effects', behaviour[key])
-        if 'OnRemove' in behaviour:
-            edge(owner, 'effects', behaviour['OnRemove']['EffectId'])
-        if behaviour.get('OnExpireEffectId') and behaviour['Lifetime']['Kind'] != 'Timed':
-            errors.append(f'{owner}: expiration hook requires a timed lifetime')
-
     for id, recipe in indices['recipes'].items():
         owner = f'recipes:{id}'
         output_id = recipe['Output']['ItemId']
@@ -120,22 +67,6 @@ def validate(documents, schemas):
             if item_id == output_id:
                 errors.append(f'{owner}: output item cannot be a required component')
 
-    visiting, visited = set(), set()
-
-    def visit(node):
-        if node in visiting:
-            errors.append(f'Effect/behaviour cycle at {node}')
-            return
-        if node in visited:
-            return
-        visiting.add(node)
-        for child in graph.get(node, []):
-            visit(child)
-        visiting.remove(node)
-        visited.add(node)
-
-    for node in graph:
-        visit(node)
     return errors
 
 
@@ -177,7 +108,7 @@ def negative_checks(documents, schemas):
         ('negative downtime', lambda d: next(i for i in item_rows(d) if i['CategoryId']=='shield_generator').update(DownTime=-1)),
         ('missing item property', lambda d: d['items/engine.yml']['Items'][0].pop('Speed')),
         ('missing resource mass', lambda d: next(i for i in item_rows(d) if i['CategoryId']=='resource').pop('Mass')),
-        ('missing consumable mass', lambda d: next(i for i in item_rows(d) if i['CategoryId']=='consumable').pop('Mass')),
+        ('missing consumable mass', lambda d: next(i for i in item_rows(d) if i['CategoryId']=='drone').pop('Mass')),
         ('infinite item mass', lambda d: d['items/engine.yml']['Items'][0].update(Mass=float('inf'))),
         ('NaN item mass', lambda d: d['items/engine.yml']['Items'][0].update(Mass=float('nan'))),
         ('old item version', lambda d: d['items/engine.yml'].update(Version='3.8')),
@@ -186,9 +117,23 @@ def negative_checks(documents, schemas):
         ('missing hitscan range', lambda d: next(i for i in item_rows(d) if i['Id']=='plasma_mk1').pop('Range')),
         ('range on area projectile weapon', lambda d: next(i for i in item_rows(d) if i['Id']=='rocket_launcher_mk1').update(Range=1200)),
         ('range on direct projectile weapon', lambda d: next(i for i in item_rows(d) if i['Id']=='hercules_mk1').update(Range=800)),
-        ('duplicate area damage', lambda d: next(i for i in item_rows(d) if i['Id']=='rocket_launcher_mk1').update(DamageSource='physical', Damage=120)),
-        ('direct projectile missing damage', lambda d: next(i for i in item_rows(d) if i['Id']=='rocket_launcher_mk1').update(ProjectileId='heavy_canon_standard')),
-        ('unknown area damage source', lambda d: next(i for i in d['projectile_definitions.yml']['ProjectileDefinitions'] if i['Id']=='rocket_mk1')['AreaDamage'].update(DamageSource='missing')),
+        ('missing rocket damage', lambda d: next(i for i in item_rows(d) if i['Id']=='rocket_launcher_mk1').pop('Damage')),
+        ('direct projectile missing damage', lambda d: next(i for i in item_rows(d) if i['Id']=='hercules_mk1').pop('DamageSource')),
+        ('unknown flight', lambda d: d['projectile_definitions.yml']['ProjectileDefinitions'][0].update(FlightId='missing')),
+        ('zero blast radius', lambda d: d['projectile_definitions.yml']['ProjectileDefinitions'][0].update(BlastRadius=0)),
+        ('recursive EMP', lambda d: d['projectile_definitions.yml']['ProjectileDefinitions'][0]['Abilities'][0].update(AbilityId='disruptiveExplosion')),
+        ('point selection at impact', lambda d: d['projectile_definitions.yml']['ProjectileDefinitions'][0]['Abilities'][0].update(AbilityId='psionic_drain')),
+        ('enemy cannot select hostile', lambda d: d['enemies.yml']['Enemies'][0].update(Abilities=[dict(AbilityId='infection', CooldownMs=200, Costs=[])])),
+        ('negative shot cost', lambda d: d['enemies.yml']['Enemies'][0]['Weapon'].update(EnergyPerShot=-1)),
+        ('nonfinite ability cost', lambda d: d['items/psionic_runtime.yml']['Items'][0]['Abilities'][0]['Costs'][0].update(Amount=float('nan'))),
+        ('free runtime', lambda d: d['items/psionic_runtime.yml']['Items'][0]['Abilities'][0].update(Costs=[])),
+        ('missing runtime skill', lambda d: d['items/psionic_runtime.yml']['Items'][0].update(Abilities=[])),
+        ('invalid slot count', lambda d: next(i for i in item_rows(d) if 'RuntimeSlots' in i)['RuntimeSlots'].update(Count=4)),
+        ('zero consumable cooldown', lambda d: d['items/consumable.yml']['Items'][0]['Abilities'][0].update(CooldownMs=0)),
+        ('point-targeted drone', lambda d: next(i for i in item_rows(d) if i['CategoryId']=='drone')['Abilities'][0].update(AbilityId='psionic_drain')),
+        ('wreck-targeted kit', lambda d: next(i for i in item_rows(d) if i['CategoryId']=='kit')['Abilities'][0].update(AbilityId='salvageDrones')),
+        ('ability cost outside source', lambda d: d['ability_definitions.yml']['AbilityDefinitions'][0].update(Costs=[])),
+        ('point target missing range', lambda d: next(i for i in d['targeting_definitions.yml']['TargetingDefinitions'] if i['Relation']=='Point').pop('MaxRange')),
         ('missing weapon supply', lambda d: next(i for i in item_rows(d) if i['Id']=='vulcan_mk1').pop('Supply')),
         ('missing ammunition capacity', lambda d: next(i for i in item_rows(d) if i['Id']=='vulcan_mk1')['Supply'].pop('AmmoCapacity')),
         ('missing energy cost', lambda d: next(i for i in item_rows(d) if i['Id']=='laser_mk1')['Supply'].pop('EnergyPerShot')),

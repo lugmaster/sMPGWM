@@ -9,7 +9,7 @@ ITEM_FILES = (
     'battery', 'consumable', 'engine', 'heavy_weapon', 'hull', 'light_weapon',
     'materials', 'medium_weapon', 'mining_laser', 'products', 'radar_scanner',
     'reactor', 'repairing_laser', 'resources', 'shield_generator', 'tool_fixture',
-    'hightech_slot',
+    'hightech_slot', 'psionic_runtime',
 )
 
 _ROOT_CATALOGUES = (
@@ -25,6 +25,7 @@ _ROOT_CATALOGUES = (
     ('damage_sources', 'damage_source_schema', 'DamageSources', 'damage', 'Id'),
     ('effect_definitions', 'effect_definition_schema', 'EffectDefinitions', 'effects', 'Id'),
     ('projectile_definitions', 'projectile_schema', 'ProjectileDefinitions', 'projectiles', 'Id'),
+    ('projectile_definitions', 'projectile_schema', 'Flights', 'flights', 'Id'),
     ('sound_effects', 'sound_effects.schema', 'SoundEffects', 'sound_effects', 'Id'),
     ('explosion_definitions', 'explosion_definitions.schema', 'ExplosionDefinitions', 'explosions', 'Id'),
     ('ship_presentations', 'ship_presentations.schema', 'ShipPresentations', 'ship_presentations', 'Id'),
@@ -74,19 +75,18 @@ _GAMEPLAY_SCALARS = {
     'EquipmentCategoryId': 'equipment_categories',
     'CategoryId': 'categories', 'TabCategoryId': 'tabs', 'ItemId': 'items',
     'AbilityId': 'abilities', 'BehaviourId': 'behaviours', 'EffectId': 'effects',
-    'OnApplyEffectId': 'effects', 'OnExpireEffectId': 'effects', 'ImpactEffectId': 'effects',
+    'OnApplyEffectId': 'effects', 'OnExpireEffectId': 'effects', 'FlightId': 'flights',
     'TargetingId': 'targeting', 'ProjectileId': 'projectiles', 'StatId': 'stats',
     'DamageSourceId': 'damage', 'DamageSource': 'damage',
     'StartingInventoryId': 'inventories',
 }
 _GAMEPLAY_ARRAYS = {
     'AdditionalModifierIds': 'modifiers', 'OfferedModifierIds': 'modifiers',
-    'AbilityIds': 'abilities', 'EffectIds': 'effects', 'ClassificationIds': 'classifications',
+    'RuntimeIds': 'items', 'EffectIds': 'effects', 'ClassificationIds': 'classifications',
     'ModifiedStatIds': 'stats', 'BlockedByConditions': 'conditions',
     'GrantedConditions': 'conditions', 'GrantedConditionsAfterFirstTick': 'conditions',
     'CraftingRecipeIds': 'recipes', 'UpgradeEquipmentCategoryIds': 'equipment_categories',
 }
-_ENEMY_SCALARS = {'ability': 'abilities', 'ItemId': 'items', 'DamageSource': 'damage'}
 _WEAPON_SCALARS = {**_GAMEPLAY_SCALARS, 'PresentationId': 'weapon_presentations'}
 _TOOL_SCALARS = {**_GAMEPLAY_SCALARS, 'PresentationId': 'tool_presentations'}
 
@@ -106,9 +106,8 @@ ROW_REFERENCES = {
 
 
 def gameplay_references(document):
-    if document == 'enemies.yml':
-        return _ENEMY_SCALARS, {}
-    if document in ('items/light_weapon.yml', 'items/medium_weapon.yml', 'items/heavy_weapon.yml'):
+    if document in ('items/light_weapon.yml', 'items/medium_weapon.yml', 'items/heavy_weapon.yml',
+                    'effect_definitions.yml'):
         return _WEAPON_SCALARS, _GAMEPLAY_ARRAYS
     if document in ('items/mining_laser.yml', 'items/repairing_laser.yml'):
         return _TOOL_SCALARS, _GAMEPLAY_ARRAYS

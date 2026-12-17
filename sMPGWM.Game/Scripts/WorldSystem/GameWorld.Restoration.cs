@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Godot;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
@@ -9,6 +11,7 @@ using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.UtilitySystem;
+using sMPGWM.Scripts.WeaponSystem;
 
 namespace sMPGWM.Scripts.WorldSystem;
 
@@ -18,9 +21,24 @@ public partial class GameWorld
     {
         var maximum = container.Id.Value;
         foreach (var item in container.Slots)
-            if (item != null) maximum = Math.Max(maximum, item.Id.Value);
+        {
+            if (item == null) continue;
+            maximum = Math.Max(maximum, item.Id.Value);
+            foreach (var runtime in item.RuntimeSlots)
+                if (runtime != null) maximum = Math.Max(maximum, runtime.Id.Value);
+        }
         if (maximum >= long.MaxValue) throw new ArgumentException("Invalid restored item or container identity.");
         return maximum;
+    }
+
+    private static void ValidateItemDeadlines(ItemEntity item, long tick)
+    {
+        for (var index = 0; index < item.CooldownDeadlineTicks.Length; index++)
+        {
+            var deadline = item.CooldownDeadlineTicks[index];
+            if (deadline < 0 || deadline - tick > item.ItemDefinition.Abilities[index].CooldownTicks)
+                throw new ArgumentException("Restored item cooldown exceeds the configured duration.");
+        }
     }
 
     private static void ValidateWeaponContinuity(ItemContainerState container, long completedTick, ShipRuntimeState? runtime = null)
@@ -28,6 +46,9 @@ public partial class GameWorld
         foreach (var item in container.Slots)
         {
             if (item == null) continue;
+            ValidateItemDeadlines(item, completedTick);
+            foreach (var installed in item.RuntimeSlots)
+                if (installed != null) ValidateItemDeadlines(installed, completedTick);
             if ((item.ItemDefinition is ToolItemDefinition) != (item.ToolRuntimeState != null))
                 throw new ArgumentException("Restored tool state does not match its item.");
             if (item.ItemDefinition is ToolItemDefinition tool && item.ToolRuntimeState is { } pulse &&
@@ -68,7 +89,7 @@ public partial class GameWorld
         return new RestoredWorldState(completedTick, abilitySequence, _spawnIndex, ships, players, localHotbar,
             Asteroids == null ? null : new RestoredAsteroidState(_asteroidAssets!.Checksum, CaptureAsteroidPopulation(), CaptureAsteroidMining()), _loot?.Capture(),
             SpaceStations.Count == 0 ? null : new RestoredSpaceStationState(SpaceStationPreparation.Checksum, CaptureSpaceStations()),
-            Projectiles.Active)
+            Projectiles.Active, CollectionsMarshal.AsSpan(Areas), AreaRevision)
             { Universe = Universe };
     }
 
@@ -116,10 +137,16 @@ public partial class GameWorld
                 AsteroidShipClearance.Validate(polygon, transform, asteroidAssets, asteroids.Layout, asteroids.MiningById);
             }
         }
+        foreach (ref readonly var area in state.Areas.Span)
+            if (!area.IsValid(GameplayDefinitions.Current, state.CompletedTick))
+                throw new ArgumentException("Invalid restored cloud effect, geometry or lifetime.");
         var entities = new EntitySpawnRecord[state.Ships.Count];
+        var shipInstances = new HashSet<Guid>();
         for (var i = 0; i < entities.Length; i++)
         {
             var saved = state.Ships[i] ?? throw new ArgumentException("Missing restored ship.");
+            if (saved.ShipInstanceId == Guid.Empty || !shipInstances.Add(saved.ShipInstanceId))
+                throw new ArgumentException("Invalid restored ship instance.");
             if (!saved.Docking.IsValid) throw new ArgumentException("Invalid restored docking state.");
             entities[i] = saved.Entity;
             if (saved.Entity == null || saved.Runtime == null || saved.Runtime.Behaviours == null ||
@@ -131,9 +158,25 @@ public partial class GameWorld
             {
                 if (behaviour.RuntimeId > state.AbilitySequence || !behaviour.IsSourceBound && behaviour.Deadline <= state.CompletedTick)
                     throw new ArgumentException("Restored effects are expired or would reuse an effect identity.");
-                if (behaviour.IsSourceBound && (state.Universe == null || behaviour.Source.Index < 1 ||
+                if (behaviour.Source.Kind == BehaviourSourceKind.Area && (state.Universe == null || behaviour.Source.Index < 1 ||
                     behaviour.Source.Index > state.Universe.Bodies.Length))
                     throw new ArgumentException("Restored area source is not part of the universe.");
+                if (behaviour.Source.Kind == BehaviourSourceKind.Cloud)
+                {
+                    if (behaviour.FadeDeadline > state.CompletedTick) continue;
+                    var covered = false;
+                    foreach (ref readonly var area in state.Areas.Span)
+                    {
+                        var effect = (CreateAreaEffect)GameplayDefinitions.Current.Effects.All[area.Effect];
+                        if (effect.BehaviourId != behaviour.DefinitionId || area.CasterId == saved.Entity.EntityId ||
+                            area.Faction != 0 && area.Faction == saved.Runtime.FactionId ||
+                            saved.Entity.Position.DistanceSquaredTo(area.Centre) > area.Radius * area.Radius) continue;
+                        covered = true;
+                        break;
+                    }
+                    if (!covered || behaviour.FadeDeadline != 0)
+                        throw new ArgumentException("Restored cloud status requires an active source or a pending fade.");
+                }
             }
         }
         var bindings = new ParticipantBinding[state.Players.Count];
@@ -155,7 +198,12 @@ public partial class GameWorld
             var profiles = GameplayDefinitions.Current.WeaponPresentations.All;
             if (flight.Profile >= profiles.Count || profiles[flight.Profile].DeliveryType != WeaponDeliveryType.Projectile)
                 throw new ArgumentException("Invalid restored projectile presentation.");
-            maximumItemIdentity = Math.Max(maximumItemIdentity, flight.Item);
+            var definition = flight.Definition!;
+            if (!GameplayDefinitions.Current.Projectiles.TryGetById(definition.Id, out var configured) ||
+                configured.Flight.Id != definition.Flight.Id || !ReferenceEquals(configured.Abilities, definition.Abilities))
+                throw new ArgumentException("Invalid restored projectile configuration.");
+            if ((flight.Item & ProjectileEvent.AbilityFlag) == 0)
+                maximumItemIdentity = Math.Max(maximumItemIdentity, flight.Item);
         }
         var equippedShips = 0;
         foreach (var ship in state.Ships)
@@ -276,6 +324,7 @@ public partial class GameWorld
         _records = records;
         _spawnIndex = state.NextSpawnIndex;
         Projectiles.Restore(state.Projectiles, state.CompletedTick);
+        ReplaceAreas(state.Areas.Span, state.AreaRevision);
         InitialCompletedTick = state.CompletedTick;
         _restoredState = state;
         if (Universe == null && state.Universe != null) InstallUniverse(state.Universe);

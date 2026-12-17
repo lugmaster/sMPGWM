@@ -88,6 +88,56 @@ public sealed class AreaEffectSimulation : IDisposable
         DispatchTransitions();
     }
 
+    internal static void StepTemporary(GameWorld world, AbilityRuntime runtime, long tick)
+    {
+        if (!world.AuthoritativeItems) return;
+        var areas = world.Areas;
+        var data = runtime.GameplayCatalogues;
+        for (var i = areas.Count - 1; i >= 0; i--)
+            if (areas[i].Deadline <= tick)
+            {
+                areas.RemoveAt(i);
+                world.AreasChanged();
+            }
+        foreach (var ship in world.Ships)
+        {
+            var target = ship.ShipRuntime;
+            if (!target.IsAlive) continue;
+            var active = target.ActiveBehaviours;
+            for (var i = active.Count - 1; i >= 0; i--)
+            {
+                if (active[i].Source.Kind != BehaviourSourceKind.Cloud) continue;
+                var id = active[i].DefinitionId;
+                var covered = false;
+                for (var j = 0; j < areas.Count; j++)
+                {
+                    var area = areas[j];
+                    var effect = (CreateAreaEffect)data.Effects.All[area.Effect];
+                    if (effect.BehaviourId == id && Covers(ship, area, data.Targeting.GetById(effect.TargetingId)))
+                    { covered = true; break; }
+                }
+                target.SetCoverage(id, covered, tick);
+            }
+            for (var i = 0; i < areas.Count; i++)
+            {
+                var area = areas[i];
+                var effect = (CreateAreaEffect)data.Effects.All[area.Effect];
+                var source = new BehaviourSource(BehaviourSourceKind.Cloud, data.Behaviours.GetIndexById(effect.BehaviourId) + 1);
+                if (target.ShipEffectState.Contains(effect.BehaviourId, source) ||
+                    !Covers(ship, area, data.Targeting.GetById(effect.TargetingId)) ||
+                    !data.AbilityDefinitions.TryGetBehaviour(effect.BehaviourId, out var behaviour) ||
+                    target.Blocked(behaviour.Definition.BlockedByConditions)) continue;
+                target.ShipEffectState.Runtime = runtime;
+                if (target.ApplyBehaviour(behaviour, tick, runtime.NextIdentity(), out _, source, area.CasterId, area.Faction))
+                    target.PublishChanges();
+            }
+        }
+    }
+
+    private static bool Covers(ShipController ship, TemporaryArea area, TargetingDefinition profile) =>
+        ship.EntityId != area.CasterId && AbilityRuntime.Eligible(ship.ShipRuntime, area.Faction, profile) &&
+        ship.GlobalPosition.DistanceSquaredTo(area.Centre) <= area.Radius * area.Radius;
+
     public void Step(SimulationStep step)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

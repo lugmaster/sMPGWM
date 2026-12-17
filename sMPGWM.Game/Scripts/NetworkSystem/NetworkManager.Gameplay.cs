@@ -23,6 +23,11 @@ public partial class NetworkManager
     private bool _gameplayDirty = true;
     public event Action<AbilityActivationResult>? AbilityFeedback;
 
+    // An idle ship can go several seconds without a gameplay delta.
+    internal long AbilityPresentationTick(long confirmedTick) =>
+        SynchronizationCoordinator is { } sync && !GameWorld.AuthoritativeItems && _clientJoin.Phase == ClientJoinPhase.Ready
+            ? Math.Max(confirmedTick, (long)sync.HostEstimate) : confirmedTick;
+
     public void ActivateAbility(string ability, string targetEntity, string slot, long source)
         => ActivateAbility(ability, targetEntity, AbilitySource.Equipment(slot, source));
 
@@ -37,7 +42,11 @@ public partial class NetworkManager
         var caster = GetNetworkEntityIndex(ship.EntityId);
         var target = GetNetworkEntityIndex(targetEntity);
         if (caster == 0 || target == 0)
-        { AbilityFeedback?.Invoke(AbilityActivationResult.TargetIsNotALivingAlly); return; }
+        {
+            AbilityFeedback?.Invoke(source.Kind == AbilitySourceKind.Consumable
+                ? AbilityActivationResult.InvalidTarget : AbilityActivationResult.TargetIsNotALivingAlly);
+            return;
+        }
         _pendingCaster = ship.EntityId; _pendingGeneration = owner.ControlGeneration;
         var request = ++_nextRequest;
         AbilityFeedback?.Invoke(AbilityActivationResult.Pending);
@@ -45,14 +54,20 @@ public partial class NetworkManager
         if (IsHost()) QueueAbility(1, SynchronizationCoordinator.SessionWireIdentity, request, caster, owner.ControlGeneration,
             target, ability, source.Key, source.Entity, (int)source.Kind, destination.HasValue, point.X, point.Y);
         else if (RpcId(1, nameof(RequestAbility), SynchronizationCoordinator.SessionWireIdentity, request, caster,
-                     owner.ControlGeneration, target, ability, source.Key, source.Entity, (int)source.Kind, destination.HasValue, point.X, point.Y) != Error.Ok)
+                     owner.ControlGeneration, target, AbilityRuntime.GameplayCatalogues.AbilityDefinitions.GetIndexById(ability),
+                     AbilitySelectionCodec.SourceIndex(source.Kind, source.Key), source.Entity, (int)source.Kind,
+                     destination.HasValue, point.X, point.Y) != Error.Ok)
             AbilityFeedback?.Invoke(AbilityActivationResult.SendFailed);
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void RequestAbility(string session, long request, int caster, long generation, int target,
-        string ability, string slot, long source, int sourceKind, bool hasPoint, float x, float y)
-        => QueueAbility(Multiplayer.GetRemoteSenderId(), session, request, caster, generation, target, ability, slot, source, sourceKind, hasPoint, x, y);
+        int ability, int slot, long source, int sourceKind, bool hasPoint, float x, float y)
+    {
+        if (!AbilitySelectionCodec.Resolve(ability, sourceKind, slot, out var selection)) return;
+        QueueAbility(Multiplayer.GetRemoteSenderId(), session, request, caster, generation, target,
+            selection.AbilityId, selection.Key, source, sourceKind, hasPoint, x, y);
+    }
 
     private void QueueAbility(int peer, string session, long request, int caster, long generation, int target,
         string ability, string slot, long source, int sourceKind, bool hasPoint, float x, float y)
@@ -68,7 +83,8 @@ public partial class NetworkManager
         { ReplyAbility(peer, request, result); return; }
         if (ResolveNetworkEntity(target) is not { } targetEntity || !GameWorld.Entities.ContainsKey(targetEntity))
         {
-            CompleteAbility(peer, request, AbilityActivationResult.TargetIsNotALivingAlly);
+            CompleteAbility(peer, request, origin.Kind == AbilitySourceKind.Consumable
+                ? AbilityActivationResult.InvalidTarget : AbilityActivationResult.TargetIsNotALivingAlly);
             return;
         }
         if (GameplaySimulation.AbilityCommandProcessor.Count >= 32)
@@ -108,7 +124,7 @@ public partial class NetworkManager
         foreach (var ship in GameWorld.Ships)
         {
             ship.CaptureGameplaySyncState(_gameplayCapture);
-            using var row = GameplaySnapshotCodec.Encode(ship.EntityId, _gameplayCapture);
+            using var row = GameplaySnapshotCodec.Encode(ship.EntityId, _gameplayCapture, AbilityRuntime.GameplayCatalogues, GetNetworkEntityIndex);
             row[0] = GetNetworkEntityIndex(ship.EntityId);
             rows.Add(row);
         }
@@ -128,7 +144,7 @@ public partial class NetworkManager
             copy[0] = entity;
             decodedRows.Add(copy);
         }
-        if (!GameplaySnapshotCodec.TryDecode(decodedRows, AbilityRuntime.GameplayCatalogues, out var entries)) return false;
+        if (!GameplaySnapshotCodec.TryDecode(decodedRows, AbilityRuntime.GameplayCatalogues, out var entries, ResolveNetworkEntity)) return false;
         if (requireComplete)
         {
             if (entries.Length != GameWorld.Entities.Count) return false;
@@ -136,7 +152,7 @@ public partial class NetworkManager
                 if (!GameWorld.Entities.ContainsKey(entry.Entity)) return false;
         }
         foreach (var entry in entries)
-            if (GameWorld.Entities.TryGetValue(entry.Entity, out var candidate) && !candidate.ValidateGameplaySyncState(entry)) return false;
+            if (GameWorld.Entities.TryGetValue(entry.Entity, out var candidate) && !candidate.ValidateGameplaySyncState(entry, AbilityRuntime.GameplayCatalogues)) return false;
         foreach (var entry in entries)
             if (GameWorld.Entities.TryGetValue(entry.Entity, out var ship))
                 ship.ApplyGameplaySyncState(entry, presentDestruction: !requireComplete, definitions: AbilityRuntime.GameplayCatalogues);

@@ -108,7 +108,7 @@ public sealed class ToolSimulation(GameWorld world) : IDisposable
                 if (tool is MiningLaserItemDefinition mining && hit.AsteroidInstanceId > 0)
                 {
                     world.MineAsteroid(hit.AsteroidInstanceId, mining,
-                        durationTicks / (double)GamePlaySystem.SimulationTiming.StepsPerSecond, hit.Position, tick);
+                        durationTicks / (double)GamePlaySystem.SimulationTiming.StepsPerSecond, hit.Position, tick, ship.ShipRuntime);
                     if (world.TryGetAsteroidIdentity(hit.AsteroidInstanceId, out var field, out var generation, out var slot))
                         MiningHit?.Invoke(new(tick, ship.EntityId, item.Id.Value, state.Sequence, field, generation, slot));
                 }

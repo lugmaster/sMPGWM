@@ -63,6 +63,22 @@ public sealed class ProjectileReplicationTests
     }
 
     [Test]
+    public void AbilityLaunchHasAnIndependentNumericIdentityAndNoWeaponFixture()
+    {
+        var session = Guid.NewGuid();
+        var launch = Launch(session) with { Item = ProjectileEvent.AbilityFlag | 12, Muzzle = 0 };
+        var bytes = new byte[ProjectileEventCodec.HeaderBytes + ProjectileEventCodec.FlightBytes];
+        var decoded = new ProjectileEvent[1];
+        ProjectileEventCodec.EncodeInto(session, ProjectileEventCodec.Live, [launch], bytes, Profiles);
+        Assert.That(ProjectileEventCodec.TryDecode(bytes, decoded, Profiles, out _, out _, out _), Is.True);
+        Assert.That(decoded[0], Is.EqualTo(launch));
+        Assert.That(decoded[0].IsAbility, Is.True);
+        Assert.That(ProjectileEventCodec.IsValid(launch with { Sequence = 2 }, Profiles), Is.False);
+        Assert.That(ProjectileEventCodec.IsValid(launch with { Item = ProjectileEvent.AbilityFlag }, Profiles), Is.False);
+        Assert.That(ProjectileEventCodec.IsValid(launch with { Muzzle = 1 }, Profiles), Is.False);
+    }
+
+    [Test]
     public void BaselineOnlyEncodesLiveFlightsAndSupportsAnEmptySnapshot()
     {
         var session = Guid.NewGuid();

@@ -34,9 +34,10 @@ public sealed class GameplaySimulation : IDisposable
     public GameplaySimulation(GameWorld world, AbilityRuntime abilities)
     {
         _world = world;
-        WeaponSimulation = new(world);
+        WeaponSimulation = new(world, abilities);
         ToolSimulation = new(world);
         _abilities = abilities;
+        abilities.Bind(world);
         _recordAbility = RecordAbility;
         if (world.IsRestored) CompletedTick = world.InitialCompletedTick;
     }
@@ -95,12 +96,13 @@ public sealed class GameplaySimulation : IDisposable
                 if (ready(command.Peer) && _world.Players.TryGetValue(command.Peer, out var player) &&
                     player.ControlGeneration == command.Generation &&
                     (player.ControlledShip?.EntityId ?? "") == command.Entity)
-                    result = player.Transfer(command.Request);
+                    result = player.Transfer(command.Request, tick);
                 _completedTransfers[i] = command;
                 _transferResults[i] = result;
             }
             foreach (var ship in _world.Ships)
             {
+                ship.ShipRuntime.ShipEffectState.Runtime = _abilities;
                 ship.CommitConfiguration(step);
             }
             _completedAbilities = 0;
@@ -119,6 +121,7 @@ public sealed class GameplaySimulation : IDisposable
             foreach (var ship in _world.Ships)
                 if (_world.AuthoritativeItems && ship.ControllingPlayer == null && ship.Agent != null && _world.AreAsteroidsReadyAt(ship.Position)) ship.Simulate(step);
             _world.StepCelestialAreas(_abilities, step);
+            AreaEffectSimulation.StepTemporary(_world, _abilities, tick);
             _world.StepSpaceStations(step);
             WeaponSimulation.Step(tick, ready);
             ToolSimulation.Step(tick, ready);

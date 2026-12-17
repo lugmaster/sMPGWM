@@ -63,6 +63,15 @@ public class DefinitionLoadout : ILoadout
                     if (store.TransferItem(item.Id, new(staging.Id, 0), new(equipment.ItemContainer.Id, index),
                             staging.Revision, equipment.ItemContainer.Revision) != TransferResult.Success)
                         throw new InvalidOperationException($"Could not equip loadout item '{entry.ItemId}' in '{entry.Slot}'.");
+                    for (var position = 0; position < entry.RuntimeIds.Length; position++)
+                    {
+                        if (entry.RuntimeIds[position] is not { } runtime) continue;
+                        if (store.CreateItems(staging, runtime, 1) != InventoryResult.Success ||
+                            store.TransferRuntime(new(staging.Id, 0), new(equipment.ItemContainer.Id, index),
+                                staging.Entities[0]!.Id, item.Id, position, staging.Revision, equipment.ItemContainer.Revision,
+                                0, true) != TransferResult.Success)
+                            throw new InvalidOperationException($"Could not install runtime '{runtime}' in '{entry.Slot}'.");
+                    }
                     equippedAny = true;
                 }
         }

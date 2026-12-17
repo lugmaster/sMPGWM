@@ -7,7 +7,17 @@ internal static class ItemIconResolver
 {
     private static Texture2D? _placeholder;
 
-    internal static Texture2D Item(ItemDefinition definition) => definition.Icon!.IconTexture;
+    internal static Texture2D Item(ItemDefinition definition)
+    {
+        if (definition is ConsumableItemDefinition && definition.Abilities.Length == 1)
+        {
+            var data = GameplayDataSystem.GameplayDefinitions.Current;
+            if (definition.Icon == data.ItemCategories.GetById(definition.CategoryId).Icon &&
+                data.AbilityDefinitions.GetById(definition.Abilities[0].AbilityId).Icon is { } icon)
+                return icon.IconTexture;
+        }
+        return definition.Icon!.IconTexture;
+    }
     internal static Texture2D Category(ItemCategoryDefinition category) => category.Icon!.IconTexture;
 
     internal static Texture2D Placeholder()

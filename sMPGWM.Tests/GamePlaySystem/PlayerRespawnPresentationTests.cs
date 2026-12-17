@@ -168,9 +168,12 @@ public sealed class PlayerRespawnPresentationTests
             Assert.That(session.ItemHotbarController.Entries, Is.SameAs(bindings));
             Assert.That(ship.AbilitySelection.Entries, Is.SameAs(selected));
             Assert.That(session.ItemHotbarController.Resolve(0).Available, Is.True);
-            Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "shieldCapacityBoost",
+            var tick = ship.ShipRuntime.AuthoritativeTick;
+            for (var step = 0; step < 240; step++) ship.ShipRuntime.AdvanceResources(++tick);
+            ship.ShipRuntime.SetShieldCurrent(10);
+            Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "shieldRecharge",
                 AbilitySource.Equipment("shield_generator", checked((long)generator.Id.Value)), ship,
-                session.NetworkManager.SynchronizationCoordinator!.CompletedTick + 1), Is.EqualTo(AbilityActivationResult.Accepted));
+                tick + 1), Is.EqualTo(AbilityActivationResult.Accepted));
 
             ship.ShipRuntime.SetHealthCurrent(0);
             var secondAlert = FindAlert(modals)!;

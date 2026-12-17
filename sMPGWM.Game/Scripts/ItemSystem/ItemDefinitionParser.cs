@@ -10,7 +10,7 @@ namespace sMPGWM.Scripts.ItemSystem;
 public static class ItemDefinitionParser
 {
     private static readonly string[] CommonFields =
-        ["Id", "DisplayName", "CategoryId", "Description", "Icon", "CanStack", "StackLimit", "Mass", "Tier", "AbilityIds", "BehaviourGrants"];
+        ["Id", "DisplayName", "CategoryId", "Description", "Icon", "CanStack", "StackLimit", "Mass", "Tier", "Abilities", "RuntimeSlots", "BehaviourGrants"];
     private static readonly string[] CategoryFields = ["Id", "DisplayName", "Description", "Icon", "CanStack", "StackLimit", "TabCategoryId", "EquipmentCategoryId"];
     private static readonly string[] TabFields = ["Id", "DisplayName", "Description", "Icon"];
     private static readonly string[] IngredientFields = ["BaseValue", "OfferedModifierIds"];
@@ -82,13 +82,33 @@ public static class ItemDefinitionParser
             throw new ArgumentException("Tier: expected an integer.");
         int? tier = equipment ? Integer(row, "Tier", 1, 5) : null;
         var mass = BoundedNumber(row, "Mass", float.MaxValue / 2);
-        var abilities = ReadAbilities(row, categoryId == "consumable");
-        if (categoryId == "hightech_slot")
+        var abilities = GameplayDefinitionParser.Abilities(row["Abilities"]);
+        if (equipment && canStack) throw new ArgumentException("Equipment cannot stack.");
+        if (categoryId is "drone" or "kit" or "psionic_runtime")
         {
-            if (canStack) throw new ArgumentException("High-tech modules cannot stack.");
-            for (var index = 0; index < abilities.Count; index++)
-                for (var previous = 0; previous < index; previous++)
-                    if (abilities[index] == abilities[previous]) throw new ArgumentException("AbilityIds: duplicate high-tech ability.");
+            if (abilities.Length != 1 || abilities[0].CooldownMs <= 0)
+                throw new ArgumentException($"Item '{id}' requires one ability with a positive cooldown.");
+            if (categoryId == "psionic_runtime")
+            {
+                var paid = false;
+                foreach (var cost in abilities[0].Costs)
+                    if (cost.StatId == "energy_storage" && cost.Amount > 0) paid = true;
+                if (!paid || canStack)
+                    throw new ArgumentException($"Runtime '{id}' requires a positive energy cost and cannot stack.");
+            }
+        }
+        else if (!equipment && abilities.Length != 0)
+            throw new ArgumentException($"Item '{id}' cannot provide abilities.");
+        RuntimeSlotDefinition? runtimeSlots = null;
+        if (row["RuntimeSlots"] != null)
+        {
+            if (!equipment || row["RuntimeSlots"] is not JObject slots)
+                throw new ArgumentException($"Item '{id}' cannot define RuntimeSlots.");
+            CheckFields(slots, ["Count", "CategoryId"], prefix: "RuntimeSlots.");
+            var accepted = RequiredString(slots, "CategoryId");
+            if (accepted != "psionic_runtime" || resolveCategory(accepted).Id != accepted)
+                throw new ArgumentException($"Item '{id}' invalid RuntimeSlots.CategoryId '{accepted}'.");
+            runtimeSlots = new(Integer(slots, "Count", 1, RuntimeSlotDefinition.Maximum), accepted);
         }
         var grants = ReadGrants(row);
         ItemDefinition item = categoryId switch
@@ -158,7 +178,8 @@ public static class ItemDefinitionParser
             { Mass = mass, BaseValue = ReadBaseValue(row), OfferedModifierIds = EquipmentCatalogueLoader.Strings(row, "OfferedModifierIds") },
             "stardust" => new StardustItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             { Mass = mass, BaseValue = ReadBaseValue(row), OfferedModifierIds = EquipmentCatalogueLoader.Strings(row, "OfferedModifierIds") },
-            "consumable" => new ConsumableItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
+            "psionic_runtime" => new PsionicRuntimeItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
+            "drone" or "kit" => new ConsumableItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
             "resource" => new ResourceItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass, BaseValue = ReadBaseValue(row) },
             "material" => new MaterialItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
             "product" => new ProductItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
@@ -168,7 +189,7 @@ public static class ItemDefinitionParser
             (!double.IsFinite(tool.EnergyConsumption + tool.EnergyPerSec) || tool.Range > float.MaxValue / 4 ||
              tool is RepairingLaserItemDefinition repair && !double.IsFinite(repair.Repaired * tool.PulseInterval)))
             throw new ArgumentException("Tool values exceed runtime numeric bounds.");
-        return item with { Tier = tier, CategoryId = category.Id, AbilityIds = abilities, BehaviourGrants = grants };
+        return item with { Tier = tier, CategoryId = category.Id, Abilities = abilities, RuntimeSlots = runtimeSlots, BehaviourGrants = grants };
 
         WeaponItemDefinition ReadWeapon()
         {
@@ -178,10 +199,7 @@ public static class ItemDefinitionParser
             if (delivery == WeaponDeliveryType.Projectile && row["Range"] != null)
                 throw new ArgumentException("Range: only valid for hitscan delivery. Projectile flight uses MaxLifetimeMs.");
             var projectile = delivery == WeaponDeliveryType.Projectile ? weapons.Projectile(RequiredString(row, "ProjectileId")) : null;
-            var area = projectile?.AreaDamage;
-            if (area != null && (row["DamageSource"] != null || row["Damage"] != null))
-                throw new ArgumentException("DamageSource and Damage must be omitted when the projectile defines AreaDamage.");
-            var source = weapons.DamageSource(area?.DamageSource ?? RequiredString(row, "DamageSource"));
+            var source = weapons.DamageSource(RequiredString(row, "DamageSource"));
             var interaction = source.Interaction(delivery);
             return new WeaponItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
@@ -190,7 +208,7 @@ public static class ItemDefinitionParser
                 Presentation = weapons.Presentation(RequiredString(row, "PresentationId"), delivery), DamageSource = source.Id,
                 ShieldDamageMultiplier = interaction.ShieldDamageMultiplier, HullDamageMultiplier = interaction.HullDamageMultiplier,
                 ArmorPenetrationPercent = interaction.ArmorPenetrationPercent,
-                Damage = area?.Damage ?? Number(row, "Damage"), AttackSpeed = Number(row, "AttackSpeed", positive: true),
+                Damage = Number(row, "Damage"), AttackSpeed = Number(row, "AttackSpeed", positive: true),
                 Range = projectile == null ? Number(row, "Range", positive: true) : double.PositiveInfinity,
                 SpreadDegrees = ReadSpread(row),
                 EnergyConsumption = Number(row, "EnergyConsumption"), Supply = ReadSupply(row)
@@ -218,7 +236,7 @@ public static class ItemDefinitionParser
         "light_weapon" or "medium_weapon" or "heavy_weapon" => WeaponFields,
         "resource" => ResourceFields,
         "shard" or "stardust" => IngredientFields,
-        "consumable" or "material" or "product" => Array.Empty<string>(),
+        "drone" or "kit" or "psionic_runtime" or "material" or "product" => Array.Empty<string>(),
         _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
     };
 
@@ -350,16 +368,6 @@ public static class ItemDefinitionParser
         {
             throw new ArgumentException($"Supply.{error.Message}", error);
         }
-    }
-
-    private static IReadOnlyList<string> ReadAbilities(JToken row, bool required)
-    {
-        if (row["AbilityIds"] is null && !required) return Array.Empty<string>();
-        if (row["AbilityIds"] is not JArray ids || ids.Count == 0)
-            throw new ArgumentException("AbilityIds: expected a nonempty array.");
-        var abilities = new string[ids.Count];
-        for (var i = 0; i < ids.Count; i++) abilities[i] = Identifier(ids[i], $"AbilityIds[{i}]");
-        return Array.AsReadOnly(abilities);
     }
 
     private static IReadOnlyList<ItemBehaviourGrant> ReadGrants(JToken row)

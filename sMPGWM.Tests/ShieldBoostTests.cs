@@ -14,9 +14,8 @@ public sealed class ShieldBoostTests
         for (var i = 0; i < states.Length; i++)
         {
             states[i] = ShipRuntimeFixture.WithShield(100, 40);
-            states[i].AbilityGrants.SetSource("fixture", new[] { "shieldCapacityBoost", "shieldVariant" });
-            runtime.Activate("shieldCapacityBoost", new(states[i], states[i], 0), 0);
-            runtime.Activate("shieldVariant", new(states[i], states[i], 0), 0);
+            runtime.Cast("shieldCapacityBoost", new(states[i], states[i], 0), 0);
+            runtime.Cast("shieldVariant", new(states[i], states[i], 0), 0);
         }
         states[0].SetShieldCurrent(140);
         var before = GC.GetAllocatedBytesForCurrentThread();
@@ -51,10 +50,9 @@ public sealed class ShieldBoostTests
     {
         using var runtime = new AbilityRuntime(GameplayTestData.Load());
         var state = ShipRuntimeFixture.WithShield(120, 40);
-        state.AbilityGrants.SetSource("fixture", new[] { "shieldCapacityBoost" });
-        runtime.Activate("shieldCapacityBoost", new(state, state, 0), 100);
+        runtime.Cast("shieldCapacityBoost", new(state, state, 0), 100);
         Assert.That(state.Shield.Capacity, Is.EqualTo(170));
-        runtime.Activate("shieldCapacityBoost", new(state, state, 0), 200);
+        runtime.Cast("shieldCapacityBoost", new(state, state, 0), 200);
         Assert.That(state.ActiveBehaviours[0].RuntimeId, Is.EqualTo(1));
         Assert.That(state.Expire(1900), Is.False);
         Assert.That(state.Expire(2000), Is.True);

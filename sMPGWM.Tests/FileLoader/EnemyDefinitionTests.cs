@@ -33,13 +33,14 @@ public sealed class EnemyDefinitionTests
             Assert.That(enemy.Stats.ShieldCapacity, Is.EqualTo(source.Value<double>("ShieldCapacity")));
             Assert.That(enemy.Stats.RechargeTime, Is.EqualTo(source.Value<double>("RechargeTime")));
             Assert.That(enemy.Stats.DownTime, Is.EqualTo(source.Value<double>("DownTime")));
-            Assert.That(enemy.Stats.EnergyProduction, Is.Zero);
-            Assert.That(enemy.Stats.EnergyConsumption, Is.Zero);
-            Assert.That(enemy.Stats.EnergyStorage, Is.Zero);
-            Assert.That(enemy.Abilities, Has.Count.EqualTo(((JArray)source["AbilityIds"]!).Count));
+            Assert.That(enemy.Stats.EnergyProduction, Is.EqualTo(40));
+            Assert.That(enemy.Stats.EnergyConsumption, Is.EqualTo(10));
+            Assert.That(enemy.Stats.EnergyStorage, Is.EqualTo(20));
+            Assert.That(enemy.Abilities, Has.Count.EqualTo(((JArray)source["Abilities"]!).Count));
             Assert.That(enemy.Drops, Is.EqualTo(new[] { new EnemyDrop("iron_ore", 1) }));
             Assert.That(enemy.Weapon, Is.EqualTo(new EnemyWeaponDefinition(WeaponDeliveryType.HitScan,
-                EnemyWeaponSupplyMode.Energy, data.WeaponPresentations.GetById("laser_standard"), "laser", 2.8, 15, 800, 0)));
+                EnemyWeaponSupplyMode.Energy, data.WeaponPresentations.GetById("laser_standard"), "laser", 2.8, 15, 800, 0) { EnergyPerShot = 2 }));
+            Assert.That(ship.Mechanical, Is.True);
         });
     }
 
@@ -56,9 +57,11 @@ public sealed class EnemyDefinitionTests
     [Test]
     public void EnemyAbilitiesUseTheConfiguredCooldown()
     {
-        var data = Edit(row => row["AbilityIds"] = ShieldBoost());
+        var data = Edit(row => row["Abilities"] = ShieldBoost());
         var abilities = data.Ships.GetById("alien_fighter").Enemy!.Abilities;
-        Assert.That(abilities, Is.EqualTo(new[] { new EnemyAbility("shieldCapacityBoost", 30) }));
+        Assert.That(abilities, Has.Count.EqualTo(1));
+        Assert.That(abilities[0].AbilityId, Is.EqualTo("shieldCapacityBoost"));
+        Assert.That(abilities[0].EnergyCost, Is.EqualTo(3));
         Assert.That(abilities[0].CooldownTicks, Is.EqualTo(1800));
     }
 
@@ -69,7 +72,7 @@ public sealed class EnemyDefinitionTests
         {
             row["ShieldCapacity"] = row["RechargeTime"] = row["DownTime"] = 0;
             row["Mass"] = 85.5;
-            row["AbilityIds"] = new JArray();
+            row["Abilities"] = new JArray();
             row["Drops"] = new JArray();
             row["Weapon"]!["Damage"] = 17;
         });
@@ -86,11 +89,15 @@ public sealed class EnemyDefinitionTests
     [TestCase("PresentationId", "\"laser_standard\"")]
     [TestCase("Mass", "-1")]
     [TestCase("Mass", "2e38")]
-    [TestCase("AbilityIds", "[\"shieldCapacityBoost\"]")]
-    [TestCase("AbilityIds[0].ability", "\"missing\"")]
-    [TestCase("AbilityIds[0].ability", "\"delayedExplosion\"")]
-    [TestCase("AbilityIds[0].cooldown", "-1")]
-    [TestCase("AbilityIds[0].cooldown", "1e25")]
+    [TestCase("Abilities", "[\"shieldCapacityBoost\"]")]
+    [TestCase("Abilities[0].AbilityId", "\"missing\"")]
+    [TestCase("Abilities[0].AbilityId", "\"delayedExplosion\"")]
+    [TestCase("Abilities[0].CooldownMs", "-1")]
+    [TestCase("Abilities[0].CooldownMs", "1e25")]
+    [TestCase("Abilities[0].AbilityId", "\"psionic_drain\"")]
+    [TestCase("EnergyStorage", "-1")]
+    [TestCase("EnergyConsumption", "-1")]
+    [TestCase("EnergyProduction", "-1")]
     [TestCase("Drops[0].ItemId", "\"missing\"")]
     [TestCase("Drops[0].ItemId", "\"ion_thruster\"")]
     [TestCase("Drops[0].Quantity", "0")]
@@ -105,7 +112,7 @@ public sealed class EnemyDefinitionTests
     {
         var error = Assert.Catch<ArgumentException>(() => Edit(row =>
         {
-            if (field.StartsWith("AbilityIds[", StringComparison.Ordinal)) row["AbilityIds"] = ShieldBoost();
+            if (field.StartsWith("Abilities[", StringComparison.Ordinal)) row["Abilities"] = ShieldBoost();
             row.SelectToken(field)!.Replace(JToken.Parse(json));
         }));
         Assert.That(error!.Message, Does.Contain("enemies.yml"));
@@ -165,9 +172,9 @@ public sealed class EnemyDefinitionTests
     }
 
     [Test]
-    public void EnemyWeaponsCannotSpecifyPlayerEnergyCosts()
+    public void EnemyWeaponsRequireNonnegativeEnergyCosts()
     {
-        var error = Assert.Catch<ArgumentException>(() => Edit(row => row["Weapon"]!["EnergyPerShot"] = 1));
+        var error = Assert.Catch<ArgumentException>(() => Edit(row => row["Weapon"]!["EnergyPerShot"] = -1));
         Assert.That(error!.Message, Does.Contain("enemies.yml").And.Contain("EnergyPerShot"));
     }
 
@@ -177,8 +184,10 @@ public sealed class EnemyDefinitionTests
         var error = Assert.Catch<ArgumentException>(() => Edit(row =>
         {
             var abilities = ShieldBoost();
-            abilities.Add(new JObject { ["ability"] = "shieldCapacityBoost", ["cooldown"] = 15 });
-            row["AbilityIds"] = abilities;
+            var copy = abilities[0].DeepClone();
+            copy["CooldownMs"] = 15;
+            abilities.Add(copy);
+            row["Abilities"] = abilities;
         }));
         Assert.That(error!.Message, Does.Contain("duplicate ability").And.Contain("shieldCapacityBoost"));
     }
@@ -198,7 +207,7 @@ public sealed class EnemyDefinitionTests
         Assert.That(error!.Message, Does.Contain("enemies.yml").And.Contain("Mass"));
     }
 
-    [TestCase("EnergyStorage")]
+    [TestCase("AbilityIds")]
     [TestCase("StatModifiers")]
     [TestCase("Equipment")]
     [TestCase("StartingInventoryId")]
@@ -208,7 +217,11 @@ public sealed class EnemyDefinitionTests
         Assert.That(error!.Message, Does.Contain("enemies.yml").And.Contain(field));
     }
 
-    private static JArray ShieldBoost() => new(new JObject { ["ability"] = "shieldCapacityBoost", ["cooldown"] = 30 });
+    private static JArray ShieldBoost() => new(new JObject
+    {
+        ["AbilityId"] = "shieldCapacityBoost", ["CooldownMs"] = 30000,
+        ["Costs"] = new JArray(new JObject { ["StatId"] = "energy_storage", ["Amount"] = 3 })
+    });
 
     private static GameplayCatalogues Edit(Action<JObject> edit) => GameplayTestData.Load(edit: (file, document) =>
     {

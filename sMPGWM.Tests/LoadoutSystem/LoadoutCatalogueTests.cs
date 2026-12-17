@@ -18,7 +18,7 @@ public sealed class LoadoutCatalogueTests
                 starter["StartingInventoryId"] = "development";
                 starter["Equipment"]![0]!["ItemId"] = "impuls_thruster";
                 starter["SelectedAbilities"] = new JArray(new JObject
-                    { ["AbilityId"] = "shieldCapacityBoost", ["Kind"] = "Equipment", ["Key"] = "shield_generator" });
+                    { ["AbilityId"] = "shieldRecharge", ["Kind"] = "Equipment", ["Key"] = "shield_generator" });
             }
             if (file == "starting_inventories.yml")
                 GameplayTestData.Find((JArray)document["StartingInventories"]!, "development")["Items"] =
@@ -32,7 +32,7 @@ public sealed class LoadoutCatalogueTests
             Assert.That(loadout.StartingCurrency, Is.EqualTo(4321));
             Assert.That(loadout.InventoryId, Is.EqualTo("development"));
             Assert.That(catalogues.StartingInventories.GetById(definition.StartingInventoryId).Items[0].Quantity, Is.EqualTo(42));
-            Assert.That(loadout.SelectedAbilities[0].AbilityId, Is.EqualTo("shieldCapacityBoost"));
+            Assert.That(loadout.SelectedAbilities[0].AbilityId, Is.EqualTo("shieldRecharge"));
         });
     }
 
@@ -132,9 +132,9 @@ public sealed class LoadoutCatalogueTests
             if (file != "loadouts.yml") return;
             var starter = GameplayTestData.Find((JArray)document["Loadouts"]!, "starter");
             starter["SelectedAbilities"] = new JArray(new JObject
-                { ["AbilityId"] = "shieldCapacityBoost", ["Kind"] = "Equipment", ["Key"] = "engine" });
+                { ["AbilityId"] = "shieldRecharge", ["Kind"] = "Equipment", ["Key"] = "engine" });
         }));
-        Assert.That(error!.Message, Does.Contain("shieldCapacityBoost").And.Contain("not provided"));
+        Assert.That(error!.Message, Does.Contain("shieldRecharge").And.Contain("not provided"));
     }
 
     [TestCase("unknown_item", 1L, "unknown_item")]

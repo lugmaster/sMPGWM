@@ -25,13 +25,13 @@ public sealed class HotbarIconTests
         var ship = context.PlayerSession.ControlledShip!;
         Support.ItemFixture.Place(context.ItemStore, context.EquipmentController.ItemContainer,
             context.EquipmentController.FindSlot("tool_fixture"), "basic_tool_fixture");
-        context.EquipmentController.SetConsumable("heal-mock-item", true, context.EquipmentController.Revision);
+        context.EquipmentController.SetConsumable("repair_drone", true, context.EquipmentController.Revision);
         ship.ShipRuntime.InitializeResources();
         ship.ShipRuntime.SetHealthCurrent(10);
         using var controller = new ItemHotbarController(context.InventoryController, context.EquipmentController, transfers)
-        { AbilityAvailable = id => !ship.ShipRuntime.IsAbilityOnCooldown(id, ship.ShipRuntime.AuthoritativeTick) };
+        { AbilityAvailable = (entry, source) => !ship.ShipRuntime.IsAbilityOnCooldown(entry.AbilityId, source, ship.ShipRuntime.AuthoritativeTick) };
         ship.ShipRuntime.Changed += controller.RefreshAbilityAvailability;
-        context.ItemStore.CreateItems(context.InventoryController.ItemContainer, "heal-mock-item", 2);
+        context.ItemStore.CreateItems(context.InventoryController.ItemContainer, "repair_drone", 2);
         var item = context.InventoryController.InventorySnapshot.Slots[0]!;
         var session = transfers.OpenEditSession();
         controller.SetEditSession(session);
@@ -47,7 +47,7 @@ public sealed class HotbarIconTests
             canvas.SetGameplayInputEnabled(true);
             var icon = canvas.GetNode<PlayerHud>("%PlayerHud").HotbarControl.Icons[0];
             Assert.That(icon.Disabled, Is.False);
-            Assert.That(ship.RequestAbility(abilities, "heal", AbilitySource.Consumable(item.DefinitionId, (long)item.Id.Value), ship, 100),
+            Assert.That(ship.RequestAbility(abilities, "raiseHealth", AbilitySource.Consumable(item.DefinitionId, (long)item.Id.Value), ship, 100),
                 Is.EqualTo(AbilityActivationResult.Accepted));
             Assert.That(icon.Disabled, Is.True);
             canvas.SetNavigationEnabled(true);
@@ -61,7 +61,7 @@ public sealed class HotbarIconTests
             Assert.That(icon.Disabled, Is.True);
             ship.ShipRuntime.AdvanceResources(280);
             Assert.That(icon.Disabled, Is.False);
-            Assert.That(controller.Entries[0], Is.EqualTo(new ConsumableHotbarBinding("heal-mock-item")));
+            Assert.That(controller.Entries[0], Is.EqualTo(new ConsumableHotbarBinding("repair_drone")));
         }
         finally
         {

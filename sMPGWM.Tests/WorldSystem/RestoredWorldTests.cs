@@ -114,7 +114,7 @@ public sealed class RestoredWorldTests
                 Assert.That(runtime.FactionId, Is.EqualTo(ship.Runtime.FactionId));
                 Assert.That(runtime.Behaviours, Is.EqualTo(ship.Runtime.Behaviours));
                 Assert.That(runtime.Conditions, Is.EqualTo(ship.Runtime.Conditions));
-                Assert.That(runtime.Grants.Count, Is.EqualTo(ship.Runtime.Grants.Count));
+                Assert.That(runtime.Cooldowns, Is.EqualTo(ship.Runtime.Cooldowns));
                 restored.ShipRuntime.InitializeResources();
                 Assert.That(restored.ShipRuntime.Shield.Current, Is.EqualTo(ship.Runtime.ShieldCurrent));
                 Assert.That(restored.ShipRuntime.Energy.Current, Is.EqualTo(ship.Runtime.EnergyCurrent));
@@ -166,7 +166,7 @@ public sealed class RestoredWorldTests
             if (invalid == "runtime") ships[0] = ships[0] with { Runtime = ships[0].Runtime with { ShieldCurrent = double.NaN } };
             if (invalid == "selection") ships[0] = ships[0] with
             {
-                AbilitySelection = [new("unknown-ability", AbilitySourceKind.Grant, "support")]
+                AbilitySelection = [new("unknown-ability", AbilitySourceKind.Equipment, "shield_generator")]
             };
             if (invalid == "movement") ships[0] = ships[0] with { Movement = ships[0].Movement with { ConfigurationRevision = -1 } };
             if (invalid == "items") ships[0] = ships[0] with
@@ -224,7 +224,7 @@ public sealed class RestoredWorldTests
             Assert.That(world.ItemStore.CreateItems(world.Players[1].InventoryController!.ItemContainer, "ion_thruster", 2), Is.EqualTo(InventoryResult.Success));
             Assert.That(world.ItemStore.CreateItems(world.Players[2].InventoryController!.ItemContainer, "plasma_field_deflector", 1), Is.EqualTo(InventoryResult.Success));
             second.ShipRuntime.SetFaction(3);
-            Assert.That(abilities.Activate("shieldCapacityBoost", new(second.ShipRuntime, second.ShipRuntime, 0), 100), Is.EqualTo(AbilityActivationResult.Accepted));
+            Assert.That(abilities.Cast("shieldCapacityBoost", new(second.ShipRuntime, second.ShipRuntime, 0), 100), Is.EqualTo(AbilityActivationResult.Accepted));
             second.ShipRuntime.AdvanceResources(120);
             second.ShipRuntime.SetShieldCurrent(37);
             second.Teleport(new Vector2(120, 240), .5f, new Vector2(3, 4));

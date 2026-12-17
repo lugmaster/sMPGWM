@@ -11,6 +11,8 @@ public sealed partial class ShipRuntime
     private HightechState _hightech;
     private string _cloakAbilityId = "";
     private long _cloakCooldownTicks;
+    private long _cloakOwner;
+    private ItemSystem.ItemEntity? _cloakItem;
     private CloakDamageSample[] _cloakDamage = Array.Empty<CloakDamageSample>();
     private int _firstHit, _hitCount;
     private double _damageTaken;
@@ -20,12 +22,14 @@ public sealed partial class ShipRuntime
     public bool IsBlocking => _hightech.BlockDeadline > AuthoritativeTick;
     public bool IsVisibleTo(ShipRuntime? observer) => !IsCloaked || observer != null && IsAllyOf(observer);
 
-    internal void StartCloak(string abilityId, long tick, double extraDemand, long cooldownTicks)
+    internal void StartCloak(string abilityId, long tick, double extraDemand, long cooldownTicks, long owner, ItemSystem.ItemEntity? item)
     {
         if (IsCloaked || tick < AuthoritativeTick || !double.IsFinite(extraDemand) || extraDemand <= 0 ||
-            cooldownTicks <= 0 || cooldownTicks > long.MaxValue - tick)
+            cooldownTicks < 0 || cooldownTicks > long.MaxValue - tick)
             throw new InvalidOperationException("Invalid cloak activation.");
-        ValidateAbilityCooldown(abilityId, tick + cooldownTicks);
+        if (cooldownTicks > 0) ValidateAbilityCooldown(abilityId, tick + cooldownTicks, owner);
+        _cloakOwner = owner;
+        _cloakItem = item;
         AuthoritativeTick = tick;
         ShutDownTools();
         _shieldSystem.Install(0, 0);
@@ -48,7 +52,13 @@ public sealed partial class ShipRuntime
 
     private void EndCloak(long tick)
     {
-        StartAbilityCooldown(_cloakAbilityId, checked(tick + _cloakCooldownTicks));
+        var deadline = checked(tick + _cloakCooldownTicks);
+        if (_cloakCooldownTicks > 0) StartAbilityCooldown(_cloakAbilityId, deadline, _cloakOwner);
+        else Revision++;
+        if (_cloakItem != null && _cloakItem.TryGetAbility(_cloakAbilityId, out _, out var index))
+            _cloakItem.CooldownDeadlineTicks[index] = _cloakCooldownTicks == 0 ? 0 : deadline;
+        _cloakItem = null;
+        _cloakOwner = 0;
         _hightech = _hightech with { CloakStartTick = 0, CloakEnergyConsumption = 0 };
         _cloakAbilityId = "";
         _cloakCooldownTicks = 0;
@@ -133,7 +143,7 @@ public sealed partial class ShipRuntime
                 state.ShieldDowntimeDeadline, state.ToolEnergyConsumption) ||
             state.CloakDamage == null || state.CloakDamage.Count > GameConfig.CloakDamageWindowTicks ||
             state.CloakCooldownTicks < 0 || state.CloakCooldownTicks > long.MaxValue - state.AuthoritativeTick ||
-            hightech.IsCloaked != (state.CloakCooldownTicks > 0) ||
+            hightech.IsCloaked != (state.CloakOwner > 0) || !hightech.IsCloaked && state.CloakCooldownTicks != 0 ||
             !hightech.IsCloaked && (state.CloakDamage.Count > 0 || state.CloakAbilityId != "") ||
             IsEnemy && hightech != default)
             throw new ArgumentException("Invalid restored high-tech state.");
@@ -145,7 +155,7 @@ public sealed partial class ShipRuntime
             if (state.Cooldowns.Count >= MaxAbilityCooldowns)
                 throw new ArgumentException("Missing cooldown capacity for cloak.");
             foreach (var cooldown in state.Cooldowns)
-                if (cooldown.AbilityId == state.CloakAbilityId) throw new ArgumentException("Cloak cannot be on cooldown while active.");
+                if (cooldown.AbilityId == state.CloakAbilityId && cooldown.Owner == state.CloakOwner) throw new ArgumentException("Cloak cannot be on cooldown while active.");
             ResetDamageWindow();
             var previous = Math.Max(hightech.CloakStartTick - 1, state.AuthoritativeTick - _cloakDamage.Length);
             foreach (var sample in state.CloakDamage)
@@ -158,6 +168,10 @@ public sealed partial class ShipRuntime
                 previous = sample.Tick;
             }
         }
+        _cloakOwner = state.CloakOwner;
+        if (hightech.IsCloaked && _coordinatedEquipment != null)
+            _cloakItem = FindProvider(_coordinatedEquipment.EquipmentSnapshot.Slots, state.CloakAbilityId, _cloakOwner, out _)
+                ?? throw new ArgumentException("Missing cloak source.");
         _cloakAbilityId = state.CloakAbilityId;
         _cloakCooldownTicks = state.CloakCooldownTicks;
         InstallHightech(hightech);

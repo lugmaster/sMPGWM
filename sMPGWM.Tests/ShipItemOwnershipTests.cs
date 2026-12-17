@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.NetworkSystem;
@@ -187,10 +188,10 @@ public sealed class ShipItemOwnershipTests
             Assert.That(player.Transfer(new(0, ItemCellAddress.Inventory(0), original.Id, address, null,
                 player.ControlledShip!.InventoryController.Revision, ship.EquipmentController.Revision)), Is.EqualTo(TransferResult.Success));
             ship.ShipRuntime.SetShieldCurrent(20);
-            Assert.That(ship.ShipRuntime.ApplyBehaviour(new SupportedBehaviour(abilities.GameplayCatalogues.Behaviours.GetById("shieldCapacityBoost"), 1800, 0, .5), 1, 1, out _),
+            Assert.That(ship.ShipRuntime.ApplyBehaviour(new SupportedBehaviour(abilities.GameplayCatalogues.Behaviours.GetById("shieldCapacityBoost"), 1800) { Modifiers = [new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, .5)] }, 1, 1, out _),
                 Is.True);
             var definition = (ShieldGeneratorItemDefinition)GameplayDefinitions.Current.Items.GetById("electromagnetic_deflector") with
-                { ShieldCapacity = double.MaxValue / 1.2, RechargeTime = 5000, DownTime = 3000, AbilityIds = new[] { "shieldCapacityBoost" } };
+                { ShieldCapacity = double.MaxValue / 1.2, RechargeTime = 5000, DownTime = 3000 };
             var candidate = new ItemEntity(ItemEntityId.Create(), definition, 1);
             var slots = new ItemEntity?[player.ControlledShip!.InventoryController.Capacity];
             slots[0] = candidate;
@@ -213,8 +214,8 @@ public sealed class ShipItemOwnershipTests
             Assert.That(ship.ShipRuntime.Energy, Is.EqualTo(energy));
             Assert.That(ship.ShipRuntime.ActiveBehaviours[0], Is.EqualTo(behaviour));
             Assert.That(ship.ShipRuntime.Revision, Is.EqualTo(revision));
-            Assert.That(ship.ProvidesEquipmentAbility("shield_generator", (long)original.Id.Value, "shieldCapacityBoost"), Is.True);
-            Assert.That(ship.ProvidesEquipmentAbility("shield_generator", (long)candidate.Id.Value, "shieldCapacityBoost"), Is.False);
+            Assert.That(ship.ProvidesEquipmentAbility("shield_generator", (long)original.Id.Value, "shieldRecharge"), Is.True);
+            Assert.That(ship.ProvidesEquipmentAbility("shield_generator", (long)candidate.Id.Value, "shieldRecharge"), Is.False);
             Assert.That(notifications, Is.Zero);
         }
         finally { world.Free(); }
@@ -238,13 +239,13 @@ public sealed class ShipItemOwnershipTests
         ship.EvictEquipmentReplica();
         Assert.That(ship.EquipmentController.Revision, Is.Zero);
         Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("shield_generator")], Is.Null);
-        Assert.That(ship.ShipRuntime.AbilityGrants.ContainsSource("item:" + generator.Id, "shieldCapacityBoost"), Is.False);
+        Assert.That(ship.AbilitySet.Contains("shieldRecharge"), Is.False);
         Assert.Throws<KeyNotFoundException>(() => client.ItemStore.GetItem(generator.Id));
         Assert.That(ship.ResolvedShipStats, Is.EqualTo(stats));
         Assert.That(ship.ShipRuntime.Shield, Is.EqualTo(shield));
         Assert.That(ship.ShipRuntime.Revision, Is.EqualTo(revision));
         Assert.That(ItemSnapshotCodec.Apply(ItemSnapshotCodec.Encode(host.PlayerSession), client.PlayerSession), Is.True);
-        Assert.That(ship.ProvidesEquipmentAbility("shield_generator", (long)generator.Id.Value, "shieldCapacityBoost"), Is.True);
+        Assert.That(ship.ProvidesEquipmentAbility("shield_generator", (long)generator.Id.Value, "shieldRecharge"), Is.True);
         Assert.That(ship.ShipRuntime.Shield, Is.EqualTo(shield));
     }
 }

@@ -42,10 +42,10 @@ TargetingDefinitions:
   LifeState: Alive
   MechanicalOnly: false
   Radius: 200
-- Id: hostileMechanicalArea
-  DisplayName: Hostile Mechanical Area
-  Description: "Living hostile mechanical ships around the impact."
-  Relation: Hostile
+- Id: point
+  DisplayName: World Point
+  Description: "A point in space within casting range."
+  Relation: Point
   LifeState: Alive
-  MechanicalOnly: true
-  Radius: 200
+  MechanicalOnly: false
+  MaxRange: 600

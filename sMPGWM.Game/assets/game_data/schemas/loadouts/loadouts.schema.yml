@@ -57,6 +57,14 @@ properties:
             properties:
               Slot:
                 $ref: '#/definitions/id'
+              RuntimeIds:
+                description: One runtime item per slot. Use null to leave a slot empty.
+                type: array
+                maxItems: 3
+                items:
+                  type: [string, 'null']
+                  maxLength: 64
+                  pattern: ^\S+(?![\s\S])
               ItemId:
                 $ref: '#/definitions/id'
         PrimaryWeapons:
@@ -81,7 +89,6 @@ properties:
                 enum:
                 - Equipment
                 - Consumable
-                - AllShips
               Key:
                 type: string
                 maxLength: 64

@@ -34,12 +34,12 @@ internal sealed class GameplayDeltaReceiver : IDisposable
         }
     }
 
-    public void Seed(string entity, ShipController ship)
+    public void Seed(string entity, ShipController ship, Func<string, int>? entityIndex = null)
     {
         if (_states.Remove(entity, out var previous)) previous.Row.Dispose();
         var captured = new ShipGameplaySyncState();
         ship.CaptureGameplaySyncState(captured);
-        _states.Add(entity, new(GameplaySnapshotCodec.Encode(entity, captured), 0, 0));
+        _states.Add(entity, new(GameplaySnapshotCodec.Encode(entity, captured, entityIndex: entityIndex), 0, 0));
     }
 
     public bool Apply(Array rows, GameWorld world, GameplayCatalogues definitions, Func<int, string?> resolve)
@@ -106,7 +106,7 @@ internal sealed class GameplayDeltaReceiver : IDisposable
                 }
                 for (var j = 0; j < resources.Count; j++) full[GameplayDeltaState.ResourceFields[j]] = resources[j];
                 var decoded = _full[i] ??= new GameplaySnapshotBuffer();
-                if (!GameplaySnapshotCodec.TryDecodeRow(full, definitions, decoded) || !ship.ValidateGameplaySyncState(decoded)) return false;
+                if (!GameplaySnapshotCodec.TryDecodeRow(full, definitions, decoded, resolve) || !ship.ValidateGameplaySyncState(decoded, definitions)) return false;
                 _changed[i] = true;
             }
             for (var i = 0; i < rows.Count; i++)

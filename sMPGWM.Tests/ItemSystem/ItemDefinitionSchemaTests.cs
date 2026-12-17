@@ -64,12 +64,48 @@ public sealed class ItemDefinitionSchemaTests
     [TestCase("ToolSlots", "1")]
     [TestCase("CanStack", "true")]
     [TestCase("StackLimit", "2")]
-    [TestCase("AbilityIds", "['cloak','cloak']")]
+    [TestCase("Abilities", "['cloak','cloak']")]
+    [TestCase("RuntimeSlots", "{'Count':4,'CategoryId':'psionic_runtime'}")]
+    [TestCase("RuntimeSlots", "{'Count':0,'CategoryId':'psionic_runtime'}")]
+    [TestCase("RuntimeSlots", "{'Count':3,'CategoryId':'drone'}")]
     public void InvalidHightechValuesAreRejectedByBothSchemasAndParser(string field, string json)
     {
         var document = Read("hightech_slot");
         document["Items"]![0]![field] = JToken.Parse(json);
         AssertRejected(document, "hightech_slot");
+    }
+
+    [TestCase("psionic_runtime")]
+    [TestCase("consumable")]
+    public void SingleSkillItemsRequireOneEntryWithAPositiveCooldown(string file)
+    {
+        var document = Read(file);
+        var entries = (JArray)document["Items"]![0]!["Abilities"]!;
+        var original = entries[0]!.DeepClone();
+        entries.Clear();
+        AssertRejected(document, file);
+        entries.Add(original);
+        entries.Add(original.DeepClone());
+        AssertRejected(document, file);
+        entries.RemoveAt(1);
+        entries[0]!["CooldownMs"] = 0;
+        AssertRejected(document, file);
+    }
+
+    [Test]
+    public void FreeConsumablesAreValidButRuntimesRequireEnergy()
+    {
+        foreach (var file in new[] { "psionic_runtime", "consumable" })
+        {
+            var document = Read(file);
+            var entry = document["Items"]![0]!["Abilities"]![0]!;
+            entry["Costs"] = new JArray();
+            AssertSchemaAndParser(document, file, file == "consumable");
+            entry["Costs"] = new JArray(new JObject { ["StatId"] = "energy_storage", ["Amount"] = -1 });
+            AssertRejected(document, file);
+            entry["Costs"] = new JArray(new JObject { ["StatId"] = "health", ["Amount"] = 1 });
+            AssertRejected(document, file);
+        }
     }
 
     [Test]
@@ -271,20 +307,18 @@ public sealed class ItemDefinitionSchemaTests
             var row = (JObject)document["Items"]![0]!;
             row["DeliveryType"] = "Projectile";
             row.Remove("Range");
-            row["ProjectileId"] = "rocket_mk1";
+            row["ProjectileId"] = "standard_rocket";
             row["PresentationId"] = "rocket_standard";
-            Assert.That(() => Parse(document), Throws.InstanceOf<ArgumentException>().With.Message.Contains("AreaDamage"));
-            row.Remove("Damage");
-            AssertRejected(document, category);
-            row.Remove("DamageSource");
+            row["Damage"] = 142.5;
+            row["DamageSource"] = "physical";
             var item = (WeaponItemDefinition)AssertAccepted(document, category)["vulcan_mk1"];
             Assert.That(item.DamageSource, Is.EqualTo("physical"));
-            Assert.That(item.Damage, Is.EqualTo(120));
-            row["Damage"] = 120;
-            AssertRejected(document, category);
+            Assert.That(item.Damage, Is.EqualTo(142.5));
             row.Remove("Damage");
-            row["ProjectileId"] = "heavy_canon_standard";
-            Assert.That(() => Parse(document), Throws.InstanceOf<ArgumentException>().With.Message.Contains("DamageSource"));
+            AssertRejected(document, category);
+            row["Damage"] = 120;
+            row.Remove("DamageSource");
+            AssertRejected(document, category);
         }
     }
 
@@ -320,7 +354,7 @@ public sealed class ItemDefinitionSchemaTests
     {
         var data = GameplayTestData.Load();
         var projectile = data.Projectiles.GetById("heavy_canon_standard");
-        Assert.That(projectile.Speed, Is.EqualTo(800));
+        Assert.That(projectile.Flight.Speed, Is.EqualTo(800));
         for (var tier = 1; tier <= 5; tier++)
         {
             var item = (WeaponItemDefinition)data.Items.GetById("hercules_mk" + tier);

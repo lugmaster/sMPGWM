@@ -21,9 +21,6 @@ properties:
       - TargetingId
       - EffectId
       - Activation
-      - CooldownMs
-      - Costs
-      - Availability
       - BlockedByConditions
       properties:
         Id:
@@ -48,30 +45,6 @@ properties:
           type: string
           enum:
           - Instant
-        CooldownMs:
-          type: number
-          minimum: 0
-        Costs:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - StatId
-            - Amount
-            properties:
-              StatId:
-                type: string
-                pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
-              Amount:
-                type: number
-                exclusiveMinimum: 0
-          minItems: 0
-        Availability:
-          type: string
-          enum:
-          - AllShips
-          - ExampleLoadout
         BlockedByConditions:
           type: array
           items:

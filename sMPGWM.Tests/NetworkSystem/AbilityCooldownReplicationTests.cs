@@ -17,7 +17,7 @@ public sealed class AbilityCooldownReplicationTests
         host.InitializeResources();
         using var publisher = new GameplayDeltaState();
         publisher.Encode(1, host.CaptureForSync());
-        host.StartAbilityCooldown("heal", 180);
+        host.StartAbilityCooldown("raiseHealth", 180, 1);
         var delta = publisher.Encode(1, host.CaptureForSync())!;
         using var effects = delta[4].AsGodotArray();
         using var cooldowns = effects[2].AsGodotArray();
@@ -32,7 +32,7 @@ public sealed class AbilityCooldownReplicationTests
             entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable,
             entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision,
             entry.AfterburnerActive, entry.HealthCurrent, entry.InstalledShipConfiguration, entry.Cooldowns), Is.True);
-        Assert.That(replica.IsAbilityOnCooldown("heal", 179), Is.True);
+        Assert.That(replica.IsAbilityOnCooldown("raiseHealth", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 179), Is.True);
         host.AdvanceResources(180);
         var expired = publisher.Encode(1, host.CaptureForSync())!;
         using var expiredEffects = expired[4].AsGodotArray();
@@ -48,11 +48,11 @@ public sealed class AbilityCooldownReplicationTests
         var definitions = GameplayTestData.Load();
         using var host = new ShipRuntime(100);
         host.InitializeResources();
-        host.StartAbilityCooldown("heal", 180);
+        host.StartAbilityCooldown("raiseHealth", 180, 1);
         using var snapshot = GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), host.CaptureForSync());
         using var cooldowns = snapshot[17].AsGodotArray();
         using var first = cooldowns[0].AsGodotArray();
-        using var duplicate = new Godot.Collections.Array { "heal", 200L };
+        using var duplicate = new Godot.Collections.Array { "raiseHealth", 200L };
         if (invalid == "duplicate") cooldowns.Add(duplicate);
         else if (invalid == "unknown") first[0] = "missing";
         else first[1] = -1L;
@@ -83,8 +83,7 @@ public sealed class AbilityCooldownReplicationTests
             using var deadRows = new Godot.Collections.Array { publisher.Encode(1, host.CaptureForSync())! };
             Assert.That(receiver.Apply(deadRows, world, definitions, Resolve), Is.True);
             Assert.That(ship.ShipRuntime.IsAlive, Is.False);
-            caster.AbilityGrants.SetSource("fixture", new[] { "revive" });
-            Assert.That(abilities.Activate("revive", new(caster, host, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
+            Assert.That(abilities.Cast("salvageDrones", new(caster, host, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
             using var revivedRow = publisher.Encode(1, host.CaptureForSync())!.Duplicate(true);
             using var resourcesOnly = revivedRow.Duplicate(true);
             using var empty = new Godot.Collections.Array();

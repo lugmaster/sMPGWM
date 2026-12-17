@@ -12,6 +12,7 @@ public readonly record struct ProjectileFlight(string ShooterId, int FactionId, 
     double DurationTicks, DamageRequest Damage)
 {
     private const int CorrectionInterval = 4;
+    internal Guid ShooterInstanceId { get; init; }
     internal ProjectileTarget Target { get; init; }
     internal ProjectileDefinition? Definition { get; init; }
     internal long SegmentTick { get; private init; } = LaunchTick;
@@ -23,7 +24,7 @@ public readonly record struct ProjectileFlight(string ShooterId, int FactionId, 
 
     internal ProjectileFlight Steer(GameWorld world, Vector2 position, long previousTick, long tick)
     {
-        if (Definition?.Guidance is not { } guidance || !Target.TryGetPosition(world, FactionId, out var target))
+        if (Definition?.Flight.Guidance is not { } guidance || !Target.TryGetPosition(world, FactionId, out var target))
             return this with { Target = default };
         var offset = target - position;
         if (offset.IsZeroApprox()) return this;
@@ -34,7 +35,7 @@ public readonly record struct ProjectileFlight(string ShooterId, int FactionId, 
         var steps = Math.Min(tick - previousTick, DurationTicks - (previousTick - LaunchTick));
         var seconds = (float)(steps * SimulationTiming.DeltaSeconds);
         var limit = Mathf.DegToRad(guidance.TurnRateDegreesPerSecond) * seconds;
-        var velocity = Velocity.Rotated(Mathf.Clamp(angle, -limit, limit)).Normalized() * (float)Definition.Speed;
+        var velocity = Velocity.Rotated(Mathf.Clamp(angle, -limit, limit)).Normalized() * (float)Definition.Flight.Speed;
         return this with { SegmentTick = tick, SegmentOrigin = position + velocity * seconds, Velocity = velocity };
     }
 

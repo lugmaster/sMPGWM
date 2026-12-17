@@ -11,14 +11,27 @@ public sealed partial class ShipRuntime
     private readonly List<AbilityCooldownState> _abilityCooldowns = new(MaxAbilityCooldowns);
     public IReadOnlyList<AbilityCooldownState> AbilityCooldowns { get; }
 
-    public bool IsAbilityOnCooldown(string abilityId, long tick)
+    // A positive owner is an item identity, zero is the enemy and negative values encode consumable indices.
+    public long AbilityDeadline(string abilityId, AbilitySource source)
     {
-        for (var i = 0; i < _abilityCooldowns.Count; i++)
-            if (_abilityCooldowns[i].AbilityId == abilityId) return tick < _abilityCooldowns[i].Deadline;
-        return false;
+        if (source.Kind != AbilitySourceKind.Equipment) return Deadline(abilityId, source.Owner(GameplayDefinitions.Current));
+        var deadline = Deadline(abilityId, source.Entity);
+        var item = FindProvider(_abilityEquipment, abilityId, source.Entity, out var index);
+        return item == null ? deadline : Math.Max(deadline, item.CooldownDeadlineTicks[index]);
     }
 
-    internal void ValidateAbilityCooldown(string abilityId, long deadline)
+    public bool IsAbilityOnCooldown(string abilityId, AbilitySource source, long tick) => tick < AbilityDeadline(abilityId, source);
+    internal bool IsEnemyAbilityOnCooldown(string abilityId, long tick) => tick < Deadline(abilityId, 0);
+
+    internal long Deadline(string abilityId, long owner)
+    {
+        for (var i = 0; i < _abilityCooldowns.Count; i++)
+            if (_abilityCooldowns[i].AbilityId == abilityId && _abilityCooldowns[i].Owner == owner)
+                return _abilityCooldowns[i].Deadline;
+        return 0;
+    }
+
+    internal void ValidateAbilityCooldown(string abilityId, long deadline, long owner)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (string.IsNullOrWhiteSpace(abilityId) || abilityId.Length > 64 || deadline <= 0)
@@ -27,21 +40,21 @@ public sealed partial class ShipRuntime
         var limit = IsCloaked && abilityId != _cloakAbilityId ? MaxAbilityCooldowns - 1 : MaxAbilityCooldowns;
         if (_abilityCooldowns.Count < limit) return;
         for (var i = 0; i < _abilityCooldowns.Count; i++)
-            if (_abilityCooldowns[i].AbilityId == abilityId) return;
+            if (_abilityCooldowns[i].AbilityId == abilityId && _abilityCooldowns[i].Owner == owner) return;
         throw new InvalidOperationException("Ability cooldown limit reached.");
     }
 
-    internal void StartAbilityCooldown(string abilityId, long deadline)
+    internal void StartAbilityCooldown(string abilityId, long deadline, long owner)
     {
-        ValidateAbilityCooldown(abilityId, deadline);
+        ValidateAbilityCooldown(abilityId, deadline, owner);
         for (var i = 0; i < _abilityCooldowns.Count; i++)
         {
-            if (_abilityCooldowns[i].AbilityId != abilityId) continue;
-            _abilityCooldowns[i] = new(abilityId, deadline);
+            if (_abilityCooldowns[i].AbilityId != abilityId || _abilityCooldowns[i].Owner != owner) continue;
+            _abilityCooldowns[i] = new(abilityId, deadline, owner);
             Revision = checked(Revision + 1);
             return;
         }
-        _abilityCooldowns.Add(new(abilityId, deadline));
+        _abilityCooldowns.Add(new(abilityId, deadline, owner));
         Revision = checked(Revision + 1);
     }
 
@@ -77,7 +90,7 @@ public sealed partial class ShipRuntime
                 definitions != null && !definitions.AbilityDefinitions.TryGetById(cooldown.AbilityId, out _))
                 throw new ArgumentException("Invalid ability cooldown.");
             for (var j = 0; j < i; j++)
-                if (cooldowns[j].AbilityId == cooldown.AbilityId) throw new ArgumentException("Duplicate ability cooldown.");
+                if (cooldowns[j].AbilityId == cooldown.AbilityId && cooldowns[j].Owner == cooldown.Owner) throw new ArgumentException("Duplicate ability cooldown.");
         }
     }
 }

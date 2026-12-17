@@ -90,6 +90,8 @@ public static class EquipmentStatCalculator
             if (equipment[i] is not { } item) continue;
             var value = GetValues(item.ItemDefinition);
             mass += value.Mass;
+            foreach (var runtime in item.RuntimeSlots)
+                if (runtime != null) mass += runtime.ItemDefinition.Mass;
             demand += value.EnergyConsumption;
             switch (slots[i].AcceptedCategory)
             {
@@ -157,6 +159,8 @@ public static class EquipmentStatCalculator
             var value = GetValues(baseValues ? item.BaseDefinition : item.ItemDefinition);
             void Add(ShipStat stat, double amount) => result.Add(new(item.Id.Value, item.ItemDefinition.Id, stat, amount));
             Add(ShipStat.Mass, value.Mass);
+            foreach (var runtime in item.RuntimeSlots)
+                if (runtime != null) result.Add(new(runtime.Id.Value, runtime.DefinitionId, ShipStat.Mass, runtime.ItemDefinition.Mass));
             Add(ShipStat.EnergyConsumption, value.EnergyConsumption);
             switch (item.ItemDefinition)
             {

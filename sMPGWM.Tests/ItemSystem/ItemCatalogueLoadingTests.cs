@@ -25,12 +25,12 @@ public sealed class ItemCatalogueLoadingTests
         for (var index = 0; index < expectedIds.Count; index++)
             Assert.That(items.All[index].Id, Is.EqualTo(expectedIds[index]));
         Assert.That(items.GetById("ion_thruster"), Is.TypeOf<EngineItemDefinition>());
-        Assert.That(items.GetById("mock_standard_consumable").StackLimit, Is.EqualTo(10));
+        Assert.That(items.GetById("repair_drone").StackLimit, Is.EqualTo(10));
         Assert.That(reads, Is.EqualTo(new[]
         {
             "user://config/items/engine.yml", "user://config/items/hull.yml", "user://config/items/shield_generator.yml",
             "user://config/items/reactor.yml", "user://config/items/light_weapon.yml", "user://config/items/medium_weapon.yml",
-            "user://config/items/heavy_weapon.yml", "user://config/items/consumable.yml", "user://config/items/resources.yml", "user://config/items/materials.yml",
+            "user://config/items/heavy_weapon.yml", "user://config/items/consumable.yml", "user://config/items/psionic_runtime.yml", "user://config/items/resources.yml", "user://config/items/materials.yml",
             "user://config/items/products.yml",
             "user://config/items/battery.yml", "user://config/items/hightech_slot.yml",
             "user://config/items/radar_scanner.yml",

@@ -71,8 +71,7 @@ public sealed class SourceBehaviourTests
     {
         using var abilities = new AbilityRuntime(GameplayTestData.Load());
         using var ship = Create();
-        ship.AbilityGrants.SetSource("fixture", new[] { "onDeathFailSafe" });
-        Assert.That(abilities.Activate("onDeathFailSafe", new(ship, ship, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(abilities.Cast("onDeathFailSafe", new(ship, ship, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
         var source = BehaviourSource.Area(1);
         abilities.ApplySourceBehaviour(ship, "sunExposure", source, 0);
         ship.SetHealthCurrent(1);

@@ -58,10 +58,18 @@ public sealed class DefinitionValueBoundsTests
     public void GameplayReferencesRespectProtocolIdentifierLimit(string category)
     {
         var document = Read(category);
-        document["Items"]![0]!["AbilityIds"] = new JArray(new string('a', 65));
-        AssertRejected(document, category);
-        document["Items"]![0]!["AbilityIds"] = new JArray(new string('a', 64));
-        AssertAccepted(document, category);
+        if (category is not ("products" or "materials" or "resources"))
+        {
+            var entry = new JObject
+            {
+                ["AbilityId"] = new string('a', 65), ["CooldownMs"] = 1000,
+                ["Costs"] = new JArray(new JObject { ["StatId"] = "energy_storage", ["Amount"] = 1 })
+            };
+            document["Items"]![0]!["Abilities"] = new JArray(entry);
+            AssertRejected(document, category);
+            entry["AbilityId"] = new string('a', 64);
+            AssertAccepted(document, category);
+        }
         document["Items"]![0]!["BehaviourGrants"] = new JArray(new JObject
         {
             ["BehaviourId"] = new string('b', 65), ["While"] = "Equipped", ["Lifetime"] = "WhileSourceActive"

@@ -93,7 +93,7 @@ public partial class NetworkManager
             if (count == ProjectileEventCodec.MaxFlights) Flush();
         });
         if (!sent || count > 0) Flush();
-        return success;
+        return success && RpcId(peer, MethodName.ReceiveAreas, AreaSnapshot()) == Error.Ok;
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]

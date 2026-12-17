@@ -10,7 +10,7 @@ public sealed class StatsController
 {
     public const int MaximumContributions = 64;
     public const int MaximumModifiersPerSource = 32;
-    private const int StatCount = (int)ShipStat.WeaponShieldDamage + 1;
+    private const int StatCount = (int)ShipStat.MiningEfficiency + 1;
     private readonly SourceEntry[] _sources = new SourceEntry[MaximumContributions];
     private int _count;
     // Replica totals already include effects. Only the breakdown and per-item weapon values need their sources.
@@ -83,7 +83,9 @@ public sealed class StatsController
         }
         else
         {
-            var values = normalized.ToArray();
+            var values = existing && normalized.Length == _sources[index].Modifiers.Length
+                ? _sources[index].Modifiers : new StatModifier[normalized.Length];
+            normalized.CopyTo(values);
             if (!existing)
             {
                 Array.Copy(_sources, index, _sources, index + 1, _count - index);
@@ -216,7 +218,6 @@ public sealed class StatsController
 
     internal void Restore(StatsController prepared)
     {
-        // Source modifier arrays are immutable after installation.
         WeaponRevision++;
         ClearConfirmedEffects();
         Array.Copy(prepared._sources, _sources, _sources.Length);
@@ -235,7 +236,7 @@ public sealed class StatsController
     }
 
     private static bool IsWeaponStat(ShipStat stat) => stat is ShipStat.WeaponDamage or ShipStat.WeaponAttackSpeed
-        or ShipStat.WeaponReloadDuration or ShipStat.WeaponArmorPenetration or ShipStat.WeaponShieldDamage;
+        or ShipStat.WeaponReloadDuration or ShipStat.WeaponArmorPenetration or ShipStat.WeaponShieldDamage or ShipStat.MiningEfficiency;
 
     private static double ResolveWeaponValue(ShipStat stat, double baseline, ReadOnlySpan<SourceEntry> sources,
         bool effectsEnabled, StatContributionSource? replacement = null, ReadOnlySpan<StatModifier> modifiers = default)

@@ -51,6 +51,7 @@ public partial class ShipController : CharacterBody2D
     }
     internal ToolSystem.ToolSelection SelectedTools { get; set; }
     public string EntityId { get; internal set; } = "";
+    internal Guid ShipInstanceId { get; private set; } = Guid.NewGuid();
     private InventoryController? _entityInventory;
     public InventoryController InventoryController => _entityInventory ?? throw new InvalidOperationException("Ship inventory has not been configured.");
     private ShipRuntime? _runtime;

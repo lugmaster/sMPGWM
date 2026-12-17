@@ -28,9 +28,13 @@ properties:
       - ShieldCapacity
       - RechargeTime
       - DownTime
-      - AbilityIds
       - Weapon
       - Drops
+      - EnergyProduction
+      - EnergyConsumption
+      - EnergyStorage
+      - Mechanical
+      - Abilities
       if:
         properties:
           ShieldCapacity:
@@ -97,26 +101,6 @@ properties:
           type: number
           minimum: 0
           maximum: 1.5372286728091293e+17
-        AbilityIds:
-          type: array
-          maxItems: 64
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - ability
-            - cooldown
-            properties:
-              ability:
-                type: string
-                pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
-                maxLength: 64
-              cooldown:
-                title: cooldown (seconds)
-                description: Cooldown in seconds.
-                type: number
-                minimum: 0
-                maximum: 153722867280912896
         Weapon:
           type: object
           additionalProperties: false
@@ -129,6 +113,7 @@ properties:
           - AttackSpeed
           - Range
           - SpreadDegrees
+          - EnergyPerShot
           if:
             properties:
               SupplyMode:
@@ -156,7 +141,7 @@ properties:
               enum:
               - HitScan
             SupplyMode:
-              description: Ammunition uses a magazine. Energy fires without reloading or consuming ship energy.
+              description: Ammunition adds magazine reloads. Every admitted shot consumes EnergyPerShot.
               type: string
               enum:
               - Ammunition
@@ -191,6 +176,10 @@ properties:
               title: ReloadDuration (ms)
               description: Milliseconds to refill a magazine.
               type: number
+            EnergyPerShot:
+              type: number
+              minimum: 0
+              maximum: 1.7976931348623157e+308
         Drops:
           type: array
           items:
@@ -207,6 +196,57 @@ properties:
                 type: integer
                 minimum: 1
                 maximum: 2147483647
+        EnergyProduction:
+          type: number
+          minimum: 0
+          maximum: 1.7976931348623157e+308
+        EnergyConsumption:
+          type: number
+          minimum: 0
+          maximum: 1.7976931348623157e+308
+        EnergyStorage:
+          type: number
+          minimum: 0
+          maximum: 1.7976931348623157e+308
+        Mechanical:
+          type: boolean
+        Abilities:
+          type: array
+          minItems: 0
+          maxItems: 64
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - AbilityId
+            - CooldownMs
+            - Costs
+            properties:
+              AbilityId:
+                type: string
+                pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+                maxLength: 64
+              CooldownMs:
+                type: number
+                title: Cooldown (ms)
+                maximum: 3600000
+                minimum: 0
+              Costs:
+                type: array
+                default: []
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - StatId
+                  - Amount
+                  properties:
+                    StatId:
+                      const: energy_storage
+                    Amount:
+                      type: number
+                      exclusiveMinimum: 0
+                      maximum: 1.7976931348623157e+308
   SchemaVersion:
     type: string
     const: '4.0'

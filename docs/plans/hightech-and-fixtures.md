@@ -23,14 +23,14 @@ Give the hotbar ten columns and a second row on demand, with an absolute limit o
 
 ## Modules
 
-Each item has mass and passive energy consumption. Active modules also have an energy cost and cooldown. These are initial tuning values. Adjust module stats in `entities/items/hightech_slot.yml` and active effects and costs in `entities/effect_definitions.yml` and `entities/ability_definitions.yml`. The IDs follow the requested spellings.
+Each item has mass and passive energy consumption. Adjust module stats, activation costs and cooldowns in `entities/items/hightech_slot.yml`. Set each reusable runtime's cost and cooldown in `entities/items/psionic_runtime.yml`. Abilities reference targeting profiles and effects in `entities/ability_definitions.yml`.
 
 | Item | Mass | Energy/s | Activation | Cooldown | Effect |
 |---|---:|---:|---:|---:|---|
 | `cloaking_device` | 15 | 5 | 20 | 6 s after exit | Additional 40 energy/s while cloaked |
 | `shield_blocker` | 12 | 5 | 20 | 4 s | 70% reduction for 300 ms |
 | `armore_reinforcement` | 90 | 0 | | | +5 armor and +20% armor rating |
-| `psyionic_amplifier` | 15 | 5 | | | Reserved for future abilities |
+| `psionic_amplifier` | 15 | 5 | Per runtime | Per runtime | Three slots for distinct reusable psionic skills |
 | `energy_balancer` | 20 | 5 | | | +20 storage and +10% storage, +10 production and +10% production |
 | `heavy_weapon_upgrade` | 30 | 8 | | | Raises the second mount to heavy |
 | `short_range_teleporter` | 20 | 5 | 35 | 8 s | Jump up to 450 world units |

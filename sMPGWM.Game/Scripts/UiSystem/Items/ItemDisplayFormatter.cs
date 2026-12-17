@@ -63,7 +63,37 @@ internal static class ItemDisplayFormatter
                 tooltip.Append("\nTier ").Append(group.Tier).Append(" modifier slots: ").Append(group.Slots);
         }
         tooltip.Append('\n').Append(data.Description);
+        if (data is ConsumableItemDefinition consumable)
+            tooltip.Append(consumable.TargetsSelfOnly ? "\nFor your ship only" : "\nTargets eligible ships of any faction");
         AppendNumber(tooltip, nameof(data.Mass), data.Mass);
+        if (data.RuntimeSlots != null) AppendNumber(tooltip, "Runtime slots", data.RuntimeSlots.Count);
+        for (var index = 0; index < (entity?.AbilityCount ?? data.Abilities.Length); index++)
+        {
+            var entry = entity?.GetAbility(index) ?? data.Abilities[index];
+            if (data is ConsumableItemDefinition or PsionicRuntimeItemDefinition)
+            {
+                AppendNumber(tooltip, "Activation energy", entry.EnergyCost);
+                AppendNumber(tooltip, "Cooldown", entry.CooldownMs / 1000, " s");
+                continue;
+            }
+            var ability = GameplayDefinitions.Current.AbilityDefinitions.GetById(entry.AbilityId);
+            tooltip.Append('\n').Append(ability.DisplayName);
+            foreach (var cost in entry.Costs) AppendNumber(tooltip, "Activation energy", cost.Amount);
+            AppendNumber(tooltip, "Cooldown", entry.CooldownMs / 1000, " s");
+            switch (GameplayDefinitions.Current.Effects.GetById(ability.EffectId))
+            {
+                case CloakEffect cloak:
+                    AppendNumber(tooltip, "Additional cloak energy", cloak.EnergyPerSec, " /s");
+                    break;
+                case ShieldBlockEffect block:
+                    AppendNumber(tooltip, "Damage reduction", block.Reduction * 100, "%");
+                    AppendNumber(tooltip, "Duration", block.DurationMs, " ms");
+                    break;
+                case TeleportEffect jump:
+                    AppendNumber(tooltip, "Range", jump.Range);
+                    break;
+            }
+        }
         switch (data)
         {
             case EngineItemDefinition engine:
@@ -102,25 +132,6 @@ internal static class ItemDisplayFormatter
                 if (module.EnergyStorageFraction != 0) AppendNumber(tooltip, "Increased storage", module.EnergyStorageFraction * 100, "%");
                 if (module.EnergyProductionFlat != 0) AppendNumber(tooltip, "Production bonus", module.EnergyProductionFlat, " /s");
                 if (module.EnergyProductionFraction != 0) AppendNumber(tooltip, "Increased production", module.EnergyProductionFraction * 100, "%");
-                foreach (var id in module.AbilityIds)
-                {
-                    var ability = GameplayDefinitions.Current.AbilityDefinitions.GetById(id);
-                    foreach (var cost in ability.Costs) AppendNumber(tooltip, "Activation energy", cost.Amount);
-                    AppendNumber(tooltip, "Cooldown", ability.CooldownMs / 1000, " s");
-                    switch (GameplayDefinitions.Current.Effects.GetById(ability.EffectId))
-                    {
-                        case CloakEffect cloak:
-                            AppendNumber(tooltip, "Additional cloak energy", cloak.EnergyPerSec, " /s");
-                            break;
-                        case ShieldBlockEffect block:
-                            AppendNumber(tooltip, "Damage reduction", block.Reduction * 100, "%");
-                            AppendNumber(tooltip, "Duration", block.DurationMs, " ms");
-                            break;
-                        case TeleportEffect jump:
-                            AppendNumber(tooltip, "Range", jump.Range);
-                            break;
-                    }
-                }
                 break;
             case ToolFixtureItemDefinition toolFixture:
                 AppendNumber(tooltip, nameof(toolFixture.ToolSlots), toolFixture.ToolSlots);
@@ -151,10 +162,10 @@ internal static class ItemDisplayFormatter
                     AppendNumber(tooltip, nameof(weapon.Range), weapon.Range);
                 if (weapon.Projectile is { } projectile)
                 {
-                    AppendNumber(tooltip, "Projectile speed", projectile.Speed, " /s");
-                    AppendNumber(tooltip, "Max lifetime", projectile.MaxLifetimeMs, " ms");
-                    if (projectile.AreaDamage is { } area) AppendNumber(tooltip, "Blast radius", area.Radius);
-                    if (projectile.Guidance is { } guidance)
+                    AppendNumber(tooltip, "Projectile speed", projectile.Flight.Speed, " /s");
+                    AppendNumber(tooltip, "Max lifetime", projectile.Flight.MaxLifetimeMs, " ms");
+                    if (projectile.BlastRadius > 0) AppendNumber(tooltip, "Blast radius", projectile.BlastRadius);
+                    if (projectile.Flight.Guidance is { } guidance)
                     {
                         AppendNumber(tooltip, "Turn rate", guidance.TurnRateDegreesPerSecond, " degrees/s");
                         AppendNumber(tooltip, "Lock break angle", guidance.BreakAngleDegrees, " degrees");

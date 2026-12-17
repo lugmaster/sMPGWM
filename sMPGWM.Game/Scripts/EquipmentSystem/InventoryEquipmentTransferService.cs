@@ -12,6 +12,7 @@ public sealed class InventoryEquipmentTransferService : IDisposable, IItemTransf
     private InventoryController? _inventory;
     private EquipmentController? _equipment;
     private ulong _session;
+    internal Func<long>? Tick { get; set; }
     private bool _disposed;
     private Func<TransferRequest, TransferResult>? _authority;
 
@@ -77,6 +78,8 @@ public sealed class InventoryEquipmentTransferService : IDisposable, IItemTransf
         if (!Ready || _session == 0UL || request.EditSession != _session) return TransferResult.InvalidSession;
         if (!ItemCellResolver.TryResolve(request.Source, _inventory, _equipment, out var source) || !ItemCellResolver.TryResolve(request.Destination, _inventory, _equipment, out var destination))
             return TransferResult.InvalidLocation;
+        if (request.RuntimeSlot.HasValue)
+            return request.TransferRuntime(_inventory.ItemStore, source, destination, Tick?.Invoke() ?? 0, commit, previewEquipment);
         var sourceRevision = request.Source.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision;
         var destinationRevision = request.Destination.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision;
         return _inventory.ItemStore.TransferItem(request.SourceEntity, source, destination,

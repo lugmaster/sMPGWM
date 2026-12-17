@@ -236,8 +236,8 @@ public partial class ScannerControl : Control
                 foreach (var equipped in observer.EquipmentController.EquipmentSnapshot.Slots)
                 {
                     if (equipped?.ItemDefinition is not MiningLaserItemDefinition laser) continue;
-                    minEfficiency = Math.Min(minEfficiency, laser.EfficiencyPercent);
-                    maxEfficiency = Math.Max(maxEfficiency, laser.EfficiencyPercent);
+                    minEfficiency = Math.Min(minEfficiency, observer.ShipRuntime.MiningEfficiency(laser.EfficiencyPercent));
+                    maxEfficiency = Math.Max(maxEfficiency, observer.ShipRuntime.MiningEfficiency(laser.EfficiencyPercent));
                 }
             }
             if (double.IsPositiveInfinity(minEfficiency)) _text.Append("\n[No mining laser equipped]");
@@ -269,7 +269,7 @@ public partial class ScannerControl : Control
             {
                 if (equipped?.ItemDefinition is not MiningLaserItemDefinition laser) continue;
                 _text.Append('\n').Append(laser.DisplayName).Append(": ");
-                AppendYield(snapshot, laser.EfficiencyPercent);
+                AppendYield(snapshot, observer.ShipRuntime.MiningEfficiency(laser.EfficiencyPercent));
                 _text.Append(" recoverable");
             }
         }
@@ -305,7 +305,7 @@ public partial class ScannerControl : Control
             if (!catalogues.AbilityDefinitions.TryGetById(id, out var ability)) continue;
             _text.Append(ability.DisplayName);
             if (enemy != null && enemy.TryGetAbility(id, out var entry))
-                _text.Append(CultureInfo.InvariantCulture, $" ({entry.CooldownSeconds:0.##}s cooldown)");
+                _text.Append(CultureInfo.InvariantCulture, $" ({entry.CooldownMs / 1000:0.##}s cooldown, {entry.EnergyCost:0.##} energy)");
             _text.AppendLine().AppendLine(ability.Description);
         }
         _details.Text = _text.ToString();

@@ -1,21 +1,55 @@
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.AbilitySystem;
-using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.StatSystem;
 
 namespace sMPGWM.Tests;
+
 public sealed class AbilityPreparationTests
 {
-    [TestCase("AddFlat", false)]
-    [TestCase("AddBaselineFraction", false)]
-    [TestCase("AddFlat", true)]
-    [TestCase("AddBaselineFraction", true)]
-    public void OverflowingDefinitionModifierSumsFailLoading(string operation, bool unsupported)
+    [Test]
+    public void ModdedCapabilitiesCanDisableIndividualSystemsWithoutDisruption()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "behaviour_definitions.yml") return;
+            var behaviour = GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "infection");
+            behaviour["DisabledCapabilities"] = new JArray("Weapons", "Shields", "Abilities");
+        });
+        using var runtime = new AbilityRuntime(data);
+        using var caster = ShipRuntimeFixture.WithCombatSystems();
+        using var target = ShipRuntimeFixture.WithCombatSystems();
+        target.SetFaction(1);
+        caster.SetFaction(2);
+        Assert.That(runtime.Cast("infection", new(caster, target, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(target.MovementAvailable, Is.True);
+        Assert.That(target.WeaponsAvailable, Is.False);
+        Assert.That(target.ShieldProtectionAvailable, Is.False);
+        Assert.That(runtime.Cast("removeInfection", new(target, target, 0), 1), Is.EqualTo(AbilityActivationResult.BlockedByCondition));
+        target.SetCondition(data.Conditions.GetById("infectionImmune"), true);
+        Assert.That(target.WeaponsAvailable, Is.True);
+        Assert.That(target.ShieldProtectionAvailable, Is.True);
+        Assert.That(runtime.Cast("removeInfection", new(target, target, 0), 2), Is.EqualTo(AbilityActivationResult.Accepted));
+    }
+
+    [TestCase(1e-50)]
+    [TestCase(2e19)]
+    public void TemporaryAreaRejectsRadiusThatCannotBeSimulated(double radius)
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (unsupported && file == "ability_definitions.yml")
-                GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "shieldCapacityBoost")["CooldownMs"] = 1;
+            if (file != "targeting_definitions.yml") return;
+            GameplayTestData.Find((JArray)document["TargetingDefinitions"]!, "hostileArea")["Radius"] = radius;
+        }));
+        Assert.That(error!.Message, Does.Contain("psionic_drain").And.Contain("hostileArea").And.Contain("Radius"));
+    }
+
+    [TestCase("AddFlat")]
+    [TestCase("AddBaselineFraction")]
+    public void OverflowingDefinitionModifierSumsFailLoading(string operation)
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
             if (file != "behaviour_definitions.yml") return;
             var behaviour = GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "shieldCapacityBoost");
             var modifier = new JObject
@@ -41,14 +75,36 @@ public sealed class AbilityPreparationTests
         });
         Assert.That(data.AbilityDefinitions.TryGetPlan("shieldCapacityBoost", out var plan), Is.True);
         Assert.That(plan.Behaviour, Is.Not.Null);
-        Assert.That(plan.Behaviour!.Flat, Is.EqualTo(double.MaxValue));
-        Assert.That(plan.Behaviour.Fraction, Is.EqualTo(double.MaxValue));
+        Assert.That(plan.Behaviour!.Modifiers, Is.EquivalentTo(new[]
+        {
+            new StatModifier(ShipStat.ShieldCapacity, StatModifierOperation.Flat, double.MaxValue),
+            new StatModifier(ShipStat.ShieldCapacity, StatModifierOperation.Increased, double.MaxValue)
+        }));
+    }
+
+    [Test]
+    public void AllBundledAbilitiesAreExecutable()
+    {
+        var data = GameplayTestData.Load();
+        Assert.That(data.SupportDiagnostics, Is.Empty);
+        foreach (var ability in data.AbilityDefinitions.All)
+        {
+            Assert.That(data.AbilityDefinitions.TryGetPlan(ability.Id, out var plan), Is.True, ability.Id);
+            Assert.That(plan.Effect, Is.SameAs(data.Effects.GetById(ability.EffectId)), ability.Id);
+        }
     }
 
     [Test]
     public void CataloguesOwnPlansAndSessionsRemainIndependent()
     {
-        var data = GameplayTestData.Load();
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "enemies.yml")
+                document["Enemies"]![0]!["Abilities"] = new JArray(new JObject
+                {
+                    ["AbilityId"] = "shieldCapacityBoost", ["CooldownMs"] = 3000, ["Costs"] = new JArray()
+                });
+        });
         Assert.That(data.AbilityDefinitions.TryGetPlan("shieldCapacityBoost", out var plan), Is.True);
         using var first = new AbilityRuntime(data);
         using var second = new AbilityRuntime(data);
@@ -59,15 +115,15 @@ public sealed class AbilityPreparationTests
         var separate = GameplayTestData.Load();
         Assert.That(separate.AbilityDefinitions.TryGetPlan("shieldCapacityBoost", out var separatePlan), Is.True);
         Assert.That(separatePlan, Is.Not.SameAs(plan));
-        var state = ShipRuntimeFixture.WithShield(100, 40);
-        state.AbilityGrants.SetSource("skill", new[] { "shieldCapacityBoost" });
+        using var state = new ShipRuntime(data.Ships.GetById("alien_fighter"));
+        state.InitializeResources();
         var context = new AbilityActivationContext(state, state, 0);
         Assert.That(first.Activate("shieldCapacityBoost", context, 100), Is.EqualTo(AbilityActivationResult.Accepted));
         var firstId = state.ActiveBehaviours[0].RuntimeId;
         first.Dispose();
         Assert.That(first.Activate("shieldCapacityBoost", context, 100), Is.EqualTo(AbilityActivationResult.SessionEnded));
-        var otherState = ShipRuntimeFixture.WithShield(100, 40);
-        otherState.AbilityGrants.SetSource("skill", new[] { "shieldCapacityBoost" });
+        using var otherState = new ShipRuntime(data.Ships.GetById("alien_fighter"));
+        otherState.InitializeResources();
         var otherContext = new AbilityActivationContext(otherState, otherState, 0);
         Assert.That(second.Activate("shieldCapacityBoost", otherContext, 200), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(otherState.ActiveBehaviours[0].RuntimeId, Is.EqualTo(firstId));

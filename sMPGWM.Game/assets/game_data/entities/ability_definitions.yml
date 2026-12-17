@@ -1,15 +1,12 @@
 Version: "4.0"
 SchemaVersion: "4.0"
 AbilityDefinitions:
-- Id: revive
-  DisplayName: Revive
-  Description: "Activate Revive."
+- Id: salvageDrones
+  DisplayName: Salvage Drones
+  Description: "Revive the selected wreck with up to 50 health."
   TargetingId: revivableAlly
   EffectId: revive
   Activation: Instant
-  CooldownMs: 3000
-  Costs: []
-  Availability: AllShips
   BlockedByConditions:
   - dead
   - disabled
@@ -18,13 +15,10 @@ AbilityDefinitions:
   Icon: IconsOne.Misc.MedkitMedicineHealthPickup
 - Id: disruptiveExplosion
   DisplayName: Disruptive Explosion
-  Description: "Activate Disruptive Explosion."
+  Description: "Fire an EMP that disrupts hostile mechanical ships within 200 units of impact."
   TargetingId: hostileMechanical
   EffectId: disruptiveExplosion
   Activation: Instant
-  CooldownMs: 0
-  Costs: []
-  Availability: ExampleLoadout
   BlockedByConditions:
   - dead
   - disabled
@@ -33,13 +27,10 @@ AbilityDefinitions:
   Icon: IconsOne.Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
 - Id: removeDisrupted
   DisplayName: Remove Disrupted
-  Description: "Activate Remove Disrupted."
+  Description: "Remove disruption and restore 10% of maximum stored energy, even if the ship was already clear."
   TargetingId: support
   EffectId: removeDisrupted
   Activation: Instant
-  CooldownMs: 0
-  Costs: []
-  Availability: ExampleLoadout
   BlockedByConditions:
   - dead
   - disabled
@@ -48,28 +39,10 @@ AbilityDefinitions:
   Icon: IconsOne.Software.WiFiWirelessSignal2
 - Id: infection
   DisplayName: Infection
-  Description: "Activate Infection."
+  Description: "Slow the target and reduce its energy production and maximum health for five seconds. Stacks up to five times."
   TargetingId: hostile
   EffectId: infection
   Activation: Instant
-  CooldownMs: 0
-  Costs: []
-  Availability: ExampleLoadout
-  BlockedByConditions:
-  - dead
-  - disabled
-  - disrupted
-  - silenced
-  Icon: IconsOne.Hats.GasMaskCommando
-- Id: infectionProjectile
-  DisplayName: Infection Projectile
-  Description: "Activate Infection Projectile."
-  TargetingId: hostile
-  EffectId: infectionProjectile
-  Activation: Instant
-  CooldownMs: 0
-  Costs: []
-  Availability: ExampleLoadout
   BlockedByConditions:
   - dead
   - disabled
@@ -78,13 +51,10 @@ AbilityDefinitions:
   Icon: IconsOne.Hats.GasMaskCommando
 - Id: removeInfection
   DisplayName: Remove Infection
-  Description: "Activate Remove Infection."
+  Description: "Remove up to three Infection stacks from the target."
   TargetingId: support
   EffectId: removeInfection
   Activation: Instant
-  CooldownMs: 0
-  Costs: []
-  Availability: ExampleLoadout
   BlockedByConditions:
   - dead
   - disabled
@@ -93,13 +63,10 @@ AbilityDefinitions:
   Icon: IconsOne.Misc.HeartbeatLine1
 - Id: shieldRecharge
   DisplayName: Shield Recharge
-  Description: "Activate Shield Recharge."
+  Description: "Restore up to half of the target's maximum shield. Requires an active shield outside downtime."
   TargetingId: self
   EffectId: shieldRecharge
   Activation: Instant
-  CooldownMs: 0
-  Costs: []
-  Availability: ExampleLoadout
   BlockedByConditions:
   - dead
   - disabled
@@ -108,13 +75,10 @@ AbilityDefinitions:
   Icon: IconsOne.Arrows.RoundaboutRotationCircleReloadRefreshLoop
 - Id: onDeathFailSafe
   DisplayName: Death Fail Safe
-  Description: "Activate Death Fail Safe."
+  Description: "For 20 seconds, survive one lethal hit with 10% of maximum health."
   TargetingId: support
   EffectId: onDeathFailSafe
   Activation: Instant
-  CooldownMs: 3000
-  Costs: []
-  Availability: ExampleLoadout
   BlockedByConditions:
   - dead
   - disabled
@@ -123,13 +87,10 @@ AbilityDefinitions:
   Icon: IconsOne.Misc.SyringeDrugsMedicine2
 - Id: delayedExplosion
   DisplayName: Delayed Explosion
-  Description: "Activate Delayed Explosion."
+  Description: "Plant a charge that detonates after two seconds, dealing 100 physical damage to the carrier and nearby hostiles within 200 units."
   TargetingId: hostile
   EffectId: delayedExplosion
   Activation: Instant
-  CooldownMs: 0
-  Costs: []
-  Availability: ExampleLoadout
   BlockedByConditions:
   - dead
   - disabled
@@ -138,71 +99,46 @@ AbilityDefinitions:
   Icon: IconsOne.Warfare.ExplosionBomb
 - Id: energyProductionSurge
   DisplayName: Energy Production Surge
-  Description: "Activate Energy Production Surge."
+  Description: "Increase energy production by 25% for 2.5 seconds."
   TargetingId: support
   EffectId: energyProductionSurge
   Activation: Instant
-  CooldownMs: 3000
-  Costs: []
-  Availability: ExampleLoadout
   BlockedByConditions:
   - dead
   - disabled
   - disrupted
   - silenced
   Icon: IconsOne.Software.PowerPluggedCordElectricity
-- Id: energyStorageMalfunction
-  DisplayName: Energy Storage Malfunction
-  Description: "Activate Energy Storage Malfunction."
-  TargetingId: hostile
-  EffectId: energyStorageMalfunction
+- Id: psionic_drain
+  DisplayName: Psionic Drain
+  Description: "Place a cloud that halves hostile energy capacity for five seconds."
+  TargetingId: point
+  EffectId: psionic_drain
   Activation: Instant
-  CooldownMs: 0
-  Costs: []
-  Availability: ExampleLoadout
   BlockedByConditions:
   - dead
   - disabled
   - disrupted
   - silenced
   Icon: IconsOne.Software.MobileCarrierSignalNoneDisabled
-- Id: maxHealthRot
-  DisplayName: Max Health Rot
-  Description: "Activate Max Health Rot."
-  TargetingId: hostile
-  EffectId: maxHealthRot
-  Activation: Instant
-  CooldownMs: 0
-  Costs: []
-  Availability: ExampleLoadout
-  BlockedByConditions:
-  - dead
-  - disabled
-  - disrupted
-  - silenced
 - Id: raiseHealth
   DisplayName: Raise Health
-  Description: "Activate Raise Health."
+  Description: "Restore up to 35 health to a living ship."
   TargetingId: support
   EffectId: raiseHealth
   Activation: Instant
-  CooldownMs: 0
-  Costs: []
-  Availability: ExampleLoadout
   BlockedByConditions:
   - dead
   - disabled
   - disrupted
   - silenced
+  Icon: IconsOne.Misc.MedkitMedicineHealthPickup
 - Id: overheating
   DisplayName: Overheating
-  Description: "Activate Overheating."
+  Description: "Boost attack speed by 50% for five seconds, followed by a 75% penalty for 2.5 seconds."
   TargetingId: support
   EffectId: overheating
   Activation: Instant
-  CooldownMs: 15000
-  Costs: []
-  Availability: ExampleLoadout
   BlockedByConditions:
   - dead
   - disabled
@@ -213,43 +149,22 @@ AbilityDefinitions:
   Icon: IconsOne.Weather.ThermometherTemperatureCelsiusFahrenheitKelvin1
 - Id: shieldCapacityBoost
   DisplayName: Shield Capacity Boost
-  Description: "Activate Shield Capacity Boost."
+  Description: "Add 50 maximum shield for 30 seconds. Normal recharge fills the extra capacity."
   TargetingId: support
   EffectId: shieldCapacityBoost
   Activation: Instant
-  CooldownMs: 0
-  Costs: []
-  Availability: ExampleLoadout
   BlockedByConditions:
   - dead
   - disabled
   - disrupted
   - silenced
   Icon: IconsOne.Weather.SunnyWarmHotSummerSeason
-- Id: heal
-  DisplayName: heal
-  Description: "Activate heal."
-  TargetingId: support
-  EffectId: raiseHealth
-  Activation: Instant
-  CooldownMs: 3000
-  Costs: []
-  Availability: ExampleLoadout
-  BlockedByConditions:
-  - dead
-  - disabled
-  - disrupted
-  - silenced
-  Icon: IconsOne.Misc.MedkitMedicineHealthPickup
 - Id: disrupted
   DisplayName: Disrupt
-  Description: "Disrupt a living hostile ship."
-  TargetingId: hostile
+  Description: "Disrupt a mechanical ship for 1.5 seconds."
+  TargetingId: hostileMechanical
   EffectId: applyDisrupted
   Activation: Instant
-  CooldownMs: 3000
-  Costs: []
-  Availability: ExampleLoadout
   BlockedByConditions:
   - dead
   - disabled
@@ -262,12 +177,11 @@ AbilityDefinitions:
   TargetingId: self
   EffectId: cloak
   Activation: Instant
-  CooldownMs: 6000
-  Costs:
-  - StatId: energy_storage
-    Amount: 20
-  Availability: ExampleLoadout
-  BlockedByConditions: [dead, disabled, disrupted, silenced]
+  BlockedByConditions:
+  - dead
+  - disabled
+  - disrupted
+  - silenced
   Icon: IconsOne.RPG.BuffBlinkTeleportInvisibility
 - Id: shieldBlock
   DisplayName: Shield Block
@@ -275,12 +189,11 @@ AbilityDefinitions:
   TargetingId: self
   EffectId: shieldBlock
   Activation: Instant
-  CooldownMs: 4000
-  Costs:
-  - StatId: energy_storage
-    Amount: 20
-  Availability: ExampleLoadout
-  BlockedByConditions: [dead, disabled, disrupted, silenced]
+  BlockedByConditions:
+  - dead
+  - disabled
+  - disrupted
+  - silenced
   Icon: IconsTwo.Lorc.ShieldReflect
 - Id: shortRangeTeleport
   DisplayName: Short-Range Teleport
@@ -288,10 +201,33 @@ AbilityDefinitions:
   TargetingId: self
   EffectId: shortRangeTeleport
   Activation: Instant
-  CooldownMs: 8000
-  Costs:
-  - StatId: energy_storage
-    Amount: 35
-  Availability: ExampleLoadout
-  BlockedByConditions: [dead, disabled, disrupted, silenced]
+  BlockedByConditions:
+  - dead
+  - disabled
+  - disrupted
+  - silenced
   Icon: IconsTwo.Lorc.Teleport
+- Id: energyProductionPenalty
+  DisplayName: Energy Production Penalty
+  Description: "Reduce the target's energy production by 25% for 2.5 seconds."
+  TargetingId: hostile
+  EffectId: energyProductionPenalty
+  Activation: Instant
+  BlockedByConditions:
+  - dead
+  - disabled
+  - disrupted
+  - silenced
+  Icon: IconsOne.Software.MobileCarrierSignalNoneDisabled
+- Id: miningEfficiencyBoost
+  DisplayName: Mining Efficiency Boost
+  Description: "Increase mining efficiency by 20 percentage points for ten seconds."
+  TargetingId: self
+  EffectId: miningEfficiencyBoost
+  Activation: Instant
+  BlockedByConditions:
+  - dead
+  - disabled
+  - disrupted
+  - silenced
+  Icon: IconsTwo.Lorc.BubblingBeam

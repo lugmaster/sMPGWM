@@ -5,6 +5,10 @@ namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 
 internal sealed record ItemCellBinding(ItemCellAddress Location, ItemEntity? Entity, long Revision, int? HotbarPosition = null)
 {
+    internal ItemEntityId? ModuleId { get; init; }
+    internal int? RuntimeSlot { get; init; }
+    internal static ItemCellBinding Runtime(string key, ItemEntity module, int slot, long revision) =>
+        new(ItemCellAddress.Equipment(key), module.RuntimeSlots[slot], revision) { ModuleId = module.Id, RuntimeSlot = slot };
     internal string? ConsumableId { get; init; }
     internal bool IsConsumableCell => ConsumableId != null;
     internal static ItemCellBinding Consumable(string id, long revision) => new(default, null, revision) { ConsumableId = id };

@@ -24,7 +24,7 @@ public sealed class ToolEquipmentTests
         Assert.That(Equip(inventory, equipment, Add(inventory, "repairing_laser_mk1"), "tool_2"), Is.EqualTo(TransferResult.Success));
         var revision = equipment.Revision;
         var before = equipment.EquipmentSnapshot;
-        var cargo = Add(inventory, "heal-mock-item");
+        var cargo = Add(inventory, "repair_drone");
         Assert.That(equipment.SetConsumable(cargo.DefinitionId, true, revision), Is.EqualTo(TransferResult.Success));
         Assert.That(equipment.SetConsumable(cargo.DefinitionId, true, revision), Is.EqualTo(TransferResult.StaleRevision));
         Assert.That(equipment.SetConsumable(cargo.DefinitionId, true, equipment.Revision), Is.EqualTo(TransferResult.NoChange));
@@ -32,10 +32,10 @@ public sealed class ToolEquipmentTests
         Assert.That(equipment.EquipmentSnapshot.EquippedConsumables, Is.EqualTo(new[] { cargo.DefinitionId }));
         Assert.That(inventory.ItemStore.GetItem(cargo.Id), Is.SameAs(cargo));
         Assert.That(equipment.SetConsumable("vulcan_mk1", true, equipment.Revision), Is.EqualTo(TransferResult.IncompatiblePlacement));
-        Assert.That(equipment.SetConsumable("revive-mock-item", true, equipment.Revision), Is.EqualTo(TransferResult.Success));
-        Assert.That(equipment.SetConsumable("disrupted-mock-item", true, equipment.Revision), Is.EqualTo(TransferResult.Success));
+        Assert.That(equipment.SetConsumable("salvage_drones", true, equipment.Revision), Is.EqualTo(TransferResult.Success));
+        Assert.That(equipment.SetConsumable("disrupter_drone", true, equipment.Revision), Is.EqualTo(TransferResult.Success));
         Assert.That(equipment.EquipmentSnapshot.FreeToolSlots, Is.Zero);
-        Assert.That(equipment.SetConsumable("mock_standard_consumable", true, equipment.Revision), Is.EqualTo(TransferResult.CapacityExceeded));
+        Assert.That(equipment.SetConsumable("weapon_kit", true, equipment.Revision), Is.EqualTo(TransferResult.CapacityExceeded));
         Assert.That(inventory.ItemStore.UseOne(inventory.ItemContainer, cargo.Id, commit => { commit(); return true; }), Is.True);
         Assert.That(equipment.EquipmentSnapshot.FreeToolSlots, Is.Zero);
         Assert.That(equipment.SetConsumable(cargo.DefinitionId, false, equipment.Revision), Is.EqualTo(TransferResult.Success));
@@ -59,7 +59,7 @@ public sealed class ToolEquipmentTests
         Assert.That(Equip(inventory, equipment, repairing, "tool_2"), Is.EqualTo(TransferResult.Success));
         var toolSlot = equipment.FindSlot("tool_1");
         Assert.That(equipment.SetWeaponGroups(toolSlot, mining.Id, equipment.Revision, true, true), Is.EqualTo(TransferResult.InvalidLocation));
-        string[] types = ["heal-mock-item", "revive-mock-item", "disrupted-mock-item", "mock_standard_consumable"];
+        string[] types = ["repair_drone", "salvage_drones", "disrupter_drone", "weapon_kit"];
         foreach (var type in types)
             Assert.That(equipment.SetConsumable(type, true, equipment.Revision), Is.EqualTo(TransferResult.Success));
         mining.ToolRuntimeState!.TryPulse(10, 0.5);
@@ -98,7 +98,7 @@ public sealed class ToolEquipmentTests
         var mining = Add(host.InventoryController, "mining_laser_mk1");
         Assert.That(Equip(host.InventoryController, host.EquipmentController, mining, "tool_1"), Is.EqualTo(TransferResult.Success));
         var slot = host.EquipmentController.FindSlot("tool_1");
-        Assert.That(host.EquipmentController.SetConsumable("heal-mock-item", true, host.EquipmentController.Revision), Is.EqualTo(TransferResult.Success));
+        Assert.That(host.EquipmentController.SetConsumable("repair_drone", true, host.EquipmentController.Revision), Is.EqualTo(TransferResult.Success));
         using var initial = ItemSnapshotCodec.Encode(host.PlayerSession);
         Assert.That(ItemSnapshotCodec.Apply(initial, client.PlayerSession), Is.True);
         mining.ToolRuntimeState!.TryPulse(10, 0.5);
@@ -108,7 +108,7 @@ public sealed class ToolEquipmentTests
         var replica = client.EquipmentController.EquipmentSnapshot.Slots[slot]!;
         Assert.That(replica.ToolRuntimeState!.Sequence, Is.EqualTo(1));
         Assert.That(replica.ToolRuntimeState.NextPulseTick, Is.EqualTo(40));
-        Assert.That(client.EquipmentController.EquippedConsumables, Is.EqualTo(new[] { "heal-mock-item" }));
+        Assert.That(client.EquipmentController.EquippedConsumables, Is.EqualTo(new[] { "repair_drone" }));
         using var malformed = ItemSnapshotCodec.Encode(host.PlayerSession);
         using var equipmentRows = malformed[8].AsGodotArray();
         using var row = equipmentRows[slot].AsGodotArray();

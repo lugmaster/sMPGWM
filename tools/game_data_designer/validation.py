@@ -1,17 +1,19 @@
-"""Schema and reference checks; runtime gameplay validation remains in the game."""
+"""Shared schema, reference and domain checks for the designer and command-line validator."""
 
 import math
 from ctypes import c_float
 from functools import lru_cache
 import json
+import sys
 
 from jsonschema import Draft7Validator, SchemaError, validators
 
 from .catalog import describe_entities, describe_references, ingredient_quality_kinds, schema_for_path, value_at
+from .ability_rules import ability_errors
 
 
 def _finite_number(checker, value):
-    return type(value) is int or (type(value) is float and math.isfinite(value))
+    return (type(value) is int and abs(value) <= sys.float_info.max) or (type(value) is float and math.isfinite(value))
 
 
 _VALIDATOR = validators.extend(Draft7Validator, type_checker=Draft7Validator.TYPE_CHECKER.redefine_many({
@@ -27,12 +29,23 @@ def schema_validator(schema_json: str):
     return _VALIDATOR(schema)
 
 
+def _location(path, document, pointer):
+    location = '/'.join(str(part) for part in pointer)
+    if len(pointer) >= 2 and isinstance(pointer[1], int):
+        row = document[pointer[0]][pointer[1]]
+        if isinstance(row, dict):
+            owner = row.get('Id') or row.get('Name')
+            if owner:
+                return f'{path}:{location} ({owner})'
+    return f'{path}:{location}'
+
+
 def schema_errors(document, schema: dict, path: str) -> list[str]:
     validator = schema_validator(json.dumps(schema, sort_keys=True))
     errors = []
     for error in validator.iter_errors(document):
-        location = '/'.join(str(part) for part in error.absolute_path)
-        errors.append(f'{path}:{location}: {error.message}')
+        location = _location(path, document, error.absolute_path)
+        errors.append(f'{location}: {error.message}')
         if len(errors) >= 100:
             break
     return errors
@@ -90,13 +103,13 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
         entities[key] = entity
     for reference in describe_references(documents):
         if (reference.target_kind, reference.target_key) not in entities:
-            location = '/'.join(str(part) for part in reference.pointer)
-            errors.append(f'{reference.document}:{location}: unknown {reference.target_kind} reference {reference.target_key!r}')
+            location = _location(reference.document, documents[reference.document], reference.pointer)
+            errors.append(f'{location}: unknown {reference.target_kind} reference {reference.target_key!r}')
         if len(errors) >= 100:
             break
     if not errors:
         errors.extend(_sprite_rules(documents))
-        errors.extend(_projectile_damage_rules(documents))
+        errors.extend(ability_errors(documents, entities))
         errors.extend(_enemy_rules(documents))
         errors.extend(_mass_class_rules(documents))
         errors.extend(_modifier_rules(documents))
@@ -108,14 +121,12 @@ def _equipment_rules(documents, entities):
     errors = []
     items = {key: value_at(documents[entity.document], entity.pointer)
              for (kind, key), entity in entities.items() if kind == 'items'}
-    abilities = {row['Id']: row for row in documents.get('ability_definitions.yml', {}).get('AbilityDefinitions', [])}
-    for item in documents.get('items/hightech_slot.yml', {}).get('Items', []):
-        for ability_id in item.get('AbilityIds', []):
-            ability = abilities[ability_id]
-            costs = ability['Costs']
-            if (ability['CooldownMs'] <= 0 or len(costs) != 1
-                    or costs[0]['StatId'] != 'energy_storage' or costs[0]['Amount'] <= 0):
-                errors.append(f"items/hightech_slot.yml: {item['Id']}: {ability_id} needs a positive energy cost and cooldown")
+    for category in documents.get('items/item_category_definitions.yml', {}).get('Categories', []):
+        key, tab = category['Id'], category['TabCategoryId']
+        if (key in ('drone', 'kit')) != (tab == 'consumable'):
+            errors.append(f'items/item_category_definitions.yml: {key}: only drone and kit belong in consumable')
+        if key == 'psionic_runtime' and (tab != 'modules' or category.get('CanStack') or 'StackLimit' in category):
+            errors.append(f'items/item_category_definitions.yml: {key}: runtimes require modules and cannot stack')
 
     slots = {'engine', 'hull', 'shield_generator', 'reactor', 'battery', 'radar_scanner', 'tool_fixture'}
     special = {'tool_1': 'mining_lasers', 'tool_2': 'repairing_lasers',
@@ -125,6 +136,25 @@ def _equipment_rules(documents, entities):
         equipment = {entry['Slot']: items[entry['ItemId']] for entry in loadout['Equipment']}
         if len(equipment) != len(loadout['Equipment']):
             errors.append(f'{owner}: duplicate equipment slot')
+        grants = {}
+        for entry in loadout['Equipment']:
+            item = items[entry['ItemId']]
+            grants[entry['Slot']] = abilities = {a['AbilityId'] for a in item.get('Abilities', [])}
+            runtime_slots = item.get('RuntimeSlots', {})
+            runtime_ids = entry.get('RuntimeIds', [])
+            if len(runtime_ids) > runtime_slots.get('Count', 0):
+                errors.append(f"{owner}: {item['Id']} has too many RuntimeIds")
+            for runtime_id in runtime_ids:
+                if runtime_id is None:
+                    continue
+                runtime = items[runtime_id]
+                if runtime['CategoryId'] != runtime_slots.get('CategoryId'):
+                    errors.append(f"{owner}: {runtime_id} does not fit {item['Id']}")
+                    continue
+                skill = runtime['Abilities'][0]['AbilityId']
+                if skill in abilities:
+                    errors.append(f"{owner}: {item['Id']} duplicate ability {skill} from {runtime_id}")
+                abilities.add(skill)
         first, second = equipment.get('hightech_slot_1'), equipment.get('hightech_slot_2')
         if first and first == second:
             errors.append(f"{owner}: duplicate high-tech module {first['Id']}")
@@ -148,11 +178,9 @@ def _equipment_rules(documents, entities):
             key, ability = selected['Key'], selected['AbilityId']
             if selected['Kind'] == 'Consumable':
                 consumables.add(key)
-                valid = items[key]['CategoryId'] == 'consumable' and ability in items[key].get('AbilityIds', [])
-            elif selected['Kind'] == 'Equipment':
-                valid = ability in equipment.get(key, {}).get('AbilityIds', [])
+                valid = items[key]['CategoryId'] in ('drone', 'kit') and ability == items[key]['Abilities'][0]['AbilityId']
             else:
-                valid = not key and abilities[ability]['Availability'] == 'AllShips'
+                valid = ability in grants.get(key, ())
             if not valid:
                 errors.append(f'{owner}: {ability} is unavailable from {key}')
         used = len(consumables) + sum(slot in equipment for slot in ('tool_1', 'tool_2'))
@@ -179,23 +207,6 @@ def _mass_class_rules(documents):
         for field in ('RotationFactor', 'AccelerationFactor', 'BrakingFactor'):
             if c_float(row[field]).value <= 0:
                 errors.append(f'{owner}: {field} must stay positive at single precision')
-    return errors
-
-
-def _projectile_damage_rules(documents):
-    projectiles = documents.get('projectile_definitions.yml', {}).get('ProjectileDefinitions', [])
-    area = {row['Id'] for row in projectiles if 'AreaDamage' in row}
-    errors = []
-    for path, document in documents.items():
-        for item in document.get('Items', []):
-            if 'ProjectileId' not in item:
-                continue
-            owner = f"{path}: {item['Id']}"
-            if item['ProjectileId'] in area:
-                if 'Damage' in item or 'DamageSource' in item:
-                    errors.append(f"{owner}: AreaDamage already defines Damage and DamageSource")
-            elif 'Damage' not in item or 'DamageSource' not in item:
-                errors.append(f"{owner}: direct hits require Damage and DamageSource")
     return errors
 
 
@@ -236,9 +247,6 @@ def _enemy_rules(documents):
         owner = f"enemies.yml: {enemy['Name']}"
         if enemy['Name'] in ship_names:
             errors.append(f"{owner}: duplicate ship name in ship_definitions.yml")
-        abilities = {entry['ability'] for entry in enemy['AbilityIds']}
-        if len(abilities) != len(enemy['AbilityIds']):
-            errors.append(f"{owner}: duplicate ability in AbilityIds")
         seen = set()
         stacks = 0
         for drop in enemy['Drops']:

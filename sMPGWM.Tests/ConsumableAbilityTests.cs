@@ -14,7 +14,7 @@ public sealed class ConsumableAbilityTests
     {
         var equipment = context.EquipmentController;
         Support.ItemFixture.Place(context.ItemStore, equipment.ItemContainer, equipment.FindSlot("tool_fixture"), "basic_tool_fixture");
-        Assert.That(equipment.SetConsumable("heal-mock-item", true, equipment.Revision), Is.EqualTo(TransferResult.Success));
+        Assert.That(equipment.SetConsumable("repair_drone", true, equipment.Revision), Is.EqualTo(TransferResult.Success));
     }
 
     [Test]
@@ -26,17 +26,40 @@ public sealed class ConsumableAbilityTests
         var ship = context.PlayerSession.ControlledShip!;
         ship.ShipRuntime.InitializeResources();
         ship.ShipRuntime.SetHealthCurrent(10);
-        context.ItemStore.CreateItems(context.InventoryController.ItemContainer, "heal-mock-item", 3);
+        context.ItemStore.CreateItems(context.InventoryController.ItemContainer, "repair_drone", 3);
         var item = context.InventoryController.InventorySnapshot.Slots[0]!;
         var source = AbilitySource.Consumable(item.DefinitionId, checked((long)item.Id.Value));
-        ship.AbilitySelection.Replace([new("heal", source.Kind, source.Key)]);
-        Assert.That(ship.RequestAbility(abilities, "heal", source, ship, 100), Is.EqualTo(AbilityActivationResult.Accepted));
+        ship.AbilitySelection.Replace([new("raiseHealth", source.Kind, source.Key)]);
+        Assert.That(ship.RequestAbility(abilities, "raiseHealth", source, ship, 100), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(ship.ShipRuntime.Health.Current, Is.EqualTo(45));
         Assert.That(context.InventoryController.InventorySnapshot.Slots[0]!.Count, Is.EqualTo(2));
-        Assert.That(ship.RequestAbility(abilities, "heal", source, ship, 101), Is.EqualTo(AbilityActivationResult.OnCooldown));
+        Assert.That(ship.RequestAbility(abilities, "raiseHealth", source, ship, 101), Is.EqualTo(AbilityActivationResult.OnCooldown));
         Assert.That(context.InventoryController.InventorySnapshot.Slots[0]!.Count, Is.EqualTo(2));
-        Assert.That(ship.RequestAbility(abilities, "heal", source, ship, 280), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(ship.RequestAbility(abilities, "raiseHealth", source, ship, 280), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(context.InventoryController.InventorySnapshot.Slots[0]!.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void SeparateDroneStacksShareOneTimerEvenWhenTheFirstStackIsGone()
+    {
+        using var context = new ShipItemTestContext();
+        EquipHeal(context);
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        var ship = context.PlayerSession.ControlledShip!;
+        ship.ShipRuntime.InitializeResources();
+        ship.ShipRuntime.SetHealthCurrent(10);
+        var inventory = context.InventoryController.ItemContainer;
+        var first = Support.ItemFixture.Place(context.ItemStore, inventory, 0, "repair_drone");
+        var second = Support.ItemFixture.Place(context.ItemStore, inventory, 1, "repair_drone", 2);
+        var source = AbilitySource.Consumable(first.DefinitionId, (long)first.Id.Value);
+        var other = AbilitySource.Consumable(second.DefinitionId, (long)second.Id.Value);
+        ship.AbilitySelection.Replace([new("raiseHealth", source.Kind, source.Key)]);
+        Assert.That(ship.RequestAbility(abilities, "raiseHealth", source, ship, 1), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(inventory.Slots[0], Is.Null);
+        Assert.That(ship.RequestAbility(abilities, "raiseHealth", other, ship, 180), Is.EqualTo(AbilityActivationResult.OnCooldown));
+        Assert.That(context.ItemStore.GetItem(second.Id).Count, Is.EqualTo(2));
+        Assert.That(ship.RequestAbility(abilities, "raiseHealth", other, ship, 181), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(context.ItemStore.GetItem(second.Id).Count, Is.EqualTo(1));
     }
 
     [Test]
@@ -47,12 +70,12 @@ public sealed class ConsumableAbilityTests
         using var foreign = new ShipItemTestContext();
         using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
         var ship = context.PlayerSession.ControlledShip!;
-        foreign.ItemStore.CreateItems(foreign.InventoryController.ItemContainer, "heal-mock-item", 2);
+        foreign.ItemStore.CreateItems(foreign.InventoryController.ItemContainer, "repair_drone", 2);
         var item = foreign.InventoryController.InventorySnapshot.Slots[0]!;
         var source = AbilitySource.Consumable(item.DefinitionId, checked((long)item.Id.Value));
-        Assert.That(ship.RequestAbility(abilities, "heal", source, ship, 1), Is.EqualTo(AbilityActivationResult.AbilityNotSelected));
-        ship.AbilitySelection.Replace([new("heal", source.Kind, source.Key)]);
-        Assert.That(ship.RequestAbility(abilities, "heal", source, ship, 1), Is.EqualTo(AbilityActivationResult.AbilitySourceChanged));
+        Assert.That(ship.RequestAbility(abilities, "raiseHealth", source, ship, 1), Is.EqualTo(AbilityActivationResult.AbilityNotSelected));
+        ship.AbilitySelection.Replace([new("raiseHealth", source.Kind, source.Key)]);
+        Assert.That(ship.RequestAbility(abilities, "raiseHealth", source, ship, 1), Is.EqualTo(AbilityActivationResult.AbilitySourceChanged));
         Assert.That(foreign.InventoryController.InventorySnapshot.Slots[0]!.Count, Is.EqualTo(2));
     }
 
@@ -65,18 +88,18 @@ public sealed class ConsumableAbilityTests
         var ship = context.PlayerSession.ControlledShip!;
         ship.ShipRuntime.InitializeResources();
         ship.ShipRuntime.SetHealthCurrent(10);
-        context.ItemStore.CreateItems(context.InventoryController.ItemContainer, "heal-mock-item", 1);
+        context.ItemStore.CreateItems(context.InventoryController.ItemContainer, "repair_drone", 1);
         var item = context.InventoryController.InventorySnapshot.Slots[0]!;
         var source = AbilitySource.Consumable(item.DefinitionId, checked((long)item.Id.Value));
-        ship.AbilitySelection.Replace([new("heal", source.Kind, source.Key)]);
+        ship.AbilitySelection.Replace([new("raiseHealth", source.Kind, source.Key)]);
         var observed = false;
         ship.ShipRuntime.Changed += () =>
         {
             observed = true;
             Assert.That(context.InventoryController.InventorySnapshot.Slots[0], Is.Null);
-            Assert.That(ship.RequestAbility(abilities, "heal", source, ship, 100), Is.EqualTo(AbilityActivationResult.AbilitySourceChanged));
+            Assert.That(ship.RequestAbility(abilities, "raiseHealth", source, ship, 100), Is.EqualTo(AbilityActivationResult.AbilitySourceChanged));
         };
-        Assert.That(ship.RequestAbility(abilities, "heal", source, ship, 100), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(ship.RequestAbility(abilities, "raiseHealth", source, ship, 100), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(observed, Is.True);
     }
 
@@ -90,39 +113,39 @@ public sealed class ConsumableAbilityTests
         using var hotbar = new ItemHotbarController(context.InventoryController, context.EquipmentController, transfers)
         {
             SupportsAbility = id => GameplayDefinitions.Current.AbilityDefinitions.IsSupported(id, out _),
-            AbilityAvailable = _ => ready
+            AbilityAvailable = (_, _) => ready
         };
-        context.ItemStore.CreateItems(context.InventoryController.ItemContainer, "heal-mock-item", 2);
+        context.ItemStore.CreateItems(context.InventoryController.ItemContainer, "repair_drone", 2);
         var session = transfers.OpenEditSession();
         hotbar.SetEditSession(session);
         Assert.That(hotbar.Assign(new(session, hotbar.Revision, 0, ItemCellAddress.Inventory(0),
             context.InventoryController.InventorySnapshot.Slots[0]!.Id, context.InventoryController.Revision, context.EquipmentController.Revision)), Is.EqualTo(HotbarResult.Success));
-        Assert.That(hotbar.CaptureAbilitySelection(), Is.EqualTo(new[] { new AbilitySelectionEntry("heal", AbilitySourceKind.Consumable, "heal-mock-item") }));
+        Assert.That(hotbar.CaptureAbilitySelection(), Is.EqualTo(new[] { new AbilitySelectionEntry("raiseHealth", AbilitySourceKind.Consumable, "repair_drone") }));
         ready = false;
         Assert.That(hotbar.Resolve(0).Available, Is.False);
         Assert.That(hotbar.Activate(0, _ => Assert.Fail(), _ => Assert.Fail()), Is.EqualTo(HotbarResult.Unavailable));
         ready = true;
         Assert.That(hotbar.Resolve(0).Available, Is.True);
-        Assert.That(hotbar.Entries[0], Is.EqualTo(new ConsumableHotbarBinding("heal-mock-item")));
+        Assert.That(hotbar.Entries[0], Is.EqualTo(new ConsumableHotbarBinding("repair_drone")));
     }
 
     [Test]
-    public void DevelopmentLoadoutSeedsAllFiveConsumables()
+    public void DevelopmentLoadoutSeedsAllEightConsumables()
     {
         using var context = new ShipItemTestContext();
         new DevelopmentLoadout().Equip(context.PlayerSession.ControlledShip!, context.InventoryController);
-        foreach (var id in new[] { "heal", "disrupted", "revive", "onDeathFailSafe", "energyProductionSurge" })
+        foreach (var id in new[] { "salvage_drones", "repair_drone", "shield_stabilizing_drone", "disrupter_drone",
+                     "sabotage_drone", "battery_drones", "weapon_kit", "mining_kit" })
         {
-            var found = false;
+            var quantity = 0;
             foreach (var item in context.InventoryController.InventorySnapshot.Slots)
             {
-                if (item?.DefinitionId != id + "-mock-item") continue;
-                Assert.That(item.Count, Is.EqualTo(20));
-                Assert.That(item.ItemDefinition.CategoryId, Is.EqualTo("consumable"));
-                Assert.That(item.ItemDefinition.AbilityIds, Is.EqualTo(new[] { id }));
-                found = true;
+                if (item?.DefinitionId != id) continue;
+                Assert.That(ItemHotbarPolicy.IsConsumable(item.ItemDefinition), Is.True);
+                Assert.That(item.ItemDefinition.Abilities, Has.Length.EqualTo(1));
+                quantity += item.Count;
             }
-            Assert.That(found, Is.True, id);
+            Assert.That(quantity, Is.EqualTo(20), id);
         }
     }
 }

@@ -21,8 +21,8 @@ class CatalogTests(unittest.TestCase):
 
     def test_bundled_documents_and_all_reference_pointers_are_valid(self):
         self.assertEqual([], validate_documents(self.documents, self.schemas))
-        self.assertEqual(55, len(self.documents))
-        self.assertEqual(56, len(self.schemas))
+        self.assertEqual(56, len(self.documents))
+        self.assertEqual(57, len(self.schemas))
         for reference in describe_references(self.documents):
             self.assertEqual(reference.target_key, value_at(self.documents[reference.document], reference.pointer))
 
@@ -43,14 +43,11 @@ class CatalogTests(unittest.TestCase):
         starter['Equipment'].append({'Slot': 'hightech_slot_1', 'ItemId': 'pale_cyan_shard'})
         starter['Equipment'].extend([{'Slot': 'weapon_2', 'ItemId': 'hercules_mk1'},
                                      {'Slot': 'tool_1', 'ItemId': 'mining_laser_mk1'}])
-        starter['SelectedAbilities'] = [{'Kind': 'Consumable', 'Key': 'heal-mock-item', 'AbilityId': 'heal'}]
+        starter['SelectedAbilities'] = [{'Kind': 'Consumable', 'Key': 'repair_drone', 'AbilityId': 'raiseHealth'}]
         documents['items/tool_fixture.yml']['Items'][0]['ToolSlots'] = 1
-        abilities = documents['ability_definitions.yml']['AbilityDefinitions']
-        next(row for row in abilities if row['Id'] == 'cloak')['Costs'] = []
         errors = validate_documents(documents, self.schemas)
         for expected in ('duplicate high-tech module', 'does not fit weapon_2', 'insufficient tool slots',
-                         'pale_cyan_shard does not fit hightech_slot_1',
-                         'cloak needs a positive energy cost'):
+                         'pale_cyan_shard does not fit hightech_slot_1'):
             self.assertTrue(any(expected in error for error in errors), errors)
 
     def test_collection_metadata_points_to_editable_lists(self):
@@ -58,6 +55,93 @@ class CatalogTests(unittest.TestCase):
             self.assertIsInstance(value_at(self.documents[collection.document], collection.pointer), list)
         for entity in describe_entities(self.documents):
             self.assertEqual(entity.key, value_at(self.documents[entity.document], entity.pointer)[entity.key_field])
+
+    def test_runtime_slots_reject_invalid_loadouts_and_duplicate_skills(self):
+        documents = copy.deepcopy(self.documents)
+        starter = documents['loadouts/loadouts.yml']['Loadouts'][0]
+        amplifier = dict(Slot='hightech_slot_1', ItemId='psionic_amplifier')
+        starter['Equipment'].append(amplifier)
+        runtimes = documents['items/psionic_runtime.yml']['Items']
+        runtime = runtimes[0]['Id']
+        runtimes.append(dict(runtimes[0], Id='custom_runtime'))
+        for slots in ([runtime, None, runtime], [runtime, 'custom_runtime'], [None, 'repair_drone'],
+                      [None, None, None, None], ['unknown_runtime']):
+            with self.subTest(slots=slots):
+                amplifier['RuntimeIds'] = slots
+                errors = validate_documents(documents, self.schemas)
+                self.assertTrue(any('loadouts/loadouts.yml' in error and 'starter' in error for error in errors), errors)
+        amplifier['RuntimeIds'] = [None, runtime, None]
+        self.assertEqual([], validate_documents(documents, self.schemas))
+
+    def test_cycle_across_projectile_ability_and_expiry_hook_reports_owners(self):
+        documents = copy.deepcopy(self.documents)
+        projectiles = documents['projectile_definitions.yml']['ProjectileDefinitions']
+        emp = next(row for row in projectiles if row['Id'] == 'empBall')
+        emp['Abilities'][0]['AbilityId'] = 'delayedExplosion'
+        behaviours = documents['behaviour_definitions.yml']['BehaviourDefinitions']
+        next(row for row in behaviours if row['Id'] == 'delayedExplosion')['OnExpireEffectId'] = 'disruptiveExplosion'
+        errors = validate_documents(documents, self.schemas)
+        for name in ('cycle', 'projectile_definitions.yml', 'empBall', 'delayedExplosion', 'disruptiveExplosion'):
+            self.assertTrue(any(name in error for error in errors), errors)
+
+    def test_impact_and_ai_targeting_rejections_name_both_source_and_skill(self):
+        documents = copy.deepcopy(self.documents)
+        projectiles = documents['projectile_definitions.yml']['ProjectileDefinitions']
+        emp = next(row for row in projectiles if row['Id'] == 'empBall')
+        emp['Abilities'][0]['AbilityId'] = 'raiseHealth'
+        documents['enemies.yml']['Enemies'][0]['Abilities'] = [dict(AbilityId='psionic_drain', CooldownMs=0, Costs=[])]
+        errors = validate_documents(documents, self.schemas)
+        self.assertTrue(any('empBall' in error and 'raiseHealth' in error for error in errors), errors)
+        self.assertTrue(any('alien_fighter' in error and 'psionic_drain' in error for error in errors), errors)
+
+    def test_consumable_targets_follow_category_without_changing_shared_abilities(self):
+        documents = copy.deepcopy(self.documents)
+        items = documents['items/consumable.yml']['Items']
+        item = next(row for row in items if row['Id'] == 'repair_drone')
+        for category, allowed, invalid in (
+                ('drone', ('shieldRecharge', 'disruptiveExplosion', 'salvageDrones'), ('shieldBlock',)),
+                ('kit', ('shieldBlock', 'disrupted', 'raiseHealth'), ('salvageDrones', 'disruptiveExplosion'))):
+            item['CategoryId'] = category
+            for skill in allowed + invalid + ('psionic_drain', 'shortRangeTeleport', 'cloak'):
+                with self.subTest(category=category, skill=skill):
+                    item['Abilities'][0]['AbilityId'] = skill
+                    errors = validate_documents(documents, self.schemas)
+                    if skill in allowed:
+                        self.assertEqual([], errors)
+                    else:
+                        expected = ('items/consumable.yml', 'repair_drone', category, skill)
+                        self.assertTrue(any(all(name in error for name in expected) for error in errors), errors)
+        self.assertEqual(self.documents['ability_definitions.yml'], documents['ability_definitions.yml'])
+
+    def test_temporary_area_radius_must_survive_single_precision_and_square_safely(self):
+        documents = copy.deepcopy(self.documents)
+        targeting = documents['targeting_definitions.yml']['TargetingDefinitions']
+        profile = next(row for row in targeting if row['Id'] == 'hostileArea')
+        for radius in (1e-50, 2e19):
+            with self.subTest(radius=radius):
+                profile['Radius'] = radius
+                errors = validate_documents(documents, self.schemas)
+                self.assertTrue(any('psionic_drain' in error and 'hostileArea' in error and 'Radius' in error
+                                    for error in errors), errors)
+
+    def test_projectile_cannot_require_a_second_direct_cast(self):
+        documents = copy.deepcopy(self.documents)
+        projectiles = documents['projectile_definitions.yml']['ProjectileDefinitions']
+        rocket = next(row for row in projectiles if row['Id'] == 'hazardous_rocket')
+        rocket['Abilities'][0]['AbilityId'] = 'disruptiveExplosion'
+        errors = validate_documents(documents, self.schemas)
+        self.assertTrue(any('hazardous_rocket' in error and 'disruptiveExplosion' in error for error in errors), errors)
+
+    def test_excessive_depth_is_rejected_when_children_are_defined_first(self):
+        documents = copy.deepcopy(self.documents)
+        effects = documents['effect_definitions.yml']['EffectDefinitions']
+        sequence = next(row for row in effects if row['Id'] == 'removeDisrupted')
+        child = 'restoreEnergy'
+        for index in range(33):
+            effects.append(dict(sequence, Id=f'nested{index}', EffectIds=[child]))
+            child = effects[-1]['Id']
+        errors = validate_documents(documents, self.schemas)
+        self.assertTrue(any('32 levels' in error and 'nested' in error for error in errors), errors)
 
     def test_references_cover_nested_gameplay_and_worlds(self):
         kinds = {reference.target_kind for reference in describe_references(self.documents)}
@@ -78,10 +162,10 @@ class CatalogTests(unittest.TestCase):
 
     def test_enemy_relations_and_resource_picker(self):
         documents = copy.deepcopy(self.documents)
-        documents['enemies.yml']['Enemies'][0]['AbilityIds'] = [{'ability': 'shieldCapacityBoost', 'cooldown': 10}]
+        documents['enemies.yml']['Enemies'][0]['Abilities'] = [{'Costs': [], 'AbilityId': 'shieldCapacityBoost', 'CooldownMs': 10000}]
         refs = {ref.pointer: ref.target_kind for ref in describe_references(documents)
                 if ref.document == 'enemies.yml'}
-        self.assertEqual('abilities', refs['Enemies', 0, 'AbilityIds', 0, 'ability'])
+        self.assertEqual('abilities', refs['Enemies', 0, 'Abilities', 0, 'AbilityId'])
         self.assertEqual('ship_presentations', refs['Enemies', 0, 'PresentationId'])
         self.assertEqual('weapon_presentations', refs['Enemies', 0, 'Weapon', 'PresentationId'])
         self.assertEqual('damage', refs['Enemies', 0, 'Weapon', 'DamageSource'])
@@ -93,7 +177,7 @@ class CatalogTests(unittest.TestCase):
     def test_presentations_have_separate_pickers_and_references(self):
         ships = {'ship_definitions.yml', 'enemies.yml'}
         stations = {'space_station_definitions.yml'}
-        weapons = {'items/light_weapon.yml', 'items/medium_weapon.yml', 'items/heavy_weapon.yml', 'enemies.yml'}
+        weapons = {'items/light_weapon.yml', 'items/medium_weapon.yml', 'items/heavy_weapon.yml', 'enemies.yml', 'effect_definitions.yml'}
         tools = {'items/mining_laser.yml', 'items/repairing_laser.yml'}
         for kind, expected, wrong_id in (('ship_presentations', ships, 'laser_standard'),
                                          ('space_station_presentations', stations, 'fighter'),
@@ -186,7 +270,7 @@ class CatalogTests(unittest.TestCase):
             (dict(SupplyMode='Energy', AmmoCapacity=0, ReloadDuration=0), True),
             (dict(SupplyMode='Energy', AmmoCapacity=1), False),
             (dict(SupplyMode='Energy', ReloadDuration=1), False),
-            (dict(SupplyMode='Energy', EnergyPerShot=1), False),
+            (dict(SupplyMode='Energy', EnergyPerShot=-1), False),
             (dict(SupplyMode='Ammunition', AmmoCapacity=7, ReloadDuration=1500), True),
             (dict(SupplyMode='Ammunition', AmmoCapacity=7), False),
             (dict(SupplyMode='Ammunition', ReloadDuration=1500), False),
@@ -207,11 +291,11 @@ class CatalogTests(unittest.TestCase):
             (('Equipment',), []),
             (('ShieldCapacity',), 0),
             (('RechargeTime',), 0),
-            (('AbilityIds',), ['shieldCapacityBoost']),
-            (('AbilityIds',), [{'ability': 'missingAbility', 'cooldown': 10}]),
-            (('AbilityIds',), [{'ability': 'shieldCapacityBoost', 'cooldown': -1}]),
-            (('AbilityIds',), [{'ability': 'shieldCapacityBoost', 'cooldown': 10},
-                               {'ability': 'shieldCapacityBoost', 'cooldown': 20}]),
+            (('Abilities',), ['shieldCapacityBoost']),
+            (('Abilities',), [{'Costs': [], 'AbilityId': 'missingAbility', 'CooldownMs': 10000}]),
+            (('Abilities',), [{'Costs': [], 'AbilityId': 'shieldCapacityBoost', 'CooldownMs': -1}]),
+            (('Abilities',), [{'Costs': [], 'AbilityId': 'shieldCapacityBoost', 'CooldownMs': 10000},
+                               {'Costs': [], 'AbilityId': 'shieldCapacityBoost', 'CooldownMs': 20000}]),
             (('Drops', 0, 'Quantity'), 0),
             (('Drops', 0, 'Quantity'), 1.5),
             (('Drops', 0, 'ItemId'), 'ion_thruster'),

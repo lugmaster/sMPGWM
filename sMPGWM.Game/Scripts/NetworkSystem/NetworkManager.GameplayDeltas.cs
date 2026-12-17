@@ -19,7 +19,7 @@ public partial class NetworkManager
     private void PrepareGameplayReplication(sMPGWM.Scripts.ShipSystem.ShipController ship)
     {
         if (NetworkStartupData.Role != NetworkRole.Host) return;
-        if (!_gameplayPublishers.ContainsKey(ship.EntityId)) _gameplayPublishers.Add(ship.EntityId, new());
+        if (!_gameplayPublishers.ContainsKey(ship.EntityId)) _gameplayPublishers.Add(ship.EntityId, new(GetNetworkEntityIndex));
     }
 
     private void PruneGameplayDeltas()
@@ -61,7 +61,7 @@ public partial class NetworkManager
     private void SeedGameplayDeltas(GameplaySnapshotEntry[] entries)
     {
         foreach (var entry in entries)
-            if (GameWorld.Entities.TryGetValue(entry.Entity, out var ship)) _gameplayReceiver.Seed(entry.Entity, ship);
+            if (GameWorld.Entities.TryGetValue(entry.Entity, out var ship)) _gameplayReceiver.Seed(entry.Entity, ship, GetNetworkEntityIndex);
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]

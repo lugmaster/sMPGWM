@@ -44,11 +44,11 @@ BehaviourDefinitions:
   Icon: IconsOne.Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
 - Id: infection
   DisplayName: Infection
-  Description: "Each independent stack contributes three additive baseline penalties."
+  Description: "Slow the ship, reduce energy production and accumulate a temporary maximum health penalty."
   Disposition: Debuff
   Lifetime:
     Kind: Timed
-    DurationMs: 1500
+    DurationMs: 5000
   Stacking:
     Scope: PerTargetDefinition
     Policy: Independent
@@ -76,6 +76,19 @@ BehaviourDefinitions:
   - infectionImmune
   BlockedPolicy: Suppress
   Icon: IconsOne.Hats.GasMaskCommando
+  PeriodicAccumulator:
+    IntervalMs: 1000
+    FirstTick: AfterInterval
+    TickAtExpiration: false
+    Modifier:
+      StatId: health
+      ValueKind: Maximum
+      Operation: AddBaselineFraction
+      Value: -0.02
+    BlockedByConditions:
+    - invulnerable
+    BlockedTickPolicy: Skip
+    MaxPerTarget: 0.2
 - Id: onDeathFailSafe
   DisplayName: Death Fail Safe
   Description: "Once, prevent a lethal damage result and set Health to 10% maximum before death commits."
@@ -134,6 +147,7 @@ BehaviourDefinitions:
   Stacking:
     Scope: PerTargetDefinition
     Policy: Discard
+    MaxStacks: 1
   OrdinaryRemoval: true
   ClassificationIds:
   - energyStorageMalfunction
@@ -149,35 +163,7 @@ BehaviourDefinitions:
   BlockedPolicy: Remove
   OnApplyEffectId: removeProductionBuffs
   Icon: IconsOne.Software.MobileCarrierSignalNoneDisabled
-- Id: maxHealthRot
-  DisplayName: Max Health Rot
-  Description: "Each successful periodic tick accumulates a temporary capacity penalty; removing it never heals."
-  Disposition: Debuff
-  Lifetime:
-    Kind: Timed
-    DurationMs: 5000
-  Stacking:
-    Scope: PerTargetDefinition
-    Policy: Independent
-    Overflow: ReplaceOldest
-    MaxStacks: 5
-  OrdinaryRemoval: true
-  ClassificationIds:
-  - infection
-  PeriodicAccumulator:
-    IntervalMs: 1000
-    FirstTick: AfterInterval
-    TickAtExpiration: false
-    Modifier:
-      StatId: health
-      ValueKind: Maximum
-      Operation: AddBaselineFraction
-      Value: -0.05
-    BlockedByConditions:
-    - invulnerable
-    BlockedTickPolicy: Skip
-  GrantedConditionsAfterFirstTick:
-  - infected
+  FadeOutMs: 1000
 - Id: overheating
   DisplayName: Overheating
   Description: "Increase attack rate, then apply the penalty on expiration or early removal except death."
@@ -244,3 +230,37 @@ BehaviourDefinitions:
     Operation: AddFlat
     Value: 50
   Icon: IconsOne.Weather.SunnyWarmHotSummerSeason
+- Id: energyProductionPenalty
+  DisplayName: Energy Production Penalty
+  Description: "Reduce the target's energy production by 25% for 2.5 seconds."
+  Disposition: Debuff
+  Lifetime:
+    Kind: Timed
+    DurationMs: 2500
+  Stacking:
+    Scope: PerTargetDefinition
+    Policy: RefreshDuration
+  OrdinaryRemoval: true
+  Modifiers:
+  - StatId: energy_production
+    ValueKind: Value
+    Operation: AddBaselineFraction
+    Value: -0.25
+  Icon: IconsOne.Software.MobileCarrierSignalNoneDisabled
+- Id: miningEfficiencyBoost
+  DisplayName: Mining Efficiency Boost
+  Description: "Increase mining efficiency by 20 percentage points for ten seconds."
+  Disposition: Buff
+  Lifetime:
+    Kind: Timed
+    DurationMs: 10000
+  Stacking:
+    Scope: PerTargetDefinition
+    Policy: RefreshDuration
+  OrdinaryRemoval: true
+  Modifiers:
+  - StatId: mining_efficiency
+    ValueKind: Value
+    Operation: AddFlat
+    Value: 0.2
+  Icon: IconsTwo.Lorc.BubblingBeam

@@ -73,7 +73,7 @@ public sealed class ReplicationBoundaryTests
     public void EquipmentSourcesRequireCurrentIdentity()
     {
         using var items = new ShipItemTestContext();
-        var ability = GameplayTestData.Load().AbilityDefinitions.GetById("shieldCapacityBoost");
+        var ability = GameplayTestData.Load().AbilityDefinitions.GetById("shieldRecharge");
         var state = ShipRuntimeFixture.WithShield(100, 40);
         items.ItemStore.CreateItems(items.InventoryController.ItemContainer, "electromagnetic_deflector", 2);
         var first = items.InventoryController.InventorySnapshot.Slots[0]!;
@@ -81,10 +81,10 @@ public sealed class ReplicationBoundaryTests
         Assert.That(items.Transfer(new(0, ItemCellAddress.Inventory(0), first.Id, ItemCellAddress.Equipment("shield_generator"), null,
             items.InventoryController.Revision, items.EquipmentController.Revision)), Is.EqualTo(TransferResult.Success));
         var source = AbilitySource.Equipment("shield_generator", (long)first.Id.Value);
-        Assert.That(source.IsAvailable(ability, state, items.EquipmentController), Is.True);
+        Assert.That(source.TryResolve(ability.Id, items.EquipmentController, null, out _, out _), Is.True);
         Assert.That(items.Transfer(new(0, ItemCellAddress.Inventory(1), second.Id, ItemCellAddress.Equipment("shield_generator"), first.Id,
             items.InventoryController.Revision, items.EquipmentController.Revision)), Is.EqualTo(TransferResult.Success));
-        Assert.That(source.IsAvailable(ability, state, items.EquipmentController), Is.False);
-        Assert.That(AbilitySource.Equipment("shield_generator", (long)second.Id.Value).IsAvailable(ability, state, items.EquipmentController), Is.True);
+        Assert.That(source.TryResolve(ability.Id, items.EquipmentController, null, out _, out _), Is.False);
+        Assert.That(AbilitySource.Equipment("shield_generator", (long)second.Id.Value).TryResolve(ability.Id, items.EquipmentController, null, out _, out _), Is.True);
     }
 }

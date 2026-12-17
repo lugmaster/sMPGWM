@@ -28,7 +28,7 @@ public sealed class ScannerSummaryTests
         var abilities = target.Definition.Enemy!.Abilities;
         Assert.That(summary.AbilityDefinitionIds.Length, Is.EqualTo(abilities.Count));
         for (var i = 0; i < abilities.Count; i++)
-            Assert.That(summary.AbilityDefinitionIds[i], Is.EqualTo(abilities[i].Ability));
+            Assert.That(summary.AbilityDefinitionIds[i], Is.EqualTo(abilities[i].AbilityId));
         using var payload = ScannerSummaryCodec.Encode(summary);
         Assert.That(ScannerSummaryCodec.TryDecode(payload, GameplayDefinitions.Current, out var decoded), Is.True);
         Assert.That(decoded!.Weapons.ToArray(), Is.EqualTo(summary.Weapons.ToArray()));
@@ -42,15 +42,15 @@ public sealed class ScannerSummaryTests
         var target = context.GameWorld.Players[1].ControlledShip!;
         target.EquipmentController.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_1"]);
         target.AbilitySelection.Replace([
-            new("shieldCapacityBoost", AbilitySourceKind.Equipment, "shield_generator"),
-            new("shieldCapacityBoost", AbilitySourceKind.Grant, "pilot"),
-            new("revive", AbilitySourceKind.AllShips, "")]);
+            new("shieldRecharge", AbilitySourceKind.Equipment, "shield_generator"),
+            new("shieldCapacityBoost", AbilitySourceKind.Consumable, "shield_stabilizing_drone"),
+            new("shieldRecharge", AbilitySourceKind.Equipment, "shield_generator")]);
 
         var summary = new ScannerSummaryService().GetSummary(target);
         Assert.That(summary.Weapons.Length, Is.EqualTo(1));
         Assert.That(summary.Weapons[0].Groups, Is.EqualTo(3));
         Assert.That(summary.Weapons[0].SustainedDps, Is.GreaterThan(0));
-        Assert.That(summary.AbilityDefinitionIds.ToArray(), Is.EqualTo(new[] { "shieldCapacityBoost", "revive" }));
+        Assert.That(summary.AbilityDefinitionIds.ToArray(), Is.EqualTo(new[] { "shieldRecharge" }));
     }
 
     [Test]
@@ -72,7 +72,7 @@ public sealed class ScannerSummaryTests
         context.GameWorld.ApproveSpawn(1, PlayerStartupData.Create());
         var target = context.GameWorld.Players[1].ControlledShip!;
         target.EquipmentController.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_1"]);
-        target.AbilitySelection.Replace([new("revive", AbilitySourceKind.AllShips, "")]);
+        target.AbilitySelection.Replace([new("shieldRecharge", AbilitySourceKind.Equipment, "shield_generator")]);
         var service = new ScannerSummaryService();
         var original = service.GetSummary(target);
 
@@ -92,9 +92,9 @@ public sealed class ScannerSummaryTests
     public void CodecRoundTripPreservesSummaryUsingPackedAbilityIds()
     {
         var summary = new ScannerSummary(7,
-            [new ScannerWeaponSummary(7, 3, "vulcan_mk1", 10, "physical")], ["revive"]);
+            [new ScannerWeaponSummary(7, 3, "vulcan_mk1", 10, "physical")], ["shieldRecharge"]);
         using var payload = ScannerSummaryCodec.Encode(summary);
-        Assert.That(payload[2].VariantType, Is.EqualTo(Variant.Type.PackedStringArray));
+        Assert.That(payload[2].VariantType, Is.EqualTo(Variant.Type.PackedInt32Array));
         Assert.That(ScannerSummaryCodec.TryDecode(payload, GameplayDefinitions.Current, out var decoded), Is.True);
         Assert.That(decoded!.Revision, Is.EqualTo(summary.Revision));
         Assert.That(decoded.Weapons.ToArray(), Is.EqualTo(summary.Weapons.ToArray()));
@@ -115,7 +115,7 @@ public sealed class ScannerSummaryTests
     {
         using var row = new Array { 7, 3, "vulcan_mk1", 10d, "physical" };
         using var rows = new Array { row };
-        using var payload = new Array { 1L, rows, new[] { "revive" } };
+        using var payload = new Array { 1L, rows, new[] { 0 } };
         switch (fault)
         {
             case "nan": row[3] = double.NaN; break;
@@ -125,8 +125,8 @@ public sealed class ScannerSummaryTests
             case "weapon": row[2] = "missing"; break;
             case "source": row[4] = "missing"; break;
             case "ability": payload[2] = new[] { "missing" }; break;
-            case "ability metadata": using (var metadata = new Array { "revive", 1 }) payload[2] = metadata; break;
-            case "duplicates": payload[2] = new[] { "revive", "revive" }; break;
+            case "ability metadata": using (var metadata = new Array { "shieldRecharge", 1 }) payload[2] = metadata; break;
+            case "duplicates": payload[2] = new[] { 0, 0 }; break;
             case "oversized": for (var i = 0; i < ScannerSummaryService.MaximumWeapons; i++) rows.Add(row); break;
             case "revision": payload[0] = 0L; break;
         }

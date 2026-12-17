@@ -18,11 +18,11 @@ public sealed class PlayerSession : IDisposable
     internal long ReplicaGeneration { get; set; } = -1;
 
 
-    public TransferResult Transfer(TransferRequest request)
+    public TransferResult Transfer(TransferRequest request, long tick = 0)
     {
         if (_disposed) return TransferResult.Disposed;
         if (ControlledShip is not { } ship) return TransferResult.InvalidSession;
-        return ship.RequestItemTransfer(request);
+        return ship.RequestItemTransfer(request, tick);
     }
 
     public void Dispose()

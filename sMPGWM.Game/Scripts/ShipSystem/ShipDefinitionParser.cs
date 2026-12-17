@@ -36,13 +36,14 @@ internal static class ShipDefinitionParser
         foreach (var property in ((JObject)row).Properties())
             Require(property.Name switch
             {
-                "Name" or "Description" or "PresentationId" or "Health" or "Mass" => true,
+                "Name" or "Description" or "PresentationId" or "Health" or "Mass" or "Mechanical" => true,
                 "StatModifiers" => !enemy,
                 "Speed" or "RotationSpeed" or "Acceleration" or "Armor" or "ShieldCapacity" or
-                    "RechargeTime" or "DownTime" or "Weapon" or "Drops" or "AbilityIds" => enemy,
+                    "RechargeTime" or "DownTime" or "Weapon" or "Drops" or "Abilities" or "EnergyConsumption" or "EnergyStorage" or "EnergyProduction" => enemy,
                 _ => false
             }, property.Name);
         name = Text("Name");
+        Require(row["Mechanical"]?.Type == JTokenType.Boolean, "Mechanical");
         var description = Text("Description");
         var presentationId = Text("PresentationId");
         if (!presentations.TryGetById(presentationId, out var presentation))
@@ -54,6 +55,7 @@ internal static class ShipDefinitionParser
         if (enemyWeapons != null)
             return new ShipDefinition(name, description, presentation, new(), mass, health)
             {
+                Mechanical = (bool)row["Mechanical"]!,
                 Enemy = ParseEnemy(row, health, mass, enemyWeapons)
             };
         Require(row["StatModifiers"] is JObject, "StatModifiers");
@@ -71,7 +73,7 @@ internal static class ShipDefinitionParser
             Armor = Modifier("Armor"), RechargeTime = Modifier("RechargeTime"), DownTime = Modifier("DownTime"),
             EnergyProduction = Modifier("EnergyProduction"), EnergyStorage = Modifier("EnergyStorage")
         };
-        return new ShipDefinition(name, description, presentation, stats, mass, health);
+        return new ShipDefinition(name, description, presentation, stats, mass, health) { Mechanical = (bool)row["Mechanical"]! };
     }
 
     private static EnemyDefinition ParseEnemy(JToken row, double health, double mass, WeaponCatalogues weapons)
@@ -80,11 +82,11 @@ internal static class ShipDefinitionParser
         var acceleration = (float)Number(row, "Acceleration");
         var stats = new ResolvedShipStats(speed, speed, (float)Number(row, "RotationSpeed"), acceleration, acceleration,
             mass, Number(row, "Armor"), Number(row, "ShieldCapacity"), Number(row, "RechargeTime"), Number(row, "DownTime"),
-            0, 0, 0) { HealthCapacity = health };
+            Number(row, "EnergyProduction"), Number(row, "EnergyConsumption"), Number(row, "EnergyStorage")) { HealthCapacity = health };
         if (!stats.IsValid || (stats.ShieldCapacity > 0 ? stats.RechargeTime == 0 : stats.RechargeTime != 0 || stats.DownTime != 0))
             throw new ArgumentException("Enemy stats or shield recharge times are invalid.");
-        if (row["Weapon"] is not JObject weapon || row["Drops"] is not JArray drops || row["AbilityIds"] is not JArray abilities)
-            throw new ArgumentException("Enemies require Weapon, Drops and AbilityIds.");
+        if (row["Weapon"] is not JObject weapon || row["Drops"] is not JArray drops || row["Abilities"] is not JArray abilities)
+            throw new ArgumentException("Enemies require Weapon, Drops and Abilities.");
         var delivery = EnumValue<WeaponDeliveryType>(weapon, "DeliveryType");
         var source = weapons.DamageSource(Text(weapon, "DamageSource"));
         var interaction = source.Interaction(delivery);
@@ -94,15 +96,16 @@ internal static class ShipDefinitionParser
             Number(weapon, "Range"), Number(weapon, "SpreadDegrees"), (int?)weapon["AmmoCapacity"] ?? 0,
             OptionalNumber(weapon, "ReloadDuration") ?? 0)
         {
+            EnergyPerShot = Number(weapon, "EnergyPerShot"),
             ArmorPenetrationPercent = interaction.ArmorPenetrationPercent,
             ShieldDamageMultiplier = interaction.ShieldDamageMultiplier,
             HullDamageMultiplier = interaction.HullDamageMultiplier
         };
-        if (attack.DeliveryType != WeaponDeliveryType.HitScan)
+        if (attack.EnergyPerShot < 0 || attack.DeliveryType != WeaponDeliveryType.HitScan)
             throw new ArgumentException("Unsupported enemy Weapon delivery.");
         try { WeaponValueResolver.Resolve(attack); }
         catch (InvalidOperationException error) { throw new ArgumentException(error.Message, error); }
-        return new(stats, List(abilities, entry => new EnemyAbility(Text(entry, "ability"), Number(entry, "cooldown"))),
+        return new(stats, Abilities(abilities),
             List(drops, drop => new EnemyDrop(Text(drop, "ItemId"), (int)drop["Quantity"]!)), attack);
     }
 }

@@ -182,7 +182,7 @@ public partial class ShotPresentationController : Node2D
         }
         var angle = flight.Velocity.Angle();
         if (flight.Kind == ProjectileEventKind.Launch)
-            PlayLaunch(flight.Profile, flight.Muzzle, flight.Tick, now, local, flight.Origin, angle, shooter);
+            PlayLaunch(flight.Profile, flight.Muzzle, flight.Tick, now, local, flight.Origin, angle, flight.IsAbility ? null : shooter);
         var duration = flight.DurationTicks * SimulationTiming.DeltaSeconds;
         var start = flight.Tick * SimulationTiming.DeltaSeconds;
         var seconds = now * SimulationTiming.DeltaSeconds;

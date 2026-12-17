@@ -14,6 +14,7 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
     internal Func<ItemCellBinding, ItemCellBinding, bool, TransferResult?>? Placement { get; set; }
     internal Func<string, long, bool, TransferResult>? EquipConsumable { get; set; }
     internal Action<ItemCellBinding, ItemCellBinding>? Placed { get; set; }
+    internal Action<ItemEntity, HotbarAssignmentRequest>? ChooseAbility { get; set; }
     internal Action<TransferResult>? PlacementCompleted { get; set; }
     private ulong _session;
     private long _inventoryRevision;
@@ -123,7 +124,7 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
         ? HotbarResult.IneligibleSource : _hotbar.Clear(_session, target.Revision, target.HotbarPosition!.Value);
 
     internal static bool SameCell(ItemCellBinding left, ItemCellBinding right) =>
-        left.ConsumableId == right.ConsumableId && left.IsHotbar == right.IsHotbar && (left.IsHotbar ? left.HotbarPosition == right.HotbarPosition : left.Location == right.Location);
+        left.RuntimeSlot == right.RuntimeSlot && left.ConsumableId == right.ConsumableId && left.IsHotbar == right.IsHotbar && (left.IsHotbar ? left.HotbarPosition == right.HotbarPosition : left.Location == right.Location);
 
     private TransferResult Evaluate(ItemCellBinding target, bool commit, Action<IReadOnlyList<ItemEntity?>>? previewEquipment = null)
     {
@@ -140,6 +141,8 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
             }
             if (target.Revision != (target.Location.InventoryAddress.HasValue ? _inventoryRevision : _equipmentRevision))
                 return TransferResult.StaleRevision;
+            if (source.RuntimeSlot != null && target.Address < 0 ||
+                target.RuntimeSlot != null && source.Address < 0) return TransferResult.IncompatiblePlacement;
             var transferValidation = transfers.Validate(Request(target), previewEquipment);
             if (transferValidation != TransferResult.Success) return transferValidation;
             var placement = Placement?.Invoke(source, target, commit);
@@ -159,15 +162,27 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
             return commit ? Convert(_hotbar.Move(_session, _hotbarRevision, source.HotbarPosition!.Value, target.HotbarPosition.Value)) :
                 Convert(_hotbar.ValidateMove(_session, _hotbarRevision, source.HotbarPosition!.Value, target.HotbarPosition.Value));
         var request = new HotbarAssignmentRequest(_session, _hotbarRevision, target.HotbarPosition.Value,
-            source.Location, source.Entity!.Id, _inventoryRevision, _equipmentRevision);
+            source.Location, source.ModuleId ?? source.Entity!.Id, _inventoryRevision, _equipmentRevision);
+        if (source.RuntimeSlot != null)
+            request = request with { AbilityId = source.Entity!.GetAbility(0).AbilityId };
+        else if (source.SlotKey != null && source.Entity!.AbilityCount > 1)
+        {
+            var result = _hotbar.ValidateAssignment(request);
+            if (result != HotbarResult.Success) return Convert(result);
+            if (commit && ChooseAbility != null)
+            {
+                ChooseAbility(source.Entity, request);
+                return TransferResult.Pending;
+            }
+        }
         return Convert(commit ? _hotbar.Assign(request) : _hotbar.ValidateAssignment(request));
     }
 
-    private TransferRequest Request(ItemCellBinding target) => new(_session, Source!.Location, Source.Entity!.Id,
-        target.Location, target.Entity?.Id,
+    private TransferRequest Request(ItemCellBinding target) => new(_session, Source!.Location, Source.ModuleId ?? Source.Entity!.Id,
+        target.Location, target.ModuleId ?? target.Entity?.Id,
         target.Location.InventoryAddress.HasValue ? target.Revision : _inventoryRevision,
         target.Location.EquipmentSlotKey != null ? target.Revision : _equipmentRevision,
-        Quantity < Source.Entity.Count ? Quantity : null);
+        Quantity < Source.Entity!.Count ? Quantity : null, Source.RuntimeSlot ?? target.RuntimeSlot);
 
     private static TransferResult Convert(HotbarResult result) => result switch
     {

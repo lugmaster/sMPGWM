@@ -4,6 +4,7 @@ namespace sMPGWM.Scripts.ShipSystem;
 
 public sealed record ShipDefinition : GameplayDefinition
 {
+    public bool Mechanical { get; init; }
     public string Name { get; }
     public EnemyDefinition? Enemy { get; init; }
     public ShipPresentationDefinition Presentation { get; }

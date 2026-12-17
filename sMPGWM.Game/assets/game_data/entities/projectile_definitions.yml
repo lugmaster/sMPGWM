@@ -1,94 +1,46 @@
 Version: "4.0"
 SchemaVersion: "4.0"
+Flights:
+- Id: unguided
+  Speed: 800
+  MaxLifetimeMs: 5000
+  Collision: FirstHostileShipOrWorld
+  ExpireWithoutImpact: Discard
+- Id: guided_rocket
+  Speed: 750
+  MaxLifetimeMs: 3000
+  Collision: FirstHostileShipOrWorld
+  ExpireWithoutImpact: Discard
+  Guidance:
+    TurnRateDegreesPerSecond: 90
+    BreakAngleDegrees: 60
 ProjectileDefinitions:
 - Id: empBall
   DisplayName: EMP Ball
-  Description: "Projectile delivering disruption at impact."
-  Speed: 800
-  MaxLifetimeMs: 5000
-  Collision: FirstHostileShipOrWorld
-  ExpireWithoutImpact: Discard
-- Id: infectionBolt
-  DisplayName: Infection Bolt
-  Description: "Projectile delivering Infection to its hit ship."
-  Speed: 900
-  MaxLifetimeMs: 5000
-  Collision: FirstHostileShipOrWorld
-  ExpireWithoutImpact: Discard
+  Description: "Disrupts hostile mechanical ships in the blast."
+  FlightId: unguided
+  BlastRadius: 200
+  Abilities:
+  - AbilityId: disrupted
+    CooldownMs: 0
+    Costs: []
 - Id: heavy_canon_standard
   DisplayName: Heavy Cannon Round
   Description: "A heavy physical projectile fired by Hercules weapons."
-  Speed: 800
-  MaxLifetimeMs: 5000
-  Collision: FirstHostileShipOrWorld
-  ExpireWithoutImpact: Discard
-- Id: rocket_mk1
-  DisplayName: Rocket Mk1
-  Description: "A guided rocket with a physical blast."
-  Speed: 750
-  MaxLifetimeMs: 3000
-  Collision: FirstHostileShipOrWorld
-  ExpireWithoutImpact: Discard
-  Guidance:
-    TurnRateDegreesPerSecond: 90
-    BreakAngleDegrees: 60
-  AreaDamage:
-    DamageSource: physical
-    Damage: 120
-    Radius: 100
-- Id: rocket_mk2
-  DisplayName: Rocket Mk2
-  Description: "A guided rocket with a physical blast."
-  Speed: 750
-  MaxLifetimeMs: 3000
-  Collision: FirstHostileShipOrWorld
-  ExpireWithoutImpact: Discard
-  Guidance:
-    TurnRateDegreesPerSecond: 90
-    BreakAngleDegrees: 60
-  AreaDamage:
-    DamageSource: physical
-    Damage: 190
-    Radius: 100
-- Id: rocket_mk3
-  DisplayName: Rocket Mk3
-  Description: "A guided rocket with a physical blast."
-  Speed: 750
-  MaxLifetimeMs: 3000
-  Collision: FirstHostileShipOrWorld
-  ExpireWithoutImpact: Discard
-  Guidance:
-    TurnRateDegreesPerSecond: 90
-    BreakAngleDegrees: 60
-  AreaDamage:
-    DamageSource: physical
-    Damage: 276
-    Radius: 100
-- Id: rocket_mk4
-  DisplayName: Rocket Mk4
-  Description: "A guided rocket with a physical blast."
-  Speed: 750
-  MaxLifetimeMs: 3000
-  Collision: FirstHostileShipOrWorld
-  ExpireWithoutImpact: Discard
-  Guidance:
-    TurnRateDegreesPerSecond: 90
-    BreakAngleDegrees: 60
-  AreaDamage:
-    DamageSource: physical
-    Damage: 378
-    Radius: 100
-- Id: rocket_mk5
-  DisplayName: Rocket Mk5
-  Description: "A guided rocket with a physical blast."
-  Speed: 750
-  MaxLifetimeMs: 3000
-  Collision: FirstHostileShipOrWorld
-  ExpireWithoutImpact: Discard
-  Guidance:
-    TurnRateDegreesPerSecond: 90
-    BreakAngleDegrees: 60
-  AreaDamage:
-    DamageSource: physical
-    Damage: 496
-    Radius: 100
+  FlightId: unguided
+  Abilities: []
+- Id: standard_rocket
+  DisplayName: Standard Rocket
+  Description: "Explodes on first contact."
+  FlightId: guided_rocket
+  BlastRadius: 100
+  Abilities: []
+- Id: hazardous_rocket
+  DisplayName: Hazardous Rocket
+  Description: "Infects hostile ships caught in the blast."
+  FlightId: guided_rocket
+  BlastRadius: 100
+  Abilities:
+  - AbilityId: infection
+    CooldownMs: 0
+    Costs: []

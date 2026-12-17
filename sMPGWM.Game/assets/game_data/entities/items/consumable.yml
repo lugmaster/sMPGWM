@@ -1,59 +1,83 @@
 Version: "4.0"
 SchemaVersion: "4.0"
 Items:
-- Id: mock_standard_consumable
-  DisplayName: Standard Consumable
-  CategoryId: consumable
-  AbilityIds:
-  - shieldRecharge
-  Description: "Standard component. Try moving, merging, equipping, or assigning eligible items to the hotbar."
+- Id: salvage_drones
+  DisplayName: Salvage Drones
+  CategoryId: drone
+  Description: "Revive any eligible wreck in range with up to 50 health."
+  StackLimit: 100
+  Mass: 1
+  Abilities:
+  - AbilityId: salvageDrones
+    CooldownMs: 3000
+    Costs: []
+- Id: repair_drone
+  DisplayName: Repair Drone
+  CategoryId: drone
+  Description: "Restore up to 35 health to any living ship in range, including your own."
   StackLimit: 10
   Mass: 1
-- Id: mock_advanced_consumable
-  DisplayName: Advanced Consumable
-  CategoryId: consumable
-  AbilityIds:
-  - shieldRecharge
-  Description: "Alternate component for equipment swaps and separate item stacks."
-  StackLimit: 1000
-  Mass: 1
-- Id: heal-mock-item
-  DisplayName: Heal Mock Item
-  CategoryId: consumable
-  AbilityIds:
-  - heal
-  Description: "Test consumable that restores 35 health to a living ally."
+  Abilities:
+  - AbilityId: raiseHealth
+    CooldownMs: 3000
+    Costs: []
+- Id: shield_stabilizing_drone
+  DisplayName: Shield Stabilizing Drone
+  CategoryId: drone
+  Description: "Give any living ship in range 50 extra shield capacity for 30 seconds. Normal recharge fills it."
   StackLimit: 100
   Mass: 1
-- Id: disrupted-mock-item
-  DisplayName: Disrupted Mock Item
-  CategoryId: consumable
-  AbilityIds:
-  - disrupted
-  Description: "Test consumable that disrupts a hostile ship briefly."
+  Abilities:
+  - AbilityId: shieldCapacityBoost
+    CooldownMs: 30000
+    Costs: []
+- Id: disrupter_drone
+  DisplayName: Disrupter Drone
+  CategoryId: drone
+  Description: "Disrupt any living mechanical ship in range for 1.5 seconds."
   StackLimit: 100
   Mass: 1
-- Id: revive-mock-item
-  DisplayName: Revive Mock Item
-  CategoryId: consumable
-  AbilityIds:
-  - revive
-  Description: "Test consumable that revives an allied wreck with up to 50 health."
+  Abilities:
+  - AbilityId: disrupted
+    CooldownMs: 3000
+    Costs: []
+- Id: sabotage_drone
+  DisplayName: Sabotage Drone
+  CategoryId: drone
+  Description: "Reduce energy production on any living ship in range by 25% for 2.5 seconds."
   StackLimit: 100
   Mass: 1
-- Id: onDeathFailSafe-mock-item
-  DisplayName: Death Fail Safe Mock Item
-  CategoryId: consumable
-  AbilityIds:
-  - onDeathFailSafe
-  Description: "Test consumable that protects an ally against one lethal hit."
+  Abilities:
+  - AbilityId: energyProductionPenalty
+    CooldownMs: 3000
+    Costs: []
+- Id: battery_drones
+  DisplayName: Battery Drones
+  CategoryId: drone
+  Description: "Boost energy production on any living ship in range by 25% for 2.5 seconds."
   StackLimit: 100
   Mass: 1
-- Id: energyProductionSurge-mock-item
-  DisplayName: Energy Production Surge Mock Item
-  CategoryId: consumable
-  AbilityIds:
-  - energyProductionSurge
-  Description: "Test consumable that temporarily increases an ally's energy production."
+  Abilities:
+  - AbilityId: energyProductionSurge
+    CooldownMs: 3000
+    Costs: []
+- Id: weapon_kit
+  DisplayName: Weapon Kit
+  CategoryId: kit
+  Description: "Boost your own attack speed by 50% for five seconds, followed by a 75% penalty for 2.5 seconds."
   StackLimit: 100
   Mass: 1
+  Abilities:
+  - AbilityId: overheating
+    CooldownMs: 15000
+    Costs: []
+- Id: mining_kit
+  DisplayName: Mining Kit
+  CategoryId: kit
+  Description: "Increase your own mining efficiency by 20 percentage points for ten seconds."
+  StackLimit: 100
+  Mass: 1
+  Abilities:
+  - AbilityId: miningEfficiencyBoost
+    CooldownMs: 10000
+    Costs: []

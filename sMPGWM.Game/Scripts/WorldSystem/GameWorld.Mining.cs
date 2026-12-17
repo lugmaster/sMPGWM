@@ -111,7 +111,7 @@ public partial class GameWorld
             true, generation, revision, -1);
     }
 
-    public bool MineAsteroid(long id, MiningLaserItemDefinition tool, double durationSeconds, Vector2 contact, long tick)
+    public bool MineAsteroid(long id, MiningLaserItemDefinition tool, double durationSeconds, Vector2 contact, long tick, ShipSystem.ShipRuntime? miner = null)
     {
         if (!AuthoritativeItems || !contact.IsFinite() || !TryGetAsteroidMiningState(id, out var state)) return false;
         var record = _asteroidInstances[id].Record;
@@ -128,7 +128,7 @@ public partial class GameWorld
             foreach (var point in polygon) support = Math.Max(support, point.Dot(localOutward));
         _minedPosition = contact + _minedOutward * Math.Max(5, support - localContact.Dot(_minedOutward) + 5);
         _storeMinedOre ??= StoreMinedOre;
-        if (!state.Mine(tool.Impact, durationSeconds, tool.EfficiencyPercent, tick, _storeMinedOre)) return false;
+        if (!state.Mine(tool.Impact, durationSeconds, miner?.MiningEfficiency(tool.EfficiencyPercent) ?? tool.EfficiencyPercent, tick, _storeMinedOre)) return false;
         if (!state.Snapshot.Active)
         {
             _asteroidPool!.Suppress(id);

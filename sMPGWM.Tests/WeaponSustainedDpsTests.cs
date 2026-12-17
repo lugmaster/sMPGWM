@@ -233,7 +233,7 @@ public sealed class WeaponSustainedDpsTests
     }
 
     [Test]
-    public void EnemyLaserMaintainsFullCadenceAndDamageWithoutEnergyOrReloads()
+    public void EnemyLaserMaintainsFullCadenceOnIntrinsicPowerWithoutReloads()
     {
         var ship = GameplayTestData.Load().Ships.GetById("alien_fighter");
         var weapon = ship.Enemy!.Weapon;
@@ -241,14 +241,16 @@ public sealed class WeaponSustainedDpsTests
         runtime.InitializeResources();
         var binding = runtime.BindEnemyWeapon(weapon);
         Assert.That(weapon.SupplyMode, Is.EqualTo(EnemyWeaponSupplyMode.Energy));
-        Assert.That(binding.EnergyPerShot, Is.Zero);
-        Assert.That(runtime.Energy.Capacity, Is.Zero);
+        Assert.That(binding.EnergyPerShot, Is.EqualTo(2));
+        Assert.That(runtime.Energy.Capacity, Is.EqualTo(20));
+        Assert.That(runtime.Energy.Current, Is.EqualTo(20));
         Assert.That(binding.Values.MagazineCapacity, Is.Zero);
         Assert.That(binding.Values.ReloadDurationTicks, Is.Zero);
         Assert.That(binding.Values.SustainedDps, Is.EqualTo(42).Within(1e-10));
         var shots = 0;
         for (var tick = 0; tick < 600; tick++)
         {
+            runtime.AdvanceResources(tick);
             runtime.MaintainReloads(tick);
             if (!runtime.PrepareShotAdmission(binding, tick, true, out var admission)) continue;
             Assert.That(tick, Is.EqualTo(shots * 4));
@@ -258,7 +260,44 @@ public sealed class WeaponSustainedDpsTests
         }
         Assert.That(shots, Is.EqualTo(150));
         Assert.That(binding.State.TryStartReload(600), Is.False);
-        Assert.That(runtime.Energy.Current, Is.Zero);
+        runtime.AdvanceResources(600);
+        Assert.That(runtime.Energy.Current, Is.EqualTo(20));
+    }
+
+    [Test]
+    public void SabotageSlowsSustainedEnemyFireWithoutAdvancingRejectedShotsAndPowerRecovers()
+    {
+        var data = GameplayTestData.Load();
+        var ship = data.Ships.GetById("alien_fighter");
+        using var runtime = new ShipRuntime(ship);
+        runtime.InitializeResources();
+        var binding = runtime.BindEnemyWeapon(ship.Enemy!.Weapon);
+        Assert.That(data.AbilityDefinitions.TryGetBehaviour("energyProductionPenalty", out var penalty), Is.True);
+        Assert.That(runtime.ApplyBehaviour(penalty, 0, 1, out _), Is.True);
+        Assert.That(runtime.ResolvedShipStats.EnergyProduction, Is.EqualTo(30));
+        var exhausted = false;
+        for (var tick = 0; tick < 150; tick++)
+        {
+            runtime.CommitConfiguration(tick);
+            runtime.AdvanceResources(tick);
+            var sequence = binding.State.Sequence;
+            var charge = runtime.Energy.Current;
+            if (runtime.PrepareShotAdmission(binding, tick, true, out var admission))
+                Assert.That(runtime.CommitShotAdmission(admission), Is.True);
+            else if (charge < 2 && binding.State.CanAccept(tick, 15))
+            {
+                exhausted = true;
+                Assert.That(binding.State.Sequence, Is.EqualTo(sequence));
+                Assert.That(runtime.Energy.Current, Is.EqualTo(charge));
+            }
+        }
+        Assert.That(exhausted, Is.True);
+        Assert.That(binding.State.Sequence, Is.LessThan(38));
+        runtime.CommitConfiguration(150);
+        Assert.That(runtime.ResolvedShipStats.EnergyProduction, Is.EqualTo(40));
+        for (var tick = 150; tick < 190; tick++) runtime.AdvanceResources(tick);
+        Assert.That(runtime.Energy.Current, Is.EqualTo(20));
+        Assert.That(runtime.PrepareShotAdmission(binding, 190, true, out _), Is.True);
     }
 
     [Test]

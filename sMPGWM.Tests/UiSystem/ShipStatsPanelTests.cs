@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.StatSystem;
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
@@ -72,7 +73,7 @@ public sealed class ShipStatsPanelTests
             var original = value.Text;
             var tooltip = entry.GetTooltip();
             Assert.That(tooltip, Is.Not.Empty);
-            var boost = new SupportedBehaviour(definitions.Behaviours.GetById("shieldCapacityBoost"), 1800, 50, 0);
+            var boost = new SupportedBehaviour(definitions.Behaviours.GetById("shieldCapacityBoost"), 1800) { Modifiers = [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 50)] };
             var openTooltip = (RichTextLabel)entry._MakeCustomTooltip(tooltip);
             tabs.GetParent().AddChild(openTooltip);
             try

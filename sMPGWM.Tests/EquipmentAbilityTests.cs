@@ -25,10 +25,10 @@ public sealed class EquipmentAbilityTests
         Assert.That(host.Transfer(transfer), Is.EqualTo(TransferResult.StaleRevision));
         var confirmed = ItemSnapshotCodec.Encode(host.PlayerSession);
         Assert.That(ItemSnapshotCodec.Apply(confirmed, client.PlayerSession), Is.True);
-        Assert.That(client.Provides("shield_generator", (long)generator.Id.Value, "shieldCapacityBoost"), Is.True);
-        Assert.That(client.Provides("shield_generator", (long)generator.Id.Value + 100000, "shieldCapacityBoost"), Is.False);
+        Assert.That(client.Provides("shield_generator", (long)generator.Id.Value, "shieldRecharge"), Is.True);
+        Assert.That(client.Provides("shield_generator", (long)generator.Id.Value + 100000, "shieldRecharge"), Is.False);
         Assert.That(ItemSnapshotCodec.Apply(initial, client.PlayerSession), Is.True);
-        Assert.That(client.Provides("shield_generator", (long)generator.Id.Value, "shieldCapacityBoost"), Is.True);
+        Assert.That(client.Provides("shield_generator", (long)generator.Id.Value, "shieldRecharge"), Is.True);
         var malformed = confirmed.Duplicate(true);
         var inventory = malformed[7].AsGodotArray();
         inventory[0] = new Godot.Collections.Array { (long)generator.Id.Value, generator.DefinitionId, 1 };

@@ -30,8 +30,11 @@ internal sealed class GameplayDeltaState : IDisposable
     private readonly double[] _statValues = new double[GameplaySnapshotCodec.StatCount];
     internal Variant RowVariant { get; }
 
-    public GameplayDeltaState()
+    private readonly Func<string, int>? _entityIndex;
+
+    public GameplayDeltaState(Func<string, int>? entityIndex = null)
     {
+        _entityIndex = entityIndex;
         RowVariant = _row;
         _configurationVariant = _configuration;
         _effectsVariant = _effects;
@@ -45,14 +48,14 @@ internal sealed class GameplayDeltaState : IDisposable
         for (var i = 0; i < _behaviourRows.Length; i++)
         {
             _behaviourRows[i] = new();
-            _behaviourRows[i].Resize(5);
+            _behaviourRows[i].Resize(11);
         }
         _effects[0] = _activeBehaviours;
         _effects[1] = _activeConditions;
         for (var i = 0; i < _cooldownRows.Length; i++)
         {
             _cooldownRows[i] = new();
-            _cooldownRows[i].Resize(2);
+            _cooldownRows[i].Resize(3);
         }
         _effects[2] = _activeCooldowns;
     }
@@ -92,8 +95,11 @@ internal sealed class GameplayDeltaState : IDisposable
             {
                 var active = _behaviours[i] = state.Behaviours[i];
                 var row = _behaviourRows[i];
-                row[0] = active.DefinitionId; row[1] = active.RuntimeId; row[2] = active.Deadline;
+                row[0] = GameplayDataSystem.GameplayDefinitions.Current.Behaviours.GetIndexById(active.DefinitionId); row[1] = active.RuntimeId; row[2] = active.Deadline;
                 row[3] = (int)active.Source.Kind; row[4] = active.Source.Index;
+                row[5] = active.Faction; row[6] = active.NextTick; row[7] = active.EarnedTicks;
+                row[8] = active.Suppressed; row[9] = active.FadeDeadline;
+                row[10] = active.CasterId == null ? 0 : _entityIndex?.Invoke(active.CasterId) ?? 0;
                 _activeBehaviours.Add(row);
             }
             for (var i = 0; i < _conditionCount; i++)
@@ -104,7 +110,8 @@ internal sealed class GameplayDeltaState : IDisposable
             {
                 var cooldown = _cooldowns[i] = state.Cooldowns[i];
                 var row = _cooldownRows[i];
-                row[0] = cooldown.AbilityId; row[1] = cooldown.Deadline;
+                row[0] = GameplayDataSystem.GameplayDefinitions.Current.AbilityDefinitions.GetIndexById(cooldown.AbilityId);
+                row[1] = cooldown.Deadline; row[2] = cooldown.Owner;
                 _activeCooldowns.Add(row);
             }
             _effectEpoch = state.Revision;

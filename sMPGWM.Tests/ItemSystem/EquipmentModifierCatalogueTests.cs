@@ -30,7 +30,7 @@ public sealed class EquipmentModifierCatalogueTests
             if (item is not IngredientItemDefinition ingredient) continue;
             Assert.That(item.CanStack, Is.False);
             Assert.That(item.StackLimit, Is.EqualTo(1));
-            Assert.That(item.AbilityIds, Is.Empty);
+            Assert.That(item.Abilities, Is.Empty);
             Assert.That(item.BehaviourGrants, Is.Empty);
             var operation = item is ShardItemDefinition ? EquipmentModifierOperation.Flat : EquipmentModifierOperation.Increased;
             foreach (var id in ingredient.OfferedModifierIds)

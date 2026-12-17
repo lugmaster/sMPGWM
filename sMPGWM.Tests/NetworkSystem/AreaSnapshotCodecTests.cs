@@ -1,0 +1,72 @@
+using Godot;
+using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.WorldSystem;
+
+namespace sMPGWM.Tests.NetworkSystem;
+
+public sealed class AreaSnapshotCodecTests
+{
+    private readonly Guid _session = Guid.NewGuid();
+    private readonly string _caster = Guid.NewGuid().ToString("N");
+    private GameplayCatalogues _data = null!;
+    private TemporaryArea _area;
+    private readonly TemporaryArea[] _decoded = new TemporaryArea[GameWorld.MaximumAreas];
+
+    [OneTimeSetUp]
+    public void Prepare()
+    {
+        _data = GameplayTestData.Load();
+        _area = new(7, _data.Effects.GetIndexById("psionic_drain"), new Vector2(32, -40), 200, 320, 3, _caster);
+    }
+
+    private byte[] Packet(params TemporaryArea[] rows)
+    {
+        var buffer = new byte[AreaSnapshotCodec.HeaderBytes + rows.Length * AreaSnapshotCodec.RowBytes];
+        AreaSnapshotCodec.EncodeInto(_session, 20, 64, rows, id => id == _caster ? 15 : 99, buffer);
+        return buffer;
+    }
+
+    private bool Decode(byte[] packet, long tick = 0, long revision = 0) =>
+        AreaSnapshotCodec.TryDecode(packet, _session, tick, revision, _data, id => id == 15 ? _caster : null,
+            _decoded, out _, out _, out _);
+
+    [Test]
+    public void FullAndEmptySnapshotsRoundTripWithNumericReferences()
+    {
+        var rows = new TemporaryArea[GameWorld.MaximumAreas];
+        for (var i = 0; i < rows.Length; i++)
+            rows[i] = _area with { Id = i + 1, CasterId = i == 0 ? null : _caster };
+        var packet = Packet(rows);
+        Assert.That(AreaSnapshotCodec.TryDecode(packet, _session, 19, 63, _data, id => id == 15 ? _caster : null,
+            _decoded, out var tick, out var revision, out var count), Is.True);
+        Assert.That(_decoded, Is.EqualTo(rows));
+        Assert.That((tick, revision, count), Is.EqualTo((20L, 64L, GameWorld.MaximumAreas)));
+        Assert.That(Decode(Packet()), Is.True);
+    }
+
+    [Test]
+    public void RejectsStaleDuplicateUnresolvableAndMalformedSnapshots()
+    {
+        var valid = Packet(_area);
+        Assert.That(Decode(valid, tick: 21), Is.False);
+        Assert.That(Decode(valid, revision: 64), Is.False);
+        Assert.That(Decode(valid[..^1]), Is.False);
+        Assert.That(Decode(Packet(_area, _area)), Is.False);
+        foreach (var row in new[]
+        {
+            _area with { Id = 0 },
+            _area with { Effect = -1 },
+            _area with { Effect = _data.Effects.GetIndexById("infection") },
+            _area with { Deadline = 20 },
+            _area with { Deadline = 321 },
+            _area with { CasterId = "unknown" },
+            _area with { Faction = -1 },
+            _area with { Centre = new(float.NaN, 0) },
+            _area with { Centre = new(0, float.PositiveInfinity) }
+        }) Assert.That(Decode(Packet(row)), Is.False);
+        valid[0] ^= 0xff;
+        Assert.That(Decode(valid), Is.False);
+    }
+}

@@ -3,18 +3,46 @@ using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.EquipmentSystem;
 
 namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class AbilitySelectionCodec
 {
-    // Each row is [ability ID, source kind, source key]. Equipment keys refer to slots.
+    internal static int SourceIndex(AbilitySourceKind kind, string key)
+    {
+        if (kind == AbilitySourceKind.Consumable)
+            return GameplayDefinitions.Current.Items.GetIndexById(key);
+        for (var i = 0; i < EquipmentSlotDefinition.Defaults.Count; i++)
+            if (EquipmentSlotDefinition.Defaults[i].Key == key) return i;
+        throw new ArgumentException("Unknown ability source slot.");
+    }
+
+    internal static bool Resolve(long ability, long kind, long index, out AbilitySelectionEntry entry)
+    {
+        entry = null!;
+        var data = GameplayDefinitions.Current;
+        if (ability < 0 || ability >= data.AbilityDefinitions.All.Count || index < 0) return false;
+        var id = data.AbilityDefinitions.All[(int)ability].Id;
+        if (kind == (int)AbilitySourceKind.Equipment && index < EquipmentSlotDefinition.Defaults.Count)
+            entry = new(id, AbilitySourceKind.Equipment, EquipmentSlotDefinition.Defaults[(int)index].Key);
+        else if (kind == (int)AbilitySourceKind.Consumable && index < data.Items.All.Count &&
+            ItemHotbarPolicy.IsConsumable(data.Items.All[(int)index]) &&
+            data.Items.All[(int)index].Abilities[0].AbilityId == id)
+            entry = new(id, AbilitySourceKind.Consumable, data.Items.All[(int)index].Id);
+        else return false;
+        return true;
+    }
+
+    // [ability catalogue index, source kind, equipment slot or consumable catalogue index]
     internal static Godot.Collections.Array Encode(IReadOnlyList<AbilitySelectionEntry> entries)
     {
         var rows = new Godot.Collections.Array();
         foreach (var entry in entries)
         {
-            using var row = new Godot.Collections.Array { entry.AbilityId, (int)entry.Kind, entry.Key };
+            using var row = new Godot.Collections.Array { GameplayDefinitions.Current.AbilityDefinitions.GetIndexById(entry.AbilityId),
+                (int)entry.Kind, SourceIndex(entry.Kind, entry.Key) };
             rows.Add(row);
         }
         return rows;
@@ -31,16 +59,9 @@ internal static class AbilitySelectionCodec
             using var value = rows[i];
             if (value.VariantType != Variant.Type.Array) return false;
             using var row = value.AsGodotArray();
-            if (row.Count != 3 || row[0].VariantType != Variant.Type.String ||
-                row[1].VariantType != Variant.Type.Int || row[2].VariantType != Variant.Type.String) return false;
-            var ability = row[0].AsString();
-            var kind = row[1].AsInt64();
-            var key = row[2].AsString();
-            if (ability.Length is < 1 or > 64 || kind < 0 || kind > (int)AbilitySourceKind.Consumable ||
-                !new AbilitySource((AbilitySourceKind)kind, key,
-                    kind is (int)AbilitySourceKind.Equipment or (int)AbilitySourceKind.Consumable ? 1 : 0).IsValid)
-                return false;
-            decoded[i] = new(ability, (AbilitySourceKind)kind, key);
+            if (row.Count != 3 || row[0].VariantType != Variant.Type.Int ||
+                row[1].VariantType != Variant.Type.Int || row[2].VariantType != Variant.Type.Int ||
+                !Resolve(row[0].AsInt64(), row[1].AsInt64(), row[2].AsInt64(), out decoded[i])) return false;
         }
         entries = decoded;
         return true;

@@ -106,7 +106,7 @@ public class ItemInteractionControllerTests
     [Test]
     public void SplitPickupPreservesSourceUntilPlacedAndCreatesDistinctStack()
     {
-        Seed(("mock_standard_consumable", 7));
+        Seed(("repair_drone", 7));
         var source = Bag(0);
         var before = _inventory.InventorySnapshot;
         _controller.Click(source, _inventory.Revision, _equipment.Revision, 0, StackGesture.Half(7));
@@ -125,7 +125,7 @@ public class ItemInteractionControllerTests
     [Test]
     public void CancellingSplitPickupDoesNotMutateSourceOrAllocateAnotherStack()
     {
-        Seed(("mock_standard_consumable", 7));
+        Seed(("repair_drone", 7));
         var before = _inventory.InventorySnapshot;
         _controller.Click(Bag(0), _inventory.Revision, _equipment.Revision, 0, 3);
         _controller.Cancel();
@@ -136,7 +136,7 @@ public class ItemInteractionControllerTests
     [Test]
     public void DragRetainsSelectedSplitQuantityAndRejectsPartialFitOrSwap()
     {
-        Seed(("mock_standard_consumable", 7), ("mock_standard_consumable", 8), ("ion_thruster", 1));
+        Seed(("repair_drone", 7), ("repair_drone", 8), ("ion_thruster", 1));
         var source = Bag(0);
         _controller.Click(source, _inventory.Revision, _equipment.Revision, 0, 3);
         var token = _controller.BeginDrag(source, _inventory.Revision, _equipment.Revision, 0);
@@ -202,7 +202,7 @@ public class ItemInteractionControllerTests
     [Test]
     public void NativeDrag_RejectsForeignAndRevokedTokensAndRevalidatesTarget()
     {
-        Seed(("mock_standard_consumable", 7), ("mock_standard_consumable", 8));
+        Seed(("repair_drone", 7), ("repair_drone", 8));
         var token = _controller.BeginDrag(Bag(0), _inventory.Revision, _equipment.Revision, 0);
         Assert.That(_controller.ValidateDrag(RuntimeIds.Next(), Bag(1)), Is.Null);
         Assert.That(_controller.Drop(RuntimeIds.Next(), Bag(1)), Is.Null);
@@ -273,7 +273,7 @@ public class ItemInteractionControllerTests
     [TestCase(10, 7, true)]
     public void MergeEndsCarryingExceptFullStack(int destinationCount, int remaining, bool carrying)
     {
-        Seed(("mock_standard_consumable", 7), ("mock_standard_consumable", destinationCount));
+        Seed(("repair_drone", 7), ("repair_drone", destinationCount));
         var source = Bag(0).Entity!;
         var destination = Bag(1).Entity!;
         Click(Bag(0));
@@ -328,9 +328,49 @@ public class ItemInteractionControllerTests
         Assert.That(_controller.IsCarrying, Is.False);
     }
     [Test]
+    public void DraggingOneRuntimeBindsImmediatelyAndWholeModuleChoiceCannotOverwriteAfterSwap()
+    {
+        Seed(("psionic_amplifier", 1), ("psionic_runtime_infection", 1), ("psionic_runtime_remove_disrupted", 1),
+            ("psionic_runtime_delayed_explosion", 1));
+        using var hotbar = new ItemHotbarController(_inventory, _equipment, _transfers);
+        var session = _transfers.OpenEditSession();
+        hotbar.SetEditSession(session);
+        _controller.SetSession(session);
+        _controller.BindHotbar(hotbar);
+        const string slot = "hightech_slot_1";
+        ItemCellBinding Runtime(int position) => ItemCellBinding.Runtime(slot, Slot(slot).Entity!, position, _equipment.Revision);
+        Click(Bag(0));
+        Click(Slot(slot));
+        Click(Bag(1));
+        Click(Runtime(0));
+        Click(Bag(2));
+        Click(Runtime(1));
+        var token = _controller.BeginDrag(Runtime(1), _inventory.Revision, _equipment.Revision, 0);
+        Assert.That(_controller.Drop(token, ItemCellBinding.Hotbar(0, hotbar.Revision)), Is.EqualTo(TransferResult.Success));
+        var previous = new EquipmentAbilityHotbarBinding(slot, "removeDisrupted");
+        Assert.That(hotbar.Entries[0], Is.EqualTo(previous));
+        HotbarAssignmentRequest? choice = null;
+        _controller.ChooseAbility = (source, request) =>
+        {
+            Assert.That(source.AbilityCount, Is.EqualTo(2));
+            choice = request;
+        };
+        token = _controller.BeginDrag(Slot(slot), _inventory.Revision, _equipment.Revision, 0);
+        Assert.That(_controller.Drop(token, ItemCellBinding.Hotbar(0, hotbar.Revision)), Is.EqualTo(TransferResult.Pending));
+        Assert.That(choice, Is.Not.Null);
+        Assert.That(hotbar.Entries[0], Is.EqualTo(previous));
+        Click(Runtime(0));
+        Click(Bag(3));
+        Assert.That(Bag(3).Entity!.DefinitionId, Is.EqualTo("psionic_runtime_infection"));
+        Assert.That(Runtime(0).Entity!.DefinitionId, Is.EqualTo("psionic_runtime_delayed_explosion"));
+        Assert.That(hotbar.Assign(choice!.Value with { AbilityId = "infection" }), Is.EqualTo(HotbarResult.StaleRevision));
+        Assert.That(hotbar.Entries[0], Is.EqualTo(previous));
+    }
+
+    [Test]
     public void EquippingATypeAndDraggingItsShortcutLeavesCargoUntouched()
     {
-        Seed(("heal-mock-item", 3));
+        Seed(("battery_drones", 3));
         using var hotbar = ConfigureHotbar();
         _controller.EquipConsumable = (id, revision, commit) => commit
             ? _equipment.SetConsumable(id, true, revision) : TransferResult.Success;
@@ -339,16 +379,16 @@ public class ItemInteractionControllerTests
         Assert.That(_controller.Validate(ItemCellBinding.Hotbar(2, hotbar.Revision)), Is.EqualTo(TransferResult.IncompatiblePlacement));
         Click(ItemCellBinding.Consumable("", _equipment.Revision));
         Assert.That(_equipment.EquipmentSnapshot.FreeToolSlots, Is.EqualTo(3));
-        Click(ItemCellBinding.Consumable("heal-mock-item", _equipment.Revision));
+        Click(ItemCellBinding.Consumable("battery_drones", _equipment.Revision));
         Click(ItemCellBinding.Hotbar(19, hotbar.Revision));
-        Assert.That(hotbar.Entries[19], Is.EqualTo(new ConsumableHotbarBinding("heal-mock-item")));
+        Assert.That(hotbar.Entries[19], Is.EqualTo(new ConsumableHotbarBinding("battery_drones")));
         Assert.That(_inventory.InventorySnapshot, Is.SameAs(cargo));
     }
 
     private ItemHotbarState ConfigureHotbar()
     {
         ItemFixture.Place(_inventory.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("tool_fixture"), "basic_tool_fixture");
-        _equipment.SetConsumable("mock_standard_consumable", true, _equipment.Revision);
+        _equipment.SetConsumable("repair_drone", true, _equipment.Revision);
         var state = new ItemHotbarState(new HotbarBinding[] { new ActionHotbarBinding("7") });
         var session = _transfers.OpenEditSession();
         state.SetEditSession(session);
@@ -361,7 +401,7 @@ public class ItemInteractionControllerTests
     [TestCase(true)]
     public void UnifiedPlacement_AssignsConsumableWithoutMovingItems(bool drag)
     {
-        Seed(("mock_standard_consumable", 7));
+        Seed(("repair_drone", 7));
         using var hotbar = ConfigureHotbar();
         var before = _inventory.InventorySnapshot;
         var target = ItemCellBinding.Hotbar(1, hotbar.Revision);
@@ -373,7 +413,7 @@ public class ItemInteractionControllerTests
             Assert.That(_controller.Drop(token, target), Is.Null);
         }
         else { Click(Bag(0)); Click(target); }
-        Assert.That(hotbar.Entries[1], Is.EqualTo(new ConsumableHotbarBinding(new("mock_standard_consumable"))));
+        Assert.That(hotbar.Entries[1], Is.EqualTo(new ConsumableHotbarBinding(new("repair_drone"))));
         Assert.That(_inventory.InventorySnapshot, Is.SameAs(before));
         Assert.That(_controller.Mode, Is.EqualTo(ItemInteractionController.PlacementMode.Idle));
     }
@@ -382,7 +422,7 @@ public class ItemInteractionControllerTests
     [TestCase(true)]
     public void UnifiedPlacement_MovesAndSwapsHotbarActions(bool drag)
     {
-        Seed(("mock_standard_consumable", 1));
+        Seed(("repair_drone", 1));
         using var hotbar = ConfigureHotbar();
         Click(Bag(0));
         Click(ItemCellBinding.Hotbar(1, hotbar.Revision));
@@ -407,7 +447,7 @@ public class ItemInteractionControllerTests
     [TestCase(true)]
     public void UnifiedPlacement_RejectsStaleHotbarTargetAndRevokedSession(bool drag)
     {
-        Seed(("mock_standard_consumable", 3));
+        Seed(("repair_drone", 3));
         using var hotbar = ConfigureHotbar();
         var target = ItemCellBinding.Hotbar(1, -1);
         if (drag)
@@ -427,9 +467,9 @@ public class ItemInteractionControllerTests
     [Test]
     public void NativeDrag_NewerBagTargetCannotAuthorizeAnOlderSource()
     {
-        Seed(("mock_standard_consumable", 3));
+        Seed(("repair_drone", 3));
         var token = _controller.BeginDrag(Bag(0), _inventory.Revision, _equipment.Revision, 0);
-        _inventory.ItemStore.CreateItems(_inventory.ItemContainer, new("mock_standard_consumable"), 1);
+        _inventory.ItemStore.CreateItems(_inventory.ItemContainer, new("repair_drone"), 1);
         var before = _inventory.InventorySnapshot;
         Assert.That(_controller.Drop(token, Bag(1)), Is.EqualTo(TransferResult.StaleRevision));
         Assert.That(_inventory.InventorySnapshot, Is.SameAs(before));
@@ -442,7 +482,7 @@ public class ItemInteractionControllerTests
     [TestCase("ineligible", TransferResult.IncompatiblePlacement, true)]
     public void HotbarSourceRejectionsApplyPickupPolicy(string reason, TransferResult expected, bool retained)
     {
-        Seed(("mock_standard_consumable", 3), ("ion_thruster", 1));
+        Seed(("repair_drone", 3), ("ion_thruster", 1));
         using var hotbar = ConfigureHotbar();
         var source = reason == "ineligible" ? Bag(1) : Bag(0);
         if (reason == "location") source = source with { Location = ItemCellAddress.Inventory(_inventory.Capacity) };
@@ -452,7 +492,7 @@ public class ItemInteractionControllerTests
             {
                 case "disposed": _transfers.Dispose(); break;
                 case "session": _transfers.RevokeEditSession(); break;
-                case "revision": _inventory.ItemStore.CreateItems(_inventory.ItemContainer, new("mock_standard_consumable"), 1); break;
+                case "revision": _inventory.ItemStore.CreateItems(_inventory.ItemContainer, new("repair_drone"), 1); break;
             }
         }
         Click(source);
@@ -493,7 +533,7 @@ public class ItemInteractionControllerTests
     [TestCase(true, true)]
     public void HotbarNoOpsRetainClickPickupAndEndNativeDrag(bool weapon, bool move)
     {
-        Seed(("mock_standard_consumable", 3), ("mock_standard_consumable", 4), ("vulcan_mk1", 1));
+        Seed(("repair_drone", 3), ("repair_drone", 4), ("vulcan_mk1", 1));
         using var hotbar = ConfigureHotbar();
         if (weapon)
         {

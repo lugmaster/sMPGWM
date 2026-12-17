@@ -59,6 +59,19 @@ public sealed partial class ItemStore
                     throw new ArgumentException("Invalid, duplicate, or unknown restored item identity/definition.", nameof(batch));
                 if (!ItemEntity.TryCreate(item.Id, definition, item.Count, item.Quality, item.Upgrades, out slots[slot]))
                     throw new ArgumentException("Invalid restored item count, quality or modifiers.", nameof(batch));
+                if (item.RuntimeSlots.Length != slots[slot]!.RuntimeSlots.Length ||
+                    item.CooldownDeadlineTicks.Length != slots[slot]!.CooldownDeadlineTicks.Length)
+                    throw new ArgumentException("Invalid ability state shape.", nameof(batch));
+                foreach (var runtime in item.RuntimeSlots)
+                {
+                    if (runtime == null) continue;
+                    if (!restoredIds.Add(runtime.Id.Value) ||
+                        !GameplayDefinitions.Current.Items.TryGetById(runtime.DefinitionId, out var known) ||
+                        !ReferenceEquals(known, runtime.ItemDefinition))
+                        throw new ArgumentException("Invalid or duplicate installed runtime.", nameof(batch));
+                    maximumId = Math.Max(maximumId, runtime.Id.Value);
+                }
+                slots[slot]!.CopyAbilitiesFrom(item);
                 if ((item.WeaponRuntimeState == null) != (slots[slot]!.WeaponRuntimeState == null))
                     throw new ArgumentException("Restored weapon state does not match its definition.", nameof(batch));
                 if (item.WeaponRuntimeState is { } weapon)
@@ -77,9 +90,14 @@ public sealed partial class ItemStore
         foreach (var container in _containers.Values)
             if (!changes.ContainsKey(container) && restoredIds.Contains(container.Id.Value))
                 throw new ArgumentException("Restored identity conflicts with retained storage.", nameof(batch));
-        foreach (var item in _items.Keys)
-            if (restoredIds.Contains(item.Value))
+        foreach (var item in _items.Values)
+        {
+            if (restoredIds.Contains(item.Id.Value))
                 throw new ArgumentException("Restored identity conflicts with a retained item.", nameof(batch));
+            foreach (var runtime in item.RuntimeSlots)
+                if (runtime != null && restoredIds.Contains(runtime.Id.Value))
+                    throw new ArgumentException("Restored identity conflicts with a retained runtime.", nameof(batch));
+        }
         var transaction = Prepare(changes);
         RuntimeIds.ReserveThrough(maximumId);
         foreach (var entry in entries) _containers.Remove(entry.Container.Id);
@@ -324,7 +342,7 @@ public sealed partial class ItemStore
         if (Publishing || !Owns(container) || container.Disposed || container.Revision == long.MaxValue ||
             !_locations.TryGetValue(id, out var location) || location.ContainerId != container.Id) return false;
         var item = container.Entities[location.SlotIndex]!;
-        if (!Hotbar.ItemHotbarPolicy.IsConsumable(item.ItemDefinition.CategoryName)) return false;
+        if (!Hotbar.ItemHotbarPolicy.IsConsumable(item.ItemDefinition)) return false;
         var slots = (ItemEntity?[])container.Entities.Clone();
         slots[location.SlotIndex] = item.Count == 1 ? null : new ItemEntity(item.Id, item.ItemDefinition, item.Count - 1);
         var changes = new Dictionary<ItemContainer, ItemEntity?[]> { [container] = slots };
@@ -361,15 +379,29 @@ public sealed partial class ItemStore
     {
         if (Publishing || batch.Count == 0 || batch.Count > 32) return false;
         var changes = new Dictionary<ItemContainer, ItemEntity?[]>();
+        Dictionary<ItemEntityId, ItemEntity>? installed = null;
         foreach (var entry in batch)
         {
             var container = entry.Container;
             if (!Owns(container) || container.Disposed || entry.Revision < container.Revision ||
                 entry.Revision < 0 || !Valid(container, entry.Slots) || !changes.TryAdd(container, entry.Slots)) return false;
             if (entry.Revision == container.Revision && !SameItems(container.Entities, entry.Slots)) return false;
+            foreach (var previous in container.Entities)
+            {
+                if (previous == null) continue;
+                foreach (var runtime in previous.RuntimeSlots)
+                    if (runtime != null) (installed ??= new()).Add(runtime.Id, runtime);
+            }
+        }
+        foreach (var entry in batch)
+        {
             foreach (var incoming in entry.Slots)
             {
-                if (incoming?.ToolRuntimeState is { } nextTool && _items.TryGetValue(incoming.Id, out var knownTool) &&
+                if (incoming == null) continue;
+                if (!TryMergeDeadlines(incoming, installed)) return false;
+                foreach (var runtime in incoming.RuntimeSlots)
+                    if (runtime != null && !TryMergeDeadlines(runtime, installed)) return false;
+                if (incoming.ToolRuntimeState is { } nextTool && _items.TryGetValue(incoming.Id, out var knownTool) &&
                     knownTool.ToolRuntimeState is { } currentTool)
                 {
                     if (incoming.DefinitionId != knownTool.DefinitionId ||
@@ -377,7 +409,7 @@ public sealed partial class ItemStore
                         nextTool.Sequence > currentTool.Sequence && nextTool.NextPulseTick <= currentTool.NextPulseTick) return false;
                     if (nextTool.Sequence <= currentTool.Sequence) incoming.ToolRuntimeState = currentTool;
                 }
-                if (incoming?.WeaponRuntimeState is not { } next || !_items.TryGetValue(incoming.Id, out var known) || known.WeaponRuntimeState is not { } current) continue;
+                if (incoming.WeaponRuntimeState is not { } next || !_items.TryGetValue(incoming.Id, out var known) || known.WeaponRuntimeState is not { } current) continue;
                 if (incoming.DefinitionId != known.DefinitionId) return false;
                 if (next.Revision == current.Revision && !next.SameAs(current)) return false;
                 if (next.Revision > current.Revision && (next.Sequence < current.Sequence ||
@@ -386,7 +418,7 @@ public sealed partial class ItemStore
             }
         }
         PreparedTransaction transaction;
-        try { transaction = Prepare(changes); }
+        try { transaction = Prepare(changes, external: true); }
         catch (ArgumentException) { return false; }
         catch (InvalidOperationException) { return false; }
         catch (OverflowException) { return false; }
@@ -394,6 +426,17 @@ public sealed partial class ItemStore
         foreach (var entry in batch) entry.Container.Revision = entry.Revision;
         installDomainState?.Invoke();
         Publish(changes.Keys);
+        return true;
+    }
+
+    private bool TryMergeDeadlines(ItemEntity incoming, Dictionary<ItemEntityId, ItemEntity>? installed)
+    {
+        if (!_items.TryGetValue(incoming.Id, out var previous) &&
+            (installed == null || !installed.TryGetValue(incoming.Id, out previous))) return true;
+        if (previous.DefinitionId != incoming.DefinitionId ||
+            previous.CooldownDeadlineTicks.Length != incoming.CooldownDeadlineTicks.Length) return false;
+        for (var index = 0; index < incoming.CooldownDeadlineTicks.Length; index++)
+            incoming.CooldownDeadlineTicks[index] = Math.Max(incoming.CooldownDeadlineTicks[index], previous.CooldownDeadlineTicks[index]);
         return true;
     }
 
@@ -405,7 +448,7 @@ public sealed partial class ItemStore
             var a = left[i];
             var b = right[i];
             if (a?.Id != b?.Id || a?.DefinitionId != b?.DefinitionId || a?.Count != b?.Count ||
-                a?.Quality != b?.Quality || a != null && !a.SameUpgrades(b!)) return false;
+                a?.Quality != b?.Quality || a != null && (!a.SameUpgrades(b!) || !a.SameRuntimes(b!))) return false;
         }
         return true;
     }
@@ -439,6 +482,12 @@ public sealed partial class ItemStore
             var item = state.Slots[0] ?? throw new ArgumentException("Empty world drop.");
             if (item.Id.Value == 0 || item.Id.Value >= long.MaxValue || !identities.Add(item.Id.Value))
                 throw new ArgumentException("Invalid world item identity.");
+            foreach (var runtime in item.RuntimeSlots)
+            {
+                if (runtime == null) continue;
+                if (!identities.Add(runtime.Id.Value)) throw new ArgumentException("Duplicate world runtime.");
+                maximum = Math.Max(maximum, runtime.Id.Value);
+            }
             slots[0] = item.Copy();
             if (owned.ContainsKey(state.Id) && state.Revision == container.Revision && !SameItems(container.Entities, slots))
                 throw new ArgumentException("Conflicting world container revision.");
@@ -446,7 +495,7 @@ public sealed partial class ItemStore
             result[i] = container;
             maximum = Math.Max(maximum, Math.Max(state.Id.Value, item.Id.Value));
         }
-        var transaction = Prepare(changes);
+        var transaction = Prepare(changes, external: true);
         _containers.EnsureCapacity(_containers.Count + incoming.Count);
         RuntimeIds.ReserveThrough(maximum);
         for (var i = 0; i < result.Length; i++) _containers.TryAdd(result[i].Id, result[i]);
@@ -476,7 +525,14 @@ public sealed partial class ItemStore
         return container.ValidateState?.Invoke(slots) ?? true;
     }
 
-    private PreparedTransaction Prepare(Dictionary<ItemContainer, ItemEntity?[]> changes)
+    private static void ValidateDeadlines(ItemEntity item)
+    {
+        foreach (var deadline in item.CooldownDeadlineTicks)
+            if (deadline is < 0 or > NetworkSystem.SnapshotEnvelope.MaxTick)
+                throw new ArgumentException("Invalid item ability cooldown deadline.");
+    }
+
+    private PreparedTransaction Prepare(Dictionary<ItemContainer, ItemEntity?[]> changes, bool external = false)
     {
         var identities = new HashSet<ItemEntityId>();
         var finalCount = _items.Count;
@@ -491,7 +547,27 @@ public sealed partial class ItemStore
                 if (!identities.Add(item.Id) || _locations.TryGetValue(item.Id, out var location) &&
                     !changes.ContainsKey(_containers[location.ContainerId]))
                     throw new ArgumentException("Duplicate item identity across containers.");
+                for (var slot = 0; slot < item.RuntimeSlots.Length; slot++)
+                {
+                    if (item.RuntimeSlots[slot] is not { } runtime) continue;
+                    if (runtime.Id.Value is 0 or >= long.MaxValue || runtime.Count != 1 ||
+                        !item.CanInstall(slot, runtime.ItemDefinition) || !identities.Add(runtime.Id) ||
+                        _locations.TryGetValue(runtime.Id, out var existing) && !changes.ContainsKey(_containers[existing.ContainerId]))
+                        throw new ArgumentException("Invalid installed runtime or duplicate identity.");
+                    ValidateDeadlines(runtime);
+                }
+                ValidateDeadlines(item);
                 finalCount = checked(finalCount + 1);
+            }
+        }
+        if (external)
+        {
+            foreach (var existing in _items.Values)
+            {
+                if (existing.RuntimeSlots.Length == 0 || changes.ContainsKey(_containers[_locations[existing.Id].ContainerId])) continue;
+                foreach (var runtime in existing.RuntimeSlots)
+                    if (runtime != null && identities.Contains(runtime.Id))
+                        throw new ArgumentException("Runtime already installed in retained equipment.");
             }
         }
         var states = new ItemContainer.PreparedState[changes.Count];

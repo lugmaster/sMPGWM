@@ -19,7 +19,7 @@ properties:
       - DisplayName
       - Description
       - CategoryId
-      - AbilityIds
+      - Abilities
       - Mass
       not:
         required:
@@ -33,7 +33,10 @@ properties:
           type: string
           pattern: \S
         CategoryId:
-          const: consumable
+          description: Drones can target your ship, allies or enemies. Kits can only target your own ship.
+          enum:
+          - drone
+          - kit
         Description:
           type: string
           pattern: \S
@@ -48,13 +51,6 @@ properties:
           type: integer
           minimum: 2
           maximum: 2147483646
-        AbilityIds:
-          type: array
-          items:
-            type: string
-            pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
-            maxLength: 64
-          minItems: 1
         BehaviourGrants:
           type: array
           items:
@@ -83,6 +79,43 @@ properties:
           type: number
           minimum: 0
           maximum: 1.7014117331926443e+38
+        Abilities:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - AbilityId
+            - CooldownMs
+            - Costs
+            properties:
+              AbilityId:
+                type: string
+                pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+                maxLength: 64
+              CooldownMs:
+                type: number
+                title: Cooldown (ms)
+                maximum: 3600000
+                exclusiveMinimum: 0
+              Costs:
+                type: array
+                default: []
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - StatId
+                  - Amount
+                  properties:
+                    StatId:
+                      const: energy_storage
+                    Amount:
+                      type: number
+                      exclusiveMinimum: 0
+                      maximum: 1.7976931348623157e+308
   SchemaVersion:
     type: string
     const: '4.0'

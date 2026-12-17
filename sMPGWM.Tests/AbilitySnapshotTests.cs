@@ -15,12 +15,11 @@ public sealed class AbilitySnapshotTests
         var data = GameplayTestData.Load(variants: true);
         using var runtime = new AbilityRuntime(data);
         var host = ShipRuntimeFixture.WithShield(100, 40);
-        host.AbilityGrants.SetSource("fixture", new[] { "shieldCapacityBoost", "shieldVariant" });
         var context = new AbilityActivationContext(host, host, 0);
-        runtime.Activate("shieldCapacityBoost", context, 0);
-        runtime.Activate("shieldVariant", context, 0);
+        runtime.Cast("shieldCapacityBoost", context, 0);
+        runtime.Cast("shieldVariant", context, 0);
         var entity = Guid.NewGuid().ToString("N");
-        var baseline = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) };
+        var baseline = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync(), data) };
         Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out var entries), Is.True);
         var late = ShipRuntimeFixture.WithShield(100, 40);
         var entry = entries[0];
@@ -30,19 +29,19 @@ public sealed class AbilitySnapshotTests
         Assert.That(late.Shield.Current, Is.EqualTo(40));
         Assert.That(late.ActiveBehaviours[1].Deadline, Is.EqualTo(600));
         host.Expire(600);
-        var update = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) };
+        var update = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync(), data) };
         Assert.That(GameplaySnapshotCodec.TryDecode(update, data, out var updated), Is.True);
         Assert.That(late.Confirm(updated[0].Revision, updated[0].Current, updated[0].Behaviours, updated[0].FactionId, updated[0].Conditions, updated[0].Stats, updated[0].EnergyCurrent, updated[0].EnergyDepleted, updated[0].ShieldProtectionAvailable, updated[0].ShieldDowntimeDeadline, updated[0].AuthoritativeTick, updated[0].ConfigurationRevision, updated[0].AfterburnerActive, 0, updated[0].InstalledShipConfiguration), Is.True);
         Assert.That(late.Confirm(entry.Revision, entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline, entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.InstalledShipConfiguration), Is.False);
         Assert.That(late.ActiveBehaviours.Count, Is.EqualTo(1));
         Assert.That(late.Shield.Capacity, Is.EqualTo(150));
 
-        var invalid = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()), GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) };
+        var invalid = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync(), data), GameplaySnapshotCodec.Encode(entity, host.CaptureForSync(), data) };
         Assert.That(GameplaySnapshotCodec.TryDecode(invalid, data, out var rejected), Is.False);
         Assert.That(rejected, Is.Empty);
         foreach (var mode in new[] { "unknown", "duplicateDefinition", "duplicateInstance", "negativeDeadline", "nan", "tooMany" })
         {
-            var row = GameplaySnapshotCodec.Encode(entity, host.CaptureForSync());
+            var row = GameplaySnapshotCodec.Encode(entity, host.CaptureForSync(), data);
             var behaviours = row[3].AsGodotArray();
             if (mode == "unknown") behaviours[0].AsGodotArray()[0] = "missing";
             else if (mode == "duplicateDefinition") behaviours.Add(new Godot.Collections.Array { "shieldCapacityBoost", 999L, 1800L, 0, 0 });
@@ -57,17 +56,54 @@ public sealed class AbilitySnapshotTests
         for (var i = 0; i < 10; i++)
         {
             var state = ShipRuntimeFixture.WithShield(100, 40);
-            state.AbilityGrants.SetSource("fixture", new[] { "shieldCapacityBoost", "shieldVariant" });
-            runtime.Activate("shieldCapacityBoost", new(state, state, 0), 0);
-            runtime.Activate("shieldVariant", new(state, state, 0), 0);
-            tenShips.Add(GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), state.CaptureForSync()));
+            runtime.Cast("shieldCapacityBoost", new(state, state, 0), 0);
+            runtime.Cast("shieldVariant", new(state, state, 0), 0);
+            tenShips.Add(GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), state.CaptureForSync(), data));
         }
         Assert.That(GameplaySnapshotCodec.TryDecode(tenShips, data, out entries), Is.True);
         Assert.That(entries.Length, Is.EqualTo(10));
         var bytes = GD.VarToBytes(tenShips).Length;
         TestContext.Out.WriteLine($"Gameplay snapshot: ten ships, two behaviours each, {bytes} bytes.");
-        // Include held-tool demand and two source identity scalars per behaviour.
-        Assert.That(bytes, Is.LessThan(4096 + 10 * 12 + 20 * 16));
+        // Include held-tool demand, stack progress, attribution and fade state.
+        Assert.That(bytes, Is.LessThan(4096 + 10 * 12 + 20 * 64));
+    }
+
+    [Test]
+    public void IndependentInfectionsPreserveProgressAndRejectExtraStacksOrFutureEarnings()
+    {
+        var data = GameplayTestData.Load();
+        using var runtime = new AbilityRuntime(data);
+        using var target = ShipRuntimeFixture.WithCombatSystems();
+        using var caster = ShipRuntimeFixture.WithCombatSystems();
+        target.SetFaction(1);
+        caster.SetFaction(2);
+        for (var i = 0; i < 5; i++)
+        {
+            target.Expire(15 * i);
+            Assert.That(runtime.Cast("infection", new(caster, target, 0), 15 * i), Is.EqualTo(AbilityActivationResult.Accepted));
+        }
+        target.Expire(120);
+        var entity = Guid.NewGuid().ToString("N");
+        using var row = GameplaySnapshotCodec.Encode(entity, target.CaptureForSync(), data);
+        using var baseline = new Godot.Collections.Array { row };
+        Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out var decoded), Is.True);
+        Assert.That(decoded[0].Behaviours, Is.EqualTo(target.ActiveBehaviours));
+        Assert.That(decoded[0].Stats.HealthCapacity, Is.EqualTo(88).Within(1e-8));
+        using var stacks = row[3].AsGodotArray();
+        using var first = stacks[0].AsGodotArray();
+        first[10] = int.MaxValue;
+        Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out _), Is.False);
+        first[10] = 0;
+        first[7] = 3;
+        Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out _), Is.False);
+        first[7] = 2;
+        first[6] = 179;
+        Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out _), Is.False);
+        first[6] = 180;
+        using var sixth = first.Duplicate();
+        sixth[1] = 6;
+        stacks.Add(sixth);
+        Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out _), Is.False);
     }
 
     [Test]
@@ -79,12 +115,12 @@ public sealed class AbilitySnapshotTests
         abilities.ApplySourceBehaviour(host, "sunExposure", BehaviourSource.Area(1), 0);
         abilities.ApplySourceBehaviour(host, "sunExposure", BehaviourSource.Area(2), 0);
         var entity = Guid.NewGuid().ToString("N");
-        using var encoded = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) };
+        using var encoded = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync(), data) };
         Assert.That(GameplaySnapshotCodec.TryDecode(encoded, data, out var entries), Is.True);
         Assert.That(entries[0].Behaviours, Is.EqualTo(host.ActiveBehaviours));
         foreach (var mode in new[] { "sameSource", "zeroSource", "negativeSource", "unknownKind", "timedSource", "sourceOnTimedDefinition" })
         {
-            using var row = GameplaySnapshotCodec.Encode(entity, host.CaptureForSync());
+            using var row = GameplaySnapshotCodec.Encode(entity, host.CaptureForSync(), data);
             using var behaviours = row[3].AsGodotArray();
             using var second = behaviours[1].AsGodotArray();
             if (mode == "sameSource") second[4] = 1;

@@ -22,7 +22,11 @@ internal static class GameplayTestData
         var support = (JObject)enemies.SelectToken("[?(@.Name == 'alien_fighter')]")!.DeepClone();
         support["Name"] = SupportFighterId;
         support["ShieldCapacity"] = 100;
-        support["AbilityIds"] = new JArray(new JObject { ["ability"] = "shieldCapacityBoost", ["cooldown"] = 30 });
+        support["Abilities"] = new JArray(new JObject
+        {
+            ["AbilityId"] = "shieldCapacityBoost", ["CooldownMs"] = 30000,
+            ["Costs"] = new JArray(new JObject { ["StatId"] = "energy_storage", ["Amount"] = 5 })
+        });
         enemies.Add(support);
         File.WriteAllText(Path.Combine(staging, "assets/game_data/entities/enemies.yml"), document.ToString());
     }

@@ -111,7 +111,7 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(self.store.get_document("ship_definitions.yml"), before)
         item = self.record("items", "ion_thruster")
         item["value"]["Id"] = "renamed"
-        item["value"]["AbilityIds"] = 42
+        item["value"]["Abilities"] = 42
         with self.assertRaises(DesignerError):
             self.store.update_record(item["id"], item["value"])
         self.assertEqual(self.record("items", "ion_thruster")["id"], item["id"])

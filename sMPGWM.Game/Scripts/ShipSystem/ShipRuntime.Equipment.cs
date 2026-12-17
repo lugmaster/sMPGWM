@@ -9,8 +9,8 @@ namespace sMPGWM.Scripts.ShipSystem;
 public sealed partial class ShipRuntime
 {
     private ItemEntityId?[] _equipmentSourceItems = Array.Empty<ItemEntityId?>();
-    private StatContributionSource?[] _equipmentSources = Array.Empty<StatContributionSource?>();
     private EquipmentController? _coordinatedEquipment;
+    private ItemEntity?[] _abilityEquipment = [];
 
     private static ResolvedShipStats EquipmentStats(ShipDefinition definition, EquipmentController equipment,
         IReadOnlyList<ItemEntity?> slots) =>
@@ -27,8 +27,6 @@ public sealed partial class ShipRuntime
 
     internal Action PrepareEquipmentChange(ShipDefinition definition, EquipmentController equipment, ItemEntity?[] slots, bool authoritative)
     {
-        var sourceItems = _equipmentSourceItems.Length == slots.Length ? _equipmentSourceItems : new ItemEntityId?[slots.Length];
-        var sources = _equipmentSources.Length == slots.Length ? _equipmentSources : new StatContributionSource?[slots.Length];
         var stats = authoritative ? EquipmentStats(definition, equipment, slots) : default;
         var configuration = InstalledShipConfiguration.FromEquipment(slots);
         var contributions = EquipmentStatCalculator.CaptureContributions(slots, modifiers: definition.StatModifiers);
@@ -41,52 +39,49 @@ public sealed partial class ShipRuntime
                 if (slots[i]?.WeaponRuntimeState is { IsReloading: true, Revision: >= long.MaxValue - 1 })
                     throw new OverflowException("Cannot reconcile incoming weapon reload.");
         }
-        Action?[]? grants = null;
-        for (var i = 0; i < slots.Length; i++)
-        {
-            if (slots[i] is not { } item || item.ItemDefinition.AbilityIds.Count == 0 || sourceItems[i] == item.Id) continue;
-            var source = new StatContributionSource(StatContributionKind.Equipment, checked((long)item.Id.Value));
-            grants ??= new Action?[slots.Length];
-            grants[i] = AbilityGrants.PrepareSource(source, item.ItemDefinition.AbilityIds);
-        }
         return () =>
         {
-            _equipmentSourceItems = sourceItems;
-            _equipmentSources = sources;
-            ApplyEquipmentChange(equipment, slots, stats, configuration, contributions, grants, authoritative);
+            if (_equipmentSourceItems.Length != slots.Length) _equipmentSourceItems = new ItemEntityId?[slots.Length];
+            if (authoritative) ReconcileTools(slots);
+            for (var i = 0; i < slots.Length; i++) _equipmentSourceItems[i] = slots[i]?.Id;
+            _stats.SetWeaponEquipment(authoritative ? slots : null);
+            _coordinatedEquipment = authoritative ? equipment : null;
+            _abilityEquipment = slots;
+            if (!authoritative) return;
+            if (IsCloaked)
+            {
+                var provider = FindProvider(slots, _cloakAbilityId, _cloakOwner, out _);
+                if (provider == null) EndCloak(AuthoritativeTick);
+                else _cloakItem = provider;
+            }
+            // Detached providers carry their own deadlines in the inventory snapshot.
+            var before = _abilityCooldowns.Count;
+            for (var i = before - 1; i >= 0; i--)
+            {
+                var cooldown = _abilityCooldowns[i];
+                if (cooldown.Owner > 0 && FindProvider(slots, cooldown.AbilityId, cooldown.Owner, out _) == null)
+                    _abilityCooldowns.RemoveAt(i);
+            }
+            if (_abilityCooldowns.Count != before) Revision++;
+            ApplyConfiguration(stats, configuration, publish: false);
+            _stats.SetEquipmentContributions(contributions);
+            CoordinateWeapons();
         };
     }
 
-    private void ApplyEquipmentChange(EquipmentController equipment, ItemEntity?[] slots, ResolvedShipStats stats, InstalledShipConfiguration configuration, EquipmentStatContribution[] contributions, Action?[]? grants, bool authoritative)
+    private static ItemEntity? FindProvider(IReadOnlyList<ItemEntity?> slots, string abilityId, long owner, out int index)
     {
-        if (authoritative) ReconcileTools(slots);
-        for (var i = 0; i < slots.Length; i++)
-            if (_equipmentSourceItems[i] != slots[i]?.Id && _equipmentSources[i] is { } previous)
-                AbilityGrants.RemoveSource(previous);
-        for (var i = 0; i < slots.Length; i++)
-        {
-            if (_equipmentSourceItems[i] == slots[i]?.Id) continue;
-            _equipmentSourceItems[i] = slots[i]?.Id;
-            _equipmentSources[i] = slots[i] is { } item && item.ItemDefinition.AbilityIds.Count != 0
-                ? new StatContributionSource(StatContributionKind.Equipment, (long)item.Id.Value) : null;
-            grants?[i]?.Invoke();
-        }
-        _stats.SetWeaponEquipment(authoritative ? slots : null);
-        _coordinatedEquipment = authoritative ? equipment : null;
-        if (!authoritative) return;
-        if (IsCloaked && !AbilityGrants.Contains(_cloakAbilityId)) EndCloak(AuthoritativeTick);
-        ApplyConfiguration(stats, configuration, publish: false);
-        _stats.SetEquipmentContributions(contributions);
-        CoordinateWeapons();
+        for (var i = 0; i < slots.Count; i++)
+            if (slots[i] is { } item && item.TryGetAbility(abilityId, out var provider, out index) &&
+                provider!.Id.Value == (ulong)owner) return provider;
+        index = -1;
+        return null;
     }
 
     internal void ReleaseEquipmentGrants()
     {
-        for (var i = 0; i < _equipmentSources.Length; i++)
-            if (_equipmentSources[i] is { } source) AbilityGrants.RemoveSource(source);
-        Array.Clear(_equipmentSources);
-        Array.Clear(_equipmentSourceItems);
         _coordinatedEquipment = null;
+        _abilityEquipment = [];
         _stats.SetWeaponEquipment(null);
     }
 }

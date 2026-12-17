@@ -6,6 +6,5 @@ namespace sMPGWM.Scripts.AbilitySystem;
 
 public sealed record AbilityDefinition(
     string Id, string DisplayName, string Description, IconDefinition? Icon,
-    string TargetingId, string EffectId, ActivationKind Activation, double CooldownMs,
-    IReadOnlyList<AbilityCost> Costs, AbilityAvailability Availability, IReadOnlyList<string> BlockedByConditions)
+    string TargetingId, string EffectId, ActivationKind Activation, IReadOnlyList<string> BlockedByConditions)
     : GameplayDefinition(Id, DisplayName, Description, Icon);

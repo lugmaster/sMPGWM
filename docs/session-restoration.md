@@ -12,8 +12,12 @@ The host captures a completed, idle physics step. A new host session installs th
 | Derived attributes | Resolve the base item and tier from the prepared game data. Validate the installed choices and recalculate effective attributes and the execution plan. |
 | Item runtime | Keep rounds, revision, accepted action sequence, last accepted tick and the exact next eligible tick, including its fractional part. A valid equipped reload resumes with its saved start and deadline. |
 | High-tech abilities | Preserve cloak drain, the damage samples still inside its rolling window, and the cooldown due on exit. Shield blocking keeps its original deadline and reduction. |
+| Ability sources | Keep the amplifier's occupied and empty slots and the identity and deadline of each installed runtime. Each equipment item retains its own timers. Consumables share a ship timer per item definition. An equipped skill must still match its saved selection. |
+| Active effects | Keep each stack's identity, expiry, accumulated ticks, next tick and suppression state. Rebuild modifiers from that progress. Delayed actions keep the original caster and faction. Restoring an existing effect skips its application hook. |
+| Temporary areas | Keep each cloud's centre, radius, faction and deadline. Merge overlapping coverage by behaviour. A ship that has left the last cloud resumes its original fade. Recovering storage capacity leaves charge unchanged. |
+| Enemy energy | Restore current charge against the effective capacity from intrinsic stats and effects. Only a fresh spawn starts full. |
 | Hotbar and lasers | Restore the saved local layout across both rows, including disabled consumable shortcuts. The host checks restored beam toggles against the current shortcuts and control state before firing. |
-| Projectiles | Resume active flights from the completed tick with their original launch time, travel limit, faction and outgoing damage. Rebuild visuals without replaying launch effects. |
+| Projectiles | Resume active flights with the original launch time, shooter instance, faction, guidance, damage, blast geometry and impact abilities. Rebuild visuals without replaying launch effects. Each paid impact requires the original firing ship. |
 
 ## What starts fresh
 
@@ -39,3 +43,6 @@ These rules apply when creating a session from `RestoredWorldState`. Live moveme
 - [Host restart](../sMPGWM.Tests/GamePlaySystem/RestoredSessionTests.cs) checks the clock, held controls, queued reload requests and spent rounds.
 - [Equipment restoration](../sMPGWM.Tests/WorldSystem/WeaponReloadRestorationTests.cs) checks upgrade reconstruction, fractional deadlines, continuous input and active versus completed reloads.
 - [Armory previews](../sMPGWM.Tests/UiSystem/StationUpgradingMenuTests.cs) checks cargo before and after applying upgrades.
+- [Runtime slots and shortcuts](../sMPGWM.Tests/ItemSystem/RuntimeHotbarTests.cs) checks identity, movement, storage and cooldowns.
+- [Effect lifetimes](../sMPGWM.Tests/AbilityLifecycleTests.cs) checks staggered Infection progress, suppression, clamping and cleansing.
+- [Temporary areas](../sMPGWM.Tests/WorldSystem/TemporaryAreaTests.cs) and [psionic actions](../sMPGWM.Tests/WorldSystem/PsionicRuntimeTests.cs) check cloud re-entry, interrupted charges and restored attribution.

@@ -29,15 +29,15 @@ public class ItemHotbarTests
         _equipment = new EquipmentController(_inventory.ItemStore);
         _transfers = new InventoryEquipmentTransferService(_inventory, _equipment);
         ItemFixture.Place(_inventory.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("tool_fixture"), "basic_tool_fixture");
-        _equipment.SetConsumable("mock_standard_consumable", true, _equipment.Revision);
-        _equipment.SetConsumable("mock_advanced_consumable", true, _equipment.Revision);
+        _equipment.SetConsumable("repair_drone", true, _equipment.Revision);
+        _equipment.SetConsumable("battery_drones", true, _equipment.Revision);
         _state = new ItemHotbarState(Enumerable.Range(0, 10).Select(index => new ActionHotbarBinding(index.ToString())));
         _controller = new ItemHotbarController(_state, _inventory, _equipment, _transfers);
         _session = _transfers.OpenEditSession();
         _state.SetEditSession(_session);
-        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 0, "mock_standard_consumable", 7);
-        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 1, "mock_standard_consumable", 8);
-        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 2, "mock_advanced_consumable", 9);
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 0, "repair_drone", 7);
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 1, "repair_drone", 8);
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 2, "battery_drones", 9);
         ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 3, "vulcan_mk1");
         ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 4, "ion_thruster");
     }
@@ -60,7 +60,7 @@ public class ItemHotbarTests
         _controller.Dispose();
         _controller.Dispose();
         _controller.Changed += () => notifications++;
-        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 5, "mock_standard_consumable");
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 5, "repair_drone");
         Assert.That(notifications, Is.Zero);
         Assert.That(_controller.Clear(_session, _controller.Revision, 0), Is.EqualTo(HotbarResult.Disposed));
         Assert.That(_controller.Activate(0, _ => Assert.Fail(), _ => Assert.Fail()), Is.EqualTo(HotbarResult.Disposed));
@@ -83,7 +83,7 @@ public class ItemHotbarTests
         Assert.That(_controller.Assign(new(_session, _controller.Revision, 0,
             ItemCellAddress.Equipment("shield_generator"), source.Id, _inventory.Revision,
             _equipment.Revision)), Is.EqualTo(HotbarResult.Success));
-        var expected = new AbilitySelectionEntry("shieldCapacityBoost", AbilitySourceKind.Equipment, "shield_generator");
+        var expected = new AbilitySelectionEntry("shieldRecharge", AbilitySourceKind.Equipment, "shield_generator");
         Assert.That(_controller.CaptureAbilitySelection(), Is.EqualTo(new[] { expected }));
         Assert.That(_controller.Resolve(0).Available, Is.True);
         var revision = _controller.Revision;
@@ -103,10 +103,10 @@ public class ItemHotbarTests
     {
         using var controller = new ItemHotbarController(_inventory, _equipment, _transfers);
         var entries = new HotbarBinding?[ItemHotbarState.PositionCount];
-        entries[0] = new EquipmentAbilityHotbarBinding("weapon_1", "shieldCapacityBoost");
+        entries[0] = new EquipmentAbilityHotbarBinding("weapon_1", "shieldRecharge");
         controller.RestoreState(new ItemHotbarSnapshot(0, entries));
         Assert.That(controller.Entries[0], Is.EqualTo(entries[0]));
-        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 8, "mock_standard_consumable");
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 8, "repair_drone");
         Assert.That(controller.Entries[0], Is.EqualTo(entries[0]));
         Assert.That(controller.CaptureAbilitySelection(), Has.Length.EqualTo(1));
         Assert.That(controller.Resolve(0).Available, Is.False);
@@ -135,7 +135,7 @@ public class ItemHotbarTests
     {
         Assign(0);
         ItemFixture.MoveAway(_inventory.ItemStore, _inventory.ItemContainer, 0, 1);
-        Assert.That(_controller.Resolve(0), Is.EqualTo(new HotbarAvailability("mock_standard_consumable", 0, GameplayDefinitions.Current.Items.GetById("mock_standard_consumable").DisplayName, false)));
+        Assert.That(_controller.Resolve(0), Is.EqualTo(new HotbarAvailability("repair_drone", 0, GameplayDefinitions.Current.Items.GetById("repair_drone").DisplayName, false)));
         Assert.That(_state.Entries[0], Is.TypeOf<ConsumableHotbarBinding>());
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.ItemStore);
@@ -144,9 +144,9 @@ public class ItemHotbarTests
         var session = transfers.OpenEditSession();
         state.SetEditSession(session);
         ItemFixture.Place(inventory.ItemStore, equipment.ItemContainer, equipment.FindSlot("tool_fixture"), "basic_tool_fixture");
-        equipment.SetConsumable("mock_advanced_consumable", true, equipment.Revision);
-        var quantity = (long)GameplayDefinitions.Current.Items.GetById("mock_advanced_consumable").StackLimit * 2;
-        inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_advanced_consumable", quantity);
+        equipment.SetConsumable("battery_drones", true, equipment.Revision);
+        var quantity = (long)GameplayDefinitions.Current.Items.GetById("battery_drones").StackLimit * 2;
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "battery_drones", quantity);
         var controller = new ItemHotbarController(state, inventory, equipment, transfers);
         controller.Assign(new HotbarAssignmentRequest(session, 0, 0, ItemCellAddress.Inventory(0), inventory.InventorySnapshot.Slots[0]!.Id, inventory.Revision, equipment.Revision));
         Assert.That(controller.Resolve(0).Quantity, Is.EqualTo(quantity));
@@ -283,7 +283,7 @@ public class ItemHotbarTests
         activated = "";
         _controller.Activate(5, key => activated = key, item => request = item);
         Assert.That(activated, Is.Empty);
-        Assert.That(request!.DefinitionId, Is.EqualTo("mock_standard_consumable"));
+        Assert.That(request!.DefinitionId, Is.EqualTo("repair_drone"));
         Assert.That(request.Quantity, Is.EqualTo(15L));
         Assert.That(_inventory.InventorySnapshot.Slots[0]!.Count, Is.EqualTo(7));
     }
@@ -307,9 +307,11 @@ public class ItemHotbarTests
     [Test]
     public void NewCategoriesDefaultToNoHotbarEligibility()
     {
-        var category = "extra";
-        Assert.That(ItemHotbarPolicy.IsConsumable(category), Is.False);
-        Assert.That(ItemHotbarPolicy.IsWeapon(category), Is.False);
+        var drone = GameplayDefinitions.Current.Items.GetById("repair_drone");
+        Assert.That(ItemHotbarPolicy.IsConsumable(drone), Is.True);
+        Assert.That(ItemHotbarPolicy.IsConsumable(drone with { CategoryId = "extra" }), Is.False);
+        var engine = GameplayDefinitions.Current.Items.GetById("ion_thruster");
+        Assert.That(ItemHotbarPolicy.IsConsumable(engine with { CategoryId = "drone" }), Is.False);
     }
 
     [TestCase("disposed", HotbarResult.Disposed)]
@@ -435,7 +437,7 @@ public class ItemHotbarTests
         Assert.That(_controller.Resolve(0), Is.SameAs(first));
         Assert.That(_controller.Resolve(1), Is.SameAs(first));
 
-        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 8, "mock_standard_consumable", 2);
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 8, "repair_drone", 2);
         var updated = _controller.Resolve(0);
         Assert.That(updated.Quantity, Is.EqualTo(17));
         Assert.That(updated, Is.Not.SameAs(first));
@@ -511,7 +513,7 @@ public class ItemHotbarTests
         _controller.Changed += Observe;
         _controller.Clear(_session, _controller.Revision, 0);
         Assert.That(changes, Is.EqualTo(1));
-        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 8, "mock_standard_consumable", 1);
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 8, "repair_drone", 1);
         Assert.That(changes, Is.EqualTo(2));
         ItemFixture.Place(_inventory.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("weapon_1"), "vulcan_mk1");
         Assert.That(changes, Is.EqualTo(3));
@@ -576,19 +578,19 @@ public class ItemHotbarTests
         Assert.That(_controller.Activate(1, _ => Assert.Fail(), _ => Assert.Fail()), Is.EqualTo(HotbarResult.Unavailable));
         _controller.SetEditSession(_session);
         Assert.That(_controller.Clear(_session, revision, 0), Is.EqualTo(HotbarResult.InvalidSession));
-        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 8, "mock_standard_consumable", 1);
+        ItemFixture.Place(_inventory.ItemStore, _inventory.ItemContainer, 8, "repair_drone", 1);
         ItemFixture.Place(_inventory.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("weapon_1"), "vulcan_mk1");
         Assert.That(notifications, Is.EqualTo(1));
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.ItemStore);
-        ItemFixture.Place(inventory.ItemStore, inventory.ItemContainer, 0, "mock_standard_consumable", 2);
+        ItemFixture.Place(inventory.ItemStore, inventory.ItemContainer, 0, "repair_drone", 2);
         _transfers.Rebind(inventory, equipment);
         _controller.Rebind(inventory, equipment);
         Assert.That(_controller.Entries, Is.SameAs(entries));
         Assert.That(_controller.Resolve(0).Quantity, Is.EqualTo(2));
         Assert.That(_controller.Resolve(0).Available, Is.False);
         ItemFixture.Place(inventory.ItemStore, equipment.ItemContainer, equipment.FindSlot("tool_fixture"), "basic_tool_fixture");
-        equipment.SetConsumable("mock_standard_consumable", true, equipment.Revision);
+        equipment.SetConsumable("repair_drone", true, equipment.Revision);
         Assert.That(_controller.Resolve(0).Available, Is.True);
         var afterRebind = notifications;
         ItemFixture.MoveAway(_inventory.ItemStore, _inventory.ItemContainer, 8);

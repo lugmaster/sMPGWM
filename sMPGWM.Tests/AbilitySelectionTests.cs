@@ -16,13 +16,13 @@ public sealed class AbilitySelectionTests
         using var context = new ShipItemTestContext();
         var ship = context.PlayerSession.ControlledShip!;
         var entries = new AbilitySelectionEntry[13];
-        for (var i = 0; i < 12; i++) entries[i] = new("shieldCapacityBoost", AbilitySourceKind.Grant, "grant:" + i);
+        for (var i = 0; i < 12; i++) entries[i] = new(GameplayDefinitions.Current.AbilityDefinitions.All[i].Id, AbilitySourceKind.Equipment, "shield_generator");
         entries[12] = entries[0];
         ship.AbilitySelection.Replace(entries);
         var snapshot = ship.AbilitySelection.Entries;
         Assert.That(snapshot.Count, Is.EqualTo(12));
-        entries[0] = new("revive", AbilitySourceKind.AllShips, "");
-        Assert.That(snapshot[0].AbilityId, Is.EqualTo("shieldCapacityBoost"));
+        entries[0] = new("salvageDrones", AbilitySourceKind.Consumable, "salvage_drones");
+        Assert.That(snapshot[0].AbilityId, Is.EqualTo(GameplayDefinitions.Current.AbilityDefinitions.All[0].Id));
         var revision = ship.AbilitySelection.Revision;
         ship.AbilitySelection.Replace(snapshot);
         Assert.That(ship.AbilitySelection.Revision, Is.EqualTo(revision));
@@ -36,15 +36,15 @@ public sealed class AbilitySelectionTests
     {
         using var context = new ShipItemTestContext();
         var selection = context.PlayerSession.ControlledShip!.AbilitySelection;
-        selection.Replace([new("revive", AbilitySourceKind.AllShips, "")]);
+        selection.Replace([new("salvageDrones", AbilitySourceKind.Consumable, "salvage_drones")]);
         var entries = selection.Entries;
         var revision = selection.Revision;
         Assert.Throws<ArgumentException>(() => selection.Replace([
-            new("shieldCapacityBoost", AbilitySourceKind.Grant, "support"),
-            new("unknown", AbilitySourceKind.Grant, "support")
+            new("shieldRecharge", AbilitySourceKind.Equipment, "shield_generator"),
+            new("unknown", AbilitySourceKind.Equipment, "shield_generator")
         ]));
-        Assert.Throws<ArgumentException>(() => selection.Replace([new("shieldCapacityBoost", AbilitySourceKind.Equipment, "missing-slot")]));
-        Assert.Throws<ArgumentException>(() => selection.Replace([new("shieldCapacityBoost", AbilitySourceKind.AllShips, "")]));
+        Assert.Throws<ArgumentException>(() => selection.Replace([new("shieldRecharge", AbilitySourceKind.Equipment, "missing-slot")]));
+        Assert.Throws<ArgumentException>(() => selection.Replace([new("shieldRecharge", AbilitySourceKind.Consumable, "repair_drone")]));
         Assert.That(selection.Entries, Is.SameAs(entries));
         Assert.That(selection.Revision, Is.EqualTo(revision));
     }
@@ -54,7 +54,7 @@ public sealed class AbilitySelectionTests
     {
         using var context = new ShipItemTestContext();
         var ship = context.PlayerSession.ControlledShip!;
-        var entry = new AbilitySelectionEntry("shieldCapacityBoost", AbilitySourceKind.Equipment, "shield_generator");
+        var entry = new AbilitySelectionEntry("shieldRecharge", AbilitySourceKind.Equipment, "shield_generator");
         ship.AbilitySelection.Replace([entry]);
         Assert.That(ship.AbilitySelection.TryGetSource(entry, out _), Is.False);
         context.ItemStore.CreateItems(context.InventoryController.ItemContainer, "electromagnetic_deflector", 1);
@@ -75,27 +75,21 @@ public sealed class AbilitySelectionTests
         Assert.That(current.Entity, Is.EqualTo((long)replacement.Id.Value));
         using var runtime = new AbilityRuntime(GameplayDefinitions.Current);
         Assert.That(ship.RequestAbility(runtime, entry.AbilityId, original, ship, 1), Is.EqualTo(AbilityActivationResult.AbilitySourceChanged));
-        Assert.That(ship.RequestAbility(runtime, entry.AbilityId, current, ship, 1), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(ship.RequestAbility(runtime, entry.AbilityId, current, ship, 1), Is.EqualTo(AbilityActivationResult.InsufficientEnergy));
     }
 
     [Test]
-    public void CapabilityDoesNotAuthorizeAnUnselectedAbilityOrAnotherGrant()
+    public void ShortcutCannotAuthorizeMissingEquipment()
     {
         using var context = new ShipItemTestContext();
         var ship = context.PlayerSession.ControlledShip!;
-        ship.ShipRuntime.AbilityGrants.SetSource("first", ["shieldCapacityBoost"]);
-        ship.ShipRuntime.AbilityGrants.SetSource("second", ["shieldCapacityBoost"]);
         using var runtime = new AbilityRuntime(GameplayDefinitions.Current);
-        Assert.That(ship.AbilitySet.Contains("shieldCapacityBoost"), Is.True);
-        Assert.That(ship.AbilitySelection.Entries, Is.Empty);
-        Assert.That(ship.RequestAbility(runtime, "shieldCapacityBoost", AbilitySource.Grant("first"), ship, 1),
+        var source = AbilitySource.Equipment("shield_generator", 1);
+        Assert.That(ship.RequestAbility(runtime, "shieldRecharge", source, ship, 1),
             Is.EqualTo(AbilityActivationResult.AbilityNotSelected));
-        ship.AbilitySelection.Replace([new("shieldCapacityBoost", AbilitySourceKind.Grant, "second")]);
-        Assert.That(ship.AbilitySelection.TryGetSource("shieldCapacityBoost", out var source), Is.True);
-        Assert.That(source, Is.EqualTo(AbilitySource.Grant("second")));
-        Assert.That(ship.RequestAbility(runtime, "shieldCapacityBoost", AbilitySource.Grant("first"), ship, 1),
-            Is.EqualTo(AbilityActivationResult.AbilityNotSelected));
-        Assert.That(ship.RequestAbility(runtime, "shieldCapacityBoost", source, ship, 1), Is.EqualTo(AbilityActivationResult.Accepted));
+        ship.AbilitySelection.Replace([new("shieldRecharge", source.Kind, source.Key)]);
+        Assert.That(ship.RequestAbility(runtime, "shieldRecharge", source, ship, 1),
+            Is.EqualTo(AbilityActivationResult.AbilitySourceChanged));
     }
 
     [Test]
@@ -109,12 +103,12 @@ public sealed class AbilitySelectionTests
         world.ApproveSpawn(1, new("fighter"));
         var owner = world.Players[1];
         var ship = owner.ControlledShip!;
-        ship.AbilitySelection.Replace([new("shieldCapacityBoost", AbilitySourceKind.Equipment, "shield_generator")]);
+        ship.AbilitySelection.Replace([new("shieldRecharge", AbilitySourceKind.Equipment, "shield_generator")]);
         var entries = ship.AbilitySelection.Entries;
-        Assert.That(ship.AbilitySelection.TryGetSource("shieldCapacityBoost", out var source), Is.True);
+        Assert.That(ship.AbilitySelection.TryGetSource("shieldRecharge", out var source), Is.True);
         ship.ShipRuntime.SetHealthCurrent(0);
-        Assert.That(ship.AbilitySet.Contains("shieldCapacityBoost"), Is.True);
-        Assert.That(ship.RequestAbility(runtime, "shieldCapacityBoost", source, ship, 1), Is.EqualTo(AbilityActivationResult.CasterIsDead));
+        Assert.That(ship.AbilitySet.Contains("shieldRecharge"), Is.True);
+        Assert.That(ship.RequestAbility(runtime, "shieldRecharge", source, ship, 1), Is.EqualTo(AbilityActivationResult.CasterIsDead));
         restored.RestoreState(world.CaptureState(1, 0));
         var nextOwner = restored.Players[1];
         var next = nextOwner.ControlledShip!;
@@ -123,7 +117,7 @@ public sealed class AbilitySelectionTests
         Assert.That(restored.RequestRespawn(1, next.EntityId, nextOwner.ControlGeneration), Is.True);
         restored.StepPlayerRespawns(2, _ => true);
         Assert.That(next.AbilitySelection.Entries, Is.EqualTo(entries));
-        Assert.That(next.AbilitySelection.TryGetSource("shieldCapacityBoost", out source), Is.True);
-        Assert.That(next.RequestAbility(runtime, "shieldCapacityBoost", source, next, 3), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(next.AbilitySelection.TryGetSource("shieldRecharge", out source), Is.True);
+        Assert.That(next.RequestAbility(runtime, "shieldRecharge", source, next, 3), Is.EqualTo(AbilityActivationResult.InsufficientEnergy));
     }
 }

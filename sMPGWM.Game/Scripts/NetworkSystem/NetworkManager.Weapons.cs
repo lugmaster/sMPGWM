@@ -55,6 +55,7 @@ public partial class NetworkManager
         foreach (var (_, join) in recipients)
             if (join.Phase == PeerJoinPhase.Ready) { hasRecipient = true; break; }
         if (!hasRecipient) { _stagedShotCount = _stagedProjectileCount = 0; return; }
+        PublishAreas();
         PublishProjectiles();
         for (var offset = 0; offset < _stagedShotCount; offset += ShotEventCodec.MaxEvents)
         {
@@ -121,6 +122,9 @@ public partial class NetworkManager
     private void ClearWeapons()
     {
         ClearShotPresentation(Guid.Empty, -1);
+        _publishedAreaRevision = 0;
+        _receivedAreaTick = -1;
+        Array.Clear(_decodedAreas);
         ClearWeaponStates();
         ShotReceived = null; ShotPresentationCleared = null;
         ProjectileReceived = null; VisitProjectiles = null;
