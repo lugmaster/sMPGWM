@@ -33,6 +33,12 @@ public sealed class HitscanQuery : IDisposable
             if ((self || other.ShipRuntime.IsAlive) && !targets.Allows(factionId, other.ShipRuntime.FactionId, self))
                 Exclude(other.GetRid());
         }
+        if (world.StationPool is not { } pool) return;
+        for (var i = 0; i < pool.ActiveCount; i++)
+        {
+            var body = pool.ActiveBody(i);
+            if (!targets.Allows(factionId, body.FactionId, false)) Exclude(body.GetRid());
+        }
     }
 
     public void PrepareTool(GameWorld world, ShipController shooter)

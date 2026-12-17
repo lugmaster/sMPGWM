@@ -1,5 +1,8 @@
 using System;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.UtilitySystem;
 using sMPGWM.Scripts.WeaponSystem;
 
@@ -9,6 +12,61 @@ public sealed partial class ShipRuntime
 {
     private WeaponRuntimeState? _enemyWeapon;
     internal ulong EnemyWeaponId { get; private set; }
+    public TargetCategories AttackPermissions { get; private set; }
+    public long WeaponReactivationTick { get; private set; }
+    public bool WeaponSystemsEnabled => WeaponReactivationTick == 0;
+
+    private static bool ValidWeaponSettings(TargetCategories permissions, long reactivationTick) =>
+        (permissions & ~(TargetCategories.Allied | TargetCategories.Neutral)) == 0 &&
+        reactivationTick is >= 0 and <= SnapshotEnvelope.MaxTick;
+
+    internal void SetAttackPermissions(TargetCategories permissions)
+    {
+        if (!ValidWeaponSettings(permissions, WeaponReactivationTick))
+            throw new ArgumentOutOfRangeException(nameof(permissions));
+        if (_disposed || IsEnemy || AttackPermissions == permissions) return;
+        Revision = checked(Revision + 1);
+        AttackPermissions = permissions;
+        PublishChanges();
+    }
+
+    private long WeaponReadyTick(long tick, WeaponItemDefinition weapon, WeaponRuntimeState state)
+    {
+        var reload = Math.Max(ResolveWeaponValues(weapon).ReloadDurationTicks, state.ActiveReloadDurationTicks);
+        if (tick > SnapshotEnvelope.MaxTick - reload) throw new OverflowException("Weapon activation exceeds the supported tick domain.");
+        return Math.Max(tick + reload, checked((long)Math.Ceiling(state.NextEligibleTick)));
+    }
+
+    internal bool TryToggleWeaponSystems(long tick)
+    {
+        if (!_initialized || !IsAlive || IsEnemy || _coordinatedEquipment == null || _equipmentDefinition == null ||
+            tick < AuthoritativeTick || tick < WeaponReactivationTick || tick > SnapshotEnvelope.MaxTick) return false;
+        var slots = _coordinatedEquipment.EquipmentSnapshot.Slots;
+        var enable = !WeaponSystemsEnabled;
+        var next = enable ? 0 : checked(tick + GameConfig.WeaponReactivationCooldownTicks);
+        if (next > SnapshotEnvelope.MaxTick) return false;
+        for (var i = 0; i < slots.Count; i++)
+        {
+            if (slots[i] is not { ItemDefinition: WeaponItemDefinition weapon, WeaponRuntimeState: { } state }) continue;
+            if (!enable) next = Math.Max(next, WeaponReadyTick(tick, weapon, state));
+            else if (state.Revision >= long.MaxValue - 1) return false;
+        }
+
+        var stats = EquipmentStats(_equipmentDefinition, _coordinatedEquipment, slots, enable);
+        var contributions = EquipmentStatCalculator.CaptureContributions(slots, modifiers: _equipmentDefinition.StatModifiers,
+            weaponsEnabled: enable);
+        ValidateReloadCancellation();
+        var revision = checked(Revision + 1);
+        ApplyConfiguration(stats, InstalledShipConfiguration, publish: false);
+        _stats.SetEquipmentContributions(contributions);
+        WeaponReactivationTick = next;
+        if (enable)
+            for (var i = 0; i < slots.Count; i++)
+                slots[i]?.WeaponRuntimeState?.ReloadFully(resetCooldown: false);
+        Revision = revision;
+        PublishChanges();
+        return true;
+    }
 
     private void InitializeEnemyWeapon(EnemyWeaponDefinition weapon)
     {
@@ -124,9 +182,19 @@ public sealed partial class ShipRuntime
     {
         CoordinateWeapons();
         if (!WeaponsAvailable) return;
-        _enemyWeapon?.CompleteReload(tick);
+        if (_enemyWeapon is { } enemy)
+        {
+            enemy.CompleteReload(tick);
+            if (enemy.NeedsIdleReload(tick, GameConfig.WeaponIdleReloadDelayTicks)) enemy.TryStartReload(tick);
+        }
         if (_coordinatedEquipment == null) return;
         var slots = _coordinatedEquipment.EquipmentSnapshot.Slots;
-        for (var i = 0; i < slots.Count; i++) slots[i]?.WeaponRuntimeState?.CompleteReload(tick);
+        for (var i = 0; i < slots.Count; i++)
+        {
+            if (slots[i]?.WeaponRuntimeState is not { } state) continue;
+            state.CompleteReload(tick);
+            if (state.NeedsIdleReload(tick, GameConfig.WeaponIdleReloadDelayTicks))
+                state.TryStartReload(tick, ResolveWeaponValues((WeaponItemDefinition)slots[i]!.ItemDefinition).ReloadDurationTicks);
+        }
     }
 }

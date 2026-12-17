@@ -73,7 +73,14 @@ public sealed class ProjectilePool
             }
             var previous = Math.Max(_lastTick, flight.LaunchTick);
             var origin = flight.PositionAt(previous);
-            var targets = flight.Targets;
+            if ((flight.Item & ProjectileEvent.AbilityFlag) == 0 &&
+                world.Entities.TryGetValue(flight.ShooterId, out var owner) && owner.ShipInstanceId == flight.ShooterInstanceId &&
+                (owner.ControllingPlayer?.Account?.RuntimeId ?? 0) == flight.AttackerAccountId)
+            {
+                var allowed = owner.ShipRuntime.AllowedWeaponTargets();
+                if (flight.AllowedTargets != allowed) flight = flight with { AllowedTargets = allowed };
+            }
+            var targets = flight.Targets & flight.AllowedTargets;
             if (flight.IgnoreShooterUntilClear)
             {
                 if (world.Entities.TryGetValue(flight.ShooterId, out var source) &&

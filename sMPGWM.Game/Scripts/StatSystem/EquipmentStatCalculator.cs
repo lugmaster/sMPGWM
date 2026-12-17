@@ -71,7 +71,7 @@ public static class EquipmentStatCalculator
         => Calculate(modifiers, intrinsicMass, equipment.Slots, slots);
 
     public static ResolvedShipStats Calculate(ShipStatModifiersDefinition modifiers, double intrinsicMass,
-        IReadOnlyList<ItemEntity?> equipment, IReadOnlyList<EquipmentSlotDefinition> slots)
+        IReadOnlyList<ItemEntity?> equipment, IReadOnlyList<EquipmentSlotDefinition> slots, bool weaponsEnabled = true)
     {
         if (!double.IsFinite(intrinsicMass) || intrinsicMass < 0) throw new ArgumentOutOfRangeException(nameof(intrinsicMass));
         if (equipment.Count != slots.Count) throw new ArgumentException("Equipment slot count mismatch.");
@@ -92,7 +92,7 @@ public static class EquipmentStatCalculator
             mass += value.Mass;
             foreach (var runtime in item.RuntimeSlots)
                 if (runtime != null) mass += runtime.ItemDefinition.Mass;
-            demand += value.EnergyConsumption;
+            if (weaponsEnabled || item.ItemDefinition is not WeaponItemDefinition) demand += value.EnergyConsumption;
             switch (slots[i].AcceptedCategory)
             {
                 case "engine": engine = value; engineDemand += value.EnergyConsumption; break;
@@ -131,7 +131,7 @@ public static class EquipmentStatCalculator
     }
 
     internal static EquipmentStatContribution[] CaptureContributions(IReadOnlyList<ItemEntity?> equipment,
-        bool baseValues = false, ShipStatModifiersDefinition? modifiers = null)
+        bool baseValues = false, ShipStatModifiersDefinition? modifiers = null, bool weaponsEnabled = true)
     {
         var armor = modifiers?.Armor ?? 0;
         var storage = modifiers?.EnergyStorage ?? 0;
@@ -161,7 +161,8 @@ public static class EquipmentStatCalculator
             Add(ShipStat.Mass, value.Mass);
             foreach (var runtime in item.RuntimeSlots)
                 if (runtime != null) result.Add(new(runtime.Id.Value, runtime.DefinitionId, ShipStat.Mass, runtime.ItemDefinition.Mass));
-            Add(ShipStat.EnergyConsumption, value.EnergyConsumption);
+            if (weaponsEnabled || item.ItemDefinition is not WeaponItemDefinition)
+                Add(ShipStat.EnergyConsumption, value.EnergyConsumption);
             switch (item.ItemDefinition)
             {
                 case EngineItemDefinition:

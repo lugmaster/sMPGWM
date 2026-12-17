@@ -10,34 +10,42 @@ public sealed partial class ShipRuntime
 {
     private ItemEntityId?[] _equipmentSourceItems = Array.Empty<ItemEntityId?>();
     private EquipmentController? _coordinatedEquipment;
+    private ShipDefinition? _equipmentDefinition;
     private ItemEntity?[] _abilityEquipment = [];
 
     private static ResolvedShipStats EquipmentStats(ShipDefinition definition, EquipmentController equipment,
-        IReadOnlyList<ItemEntity?> slots) =>
-        EquipmentStatCalculator.Calculate(definition.StatModifiers, definition.Mass, slots, equipment.Definitions)
+        IReadOnlyList<ItemEntity?> slots, bool weaponsEnabled) =>
+        EquipmentStatCalculator.Calculate(definition.StatModifiers, definition.Mass, slots, equipment.Definitions, weaponsEnabled)
             with { HealthCapacity = definition.Health };
 
     internal double? PreviewEquipmentMass(ShipDefinition definition, EquipmentController equipment, IReadOnlyList<ItemEntity?> slots)
     {
         // Replicas receive final totals and can be missing modifier sources or a matching equipment snapshot.
-        if (_coordinatedEquipment == null && EquipmentStats(definition, equipment, equipment.EquipmentSnapshot.Slots).Mass != BaseStats.Mass)
+        if (_coordinatedEquipment == null && EquipmentStats(definition, equipment, equipment.EquipmentSnapshot.Slots, WeaponSystemsEnabled).Mass != BaseStats.Mass)
             return null;
-        return _stats.Preview(EquipmentStats(definition, equipment, slots), InstalledShipConfiguration.FromEquipment(slots)).Mass;
+        return _stats.Preview(EquipmentStats(definition, equipment, slots, WeaponSystemsEnabled), InstalledShipConfiguration.FromEquipment(slots)).Mass;
     }
 
     internal Action PrepareEquipmentChange(ShipDefinition definition, EquipmentController equipment, ItemEntity?[] slots, bool authoritative)
     {
-        var stats = authoritative ? EquipmentStats(definition, equipment, slots) : default;
+        var stats = authoritative ? EquipmentStats(definition, equipment, slots, WeaponSystemsEnabled) : default;
         var configuration = authoritative ? InstalledShipConfiguration.FromEquipment(slots) : default;
-        var contributions = authoritative ? EquipmentStatCalculator.CaptureContributions(slots, modifiers: definition.StatModifiers) : [];
+        var contributions = authoritative ? EquipmentStatCalculator.CaptureContributions(slots, modifiers: definition.StatModifiers,
+            weaponsEnabled: WeaponSystemsEnabled) : [];
+        var reactivation = WeaponReactivationTick;
         if (authoritative)
         {
             ValidateConfiguration(stats, configuration);
             _stats.ValidateWeaponEquipment(slots);
             ValidateReloadCancellation();
             for (var i = 0; i < slots.Length; i++)
+            {
                 if (slots[i]?.WeaponRuntimeState is { IsReloading: true, Revision: >= long.MaxValue - 1 })
                     throw new OverflowException("Cannot reconcile incoming weapon reload.");
+                if (!WeaponSystemsEnabled && slots[i] is { ItemDefinition: WeaponItemDefinition weapon } item &&
+                    (i >= _equipmentSourceItems.Length || _equipmentSourceItems[i] != item.Id))
+                    reactivation = Math.Max(reactivation, WeaponReadyTick(AuthoritativeTick, weapon, item.WeaponRuntimeState!));
+            }
         }
         return () =>
         {
@@ -46,8 +54,14 @@ public sealed partial class ShipRuntime
             for (var i = 0; i < slots.Length; i++) _equipmentSourceItems[i] = slots[i]?.Id;
             _stats.SetWeaponEquipment(authoritative ? slots : null);
             _coordinatedEquipment = authoritative ? equipment : null;
+            _equipmentDefinition = authoritative ? definition : null;
             _abilityEquipment = slots;
             if (!authoritative) return;
+            if (reactivation != WeaponReactivationTick)
+            {
+                WeaponReactivationTick = reactivation;
+                Revision++;
+            }
             if (IsCloaked)
             {
                 var provider = FindProvider(slots, _cloakAbilityId, _cloakOwner, out _);
@@ -81,6 +95,7 @@ public sealed partial class ShipRuntime
     internal void ReleaseEquipmentGrants()
     {
         _coordinatedEquipment = null;
+        _equipmentDefinition = null;
         _abilityEquipment = [];
         _stats.SetWeaponEquipment(null);
     }

@@ -24,7 +24,6 @@ public sealed class WeaponSimulation : IDisposable
     private Guid _session;
     private long _tick;
     private int _hitCount;
-    public ReloadCommandProcessor ReloadCommandProcessor { get; }
     public Func<string, int>? EntityIndex { get; set; }
     public Func<int, string?>? ResolveEntity { get; set; }
     public Action<AcceptedShot>? Accepted { get; set; }
@@ -37,14 +36,10 @@ public sealed class WeaponSimulation : IDisposable
         _world = world;
         _abilities = abilities;
         _completeFlight = CompleteFlight;
-        ReloadCommandProcessor = new(world);
     }
 
-    public void MaintainReloads(long tick, Func<int, bool> ready)
+    public void MaintainReloads(long tick)
     {
-        foreach (var ship in _world.Ships) ship.ShipRuntime.MaintainReloads(tick);
-        if (ReloadCommandProcessor.Count == 0) return;
-        ReloadCommandProcessor.Step(tick, ready);
         foreach (var ship in _world.Ships) ship.ShipRuntime.MaintainReloads(tick);
     }
 
@@ -94,7 +89,7 @@ public sealed class WeaponSimulation : IDisposable
             {
                 var damage = pending.StationId > 0
                     ? _world.DamageSpaceStation(pending.StationId, pending.Damage,
-                        tick * GamePlaySystem.SimulationTiming.DeltaSeconds)
+                        tick * GamePlaySystem.SimulationTiming.DeltaSeconds, pending.AttackerAccountId)
                     : pending.Target?.ShipRuntime.ResolveDamage(pending.Damage) ?? default;
                 shieldContact = damage.ShieldContact;
             }
@@ -106,7 +101,8 @@ public sealed class WeaponSimulation : IDisposable
     {
         var projectile = hit.Projectile!;
         var shieldContact = ProjectileBlast.Apply(_world, hit.Shot.Endpoint, projectile.BlastRadius, hit.ShooterId!,
-            hit.FactionId, hit.Targets, hit.AffectedTargets, hit.Target, hit.StationId, hit.Damage, tick, _recipients, out var count);
+            hit.FactionId, hit.Targets, hit.AffectedTargets, hit.Target, hit.StationId, hit.Damage, tick, _recipients, out var count,
+            hit.AttackerAccountId);
         if (count == 0) return shieldContact;
         var targets = _recipients.AsSpan(0, count);
         // First contact retires the flight. Its entries each receive exactly one activation.
@@ -155,7 +151,17 @@ public sealed class WeaponSimulation : IDisposable
             flight.Generation, flight.Sequence, flight.Profile, flight.Muzzle, flight.Origin, contact.Position,
             contact.Normal, contact.Hit, false), contact.Target, contact.StationInstanceId, flight.Damage,
             contact.Hit ? flight.Definition : null, flight.ShooterId, flight.FactionId, flight.ShooterInstanceId,
-            flight.Targets, flight.AffectedTargets);
+            flight.Targets & flight.AllowedTargets, flight.AffectedTargets & flight.AllowedTargets, flight.AttackerAccountId);
+    }
+
+    private bool ProtectedSelection(ShipController shooter, long selection, TargetCategories allowed)
+    {
+        var faction = shooter.ShipRuntime.FactionId;
+        if (selection is > 0 and <= int.MaxValue && ResolveEntity?.Invoke((int)selection) is { } id &&
+            _world.Entities.TryGetValue(id, out var target) && target.ShipRuntime.IsAlive)
+            return !allowed.Allows(shooter.ShipRuntime, target.ShipRuntime);
+        return selection is < 0 and > -long.MaxValue && _world.TryGetSpaceStation(-selection, out var station) &&
+            _world.IsSelectableSpaceStation(station) && !allowed.Allows(faction, station.Definition.FactionId, false);
     }
 
     private void Fire(ShipController ship, long tick, Guid session)
@@ -163,14 +169,18 @@ public sealed class WeaponSimulation : IDisposable
         var weapons = ship.ShipWeaponController;
         weapons.Refresh();
         var input = ship.ShipInputState;
-        var enabled = ship.ShipRuntime.IsEnemy || input.WeaponRevision == ship.EquipmentController.Revision;
+        var allowed = ship.ShipRuntime.AllowedWeaponTargets();
+        var enabled = ship.ShipRuntime.IsEnemy || input.WeaponRevision == ship.EquipmentController.Revision &&
+            (input.WeaponTarget == 0 || !ProtectedSelection(ship, input.WeaponTarget, allowed));
+        var attackerAccountId = ship.ControllingPlayer?.Account?.RuntimeId ?? 0;
         TargetCategories? preparedTargets = null;
         var fixtures = ship.ShipRuntime.WeaponFixturePoints;
         for (var i = 0; i < weapons.Count; i++)
         {
             var binding = weapons.GetBinding(i);
             var state = binding.State;
-            var requested = enabled && (input.FireMask & binding.Groups) != 0;
+            var targets = binding.Targets & allowed;
+            var requested = enabled && targets != TargetCategories.None && (input.FireMask & binding.Groups) != 0;
             if (!ship.ShipRuntime.PrepareShotAdmission(binding, tick, requested, out var admission)) continue;
             var sequence = checked(state.Sequence + 1);
             var muzzle = (int)((sequence - 1) % fixtures.Count);
@@ -187,14 +197,16 @@ public sealed class WeaponSimulation : IDisposable
                 {
                     Definition = binding.Projectile,
                     ShooterInstanceId = ship.ShipInstanceId,
+                    AttackerAccountId = attackerAccountId,
+                    AllowedTargets = allowed,
                     IgnoreShooterUntilClear = !selfOnly && (binding.Targets & TargetCategories.Self) != 0,
                     Target = binding.Projectile?.Flight.Guidance == null ? default :
-                        ProjectileTarget.Select(_world, ship, input.WeaponTarget, ResolveEntity, binding.Targets)
+                        ProjectileTarget.Select(_world, ship, input.WeaponTarget, ResolveEntity, targets)
                 });
                 AcceptedCount++;
                 continue;
             }
-            var targets = selfOnly ? TargetCategories.Self : binding.Targets & ~TargetCategories.Self;
+            if (!selfOnly) targets &= ~TargetCategories.Self;
             if (preparedTargets != targets)
             {
                 _query.Prepare(_world, ship, targets);
@@ -207,7 +219,7 @@ public sealed class WeaponSimulation : IDisposable
             _hits[_hitCount++] = new(new(session, tick, binding.Id, EntityIndex!(ship.EntityId),
                 ship.ControllingPlayer?.ControlGeneration ?? 0, sequence, binding.Profile, muzzle, origin, contact.Position, contact.Normal, contact.Hit, false),
                 target != null && targets.Allows(ship.ShipRuntime, target.ShipRuntime) ? target : null,
-                contact.StationInstanceId, binding.Values.DamageRequest);
+                contact.StationInstanceId, binding.Values.DamageRequest, AttackerAccountId: attackerAccountId);
         }
     }
 
@@ -227,13 +239,13 @@ public sealed class WeaponSimulation : IDisposable
         Array.Clear(_shooters);
         Array.Clear(_hits);
         Array.Clear(_recipients);
-        ReloadCommandProcessor.Clear();
         _query.Dispose();
     }
 
     private readonly record struct PendingHit(AcceptedShot Shot, ShipController? Target, long StationId, DamageRequest Damage,
         ProjectileDefinition? Projectile = null, string? ShooterId = null, int FactionId = 0, Guid ShooterInstanceId = default,
-        TargetCategories Targets = TargetCategories.None, TargetCategories AffectedTargets = TargetCategories.None);
+        TargetCategories Targets = TargetCategories.None, TargetCategories AffectedTargets = TargetCategories.None,
+        long AttackerAccountId = 0);
 }
 
 

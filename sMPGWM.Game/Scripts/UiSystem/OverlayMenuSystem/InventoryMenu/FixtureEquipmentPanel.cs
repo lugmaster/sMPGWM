@@ -8,6 +8,7 @@ using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.UiSystem.HudSystem;
 using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
@@ -23,6 +24,12 @@ public partial class FixtureEquipmentPanel : VBoxContainer
     private bool _tools;
     private readonly List<ClickableIcon> _consumables = new();
     private Label _mounts = null!;
+    private CheckBox _attackNeutral = null!, _attackAllied = null!;
+    private Label _weaponPower = null!;
+    private NetworkManager? _network;
+    private ShipRuntime? _runtime;
+    private TargetCategories? _shownPermissions;
+    private bool? _shownPower;
     internal IReadOnlyList<ClickableIcon> ConsumableCells => _consumables;
     internal IReadOnlyList<ClickableIcon> Cells => _slots.Cells;
 
@@ -49,6 +56,13 @@ public partial class FixtureEquipmentPanel : VBoxContainer
         if (!tools)
         {
             GetNode<Label>("Groups/Header/ItemLabel").Text = "Weapon";
+            AddChild(new HSeparator());
+            _weaponPower = new Label { Name = "WeaponPower", HorizontalAlignment = HorizontalAlignment.Center };
+            AddChild(_weaponPower);
+            var permissions = new HBoxContainer { Name = "Permissions", Alignment = BoxContainer.AlignmentMode.Center };
+            AddChild(permissions);
+            _attackNeutral = AddPermission(permissions, "AttackNeutral", "Attack neutral", TargetCategories.Neutral);
+            _attackAllied = AddPermission(permissions, "AttackAllied", "Attack allied", TargetCategories.Allied);
             return;
         }
         AddChild(new Label { Text = "Consumables" });
@@ -67,6 +81,56 @@ public partial class FixtureEquipmentPanel : VBoxContainer
             Text = "Drag a stack here to equip its type. Drag an equipped icon to the hotbar. Right-click to unequip.",
             AutowrapMode = TextServer.AutowrapMode.WordSmart
         });
+    }
+
+    private CheckBox AddPermission(HBoxContainer parent, string name, string text, TargetCategories category)
+    {
+        var box = new CheckBox
+        {
+            Name = name, Text = text, Disabled = true,
+            TooltipText = $"Allow direct fire and stray shots to damage {category.ToString().ToLowerInvariant()} ships and stations."
+        };
+        box.Toggled += enabled =>
+        {
+            _network?.SendWeaponSetting(category, enabled);
+            // Only show a change of protection once the host confirms it.
+            box.SetPressedNoSignal((_shownPermissions.GetValueOrDefault() & category) != 0);
+        };
+        parent.AddChild(box);
+        return box;
+    }
+
+    internal void BindWeaponSettings(NetworkManager? network)
+    {
+        if (_runtime != null) _runtime.Changed -= RefreshWeaponSettings;
+        _network = network;
+        _runtime = network?.GameWorld?.LocalParticipant?.ControlledShip?.ShipRuntime;
+        _attackNeutral.Disabled = _attackAllied.Disabled = _runtime == null;
+        _shownPermissions = null;
+        _shownPower = null;
+        if (_runtime == null) return;
+        _runtime.Changed += RefreshWeaponSettings;
+        RefreshWeaponSettings();
+    }
+
+    private void RefreshWeaponSettings()
+    {
+        if (_runtime == null) return;
+        var permissions = _runtime.AttackPermissions;
+        if (_shownPermissions != permissions)
+        {
+            _shownPermissions = permissions;
+            _attackNeutral.SetPressedNoSignal((permissions & TargetCategories.Neutral) != 0);
+            _attackAllied.SetPressedNoSignal((permissions & TargetCategories.Allied) != 0);
+        }
+        if (_shownPower == _runtime.WeaponSystemsEnabled) return;
+        _shownPower = _runtime.WeaponSystemsEnabled;
+        _weaponPower.Text = _runtime.WeaponSystemsEnabled ? "Weapon systems on" : "Weapon systems off";
+    }
+
+    public override void _ExitTree()
+    {
+        if (_runtime != null) _runtime.Changed -= RefreshWeaponSettings;
     }
 
     internal void RenderConsumables(EquipmentSnapshot snapshot, InventorySnapshot inventory)

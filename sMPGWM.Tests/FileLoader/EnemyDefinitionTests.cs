@@ -68,7 +68,8 @@ public sealed class EnemyDefinitionTests
         Assert.That(enemy.Drops, Is.Empty);
         Assert.That(enemy.Weapon.Damage, Is.EqualTo(17));
         Assert.That(enemy.Weapon.Targets, Is.EqualTo(TargetCategories.Allied | TargetCategories.Neutral));
-        Assert.That(((WeaponItemDefinition)data.Items.GetById("vulcan_mk1")).Targets, Is.EqualTo(TargetCategories.Enemy));
+        Assert.That(((WeaponItemDefinition)data.Items.GetById("vulcan_mk1")).Targets,
+            Is.EqualTo(TargetCategories.Allied | TargetCategories.Neutral | TargetCategories.Enemy));
         Assert.That(((WeaponItemDefinition)data.Items.GetById("vulcan_mk1")).Damage, Is.EqualTo(2.8));
     }
 

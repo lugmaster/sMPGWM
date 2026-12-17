@@ -9,6 +9,7 @@ public sealed class WeaponRuntimeState
 {
     private readonly WeaponCadence _cadence = new();
     private long _completedReloadDuration;
+    private long _lastRequestedTick = -1;
     public long Revision { get; private set; } = 1;
     public double NextEligibleTick => _cadence.NextEligibleTick;
     public long Sequence => _cadence.Sequence;
@@ -58,8 +59,10 @@ public sealed class WeaponRuntimeState
         var ready = !IsReloading && (Capacity == 0 || Rounds > 0);
         if (eligible && ready && CanAccept(tick, attacksPerSecond)) ValidateAcceptance(tick, attacksPerSecond, duration);
         // Keep requested-fire continuity through short reloads; long reloads start a new phase.
-        if (!_cadence.TryAccept(tick, attacksPerSecond, eligible, ready,
-                attacksPerSecond > 0 && _completedReloadDuration > SimulationTiming.StepsPerSecond / attacksPerSecond)) return false;
+        var accepted = _cadence.TryAccept(tick, attacksPerSecond, eligible, ready,
+            attacksPerSecond > 0 && _completedReloadDuration > SimulationTiming.StepsPerSecond / attacksPerSecond);
+        if (eligible) _lastRequestedTick = tick;
+        if (!accepted) return false;
         _completedReloadDuration = 0;
         if (Capacity > 0 && --Rounds == 0)
         {
@@ -69,6 +72,10 @@ public sealed class WeaponRuntimeState
         Revision++;
         return true;
     }
+
+    // Reload maintenance precedes input admission, so allow a full released tick even at the shortest delay.
+    internal bool NeedsIdleReload(long tick, long delay) =>
+        !IsReloading && Rounds < Capacity && tick - _lastRequestedTick >= Math.Max(2, delay);
 
     public bool TryStartReload(long tick, long? reloadDurationTicks = null)
     {
@@ -110,11 +117,19 @@ public sealed class WeaponRuntimeState
                 start < last || start >= SnapshotEnvelope.MaxTick || deadline <= start || deadline > SnapshotEnvelope.MaxTick))
             throw new ArgumentException("Invalid weapon supply state.");
         _cadence.Restore(next, sequence, last);
+        _lastRequestedTick = last;
         Revision = revision;
         Rounds = rounds;
         ReloadStartTick = start;
         ReloadDeadlineTick = deadline;
         _completedReloadDuration = 0;
+    }
+
+    internal void Restore(WeaponRuntimeState source)
+    {
+        Restore(source.Revision, source.NextEligibleTick, source.Sequence, source.LastAcceptedTick,
+            source.Rounds, source.ReloadStartTick, source.ReloadDeadlineTick);
+        _lastRequestedTick = source._lastRequestedTick;
     }
 
     private long ResolveReloadDuration(long? effective)
@@ -129,11 +144,13 @@ public sealed class WeaponRuntimeState
         Sequence == other.Sequence && LastAcceptedTick == other.LastAcceptedTick && Rounds == other.Rounds &&
         ReloadStartTick == other.ReloadStartTick && ReloadDeadlineTick == other.ReloadDeadlineTick;
 
-    internal void ResetForRespawn()
+    internal void ReloadFully(bool resetCooldown)
     {
         var revision = checked(Revision + 1);
+        if (revision == long.MaxValue) throw new OverflowException();
         // Shot identities must remain unique for network and presentation deduplication.
-        _cadence.ResetCooldown();
+        if (resetCooldown) _cadence.ResetCooldown();
+        _lastRequestedTick = -1;
         _completedReloadDuration = 0;
         Rounds = Capacity;
         ReloadStartTick = ReloadDeadlineTick = -1;
@@ -143,7 +160,7 @@ public sealed class WeaponRuntimeState
     public WeaponRuntimeState Capture()
     {
         var copy = new WeaponRuntimeState(Capacity, ReloadDurationTicks);
-        copy.Restore(Revision, NextEligibleTick, Sequence, LastAcceptedTick, Rounds, ReloadStartTick, ReloadDeadlineTick);
+        copy.Restore(this);
         copy._completedReloadDuration = _completedReloadDuration;
         return copy;
     }

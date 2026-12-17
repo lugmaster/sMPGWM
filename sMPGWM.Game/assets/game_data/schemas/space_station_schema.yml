@@ -26,6 +26,10 @@ properties:
       - ShieldCapacity
       - RechargeTime
       - DownTime
+      - FactionId
+      - ToleratedHits
+      - HitResetTime
+      - LandingFine
       - CraftingRecipeIds
       - UpgradeEquipmentCategoryIds
       properties:
@@ -87,6 +91,25 @@ properties:
           type: number
           minimum: 0
           description: Milliseconds without protection or recharge after shield depletion.
+        FactionId:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: Zero is neutral. Matching positive faction IDs are allied.
+        ToleratedHits:
+          type: integer
+          minimum: 0
+          maximum: 2147483646
+          description: Damaging impacts tolerated from each player before landing clearance is revoked.
+        HitResetTime:
+          type: number
+          exclusiveMinimum: 0
+          description: Milliseconds without another damaging hit before tolerated hits are forgotten. An outstanding fine never expires.
+        LandingFine:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          description: Credits required to restore access to landing clearance.
       allOf:
       - if:
           properties:

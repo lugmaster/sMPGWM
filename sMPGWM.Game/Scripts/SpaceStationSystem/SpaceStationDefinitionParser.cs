@@ -15,7 +15,7 @@ internal static class SpaceStationDefinitionParser
         if (token is not JObject row) throw new ArgumentException("Expected station object.");
         foreach (var property in row.Properties())
             if (property.Name is not ("Id" or "Name" or "Description" or "PresentationId" or "Icon" or
-                "Mass" or "Health" or "HealthRegeneration" or
+                "Mass" or "Health" or "HealthRegeneration" or "FactionId" or "ToleratedHits" or "HitResetTime" or "LandingFine" or
                 "ShieldCapacity" or "RechargeTime" or "DownTime" or "CraftingRecipeIds" or "UpgradeEquipmentCategoryIds"))
                 throw new ArgumentException("Unknown station field: " + property.Name);
         string Text(string field) => row[field]?.Type == JTokenType.String &&
@@ -29,6 +29,13 @@ internal static class SpaceStationDefinitionParser
             if (!double.IsFinite(number) || number < 0)
                 throw new ArgumentException("Invalid station " + field);
             return number;
+        }
+        int Integer(string field, int minimum, int maximum = int.MaxValue)
+        {
+            var value = Number(row[field], field);
+            if (row[field]!.Type != JTokenType.Integer || value < minimum || value > maximum)
+                throw new ArgumentException("Invalid station " + field);
+            return (int)value;
         }
         var presentationId = Text("PresentationId");
         if (!presentations.TryGetById(presentationId, out var presentation))
@@ -49,11 +56,17 @@ internal static class SpaceStationDefinitionParser
         }
         var shield = Number(row["ShieldCapacity"], "ShieldCapacity");
         var recharge = Number(row["RechargeTime"], "RechargeTime");
+        var reset = Number(row["HitResetTime"], "HitResetTime");
+        if (reset <= 0) throw new ArgumentException("Invalid station HitResetTime");
         if (health <= 0 || shield > 0 && recharge <= 0) throw new ArgumentException("Invalid station capacity or recharge time.");
         return new SpaceStationDefinition(Text("Id"), Text("Name"), Text("Description"), resolveIcon(Text("Icon")),
             presentation, Number(row["Mass"], "Mass"), health,
             Number(row["HealthRegeneration"], "HealthRegeneration"), shield, recharge, Number(row["DownTime"], "DownTime"), recipeIds)
         {
+            FactionId = Integer("FactionId", 0),
+            ToleratedHits = Integer("ToleratedHits", 0, int.MaxValue - 1),
+            HitResetTime = reset,
+            LandingFine = Integer("LandingFine", 1),
             UpgradeEquipmentCategoryIds = EquipmentCatalogueLoader.Strings(row, "UpgradeEquipmentCategoryIds")
         };
     }

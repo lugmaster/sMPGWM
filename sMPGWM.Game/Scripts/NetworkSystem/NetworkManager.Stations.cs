@@ -24,10 +24,12 @@ public partial class NetworkManager
         GetNetworkEntityIndex(ship.EntityId) == _pendingStationEntity;
     public event Action<StationDockingResult>? StationRequestFinished;
     public event Action<long, long>? StationPermissionExpired;
+    public event Action<long>? StationCeaseFire;
 
     public bool RequestStationPermission(long stationId) => stationId > 0 && SendStationCommand(0, stationId);
     public bool RequestStationLanding() => SendStationCommand(1, 0);
     public bool RequestStationLiftoff() => SendStationCommand(2, 0);
+    public bool PayStationFine(long stationId) => stationId > 0 && SendStationCommand(3, stationId);
 
     private bool SendStationCommand(int command, long stationId)
     {
@@ -63,14 +65,14 @@ public partial class NetworkManager
         for (var index = 1; index < payload.Count; index++)
             if (payload[index].VariantType != Variant.Type.Int) return;
         if (payload[1].AsInt64() is <= 0 or > int.MaxValue || payload[2].AsInt64() <= 0 ||
-            payload[3].AsInt64() is <= 0 or long.MaxValue || payload[4].AsInt64() is < 0 or > 2 ||
+            payload[3].AsInt64() is <= 0 or long.MaxValue || payload[4].AsInt64() is < 0 or > 3 ||
             payload[5].AsInt64() < 0) return;
         var entity = payload[1].AsInt32();
         var generation = payload[2].AsInt64();
         var request = payload[3].AsInt64();
         var command = payload[4].AsInt32();
         var station = payload[5].AsInt64();
-        if (command == 0 ? station == 0 : station != 0) return;
+        if (command is 0 or 3 ? station == 0 : station != 0) return;
         if (!GameWorld.Players.TryGetValue(peer, out var owner) || owner.ControlGeneration != generation ||
             owner.ControlledShip is not { } ship || ResolveNetworkEntity(entity) != ship.EntityId) return;
         if (!_stationCommands.TryGetValue(peer, out var history))
@@ -86,7 +88,9 @@ public partial class NetworkManager
         {
             0 => GameWorld.RequestLandingPermission(ship, station, tick),
             1 => GameWorld.TryLand(ship, tick),
-            _ => GameWorld.TryLiftOff(ship)
+            2 => GameWorld.TryLiftOff(ship),
+            3 => GameWorld.PayLandingFine(ship, station),
+            _ => StationDockingResult.InvalidState
         };
         history.Complete(request, entity, generation, command, station, result);
         PublishStationDocking();
@@ -97,8 +101,11 @@ public partial class NetworkManager
     {
         if (peer == 1) ApplyStationResult(request, entity, generation, result);
         else if (CanSendToPeer(peer))
+        {
+            if (result == StationDockingResult.FinePaid) SendWallet(peer);
             RpcId(peer, nameof(ReceiveStationResult), SynchronizationCoordinator!.SessionWireIdentity,
                 request, entity, generation, (int)result);
+        }
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
@@ -164,6 +171,23 @@ public partial class NetworkManager
         TryConfirmSpawnReady();
     }
 
+    private void OnStationCeaseFire(int peer, long stationId)
+    {
+        if (!IsHost() || SynchronizationCoordinator == null) return;
+        PublishStationDocking();
+        if (peer == 1) StationCeaseFire?.Invoke(stationId);
+        else if (MovementReady(peer) && CanSendToPeer(peer))
+            RpcId(peer, nameof(ReceiveStationCeaseFire), SynchronizationCoordinator.SessionWireIdentity, stationId);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveStationCeaseFire(string session, long stationId)
+    {
+        if (!IsHostMessage() || SynchronizationCoordinator?.SessionWireIdentity != session ||
+            !GameWorld.TryGetSpaceStation(stationId, out _)) return;
+        StationCeaseFire?.Invoke(stationId);
+    }
+
     private void OnStationPermissionExpired(ShipController ship, long stationId, long reservationId)
     {
         if (!IsHost() || SynchronizationCoordinator == null || ship.ControllingPlayer is not { } owner) return;
@@ -187,12 +211,17 @@ public partial class NetworkManager
 
     private void ClearStationDocking()
     {
-        if (GameWorld != null) GameWorld.StationPermissionExpired -= OnStationPermissionExpired;
+        if (GameWorld != null)
+        {
+            GameWorld.StationPermissionExpired -= OnStationPermissionExpired;
+            GameWorld.StationCeaseFire -= OnStationCeaseFire;
+        }
         _stationCommands.Clear();
         _publishedDocking.Clear();
         _stationRequestPending = false;
         _hasDockingBaseline = false;
         StationRequestFinished = null;
         StationPermissionExpired = null;
+        StationCeaseFire = null;
     }
 }

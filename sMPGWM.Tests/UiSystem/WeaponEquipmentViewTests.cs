@@ -2,6 +2,8 @@ using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Tests.Support;
 using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 
@@ -10,6 +12,46 @@ namespace sMPGWM.Tests.UiSystem;
 [Category("Godot")]
 public sealed class WeaponEquipmentViewTests
 {
+    [Test]
+    public void WeaponTabReflectsIndependentHostPermissionsAndPower()
+    {
+        using var context = new TestSessionContext();
+        var world = context.GameWorld;
+        world.EnrollPlayer(1, "test:weapon-menu");
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var owner = world.LocalParticipant!;
+        var runtime = owner.ControlledShip!.ShipRuntime;
+        var network = context.GameSession.NetworkManager;
+        var view = CreateView();
+        try
+        {
+            view.BindWeaponSettings(network);
+            var neutral = view.GetNode<CheckBox>("Weapons/Permissions/AttackNeutral");
+            var allied = view.GetNode<CheckBox>("Weapons/Permissions/AttackAllied");
+            var power = view.GetNode<Label>("Weapons/WeaponPower");
+            Assert.That(view.HasNode("Tools/Permissions"), Is.False);
+            Assert.That(neutral.ButtonPressed || allied.ButtonPressed, Is.False);
+            Assert.That(neutral.Disabled || allied.Disabled, Is.False);
+            Assert.That(power.Text, Is.EqualTo("Weapon systems on"));
+            neutral.ButtonPressed = true;
+            owner.ApplyWeaponRequests(1);
+            Assert.That(runtime.AttackPermissions, Is.EqualTo(TargetCategories.Neutral));
+            Assert.That(neutral.ButtonPressed, Is.True);
+            Assert.That(allied.ButtonPressed, Is.False);
+            allied.ButtonPressed = true;
+            neutral.ButtonPressed = false;
+            owner.ApplyWeaponRequests(2);
+            Assert.That(runtime.AttackPermissions, Is.EqualTo(TargetCategories.Allied));
+            Assert.That(neutral.ButtonPressed, Is.False);
+            Assert.That(allied.ButtonPressed, Is.True);
+            Assert.That(runtime.TryToggleWeaponSystems(3), Is.True);
+            Assert.That(power.Text, Is.EqualTo("Weapon systems off"));
+            view.BindWeaponSettings(null);
+            Assert.That(neutral.Disabled && allied.Disabled, Is.True);
+        }
+        finally { view.Free(); }
+    }
+
     [Test]
     public void EmptyShipHasTwoVisiblePermanentMountsAndTwoAdjacentHightechSlots()
     {

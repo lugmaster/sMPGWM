@@ -40,7 +40,7 @@ public sealed class ResourceSnapshotTests
         {
             var row = GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), host.CaptureForSync());
             if (mode == "energy") row[8] = 101d;
-            else if (mode == "protection") row[13] = true;
+            else if (mode == "protection") row[12] = row[12].AsInt32() | 2;
             else if (mode == "presence") row[7] = 0;
             else if (mode == "revision") row[9] = -1L;
             else if (mode == "rate") { var rateValues = row[6].AsFloat64Array(); rateValues[8] = 1e-100; rateValues[7] = double.MaxValue; row[6] = rateValues; }
@@ -86,8 +86,8 @@ public sealed class ResourceSnapshotTests
         {
             var row = GameplaySnapshotCodec.Encode(entity, host.CaptureForSync());
             var values = row[6].AsFloat64Array();
-            if (mode == "flagType") row[14] = 1;
-            else if (mode == "flagDemand") row[14] = false;
+            if (mode == "flagType") row[12] = true;
+            else if (mode == "flagDemand") row[12] = row[12].AsInt32() & ~4;
             else if (mode == "demand") values[13] = 9;
             else if (mode == "negative") values[13] = -1;
             else if (mode == "nonfinite") values[13] = double.NaN;

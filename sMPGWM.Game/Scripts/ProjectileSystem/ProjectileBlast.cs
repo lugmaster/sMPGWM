@@ -12,7 +12,7 @@ internal static class ProjectileBlast
     internal static bool Apply(GameWorld world, Vector2 center, float radius, string shooterId, int factionId,
         TargetCategories targets, TargetCategories affectedTargets,
         ShipController? directShip, long directStationId, DamageRequest damage, long tick,
-        Span<ShipController> recipients, out int survivors)
+        Span<ShipController> recipients, out int survivors, long attackerAccountId = 0)
     {
         survivors = 0;
         if (!world.AuthoritativeItems) return false;
@@ -24,7 +24,10 @@ internal static class ProjectileBlast
         var count = 0;
         if (radius == 0)
         {
-            if (directStationId > 0) return damage.Damage > 0 && world.DamageSpaceStation(directStationId, damage, time).ShieldContact;
+            if (directStationId > 0)
+                return damage.Damage > 0 && world.TryGetSpaceStation(directStationId, out var target) &&
+                    targets.Allows(factionId, target.Definition.FactionId, false) &&
+                    world.DamageSpaceStation(directStationId, damage, time, attackerAccountId).ShieldContact;
             if (directShip == null || !world.Entities.TryGetValue(directShip.EntityId, out var current) ||
                 !ReferenceEquals(current, directShip) || !Allows(directShip, targets)) return false;
             recipients[count++] = directShip;
@@ -68,6 +71,7 @@ internal static class ProjectileBlast
             var station = stations[i];
             if (!station.Active || station.Runtime.Destroyed) continue;
             var direct = station.Id == directStationId;
+            if (!(direct ? targets : affectedTargets).Allows(factionId, station.Definition.FactionId, false)) continue;
             if (!direct)
             {
                 var assets = world.StationAssets!.Get(station.DefinitionIndex);
@@ -83,7 +87,7 @@ internal static class ProjectileBlast
                 }
                 if (!overlaps) continue;
             }
-            var result = world.DamageSpaceStation(station.Id, damage, time);
+            var result = world.DamageSpaceStation(station.Id, damage, time, attackerAccountId);
             if (direct) shieldContact = result.ShieldContact;
         }
         return shieldContact;

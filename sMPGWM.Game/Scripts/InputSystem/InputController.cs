@@ -12,6 +12,12 @@ public partial class InputController : AbstractSingleton<InputController>
     public event Action<Vector2>? TargetSelectionRequested;
     public event Action<int>? HotbarRequested;
     private static readonly StringName[] HotbarActions = BuildHotbarActions();
+    private static readonly StringName Forwards = "Forwards";
+    private static readonly StringName Backwards = "Backwards";
+    private static readonly StringName StrafeLeft = "StrafeLeft";
+    private static readonly StringName StrafeRight = "StrafeRight";
+    private static readonly StringName TargetEnemySwitch = "TargetEnemySwitch";
+    private static readonly StringName TargetNearestEnemySwitch = "TargetNearestEnemySwitch";
 
     private static StringName[] BuildHotbarActions()
     {
@@ -23,8 +29,7 @@ public partial class InputController : AbstractSingleton<InputController>
     
     public bool PrimaryFirePressed { get; private set; }
     public bool SecondaryFirePressed { get; private set; }
-    public bool ReloadWeaponsJustPressed { get; private set; }
-    private bool _reloadWasHeld;
+    public bool ToggleWeaponSystemsJustPressed { get; private set; }
     public bool ActionButtonPressed { get; private set; }
     public bool RotateShipButtonPressed { get; private set; }
     public bool MainMenuJustPressed { get; private set; }
@@ -36,22 +41,21 @@ public partial class InputController : AbstractSingleton<InputController>
     public bool TargetUnhostileSwitchJustReleased { get; private set; }
     public bool TargetNearestUnhostileSwitchJustReleased { get; private set; }
     public bool AutoBreakingEnabled { get; private set; }
-    public bool BreakPressed { get; private set; }
+    public bool Braking { get; private set; }
     
     
     private readonly ToggleInputMode _enableAutoBreaking = new("EnableAutoBreaking", true);
     private readonly HoldInputMode _primaryFireInput = new("PrimaryFire");
     private readonly HoldInputMode _secondaryFireInput = new("SecondaryFire");
-    private readonly HoldInputMode _reloadInput = new("ReloadWeapons");
     private readonly HoldInputMode _actionInput = new("Action");
     private readonly HoldInputMode _afterBurnerInput = new("AfterBurner");
     private readonly HoldInputMode _rotateShipInput = new("RotateShip");
-    private readonly HoldInputMode _breakInput = new("Break");
     private readonly List<IInputMode> _inputModes = [];
     
     private bool _gameplayInputEnabled;
     private bool _wasInputAvailable;
     private bool _movementWaitingForRelease;
+    private bool _weaponTogglePending;
     private Func<bool> _isPointerOverUi = () => false;
 
     public bool IsGameplayInputAvailable => _gameplayInputEnabled && IsWindowFocused;
@@ -60,15 +64,32 @@ public partial class InputController : AbstractSingleton<InputController>
     {
         _movementWaitingForRelease = true;
         Direction = Vector2.Zero;
+        Braking = false;
     }
 
     public void SetPointerInputFilter(Func<bool> isPointerOverUi) => _isPointerOverUi = isPointerOverUi;
+
+    public override void _Input(InputEvent input)
+    {
+        if (!IsGameplayInputAvailable || input is not InputEventKey) return;
+        // Physics samples these actions separately. Keep Tab and Space from also operating focused HUD buttons.
+        if ((input.IsAction("ui_focus_next") || input.IsAction("ui_focus_prev") || input.IsAction("ui_accept")) &&
+            (input.IsAction(TargetEnemySwitch) || input.IsAction(TargetNearestEnemySwitch) || input.IsAction("AfterBurner")))
+            GetViewport().SetInputAsHandled();
+    }
 
     public override void _UnhandledInput(InputEvent input)
     {
         if (!IsGameplayInputAvailable || !input.IsPressed() || input.IsEcho()) return;
         if (input is InputEventKey or InputEventMouseButton)
         {
+            if (input.IsActionPressed("ToggleWeaponSystems", false, true))
+            {
+                if (input is InputEventMouseButton && _isPointerOverUi()) return;
+                _weaponTogglePending = true;
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             for (var index = 0; index < HotbarActions.Length; index++)
             {
                 if (!input.IsActionPressed(HotbarActions[index], false, true)) continue;
@@ -92,10 +113,8 @@ public partial class InputController : AbstractSingleton<InputController>
         _inputModes.Add(_actionInput);
         _inputModes.Add(_primaryFireInput);
         _inputModes.Add(_secondaryFireInput);
-        _inputModes.Add(_reloadInput);
         _inputModes.Add(_rotateShipInput);
         _inputModes.Add(_afterBurnerInput);
-        _inputModes.Add(_breakInput);
         IsWindowFocused = DisplayServer.WindowIsFocused();
         ResetInputState();
     }
@@ -128,7 +147,7 @@ public partial class InputController : AbstractSingleton<InputController>
         {
             if (pointerBlocked && (_inputModes[index] == _actionInput ||
                                    _inputModes[index] == _primaryFireInput ||
-                                   _inputModes[index] == _secondaryFireInput || _inputModes[index] == _reloadInput ||
+                                   _inputModes[index] == _secondaryFireInput ||
                                    _inputModes[index] == _rotateShipInput))
             {
                 _inputModes[index].ResetState();
@@ -137,9 +156,16 @@ public partial class InputController : AbstractSingleton<InputController>
             _inputModes[index].Update();
         }
 
-        if (_movementWaitingForRelease && !Input.IsActionPressed("Backwards") && !Input.IsActionPressed("Forwards") &&
-            !Input.IsActionPressed("StrafeLeft") && !Input.IsActionPressed("StrafeRight")) _movementWaitingForRelease = false;
-        Direction = _movementWaitingForRelease ? Vector2.Zero : Input.GetVector("Backwards", "Forwards", "StrafeLeft", "StrafeRight");
+        ToggleWeaponSystemsJustPressed = _weaponTogglePending;
+        _weaponTogglePending = false;
+        var backwards = Input.IsActionPressed(Backwards);
+        var forwards = Input.IsActionPressed(Forwards);
+        if (_movementWaitingForRelease && !backwards && !forwards &&
+            !Input.IsActionPressed(StrafeLeft) && !Input.IsActionPressed(StrafeRight)) _movementWaitingForRelease = false;
+        Braking = !_movementWaitingForRelease && backwards && forwards;
+        Direction = _movementWaitingForRelease || Braking
+            ? Vector2.Zero
+            : Input.GetVector(Backwards, Forwards, StrafeLeft, StrafeRight);
         UpdateInputs();
         DetectTargetSwitchPressed();
         if (Log.IsEnabled(LogLevel.Trace))
@@ -150,21 +176,17 @@ public partial class InputController : AbstractSingleton<InputController>
     {
         PrimaryFirePressed = _primaryFireInput.IsActive();
         SecondaryFirePressed = _secondaryFireInput.IsActive();
-        var reloadHeld = _reloadInput.IsActive();
-        ReloadWeaponsJustPressed = reloadHeld && !_reloadWasHeld;
-        _reloadWasHeld = reloadHeld;
         ActionButtonPressed = _actionInput.IsActive();
         AutoBreakingEnabled = _enableAutoBreaking.IsActive();
         RotateShipButtonPressed = _rotateShipInput.IsActive();
         AfterBurnerPressed = _afterBurnerInput.IsActive();
-        BreakPressed = _breakInput.IsActive();
     }
 
     // Prefer the nearest action when a modified key also releases its unmodified action.
     private void DetectTargetSwitchPressed()
     {
-        TargetNearestEnemySwitchJustReleased = Input.IsActionJustReleased("TargetNearestEnemySwitch");
-        TargetEnemySwitchJustReleased = !TargetNearestEnemySwitchJustReleased && Input.IsActionJustReleased("TargetEnemySwitch");
+        TargetNearestEnemySwitchJustReleased = Input.IsActionJustReleased(TargetNearestEnemySwitch);
+        TargetEnemySwitchJustReleased = !TargetNearestEnemySwitchJustReleased && Input.IsActionJustReleased(TargetEnemySwitch);
         TargetNearestUnhostileSwitchJustReleased = Input.IsActionJustReleased("TargetNearestUnhostileSwitch");
         TargetUnhostileSwitchJustReleased = !TargetNearestUnhostileSwitchJustReleased && Input.IsActionJustReleased("TargetUnhostileSwitch");
     }
@@ -178,6 +200,9 @@ public partial class InputController : AbstractSingleton<InputController>
         }
 
         Direction = Vector2.Zero;
+        Braking = false;
+        _weaponTogglePending = false;
+        ToggleWeaponSystemsJustPressed = false;
         TargetEnemySwitchJustReleased = false;
         TargetNearestEnemySwitchJustReleased = false;
         TargetUnhostileSwitchJustReleased = false;

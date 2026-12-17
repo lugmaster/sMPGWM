@@ -24,7 +24,8 @@ public partial class ShipController
                 entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
                 entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent,
                 entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption,
-                (definitions ?? GameplayDefinitions.Current).AbilityDefinitions, entry.Hightech, entry.LastHitRevision);
+                (definitions ?? GameplayDefinitions.Current).AbilityDefinitions, entry.Hightech, entry.LastHitRevision,
+                entry.AttackPermissions, entry.WeaponReactivationTick);
         }
         finally { _suppressDamageEffects = false; }
     }
@@ -34,7 +35,8 @@ public partial class ShipController
         entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
         entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent,
         entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption,
-        (definitions ?? GameplayDefinitions.Current).AbilityDefinitions, entry.Hightech, entry.LastHitRevision);
+        (definitions ?? GameplayDefinitions.Current).AbilityDefinitions, entry.Hightech, entry.LastHitRevision,
+        entry.AttackPermissions, entry.WeaponReactivationTick);
 
     private readonly ShipGameplaySyncState _incomingGameplayState = new();
 
@@ -58,6 +60,8 @@ public partial class ShipController
         state.ToolEnergyConsumption = entry.ToolEnergyConsumption;
         state.Hightech = entry.Hightech;
         state.LastHitRevision = entry.LastHitRevision;
+        state.AttackPermissions = entry.AttackPermissions;
+        state.WeaponReactivationTick = entry.WeaponReactivationTick;
         state.Behaviours.Clear(); state.Conditions.Clear(); state.Cooldowns.Clear();
         state.Behaviours.AddRange(entry.Behaviours); state.Conditions.AddRange(entry.Conditions); state.Cooldowns.AddRange(entry.Cooldowns);
         try { ShipRuntime.ValidateSyncState(state, definitions?.AbilityDefinitions); return true; }
@@ -189,19 +193,6 @@ public partial class ShipController
                 decoded.Rounds, decoded.ReloadStartTick, decoded.ReloadDeadlineTick);
         }
         return changed ? ShipSyncApplyResult.Applied : ShipSyncApplyResult.Stale;
-    }
-
-    internal int CaptureReloadTargets(Span<ulong> targets)
-    {
-        var count = 0;
-        foreach (var item in EquipmentController.EquipmentSnapshot.Slots)
-            if (item?.ItemDefinition is WeaponItemDefinition { Supply: AmmunitionSupplyDefinition } &&
-                item.WeaponExecutionPlan != null && item.WeaponRuntimeState != null)
-            {
-                if (count == targets.Length) throw new InvalidOperationException("Reload target capacity exceeded.");
-                targets[count++] = item.Id.Value;
-            }
-        return count;
     }
 
     internal void ApplyAcceptedShotEvent(AcceptedShot shot, double timeline,

@@ -20,6 +20,7 @@ internal readonly record struct ProjectileTarget(string? ShipId, long StationId,
             ShipSensorController.CanScan(shooter, ship))
             return new(ship.EntityId, 0, ship.DiscontinuityRevision);
         if (selection is < 0 and > -long.MaxValue && world.TryGetSpaceStation(-selection, out var station) &&
+            targets.Allows(shooter.ShipRuntime.FactionId, station.Definition.FactionId, false) &&
             world.IsSelectableSpaceStation(station) && ShipSensorController.CanScan(shooter, station.Position))
             return new(null, station.Id, 0);
         return default;
@@ -36,7 +37,8 @@ internal readonly record struct ProjectileTarget(string? ShipId, long StationId,
             position = ship.GlobalPosition;
             return true;
         }
-        if (StationId > 0 && world.TryGetSpaceStation(StationId, out var station) && world.IsSelectableSpaceStation(station))
+        if (StationId > 0 && world.TryGetSpaceStation(StationId, out var station) && world.IsSelectableSpaceStation(station) &&
+            targets.Allows(factionId, station.Definition.FactionId, false))
         {
             position = station.Position;
             return true;

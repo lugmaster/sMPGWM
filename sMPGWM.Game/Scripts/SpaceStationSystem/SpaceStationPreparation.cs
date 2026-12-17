@@ -45,6 +45,10 @@ public static class SpaceStationPreparation
                 inputs.Add(prefix + ":shield", definition.ShieldCapacity.ToString("R", CultureInfo.InvariantCulture));
                 inputs.Add(prefix + ":recharge", definition.RechargeTime.ToString("R", CultureInfo.InvariantCulture));
                 inputs.Add(prefix + ":downtime", definition.DownTime.ToString("R", CultureInfo.InvariantCulture));
+                inputs.Add(prefix + ":faction", definition.FactionId.ToString(CultureInfo.InvariantCulture));
+                inputs.Add(prefix + ":toleratedHits", definition.ToleratedHits.ToString(CultureInfo.InvariantCulture));
+                inputs.Add(prefix + ":hitResetTime", definition.HitResetTime.ToString("R", CultureInfo.InvariantCulture));
+                inputs.Add(prefix + ":landingFine", definition.LandingFine.ToString(CultureInfo.InvariantCulture));
                 inputs.Add(prefix + ":hubs", presentation.HubPoints.Count.ToString(CultureInfo.InvariantCulture));
                 for (var hub = 0; hub < presentation.HubPoints.Count; hub++)
                 {

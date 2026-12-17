@@ -192,6 +192,19 @@ public sealed class ShipSensorController : IDisposable
         Refresh();
     }
 
+    internal bool IsProtectedAt(Vector2 position)
+    {
+        if (Observer is not { } observer) return false;
+        var runtime = observer.ShipRuntime;
+        var allowed = runtime.AllowedWeaponTargets();
+        if (allowed == TargetCategories.All) return false;
+        var ship = ShipTargetPicker.Pick(_world, position);
+        if (ship != null && ship.ShipRuntime.IsAlive)
+            return !allowed.Allows(runtime, ship.ShipRuntime);
+        return _world.PickSpaceStation(position) is { } station &&
+            !allowed.Allows(runtime.FactionId, station.Definition.FactionId, false);
+    }
+
     public void SelectAt(Vector2 position)
     {
         if (_disposed || !position.IsFinite()) return;

@@ -7,6 +7,7 @@ using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ProjectileSystem;
+using sMPGWM.Scripts.SensorSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Tests.Support;
@@ -381,7 +382,7 @@ public sealed class WeaponSimulationTests
             var item = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_2")]!;
             for (var tick = 0; tick <= 300; tick++)
             {
-                weapons.MaintainReloads(tick, _ => true);
+                weapons.MaintainReloads(tick);
                 weapons.Step(tick, _ => true);
                 if (tick == 30) Assert.That(item.WeaponRuntimeState!.Rounds, Is.EqualTo(1));
             }
@@ -526,6 +527,69 @@ public sealed class WeaponSimulationTests
         return item.WeaponRuntimeState!;
     }
 
+    [TestCase(0, TargetCategories.Neutral, true)]
+    [TestCase(0, TargetCategories.Neutral, false)]
+    [TestCase(1, TargetCategories.Allied, true)]
+    [TestCase(1, TargetCategories.Allied, false)]
+    public void RocketChecksPermissionsAtClickLaunchAndImpact(int faction, TargetCategories permission, bool protectInFlight)
+    {
+        var world = CreateWorld();
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, abilities);
+        using var sensors = new ShipSensorController(world);
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        var blocker = PhysicsServer2D.BodyCreate();
+        try
+        {
+            world.BindLocalPeer(1);
+            world.ApproveSpawn(2, PlayerStartupData.Create());
+            var ship = world.Players[1].ControlledShip!;
+            var target = world.Players[2].ControlledShip!;
+            ship.Teleport(new(10000, 10000), 0, Vector2.Zero);
+            var origin = ship.GlobalTransform * ship.ShipRuntime.WeaponFixturePoints[0];
+            target.Teleport(origin + Vector2.Right * 200, 0, Vector2.Zero);
+            target.ShipRuntime.SetFaction(faction);
+            target.ShipRuntime.SetShieldCurrent(100);
+            sensors.Bind(ship);
+            PhysicsServer2D.ShapeSetData(shape, 20f);
+            PhysicsServer2D.BodySetMode(target.GetRid(), PhysicsServer2D.BodyMode.Static);
+            PhysicsServer2D.BodyAddShape(target.GetRid(), shape);
+            PhysicsServer2D.BodySetState(target.GetRid(), PhysicsServer2D.BodyState.Transform, target.GlobalTransform);
+            AddBlocker(blocker, shape, ship, target.GlobalPosition + Vector2.Right * 80);
+            Configure(weapons, _ => Assert.Fail());
+            weapons.ResolveEntity = _ => target.EntityId;
+            var magazine = FireRocket(ship, 2, hazardous: true);
+            ship.ShipRuntime.SetAttackPermissions(permission == TargetCategories.Allied ? TargetCategories.Neutral : TargetCategories.Allied);
+            Assert.That(sensors.IsProtectedAt(target.DisplayedPosition), Is.True);
+            weapons.Step(0, _ => true);
+            Assert.That(weapons.AcceptedCount, Is.Zero);
+            Assert.That(magazine.Rounds, Is.EqualTo(magazine.Capacity));
+            ship.ShipRuntime.SetAttackPermissions(permission);
+            Assert.That(sensors.IsProtectedAt(target.DisplayedPosition), Is.False);
+            weapons.Step(1, _ => true);
+            Assert.That(world.Projectiles.Active[0].Target.ShipId, Is.EqualTo(target.EntityId));
+            ship.ClearInput();
+            if (protectInFlight) ship.ShipRuntime.SetAttackPermissions(TargetCategories.None);
+            Assert.That(ship.ShipRuntime.TryToggleWeaponSystems(2), Is.True);
+            ProjectileEvent impact = default;
+            weapons.ProjectileChanged = value => impact = value;
+            for (var tick = 2; tick < 30; tick++) weapons.Step(tick, _ => true);
+            Assert.That(impact.Kind, Is.EqualTo(ProjectileEventKind.Impact));
+            Assert.That(impact.ShieldContact, Is.EqualTo(!protectInFlight));
+            if (protectInFlight) Assert.That(impact.Position.X - origin.X, Is.EqualTo(260).Within(1));
+            else Assert.That(impact.Position.X, Is.LessThan(target.GlobalPosition.X));
+            Assert.That(target.ShipRuntime.Shield.Current, Is.EqualTo(protectInFlight ? 100 : 28).Within(.001));
+            if (protectInFlight) Assert.That(target.ShipRuntime.ActiveBehaviours, Is.Empty);
+        }
+        finally
+        {
+            PhysicsServer2D.FreeRid(blocker);
+            PhysicsServer2D.FreeRid(shape);
+            world.Clear();
+            world.Free();
+        }
+    }
+
     [Test]
     public void UnguidedRocketFliesStraightThroughReloadAndExpiresWithoutBlast()
     {
@@ -550,7 +614,7 @@ public sealed class WeaponSimulationTests
             var state = FireRocket(ship, 0);
             for (var tick = 0; tick <= 120; tick++)
             {
-                weapons.MaintainReloads(tick, _ => true);
+                weapons.MaintainReloads(tick);
                 weapons.Step(tick, _ => true);
                 if (tick == 0)
                 {
@@ -989,7 +1053,7 @@ public sealed class WeaponSimulationTests
             void Run(int tick)
             {
                 target.GlobalPosition += Vector2.Down * (tick % 120 < 60 ? 2 : -2);
-                weapons.MaintainReloads(tick, ready);
+                weapons.MaintainReloads(tick);
                 weapons.Step(tick, ready);
             }
             for (var tick = 0; tick < 240; tick++) Run(tick);
@@ -1044,7 +1108,7 @@ public sealed class WeaponSimulationTests
             weapons.ProjectileChanged = value => { if (value.Kind == ProjectileEventKind.Expire) expired++; };
             void Run(int tick)
             {
-                weapons.MaintainReloads(tick, ready);
+                weapons.MaintainReloads(tick);
                 weapons.Step(tick, ready);
             }
             for (var tick = 0; tick < 330; tick++) Run(tick);
@@ -1372,7 +1436,7 @@ public sealed class WeaponSimulationTests
             for (var tick = lastShot + 1; tick <= lastShot + 4; tick++)
             {
                 restoredShip.ShipRuntime.AdvanceResources(tick);
-                resumed.MaintainReloads(tick, _ => false);
+                resumed.MaintainReloads(tick);
                 resumed.Step(tick, _ => false);
             }
             Assert.That(shots.Count, Is.EqualTo(62));
@@ -1585,6 +1649,11 @@ public sealed class WeaponSimulationTests
             var index = equipment.FindSlot("weapon_2");
             var laser = slots[index]!;
             var definition = (WeaponItemDefinition)laser.ItemDefinition;
+            shooter.ShipRuntime.SetAttackPermissions(TargetCategories.Allied);
+            var firstIndex = equipment.FindSlot("weapon_1");
+            var first = slots[firstIndex]!;
+            var firstDefinition = (WeaponItemDefinition)first.ItemDefinition;
+            slots[firstIndex] = new ItemEntity(first.Id, firstDefinition with { Targets = TargetCategories.Enemy }, 1);
             slots[index] = new ItemEntity(laser.Id, definition with { Targets = TargetCategories.Allied }, 1);
             Assert.That(world.ItemStore.Confirm([new(container, slots, container.Revision + 1)]), Is.True);
 

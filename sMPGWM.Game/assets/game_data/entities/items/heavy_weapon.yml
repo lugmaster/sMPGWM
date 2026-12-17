@@ -10,7 +10,7 @@ Items:
   Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
-  Targets: [Enemy]
+  Targets: [Allied, Neutral, Enemy]
   ProjectileId: heavy_canon_standard
   Damage: 350
   AttackSpeed: 1
@@ -29,7 +29,7 @@ Items:
   Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
-  Targets: [Enemy]
+  Targets: [Allied, Neutral, Enemy]
   ProjectileId: heavy_canon_standard
   Damage: 400
   AttackSpeed: 1
@@ -48,7 +48,7 @@ Items:
   Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
-  Targets: [Enemy]
+  Targets: [Allied, Neutral, Enemy]
   ProjectileId: heavy_canon_standard
   Damage: 450
   AttackSpeed: 1
@@ -67,7 +67,7 @@ Items:
   Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
-  Targets: [Enemy]
+  Targets: [Allied, Neutral, Enemy]
   ProjectileId: heavy_canon_standard
   Damage: 500
   AttackSpeed: 1
@@ -86,7 +86,7 @@ Items:
   Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
-  Targets: [Enemy]
+  Targets: [Allied, Neutral, Enemy]
   ProjectileId: heavy_canon_standard
   Damage: 550
   AttackSpeed: 1

@@ -14,6 +14,7 @@ internal sealed class GameplaySnapshotBuffer : ShipGameplaySyncState
         ShieldDowntimeDeadline, AuthoritativeTick, ConfigurationRevision)
     {
         LastHitRevision = LastHitRevision, AfterburnerActive = AfterburnerActive, InstalledShipConfiguration = InstalledShipConfiguration,
+        WeaponReactivationTick = WeaponReactivationTick, AttackPermissions = AttackPermissions,
         HealthCurrent = HealthCurrent, Cooldowns = Cooldowns.ToArray(), ToolEnergyConsumption = ToolEnergyConsumption, Hightech = Hightech
     };
 }

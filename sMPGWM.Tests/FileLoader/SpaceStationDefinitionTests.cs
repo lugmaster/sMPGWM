@@ -50,11 +50,30 @@ public class SpaceStationDefinitionTests
 
     [TestCase("RechargeTime", 0)]
     [TestCase("HealthRegeneration", -1)]
+    [TestCase("FactionId", -1)]
+    [TestCase("ToleratedHits", 1.5)]
+    [TestCase("HitResetTime", 0)]
+    [TestCase("LandingFine", 0)]
     public void InvalidStatsAreRejected(string field, double value)
     {
         var row = Row();
         row[field] = value;
         Assert.Throws<ArgumentException>(() => Parse(row));
+    }
+
+    [Test]
+    public void StationsCanOverrideFactionAndAttackResponse()
+    {
+        var row = Row();
+        row["FactionId"] = 1;
+        row["ToleratedHits"] = 0;
+        row["HitResetTime"] = 1234;
+        row["LandingFine"] = 357;
+        var station = Parse(row);
+        Assert.That(station.FactionId, Is.EqualTo(1));
+        Assert.That(station.ToleratedHits, Is.Zero);
+        Assert.That(station.HitResetTime, Is.EqualTo(1234));
+        Assert.That(station.LandingFine, Is.EqualTo(357));
     }
 
     [Test]

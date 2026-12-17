@@ -104,9 +104,11 @@ Each entry in [ship_definitions.yml](assets/game_data/entities/ship_definitions.
 
 A presentation defines the ship texture, optional explosion, tool offset and ordered weapon offsets. Set `ColliderType` to `provided` and supply a polygon in `ColliderPoints`, or use `generated` to derive the polygon from the texture. Editing a presentation affects every ship that uses it. The local override is `user://config/ships/ship_presentations.yml`.
 
-### Space station presentations
+### Space stations
 
 Each entry in [space_station_definitions.yml](assets/game_data/entities/space_station_definitions.yml) selects a `PresentationId` from [space_station_presentations.yml](assets/game_data/entities/space_station_presentations.yml). The four bundled stations share `standard_station`. It defines the texture, generated collider, ordered docking offsets in `HubPoints` and optional `ExplosionId`. Each station keeps its own icon, stats, recipes and upgrade categories.
+
+The station definition also sets `FactionId`. Zero is neutral and a positive ID matching the player's faction is allied. A station tracks damaging hits to its hull or shields separately for each player. It forgives up to `ToleratedHits` and resets that count after `HitResetTime` milliseconds without a hit. The next hit over the limit triggers a cease-fire call and revokes landing clearance. To restore access, request landing permission in Communications, pay the displayed `LandingFine` in credits, then request permission again.
 
 ### Explosions and sound effects
 
@@ -269,7 +271,7 @@ The Shield Blocker requires an operational shield and cuts incoming damage by 70
 
 The Tools tab shares five basic or nine advanced fixture positions between lasers and consumable types. Each mounted laser occupies one position. Drag a consumable stack to an empty consumable cell to select its type. Stacks stay in cargo. Drag the equipped icon to the hotbar, then activate it to use one unit on success. A depleted type keeps its slot and shortcut until resupplied. Right-click the equipped icon to free its slot.
 
-The hotbar has two rows of ten. Use **1** through **0** for the first row and **Shift** with the same keys for the second. Communications options take priority while open. Editing shows both rows, and assigning any second-row shortcut keeps that row visible in flight. Drag a shortcut to move or swap it. Right-click it while editing to clear it.
+The hotbar has two rows of ten. The first row defaults to **Q**, **E**, **R**, **F**, **T** and **1** through **5**. The second row uses **Shift** with **1** through **0**. Communications options take priority while open. Editing shows both rows, and assigning any second-row shortcut keeps that row visible in flight. Drag a shortcut to move or swap it. Right-click it while editing to clear it.
 
 Drag each mounted laser to the hotbar. Activate its shortcut to toggle the beam. Both lasers can run together while weapons fire. Each active laser adds its own energy demand to the ship's installed draw. Removing the laser or clearing its last shortcut stops it. Power failure, cloaking, landing, death and loss of control also stop the beams.
 
@@ -285,7 +287,7 @@ The host validates transfers, equipped consumable types and beam toggles. Each p
 
 **Responsibility:** Turn steering input into ship movement, including thrust, turning, afterburner, braking, and collision response. Use the ship's equipment-derived movement values and power availability, and keep the displayed motion consistent with the host's results.
 
-**Contribution to gameplay:** Players thrust forward or backward, strafe relative to their ship, and turn toward the mouse cursor while aiming. Afterburner uses the engine's boosted speed and acceleration at increased energy demand. Manual braking and a toggle for automatic braking let players control slowing and coasting. Ship mass affects turning and braking response. Without an available engine or sufficient power, thrust, turning, and braking stop responding while existing velocity continues to carry the ship. Movement collisions prevent passing through solid surfaces and allow sliding along them.
+**Contribution to gameplay:** Players thrust forward or backward, strafe relative to their ship, and turn toward the mouse cursor while aiming. Hold **Space** while thrusting to use the afterburner. It uses the engine's boosted speed and acceleration at increased energy demand. Hold forward and backward together (**W** + **S** by default) to brake. Press **B** to toggle automatic braking. Ship mass affects turning and braking response. Without an available engine or sufficient power, thrust, turning, and braking stop responding while existing velocity continues to carry the ship. Movement collisions prevent passing through solid surfaces and allow sliding along them.
 
 **Synced: Yes.** The host simulates movement at 60 Hz. Clients send movement commands and the host sends movement snapshots on the 30 Hz network cadence using unreliable messages. Local prediction makes a client's ship respond before the host's reply; authoritative updates correct differences and replay pending input. Other ships are displayed smoothly between received states. Initial state and recovery snapshots use reliable delivery when joining or resynchronizing.
 
@@ -379,9 +381,13 @@ The host calculates effective stats from each ship's base values and active effe
 
 ### WeaponSystem
 
+By default, **Tab** cycles enemy targets and **Shift+Tab** selects the nearest enemy. Use the left mouse button for primary fire, **V** for secondary fire and **X** to switch weapon systems on or off.
+
 Player ships have two permanent mounts. The first accepts light or medium weapons. The second accepts light weapons, and installing the Heavy Weapon Upgrade enables medium and heavy weapons there too. Removing the upgrade returns an incompatible weapon to cargo as part of the same transaction. The host rejects a change that would lose equipment.
 
-Use the Weapons tab to assign each weapon to primary fire, secondary fire or both. These controls remain available while tools run. Equipped weapons contribute mass and continuous energy demand. Each enemy definition supplies one built-in weapon. The host advances both player and enemy weapons through the shared firing and reload simulation.
+Use the Weapons tab to assign each weapon to primary fire, secondary fire or both. **Attack neutral** and **Attack allied** start unchecked. A protected ship or station under the cursor blocks firing. Shots aimed past it pass through, and blasts leave it unharmed. Changing a checkbox also updates protection against projectiles already in flight. The weapon's own `Targets` and `AffectedTargets` still limit direct and area damage.
+
+Weapons reload when empty or after the trigger has been idle for `idle_reload_delay_ms` in the `[weapons]` section of [config.cfg](config/config.cfg). Turning weapons off stops their passive energy draw and leaves launched projectiles, abilities, consumables and tools alone. Press **X** again after the cooldown to restart with full magazines. The host waits for the longest equipped reload, any remaining firing cooldown and the configured minimum `reactivation_cooldown_ms`.
 
 The host confirms weapon transfers, publishes equipped item state to players, and sends accepted shots for presentation. Scanners display the enemy's built-in weapon, damage source, sustained DPS and ability cooldowns.
 

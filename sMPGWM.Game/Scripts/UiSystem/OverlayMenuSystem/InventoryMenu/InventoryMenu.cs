@@ -281,6 +281,7 @@ public partial class InventoryMenu : GameOverlayMenu
         if (_subscribed) return;
         _subscribed = true;
         BindStats();
+        _equipmentView.BindWeaponSettings(NetworkManager);
         _inventory!.Changed += RefreshInventory;
         _equipment!.Changed += RefreshEquipment;
         if (NetworkManager != null)
@@ -310,6 +311,7 @@ public partial class InventoryMenu : GameOverlayMenu
         UnbindHotbar();
         if (_subscribed)
         {
+            _equipmentView?.BindWeaponSettings(null);
             if (NetworkManager != null)
             {
                 NetworkManager.WeaponGroupRequestFinished -= RefreshGroups;

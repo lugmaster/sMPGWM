@@ -12,6 +12,8 @@ public sealed partial class ShipRuntime
         state.ResolvedShipStats = ResolvedShipStats;
         state.InstalledShipConfiguration = InstalledShipConfiguration;
         state.FactionId = FactionId;
+        state.AttackPermissions = AttackPermissions;
+        state.WeaponReactivationTick = WeaponReactivationTick;
         state.ConfigurationRevision = ConfigurationRevision;
         state.AuthoritativeTick = AuthoritativeTick;
         state.ShieldDowntimeDeadline = ShieldDowntimeDeadline;

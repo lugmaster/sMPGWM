@@ -1,9 +1,11 @@
 using System.Reflection;
 using Godot;
+using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
+using sMPGWM.Scripts.UiSystem.HudSystem;
 using sMPGWM.Tests.Support;
 using Array = Godot.Collections.Array;
 
@@ -12,6 +14,52 @@ namespace sMPGWM.Tests.NetworkSystem;
 [Category("Godot")]
 public sealed class StationCommandTests
 {
+    [Test]
+    public void WarningReachesCommunicationsAndReplayedPaymentCannotClearANewFine()
+    {
+        using var context = new TestSessionContext();
+        var world = context.GameWorld;
+        var network = context.GameSession.NetworkManager;
+        world.EnrollPlayer(1, "offender");
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var owner = world.Players[1];
+        var ship = owner.ControlledShip!;
+        var station = world.SpaceStations[0];
+        var wallet = owner.Account!;
+        var balance = wallet.Balance;
+        ship.GlobalPosition = station.Position;
+        world.StepSpaceStations(new SimulationStep(0));
+        context.UiCanvas.SetNavigationEnabled(true);
+        var comms = context.UiCanvas.GetNode<StationCommunications>("%PlayerHud/RadarAnchor/StationCommunications");
+        var results = new List<StationDockingResult>();
+        network.StationRequestFinished += results.Add;
+        Attack();
+        context.UiCanvas._Process(.1);
+        Assert.That(comms.Visible, Is.True);
+        Assert.That(comms.StationId, Is.EqualTo(station.Id));
+        Assert.That(comms.GetNode<Label>("%Dialogue").Text, Does.Contain("Cease fire"));
+        comms.SelectFirst();
+        Assert.That(comms.Visible, Is.False);
+        Assert.That(network.RequestStationPermission(station.Id), Is.True);
+        Assert.That(wallet.Balance, Is.EqualTo(balance));
+        Assert.That(network.PayStationFine(station.Id), Is.True);
+        Assert.That(wallet.Balance, Is.EqualTo(balance - station.Definition.LandingFine));
+        Attack();
+        using var replay = new Array { network.SynchronizationCoordinator!.SessionWireIdentity,
+            network.GetNetworkEntityIndex(ship.EntityId), owner.ControlGeneration, 2L, 3, station.Id };
+        Deliver(network, replay);
+        Assert.That(network.RequestStationPermission(station.Id), Is.True);
+        Assert.That(wallet.Revision, Is.EqualTo(1));
+        Assert.That(results, Is.EqualTo(new[] { StationDockingResult.FineDue, StationDockingResult.FinePaid,
+            StationDockingResult.FineDue }));
+
+        void Attack()
+        {
+            for (var i = 0; i <= station.Definition.ToleratedHits; i++)
+                world.DamageSpaceStation(station.Id, DamageRequest.Neutral(1), 0, wallet.RuntimeId);
+        }
+    }
+
     [Test]
     public void HostCommandsReportConfirmedStateAndExpiryOnlyOnce()
     {

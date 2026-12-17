@@ -16,7 +16,7 @@ public partial class PlayerController : Node
     public PlayerInputPolicy PlayerInputPolicy { get; } = new();
     public PlayerSession? PlayerSession { get; private set; }
     public event Action<PlayerSession?>? ParticipantChanged;
-    public event Action? ReloadRequested;
+    public event Action? WeaponSystemsToggleRequested;
     public SensorSystem.ShipSensorController? ShipSensorController { get; set; }
     private int _sensorStep;
     public InputController InputController { get; } = new() { Name = "InputController" };
@@ -33,6 +33,7 @@ public partial class PlayerController : Node
     private bool _audio2DEnabled;
     private bool _audio3DEnabled;
     private bool _dockingInputLocked;
+    private bool _weaponsEnabled;
 
     public void SuspendRespawnView()
     {
@@ -121,6 +122,7 @@ public partial class PlayerController : Node
             _camera.ResetSmoothing();
         }
         _ship = next;
+        _weaponsEnabled = next?.ShipRuntime.WeaponSystemsEnabled == true;
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Controlled ship changed: previous={previous?.EntityId}, next={next?.EntityId}.");
         InputController.SetGameplayInputEnabled(false);
         if (next != null)
@@ -159,18 +161,28 @@ public partial class PlayerController : Node
         PlayerInputPolicy.SetDockingState(dockingLocked, _ship?.Docking.IsDocked == true);
         InputController.SampleInput();
         if (_ship == null || !_authorityReady || !IsMultiplayerAuthority()) return;
+        if (_weaponsEnabled != _ship.ShipRuntime.WeaponSystemsEnabled)
+        {
+            _weaponsEnabled = _ship.ShipRuntime.WeaponSystemsEnabled;
+            _canvas.ShowGameplayFeedback(_weaponsEnabled ? "Weapon systems activated" : "Weapon systems deactivated");
+        }
         if (InputController.IsGameplayInputAvailable && PlayerInputPolicy.IsContextAvailable(InputContext.Flight))
         {
             if (InputController.TargetNearestEnemySwitchJustReleased) ShipSensorController?.HandleSelection(false, true);
             else if (InputController.TargetEnemySwitchJustReleased) ShipSensorController?.HandleSelection(false, false);
             if (InputController.TargetNearestUnhostileSwitchJustReleased) ShipSensorController?.HandleSelection(true, true);
             else if (InputController.TargetUnhostileSwitchJustReleased) ShipSensorController?.HandleSelection(true, false);
-            if (InputController.ReloadWeaponsJustPressed) ReloadRequested?.Invoke();
-            var aim = _ship.GetGlobalMousePosition() - _ship.GlobalPosition;
+            if (InputController.ToggleWeaponSystemsJustPressed) WeaponSystemsToggleRequested?.Invoke();
+            var cursor = _ship.GetGlobalMousePosition();
+            var aim = cursor - _ship.GlobalPosition;
             var fire = (byte)((InputController.PrimaryFirePressed ? 1 : 0) | (InputController.SecondaryFirePressed ? 2 : 0));
+            if (fire != 0 && (!_weaponsEnabled || ShipSensorController?.IsProtectedAt(cursor) == true)) fire = 0;
             var selection = fire != 0 ? ShipSensorController?.SelectedTarget : null;
+            var selectedFaction = selection?.Ship?.ShipRuntime.FactionId ?? selection?.Station?.Definition.FactionId;
+            if (selectedFaction.HasValue && !_ship.ShipRuntime.AllowedWeaponTargets().Allows(
+                    _ship.ShipRuntime.FactionId, selectedFaction.Value, false)) selection = null;
             _ship.SetInput(new(InputController.Direction, aim.Angle(), InputController.RotateShipButtonPressed && aim.LengthSquared() > 0,
-                InputController.AfterBurnerPressed, InputController.BreakPressed, InputController.AutoBreakingEnabled,
+                InputController.AfterBurnerPressed, InputController.Braking, InputController.AutoBreakingEnabled,
                 fire, _ship.EquipmentController.Revision)
                 {
                     WeaponTarget = selection?.Ship is { } target ? entityIndex(target.EntityId) : -selection?.Station?.Id ?? 0
@@ -221,7 +233,7 @@ public partial class PlayerController : Node
         ResumeRespawnView();
         UnbindParticipant();
         _shutdown = true;
-        ReloadRequested = null;
+        WeaponSystemsToggleRequested = null;
         if (_actions != null) InputController.HotbarRequested -= _actions.RequestHotbarActivation;
         InputController.TargetSelectionRequested -= SelectTarget;
         PlayerInputPolicy.CanControlPlayerChanged -= ApplyAvailability;

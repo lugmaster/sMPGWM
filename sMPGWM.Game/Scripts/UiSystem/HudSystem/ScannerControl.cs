@@ -7,6 +7,7 @@ using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.SensorSystem;
+using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Scripts.UiSystem.HudSystem;
 
@@ -195,8 +196,9 @@ public partial class ScannerControl : Control
             _readoutTime = .1;
             var runtime = station.Runtime;
             var definition = station.Definition;
+            var relation = ShipRuntime.RelationBetween(_sensors.Observer!.ShipRuntime.FactionId, definition.FactionId);
             SetStats(string.Create(CultureInfo.InvariantCulture,
-                $"{definition.DisplayName}\nX {station.Position.X:F2}  Y {station.Position.Y:F2}\nHealth {runtime.Health:F0}/{definition.Health:F0}  Shield {runtime.Shield:F0}/{definition.ShieldCapacity:F0}"));
+                $"{definition.DisplayName} ({relation})\nX {station.Position.X:F2}  Y {station.Position.Y:F2}\nHealth {runtime.Health:F0}/{definition.Health:F0}  Shield {runtime.Shield:F0}/{definition.ShieldCapacity:F0}"));
             _details.Text = definition.Description;
         }
         UpdateDetailsVisibility();

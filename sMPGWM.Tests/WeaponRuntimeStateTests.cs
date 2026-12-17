@@ -28,7 +28,7 @@ public sealed class WeaponRuntimeStateTests
     }
 
     [Test]
-    public void ManualReloadPreservesRoundsAndDuplicateDoesNotExtendDeadline()
+    public void PartialReloadPreservesRoundsAndDuplicateDoesNotExtendDeadline()
     {
         var state = new WeaponRuntimeState(new AmmunitionSupplyDefinition(60, 1500));
         Assert.That(state.TryStartReload(0), Is.False);
@@ -49,6 +49,26 @@ public sealed class WeaponRuntimeStateTests
         Assert.That(state.Rounds, Is.EqualTo(59));
         Assert.That(state.Sequence, Is.EqualTo(1));
         Assert.That(state.NextEligibleTick, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void IdleTimerRespectsHeldFireDuringSlowCadenceAndIgnoresFullMagazines()
+    {
+        var state = new WeaponRuntimeState(new AmmunitionSupplyDefinition(3, 1500));
+        Assert.That(state.NeedsIdleReload(30, 10), Is.False);
+        Assert.That(state.TryAccept(30, 1, true), Is.True);
+        for (var tick = 31; tick <= 50; tick++)
+        {
+            Assert.That(state.NeedsIdleReload(tick, 10), Is.False);
+            Assert.That(state.TryAccept(tick, 1, true), Is.False);
+        }
+        state = state.Capture();
+        Assert.That(state.NeedsIdleReload(59, 10), Is.False);
+        Assert.That(state.NeedsIdleReload(60, 10), Is.True);
+        Assert.That(state.TryStartReload(60), Is.True);
+        Assert.That(state.NeedsIdleReload(61, 10), Is.False);
+        Assert.That(state.CompleteReload(150), Is.True);
+        Assert.That(state.NeedsIdleReload(160, 10), Is.False);
     }
 
     [Test]

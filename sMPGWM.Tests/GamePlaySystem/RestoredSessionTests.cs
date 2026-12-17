@@ -3,9 +3,11 @@ using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.InputSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
 using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.UiSystem;
 using sMPGWM.Scripts.WorldSystem;
 
@@ -93,7 +95,7 @@ public class RestoredSessionTests
     }
 
     [Test]
-    public void RestoredHostKeepsSpentRoundsAndDiscardsHeldControlsAndQueuedReload()
+    public void RestoredHostKeepsSpentRoundsAndDiscardsHeldControlsAndQueuedWeaponSettings()
     {
         RestartHost(Capture, Verify);
 
@@ -102,33 +104,115 @@ public class RestoredSessionTests
             var network = session.NetworkManager;
             var synchronization = network.SynchronizationCoordinator!;
             synchronization._PhysicsProcess(SimulationTiming.DeltaSeconds);
-            var ship = session.PlayerController.PlayerSession!.ControlledShip!;
+            var owner = session.PlayerController.PlayerSession!;
+            var ship = owner.ControlledShip!;
             var equipment = ship.EquipmentController;
             var item = equipment.EquipmentSnapshot.Slots[equipment.FindSlot("weapon_1")]!;
             var weapon = (WeaponItemDefinition)item.ItemDefinition;
             Assert.That(item.WeaponRuntimeState!.TryAccept(synchronization.CompletedTick, weapon.AttackSpeed, true), Is.True);
             ship.SetInput(new(Vector2.Right, 0.5f, true, true, false, false, 1, equipment.Revision));
             Assert.That(ship.ShipInputState.FireMask, Is.EqualTo(1));
-            network.ReloadWeapons();
-            Assert.That(network.GameplaySimulation.WeaponSimulation.ReloadCommandProcessor.Count, Is.EqualTo(1));
+            network.ToggleWeaponSystems();
+            Assert.That(network.SendWeaponSetting(TargetCategories.Allied, true), Is.True);
+            Assert.That(owner.RequestedWeaponPower, Is.False);
+            Assert.That(owner.RequestedAttackPermissions, Is.EqualTo(TargetCategories.Allied));
             return session.CaptureState();
         }
 
         static void Verify(GameSession session, RestoredWorldState saved)
         {
             var network = session.NetworkManager;
-            var ship = session.PlayerController.PlayerSession!.ControlledShip!;
+            var owner = session.PlayerController.PlayerSession!;
+            var ship = owner.ControlledShip!;
             var equipment = ship.EquipmentController;
             var state = equipment.EquipmentSnapshot.Slots[equipment.FindSlot("weapon_1")]!.WeaponRuntimeState!;
             Assert.That(ship.ShipInputState.Direction, Is.EqualTo(Vector2.Zero));
             Assert.That(ship.ShipInputState.HasAim, Is.False);
             Assert.That(ship.ShipInputState.Afterburner, Is.False);
             Assert.That(ship.ShipInputState.FireMask, Is.Zero);
-            Assert.That(network.GameplaySimulation.WeaponSimulation.ReloadCommandProcessor.Count, Is.Zero);
+            Assert.That(owner.RequestedWeaponPower, Is.Null);
+            Assert.That(owner.RequestedAttackPermissions, Is.Null);
             network.SynchronizationCoordinator!._PhysicsProcess(SimulationTiming.DeltaSeconds);
             Assert.That(network.GameplaySimulation.CompletedTick, Is.EqualTo(saved.CompletedTick + 1));
+            Assert.That(ship.ShipRuntime.WeaponSystemsEnabled, Is.True);
+            Assert.That(ship.ShipRuntime.AttackPermissions, Is.EqualTo(TargetCategories.None));
             Assert.That(state.IsReloading, Is.False);
             Assert.That(state.Rounds, Is.EqualTo(state.Capacity - 1));
+        }
+    }
+
+    [Test]
+    public void HostValidatesWeaponRequestsAndRestoresCommittedPowerAndPermissions()
+    {
+        RestartHost(Capture, Verify);
+
+        static RestoredWorldState Capture(GameSession session)
+        {
+            var network = session.NetworkManager;
+            var synchronization = network.SynchronizationCoordinator!;
+            var owner = session.PlayerController.PlayerSession!;
+            var ship = owner.ControlledShip!;
+            var runtime = ship.ShipRuntime;
+            var identity = synchronization.SessionWireIdentity;
+            var entity = network.GetNetworkEntityIndex(ship.EntityId);
+            var generation = owner.ControlGeneration;
+            var peer = owner.ControllingPeerId;
+            const int neutral = (int)TargetCategories.Neutral;
+            Assert.That(network.QueueWeaponSetting(peer + 1, identity, entity, generation, neutral, true), Is.False);
+            Assert.That(network.QueueWeaponSetting(peer, "stale", entity, generation, neutral, true), Is.False);
+            Assert.That(network.QueueWeaponSetting(peer, identity, entity + 1, generation, neutral, true), Is.False);
+            Assert.That(network.QueueWeaponSetting(peer, identity, entity, generation + 1, 0, false), Is.False);
+            Assert.That(network.QueueWeaponSetting(peer, identity, entity, generation, neutral + 256, true), Is.False);
+            Assert.That(network.SendWeaponSetting(TargetCategories.Self, true), Is.False);
+            Assert.That(network.SendWeaponSetting(TargetCategories.Neutral | TargetCategories.Allied, true), Is.False);
+            Assert.That(owner.RequestedWeaponPower, Is.Null);
+            Assert.That(owner.RequestedAttackPermissions, Is.Null);
+
+            var focused = InputController.IsWindowFocused;
+            var focus = typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!;
+            try
+            {
+                focus.SetValue(null, true);
+                session.PlayerController.SetSessionActive(true);
+                using var press = new InputEventKey { PhysicalKeycode = Key.X, Keycode = Key.X, Pressed = true };
+                session.PlayerController.InputController._UnhandledInput(press);
+                session.PlayerController.SampleMovementInput(network.GetNetworkEntityIndex);
+            }
+            finally { focus.SetValue(null, focused); }
+            Assert.That(owner.RequestedWeaponPower, Is.False);
+            Assert.That(network.SendWeaponSetting(TargetCategories.Neutral, true), Is.True);
+            Assert.That(network.SendWeaponSetting(TargetCategories.Allied, true), Is.True);
+            Assert.That(runtime.WeaponSystemsEnabled, Is.True);
+            Assert.That(runtime.AttackPermissions, Is.EqualTo(TargetCategories.None));
+            synchronization._PhysicsProcess(SimulationTiming.DeltaSeconds);
+            Assert.That(runtime.WeaponSystemsEnabled, Is.False);
+            Assert.That(runtime.AttackPermissions, Is.EqualTo(TargetCategories.Neutral | TargetCategories.Allied));
+            Assert.That(owner.RequestedWeaponPower, Is.Null);
+            Assert.That(owner.RequestedAttackPermissions, Is.Null);
+
+            Assert.That(network.SendWeaponSetting(TargetCategories.Neutral, false), Is.True);
+            network.ToggleWeaponSystems();
+            synchronization._PhysicsProcess(SimulationTiming.DeltaSeconds);
+            Assert.That(runtime.WeaponSystemsEnabled, Is.False, "The host rejects a restart during cooldown.");
+            Assert.That(runtime.AttackPermissions, Is.EqualTo(TargetCategories.Allied));
+            return session.CaptureState();
+        }
+
+        static void Verify(GameSession session, RestoredWorldState saved)
+        {
+            var network = session.NetworkManager;
+            var synchronization = network.SynchronizationCoordinator!;
+            var runtime = session.PlayerController.PlayerSession!.ControlledShip!.ShipRuntime;
+            Assert.That(runtime.WeaponSystemsEnabled, Is.False);
+            Assert.That(runtime.WeaponReactivationTick, Is.EqualTo(saved.Ships[0].Runtime.WeaponReactivationTick));
+            Assert.That(runtime.AttackPermissions, Is.EqualTo(TargetCategories.Allied));
+            var remaining = runtime.WeaponReactivationTick - synchronization.CompletedTick;
+            Assert.That(remaining, Is.Positive);
+            for (var tick = 1L; tick < remaining; tick++) synchronization._PhysicsProcess(SimulationTiming.DeltaSeconds);
+            network.ToggleWeaponSystems();
+            synchronization._PhysicsProcess(SimulationTiming.DeltaSeconds);
+            Assert.That(runtime.WeaponSystemsEnabled, Is.True);
+            Assert.That(runtime.AttackPermissions, Is.EqualTo(TargetCategories.Allied));
         }
     }
 

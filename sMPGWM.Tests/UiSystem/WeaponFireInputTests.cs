@@ -147,7 +147,7 @@ public sealed class WeaponFireInputTests
         else
         {
             Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed });
-            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Q, Keycode = Key.Q, Pressed = pressed });
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.V, Keycode = Key.V, Pressed = pressed });
         }
         Input.FlushBufferedEvents();
     }

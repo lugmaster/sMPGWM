@@ -25,7 +25,7 @@ internal static class ShipStatTooltip
         if (row.Stat == ShipStat.EnergyConsumption)
         {
             AppendConsumption(text, row.Value, runtime, equipment, firingDemand, highlights);
-            AppendUpgrades(text, row, equipment, highlights);
+            AppendUpgrades(text, row, equipment, highlights, runtime.WeaponSystemsEnabled);
             AppendEffects(text, runtime, data, ShipStat.EnergyConsumption, row, highlights);
             return text.ToString();
         }
@@ -137,12 +137,13 @@ internal static class ShipStatTooltip
     }
 
     private static void AppendUpgrades(StringBuilder text, ShipStatRow row, EquipmentSnapshot equipment,
-        List<TooltipHighlight>? highlights)
+        List<TooltipHighlight>? highlights, bool weaponsEnabled = true)
     {
         var heading = false;
         foreach (var item in equipment.Slots)
         {
             if (item == null || row.Item != null && item.Id != row.Item.Id) continue;
+            if (!weaponsEnabled && item.ItemDefinition is WeaponItemDefinition) continue;
             foreach (var upgrade in item.Upgrades)
             {
                 for (var i = 0; i < upgrade.Modifiers.Count; i++)
@@ -230,6 +231,11 @@ internal static class ShipStatTooltip
         for (var i = 0; i < equipment.Slots.Count; i++)
         {
             if (equipment.Slots[i] is not { } item) continue;
+            if (!runtime.WeaponSystemsEnabled && item.ItemDefinition is WeaponItemDefinition)
+            {
+                items.Append("\n  ").Append(ShipStatOverview.MountLabel(i, equipment)).Append("   0/s (off)");
+                continue;
+            }
             var original = EquipmentStatCalculator.PassiveDemand(item.BaseDefinition);
             var demand = EquipmentStatCalculator.PassiveDemand(item.ItemDefinition);
             baseline += original;
@@ -258,7 +264,7 @@ internal static class ShipStatTooltip
         text.Append("\n\nIdle   ").Append(FormatStat(idle)).Append("/s");
         if (runtime.InstalledShipConfiguration.HasEngine)
             text.Append("    Afterburner   ").Append(FormatStat(boost)).Append("/s");
-        if (equipment.UsedWeaponSlots > 0)
+        if (runtime.WeaponSystemsEnabled && equipment.UsedWeaponSlots > 0)
         {
             text.Append("\n\n");
             var start = text.Length;

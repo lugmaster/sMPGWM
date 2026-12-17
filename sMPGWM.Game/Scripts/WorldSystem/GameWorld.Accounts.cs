@@ -49,6 +49,35 @@ public partial class GameWorld
         if (_players.TryGetValue(peer, out var player)) player.Account = account;
     }
 
+    private IReadOnlyDictionary<string, (long Id, long Balance, long Revision, int Peer)> CaptureAccounts()
+    {
+        var saved = new Dictionary<string, (long, long, long, int)>(_accounts.Count, StringComparer.Ordinal);
+        foreach (var (identity, account) in _accounts)
+        {
+            var peer = 0;
+            foreach (var (id, bound) in _accountBindings)
+                if (ReferenceEquals(bound, account) && _players.ContainsKey(id)) { peer = id; break; }
+            saved.Add(identity, (account.RuntimeId, account.Balance, account.Revision, peer));
+        }
+        return saved;
+    }
+
+    private void RestoreAccounts(RestoredWorldState state, Dictionary<int, PlayerSession> players)
+    {
+        if (state.Accounts == null) return;
+        // Keep account IDs stable for outstanding fines and projectiles still in flight.
+        foreach (var (identity, saved) in state.Accounts)
+        {
+            var account = new CurrencyAccount(saved.Id, saved.Balance);
+            account.Install(saved.Balance, saved.Revision);
+            _accounts.Add(identity, account);
+            _nextAccountId = Math.Max(_nextAccountId, saved.Id);
+            if (saved.Peer == 0) continue;
+            EnrollPlayer(saved.Peer, identity);
+            players[saved.Peer].Account = account;
+        }
+    }
+
     private CurrencyAccount? AccountForPeer(int peer) => _accountBindings.GetValueOrDefault(peer);
     private void ReleaseAccountBinding(int peer) { _accountBindings.Remove(peer); _discoveryAccounts.Remove(peer); }
     private void ClearPlayerAccounts()
@@ -56,6 +85,7 @@ public partial class GameWorld
         _reconnectIdentities.Clear();
         _accounts.Clear();
         _accountBindings.Clear();
+        _discoveryAccounts.Clear();
         _nextAccountId = 0;
         EconomyWorldIdentity = Guid.NewGuid().ToString("N");
     }

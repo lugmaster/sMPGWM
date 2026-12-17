@@ -354,9 +354,12 @@ public partial class SynchronizationCoordinator : Node
     }
     public void ResetCommands(int peer)
     {
-        NetworkManager.CancelPendingReloads(peer);
         _queues.Remove(peer); _bindings.Remove(peer);
-        if (GameWorld.Players.TryGetValue(peer, out var owner)) owner.ControlledShip?.ClearInput();
+        if (GameWorld.Players.TryGetValue(peer, out var owner))
+        {
+            owner.ClearWeaponRequests();
+            owner.ControlledShip?.ClearInput();
+        }
     }
     public void ResetCommandsForRecovery(int peer)
     {

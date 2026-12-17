@@ -10,10 +10,10 @@ internal sealed class KeyBindingConfiguration
     // These identifiers are consumed by gameplay code; all presentation and input defaults live in config.
     private static readonly string[] RequiredActions =
     [
-        "Forwards", "Backwards", "StrafeLeft", "StrafeRight", "AfterBurner", "Break", "EnableAutoBreaking",
+        "Forwards", "Backwards", "StrafeLeft", "StrafeRight", "AfterBurner", "EnableAutoBreaking",
         "Action", "PrimaryFire", "SecondaryFire", "RotateShip", "TargetEnemySwitch", "TargetNearestEnemySwitch",
         "TargetUnhostileSwitch", "TargetNearestUnhostileSwitch", "MainMenu", "InventoryMenu",
-        "MapMenu", "MessageMenu", "ReloadWeapons", "SelectTarget",
+        "MapMenu", "MessageMenu", "ToggleWeaponSystems", "SelectTarget",
         "Communications", "LandStation", "LiftOff", "BoardStation", "CommunicationsOption1", "CommunicationsOption2"
     ];
 

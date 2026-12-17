@@ -59,7 +59,8 @@ public partial class GameWorld
                 item.WeaponRuntimeState is { } cadence && cadence.LastAcceptedTick > completedTick)
                 throw new ArgumentException("Restored weapon state does not match its item or completed tick.");
             if (item.WeaponRuntimeState is not { IsReloading: true } state) continue;
-            if (runtime == null || state.ReloadStartTick > completedTick || state.ReloadDeadlineTick <= completedTick)
+            if (runtime == null || runtime.WeaponReactivationTick != 0 ||
+                state.ReloadStartTick > completedTick || state.ReloadDeadlineTick <= completedTick)
                 throw new ArgumentException("Restored reload requires an equipped, powered weapon in the current tick domain.");
             foreach (var condition in runtime.Conditions)
                 if (condition is "dead" or "energyDepleted") throw new ArgumentException("Unavailable ships cannot retain reloads.");
@@ -90,7 +91,10 @@ public partial class GameWorld
             Asteroids == null ? null : new RestoredAsteroidState(_asteroidAssets!.Checksum, CaptureAsteroidPopulation(), CaptureAsteroidMining()), _loot?.Capture(),
             SpaceStations.Count == 0 ? null : new RestoredSpaceStationState(SpaceStationPreparation.Checksum, CaptureSpaceStations()),
             Projectiles.Active, CollectionsMarshal.AsSpan(Areas), AreaRevision)
-            { Universe = Universe };
+        {
+            Universe = Universe, Accounts = CaptureAccounts(),
+            StationHits = new Dictionary<(long, long), (int, double)>(_stationHits)
+        };
     }
 
     public void RestoreState(RestoredWorldState state)
@@ -99,7 +103,8 @@ public partial class GameWorld
         if (Universe != null && state.Universe != null && Universe.Identity != state.Universe.Identity)
             throw new InvalidOperationException("Restored universe does not match the running world.");
         if (ReferenceEquals(state, _restoredState)) return;
-        if (!AuthoritativeItems || _restoredState != null || Asteroids != null || _spaceStations.Count != 0 || _players.Count != 0 || _entities.Count != 0 || !ItemStore.IsEmpty)
+        if (!AuthoritativeItems || _restoredState != null || Asteroids != null || _spaceStations.Count != 0 ||
+            _accounts.Count != 0 || _players.Count != 0 || _entities.Count != 0 || !ItemStore.IsEmpty)
             throw new InvalidOperationException("World restoration requires a fresh authoritative world.");
         if (state.SpaceStations is { } stations)
         {
@@ -283,12 +288,15 @@ public partial class GameWorld
                 ship.ApplyRestorationState(saved);
             }
             loot.Restore(state.Loot);
+            RestoreAccounts(state, players);
             if (Universe == null && state.Universe != null) InstallUniverse(state.Universe);
             if (state.SpaceStations != null)
             {
                 var stationRows = new SpaceStationSnapshot[state.SpaceStations.Stations.Count];
                 for (var i = 0; i < stationRows.Length; i++) stationRows[i] = state.SpaceStations.Stations[i];
                 if (!ApplySpaceStations(stationRows, true)) throw new ArgumentException("Invalid restored station population.");
+                if (state.StationHits is { } hits)
+                    foreach (var (key, value) in hits) _stationHits.Add(key, value);
             }
             foreach (var ship in ships.Values) AddChild(ship);
             if (state.Asteroids != null)
@@ -305,6 +313,7 @@ public partial class GameWorld
         catch
         {
             ClearSpaceStations();
+            ClearPlayerAccounts();
             loot.Dispose();
             foreach (var agent in agents) agent.Dispose();
             foreach (var owner in players.Values) owner.Dispose();

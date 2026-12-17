@@ -50,23 +50,30 @@ public sealed class SpaceStationSensorCombatTests
         var shooter = world.Players[1].ControlledShip!;
         var station = InstallStation(world);
         shooter.GlobalPosition = new(-2000, 0);
-        Assert.That(ProjectileTarget.Select(world, shooter, -station.Id, null, TargetCategories.Enemy), Is.EqualTo(default(ProjectileTarget)));
+        Assert.That(ProjectileTarget.Select(world, shooter, -station.Id, null, TargetCategories.Neutral), Is.EqualTo(default(ProjectileTarget)));
         shooter.GlobalPosition = Vector2.Zero;
-        var target = ProjectileTarget.Select(world, shooter, -station.Id, null, TargetCategories.Enemy);
-        Assert.That(target.TryGetPosition(world, shooter.EntityId, 1, TargetCategories.Enemy, out var position), Is.True);
+        Assert.That(ProjectileTarget.Select(world, shooter, -station.Id, null, TargetCategories.Enemy), Is.EqualTo(default(ProjectileTarget)));
+        var target = ProjectileTarget.Select(world, shooter, -station.Id, null, TargetCategories.Neutral);
+        Assert.That(target.TryGetPosition(world, shooter.EntityId, 1, TargetCategories.Neutral, out var position), Is.True);
+        Assert.That(target.TryGetPosition(world, shooter.EntityId, 1, TargetCategories.Allied, out _), Is.False);
         Assert.That(position, Is.EqualTo(station.Position));
         var radius = world.StationAssets!.Get(station.DefinitionIndex).Radius;
         var damage = DamageRequest.Neutral(20);
         var shield = station.Runtime.Shield;
         Assert.That(ProjectileBlast.Apply(world, position, radius, shooter.EntityId, 1,
             TargetCategories.Enemy, TargetCategories.Enemy, null, 0, damage, 0, new ShipController[10], out _), Is.False);
+        Assert.That(ProjectileBlast.Apply(world, position, 0, shooter.EntityId, 1,
+            TargetCategories.Allied, TargetCategories.None, null, station.Id, damage, 0, new ShipController[10], out _), Is.False);
+        Assert.That(station.Runtime.Shield, Is.EqualTo(shield));
+        Assert.That(ProjectileBlast.Apply(world, position, radius, shooter.EntityId, 1,
+            TargetCategories.Enemy, TargetCategories.Neutral, null, 0, damage, 0, new ShipController[10], out _), Is.False);
         Assert.That(station.Runtime.Shield, Is.EqualTo(shield - 20));
         Assert.That(ProjectileBlast.Apply(world, PickPoint(world, station), 1, shooter.EntityId, 1,
-            TargetCategories.Enemy, TargetCategories.Enemy, null, station.Id, damage, 0, new ShipController[10], out _), Is.True);
+            TargetCategories.Neutral, TargetCategories.Enemy, null, station.Id, damage, 0, new ShipController[10], out _), Is.True);
         Assert.That(station.Runtime.Shield, Is.EqualTo(shield - 40));
         world.DamageSpaceStation(station.Id, 100000, 0);
-        Assert.That(target.TryGetPosition(world, shooter.EntityId, 1, TargetCategories.Enemy, out _), Is.False);
-        Assert.That(ProjectileTarget.Select(world, shooter, -station.Id, null, TargetCategories.Enemy), Is.EqualTo(default(ProjectileTarget)));
+        Assert.That(target.TryGetPosition(world, shooter.EntityId, 1, TargetCategories.Neutral, out _), Is.False);
+        Assert.That(ProjectileTarget.Select(world, shooter, -station.Id, null, TargetCategories.Neutral), Is.EqualTo(default(ProjectileTarget)));
     }
 
     [Test]
@@ -96,7 +103,7 @@ public sealed class SpaceStationSensorCombatTests
             var stats = scanner.GetNode<Label>("Stats");
             Assert.That(image.Texture, Is.SameAs(world.StationAssets!.Get(0).Texture));
             Assert.That(icon.Visible, Is.True);
-            Assert.That(stats.Text, Does.Contain("Trading Station").And.Contain("Health 1500/1500").And.Contain("Shield 1000/1000"));
+            Assert.That(stats.Text, Does.Contain("Trading Station (Neutral)").And.Contain("Health 1500/1500").And.Contain("Shield 1000/1000"));
             Assert.That(stats.Text, Does.Not.Contain("Energy").And.Not.Contain("Speed"));
             world.DamageSpaceStation(station.Id, 1200, 0);
             scanner._Process(.1);
@@ -123,6 +130,7 @@ public sealed class SpaceStationSensorCombatTests
     {
         using var context = new TestWorldContext(new DevelopmentLoadout());
         var world = context.GameWorld;
+        world.EnrollPlayer(1, "test:laser");
         world.ApproveSpawn(1, PlayerStartupData.Create());
         var shooter = world.Players[1].ControlledShip!;
         shooter.GlobalPosition = Vector2.Zero;
@@ -142,6 +150,8 @@ public sealed class SpaceStationSensorCombatTests
             PhysicsServer2D.BodyAddShape(body!.GetRid(), shape);
             PhysicsServer2D.BodySetState(body.GetRid(), PhysicsServer2D.BodyState.Transform, new Transform2D(0, station.Position));
             query.Prepare(world, shooter, TargetCategories.Enemy);
+            Assert.That(query.Cast(Vector2.Zero, new Vector2(1000, 0)).Hit, Is.False);
+            query.Prepare(world, shooter, TargetCategories.Neutral);
             var hit = query.Cast(Vector2.Zero, new Vector2(1000, 0));
             Assert.That(hit.StationInstanceId, Is.EqualTo(station.Id));
             Assert.That(hit.Target, Is.Null);
@@ -161,17 +171,36 @@ public sealed class SpaceStationSensorCombatTests
             weapons.Session = () => session;
             AcceptedShot? accepted = null;
             weapons.Accepted = shot => accepted = shot;
-            shooter.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, shooter.EquipmentController.Revision));
+            using var sensors = new ShipSensorController(world);
+            sensors.Bind(shooter);
+            var point = PickPoint(world, station);
+            Assert.That(sensors.IsProtectedAt(point), Is.True);
+            shooter.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, shooter.EquipmentController.Revision)
+                { WeaponTarget = -station.Id });
             weapons.Step(0, _ => true);
+            Assert.That(accepted.HasValue, Is.False);
+            shooter.ShipRuntime.SetAttackPermissions(TargetCategories.Allied);
+            weapons.Step(1, _ => true);
+            Assert.That(accepted.HasValue, Is.False);
+            shooter.ShipRuntime.SetAttackPermissions(TargetCategories.Neutral);
+            Assert.That(sensors.IsProtectedAt(point), Is.False);
+            weapons.Step(2, _ => true);
             Assert.That(accepted.HasValue, Is.True);
             Assert.That(accepted!.Value.ShieldContact, Is.True);
             Assert.That(station.Runtime.Shield, Is.LessThan(station.Definition.ShieldCapacity));
             Assert.That(station.Runtime.Health, Is.EqualTo(station.Definition.Health));
             Assert.That(body.Position, Is.EqualTo(station.Position));
-            using var sensors = new ShipSensorController(world);
-            sensors.Bind(shooter);
+            Assert.That(world.RequestLandingPermission(shooter, station.Id, 2), Is.EqualTo(StationDockingResult.Granted));
+            var warnings = new List<(int, long)>();
+            world.StationCeaseFire += (peer, id) => warnings.Add((peer, id));
+            weapons.Step(12, _ => true);
+            Assert.That(warnings, Is.Empty);
+            weapons.Step(22, _ => true);
+            Assert.That(warnings, Is.EqualTo(new[] { (1, station.Id) }));
+            Assert.That(shooter.Docking.HasPermission, Is.False);
+            Assert.That(world.RequestLandingPermission(shooter, station.Id, 23), Is.EqualTo(StationDockingResult.FineDue));
             sensors.SelectAt(PickPoint(world, station));
-            world.DamageSpaceStation(station.Id, 100000, 0);
+            world.DamageSpaceStation(station.Id, 100000, 23 * SimulationTiming.DeltaSeconds);
             sensors.Refresh();
             Assert.That(station.Runtime.Destroyed, Is.True);
             Assert.That(sensors.SelectedTarget, Is.Null);

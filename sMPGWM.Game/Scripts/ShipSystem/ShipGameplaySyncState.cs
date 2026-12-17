@@ -9,6 +9,8 @@ internal class ShipGameplaySyncState
     public long Revision, LastHitRevision, ShieldDowntimeDeadline, AuthoritativeTick, ConfigurationRevision;
     public double Current, EnergyCurrent, HealthCurrent, ToolEnergyConsumption;
     public int FactionId;
+    public TargetCategories AttackPermissions;
+    public long WeaponReactivationTick;
     public bool EnergyDepleted, ShieldProtectionAvailable, AfterburnerActive;
     public HightechState Hightech;
     public InstalledShipConfiguration InstalledShipConfiguration;

@@ -12,6 +12,20 @@ namespace sMPGWM.Tests.UiSystem;
 [Category("Godot")]
 public sealed class KeyBindingMenuTests
 {
+    [TestCase("ToggleWeaponSystems", Key.X, false)]
+    [TestCase("AfterBurner", Key.Space, false)]
+    [TestCase("TargetEnemySwitch", Key.Tab, false)]
+    [TestCase("TargetNearestEnemySwitch", Key.Tab, true)]
+    [TestCase("EnableAutoBreaking", Key.B, false)]
+    [TestCase("LandStation", Key.L, false)]
+    [TestCase("BoardStation", Key.B, false)]
+    public void FlightAndStationShortcutsUseExpectedDefaults(string action, Key key, bool shifted)
+    {
+        using var expected = new InputEventKey { PhysicalKeycode = key, ShiftPressed = shifted };
+        var bindings = KeyBindingSettings.CreateDefaultBindings();
+        Assert.That(KeyBindingSettings.SameBinding(bindings[FindAction(action), 0], expected), Is.True);
+    }
+
     [TestCase("CommunicationsOption1", "Forwards", false)]
     [TestCase("CommunicationsOption1", "SecondaryFire", true)]
     [TestCase("CommunicationsOption2", "Communications", false)]

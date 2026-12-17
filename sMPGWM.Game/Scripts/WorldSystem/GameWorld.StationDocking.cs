@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Godot;
+using sMPGWM.Scripts.EconomySystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
@@ -9,6 +11,8 @@ namespace sMPGWM.Scripts.WorldSystem;
 public partial class GameWorld
 {
     public event Action<ShipController, long, long>? StationPermissionExpired;
+    public event Action<int, long>? StationCeaseFire;
+    private readonly Dictionary<(long Station, long Account), (int Hits, double LastHit)> _stationHits = new();
 
     public bool TryGetSpaceStation(long id, out SpaceStationInstance station) => _stationById.TryGetValue(id, out station!);
 
@@ -16,15 +20,65 @@ public partial class GameWorld
         Entities.TryGetValue(ship.EntityId, out var current) && ReferenceEquals(ship, current) &&
         ship.ControllingPlayer is { } owner && ReferenceEquals(owner.ControlledShip, ship);
 
+    private void RecordStationHit(SpaceStationInstance station, long accountId, double time)
+    {
+        var key = (station.Id, accountId);
+        _stationHits.TryGetValue(key, out var previous);
+        var rules = station.Definition;
+        if (previous.Hits > rules.ToleratedHits) return;
+        var hits = time >= previous.LastHit + rules.HitResetTime / 1000 ? 1 : previous.Hits + 1;
+        _stationHits[key] = (hits, time);
+        if (hits <= rules.ToleratedHits) return;
+        foreach (var owner in Participants)
+        {
+            if (owner.Account?.RuntimeId != accountId) continue;
+            if (owner.ControlledShip is { } ship && ship.Docking.StationId == station.Id && !ship.Docking.IsDocked)
+                ship.ReleaseStationDocking();
+            StationCeaseFire?.Invoke(owner.ControllingPeerId, station.Id);
+            break;
+        }
+    }
+
+    private bool OwesLandingFine(ShipController ship, SpaceStationInstance station) =>
+        ship.ControllingPlayer?.Account is { } account &&
+        _stationHits.TryGetValue((station.Id, account.RuntimeId), out var record) && record.Hits > station.Definition.ToleratedHits;
+
+    private StationDockingResult? CheckStationContact(ShipController ship, long stationId, out SpaceStationInstance station)
+    {
+        if (!TryGetSpaceStation(stationId, out station) || station.Runtime.Destroyed || ship.Docking.ControlsLocked)
+            return StationDockingResult.InvalidState;
+        if (ship.GlobalPosition.DistanceSquaredTo(station.Position) > StationDockingRules.CommunicationsRadius * StationDockingRules.CommunicationsRadius)
+            return StationDockingResult.TooFarAway;
+        return OwesLandingFine(ship, station) ? StationDockingResult.FineDue : null;
+    }
+
+    public StationDockingResult PayLandingFine(ShipController ship, long stationId)
+    {
+        if (!CanDock(ship) || ship.ControllingPlayer?.Account is not { } account) return StationDockingResult.InvalidState;
+        var status = CheckStationContact(ship, stationId, out var station);
+        if (status != StationDockingResult.FineDue) return status ?? StationDockingResult.InvalidState;
+        var fine = station.Definition.LandingFine;
+        if (account.Balance < fine) return StationDockingResult.InsufficientFunds;
+        if (account.Revision >= long.MaxValue - 1 || !EconomyTransaction.TryBegin(ItemStore, out var transaction))
+            return StationDockingResult.InvalidState;
+        try
+        {
+            if (!transaction.TryInstall(null, new PreparedAccountChange(account, account.Balance - fine)))
+                return StationDockingResult.InvalidState;
+            _stationHits.Remove((stationId, account.RuntimeId));
+            transaction.Notify(static wallet => wallet.Publish(), account);
+            if (transaction.PublicationError != null) Log.Error("Landing fine notification failed.", transaction.PublicationError);
+            return StationDockingResult.FinePaid;
+        }
+        finally { transaction.Dispose(); }
+    }
+
     public StationDockingResult RequestLandingPermission(ShipController ship, long stationId, long tick)
     {
         if (tick < 0 || tick > long.MaxValue - StationDockingRules.PermissionDurationTicks || !CanDock(ship))
             return StationDockingResult.InvalidState;
         ExpireStationPermission(ship, tick);
-        if (ship.Docking.ControlsLocked || !TryGetSpaceStation(stationId, out var station) || station.Runtime.Destroyed)
-            return StationDockingResult.InvalidState;
-        if (ship.GlobalPosition.DistanceSquaredTo(station.Position) > StationDockingRules.CommunicationsRadius * StationDockingRules.CommunicationsRadius)
-            return StationDockingResult.TooFarAway;
+        if (CheckStationContact(ship, stationId, out var station) is { } denial) return denial;
         if (ship.Docking.StationId == stationId) return StationDockingResult.Granted;
         for (var hub = 0; hub < station.Definition.Presentation.HubPoints.Count; hub++)
         {
@@ -53,6 +107,7 @@ public partial class GameWorld
             !TryGetSpaceStation(state.StationId, out var station) || station.Runtime.Destroyed)
             return StationDockingResult.InvalidState;
         if (state.ControlsLocked) return StationDockingResult.Landed;
+        if (OwesLandingFine(ship, station)) return StationDockingResult.FineDue;
         var point = station.GetHubPosition(state.HubIndex);
         if (ship.GlobalPosition.DistanceSquaredTo(point) > StationDockingRules.LandingRadius * StationDockingRules.LandingRadius)
             return StationDockingResult.OutsideHub;
@@ -76,6 +131,7 @@ public partial class GameWorld
             state.Revision == ship.Docking.Revision && state != ship.Docking) return false;
         if (!state.HasPermission) return true;
         return ship.ShipRuntime.IsAlive && TryGetSpaceStation(state.StationId, out var station) && !station.Runtime.Destroyed &&
+            (state.IsDocked || !OwesLandingFine(ship, station)) &&
             state.HubIndex < station.Definition.Presentation.HubPoints.Count &&
             ship.ControllingPlayer?.ControlGeneration == state.ControlGeneration;
     }

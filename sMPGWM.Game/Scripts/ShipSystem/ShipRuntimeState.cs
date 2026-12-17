@@ -23,6 +23,8 @@ public sealed record ShipRuntimeState(
 {
     public double HealthCurrent { get; init; }
     internal ShipWeaponSyncState? EnemyWeapon { get; init; }
+    public TargetCategories AttackPermissions { get; init; }
+    public long WeaponReactivationTick { get; init; }
     public double ToolEnergyConsumption { get; init; }
     public HightechState Hightech { get; init; }
     public string CloakAbilityId { get; init; } = "";

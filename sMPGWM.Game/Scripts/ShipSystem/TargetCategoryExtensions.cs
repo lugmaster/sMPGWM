@@ -2,6 +2,9 @@ namespace sMPGWM.Scripts.ShipSystem;
 
 internal static class TargetCategoryExtensions
 {
+    internal static TargetCategories AllowedWeaponTargets(this ShipRuntime ship) => ship.IsEnemy
+        ? TargetCategories.All : TargetCategories.Enemy | TargetCategories.Self | ship.AttackPermissions;
+
     internal static bool Allows(this TargetCategories categories, ShipRuntime caster, ShipRuntime target) =>
         categories.Allows(caster.FactionId, target.FactionId, ReferenceEquals(caster, target));
 

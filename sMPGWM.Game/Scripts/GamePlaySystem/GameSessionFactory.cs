@@ -161,7 +161,8 @@ internal static class GameSessionFactory
         sensors.SelectionChanged += () => network.UpdateScanTarget(sensors.ScanTarget);
         canvas.BindSensors(sensors, network);
         scope.Defer(() => canvas.BindSensors(null, null));
-        player.ReloadRequested += network.ReloadWeapons;
+        player.WeaponSystemsToggleRequested += network.ToggleWeaponSystems;
+        network.WeaponFeedback += canvas.ShowGameplayFeedback;
         initialization.Report(68, "Effects: preparing weapons, explosions and mining tools");
         var effects = new VfxSystem.ShotPresentationController { Name = "WeaponEffects" };
         scope.Defer(() => ReleaseNode(effects));

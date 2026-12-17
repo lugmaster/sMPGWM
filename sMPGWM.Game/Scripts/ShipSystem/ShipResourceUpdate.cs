@@ -5,6 +5,8 @@ public readonly record struct ShipResourceUpdate(long Revision, double Shield, d
     bool Afterburner, double Health)
 {
     public long LastHitRevision { get; init; }
+    public TargetCategories AttackPermissions { get; init; }
+    public long WeaponReactivationTick { get; init; }
     public double ToolEnergyConsumption { get; init; }
     public HightechState Hightech { get; init; }
 }

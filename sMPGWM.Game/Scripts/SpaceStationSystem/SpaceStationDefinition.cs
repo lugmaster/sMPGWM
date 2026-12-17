@@ -16,6 +16,10 @@ public sealed record SpaceStationDefinition : GameplayDefinition
     public double ShieldCapacity { get; }
     public double RechargeTime { get; }
     public double DownTime { get; }
+    public int FactionId { get; internal init; }
+    public int ToleratedHits { get; internal init; }
+    public double HitResetTime { get; internal init; }
+    public int LandingFine { get; internal init; }
     public IReadOnlyList<string> CraftingRecipeIds { get; }
     public IReadOnlyList<string> UpgradeEquipmentCategoryIds { get; internal init; } = Array.Empty<string>();
     private readonly HashSet<string> _upgradeItemCategories = new(StringComparer.Ordinal);

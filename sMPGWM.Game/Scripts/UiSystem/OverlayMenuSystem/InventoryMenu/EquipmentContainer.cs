@@ -71,11 +71,10 @@ public partial class EquipmentContainer : TabContainer
         TabChanged += OnTabChanged;
     }
 
-    internal void RenderGroups(IReadOnlyList<EquipmentSlotDefinition> definitions, EquipmentSnapshot snapshot, NetworkManager? network)
-    {
-        _weapons.RenderGroups(definitions, snapshot, network);
+    internal void BindWeaponSettings(NetworkManager? network) => _weapons.BindWeaponSettings(network);
 
-    }
+    internal void RenderGroups(IReadOnlyList<EquipmentSlotDefinition> definitions, EquipmentSnapshot snapshot, NetworkManager? network) =>
+        _weapons.RenderGroups(definitions, snapshot, network);
 
     private void OnTabChanged(long index)
     {

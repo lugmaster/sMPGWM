@@ -2,6 +2,10 @@ Version: "4.0"
 SchemaVersion: "4.0"
 SpaceStations:
 - Id: trading_station
+  FactionId: 0
+  ToleratedHits: 2
+  HitResetTime: 5000
+  LandingFine: 100
   UpgradeEquipmentCategoryIds: []
   CraftingRecipeIds: []
   Name: Trading Station
@@ -15,6 +19,10 @@ SpaceStations:
   RechargeTime: 5000
   DownTime: 8000
 - Id: manufacturing_station
+  FactionId: 0
+  ToleratedHits: 2
+  HitResetTime: 5000
+  LandingFine: 100
   UpgradeEquipmentCategoryIds: []
   CraftingRecipeIds:
   - silicon_conductor_recipe
@@ -33,6 +41,10 @@ SpaceStations:
   RechargeTime: 5000
   DownTime: 8000
 - Id: refinery_station
+  FactionId: 0
+  ToleratedHits: 2
+  HitResetTime: 5000
+  LandingFine: 100
   UpgradeEquipmentCategoryIds: []
   CraftingRecipeIds:
   - hydrogen_recipe
@@ -68,6 +80,10 @@ SpaceStations:
   RechargeTime: 5000
   DownTime: 8000
 - Id: armory_station
+  FactionId: 0
+  ToleratedHits: 2
+  HitResetTime: 5000
+  LandingFine: 100
   UpgradeEquipmentCategoryIds:
   - weapon
   CraftingRecipeIds:

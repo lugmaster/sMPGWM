@@ -45,11 +45,33 @@ public sealed class PlayerSession : IDisposable
     public float SpawnRotation { get; internal set; }
     internal long RespawnDeadlineTick { get; set; } = -1;
     internal bool RespawnRequested { get; set; }
+    internal bool? RequestedWeaponPower { get; set; }
+    internal TargetCategories? RequestedAttackPermissions { get; set; }
+
+    internal void ClearWeaponRequests()
+    {
+        RequestedWeaponPower = null;
+        RequestedAttackPermissions = null;
+    }
+
+    internal void ApplyWeaponRequests(long tick)
+    {
+        var power = RequestedWeaponPower;
+        var permissions = RequestedAttackPermissions;
+        if (power == null && permissions == null) return;
+        ClearWeaponRequests();
+        if (ControlledShip is not { } ship) return;
+        var runtime = ship.ShipRuntime;
+        if (permissions.HasValue) runtime.SetAttackPermissions(permissions.Value);
+        if (power.HasValue && power != runtime.WeaponSystemsEnabled && !ship.Docking.ControlsLocked)
+            runtime.TryToggleWeaponSystems(tick);
+    }
 
     internal void BeginRespawn() => Respawning?.Invoke();
 
     internal void CompleteRespawn()
     {
+        ClearWeaponRequests();
         ControlGeneration = checked(ControlGeneration + 1);
         RespawnDeadlineTick = -1;
         RespawnRequested = false;
@@ -62,6 +84,7 @@ public sealed class PlayerSession : IDisposable
         if (_disposed && ship != null) throw new ObjectDisposedException(nameof(PlayerSession));
         if (ship?.Definition?.Enemy != null) throw new ArgumentException("Players cannot control enemy ships.", nameof(ship));
         if (ship == ControlledShip) return;
+        ClearWeaponRequests();
         var previous = ControlledShip;
         if (previous != null)
         {

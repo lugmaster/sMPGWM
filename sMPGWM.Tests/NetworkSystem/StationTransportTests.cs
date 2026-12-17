@@ -7,6 +7,9 @@ namespace sMPGWM.Tests.NetworkSystem;
 public sealed class StationTransportTests
 {
     [Test, Explicit]
+    public Task RemoteWeaponSettingsAndStationFine() => Run("fine");
+
+    [Test, Explicit]
     public Task CompetingPurchasesAndRestocking() => Run("trading");
 
     [Test, Explicit]
@@ -77,6 +80,7 @@ public sealed class StationTransportTests
         var directory = Godot.ProjectSettings.GlobalizePath("res://");
         await (scenario switch
         {
+            "fine" => StationFineTransportScenario.Run(host, directory, role, port),
             "trading" => TradingTransportScenario.Run(host, directory, role, port),
             "crafting" => CraftingTransportScenario.Run(host, directory, role, port),
             "upgrading" => UpgradeTransportScenario.Run(host, directory, role, port),

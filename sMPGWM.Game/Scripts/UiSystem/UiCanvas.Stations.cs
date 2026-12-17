@@ -20,13 +20,13 @@ public partial class UiCanvas
     private ShipController? _stationShip;
     private Label _stationHint = null!;
     private int _stationHintState = -1;
-    private int _stationRequestKind;
     private long _requestedStationId;
 
     private void InitializeStationPresentation()
     {
         _communications = _playerHud.GetNode<StationCommunications>("RadarAnchor/StationCommunications");
         _communications.PermissionRequested += RequestStationPermission;
+        _communications.FinePaymentRequested += PayStationFine;
         _windowManager.StationInput = HandleStationInput;
         _stationHint = _playerHud.GetNode<Label>("RadarAnchor/StationHint");
         KeyBindingSettings.BindingsChanged += RefreshStationHint;
@@ -38,6 +38,7 @@ public partial class UiCanvas
         {
             _network.StationRequestFinished -= StationRequestFinished;
             _network.StationPermissionExpired -= StationPermissionExpired;
+            _network.StationCeaseFire -= StationCeaseFire;
         }
         CloseStationPresentation();
         DiscardBoarding();
@@ -45,6 +46,7 @@ public partial class UiCanvas
         {
             network.StationRequestFinished += StationRequestFinished;
             network.StationPermissionExpired += StationPermissionExpired;
+            network.StationCeaseFire += StationCeaseFire;
         }
     }
 
@@ -52,7 +54,11 @@ public partial class UiCanvas
     {
         BindStationNetwork(null);
         KeyBindingSettings.BindingsChanged -= RefreshStationHint;
-        if (_communications != null) _communications.PermissionRequested -= RequestStationPermission;
+        if (_communications != null)
+        {
+            _communications.PermissionRequested -= RequestStationPermission;
+            _communications.FinePaymentRequested -= PayStationFine;
+        }
         _windowManager.StationInput = null;
     }
 
@@ -61,7 +67,7 @@ public partial class UiCanvas
         _communications?.Close();
         ReleaseBoarding();
         _stationShip = null;
-        _stationRequestKind = 0;
+        _requestedStationId = 0;
         _stationHintState = -1;
         if (_stationHint != null) _stationHint.Text = "";
     }
@@ -82,7 +88,7 @@ public partial class UiCanvas
         }
         if (_boardingMenu != null && !ship.Docking.IsDocked) ReleaseBoarding();
         if (_communications.Visible && _communications.IsRetraction && ship.Docking.HasPermission) _communications.Close();
-        if (_communications.Visible && !_communications.IsRetraction &&
+        if (_communications.Visible && !_communications.IsNotice &&
             (_sensors?.SelectedTarget?.Station?.Id != _communications.StationId || ship.Docking.ControlsLocked))
             _communications.Close();
         var hint = ship.Docking.IsDocked ? 3 : ship.Docking.ControlsLocked ? 2 : ship.Docking.HasPermission ? 1 :
@@ -152,7 +158,7 @@ public partial class UiCanvas
         {
             if (!input.IsEcho() && !_network.StationRequestPending)
             {
-                _stationRequestKind = 2;
+                _requestedStationId = 0;
                 if (!_network.RequestStationLanding()) ShowGameplayFeedback("Landing unavailable.");
             }
             return true;
@@ -166,26 +172,31 @@ public partial class UiCanvas
         return false;
     }
 
-    private void RequestStationPermission()
+    private void RequestStationPermission() => SendStationRequest(false);
+    private void PayStationFine() => SendStationRequest(true);
+
+    private void SendStationRequest(bool payFine)
     {
-        if (_network == null || _network.StationRequestPending || _communications.IsRetraction || !_communications.Visible) return;
-        _stationRequestKind = 1;
+        if (_network == null || _network.StationRequestPending || _communications.IsNotice || !_communications.Visible) return;
         _requestedStationId = _communications.StationId;
         _communications.SetPending();
-        if (!_network.RequestStationPermission(_requestedStationId)) _communications.SetAnswer("Communications unavailable.");
+        var sent = payFine ? _network.PayStationFine(_requestedStationId) : _network.RequestStationPermission(_requestedStationId);
+        if (sent) return;
+        _requestedStationId = 0;
+        _communications.SetAnswer("Communications unavailable.");
     }
 
     private void RequestStationLiftoff()
     {
         if (_network == null || _network.StationRequestPending) return;
-        _stationRequestKind = 3;
+        _requestedStationId = 0;
         if (_network.RequestStationLiftoff()) ReleaseBoarding();
         else ShowGameplayFeedback("Liftoff unavailable.");
     }
 
     private void StationRequestFinished(StationDockingResult result)
     {
-        if (_stationRequestKind == 1 && result == StationDockingResult.Granted && _communications.IsRetraction &&
+        if (result == StationDockingResult.Granted && _communications.IsRetraction &&
             _sensors?.SelectedTarget?.Station is { } selected && selected.Id == _requestedStationId)
             _communications.Open(selected.Id, selected.Definition.DisplayName);
         var answer = result switch
@@ -195,13 +206,32 @@ public partial class UiCanvas
             StationDockingResult.NoFreeHubs => "Declined - no free landing hubs",
             StationDockingResult.OutsideHub => "Move above your assigned landing hub.",
             StationDockingResult.InvalidState => "Station interaction unavailable.",
+            StationDockingResult.FineDue => "Landing denied. Pay the fine first.",
+            StationDockingResult.InsufficientFunds => "Insufficient credits. Landing denied.",
+            StationDockingResult.FinePaid => "Fine paid. You may request clearance.",
             _ => ""
         };
-        if (_stationRequestKind == 1 && _communications.Visible && !_communications.IsRetraction &&
-            _communications.StationId == _requestedStationId) _communications.SetAnswer(answer);
+        if (_requestedStationId > 0 && _communications.Visible && !_communications.IsNotice &&
+            _communications.StationId == _requestedStationId)
+        {
+            var fine = (result is StationDockingResult.FineDue or StationDockingResult.InsufficientFunds) &&
+                _network != null && _network.GameWorld.TryGetSpaceStation(_requestedStationId, out var station)
+                ? station.Definition.LandingFine : 0;
+            _communications.SetAnswer(answer, fine);
+        }
         else if (answer.Length != 0) ShowGameplayFeedback(answer);
-        _stationRequestKind = 0;
+        _requestedStationId = 0;
         UpdateStationPresentation();
+    }
+
+    private void StationCeaseFire(long stationId)
+    {
+        if (!_navigationEnabled || _network?.GameWorld.LocalParticipant?.ControlledShip is not { } ship ||
+            !ship.ShipRuntime.IsAlive || !_network.GameWorld.TryGetSpaceStation(stationId, out var station)) return;
+        _stationShip = ship;
+        _communications.Warn(stationId, station.Definition.DisplayName, station.Definition.LandingFine);
+        _stationHintState = -1;
+        RefreshStationHint();
     }
 
     private void StationPermissionExpired(long stationId, long reservationId)

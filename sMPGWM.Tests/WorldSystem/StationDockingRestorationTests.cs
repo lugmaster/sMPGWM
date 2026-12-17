@@ -1,5 +1,7 @@
 using Godot;
+using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -10,6 +12,33 @@ namespace sMPGWM.Tests.WorldSystem;
 [Category("Godot")]
 public sealed class StationDockingRestorationTests
 {
+    [Test]
+    public void RestoredFeeAndWalletAreIndependentOfLaterPayments()
+    {
+        var source = CreateSource(out var ship);
+        var target = new GameWorld { AuthoritativeItems = true };
+        try
+        {
+            source.Loadout = new StartLoadout();
+            source.EnrollPlayer(1, "local-host");
+            var wallet = source.Players[1].Account!;
+            var balance = wallet.Balance;
+            var station = source.SpaceStations[0];
+            for (var i = 0; i <= station.Definition.ToleratedHits; i++)
+                source.DamageSpaceStation(station.Id, DamageRequest.Neutral(1), 0, wallet.RuntimeId);
+            var saved = source.CaptureState(1200, 0);
+            Assert.That(source.PayLandingFine(ship, station.Id), Is.EqualTo(StationDockingResult.FinePaid));
+            target.RestoreState(saved);
+            target.EnrollPlayer(1, "local-host");
+            var owner = target.Players[1];
+            Assert.That(owner.Account!.Balance, Is.EqualTo(balance));
+            Assert.That(target.RequestLandingPermission(owner.ControlledShip!, station.Id, 1200), Is.EqualTo(StationDockingResult.FineDue));
+            Assert.That(target.PayLandingFine(owner.ControlledShip!, station.Id), Is.EqualTo(StationDockingResult.FinePaid));
+            Assert.That(owner.Account.Balance, Is.EqualTo(balance - station.Definition.LandingFine));
+        }
+        finally { target.Clear(); target.Free(); source.Clear(); source.Free(); }
+    }
+
     [Test]
     public void RestoredPermissionKeepsOriginalDeadlineAndIdentity()
     {

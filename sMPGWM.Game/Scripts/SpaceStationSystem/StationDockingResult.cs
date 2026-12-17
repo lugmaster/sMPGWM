@@ -8,5 +8,8 @@ public enum StationDockingResult
     InvalidState,
     OutsideHub,
     Landed,
-    LiftedOff
+    LiftedOff,
+    FineDue,
+    InsufficientFunds,
+    FinePaid
 }

@@ -75,8 +75,7 @@ public sealed partial class ItemStore
                 if ((item.WeaponRuntimeState == null) != (slots[slot]!.WeaponRuntimeState == null))
                     throw new ArgumentException("Restored weapon state does not match its definition.", nameof(batch));
                 if (item.WeaponRuntimeState is { } weapon)
-                    slots[slot]!.WeaponRuntimeState!.Restore(weapon.Revision, weapon.NextEligibleTick, weapon.Sequence, weapon.LastAcceptedTick,
-                        weapon.Rounds, weapon.ReloadStartTick, weapon.ReloadDeadlineTick);
+                    slots[slot]!.WeaponRuntimeState!.Restore(weapon);
                 if ((item.ToolRuntimeState == null) != (slots[slot]!.ToolRuntimeState == null))
                     throw new ArgumentException("Restored tool state does not match its definition.", nameof(batch));
                 if (item.ToolRuntimeState is { } tool)

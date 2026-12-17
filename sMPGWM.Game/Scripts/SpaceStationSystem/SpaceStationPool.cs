@@ -70,6 +70,7 @@ public sealed class SpaceStationPool : IDisposable
     private bool _disposed;
     public int Capacity { get; }
     public int ActiveCount { get; private set; }
+    internal SpaceStationBody ActiveBody(int index) => _active[index].Body;
 
     public SpaceStationPool(Node parent, PreparedSpaceStationCatalogue assets, IReadOnlyList<SpaceStationInstance> population)
     {
@@ -116,6 +117,7 @@ public sealed class SpaceStationPool : IDisposable
         bucket.Free[bucket.Count] = null!;
         entry.Id = station.Id;
         entry.Body.StationInstanceId = station.Id;
+        entry.Body.FactionId = station.Definition.FactionId;
         entry.Body.Transform = new Transform2D(0, station.Position);
         entry.Body.ProcessMode = Node.ProcessModeEnum.Inherit;
         entry.Body.CollisionLayer = CollisionLayers.Structure;

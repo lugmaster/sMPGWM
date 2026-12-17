@@ -1,5 +1,7 @@
 using Godot;
 using sMPGWM.Scripts.CollisionSystem;
+using sMPGWM.Scripts.CombatSystem;
+using sMPGWM.Scripts.EconomySystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -39,6 +41,71 @@ public sealed class StationDockingTests
     }
 
     private Vector2 Hub => _station.GetHubPosition(_ship.Docking.HubIndex);
+
+    [Test]
+    public void OnlyRepeatedDamagingHitsRevokeClearanceAndOnlyForTheOffender()
+    {
+        _world.EnrollPlayer(1, "offender");
+        _world.EnrollPlayer(2, "other");
+        var other = Spawn(2);
+        var wallet = _world.Players[1].Account!;
+        var balance = wallet.Balance;
+        var rule = _station.Definition;
+        var warnings = new List<(int Peer, long Station)>();
+        _world.StationCeaseFire += (peer, station) => warnings.Add((peer, station));
+        Assert.That(_world.RequestLandingPermission(_ship, _station.Id, 0), Is.EqualTo(StationDockingResult.Granted));
+        var reset = rule.HitResetTime / 1000;
+        var damage = DamageRequest.Neutral(1);
+        for (var i = 0; i < rule.ToleratedHits; i++)
+        {
+            _world.DamageSpaceStation(_station.Id, damage, 0, wallet.RuntimeId);
+            _world.DamageSpaceStation(_station.Id, damage, 0, _world.Players[2].Account!.RuntimeId);
+        }
+        _world.DamageSpaceStation(_station.Id, DamageRequest.Neutral(0), 0, wallet.RuntimeId);
+        _world.DamageSpaceStation(_station.Id, damage, 0);
+        for (var i = 0; i < rule.ToleratedHits; i++)
+            _world.DamageSpaceStation(_station.Id, damage, reset, wallet.RuntimeId);
+        Assert.That(warnings, Is.Empty);
+        Assert.That(_ship.Docking.HasPermission, Is.True);
+
+        _world.DamageSpaceStation(_station.Id, damage, reset, wallet.RuntimeId);
+        _world.DamageSpaceStation(_station.Id, damage, 2 * reset, wallet.RuntimeId);
+        Assert.That(warnings, Is.EqualTo(new[] { (1, _station.Id) }));
+        Assert.That(_ship.Docking.HasPermission, Is.False);
+        Assert.That(_world.TryLand(_ship, 1000), Is.EqualTo(StationDockingResult.InvalidState));
+        Assert.That(_world.RequestLandingPermission(_ship, _station.Id, 1000), Is.EqualTo(StationDockingResult.FineDue));
+        Assert.That(_world.RequestLandingPermission(other, _station.Id, 1000), Is.EqualTo(StationDockingResult.Granted));
+        Assert.That(_world.PayLandingFine(other, _station.Id), Is.EqualTo(StationDockingResult.InvalidState));
+        Assert.That(wallet.Balance, Is.EqualTo(balance));
+        _ship.Position = _station.Position + Vector2.Right * (StationDockingRules.CommunicationsRadius + 1);
+        Assert.That(_world.PayLandingFine(_ship, _station.Id), Is.EqualTo(StationDockingResult.TooFarAway));
+        _ship.Position = _station.Position;
+        Assert.That(_world.PayLandingFine(_ship, _station.Id), Is.EqualTo(StationDockingResult.FinePaid));
+        Assert.That(_world.PayLandingFine(_ship, _station.Id), Is.EqualTo(StationDockingResult.InvalidState));
+        Assert.That(wallet.Balance, Is.EqualTo(balance - rule.LandingFine));
+        Assert.That(wallet.Revision, Is.EqualTo(1));
+        Assert.That(_world.RequestLandingPermission(_ship, _station.Id, 1001), Is.EqualTo(StationDockingResult.Granted));
+    }
+
+    [Test]
+    public void ReconnectAndFailedPaymentDoNotClearAnOutstandingFine()
+    {
+        _world.EnrollPlayer(1, "offender");
+        var wallet = _world.Players[1].Account!;
+        for (var i = 0; i <= _station.Definition.ToleratedHits; i++)
+            _world.DamageSpaceStation(_station.Id, DamageRequest.Neutral(1), 0, wallet.RuntimeId);
+        var transfer = new CurrencyTransferService(_world.ItemStore);
+        Assert.That(transfer.Transfer(wallet, _world.CreateTraderAccount(0), wallet.Balance), Is.True);
+        _world.Despawn(1);
+        _world.EnrollPlayer(3, "offender");
+        var reconnected = Spawn(3);
+        Assert.That(_world.PayLandingFine(reconnected, _station.Id), Is.EqualTo(StationDockingResult.InsufficientFunds));
+        Assert.That(wallet.Balance, Is.Zero);
+        Assert.That(_world.RequestLandingPermission(reconnected, _station.Id, 1), Is.EqualTo(StationDockingResult.FineDue));
+        var other = _world.SpaceStations[1];
+        reconnected.Position = other.Position;
+        Assert.That(_world.RequestLandingPermission(reconnected, other.Id, 2), Is.EqualTo(StationDockingResult.Granted));
+    }
 
     private void Dock(long tick = 0)
     {

@@ -27,6 +27,53 @@ public partial class NetworkManager
     public int ShotDedupHighWater => _shotSequences.HighWater;
     public event Action<AcceptedShot, ShipController?, double>? ShotReceived;
     public event Action<long>? ShotPresentationCleared;
+    internal event Action<string>? WeaponFeedback;
+
+    internal void ToggleWeaponSystems()
+    {
+        if (GameWorld.LocalParticipant?.ControlledShip is not { } ship) return;
+        var runtime = ship.ShipRuntime;
+        var remaining = runtime.WeaponReactivationTick - AbilityPresentationTick(runtime.AuthoritativeTick);
+        if (!runtime.WeaponSystemsEnabled && remaining > 1)
+            WeaponFeedback?.Invoke($"Weapons can restart in {remaining * GamePlaySystem.SimulationTiming.DeltaSeconds:0.0} s");
+        SendWeaponSetting(TargetCategories.None, !runtime.WeaponSystemsEnabled);
+    }
+
+    internal bool SendWeaponSetting(TargetCategories category, bool enabled)
+    {
+        if (_stopped || SynchronizationCoordinator == null ||
+            GameWorld.LocalParticipant is not { ControlledShip: { } ship } owner ||
+            !IsHost() && (_clientJoin.Phase != ClientJoinPhase.Ready || !ItemBaselineReady)) return false;
+        var index = GetNetworkEntityIndex(ship.EntityId);
+        if (index <= 0) return false;
+        var session = SynchronizationCoordinator.SessionWireIdentity;
+        if (IsHost()) return QueueWeaponSetting(1, session, index, owner.ControlGeneration, (int)category, enabled);
+        return RpcId(1, MethodName.RequestWeaponSetting, session, index, owner.ControlGeneration, (int)category, enabled) == Error.Ok;
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void RequestWeaponSetting(string session, int entity, long generation, int category, bool enabled) =>
+        QueueWeaponSetting(Multiplayer.GetRemoteSenderId(), session, entity, generation, category, enabled);
+
+    internal bool QueueWeaponSetting(int peer, string session, int entity, long generation, int category, bool enabled)
+    {
+        if (_stopped || !IsHost() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
+            entity <= 0 || !GameWorld.Players.TryGetValue(peer, out var owner) || !MovementReady(peer) ||
+            owner.ControlGeneration != generation || owner.ControlledShip is not { } ship ||
+            ResolveNetworkEntity(entity) != ship.EntityId) return false;
+        // A zero category controls power. Each checkbox changes only its own bit.
+        if (category == 0)
+        {
+            if (ship.Docking.ControlsLocked || !ship.ShipRuntime.IsAlive) return false;
+            owner.RequestedWeaponPower = enabled;
+            return true;
+        }
+        if (category != (int)TargetCategories.Neutral && category != (int)TargetCategories.Allied) return false;
+        var permissions = owner.RequestedAttackPermissions ?? ship.ShipRuntime.AttackPermissions;
+        var flag = (TargetCategories)category;
+        owner.RequestedAttackPermissions = enabled ? permissions | flag : permissions & ~flag;
+        return true;
+    }
 
     private static byte[][] CreateShotPacketBuffers()
     {

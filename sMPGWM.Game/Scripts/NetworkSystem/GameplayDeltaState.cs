@@ -135,8 +135,8 @@ internal sealed class GameplayDeltaState : IDisposable
         _revision = state.Revision;
         _resources[0] = state.Revision; _resources[1] = state.Current; _resources[2] = state.EnergyCurrent;
         _resources[3] = state.ConfigurationRevision; _resources[4] = state.AuthoritativeTick;
-        _resources[5] = state.ShieldDowntimeDeadline; _resources[6] = state.EnergyDepleted;
-        _resources[7] = state.ShieldProtectionAvailable; _resources[8] = state.AfterburnerActive; _resources[9] = state.HealthCurrent;
+        _resources[5] = state.ShieldDowntimeDeadline; _resources[6] = GameplaySnapshotCodec.ResourceFlags(state);
+        _resources[7] = (int)state.AttackPermissions; _resources[8] = state.WeaponReactivationTick; _resources[9] = state.HealthCurrent;
         _resources[10] = state.ToolEnergyConsumption;
         GameplaySnapshotCodec.WriteHightech(_hightech, state.Hightech);
         _resources[12] = state.LastHitRevision;
@@ -149,17 +149,23 @@ internal sealed class GameplayDeltaState : IDisposable
     internal static bool TryReadResources(Array values, out ShipResourceUpdate update)
     {
         update = default;
-        if (values.Count != ResourceFields.Length || values[12].VariantType != Variant.Type.Int) return false;
+        if (values.Count != ResourceFields.Length || values[12].VariantType != Variant.Type.Int ||
+            !GameplaySnapshotCodec.TryReadSystems(values, 6, out var depleted, out var protection, out var afterburner,
+                out var permissions, out var reactivation)) return false;
         using var value = values[11];
         if (!GameplaySnapshotCodec.TryReadHightech(value, out var hightech)) return false;
         for (var i = 0; i < 11; i++)
         {
-            var type = i is 1 or 2 or 9 or 10 ? Variant.Type.Float : i is 6 or 7 or 8 ? Variant.Type.Bool : Variant.Type.Int;
+            if (i is >= 6 and <= 8) continue;
+            var type = i is 1 or 2 or 9 or 10 ? Variant.Type.Float : Variant.Type.Int;
             if (values[i].VariantType != type) return false;
         }
         update = new(values[0].AsInt64(), values[1].AsDouble(), values[2].AsDouble(), values[3].AsInt64(),
-            values[4].AsInt64(), values[5].AsInt64(), values[6].AsBool(), values[7].AsBool(), values[8].AsBool(), values[9].AsDouble())
-            { ToolEnergyConsumption = values[10].AsDouble(), Hightech = hightech, LastHitRevision = values[12].AsInt64() };
+            values[4].AsInt64(), values[5].AsInt64(), depleted, protection, afterburner, values[9].AsDouble())
+        {
+            ToolEnergyConsumption = values[10].AsDouble(), Hightech = hightech, LastHitRevision = values[12].AsInt64(),
+            WeaponReactivationTick = reactivation, AttackPermissions = permissions
+        };
         return true;
     }
 

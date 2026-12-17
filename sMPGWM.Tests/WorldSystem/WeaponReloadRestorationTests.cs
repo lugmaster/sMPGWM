@@ -1,10 +1,12 @@
 using sMPGWM.Scripts.AbilitySystem;
 using Godot;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.WeaponSystem;
 using sMPGWM.Scripts.WorldSystem;
 
@@ -13,6 +15,134 @@ namespace sMPGWM.Tests.WorldSystem;
 [Category("Godot")]
 public sealed class WeaponReloadRestorationTests
 {
+    [Test]
+    public void PowerSwitchOnlyRemovesWeaponDrawAndRearmsAfterLongestEffectiveReload()
+    {
+        var world = CreateWorld(true);
+        try
+        {
+            var ship = world.Players[1].ControlledShip!;
+            var runtime = ship.ShipRuntime;
+            runtime.SetStatModifiers(new(StatContributionKind.Player, 1),
+                [new(ShipStat.WeaponReloadDuration, StatModifierOperation.Increased, 1)]);
+            runtime.SetTools(true, false, 3);
+            var oldDemand = runtime.EnergyConsumption;
+            var passive = 0d;
+            var cooldown = GameConfig.WeaponReactivationCooldownTicks;
+            foreach (var item in ship.EquipmentController.EquipmentSnapshot.Slots)
+            {
+                if (item?.ItemDefinition is not WeaponItemDefinition weapon) continue;
+                passive += weapon.EnergyConsumption;
+                cooldown = Math.Max(cooldown, runtime.ResolveWeaponValues(weapon).ReloadDurationTicks);
+            }
+            var magazine = Magazine(ship);
+            Assert.That(magazine.TryAccept(0, 15, true), Is.True);
+            Assert.That(magazine.TryStartReload(1), Is.True);
+            Assert.That(runtime.TryToggleWeaponSystems(2), Is.True);
+            Assert.That(runtime.WeaponsAvailable, Is.False);
+            Assert.That(runtime.EnergyConsumption, Is.EqualTo(oldDemand - passive));
+            Assert.That(runtime.MiningActive, Is.True);
+            Assert.That(runtime.ToolEnergyConsumption, Is.EqualTo(3));
+            Assert.That(runtime.AbilityAdmissionAvailable, Is.True);
+            Assert.That(runtime.WeaponReactivationTick, Is.EqualTo(2 + cooldown));
+            Assert.That(magazine.IsReloading, Is.False);
+            runtime.MaintainReloads(1 + cooldown);
+            Assert.That(magazine.Rounds, Is.EqualTo(magazine.Capacity - 1));
+            Assert.That(runtime.TryToggleWeaponSystems(1 + cooldown), Is.False);
+            Assert.That(runtime.TryToggleWeaponSystems(2 + cooldown), Is.True);
+            Assert.That(runtime.EnergyConsumption, Is.EqualTo(oldDemand));
+            Assert.That(runtime.WeaponReactivationTick, Is.Zero);
+            Assert.That(runtime.WeaponsAvailable, Is.True);
+            Assert.That(magazine.Rounds, Is.EqualTo(magazine.Capacity));
+            Assert.That(magazine.Sequence, Is.EqualTo(1));
+            Assert.That(magazine.CanAccept(2 + cooldown, 15), Is.True);
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
+    [Test]
+    public void SwitchingOffBlocksNewFireButLetsExistingShellFinishItsFlight()
+    {
+        var world = CreateWorld(true);
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        var session = Guid.NewGuid();
+        using var weapons = new WeaponSimulation(world, abilities) { Session = () => session, EntityIndex = _ => 1 };
+        try
+        {
+            var ship = world.Players[1].ControlledShip!;
+            ship.GlobalPosition = new(10000, 10000);
+            ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 2, ship.EquipmentController.Revision));
+            weapons.Step(0, _ => true);
+            Assert.That(world.Projectiles.Count, Is.EqualTo(1));
+            var flight = world.Projectiles.Active[0];
+            Assert.That(ship.ShipRuntime.TryToggleWeaponSystems(1), Is.True);
+            ship.SetInput(ship.ShipInputState with { FireMask = 3 });
+            ProjectileEventKind? result = null;
+            weapons.ProjectileChanged = value => result = value.Kind;
+            weapons.Step(1, _ => true);
+            Assert.That(world.Projectiles.Count, Is.EqualTo(1));
+            weapons.Step((long)Math.Ceiling(flight.DurationTicks), _ => true);
+            Assert.That(result, Is.EqualTo(ProjectileEventKind.Expire));
+            Assert.That(world.Projectiles.Count, Is.Zero);
+            Assert.That(weapons.AcceptedCount, Is.EqualTo(1));
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
+    [Test]
+    public void IdleReloadWaitsForTriggerReleaseAndUsesEffectiveDuration()
+    {
+        var world = CreateWorld(true);
+        try
+        {
+            var ship = world.Players[1].ControlledShip!;
+            var runtime = ship.ShipRuntime;
+            runtime.SetStatModifiers(new(StatContributionKind.Player, 1),
+                [new(ShipStat.WeaponReloadDuration, StatModifierOperation.Increased, .5)]);
+            var magazine = Magazine(ship);
+            var duration = ship.ShipWeaponController.GetEffectiveValues(ship.EquipmentController.FindSlot("weapon_1")).ReloadDurationTicks;
+            Assert.That(magazine.TryAccept(0, 0.1, true), Is.True);
+            var delay = GameConfig.WeaponIdleReloadDelayTicks;
+            for (var tick = 1; tick <= delay; tick++)
+            {
+                runtime.MaintainReloads(tick);
+                magazine.TryAccept(tick, 0.1, true);
+            }
+            runtime.MaintainReloads(delay * 2 - 1);
+            Assert.That(magazine.IsReloading, Is.False);
+            runtime.MaintainReloads(delay * 2);
+            Assert.That(magazine.ReloadDeadlineTick, Is.EqualTo(delay * 2 + duration));
+            runtime.MaintainReloads(delay * 2 + duration);
+            Assert.That(magazine.Rounds, Is.EqualTo(magazine.Capacity));
+            Assert.That(magazine.IsReloading, Is.False);
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
+    [Test]
+    public void RestoredShipRetainsPowerStateAttackPermissionsAndCooldown()
+    {
+        var source = CreateWorld(true);
+        var target = CreateWorld(false);
+        try
+        {
+            var runtime = source.Players[1].ControlledShip!.ShipRuntime;
+            Assert.That(runtime.AttackPermissions, Is.EqualTo(TargetCategories.None));
+            Assert.Throws<ArgumentOutOfRangeException>(() => runtime.SetAttackPermissions(TargetCategories.Enemy));
+            runtime.SetAttackPermissions(TargetCategories.Neutral | TargetCategories.Allied);
+            Assert.That(runtime.TryToggleWeaponSystems(0), Is.True);
+            target.RestoreState(source.CaptureState(1, 0));
+            var restored = target.Players[1].ControlledShip!.ShipRuntime;
+            Assert.That(restored.WeaponSystemsEnabled, Is.False);
+            Assert.That(restored.AttackPermissions, Is.EqualTo(runtime.AttackPermissions));
+            Assert.That(restored.EnergyConsumption, Is.EqualTo(runtime.EnergyConsumption));
+            Assert.That(restored.WeaponReactivationTick, Is.EqualTo(runtime.WeaponReactivationTick));
+            Assert.That(restored.TryToggleWeaponSystems(restored.WeaponReactivationTick), Is.True);
+            Assert.That(restored.EnergyConsumption, Is.GreaterThan(runtime.EnergyConsumption));
+        }
+        finally { target.Clear(); target.Free(); source.Clear(); source.Free(); }
+    }
+
     [Test]
     public void RestoreKeepsTheFractionalDeadlineButStartsANewTriggerPress()
     {
@@ -137,10 +267,10 @@ public sealed class WeaponReloadRestorationTests
             Assert.That(restored.Revision, Is.EqualTo(state.Revision));
             using var simulationAbilities = new AbilityRuntime(GameplayDefinitions.Current);
             using var simulation = new WeaponSimulation(target, simulationAbilities);
-            simulation.MaintainReloads(deadline - 1, _ => false);
+            simulation.MaintainReloads(deadline - 1);
             Assert.That(restored.IsReloading, Is.True);
             target.Players[1].AssignShip(null);
-            simulation.MaintainReloads(deadline, _ => false);
+            simulation.MaintainReloads(deadline);
             Assert.That(restored.Rounds, Is.EqualTo(state.Capacity));
             Assert.That(restored.IsReloading, Is.False);
             Assert.That(restored.Sequence, Is.EqualTo(1));
@@ -167,13 +297,13 @@ public sealed class WeaponReloadRestorationTests
             var removed = EquipmentTransitions.Remove(ship, component);
             var battery = component == "reactor" ? EquipmentTransitions.Remove(ship, "battery") : -1;
             ship.ShipRuntime.CommitConfiguration(deadline);
-            simulation.MaintainReloads(deadline, _ => false);
+            simulation.MaintainReloads(deadline);
             Assert.That(state.IsReloading, Is.False);
             Assert.That(state.Rounds, Is.EqualTo(state.Capacity - 1));
             EquipmentTransitions.Install(ship, component, removed);
             if (battery >= 0) EquipmentTransitions.Install(ship, "battery", battery);
             ship.ShipRuntime.CommitConfiguration(deadline + 1);
-            simulation.MaintainReloads(deadline + 1, _ => true);
+            simulation.MaintainReloads(deadline + 1);
             Assert.That(state.Rounds, Is.EqualTo(state.Capacity - 1));
             Assert.That(state.IsReloading, Is.False);
         }

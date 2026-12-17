@@ -50,6 +50,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         _clientJoin = new ClientJoinProtocol(NetworkStartupData.ConnectionTimeoutMs);
         GameWorld.EntitySpawned += PrepareGameplayReplication;
         GameWorld.StationPermissionExpired += OnStationPermissionExpired;
+        GameWorld.StationCeaseFire += OnStationCeaseFire;
         foreach (var ship in GameWorld.Ships) PrepareGameplayReplication(ship);
         // The composition root explicitly starts networking after gameplay initialization.
     }
@@ -408,7 +409,6 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (Array.IndexOf(Multiplayer.GetPeers(), peer) >= 0)
             ((SceneMultiplayer)Multiplayer).DisconnectPeer(peer);
         _abilityResults.Remove(peer);
-        _reloadResults.Remove(peer);
         _stationCommands.Remove(peer);
         RemovePeerAsteroids(peer);
         _sentDiscoveryRevision.Remove(peer);
@@ -580,7 +580,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         if (_stopped) return;
         _stopped = true;
         if (GameWorld != null) GameWorld.EntitySpawned -= PrepareGameplayReplication;
-        ClearReloads();
+        WeaponFeedback = null;
         ClearTrading();
         ClearCraftingNetwork();
         ClearStationDocking();

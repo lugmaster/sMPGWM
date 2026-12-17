@@ -83,9 +83,32 @@ internal static class GameplaySnapshotCodec
         WriteHightech(hightech, state.Hightech);
         return new() { entity, state.Revision, state.Current, behaviours,
             state.FactionId, conditions, values, systems, state.EnergyCurrent, state.ConfigurationRevision,
-            state.AuthoritativeTick, state.ShieldDowntimeDeadline, state.EnergyDepleted, state.ShieldProtectionAvailable, state.AfterburnerActive,
+            state.AuthoritativeTick, state.ShieldDowntimeDeadline, ResourceFlags(state), (int)state.AttackPermissions, state.WeaponReactivationTick,
             checked((long)state.InstalledShipConfiguration.BatteryIdentity), state.HealthCurrent, cooldowns, state.ToolEnergyConsumption,
             hightech, state.LastHitRevision };
+    }
+
+    internal static int ResourceFlags(ShipGameplaySyncState state) =>
+        (state.EnergyDepleted ? 1 : 0) | (state.ShieldProtectionAvailable ? 2 : 0) | (state.AfterburnerActive ? 4 : 0);
+
+    internal static bool TryReadSystems(Godot.Collections.Array row, int offset,
+        out bool depleted, out bool protection, out bool afterburner, out TargetCategories permissions, out long reactivation)
+    {
+        depleted = protection = afterburner = false;
+        permissions = TargetCategories.None;
+        reactivation = 0;
+        if (row[offset].VariantType != Variant.Type.Int || row[offset + 1].VariantType != Variant.Type.Int ||
+            row[offset + 2].VariantType != Variant.Type.Int) return false;
+        var flags = row[offset].AsInt64();
+        var mask = row[offset + 1].AsInt64();
+        reactivation = row[offset + 2].AsInt64();
+        if (flags is < 0 or > 7 || (mask & ~(long)(TargetCategories.Allied | TargetCategories.Neutral)) != 0 ||
+            reactivation is < 0 or > SnapshotEnvelope.MaxTick) return false;
+        depleted = (flags & 1) != 0;
+        protection = (flags & 2) != 0;
+        afterburner = (flags & 4) != 0;
+        permissions = (TargetCategories)mask;
+        return true;
     }
 
     // Empty on idle ships. Active rows contain cloak start, draw, block deadline, reduction and tool flags.
@@ -155,8 +178,7 @@ internal static class GameplaySnapshotCodec
             conditionsValue.VariantType != Variant.Type.Array || statsValue.VariantType != Variant.Type.PackedFloat64Array ||
             row[7].VariantType != Variant.Type.Int || row[8].VariantType != Variant.Type.Float ||
             row[9].VariantType != Variant.Type.Int || row[10].VariantType != Variant.Type.Int ||
-            row[11].VariantType != Variant.Type.Int || row[12].VariantType != Variant.Type.Bool ||
-            row[13].VariantType != Variant.Type.Bool || row[14].VariantType != Variant.Type.Bool || row[15].VariantType != Variant.Type.Int ||
+            row[11].VariantType != Variant.Type.Int || row[15].VariantType != Variant.Type.Int ||
             row[16].VariantType != Variant.Type.Float || row[17].VariantType != Variant.Type.Array ||
             row[18].VariantType != Variant.Type.Float || row[20].VariantType != Variant.Type.Int) return false;
         var entity = entityValue.AsString();
@@ -176,9 +198,8 @@ internal static class GameplaySnapshotCodec
         var configurationRevision = row[9].AsInt64();
         var tick = row[10].AsInt64();
         var shieldDeadline = row[11].AsInt64();
-        var depleted = row[12].AsBool();
-        var protection = row[13].AsBool();
-        var afterburnerActive = row[14].AsBool();
+        if (!TryReadSystems(row, 12, out var depleted, out var protection, out var afterburnerActive,
+                out var permissions, out var reactivation)) return false;
         var batteryIdentity = row[15].AsInt64();
         if (batteryIdentity < 0) return false;
         var configuration = new InstalledShipConfiguration((systems & 1) != 0, (systems & 2) != 0, (systems & 4) != 0,
@@ -248,6 +269,8 @@ internal static class GameplaySnapshotCodec
         if (!TryReadHightech(hightechValue, out var hightech)) return false;
         decoded.Hightech = hightech;
         decoded.LastHitRevision = row[20].AsInt64();
+        decoded.WeaponReactivationTick = reactivation;
+        decoded.AttackPermissions = permissions;
         using var cooldownRows = row[17].AsGodotArray();
         if (cooldownRows.Count > ShipRuntime.MaxAbilityCooldowns) return false;
         decoded.Cooldowns.Clear();

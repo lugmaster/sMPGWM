@@ -16,6 +16,7 @@ public partial class GameWorld
     private readonly HashSet<long> _physicalStations = new();
     private readonly HashSet<long> _incomingStationIds = new();
     private SpaceStationPool? _stationPool;
+    internal SpaceStationPool? StationPool => _stationPool;
     private bool _stationReconcileQueued;
     private SceneTree? _stationReconcileTree;
     public IReadOnlyList<SpaceStationInstance> SpaceStations => _spaceStations;
@@ -41,7 +42,9 @@ public partial class GameWorld
         {
             if (!IsSelectableSpaceStation(station)) continue;
             var local = position - station.Position;
-            foreach (var polygon in StationAssets.Get(station.DefinitionIndex).Polygons)
+            var assets = StationAssets.Get(station.DefinitionIndex);
+            if (local.LengthSquared() > assets.Radius * assets.Radius) continue;
+            foreach (var polygon in assets.Polygons)
             {
                 if (!Geometry2D.IsPointInPolygon(local, polygon)) continue;
                 var distance = local.LengthSquared();
@@ -56,7 +59,7 @@ public partial class GameWorld
     public DamageResult DamageSpaceStation(long id, double amount, double simulationTime) =>
         DamageSpaceStation(id, DamageRequest.Neutral(amount), simulationTime);
 
-    public DamageResult DamageSpaceStation(long id, DamageRequest request, double simulationTime)
+    public DamageResult DamageSpaceStation(long id, DamageRequest request, double simulationTime, long attackerAccountId = 0)
     {
         if (!AuthoritativeItems || !_stationById.TryGetValue(id, out var station) || !IsSelectableSpaceStation(station)) return default;
         var result = station.Runtime.Damage(request, simulationTime);
@@ -72,6 +75,7 @@ public partial class GameWorld
             _stationPool?.Suppress(id);
             QueueStationReconcile();
         }
+        else if (attackerAccountId > 0) RecordStationHit(station, attackerAccountId, simulationTime);
         return result;
     }
 
@@ -208,6 +212,8 @@ public partial class GameWorld
         ClearTraders();
         foreach (var ship in Ships) ship.ReleaseStationDocking();
         StationPermissionExpired = null;
+        StationCeaseFire = null;
+        _stationHits.Clear();
         if (_stationReconcileTree != null)
         {
             _stationReconcileTree.ProcessFrame -= ReconcileSpaceStations;

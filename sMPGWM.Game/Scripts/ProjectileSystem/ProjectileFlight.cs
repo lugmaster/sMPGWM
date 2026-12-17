@@ -14,6 +14,8 @@ public readonly record struct ProjectileFlight(string ShooterId, int FactionId, 
 {
     private const int CorrectionInterval = 4;
     internal Guid ShooterInstanceId { get; init; }
+    internal long AttackerAccountId { get; init; }
+    internal TargetCategories AllowedTargets { get; init; } = TargetCategories.All;
     internal ProjectileTarget Target { get; init; }
     internal ProjectileDefinition? Definition { get; init; }
     internal bool IgnoreShooterUntilClear { get; init; }
@@ -26,7 +28,8 @@ public readonly record struct ProjectileFlight(string ShooterId, int FactionId, 
 
     internal ProjectileFlight Steer(GameWorld world, Vector2 position, long previousTick, long tick)
     {
-        if (Definition?.Flight.Guidance is not { } guidance || !Target.TryGetPosition(world, ShooterId, FactionId, Targets, out var target))
+        if (Definition?.Flight.Guidance is not { } guidance ||
+            !Target.TryGetPosition(world, ShooterId, FactionId, Targets & AllowedTargets, out var target))
             return this with { Target = default };
         var offset = target - position;
         if (offset.IsZeroApprox()) return this;

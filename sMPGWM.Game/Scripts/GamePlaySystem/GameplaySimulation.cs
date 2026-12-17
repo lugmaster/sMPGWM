@@ -104,6 +104,7 @@ public sealed class GameplaySimulation : IDisposable
             {
                 ship.ShipRuntime.ShipEffectState.Runtime = _abilities;
                 ship.CommitConfiguration(step);
+                ship.ControllingPlayer?.ApplyWeaponRequests(tick);
             }
             _completedAbilities = 0;
             AbilityCommandProcessor.Step(tick, _world, _abilities, ready, _recordAbility);
@@ -115,7 +116,7 @@ public sealed class GameplaySimulation : IDisposable
             _world.ShipNeighbours.Rebuild(_world);
             foreach (var ship in _world.Ships)
                 if (_world.AuthoritativeItems && ship.ControllingPlayer == null) ship.Agent?.Step(_world, _abilities, tick);
-            WeaponSimulation.MaintainReloads(tick, ready);
+            WeaponSimulation.MaintainReloads(tick);
             foreach (var player in _world.Participants)
                 if (ready(player.ControllingPeerId)) player.ControlledShip?.Simulate(step);
             foreach (var ship in _world.Ships)
@@ -154,7 +155,7 @@ public sealed class GameplaySimulation : IDisposable
     public void RemovePeer(int peer)
     {
         AbilityCommandProcessor.RemovePeer(peer);
-        WeaponSimulation.ReloadCommandProcessor.RemovePeer(peer);
+        if (_world.Players.TryGetValue(peer, out var owner)) owner.ClearWeaponRequests();
         for (var i = 0; i < _executingEconomyCommands.Length; i++)
             if (_executingEconomyCommands[i].Peer == peer) _executingEconomyCommands[i] = default;
         var economyCount = _economyTransactions.Count;

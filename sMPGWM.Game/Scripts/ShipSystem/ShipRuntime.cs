@@ -42,7 +42,7 @@ public sealed partial class ShipRuntime : IDisposable
     public double EnergyConsumption => ResolvedShipStats.GetEnergyConsumption(AfterburnerActive) + ToolEnergyConsumption + _hightech.CloakEnergyConsumption;
     internal bool IsDisrupted => _conditions.Contains("disrupted");
     public bool PoweredSystemsAvailable => IsAlive && !EnergyDepleted && !IsDisrupted;
-    public bool WeaponsAvailable => !DockingControlsLocked && PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Weapons);
+    public bool WeaponsAvailable => WeaponSystemsEnabled && !DockingControlsLocked && PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Weapons);
     public bool MovementAvailable => InstalledShipConfiguration.HasEngine && PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Movement);
     private bool ShieldsAvailable => PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Shields);
     public bool ShieldProtectionAvailable => !IsCloaked && ShieldSystem.ShieldSystem.ProtectionAvailable(InstalledShipConfiguration.HasShieldGenerator, ShieldsAvailable,
@@ -96,6 +96,8 @@ public sealed partial class ShipRuntime : IDisposable
             Array.AsReadOnly(behaviours), Array.AsReadOnly(_conditions.ToArray()))
             { HealthCurrent = _healthSystem.Current,
                 EnemyWeapon = CaptureEnemyWeapon(),
+                AttackPermissions = AttackPermissions,
+                WeaponReactivationTick = WeaponReactivationTick,
                 ToolEnergyConsumption = ToolEnergyConsumption,
                 Hightech = Hightech,
                 CloakAbilityId = _cloakAbilityId,
@@ -112,7 +114,13 @@ public sealed partial class ShipRuntime : IDisposable
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(definitions);
         if (_initialized || _committing) throw new InvalidOperationException("Restore requires an uninitialized authoritative runtime.");
-        if (!state.Initialized || state.BaseStats != BaseStats || state.Configuration != InstalledShipConfiguration ||
+        if (!ValidWeaponSettings(state.AttackPermissions, state.WeaponReactivationTick) ||
+            IsEnemy && (state.AttackPermissions != TargetCategories.None || state.WeaponReactivationTick != 0) ||
+            state.WeaponReactivationTick != 0 && (_coordinatedEquipment == null || _equipmentDefinition == null))
+            throw new ArgumentException("Invalid restored weapon settings.");
+        var expected = state.WeaponReactivationTick == 0 ? BaseStats : EquipmentStats(_equipmentDefinition!,
+            _coordinatedEquipment!, _coordinatedEquipment!.EquipmentSnapshot.Slots, weaponsEnabled: false);
+        if (!state.Initialized || state.BaseStats != expected || state.Configuration != InstalledShipConfiguration ||
             state.Revision < 1 || state.Revision == long.MaxValue || state.ConfigurationRevision < 1 || state.ConfigurationRevision == long.MaxValue ||
             state.AuthoritativeTick < 0 || state.LastResourceTick < -1 || state.LastResourceTick > state.AuthoritativeTick ||
             state.ShieldDowntimeDeadline < 0 || state.FactionId < 0 || !state.Configuration.IsValid ||
@@ -182,6 +190,11 @@ public sealed partial class ShipRuntime : IDisposable
         RestoreHightech(state, conditionIds.Contains("dead"), definitions);
         RestoreEnemyWeapon(state.EnemyWeapon);
         _stats.Restore(prepared);
+        AttackPermissions = state.AttackPermissions;
+        WeaponReactivationTick = state.WeaponReactivationTick;
+        if (!WeaponSystemsEnabled)
+            _stats.SetEquipmentContributions(EquipmentStatCalculator.CaptureContributions(
+                _coordinatedEquipment!.EquipmentSnapshot.Slots, modifiers: _equipmentDefinition!.StatModifiers, weaponsEnabled: false));
         _statSourceRevision++;
         ShipEffectState.Confirm(behaviours, supportedBehaviours, state.AuthoritativeTick);
         ConfirmCooldowns(state.Cooldowns);
@@ -453,7 +466,7 @@ public sealed partial class ShipRuntime : IDisposable
         if (IsAlive) throw new InvalidOperationException("Only dead ships can be recycled.");
         _conditions.Clear();
         _abilityCooldowns.Clear();
-        _enemyWeapon?.ResetForRespawn();
+        _enemyWeapon?.ReloadFully(resetCooldown: true);
         _healthSystem.Install(ResolvedShipStats.HealthCapacity);
         _shieldSystem.Install(ResolvedShipStats.ShieldCapacity, 0);
         _energySystem.Install(ResolvedShipStats.EnergyStorage, _energySystem.BatteryIdentity, false);
@@ -568,10 +581,12 @@ public sealed partial class ShipRuntime : IDisposable
         bool energyDepleted, bool shieldProtectionAvailable, long shieldDowntimeDeadline, long authoritativeTick,
         long configurationRevision, bool afterburnerActive, double healthCurrent,
         InstalledShipConfiguration configuration, IReadOnlyList<AbilityCooldownState>? cooldowns = null, double toolEnergyConsumption = 0,
-        AbilityDefinitions? abilities = null, HightechState hightech = default, long lastHitRevision = 0)
+        AbilityDefinitions? abilities = null, HightechState hightech = default, long lastHitRevision = 0,
+        TargetCategories attackPermissions = TargetCategories.None, long weaponReactivationTick = 0)
     {
         if (_disposed || revision <= Revision || authoritativeTick < AuthoritativeTick || configurationRevision < ConfigurationRevision) return false;
         if (lastHitRevision < LastHitRevision || lastHitRevision > revision) throw new ArgumentException("Invalid hit revision.");
+        if (!ValidWeaponSettings(attackPermissions, weaponReactivationTick)) throw new ArgumentException("Invalid weapon settings.");
         ValidateCooldowns(cooldowns ?? Array.Empty<AbilityCooldownState>());
         ValidateConfirmation(current, behaviours, factionId, conditions, stats, energyCurrent,
             energyDepleted, shieldProtectionAvailable, shieldDowntimeDeadline, authoritativeTick,
@@ -586,6 +601,8 @@ public sealed partial class ShipRuntime : IDisposable
         AuthoritativeTick = authoritativeTick;
         ConfigurationRevision = configurationRevision;
         LastHitRevision = lastHitRevision;
+        AttackPermissions = attackPermissions;
+        WeaponReactivationTick = weaponReactivationTick;
         _initialized = true;
         CopyConfirmedState(revision, behaviours, factionId, conditions, abilities);
         ConfirmCooldowns(cooldowns ?? Array.Empty<AbilityCooldownState>());
@@ -603,6 +620,7 @@ public sealed partial class ShipRuntime : IDisposable
     {
         if (state.Revision < 1) throw new ArgumentException("Invalid gameplay revision.");
         if (state.LastHitRevision < 0 || state.LastHitRevision > state.Revision) throw new ArgumentException("Invalid hit revision.");
+        if (!ValidWeaponSettings(state.AttackPermissions, state.WeaponReactivationTick)) throw new ArgumentException("Invalid weapon settings.");
         ValidateCooldowns(state.Cooldowns);
         ValidateConfirmation(state.Current, state.Behaviours, state.FactionId, state.Conditions, state.ResolvedShipStats,
             state.EnergyCurrent, state.EnergyDepleted, state.ShieldProtectionAvailable, state.ShieldDowntimeDeadline,

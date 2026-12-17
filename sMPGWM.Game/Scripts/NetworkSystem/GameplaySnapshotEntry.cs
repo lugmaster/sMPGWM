@@ -21,6 +21,8 @@ internal sealed record GameplaySnapshotEntry(
     long ConfigurationRevision)
 {
     public long LastHitRevision { get; init; }
+    public long WeaponReactivationTick { get; init; }
+    public TargetCategories AttackPermissions { get; init; }
     public InstalledShipConfiguration InstalledShipConfiguration { get; init; }
     public bool AfterburnerActive { get; init; }
     public HightechState Hightech { get; init; }

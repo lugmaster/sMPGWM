@@ -24,6 +24,7 @@ internal sealed class ShipStatOverview
     private double _firingDemand;
     private bool _boosting;
     private bool _docked;
+    private bool _weaponsEnabled;
 
     internal IReadOnlyList<ShipStatRow> Rows => _rows;
     internal long TooltipSecond => _runtime is { ActiveBehaviours.Count: > 0 }
@@ -45,7 +46,8 @@ internal sealed class ShipStatOverview
         if (sameEquipment && ReferenceEquals(_ship, definition) && ReferenceEquals(_runtime, runtime) &&
             _stats == runtime.ResolvedShipStats && _configuration == runtime.InstalledShipConfiguration &&
             _sourceRevision == runtime.StatSourceRevision && _toolDemand == (runtime.ToolEnergyConsumption + runtime.Hightech.CloakEnergyConsumption) &&
-            _firingDemand == firingDemand && _boosting == runtime.AfterburnerActive && _docked == runtime.StationDocked) return false;
+            _firingDemand == firingDemand && _boosting == runtime.AfterburnerActive && _docked == runtime.StationDocked &&
+            _weaponsEnabled == runtime.WeaponSystemsEnabled) return false;
 
         if (!sameEquipment)
             _baseEquipment = EquipmentStatCalculator.CaptureContributions(equipment.Slots, baseValues: true, modifiers: definition.StatModifiers);
@@ -59,6 +61,7 @@ internal sealed class ShipStatOverview
         _firingDemand = firingDemand;
         _boosting = runtime.AfterburnerActive;
         _docked = runtime.StationDocked;
+        _weaponsEnabled = runtime.WeaponSystemsEnabled;
         _rows.Clear();
 
         ItemEntity? tools = null, radar = null;

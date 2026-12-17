@@ -7,6 +7,36 @@ namespace sMPGWM.Tests.UiSystem;
 [Category("Godot")]
 public sealed class StationCommunicationsTests
 {
+    [Test]
+    public void PayingAFineRequiresAnExplicitChoiceAfterDenial()
+    {
+        var view = Create();
+        try
+        {
+            var requests = 0;
+            var payments = 0;
+            view.PermissionRequested += () => { requests++; view.SetPending(); };
+            view.FinePaymentRequested += () => { payments++; view.SetPending(); };
+            view.Warn(7, "Trading Station", 125);
+            view.SelectFirst();
+            Assert.That(view.Visible, Is.False);
+            Assert.That(payments, Is.Zero);
+            view.Open(7, "Trading Station");
+            view.SelectFirst();
+            view.SetAnswer("Landing denied.", 125);
+            Assert.That(view.GetNode<Button>("%FirstOption").Text, Does.Contain("Pay fine").And.Contain("125"));
+            view.SelectFirst();
+            view.SelectFirst();
+            Assert.That(payments, Is.EqualTo(1));
+            Assert.That(requests, Is.EqualTo(1));
+            view.SetAnswer("Fine paid.");
+            view.SelectFirst();
+            Assert.That(payments, Is.EqualTo(1));
+            Assert.That(requests, Is.EqualTo(2));
+        }
+        finally { view.Free(); }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void RetractionClosesAfterFiveSecondsOrDismissAndCannotCloseNewDialogue(bool dismiss)
