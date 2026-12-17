@@ -4,6 +4,7 @@ BehaviourDefinitions:
 - Id: sunExposure
   DisplayName: Sun Exposure
   Description: "Continuous laser damage while overlapping a sun, increasing toward its centre."
+  Icon: IconsTwo.Lorc.SunRadiations
   Disposition: Debuff
   Lifetime:
     Kind: UntilRemoved
@@ -162,7 +163,7 @@ BehaviourDefinitions:
   - malfunctionImmune
   BlockedPolicy: Remove
   OnApplyEffectId: removeProductionBuffs
-  Icon: IconsOne.Software.MobileCarrierSignalNoneDisabled
+  Icon: IconsTwo.Priorblue.BatteryMinus
   FadeOutMs: 1000
 - Id: overheating
   DisplayName: Overheating
@@ -229,7 +230,7 @@ BehaviourDefinitions:
     ValueKind: Maximum
     Operation: AddFlat
     Value: 50
-  Icon: IconsOne.Weather.SunnyWarmHotSummerSeason
+  Icon: IconsTwo.Delapouite.TemporaryShield
 - Id: energyProductionPenalty
   DisplayName: Energy Production Penalty
   Description: "Reduce the target's energy production by 25% for 2.5 seconds."

@@ -65,3 +65,20 @@ layout_mode = 2
 [node name="IconWithLabel8" parent="MarginContainer/MainContainer/GridContainer" unique_id=2016912611 instance=ExtResource("3_eiokr")]
 layout_mode = 2
 
+[node name="EffectSection" type="VBoxContainer" parent="MarginContainer/MainContainer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+
+[node name="HSeparator" type="HSeparator" parent="MarginContainer/MainContainer/EffectSection"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ActiveEffects" type="GridContainer" parent="MarginContainer/MainContainer/EffectSection"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/v_separation = 6
+columns = 5
+

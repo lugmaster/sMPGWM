@@ -133,7 +133,7 @@ AbilityDefinitions:
   - disabled
   - disrupted
   - silenced
-  Icon: IconsOne.Software.MobileCarrierSignalNoneDisabled
+  Icon: IconsTwo.Priorblue.BatteryMinus
 - Id: raiseHealth
   DisplayName: Raise Health
   Description: "Restore up to 35 health to a living ship."
@@ -174,7 +174,7 @@ AbilityDefinitions:
   - disabled
   - disrupted
   - silenced
-  Icon: IconsOne.Weather.SunnyWarmHotSummerSeason
+  Icon: IconsTwo.Delapouite.TemporaryShield
 - Id: disrupted
   DisplayName: Disrupt
   Description: "Disrupt a mechanical ship for 1.5 seconds."

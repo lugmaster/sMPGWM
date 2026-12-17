@@ -134,7 +134,7 @@ public sealed class AreaEffectSimulation : IDisposable
         }
     }
 
-    private static bool Covers(ShipController ship, TemporaryArea area, TargetingDefinition profile) =>
+    internal static bool Covers(ShipController ship, TemporaryArea area, TargetingDefinition profile) =>
         area.AffectedTargets.Allows(area.Faction, ship.ShipRuntime.FactionId, ship.EntityId == area.CasterId) &&
         AbilityRuntime.Eligible(ship.ShipRuntime, profile) &&
         ship.GlobalPosition.DistanceSquaredTo(area.Centre) <= area.Radius * area.Radius;

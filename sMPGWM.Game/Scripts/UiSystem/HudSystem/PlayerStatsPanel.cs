@@ -10,6 +10,7 @@ namespace sMPGWM.Scripts.UiSystem.HudSystem;
 public partial class PlayerStatsPanel : PanelContainer
 {
     private NetworkManager? _network;
+    private ActiveEffectList _effects = null!;
     private Label _currency = null!;
     private long _displayedCurrency;
     private bool _currencyKnown;
@@ -46,6 +47,7 @@ public partial class PlayerStatsPanel : PanelContainer
         grid.AddChild(currency);
         currency.GetNode<TextureRect>("Icon").Texture = IconsTwo.Delapouite.MoneyStack.IconTexture;
         _currency = currency.GetNode<Label>("Value");
+        _effects = new ActiveEffectList(GetNode<VBoxContainer>("%EffectSection"), GameplayDefinitions.Current);
         Refresh();
     }
 
@@ -100,6 +102,7 @@ public partial class PlayerStatsPanel : PanelContainer
         }
         var ship = participant?.ControlledShip;
         var state = ship?.ShipRuntime;
+        _effects.Refresh(_network, ship);
         UpdateBar(_health, state?.Health.Current ?? 0, state?.Health.Capacity ?? 0,
             ref _healthCurrent, ref _healthCapacity);
         UpdateBar(_shield, state?.Shield.Current ?? 0, state?.Shield.Capacity ?? 0,

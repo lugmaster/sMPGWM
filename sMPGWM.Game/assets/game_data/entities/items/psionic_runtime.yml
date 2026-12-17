@@ -66,7 +66,7 @@ Items:
   CategoryId: psionic_runtime
   Description: "Place a cloud that halves hostile energy capacity for five seconds."
   Mass: 1
-  Icon: IconsOne.Software.MobileCarrierSignalNoneDisabled
+  Icon: IconsTwo.Priorblue.BatteryMinus
   Abilities:
   - AbilityId: psionic_drain
     CooldownMs: 8000

@@ -1,8 +1,10 @@
 using Godot;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EconomySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.UiSystem.HudSystem;
@@ -33,7 +35,8 @@ public static class StationUiRenderingTests
             viewport.AddChild(hud);
             tree.Root.GetNode("Tests").AddChild(viewport);
             hud.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            hud.GetNode<PlayerStatsPanel>("StatsAnchor/PlayerStatsPanel").Bind(network);
+            var stats = hud.GetNode<PlayerStatsPanel>("StatsAnchor/PlayerStatsPanel");
+            stats.Bind(network);
             var communications = hud.GetNode<StationCommunications>("RadarAnchor/StationCommunications");
             communications.Open(1, "Trading Station");
             communications.SetAnswer("Granted");
@@ -46,6 +49,7 @@ public static class StationUiRenderingTests
             AssertPixels(viewport, commsRect);
             Capture(viewport, "communications");
             communications.Close();
+            await VerifyActiveEffects(tree, viewport, stats, world.LocalParticipant.ControlledShip.ShipRuntime);
 
             var host = new CenterContainer();
             viewport.AddChild(host);
@@ -118,6 +122,39 @@ public static class StationUiRenderingTests
         await UiSystem.TradingGestureInputTests.Verify(tree);
     }
 
+    private static async Task VerifyActiveEffects(SceneTree tree, SubViewport viewport, PlayerStatsPanel stats, ShipRuntime ship)
+    {
+        var idleSize = stats.Size;
+        var data = GameplayDefinitions.Current;
+        using var abilities = new AbilityRuntime(data);
+        ship.InitializeResources();
+        foreach (var id in new[] { "miningEfficiencyBoost", "infection", "infection", "energyProductionSurge",
+                     "delayedExplosion", "energyProductionPenalty" })
+        {
+            Assert.That(data.AbilityDefinitions.TryGetBehaviour(id, out var behaviour), Is.True);
+            Assert.That(ship.ApplyBehaviour(behaviour, 0, abilities.NextIdentity(), out _), Is.True);
+        }
+        abilities.ApplySourceBehaviour(ship, "sunExposure", BehaviourSource.Area(1), 0);
+        ship.Expire(24);
+        await DrawFrame(tree);
+        var grid = stats.GetNode<GridContainer>("%ActiveEffects");
+        Capture(viewport, "active-effects", (Rect2I)stats.GetGlobalRect());
+        Assert.That(grid.IsVisibleInTree(), Is.True);
+        Assert.That(stats.Size.X, Is.EqualTo(idleSize.X));
+        Assert.That(grid.GetChildCount(), Is.EqualTo(6));
+        Assert.That(grid.GetChild<Control>(5).Position.Y, Is.GreaterThan(grid.GetChild<Control>(0).Position.Y));
+        foreach (Control cell in grid.GetChildren())
+        {
+            var label = cell.GetNode<Label>("Value");
+            Assert.That(label.GetGlobalRect().Position.Y, Is.GreaterThanOrEqualTo(cell.GetNode<Control>("Icon").GetGlobalRect().End.Y));
+            Assert.That(stats.GetGlobalRect().Encloses(cell.GetGlobalRect()), Is.True);
+        }
+        abilities.RemoveSourceBehaviour(ship, "sunExposure", BehaviourSource.Area(1));
+        ship.Expire(600);
+        await DrawFrame(tree);
+        Assert.That(stats.Size, Is.EqualTo(idleSize));
+    }
+
     private static async Task DrawFrame(SceneTree tree)
     {
         for (var frame = 0; frame < 3; frame++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
@@ -149,12 +186,13 @@ public static class StationUiRenderingTests
         Assert.That(foreground, Is.GreaterThan(20), "Each inventory grid must render its item icons inside the capture.");
     }
 
-    private static void Capture(SubViewport viewport, string name)
+    private static void Capture(SubViewport viewport, string name, Rect2I? region = null)
     {
         var directory = System.Environment.GetEnvironmentVariable("SMPGWM_STATION_UI_CAPTURE");
         if (string.IsNullOrWhiteSpace(directory)) return;
         Directory.CreateDirectory(directory);
         using var image = viewport.GetTexture().GetImage();
-        image.SavePng(Path.Combine(directory, name + ".png"));
+        using var section = region.HasValue ? image.GetRegion(region.Value) : null;
+        (section ?? image).SavePng(Path.Combine(directory, name + ".png"));
     }
 }
