@@ -1,7 +1,6 @@
 using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Godot;
 using sMPGWM.Scripts.InputSystem;
 using sMPGWM.Scripts.PlayerControllerSystem;
@@ -13,88 +12,68 @@ public partial class UiWindowManager : Control
 {
     private static readonly ContextLogger Log = new(nameof(UiWindowManager));
 
-    private static readonly Dictionary<UiWindowId, StringName> MenuActions =
-        Enum.GetValues<UiWindowId>().ToDictionary(action => action, action => new StringName(action.ToString()));
+    private static readonly Dictionary<UiWindowId, StringName> MenuActions = CreateMenuActions();
     private readonly HashSet<UiWindowId> _pressedMenuActions = new();
-    private readonly UiWindowRegistry _registry = new();
-    private readonly Dictionary<UiWindowId, GameOverlayMenu> _windows = new();
-    private readonly Dictionary<UiWindowId, Action> _closeHandlers = new();
+    private (UiWindowId Id, GameOverlayMenu View)? _active;
     private ScrollContainer _scrollContainer = null!;
-    private HFlowContainer _windowRow = null!;
+    private CenterContainer _windowRow = null!;
     private bool _navigationEnabled;
     private Control _modalBlocker = null!;
     private GameOverlayMenu? _inventoryWindow;
     internal bool InventoryPreparationPending { get; set; }
     internal bool StationBoardingOpen { get; set; }
     internal Func<InputEvent, InputRestriction, bool>? StationInput { get; set; }
+    internal Func<bool>? CancelGameplayAction { get; set; }
 
     private bool _requiredMessage;
     internal event Action? MessagesActivated;
-    internal event Action? MenuActivating;
 
-    private bool SettingsOpen => _windows.TryGetValue(UiWindowId.MainMenu, out var view) && view is SettingsOverlayMenu;
+    private static Dictionary<UiWindowId, StringName> CreateMenuActions()
+    {
+        var actions = new Dictionary<UiWindowId, StringName>();
+        foreach (var id in Enum.GetValues<UiWindowId>())
+            actions.Add(id, new StringName(id.ToString()));
+        return actions;
+    }
+
     private void ClearPressedActions() => _pressedMenuActions.Clear();
 
     internal void Activate(UiWindowId id)
     {
-        if (StationBoardingOpen) return;
-        if (!_navigationEnabled) return;
-        if (InventoryPreparationPending) return;
-        if (_requiredMessage)
+        if (!_navigationEnabled || StationBoardingOpen || InventoryPreparationPending || _requiredMessage) return;
+        if (id == UiWindowId.MessageMenu && _active?.Id == id)
         {
-            if (id == UiWindowId.MessageMenu) Focus(id);
-            return;
-        }
-        if (SettingsOpen)
-        {
-            if (id == UiWindowId.MainMenu) ReplaceMainView(false);
-            return;
-        }
-        MenuActivating?.Invoke();
-        if (id == UiWindowId.MessageMenu)
-        {
-            Open(id);
+            _active.Value.View.ReleaseExternalFocus();
             MessagesActivated?.Invoke();
+            return;
         }
-        else Toggle(id);
+        Toggle(id);
     }
 
     internal void SetRequiredMessage(bool required)
     {
-        if (required && !_requiredMessage) CloseAll();
         _requiredMessage = required;
         if (required) Open(UiWindowId.MessageMenu);
         _modalBlocker.Visible = required;
     }
 
-    internal bool HasBlockingWindow => _registry.HasBlockingWindow;
+    internal bool HasBlockingWindow => _active.HasValue;
     internal event Action<UiWindowId, GameOverlayMenu>? WindowOpening;
     internal event Action<UiWindowId>? WindowClosed;
-
-    internal event Action<bool>? BlockingChanged
-    {
-        add => _registry.BlockingChanged += value;
-        remove => _registry.BlockingChanged -= value;
-    }
+    internal event Action<bool>? BlockingChanged;
 
     public override void _Ready()
     {
-        InputSystem.KeyBindingSettings.BindingsChanged += ClearPressedActions;
+        KeyBindingSettings.BindingsChanged += ClearPressedActions;
         MouseFilter = MouseFilterEnum.Ignore;
         _modalBlocker = GetNode<Control>("../../ModalBlocker");
         _scrollContainer = GetNode<ScrollContainer>("WindowScroll");
-        _windowRow = GetNode<HFlowContainer>("WindowScroll/WindowRow");
-        _windowRow.SortChildren += QueueEnsureFocusedWindowVisible;
-        _windowRow.MinimumSizeChanged += RefreshScrollExtent;
-        _scrollContainer.Resized += QueueEnsureFocusedWindowVisible;
+        _windowRow = GetNode<CenterContainer>("WindowScroll/WindowRow");
     }
 
     public override void _ExitTree()
     {
-        InputSystem.KeyBindingSettings.BindingsChanged -= ClearPressedActions;
-        _windowRow.SortChildren -= QueueEnsureFocusedWindowVisible;
-        _windowRow.MinimumSizeChanged -= RefreshScrollExtent;
-        _scrollContainer.Resized -= QueueEnsureFocusedWindowVisible;
+        KeyBindingSettings.BindingsChanged -= ClearPressedActions;
         _pressedMenuActions.Clear();
         _requiredMessage = false;
         CloseAll();
@@ -108,7 +87,7 @@ public partial class UiWindowManager : Control
         if (!enabled)
         {
             _pressedMenuActions.Clear();
-            _requiredMessage = false;
+            SetRequiredMessage(false);
             CloseAll();
             DiscardClosedInventory();
         }
@@ -126,12 +105,12 @@ public partial class UiWindowManager : Control
     {
         if (_inventoryWindow == null) return;
         _inventoryWindow.Visible = visible;
-        _scrollContainer.Visible = visible || _windows.Count > 0;
+        _scrollContainer.Visible = visible || HasBlockingWindow;
     }
 
     internal void DiscardClosedInventory()
     {
-        if (_inventoryWindow == null || _registry.IsOpen(UiWindowId.InventoryMenu)) return;
+        if (_inventoryWindow == null || _active?.Id == UiWindowId.InventoryMenu) return;
         _windowRow.RemoveChild(_inventoryWindow);
         _inventoryWindow.QueueFree();
         _inventoryWindow = null;
@@ -139,220 +118,150 @@ public partial class UiWindowManager : Control
 
     internal void Open(UiWindowId id)
     {
-        if (StationBoardingOpen) return;
-        if (!_navigationEnabled) return;
+        if (!_navigationEnabled || StationBoardingOpen) return;
         if (id == UiWindowId.InventoryMenu && InventoryPreparationPending) return;
         if (_requiredMessage && id != UiWindowId.MessageMenu) return;
-        if (SettingsOpen && id != UiWindowId.MainMenu) return;
-        if (id != UiWindowId.MainMenu) Close(UiWindowId.MainMenu);
-        if (_registry.IsOpen(id))
+        if (_active is { } current && current.Id == id && current.View is not SettingsOverlayMenu)
         {
-            Focus(id);
+            current.View.ReleaseExternalFocus();
             return;
         }
-
-        if (id == UiWindowId.MainMenu) CloseAll();
 
         var window = id == UiWindowId.InventoryMenu
             ? _inventoryWindow ??= CreateWindow(id)
             : CreateWindow(id);
-        WindowOpening?.Invoke(id, window);
-        if (window is MainMenu main) main.SettingsRequested += ShowSettings;
-        var closeHandler = () => Close(id);
-        window.OnMenuClosed += closeHandler;
-        _closeHandlers.Add(id, closeHandler);
-        _windows.Add(id, window);
-        _scrollContainer.Show();
-        if (window.GetParent() == null) _windowRow.AddChild(window);
-        else _windowRow.MoveChild(window, -1);
-        window.Show();
-        _registry.Open(id);
-        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Opened window={id}, openCount={_windows.Count}.");
-        _modalBlocker.Visible = _requiredMessage;
-        window.ReleaseExternalFocus();
-        QueueEnsureFocusedWindowVisible();
+        SetWindow((id, window));
     }
 
     internal void Close(UiWindowId id)
     {
-        if (_requiredMessage) return;
-        if (!_windows.Remove(id, out var window)) return;
-        if (window is MainMenu main) main.SettingsRequested -= ShowSettings;
-        window.OnMenuClosed -= _closeHandlers[id];
-        _closeHandlers.Remove(id);
-        ReleaseWindow(id, window);
-        _registry.Close(id);
-        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Closed window={id}, openCount={_windows.Count}.");
-        _modalBlocker.Visible = _requiredMessage;
-        WindowClosed?.Invoke(id);
-        _scrollContainer.Visible = _windows.Count > 0;
-        FocusTopmost();
+        if (_active?.Id == id) CloseAll();
     }
 
     internal void Toggle(UiWindowId id)
     {
-        if (_requiredMessage) return;
-        if (_registry.IsOpen(id)) Close(id);
+        if (_active?.Id == id && _active.Value.View is not SettingsOverlayMenu) CloseAll();
         else Open(id);
     }
 
     internal void CloseAll()
     {
-        if (_requiredMessage) return;
-        foreach (var entry in _windows)
+        if (!_requiredMessage && _active.HasValue) SetWindow(null);
+    }
+
+    private void ShowSettings() => SetWindow((UiWindowId.MainMenu, GameOverlayProvider.CreateSettingsMenu()));
+
+    private void OnCloseRequested()
+    {
+        if (_active?.View is SettingsOverlayMenu) Open(UiWindowId.MainMenu);
+        else CloseAll();
+    }
+
+    private void SetWindow((UiWindowId Id, GameOverlayMenu View)? next)
+    {
+        var previous = _active;
+        _active = next;
+        if (previous is { } old)
         {
-            var window = entry.Value;
-            if (window is MainMenu main) main.SettingsRequested -= ShowSettings;
-            window.OnMenuClosed -= _closeHandlers[entry.Key];
-            ReleaseWindow(entry.Key, window);
-            WindowClosed?.Invoke(entry.Key);
+            old.View.OnMenuClosed -= OnCloseRequested;
+            if (old.View is MainMenu main) main.SettingsRequested -= ShowSettings;
+            old.View.Hide();
+            if (old.Id != UiWindowId.InventoryMenu)
+            {
+                _windowRow.RemoveChild(old.View);
+                old.View.QueueFree();
+            }
+            WindowClosed?.Invoke(old.Id);
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Closed window={old.Id}.");
         }
 
-        _windows.Clear();
-        _closeHandlers.Clear();
-        _registry.CloseAll();
-        _modalBlocker.Hide();
-        _scrollContainer.Hide();
+        _scrollContainer.Visible = next.HasValue;
+        if (next is { } current)
+        {
+            WindowOpening?.Invoke(current.Id, current.View);
+            if (current.View is MainMenu main) main.SettingsRequested += ShowSettings;
+            current.View.OnMenuClosed += OnCloseRequested;
+            if (current.View.GetParent() == null) _windowRow.AddChild(current.View);
+            current.View.Show();
+            current.View.ReleaseExternalFocus();
+            _scrollContainer.ScrollVertical = 0;
+            if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Opened window={current.Id}.");
+        }
+
+        if (previous.HasValue != next.HasValue) BlockingChanged?.Invoke(next.HasValue);
     }
-
-    private void ReleaseWindow(UiWindowId id, GameOverlayMenu window)
-    {
-        window.Hide();
-        if (id == UiWindowId.InventoryMenu) return;
-        _windowRow.RemoveChild(window);
-        window.QueueFree();
-    }
-
-    private void ShowSettings() => ReplaceMainView(true);
-
-    private void ReplaceMainView(bool settings)
-    {
-        if (!_navigationEnabled || _requiredMessage || !_windows.TryGetValue(UiWindowId.MainMenu, out var old)) return;
-        old.OnMenuClosed -= _closeHandlers[UiWindowId.MainMenu];
-        if (old is MainMenu main) main.SettingsRequested -= ShowSettings;
-        old.Hide();
-        _windowRow.RemoveChild(old);
-        old.QueueFree();
-        var window = settings ? GameOverlayProvider.CreateSettingsMenu() : GameOverlayProvider.CreateMainMenu();
-        Action close = settings ? () => ReplaceMainView(false) : () => Close(UiWindowId.MainMenu);
-        if (window is MainMenu next) next.SettingsRequested += ShowSettings;
-        window.OnMenuClosed += close;
-        _closeHandlers[UiWindowId.MainMenu] = close;
-        _windows[UiWindowId.MainMenu] = window;
-        _pressedMenuActions.Clear();
-        _windowRow.AddChild(window);
-        Focus(UiWindowId.MainMenu);
-    }
-
-    internal Func<bool>? CancelGameplayAction { get; set; }
 
     private InputRestriction InputRestrictions =>
         (_requiredMessage ? InputRestriction.RequiredAcknowledgement : InputRestriction.None) |
-        (SettingsOpen && ((SettingsOverlayMenu)_windows[UiWindowId.MainMenu]).KeyBindingMenuController.IsCapturingInput
+        (_active?.View is SettingsOverlayMenu { IsCapturingInput: true }
             ? InputRestriction.BindingCapture : InputRestriction.None) |
         (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit ? InputRestriction.TextEntry : InputRestriction.None);
 
     public override void _Input(InputEvent @event)
     {
+        if (!_navigationEnabled) return;
         var restrictions = InputRestrictions;
         if ((restrictions & InputRestriction.BindingCapture) != 0) return;
-        if (_navigationEnabled && StationInput?.Invoke(@event, restrictions) == true)
+        foreach (var (action, actionName) in MenuActions)
+            if (@event.IsActionReleased(actionName)) _pressedMenuActions.Remove(action);
+
+        if (StationInput?.Invoke(@event, restrictions) == true)
         {
             GetViewport().SetInputAsHandled();
             return;
         }
-        foreach (var (action, actionName) in MenuActions)
-            if (@event.IsActionReleased(actionName)) _pressedMenuActions.Remove(action);
 
-        // Escape must run before focused buttons or text fields can consume ui_cancel.
-        if (_navigationEnabled)
-            foreach (var (action, actionName) in MenuActions)
-                if (action == UiWindowId.MainMenu && @event.IsActionPressed(actionName, true))
-                {
-                    if (!@event.IsEcho() && CancelGameplayAction?.Invoke() == true)
-                    {
-                        GetViewport().SetInputAsHandled();
-                        return;
-                    }
-                    _UnhandledInput(@event);
-                    return;
-                }
+        // Handle Escape before focused buttons or text fields can consume ui_cancel.
+        if (@event.IsActionPressed(MenuActions[UiWindowId.MainMenu], true))
+        {
+            HandleShortcut(@event, UiWindowId.MainMenu, restrictions);
+            return;
+        }
 
-        if (!_navigationEnabled || @event is not InputEventMouseButton { Pressed: true } mouse) return;
+        if (@event is not InputEventMouseButton { Pressed: true } mouse) return;
         if (mouse.ButtonIndex is not (MouseButton.Left or MouseButton.Right)) return;
         var focused = GetViewport().GuiGetFocusOwner();
         if (focused != null && !focused.GetGlobalRect().HasPoint(mouse.Position))
             focused.ReleaseFocus();
-        if (!_scrollContainer.GetGlobalRect().HasPoint(mouse.Position)) return;
-        var scrollbar = _scrollContainer.GetVScrollBar();
-        if (scrollbar.Visible && scrollbar.GetGlobalRect().HasPoint(mouse.Position)) return;
-
-        var order = _registry.FocusOrder;
-        for (var index = order.Count - 1; index >= 0; index--)
-        {
-            var id = order[index];
-            if (!_windows[id].GetGlobalRect().HasPoint(mouse.Position)) continue;
-            Focus(id);
-            break;
-        }
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
         if (!_navigationEnabled) return;
-
-        var restrictions = InputRestrictions;
         foreach (var (action, actionName) in MenuActions)
         {
             if (!@event.IsActionPressed(actionName, true)) continue;
-            if (!PlayerInputPolicy.AllowsMenuShortcut(restrictions, action == UiWindowId.MainMenu))
-            {
-                if ((restrictions & InputRestriction.RequiredAcknowledgement) != 0) GetViewport().SetInputAsHandled();
-                return;
-            }
-            GetViewport().SetInputAsHandled();
-            if (@event.IsEcho() || !_pressedMenuActions.Add(action)) return;
-            Activate(action);
-
+            HandleShortcut(@event, action, InputRestrictions);
             return;
         }
+    }
+
+    private void HandleShortcut(InputEvent input, UiWindowId action, InputRestriction restrictions)
+    {
+        var isMainMenu = action == UiWindowId.MainMenu;
+        if (!PlayerInputPolicy.AllowsMenuShortcut(restrictions, isMainMenu))
+        {
+            if (_requiredMessage) GetViewport().SetInputAsHandled();
+            return;
+        }
+        GetViewport().SetInputAsHandled();
+        if (input.IsEcho() || !_pressedMenuActions.Add(action)) return;
+        if (isMainMenu)
+        {
+            if (_active.HasValue)
+            {
+                CloseAll();
+                return;
+            }
+            if (CancelGameplayAction?.Invoke() == true) return;
+        }
+        Activate(action);
     }
 
     public override void _Notification(int what)
     {
         if (what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut)
             _pressedMenuActions.Clear();
-    }
-
-    private void Focus(UiWindowId id)
-    {
-        _registry.Focus(id);
-        _windows[id].ReleaseExternalFocus();
-        QueueEnsureFocusedWindowVisible();
-    }
-
-    private void FocusTopmost()
-    {
-        if (_registry.Topmost is { } id)
-        {
-            Focus(id);
-        }
-    }
-
-    private void QueueEnsureFocusedWindowVisible() => CallDeferred(nameof(EnsureFocusedWindowVisible));
-
-    private void RefreshScrollExtent()
-    {
-        // Refresh the wrapped content height before updating the vertical scroll extent.
-        _scrollContainer.GetMinimumSize();
-        _scrollContainer.QueueSort();
-        QueueEnsureFocusedWindowVisible();
-    }
-
-    private void EnsureFocusedWindowVisible()
-    {
-        if (_registry.Topmost is { } id)
-            _scrollContainer.EnsureControlVisible(_windows[id]);
     }
 
     private static GameOverlayMenu CreateWindow(UiWindowId id) => id switch

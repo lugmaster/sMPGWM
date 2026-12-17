@@ -6,10 +6,13 @@ namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 public partial class SettingsOverlayMenu : GameOverlayMenu
 {
     protected override string ScreenTitle => "Settings";
-    internal KeyBindingMenuController KeyBindingMenuController => GetNode<KeyBindingMenuController>("CenterContainer/MenuPanel/MarginContainer/RootContent/ContentContainer/SettingsTabMenu/KeybindingMenuContainer");
+    private KeyBindingMenuController _keyBindings = null!;
+    internal bool IsCapturingInput => _keyBindings.IsCapturingInput;
+
     protected override void OnReady()
     {
         base.OnReady();
-        KeyBindingMenuController.CaptureExcludedControl = GetNode<Godot.Control>("%CloseButton");
+        _keyBindings = GetNode<KeyBindingMenuController>("%ContentContainer/SettingsTabMenu/Keybindings");
+        _keyBindings.CaptureExcludedControl = GetNode<Godot.Control>("%CloseButton");
     }
 }

@@ -13,6 +13,8 @@ using sMPGWM.Scripts.ItemSystem.Hotbar;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.UiSystem;
+using sMPGWM.Scripts.UiSystem.HudSystem;
+using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 namespace sMPGWM.Tests;
 [Category("Godot")]
 public sealed class LocalBindingIntegrationTests
@@ -100,6 +102,41 @@ public sealed class LocalBindingIntegrationTests
             }
             session.NetworkManager.SynchronizationCoordinator!._PhysicsProcess(1d / 60);
             Assert.That(ship.ShipRuntime.ActiveBehaviours[0].DefinitionId, Is.EqualTo(item.GetAbility(0).AbilityId));
+        });
+    }
+
+    [Test]
+    public void EscapeCancelsHotbarTargetingBeforeOpeningMainMenu()
+    {
+        WithHost((session, world, canvas) =>
+        {
+            var ship = session.PlayerController.PlayerSession!.ControlledShip!;
+            var equipment = ship.EquipmentController;
+            const string slot = "hightech_slot_2";
+            var module = Support.ItemFixture.Place(ship.InventoryController.ItemStore, equipment.ItemContainer,
+                equipment.FindSlot(slot), "short_range_teleporter");
+            var hotbar = session.ItemHotbarController;
+            var transfers = (InventoryEquipmentTransferService)CanvasBinding(canvas, "_transfers")!;
+            var edit = transfers.OpenEditSession();
+            hotbar.SetEditSession(edit);
+            Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, ItemCellAddress.Equipment(slot), module.Id,
+                ship.InventoryController.Revision, equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+
+            var targeting = world.GetNode<AbilityTargetingController>("AbilityTargeting");
+            canvas.GetNode<PlayerHud>("%PlayerHud").HotbarControl.Icons[0].EmitSignal(Button.SignalName.Pressed);
+            Assert.That(targeting.IsTargeting, Is.True);
+
+            var viewport = canvas.GetViewport();
+            using var escape = new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true };
+            viewport.PushInput(escape, true);
+            Assert.That(targeting.IsTargeting, Is.False);
+            Assert.That(canvas.HasBlockingWindow, Is.False);
+            Assert.That(session.PlayerController.PlayerInputPolicy.CanControlPlayer, Is.True);
+            escape.Pressed = false;
+            viewport.PushInput(escape, true);
+            escape.Pressed = true;
+            viewport.PushInput(escape, true);
+            Assert.That(canvas.GetNode("%MenuHost/WindowScroll/WindowRow").GetChild(-1), Is.TypeOf<MainMenu>());
         });
     }
 

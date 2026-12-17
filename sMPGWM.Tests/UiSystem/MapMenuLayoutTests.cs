@@ -15,11 +15,10 @@ public sealed class MapMenuLayoutTests
             Position = new Vector2(0, 30), Size = boundary.Size,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
         };
-        var row = new HFlowContainer
+        var row = new CenterContainer
         {
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
-            Alignment = FlowContainer.AlignmentMode.Center
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter
         };
         boundary.AddChild(scroll);
         scroll.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);

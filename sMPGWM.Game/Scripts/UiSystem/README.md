@@ -7,8 +7,7 @@
 | Component | Responsibility |
 | --- | --- |
 | `UiCanvas` | Exposes four public menu operations and forwards UI requests; receives data through internal gameplay integration methods. |
-| `UiWindowManager` | Creates, closes, and focuses windows in centered, wrapping rows; handles menu shortcuts and scrolls focused windows into view. |
-| `UiWindowRegistry` | Tracks open window identities, focus order, and whether any window blocks player controls. Contains no Godot dependencies. |
+| `UiWindowManager` | Handles shortcuts and toolbar requests, displays one menu at a time and reports when menus block player controls. |
 | `PlayerInputPolicy` | Derives `CanControlPlayer` from an active session, no blocking windows, and no pending message acknowledgement. Contains no Godot dependencies. |
 | `InputController` | Gates continuous movement/combat input, clears outputs when blocked or unfocused, and suppresses mouse attacks over UI. |
 | `PlayerActionController` | Accepts hotbar activation requests and checks policy and current input availability before invoking gameplay. |
@@ -25,7 +24,7 @@
 | `MenuInteraction` | `menu_interaction` | Menu Interaction | Native UI control interaction. |
 | `InventoryInteraction` | `inventory_interaction` | Inventory Interaction | Inventory/equipment item manipulation and hotbar editing. |
 
-Sections appear only when they contain configured actions. Ability targeting still handles its existing mouse/Escape events, and native menu/inventory controls retain their existing handling. Primary and secondary fire remain unconsumed.
+Sections appear only when they contain configured actions. Right-click or Escape cancels ability targeting. Primary and secondary fire remain unconsumed.
 
 Bindings must be unique within a context, across both binding slots. Sharing between contexts is allowed. The same conflict check runs in the menu, configuration loading, and save/apply validation. This permits Action and Primary Fire to share left mouse without a special-case exception.
 
@@ -49,22 +48,22 @@ Visible hostile ships have thin red brackets. Selection doubles the bracket widt
 
 `MainGame` keeps the world in a window-filling `SubViewport` and renders UI through the single `UiCanvas` CanvasLayer in the root viewport. The project's `canvas_items` stretch mode keeps UI rendering at the window resolution. Inside `UiCanvas/Root`, scene-tree order defines the UI draw order: `Hudlayer` (including the hotbar), `MenuLayer`, then `ItemPointerOverlay`. These branches are Controls; individual HUD widgets and pointer visuals do not create CanvasLayers or override ordering with Z indices. Pointer visuals and their children ignore mouse input.
 
-`MenuLayer/UiContainer` defines the maximum visible area for overlay menus using proportional anchors: left 15%, top 11%, right 85%, bottom 88% of the UI root. This centers the menu area horizontally with equal 15% side margins and leaves space for HUD elements and follows the marked reference layout when the window resizes. The supported UI baseline is 1920x1080; smaller UI windows are outside the current support target. The world SubViewport follows the full-rect viewport container through `stretch = true`; both the container and `MainGame` use full-rect anchors. It clips its descendants; the menu host and window scroll surface fill this rectangle. Windows wrap into another row when they cannot fit beside the previous window. Tall content scrolls vertically within this area; horizontal scrolling is disabled. This layout boundary keeps inventory-to-hotbar click and native drag editing available without elevating the hotbar above menus. Adjust the container's anchors to change the allowed menu area.
+`MenuLayer/UiContainer` limits the menu area to the region between 15% and 85% of the UI width and between 11% and 88% of its height. This leaves space for the HUD and lets players drag items between Inventory and the hotbar. The supported UI baseline is 1920x1080. The world SubViewport follows the full-rect viewport container through `stretch = true`.
 
-- Inventory, Map, and Messages can coexist. Main menu is exclusive: opening it closes other windows. Activating another menu closes Main Menu and opens the requested menu. The toolbar remains interactive; the full-screen mouse input blocker is reserved for required message acknowledgements. Each menu blocks player controls.
-- `UiCanvas.OpenMenu(id)` creates one instance or activates the existing instance and scrolls it into view. Window activation tracks window order independently of GUI keyboard focus; it never selects Close automatically. Activation preserves focus within that window and releases focus belonging to other controls.
-- `UiCanvas.CloseMenu(id)` closes that window; `ToggleMenu(id)` opens or closes it. Close buttons close their own window.
-- `UiCanvas.CloseAllMenus()` closes every window.
-- Clicking a window updates focus without changing its position in the row. Escape toggles Main Menu: it closes all other windows and opens Main Menu on one press, or closes Main Menu if it is already open.
+- Only one menu is visible. A menu shortcut or toolbar icon replaces the current menu in one step. Player controls stay blocked throughout the switch.
+- Escape (the default `MainMenu` shortcut) closes the current menu, including Settings. During ability targeting it cancels the pending action and leaves menus closed. With no menu or action to dismiss, Escape opens Main Menu. The Main Menu icon switches directly to Main Menu.
+- The Settings close button returns to Main Menu. Other close buttons dismiss the menu.
+- `UiCanvas.OpenMenu(id)` opens the requested menu or keeps the current instance if already open. It preserves focus inside the menu and releases outside focus.
+- `UiCanvas.CloseMenu(id)` closes the specified menu if active. `ToggleMenu(id)` opens or closes it. `CloseAllMenus()` dismisses the active menu.
 - Mouse clicks use Godot 4.6's native focus behavior: buttons retain hover/pressed feedback without a forced keyboard outline. Tab/arrow navigation and Enter/Space activation retain visible keyboard focus across start menus, overlays, HUD buttons, item cells, and message controls. Search takes focus on click; clicking elsewhere releases it, while wheel scrolling preserves it. Decorative controls never receive focus. During flight, Tab, Shift+Tab and Space drive targeting and afterburner without also moving focus or pressing a HUD button. Opening a menu restores keyboard navigation.
 - Escape is handled before focused GUI controls can consume it, including after clicking a hotbar button or while editing search text. Other menu shortcuts use unhandled input so text entry retains shortcut letters.
 - Menu shortcuts execute once per press and require release before another toggle. Duplicate non-repeat key events and keyboard auto-repeat are ignored. Releases are tracked before GUI handling; disabling navigation or losing application/window focus clears the guards. No timed cooldown is used.
-- Closing the final blocking window restores player controls only if the session is active.
-- Entering `Inactive` closes windows and prevents reopening them.
-- HUD processing continues while windows are open. Inventory keeps hotbar buttons interactive for editing while activation stays blocked; other blocking windows alone disable them.
+- Closing the menu restores player controls only if the session and other input rules allow it.
+- Entering `Inactive` closes the menu and prevents reopening it.
+- The HUD stays active while a menu is open. Inventory keeps hotbar buttons available for editing. All menus block hotbar activation.
 - Held movement resumes when controls become available. Held combat actions require release and a fresh press.
 
-Windows use an `HFlowContainer` inside a vertical-only `ScrollContainer` constrained by `UiContainer`. Each row is centered horizontally within the usable area (excluding the vertical scrollbar), with 20-pixel horizontal and vertical gaps. Windows remain in opening order and wrap beneath the previous row when the next window cannot fit. A shorter window is centered vertically alongside its neighbors. The whole flow is centered vertically when it fits. Opening, closing, content size changes, and viewport resizing automatically update placement. The window manager refreshes scroll extents when the content minimum size changes and scrolls focused windows into view. Empty content is hidden so the scroll container does not intercept HUD or world input.
+A `CenterContainer` centers the menu in a vertical-only `ScrollContainer`. Each newly opened menu starts at the top. The scroll container hides when empty so it cannot intercept HUD or world input. Inventory stays in the scene tree while hidden to reuse its controls on the next visit.
 
 Placement changes are immediate. Window dragging, resizing, and modal dialogs are deferred. Items support click pickup/placement and native Godot drag-and-drop. The inventory uses eight columns.
 
@@ -82,7 +81,7 @@ The Ship equipment tab includes the Weapon Fixture. The Weapons tab uses a VBox 
 
 Inventory-specific lifecycle and application focus authorize/revoke domain edit sessions independently of other blocking windows. Map alone does not authorize inventory edits. The public canvas boundary remains its four menu operations. Shared item presentation adds resource-loaded textures, neutral missing-icon placeholders, tooltips, and bottom-right quantities through generic `ClickableIcon.SetDisplay` input. Stackable items show quantities including one; nonstackable and empty cells have no badge. Large counts truncate to compact labels through the full `long` range, while tooltips retain exact quantities and configured stack-limit information. The delayed Godot popup uses an input-ignoring themed label and is dismissed on rebinding, focus loss, or closure; `DismissTooltip` also closes tooltips when placement starts. Tooltip data remains available with activation disabled.
 
-`ItemInteractionController` owns one pending source shared by inventory, equipment, and hotbar views, with explicit idle, click-placement, and native-drag modes. It captures location/entity expectations, revisions, edit session, and mapping version; the transfer coordinator owns placement rules. `InventoryMenu` captures the displayed target on press and submits on release, with a pointer-ignoring preview, source highlight, and validated hover feedback. Successful click placement ends carrying; incompatible/full-stack click targets retain it. Source/outside/right clicks, toolbar changes, snapshot refresh, focus loss, closure, and session revocation cancel pending interactions. Placement and cancellation consume pointer events; toolbar clicks still perform their normal operation. Escape replaces inventory with Main Menu through the window manager and cancels carrying. These internal hooks preserve the four public canvas operations.
+`ItemInteractionController` owns one pending source shared by inventory, equipment, and hotbar views, with explicit idle, click-placement, and native-drag modes. It captures location/entity expectations, revisions, edit session, and mapping version; the transfer coordinator owns placement rules. `InventoryMenu` captures the displayed target on press and submits on release, with a pointer-ignoring preview, source highlight, and validated hover feedback. Successful click placement ends carrying; incompatible/full-stack click targets retain it. Source/outside/right clicks, toolbar changes, snapshot refresh, focus loss, closure, and session revocation cancel pending interactions. Placement and cancellation consume pointer events; toolbar clicks still perform their normal operation. Escape closes Inventory and cancels carrying. These internal hooks preserve the four public canvas operations.
 
 `ItemCellBinding` supplies the storage location or hotbar position, entity expectation, and revision for every interactive cell. Cells forward Godot GUI and drag callbacks and tree exit notifications through C# events and delegates registered once at creation. The menu retains source and hover controls directly. While carrying an item, `ItemPointerOverlay` positions the preview and checks which control and binding are under the pointer. A change to either triggers fresh placement feedback, including when a pooled inventory cell changes during scrolling. Hotbar control references are cached. All handlers detach on cell removal or view teardown.
 
@@ -102,7 +101,7 @@ New players receive standard components and Vulcan Mk1 with an empty inventory. 
 
 ## Messages and HUD toolbar
 
-The upper-right toolbar reads left to right as Messages (including the unread badge), separator, Inventory, Map, Main Menu. All controls use medium icons and named tooltips with configured shortcuts. `MessageMenu` is intentionally unbound in Input Map. The HUD forwards activation through `UiCanvas` to the same internal `UiWindowManager.Activate` operation used by keyboard dispatch. Keyboard repeat/release and text-entry guards stay at the keyboard boundary. Main Menu activation replaces all existing windows with Main Menu immediately; activating it again closes it. Other toolbar buttons and menu shortcuts replace Main Menu with the requested window. Main Menu blocks gameplay and hotbar activation while leaving toolbar navigation available. Empty HUD anchor space ignores mouse input.
+The upper-right toolbar shows Messages (including the unread badge), a separator, Inventory, Map and Main Menu. Each icon has a tooltip with its configured shortcut. `MessageMenu` has no default shortcut. `UiCanvas` forwards icon clicks to `UiWindowManager.Activate`. Selecting the active Inventory, Map or Main Menu again closes it. Selecting Messages again reveals the first unread message. Empty HUD anchor space ignores mouse input.
 
 `MessageController` owns messages, read flags, and outstanding acknowledgements for each gameplay manager lifetime and is the boundary to the message UI. Register a `MessageSender`, then call `GamePlayManager.Instance.MessageController.Receive(id, senderId, subject, body, MessageType.NonBlocking)` (or `Blocking`). Nonblocking messages default to no outstanding acknowledgement. Immutable snapshots provide sorted messages and unread totals. Duplicate IDs are no-ops; publication rejects nested writes and isolates observer errors.
 
@@ -116,11 +115,11 @@ Startup receives exactly one nonblocking System message: `Welcome` / `Welcome, t
 
 ## Adding features
 
-The public window boundary is `UiCanvas.OpenMenu`, `CloseMenu`, `ToggleMenu`, and `CloseAllMenus`. Window manager operations, HUD configuration, and gameplay integration members are internal; event-forwarding helpers are private. Godot lifecycle overrides remain public. The registry and scene provider are internal, with `InternalsVisibleTo` granting NUnit access to the registry's state logic.
+The public window boundary is `UiCanvas.OpenMenu`, `CloseMenu`, `ToggleMenu`, and `CloseAllMenus`. Window manager operations, HUD configuration and gameplay integration members are internal. Event-forwarding helpers are private. Godot lifecycle overrides remain public.
 
 Window identities and Godot Input Map actions share exactly the same names: `UiWindowId.InventoryMenu`, `MapMenu`, `MainMenu`, and `MessageMenu`. The manager enumerates the enum to derive cached `StringName` values and tracks held actions using enum values. There is no separate action-name list or string switch.
 
-To add a menu, create an inherited `game_overlay_menu.tscn` scene and a script extending `GameOverlayMenu`. Add its enum value (for example, `SkillTreeMenu`), its scene creation method and factory case, and an identically named Input Map action with the desired hotkey. Inventory and Map actions toggle the matching window; Messages opens/focuses and selects the first unread message; `MainMenu` toggles the exclusive main menu, including when Escape is pressed while another window is open. When renaming an enum value, update the Input Map entry too; the configuration test checks their alignment. Keep window navigation inside the UI. The registry supports nonblocking windows, although all current factory cases use blocking windows.
+To add a menu, create an inherited `game_overlay_menu.tscn` scene and a script extending `GameOverlayMenu`. Add its enum value, scene creation method, factory case and an identically named Input Map action with the desired hotkey. When renaming an enum value, update the Input Map entry too. `UiBoundaryTests` checks their alignment.
 
 For example, gameplay code holding a canvas reference opens inventory with `canvas.OpenMenu(UiWindowId.InventoryMenu)`.
 

@@ -90,7 +90,6 @@ public partial class UiCanvas : CanvasLayer
     }
 
     private void RefreshMessages(MessageSnapshot snapshot) => _playerHud.SetUnreadMessages(snapshot.UnreadCount);
-    private void CancelItemInteraction() => _inventoryMenu?.CancelInteraction();
     private void ActivateMenu(UiWindowId id) => _windowManager.Activate(id);
     private void SelectFirstUnread() => _messageMenu?.SelectFirstUnread();
     private void AcknowledgeMessage() => MessageAcknowledged?.Invoke();
@@ -144,7 +143,6 @@ public partial class UiCanvas : CanvasLayer
         InitializeStationPresentation();
         _playerHud.MenuRequested += ActivateMenu;
         _windowManager.MessagesActivated += SelectFirstUnread;
-        _windowManager.MenuActivating += CancelItemInteraction;
         _playerHud.HotbarSlotPressed += RequestHotbarAction;
         _windowManager.BlockingChanged += OnBlockingChanged;
         _windowManager.WindowOpening += OnWindowOpening;
@@ -161,7 +159,6 @@ public partial class UiCanvas : CanvasLayer
         _sensors = null;
         _playerHud.MenuRequested -= ActivateMenu;
         _windowManager.MessagesActivated -= SelectFirstUnread;
-        _windowManager.MenuActivating -= CancelItemInteraction;
         _playerHud.HotbarSlotPressed -= RequestHotbarAction;
         _windowManager.BlockingChanged -= OnBlockingChanged;
         _windowManager.WindowOpening -= OnWindowOpening;
@@ -386,7 +383,6 @@ public partial class UiCanvas : CanvasLayer
 
     private void OnWindowOpening(UiWindowId id, GameOverlayMenu window)
     {
-        CancelItemInteraction();
         if (id == UiWindowId.MapMenu)
         {
             _mapMenu = (MapMenu)window;
