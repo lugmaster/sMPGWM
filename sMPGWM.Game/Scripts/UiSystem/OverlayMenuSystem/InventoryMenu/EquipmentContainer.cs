@@ -20,6 +20,10 @@ public partial class EquipmentContainer : TabContainer
     private FixtureEquipmentPanel _tools = null!;
     internal ShipStatsPanel Stats { get; private set; } = null!;
     internal IReadOnlyList<ClickableIcon> Cells => _cells;
+    internal IReadOnlyList<ClickableIcon> ConsumableCells => _tools.ConsumableCells;
+
+    internal void RenderConsumables(EquipmentSnapshot snapshot, InventorySystem.InventorySnapshot inventory) =>
+        _tools.RenderConsumables(snapshot, inventory);
     internal event Action<ClickableIcon>? CellCreated;
     internal event Action? ViewChanging;
 
@@ -45,7 +49,7 @@ public partial class EquipmentContainer : TabContainer
     internal void RenderGroups(IReadOnlyList<EquipmentSlotDefinition> definitions, EquipmentSnapshot snapshot, NetworkManager? network)
     {
         _weapons.RenderGroups(definitions, snapshot, network);
-        _tools.RenderGroups(definitions, snapshot, network);
+
     }
 
     private void OnTabChanged(long index)
@@ -60,6 +64,7 @@ public partial class EquipmentContainer : TabContainer
         _tools.Render(definitions, snapshot);
         var weaponIndex = 0;
         var toolIndex = 0;
+        var upgraded = WeaponSlotPolicy.HasHeavyUpgrade(snapshot.Slots);
         for (var index = 0; index < definitions.Count; index++)
         {
             var definition = definitions[index];
@@ -68,7 +73,18 @@ public partial class EquipmentContainer : TabContainer
             icon.IconSize = IconSize.Compact;
             if (!definition.IsFixtureSlot)
                 icon.Binding = ItemCellBinding.Equipment(definition.Key, snapshot.Slots[index], snapshot.Revision);
-            visuals.Apply(icon, snapshot.Slots[index], definition.DisplayName);
+            var heavy = definition.Key == "weapon_2" && upgraded;
+            var label = heavy ? "Heavy weapon" : definition.DisplayName;
+            visuals.Apply(icon, snapshot.Slots[index], label);
+            if (snapshot.Slots[index] == null && (definition.IsFixtureSlot || definition.AcceptedCategory == "hightech_slot"))
+            {
+                var category = definition.IsWeaponSlot
+                    ? weaponIndex == 0 ? "medium_weapon" : heavy ? "heavy_weapon" : "light_weapon"
+                    : definition.AcceptedCategory;
+                var texture = ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.GetById(category));
+                icon.SetDisplay(texture, new IconDisplayData(label));
+                icon.DisplayModulate = icon.Modulate = new Color(.65f, .8f, 1f, .5f);
+            }
             if (definition.IsWeaponSlot) weaponIndex++;
             else if (definition.IsToolSlot) toolIndex++;
         }
@@ -108,6 +124,11 @@ public partial class EquipmentContainer : TabContainer
             cell.LabelText = definition.DisplayName;
             _cells.Add(cell.Cell);
             _shipSlots.AddChild(cell);
+            if (definition.AcceptedCategory == "hightech_slot")
+            {
+                cell.GetNode<Label>("%Label").AddThemeColorOverride("font_color", new Color(.45f, .92f, 1f));
+                _shipSlots.MoveChild(cell, definition.Key == "hightech_slot_1" ? 0 : 1);
+            }
         }
         CellCreated?.Invoke(_cells[index]);
     }

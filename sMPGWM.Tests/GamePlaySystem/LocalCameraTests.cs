@@ -29,7 +29,7 @@ public class LocalCameraTests
         var hud = new PlayerHud();
         var windows = new UiWindowManager();
         var hotbar = new HotbarControl();
-        var buttons = new HBoxContainer();
+        var buttons = new GridContainer { Columns = 10 };
         SetField(hotbar, "_buttonContainer", buttons);
         SetField(hud, "_hotbarControl", hotbar);
         SetField(canvas, "_playerHud", hud);

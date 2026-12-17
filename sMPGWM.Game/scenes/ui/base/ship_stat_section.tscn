@@ -1,16 +1,16 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://vvx0dbm4xyci"]
 
-[node name="StatSection" type="VBoxContainer"]
+[node name="StatSection" type="VBoxContainer" unique_id=770085182]
 size_flags_horizontal = 3
 theme_override_constants/separation = 3
 
-[node name="Heading" type="Label" parent="."]
+[node name="Heading" type="Label" parent="." unique_id=1311462004]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
 text_overrun_behavior = 3
 
-[node name="Grid" type="GridContainer" parent="."]
+[node name="Grid" type="GridContainer" parent="." unique_id=1369103447]
 layout_mode = 2
 theme_override_constants/h_separation = 4
 theme_override_constants/v_separation = 3

@@ -68,9 +68,13 @@ public class DefinitionLoadout : ILoadout
         }
         finally { store.DestroyContainer(staging); }
         if (equippedAny)
-        {
             equipment.ApplyWeaponGroupDefinition(Copy(definition.PrimaryWeapons), Copy(definition.SecondaryWeapons));
-            equipment.ApplyToolGroupDefinition(Copy(definition.PrimaryTools), Copy(definition.SecondaryTools));
+        foreach (var selection in definition.SelectedAbilities)
+        {
+            if (selection.Kind != AbilitySourceKind.Consumable) continue;
+            var selected = equipment.SetConsumable(selection.Key, true, equipment.Revision);
+            if (selected is not (TransferResult.Success or TransferResult.NoChange))
+                throw new InvalidOperationException($"Could not equip consumable '{selection.Key}': {selected}.");
         }
         foreach (var entry in Inventory.Items)
         {

@@ -76,7 +76,7 @@ public sealed class ShieldGameplayIntegrationTests
             hotbar.SetEditSession(edit);
             Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, slot, generator.Id, ship.InventoryController.Revision,
                 ship.EquipmentController.Revision)), Is.EqualTo(HotbarResult.Success));
-            network.RequestAbilitySelection(hotbar.CaptureAbilitySelection());
+            network.RequestAbilitySelection(hotbar.CaptureAbilitySelection(), hotbar.CaptureToolSelection());
             canvas.BindHotbar(hotbar, System.Array.Empty<IconDefinition>());
             var view = canvas.GetNode<HotbarControl>("%PlayerHud/HotbarAnchor/HotbarControl");
             Assert.That(view.Icons[0].Icon, Is.SameAs(GameplayDefinitions.Current.AbilityDefinitions.GetById("shieldCapacityBoost").Icon!.IconTexture));
@@ -95,7 +95,7 @@ public sealed class ShieldGameplayIntegrationTests
             var receive = typeof(NetworkManager).GetMethod("QueueAbility", BindingFlags.NonPublic | BindingFlags.Instance)!;
             var shipIndex = network.GetNetworkEntityIndex(ship.EntityId);
             receive.Invoke(network, new object[] { 1, sync.SessionWireIdentity, 1L, shipIndex,
-                session.PlayerController.PlayerSession.ControlGeneration, shipIndex, "shieldCapacityBoost", "shield_generator", (long)generator.Id.Value, (int)AbilitySourceKind.Equipment });
+                session.PlayerController.PlayerSession.ControlGeneration, shipIndex, "shieldCapacityBoost", "shield_generator", (long)generator.Id.Value, (int)AbilitySourceKind.Equipment, false, 0f, 0f });
             sync._PhysicsProcess(1d / 60);
             Assert.That(ship.ShipRuntime.ActiveBehaviours[0].Deadline, Is.EqualTo(deadline));
             for (var step = 0; step < 6; step++) sync._PhysicsProcess(1d / 60);
@@ -120,7 +120,7 @@ public sealed class ShieldGameplayIntegrationTests
                      })
             {
                 receive.Invoke(network, new object[] { 1, invalid.Session, 1000L, invalid.Caster,
-                    invalid.Generation, invalid.Target, "shieldCapacityBoost", "shield_generator", (long)generator.Id.Value, (int)AbilitySourceKind.Equipment });
+                    invalid.Generation, invalid.Target, "shieldCapacityBoost", "shield_generator", (long)generator.Id.Value, (int)AbilitySourceKind.Equipment, false, 0f, 0f });
                 Assert.That(network.GameplaySimulation.AbilityCommandProcessor.Count, Is.Zero, "Invalid numeric references must be rejected before command admission.");
             }
             ally.Teleport(ship.Position + new Vector2(100, 0), 0, Vector2.Zero);
@@ -164,7 +164,7 @@ public sealed class ShieldGameplayIntegrationTests
             sync._PhysicsProcess(1d / 60);
             Assert.That(ship.ShipRuntime.ActiveBehaviours[0].Deadline, Is.EqualTo(before));
             ship.ShipRuntime.AbilityGrants.SetSource("skill:pilot", new[] { "shieldCapacityBoost" });
-            network.RequestAbilitySelection([new("shieldCapacityBoost", AbilitySourceKind.Grant, "skill:pilot")]);
+            network.RequestAbilitySelection([new("shieldCapacityBoost", AbilitySourceKind.Grant, "skill:pilot")], Scripts.ToolSystem.ToolSelection.None);
             for (var step = 0; step < 6; step++) sync._PhysicsProcess(1d / 60);
             network.ActivateAbility("shieldCapacityBoost", ship.EntityId, AbilitySource.Grant("skill:pilot"));
             sync._PhysicsProcess(1d / 60);
@@ -200,7 +200,7 @@ public sealed class ShieldGameplayIntegrationTests
             var requestField = typeof(NetworkManager).GetField("_nextRequest", BindingFlags.NonPublic | BindingFlags.Instance)!;
             var rejectedRequest = (long)requestField.GetValue(network)!;
             receive.Invoke(network, new object[] { 1, sync.SessionWireIdentity, rejectedRequest, shipIndex,
-                generation, removedIndex, "shieldCapacityBoost", "shield_generator", (long)generator.Id.Value, (int)AbilitySourceKind.Equipment });
+                generation, removedIndex, "shieldCapacityBoost", "shield_generator", (long)generator.Id.Value, (int)AbilitySourceKind.Equipment, false, 0f, 0f });
             Assert.That(feedback[^1], Is.EqualTo(AbilityActivationResult.TargetIsNotALivingAlly), "Duplicate requests retain their terminal result.");
             Assert.That(feedback.Count, Is.EqualTo(3));
             for (var step = 0; step < 6; step++) sync._PhysicsProcess(1d / 60);
@@ -208,7 +208,7 @@ public sealed class ShieldGameplayIntegrationTests
             var unknownRequest = rejectedRequest + 1;
             requestField.SetValue(network, unknownRequest);
             receive.Invoke(network, new object[] { 1, sync.SessionWireIdentity, unknownRequest, shipIndex,
-                generation, int.MaxValue, "shieldCapacityBoost", "shield_generator", (long)generator.Id.Value, (int)AbilitySourceKind.Equipment });
+                generation, int.MaxValue, "shieldCapacityBoost", "shield_generator", (long)generator.Id.Value, (int)AbilitySourceKind.Equipment, false, 0f, 0f });
             Assert.That(feedback, Is.EqualTo(new[] { AbilityActivationResult.TargetIsNotALivingAlly }),
                 "An index removed from the host map must also receive terminal feedback.");
             Assert.That(network.GameplaySimulation.AbilityCommandProcessor.Count, Is.Zero);

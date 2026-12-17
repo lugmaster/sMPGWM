@@ -43,6 +43,18 @@ public sealed class ItemHotbarController : IDisposable
         InvalidateAvailability();
     }
 
+    private bool _miningActive;
+    private bool _repairActive;
+    internal bool IsToolActive(string key) => key == "tool_1" ? _miningActive : _repairActive;
+
+    internal void RefreshTools(bool mining, bool repair)
+    {
+        if (_miningActive == mining && _repairActive == repair) return;
+        _miningActive = mining;
+        _repairActive = repair;
+        NotifyChanged();
+    }
+
     public bool IsBound => _inventory != null && _equipment != null;
 
     public ItemHotbarController(IItemTransfers transfers, Action<Exception>? reportError = null)
@@ -55,7 +67,7 @@ public sealed class ItemHotbarController : IDisposable
     // TEST-SUPPORT: HOTBAR-SEED-CONTROLLER-*
     // Tests: sMPGWM.Tests.ItemSystem.ItemHotbarTests
     // Tests: sMPGWM.Tests.UiSystem.ItemInteractionControllerTests
-    // Tests: sMPGWM.Tests.NetworkSystem.WeaponFixtureReplicationTests
+    // Tests: sMPGWM.Tests.NetworkSystem.EquipmentConfigurationReplicationTests
     internal ItemHotbarController(ItemHotbarState state, IInventoryView inventory, IEquipmentView equipment,
         IItemTransfers transfers, Action<Exception>? reportError = null)
         : this(state, transfers, reportError) => AttachViews(inventory, equipment);
@@ -162,6 +174,11 @@ public sealed class ItemHotbarController : IDisposable
             for (var slot = 0; slot < _equipment.Definitions.Count; slot++)
             {
                 if (_equipment.EquipmentSnapshot.Slots[slot] is not { } item) continue;
+                if (item.ItemDefinition is ToolItemDefinition)
+                {
+                    if (position == ItemHotbarState.PositionCount) return;
+                    _state.Assign(ulong.MaxValue, _state.Revision, position++, new ToolHotbarBinding(_equipment.Definitions[slot].Key));
+                }
                 foreach (var ability in item.ItemDefinition.AbilityIds)
                 {
                     if (SupportsAbility?.Invoke(ability) == false) continue;
@@ -178,6 +195,15 @@ public sealed class ItemHotbarController : IDisposable
 
     public IReadOnlyList<HotbarBinding?> Entries => _state.Entries;
     public ItemHotbarSnapshot CaptureState() => new(_state.Revision, _state.Entries);
+
+    internal ToolSystem.ToolSelection CaptureToolSelection()
+    {
+        var tools = ToolSystem.ToolSelection.None;
+        for (var index = 0; index < _state.Entries.Count; index++)
+            if (_state.Entries[index] is ToolHotbarBinding tool)
+                tools |= tool.SlotKey == "tool_1" ? ToolSystem.ToolSelection.Mining : ToolSystem.ToolSelection.Repair;
+        return tools;
+    }
 
     public AbilitySelectionEntry[] CaptureAbilitySelection()
     {
@@ -209,6 +235,7 @@ public sealed class ItemHotbarController : IDisposable
             var slotKey = binding switch
             {
                 EquipmentAbilityHotbarBinding ability => ability.SlotKey,
+                ToolHotbarBinding tool => tool.SlotKey,
                 WeaponHotbarBinding weapon => weapon.SlotKey,
                 _ => null
             };
@@ -324,6 +351,14 @@ public sealed class ItemHotbarController : IDisposable
     public HotbarResult ValidateAssignment(HotbarAssignmentRequest request) => EvaluateAssignment(request, false);
     public HotbarResult Assign(HotbarAssignmentRequest request) => EvaluateAssignment(request, true);
 
+    internal HotbarResult AssignConsumable(ulong session, long revision, int position, string definitionId, bool commit)
+    {
+        if (_equipment == null || !ItemHotbarPolicy.IsEquipped(_equipment, definitionId)) return HotbarResult.IneligibleSource;
+        var binding = new ConsumableHotbarBinding(definitionId);
+        return commit ? _state.Assign(session, revision, position, binding) :
+            _state.ValidateAssignment(session, revision, position, binding);
+    }
+
     private HotbarResult EvaluateAssignment(HotbarAssignmentRequest request, bool commit)
     {
         var available = EditAvailability;
@@ -347,12 +382,13 @@ public sealed class ItemHotbarController : IDisposable
             _equipment!.EquipmentSnapshot.Slots[FindEquipmentSlot(source.EquipmentSlotKey!)];
         var definition = sourceEntity!.ItemDefinition;
         var current = _state.Entries[position];
-        if (ItemHotbarPolicy.IsConsumable(definition.CategoryName))
+        if (definition is ConsumableItemDefinition)
+            return AssignConsumable(session, hotbarRevision, position, definition.Id, commit);
+        if (source.EquipmentSlotKey is { } toolSlot && definition is ToolItemDefinition)
         {
-            if (current is ConsumableHotbarBinding consumable && consumable.DefinitionId == definition.Id)
-                return HotbarResult.NoChange;
-            return commit ? _state.Assign(session, hotbarRevision, position, new ConsumableHotbarBinding(definition.Id)) :
-                HotbarResult.Success;
+            var tool = new ToolHotbarBinding(toolSlot);
+            if (current == tool) return HotbarResult.NoChange;
+            return commit ? _state.Assign(session, hotbarRevision, position, tool) : HotbarResult.Success;
         }
         if (source.EquipmentSlotKey is { } slotKey && ItemHotbarPolicy.IsWeapon(definition.CategoryName))
         {
@@ -425,10 +461,16 @@ public sealed class ItemHotbarController : IDisposable
                 foreach (var entity in inventorySnapshot.Slots)
                     if (entity?.DefinitionId == consumable.DefinitionId) quantity = checked(quantity + entity.Count);
                 var consumableDefinition = GameplayDefinitions.Current.Items.GetById(consumable.DefinitionId);
-                var consumableAvailable = quantity > 0;
+                var consumableAvailable = quantity > 0 && ItemHotbarPolicy.IsEquipped(_equipment!, consumable.DefinitionId);
                 foreach (var id in consumableDefinition.AbilityIds)
                     if (AbilityAvailable?.Invoke(id) == false || SupportsAbility?.Invoke(id) == false) consumableAvailable = false;
                 return new(consumable.DefinitionId, quantity, consumableDefinition.DisplayName, consumableAvailable);
+            case ToolHotbarBinding tool:
+                var toolSlot = FindEquipmentSlot(tool.SlotKey);
+                if (toolSlot < 0) return new(null, null, tool.SlotKey, false);
+                var laser = equipmentSnapshot.Slots[toolSlot];
+                return new(laser?.DefinitionId, null, _equipment!.Definitions[toolSlot].DisplayName,
+                    laser?.ItemDefinition is ToolItemDefinition && _cachedEquipmentAvailability);
             case WeaponHotbarBinding weapon:
                 var index = FindEquipmentSlot(weapon.SlotKey);
                 if (index < 0) return new(null, null, weapon.SlotKey, false);

@@ -56,6 +56,22 @@ public sealed class ItemDefinitionSchemaTests
         Assert.That(energy.EnergyPerShot, Is.EqualTo(4));
     }
 
+    [TestCase("ArmorFlat", "-1")]
+    [TestCase("EnergyConsumption", "-1")]
+    [TestCase("EnergyProductionFraction", "-0.1")]
+    [TestCase("HeavyWeaponUpgrade", "1")]
+    [TestCase("WeaponSlots", "3")]
+    [TestCase("ToolSlots", "1")]
+    [TestCase("CanStack", "true")]
+    [TestCase("StackLimit", "2")]
+    [TestCase("AbilityIds", "['cloak','cloak']")]
+    public void InvalidHightechValuesAreRejectedByBothSchemasAndParser(string field, string json)
+    {
+        var document = Read("hightech_slot");
+        document["Items"]![0]![field] = JToken.Parse(json);
+        AssertRejected(document, "hightech_slot");
+    }
+
     [Test]
     public void IntegralNumericTokensAgreeBetweenSchemasAndParser()
     {
@@ -64,11 +80,11 @@ public sealed class ItemDefinitionSchemaTests
         var weapon = (WeaponItemDefinition)AssertAccepted(weaponDocument, "light_weapon")["vulcan_mk1"];
         Assert.That(((AmmunitionSupplyDefinition)weapon.Supply).AmmoCapacity, Is.EqualTo(60));
 
-        var fixtureDocument = GameplayTestData.Read("items/weapon_fixture.yml", "items/weapon_fixture.schema.yml");
-        fixtureDocument["Items"]![0]!["WeaponSlots"] = 9d;
-        var fixtures = AssertAccepted(fixtureDocument, "weapon_fixture");
+        var fixtureDocument = GameplayTestData.Read("items/tool_fixture.yml", "items/tool_fixture.schema.yml");
+        fixtureDocument["Items"]![0]!["ToolSlots"] = 9d;
+        var fixtures = AssertAccepted(fixtureDocument, "tool_fixture");
         var fixtureId = (string)fixtureDocument["Items"]![0]!["Id"]!;
-        Assert.That(((WeaponFixtureItemDefinition)fixtures[fixtureId]).WeaponSlots, Is.EqualTo(9));
+        Assert.That(((ToolFixtureItemDefinition)fixtures[fixtureId]).ToolSlots, Is.EqualTo(9));
 
         var resourceDocument = GameplayTestData.Read("items/resources.yml", "items/resources.schema.yml");
         var resource = (JObject)resourceDocument["Items"]![0]!;

@@ -10,14 +10,21 @@ public partial class InputController : AbstractSingleton<InputController>
 {
     private static readonly ContextLogger Log = new(nameof(InputController));
     public event Action<Vector2>? TargetSelectionRequested;
+    public event Action<int>? HotbarRequested;
+    private static readonly StringName[] HotbarActions = BuildHotbarActions();
+
+    private static StringName[] BuildHotbarActions()
+    {
+        var actions = new StringName[ItemSystem.Hotbar.ItemHotbarState.PositionCount];
+        for (var index = 0; index < actions.Length; index++) actions[index] = "Hotbar" + (index + 1);
+        return actions;
+    }
     public Vector2 Direction { get; private set; } = Vector2.Zero;
     
     public bool PrimaryFirePressed { get; private set; }
     public bool SecondaryFirePressed { get; private set; }
     public bool ReloadWeaponsJustPressed { get; private set; }
     private bool _reloadWasHeld;
-    public bool SwitchFixtureJustPressed { get; private set; }
-    private bool _switchFixtureWasHeld;
     public bool ActionButtonPressed { get; private set; }
     public bool RotateShipButtonPressed { get; private set; }
     public bool MainMenuJustPressed { get; private set; }
@@ -36,7 +43,6 @@ public partial class InputController : AbstractSingleton<InputController>
     private readonly HoldInputMode _primaryFireInput = new("PrimaryFire");
     private readonly HoldInputMode _secondaryFireInput = new("SecondaryFire");
     private readonly HoldInputMode _reloadInput = new("ReloadWeapons");
-    private readonly HoldInputMode _switchFixtureInput = new("SwitchFixture");
     private readonly HoldInputMode _actionInput = new("Action");
     private readonly HoldInputMode _afterBurnerInput = new("AfterBurner");
     private readonly HoldInputMode _rotateShipInput = new("RotateShip");
@@ -60,7 +66,18 @@ public partial class InputController : AbstractSingleton<InputController>
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (!IsGameplayInputAvailable || _isPointerOverUi() ||
+        if (!IsGameplayInputAvailable || !input.IsPressed() || input.IsEcho()) return;
+        if (input is InputEventKey or InputEventMouseButton)
+        {
+            for (var index = 0; index < HotbarActions.Length; index++)
+            {
+                if (!input.IsActionPressed(HotbarActions[index], false, true)) continue;
+                HotbarRequested?.Invoke(index);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+        }
+        if (_isPointerOverUi() ||
             !input.IsActionPressed("SelectTarget", false, true)) return;
         var position = input is InputEventMouseButton mouse ? mouse.Position : GetViewport().GetMousePosition();
         TargetSelectionRequested?.Invoke(position);
@@ -76,7 +93,6 @@ public partial class InputController : AbstractSingleton<InputController>
         _inputModes.Add(_primaryFireInput);
         _inputModes.Add(_secondaryFireInput);
         _inputModes.Add(_reloadInput);
-        _inputModes.Add(_switchFixtureInput);
         _inputModes.Add(_rotateShipInput);
         _inputModes.Add(_afterBurnerInput);
         _inputModes.Add(_breakInput);
@@ -113,7 +129,7 @@ public partial class InputController : AbstractSingleton<InputController>
             if (pointerBlocked && (_inputModes[index] == _actionInput ||
                                    _inputModes[index] == _primaryFireInput ||
                                    _inputModes[index] == _secondaryFireInput || _inputModes[index] == _reloadInput ||
-                                   _inputModes[index] == _switchFixtureInput || _inputModes[index] == _rotateShipInput))
+                                   _inputModes[index] == _rotateShipInput))
             {
                 _inputModes[index].ResetState();
                 continue;
@@ -137,9 +153,6 @@ public partial class InputController : AbstractSingleton<InputController>
         var reloadHeld = _reloadInput.IsActive();
         ReloadWeaponsJustPressed = reloadHeld && !_reloadWasHeld;
         _reloadWasHeld = reloadHeld;
-        var switchHeld = _switchFixtureInput.IsActive();
-        SwitchFixtureJustPressed = switchHeld && !_switchFixtureWasHeld;
-        _switchFixtureWasHeld = switchHeld;
         ActionButtonPressed = _actionInput.IsActive();
         AutoBreakingEnabled = _enableAutoBreaking.IsActive();
         RotateShipButtonPressed = _rotateShipInput.IsActive();

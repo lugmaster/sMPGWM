@@ -10,6 +10,17 @@ public sealed class ShipPresentation(ShipController ship)
     private Node2D Visuals => _visuals ??= ship.GetNode<Node2D>("ShipVisuals");
     private Vector2 _offset;
     private float _angleOffset;
+    private Color _defenseTint = Colors.White;
+    internal void ShowDefenses(ShipController? observer)
+    {
+        var tint = ship.ShipRuntime.IsBlocking ? new Color(.6f, 1.25f, 1.6f) : Colors.White;
+        if (ship.ShipRuntime.IsCloaked)
+            tint.A = ship.LocallyControlled || ship.ShipRuntime.IsVisibleTo(observer?.ShipRuntime) ? .4f : 0f;
+        if (tint == _defenseTint) return;
+        _defenseTint = tint;
+        Visuals.Modulate = tint;
+    }
+
     public Vector2 Position => Visuals.GlobalPosition;
     public float Rotation => Visuals.GlobalRotation;
     public byte MovementFlags { get; set; }

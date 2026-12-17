@@ -13,7 +13,8 @@ internal static class ShipTargetPicker
         var distance = float.PositiveInfinity;
         foreach (var ship in world.Entities.Values)
         {
-            if (!includeDead && !ship.ShipRuntime.IsAlive || !Contains(ship, position)) continue;
+            if (!includeDead && !ship.ShipRuntime.IsAlive ||
+                !ship.ShipRuntime.IsVisibleTo(world.LocalParticipant?.ControlledShip?.ShipRuntime) || !Contains(ship, position)) continue;
             var candidateDistance = position.DistanceSquaredTo(ship.DisplayedPosition);
             if (candidateDistance < distance || candidateDistance == distance && string.CompareOrdinal(ship.EntityId, nearest?.EntityId) < 0)
             {

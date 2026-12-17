@@ -53,12 +53,12 @@ public sealed class LoadoutValidationTests
     [Test]
     public void DevelopmentFixtureRemainsIndependentOfStarterMapping()
     {
-        var items = Without(GameplayTestData.Load().Items, "advanced_weapon_fixture");
+        var items = Without(GameplayTestData.Load().Items, "advanced_tool_fixture");
 
         Assert.DoesNotThrow(() => CreateLoadout("Starter").ValidateDefinitions(items));
         var error = Assert.Throws<ArgumentException>(() => CreateLoadout("Development").ValidateDefinitions(items));
 
-        Assert.That(error!.Message, Does.Contain("Development loadout").And.Contain("advanced_weapon_fixture"));
+        Assert.That(error!.Message, Does.Contain("Development loadout").And.Contain("advanced_tool_fixture"));
     }
 
     [Test]

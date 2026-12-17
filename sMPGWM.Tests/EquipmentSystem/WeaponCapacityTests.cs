@@ -13,7 +13,6 @@ public sealed class WeaponCapacityTests
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.ItemStore);
-        Assert.That(Equip(inventory, equipment, Add(inventory, "basic_weapon_fixture"), "weapon_fixture"), Is.EqualTo(TransferResult.Success));
         var weapon = Add(inventory, "vulcan_mk1");
         Assert.That(Equip(inventory, equipment, weapon, "weapon_1"), Is.EqualTo(TransferResult.Success));
         var state = weapon.WeaponRuntimeState!;
@@ -34,164 +33,82 @@ public sealed class WeaponCapacityTests
         Assert.That(state.NextEligibleTick, Is.EqualTo(4));
     }
 
-    [TestCase("light_weapon", 1)]
-    [TestCase("medium_weapon", 2)]
-    [TestCase("heavy_weapon", 3)]
-    public void WeaponCostsAreWeighted(string category, int cost)
+    [TestCase("vulcan_mk1", true, true, true)]
+    [TestCase("plasma_mk1", true, false, true)]
+    [TestCase("hercules_mk1", false, false, true)]
+    public void MountSizesAreEnforcedWithAndWithoutUpgrade(string id, bool first, bool second, bool upgraded)
     {
-        Assert.That(WeaponSlotPolicy.GetCost(category), Is.EqualTo(cost));
-    }
-
-    [Test]
-    public void WeaponsRequireFixtureAndRejectedMovesLeaveStateUnchanged()
-    {
-        using var inventory = new InventoryController();
-        using var equipment = new EquipmentController(inventory.ItemStore);
-        var weapon = Add(inventory, "vulcan_mk1");
-        var before = inventory.InventorySnapshot;
-        Assert.That(Equip(inventory, equipment, weapon, "weapon_1"), Is.EqualTo(TransferResult.IncompatiblePlacement));
-        Assert.That(inventory.InventorySnapshot, Is.SameAs(before));
-        Assert.That(equipment.EquipmentSnapshot.MaxWeaponSlots, Is.Zero);
-        Assert.That(equipment.EquipmentSnapshot.UsedWeaponSlots, Is.Zero);
-        var fixture = Add(inventory, "basic_weapon_fixture");
-        Assert.That(Equip(inventory, equipment, fixture, "weapon_fixture"), Is.EqualTo(TransferResult.Success));
-        Assert.That(Equip(inventory, equipment, weapon, "weapon_1"), Is.EqualTo(TransferResult.Success));
-        Assert.That(equipment.EquipmentSnapshot.MaxWeaponSlots, Is.EqualTo(3));
-        Assert.That(equipment.EquipmentSnapshot.UsedWeaponSlots, Is.EqualTo(1));
-        Assert.That(equipment.EquipmentSnapshot.FreeWeaponSlots, Is.EqualTo(2));
-    }
-
-    [TestCase("vulcan_mk1", 3, 0)]
-    [TestCase("plasma_mk1", 1, 1)]
-    [TestCase("hercules_mk1", 1, 0)]
-    public void BasicFixtureRejectsNextWeaponWhenRemainingCapacityIsInsufficient(string definition, int count, int free)
-    {
-        using var inventory = new InventoryController();
-        using var equipment = new EquipmentController(inventory.ItemStore);
-        Assert.That(Equip(inventory, equipment, Add(inventory, "basic_weapon_fixture"), "weapon_fixture"), Is.EqualTo(TransferResult.Success));
-        for (var i = 1; i <= count; i++)
-            Assert.That(Equip(inventory, equipment, Add(inventory, definition), "weapon_" + i), Is.EqualTo(TransferResult.Success));
-        Assert.That(equipment.EquipmentSnapshot.MaxWeaponSlots, Is.EqualTo(3));
-        Assert.That(equipment.EquipmentSnapshot.FreeWeaponSlots, Is.EqualTo(free));
-        var extra = Add(inventory, definition);
-        var before = equipment.EquipmentSnapshot;
-        Assert.That(Equip(inventory, equipment, extra, "weapon_" + (count + 1)), Is.EqualTo(TransferResult.IncompatiblePlacement));
-        Assert.That(equipment.EquipmentSnapshot, Is.SameAs(before));
-        Assert.That(inventory.ItemStore.GetLocation(extra.Id).ContainerId, Is.EqualTo(inventory.ItemContainer.Id));
-    }
-
-    [TestCase("vulcan_mk1", 9)]
-    [TestCase("hercules_mk1", 3)]
-    public void AdvancedFixtureAcceptsExactlyNineCapacity(string definition, int count)
-    {
-        using var inventory = new InventoryController();
-        using var equipment = new EquipmentController(inventory.ItemStore);
-        Assert.That(Equip(inventory, equipment, Add(inventory, "advanced_weapon_fixture"), "weapon_fixture"), Is.EqualTo(TransferResult.Success));
-        for (var i = 1; i <= count; i++)
-            Assert.That(Equip(inventory, equipment, Add(inventory, definition), "weapon_" + i), Is.EqualTo(TransferResult.Success));
-        Assert.That(equipment.EquipmentSnapshot.MaxWeaponSlots, Is.EqualTo(9));
-        Assert.That(equipment.EquipmentSnapshot.UsedWeaponSlots, Is.EqualTo(9));
-        Assert.That(equipment.EquipmentSnapshot.FreeWeaponSlots, Is.Zero);
-        var extra = Add(inventory, "hercules_mk1");
-        var before = equipment.EquipmentSnapshot;
-        Assert.That(Equip(inventory, equipment, extra, count == 9 ? "weapon_1" : "weapon_4"), Is.EqualTo(TransferResult.IncompatiblePlacement));
-        Assert.That(equipment.EquipmentSnapshot, Is.SameAs(before));
-    }
-
-    [Test]
-    public void MixedSwapsAndReorderingAccountForOutgoingWeapon()
-    {
-        using var inventory = new InventoryController();
-        using var equipment = new EquipmentController(inventory.ItemStore);
-        var fixture = AddFixture(inventory, 6);
-        Assert.That(Equip(inventory, equipment, fixture, "weapon_fixture"), Is.EqualTo(TransferResult.Success));
-        var light = Add(inventory, "vulcan_mk1");
-        var medium = Add(inventory, "plasma_mk1");
-        var heavy = Add(inventory, "hercules_mk1");
-        Assert.That(Equip(inventory, equipment, light, "weapon_1"), Is.EqualTo(TransferResult.Success));
-        Assert.That(Equip(inventory, equipment, medium, "weapon_2"), Is.EqualTo(TransferResult.Success));
-        Assert.That(Equip(inventory, equipment, heavy, "weapon_3"), Is.EqualTo(TransferResult.Success));
-        Assert.That(equipment.EquipmentSnapshot.FreeWeaponSlots, Is.Zero);
-        var replacement = Add(inventory, "vulcan_mk1");
-        Assert.That(Equip(inventory, equipment, replacement, "weapon_3"), Is.EqualTo(TransferResult.Success));
-        Assert.That(inventory.ItemStore.GetLocation(heavy.Id).ContainerId, Is.EqualTo(inventory.ItemContainer.Id));
-        Assert.That(equipment.EquipmentSnapshot.UsedWeaponSlots, Is.EqualTo(4));
-        Assert.That(Move(inventory.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_1"), equipment.ItemContainer, equipment.FindSlot("weapon_2")), Is.EqualTo(TransferResult.Success));
-        Assert.That(equipment.EquipmentSnapshot.Slots[equipment.FindSlot("weapon_1")]!.Id, Is.EqualTo(medium.Id));
-        Assert.That(equipment.EquipmentSnapshot.UsedWeaponSlots, Is.EqualTo(4));
-        Assert.That(Equip(inventory, equipment, heavy, "weapon_4"), Is.EqualTo(TransferResult.IncompatiblePlacement));
-        Assert.That(Equip(inventory, equipment, heavy, "weapon_2"), Is.EqualTo(TransferResult.Success));
-        Assert.That(equipment.EquipmentSnapshot.UsedWeaponSlots, Is.EqualTo(6));
-    }
-
-    [Test]
-    public void RemovingFixtureReturnsWeaponsAtomicallyAndGrowsInventory()
-    {
-        using var inventory = new InventoryController();
-        using var equipment = new EquipmentController(inventory.ItemStore);
-        var fixture = Add(inventory, "advanced_weapon_fixture");
-        Assert.That(Equip(inventory, equipment, fixture, "weapon_fixture"), Is.EqualTo(TransferResult.Success));
-        var weapons = new[] { Add(inventory, "vulcan_mk1"), Add(inventory, "plasma_mk1"), Add(inventory, "hercules_mk1") };
-        for (var i = 0; i < weapons.Length; i++)
-            Assert.That(Equip(inventory, equipment, weapons[i], "weapon_" + (i + 1)), Is.EqualTo(TransferResult.Success));
-        Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, "ion_thruster", 127), Is.EqualTo(InventoryResult.Success));
-        var inventoryBefore = inventory.InventorySnapshot;
-        var equipmentBefore = equipment.EquipmentSnapshot;
-        var source = new ItemLocation(equipment.ItemContainer.Id, equipment.FindSlot("weapon_fixture"));
-        var destination = new ItemLocation(inventory.ItemContainer.Id, 127);
-        Assert.That(inventory.ItemStore.TransferItem(fixture.Id, source, destination, equipment.Revision, inventory.Revision, commit: false), Is.EqualTo(TransferResult.Success));
-        Assert.That(inventory.InventorySnapshot, Is.SameAs(inventoryBefore));
-        Assert.That(equipment.EquipmentSnapshot, Is.SameAs(equipmentBefore));
-        var notifications = 0;
-        void Observe()
+        foreach (var upgrade in new[] { false, true })
+        foreach (var slot in new[] { "weapon_1", "weapon_2" })
         {
-            notifications++;
-            Assert.That(equipment.EquipmentSnapshot.MaxWeaponSlots, Is.Zero);
-            Assert.That(equipment.EquipmentSnapshot.UsedWeaponSlots, Is.Zero);
-            Assert.That(inventory.InventorySnapshot.Occupied, Has.Count.EqualTo(131));
-            Assert.That(inventory.Capacity, Is.EqualTo(192));
-            foreach (var weapon in weapons)
-                Assert.That(inventory.ItemStore.GetLocation(weapon.Id).ContainerId, Is.EqualTo(inventory.ItemContainer.Id));
+            using var inventory = new InventoryController();
+            using var equipment = new EquipmentController(inventory.ItemStore);
+            if (upgrade)
+                Assert.That(Equip(inventory, equipment, Add(inventory, "heavy_weapon_upgrade"), "hightech_slot_2"), Is.EqualTo(TransferResult.Success));
+            var weapon = Add(inventory, id);
+            var expected = slot == "weapon_1" ? first : upgrade ? upgraded : second;
+            var before = equipment.EquipmentSnapshot;
+            Assert.That(Equip(inventory, equipment, weapon, slot),
+                Is.EqualTo(expected ? TransferResult.Success : TransferResult.IncompatiblePlacement), slot);
+            Assert.That(equipment.EquipmentSnapshot.MaxWeaponSlots, Is.EqualTo(2));
+            if (!expected) Assert.That(equipment.EquipmentSnapshot, Is.SameAs(before));
         }
-        inventory.Changed += _ => Observe();
-        equipment.Changed += _ => Observe();
-        Assert.That(inventory.ItemStore.TransferItem(fixture.Id, source, destination, equipment.Revision, inventory.Revision), Is.EqualTo(TransferResult.Success));
-        Assert.That(notifications, Is.EqualTo(2));
-        Assert.That(inventory.Revision, Is.EqualTo(inventoryBefore.Revision + 1));
-        Assert.That(equipment.Revision, Is.EqualTo(equipmentBefore.Revision + 1));
     }
 
-    [Test]
-    public void SmallerFixtureReturnsHighestOccupiedWeaponFirst()
+    [TestCase("vulcan_mk1", false)]
+    [TestCase("plasma_mk1", true)]
+    [TestCase("hercules_mk1", true)]
+    public void DowngradeReturnsOnlyOversizedWeaponBeforePublishing(string id, bool returned)
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.ItemStore);
-        Assert.That(Equip(inventory, equipment, Add(inventory, "advanced_weapon_fixture"), "weapon_fixture"), Is.EqualTo(TransferResult.Success));
-        var light = Add(inventory, "vulcan_mk1");
+        Assert.That(Equip(inventory, equipment, Add(inventory, "heavy_weapon_upgrade"), "hightech_slot_1"), Is.EqualTo(TransferResult.Success));
         var medium = Add(inventory, "plasma_mk1");
-        var heavy = Add(inventory, "hercules_mk1");
-        Assert.That(Equip(inventory, equipment, light, "weapon_1"), Is.EqualTo(TransferResult.Success));
-        Assert.That(Equip(inventory, equipment, medium, "weapon_5"), Is.EqualTo(TransferResult.Success));
-        Assert.That(Equip(inventory, equipment, heavy, "weapon_9"), Is.EqualTo(TransferResult.Success));
-        Assert.That(Equip(inventory, equipment, Add(inventory, "basic_weapon_fixture"), "weapon_fixture"), Is.EqualTo(TransferResult.Success));
-        Assert.That(equipment.EquipmentSnapshot.MaxWeaponSlots, Is.EqualTo(3));
-        Assert.That(equipment.EquipmentSnapshot.UsedWeaponSlots, Is.EqualTo(3));
-        Assert.That(equipment.EquipmentSnapshot.Slots[equipment.FindSlot("weapon_1")]!.Id, Is.EqualTo(light.Id));
-        Assert.That(equipment.EquipmentSnapshot.Slots[equipment.FindSlot("weapon_5")]!.Id, Is.EqualTo(medium.Id));
-        Assert.That(equipment.EquipmentSnapshot.Slots[equipment.FindSlot("weapon_9")], Is.Null);
-        Assert.That(inventory.ItemStore.GetLocation(heavy.Id).ContainerId, Is.EqualTo(inventory.ItemContainer.Id));
+        Assert.That(Equip(inventory, equipment, medium, "weapon_1"), Is.EqualTo(TransferResult.Success));
+        var other = Add(inventory, id);
+        Assert.That(Equip(inventory, equipment, other, "weapon_2"), Is.EqualTo(TransferResult.Success));
+        var publications = 0;
+        equipment.Changed += snapshot =>
+        {
+            publications++;
+            Assert.That(snapshot.Slots[equipment.FindSlot("weapon_1")], Is.SameAs(medium));
+            Assert.That(snapshot.Slots[equipment.FindSlot("weapon_2")], Is.SameAs(returned ? null : other));
+            Assert.That(snapshot.WeaponGroupConfiguration.Bindings.Count, Is.EqualTo(returned ? 1 : 2));
+            Assert.That(inventory.ItemStore.GetLocation(other.Id).ContainerId,
+                Is.EqualTo(returned ? inventory.ItemContainer.Id : equipment.ItemContainer.Id));
+        };
+        Assert.That(Move(inventory.ItemStore, equipment.ItemContainer, equipment.FindSlot("hightech_slot_1"), inventory.ItemContainer, 0),
+            Is.EqualTo(TransferResult.Success));
+        Assert.That(publications, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void DuplicateModulesAndLossyDowngradesAreRejected()
+    {
+        using var inventory = new InventoryController();
+        using var equipment = new EquipmentController(inventory.ItemStore);
+        Assert.That(Equip(inventory, equipment, Add(inventory, "heavy_weapon_upgrade"), "hightech_slot_1"), Is.EqualTo(TransferResult.Success));
+        Assert.That(Equip(inventory, equipment, Add(inventory, "heavy_weapon_upgrade"), "hightech_slot_2"), Is.EqualTo(TransferResult.IncompatiblePlacement));
+        Assert.That(Equip(inventory, equipment, Add(inventory, "cloaking_device"), "hightech_slot_2"), Is.EqualTo(TransferResult.Success));
+        Assert.That(Equip(inventory, equipment, Add(inventory, "hercules_mk1"), "weapon_2"), Is.EqualTo(TransferResult.Success));
+        var storage = inventory.ItemStore.CreateContainer(1);
+        var before = equipment.EquipmentSnapshot;
+        Assert.That(Move(inventory.ItemStore, equipment.ItemContainer, equipment.FindSlot("hightech_slot_1"), storage, 0),
+            Is.EqualTo(TransferResult.IncompatiblePlacement));
+        Assert.That(equipment.EquipmentSnapshot, Is.SameAs(before));
+        Assert.That(storage.Entities[0], Is.Null);
     }
 
     [TestCase(false)]
     [TestCase(true)]
-    public void InvalidConfirmedAndRestoredLoadoutsAreRejected(bool includeFixture)
+    public void InvalidConfirmedAndRestoredLoadoutsAreRejected(bool includeUpgrade)
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.ItemStore);
         var slots = new ItemEntity?[equipment.Definitions.Count];
-        if (includeFixture)
-            slots[equipment.FindSlot("weapon_fixture")] = new(ItemEntityId.Create(), GameplayDefinitions.Current.Items.GetById("basic_weapon_fixture"), 1);
-        for (var i = 1; i <= (includeFixture ? 2 : 1); i++)
+        if (includeUpgrade)
+            slots[equipment.FindSlot("hightech_slot_1")] = new(ItemEntityId.Create(), GameplayDefinitions.Current.Items.GetById("heavy_weapon_upgrade"), 1);
+        for (var i = 1; i <= (includeUpgrade ? 2 : 1); i++)
             slots[equipment.FindSlot("weapon_" + i)] = new(ItemEntityId.Create(), GameplayDefinitions.Current.Items.GetById("hercules_mk1"), 1);
         var before = equipment.EquipmentSnapshot;
         Assert.That(inventory.ItemStore.Confirm(new[] { new ItemContainerConfirmation(equipment.ItemContainer, slots, 1) }), Is.False);
@@ -208,24 +125,6 @@ public sealed class WeaponCapacityTests
         for (var i = inventory.ItemContainer.Entities.Length - 1; i >= 0; i--)
             if (inventory.ItemContainer.Entities[i] is { } item && item.DefinitionId == definition) return item;
         throw new InvalidOperationException("Missing seeded item.");
-    }
-
-    private static ItemEntity AddFixture(InventoryController inventory, int capacity)
-    {
-        var definition = (WeaponFixtureItemDefinition)GameplayDefinitions.Current.Items.GetById("basic_weapon_fixture") with
-        {
-            WeaponSlots = capacity, Mass = 1
-        };
-        var fixture = new ItemEntity(ItemEntityId.Create(), definition, 1);
-        var slots = (ItemEntity?[])inventory.ItemContainer.Entities.Clone();
-        for (var i = 0; i < slots.Length; i++)
-        {
-            if (slots[i] != null) continue;
-            slots[i] = fixture;
-            Assert.That(inventory.ItemStore.Confirm(new[] { new ItemContainerConfirmation(inventory.ItemContainer, slots, inventory.Revision + 1) }), Is.True);
-            return fixture;
-        }
-        throw new InvalidOperationException("Missing fixture space.");
     }
 
     private static TransferResult Equip(InventoryController inventory, EquipmentController equipment, ItemEntity item, string key)

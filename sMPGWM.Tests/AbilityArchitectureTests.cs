@@ -167,7 +167,7 @@ public sealed class AbilityArchitectureTests
                 if (field == "TargetingId" && file == "enemies.yml") document["Enemies"]![0]!["AbilityIds"] = new JArray();
                 if (file != "ability_definitions.yml") return;
                 var ability = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "shieldCapacityBoost");
-                if (field == "Costs") ability[field] = new JArray(new JObject { ["StatId"] = "energy_storage", ["Amount"] = 1 });
+                if (field == "Costs") ability[field] = new JArray(new JObject { ["StatId"] = "health", ["Amount"] = 1 });
                 else ability[field] = "hostileMechanical";
             }));
             Assert.That(unsupported.GameplayCatalogues.AbilityDefinitions.IsSupported("shieldCapacityBoost", out _), Is.False, field);

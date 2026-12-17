@@ -5,9 +5,9 @@ public sealed class PerformanceProcessTests
     [Test, Explicit("Runs the full local performance matrix for about one hour.")]
     public Task LocalPerformanceMatrix() => RunMatrix("local-performance", []);
 
-    [Test, Explicit("Runs 5/10-player shield-impact combat with nine weapons at 60 shots/sec configured cadence; about 22 minutes.")]
+    [Test, Explicit("Runs 5/10-player shield-impact combat with two weapons at 60 shots/sec configured cadence; about 22 minutes.")]
     public Task CombatPerformanceMatrix() => RunMatrix("combat-performance",
-        ["--scenario", "combat", "--weapons", "9", "--weapon-rate", "60", "--seconds", "210", "--repeats", "3"]);
+        ["--scenario", "combat", "--weapons", "2", "--weapon-rate", "60", "--seconds", "210", "--repeats", "3"]);
 
     private static async Task RunMatrix(string label, string[] arguments)
     {

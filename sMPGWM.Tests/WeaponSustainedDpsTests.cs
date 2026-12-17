@@ -212,7 +212,7 @@ public sealed class WeaponSustainedDpsTests
             using var runtime = new ShipRuntime(definition);
             var budget = weapon.AttackSpeed * 5 + 4;
             runtime.ApplyConfiguration(runtime.BaseStats with { EnergyStorage = budget, EnergyProduction = budget * 60 },
-                new(false, false, false, true, true, true));
+                new(false, false, false, true, true));
             runtime.InitializeResources();
             runtime.AdvanceResources(0);
             var values = runtime.ResolveWeaponValues(weapon);
@@ -309,7 +309,7 @@ public sealed class WeaponSustainedDpsTests
     {
         var definition = GameplayTestData.LoadShips().GetById("fighter");
         using var runtime = new ShipRuntime(definition);
-        runtime.ApplyConfiguration(runtime.BaseStats, new(false, false, false, false, false, true));
+        runtime.ApplyConfiguration(runtime.BaseStats, new(false, false, false, false, false));
         runtime.InitializeResources();
         var weapon = Weapon() with { Supply = new AmmunitionSupplyDefinition(2, 1500) };
         var item = new ItemEntity(ItemEntityId.FromNetwork(1), weapon, 1);

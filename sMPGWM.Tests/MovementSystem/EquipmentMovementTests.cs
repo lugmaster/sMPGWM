@@ -18,16 +18,18 @@ public class EquipmentMovementTests
         var equipment = ship.EquipmentController;
         var store = equipment.ItemStore;
         var container = equipment.ItemContainer;
-        Assert.That(ship.MovementConfiguration.Mass, Is.EqualTo(543));
-        ItemFixture.Place(store, container, equipment.FindSlot("tool_fixture"), "advanced_tool_fixture");
+        Assert.That(ship.MovementConfiguration.Mass, Is.EqualTo(560));
+        var primary = equipment.FindSlot("weapon_1");
+        ItemFixture.MoveAway(store, container, primary);
+        ItemFixture.Place(store, container, primary, "plasma_mk1");
         ItemFixture.Place(store, container, equipment.FindSlot("tool_1"), "mining_laser_mk1");
         ItemFixture.Place(store, container, equipment.FindSlot("tool_2"), "repairing_laser_mk1");
-        CheckTurn(581, .17f);
+        CheckTurn(580, .17f);
 
         var battery = equipment.FindSlot("battery");
         ItemFixture.MoveAway(store, container, battery);
         ItemFixture.Place(store, container, battery, "lithium_graphene_battery");
-        CheckTurn(579, .21f);
+        CheckTurn(578, .21f);
 
         void CheckTurn(float mass, float factor)
         {
@@ -134,9 +136,9 @@ public class EquipmentMovementTests
         var replica = client.GameWorld.Players[1].ControlledShip!;
         var initial = ship.MovementConfiguration;
         var source = new StatContributionSource(StatContributionKind.Player, 1);
-        Assert.That(initial.Mass, Is.EqualTo(458));
+        Assert.That(initial.Mass, Is.EqualTo(453));
         Assert.That(ship.ShipRuntime.SetStatModifiers(source,
-            [new StatModifier(ShipStat.Mass, StatModifierOperation.Flat, 42.5)]), Is.True);
+            [new StatModifier(ShipStat.Mass, StatModifierOperation.Flat, 47.5)]), Is.True);
         Assert.That(ship.MovementConfiguration, Is.EqualTo(initial with { Mass = 500.5f }));
 
         var start = new Vector2(10000, 10000);

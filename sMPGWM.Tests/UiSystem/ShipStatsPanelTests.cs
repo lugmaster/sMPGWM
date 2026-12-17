@@ -60,12 +60,12 @@ public sealed class ShipStatsPanelTests
                 "mass_class", "next_mass_class", "mass_to_next_class");
             Assert.That(shipStats.GetChild(5).GetNode<Label>("Content/Value").Text, Is.EqualTo("0"));
             Assert.That(shipStats.GetChild<ShipStatEntry>(6).GetTooltip(), Does.Contain("Light").And.Contain("Medium starts at 500"));
-            Assert.That(shipStats.GetChild(8).GetNode<Label>("Content/Value").Text, Is.EqualTo("42"));
+            Assert.That(shipStats.GetChild(8).GetNode<Label>("Content/Value").Text, Is.EqualTo("47"));
             var defense = CheckSection(1, "Defense", "armor", "shield", "shield_recharge_time", "shield_down_time");
             var energy = CheckSection(2, "Energy", "energy_storage", "energy_production", "energy_consumption");
             var consumption = energy.GetChild<ShipStatEntry>(2).GetTooltip();
             Assert.That(consumption, Does.Contain("Idle").And.Contain("Afterburner").And.Contain("Both groups"));
-            CheckSection(3, "Fixtures", "weapon_slots", "tool_slots");
+            CheckSection(3, "Fixtures", "tool_slots");
 
             var entry = defense.GetChild<ShipStatEntry>(1);
             var value = entry.GetNode<Label>("Content/Value");

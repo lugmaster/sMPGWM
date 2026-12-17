@@ -44,13 +44,13 @@ public sealed class ToolRuntimeTests
         runtime.InitializeResources();
         for (var tick = 0; tick < 10; tick++) runtime.AdvanceResources(tick);
         runtime.ApplyTestStats(runtime.BaseStats with { EnergyProduction = 1 }, 1);
-        runtime.SetToolEnergyConsumption(3);
+        runtime.SetTools(true, false, 3);
         for (var tick = 10; tick < 40; tick++) runtime.AdvanceResources(tick);
         Assert.That(runtime.Energy.Current, Is.EqualTo(9).Within(.000001));
         for (var tick = 40; tick < 400; tick++) runtime.AdvanceResources(tick);
         Assert.That(runtime.EnergyDepleted, Is.True);
         Assert.That(runtime.Energy.Current, Is.Zero);
-        runtime.SetToolEnergyConsumption(0);
+        runtime.ShutDownTools();
         Assert.That(runtime.EnergyDepleted, Is.False);
         runtime.AdvanceResources(400);
         Assert.That(runtime.Energy.Current, Is.GreaterThan(0));
@@ -62,7 +62,7 @@ public sealed class ToolRuntimeTests
         using var runtime = new ShipRuntime();
         runtime.ApplyTestStats(new ResolvedShipStats(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 10), 1);
         runtime.InitializeResources();
-        runtime.SetToolEnergyConsumption(2);
+        runtime.SetTools(true, false, 2);
         var update = new ShipResourceUpdate(runtime.Revision + 1, 0, 0, runtime.ConfigurationRevision,
             1, 0, true, false, false, 0) { ToolEnergyConsumption = 2 };
         Assert.That(runtime.ValidResources(update), Is.True);

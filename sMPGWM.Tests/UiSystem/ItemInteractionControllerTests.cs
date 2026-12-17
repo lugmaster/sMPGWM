@@ -55,7 +55,7 @@ public class ItemInteractionControllerTests
 
     [TestCase(false)]
     [TestCase(true)]
-    public void HoverPreviewsFixtureReturnsAndMassModifiersWithoutCommitting(bool fromEquipment)
+    public void HoverPreviewsFixtureSwapAndMassModifiersWithoutCommitting(bool fromEquipment)
     {
         var ship = GameplayDefinitions.Current.Ships.GetById("fighter");
         using var runtime = new ShipRuntime(ship);
@@ -66,7 +66,7 @@ public class ItemInteractionControllerTests
         Click(Bag(1));
         Click(Slot("tool_1"));
         Click(Bag(2));
-        Click(Slot("tool_9"));
+        Click(Slot("tool_2"));
         runtime.SetStatModifiers(new(StatContributionKind.Player, 1), [new(ShipStat.Mass, StatModifierOperation.Increased, 1.2)]);
         var inventory = _inventory.InventorySnapshot;
         var equipment = _equipment.EquipmentSnapshot;
@@ -77,12 +77,12 @@ public class ItemInteractionControllerTests
             Is.EqualTo(TransferResult.Success));
         Assert.That(projected, Is.Not.Null);
         Assert.That(ItemDisplayFormatter.FormatMassChange(runtime.ResolvedShipStats.Mass, projected!.Value),
-            Is.EqualTo("Mass 523.6 (Medium) → 490.6 (Light)"));
+            Is.EqualTo("Mass 523.6 (Medium) → 512.6 (Medium)"));
         Assert.That(_inventory.InventorySnapshot, Is.SameAs(inventory));
         Assert.That(_equipment.EquipmentSnapshot, Is.SameAs(equipment));
         Click(target);
         Assert.That(runtime.ResolvedShipStats.Mass, Is.EqualTo(projected));
-        Assert.That(Slot("tool_9").Entity, Is.Null);
+        Assert.That(Slot("tool_2").Entity, Is.Not.Null);
     }
 
     [Test]
@@ -327,8 +327,28 @@ public class ItemInteractionControllerTests
         Click(Bag(0));
         Assert.That(_controller.IsCarrying, Is.False);
     }
+    [Test]
+    public void EquippingATypeAndDraggingItsShortcutLeavesCargoUntouched()
+    {
+        Seed(("heal-mock-item", 3));
+        using var hotbar = ConfigureHotbar();
+        _controller.EquipConsumable = (id, revision, commit) => commit
+            ? _equipment.SetConsumable(id, true, revision) : TransferResult.Success;
+        var cargo = _inventory.InventorySnapshot;
+        Click(Bag(0));
+        Assert.That(_controller.Validate(ItemCellBinding.Hotbar(2, hotbar.Revision)), Is.EqualTo(TransferResult.IncompatiblePlacement));
+        Click(ItemCellBinding.Consumable("", _equipment.Revision));
+        Assert.That(_equipment.EquipmentSnapshot.FreeToolSlots, Is.EqualTo(3));
+        Click(ItemCellBinding.Consumable("heal-mock-item", _equipment.Revision));
+        Click(ItemCellBinding.Hotbar(19, hotbar.Revision));
+        Assert.That(hotbar.Entries[19], Is.EqualTo(new ConsumableHotbarBinding("heal-mock-item")));
+        Assert.That(_inventory.InventorySnapshot, Is.SameAs(cargo));
+    }
+
     private ItemHotbarState ConfigureHotbar()
     {
+        ItemFixture.Place(_inventory.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("tool_fixture"), "basic_tool_fixture");
+        _equipment.SetConsumable("mock_standard_consumable", true, _equipment.Revision);
         var state = new ItemHotbarState(new HotbarBinding[] { new ActionHotbarBinding("7") });
         var session = _transfers.OpenEditSession();
         state.SetEditSession(session);
@@ -477,7 +497,6 @@ public class ItemInteractionControllerTests
         using var hotbar = ConfigureHotbar();
         if (weapon)
         {
-            ItemFixture.Place(_equipment.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("weapon_fixture"), "basic_weapon_fixture");
             Click(Bag(2));
             Click(Slot("weapon_1"));
         }

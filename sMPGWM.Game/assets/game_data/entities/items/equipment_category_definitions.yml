@@ -31,15 +31,9 @@ EquipmentCategoryDefinitions:
 - Id: radar_system
   DisplayName: Radar Systems
   AdditionalModifierIds: []
-- Id: weapon_fixture
-  DisplayName: Weapon Fixtures
-  AdditionalModifierIds:
-  - ammo_capacity_flat
-  - ammo_capacity_increased
-  - attack_speed_flat
-  - attack_speed_increased
-  - reload_duration_decreased
-  - reload_duration_flat
+- Id: hightech_slot
+  DisplayName: High-tech Modules
+  AdditionalModifierIds: []
 - Id: tool_fixture
   DisplayName: Tool Fixtures
   AdditionalModifierIds:

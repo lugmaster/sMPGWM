@@ -44,7 +44,7 @@ public static class GameplayDefinitions
                     texture.GetWidth() > 0 && texture.GetHeight() > 0);
             if (!result.IsSuccess) throw new InvalidOperationException(result.Error!.ToDisplayString());
             var catalogues = result.Value!;
-            inputs.Add("GameplayProtocol", "22:guided-projectiles");
+            inputs.Add("GameplayProtocol", "23:hightech-equipment");
             var checksum = ChecksumGenerator.Compute(inputs);
             foreach (var diagnostic in catalogues.SupportDiagnostics) Log.Warning(diagnostic);
             if (Log.IsEnabled(LogLevel.Debug))

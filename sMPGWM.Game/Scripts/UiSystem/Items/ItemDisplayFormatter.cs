@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using sMPGWM.Scripts.AbilitySystem;
 using System.Text;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
@@ -93,14 +94,38 @@ internal static class ItemDisplayFormatter
                 AppendNumber(tooltip, nameof(radar.Range), radar.Range);
                 AppendNumber(tooltip, nameof(radar.EnergyConsumption), radar.EnergyConsumption, " /s");
                 break;
-            case WeaponFixtureItemDefinition fixture:
-                AppendNumber(tooltip, nameof(fixture.WeaponSlots), fixture.WeaponSlots);
+            case HightechItemDefinition module:
+                AppendNumber(tooltip, "Equipped energy", module.EnergyConsumption, " /s");
+                if (module.ArmorFlat != 0) AppendNumber(tooltip, "Armor bonus", module.ArmorFlat);
+                if (module.ArmorFraction != 0) AppendNumber(tooltip, "Increased armor", module.ArmorFraction * 100, "%");
+                if (module.EnergyStorageFlat != 0) AppendNumber(tooltip, "Storage bonus", module.EnergyStorageFlat);
+                if (module.EnergyStorageFraction != 0) AppendNumber(tooltip, "Increased storage", module.EnergyStorageFraction * 100, "%");
+                if (module.EnergyProductionFlat != 0) AppendNumber(tooltip, "Production bonus", module.EnergyProductionFlat, " /s");
+                if (module.EnergyProductionFraction != 0) AppendNumber(tooltip, "Increased production", module.EnergyProductionFraction * 100, "%");
+                foreach (var id in module.AbilityIds)
+                {
+                    var ability = GameplayDefinitions.Current.AbilityDefinitions.GetById(id);
+                    foreach (var cost in ability.Costs) AppendNumber(tooltip, "Activation energy", cost.Amount);
+                    AppendNumber(tooltip, "Cooldown", ability.CooldownMs / 1000, " s");
+                    switch (GameplayDefinitions.Current.Effects.GetById(ability.EffectId))
+                    {
+                        case CloakEffect cloak:
+                            AppendNumber(tooltip, "Additional cloak energy", cloak.EnergyPerSec, " /s");
+                            break;
+                        case ShieldBlockEffect block:
+                            AppendNumber(tooltip, "Damage reduction", block.Reduction * 100, "%");
+                            AppendNumber(tooltip, "Duration", block.DurationMs, " ms");
+                            break;
+                        case TeleportEffect jump:
+                            AppendNumber(tooltip, "Range", jump.Range);
+                            break;
+                    }
+                }
                 break;
             case ToolFixtureItemDefinition toolFixture:
                 AppendNumber(tooltip, nameof(toolFixture.ToolSlots), toolFixture.ToolSlots);
                 break;
             case ToolItemDefinition tool:
-                AppendNumber(tooltip, nameof(tool.ToolSlots), tool.ToolSlots);
                 AppendNumber(tooltip, nameof(tool.Range), tool.Range);
                 AppendNumber(tooltip, nameof(tool.PulseInterval), tool.PulseInterval, " s");
                 AppendNumber(tooltip, "Equipped energy", tool.EnergyConsumption, " /s");

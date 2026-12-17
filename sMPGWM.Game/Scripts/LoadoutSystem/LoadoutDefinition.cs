@@ -12,8 +12,6 @@ public sealed record LoadoutDefinition : GameplayDefinition
     public IReadOnlyList<LoadoutEquipmentEntry> Equipment { get; }
     public IReadOnlyList<string> PrimaryWeapons { get; }
     public IReadOnlyList<string> SecondaryWeapons { get; }
-    public IReadOnlyList<string> PrimaryTools { get; init; } = Array.Empty<string>();
-    public IReadOnlyList<string> SecondaryTools { get; init; } = Array.Empty<string>();
     public IReadOnlyList<AbilitySelectionEntry> SelectedAbilities { get; }
 
     internal LoadoutDefinition(string id, string name, LoadoutEquipmentEntry[] equipment,

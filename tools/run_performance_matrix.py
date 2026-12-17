@@ -96,7 +96,7 @@ parser.add_argument("--players", type=int, nargs="+", default=[5,10]) # TEST-SUP
 parser.add_argument("--repeats", type=int, default=3) # TEST-SUPPORT: PERF-RUN-009 | Tests: sMPGWM.Tests.PerformanceProcessTests
 parser.add_argument("--seconds", type=float, default=630) # TEST-SUPPORT: PERF-RUN-010 | Tests: sMPGWM.Tests.PerformanceProcessTests
 parser.add_argument("--scenario", default="matrix") # TEST-SUPPORT: PERF-RUN-011 | Tests: sMPGWM.Tests.PerformanceProcessTests
-parser.add_argument("--weapons", type=int, choices=[0,9], default=0) # TEST-SUPPORT: PERF-FIRE-LOAD-001 | Tests: sMPGWM.Tests.PerformanceProcessTests
+parser.add_argument("--weapons", type=int, choices=[0,2], default=0) # TEST-SUPPORT: PERF-FIRE-LOAD-001 | Tests: sMPGWM.Tests.PerformanceProcessTests
 parser.add_argument("--weapon-rate", type=int, choices=[15,60], default=15) # TEST-SUPPORT: PERF-FIRE-LOAD-002 | Tests: sMPGWM.Tests.PerformanceProcessTests
 parser.add_argument("--configuration", default="Release", choices=["Debug","Release"]) # TEST-SUPPORT: PERF-RUN-012 | Tests: sMPGWM.Tests.PerformanceProcessTests
 parser.add_argument("--diagnostic", action="store_true") # TEST-SUPPORT: PERF-RUN-013 | Tests: sMPGWM.Tests.PerformanceProcessTests
@@ -166,24 +166,18 @@ replace(project / "Scripts/NetworkSystem/NetworkManager.Asteroids.cs", "    publ
     }
     public bool AsteroidBaselineReady""")
 coordinator = project / "Scripts/NetworkSystem/SynchronizationCoordinator.cs" # TEST-SUPPORT: PERF-RUN-041 | Tests: sMPGWM.Tests.PerformanceProcessTests
-if args.weapons == 9: # TEST-SUPPORT: PERF-FIRE-LOAD-003 | Tests: sMPGWM.Tests.PerformanceProcessTests
-    groups = '[' + ', '.join('weapon_' + str(index) for index in range(1,10)) + ']'
+if args.weapons == 2: # TEST-SUPPORT: PERF-FIRE-LOAD-003 | Tests: sMPGWM.Tests.PerformanceProcessTests
+    import yaml
     loadouts = project / "assets/game_data/entities/loadouts/loadouts.yml"
-    for loadout_id in ("starter", "development"):
-        matches = list(re.finditer(r"(?ms)^  - Id: " + loadout_id + r"\n.*?(?=^  - Id: |\Z)", loadouts.read_text()))
-        if len(matches) != 1:
-            raise RuntimeError("Missing/ambiguous performance loadout: " + loadout_id)
-        original = matches[0].group()
-        staged, removed = re.subn(r"(?m)^      - \{Slot: weapon_[0-9]+, ItemId: [^}]+\}\n", "", original)
-        if removed == 0:
-            raise RuntimeError("Missing performance weapon entries: " + loadout_id)
-        staged = staged.replace("ItemId: basic_weapon_fixture}", "ItemId: advanced_weapon_fixture}")
-        weapons = "".join("      - {Slot: weapon_" + str(index) + ", ItemId: vulcan_mk1}\n" for index in range(1,10))
-        staged, primary = re.subn(r"(?m)^    PrimaryWeapons: \[[^\n]*\]$", weapons + "    PrimaryWeapons: " + groups, staged)
-        staged, secondary = re.subn(r"(?m)^    SecondaryWeapons: \[[^\n]*\]$", "    SecondaryWeapons: " + groups, staged)
-        if primary != 1 or secondary != 1:
-            raise RuntimeError("Missing/ambiguous performance weapon groups: " + loadout_id)
-        replace(loadouts, original, staged)
+    document = yaml.safe_load(loadouts.read_text(encoding="utf-8"))
+    for loadout in document["Loadouts"]:
+        equipment = [row for row in loadout["Equipment"] if not row["Slot"].startswith("weapon_")]
+        groups = ["weapon_1", "weapon_2"]
+        equipment.extend({"Slot": slot, "ItemId": "vulcan_mk1"} for slot in groups)
+        loadout["Equipment"] = equipment
+        loadout["PrimaryWeapons"] = groups
+        loadout["SecondaryWeapons"] = list(groups)
+    loadouts.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
     reactor = project / "assets/game_data/entities/items/reactor.yml" # TEST-SUPPORT: PERF-FIRE-LOAD-010 | Tests: sMPGWM.Tests.PerformanceProcessTests
     reactor_text = reactor.read_text()
     for reactor_id in ("neutron_reactor", "fusion_reactor"):

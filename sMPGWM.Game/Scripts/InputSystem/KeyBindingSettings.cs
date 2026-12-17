@@ -27,7 +27,7 @@ public static class KeyBindingSettings
     public static void LoadConfiguration(Variant defaults, Variant effective, string effectiveSource)
     {
         var shipped = KeyBindingConfiguration.Parse(defaults, FilePaths.SystemConfigPath);
-        var configured = UpgradeReload(shipped, effective, effectiveSource);
+        var configured = KeyBindingConfiguration.Parse(effective, effectiveSource);
         KeyBindingConfiguration.RequireMatchingActions(shipped, configured, effectiveSource);
         var defaultBindings = new InputEvent?[configured.Actions.Length, SlotCount];
         for (var row = 0; row < configured.Actions.Length; row++)
@@ -44,56 +44,6 @@ public static class KeyBindingSettings
         _defaults = defaultBindings;
         Apply(configured.Bindings);
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Keybindings loaded: source={effectiveSource} actions={configured.Actions.Length}.");
-    }
-
-    private static KeyBindingConfiguration UpgradeReload(KeyBindingConfiguration shipped, Variant effective, string source)
-    {
-        if (effective.VariantType != Variant.Type.Dictionary)
-            return KeyBindingConfiguration.Parse(effective, source);
-        var values = effective.AsGodotDictionary().Duplicate(true);
-        var additions = new[] { "ReloadWeapons", "SwitchFixture" };
-        var missing = new bool[additions.Length];
-        for (var index = 0; index < additions.Length; index++)
-        {
-            var action = additions[index];
-            if (values.ContainsKey(action)) continue;
-            missing[index] = true;
-            var added = shipped.Values[action].AsGodotDictionary().Duplicate(true);
-            var used = new System.Collections.Generic.HashSet<int>();
-            foreach (var entry in values)
-            {
-                if (entry.Value.VariantType != Variant.Type.Dictionary) continue;
-                var definition = entry.Value.AsGodotDictionary();
-                if (definition.TryGetValue("order", out var value) && value.VariantType == Variant.Type.Int)
-                    used.Add(value.AsInt32());
-                if (definition.TryGetValue("sectionId", out var section) && section.AsString() == "flight" &&
-                    definition.TryGetValue("sectionDisplayName", out var display)) added["sectionDisplayName"] = display;
-            }
-            var order = 0;
-            while (used.Contains(order)) order = checked(order + 1);
-            added["order"] = order;
-            added["primary"] = default;
-            values[action] = added;
-        }
-        var configured = KeyBindingConfiguration.Parse(values, source);
-        KeyBindingConfiguration.RequireMatchingActions(shipped, configured, source);
-        for (var index = 0; index < additions.Length; index++)
-        {
-            if (!missing[index]) continue;
-            var keyCode = index == 0 ? Key.R : Key.F;
-            var occupied = false;
-            for (var row = 0; row < configured.Actions.Length; row++)
-            {
-                if (configured.Actions[row].SectionId != "flight") continue;
-                for (var slot = 0; slot < SlotCount; slot++)
-                    if (configured.Bindings[row, slot] is InputEventKey key &&
-                        (key.PhysicalKeycode == keyCode || key.Keycode == keyCode) &&
-                        !key.CtrlPressed && !key.ShiftPressed && !key.AltPressed && !key.MetaPressed) occupied = true;
-            }
-            if (!occupied)
-                values[additions[index]].AsGodotDictionary()["primary"] = shipped.Values[additions[index]].AsGodotDictionary()["primary"];
-        }
-        return KeyBindingConfiguration.Parse(values, source);
     }
 
     public static InputEvent? Normalize(InputEvent input)
@@ -169,6 +119,9 @@ public static class KeyBindingSettings
                 var left = actions[action].Context;
                 var right = actions[other].Context;
                 if (!ConflictingContexts(left, right)) continue;
+                // Communications consumes matching key events before the unhandled hotbar shortcuts.
+                if (left == InputContext.Communications && actions[other].Action.StartsWith("Hotbar", StringComparison.Ordinal) ||
+                    right == InputContext.Communications && actions[action].Action.StartsWith("Hotbar", StringComparison.Ordinal)) continue;
                 for (var otherSlot = other == action ? slot + 1 : 0; otherSlot < SlotCount; otherSlot++)
                 {
                     var otherBinding = bindings[other, otherSlot];

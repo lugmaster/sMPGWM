@@ -4,7 +4,8 @@ using System.Collections.Generic;
 namespace sMPGWM.Scripts.ItemSystem.Hotbar;
 internal sealed class ItemHotbarState : IDisposable
 {
-    public const int PositionCount = 10;
+    public const int Columns = 10;
+    public const int PositionCount = Columns * 2;
     private ulong _session;
     private bool _publishing;
     private bool _disposed;
@@ -18,7 +19,7 @@ internal sealed class ItemHotbarState : IDisposable
     // TEST-SUPPORT: HOTBAR-SEED-STATE-*
     // Tests: sMPGWM.Tests.ItemSystem.ItemHotbarTests
     // Tests: sMPGWM.Tests.UiSystem.ItemInteractionControllerTests
-    // Tests: sMPGWM.Tests.NetworkSystem.WeaponFixtureReplicationTests
+    // Tests: sMPGWM.Tests.NetworkSystem.EquipmentConfigurationReplicationTests
     internal ItemHotbarState(IEnumerable<HotbarBinding?> initialBindings, Action<Exception>? reportError = null)
     {
         ArgumentNullException.ThrowIfNull(initialBindings);

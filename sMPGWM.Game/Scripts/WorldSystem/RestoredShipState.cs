@@ -12,7 +12,9 @@ public sealed record RestoredShipState(EntitySpawnRecord Entity, ItemContainerSt
     ShipRuntimeState Runtime, ShipMovementState Movement)
 {
     public StationDockingState Docking { get; init; }
+    internal SensorSystem.CloakRadarSample? CloakPing { get; init; }
     public GamePlaySystem.HostileShipAgentState? HostileShipAgentState { get; init; }
     public WeaponGroupConfiguration WeaponGroupConfiguration { get; init; } = WeaponGroupConfiguration.Empty;
+    public IReadOnlyList<string> EquippedConsumables { get; init; } = Array.Empty<string>();
     public IReadOnlyList<AbilitySelectionEntry> AbilitySelection { get; init; } = Array.Empty<AbilitySelectionEntry>();
 }

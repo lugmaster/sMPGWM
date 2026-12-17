@@ -89,7 +89,7 @@ public sealed partial class ShipRuntime
         var state = binding.State;
         var tick = admission.Tick;
         if (!WeaponsAvailable || !state.CanAccept(tick, binding.Values.AttackSpeed)) return false;
-        if (admission.EnergyCost == 0)
+        if (admission.EnergyCost == 0 && !IsCloaked)
             return state.TryAccept(tick, binding.Values.AttackSpeed, true, binding.Values.ReloadDurationTicks);
         var revision = Revision;
         _committing = true;
@@ -98,6 +98,7 @@ public sealed partial class ShipRuntime
             if (!TrySpendEnergy(admission.EnergyCost)) return false;
             if (!state.TryAccept(tick, binding.Values.AttackSpeed, true, binding.Values.ReloadDurationTicks))
                 throw new InvalidOperationException("Prepared shot admission became invalid.");
+            Decloak(tick);
             CoordinateWeapons();
             return true;
         }

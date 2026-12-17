@@ -58,7 +58,7 @@ public sealed class ResourceOwnershipTests
         using var runtime = new ShipRuntime(100);
         runtime.InitializeResources();
         var before = runtime.ConfigurationRevision;
-        runtime.ApplyConfiguration(runtime.BaseStats, new InstalledShipConfiguration(true, false, false, false, false, false));
+        runtime.ApplyConfiguration(runtime.BaseStats, new InstalledShipConfiguration(true, false, false, false, false));
         Assert.That(runtime.InstalledShipConfiguration.HasEngine, Is.True);
         Assert.That(runtime.ConfigurationRevision, Is.GreaterThan(before));
         Assert.That(runtime.MovementAvailable, Is.True);
@@ -70,7 +70,7 @@ public sealed class ResourceOwnershipTests
     {
         using var runtime = new ShipRuntime(100);
         var stats = runtime.BaseStats with { Armor = 100, ShieldCapacity = 20, RechargeTime = 1000 };
-        runtime.ApplyConfiguration(stats, new InstalledShipConfiguration(false, true, true, false, false, false));
+        runtime.ApplyConfiguration(stats, new InstalledShipConfiguration(false, true, true, false, false));
         runtime.InitializeResources();
         var result = runtime.ResolveDamage(60);
         Assert.That(runtime.Shield.Current, Is.Zero);
@@ -82,7 +82,7 @@ public sealed class ResourceOwnershipTests
     {
         using var runtime = new ShipRuntime(100);
         var stats = runtime.BaseStats with { EnergyStorage = 100, EnergyProduction = 200 };
-        var configuration = new InstalledShipConfiguration(false, false, false, true, true, false, 1);
+        var configuration = new InstalledShipConfiguration(false, false, false, true, true, 1);
         runtime.ApplyConfiguration(stats, configuration);
         runtime.SetStatModifiers(new StatContributionSource(StatContributionKind.Equipment, 1),
             new[] { new StatModifier(ShipStat.EnergyStorage, StatModifierOperation.Flat, 100) });

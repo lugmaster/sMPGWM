@@ -28,7 +28,9 @@ public class ItemHotbarTests
         _inventory = new InventoryController();
         _equipment = new EquipmentController(_inventory.ItemStore);
         _transfers = new InventoryEquipmentTransferService(_inventory, _equipment);
-        ItemFixture.Place(_inventory.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("weapon_fixture"), "basic_weapon_fixture");
+        ItemFixture.Place(_inventory.ItemStore, _equipment.ItemContainer, _equipment.FindSlot("tool_fixture"), "basic_tool_fixture");
+        _equipment.SetConsumable("mock_standard_consumable", true, _equipment.Revision);
+        _equipment.SetConsumable("mock_advanced_consumable", true, _equipment.Revision);
         _state = new ItemHotbarState(Enumerable.Range(0, 10).Select(index => new ActionHotbarBinding(index.ToString())));
         _controller = new ItemHotbarController(_state, _inventory, _equipment, _transfers);
         _session = _transfers.OpenEditSession();
@@ -100,7 +102,7 @@ public class ItemHotbarTests
     public void MissingWeaponSourceRetainsConfiguredAbilityBinding()
     {
         using var controller = new ItemHotbarController(_inventory, _equipment, _transfers);
-        var entries = new HotbarBinding?[10];
+        var entries = new HotbarBinding?[ItemHotbarState.PositionCount];
         entries[0] = new EquipmentAbilityHotbarBinding("weapon_1", "shieldCapacityBoost");
         controller.RestoreState(new ItemHotbarSnapshot(0, entries));
         Assert.That(controller.Entries[0], Is.EqualTo(entries[0]));
@@ -141,10 +143,12 @@ public class ItemHotbarTests
         using var state = new ItemHotbarState();
         var session = transfers.OpenEditSession();
         state.SetEditSession(session);
+        ItemFixture.Place(inventory.ItemStore, equipment.ItemContainer, equipment.FindSlot("tool_fixture"), "basic_tool_fixture");
+        equipment.SetConsumable("mock_advanced_consumable", true, equipment.Revision);
         var quantity = (long)GameplayDefinitions.Current.Items.GetById("mock_advanced_consumable").StackLimit * 2;
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "mock_advanced_consumable", quantity);
         var controller = new ItemHotbarController(state, inventory, equipment, transfers);
-        controller.Assign(new HotbarAssignmentRequest(session, 0, 0, ItemCellAddress.Inventory(0), inventory.InventorySnapshot.Slots[0]!.Id, inventory.Revision, 0));
+        controller.Assign(new HotbarAssignmentRequest(session, 0, 0, ItemCellAddress.Inventory(0), inventory.InventorySnapshot.Slots[0]!.Id, inventory.Revision, equipment.Revision));
         Assert.That(controller.Resolve(0).Quantity, Is.EqualTo(quantity));
     }
 
@@ -197,7 +201,7 @@ public class ItemHotbarTests
         var entries = _state.Entries;
         Assert.That(_state.Clear(RuntimeIds.Next(), 0, 0), Is.EqualTo(HotbarResult.InvalidSession));
         Assert.That(_state.Clear(_session, 1, 0), Is.EqualTo(HotbarResult.StaleRevision));
-        Assert.That(_state.Clear(_session, 0, 10), Is.EqualTo(HotbarResult.InvalidPosition));
+        Assert.That(_state.Clear(_session, 0, 20), Is.EqualTo(HotbarResult.InvalidPosition));
         Assert.That(_state.Move(_session, 0, 0, 0), Is.EqualTo(HotbarResult.NoChange));
         Assert.That(_state.Entries, Is.SameAs(entries));
         Assert.That(changes, Is.Zero);
@@ -582,6 +586,9 @@ public class ItemHotbarTests
         _controller.Rebind(inventory, equipment);
         Assert.That(_controller.Entries, Is.SameAs(entries));
         Assert.That(_controller.Resolve(0).Quantity, Is.EqualTo(2));
+        Assert.That(_controller.Resolve(0).Available, Is.False);
+        ItemFixture.Place(inventory.ItemStore, equipment.ItemContainer, equipment.FindSlot("tool_fixture"), "basic_tool_fixture");
+        equipment.SetConsumable("mock_standard_consumable", true, equipment.Revision);
         Assert.That(_controller.Resolve(0).Available, Is.True);
         var afterRebind = notifications;
         ItemFixture.MoveAway(_inventory.ItemStore, _inventory.ItemContainer, 8);
@@ -601,7 +608,6 @@ public class ItemHotbarTests
         var binding = _controller.Entries[0];
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.ItemStore);
-        ItemFixture.Place(inventory.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_fixture"), "basic_weapon_fixture");
         _controller.Unbind();
         _inventory.ItemStore.EvictReplica(_equipment.ItemContainer);
         Assert.That(_controller.Entries[0], Is.EqualTo(binding));

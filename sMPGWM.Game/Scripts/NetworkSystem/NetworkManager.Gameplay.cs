@@ -26,7 +26,7 @@ public partial class NetworkManager
     public void ActivateAbility(string ability, string targetEntity, string slot, long source)
         => ActivateAbility(ability, targetEntity, AbilitySource.Equipment(slot, source));
 
-    public void ActivateAbility(string ability, string targetEntity, AbilitySource source)
+    public void ActivateAbility(string ability, string targetEntity, AbilitySource source, Vector2? destination = null)
     {
         if (_stopped || SynchronizationCoordinator == null || !source.IsValid ||
             GameWorld.LocalParticipant?.ControlledShip is not { } ship ||
@@ -41,24 +41,26 @@ public partial class NetworkManager
         _pendingCaster = ship.EntityId; _pendingGeneration = owner.ControlGeneration;
         var request = ++_nextRequest;
         AbilityFeedback?.Invoke(AbilityActivationResult.Pending);
+        var point = destination.GetValueOrDefault();
         if (IsHost()) QueueAbility(1, SynchronizationCoordinator.SessionWireIdentity, request, caster, owner.ControlGeneration,
-            target, ability, source.Key, source.Entity, (int)source.Kind);
+            target, ability, source.Key, source.Entity, (int)source.Kind, destination.HasValue, point.X, point.Y);
         else if (RpcId(1, nameof(RequestAbility), SynchronizationCoordinator.SessionWireIdentity, request, caster,
-                     owner.ControlGeneration, target, ability, source.Key, source.Entity, (int)source.Kind) != Error.Ok)
+                     owner.ControlGeneration, target, ability, source.Key, source.Entity, (int)source.Kind, destination.HasValue, point.X, point.Y) != Error.Ok)
             AbilityFeedback?.Invoke(AbilityActivationResult.SendFailed);
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void RequestAbility(string session, long request, int caster, long generation, int target,
-        string ability, string slot, long source, int sourceKind)
-        => QueueAbility(Multiplayer.GetRemoteSenderId(), session, request, caster, generation, target, ability, slot, source, sourceKind);
+        string ability, string slot, long source, int sourceKind, bool hasPoint, float x, float y)
+        => QueueAbility(Multiplayer.GetRemoteSenderId(), session, request, caster, generation, target, ability, slot, source, sourceKind, hasPoint, x, y);
 
     private void QueueAbility(int peer, string session, long request, int caster, long generation, int target,
-        string ability, string slot, long source, int sourceKind)
+        string ability, string slot, long source, int sourceKind, bool hasPoint, float x, float y)
     {
         var origin = new AbilitySource((AbilitySourceKind)sourceKind, slot, source);
         if (!IsHost() || !MovementReady(peer) || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
-            request <= 0 || caster <= 0 || target <= 0 || ability.Length is < 1 or > 64 || !origin.IsValid ||
+            request <= 0 || caster <= 0 || target <= 0 || !float.IsFinite(x) || !float.IsFinite(y) ||
+            (hasPoint ? target != caster : x != 0 || y != 0) || ability.Length is < 1 or > 64 || !origin.IsValid ||
             ResolveNetworkEntity(caster) is not { } casterEntity || !GameWorld.Players.TryGetValue(peer, out var owner) ||
             owner.ControlledShip?.EntityId != casterEntity || owner.ControlGeneration != generation) return;
         if (!_abilityResults.TryGetValue(peer, out var history)) _abilityResults.Add(peer, history = new());
@@ -74,7 +76,7 @@ public partial class NetworkManager
             history.Complete(request, AbilityActivationResult.Busy);
             ReplyAbility(peer, request, AbilityActivationResult.Busy); return;
         }
-        GameplaySimulation.AbilityCommandProcessor.Enqueue((peer, request, casterEntity, generation, targetEntity, ability, origin));
+        GameplaySimulation.AbilityCommandProcessor.Enqueue((peer, request, casterEntity, generation, targetEntity, ability, origin), hasPoint ? new Vector2(x, y) : null);
     }
 
     public void PublishGameplay(long tick)

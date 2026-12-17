@@ -38,16 +38,39 @@ public sealed class EquipmentDefinitionValidationTests
     }
 
     [Test]
-    public void RepeatedWeaponsRespectFixtureBudgetWhenCheckingMass()
+    public void OnlyTwoWeaponsCanContributeToMass()
     {
         var items = Items();
         for (var i = 0; i < items.Length; i++)
-            if (items[i] is WeaponItemDefinition) items[i] = items[i] with { Mass = (double)float.MaxValue / 10 };
+            if (items[i] is WeaponItemDefinition) items[i] = items[i] with { Mass = (double)float.MaxValue / 3 };
         var error = Assert.Catch<ArgumentException>(() => EquipmentDefinitionValidator.Validate(Ships(), items));
-        Assert.That(error!.Message, Does.Contain("combined equipment mass with fixture"));
+        Assert.That(error!.Message, Does.Contain("combined equipment mass"));
         for (var i = 0; i < items.Length; i++)
-            if (items[i] is WeaponFixtureItemDefinition fixture) items[i] = fixture with { WeaponSlots = 1 };
+            if (items[i] is WeaponItemDefinition weapon) items[i] = weapon with { Mass = (double)float.MaxValue / 5 };
         Assert.DoesNotThrow(() => EquipmentDefinitionValidator.Validate(Ships(), items));
+    }
+
+    [Test]
+    public void HightechBonusesCannotOverflowAnInstalledReactor()
+    {
+        var items = Items();
+        for (var i = 0; i < items.Length; i++)
+            if (items[i] is HightechItemDefinition { Id: "energy_balancer" } module)
+                items[i] = module with { EnergyProductionFraction = double.MaxValue };
+        var error = Assert.Catch<ArgumentException>(() => EquipmentDefinitionValidator.Validate(Ships(), items));
+        Assert.That(error!.Message, Does.Contain("combined energy production"));
+    }
+
+    [Test]
+    public void HightechAbilityRequiresActivationCost()
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "ability_definitions.yml") return;
+            var abilities = (Newtonsoft.Json.Linq.JArray)document["AbilityDefinitions"]!;
+            GameplayTestData.Find(abilities, "cloak")["Costs"] = new Newtonsoft.Json.Linq.JArray();
+        }));
+        Assert.That(error!.Message, Does.Contain("cloaking_device").And.Contain("energy cost"));
     }
 
     [Test]
@@ -67,12 +90,12 @@ public sealed class EquipmentDefinitionValidationTests
     [TestCase(10)]
     public void FixtureRangeIsEnforcedWhenConstructingOrCopying(int slots)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new WeaponFixtureItemDefinition("test", "test", "test", "", false, 1, null!)
-            { Mass = 0, WeaponSlots = slots });
-        var fixture = new WeaponFixtureItemDefinition("test", "test", "test", "", false, 1, null!)
-            { Mass = 0, WeaponSlots = 9 };
-        Assert.Throws<ArgumentOutOfRangeException>(() => _ = fixture with { WeaponSlots = slots });
-        Assert.That(WeaponSlotPolicy.GetCapacity(fixture), Is.EqualTo(9));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ToolFixtureItemDefinition("test", "test", "test", "", false, 1, null!)
+            { Mass = 0, ToolSlots = slots });
+        var fixture = new ToolFixtureItemDefinition("test", "test", "test", "", false, 1, null!)
+            { Mass = 0, ToolSlots = 9 };
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = fixture with { ToolSlots = slots });
+        Assert.That(fixture.ToolSlots, Is.EqualTo(9));
     }
 
     [Test]

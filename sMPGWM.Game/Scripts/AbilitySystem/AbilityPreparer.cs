@@ -25,6 +25,14 @@ internal static class AbilityPreparer
         }
         if (targeting.LifeState != TargetLifeState.Alive)
             return path + ": effect requires a living target.";
+        if (effect is CloakEffect or ShieldBlockEffect or TeleportEffect)
+        {
+            if (targeting.Relation != TargetRelation.Self || ability.Costs.Count != 1 || ability.CooldownMs <= 0 ||
+                ability.CooldownMs > 3600000)
+                return path + ": high-tech abilities require a self target, one energy cost and a cooldown.";
+            plan = new(ability, targeting, null, effect);
+            return null;
+        }
         if (effect is RestoreResourceEffect { StatId: "health" })
         {
             plan = new(ability, targeting, null, effect);

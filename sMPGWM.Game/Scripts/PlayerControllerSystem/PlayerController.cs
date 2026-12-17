@@ -27,7 +27,6 @@ public partial class PlayerController : Node
     private bool _authorityReady;
     private bool _shutdown;
     private ShipController? _ship;
-    private FixtureKind _activeFixture;
     private Camera2D _camera = null!;
     private Node _world = null!;
     private bool _respawnViewSuspended;
@@ -65,6 +64,7 @@ public partial class PlayerController : Node
         InputController.SetPointerInputFilter(() => !PlayerInputPolicy.CanUseFlightPointerActions(canvas.IsPointerOverInteractiveUi()));
         InputController.TargetSelectionRequested += SelectTarget;
         _actions = new(PlayerInputPolicy, activate, () => InputController.IsGameplayInputAvailable);
+        InputController.HotbarRequested += _actions.RequestHotbarActivation;
         canvas.OnRequestHotbarAction += _actions.RequestHotbarActivation;
         canvas.BlockingChanged += PlayerInputPolicy.SetHasBlockingWindow;
         canvas.InventoryEditAvailabilityChanged += SetInventoryEditing;
@@ -122,7 +122,6 @@ public partial class PlayerController : Node
         }
         _ship = next;
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Controlled ship changed: previous={previous?.EntityId}, next={next?.EntityId}.");
-        _activeFixture = next?.ShipInputState.ActiveFixture ?? FixtureKind.Weapons;
         InputController.SetGameplayInputEnabled(false);
         if (next != null)
         {
@@ -167,16 +166,13 @@ public partial class PlayerController : Node
             if (InputController.TargetNearestUnhostileSwitchJustReleased) ShipSensorController?.HandleSelection(true, true);
             else if (InputController.TargetUnhostileSwitchJustReleased) ShipSensorController?.HandleSelection(true, false);
             if (InputController.ReloadWeaponsJustPressed) ReloadRequested?.Invoke();
-            if (InputController.SwitchFixtureJustPressed)
-                _activeFixture = _activeFixture == FixtureKind.Weapons ? FixtureKind.Tools : FixtureKind.Weapons;
             var aim = _ship.GetGlobalMousePosition() - _ship.GlobalPosition;
             var fire = (byte)((InputController.PrimaryFirePressed ? 1 : 0) | (InputController.SecondaryFirePressed ? 2 : 0));
-            var selection = fire != 0 && _activeFixture == FixtureKind.Weapons ? ShipSensorController?.SelectedTarget : null;
+            var selection = fire != 0 ? ShipSensorController?.SelectedTarget : null;
             _ship.SetInput(new(InputController.Direction, aim.Angle(), InputController.RotateShipButtonPressed && aim.LengthSquared() > 0,
                 InputController.AfterBurnerPressed, InputController.BreakPressed, InputController.AutoBreakingEnabled,
                 fire, _ship.EquipmentController.Revision)
                 {
-                    ActiveFixture = _activeFixture,
                     WeaponTarget = selection?.Ship is { } target ? entityIndex(target.EntityId) : -selection?.Station?.Id ?? 0
                 });
         }
@@ -226,6 +222,7 @@ public partial class PlayerController : Node
         UnbindParticipant();
         _shutdown = true;
         ReloadRequested = null;
+        if (_actions != null) InputController.HotbarRequested -= _actions.RequestHotbarActivation;
         InputController.TargetSelectionRequested -= SelectTarget;
         PlayerInputPolicy.CanControlPlayerChanged -= ApplyAvailability;
         if (_canvas != null)

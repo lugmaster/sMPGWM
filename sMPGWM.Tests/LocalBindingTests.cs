@@ -2,7 +2,6 @@ using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
-using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests;
 [Category("Godot")]
@@ -14,7 +13,6 @@ public sealed class LocalBindingTests
         var store = new ItemStore();
         using var inventory = new InventoryController(store);
         using var first = new EquipmentController(store);
-        ItemFixture.Place(store, first.ItemContainer, first.FindSlot("weapon_fixture"), "basic_weapon_fixture");
         store.CreateItems(inventory.ItemContainer, "vulcan_mk1", 1);
         var a = inventory.InventorySnapshot.Slots[0]!;
         var slot = first.FindSlot("weapon_1");

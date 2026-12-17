@@ -1,0 +1,72 @@
+Version: "4.0"
+SchemaVersion: "4.0"
+Items:
+- Id: cloaking_device
+  DisplayName: Cloaking Device
+  Tier: 1
+  CategoryId: hightech_slot
+  Icon: IconsTwo.Lorc.CloakDagger
+  Description: "Conceals the ship from hostile targeting and suppresses shields. Drains extra energy while active."
+  Mass: 15
+  EnergyConsumption: 5
+  AbilityIds:
+  - cloak
+- Id: shield_blocker
+  DisplayName: Shield Blocker
+  Tier: 1
+  CategoryId: hightech_slot
+  Icon: IconsTwo.Lorc.EnergyShield
+  Description: "Infuses an operational shield to reduce incoming damage by 70% for 300 ms."
+  Mass: 12
+  EnergyConsumption: 5
+  AbilityIds:
+  - shieldBlock
+- Id: armore_reinforcement
+  DisplayName: Armor Reinforcement
+  Tier: 1
+  CategoryId: hightech_slot
+  Icon: IconsTwo.Delapouite.ArmorUpgrade
+  Description: "Heavy passive plating increases the armor rating of the installed hull."
+  Mass: 90
+  EnergyConsumption: 0
+  ArmorFlat: 5
+  ArmorFraction: 0.2
+- Id: psyionic_amplifier
+  DisplayName: Psionic Amplifier
+  Tier: 1
+  CategoryId: hightech_slot
+  Icon: IconsTwo.Lorc.Brain
+  Description: "Reserved for future psionic abilities. Currently draws power without granting an ability."
+  Mass: 15
+  EnergyConsumption: 5
+- Id: energy_balancer
+  DisplayName: Energy Balancer
+  Tier: 1
+  CategoryId: hightech_slot
+  Icon: IconsTwo.Delapouite.EnergyTank
+  Description: "Balances power across ship systems, increasing battery capacity and reactor output."
+  Mass: 20
+  EnergyConsumption: 5
+  EnergyStorageFlat: 20
+  EnergyStorageFraction: 0.1
+  EnergyProductionFlat: 10
+  EnergyProductionFraction: 0.1
+- Id: heavy_weapon_upgrade
+  DisplayName: Heavy Weapon Upgrade
+  Tier: 1
+  CategoryId: hightech_slot
+  Icon: IconsTwo.Lorc.TeslaTurret
+  Description: "Upgrades the second weapon mount to accept light, medium and heavy weapons."
+  Mass: 30
+  EnergyConsumption: 8
+  HeavyWeaponUpgrade: true
+- Id: short_range_teleporter
+  DisplayName: Short Range Teleporter
+  Tier: 1
+  CategoryId: hightech_slot
+  Icon: IconsTwo.Lorc.Teleport
+  Description: "Jumps the ship to a nearby empty location while preserving velocity and facing."
+  Mass: 20
+  EnergyConsumption: 5
+  AbilityIds:
+  - shortRangeTeleport

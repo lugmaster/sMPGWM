@@ -1,0 +1,178 @@
+using Godot;
+using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.CollisionSystem;
+using sMPGWM.Scripts.CombatSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.ProjectileSystem;
+using sMPGWM.Scripts.SensorSystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.ToolSystem;
+using sMPGWM.Tests.Support;
+
+namespace sMPGWM.Tests.SensorSystem;
+
+[Category("Godot")]
+public sealed class CloakDetectionTests
+{
+    [Test]
+    public void HostilesLoseLocksButReceiveFixedRadarSamplesAndAlliesKeepSupportTargeting()
+    {
+        using var context = new TestWorldContext(new StartLoadout());
+        var world = context.GameWorld;
+        world.BindLocalPeer(1);
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        world.ApproveSpawn(2, PlayerStartupData.Create());
+        var observer = world.Players[1].ControlledShip!;
+        var target = world.Players[2].ControlledShip!;
+        var visuals = target.GetNode<Node2D>("ShipVisuals");
+        observer.Position = Vector2.Zero;
+        target.Position = new(200, 0);
+        target.ShipRuntime.SetFaction(2);
+        ItemFixture.Place(world.ItemStore, observer.EquipmentController.ItemContainer,
+            observer.EquipmentController.FindSlot("radar_scanner"), "basic_radar_scanner");
+        var moduleSlot = target.EquipmentController.FindSlot("hightech_slot_1");
+        ItemFixture.Place(world.ItemStore, target.EquipmentController.ItemContainer, moduleSlot, "cloaking_device");
+        target.AdvanceResources(new SimulationStep(0));
+        using var sensors = new ShipSensorController(world);
+        sensors.Bind(observer);
+        sensors.HandleSelection(false, true);
+        Assert.That(sensors.ScanTarget, Is.SameAs(target));
+        var locked = ProjectileTarget.Select(world, observer, 2, _ => target.EntityId);
+        Assert.That(locked.ShipId, Is.EqualTo(target.EntityId));
+        target.ShipRuntime.StartCloak("cloak", 1, 40, 360);
+        Assert.That(sensors.ScanTarget, Is.Null);
+        Assert.That(sensors.ContactCount, Is.Zero);
+        Assert.That(visuals.Modulate.A, Is.Zero);
+        Assert.That(ShipSensorController.CanScan(observer, target), Is.False);
+        Assert.That(locked.TryGetPosition(world, 1, out _), Is.False);
+        Assert.That(ProjectileTarget.Select(world, observer, 2, _ => target.EntityId), Is.EqualTo(default(ProjectileTarget)));
+        Assert.That(ShipTargetPicker.Pick(world, target.DisplayedPosition), Is.Null);
+        Assert.That(sensors.CloakPings.Length, Is.EqualTo(1));
+        Assert.That(sensors.CloakPings[0], Is.EqualTo(new Vector2(200, 0)));
+        var health = target.ShipRuntime.Health.Current;
+        ProjectileBlast.Apply(world, target.GlobalPosition, 10, observer.EntityId, 1, null, 0, DamageRequest.Neutral(5), 1);
+        Assert.That(target.ShipRuntime.Health.Current, Is.LessThan(health));
+        Assert.That(target.ShipRuntime.IsCloaked, Is.True);
+        target.Position += new Vector2(0, 30);
+        sensors.SelectAt(target.DisplayedPosition);
+        Assert.That(sensors.ScanTarget, Is.Null);
+        Assert.That(sensors.CloakPings[0], Is.EqualTo(new Vector2(200, 0)));
+        using (var restored = new TestWorldContext())
+        {
+            restored.GameWorld.RestoreState(world.CaptureState(1, 0));
+            var restoredTarget = restored.GameWorld.Players[2].ControlledShip!;
+            Assert.That(restoredTarget.CloakPing, Is.EqualTo(target.CloakPing));
+            Assert.That(restoredTarget.ShipRuntime.Hightech, Is.EqualTo(target.ShipRuntime.Hightech));
+            Assert.That(restoredTarget.ShipRuntime.CaptureState().CloakDamage, Has.Count.EqualTo(1));
+        }
+        target.AdvanceResources(new SimulationStep(1 + CloakRadarSample.Duration));
+        sensors.Refresh();
+        Assert.That(sensors.CloakPings.Length, Is.Zero);
+        target.AdvanceResources(new SimulationStep(1 + CloakRadarSample.Interval));
+        sensors.Refresh();
+        Assert.That(sensors.CloakPings[0], Is.EqualTo(target.Position));
+        target.ShipRuntime.SetFaction(1);
+        sensors.HandleSelection(true, true);
+        Assert.That(sensors.ScanTarget, Is.SameAs(target));
+        Assert.That(sensors.CloakPings.Length, Is.Zero);
+        Assert.That(ShipTargetPicker.Pick(world, target.DisplayedPosition), Is.SameAs(target));
+        Assert.That(visuals.Modulate.A, Is.InRange(.1f, .9f));
+        ItemFixture.MoveAway(world.ItemStore, target.EquipmentController.ItemContainer, moduleSlot);
+        Assert.That(target.ShipRuntime.IsCloaked, Is.False);
+        Assert.That(target.ShipRuntime.IsAbilityOnCooldown("cloak", 122), Is.True);
+        Assert.That(visuals.Modulate.A, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void CloakKeepsTheHullInHitscanQueries()
+    {
+        using var context = new TestWorldContext(new StartLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        world.ApproveSpawn(2, PlayerStartupData.Create());
+        var observer = world.Players[1].ControlledShip!;
+        var target = world.Players[2].ControlledShip!;
+        observer.GlobalPosition = new Vector2(10000, 10000);
+        target.GlobalPosition = observer.GlobalPosition + Vector2.Right * 200;
+        target.ShipRuntime.SetFaction(2);
+        target.AdvanceResources(new SimulationStep(0));
+        target.ForceUpdateTransform();
+        using var ray = new HitscanQuery();
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        try
+        {
+            // Godot bakes the authored polygon on the next physics frame.
+            PhysicsServer2D.ShapeSetData(shape, 10f);
+            PhysicsServer2D.BodySetMode(target.GetRid(), PhysicsServer2D.BodyMode.Static);
+            PhysicsServer2D.BodyAddShape(target.GetRid(), shape);
+            PhysicsServer2D.BodySetState(target.GetRid(), PhysicsServer2D.BodyState.Transform, target.GlobalTransform);
+            target.ShipRuntime.StartCloak("cloak", 1, 40, 360);
+            Assert.That(target.ShipRuntime.IsCloaked, Is.True);
+            ray.Prepare(world, observer);
+            Assert.That(ray.Cast(observer.GlobalPosition, observer.GlobalPosition + Vector2.Right * 400).Target, Is.SameAs(target));
+        }
+        finally { PhysicsServer2D.FreeRid(shape); }
+    }
+
+    [Test]
+    public void AcceptedLaserToggleBreaksCloakButStaleRequestsDoNot()
+    {
+        using var context = new TestWorldContext(new StartLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var player = world.Players[1];
+        var ship = player.ControlledShip!;
+        var equipment = ship.EquipmentController;
+        var slot = equipment.FindSlot("tool_1");
+        var laser = ItemFixture.Place(world.ItemStore, equipment.ItemContainer, slot, "mining_laser_mk1");
+        ship.AdvanceResources(new SimulationStep(0));
+        ship.ShipRuntime.StartCloak("cloak", 1, 40, 360);
+        using var tools = new ToolSimulation(world);
+        ship.SelectedTools = ToolSelection.Mining;
+        tools.QueueToggle(1, player.ControlGeneration, equipment.Revision - 1, slot, (long)laser.Id.Value);
+        tools.PrepareEnergy(2, _ => true);
+        Assert.That(ship.ShipRuntime.IsCloaked, Is.True);
+        tools.QueueToggle(1, player.ControlGeneration, equipment.Revision, slot, (long)laser.Id.Value);
+        tools.PrepareEnergy(3, _ => true);
+        Assert.That(ship.ShipRuntime.IsCloaked, Is.False);
+        Assert.That(ship.ShipRuntime.MiningActive, Is.True);
+    }
+
+    [Test]
+    public void AgentsFireOnlyAfterTwoStationarySamplesAndStopWhenTheShipMoves()
+    {
+        using var context = new TestWorldContext(new StartLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var target = world.Players[1].ControlledShip!;
+        var enemy = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        target.GlobalPosition = new Vector2(200, 0);
+        target.AdvanceResources(new SimulationStep(0));
+        target.ShipRuntime.StartCloak("cloak", 1, 40, 360);
+        void Step(long tick)
+        {
+            target.AdvanceResources(new SimulationStep(tick));
+            enemy.Agent!.Step(world, abilities, tick);
+        }
+        Step(1);
+        Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
+        Step(2);
+        Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
+        Step(1 + CloakRadarSample.Interval);
+        Assert.That(enemy.ShipInputState.FireMask, Is.EqualTo(1));
+        target.Velocity = new Vector2(0, 100);
+        target.GlobalPosition = new Vector2(0, 200);
+        Step(2 + CloakRadarSample.Interval);
+        Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
+        Assert.That(enemy.ShipInputState.AimAngle, Is.Zero);
+        target.Velocity = Vector2.Zero;
+        enemy.GlobalRotation = Mathf.Pi / 2;
+        Step(1 + 2 * CloakRadarSample.Interval);
+        Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
+        Step(1 + 3 * CloakRadarSample.Interval);
+        Assert.That(enemy.ShipInputState.FireMask, Is.EqualTo(1));
+    }
+}

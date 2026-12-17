@@ -11,6 +11,5 @@ public abstract record ToolItemDefinition(string id, string displayName, string 
     public required double Range { get; init; }
     public required double EnergyConsumption { get; init; }
     public required double EnergyPerSec { get; init; }
-    public required int ToolSlots { get; init; }
     public double PulseInterval { get; init; } = 0.5;
 }

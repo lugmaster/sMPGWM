@@ -56,8 +56,20 @@ StartingInventories:
     Quantity: 1
   - ItemId: advanced_radar_scanner
     Quantity: 2
-  - ItemId: basic_weapon_fixture
-    Quantity: 2
+  - ItemId: cloaking_device
+    Quantity: 1
+  - ItemId: shield_blocker
+    Quantity: 1
+  - ItemId: armore_reinforcement
+    Quantity: 1
+  - ItemId: psyionic_amplifier
+    Quantity: 1
+  - ItemId: energy_balancer
+    Quantity: 1
+  - ItemId: heavy_weapon_upgrade
+    Quantity: 1
+  - ItemId: short_range_teleporter
+    Quantity: 1
   - ItemId: basic_tool_fixture
     Quantity: 1
   - ItemId: advanced_tool_fixture

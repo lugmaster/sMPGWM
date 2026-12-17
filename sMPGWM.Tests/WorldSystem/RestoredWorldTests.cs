@@ -25,8 +25,7 @@ public sealed class RestoredWorldTests
         {
             ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(target);
             var ship = source.Players[2].ControlledShip!;
-            var held = new ShipInputState(Vector2.Right, .5f, true, true, true, true, 3, ship.EquipmentController.Revision)
-                { ActiveFixture = FixtureKind.Tools };
+            var held = new ShipInputState(Vector2.Right, .5f, true, true, true, true, 3, ship.EquipmentController.Revision);
             ship.SetInput(held);
             ship.RestoreMovementMetadata(ship.DiscontinuityRevision, 5);
             ship.PresentedMovementFlags = 3;
@@ -35,7 +34,7 @@ public sealed class RestoredWorldTests
             Assert.That(ship.AppliedMovementFlags, Is.EqualTo(5));
             Assert.That(ship.PresentedMovementFlags, Is.EqualTo(3));
 
-            var neutral = new ShipInputState { AutomaticBraking = true, ActiveFixture = FixtureKind.Tools };
+            var neutral = new ShipInputState { AutomaticBraking = true };
             var published = false;
             target.EntitySpawned += restored =>
             {
@@ -148,7 +147,6 @@ public sealed class RestoredWorldTests
     [TestCase("runtime")]
     [TestCase("items")]
     [TestCase("movement")]
-    [TestCase("fixture")]
     [TestCase("topology")]
     [TestCase("expired")]
     [TestCase("sequence")]
@@ -171,7 +169,6 @@ public sealed class RestoredWorldTests
                 AbilitySelection = [new("unknown-ability", AbilitySourceKind.Grant, "support")]
             };
             if (invalid == "movement") ships[0] = ships[0] with { Movement = ships[0].Movement with { ConfigurationRevision = -1 } };
-            if (invalid == "fixture") ships[0] = ships[0] with { Movement = ships[0].Movement with { ActiveFixture = (FixtureKind)255 } };
             if (invalid == "items") ships[0] = ships[0] with
             {
                 Inventory = new ItemContainerState(ships[0].Equipment!.Id, ships[0].Inventory!.Revision,

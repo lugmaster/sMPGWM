@@ -24,7 +24,8 @@ public sealed partial class ShipRuntime
         if (string.IsNullOrWhiteSpace(abilityId) || abilityId.Length > 64 || deadline <= 0)
             throw new ArgumentException("Invalid ability cooldown.");
         _ = checked(Revision + 1);
-        if (_abilityCooldowns.Count < MaxAbilityCooldowns) return;
+        var limit = IsCloaked && abilityId != _cloakAbilityId ? MaxAbilityCooldowns - 1 : MaxAbilityCooldowns;
+        if (_abilityCooldowns.Count < limit) return;
         for (var i = 0; i < _abilityCooldowns.Count; i++)
             if (_abilityCooldowns[i].AbilityId == abilityId) return;
         throw new InvalidOperationException("Ability cooldown limit reached.");

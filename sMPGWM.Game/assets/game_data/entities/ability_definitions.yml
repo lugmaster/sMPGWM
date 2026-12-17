@@ -256,3 +256,42 @@ AbilityDefinitions:
   - disrupted
   - silenced
   Icon: IconsOne.Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
+- Id: cloak
+  DisplayName: Cloak
+  Description: "Hide from hostile targeting and drop shields. Activate again to decloak."
+  TargetingId: self
+  EffectId: cloak
+  Activation: Instant
+  CooldownMs: 6000
+  Costs:
+  - StatId: energy_storage
+    Amount: 20
+  Availability: ExampleLoadout
+  BlockedByConditions: [dead, disabled, disrupted, silenced]
+  Icon: IconsOne.RPG.BuffBlinkTeleportInvisibility
+- Id: shieldBlock
+  DisplayName: Shield Block
+  Description: "Briefly reinforce an operational shield to absorb incoming damage."
+  TargetingId: self
+  EffectId: shieldBlock
+  Activation: Instant
+  CooldownMs: 4000
+  Costs:
+  - StatId: energy_storage
+    Amount: 20
+  Availability: ExampleLoadout
+  BlockedByConditions: [dead, disabled, disrupted, silenced]
+  Icon: IconsTwo.Lorc.ShieldReflect
+- Id: shortRangeTeleport
+  DisplayName: Short-Range Teleport
+  Description: "Jump to an empty position in range while preserving momentum."
+  TargetingId: self
+  EffectId: shortRangeTeleport
+  Activation: Instant
+  CooldownMs: 8000
+  Costs:
+  - StatId: energy_storage
+    Amount: 35
+  Availability: ExampleLoadout
+  BlockedByConditions: [dead, disabled, disrupted, silenced]
+  Icon: IconsTwo.Lorc.Teleport

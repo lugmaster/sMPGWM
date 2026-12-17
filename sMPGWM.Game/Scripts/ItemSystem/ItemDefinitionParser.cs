@@ -21,10 +21,11 @@ public static class ItemDefinitionParser
     private static readonly string[] ReactorFields = ["EnergyProduction"];
     private static readonly string[] BatteryFields = ["EnergyStorage", "EnergyConsumption"];
     private static readonly string[] RadarScannerFields = ["Range", "EnergyConsumption"];
-    private static readonly string[] FixtureFields = ["WeaponSlots"];
+    private static readonly string[] HightechFields = ["EnergyConsumption", "ArmorFlat", "ArmorFraction",
+        "EnergyStorageFlat", "EnergyStorageFraction", "EnergyProductionFlat", "EnergyProductionFraction", "HeavyWeaponUpgrade"];
     private static readonly string[] ToolFixtureFields = ["ToolSlots"];
-    private static readonly string[] MiningFields = ["Archetype", "DeliveryType", "PresentationId", "Impact", "EfficiencyPercent", "Range", "EnergyConsumption", "EnergyPerSec", "ToolSlots", "PulseInterval"];
-    private static readonly string[] RepairingFields = ["Archetype", "DeliveryType", "PresentationId", "Repaired", "Range", "EnergyConsumption", "EnergyPerSec", "ToolSlots", "PulseInterval"];
+    private static readonly string[] MiningFields = ["Archetype", "DeliveryType", "PresentationId", "Impact", "EfficiencyPercent", "Range", "EnergyConsumption", "EnergyPerSec", "PulseInterval"];
+    private static readonly string[] RepairingFields = ["Archetype", "DeliveryType", "PresentationId", "Repaired", "Range", "EnergyConsumption", "EnergyPerSec", "PulseInterval"];
     private static readonly string[] WeaponFields = ["Archetype", "DeliveryType", "ProjectileId", "PresentationId", "DamageSource", "Damage", "AttackSpeed", "Range", "SpreadDegrees", "EnergyConsumption", "Supply"];
     private static readonly string[] AmmunitionFields = ["Mode", "AmmoCapacity", "ReloadDuration"];
     private static readonly string[] EnergyFields = ["Mode", "EnergyPerShot"];
@@ -82,6 +83,13 @@ public static class ItemDefinitionParser
         int? tier = equipment ? Integer(row, "Tier", 1, 5) : null;
         var mass = BoundedNumber(row, "Mass", float.MaxValue / 2);
         var abilities = ReadAbilities(row, categoryId == "consumable");
+        if (categoryId == "hightech_slot")
+        {
+            if (canStack) throw new ArgumentException("High-tech modules cannot stack.");
+            for (var index = 0; index < abilities.Count; index++)
+                for (var previous = 0; previous < index; previous++)
+                    if (abilities[index] == abilities[previous]) throw new ArgumentException("AbilityIds: duplicate high-tech ability.");
+        }
         var grants = ReadGrants(row);
         ItemDefinition item = categoryId switch
         {
@@ -112,9 +120,18 @@ public static class ItemDefinitionParser
             {
                 Mass = mass, Range = Number(row, "Range"), EnergyConsumption = Number(row, "EnergyConsumption")
             },
-            "weapon_fixture" => new WeaponFixtureItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
+            "hightech_slot" => new HightechItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
-                Mass = mass, WeaponSlots = Integer(row, "WeaponSlots", 0, 9)
+                Mass = mass, EnergyConsumption = Number(row, "EnergyConsumption"),
+                ArmorFlat = OptionalNumber(row, "ArmorFlat"), ArmorFraction = OptionalNumber(row, "ArmorFraction"),
+                EnergyStorageFlat = OptionalNumber(row, "EnergyStorageFlat"), EnergyStorageFraction = OptionalNumber(row, "EnergyStorageFraction"),
+                EnergyProductionFlat = OptionalNumber(row, "EnergyProductionFlat"), EnergyProductionFraction = OptionalNumber(row, "EnergyProductionFraction"),
+                HeavyWeaponUpgrade = row["HeavyWeaponUpgrade"]?.Type switch
+                {
+                    null => false,
+                    JTokenType.Boolean => (bool)row["HeavyWeaponUpgrade"]!,
+                    _ => throw new ArgumentException("HeavyWeaponUpgrade: expected a boolean.")
+                }
             },
             "tool_fixture" => new ToolFixtureItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
@@ -124,7 +141,7 @@ public static class ItemDefinitionParser
             {
                 Presentation = weapons.Presentations.Tool(RequiredString(row, "PresentationId")),
                 Mass = mass, Range = Number(row, "Range", positive: true),
-                ToolSlots = Integer(row, "ToolSlots", 1, 9), EnergyConsumption = Number(row, "EnergyConsumption"),
+                EnergyConsumption = Number(row, "EnergyConsumption"),
                 EnergyPerSec = Number(row, "EnergyPerSec"), PulseInterval = ReadPulseInterval(row, "MiningLaser"),
                 Impact = Number(row, "Impact"), EfficiencyPercent = BoundedNumber(row, "EfficiencyPercent", 100)
             },
@@ -132,7 +149,7 @@ public static class ItemDefinitionParser
             {
                 Presentation = weapons.Presentations.Tool(RequiredString(row, "PresentationId")),
                 Mass = mass, Range = Number(row, "Range", positive: true),
-                ToolSlots = Integer(row, "ToolSlots", 1, 9), EnergyConsumption = Number(row, "EnergyConsumption"),
+                EnergyConsumption = Number(row, "EnergyConsumption"),
                 EnergyPerSec = Number(row, "EnergyPerSec"), PulseInterval = ReadPulseInterval(row, "RepairingLaser"),
                 Repaired = Number(row, "Repaired")
             },
@@ -183,7 +200,7 @@ public static class ItemDefinitionParser
 
     internal static bool IsEquipmentCategory(string categoryId) => categoryId is
         "engine" or "hull" or "shield_generator" or "reactor" or "battery" or "radar_scanner" or
-        "weapon_fixture" or "tool_fixture" or "mining_lasers" or "repairing_lasers" or
+        "hightech_slot" or "tool_fixture" or "mining_lasers" or "repairing_lasers" or
         "light_weapon" or "medium_weapon" or "heavy_weapon";
 
     private static string[] FieldsFor(string categoryId) => categoryId switch
@@ -194,7 +211,7 @@ public static class ItemDefinitionParser
         "reactor" => ReactorFields,
         "battery" => BatteryFields,
         "radar_scanner" => RadarScannerFields,
-        "weapon_fixture" => FixtureFields,
+        "hightech_slot" => HightechFields,
         "tool_fixture" => ToolFixtureFields,
         "mining_lasers" => MiningFields,
         "repairing_lasers" => RepairingFields,
@@ -253,6 +270,8 @@ public static class ItemDefinitionParser
         if (value > maximum) throw new ArgumentException($"{field}: exceeds the runtime maximum {maximum}.");
         return value;
     }
+
+    private static double OptionalNumber(JToken row, string field) => row[field] == null ? 0 : Number(row, field);
 
     private static double Number(JToken row, string field, bool positive = false)
     {

@@ -141,9 +141,11 @@ public partial class MiningLoopVerification : Node
                     _lastPulse = _elapsed;
                     var shooter = world.Players[1].ControlledShip!;
                     var tick = network.SynchronizationCoordinator!.CompletedTick;
-                    network.StageToolPulse(new(tick, shooter.EntityId, 800001, ++_sequence, ToolKind.Mining, 30,
+                    network.StageToolPulse(new(tick, shooter.EntityId, 800001, ++_sequence, ToolKind.Mining,
+                        ((ToolItemDefinition)GameplayDefinitions.Current.Items.GetById("mining_laser_mk1")).Presentation.Index, 30,
                         _contact + new Vector2(-230, -60), _contact + new Vector2(40, -60)));
-                    network.StageToolPulse(new(tick, shooter.EntityId, 800002, _sequence, ToolKind.Repairing, 30,
+                    network.StageToolPulse(new(tick, shooter.EntityId, 800002, _sequence, ToolKind.Repairing,
+                        ((ToolItemDefinition)GameplayDefinitions.Current.Items.GetById("repairing_laser_mk1")).Presentation.Index, 30,
                         _contact + new Vector2(-230, 60), _contact + new Vector2(40, 60)));
                 }
                 if (_image != "" && !_captured && _elapsed - _lastPulse > .15 && _elapsed - _depletedTime > 1)

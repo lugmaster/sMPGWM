@@ -8,28 +8,13 @@ namespace sMPGWM.Tests.UiSystem;
 [Category("Godot")]
 public sealed class ReloadInputTests
 {
-    [TestCase(false)]
-    [TestCase(true)]
-    public void MissingReloadUpgradePreservesBindingsAndAvoidsRConflict(bool conflict)
+    [Test]
+    public void MissingReloadActionIsRejected()
     {
         var shipped = ConfigLoader.Instance.GetDefaultValue(KeyBindingSettings.ConfigSection, KeyBindingSettings.ConfigKey);
-        var original = KeyBindingSettings.Serialize(KeyBindingSettings.CreateCurrentBindings());
-        var previous = shipped.AsGodotDictionary().Duplicate(true);
-        previous.Remove("ReloadWeapons");
-        previous["Forwards"].AsGodotDictionary()["label"] = "Custom forward";
-        previous["Forwards"].AsGodotDictionary()["primary"] = new Dictionary { ["type"] = "key", ["physical_key"] = conflict ? "R" : "F8" };
-        try
-        {
-            KeyBindingSettings.LoadConfiguration(shipped, previous, "old-config");
-            var saved = KeyBindingSettings.Serialize(KeyBindingSettings.CreateCurrentBindings());
-            Assert.That(saved["Forwards"].AsGodotDictionary()["label"].AsString(), Is.EqualTo("Custom forward"));
-            Assert.That(GD.VarToStr(saved["Forwards"]), Is.EqualTo(GD.VarToStr(previous["Forwards"])));
-            var reload = saved["ReloadWeapons"].AsGodotDictionary()["primary"];
-            if (conflict) Assert.That(reload.VariantType, Is.EqualTo(Variant.Type.Nil));
-            else Assert.That(reload.AsGodotDictionary()["physical_key"].AsString(), Is.EqualTo("R"));
-            Assert.That(previous.ContainsKey("ReloadWeapons"), Is.False);
-        }
-        finally { KeyBindingSettings.LoadConfiguration(shipped, original, "restored-config"); }
+        using var incomplete = shipped.AsGodotDictionary().Duplicate(true);
+        incomplete.Remove("ReloadWeapons");
+        Assert.Throws<InvalidOperationException>(() => KeyBindingSettings.LoadConfiguration(shipped, incomplete, "test"));
     }
 
     [TestCase(0)]

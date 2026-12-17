@@ -44,29 +44,28 @@ internal sealed class ShipStatOverview
         var sameEquipment = ReferenceEquals(_equipment, equipment);
         if (sameEquipment && ReferenceEquals(_ship, definition) && ReferenceEquals(_runtime, runtime) &&
             _stats == runtime.ResolvedShipStats && _configuration == runtime.InstalledShipConfiguration &&
-            _sourceRevision == runtime.StatSourceRevision && _toolDemand == runtime.ToolEnergyConsumption &&
+            _sourceRevision == runtime.StatSourceRevision && _toolDemand == (runtime.ToolEnergyConsumption + runtime.Hightech.CloakEnergyConsumption) &&
             _firingDemand == firingDemand && _boosting == runtime.AfterburnerActive && _docked == runtime.StationDocked) return false;
 
         if (!sameEquipment)
-            _baseEquipment = EquipmentStatCalculator.CaptureContributions(equipment.Slots, baseValues: true);
+            _baseEquipment = EquipmentStatCalculator.CaptureContributions(equipment.Slots, baseValues: true, modifiers: definition.StatModifiers);
         _equipment = equipment;
         _ship = definition;
         _runtime = runtime;
         _stats = runtime.ResolvedShipStats;
         _configuration = runtime.InstalledShipConfiguration;
         _sourceRevision = runtime.StatSourceRevision;
-        _toolDemand = runtime.ToolEnergyConsumption;
+        _toolDemand = (runtime.ToolEnergyConsumption + runtime.Hightech.CloakEnergyConsumption);
         _firingDemand = firingDemand;
         _boosting = runtime.AfterburnerActive;
         _docked = runtime.StationDocked;
         _rows.Clear();
 
-        ItemEntity? weapons = null, tools = null, radar = null;
+        ItemEntity? tools = null, radar = null;
         foreach (var item in equipment.Slots)
         {
             switch (item?.ItemDefinition)
             {
-                case WeaponFixtureItemDefinition: weapons = item; break;
                 case ToolFixtureItemDefinition: tools = item; break;
                 case RadarScannerItemDefinition: radar = item; break;
             }
@@ -98,19 +97,24 @@ internal sealed class ShipStatOverview
         var current = _docked ? 0 : runtime.EnergyConsumption + firingDemand;
         _rows.Add(new("Energy", "Consumption", FormatStat(current) + "/s", true, "energy_consumption", "/s", ShipStat.EnergyConsumption));
 
-        AddItem("Fixtures", weapons, "weapon_slots", (weapons?.BaseDefinition as WeaponFixtureItemDefinition)?.WeaponSlots ?? 0, equipment.MaxWeaponSlots);
         AddItem("Fixtures", tools, "tool_slots", (tools?.BaseDefinition as ToolFixtureItemDefinition)?.ToolSlots ?? 0, equipment.MaxToolSlots);
 
         for (var i = 0; i < equipment.Slots.Count; i++)
         {
             if (equipment.Slots[i] is not { ItemDefinition: WeaponItemDefinition or ToolItemDefinition } item) continue;
-            var section = $"{EquipmentSlotDefinition.Defaults[i].DisplayName} · {item.ItemDefinition.DisplayName}";
+            var section = $"{MountLabel(i, equipment)} · {item.ItemDefinition.DisplayName}";
             if (item.ItemDefinition is WeaponItemDefinition weapon)
                 AddWeapon(section, item, (WeaponItemDefinition)item.BaseDefinition, weapon, runtime);
             else
                 AddTool(section, item, (ToolItemDefinition)item.BaseDefinition, (ToolItemDefinition)item.ItemDefinition);
         }
         return true;
+    }
+
+    internal static string MountLabel(int index, EquipmentSnapshot equipment)
+    {
+        var slot = EquipmentSlotDefinition.Defaults[index];
+        return slot.Key == "weapon_2" && WeaponSlotPolicy.HasHeavyUpgrade(equipment.Slots) ? "Heavy weapon" : slot.DisplayName;
     }
 
     internal string Tooltip(int index, List<TooltipHighlight>? highlights = null) =>

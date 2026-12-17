@@ -23,6 +23,9 @@ public sealed class HotbarIconTests
         using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
         using var transfers = new InventoryEquipmentTransferService(context.InventoryController, context.EquipmentController);
         var ship = context.PlayerSession.ControlledShip!;
+        Support.ItemFixture.Place(context.ItemStore, context.EquipmentController.ItemContainer,
+            context.EquipmentController.FindSlot("tool_fixture"), "basic_tool_fixture");
+        context.EquipmentController.SetConsumable("heal-mock-item", true, context.EquipmentController.Revision);
         ship.ShipRuntime.InitializeResources();
         ship.ShipRuntime.SetHealthCurrent(10);
         using var controller = new ItemHotbarController(context.InventoryController, context.EquipmentController, transfers)
@@ -163,6 +166,16 @@ public sealed class HotbarIconTests
             Assert.That(view.Icons[1].Icon, Is.SameAs(second.IconTexture));
             Assert.That(controller.Clear(session, controller.Revision, 7), Is.EqualTo(HotbarResult.Success));
             Assert.That(view.Icons[7].Icon, Is.Null);
+            Assert.That(view.Icons.Count, Is.EqualTo(20));
+            Assert.That(view.Icons[19].Visible, Is.False);
+            view.SetEditing(true);
+            Assert.That(view.Icons[19].Visible, Is.True);
+            Assert.That(controller.Move(session, controller.Revision, 1, 19), Is.EqualTo(HotbarResult.Success));
+            view.SetEditing(false);
+            Assert.That(view.Icons[19].Visible, Is.True);
+            Assert.That(view.Icons[19].Icon, Is.SameAs(second.IconTexture));
+            Assert.That(controller.Clear(session, controller.Revision, 19), Is.EqualTo(HotbarResult.Success));
+            Assert.That(view.Icons[19].Visible, Is.False);
         }
         finally { view.Free(); }
     }

@@ -28,6 +28,7 @@ public sealed class RemoteMovementPresentation
         bool reset = baseline || buffer.Count == 0 || buffer[^1].State.Revision != sample.Revision ||
             buffer[^1].State.Generation != sample.Generation || buffer[^1].State.Entity != sample.Entity;
         MovementStateAdapter.Restore(ship, sample, reset);
+        ship.UpdateCloakPing(tick);
         if (reset) buffer.Clear();
         buffer.Add((tick, sample));
         if (buffer.Count > 64) buffer.RemoveAt(0);

@@ -22,7 +22,7 @@ internal readonly record struct ProjectileTarget(string? ShipId, long StationId,
 
     internal bool TryGetPosition(GameWorld world, int factionId, out Vector2 position)
     {
-        if (ShipId != null && world.Entities.TryGetValue(ShipId, out var ship) && ship.ShipRuntime.IsAlive &&
+        if (ShipId != null && world.Entities.TryGetValue(ShipId, out var ship) && ship.ShipRuntime.IsAlive && !ship.ShipRuntime.IsCloaked &&
             ship.DiscontinuityRevision == DiscontinuityRevision && !ship.ShipRuntime.IsAlliedFaction(factionId))
         {
             position = ship.GlobalPosition;

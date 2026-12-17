@@ -104,7 +104,7 @@ function renderEnergy(container, result) {
     const battery = duration == null ? dashed : format(Math.round(duration * 100) / 100, net > 0 ? ' s to fill' : ' s to empty');
     appendRow(body, [label, format(extra, '/s'), format(demand, '/s'), balance(net), battery]);
   }
-  grid.parentElement.after(element('p', 'Estimates assume every equipped weapon or tool in its fixture is active. Firing uses average energy per second. Battery times use the full capacity.', 'muted'));
+  grid.parentElement.after(element('p', 'Estimates assume all equipped weapons or lasers in each scenario are active. Firing uses average energy per second. Battery times use the full capacity.', 'muted'));
 }
 
 function renderEquipment(container, result) {
@@ -132,7 +132,7 @@ function renderEquipment(container, result) {
     const toolTable = table(container, 'Tools', ['Slot', 'Tool', 'Slots used', 'Range', 'Pulse interval', 'Impact', 'Efficiency', 'Repair']);
     const rows = toolTable.createTBody();
     for (const {slot, item, pulseSeconds} of tools) {
-      appendRow(rows, [slot, item.DisplayName, format(item.ToolSlots), format(item.Range), format(pulseSeconds, ' s'),
+      appendRow(rows, [slot, item.DisplayName, format(1), format(item.Range), format(pulseSeconds, ' s'),
         format(item.Impact), format(item.EfficiencyPercent, '%'), format(item.Repaired, '/s')]);
     }
   }

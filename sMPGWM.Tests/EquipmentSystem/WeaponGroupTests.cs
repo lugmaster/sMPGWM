@@ -15,7 +15,6 @@ public sealed class WeaponGroupTests
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.ItemStore);
-        Equip(inventory, equipment, "basic_weapon_fixture", "weapon_fixture");
         var item = Equip(inventory, equipment, "vulcan_mk1", "weapon_1");
         var slot = equipment.FindSlot("weapon_1");
         var before = equipment.EquipmentSnapshot;
@@ -37,7 +36,7 @@ public sealed class WeaponGroupTests
             Assert.That(snapshot.WeaponGroupConfiguration.Bindings, Is.EqualTo(accepted.Bindings));
             Assert.That(snapshot.Revision, Is.EqualTo(state.Revision));
         };
-        var install = restored.PrepareWeaponGroupConfirmation(slots, state.Revision, accepted);
+        var install = restored.PrepareWeaponGroupConfirmation(slots, state.Revision, accepted, []);
         restored.ItemStore.Restore(new[] { new ItemContainerRestoration(restored.ItemContainer, state) }, install);
         Assert.That(publications, Is.EqualTo(1));
         Assert.That(restored.EquipmentSnapshot.WeaponGroupConfiguration.Bindings, Is.EqualTo(accepted.Bindings));
@@ -46,17 +45,17 @@ public sealed class WeaponGroupTests
 
     [TestCase(false)]
     [TestCase(true)]
-    public void ManualAndFixtureRemovalClearBindingsWithoutChangingItems(bool removeFixture)
+    public void ManualAndUpgradeRemovalClearBindingsWithoutChangingItems(bool removeUpgrade)
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.ItemStore);
-        var fixture = Equip(inventory, equipment, "basic_weapon_fixture", "weapon_fixture");
-        var item = Equip(inventory, equipment, "vulcan_mk1", "weapon_1");
-        var slot = equipment.FindSlot("weapon_1");
+        var fixture = Equip(inventory, equipment, "heavy_weapon_upgrade", "hightech_slot_1");
+        var item = Equip(inventory, equipment, "hercules_mk1", "weapon_2");
+        var slot = equipment.FindSlot("weapon_2");
         Assert.That(equipment.SetWeaponGroups(slot, item.Id, equipment.Revision, true, true), Is.EqualTo(TransferResult.Success));
         var before = equipment.EquipmentSnapshot;
-        var source = removeFixture ? fixture : item;
-        var sourceSlot = removeFixture ? equipment.FindSlot("weapon_fixture") : slot;
+        var source = removeUpgrade ? fixture : item;
+        var sourceSlot = removeUpgrade ? equipment.FindSlot("hightech_slot_1") : slot;
         Assert.That(inventory.ItemStore.TransferItem(source.Id, new(equipment.ItemContainer.Id, sourceSlot),
             new(inventory.ItemContainer.Id, 0), equipment.Revision, inventory.Revision), Is.EqualTo(TransferResult.Success));
         Assert.That(equipment.EquipmentSnapshot.Slots[slot], Is.Null);
@@ -72,7 +71,6 @@ public sealed class WeaponGroupTests
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.ItemStore);
-        Equip(inventory, equipment, "basic_weapon_fixture", "weapon_fixture");
         var first = Equip(inventory, equipment, "vulcan_mk1", "weapon_1");
         var slot = equipment.FindSlot("weapon_1");
         Assert.That(equipment.SetWeaponGroups(slot, first.Id, equipment.Revision, false, true), Is.EqualTo(TransferResult.Success));
@@ -94,7 +92,6 @@ public sealed class WeaponGroupTests
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.ItemStore);
-        Equip(inventory, equipment, "basic_weapon_fixture", "weapon_fixture");
         var first = Equip(inventory, equipment, "vulcan_mk1", "weapon_1");
         var second = Equip(inventory, equipment, "vulcan_mk1", "weapon_2");
         var firstSlot = equipment.FindSlot("weapon_1");
@@ -121,7 +118,6 @@ public sealed class WeaponGroupTests
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.ItemStore);
-        Equip(inventory, equipment, "basic_weapon_fixture", "weapon_fixture");
         var item = Equip(inventory, equipment, "vulcan_mk1", "weapon_1");
         var slot = equipment.FindSlot("weapon_1");
         var before = equipment.EquipmentSnapshot;
@@ -133,14 +129,14 @@ public sealed class WeaponGroupTests
             new WeaponGroupConfiguration(new[] { new WeaponGroupBinding(slot + 1, item.Id, true, false) })
         };
         foreach (var groups in invalid)
-            Assert.Throws<ArgumentException>(() => equipment.PrepareWeaponGroupConfirmation(slots, equipment.Revision + 1, groups));
+            Assert.Throws<ArgumentException>(() => equipment.PrepareWeaponGroupConfirmation(slots, equipment.Revision + 1, groups, []));
         Assert.Throws<ArgumentException>(() => new WeaponGroupConfiguration(new[]
         {
             new WeaponGroupBinding(slot, item.Id, true, false),
             new WeaponGroupBinding(slot, item.Id, false, true)
         }));
         var conflicting = new WeaponGroupConfiguration(new[] { new WeaponGroupBinding(slot, item.Id, false, true) });
-        Assert.Throws<ArgumentException>(() => equipment.PrepareWeaponGroupConfirmation(slots, equipment.Revision, conflicting));
+        Assert.Throws<ArgumentException>(() => equipment.PrepareWeaponGroupConfirmation(slots, equipment.Revision, conflicting, []));
         Assert.That(equipment.EquipmentSnapshot, Is.SameAs(before));
         Assert.That(equipment.EquipmentSnapshot.Slots[slot], Is.SameAs(item));
     }
@@ -150,9 +146,9 @@ public sealed class WeaponGroupTests
     {
         using var inventory = new InventoryController();
         using var equipment = new EquipmentController(inventory.ItemStore);
-        var fixture = Equip(inventory, equipment, "basic_weapon_fixture", "weapon_fixture");
-        var item = Equip(inventory, equipment, "vulcan_mk1", "weapon_1");
-        var slot = equipment.FindSlot("weapon_1");
+        var fixture = Equip(inventory, equipment, "heavy_weapon_upgrade", "hightech_slot_1");
+        var item = Equip(inventory, equipment, "hercules_mk1", "weapon_2");
+        var slot = equipment.FindSlot("weapon_2");
         Assert.That(equipment.SetWeaponGroups(slot, item.Id, equipment.Revision, false, true), Is.EqualTo(TransferResult.Success));
         var before = equipment.EquipmentSnapshot;
         var inventoryBefore = inventory.InventorySnapshot;
@@ -161,7 +157,7 @@ public sealed class WeaponGroupTests
         equipment.PrepareShipChange = _ => throw new InvalidOperationException("Rejected loadout preparation");
         try
         {
-            var fixtureSlot = equipment.FindSlot("weapon_fixture");
+            var fixtureSlot = equipment.FindSlot("hightech_slot_1");
             Assert.That(inventory.ItemStore.TransferItem(fixture.Id, new(equipment.ItemContainer.Id, fixtureSlot),
                 new(inventory.ItemContainer.Id, 0), equipment.Revision, inventory.Revision), Is.EqualTo(TransferResult.IncompatiblePlacement));
         }

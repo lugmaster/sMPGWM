@@ -15,24 +15,32 @@ internal static class EquipmentDefinitionValidator
         var equipment = new ItemEntity?[slots.Count];
         var masses = new double[slots.Count];
         var demands = new double[slots.Count];
-        var weaponTotals = new double[WeaponSlotPolicy.MaxSlots + 1];
-        var toolTotals = new double[10];
-        var capacity = 0;
-        var toolCapacity = 0;
-
+        var modules = new List<HightechItemDefinition>();
+        var armor = 0d;
+        var storage = 0d;
+        var production = 0d;
+        var lightMass = 0d;
+        var lightDemand = 0d;
         foreach (var item in items)
         {
-            if (item is WeaponFixtureItemDefinition fixture) capacity = Math.Max(capacity, fixture.WeaponSlots);
-            if (item is ToolFixtureItemDefinition toolFixture) toolCapacity = Math.Max(toolCapacity, toolFixture.ToolSlots);
+            switch (item)
+            {
+                case HightechItemDefinition module: modules.Add(module); break;
+                case HullItemDefinition hull: armor = Math.Max(armor, hull.Armor); break;
+                case BatteryItemDefinition battery: storage = Math.Max(storage, battery.EnergyStorage); break;
+                case ReactorItemDefinition reactor: production = Math.Max(production, reactor.EnergyProduction); break;
+                case WeaponItemDefinition { CategoryId: "light_weapon" } light:
+                    lightMass = Math.Max(lightMass, light.Mass);
+                    lightDemand = Math.Max(lightDemand, light.EnergyConsumption);
+                    break;
+            }
             for (var index = 0; index < slots.Count; index++)
             {
-                if (!slots[index].Accepts(item.CategoryId)) continue;
-                if (!slots[index].IsWeaponSlot && slots[index].AcceptedCategory != "tool")
-                {
-                    masses[index] = Math.Max(masses[index], item.Mass);
-                    demands[index] = Math.Max(demands[index], Demand(item));
-                }
-                // Reuse runtime calculations to validate every ship/component combination before play.
+                var slot = slots[index];
+                if (!slot.Accepts(item.CategoryId) || slot.IsWeaponSlot && !WeaponSlotPolicy.Accepts(slot.Key, item.CategoryId, true)) continue;
+                masses[index] = Math.Max(masses[index], item.Mass);
+                demands[index] = Math.Max(demands[index], EquipmentStatCalculator.PassiveDemand(item) +
+                    (item is ToolItemDefinition tool ? tool.EnergyPerSec : 0));
                 equipment[index] = new ItemEntity(default, item, 1);
                 foreach (var ship in ships)
                 {
@@ -44,7 +52,6 @@ internal static class EquipmentDefinitionValidator
                     }
                 }
                 equipment[index] = null;
-                break;
             }
         }
 
@@ -53,83 +60,62 @@ internal static class EquipmentDefinitionValidator
             if (ship.Enemy != null) continue;
             var mass = ship.Mass;
             var demand = 0d;
-            var engineDemand = 0d;
+            var secondary = 0;
+            var mining = 0;
+            var repair = 0;
             for (var index = 0; index < slots.Count; index++)
             {
-                if (slots[index].AcceptedCategory is not ("weapon_fixture" or "tool_fixture")) mass += masses[index];
+                switch (slots[index].Key)
+                {
+                    case "hightech_slot_1" or "hightech_slot_2" or "tool_fixture": continue;
+                    case "weapon_2": secondary = index; continue;
+                    case "tool_1": mining = index; continue;
+                    case "tool_2": repair = index; continue;
+                    case "engine": demand += demands[index] * 0.25; break;
+                }
+                mass += masses[index];
                 demand += demands[index];
-                if (slots[index].AcceptedCategory == "engine") engineDemand = demands[index];
             }
-            demand = MaximumWeaponTotal(items, weaponTotals, capacity, demand, false) + engineDemand * 0.25;
-            demand = MaximumToolTotal(items, toolTotals, toolCapacity, demand, false);
-            Require(double.IsFinite(demand), ship, "combined energy demand with afterburner");
-            Require(double.IsFinite(mass) && mass <= float.MaxValue / 2, ship, "combined equipment mass");
-            var toolMass = MaximumToolFixtureMass(items, toolTotals, mass);
-            Require(double.IsFinite(toolMass) && toolMass <= float.MaxValue / 2, ship, "combined equipment mass with tool fixture");
+
+            var toolMass = 0d;
+            var toolDemand = 0d;
             foreach (var item in items)
             {
-                if (item is not WeaponFixtureItemDefinition fixture) continue;
-                var total = MaximumWeaponTotal(items, weaponTotals, fixture.WeaponSlots, mass + fixture.Mass, true);
-                total = MaximumToolFixtureMass(items, toolTotals, total);
-                Require(double.IsFinite(total) && total <= float.MaxValue / 2, ship,
-                    $"combined equipment mass with fixture '{fixture.Id}'");
+                if (item is not ToolFixtureItemDefinition fixture) continue;
+                toolMass = Math.Max(toolMass, fixture.Mass + ToolTotal(fixture.ToolSlots, masses[mining], masses[repair]));
+                toolDemand = Math.Max(toolDemand, ToolTotal(fixture.ToolSlots, demands[mining], demands[repair]));
+            }
+            mass += toolMass;
+            demand += toolDemand;
+
+            // Every pair dominates its subsets for nonnegative bonuses and costs.
+            for (var i = 0; i < Math.Max(1, modules.Count); i++)
+            for (var j = i + 1; j < Math.Max(2, modules.Count); j++)
+            {
+                var first = i < modules.Count ? modules[i] : null;
+                var second = j < modules.Count ? modules[j] : null;
+                var heavy = first?.HeavyWeaponUpgrade == true || second?.HeavyWeaponUpgrade == true;
+                var totalMass = mass + (first?.Mass ?? 0) + (second?.Mass ?? 0) + (heavy ? masses[secondary] : lightMass);
+                var totalDemand = demand + (first?.EnergyConsumption ?? 0) + (second?.EnergyConsumption ?? 0) +
+                                  (heavy ? demands[secondary] : lightDemand);
+                Require(double.IsFinite(totalDemand), ship, "combined energy demand with afterburner");
+                Require(double.IsFinite(totalMass) && totalMass <= float.MaxValue / 2, ship, "combined equipment mass");
+                var modifiers = ship.StatModifiers;
+                Require(double.IsFinite((armor + modifiers.Armor + (first?.ArmorFlat ?? 0) + (second?.ArmorFlat ?? 0)) *
+                    (1 + (first?.ArmorFraction ?? 0) + (second?.ArmorFraction ?? 0))), ship, "combined armor");
+                Require(double.IsFinite((production + modifiers.EnergyProduction + (first?.EnergyProductionFlat ?? 0) + (second?.EnergyProductionFlat ?? 0)) *
+                    (1 + (first?.EnergyProductionFraction ?? 0) + (second?.EnergyProductionFraction ?? 0))), ship, "combined energy production");
+                Require(double.IsFinite((storage + modifiers.EnergyStorage + (first?.EnergyStorageFlat ?? 0) + (second?.EnergyStorageFlat ?? 0)) *
+                    (1 + (first?.EnergyStorageFraction ?? 0) + (second?.EnergyStorageFraction ?? 0))), ship, "combined storage");
             }
         }
     }
 
-    private static double MaximumToolFixtureMass(IReadOnlyList<ItemDefinition> items, double[] totals, double initial)
+    private static double ToolTotal(int capacity, double mining, double repair) => capacity switch
     {
-        var maximum = initial;
-        foreach (var item in items)
-            if (item is ToolFixtureItemDefinition fixture)
-                maximum = Math.Max(maximum, MaximumToolTotal(items, totals, fixture.ToolSlots, initial + fixture.Mass, true));
-        return maximum;
-    }
-
-    private static double MaximumToolTotal(IReadOnlyList<ItemDefinition> items, double[] totals, int capacity,
-        double initial, bool mass)
-    {
-        totals[0] = initial;
-        for (var budget = 1; budget <= capacity; budget++)
-        {
-            totals[budget] = totals[budget - 1];
-            foreach (var item in items)
-            {
-                if (item is not ToolItemDefinition tool || tool.ToolSlots <= 0 || tool.ToolSlots > budget) continue;
-                totals[budget] = Math.Max(totals[budget], totals[budget - tool.ToolSlots] +
-                    (mass ? tool.Mass : tool.EnergyConsumption + tool.EnergyPerSec));
-            }
-        }
-        return totals[capacity];
-    }
-
-    private static double MaximumWeaponTotal(IReadOnlyList<ItemDefinition> items, double[] totals, int capacity,
-        double initial, bool mass)
-    {
-        // Start with component totals so floating-point additions follow runtime equipment order.
-        totals[0] = initial;
-        for (var budget = 1; budget <= capacity; budget++)
-        {
-            totals[budget] = totals[budget - 1];
-            foreach (var item in items)
-            {
-                if (item is not WeaponItemDefinition weapon) continue;
-                var cost = WeaponSlotPolicy.GetCost(weapon.CategoryId);
-                if (cost <= 0 || cost > budget) continue;
-                totals[budget] = Math.Max(totals[budget], totals[budget - cost] +
-                    (mass ? weapon.Mass : weapon.EnergyConsumption));
-            }
-        }
-        return totals[capacity];
-    }
-
-    private static double Demand(ItemDefinition item) => item switch
-    {
-        EngineItemDefinition engine => engine.EnergyConsumption,
-        ShieldGeneratorItemDefinition shield => shield.EnergyConsumption,
-        BatteryItemDefinition battery => battery.EnergyConsumption,
-        RadarScannerItemDefinition radar => radar.EnergyConsumption,
-        _ => 0
+        0 => 0,
+        1 => Math.Max(mining, repair),
+        _ => mining + repair
     };
 
     private static void Require(bool valid, ShipDefinition ship, string field)

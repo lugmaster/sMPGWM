@@ -1,17 +1,15 @@
 using Godot;
-using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Tests.MovementSystem;
 
-public sealed class FixtureInputWireTests
+public sealed class FireInputWireTests
 {
-    [TestCase(FixtureKind.Weapons)]
-    [TestCase(FixtureKind.Tools)]
-    public void FixtureAndHeldFireSurviveCommandRoundTrip(FixtureKind fixture)
+    [Test]
+    public void HeldFireSurvivesCommandRoundTripAndUnusedBitsAreRejected()
     {
-        var input = new ShipInputState(Vector2.Zero, 0, false, false, false, true, 3, 9) { ActiveFixture = fixture };
+        var input = new ShipInputState(Vector2.Zero, 0, false, false, false, true, 3, 9);
         var commands = new[] { new MovementCommand(30, input) };
         var bytes = new byte[MovementWire.CommandHeaderBytes + MovementWire.CommandBytes];
         var destination = new MovementCommand[1];
@@ -19,11 +17,7 @@ public sealed class FixtureInputWireTests
         Assert.That(MovementWire.ReadCommands(bytes, destination, out _, out _, out _, out var count), Is.True);
         Assert.That(count, Is.EqualTo(1));
         Assert.That(destination[0].Input, Is.EqualTo(input));
-        bytes[MovementWire.CommandHeaderBytes + 20] |= 32;
+        bytes[MovementWire.CommandHeaderBytes + 20] |= 16;
         Assert.That(MovementWire.ReadCommands(bytes, destination, out _, out _, out _, out _), Is.False);
     }
-
-    [Test]
-    public void UnknownFixtureIsNotValidInput() =>
-        Assert.That(MovementWire.Valid(default(ShipInputState) with { ActiveFixture = (FixtureKind)2 }), Is.False);
 }

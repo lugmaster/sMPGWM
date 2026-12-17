@@ -46,7 +46,7 @@ public sealed class AbilitySelectionCodecTests
             case "empty slot": row[2] = ""; break;
             case "named global": row[1] = (int)AbilitySourceKind.AllShips; break;
             case "oversized id": row[0] = new string('x', 65); break;
-            case "too many": for (var i = 0; i < 10; i++) rows.Add(row); break;
+            case "too many": for (var i = 0; i < 20; i++) rows.Add(row); break;
         }
         Assert.That(AbilitySelectionCodec.TryDecode(rows, out var entries), Is.False);
         Assert.That(entries, Is.Empty);

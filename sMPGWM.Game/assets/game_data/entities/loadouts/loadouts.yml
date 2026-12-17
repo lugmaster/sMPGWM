@@ -17,8 +17,8 @@ Loadouts:
     ItemId: neutron_reactor
   - Slot: battery
     ItemId: lithium_graphite_battery
-  - Slot: weapon_fixture
-    ItemId: basic_weapon_fixture
+  - Slot: tool_fixture
+    ItemId: basic_tool_fixture
   - Slot: weapon_1
     ItemId: vulcan_mk1
   PrimaryWeapons:
@@ -43,17 +43,16 @@ Loadouts:
     ItemId: lithium_graphite_battery
   - Slot: radar_scanner
     ItemId: basic_radar_scanner
-  - Slot: weapon_fixture
-    ItemId: advanced_weapon_fixture
+  - Slot: tool_fixture
+    ItemId: advanced_tool_fixture
+  - Slot: hightech_slot_1
+    ItemId: heavy_weapon_upgrade
   - Slot: weapon_1
     ItemId: vulcan_mk2
   - Slot: weapon_2
-    ItemId: laser_mk2
-  - Slot: weapon_3
     ItemId: hercules_mk1
   PrimaryWeapons:
   - weapon_1
-  - weapon_3
   SecondaryWeapons:
   - weapon_2
   SelectedAbilities: []

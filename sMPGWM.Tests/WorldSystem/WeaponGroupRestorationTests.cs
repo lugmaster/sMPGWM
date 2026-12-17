@@ -31,7 +31,7 @@ public sealed class WeaponGroupRestorationTests
             source.ApproveSpawn(1, PlayerStartupData.Create());
             var equipment = source.Players[1].ControlledShip!.EquipmentController;
             var bindings = equipment.EquipmentSnapshot.WeaponGroupConfiguration.Bindings;
-            Assert.That(bindings.Count, Is.EqualTo(3));
+            Assert.That(bindings.Count, Is.EqualTo(2));
             foreach (var binding in bindings)
                 Assert.That(equipment.SetWeaponGroups(binding.Slot, binding.Item, equipment.Revision, primary, secondary),
                     Is.AnyOf(TransferResult.Success, TransferResult.NoChange));

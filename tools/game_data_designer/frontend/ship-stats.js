@@ -1,10 +1,11 @@
 const steps = 60;
 export const armorReduction = armor => 100 * (1 - 100 / (100 + Math.max(0, armor)));
-const weaponCost = new Map([['light_weapon', 1], ['medium_weapon', 2], ['heavy_weapon', 3]]);
+const weaponCategories = new Set(['light_weapon', 'medium_weapon', 'heavy_weapon']);
 const toolCategories = new Set(['mining_lasers', 'repairing_lasers']);
-const slots = ['engine', 'hull', 'shield_generator', 'reactor', 'battery', 'weapon_fixture',
-  ...Array.from({length: 9}, (_, i) => 'weapon_' + (i + 1)), 'radar_scanner', 'tool_fixture',
-  ...Array.from({length: 9}, (_, i) => 'tool_' + (i + 1))];
+const slots = ['engine', 'hull', 'shield_generator', 'reactor', 'battery', 'hightech_slot_1', 'hightech_slot_2',
+  'weapon_1', 'weapon_2', 'radar_scanner', 'tool_fixture', 'tool_1', 'tool_2'];
+const categories = {hightech_slot_1: 'hightech_slot', hightech_slot_2: 'hightech_slot',
+  tool_1: 'mining_lasers', tool_2: 'repairing_lasers'};
 
 export function statCatalogue(records, drafts = new Map(), invalid = new Map()) {
   const catalogue = {ships: new Map(), loadouts: new Map(), items: new Map(), projectiles: new Map(), settings: new Map()};
@@ -42,33 +43,33 @@ function read(group, key, kind) {
 
 function equipmentFor(loadout, items) {
   const equipment = new Map();
-  let usedWeapons = 0, usedTools = 0;
+  const consumables = loadout.SelectedAbilities.filter(entry => entry.Kind === 'Consumable');
+  let usedTools = new Set(consumables.map(entry => entry.Key)).size;
   for (const {Slot: slot, ItemId: id} of loadout.Equipment) {
     if (!slots.includes(slot)) throw new Error(`Unknown slot “${slot}”.`);
     if (equipment.has(slot)) throw new Error(`Duplicate slot “${slot}”.`);
     const item = read(items, id, `item for ${slot}`);
     const category = item.CategoryId;
-    const weapon = weaponCost.has(category);
-    const tool = toolCategories.has(category);
-    const accepts = /^weapon_\d$/.test(slot) ? weapon : /^tool_\d$/.test(slot) ? tool : slot === category;
-    if (!accepts) throw new Error(`${item.DisplayName} does not fit ${slot}.`);
-    if (weapon) usedWeapons += weaponCost.get(category);
-    if (tool) usedTools += item.ToolSlots;
+    const accepts = slot === 'weapon_1' || slot === 'weapon_2' ? weaponCategories.has(category)
+      : (categories[slot] ?? slot) === category;
+    if (!accepts) throw new Error(item.DisplayName + ' does not fit ' + slot + '.');
+    if (toolCategories.has(category)) usedTools++;
     equipment.set(slot, item);
   }
-  for (const [type, used, capacity] of [
-    ['weapon', usedWeapons, equipment.get('weapon_fixture')?.WeaponSlots ?? 0],
-    ['tool', usedTools, equipment.get('tool_fixture')?.ToolSlots ?? 0],
-  ]) {
-    if (used > capacity) throw new Error(`Insufficient ${type} slots. Need ${used}, fixture supplies ${capacity}.`);
-    for (const side of ['Primary', 'Secondary']) {
-      const field = side + (type === 'weapon' ? 'Weapons' : 'Tools');
-      const group = new Set();
-      for (const slot of loadout[field] ?? []) {
-        if (!equipment.has(slot) || !slot.startsWith(type + '_') || slot.endsWith('_fixture') || group.has(slot))
-          throw new Error(`Invalid or repeated slot “${slot}” in ${field}.`);
-        group.add(slot);
-      }
+  const first = equipment.get('hightech_slot_1'), second = equipment.get('hightech_slot_2');
+  if (first && first.Id === second?.Id) throw new Error('Duplicate high-tech module ' + first.Id + '.');
+  const upgraded = first?.HeavyWeaponUpgrade || second?.HeavyWeaponUpgrade;
+  if (equipment.get('weapon_1')?.CategoryId === 'heavy_weapon')
+    throw new Error('Heavy weapons do not fit weapon_1.');
+  if (equipment.has('weapon_2') && !upgraded && equipment.get('weapon_2').CategoryId !== 'light_weapon')
+    throw new Error('The second mount requires a heavy weapon upgrade for medium or heavy weapons.');
+  if (usedTools > (equipment.get('tool_fixture')?.ToolSlots ?? 0)) throw new Error('Insufficient tool slots.');
+  for (const field of ['PrimaryWeapons', 'SecondaryWeapons']) {
+    const group = new Set();
+    for (const slot of loadout[field] ?? []) {
+      if (!equipment.has(slot) || !slot.startsWith('weapon_') || group.has(slot))
+        throw new Error('Invalid or repeated slot ' + slot + ' in ' + field + '.');
+      group.add(slot);
     }
   }
   // Match EquipmentStatCalculator's summation order, even after reordering the loadout.
@@ -132,6 +133,7 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
   const loadout = read(catalogue.loadouts, loadoutKey, 'loadout');
   const equipment = equipmentFor(loadout, catalogue.items);
   const bySlot = new Map(equipment.map(entry => [entry.slot, entry]));
+  const modules = equipment.filter(entry => entry.item.CategoryId === 'hightech_slot');
   const stats = {};
   const rows = [];
 
@@ -146,6 +148,20 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
       if (amount || entries.length === 1) parts.push({slot, source: item.DisplayName, amount});
       itemTotal += amount;
       total += amount;
+    }
+    if (entries.length && ['Armor', 'EnergyProduction', 'EnergyStorage'].includes(key)) {
+      let flat = 0, fraction = 0;
+      for (const {item} of modules) {
+        flat += item[key + 'Flat'] ?? 0;
+        fraction += item[key + 'Fraction'] ?? 0;
+      }
+      const subtotal = total + flat;
+      for (const {slot, item} of modules) {
+        const amount = (item[key + 'Flat'] ?? 0) + subtotal * (item[key + 'Fraction'] ?? 0);
+        if (amount) parts.push({slot, source: item.DisplayName, amount});
+        itemTotal += amount;
+      }
+      total = subtotal * (1 + fraction);
     }
     const available = !!entries.length || field === 'Mass' || field === 'Range' || key === 'EnergyConsumption' || key === 'HealthCapacity';
     total = available ? Math.max(0, total) : 0;
@@ -178,7 +194,7 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
   component('engine', 'Acceleration', 'Acceleration');
   component('engine', 'AfterBurnerAcceleration', 'Afterburner acceleration');
   for (const [slot, field, label] of [['radar_scanner', 'Range', 'Radar range'],
-    ['weapon_fixture', 'WeaponSlots', 'Weapon slots'], ['tool_fixture', 'ToolSlots', 'Tool slots']]) {
+    ['tool_fixture', 'ToolSlots', 'Tool slots']]) {
     const entry = bySlot.get(slot);
     row(label, '', null, entry ? [entry] : [], field);
   }
@@ -186,7 +202,7 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
   let firing = 0, tools = 0;
   for (const entry of equipment) {
     const {item} = entry;
-    if (weaponCost.has(item.CategoryId)) {
+    if (weaponCategories.has(item.CategoryId)) {
       entry.weapon = weaponStats(item, catalogue.projectiles);
       entry.active = entry.weapon.active;
       firing += entry.active;
@@ -200,7 +216,7 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
   const boost = stats.EngineEnergyConsumption * 0.25;
   const scenarios = [
     ['Idle', 0], ['Afterburner', boost], ['Firing', firing], ['Firing + afterburner', firing + boost],
-    ['Active tools', tools], ['Tools + afterburner', tools + boost],
+    ['Active tools', tools], ['Tools + afterburner', tools + boost], ['Weapons + tools', firing + tools],
   ].map(([label, extra]) => {
     const demand = stats.EnergyConsumption + extra;
     const balance = stats.EnergyProduction - demand;

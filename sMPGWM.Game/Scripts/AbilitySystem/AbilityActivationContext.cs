@@ -6,4 +6,8 @@ namespace sMPGWM.Scripts.AbilitySystem;
 public readonly record struct AbilityActivationContext(
     ShipRuntime Caster,
     ShipRuntime Target,
-    double DistanceSquared);
+    double DistanceSquared)
+{
+    internal ShipController? TeleportShip { get; init; }
+    internal Godot.Vector2 Destination { get; init; }
+}

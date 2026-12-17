@@ -12,6 +12,7 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
     internal enum PlacementMode { Idle, Click, NativeDrag }
 
     internal Func<ItemCellBinding, ItemCellBinding, bool, TransferResult?>? Placement { get; set; }
+    internal Func<string, long, bool, TransferResult>? EquipConsumable { get; set; }
     internal Action<ItemCellBinding, ItemCellBinding>? Placed { get; set; }
     internal Action<TransferResult>? PlacementCompleted { get; set; }
     private ulong _session;
@@ -88,9 +89,13 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
                 if (_hotbar == null || _hotbar.ValidateEdit(_session, target.Revision, target.HotbarPosition!.Value) != HotbarResult.Success ||
                     _hotbar.Entries[target.HotbarPosition.Value] == null) return;
             }
+            else if (target.IsConsumableCell)
+            {
+                if (target.ConsumableId == "" || target.Revision != equipmentRevision) return;
+            }
             else if (target.Entity == null || target.Revision !=
                 (target.Location.InventoryAddress.HasValue ? inventoryRevision : equipmentRevision)) return;
-            if (!target.IsHotbar && (quantity is <= 0 || quantity > target.Entity!.Count)) return;
+            if (!target.IsHotbar && !target.IsConsumableCell && (quantity is <= 0 || quantity > target.Entity!.Count)) return;
             Source = target;
             Quantity = quantity ?? target.Entity?.Count ?? 0;
             Mode = PlacementMode.Click;
@@ -118,14 +123,21 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
         ? HotbarResult.IneligibleSource : _hotbar.Clear(_session, target.Revision, target.HotbarPosition!.Value);
 
     internal static bool SameCell(ItemCellBinding left, ItemCellBinding right) =>
-        left.IsHotbar == right.IsHotbar && (left.IsHotbar ? left.HotbarPosition == right.HotbarPosition : left.Location == right.Location);
+        left.ConsumableId == right.ConsumableId && left.IsHotbar == right.IsHotbar && (left.IsHotbar ? left.HotbarPosition == right.HotbarPosition : left.Location == right.Location);
 
     private TransferResult Evaluate(ItemCellBinding target, bool commit, Action<IReadOnlyList<ItemEntity?>>? previewEquipment = null)
     {
         var source = Source!;
         if (!target.IsHotbar)
         {
-            if (source.IsHotbar) return TransferResult.IncompatiblePlacement;
+            if (source.IsHotbar || source.IsConsumableCell) return TransferResult.IncompatiblePlacement;
+            if (target.IsConsumableCell)
+            {
+                if (target.Revision != _equipmentRevision) return TransferResult.StaleRevision;
+                if (target.ConsumableId != "" || source.Address < 0 ||
+                    source.Entity?.ItemDefinition is not ConsumableItemDefinition item) return TransferResult.IncompatiblePlacement;
+                return EquipConsumable?.Invoke(item.Id, _equipmentRevision, commit) ?? TransferResult.InvalidSession;
+            }
             if (target.Revision != (target.Location.InventoryAddress.HasValue ? _inventoryRevision : _equipmentRevision))
                 return TransferResult.StaleRevision;
             var transferValidation = transfers.Validate(Request(target), previewEquipment);
@@ -141,6 +153,8 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
         var validation = _hotbar.ValidateEdit(_session, _hotbarRevision, target.HotbarPosition!.Value);
         if (validation != HotbarResult.Success) return Convert(validation);
         if (target.Revision != _hotbarRevision) return TransferResult.StaleRevision;
+        if (source.ConsumableId is { } id)
+            return Convert(_hotbar.AssignConsumable(_session, _hotbarRevision, target.HotbarPosition.Value, id, commit));
         if (source.IsHotbar)
             return commit ? Convert(_hotbar.Move(_session, _hotbarRevision, source.HotbarPosition!.Value, target.HotbarPosition.Value)) :
                 Convert(_hotbar.ValidateMove(_session, _hotbarRevision, source.HotbarPosition!.Value, target.HotbarPosition.Value));

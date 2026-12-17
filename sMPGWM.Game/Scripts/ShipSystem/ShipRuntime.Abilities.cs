@@ -1,11 +1,58 @@
 using System;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.GamePlaySystem;
 
 namespace sMPGWM.Scripts.ShipSystem;
 
 public sealed partial class ShipRuntime
 {
-    internal AbilityActivationResult ApplyAbilityEffect(AbilityExecutionPlan plan, long tick, long instance)
+    internal AbilityActivationResult CommitAbility(ShipRuntime target, AbilityExecutionPlan plan,
+        long tick, long instance, double cost, long cooldown, long deadline)
+    {
+        if (_committing) return AbilityActivationResult.Busy;
+        _ = checked(Revision + 6);
+        _ = checked(ConfigurationRevision + 3);
+        if (cost > 0) ValidateReloadCancellation();
+        var effect = plan.Effect;
+        if (IsCloaked && effect is not CloakEffect && cooldown > 0 && _abilityCooldowns.Count >= MaxAbilityCooldowns - 1)
+            return AbilityActivationResult.Busy;
+        _committing = true;
+        try
+        {
+            if (effect is not (CloakEffect or ShieldBlockEffect or TeleportEffect))
+            {
+                var result = target.ApplyAbilityEffect(plan, tick, instance);
+                if (result != AbilityActivationResult.Accepted) return result;
+            }
+            if (IsCloaked)
+            {
+                Decloak(tick);
+                if (effect is CloakEffect) return AbilityActivationResult.Accepted;
+            }
+            if (cost > 0)
+            {
+                var couldMove = MovementAvailable;
+                _energySystem.Spend(cost);
+                RefreshPower();
+                if (couldMove != MovementAvailable) ConfigurationRevision++;
+                Revision++;
+            }
+            if (effect is CloakEffect cloak)
+            {
+                StartCloak(plan.Definition.Id, tick, cloak.EnergyPerSec, cooldown);
+            }
+            else
+            {
+                if (effect is ShieldBlockEffect block)
+                    StartShieldBlock(tick, SimulationTiming.MillisecondsToTicks(block.DurationMs), block.Reduction);
+                if (cooldown > 0) StartAbilityCooldown(plan.Definition.Id, deadline);
+            }
+            return AbilityActivationResult.Accepted;
+        }
+        finally { _committing = false; }
+    }
+
+    private AbilityActivationResult ApplyAbilityEffect(AbilityExecutionPlan plan, long tick, long instance)
     {
         if (plan.Behaviour is { } behaviour)
         {

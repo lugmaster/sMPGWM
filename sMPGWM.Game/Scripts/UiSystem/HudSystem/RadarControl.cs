@@ -74,6 +74,12 @@ public partial class RadarControl : Control
                 DrawPolyline(_stationDiamond, SensorPalette.Station, 1, true);
             }
         }
+        foreach (var sample in _sensors.CloakPings)
+        {
+            var offset = sample - observer.DisplayedPosition;
+            var point = center + offset * (float)(Math.Max(0, radius - 4) / Math.Max(1, _sensors.Range));
+            DrawCircle(point, 3, ShipRelationPalette.For(false), false, 1, true);
+        }
         for (var i = 0; i < _sensors.ContactCount; i++)
         {
             var target = _sensors.GetContact(i);

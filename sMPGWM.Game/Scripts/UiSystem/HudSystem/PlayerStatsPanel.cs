@@ -15,6 +15,7 @@ public partial class PlayerStatsPanel : PanelContainer
     private bool _currencyKnown;
     private bool _currencyInitialized;
     private StatBar _shield = null!;
+    private string _shieldTitle = "Shield";
     private StatBar _energy = null!;
     private StatBar _health = null!;
     private readonly Label[] _values = new Label[4];
@@ -116,7 +117,14 @@ public partial class PlayerStatsPanel : PanelContainer
             _values[3].GetParent<Control>().TooltipText = ship == null ? "Mass" :
                 ShipStatTooltip.MassClassDetails(GameplayDefinitions.Current, (float)mass);
         }
-        _shield.Modulate = state?.ShieldProtectionAvailable == true ? Colors.White : new Color(0.65f, 0.65f, 0.65f);
+        var title = state?.IsCloaked == true ? "Cloaked" : state?.IsBlocking == true ? "Blocking" : "Shield";
+        if (title != _shieldTitle)
+        {
+            _shieldTitle = title;
+            _shield.SetTitle(title);
+        }
+        _shield.Modulate = state?.IsBlocking == true ? new Color(.6f, 1, 1) :
+            state?.ShieldProtectionAvailable == true ? Colors.White : new Color(0.65f, 0.65f, 0.65f);
     }
 
     private static void UpdateBar(StatBar bar, double current, double capacity, ref double previousCurrent, ref double previousCapacity)

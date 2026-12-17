@@ -19,13 +19,9 @@ properties:
       - DisplayName
       - Description
       - CategoryId
-      - WeaponSlots
+      - EnergyConsumption
       - Mass
       - Tier
-      not:
-        required:
-        - CanStack
-        - StackLimit
       properties:
         Id:
           type: string
@@ -34,23 +30,20 @@ properties:
           type: string
           pattern: \S
         CategoryId:
-          const: weapon_fixture
+          const: hightech_slot
         Description:
           type: string
           pattern: \S
         CanStack:
-          type: boolean
+          const: false
         Icon:
           type:
           - string
           - 'null'
           pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
-        StackLimit:
-          type: integer
-          minimum: 2
-          maximum: 2147483646
         AbilityIds:
           type: array
+          uniqueItems: true
           items:
             type: string
             pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
@@ -80,10 +73,36 @@ properties:
                 enum:
                 - WhileSourceActive
           minItems: 1
-        WeaponSlots:
-          type: integer
+        ArmorFlat:
+          type: number
           minimum: 0
-          maximum: 9
+          maximum: 1.7976931348623157e+308
+        ArmorFraction:
+          type: number
+          minimum: 0
+          maximum: 1.7976931348623157e+308
+        EnergyProductionFlat:
+          type: number
+          minimum: 0
+          maximum: 1.7976931348623157e+308
+        EnergyProductionFraction:
+          type: number
+          minimum: 0
+          maximum: 1.7976931348623157e+308
+        EnergyStorageFlat:
+          type: number
+          minimum: 0
+          maximum: 1.7976931348623157e+308
+        EnergyStorageFraction:
+          type: number
+          minimum: 0
+          maximum: 1.7976931348623157e+308
+        HeavyWeaponUpgrade:
+          type: boolean
+        EnergyConsumption:
+          type: number
+          minimum: 0
+          maximum: 1.7976931348623157e+308
         Mass:
           type: number
           minimum: 0

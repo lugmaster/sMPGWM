@@ -215,11 +215,12 @@ internal static class ShipStatTooltip
         var accent = new Color(0.67f, 0.88f, 1);
         text.Append("   ").Append(current);
         if (runtime.StationDocked) text.Append(" (docked)");
-        else if (!runtime.AfterburnerActive && runtime.ToolEnergyConsumption == 0 && firingDemand == 0) text.Append(" (idle)");
+        else if (!runtime.AfterburnerActive && runtime.ToolEnergyConsumption == 0 && !runtime.IsCloaked && firingDemand == 0) text.Append(" (idle)");
         highlights?.Add(new(0, text.Length, accent));
         if (!runtime.StationDocked)
         {
             if (runtime.AfterburnerActive) text.Append("\n  Afterburner   ").Append(FormatStat(boost - idle, true)).Append("/s");
+            if (runtime.IsCloaked) text.Append("\n  Cloak   ").Append(FormatStat(runtime.Hightech.CloakEnergyConsumption, true)).Append("/s");
             if (runtime.ToolEnergyConsumption > 0) text.Append("\n  Active tools   ").Append(FormatStat(runtime.ToolEnergyConsumption, true)).Append("/s");
             if (firingDemand > 0) text.Append("\n  Firing (estimated)   ").Append(FormatStat(firingDemand, true)).Append("/s");
         }
@@ -236,8 +237,8 @@ internal static class ShipStatTooltip
             var demand = EquipmentStatCalculator.PassiveDemand(item.ItemDefinition);
             baseline += original;
             items.Append("\n  ");
-            if (EquipmentSlotDefinition.Defaults[i].IsFixtureSlot)
-                items.Append(EquipmentSlotDefinition.Defaults[i].DisplayName).Append(" · ");
+            if (EquipmentSlotDefinition.Defaults[i].IsWeaponSlot || EquipmentSlotDefinition.Defaults[i].IsToolSlot)
+                items.Append(ShipStatOverview.MountLabel(i, equipment)).Append(" · ");
             items.Append(item.ItemDefinition.DisplayName).Append("   ");
             if (original != demand) items.Append(FormatStat(original)).Append(" → ");
             items.Append(FormatStat(demand)).Append("/s");

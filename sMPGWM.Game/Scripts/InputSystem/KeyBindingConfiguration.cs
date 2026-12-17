@@ -13,7 +13,7 @@ internal sealed class KeyBindingConfiguration
         "Forwards", "Backwards", "StrafeLeft", "StrafeRight", "AfterBurner", "Break", "EnableAutoBreaking",
         "Action", "PrimaryFire", "SecondaryFire", "RotateShip", "TargetEnemySwitch", "TargetNearestEnemySwitch",
         "TargetUnhostileSwitch", "TargetNearestUnhostileSwitch", "MainMenu", "InventoryMenu",
-        "MapMenu", "MessageMenu", "ReloadWeapons", "SwitchFixture", "SelectTarget",
+        "MapMenu", "MessageMenu", "ReloadWeapons", "SelectTarget",
         "Communications", "LandStation", "LiftOff", "BoardStation", "CommunicationsOption1", "CommunicationsOption2"
     ];
 
@@ -35,6 +35,10 @@ internal sealed class KeyBindingConfiguration
         if (values.Count == 0) throw Invalid(path, "must contain the required game actions");
         foreach (var action in RequiredActions)
             if (!values.ContainsKey(action)) throw Invalid(path + "." + action, "required game action is missing");
+
+        for (var position = 1; position <= ItemSystem.Hotbar.ItemHotbarState.PositionCount; position++)
+            if (!values.ContainsKey("Hotbar" + position))
+                throw Invalid(path + ".Hotbar" + position, "required hotbar action is missing");
 
         var actions = new KeyBindingDefinition[values.Count];
         var orders = new HashSet<int>();

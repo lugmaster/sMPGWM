@@ -14,11 +14,11 @@ public class InventoryProjectionTests
     private const int GrowthChunk = InventoryController.GrowthChunk;
 
     [TestCase("tools", "mining_laser_mk1,repairing_laser_mk1")]
-    [TestCase("modules", "basic_tool_fixture,basic_weapon_fixture")]
-    public void ToolAndFixtureTabsUseAuthoredCategoryMapping(string tabId, string expectedIds)
+    [TestCase("modules", "basic_tool_fixture,cloaking_device,heavy_weapon_upgrade")]
+    public void ToolAndModuleTabsUseAuthoredCategoryMapping(string tabId, string expectedIds)
     {
         using var inventory = new InventoryController();
-        foreach (var id in new[] { "mining_laser_mk1", "repairing_laser_mk1", "basic_tool_fixture", "basic_weapon_fixture", "vulcan_mk1" })
+        foreach (var id in new[] { "mining_laser_mk1", "repairing_laser_mk1", "basic_tool_fixture", "cloaking_device", "heavy_weapon_upgrade", "vulcan_mk1" })
             Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, id, 1), Is.EqualTo(InventoryResult.Success));
         var state = new InventoryViewState();
         var tabs = GameplayDefinitions.Current.ItemTabs.All;

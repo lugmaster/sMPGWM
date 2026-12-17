@@ -92,7 +92,7 @@ public sealed class ScannerSummaryTests
     public void CodecRoundTripPreservesSummaryUsingPackedAbilityIds()
     {
         var summary = new ScannerSummary(7,
-            [new ScannerWeaponSummary(6, 3, "vulcan_mk1", 10, "physical")], ["revive"]);
+            [new ScannerWeaponSummary(7, 3, "vulcan_mk1", 10, "physical")], ["revive"]);
         using var payload = ScannerSummaryCodec.Encode(summary);
         Assert.That(payload[2].VariantType, Is.EqualTo(Variant.Type.PackedStringArray));
         Assert.That(ScannerSummaryCodec.TryDecode(payload, GameplayDefinitions.Current, out var decoded), Is.True);
@@ -113,7 +113,7 @@ public sealed class ScannerSummaryTests
     [TestCase("revision")]
     public void MalformedSummariesAreRejected(string fault)
     {
-        using var row = new Array { 6, 3, "vulcan_mk1", 10d, "physical" };
+        using var row = new Array { 7, 3, "vulcan_mk1", 10d, "physical" };
         using var rows = new Array { row };
         using var payload = new Array { 1L, rows, new[] { "revive" } };
         switch (fault)
@@ -127,7 +127,7 @@ public sealed class ScannerSummaryTests
             case "ability": payload[2] = new[] { "missing" }; break;
             case "ability metadata": using (var metadata = new Array { "revive", 1 }) payload[2] = metadata; break;
             case "duplicates": payload[2] = new[] { "revive", "revive" }; break;
-            case "oversized": for (var i = 0; i < 9; i++) rows.Add(row); break;
+            case "oversized": for (var i = 0; i < ScannerSummaryService.MaximumWeapons; i++) rows.Add(row); break;
             case "revision": payload[0] = 0L; break;
         }
         Assert.That(ScannerSummaryCodec.TryDecode(payload, GameplayDefinitions.Current, out var summary), Is.False);

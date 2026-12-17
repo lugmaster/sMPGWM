@@ -7,10 +7,12 @@ The host captures a completed, idle physics step. A new host session installs th
 | State | Behaviour on restore |
 | --- | --- |
 | World clock | Resume from `CompletedTick`. Cooldowns and active reloads keep their original deadlines in simulation ticks. Time outside the session does not advance them. |
-| Ship movement | Keep position, rotation, velocity, movement configuration and revisions. Keep automatic braking and the selected fixture. |
-| Cargo and equipment | Keep item identities, locations, counts, standalone ingredient qualities, group assignments and committed upgrades. Each installed ingredient retains its definition, quality and ordered modifier choices. |
+| Ship movement | Keep position, rotation, velocity, movement configuration and revisions. Keep the automatic braking preference. |
+| Cargo and equipment | Keep item identities, locations, counts, standalone ingredient qualities, weapon fire groups, equipped consumable types and committed upgrades. Each installed ingredient retains its definition, quality and ordered modifier choices. |
 | Derived attributes | Resolve the base item and tier from the prepared game data. Validate the installed choices and recalculate effective attributes and the execution plan. |
 | Item runtime | Keep rounds, revision, accepted action sequence, last accepted tick and the exact next eligible tick, including its fractional part. A valid equipped reload resumes with its saved start and deadline. |
+| High-tech abilities | Preserve cloak drain, the damage samples still inside its rolling window, and the cooldown due on exit. Shield blocking keeps its original deadline and reduction. |
+| Hotbar and lasers | Restore the saved local layout across both rows, including disabled consumable shortcuts. The host checks restored beam toggles against the current shortcuts and control state before firing. |
 | Projectiles | Resume active flights from the completed tick with their original launch time, travel limit, faction and outgoing damage. Rebuild visuals without replaying launch effects. |
 
 ## What starts fresh

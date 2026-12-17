@@ -23,4 +23,7 @@ public enum AbilityActivationResult
     AbilityNotSelected = 18,
     OnCooldown = 19,
     TargetIsNotALivingHostile = 20,
+    InsufficientEnergy = 21,
+    ShieldUnavailable = 22,
+    DestinationBlocked = 23,
 }

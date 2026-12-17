@@ -73,4 +73,3 @@ ShardDefinitions:
   - radar_range_flat
   - repair_rate_flat
   - tool_slots_flat
-  - weapon_slots_flat

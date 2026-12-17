@@ -20,7 +20,8 @@ internal static class ItemSnapshotCodec
         var state = player.ControlledShip?.CaptureItemSyncState();
         using var inventory = state != null ? EncodeSlots(state.InventorySlots) : new Array();
         using var equipment = state != null ? EncodeSlots(state.EquipmentSlots) : new Array();
-        using var groups = WeaponGroupSnapshotCodec.Encode(state?.Groups ?? WeaponGroupConfiguration.Empty);
+        using var groups = WeaponGroupSnapshotCodec.Encode(state?.Groups ?? WeaponGroupConfiguration.Empty,
+            state?.EquippedConsumables ?? System.Array.Empty<string>());
         return new Array
         {
             player.ControllingPeerId, player.ControlGeneration, player.ControlledShip?.EntityId ?? "",
@@ -91,7 +92,8 @@ internal static class ItemSnapshotCodec
         {
             if (inventoryIdentity != 0 || equipmentIdentity != 0 || inventoryRevision != 0 || equipmentRevision != 0 ||
                 inventoryRows.Count != 0 || equipmentRows.Count != 0 ||
-                !WeaponGroupSnapshotCodec.TryDecode(groupRows, out var emptyGroups) || emptyGroups.Bindings.Count != 0) return false;
+                !WeaponGroupSnapshotCodec.TryDecode(groupRows, out var emptyGroups, out var emptyConsumables) ||
+                emptyGroups.Bindings.Count != 0 || emptyConsumables.Length != 0) return false;
             installAggregate?.Invoke();
             player.ReplicaInventoryIdentity = 0;
             player.ReplicaEquipmentIdentity = 0;
@@ -104,8 +106,8 @@ internal static class ItemSnapshotCodec
         var identities = new HashSet<long>();
         if (!DecodeSlots(inventoryRows, identities, out var inventorySlots) ||
             !DecodeSlots(equipmentRows, identities, out var equipmentSlots) ||
-            !WeaponGroupSnapshotCodec.TryDecode(groupRows, out var groups)) return false;
-        if (!ship.ApplyItemSyncState(inventorySlots, inventoryRevision, equipmentSlots, equipmentRevision, groups, installAggregate)) return false;
+            !WeaponGroupSnapshotCodec.TryDecode(groupRows, out var groups, out var equippedConsumables)) return false;
+        if (!ship.ApplyItemSyncState(inventorySlots, inventoryRevision, equipmentSlots, equipmentRevision, groups, equippedConsumables, installAggregate)) return false;
         player.ReplicaInventoryIdentity = inventoryIdentity;
         player.ReplicaEquipmentIdentity = equipmentIdentity;
         player.ReplicaGeneration = player.ControlGeneration;

@@ -50,6 +50,9 @@ public static class EquipmentStatCalculator
                 case ToolItemDefinition tool:
                     EnergyConsumption = tool.EnergyConsumption;
                     break;
+                case HightechItemDefinition module:
+                    EnergyConsumption = module.EnergyConsumption;
+                    break;
                 case RadarScannerItemDefinition radar:
                     EnergyConsumption = radar.EnergyConsumption;
                     break;
@@ -73,6 +76,12 @@ public static class EquipmentStatCalculator
         if (!double.IsFinite(intrinsicMass) || intrinsicMass < 0) throw new ArgumentOutOfRangeException(nameof(intrinsicMass));
         if (equipment.Count != slots.Count) throw new ArgumentException("Equipment slot count mismatch.");
         Values? engine = null, hull = null, shield = null, reactor = null, battery = null;
+        var armorFlat = modifiers.Armor;
+        var productionFlat = modifiers.EnergyProduction;
+        var storageFlat = modifiers.EnergyStorage;
+        var armorFraction = 0d;
+        var productionFraction = 0d;
+        var storageFraction = 0d;
         var mass = intrinsicMass;
         var demand = 0d;
         var engineDemand = 0d;
@@ -89,6 +98,14 @@ public static class EquipmentStatCalculator
                 case "shield_generator": shield = value; break;
                 case "reactor": reactor = value; break;
                 case "battery": battery = value; break;
+                case "hightech_slot" when item.ItemDefinition is HightechItemDefinition module:
+                    armorFlat += module.ArmorFlat;
+                    armorFraction += module.ArmorFraction;
+                    productionFlat += module.EnergyProductionFlat;
+                    productionFraction += module.EnergyProductionFraction;
+                    storageFlat += module.EnergyStorageFlat;
+                    storageFraction += module.EnergyStorageFraction;
+                    break;
             }
         }
         var result = new ResolvedShipStats(
@@ -97,12 +114,12 @@ public static class EquipmentStatCalculator
             Movement(engine, engine?.RotationSpeed ?? 0, modifiers.RotationSpeed),
             Movement(engine, engine?.Acceleration ?? 0, modifiers.Acceleration),
             Movement(engine, engine?.AfterBurnerAcceleration ?? 0, modifiers.AfterBurnerAcceleration),
-            mass, Resolve(hull, hull?.Armor ?? 0, modifiers.Armor),
+            mass, Resolve(hull, hull?.Armor ?? 0, armorFlat, armorFraction),
             shield?.ShieldCapacity ?? 0,
             Resolve(shield, shield?.RechargeTime ?? 0, modifiers.RechargeTime),
             Resolve(shield, shield?.DownTime ?? 0, modifiers.DownTime),
-            Resolve(reactor, reactor?.EnergyProduction ?? 0, modifiers.EnergyProduction), demand,
-            Resolve(battery, battery?.EnergyStorage ?? 0, modifiers.EnergyStorage))
+            Resolve(reactor, reactor?.EnergyProduction ?? 0, productionFlat, productionFraction), demand,
+            Resolve(battery, battery?.EnergyStorage ?? 0, storageFlat, storageFraction))
         {
             EngineEnergyConsumption = engineDemand,
             ShieldFlatModifier = shield == null ? 0 : modifiers.ShieldCapacity
@@ -111,8 +128,28 @@ public static class EquipmentStatCalculator
         return result;
     }
 
-    internal static EquipmentStatContribution[] CaptureContributions(IReadOnlyList<ItemEntity?> equipment, bool baseValues = false)
+    internal static EquipmentStatContribution[] CaptureContributions(IReadOnlyList<ItemEntity?> equipment,
+        bool baseValues = false, ShipStatModifiersDefinition? modifiers = null)
     {
+        var armor = modifiers?.Armor ?? 0;
+        var storage = modifiers?.EnergyStorage ?? 0;
+        var production = modifiers?.EnergyProduction ?? 0;
+        var configuration = InstalledShipConfiguration.FromEquipment(equipment);
+        for (var i = 0; i < equipment.Count; i++)
+        {
+            if (equipment[i] is not { } item) continue;
+            switch (baseValues ? item.BaseDefinition : item.ItemDefinition)
+            {
+                case HullItemDefinition hull: armor += hull.Armor; break;
+                case BatteryItemDefinition battery: storage += battery.EnergyStorage; break;
+                case ReactorItemDefinition reactor: production += reactor.EnergyProduction; break;
+                case HightechItemDefinition module:
+                    armor += module.ArmorFlat;
+                    storage += module.EnergyStorageFlat;
+                    production += module.EnergyProductionFlat;
+                    break;
+            }
+        }
         var result = new List<EquipmentStatContribution>();
         for (var i = 0; i < equipment.Count; i++)
         {
@@ -131,6 +168,14 @@ public static class EquipmentStatCalculator
                     Add(ShipStat.AfterBurnerAcceleration, value.AfterBurnerAcceleration);
                     Add(ShipStat.EngineEnergyConsumption, value.EnergyConsumption);
                     break;
+                case HightechItemDefinition module:
+                    if (configuration.HasHull && (module.ArmorFlat != 0 || module.ArmorFraction != 0))
+                        Add(ShipStat.Armor, module.ArmorFlat + armor * module.ArmorFraction);
+                    if (configuration.HasBattery && (module.EnergyStorageFlat != 0 || module.EnergyStorageFraction != 0))
+                        Add(ShipStat.EnergyStorage, module.EnergyStorageFlat + storage * module.EnergyStorageFraction);
+                    if (configuration.HasReactor && (module.EnergyProductionFlat != 0 || module.EnergyProductionFraction != 0))
+                        Add(ShipStat.EnergyProduction, module.EnergyProductionFlat + production * module.EnergyProductionFraction);
+                    break;
                 case HullItemDefinition: Add(ShipStat.Armor, value.Armor); break;
                 case ShieldGeneratorItemDefinition:
                     Add(ShipStat.ShieldCapacity, value.ShieldCapacity);
@@ -144,8 +189,8 @@ public static class EquipmentStatCalculator
         return result.ToArray();
     }
 
-    private static double Resolve(Values? component, double baseline, double flat) =>
-        component == null ? 0 : StatValueCalculator.Calculate(baseline, flat, 0);
+    private static double Resolve(Values? component, double baseline, double flat, double fraction = 0) =>
+        component == null ? 0 : StatValueCalculator.Calculate(baseline, flat, fraction);
 
     private static float Movement(Values? component, double baseline, double flat)
     {

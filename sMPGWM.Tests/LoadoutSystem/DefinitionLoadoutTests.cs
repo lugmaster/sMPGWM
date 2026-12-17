@@ -11,7 +11,7 @@ namespace sMPGWM.Tests.LoadoutSystem;
 public sealed class DefinitionLoadoutTests
 {
     [Test]
-    public void ToolsEquipAfterTheirFixtureAndRestoreTheirOwnGroupsAndCadence()
+    public void ToolsEquipAfterTheirFixtureAndRestoreCadenceOutsideFireGroups()
     {
         var catalogues = GameplayTestData.Load(edit: (file, document) =>
         {
@@ -19,10 +19,7 @@ public sealed class DefinitionLoadoutTests
             var starter = GameplayTestData.Find((JArray)document["Loadouts"]!, "starter");
             var equipment = (JArray)starter["Equipment"]!;
             equipment.Insert(0, new JObject { ["Slot"] = "tool_1", ["ItemId"] = "mining_laser_mk1" });
-            equipment.Add(new JObject { ["Slot"] = "tool_fixture", ["ItemId"] = "advanced_tool_fixture" });
             equipment.Add(new JObject { ["Slot"] = "tool_2", ["ItemId"] = "repairing_laser_mk1" });
-            starter["PrimaryTools"] = new JArray("tool_1");
-            starter["SecondaryTools"] = new JArray("tool_2");
         });
         var definition = catalogues.Loadouts.GetById("starter");
         var world = new GameWorld { AuthoritativeItems = true,
@@ -39,13 +36,11 @@ public sealed class DefinitionLoadoutTests
             var repairingSlot = equipment.FindSlot("tool_2");
             var snapshot = equipment.EquipmentSnapshot;
             var mining = snapshot.Slots[miningSlot]!;
-            Assert.That(snapshot.MaxToolSlots, Is.EqualTo(9));
-            Assert.That(snapshot.UsedToolSlots, Is.EqualTo(5));
+            Assert.That(snapshot.MaxToolSlots, Is.EqualTo(5));
+            Assert.That(snapshot.UsedToolSlots, Is.EqualTo(2));
             Assert.That(snapshot.UsedWeaponSlots, Is.EqualTo(1));
-            Assert.That(snapshot.WeaponGroupConfiguration.TryGetBinding(miningSlot, mining.Id, out var miningGroup), Is.True);
-            Assert.That(miningGroup.Primary && !miningGroup.Secondary, Is.True);
-            Assert.That(snapshot.WeaponGroupConfiguration.TryGetBinding(repairingSlot, snapshot.Slots[repairingSlot]!.Id, out var repairingGroup), Is.True);
-            Assert.That(repairingGroup.Secondary && !repairingGroup.Primary, Is.True);
+            Assert.That(snapshot.WeaponGroupConfiguration.Bindings, Has.Count.EqualTo(1));
+            Assert.That(snapshot.Slots[repairingSlot]!.DefinitionId, Is.EqualTo("repairing_laser_mk1"));
             Assert.That(mining.ToolRuntimeState!.TryPulse(10, 0.5), Is.True);
             var captured = world.CaptureState(10, 0);
             restored.RestoreState(captured);

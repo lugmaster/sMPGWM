@@ -13,6 +13,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
     private WeaponGroupConfiguration _weaponGroups = WeaponGroupConfiguration.Empty;
     internal Func<ItemEntity?[], Action?>? PrepareShipChange { get; set; }
 
+    public IReadOnlyList<string> EquippedConsumables { get; private set; } = Array.Empty<string>();
     public IReadOnlyList<EquipmentSlotDefinition> Definitions { get; }
     public ItemStore ItemStore { get; }
     public ItemContainer ItemContainer { get; }
@@ -20,7 +21,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
     private ItemEntity?[]? _snapshotEntities;
     public EquipmentSnapshot EquipmentSnapshot => _snapshot is { } snapshot && snapshot.Revision == ItemContainer.Revision && ReferenceEquals(snapshot.WeaponGroupConfiguration, _weaponGroups) &&
         (_disposed || ReferenceEquals(_snapshotEntities, ItemContainer.Entities))
-        ? snapshot : _snapshot = new EquipmentSnapshot(ItemContainer.Revision, _snapshotEntities = ItemContainer.Entities, _weaponGroups);
+        ? snapshot : _snapshot = new EquipmentSnapshot(ItemContainer.Revision, _snapshotEntities = ItemContainer.Entities, _weaponGroups, EquippedConsumables);
     public long Revision => _disposed ? EquipmentSnapshot.Revision : ItemContainer.Revision;
     public event Action<EquipmentSnapshot>? Changed;
     internal TransferResult Availability => _disposed ? TransferResult.Disposed :
@@ -40,7 +41,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
         if (ReferenceEquals(definitions, EquipmentSlotDefinition.Defaults))
         {
             for (var i = 0; i < definitions.Count; i++)
-                if (definitions[i].AcceptedCategory is not ("weapon" or "tool")) GameplayDefinitions.Current.ItemCategories.GetById(definitions[i].AcceptedCategory);
+                if (definitions[i].AcceptedCategory != "weapon") GameplayDefinitions.Current.ItemCategories.GetById(definitions[i].AcceptedCategory);
             Definitions = definitions;
         }
         else
@@ -48,13 +49,18 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             var copy = new EquipmentSlotDefinition[definitions.Count];
             var keys = new HashSet<string>(StringComparer.Ordinal);
             var singletonCategories = new HashSet<string>(StringComparer.Ordinal);
+            var hightechSlots = 0;
+            var weaponSlots = 0;
             for (var i = 0; i < copy.Length; i++)
             {
                 var definition = definitions[i];
                 if (definition == null || string.IsNullOrWhiteSpace(definition.Key) || definition.Key.Length > 64 || !keys.Add(definition.Key))
                     throw new ArgumentException("Invalid or duplicate equipment slot key.", nameof(definitions));
-                if (definition.AcceptedCategory is not ("weapon" or "tool")) GameplayDefinitions.Current.ItemCategories.GetById(definition.AcceptedCategory);
-                if (definition.AcceptedCategory is "engine" or "hull" or "shield_generator" or "reactor" or "battery" or "weapon_fixture" or "tool_fixture" or "radar_scanner" &&
+                if (definition.AcceptedCategory != "weapon") GameplayDefinitions.Current.ItemCategories.GetById(definition.AcceptedCategory);
+                if (definition.AcceptedCategory == "hightech_slot" && ++hightechSlots > 2 ||
+                    definition.IsWeaponSlot && ++weaponSlots > WeaponSlotPolicy.MaxSlots)
+                    throw new ArgumentException("Too many high-tech or weapon slots.", nameof(definitions));
+                if (definition.AcceptedCategory is "mining_lasers" or "repairing_lasers" or "engine" or "hull" or "shield_generator" or "reactor" or "battery" or "tool_fixture" or "radar_scanner" &&
                     !singletonCategories.Add(definition.AcceptedCategory))
                     throw new ArgumentException("Duplicate singleton component category.", nameof(definitions));
                 copy[i] = definition;
@@ -64,20 +70,46 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
         ItemContainer = itemStore.CreateContainer(Definitions.Count, accepts: (index, definition, count) =>
             index >= 0 && index < Definitions.Count && count == 1 && Definitions[index].Accepts(definition.CategoryId));
         ItemContainer.PrepareChange = PrepareEquipmentChange;
-        ItemContainer.ValidateState = slots => WeaponSlotPolicy.Used(slots) <= WeaponSlotPolicy.Capacity(slots) &&
-            ToolSlotPolicy.Used(slots) <= ToolSlotPolicy.Capacity(slots);
+        ItemContainer.ValidateState = ValidLayout;
         ItemContainer.PrepareTransfer = PrepareTransfer;
         ItemContainer.Subscribe(NotifyObservers);
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Equipment container created: slots={Definitions.Count}.");
     }
 
+    private bool ValidLayout(ItemEntity?[] slots)
+    {
+        var upgraded = WeaponSlotPolicy.HasHeavyUpgrade(slots);
+        string? module = null;
+        var weapons = 0;
+        for (var i = 0; i < slots.Length; i++)
+        {
+            if (slots[i]?.ItemDefinition is HightechItemDefinition hightech)
+            {
+                if (module == hightech.Id) return false;
+                module = hightech.Id;
+            }
+            if (slots[i]?.ItemDefinition is WeaponItemDefinition weapon &&
+                (++weapons > WeaponSlotPolicy.MaxSlots || !WeaponSlotPolicy.Accepts(Definitions[i].Key, weapon.CategoryId, upgraded)))
+                return false;
+        }
+        return ToolSlotPolicy.Used(slots) <= ToolSlotPolicy.Capacity(slots);
+    }
+
     private Action PrepareEquipmentChange(ItemEntity?[] slots)
     {
+        var consumables = EquippedConsumables;
+        var remaining = ToolSlotPolicy.Capacity(slots) - ToolSlotPolicy.Used(slots);
+        if (remaining < consumables.Count)
+        {
+            var retained = new string[remaining];
+            for (var i = 0; i < remaining; i++) retained[i] = consumables[i];
+            consumables = Array.AsReadOnly(retained);
+        }
         var count = 0;
         var unchanged = true;
         for (var i = 0; i < slots.Length; i++)
         {
-            if (!Definitions[i].IsFixtureSlot || slots[i] is not { } item) continue;
+            if (!Definitions[i].IsWeaponSlot || slots[i] is not { } item) continue;
             if (!_weaponGroups.TryGetBinding(i, item.Id, out _)) unchanged = false;
             count++;
         }
@@ -88,7 +120,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             var index = 0;
             for (var i = 0; i < slots.Length; i++)
             {
-                if (!Definitions[i].IsFixtureSlot || slots[i] is not { } item) continue;
+                if (!Definitions[i].IsWeaponSlot || slots[i] is not { } item) continue;
                 bindings[index++] = _weaponGroups.TryGetBinding(i, item.Id, out var previous)
                     ? previous : new WeaponGroupBinding(i, item.Id, true, false);
             }
@@ -104,60 +136,88 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             for (var i = 0; i < previousSlots.Length; i++)
                 if (previousSlots[i]?.Id != slots[i]?.Id) previousSlots[i]?.WeaponRuntimeState?.CancelReload();
             _weaponGroups = groups;
+            EquippedConsumables = consumables;
             installShipChange?.Invoke();
         };
     }
 
-    internal Action PrepareWeaponGroupConfirmation(ItemEntity?[] slots, long revision, WeaponGroupConfiguration groups)
+    internal Action PrepareWeaponGroupConfirmation(ItemEntity?[] slots, long revision, WeaponGroupConfiguration groups,
+        IReadOnlyList<string> equippedConsumables)
     {
         ArgumentNullException.ThrowIfNull(groups);
-        if (slots.Length != Definitions.Count || revision < Revision || revision == long.MaxValue)
+        ArgumentNullException.ThrowIfNull(equippedConsumables);
+        if (slots.Length != Definitions.Count || revision < Revision || revision == long.MaxValue || !ValidLayout(slots) ||
+            equippedConsumables.Count > ToolSlotPolicy.Capacity(slots) - ToolSlotPolicy.Used(slots))
             throw new ArgumentException("Invalid equipment configuration revision or layout.");
+        var selections = new string[equippedConsumables.Count];
+        var same = selections.Length == EquippedConsumables.Count;
+        for (var i = 0; i < selections.Length; i++)
+        {
+            var id = equippedConsumables[i];
+            if (string.IsNullOrEmpty(id) || !GameplayDefinitions.Current.Items.TryGetById(id, out var item) ||
+                item is not ConsumableItemDefinition || Array.IndexOf(selections, id, 0, i) >= 0)
+                throw new ArgumentException("Invalid or duplicate consumable type.");
+            selections[i] = id;
+            same = same && id == EquippedConsumables[i];
+        }
+        var consumables = same ? EquippedConsumables : Array.AsReadOnly(selections);
         var bindingIndex = 0;
         for (var slot = 0; slot < slots.Length; slot++)
         {
-            if (!Definitions[slot].IsFixtureSlot || slots[slot] is not { } item) continue;
+            if (!Definitions[slot].IsWeaponSlot || slots[slot] is not { } item) continue;
             if (bindingIndex >= groups.Bindings.Count || groups.Bindings[bindingIndex].Slot != slot ||
                 groups.Bindings[bindingIndex].Item != item.Id)
-                throw new ArgumentException("Fire groups must match all equipped weapon and tool bindings.");
+                throw new ArgumentException("Fire groups must match all equipped weapon bindings.");
             bindingIndex++;
         }
-        if (bindingIndex != groups.Bindings.Count || revision == Revision && !_weaponGroups.SameAs(groups))
-            throw new ArgumentException("Conflicting fixture configuration.");
-        return () => _weaponGroups = groups;
+        if (bindingIndex != groups.Bindings.Count || revision == Revision && (!same || !_weaponGroups.SameAs(groups)))
+            throw new ArgumentException("Conflicting equipment configuration.");
+        return () =>
+        {
+            _weaponGroups = groups;
+            EquippedConsumables = consumables;
+        };
+    }
+
+    public TransferResult SetConsumable(string definitionId, bool equipped, long revision)
+    {
+        if (Availability != TransferResult.Success) return Availability;
+        if (revision != Revision || revision == long.MaxValue) return TransferResult.StaleRevision;
+        if (string.IsNullOrEmpty(definitionId) || !GameplayDefinitions.Current.Items.TryGetById(definitionId, out var item) ||
+            item is not ConsumableItemDefinition) return TransferResult.IncompatiblePlacement;
+        var current = EquippedConsumables;
+        var index = -1;
+        for (var i = 0; i < current.Count; i++)
+            if (current[i] == definitionId) { index = i; break; }
+        if (equipped == (index >= 0)) return TransferResult.NoChange;
+        if (equipped && EquipmentSnapshot.FreeToolSlots <= 0) return TransferResult.CapacityExceeded;
+        var next = new string[current.Count + (equipped ? 1 : -1)];
+        for (int i = 0, j = 0; i < current.Count; i++)
+            if (i != index) next[j++] = current[i];
+        if (equipped) next[^1] = definitionId;
+        return ConfirmConfiguration(_weaponGroups, next) ? TransferResult.Success : TransferResult.IncompatiblePlacement;
     }
 
     public void ApplyWeaponGroupDefinition(string[] primarySlots, string[] secondarySlots)
-        => ApplyFixtureGroups(primarySlots, secondarySlots, false);
-
-    public void ApplyToolGroupDefinition(string[] primarySlots, string[] secondarySlots)
-        => ApplyFixtureGroups(primarySlots, secondarySlots, true);
-
-    private void ApplyFixtureGroups(string[] primarySlots, string[] secondarySlots, bool tools)
     {
         var bindings = new WeaponGroupBinding[_weaponGroups.Bindings.Count];
         for (var i = 0; i < bindings.Length; i++)
         {
             var binding = _weaponGroups.Bindings[i];
-            if (Definitions[binding.Slot].IsToolSlot != tools)
-            {
-                bindings[i] = binding;
-                continue;
-            }
             var key = Definitions[binding.Slot].Key;
             bindings[i] = binding with { Primary = Array.IndexOf(primarySlots, key) >= 0, Secondary = Array.IndexOf(secondarySlots, key) >= 0 };
         }
         var groups = new WeaponGroupConfiguration(bindings);
         if (_weaponGroups.SameAs(groups)) return;
-        if (Availability != TransferResult.Success || Revision == long.MaxValue || !ConfirmGroups(groups))
+        if (Availability != TransferResult.Success || Revision == long.MaxValue || !ConfirmConfiguration(groups, EquippedConsumables))
             throw new InvalidOperationException("Cannot apply fire group definition.");
     }
 
-    private bool ConfirmGroups(WeaponGroupConfiguration groups)
+    private bool ConfirmConfiguration(WeaponGroupConfiguration groups, IReadOnlyList<string> consumables)
     {
         var slots = ItemContainer.Entities;
         var revision = Revision + 1;
-        var install = PrepareWeaponGroupConfirmation(slots, revision, groups);
+        var install = PrepareWeaponGroupConfirmation(slots, revision, groups, consumables);
         return ItemStore.Confirm(new[] { new ItemContainerConfirmation(ItemContainer, slots, revision) }, install);
     }
 
@@ -165,7 +225,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
     {
         if (Availability != TransferResult.Success) return Availability;
         if (revision != Revision || revision == long.MaxValue) return TransferResult.StaleRevision;
-        if (slot < 0 || slot >= Definitions.Count || !Definitions[slot].IsFixtureSlot) return TransferResult.InvalidLocation;
+        if (slot < 0 || slot >= Definitions.Count || !Definitions[slot].IsWeaponSlot) return TransferResult.InvalidLocation;
         if (ItemContainer.Entities[slot] is not { } item || item.Id != identity) return TransferResult.StaleEntity;
         if (!_weaponGroups.TryGetBinding(slot, identity, out var previous)) return TransferResult.StaleEntity;
         if (previous.Primary == primary && previous.Secondary == secondary) return TransferResult.NoChange;
@@ -175,7 +235,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             var binding = _weaponGroups.Bindings[i];
             bindings[i] = binding.Slot == slot ? binding with { Primary = primary, Secondary = secondary } : binding;
         }
-        var result = ConfirmGroups(new WeaponGroupConfiguration(bindings)) ? TransferResult.Success : TransferResult.IncompatiblePlacement;
+        var result = ConfirmConfiguration(new WeaponGroupConfiguration(bindings), EquippedConsumables) ? TransferResult.Success : TransferResult.IncompatiblePlacement;
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Fire group update: slot={slot}, item={identity}, revision={revision}, primary={primary}, secondary={secondary}, result={result}.");
         return result;
     }
@@ -195,24 +255,23 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
 
     private void PrepareTransfer(Dictionary<ItemContainer, ItemEntity?[]> changes, ItemContainer storage)
     {
-        ReturnExcess(changes, storage, false);
-        ReturnExcess(changes, storage, true);
-    }
-
-    private void ReturnExcess(Dictionary<ItemContainer, ItemEntity?[]> changes, ItemContainer storage, bool tools)
-    {
         var slots = changes[ItemContainer];
-        var capacity = tools ? ToolSlotPolicy.Capacity(slots) : WeaponSlotPolicy.Capacity(slots);
-        var previousCapacity = tools ? ToolSlotPolicy.Capacity(ItemContainer.Entities) : WeaponSlotPolicy.Capacity(ItemContainer.Entities);
-        if (capacity >= previousCapacity) return;
-        var used = tools ? ToolSlotPolicy.Used(slots) : WeaponSlotPolicy.Used(slots);
-        if (used <= capacity) return;
-        if (ReferenceEquals(storage, ItemContainer) || storage.Disposed || storage.Revision == long.MaxValue)
-            throw new InvalidOperationException("Cannot return fixture equipment to inventory.");
+        var capacity = ToolSlotPolicy.Capacity(slots);
+        var used = ToolSlotPolicy.Used(slots);
+        var shrinking = capacity < ToolSlotPolicy.Capacity(ItemContainer.Entities);
+        if (!shrinking && used + EquippedConsumables.Count > capacity)
+            throw new InvalidOperationException("Insufficient tool slots.");
+        var downgrade = WeaponSlotPolicy.HasHeavyUpgrade(ItemContainer.Entities) && !WeaponSlotPolicy.HasHeavyUpgrade(slots);
+        if (!downgrade && !shrinking) return;
         var inventory = changes[storage];
-        for (var index = slots.Length - 1; index >= 0 && used > capacity; index--)
+        for (var index = slots.Length - 1; index >= 0; index--)
         {
-            if (slots[index] is not { } item || !(tools ? Definitions[index].IsToolSlot : Definitions[index].IsWeaponSlot)) continue;
+            if (slots[index] is not { } item) continue;
+            var slot = Definitions[index];
+            if (shrinking && used > capacity && slot.IsToolSlot) used--;
+            else if (!downgrade || !slot.IsWeaponSlot || WeaponSlotPolicy.Accepts(slot.Key, item.ItemDefinition.CategoryId, false)) continue;
+            if (ReferenceEquals(storage, ItemContainer) || storage.Disposed || storage.Revision == long.MaxValue)
+                throw new InvalidOperationException("Cannot return equipment to inventory.");
             var destination = -1;
             for (var i = 0; i < inventory.Length; i++)
                 if (inventory[i] == null && storage.Accepts(i, item.ItemDefinition, item.Count)) { destination = i; break; }
@@ -228,7 +287,6 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             }
             inventory[destination] = item;
             slots[index] = null;
-            used -= tools ? ToolSlotPolicy.GetCost(item.ItemDefinition) : WeaponSlotPolicy.GetCost(item.ItemDefinition.CategoryId);
         }
     }
 

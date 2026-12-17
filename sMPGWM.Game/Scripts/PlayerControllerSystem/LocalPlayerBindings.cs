@@ -69,6 +69,7 @@ internal sealed class LocalPlayerBindings : IDisposable
     private void RuntimeChanged()
     {
         _hotbar.RefreshAbilityAvailability();
+        _hotbar.RefreshTools(_boundShip?.ShipRuntime.MiningActive == true, _boundShip?.ShipRuntime.RepairActive == true);
         var available = _boundShip?.ShipRuntime is { IsAlive: true, AbilityAdmissionAvailable: true };
         if (available == _admissionAvailable) return;
         _admissionAvailable = available;
@@ -111,7 +112,7 @@ internal sealed class LocalPlayerBindings : IDisposable
         _selectionBindings = _hotbar.Entries;
         _selectionShip = ship;
         if (savedHotbar != null) ship.AbilitySelection.Replace(_hotbar.CaptureAbilitySelection());
-        _network.RequestAbilitySelection(ship.AbilitySelection.Entries);
+        _network.RequestAbilitySelection(ship.AbilitySelection.Entries, _hotbar.CaptureToolSelection());
     }
 
     private void HotbarChanged() => SynchronizeAbilitySelection(false);
@@ -127,7 +128,7 @@ internal sealed class LocalPlayerBindings : IDisposable
         _selectionBindings = _hotbar.Entries;
         _selectionShip = ship;
         if (changed) ship.AbilitySelection.Replace(_hotbar.CaptureAbilitySelection());
-        _network.RequestAbilitySelection(ship.AbilitySelection.Entries);
+        _network.RequestAbilitySelection(ship.AbilitySelection.Entries, _hotbar.CaptureToolSelection());
     }
 
     private void UnbindPresentation()
@@ -153,6 +154,7 @@ internal sealed class LocalPlayerBindings : IDisposable
         _transfers.Ready = true;
         _hotbar.Rebind(ship.InventoryController, ship.EquipmentController);
         _boundShip = ship;
+        RuntimeChanged();
         _player.ShipSensorController?.Bind(ship);
         _canvas.BindInventory(ship.InventoryController, ship.EquipmentController, _transfers);
         _canvas.BindHotbar(_hotbar, Array.Empty<sMPGWM.Scripts.UtilitySystem.UiComponents.IconDefinition>());

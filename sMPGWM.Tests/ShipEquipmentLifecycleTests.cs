@@ -31,7 +31,6 @@ public sealed class ShipEquipmentLifecycleTests
     [TestCase("shield_generator")]
     [TestCase("reactor")]
     [TestCase("battery")]
-    [TestCase("weapon_fixture")]
     public void InstalledEquipmentDeterminesCapabilitiesAndRemovalReturnsToBareShip(string category)
     {
         var definitionId = category switch
@@ -41,7 +40,6 @@ public sealed class ShipEquipmentLifecycleTests
             "shield_generator" => "electromagnetic_deflector",
             "reactor" => "neutron_reactor",
             "battery" => "lithium_graphite_battery",
-            "weapon_fixture" => "basic_weapon_fixture",
             _ => throw new ArgumentOutOfRangeException(nameof(category))
         };
         var definition = GameplayTestData.Load().Items.GetById(definitionId);
@@ -58,7 +56,6 @@ public sealed class ShipEquipmentLifecycleTests
         Assert.That(installed.HasShieldGenerator, Is.EqualTo(category == "shield_generator"));
         Assert.That(installed.HasReactor, Is.EqualTo(category == "reactor"));
         Assert.That(installed.HasBattery, Is.EqualTo(category == "battery"));
-        Assert.That(installed.HasWeaponFixture, Is.EqualTo(category == "weapon_fixture"));
         Assert.That(installed.BatteryIdentity, Is.EqualTo(category == "battery" ? 42UL : 0UL));
         equipment[0] = null;
         ship.ApplyConfiguration(EquipmentStatCalculator.Calculate(new(), 10, equipment, slots),
@@ -67,7 +64,7 @@ public sealed class ShipEquipmentLifecycleTests
         Assert.That(ship.ResolvedShipStats.Mass, Is.EqualTo(10));
         Assert.That(ship.PoweredSystemsAvailable, Is.True);
         Assert.That(ship.MovementAvailable, Is.False);
-        Assert.That(ship.WeaponsAvailable, Is.False);
+        Assert.That(ship.WeaponsAvailable, Is.True);
     }
 
     [Test]
@@ -145,17 +142,5 @@ public sealed class ShipEquipmentLifecycleTests
         ship.Dispose();
         Assert.That(ship.AdvanceResources(3), Is.False);
         Assert.That(ship.Expire(3), Is.False);
-    }
-
-    [Test]
-    public void FixtureProvidesCapabilityWithoutMountedWeapons()
-    {
-        var fixture = new ItemEntity(ItemEntityId.FromNetwork(3),
-            new WeaponFixtureItemDefinition("fixture", "Fixture", "weapon_fixture", "", false, 1, null!)
-            { Mass = 0, CategoryId = "weapon_fixture", WeaponSlots = 3 }, 1);
-        var configuration = InstalledShipConfiguration.FromEquipment(new ItemEntity?[] { fixture });
-        Assert.That(configuration.HasWeaponFixture, Is.True);
-        Assert.That(configuration.WeaponCapacity, Is.EqualTo(3));
-        Assert.That(InstalledShipConfiguration.FromEquipment(Array.Empty<ItemEntity?>()).HasWeaponFixture, Is.False);
     }
 }

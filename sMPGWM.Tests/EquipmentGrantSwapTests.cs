@@ -25,7 +25,6 @@ public sealed class EquipmentGrantSwapTests
             var first = new ItemEntity(ItemEntityId.Create(), weapon, 1);
             var second = new ItemEntity(ItemEntityId.Create(), weapon, 1);
             var equipment = new ItemEntity?[items.ControlledShip!.EquipmentController.Definitions.Count];
-            equipment[items.ControlledShip!.EquipmentController.FindSlot("weapon_fixture")] = new(ItemEntityId.Create(), GameplayDefinitions.Current.Items.GetById("basic_weapon_fixture"), 1);
             equipment[items.ControlledShip!.EquipmentController.FindSlot("weapon_1")] = first;
             equipment[items.ControlledShip!.EquipmentController.FindSlot("weapon_2")] = second;
             Assert.That(items.ControlledShip!.InventoryController.ItemStore.Confirm(items.ControlledShip!.InventoryController.ItemContainer, new ItemEntity?[items.ControlledShip!.InventoryController.Capacity], 1,

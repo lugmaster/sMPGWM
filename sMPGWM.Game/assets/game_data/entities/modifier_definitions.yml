@@ -529,11 +529,3 @@ ModifierDefinitions:
   TierValues:
   - 0.03
   - 0.05
-- Id: weapon_slots_flat
-  DisplayName: Weapon Slots Flat
-  Description: "Adds <TierValue> slots to the weapon fixture capacity."
-  StatId: weapon_slots
-  Operation: Flat
-  TierValues:
-  - 1
-  - 2

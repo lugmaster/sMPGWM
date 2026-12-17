@@ -8,7 +8,7 @@ public static class AbilityEligibility
         in AbilityActivationContext context)
     {
         if (CasterRejected(ability, context, out var abilityActivationResult)) return abilityActivationResult;
-        if (!context.Target.AbilityAdmissionAvailable ||
+        if (!context.Target.AbilityAdmissionAvailable || !context.Target.IsVisibleTo(context.Caster) ||
             (targeting.LifeState == TargetLifeState.Alive ? !context.Target.IsAlive : context.Target.IsAlive || context.Target.Health.Capacity <= 0) ||
             (targeting.Relation == TargetRelation.Hostile
                 ? context.Target == context.Caster || context.Target.IsAllyOf(context.Caster)

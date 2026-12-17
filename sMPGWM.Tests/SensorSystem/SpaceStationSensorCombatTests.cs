@@ -142,7 +142,11 @@ public sealed class SpaceStationSensorCombatTests
             Assert.That(hit.StationInstanceId, Is.EqualTo(station.Id));
             Assert.That(hit.Target, Is.Null);
             Assert.That(hit.AsteroidInstanceId, Is.Zero);
-            shooter.EquipmentController.ApplyWeaponGroupDefinition(["weapon_2"], []);
+            var equipment = shooter.EquipmentController;
+            var slot = equipment.FindSlot("weapon_2");
+            Support.ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, slot);
+            Support.ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, slot, "laser_mk2");
+            equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
             var stats = shooter.ShipRuntime.BaseStats;
             shooter.ShipRuntime.ApplyConfiguration(stats with { EnergyProduction = 1200 + stats.EnergyConsumption },
                 shooter.ShipRuntime.InstalledShipConfiguration);

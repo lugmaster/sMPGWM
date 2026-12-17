@@ -9,7 +9,7 @@ ITEM_FILES = (
     'battery', 'consumable', 'engine', 'heavy_weapon', 'hull', 'light_weapon',
     'materials', 'medium_weapon', 'mining_laser', 'products', 'radar_scanner',
     'reactor', 'repairing_laser', 'resources', 'shield_generator', 'tool_fixture',
-    'weapon_fixture',
+    'hightech_slot',
 )
 
 _ROOT_CATALOGUES = (

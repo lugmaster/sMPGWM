@@ -7,7 +7,7 @@ import json
 
 from jsonschema import Draft7Validator, SchemaError, validators
 
-from .catalog import describe_entities, describe_references, ingredient_quality_kinds, schema_for_path
+from .catalog import describe_entities, describe_references, ingredient_quality_kinds, schema_for_path, value_at
 
 
 def _finite_number(checker, value):
@@ -100,6 +100,64 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
         errors.extend(_enemy_rules(documents))
         errors.extend(_mass_class_rules(documents))
         errors.extend(_modifier_rules(documents))
+        errors.extend(_equipment_rules(documents, entities))
+    return errors
+
+
+def _equipment_rules(documents, entities):
+    errors = []
+    items = {key: value_at(documents[entity.document], entity.pointer)
+             for (kind, key), entity in entities.items() if kind == 'items'}
+    abilities = {row['Id']: row for row in documents.get('ability_definitions.yml', {}).get('AbilityDefinitions', [])}
+    for item in documents.get('items/hightech_slot.yml', {}).get('Items', []):
+        for ability_id in item.get('AbilityIds', []):
+            ability = abilities[ability_id]
+            costs = ability['Costs']
+            if (ability['CooldownMs'] <= 0 or len(costs) != 1
+                    or costs[0]['StatId'] != 'energy_storage' or costs[0]['Amount'] <= 0):
+                errors.append(f"items/hightech_slot.yml: {item['Id']}: {ability_id} needs a positive energy cost and cooldown")
+
+    slots = {'engine', 'hull', 'shield_generator', 'reactor', 'battery', 'radar_scanner', 'tool_fixture'}
+    special = {'tool_1': 'mining_lasers', 'tool_2': 'repairing_lasers',
+               'hightech_slot_1': 'hightech_slot', 'hightech_slot_2': 'hightech_slot'}
+    for loadout in documents.get('loadouts/loadouts.yml', {}).get('Loadouts', []):
+        owner = f"loadouts/loadouts.yml: {loadout['Id']}"
+        equipment = {entry['Slot']: items[entry['ItemId']] for entry in loadout['Equipment']}
+        if len(equipment) != len(loadout['Equipment']):
+            errors.append(f'{owner}: duplicate equipment slot')
+        first, second = equipment.get('hightech_slot_1'), equipment.get('hightech_slot_2')
+        if first and first == second:
+            errors.append(f"{owner}: duplicate high-tech module {first['Id']}")
+        upgraded = any(item and item.get('HeavyWeaponUpgrade') for item in (first, second))
+        for slot, item in equipment.items():
+            category = item['CategoryId']
+            if slot == 'weapon_1':
+                fits = category in ('light_weapon', 'medium_weapon')
+            elif slot == 'weapon_2':
+                fits = category == 'light_weapon' or upgraded and category in ('medium_weapon', 'heavy_weapon')
+            else:
+                fits = category == (slot if slot in slots else special.get(slot))
+            if not fits:
+                errors.append(f"{owner}: {item['Id']} does not fit {slot}")
+        for group in ('PrimaryWeapons', 'SecondaryWeapons'):
+            for slot in loadout[group]:
+                if slot not in ('weapon_1', 'weapon_2') or slot not in equipment:
+                    errors.append(f'{owner}: {group} references invalid weapon {slot}')
+        consumables = set()
+        for selected in loadout['SelectedAbilities']:
+            key, ability = selected['Key'], selected['AbilityId']
+            if selected['Kind'] == 'Consumable':
+                consumables.add(key)
+                valid = items[key]['CategoryId'] == 'consumable' and ability in items[key].get('AbilityIds', [])
+            elif selected['Kind'] == 'Equipment':
+                valid = ability in equipment.get(key, {}).get('AbilityIds', [])
+            else:
+                valid = not key and abilities[ability]['Availability'] == 'AllShips'
+            if not valid:
+                errors.append(f'{owner}: {ability} is unavailable from {key}')
+        used = len(consumables) + sum(slot in equipment for slot in ('tool_1', 'tool_2'))
+        if used > equipment.get('tool_fixture', {}).get('ToolSlots', 0):
+            errors.append(f'{owner}: insufficient tool slots for {used} lasers and consumables')
     return errors
 
 
@@ -207,7 +265,7 @@ def _modifier_rules(documents):
     modifiers = {row['Id']: row for row in documents.get('modifier_definitions.yml', {}).get('ModifierDefinitions', [])}
     categories = {row['Id']: row for row in documents.get('items/item_category_definitions.yml', {}).get('Categories', [])}
     equipment_category_ids = {'engine', 'hull', 'shield_generator', 'reactor', 'battery', 'radar_scanner',
-                              'weapon_fixture', 'tool_fixture', 'light_weapon', 'medium_weapon', 'heavy_weapon',
+                              'hightech_slot', 'tool_fixture', 'light_weapon', 'medium_weapon', 'heavy_weapon',
                               'mining_lasers', 'repairing_lasers'}
     for category in categories.values():
         if (category['Id'] in equipment_category_ids) != ('EquipmentCategoryId' in category):

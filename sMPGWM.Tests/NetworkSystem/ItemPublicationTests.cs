@@ -139,7 +139,7 @@ public sealed class ItemPublicationTests
             void Encode()
             {
                 using var slots = ItemSnapshotCodec.EncodeSlots(snapshot.Slots);
-                using var groups = WeaponGroupSnapshotCodec.Encode(snapshot.WeaponGroupConfiguration);
+                using var groups = WeaponGroupSnapshotCodec.Encode(snapshot.WeaponGroupConfiguration, snapshot.EquippedConsumables);
             }
         }
         finally { world.Clear(); world.Free(); }

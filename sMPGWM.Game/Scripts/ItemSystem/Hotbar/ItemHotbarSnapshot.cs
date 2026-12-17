@@ -19,6 +19,7 @@ public sealed class ItemHotbarSnapshot
             {
                 null => true,
                 ConsumableHotbarBinding binding => !string.IsNullOrWhiteSpace(binding.DefinitionId),
+                ToolHotbarBinding binding => binding.SlotKey is "tool_1" or "tool_2",
                 WeaponHotbarBinding binding => !string.IsNullOrWhiteSpace(binding.SlotKey),
                 ActionHotbarBinding binding => !string.IsNullOrWhiteSpace(binding.ActionKey),
                 EquipmentAbilityHotbarBinding binding => !string.IsNullOrWhiteSpace(binding.SlotKey) &&

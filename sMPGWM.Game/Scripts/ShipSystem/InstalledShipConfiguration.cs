@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.StatSystem;
 
@@ -7,11 +6,9 @@ namespace sMPGWM.Scripts.ShipSystem;
 
 public readonly record struct InstalledShipConfiguration(
     bool HasEngine, bool HasHull, bool HasShieldGenerator, bool HasReactor, bool HasBattery,
-    bool HasWeaponFixture, ulong BatteryIdentity = 0, int WeaponCapacity = 0)
+    ulong BatteryIdentity = 0)
 {
-    public bool IsValid => (HasBattery || BatteryIdentity == 0) &&
-        WeaponCapacity >= 0 && WeaponCapacity <= WeaponSlotPolicy.MaxSlots &&
-        (HasWeaponFixture || WeaponCapacity == 0);
+    public bool IsValid => HasBattery || BatteryIdentity == 0;
 
     public bool Allows(ResolvedShipStats stats) => IsValid && stats.IsValid &&
         (HasEngine || stats.Speed == 0 && stats.AfterBurnerSpeed == 0 && stats.RotationSpeed == 0 &&
@@ -33,7 +30,6 @@ public readonly record struct InstalledShipConfiguration(
                 ShieldGeneratorItemDefinition => configuration with { HasShieldGenerator = true },
                 ReactorItemDefinition => configuration with { HasReactor = true },
                 BatteryItemDefinition => configuration with { HasBattery = true, BatteryIdentity = item.Id.Value },
-                WeaponFixtureItemDefinition fixture => configuration with { HasWeaponFixture = true, WeaponCapacity = fixture.WeaponSlots },
                 _ => configuration
             };
         }

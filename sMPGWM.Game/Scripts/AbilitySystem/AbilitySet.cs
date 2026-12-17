@@ -42,7 +42,7 @@ public sealed class AbilitySet
         for (var slot = 0; slot < inventory.Count; slot++)
         {
             var item = inventory[slot];
-            if (item == null || !ItemSystem.Hotbar.ItemHotbarPolicy.IsConsumable(item.ItemDefinition.CategoryName)) continue;
+            if (item == null || !ItemSystem.Hotbar.ItemHotbarPolicy.IsEquipped(equipment, item.DefinitionId)) continue;
             var ids = item.ItemDefinition.AbilityIds;
             for (var index = 0; index < ids.Count; index++)
             {

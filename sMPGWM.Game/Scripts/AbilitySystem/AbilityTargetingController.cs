@@ -23,6 +23,7 @@ public partial class AbilityTargetingController : Node
     private string _caster = "";
     private long _generation;
     private bool _waitForRelease;
+    private TeleportPreview? _preview;
     public bool IsTargeting => _ability != null;
     public bool BlocksPointerActions => IsTargeting || _waitForRelease;
 
@@ -80,7 +81,8 @@ public partial class AbilityTargetingController : Node
             ship.ShipRuntime.IsAbilityOnCooldown(abilityId, ship.ShipRuntime.AuthoritativeTick)) return;
         var definition = _network.AbilityRuntime.GameplayCatalogues.AbilityDefinitions.GetById(abilityId);
         if (!ship.AbilitySet.IsAvailable(definition, source)) return;
-        if (_network.AbilityRuntime.GameplayCatalogues.Targeting.GetById(definition.TargetingId).Relation == TargetRelation.Self)
+        var jump = _network.AbilityRuntime.GameplayCatalogues.Effects.GetById(definition.EffectId) as TeleportEffect;
+        if (jump == null && _network.AbilityRuntime.GameplayCatalogues.Targeting.GetById(definition.TargetingId).Relation == TargetRelation.Self)
         {
             _network.ActivateAbility(abilityId, ship.EntityId, source);
             return;
@@ -94,13 +96,21 @@ public partial class AbilityTargetingController : Node
         PublishInputState();
         var texture = Cursors.GreenTargetCursor;
         Input.SetCustomMouseCursor(texture, Input.CursorShape.Arrow, texture.GetSize() / 2);
-        _canvas.ShowGameplayFeedback("Select your ship or an allied ship. Right-click or Escape to cancel.");
+        if (jump != null)
+        {
+            _preview = new TeleportPreview(ship, (float)jump.Range);
+            _network.GameWorld.AddChild(_preview);
+            _canvas.ShowGameplayFeedback("Click an empty destination in range. Right-click or Escape to cancel.");
+        }
+        else _canvas.ShowGameplayFeedback("Select an eligible ship. Right-click or Escape to cancel.");
     }
 
     public void Cancel()
     {
         if (_ability == null) return;
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Targeting ended: ability={_ability}, caster={_caster}.");
+        if (GodotObject.IsInstanceValid(_preview)) _preview!.QueueFree();
+        _preview = null;
         _ability = null;
         _waitForRelease = Input.IsMouseButtonPressed(MouseButton.Left) || Input.IsMouseButtonPressed(MouseButton.Right);
         PublishInputState();
@@ -146,7 +156,21 @@ public partial class AbilityTargetingController : Node
         var caster = _player.PlayerSession!.ControlledShip!;
         var ability = _network.AbilityRuntime.GameplayCatalogues.AbilityDefinitions.GetById(_ability!);
         var targeting = _network.AbilityRuntime.GameplayCatalogues.Targeting.GetById(ability.TargetingId);
-        var target = ShipTargetPicker.Pick(_network.GameWorld, caster.GetCanvasTransform().AffineInverse() * mouse.Position,
+        var point = caster.GetCanvasTransform().AffineInverse() * mouse.Position;
+        if (_network.AbilityRuntime.GameplayCatalogues.Effects.GetById(ability.EffectId) is TeleportEffect jump)
+        {
+            var outcome = TeleportPlacement.Validate(_network.GameWorld, caster, point, jump.Range);
+            if (outcome != AbilityActivationResult.Accepted)
+            {
+                _canvas.ShowGameplayFeedback(AbilityActivationResultText.Format(outcome));
+                return;
+            }
+            var origin = _source;
+            Cancel();
+            _network.ActivateAbility(ability.Id, caster.EntityId, origin, point);
+            return;
+        }
+        var target = ShipTargetPicker.Pick(_network.GameWorld, point,
             targeting.LifeState == TargetLifeState.RevivableWreck);
         if (target == null) { _canvas.ShowGameplayFeedback("Select an eligible ship."); return; }
         var context = new AbilityActivationContext(caster.ShipRuntime, target.ShipRuntime,

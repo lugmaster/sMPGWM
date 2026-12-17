@@ -19,7 +19,7 @@ public sealed class ReloadCommandTests
             var owner = world.Players[1];
             var ship = owner.ControlledShip!;
             var equipment = ship.EquipmentController;
-            var target = equipment.FindSlot("weapon_3");
+            var target = equipment.FindSlot("weapon_2");
             for (var i = 0; i < owner.ControlledShip!.InventoryController.InventorySnapshot.Slots.Count; i++)
             {
                 var item = owner.ControlledShip!.InventoryController.InventorySnapshot.Slots[i];

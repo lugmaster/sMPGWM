@@ -19,7 +19,7 @@ public sealed class WeaponSimulationTests
     [Test]
     public void EnergyPublicationIncludesCommittedShotSequence()
     {
-        var world = CreateWorld();
+        var world = CreateWorld(laser: true);
         using var weapons = new WeaponSimulation(world);
         try
         {
@@ -82,9 +82,10 @@ public sealed class WeaponSimulationTests
             var ship = world.Players[1].ControlledShip!;
             ship.GlobalPosition = new(10000, 10000);
             var equipment = ship.EquipmentController;
-            var slot = equipment.FindSlot("weapon_4");
+            var slot = equipment.FindSlot("weapon_2");
+            ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, slot);
             var item = ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, slot, "prototype_laser_mk3");
-            equipment.ApplyWeaponGroupDefinition(["weapon_4"], []);
+            equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
             var shots = new List<AcceptedShot>();
             Configure(weapons, shots.Add);
             ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, ship.EquipmentController.Revision));
@@ -98,7 +99,7 @@ public sealed class WeaponSimulationTests
     }
 
     [Test]
-    public void PlasmaHitsShieldsImmediatelyAlongsideVulcanAndHerculesAndSpendsEnergyOnMisses()
+    public void PlasmaHitsShieldsImmediatelyAlongsideVulcanAndSpendsEnergyOnMisses()
     {
         var world = CreateWorld();
         using var weapons = new WeaponSimulation(world);
@@ -114,8 +115,9 @@ public sealed class WeaponSimulationTests
             target.ShipRuntime.SetShieldCurrent(100);
             ship.GlobalPosition = new(10000, 10000);
             var equipment = ship.EquipmentController;
-            var plasma = ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_4"), "plasma_mk1");
-            equipment.ApplyWeaponGroupDefinition(["weapon_1", "weapon_3", "weapon_4"], ["weapon_4"]);
+            ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_2"));
+            var plasma = ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_2"), "plasma_mk1");
+            equipment.ApplyWeaponGroupDefinition(["weapon_1", "weapon_2"], ["weapon_2"]);
             ship.ShipRuntime.CommitConfiguration(0);
             var energy = ship.ShipRuntime.Energy.Current;
             var vulcan = ship.ShipWeaponController.GetEffectiveValues(equipment.FindSlot("weapon_1"));
@@ -127,7 +129,7 @@ public sealed class WeaponSimulationTests
             Configure(weapons, shots.Add);
             ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, equipment.Revision));
             weapons.Step(0, _ => true);
-            Assert.That(world.Projectiles.Count, Is.EqualTo(1));
+            Assert.That(world.Projectiles.Count, Is.Zero);
             Assert.That(shots.Count, Is.EqualTo(2));
             Assert.That(shots[1].Item, Is.EqualTo(plasma.Id.Value));
             Assert.That(shots[1].Profile, Is.EqualTo(GameplayDefinitions.Current.WeaponPresentations.GetById("plasma_standard").Index));
@@ -256,7 +258,7 @@ public sealed class WeaponSimulationTests
             target.ShipRuntime.SetShieldCurrent(100);
             ship.GlobalPosition = new(10000, 10000);
             var equipment = ship.EquipmentController;
-            equipment.ApplyWeaponGroupDefinition(["weapon_1", "weapon_3"], []);
+            equipment.ApplyWeaponGroupDefinition(["weapon_1", "weapon_2"], []);
             var primary = ship.ShipWeaponController.GetEffectiveValues(equipment.FindSlot("weapon_1"));
             var heading = ship.GlobalTransform.X.Normalized();
             var origin = ship.GlobalTransform * ship.ShipRuntime.WeaponFixturePoints[0];
@@ -360,7 +362,7 @@ public sealed class WeaponSimulationTests
             Configure(weapons, _ => Assert.Fail());
             weapons.ProjectileChanged = events.Add;
             FireHeavy(ship);
-            var item = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_3")]!;
+            var item = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_2")]!;
             for (var tick = 0; tick <= 300; tick++)
             {
                 weapons.MaintainReloads(tick, _ => true);
@@ -468,7 +470,7 @@ public sealed class WeaponSimulationTests
             ship.GlobalPosition = new(10000, 10000);
             FireHeavy(ship);
             Configure(weapons, _ => Assert.Fail());
-            var state = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_3")]!.WeaponRuntimeState!;
+            var state = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_2")]!.WeaponRuntimeState!;
             var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("heavy_canon_standard").Index;
             var flights = new ProjectileFlight[ProjectilePool.Capacity];
             for (var i = 0; i < flights.Length; i++)
@@ -489,9 +491,10 @@ public sealed class WeaponSimulationTests
     private static WeaponRuntimeState FireRocket(ShipController ship, long selection)
     {
         var equipment = ship.EquipmentController;
-        var item = ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_4"),
+        ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_2"));
+        var item = ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_2"),
             "rocket_launcher_mk1");
-        equipment.ApplyWeaponGroupDefinition(["weapon_4"], []);
+        equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
         ship.ShipRuntime.CommitConfiguration(0);
         ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, equipment.Revision) { WeaponTarget = selection });
         return item.WeaponRuntimeState!;
@@ -725,7 +728,7 @@ public sealed class WeaponSimulationTests
 
     private static void FireHeavy(ShipController ship)
     {
-        ship.EquipmentController.ApplyWeaponGroupDefinition(["weapon_3"], []);
+        ship.EquipmentController.ApplyWeaponGroupDefinition(["weapon_2"], []);
         ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, ship.EquipmentController.Revision));
     }
 
@@ -746,9 +749,8 @@ public sealed class WeaponSimulationTests
                 var equipment = ship.EquipmentController;
                 ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer,
                     equipment.FindSlot("weapon_1"), equipment.FindSlot("weapon_2"));
-                ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_1"), "hercules_mk2");
                 ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_2"), "hercules_mk3");
-                equipment.ApplyWeaponGroupDefinition(["weapon_1", "weapon_2", "weapon_3"], []);
+                equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
                 ship.ShipRuntime.CommitConfiguration(0);
                 Charge(ship);
                 ship.ShipRuntime.SetStatModifiers(new(StatContributionKind.Player, peer),
@@ -768,10 +770,10 @@ public sealed class WeaponSimulationTests
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var tick = 330; tick < 630; tick++) Run(tick);
             var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.That(world.Projectiles.HighWater, Is.EqualTo(players * 3 * 10));
+            Assert.That(world.Projectiles.HighWater, Is.EqualTo(players * 10));
             Assert.That(world.Projectiles.Rejected, Is.Zero);
-            Assert.That(weapons.AcceptedCount, Is.EqualTo(players * 3 * 21));
-            Assert.That(expired, Is.EqualTo(players * 3 * 11));
+            Assert.That(weapons.AcceptedCount, Is.EqualTo(players * 21));
+            Assert.That(expired, Is.EqualTo(players * 11));
             Assert.That(allocated, Is.Zero);
         }
         finally { world.Clear(); world.Free(); }
@@ -793,7 +795,7 @@ public sealed class WeaponSimulationTests
     [TestCase(0)]
     public void GroupsUseIndependentCadenceAndPaySupply(byte mask)
     {
-        var world = CreateWorld();
+        var world = CreateWorld(laser: true);
         using var weapons = new WeaponSimulation(world);
         try
         {
@@ -839,7 +841,7 @@ public sealed class WeaponSimulationTests
     [Test]
     public void BothMembershipFiresOnceAndMuzzlesUseAuthoritativeTransform()
     {
-        var world = CreateWorld();
+        var world = CreateWorld(laser: true);
         using var weapons = new WeaponSimulation(world);
         try
         {
@@ -899,7 +901,7 @@ public sealed class WeaponSimulationTests
     [Test]
     public void NearestWorldBlockerWinsAndOriginInsideStillHits()
     {
-        var world = CreateWorld();
+        var world = CreateWorld(laser: true);
         using var weapons = new WeaponSimulation(world);
         var near = PhysicsServer2D.BodyCreate();
         var far = PhysicsServer2D.BodyCreate();
@@ -944,7 +946,7 @@ public sealed class WeaponSimulationTests
     [TestCase(true, false, true)]
     public void ShieldContactRecordsDamageTimeAvailability(bool charged, bool powered, bool boosted)
     {
-        var world = CreateWorld();
+        var world = CreateWorld(laser: true);
         using var weapons = new WeaponSimulation(world);
         var body = PhysicsServer2D.BodyCreate();
         var shape = PhysicsServer2D.CircleShapeCreate();
@@ -1004,7 +1006,7 @@ public sealed class WeaponSimulationTests
     [Test]
     public void LivingAllyIsExcludedButItsWreckBlocks()
     {
-        var world = CreateWorld();
+        var world = CreateWorld(laser: true);
         using var weapons = new WeaponSimulation(world);
         var shape = PhysicsServer2D.CircleShapeCreate();
         try
@@ -1089,7 +1091,7 @@ public sealed class WeaponSimulationTests
     [Test]
     public void UnequippedWeaponRetainsCadenceThroughWorldRestorationAndReequip()
     {
-        var source = CreateWorld();
+        var source = CreateWorld(laser: true);
         var restored = new GameWorld { AuthoritativeItems = true };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(restored);
         using var weapons = new WeaponSimulation(source);
@@ -1138,7 +1140,7 @@ public sealed class WeaponSimulationTests
     [Test]
     public void CapturedItemsKeepIndependentCadenceAfterSourceContinuesFiring()
     {
-        var world = CreateWorld();
+        var world = CreateWorld(laser: true);
         using var weapons = new WeaponSimulation(world);
         try
         {
@@ -1157,12 +1159,22 @@ public sealed class WeaponSimulationTests
         finally { world.Clear(); world.Free(); }
     }
 
-    private static GameWorld CreateWorld()
+    private static void FitLaser(ShipController ship)
+    {
+        var equipment = ship.EquipmentController;
+        var slot = equipment.FindSlot("weapon_2");
+        ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, slot);
+        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, slot, "laser_mk2");
+        equipment.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_2"]);
+        ship.ShipRuntime.CommitConfiguration(0);
+    }
+
+    private static GameWorld CreateWorld(bool laser = false)
     {
         var world = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
         world.ApproveSpawn(1, PlayerStartupData.Create());
-        world.Players[1].ControlledShip!.EquipmentController.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_2"]);
+        if (laser) FitLaser(world.Players[1].ControlledShip!);
         Charge(world.Players[1].ControlledShip!);
         return world;
     }
@@ -1207,7 +1219,7 @@ public sealed class WeaponSimulationTests
     [Test]
     public void AcceptedHitsTradeWithoutCosmeticConsumer()
     {
-        var world = CreateWorld();
+        var world = CreateWorld(laser: true);
         using var weapons = new WeaponSimulation(world);
         var firstBody = PhysicsServer2D.BodyCreate();
         var secondBody = PhysicsServer2D.BodyCreate();
@@ -1217,6 +1229,7 @@ public sealed class WeaponSimulationTests
             world.ApproveSpawn(2, PlayerStartupData.Create());
             var first = world.Players[1].ControlledShip!;
             var second = world.Players[2].ControlledShip!;
+            FitLaser(second);
             Charge(second);
             second.ShipRuntime.SetFaction(2);
             first.GlobalPosition = new(10000, 10000);
@@ -1252,7 +1265,7 @@ public sealed class WeaponSimulationTests
     [Test]
     public void LaterSameTickHitSeesShieldDepletedByEarlierSlot()
     {
-        var world = CreateWorld();
+        var world = CreateWorld(laser: true);
         using var weapons = new WeaponSimulation(world);
         var body = PhysicsServer2D.BodyCreate();
         var shape = PhysicsServer2D.CircleShapeCreate();

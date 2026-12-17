@@ -28,7 +28,8 @@ public readonly record struct AbilitySource(AbilitySourceKind Kind, string Key, 
         IsValid && caster.AbilityAdmissionAvailable && (Kind switch
         {
             AbilitySourceKind.Equipment => Provides(equipment, ability.Id),
-            AbilitySourceKind.Consumable => ProvidesConsumable(inventory, ability.Id),
+            AbilitySourceKind.Consumable => equipment != null && ItemHotbarPolicy.IsEquipped(equipment, Key) &&
+                ProvidesConsumable(inventory, ability.Id),
             AbilitySourceKind.Grant => caster.AbilityGrants.ContainsSource(Key, ability.Id),
             AbilitySourceKind.AllShips => ability.Availability == AbilityAvailability.AllShips,
             _ => false

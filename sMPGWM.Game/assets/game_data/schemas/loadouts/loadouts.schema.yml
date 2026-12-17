@@ -63,13 +63,9 @@ properties:
           $ref: '#/definitions/weapons'
         SecondaryWeapons:
           $ref: '#/definitions/weapons'
-        PrimaryTools:
-          $ref: '#/definitions/weapons'
-        SecondaryTools:
-          $ref: '#/definitions/weapons'
         SelectedAbilities:
           type: array
-          maxItems: 10
+          maxItems: 20
           uniqueItems: true
           items:
             type: object
@@ -100,7 +96,7 @@ definitions:
     pattern: ^\S+(?![\s\S])
   weapons:
     type: array
-    maxItems: 9
+    maxItems: 2
     uniqueItems: true
     items:
       $ref: '#/definitions/id'

@@ -36,6 +36,23 @@ class CatalogTests(unittest.TestCase):
                 errors = validate_documents({'mass_classes.yml': document}, self.schemas)
                 self.assertTrue(any('mass_classes.yml' in error and field in error for error in errors), errors)
 
+    def test_hightech_mount_and_tool_constraints_match_the_runtime(self):
+        documents = copy.deepcopy(self.documents)
+        starter, dev = documents['loadouts/loadouts.yml']['Loadouts']
+        dev['Equipment'].append({'Slot': 'hightech_slot_2', 'ItemId': 'heavy_weapon_upgrade'})
+        starter['Equipment'].append({'Slot': 'hightech_slot_1', 'ItemId': 'pale_cyan_shard'})
+        starter['Equipment'].extend([{'Slot': 'weapon_2', 'ItemId': 'hercules_mk1'},
+                                     {'Slot': 'tool_1', 'ItemId': 'mining_laser_mk1'}])
+        starter['SelectedAbilities'] = [{'Kind': 'Consumable', 'Key': 'heal-mock-item', 'AbilityId': 'heal'}]
+        documents['items/tool_fixture.yml']['Items'][0]['ToolSlots'] = 1
+        abilities = documents['ability_definitions.yml']['AbilityDefinitions']
+        next(row for row in abilities if row['Id'] == 'cloak')['Costs'] = []
+        errors = validate_documents(documents, self.schemas)
+        for expected in ('duplicate high-tech module', 'does not fit weapon_2', 'insufficient tool slots',
+                         'pale_cyan_shard does not fit hightech_slot_1',
+                         'cloak needs a positive energy cost'):
+            self.assertTrue(any(expected in error for error in errors), errors)
+
     def test_collection_metadata_points_to_editable_lists(self):
         for collection in describe_collections(self.documents):
             self.assertIsInstance(value_at(self.documents[collection.document], collection.pointer), list)

@@ -113,8 +113,8 @@ internal static class UpgradeStatPreview
                 Row("Radar range", a.Range, b.Range);
                 Row("Passive energy", a.EnergyConsumption, b.EnergyConsumption, "/s");
                 break;
-            case (WeaponFixtureItemDefinition a, WeaponFixtureItemDefinition b):
-                Row("Weapon slots", a.WeaponSlots, b.WeaponSlots);
+            case (HightechItemDefinition a, HightechItemDefinition b):
+                Row("Passive energy", a.EnergyConsumption, b.EnergyConsumption, "/s");
                 break;
             case (ToolFixtureItemDefinition a, ToolFixtureItemDefinition b):
                 Row("Tool slots", a.ToolSlots, b.ToolSlots);

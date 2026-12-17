@@ -53,6 +53,22 @@ public sealed class StationDockingTests
     }
 
     [Test]
+    public void CloakSurvivesPermissionAndRejectedLandingButEndsOnAcceptedLanding()
+    {
+        _ship.ShipRuntime.AdvanceResources(0);
+        _ship.ShipRuntime.StartCloak("cloak", 1, 40, 360);
+        Assert.That(_world.RequestLandingPermission(_ship, _station.Id, 1), Is.EqualTo(StationDockingResult.Granted));
+        _ship.Position = Hub + new Vector2(25, 0);
+        Assert.That(_world.TryLand(_ship, 2), Is.EqualTo(StationDockingResult.OutsideHub));
+        Assert.That(_ship.ShipRuntime.IsCloaked, Is.True);
+        _ship.Position = Hub;
+        Assert.That(_world.TryLand(_ship, 3), Is.EqualTo(StationDockingResult.Landed));
+        Assert.That(_ship.ShipRuntime.IsCloaked, Is.False);
+        Assert.That(_ship.ShipRuntime.IsAbilityOnCooldown("cloak", 362), Is.True);
+        Assert.That(_ship.ShipRuntime.IsAbilityOnCooldown("cloak", 363), Is.False);
+    }
+
+    [Test]
     public void RangeBoundaryAndReservationsDoNotDoubleBookOrExtendDeadline()
     {
         _ship.Position = _station.Position + new Vector2(1921, 0);

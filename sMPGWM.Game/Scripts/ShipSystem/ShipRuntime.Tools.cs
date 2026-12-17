@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.ItemSystem;
 
 namespace sMPGWM.Scripts.ShipSystem;
 
@@ -8,19 +9,52 @@ public sealed partial class ShipRuntime
     public Vector2 ToolFixturePoint { get; } = new(15, 0);
     public double ToolEnergyConsumption { get; private set; }
 
-    internal void SetToolEnergyConsumption(double demand)
+    public bool MiningActive { get; private set; }
+    public bool RepairActive { get; private set; }
+
+    internal void ApplyReplicaTools(bool mining, bool repair)
+    {
+        MiningActive = mining;
+        RepairActive = repair;
+    }
+
+    internal void ShutDownTools() => SetTools(false, false, 0);
+
+    private void ReconcileTools(ItemEntity?[] slots)
+    {
+        if (!MiningActive && !RepairActive) return;
+        var mining = false;
+        var repair = false;
+        var demand = 0d;
+        for (var i = 0; i < slots.Length; i++)
+        {
+            if (slots[i] is not { ItemDefinition: ToolItemDefinition tool } item || _equipmentSourceItems[i] != item.Id) continue;
+            if (MiningActive && tool is MiningLaserItemDefinition) mining = true;
+            else if (RepairActive && tool is RepairingLaserItemDefinition) repair = true;
+            else continue;
+            demand += tool.EnergyPerSec;
+        }
+        SetTools(mining, repair, demand, publish: false);
+    }
+
+    internal void SetTools(bool mining, bool repair, double demand, bool publish = true)
     {
         if (!double.IsFinite(demand) || demand < 0) throw new ArgumentOutOfRangeException(nameof(demand));
         if (_disposed) return;
-        if (!IsAlive) demand = 0;
-        if (ToolEnergyConsumption == demand) return;
+        if (!IsAlive)
+        {
+            mining = repair = false;
+            demand = 0;
+        }
+        if (ToolEnergyConsumption == demand && MiningActive == mining && RepairActive == repair) return;
         ValidateReloadCancellation();
         var movement = MovementAvailable;
+        ApplyReplicaTools(mining, repair);
         ToolEnergyConsumption = demand;
         RefreshPower();
         if (movement != MovementAvailable) ConfigurationRevision = checked(ConfigurationRevision + 1);
         Revision = checked(Revision + 1);
-        PublishChanges();
+        if (publish) PublishChanges();
     }
 
     public double Repair(double amount)

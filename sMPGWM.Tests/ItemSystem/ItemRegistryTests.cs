@@ -17,13 +17,16 @@ public class ItemRegistryTests
         Assert.That(items.Count, Is.EqualTo(((JArray)document["Items"]!).Count));
         Assert.That(items["plasma_mk1"].CategoryId, Is.EqualTo("medium_weapon"));
         Assert.That(items["plasma_mk2"].CategoryId, Is.EqualTo("medium_weapon"));
-        Assert.That(((WeaponFixtureItemDefinition)items["basic_weapon_fixture"]).WeaponSlots, Is.EqualTo(3));
-        Assert.That(items["basic_weapon_fixture"].Mass, Is.EqualTo(20));
-        Assert.That(((WeaponFixtureItemDefinition)items["advanced_weapon_fixture"]).WeaponSlots, Is.EqualTo(9));
-        Assert.That(items["advanced_weapon_fixture"].Mass, Is.EqualTo(30));
+        var upgrade = (HightechItemDefinition)items["heavy_weapon_upgrade"];
+        Assert.That(upgrade.HeavyWeaponUpgrade, Is.True);
+        Assert.That(upgrade.Mass, Is.EqualTo(30));
+        Assert.That(upgrade.EnergyConsumption, Is.EqualTo(8));
+        Assert.That(items["cloaking_device"].AbilityIds, Is.EqualTo(new[] { "cloak" }));
+        Assert.That(items["shield_blocker"].AbilityIds, Is.EqualTo(new[] { "shieldBlock" }));
+        Assert.That(items["short_range_teleporter"].AbilityIds, Is.EqualTo(new[] { "shortRangeTeleport" }));
+        Assert.That(items["psyionic_amplifier"].AbilityIds, Is.Empty);
         Assert.That(items["lithium_graphite_battery"], Is.TypeOf<BatteryItemDefinition>());
         Assert.That(items["lithium_graphene_battery"], Is.TypeOf<BatteryItemDefinition>());
-        Assert.That(typeof(WeaponFixtureItemDefinition).GetProperty("EnergyConsumption"), Is.Null);
         Assert.That(items["ion_thruster"].CanStack, Is.False);
         Assert.That(items["ion_thruster"].StackLimit, Is.EqualTo(1));
         Assert.That(items["mock_standard_consumable"].CanStack, Is.True);
@@ -121,7 +124,7 @@ public class ItemRegistryTests
         var categories = ItemTestData.ParseCategories(Read("items/item_category_definitions.yml", "items/item_category_schema.yml"), _ => null!);
         var yaml = GameplayTestData.ReadItems();
         foreach (var item in yaml["Items"]!)
-            if ((string?)item["CategoryId"] == "weapon_fixture") item["WeaponSlots"] = capacity;
+            if ((string?)item["CategoryId"] == "tool_fixture") item["ToolSlots"] = capacity;
         Assert.Catch<ArgumentException>(() => ItemTestData.ParseItems(yaml, categories, _ => null!));
     }
 

@@ -94,7 +94,7 @@ public sealed class LoadoutCatalogueTests
     }
 
     [Test]
-    public void DuplicateSlotsAndExcessWeaponCapacityAreRejected()
+    public void DuplicateSlotsAndOversizeWeaponsAreRejected()
     {
         foreach (var duplicate in new[] { true, false })
         {
@@ -105,8 +105,23 @@ public sealed class LoadoutCatalogueTests
                 equipment.Add(duplicate ? equipment[0].DeepClone() : new JObject
                     { ["Slot"] = "weapon_2", ["ItemId"] = "hercules_mk1" });
             }));
-            Assert.That(error!.Message, Does.Contain(duplicate ? "duplicate slot" : "weapon capacity"));
+            Assert.That(error!.Message, Does.Contain(duplicate ? "duplicate slot" : "does not fit mount"));
         }
+    }
+
+    [TestCase("hightech_slot_2", "heavy_weapon_upgrade", "duplicate high-tech module")]
+    [TestCase("hightech_slot_3", "energy_balancer", "unknown slot")]
+    [TestCase("tool_1", "repairing_laser_mk1", "does not fit")]
+    [TestCase("weapon_3", "vulcan_mk1", "unknown slot")]
+    public void InvalidMountAndModuleCombinationsFailDuringLoad(string slot, string item, string reason)
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "loadouts.yml") return;
+            var development = GameplayTestData.Find((JArray)document["Loadouts"]!, "development");
+            ((JArray)development["Equipment"]!).Add(new JObject { ["Slot"] = slot, ["ItemId"] = item });
+        }));
+        Assert.That(error!.Message, Does.Contain(reason));
     }
 
     [Test]

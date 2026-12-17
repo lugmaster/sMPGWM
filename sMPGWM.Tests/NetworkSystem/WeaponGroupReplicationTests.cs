@@ -12,7 +12,6 @@ public sealed class WeaponGroupReplicationTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        Equip(host, "basic_weapon_fixture", "weapon_fixture");
         var weapon = Equip(host, "vulcan_mk1", "weapon_1");
         var slot = host.EquipmentController.FindSlot("weapon_1");
         weapon.WeaponRuntimeState!.TryAccept(0, 15, true);
@@ -42,7 +41,6 @@ public sealed class WeaponGroupReplicationTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        Equip(host, "basic_weapon_fixture", "weapon_fixture");
         Equip(host, "vulcan_mk1", "weapon_1");
         var slot = host.EquipmentController.FindSlot("weapon_1");
         using var snapshot = ItemSnapshotCodec.Encode(host.PlayerSession);
@@ -57,7 +55,6 @@ public sealed class WeaponGroupReplicationTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        Equip(host, "basic_weapon_fixture", "weapon_fixture");
         var weapon = Equip(host, "vulcan_mk1", "weapon_1");
         weapon.WeaponRuntimeState!.TryAccept(0, 15, true);
         var slot = host.EquipmentController.FindSlot("weapon_1");
@@ -74,7 +71,6 @@ public sealed class WeaponGroupReplicationTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        Equip(host, "basic_weapon_fixture", "weapon_fixture");
         var weapon = Equip(host, "vulcan_mk1", "weapon_1");
         var slot = host.EquipmentController.FindSlot("weapon_1");
         using var initial = ItemSnapshotCodec.Encode(host.PlayerSession);
@@ -102,7 +98,6 @@ public sealed class WeaponGroupReplicationTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        Equip(host, "basic_weapon_fixture", "weapon_fixture");
         var weapon = Equip(host, "vulcan_mk1", "weapon_1");
         var slot = host.EquipmentController.FindSlot("weapon_1");
         Assert.That(host.ItemStore.CreateItems(host.InventoryController.ItemContainer, "lithium_ore", 7), Is.EqualTo(InventoryResult.Success));
@@ -112,7 +107,7 @@ public sealed class WeaponGroupReplicationTests
         Assert.That(payload.Count, Is.EqualTo(10));
         AssertItemRowsHaveNoGroupFields(payload[7].AsGodotArray());
         AssertItemRowsHaveNoGroupFields(payload[8].AsGodotArray());
-        var groups = payload[9].AsGodotArray();
+        using var groups = payload[9].AsGodotArray()[0].AsGodotArray();
         Assert.That(groups.Count, Is.EqualTo(1));
         var group = groups[0].AsGodotArray();
         Assert.That(group.Count, Is.EqualTo(4));
@@ -141,8 +136,7 @@ public sealed class WeaponGroupReplicationTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        Equip(host, "advanced_weapon_fixture", "weapon_fixture");
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 2; i++)
         {
             var key = "weapon_" + (i + 1);
             var item = Equip(host, "vulcan_mk1", key);
@@ -151,9 +145,9 @@ public sealed class WeaponGroupReplicationTests
         }
         using var payload = ItemSnapshotCodec.Encode(host.PlayerSession);
         Assert.That(ItemSnapshotCodec.Apply(payload, client.PlayerSession), Is.True);
-        Assert.That(client.EquipmentController.EquipmentSnapshot.WeaponGroupConfiguration.Bindings.Count, Is.EqualTo(4));
-        Assert.That(client.EquipmentController.EquipmentSnapshot.MaxWeaponSlots, Is.EqualTo(9));
-        Assert.That(client.EquipmentController.EquipmentSnapshot.UsedWeaponSlots, Is.EqualTo(4));
+        Assert.That(client.EquipmentController.EquipmentSnapshot.WeaponGroupConfiguration.Bindings.Count, Is.EqualTo(2));
+        Assert.That(client.EquipmentController.EquipmentSnapshot.MaxWeaponSlots, Is.EqualTo(2));
+        Assert.That(client.EquipmentController.EquipmentSnapshot.UsedWeaponSlots, Is.EqualTo(2));
         Assert.That(client.EquipmentController.EquipmentSnapshot.WeaponGroupConfiguration.Bindings, Is.EqualTo(host.EquipmentController.EquipmentSnapshot.WeaponGroupConfiguration.Bindings));
     }
 
@@ -168,7 +162,6 @@ public sealed class WeaponGroupReplicationTests
     {
         using var host = new ShipItemTestContext();
         using var client = new ShipItemTestContext();
-        Equip(host, "basic_weapon_fixture", "weapon_fixture");
         var weapon = Equip(host, "vulcan_mk1", "weapon_1");
         using var initial = ItemSnapshotCodec.Encode(host.PlayerSession);
         Assert.That(ItemSnapshotCodec.Apply(initial, client.PlayerSession), Is.True);
@@ -181,13 +174,13 @@ public sealed class WeaponGroupReplicationTests
             host.EquipmentController.Revision, true, true), Is.EqualTo(TransferResult.Success));
         Assert.That(host.ItemStore.CreateItems(host.InventoryController.ItemContainer, "lithium_ore", 7), Is.EqualTo(InventoryResult.Success));
         using var malformed = ItemSnapshotCodec.Encode(host.PlayerSession);
-        var groups = malformed[9].AsGodotArray();
+        using var groups = malformed[9].AsGodotArray()[0].AsGodotArray();
         var group = groups[0].AsGodotArray();
         switch (invalid)
         {
             case "missing-field": malformed.RemoveAt(9); break;
             case "missing-binding": groups.Clear(); break;
-            case "wrong-item": group[1] = (long)host.EquipmentController.EquipmentSnapshot.Slots[host.EquipmentController.FindSlot("weapon_fixture")]!.Id.Value; break;
+            case "wrong-item": group[1] = (long)weapon.Id.Value + 1; break;
             case "empty-slot": group[0] = host.EquipmentController.FindSlot("weapon_2"); break;
             case "duplicate-binding": groups.Add(group.Duplicate()); break;
             case "invalid-flag": group[2] = 1; break;

@@ -25,6 +25,10 @@ public sealed record ShipRuntimeState(
     public double HealthCurrent { get; init; }
     internal ShipWeaponSyncState? EnemyWeapon { get; init; }
     public double ToolEnergyConsumption { get; init; }
+    public HightechState Hightech { get; init; }
+    public string CloakAbilityId { get; init; } = "";
+    public long CloakCooldownTicks { get; init; }
+    public IReadOnlyList<CloakDamageSample> CloakDamage { get; init; } = Array.Empty<CloakDamageSample>();
     public IReadOnlyList<AbilityCooldownState> Cooldowns { get; init; } = Array.Empty<AbilityCooldownState>();
     public IReadOnlyList<StatModifierSourceState> StatSources { get; init; } = Array.Empty<StatModifierSourceState>();
 }

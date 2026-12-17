@@ -10,6 +10,7 @@ internal class ShipGameplaySyncState
     public double Current, EnergyCurrent, HealthCurrent, ToolEnergyConsumption;
     public int FactionId;
     public bool EnergyDepleted, ShieldProtectionAvailable, AfterburnerActive;
+    public HightechState Hightech;
     public InstalledShipConfiguration InstalledShipConfiguration;
     public ResolvedShipStats ResolvedShipStats;
     public readonly List<BehaviourInstance> Behaviours = new(ShipRuntime.MaxBehaviours);

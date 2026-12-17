@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using Godot;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ItemSystem;
 using Array = Godot.Collections.Array;
@@ -7,21 +9,39 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class WeaponGroupSnapshotCodec
 {
-    internal static Array Encode(WeaponGroupConfiguration configuration)
+    internal static Array Encode(WeaponGroupConfiguration configuration, IReadOnlyList<string> equippedConsumables)
     {
-        var rows = new Array();
+        using var rows = new Array();
         foreach (var binding in configuration.Bindings)
         {
             using var row = new Array { binding.Slot, checked((long)binding.Item.Value), binding.Primary, binding.Secondary };
             rows.Add(row);
         }
-        return rows;
+        using var consumables = new Array();
+        for (var index = 0; index < equippedConsumables.Count; index++)
+            consumables.Add(GameplayDefinitions.Current.Items.GetIndexById(equippedConsumables[index]));
+        return new Array { rows, consumables };
     }
 
-    internal static bool TryDecode(Array rows, out WeaponGroupConfiguration configuration)
+    internal static bool TryDecode(Array payload, out WeaponGroupConfiguration configuration, out string[] equippedConsumables)
     {
         configuration = WeaponGroupConfiguration.Empty;
-        if (rows.Count > ItemContainer.MaxCapacity) return false;
+        equippedConsumables = System.Array.Empty<string>();
+        if (payload.Count != 2 || payload[0].VariantType != Variant.Type.Array || payload[1].VariantType != Variant.Type.Array)
+            return false;
+        using var rows = payload[0].AsGodotArray();
+        using var consumables = payload[1].AsGodotArray();
+        if (rows.Count > WeaponSlotPolicy.MaxSlots || consumables.Count > ToolSlotPolicy.MaxSlots) return false;
+        if (consumables.Count > 0) equippedConsumables = new string[consumables.Count];
+        for (var i = 0; i < consumables.Count; i++)
+        {
+            if (consumables[i].VariantType != Variant.Type.Int) return false;
+            var index = consumables[i].AsInt64();
+            var items = GameplayDefinitions.Current.Items.All;
+            if (index < 0 || index >= items.Count || items[(int)index] is not ConsumableItemDefinition item) return false;
+            for (var j = 0; j < i; j++) if (equippedConsumables[j] == item.Id) return false;
+            equippedConsumables[i] = item.Id;
+        }
         var bindings = new WeaponGroupBinding[rows.Count];
         var previousSlot = -1;
         for (var i = 0; i < rows.Count; i++)

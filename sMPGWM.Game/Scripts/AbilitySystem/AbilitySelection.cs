@@ -90,6 +90,7 @@ public sealed class AbilitySelection
         switch (entry.Kind)
         {
             case AbilitySourceKind.Consumable:
+                if (!ItemSystem.Hotbar.ItemHotbarPolicy.IsEquipped(_ship.EquipmentController, entry.Key)) return false;
                 var inventory = _ship.InventoryController.InventorySnapshot.Slots;
                 for (var index = 0; index < inventory.Count; index++)
                 {

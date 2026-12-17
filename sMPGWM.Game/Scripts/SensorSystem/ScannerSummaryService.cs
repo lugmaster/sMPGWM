@@ -7,7 +7,7 @@ namespace sMPGWM.Scripts.SensorSystem;
 
 public sealed class ScannerSummaryService
 {
-    public const int MaximumWeapons = 9;
+    public const int MaximumWeapons = EquipmentSystem.WeaponSlotPolicy.MaxSlots;
     private ShipController? _target;
     private long _weaponsRevision = -1;
     private long _selectionRevision = -1;

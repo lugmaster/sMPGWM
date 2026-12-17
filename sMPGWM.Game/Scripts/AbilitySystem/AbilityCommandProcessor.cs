@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Godot;
 using sMPGWM.Scripts.WorldSystem;
 using GameWorld = sMPGWM.Scripts.WorldSystem.GameWorld;
 
@@ -7,7 +8,7 @@ namespace sMPGWM.Scripts.AbilitySystem;
 
 public sealed class AbilityCommandProcessor
 {
-    private readonly Queue<(int Peer, long Request, string Caster, long Generation, string Target, string Ability, AbilitySource Source)> _queue = new(32);
+    private readonly Queue<(int Peer, long Request, string Caster, long Generation, string Target, string Ability, AbilitySource Source, Vector2? Destination)> _queue = new(32);
     public int Count => _queue.Count;
     public void Clear() => _queue.Clear();
     public void RemovePeer(int peer)
@@ -19,10 +20,12 @@ public sealed class AbilityCommandProcessor
             if (command.Peer != peer) _queue.Enqueue(command);
         }
     }
-    public void Enqueue((int Peer, long Request, string Caster, long Generation, string Target, string Ability, AbilitySource Source) command)
+    public void Enqueue((int Peer, long Request, string Caster, long Generation, string Target, string Ability, AbilitySource Source) command,
+        Vector2? destination = null)
     {
         if (_queue.Count >= 32) throw new InvalidOperationException("Ability queue is full.");
-        _queue.Enqueue(command);
+        _queue.Enqueue((command.Peer, command.Request, command.Caster, command.Generation, command.Target,
+            command.Ability, command.Source, destination));
     }
     public void Step(long tick, GameWorld world, AbilityRuntime abilities,
         Func<int, bool> isReady,
@@ -39,7 +42,7 @@ public sealed class AbilityCommandProcessor
             else
             {
                 world.Entities.TryGetValue(request.Target, out var target);
-                result = player.ControlledShip.RequestAbility(abilities, request.Ability, request.Source, target, tick);
+                result = player.ControlledShip.RequestAbility(abilities, request.Ability, request.Source, target, tick, world, request.Destination);
             }
             complete(request.Peer, request.Request, result);
         }

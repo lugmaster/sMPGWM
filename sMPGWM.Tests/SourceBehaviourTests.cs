@@ -132,7 +132,7 @@ public sealed class SourceBehaviourTests
     {
         var ship = new ShipRuntime(1000);
         ship.ApplyConfiguration(new ResolvedShipStats(0, 0, 0, 0, 0, 1, armor, shield, 1000, 1000, 120, 0, 100)
-            { HealthCapacity = 1000 }, new(false, true, true, true, true, false, 1));
+            { HealthCapacity = 1000 }, new(false, true, true, true, true, 1));
         if (initialize) ship.InitializeResources();
         return ship;
     }

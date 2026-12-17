@@ -16,8 +16,7 @@ public sealed class ToolDefinitionTests
         var repair = (RepairingLaserItemDefinition)data.Items.GetById("repairing_laser_mk1");
         Assert.Multiple(() =>
         {
-            Assert.That(mining.ToolSlots, Is.EqualTo(2));
-            Assert.That(repair.ToolSlots, Is.EqualTo(3));
+            Assert.That(((ToolFixtureItemDefinition)data.Items.GetById("basic_tool_fixture")).ToolSlots, Is.EqualTo(5));
             Assert.That(mining.Mass, Is.EqualTo(8));
             Assert.That(repair.Mass, Is.EqualTo(10));
             Assert.That(mining.Impact, Is.EqualTo(6));
@@ -39,7 +38,7 @@ public sealed class ToolDefinitionTests
         {
             var expected = category.Id switch
             {
-                "engine" or "reactor" or "battery" or "radar_scanner" or "weapon_fixture" or "tool_fixture" => "modules",
+                "engine" or "reactor" or "battery" or "radar_scanner" or "hightech_slot" or "tool_fixture" => "modules",
                 "hull" or "shield_generator" => "defense",
                 "light_weapon" or "medium_weapon" or "heavy_weapon" => "weapons",
                 "mining_lasers" or "repairing_lasers" => "tools",
@@ -50,7 +49,7 @@ public sealed class ToolDefinitionTests
             Assert.That(data.ItemTabs.TryGetById(expected, out _), Is.True);
         }
         Assert.That(data.ItemTabs.TryGetById("mounting_fixtures", out _), Is.False);
-        foreach (var removedTab in new[] { "engine", "reactor", "battery", "radar_scanner", "hull", "shield_generator", "weapon_fixture", "tool_fixture" })
+        foreach (var removedTab in new[] { "engine", "reactor", "battery", "radar_scanner", "hull", "shield_generator", "hightech_slot", "tool_fixture" })
             Assert.That(data.ItemTabs.TryGetById(removedTab, out _), Is.False);
     }
 
@@ -100,7 +99,7 @@ public sealed class ToolDefinitionTests
         var entities = new ItemEntity?[slots.Count];
         var mining = data.Items.GetById("mining_laser_mk1");
         for (var index = 0; index < slots.Count; index++)
-            if (slots[index].AcceptedCategory == "tool")
+            if (slots[index].AcceptedCategory == "mining_lasers")
             {
                 entities[index] = new ItemEntity(default, mining, 1);
                 break;
@@ -117,8 +116,8 @@ public sealed class ToolDefinitionTests
         var data = GameplayTestData.Load();
         var items = new ItemDefinition[data.Items.All.Count];
         for (var index = 0; index < items.Length; index++)
-            items[index] = data.Items.All[index] is MiningLaserItemDefinition mining
-                ? mining with { Mass = (double)float.MaxValue / 6 }
+            items[index] = data.Items.All[index] is ToolItemDefinition tool
+                ? tool with { Mass = (double)float.MaxValue / 3 }
                 : data.Items.All[index];
         Assert.Catch<ArgumentException>(() => EquipmentDefinitionValidator.Validate(data.Ships.All, items));
         for (var index = 0; index < items.Length; index++)
@@ -126,8 +125,8 @@ public sealed class ToolDefinitionTests
         Assert.DoesNotThrow(() => EquipmentDefinitionValidator.Validate(data.Ships.All, items));
 
         for (var index = 0; index < items.Length; index++)
-            items[index] = data.Items.All[index] is MiningLaserItemDefinition mining
-                ? mining with { EnergyPerSec = double.MaxValue / 3 }
+            items[index] = data.Items.All[index] is ToolItemDefinition tool
+                ? tool with { EnergyPerSec = double.MaxValue }
                 : data.Items.All[index];
         var error = Assert.Catch<ArgumentException>(() => EquipmentDefinitionValidator.Validate(data.Ships.All, items));
         Assert.That(error!.Message, Does.Contain("combined energy demand"));

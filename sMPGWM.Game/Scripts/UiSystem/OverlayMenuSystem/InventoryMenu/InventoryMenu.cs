@@ -95,11 +95,21 @@ public partial class InventoryMenu : GameOverlayMenu
         if (_interaction != null)
         {
             _interaction.Placement = PlaceVisual;
+            _interaction.EquipConsumable = EquipConsumable;
             _interaction.PlacementCompleted = result =>
             {
                 if (result is not (TransferResult.Success or TransferResult.Pending)) _viewState.ClearPendingPlacement();
             };
         }
+    }
+
+    private TransferResult EquipConsumable(string id, long revision, bool commit)
+    {
+        if (_equipment == null || NetworkManager == null) return TransferResult.InvalidSession;
+        if (_equipment.EquipmentSnapshot.Revision != revision) return TransferResult.StaleRevision;
+        if (ItemHotbarPolicy.IsEquipped(_equipment, id)) return TransferResult.NoChange;
+        if (_equipment.EquipmentSnapshot.FreeToolSlots <= 0) return TransferResult.CapacityExceeded;
+        return commit ? NetworkManager.RequestConsumable(id, true, revision) : TransferResult.Success;
     }
 
     private TransferResult? PlaceVisual(ItemCellBinding source, ItemCellBinding target, bool commit)
@@ -139,9 +149,11 @@ public partial class InventoryMenu : GameOverlayMenu
         if (!IsNodeReady()) return;
         RefreshPrepared();
         _equipmentView.RenderGroups(equipment.Definitions, equipment.EquipmentSnapshot, NetworkManager);
+        _equipmentView.RenderConsumables(equipment.EquipmentSnapshot, inventory.InventorySnapshot);
         Subscribe();
         foreach (var cell in _inventoryView.Cells) RegisterCell(cell);
         foreach (var cell in _equipmentView.Cells) RegisterCell(cell);
+        foreach (var cell in _equipmentView.ConsumableCells) RegisterCell(cell);
     }
 
     private void BindPresentation(IInventoryView inventory, IEquipmentView equipment, InventoryViewState state)
@@ -333,6 +345,7 @@ public partial class InventoryMenu : GameOverlayMenu
         OnViewChanging();
         _inventoryPresentation.Invalidate();
         _inventoryPresentation.Render(_inventoryView, snapshot, _visuals);
+        if (_equipment != null) _equipmentView.RenderConsumables(_equipment.EquipmentSnapshot, snapshot);
     }
 
     private void RefreshEquipment(EquipmentSnapshot snapshot)
@@ -344,6 +357,7 @@ public partial class InventoryMenu : GameOverlayMenu
             _equipmentSnapshot = snapshot;
         }
         _equipmentView.RenderGroups(_equipment!.Definitions, snapshot, NetworkManager);
+        if (_inventory != null) _equipmentView.RenderConsumables(snapshot, _inventory.InventorySnapshot);
     }
     private void RefreshView() => RenderInventory(_inventory!.InventorySnapshot);
     private void OnViewChanging() { _mappingVersion++; CancelInteraction(); }
@@ -482,7 +496,9 @@ public partial class InventoryMenu : GameOverlayMenu
             if (mouse.Pressed)
             {
                 CancelInteraction();
-                _interaction.Clear(binding);
+                if (binding.ConsumableId is { Length: > 0 } id)
+                    NetworkManager?.RequestConsumable(id, false, binding.Revision);
+                else _interaction.Clear(binding);
             }
             icon.AcceptEvent();
             return;
@@ -525,7 +541,7 @@ public partial class InventoryMenu : GameOverlayMenu
 
     private void PreviewSourceDisplay()
     {
-        if (!IsInstanceValid(_sourceIcon) || _interaction?.Source is not { Entity: { } source } binding ||
+        if (!IsInstanceValid(_sourceIcon) || _interaction?.Source is not { Entity: { } source, Address: >= 0 } binding ||
             !ReferenceEquals(_sourceIcon!.Binding, binding)) return;
         _sourceIcon.SetDisplay(_sourceIcon.IconTexture,
             ItemDisplayFormatter.Create(source.DefinitionId, source.Count - _interaction.Quantity));
@@ -533,7 +549,7 @@ public partial class InventoryMenu : GameOverlayMenu
 
     private void RestoreSourceDisplay()
     {
-        if (IsInstanceValid(_sourceIcon) && _sourceIcon!.Binding is ItemCellBinding binding)
+        if (IsInstanceValid(_sourceIcon) && _sourceIcon!.Binding is ItemCellBinding { Address: >= 0 } binding)
             _visuals?.Apply(_sourceIcon, binding.Entity);
     }
 
@@ -569,6 +585,8 @@ public partial class InventoryMenu : GameOverlayMenu
         }
         var feedback = result switch
         {
+            TransferResult.Success when target!.IsConsumableCell => "Equip this consumable type",
+            TransferResult.NoChange when target?.IsConsumableCell == true => "Already equipped",
             TransferResult.Success => target!.IsHotbar ? "Assign or move hotbar link" : "Place item",
             TransferResult.IncompatiblePlacement => "Item does not fit here",
             TransferResult.NoChange when target != null && ItemInteractionController.SameCell(_interaction!.Source!, target)

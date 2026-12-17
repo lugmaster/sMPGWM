@@ -13,8 +13,8 @@ internal static class LoadoutDefinitionValidator
     {
         if (loadout.StartingCurrency < 0) throw new ArgumentException($"{loadout.DisplayName} loadout: starting currency must be nonnegative.");
         var slots = new HashSet<string>(StringComparer.Ordinal);
-        var capacity = 0;
-        var used = 0;
+        var upgraded = false;
+        string? module = null;
         var toolCapacity = 0;
         var usedTools = 0;
         foreach (var entry in loadout.Equipment)
@@ -29,17 +29,24 @@ internal static class LoadoutDefinitionValidator
                 if (items.SourceFor(item.Id) is { } source) throw new CatalogueLoadException(source, message);
                 throw new ArgumentException(message);
             }
-            if (entry.Slot == "weapon_fixture") capacity = WeaponSlotPolicy.GetCapacity(item);
-            used += WeaponSlotPolicy.GetCost(item.CategoryId);
-            if (entry.Slot == "tool_fixture") toolCapacity = ToolSlotPolicy.GetCapacity(item);
-            usedTools += ToolSlotPolicy.GetCost(item);
+            if (item is HightechItemDefinition hightech)
+            {
+                if (module == item.Id) throw new ArgumentException($"{loadout.DisplayName} loadout: duplicate high-tech module '{item.Id}'.");
+                module = item.Id;
+                upgraded |= hightech.HeavyWeaponUpgrade;
+            }
+            if (item is ToolFixtureItemDefinition fixture) toolCapacity = fixture.ToolSlots;
+            if (item is ToolItemDefinition) usedTools++;
         }
-        if (used > capacity) throw new ArgumentException($"{loadout.DisplayName} loadout: weapon capacity {capacity} is insufficient for cost {used}.");
+        foreach (var entry in loadout.Equipment)
+            if (items.GetById(entry.ItemId) is WeaponItemDefinition weapon && !WeaponSlotPolicy.Accepts(entry.Slot, weapon.CategoryId, upgraded))
+                throw new ArgumentException($"{loadout.DisplayName} loadout: '{entry.ItemId}' does not fit mount '{entry.Slot}'.");
+        var consumables = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var selection in loadout.SelectedAbilities)
+            if (selection.Kind == AbilitySourceKind.Consumable && consumables.Add(selection.Key)) usedTools++;
         ValidateWeapons(loadout, loadout.PrimaryWeapons);
         ValidateWeapons(loadout, loadout.SecondaryWeapons);
         if (usedTools > toolCapacity) throw new ArgumentException($"{loadout.DisplayName} loadout: tool capacity {toolCapacity} is insufficient for cost {usedTools}.");
-        ValidateTools(loadout, loadout.PrimaryTools);
-        ValidateTools(loadout, loadout.SecondaryTools);
     }
 
     internal static void Validate(StartingInventoryDefinition inventory, DefinitionSet<ItemDefinition> items,
@@ -80,7 +87,7 @@ internal static class LoadoutDefinitionValidator
                     break;
                 case AbilitySourceKind.Consumable:
                     valid = catalogues.Items.TryGetById(entry.Key, out var item) &&
-                        ItemSystem.Hotbar.ItemHotbarPolicy.IsConsumable(item.CategoryName) && Provides(item.AbilityIds, entry.AbilityId);
+                        item is ConsumableItemDefinition && Provides(item.AbilityIds, entry.AbilityId);
                     break;
                 case AbilitySourceKind.AllShips:
                     valid = entry.Key == "" && ability.Availability == AbilityAvailability.AllShips;
@@ -113,18 +120,5 @@ internal static class LoadoutDefinitionValidator
     {
         foreach (var slot in EquipmentSlotDefinition.Defaults) if (slot.Key == key) return slot;
         return null;
-    }
-
-    private static void ValidateTools(LoadoutDefinition loadout, IReadOnlyList<string> tools)
-    {
-        var unique = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var key in tools)
-        {
-            var found = false;
-            foreach (var entry in loadout.Equipment)
-                if (entry.Slot == key && FindSlot(key)?.IsToolSlot == true) { found = true; break; }
-            if (!found || !unique.Add(key))
-                throw new ArgumentException($"{loadout.DisplayName} loadout: tool group references missing or duplicate tool '{key}'.");
-        }
     }
 }

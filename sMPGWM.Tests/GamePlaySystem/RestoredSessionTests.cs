@@ -28,7 +28,7 @@ public class RestoredSessionTests
             var ship = session.PlayerController.PlayerSession!.ControlledShip!;
             Assert.That(session.ItemHotbarController.CaptureAbilitySelection(), Is.Empty);
             Assert.That(ship.AbilitySelection.Entries, Is.Empty);
-            var bindings = new HotbarBinding?[10];
+            var bindings = new HotbarBinding?[ItemHotbarState.PositionCount];
             bindings[0] = new EquipmentAbilityHotbarBinding("shield_generator", "shieldCapacityBoost");
             bindings[1] = bindings[0];
             session.ItemHotbarController.RestoreState(new ItemHotbarSnapshot(0, bindings));
@@ -208,7 +208,7 @@ public class RestoredSessionTests
         using var equipment = new sMPGWM.Scripts.EquipmentSystem.EquipmentController(store);
         using var transfers = new sMPGWM.Scripts.EquipmentSystem.InventoryEquipmentTransferService(inventory, equipment);
         using var hotbar = new ItemHotbarController(inventory, equipment, transfers);
-        var entries = new HotbarBinding?[10];
+        var entries = new HotbarBinding?[ItemHotbarState.PositionCount];
         entries[0] = invalid switch
         {
             "item" => new ConsumableHotbarBinding("missing_item"),
@@ -218,7 +218,7 @@ public class RestoredSessionTests
         Assert.Throws<ArgumentException>(() => hotbar.RestoreState(new ItemHotbarSnapshot(4, entries)));
         Assert.That(hotbar.Revision, Is.Zero);
         Assert.That(hotbar.Entries[0], Is.Null);
-        hotbar.RestoreState(new ItemHotbarSnapshot(0, new HotbarBinding?[10]));
+        hotbar.RestoreState(new ItemHotbarSnapshot(0, new HotbarBinding?[ItemHotbarState.PositionCount]));
         hotbar.InitializeEquipmentAbilities();
         Assert.That(hotbar.Revision, Is.Zero);
     }

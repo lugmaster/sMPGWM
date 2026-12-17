@@ -135,6 +135,18 @@ internal static class EquipmentCatalogueLoader
             {
                 if (item.Tier is { } tier && !data.EquipmentTiers.TryGetByTier(tier, out _))
                     throw new ArgumentException($"Item '{item.Id}' references unknown Tier '{tier}'.");
+                if (item is HightechItemDefinition)
+                {
+                    foreach (var id in item.AbilityIds)
+                    {
+                        var ability = data.AbilityDefinitions.GetById(id);
+                        if (!data.AbilityDefinitions.IsSupported(id, out var reason))
+                            throw new ArgumentException($"High-tech item '{item.Id}': {reason}");
+                        if (ability.CooldownMs <= 0 || ability.Costs.Count != 1 ||
+                            ability.Costs[0].StatId != "energy_storage" || ability.Costs[0].Amount <= 0)
+                            throw new ArgumentException($"High-tech item '{item.Id}': '{id}' requires a positive energy cost and cooldown.");
+                    }
+                }
                 if (item is IngredientItemDefinition ingredient)
                 {
                     var operation = item is ShardItemDefinition ? EquipmentModifierOperation.Flat : EquipmentModifierOperation.Increased;

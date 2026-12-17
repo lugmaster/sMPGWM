@@ -31,7 +31,7 @@ public sealed partial class ShipRuntime
         var sources = _equipmentSources.Length == slots.Length ? _equipmentSources : new StatContributionSource?[slots.Length];
         var stats = authoritative ? EquipmentStats(definition, equipment, slots) : default;
         var configuration = InstalledShipConfiguration.FromEquipment(slots);
-        var contributions = EquipmentStatCalculator.CaptureContributions(slots);
+        var contributions = EquipmentStatCalculator.CaptureContributions(slots, modifiers: definition.StatModifiers);
         if (authoritative) ValidateConfiguration(stats, configuration);
         if (authoritative)
         {
@@ -59,6 +59,7 @@ public sealed partial class ShipRuntime
 
     private void ApplyEquipmentChange(EquipmentController equipment, ItemEntity?[] slots, ResolvedShipStats stats, InstalledShipConfiguration configuration, EquipmentStatContribution[] contributions, Action?[]? grants, bool authoritative)
     {
+        if (authoritative) ReconcileTools(slots);
         for (var i = 0; i < slots.Length; i++)
             if (_equipmentSourceItems[i] != slots[i]?.Id && _equipmentSources[i] is { } previous)
                 AbilityGrants.RemoveSource(previous);
@@ -73,6 +74,7 @@ public sealed partial class ShipRuntime
         _stats.SetWeaponEquipment(authoritative ? slots : null);
         _coordinatedEquipment = authoritative ? equipment : null;
         if (!authoritative) return;
+        if (IsCloaked && !AbilityGrants.Contains(_cloakAbilityId)) EndCloak(AuthoritativeTick);
         ApplyConfiguration(stats, configuration, publish: false);
         _stats.SetEquipmentContributions(contributions);
         CoordinateWeapons();

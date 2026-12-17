@@ -84,7 +84,7 @@ test('mass thresholds are inclusive at movement precision, with constant handlin
 
 test('mass class drafts scale turning, both accelerations and the full brake rate without changing engine stats', () => {
   const {id, value} = saved.settings.get('mass_classes.yml');
-  const custom = {Id: 'custom', MinMass: 458, RotationFactor: .5, AccelerationFactor: .25, BrakingFactor: .75};
+  const custom = {Id: 'custom', MinMass: 453, RotationFactor: .5, AccelerationFactor: .25, BrakingFactor: .75};
   const drafts = new Map([[id, {value: {...value, MassClasses: [value.MassClasses[0], custom]}}]]);
   const result = preview(statCatalogue(records, drafts));
   assert.deepEqual(result.stats, preview().stats);
@@ -101,9 +101,10 @@ test('mass class drafts scale turning, both accelerations and the full brake rat
   assert.throws(() => preview(statCatalogue(records, drafts, new Map([[id, []]]))), /Invalid draft/);
 });
 
-test('energy budget distinguishes full fixture demand, boost and battery exhaustion', () => {
+test('energy budget distinguishes firing demand, boost and battery exhaustion', () => {
   const data = structuredClone(saved);
-  data.items.get('fusion_reactor').value.EnergyProduction = 225;
+  data.loadouts.get('development').value.Equipment.find(entry => entry.Slot === 'weapon_1').ItemId = 'laser_mk2';
+  data.items.get('fusion_reactor').value.EnergyProduction = 229;
   const result = preview(data, 'development');
   const [idle, boost, firing, combined] = result.scenarios;
   assert.equal(idle.balance, 0);
@@ -135,6 +136,12 @@ test('only hitscan weapons have a range and projectile weapons use flight time',
   assert.equal(equipped().item.Range, 800);
   assert.equal(equipped().weapon.maxLifetimeMs, undefined);
   for (const [id, lifetime] of [['rocket_launcher_mk1', 3000], ['hercules_mk1', 5000]]) {
+    if (id === 'hercules_mk1') {
+      const loadout = data.loadouts.get('starter').value;
+      loadout.Equipment.push({Slot: 'hightech_slot_1', ItemId: 'heavy_weapon_upgrade'});
+      slot.Slot = 'weapon_2';
+      loadout.PrimaryWeapons = ['weapon_2'];
+    }
     slot.ItemId = id;
     const {item, weapon} = equipped();
     assert.equal(item.Range, undefined);
@@ -142,10 +149,19 @@ test('only hitscan weapons have a range and projectile weapons use flight time',
   }
 });
 
+test('lasers and consumable types share tool capacity', () => {
+  const data = structuredClone(saved);
+  const loadout = data.loadouts.get('starter').value;
+  data.items.get('basic_tool_fixture').value.ToolSlots = 1;
+  loadout.SelectedAbilities.push({Kind: 'Consumable', Key: 'heal-mock-item', AbilityId: 'heal'});
+  assert.doesNotThrow(() => preview(data));
+  loadout.Equipment.push({Slot: 'tool_1', ItemId: 'mining_laser_mk1'});
+  assert.throws(() => preview(data), /Insufficient tool slots/);
+});
+
 test('tool demand is additional to installed passive demand', () => {
   const data = structuredClone(saved);
-  data.loadouts.get('starter').value.Equipment.push({Slot: 'tool_fixture', ItemId: 'basic_tool_fixture'},
-    {Slot: 'tool_1', ItemId: 'mining_laser_mk1'});
+  data.loadouts.get('starter').value.Equipment.push({Slot: 'tool_1', ItemId: 'mining_laser_mk1'});
   const result = preview(data);
   assert.equal(result.stats.EnergyConsumption, preview().stats.EnergyConsumption + 5);
   assert.equal(result.scenarios[4].extra, 2);
@@ -175,5 +191,19 @@ test('errors identify incompatible slots, unknown references and exceeded capaci
   loadout.Equipment.at(-1).ItemId = 'ion_thruster';
   assert.throws(() => preview(data), /does not fit/);
   loadout.Equipment.at(-1).ItemId = 'hercules_mk1';
-  assert.throws(() => preview(data), /Insufficient weapon slots\. Need 4, fixture supplies 3/);
+  assert.throws(() => preview(data), /requires a heavy weapon upgrade/);
+});
+
+test('high-tech modules apply flat bonuses before percentages and require distinct types', () => {
+  const data = structuredClone(saved);
+  const equipment = data.loadouts.get('starter').value.Equipment;
+  equipment.push({Slot: 'hightech_slot_1', ItemId: 'energy_balancer'},
+    {Slot: 'hightech_slot_2', ItemId: 'armore_reinforcement'});
+  const result = preview(data);
+  assert.equal(result.stats.EnergyProduction, (225 + 10) * 1.1);
+  assert.equal(result.stats.EnergyStorage, (100 + 20) * 1.1);
+  assert.equal(result.stats.Armor, (10 + 5) * 1.2);
+  assert.equal(result.stats.EnergyConsumption, 151);
+  equipment.at(-1).ItemId = 'energy_balancer';
+  assert.throws(() => preview(data), /Duplicate high-tech module/);
 });

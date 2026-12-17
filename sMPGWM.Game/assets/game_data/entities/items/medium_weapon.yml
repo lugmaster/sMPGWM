@@ -5,7 +5,7 @@ Items:
   DisplayName: Plasma Mk1
   Tier: 1
   CategoryId: medium_weapon
-  Description: "Standard component. Uses 2 weapon slots."
+  Description: "Fits a medium or heavy weapon mount."
   DamageSource: plasma
   Damage: 15
   AttackSpeed: 4
@@ -22,7 +22,7 @@ Items:
   DisplayName: Plasma Mk2
   Tier: 2
   CategoryId: medium_weapon
-  Description: "Standard component. Uses 2 weapon slots."
+  Description: "Fits a medium or heavy weapon mount."
   DamageSource: plasma
   Damage: 19
   AttackSpeed: 5
@@ -39,7 +39,7 @@ Items:
   DisplayName: Plasma Mk3
   Tier: 3
   CategoryId: medium_weapon
-  Description: "Standard component. Uses 2 weapon slots."
+  Description: "Fits a medium or heavy weapon mount."
   DamageSource: plasma
   Damage: 23
   AttackSpeed: 6
@@ -56,7 +56,7 @@ Items:
   DisplayName: Plasma Mk4
   Tier: 4
   CategoryId: medium_weapon
-  Description: "Standard component. Uses 2 weapon slots."
+  Description: "Fits a medium or heavy weapon mount."
   DamageSource: plasma
   Damage: 27
   AttackSpeed: 7
@@ -73,7 +73,7 @@ Items:
   DisplayName: Plasma Mk5
   Tier: 5
   CategoryId: medium_weapon
-  Description: "Standard component. Uses 2 weapon slots."
+  Description: "Fits a medium or heavy weapon mount."
   DamageSource: plasma
   Damage: 31
   AttackSpeed: 8

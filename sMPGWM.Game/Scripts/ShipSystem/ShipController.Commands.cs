@@ -1,4 +1,6 @@
 using System;
+using Godot;
+using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ItemSystem;
@@ -8,7 +10,7 @@ namespace sMPGWM.Scripts.ShipSystem;
 public partial class ShipController
 {
     internal AbilityActivationResult RequestAbility(AbilityRuntime abilities, string ability, AbilitySource source,
-        ShipController? target, long tick)
+        ShipController? target, long tick, GameWorld? world = null, Vector2? destination = null)
     {
         if (!abilities.GameplayCatalogues.AbilityDefinitions.TryGetById(ability, out var definition)) return AbilityActivationResult.UnknownAbility;
         if (!AbilitySelection.Contains(ability, source)) return AbilityActivationResult.AbilityNotSelected;
@@ -17,6 +19,15 @@ public partial class ShipController
         if (abilities.GameplayCatalogues.Targeting.GetById(definition.TargetingId).LifeState == TargetLifeState.RevivableWreck &&
             target.ControllingPlayer?.RespawnRequested == true) return AbilityActivationResult.TargetIsNotALivingAlly;
         var context = new AbilityActivationContext(ShipRuntime, target.ShipRuntime, GlobalPosition.DistanceSquaredTo(target.GlobalPosition));
+        if (abilities.GameplayCatalogues.Effects.GetById(definition.EffectId) is TeleportEffect jump)
+        {
+            if (world == null || destination is not { } point || target != this)
+                return AbilityActivationResult.DestinationBlocked;
+            var rejection = TeleportPlacement.Validate(world, this, point, jump.Range);
+            if (rejection != AbilityActivationResult.Accepted) return rejection;
+            context = context with { TeleportShip = this, Destination = point };
+        }
+        else if (destination.HasValue) return AbilityActivationResult.InvalidGameplayValues;
         if (source.Kind == AbilitySourceKind.Consumable)
         {
             var result = AbilityActivationResult.AbilitySourceChanged;

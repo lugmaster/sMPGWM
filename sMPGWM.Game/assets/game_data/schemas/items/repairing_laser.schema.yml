@@ -19,7 +19,6 @@ properties:
       - DisplayName
       - Description
       - CategoryId
-      - ToolSlots
       - Archetype
       - DeliveryType
       - PresentationId
@@ -88,10 +87,6 @@ properties:
                 enum:
                 - WhileSourceActive
           minItems: 1
-        ToolSlots:
-          type: integer
-          minimum: 1
-          maximum: 9
         Mass:
           type: number
           minimum: 0

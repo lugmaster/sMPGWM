@@ -72,7 +72,13 @@ public class EquipmentTransferTests
             var entity = before.Slots[0]!;
             var request = new TransferRequest(transfers.OpenEditSession(), ItemCellAddress.Inventory(0), entity.Id,
                 ItemCellAddress.Equipment(slot.Key), null, inventory.Revision, equipment.Revision);
-            var accepted = category.Id == slot.AcceptedCategory;
+            var accepted = slot.Key switch
+            {
+                "weapon_1" => category.Id is "light_weapon" or "medium_weapon",
+                "weapon_2" => category.Id == "light_weapon",
+                "tool_1" or "tool_2" => false,
+                _ => category.Id == slot.AcceptedCategory
+            };
             Assert.That(transfers.Transfer(request), Is.EqualTo(accepted ? TransferResult.Success : TransferResult.IncompatiblePlacement),
                 $"{category.Id} -> {slot.Key}");
             if (accepted)
@@ -95,9 +101,8 @@ public class EquipmentTransferTests
         for (var index = 0; index < keys.Length; index++) keys[index] = _equipmentImpl.Definitions[index].Key;
         Assert.That(keys, Is.EqualTo(new[]
         {
-            "engine", "hull", "shield_generator", "reactor", "battery", "weapon_fixture",
-            "weapon_1", "weapon_2", "weapon_3", "weapon_4", "weapon_5", "weapon_6", "weapon_7", "weapon_8", "weapon_9", "radar_scanner",
-            "tool_fixture", "tool_1", "tool_2", "tool_3", "tool_4", "tool_5", "tool_6", "tool_7", "tool_8", "tool_9"
+            "engine", "hull", "shield_generator", "reactor", "battery", "hightech_slot_1", "hightech_slot_2",
+            "weapon_1", "weapon_2", "radar_scanner", "tool_fixture", "tool_1", "tool_2"
         }));
         Assert.That(_equipmentImpl.EquipmentSnapshot.Slots, Has.All.Null);
         Assert.Throws<NotSupportedException>(() => ((IList<EquipmentSlotDefinition>)_equipmentImpl.Definitions).Clear());
@@ -172,11 +177,12 @@ public class EquipmentTransferTests
     [Test]
     public void EquipmentSwap_ValidatesReversePlacementAndPreservesIdentity()
     {
-        ItemFixture.Place(_inventoryImpl.ItemStore, _equipmentImpl.ItemContainer, _equipmentImpl.FindSlot("weapon_fixture"), "basic_weapon_fixture");
         Seed((0, "vulcan_mk1", 1), (1, "vulcan_mk1", 1), (2, "hercules_mk1", 1), (3, "iron_hull", 1));
         Move(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("weapon_1"));
         Move(ItemCellAddress.Inventory(1), ItemCellAddress.Equipment("weapon_2"));
-        Move(ItemCellAddress.Inventory(2), ItemCellAddress.Equipment("weapon_3"));
+        Assert.That(Move(ItemCellAddress.Inventory(2), ItemCellAddress.Equipment("weapon_1")), Is.EqualTo(TransferResult.IncompatiblePlacement));
+        var first = _equipmentImpl.FindSlot("weapon_1");
+        var second = _equipmentImpl.FindSlot("weapon_2");
         var before = _equipmentImpl.EquipmentSnapshot;
         var inventoryBefore = _inventoryImpl.InventorySnapshot;
         Assert.That(Move(ItemCellAddress.Equipment("weapon_1"), ItemCellAddress.Inventory(3)),
@@ -185,12 +191,12 @@ public class EquipmentTransferTests
         Assert.That(_inventoryImpl.InventorySnapshot, Is.SameAs(inventoryBefore));
         Assert.That(Move(ItemCellAddress.Equipment("weapon_1"), ItemCellAddress.Equipment("weapon_2")),
             Is.EqualTo(TransferResult.Success));
-        Assert.That(_equipmentImpl.EquipmentSnapshot.Slots[6], Is.SameAs(before.Slots[7]));
-        Assert.That(_equipmentImpl.EquipmentSnapshot.Slots[7], Is.SameAs(before.Slots[6]));
+        Assert.That(_equipmentImpl.EquipmentSnapshot.Slots[first], Is.SameAs(before.Slots[second]));
+        Assert.That(_equipmentImpl.EquipmentSnapshot.Slots[second], Is.SameAs(before.Slots[first]));
         Assert.That(_equipmentImpl.Revision, Is.EqualTo(before.Revision + 1));
         Assert.That(_inventoryImpl.InventorySnapshot, Is.SameAs(inventoryBefore));
         Assert.That(Move(ItemCellAddress.Equipment("weapon_1"), ItemCellAddress.Inventory(0)), Is.EqualTo(TransferResult.Success));
-        Assert.That(_inventoryImpl.InventorySnapshot.Slots[0], Is.SameAs(before.Slots[7]));
+        Assert.That(_inventoryImpl.InventorySnapshot.Slots[0], Is.SameAs(before.Slots[second]));
         Assert.That(_inventoryImpl.Capacity, Is.EqualTo(InventoryController.InitialCapacity));
     }
 

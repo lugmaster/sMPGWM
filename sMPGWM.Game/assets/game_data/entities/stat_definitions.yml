@@ -36,9 +36,6 @@ StatDefinitions:
 - Id: water
   DisplayName: Water
   Description: "Water is consumed by the crew. It must always be present or the ships crew dies."
-- Id: weapon_slots
-  DisplayName: Weapon Slots
-  Description: "Weapon capacity supplied by the installed weapon fixture; modified only by flat slot bonuses."
 - Id: mass
   DisplayName: Mass
   Description: "Ship and equipped item mass determine the handling class. Cargo is excluded."

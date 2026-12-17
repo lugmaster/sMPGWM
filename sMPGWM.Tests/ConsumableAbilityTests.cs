@@ -10,10 +10,18 @@ namespace sMPGWM.Tests;
 [Category("Godot")]
 public sealed class ConsumableAbilityTests
 {
+    private static void EquipHeal(ShipItemTestContext context)
+    {
+        var equipment = context.EquipmentController;
+        Support.ItemFixture.Place(context.ItemStore, equipment.ItemContainer, equipment.FindSlot("tool_fixture"), "basic_tool_fixture");
+        Assert.That(equipment.SetConsumable("heal-mock-item", true, equipment.Revision), Is.EqualTo(TransferResult.Success));
+    }
+
     [Test]
     public void SuccessfulUseConsumesOneAndCooldownRejectionPreservesStack()
     {
         using var context = new ShipItemTestContext();
+        EquipHeal(context);
         using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
         var ship = context.PlayerSession.ControlledShip!;
         ship.ShipRuntime.InitializeResources();
@@ -35,6 +43,7 @@ public sealed class ConsumableAbilityTests
     public void ConsumableMustBelongToCasterAndBeSelected()
     {
         using var context = new ShipItemTestContext();
+        EquipHeal(context);
         using var foreign = new ShipItemTestContext();
         using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
         var ship = context.PlayerSession.ControlledShip!;
@@ -51,6 +60,7 @@ public sealed class ConsumableAbilityTests
     public void LastItemIsConsumedBeforeGameplayObserversRun()
     {
         using var context = new ShipItemTestContext();
+        EquipHeal(context);
         using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
         var ship = context.PlayerSession.ControlledShip!;
         ship.ShipRuntime.InitializeResources();
@@ -74,6 +84,7 @@ public sealed class ConsumableAbilityTests
     public void HotbarBlocksCooldownWithoutLosingItsAssignment()
     {
         using var context = new ShipItemTestContext();
+        EquipHeal(context);
         using var transfers = new InventoryEquipmentTransferService(context.InventoryController, context.EquipmentController);
         var ready = true;
         using var hotbar = new ItemHotbarController(context.InventoryController, context.EquipmentController, transfers)

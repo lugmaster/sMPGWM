@@ -56,7 +56,7 @@ public static class EquipmentUpgradeRules
     {
         "mass" => equipment.Tier.HasValue,
         "energy_consumption" => equipment is EngineItemDefinition or ShieldGeneratorItemDefinition or
-            BatteryItemDefinition or RadarScannerItemDefinition or WeaponItemDefinition or ToolItemDefinition,
+            BatteryItemDefinition or RadarScannerItemDefinition or WeaponItemDefinition or ToolItemDefinition or HightechItemDefinition,
         "speed" or "afterburner_speed" or "rotation_speed" or "acceleration" or "afterburner_acceleration" =>
             equipment is EngineItemDefinition,
         "armor" => equipment is HullItemDefinition,
@@ -64,7 +64,6 @@ public static class EquipmentUpgradeRules
         "energy_production" => equipment is ReactorItemDefinition,
         "energy_storage" => equipment is BatteryItemDefinition,
         "radar_range" => equipment is RadarScannerItemDefinition,
-        "weapon_slots" => equipment is WeaponFixtureItemDefinition,
         "tool_slots" => equipment is ToolFixtureItemDefinition,
         "tool_energy_consumption" => equipment is ToolItemDefinition,
         "mining_impact" or "mining_efficiency" => equipment is MiningLaserItemDefinition,
@@ -244,8 +243,8 @@ public static class EquipmentUpgradeRules
                     Mass = mass, EnergyConsumption = Value("energy_consumption", radar.EnergyConsumption),
                     Range = Value("radar_range", radar.Range)
                 };
-            case WeaponFixtureItemDefinition fixture:
-                return fixture with { Mass = mass, WeaponSlots = Count("weapon_slots", fixture.WeaponSlots) };
+            case HightechItemDefinition module:
+                return module with { Mass = mass, EnergyConsumption = Value("energy_consumption", module.EnergyConsumption) };
             case ToolFixtureItemDefinition fixture:
                 return fixture with { Mass = mass, ToolSlots = Count("tool_slots", fixture.ToolSlots) };
             case MiningLaserItemDefinition mining:

@@ -261,11 +261,21 @@ The two development fighters belong to the same squad. Each tries to boost its o
 
 **Responsibility:** Load and validate item definitions, track item instances and their locations, and perform valid moves, swaps, and stack merges. Supply item information to the interface and equipment properties to the systems that calculate ship capabilities.
 
-**Contribution to gameplay:** Item choices determine the equipment values and supported abilities available to a ship. Stackable items can be combined within their limits. Players can configure ten hotbar positions with shortcuts to consumables, equipped weapons, and supported equipment abilities; assigning a shortcut does not move or duplicate the item. Supported equipment abilities can be activated through targeting. Consumable and weapon shortcuts can be assigned, but their use effects, item consumption, and weapon firing are not implemented through the hotbar.
+Open **Ship Management** and drag equipment from cargo to a compatible cell. The Ship tab includes two high-tech slots. Each accepts a different module type. Drag an equipped active module or shield generator to the hotbar to assign its ability.
 
-**Synced: Yes.** Item identities, types, quantities, and inventory/equipment placement are included in reliable host snapshots sent to the owning player. Transfers are host-approved, with current contents sent before the transfer result. Other players receive resulting ship stats and ability effects through gameplay synchronization. Item definitions load locally and participate in compatibility checks. Hotbar layout remains local; supported ability activations use AbilitySystem's synchronized request-and-result flow.
+The Cloaking Device turns off the shield and adds 40 energy per second while active. Toggle it again to decloak. Firing, using a tool or ability, landing, exhausting the battery or taking enough hull damage also breaks cloak. Shield recharge starts from zero immediately. Allies retain support targeting. Hostiles can still hit the ship and may see a radar blip every two seconds.
 
-**Responsibilities during Initialization Phase:** Load item categories and definitions, validate their values and gameplay references, and create the session's item store and containers. Create and equip starting items on the host, or establish their synchronized copies on clients. Once equipment is ready, initialize the local hotbar with its supported equipment abilities.
+The Shield Blocker requires an operational shield and cuts incoming damage by 70% for 300 ms, including damage that reaches the hull. The Short Range Teleporter previews the destination and range. Click an empty location to jump, or cancel with right-click or Escape. A blocked or out-of-range destination costs no energy or cooldown.
+
+The Tools tab shares five basic or nine advanced fixture positions between lasers and consumable types. Each mounted laser occupies one position. Drag a consumable stack to an empty consumable cell to select its type. Stacks stay in cargo. Drag the equipped icon to the hotbar, then activate it to use one unit on success. A depleted type keeps its slot and shortcut until resupplied. Right-click the equipped icon to free its slot.
+
+The hotbar has two rows of ten. Use **1** through **0** for the first row and **Shift** with the same keys for the second. Communications options take priority while open. Editing shows both rows, and assigning any second-row shortcut keeps that row visible in flight. Drag a shortcut to move or swap it. Right-click it while editing to clear it.
+
+Drag each mounted laser to the hotbar. Activate its shortcut to toggle the beam. Both lasers can run together while weapons fire. Each active laser adds its own energy demand to the ship's installed draw. Removing the laser or clearing its last shortcut stops it. Power failure, cloaking, landing, death and loss of control also stop the beams.
+
+The host validates transfers, equipped consumable types and beam toggles. Each player owns their hotbar layout. Reliable selection updates tell the host which abilities and tools have shortcuts. Equipment revisions and item identities guard against a pending toggle activating a replacement tool.
+
+**Responsibilities during Initialization Phase:** Load item categories and definitions, validate their values and gameplay references, and create the session's item store and containers. Create and equip starting items on the host, or establish their synchronized copies on clients. Once equipment is ready, initialize the local hotbar from the saved layout or the ship's selected abilities.
 
 **Responsibilities during GamePlay Phase:** Validate and apply item moves, swaps, and merges while maintaining consistent quantities and locations. Notify equipment and interface systems when contents change. Allow players to assign, rearrange, or clear hotbar shortcuts, and update shortcut availability as the inventory or loadout changes.
 
@@ -359,7 +369,7 @@ The host calculates effective stats from each ship's base values and active effe
 
 **Responsibility:** Combine ship modifiers, installed equipment, and supported temporary effects into the values used by movement, energy, shields, and the HUD. These include movement speeds and acceleration, mass, armor, shield capacity and recovery timing, and energy production, consumption, and storage. Keep calculated values non-negative and reject invalid results.
 
-**Contribution to gameplay:** Equipment choices determine the ship's capabilities: engines supply movement values, hulls supply armor, shield generators supply shield values, reactors supply energy production, and batteries supply storage. Ship bonuses apply only when the corresponding equipment is installed, so a movement bonus cannot replace a missing engine. Every installed item's mass contributes to the ship's total mass, affecting turning and braking. Equipment also contributes its configured continuous energy demand; weapon fixtures add mass without adding energy demand. Temporary stat effects currently modify shield capacity, combining flat additions before percentage adjustments. The supported Shield Capacity Boost increases the maximum without immediately filling the extra capacity. Armor is calculated and displayed, but combat damage reduction is not yet implemented.
+**Contribution to gameplay:** Equipment choices determine the ship's capabilities: engines supply movement values, hulls supply armor, shield generators supply shield values, reactors supply energy production, and batteries supply storage. Ship bonuses apply only when the corresponding equipment is installed, so a movement bonus cannot replace a missing engine. Every installed item's mass contributes to the ship's total mass, affecting turning and braking. Equipment contributes its configured continuous energy demand. Temporary stat effects currently modify shield capacity, combining flat additions before percentage adjustments. The supported Shield Capacity Boost increases the maximum without immediately filling the extra capacity. Armor reduces damage that reaches the hull.
 
 **Synced: Yes.** Effective ship stats and the presence of the relevant equipment are included in reliable host gameplay snapshots when state changes, on the 30 Hz network cadence. Joining clients receive the initial values before gameplay becomes ready. Clients can use another ship's confirmed capabilities without receiving its detailed equipment contents. Shared stat definitions load locally and participate in compatibility checks.
 
@@ -369,17 +379,13 @@ The host calculates effective stats from each ship's base values and active effe
 
 ### WeaponSystem
 
-Players carry weapon items and install them in a fixture. Each enemy definition supplies one built-in weapon. The host advances both through the shared firing and reload simulation.
+Player ships have two permanent mounts. The first accepts light or medium weapons. The second accepts light weapons, and installing the Heavy Weapon Upgrade enables medium and heavy weapons there too. Removing the upgrade returns an incompatible weapon to cargo as part of the same transaction. The host rejects a change that would lose equipment.
 
-**Responsibility:** Manage weapon categories, equipment placement, and the capacity supplied by the installed weapon fixture. Validate weapon definitions and their damage-source references, and supply equipped weapon mass and continuous energy demand to ship stats.
-
-**Contribution to gameplay:** Players can equip light, medium, and heavy weapons, consuming one, two, and three units of fixture capacity respectively. A fixture provides up to nine capacity units; without one, no weapons can remain equipped. Players can mix weapon sizes within that limit, and the equipment view shows remaining capacity. For example, nine units can accommodate nine light weapons or three heavy weapons. Equipped weapons add mass and continuous energy demand, while the fixture adds mass only. Weapon shortcuts can be assigned to the hotbar.
+Use the Weapons tab to assign each weapon to primary fire, secondary fire or both. These controls remain available while tools run. Equipped weapons contribute mass and continuous energy demand. Each enemy definition supplies one built-in weapon. The host advances both player and enemy weapons through the shared firing and reload simulation.
 
 The host confirms weapon transfers, publishes equipped item state to players, and sends accepted shots for presentation. Scanners display the enemy's built-in weapon, damage source, sustained DPS and ability cooldowns.
 
-At startup the game validates weapon values, damage sources and presentation profiles. Player loadouts install the fixture before the weapons. Enemy weapons use their own flat values directly.
-
-**Responsibilities during GamePlay Phase:** Validate equipping, swapping, rearranging, and unequipping weapons against the fixture's capacity. Removing or replacing a fixture with a smaller one automatically returns enough weapons to inventory, starting with the highest-numbered occupied weapon positions; reject the change if the return cannot complete. Update ship mass, energy demand, and the capacity display after confirmed changes. Clear local hotbar shortcuts when their weapon positions become empty.
+At startup the game validates weapon values, damage sources, presentation profiles and mount sizes. During play the host validates transfers against the resulting equipment layout and updates the ship's stats. Emptying a weapon mount clears its local weapon shortcut.
 
 ### WorldSystem
 

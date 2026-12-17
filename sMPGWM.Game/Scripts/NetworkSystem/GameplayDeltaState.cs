@@ -12,7 +12,7 @@ internal sealed class GameplayDeltaState : IDisposable
 {
     internal static readonly int[] ConfigurationFields = [4, 6, 7, 15];
     internal static readonly int[] EffectFields = [3, 5, 17];
-    internal static readonly int[] ResourceFields = [1, 2, 8, 9, 10, 11, 12, 13, 14, 16, 18];
+    internal static readonly int[] ResourceFields = [1, 2, 8, 9, 10, 11, 12, 13, 14, 16, 18, 19];
     private readonly BehaviourInstance[] _behaviours = new BehaviourInstance[ShipRuntime.MaxBehaviours];
     private readonly string?[] _conditions = new string?[ShipRuntime.MaxConditions];
     private readonly AbilityCooldownState[] _cooldowns = new AbilityCooldownState[ShipRuntime.MaxAbilityCooldowns];
@@ -24,7 +24,7 @@ internal sealed class GameplayDeltaState : IDisposable
     private readonly Array _row = new(), _configuration = new(), _effects = new(), _resources = new(), _empty = new();
     private readonly Array _activeBehaviours = new(), _activeConditions = new();
     private readonly Array[] _behaviourRows = new Array[ShipRuntime.MaxBehaviours];
-    private readonly Array _activeCooldowns = new();
+    private readonly Array _activeCooldowns = new(), _hightech = new();
     private readonly Array[] _cooldownRows = new Array[ShipRuntime.MaxAbilityCooldowns];
     private readonly Variant _configurationVariant, _effectsVariant, _resourcesVariant, _emptyVariant;
     private readonly double[] _statValues = new double[GameplaySnapshotCodec.StatCount];
@@ -41,6 +41,7 @@ internal sealed class GameplayDeltaState : IDisposable
         _configuration.Resize(ConfigurationFields.Length);
         _effects.Resize(EffectFields.Length);
         _resources.Resize(ResourceFields.Length);
+        _resources[11] = _hightech;
         for (var i = 0; i < _behaviourRows.Length; i++)
         {
             _behaviourRows[i] = new();
@@ -114,6 +115,7 @@ internal sealed class GameplayDeltaState : IDisposable
         _resources[5] = state.ShieldDowntimeDeadline; _resources[6] = state.EnergyDepleted;
         _resources[7] = state.ShieldProtectionAvailable; _resources[8] = state.AfterburnerActive; _resources[9] = state.HealthCurrent;
         _resources[10] = state.ToolEnergyConsumption;
+        GameplaySnapshotCodec.WriteHightech(_hightech, state.Hightech);
         _row[0] = entity; _row[1] = _configurationEpoch; _row[2] = _effectEpoch;
         _row[3] = configurationChanged ? _configurationVariant : _emptyVariant;
         _row[4] = effectsChanged ? _effectsVariant : _emptyVariant; _row[5] = _resourcesVariant;
@@ -124,14 +126,16 @@ internal sealed class GameplayDeltaState : IDisposable
     {
         update = default;
         if (values.Count != ResourceFields.Length) return false;
-        for (var i = 0; i < ResourceFields.Length; i++)
+        using var value = values[11];
+        if (!GameplaySnapshotCodec.TryReadHightech(value, out var hightech)) return false;
+        for (var i = 0; i < 11; i++)
         {
             var type = i is 1 or 2 or 9 or 10 ? Variant.Type.Float : i is 6 or 7 or 8 ? Variant.Type.Bool : Variant.Type.Int;
             if (values[i].VariantType != type) return false;
         }
         update = new(values[0].AsInt64(), values[1].AsDouble(), values[2].AsDouble(), values[3].AsInt64(),
             values[4].AsInt64(), values[5].AsInt64(), values[6].AsBool(), values[7].AsBool(), values[8].AsBool(), values[9].AsDouble())
-            { ToolEnergyConsumption = values[10].AsDouble() };
+            { ToolEnergyConsumption = values[10].AsDouble(), Hightech = hightech };
         return true;
     }
 
@@ -141,7 +145,7 @@ internal sealed class GameplayDeltaState : IDisposable
         _configurationVariant.Dispose(); _effectsVariant.Dispose(); _resourcesVariant.Dispose(); _emptyVariant.Dispose();
         _row.Dispose(); _configuration.Dispose(); _effects.Dispose(); _resources.Dispose(); _empty.Dispose();
         _activeBehaviours.Dispose(); _activeConditions.Dispose();
-        _activeCooldowns.Dispose();
+        _activeCooldowns.Dispose(); _hightech.Dispose();
         foreach (var row in _behaviourRows) row.Dispose();
         foreach (var row in _cooldownRows) row.Dispose();
     }

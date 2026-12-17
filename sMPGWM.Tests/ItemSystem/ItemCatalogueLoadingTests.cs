@@ -32,7 +32,7 @@ public sealed class ItemCatalogueLoadingTests
             "user://config/items/reactor.yml", "user://config/items/light_weapon.yml", "user://config/items/medium_weapon.yml",
             "user://config/items/heavy_weapon.yml", "user://config/items/consumable.yml", "user://config/items/resources.yml", "user://config/items/materials.yml",
             "user://config/items/products.yml",
-            "user://config/items/battery.yml", "user://config/items/weapon_fixture.yml",
+            "user://config/items/battery.yml", "user://config/items/hightech_slot.yml",
             "user://config/items/radar_scanner.yml",
             "user://config/items/tool_fixture.yml", "user://config/items/mining_laser.yml", "user://config/items/repairing_laser.yml",
             "user://config/items/shard_definitions.yml", "user://config/items/stardust_definition.yml"

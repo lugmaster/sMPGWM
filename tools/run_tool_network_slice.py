@@ -64,6 +64,8 @@ def main():
         wait_for(host_log, "TOOL_NETWORK SENT_AND_REPAIRED", host)
         wait_for(client_log, "TOOL_NETWORK REPAIR_REPLICATED", client)
         wait_for(client_log, "TOOL_NETWORK PULSE 5", client)
+        wait_for(host_log, "TOOL_NETWORK TOGGLE_PULSE 1", host)
+        wait_for(client_log, "TOOL_NETWORK TOGGLE_REPLICATED", client)
         wait_for(host_log, "Heartbeat response accepted:", host)
         for log in (host_log, client_log):
             text = log.read_text(encoding="utf-8", errors="replace")
@@ -73,7 +75,7 @@ def main():
                 raise RuntimeError(f"Expected pulses {expected}, got {pulses}; see {log}")
             if "ERROR:" in text or "TOOL_NETWORK FAIL" in text:
                 raise RuntimeError(f"Unexpected engine errors; see {log}")
-        print("TOOL_NETWORK passed: unreliable tool pulses, reorder admission, duplicate/stale/wrong-session rejection, repair health replication, control-channel heartbeat", flush=True)
+        print("TOOL_NETWORK passed: unreliable tool pulses, reorder admission, duplicate/stale/wrong-session rejection, repair health replication, remote cloak, mining decloak, cooldown and shortcut removal, control-channel heartbeat", flush=True)
     finally:
         for process, stream, _ in processes:
             if process.poll() is None:

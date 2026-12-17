@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using sMPGWM.Scripts.ItemSystem;
 
@@ -6,35 +5,31 @@ namespace sMPGWM.Scripts.EquipmentSystem;
 
 public static class WeaponSlotPolicy
 {
-    public const int MaxSlots = 9;
+    public const int MaxSlots = 2;
 
-    public static int GetCost(string categoryId) => categoryId switch
+    public static bool IsWeaponCategory(string categoryId) =>
+        categoryId is "light_weapon" or "medium_weapon" or "heavy_weapon";
+
+    public static bool Accepts(string key, string categoryId, bool heavyUpgrade) => categoryId switch
     {
-        "light_weapon" => 1,
-        "medium_weapon" => 2,
-        "heavy_weapon" => 3,
-        _ => 0
+        "light_weapon" => true,
+        "medium_weapon" => key != "weapon_2" || heavyUpgrade,
+        "heavy_weapon" => key == "weapon_2" && heavyUpgrade,
+        _ => false
     };
 
-    public static int GetCapacity(ItemDefinition fixture)
+    public static bool HasHeavyUpgrade(IReadOnlyList<ItemEntity?> slots)
     {
-        if (fixture is not WeaponFixtureItemDefinition definition)
-            throw new ArgumentException($"Item '{fixture.Id}' is not a weapon fixture.");
-        return definition.WeaponSlots;
-    }
-
-    public static int Capacity(IReadOnlyList<ItemEntity?> slots)
-    {
-        foreach (var item in slots)
-            if (item?.ItemDefinition.CategoryId == "weapon_fixture") return GetCapacity(item.ItemDefinition);
-        return 0;
+        for (var i = 0; i < slots.Count; i++)
+            if (slots[i]?.ItemDefinition is HightechItemDefinition { HeavyWeaponUpgrade: true }) return true;
+        return false;
     }
 
     public static int Used(IReadOnlyList<ItemEntity?> slots)
     {
-        var used = 0;
-        foreach (var item in slots)
-            if (item != null) used += GetCost(item.ItemDefinition.CategoryId);
-        return used;
+        var count = 0;
+        for (var i = 0; i < slots.Count; i++)
+            if (slots[i]?.ItemDefinition is WeaponItemDefinition) count++;
+        return count;
     }
 }

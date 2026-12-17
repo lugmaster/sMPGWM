@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
+using sMPGWM.Scripts.InputSystem;
 using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
@@ -16,7 +17,7 @@ public partial class HotbarControl : PanelContainer
 {
     private static readonly ContextLogger Log = new(nameof(HotbarControl));
 
-    private HBoxContainer _buttonContainer = null!;
+    private GridContainer _buttonContainer = null!;
     private bool _isProcessingInput;
     private bool _canEdit;
     private ItemHotbarController? _controller;
@@ -29,7 +30,8 @@ public partial class HotbarControl : PanelContainer
     public override void _EnterTree()
     {
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Resolving scene controls.");
-        _buttonContainer = GetNode<HBoxContainer>("%ButtonContainer");
+        _buttonContainer = GetNode<GridContainer>("%ButtonContainer");
+        KeyBindingSettings.BindingsChanged += RefreshShortcuts;
     }
 
     public override void _Ready()
@@ -61,6 +63,30 @@ public partial class HotbarControl : PanelContainer
 
             _icons[i] = icon;
             _buttonContainer.AddChild(icon);
+            var shortcut = new Label
+            {
+                Name = "Shortcut",
+                MouseFilter = MouseFilterEnum.Ignore,
+                Position = new Vector2(3, 0),
+                Size = new Vector2(43, 16),
+                ClipText = true
+            };
+            shortcut.AddThemeFontSizeOverride("font_size", 10);
+            shortcut.AddThemeColorOverride("font_outline_color", Colors.Black);
+            shortcut.AddThemeConstantOverride("outline_size", 3);
+            icon.AddChild(shortcut);
+        }
+        RefreshShortcuts();
+    }
+
+    private void RefreshShortcuts()
+    {
+        for (var i = 0; i < _icons.Length && i < ItemHotbarState.PositionCount; i++)
+        {
+            var action = "Hotbar" + (i + 1);
+            if (!InputMap.HasAction(action)) continue;
+            var keys = InputMap.ActionGetEvents(action);
+            _icons[i].GetNode<Label>("Shortcut").Text = keys.Count == 0 ? "" : KeyBindingSettings.Format(keys[0]);
         }
     }
 
@@ -97,6 +123,7 @@ public partial class HotbarControl : PanelContainer
     internal void SetEditing(bool enabled)
     {
         _canEdit = enabled;
+        RefreshRows();
         SetGameplayInputEnabled(_isProcessingInput);
     }
 
@@ -129,9 +156,20 @@ public partial class HotbarControl : PanelContainer
         ClearButtons();
     }
 
+    private void RefreshRows()
+    {
+        if (_controller == null) return;
+        var secondRow = _canEdit;
+        for (var i = ItemHotbarState.Columns; i < _icons.Length && !secondRow; i++)
+            secondRow = _controller.Entries[i] != null;
+        for (var i = ItemHotbarState.Columns; i < _icons.Length; i++)
+            _icons[i].Visible = secondRow;
+    }
+
     internal void Refresh()
     {
         if (_controller == null) return;
+        RefreshRows();
         var icons = Icons;
         for (var position = 0; position < icons.Length; position++)
         {
@@ -158,9 +196,15 @@ public partial class HotbarControl : PanelContainer
             }
             else _visuals!.ApplyDefinition(icon, availability.DefinitionId, availability.Quantity, availability.Label,
                 availability.Available, _controller.Entries[position] is WeaponHotbarBinding);
+            if (_controller.Entries[position] is ToolHotbarBinding tool && _controller.IsToolActive(tool.SlotKey))
+                icon.DisplayModulate = icon.Modulate = new Color(.35f, 1f, .72f);
         }
     }
 
-    public override void _ExitTree() => Unbind();
+    public override void _ExitTree()
+    {
+        KeyBindingSettings.BindingsChanged -= RefreshShortcuts;
+        Unbind();
+    }
     
 }

@@ -9,7 +9,7 @@ internal static class ShipEnergyUsage
     // Shots are discrete costs. Display their sustained rate only while the group is firing.
     internal static double FiringDemand(ShipRuntime runtime, EquipmentSnapshot equipment, ShipInputState input)
     {
-        if (input.FireMask == 0 || input.ActiveFixture != FixtureKind.Weapons || input.WeaponRevision != equipment.Revision ||
+        if (input.FireMask == 0 || input.WeaponRevision != equipment.Revision ||
             runtime.StationDocked || !runtime.WeaponsAvailable) return 0;
 
         var demand = 0d;

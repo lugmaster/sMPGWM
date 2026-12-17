@@ -12,6 +12,7 @@ public sealed class ShipSensorController : IDisposable
 {
     private readonly GameWorld _world;
     private readonly ShipController?[] _contacts = new ShipController?[WorldTopology.MaxEntities];
+    private readonly Vector2[] _pings = new Vector2[WorldTopology.MaxEntities];
     private bool _powered;
     private bool _disposed;
     private SensorCapabilities _capabilities = new(-1);
@@ -26,6 +27,8 @@ public sealed class ShipSensorController : IDisposable
     public GameWorld World => _world;
     public bool IsAvailable => Observer?.ShipRuntime.PoweredSystemsAvailable == true && Range >= 0;
     public int ContactCount { get; private set; }
+    internal ReadOnlySpan<Vector2> CloakPings => _pings.AsSpan(0, _pingCount);
+    private int _pingCount;
     public double Range => _capabilities.Range;
     public event Action? Changed;
     public event Action? SelectionChanged;
@@ -60,7 +63,9 @@ public sealed class ShipSensorController : IDisposable
     private void TargetReleased(ShipController ship) { Select(null); Refresh(); }
     private void TargetRuntimeChanged()
     {
-        if (SelectedTarget?.Ship is { ShipRuntime.IsAlive: false }) { Select(null); Refresh(); }
+        if (SelectedTarget?.Ship is { } ship &&
+            (!ship.ShipRuntime.IsAlive || !ship.ShipRuntime.IsVisibleTo(Observer?.ShipRuntime)))
+        { Select(null); Refresh(); }
     }
     private void RuntimeChanged()
     {
@@ -82,7 +87,8 @@ public sealed class ShipSensorController : IDisposable
         return x * x + y * y;
     }
     public static bool CanScan(ShipController observer, ShipController target) =>
-        !ReferenceEquals(observer, target) && target.ShipRuntime.IsAlive && CanScan(observer, target.GlobalPosition);
+        !ReferenceEquals(observer, target) && target.ShipRuntime.IsAlive && target.ShipRuntime.IsVisibleTo(observer.ShipRuntime) &&
+        CanScan(observer, target.GlobalPosition);
 
     internal static bool CanScan(ShipController observer, Vector2 position) =>
         observer.ShipRuntime.PoweredSystemsAvailable &&
@@ -93,23 +99,33 @@ public sealed class ShipSensorController : IDisposable
         if (_disposed) return;
         var oldCount = ContactCount;
         ContactCount = 0;
+        _pingCount = 0;
         _powered = Observer?.ShipRuntime.PoweredSystemsAvailable == true;
         var selectedFound = false;
         var contactsChanged = false;
-        if (_powered && Range >= 0 && Observer is { } observer)
+        if (Observer is { } observer)
         {
             foreach (var ship in _world.Ships)
             {
-                if (ReferenceEquals(ship, observer) || !ship.ShipRuntime.IsAlive || !_capabilities.InRange(DistanceSquared(observer, ship))) continue;
+                if (ship.ShipRuntime.IsCloaked) ship.ShipPresentation.ShowDefenses(observer);
+                if (!_powered || Range < 0 || ReferenceEquals(ship, observer) || !ship.ShipRuntime.IsAlive) continue;
+                if (!ship.ShipRuntime.IsVisibleTo(observer.ShipRuntime))
+                {
+                    if (ship.CloakPing is { } ping && _pingCount < _pings.Length &&
+                        _capabilities.InRange(DistanceSquared(observer.GlobalPosition, ping.Position)))
+                        _pings[_pingCount++] = ping.Position;
+                    continue;
+                }
+                if (!_capabilities.InRange(DistanceSquared(observer, ship))) continue;
                 if (ContactCount == _contacts.Length) break;
                 contactsChanged |= !ReferenceEquals(_contacts[ContactCount], ship);
                 _contacts[ContactCount++] = ship;
                 selectedFound |= ReferenceEquals(ship, SelectedTarget?.Ship);
             }
-            if (SelectedTarget?.Station is { } station)
+            if (IsAvailable && SelectedTarget?.Station is { } station)
                 selectedFound = _world.IsSelectableSpaceStation(station) &&
                     _capabilities.InRange(DistanceSquared(observer.GlobalPosition, station.Position));
-            if (SelectedTarget?.Asteroid is { } asteroid)
+            if (IsAvailable && SelectedTarget?.Asteroid is { } asteroid)
                 selectedFound = _world.IsSelectableAsteroid(asteroid, SelectedTarget.AsteroidGeneration, SelectedTarget.MiningState) &&
                     _capabilities.InRange(DistanceSquared(observer.GlobalPosition, asteroid.Position));
         }

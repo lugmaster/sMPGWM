@@ -39,6 +39,8 @@ public partial class ShipController : CharacterBody2D
             {
                 if (_owner is PlayerSession)
                 {
+                    SelectedTools = ToolSystem.ToolSelection.None;
+                    if (_authoritativeEquipment) _runtime?.ShutDownTools();
                     ReleaseStationDocking();
                     _owner = null;
                 }
@@ -47,6 +49,7 @@ public partial class ShipController : CharacterBody2D
             _owner = value;
         }
     }
+    internal ToolSystem.ToolSelection SelectedTools { get; set; }
     public string EntityId { get; internal set; } = "";
     private InventoryController? _entityInventory;
     public InventoryController InventoryController => _entityInventory ?? throw new InvalidOperationException("Ship inventory has not been configured.");
@@ -145,21 +148,20 @@ public partial class ShipController : CharacterBody2D
     { DiscontinuityRevision = revision; AppliedMovementFlags = flags; }
     public ShipInputState ShipInputState => _input;
     public long DiscontinuityRevision { get; private set; }
-    public ShipMovementState CaptureMovementState() => new(_input.AutomaticBraking, _input.ActiveFixture,
+    public ShipMovementState CaptureMovementState() => new(_input.AutomaticBraking,
         DiscontinuityRevision, MovementConfigurationRevision, MovementConfiguration);
 
     public void RestoreMovementState(ShipMovementState state)
     {
         var expected = MovementSystem.MovementConfiguration.FromStats(ShipRuntime.ResolvedShipStats, ShipRuntime.InstalledShipConfiguration.HasEngine, ShipRuntime.MovementAvailable);
         if (!state.Configuration.IsValid || state.Configuration != expected || state.MovementEnabled != ShipRuntime.MovementAvailable || state.ConfigurationRevision != ShipRuntime.ConfigurationRevision ||
-            state.DiscontinuityRevision < 0 || state.DiscontinuityRevision == long.MaxValue ||
-            state.ActiveFixture is not (FixtureKind.Weapons or FixtureKind.Tools))
+            state.DiscontinuityRevision < 0 || state.DiscontinuityRevision == long.MaxValue)
             throw new ArgumentException("Invalid restored movement state.");
         MovementConfigurationRevision = 0;
         InstallMovementConfiguration(state.ConfigurationRevision, state.Configuration);
         DiscontinuityRevision = state.DiscontinuityRevision;
         AppliedMovementFlags = 0;
-        _input = new ShipInputState { AutomaticBraking = state.AutomaticBraking, ActiveFixture = state.ActiveFixture };
+        _input = new ShipInputState { AutomaticBraking = state.AutomaticBraking };
         ShipPresentation.Snap();
     }
     public void Restore(Vector2 position, float rotation, Vector2 velocity, ShipInputState input)
@@ -188,6 +190,7 @@ public partial class ShipController : CharacterBody2D
     private bool _suppressDestruction;
     private void OnRuntimeChanged()
     {
+        RefreshDefensePresentation();
         if (ShipRuntime.ConfigurationRevision > MovementConfigurationRevision) RefreshMovementConfiguration();
         if (ShipRuntime.IsAlive) { _explosionPlayed = false; return; }
         if (!_explosionPlayed)
@@ -203,7 +206,7 @@ public partial class ShipController : CharacterBody2D
         ShipPresentation.Snap();
         RefreshMovementConfiguration();
     }
-    public void ClearInput() => _input = new(Vector2.Zero, 0, false, false, false, _input.AutomaticBraking) { ActiveFixture = _input.ActiveFixture };
+    public void ClearInput() => _input = new(Vector2.Zero, 0, false, false, false, _input.AutomaticBraking);
     public void Teleport(Vector2 position, float rotation, Vector2 velocity)
     {
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Teleporting ship: entity={EntityId}, destination={position}, rotation={rotation}.");

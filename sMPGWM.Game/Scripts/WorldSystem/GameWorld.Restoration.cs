@@ -38,8 +38,7 @@ public partial class GameWorld
                 item.WeaponRuntimeState is { } cadence && cadence.LastAcceptedTick > completedTick)
                 throw new ArgumentException("Restored weapon state does not match its item or completed tick.");
             if (item.WeaponRuntimeState is not { IsReloading: true } state) continue;
-            if (runtime == null || state.ReloadStartTick > completedTick || state.ReloadDeadlineTick <= completedTick ||
-                !runtime.Configuration.HasWeaponFixture)
+            if (runtime == null || state.ReloadStartTick > completedTick || state.ReloadDeadlineTick <= completedTick)
                 throw new ArgumentException("Restored reload requires an equipped, powered weapon in the current tick domain.");
             foreach (var condition in runtime.Conditions)
                 if (condition is "dead" or "energyDepleted") throw new ArgumentException("Unavailable ships cannot retain reloads.");
@@ -163,7 +162,7 @@ public partial class GameWorld
         {
             if (GameplayDefinitions.Current.Ships.GetById(ship.Entity.ShipId).Enemy != null)
             {
-                if (ship.Inventory != null || ship.Equipment != null || ship.WeaponGroupConfiguration.Bindings.Count != 0 ||
+                if (ship.Inventory != null || ship.Equipment != null || ship.WeaponGroupConfiguration.Bindings.Count != 0 || ship.EquippedConsumables.Count != 0 ||
                     ship.AbilitySelection.Count != 0 ||
                     ship.Docking.HasPermission || ship.Runtime.AfterburnerActive || ship.Runtime.ToolEnergyConsumption != 0)
                     throw new ArgumentException("Invalid player systems on an enemy ship.");

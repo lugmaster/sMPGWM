@@ -73,7 +73,6 @@ public sealed class AbilityRuntime : IDisposable
         }
         else
         {
-            if (plan.Definition.Costs.Count != 0) return AbilityActivationResult.UnsupportedAbility;
             if (!sourceValidated && !AbilityAdmissionSystem.Allows(plan.Definition, context.Caster.AbilityGrants))
                 return AbilityActivationResult.AbilityNotGranted;
         }
@@ -81,9 +80,23 @@ public sealed class AbilityRuntime : IDisposable
         if (IsOnCooldown(context.Caster, abilityId, tick)) return AbilityActivationResult.OnCooldown;
         try
         {
-            if (tick < 0) return AbilityActivationResult.InvalidGameplayValues;
+            if (tick < 0 || (plan.Effect is CloakEffect or ShieldBlockEffect or TeleportEffect && tick < context.Caster.AuthoritativeTick))
+                return AbilityActivationResult.InvalidGameplayValues;
+            if (plan.Effect is ShieldBlockEffect timedBlock)
+                _ = checked(tick + SimulationTiming.MillisecondsToTicks(timedBlock.DurationMs));
             var cooldown = context.Caster.IsEnemy ? enemyAbility.CooldownTicks : SimulationTiming.MillisecondsToTicks(plan.Definition.CooldownMs);
             var deadline = checked(tick + cooldown);
+            var cost = 0d;
+            if (!context.Caster.IsEnemy && !(plan.Effect is CloakEffect && context.Caster.IsCloaked))
+            {
+                for (var i = 0; i < plan.Definition.Costs.Count; i++) cost += plan.Definition.Costs[i].Amount;
+                if (cost > 0 && (!context.Caster.PoweredSystemsAvailable || cost > context.Caster.Energy.Current))
+                    return AbilityActivationResult.InsufficientEnergy;
+            }
+            if (plan.Effect is ShieldBlockEffect && !context.Caster.ShieldProtectionAvailable)
+                return AbilityActivationResult.ShieldUnavailable;
+            if (plan.Effect is TeleportEffect && context.TeleportShip == null)
+                return AbilityActivationResult.DestinationBlocked;
             if (cooldown > 0)
             {
                 _ = checked(context.Caster.Revision + 2);
@@ -91,13 +104,17 @@ public sealed class AbilityRuntime : IDisposable
             }
             // Reserve identity before publishing state changes; observers may activate another ability.
             var instance = checked(++_nextInstance);
-            var result = context.Target.ApplyAbilityEffect(plan, tick, instance);
+            var result = context.Caster.CommitAbility(context.Target, plan, tick, instance, cost, cooldown, deadline);
             if (result != AbilityActivationResult.Accepted) return result;
-            if (cooldown > 0) context.Caster.StartAbilityCooldown(abilityId, deadline);
         }
         catch (Exception error) when (error is OverflowException or InvalidOperationException or ArgumentOutOfRangeException)
         { return AbilityActivationResult.InvalidGameplayValues; }
         // Observer failures must escape after commit, never masquerade as a rejected activation.
+        if (plan.Effect is TeleportEffect && context.TeleportShip is { } ship)
+        {
+            ship.Teleport(context.Destination, ship.GlobalRotation, ship.Velocity);
+            ship.ForceUpdateTransform();
+        }
         commitSource?.Invoke();
         context.Target.PublishChanges();
         if (!ReferenceEquals(context.Target, context.Caster)) context.Caster.PublishChanges();

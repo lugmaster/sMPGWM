@@ -242,7 +242,9 @@ public partial class UniverseMapPlot : Control
             foreach (var player in _world.Participants)
             {
                 var ship = player.ControlledShip;
-                if (ship != null && GodotObject.IsInstanceValid(ship)) _overviewBounds = _overviewBounds.Expand(ship.Position);
+                if (ship != null && GodotObject.IsInstanceValid(ship) &&
+                    ship.ShipRuntime.IsVisibleTo(_world.LocalParticipant?.ControlledShip?.ShipRuntime))
+                    _overviewBounds = _overviewBounds.Expand(ship.Position);
             }
         }
         projection = new UniverseMapProjection(_overviewBounds, Size, 18);
@@ -323,6 +325,7 @@ public partial class UniverseMapPlot : Control
             var ship = player.ControlledShip;
             if (ship != null && GodotObject.IsInstanceValid(ship))
             {
+                if (!ship.ShipRuntime.IsVisibleTo(_world.LocalParticipant?.ControlledShip?.ShipRuntime)) continue;
                 var local = ReferenceEquals(player, _world.LocalParticipant);
                 var point = projection.Project(ship.Position);
                 var color = PlayerColor(player.ControllingPeerId, local);

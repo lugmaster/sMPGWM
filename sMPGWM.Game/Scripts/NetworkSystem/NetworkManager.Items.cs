@@ -91,6 +91,53 @@ public partial class NetworkManager
         ReplyItemTransfer(peer, request, result, entity, generation);
     }
 
+    internal TransferResult RequestConsumable(string definitionId, bool equipped, long revision)
+    {
+        if (_stopped || SynchronizationCoordinator == null || !ItemBaselineReady ||
+            GameWorld.LocalParticipant is not { ControlledShip: { } ship } owner) return TransferResult.InvalidSession;
+        var index = GameplayDataSystem.GameplayDefinitions.Current.Items.GetIndexById(definitionId);
+        if (IsHost()) return SetConsumable(ship, index, equipped, revision);
+        if (_pendingItemRequest != 0) return TransferResult.Pending;
+        _pendingItemRequest = ++_nextItemRequest;
+        if (RpcId(1, nameof(ChangeConsumable), SynchronizationCoordinator.SessionWireIdentity, _pendingItemRequest,
+                owner.ControlGeneration, index, equipped, revision) == Error.Ok) return TransferResult.Pending;
+        _pendingItemRequest = 0;
+        return TransferResult.InvalidSession;
+    }
+
+    private static TransferResult SetConsumable(ShipSystem.ShipController ship, int index, bool equipped, long revision)
+    {
+        var items = GameplayDataSystem.GameplayDefinitions.Current.Items.All;
+        if (index < 0 || index >= items.Count || items[index] is not ConsumableItemDefinition item)
+            return TransferResult.IncompatiblePlacement;
+        if (equipped)
+        {
+            var slots = ship.InventoryController.InventorySnapshot.Slots;
+            var found = false;
+            for (var i = 0; i < slots.Count; i++)
+                if (slots[i]?.DefinitionId == item.Id) { found = true; break; }
+            if (!found) return TransferResult.StaleEntity;
+        }
+        return ship.EquipmentController.SetConsumable(item.Id, equipped, revision);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ChangeConsumable(string session, long request, long generation, int index, bool equipped, long revision)
+    {
+        var peer = Multiplayer.GetRemoteSenderId();
+        if (!IsHost() || !MovementReady(peer) || SynchronizationCoordinator == null ||
+            session != SynchronizationCoordinator.SessionWireIdentity || request <= 0 ||
+            !GameWorld.Players.TryGetValue(peer, out var owner) || owner.ControlledShip is not { } ship) return;
+        var result = TransferResult.StaleRevision;
+        if (generation == owner.ControlGeneration && AllowRequest(_itemRequestTimes, peer, 30) &&
+            (!_itemRequests.TryGetValue(peer, out var previous) || request > previous))
+        {
+            _itemRequests[peer] = request;
+            result = SetConsumable(ship, index, equipped, revision);
+        }
+        ReplyItemTransfer(peer, request, result, GetNetworkEntityIndex(ship.EntityId), owner.ControlGeneration);
+    }
+
     public TransferResult RequestWeaponGroups(int slot, long identity, long revision, bool primary, bool secondary)
     {
         if (_stopped || !ItemBaselineReady || GameWorld.LocalParticipant is not { } player || player.ControlledShip is not { } ship)
@@ -174,7 +221,7 @@ public partial class NetworkManager
                     {
                         var snapshot = ship.CaptureItemSyncState();
                         slots = ItemSnapshotCodec.EncodeSlots(snapshot.EquipmentSlots);
-                        groups = WeaponGroupSnapshotCodec.Encode(snapshot.Groups);
+                        groups = WeaponGroupSnapshotCodec.Encode(snapshot.Groups, snapshot.EquippedConsumables);
                         slotsValue = slots;
                         groupsValue = groups;
                     }
@@ -209,12 +256,12 @@ public partial class NetworkManager
             !GameWorld.Players.TryGetValue(owner, out var player) || generation != player.ControlGeneration || player.ControlledShip is not { } ship ||
             rows.Count != ship.EquipmentSyncSlotCount || revision < ship.EquipmentSyncRevision || revision == long.MaxValue) return;
         if (!ItemSnapshotCodec.DecodeSlots(rows, new HashSet<long>(), out var slots) ||
-            !WeaponGroupSnapshotCodec.TryDecode(groupRows, out var groups))
+            !WeaponGroupSnapshotCodec.TryDecode(groupRows, out var groups, out var equippedConsumables))
         {
             FailSession("Invalid equipment snapshot.");
             return;
         }
-        if (!ship.ApplyEquipmentSyncState(slots, revision, groups))
+        if (!ship.ApplyEquipmentSyncState(slots, revision, groups, equippedConsumables))
             FailSession("Invalid equipment snapshot.");
     }
 

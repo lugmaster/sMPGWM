@@ -105,7 +105,7 @@ public sealed class GameplaySimulation : IDisposable
             }
             _completedAbilities = 0;
             AbilityCommandProcessor.Step(tick, _world, _abilities, ready, _recordAbility);
-            ToolSimulation.PrepareEnergy(ready);
+            ToolSimulation.PrepareEnergy(tick, ready);
             foreach (var ship in _world.Ships)
             {
                 ship.AdvanceResources(step);

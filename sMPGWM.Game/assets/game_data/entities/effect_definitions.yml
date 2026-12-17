@@ -150,3 +150,19 @@ EffectDefinitions:
   Kind: LaunchProjectile
   ProjectileId: infectionBolt
   ImpactEffectId: infection
+- Id: cloak
+  DisplayName: Cloak
+  Description: "Hide from hostile targeting and drop shields. Activate again to decloak."
+  Kind: Cloak
+  EnergyPerSec: 40
+- Id: shieldBlock
+  DisplayName: Shield Block
+  Description: "Briefly reinforce an operational shield to absorb incoming damage."
+  Kind: ShieldBlock
+  DurationMs: 300
+  Reduction: 0.7
+- Id: shortRangeTeleport
+  DisplayName: Short-Range Teleport
+  Description: "Jump to an empty position in range while preserving momentum."
+  Kind: Teleport
+  Range: 450

@@ -23,6 +23,7 @@ public partial class ShipController
         var input = ShipInputState;
         ShipRuntime.SetAfterburner(input.Afterburner && !input.Brake && input.Direction.LengthSquared() > .01f);
         ShipRuntime.AdvanceResources(step);
+        UpdateCloakPing(step.Tick);
     }
 
     internal void Simulate(SimulationStep step) => Simulate(step.DeltaSeconds);

@@ -15,6 +15,34 @@ properties:
       oneOf:
       - type: object
         additionalProperties: false
+        required: [Id, DisplayName, Description, Kind, EnergyPerSec]
+        properties:
+          Id: {type: string, pattern: '^[a-z][A-Za-z0-9_]*(?![\s\S])'}
+          DisplayName: {type: string, pattern: '\S'}
+          Description: {type: string, pattern: '\S'}
+          Kind: {const: Cloak}
+          EnergyPerSec: {type: number, exclusiveMinimum: 0}
+      - type: object
+        additionalProperties: false
+        required: [Id, DisplayName, Description, Kind, DurationMs, Reduction]
+        properties:
+          Id: {type: string, pattern: '^[a-z][A-Za-z0-9_]*(?![\s\S])'}
+          DisplayName: {type: string, pattern: '\S'}
+          Description: {type: string, pattern: '\S'}
+          Kind: {const: ShieldBlock}
+          DurationMs: {type: number, exclusiveMinimum: 0, maximum: 3600000}
+          Reduction: {type: number, exclusiveMinimum: 0, maximum: 1}
+      - type: object
+        additionalProperties: false
+        required: [Id, DisplayName, Description, Kind, Range]
+        properties:
+          Id: {type: string, pattern: '^[a-z][A-Za-z0-9_]*(?![\s\S])'}
+          DisplayName: {type: string, pattern: '\S'}
+          Description: {type: string, pattern: '\S'}
+          Kind: {const: Teleport}
+          Range: {type: number, exclusiveMinimum: 0, maximum: 1000000}
+      - type: object
+        additionalProperties: false
         required:
         - Id
         - DisplayName

@@ -136,6 +136,7 @@ public partial class UniverseMapView : HBoxContainer
                 var label = _playerLabels[count];
                 var ship = player.ControlledShip;
                 var alive = ship != null && GodotObject.IsInstanceValid(ship);
+                if (alive && !ship!.ShipRuntime.IsVisibleTo(_world.LocalParticipant?.ControlledShip?.ShipRuntime)) continue;
                 var position = alive ? ship!.Position : player.SpawnOrigin;
                 var rounded = new Vector2I((int)MathF.Round(position.X), (int)MathF.Round(position.Y));
                 var local = ReferenceEquals(player, _world.LocalParticipant);
