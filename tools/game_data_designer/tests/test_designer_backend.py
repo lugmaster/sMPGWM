@@ -87,12 +87,36 @@ class DesignerBackendTests(StoreTest):
             exported = parse_yaml((folder / record['document']).read_bytes())
             self.assertEqual(dict(record['value'], PresentationId='shared_fighter'), at_pointer(exported, record['pointer']))
         stations = parse_yaml((folder / station['document']).read_bytes())['SpaceStations']
-        self.assertTrue(all(row['PresentationId'] == 'updated_station' for row in stations))
+        for row in stations:
+            expected = 'pirate_station' if row['Id'] == 'pirate_station' else 'updated_station'
+            self.assertEqual(expected, row['PresentationId'])
         for record in (profile, ship_profile):
             exported = parse_yaml((folder / record['document']).read_bytes())
             self.assertEqual('shared_blast', at_pointer(exported, record['pointer'])['ExplosionId'])
         explosions = parse_yaml((folder / explosion['document']).read_bytes())
         self.assertEqual('loud_blast', at_pointer(explosions, explosion['pointer'])['SoundId'])
+
+    def test_pirate_station_preserves_ordered_turrets_and_spawner_references_on_rename(self):
+        snapshot = self.store.snapshot()
+        station = self.record(snapshot, 'stations', 'pirate_station')
+        turret = self.record(snapshot, 'items', station['value']['TurretIds'][0])
+        presentation = self.record(snapshot, 'turret_presentations', turret['value']['TurretPresentationId'])
+        spawner = self.record(snapshot, 'agent_spawners', station['value']['SpawnerIds'][0])
+        enemy = self.record(snapshot, 'enemies', spawner['value']['ShipId'])
+        turret['value']['Id'] = 'defense_laser'
+        presentation['value']['Id'] = 'twin_barrel'
+        spawner['value']['Id'] = 'defenders'
+        enemy['value']['Name'] = 'pirate_fighter'
+        result = self.commit(snapshot, [turret, presentation, spawner, enemy])
+        folder = self.exports / result['export']['directory']
+
+        def exported(record):
+            return at_pointer(parse_yaml((folder / record['document']).read_bytes()), record['pointer'])
+
+        self.assertEqual(['defense_laser'] * 4, exported(station)['TurretIds'])
+        self.assertEqual(['defenders'], exported(station)['SpawnerIds'])
+        self.assertEqual('pirate_fighter', exported(spawner)['ShipId'])
+        self.assertEqual('twin_barrel', exported(turret)['TurretPresentationId'])
 
     def test_custom_weapon_presentation_creation_rename_and_export(self):
         base = self.record(self.store.snapshot(), 'weapon_presentations', 'smg_standard')

@@ -75,7 +75,7 @@ public partial class GameWorld
             _stationPool?.Suppress(id);
             QueueStationReconcile();
         }
-        else if (attackerAccountId > 0) RecordStationHit(station, attackerAccountId, simulationTime);
+        else if (attackerAccountId > 0 && station.Definition.HasHubs) RecordStationHit(station, attackerAccountId, simulationTime);
         return result;
     }
 
@@ -95,9 +95,11 @@ public partial class GameWorld
             {
                 var health = runtime.Health;
                 var shield = runtime.Shield;
+                var energy = runtime.Energy;
                 var downtime = runtime.ShieldDowntimeRemaining;
                 runtime.Refresh(time);
-                changed |= health != runtime.Health || shield != runtime.Shield || downtime != runtime.ShieldDowntimeRemaining;
+                changed |= health != runtime.Health || shield != runtime.Shield || energy != runtime.Energy ||
+                    downtime != runtime.ShieldDowntimeRemaining;
             }
             reconcile |= active != station.Active;
             station.Active = active;
@@ -129,7 +131,7 @@ public partial class GameWorld
             if (!planetFound) return false;
             var definition = definitions[snapshot.DefinitionIndex];
             if (snapshot.Health > definition.Health || snapshot.Shield > definition.ShieldCapacity ||
-                snapshot.ShieldDowntimeRemaining > definition.DownTime / 1000) return false;
+                snapshot.Energy > definition.EnergyStorage || snapshot.ShieldDowntimeRemaining > definition.DownTime / 1000) return false;
             try { _ = UniverseChunkCoordinator.ChunkAt(snapshot.Position); }
             catch (ArgumentOutOfRangeException) { return false; }
             if (_stationById.TryGetValue(snapshot.Id, out var current))
@@ -158,10 +160,11 @@ public partial class GameWorld
                     GameplayDefinitions.Current.SpaceStations.All[snapshot.DefinitionIndex], snapshot.LastRefreshTime);
                 _stationById.Add(station.Id, station);
                 _spaceStations.Add(station);
+                InstallStationSpawners(station);
             }
             if (!baseline && !station.Runtime.Destroyed && snapshot.Destroyed && station.Definition.Presentation.Explosion is { } explosion)
                 ExplosionRequested?.Invoke(station.Position, explosion);
-            station.Runtime.Restore(snapshot.Health, snapshot.Shield, snapshot.ShieldDowntimeRemaining, snapshot.LastRefreshTime);
+            station.Runtime.Restore(snapshot.Health, snapshot.Shield, snapshot.Energy, snapshot.ShieldDowntimeRemaining, snapshot.LastRefreshTime);
             station.Active = snapshot.Active;
             station.Revision = snapshot.Revision;
             if (!station.Active) _stationPool?.Suppress(station.Id);
@@ -222,6 +225,7 @@ public partial class GameWorld
         _stationPool?.Dispose();
         _stationPool = null;
         StationAssets = null;
+        ClearStationSpawners();
         _spaceStations.Clear();
         _stationById.Clear();
         _physicalStations.Clear();

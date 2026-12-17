@@ -13,7 +13,7 @@ public sealed class WorldResourceCodecTests
     [Test]
     public void StationRowsRoundTripPermanentDestructionAndRecoveryClock()
     {
-        var station = new SpaceStationSnapshot(12, 0, 8, new Vector2(1200, -42), 0, 0, 6, 21.5, false, true, 44);
+        var station = new SpaceStationSnapshot(12, 0, 8, new Vector2(1200, -42), 0, 0, 12.25, 6, 21.5, false, true, 44);
         using var packet = WorldResourceCodec.Encode("session", 1, true, 0, 1, [], [], [station]);
         AssertScalars(packet);
         Assert.That(WorldResourceCodec.TryDecode(packet, "session", out var decoded), Is.True);
@@ -23,14 +23,14 @@ public sealed class WorldResourceCodecTests
     [Test]
     public void StationUpdatesRejectNegativeFieldsAndMissingRevision()
     {
-        var station = new SpaceStationSnapshot(12, 0, 8, Vector2.Zero, 1200, 0, 6, 21.5, false, false, 44);
+        var station = new SpaceStationSnapshot(12, 0, 8, Vector2.Zero, 1200, 0, 15, 6, 21.5, false, false, 44);
         using var packet = WorldResourceCodec.Encode("session", 1, true, 0, 1, [], [], [station]);
         using var rows = packet[8].AsGodotArray();
         using var row = rows[0].AsGodotArray();
-        foreach (var index in new[] { 0, 1, 2, 5, 6, 7, 8, 11 })
+        foreach (var index in new[] { 0, 1, 2, 5, 6, 7, 8, 9, 12 })
         {
             var original = row[index];
-            row[index] = index == 11 ? 0 : -1;
+            row[index] = index == 12 ? 0 : -1;
             Assert.That(WorldResourceCodec.TryDecode(packet, "session", out _), Is.False, $"Station field {index}");
             row[index] = original;
         }
@@ -42,13 +42,13 @@ public sealed class WorldResourceCodecTests
     {
         var stations = new SpaceStationSnapshot[33];
         for (var i = 0; i < stations.Length; i++)
-            stations[i] = new(i + 1, 0, i, Vector2.Zero, 0, 0, 0, 12, false, true, 2);
+            stations[i] = new(i + 1, 0, i, Vector2.Zero, 0, 0, 0, 0, 12, false, true, 2);
         using var packet = WorldResourceCodec.Encode("session", 1, true, 1, 2, [], [], stations);
         Assert.That(WorldResourceCodec.TryDecode(packet, "session", out var decoded), Is.True);
         Assert.That(decoded.Stations, Is.EqualTo(new[] { stations[32] }));
         using var rows = packet[8].AsGodotArray();
         using var row = rows[0].AsGodotArray();
-        row[9] = true;
+        row[10] = true;
         Assert.That(WorldResourceCodec.TryDecode(packet, "session", out _), Is.False);
     }
 

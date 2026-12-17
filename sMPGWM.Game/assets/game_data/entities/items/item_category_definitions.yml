@@ -124,3 +124,7 @@ Categories:
   DisplayName: Stardust
   Icon: IconsTwo.Delapouite.Sparkles
   Description: "Stardust adds percentage modifiers to equipment."
+- Id: turret
+  DisplayName: Turrets
+  Icon: IconsTwo.Delapouite.LaserTurret
+  Description: "Automatic weapons mounted directly on ships and stations."

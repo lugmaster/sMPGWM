@@ -7,6 +7,7 @@ using sMPGWM.Scripts.VfxSystem;
 namespace sMPGWM.Scripts.GameplayDataSystem;
 
 internal sealed record WeaponCatalogues(PresentationCatalogues Presentations,
+    DefinitionSet<TurretPresentationDefinition> TurretPresentations,
     DefinitionSet<ProjectileDefinition> Projectiles, DefinitionSet<DamageSourceDefinition> DamageSources)
 {
     internal WeaponPresentationDefinition Presentation(string id, WeaponDeliveryType delivery)

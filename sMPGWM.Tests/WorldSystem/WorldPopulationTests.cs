@@ -16,7 +16,7 @@ public sealed class WorldPopulationTests
         var world = context.GameWorld;
         var first = new PlayerSpawnerDefinition(new Vector2(100, 200), 2, 140, .25f, "starter");
         var second = new PlayerSpawnerDefinition(new Vector2(1000, 200), 1, 160, -.5f, "development");
-        var population = new WorldPopulationDefinition(1, [first, second], []);
+        var population = new WorldPopulationDefinition(1, [first, second]);
         world.InstallPopulation(population);
         world.InstallPopulation(population);
         for (var peer = 1; peer <= 5; peer++) world.ApproveSpawn(peer, new PlayerStartupData("fighter"));
@@ -53,9 +53,7 @@ public sealed class WorldPopulationTests
         using var context = new TestWorldContext();
         var world = context.GameWorld;
         Assert.Throws<KeyNotFoundException>(() => world.InstallPopulation(new WorldPopulationDefinition(1,
-            [DevelopmentWorldFixture.DefaultPlayerSpawner with { LoadoutId = "alien_fighter" }], [])));
-        Assert.Throws<ArgumentException>(() => world.InstallPopulation(new WorldPopulationDefinition(1,
-            [DevelopmentWorldFixture.DefaultPlayerSpawner], [new("fighter", Vector2.Zero, 0, 2, 1, 1, 1000, 0)])));
+            [DevelopmentWorldFixture.DefaultPlayerSpawner with { LoadoutId = "alien_fighter" }])));
         Assert.Throws<ArgumentException>(() => world.ApproveSpawn(1, new PlayerStartupData("alien_fighter")));
         Assert.Throws<ArgumentException>(() => world.AgentSpawner.Spawn("fighter", Vector2.Zero, 0, 2));
         Assert.That(world.Entities, Is.Empty);
@@ -63,39 +61,65 @@ public sealed class WorldPopulationTests
     }
 
     [Test]
-    public void MultipleAgentSpawnersKeepIndependentTimingCapsAndCleanup()
+    public void StationSpawnersKeepIndependentTimingCapsAndCleanup()
     {
         using var context = new TestWorldContext();
         var world = context.GameWorld;
-        var left = new Vector2(-1000, 0);
-        var right = new Vector2(1000, 0);
-        world.InstallPopulation(new WorldPopulationDefinition(1, [DevelopmentWorldFixture.DefaultPlayerSpawner],
-            [new AgentSpawnerDefinition("alien_fighter", left, 0, 2, 11, 1, 1000, 0),
-                new AgentSpawnerDefinition("alien_fighter", right, 0, 3, 22, 2, 2000, 0)]));
-        world.StepAgentSpawners(10);
-        Assert.That(world.Entities, Is.Empty, "Installing descriptions must not start gameplay spawning before activation.");
-        world.Population!.ActivateAgentSpawners();
-        world.Population.ActivateAgentSpawners();
+        TestWorldContext.InstallPirateStations(world, 2);
+        var left = world.SpaceStations[0];
+        var right = world.SpaceStations[1];
+        world.StationSpawningPaused = true;
+        world.StepAgentSpawners(15);
+        Assert.That(world.Entities, Is.Empty);
+        world.StationSpawningPaused = false;
+        right.Active = false;
+        world.StepAgentSpawners(14);
+        Assert.That(world.Entities, Is.Empty);
         world.StepAgentSpawners(1);
-        Assert.That(ShipsAt(world, left), Is.EqualTo(1));
-        Assert.That(ShipsAt(world, right), Is.Zero);
-        world.StepAgentSpawners(1);
-        Assert.That(ShipsAt(world, left), Is.EqualTo(1));
-        Assert.That(ShipsAt(world, right), Is.EqualTo(1));
-        world.StepAgentSpawners(2);
-        world.StepAgentSpawners(10);
-        Assert.That(ShipsAt(world, left), Is.EqualTo(1));
-        Assert.That(ShipsAt(world, right), Is.EqualTo(2));
+        Assert.That(ShipsNear(world, left.Position), Is.EqualTo(1));
+        Assert.That(ShipsNear(world, right.Position), Is.Zero);
+        right.Active = true;
+        world.StepAgentSpawners(15);
+        Assert.That(ShipsNear(world, left.Position), Is.EqualTo(2));
+        Assert.That(ShipsNear(world, right.Position), Is.EqualTo(1));
+        world.DamageSpaceStation(left.Id, 1_000_000, 0);
+        Assert.That(left.Runtime.Destroyed, Is.True);
+        foreach (var ship in world.Entities.Values)
+            if (ship.Position.DistanceTo(left.Position) < 1000) ship.ShipRuntime.SetHealthCurrent(0);
+        world.StepAgentSpawners(15);
+        world.StepAgentSpawners(15);
+        Assert.That(ShipsNear(world, left.Position), Is.Zero);
+        Assert.That(ShipsNear(world, right.Position), Is.EqualTo(2));
         foreach (var ship in world.Entities.Values)
         {
-            Assert.That(ship.Agent!.CaptureState().SquadId, Is.EqualTo(ship.GlobalPosition == left ? 11 : 22));
+            Assert.That(ship.Agent!.CaptureState().SquadId, Is.EqualTo(right.Definition.Spawners[0].SquadId));
+            Assert.That(ship.ShipRuntime.FactionId, Is.EqualTo(right.Definition.FactionId));
             Assert.That(ship.Definition.Enemy!.Weapon.Presentation.Id, Is.EqualTo("laser_standard"));
         }
         world.Clear();
         Assert.That(world.Entities, Is.Empty);
         Assert.That(world.ItemStore.IsEmpty, Is.True);
-        world.StepAgentSpawners(10);
+        world.StepAgentSpawners(15);
         Assert.That(world.Entities, Is.Empty);
+    }
+
+    [Test]
+    public void StationSpawnersRestoreTimersAndCountExistingShips()
+    {
+        using var source = new TestWorldContext();
+        using var restored = new TestWorldContext();
+        TestWorldContext.InstallPirateStations(source.GameWorld, 1);
+        source.GameWorld.StepAgentSpawners(15);
+        source.GameWorld.StepAgentSpawners(10);
+        var state = source.GameWorld.CaptureState(1500, 0);
+        var world = restored.GameWorld;
+        world.RestoreState(state);
+        world.StepAgentSpawners(4);
+        Assert.That(world.Entities, Has.Count.EqualTo(1));
+        world.StepAgentSpawners(1);
+        Assert.That(world.Entities, Has.Count.EqualTo(2));
+        world.StepAgentSpawners(15);
+        Assert.That(world.Entities, Has.Count.EqualTo(2));
     }
 
     [Test]
@@ -103,7 +127,9 @@ public sealed class WorldPopulationTests
     {
         using var context = new TestWorldContext(authoritative: false);
         Assert.Throws<InvalidOperationException>(() => context.GameWorld.InstallPopulation(
-            new WorldPopulationDefinition(1, [DevelopmentWorldFixture.DefaultPlayerSpawner], [])));
+            new WorldPopulationDefinition(1, [DevelopmentWorldFixture.DefaultPlayerSpawner])));
+        TestWorldContext.InstallPirateStations(context.GameWorld, 1);
+        context.GameWorld.StepAgentSpawners(30);
         Assert.That(context.GameWorld.Entities, Is.Empty);
         Assert.That(context.GameWorld.ItemStore.IsEmpty, Is.True);
     }
@@ -114,27 +140,26 @@ public sealed class WorldPopulationTests
         using var context = new TestWorldContext();
         var world = context.GameWorld;
         var invalid = new WorldPopulationDefinition(1,
-            [DevelopmentWorldFixture.DefaultPlayerSpawner with { LoadoutId = "missing-loadout" }], []);
+            [DevelopmentWorldFixture.DefaultPlayerSpawner with { LoadoutId = "missing-loadout" }]);
         Assert.Throws<KeyNotFoundException>(() => world.InstallPopulation(invalid));
         Assert.That(world.Population, Is.Null);
         Assert.That(world.Entities, Is.Empty);
         Assert.That(world.ItemStore.IsEmpty, Is.True);
         Assert.DoesNotThrow(() => world.InstallPopulation(new WorldPopulationDefinition(1,
-            [DevelopmentWorldFixture.DefaultPlayerSpawner], [])));
+            [DevelopmentWorldFixture.DefaultPlayerSpawner])));
         world.ApproveSpawn(1, new PlayerStartupData("fighter"));
         Assert.That(world.Players, Has.Count.EqualTo(1));
     }
 
     [Test]
-    public void RestoredWorldKeepsInventoryAndSpawnOriginsWithoutReactivatingFixtureAgents()
+    public void RestoredWorldKeepsInventoryAndSpawnOrigins()
     {
         using var sourceContext = new TestWorldContext();
         using var restoredContext = new TestWorldContext();
         var source = sourceContext.GameWorld;
         var restored = restoredContext.GameWorld;
         var player = new PlayerSpawnerDefinition(new Vector2(1200, 600), 2, 140, .5f, "starter");
-        var population = new WorldPopulationDefinition(1, [player],
-            [new AgentSpawnerDefinition("alien_fighter", Vector2.Zero, 0, 2, 1, 2, 1000, 0)]);
+        var population = new WorldPopulationDefinition(1, [player]);
         source.InstallPopulation(population);
         source.ApproveSpawn(1, new PlayerStartupData("fighter"));
         var ship = source.Players[1].ControlledShip!;
@@ -143,7 +168,6 @@ public sealed class WorldPopulationTests
         var state = source.CaptureState(0, 0);
         restored.RestoreState(state);
         restored.InstallPopulation(population);
-        Assert.Throws<InvalidOperationException>(() => restored.Population!.ActivateAgentSpawners());
         restored.StepAgentSpawners(10);
         Assert.That(restored.Entities, Has.Count.EqualTo(1));
         Assert.That(CargoCount(restored.Players[1].ControlledShip!, "iron_ore"), Is.EqualTo(7));
@@ -155,11 +179,11 @@ public sealed class WorldPopulationTests
         Assert.That(CargoCount(restored.Players[1].ControlledShip!, "iron_ore"), Is.EqualTo(7));
     }
 
-    private static int ShipsAt(GameWorld world, Vector2 position)
+    private static int ShipsNear(GameWorld world, Vector2 position)
     {
         var count = 0;
         foreach (var ship in world.Entities.Values)
-            if (ship.GlobalPosition == position) count++;
+            if (ship.GlobalPosition.DistanceTo(position) < 1000) count++;
         return count;
     }
 

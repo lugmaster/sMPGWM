@@ -45,7 +45,7 @@ public partial class GameWorld
 
     private StationDockingResult? CheckStationContact(ShipController ship, long stationId, out SpaceStationInstance station)
     {
-        if (!TryGetSpaceStation(stationId, out station) || station.Runtime.Destroyed || ship.Docking.ControlsLocked)
+        if (!TryGetSpaceStation(stationId, out station) || !station.Definition.HasHubs || station.Runtime.Destroyed || ship.Docking.ControlsLocked)
             return StationDockingResult.InvalidState;
         if (ship.GlobalPosition.DistanceSquaredTo(station.Position) > StationDockingRules.CommunicationsRadius * StationDockingRules.CommunicationsRadius)
             return StationDockingResult.TooFarAway;

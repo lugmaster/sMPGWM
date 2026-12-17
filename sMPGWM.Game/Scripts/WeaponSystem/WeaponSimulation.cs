@@ -6,6 +6,7 @@ using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.WeaponSystem;
@@ -19,7 +20,7 @@ public sealed class WeaponSimulation : IDisposable
     private readonly HitscanQuery _query = new();
     private readonly ShipController[] _shooters = new ShipController[NetworkSystem.WorldTopology.MaxEntities];
     private long _shooterTopologyRevision = -1;
-    private readonly PendingHit[] _hits = new PendingHit[NetworkSystem.WorldTopology.MaxEntities * WeaponSlotPolicy.MaxSlots + ProjectilePool.Capacity];
+    private PendingHit[] _hits = new PendingHit[NetworkSystem.WorldTopology.MaxEntities * WeaponSlotPolicy.MaxSlots + ProjectilePool.Capacity];
     private readonly Action<ProjectileFlight, HitscanContact> _completeFlight;
     private Guid _session;
     private long _tick;
@@ -67,9 +68,21 @@ public sealed class WeaponSimulation : IDisposable
         while (firstLaunch > 0 && pool.Active[firstLaunch - 1].LaunchTick == tick) firstLaunch--;
         foreach (var ship in shooters)
         {
-            if (ship.ControllingPlayer is { } player ? !ready(player.ControllingPeerId) : !_world.AuthoritativeItems || ship.Agent == null)
-                continue;
-            Fire(ship, tick, session);
+            if (ship.ControllingPlayer is { } player && !ready(player.ControllingPeerId)) continue;
+            if (ship.ControllingPlayer != null || _world.AuthoritativeItems && ship.Agent != null)
+                Fire(ship, tick, session);
+            if (_world.AuthoritativeItems && ship.ShipRuntime is { Turrets: { } turrets, WeaponsAvailable: true })
+                FireTurrets(turrets, ship.GlobalTransform, ship.ShipRuntime.FactionId, ship, null);
+        }
+        if (_world.AuthoritativeItems)
+        {
+            var stations = _world.SpaceStations;
+            for (var i = 0; i < stations.Count; i++)
+            {
+                var station = stations[i];
+                if (!station.Active || station.Turrets is not { } turrets || station.Runtime.Destroyed) continue;
+                FireTurrets(turrets, new Transform2D(0, station.Position), station.Definition.FactionId, null, station);
+            }
         }
         ResolveContacts(tick);
         PresentShots(session, tick, completed, firstLaunch);
@@ -180,7 +193,7 @@ public sealed class WeaponSimulation : IDisposable
             var binding = weapons.GetBinding(i);
             var state = binding.State;
             var targets = binding.Targets & allowed;
-            var requested = enabled && targets != TargetCategories.None && (input.FireMask & binding.Groups) != 0;
+            var requested = enabled && fixtures.Count != 0 && targets != TargetCategories.None && (input.FireMask & binding.Groups) != 0;
             if (!ship.ShipRuntime.PrepareShotAdmission(binding, tick, requested, out var admission)) continue;
             var sequence = checked(state.Sequence + 1);
             var muzzle = (int)((sequence - 1) % fixtures.Count);
@@ -215,12 +228,64 @@ public sealed class WeaponSimulation : IDisposable
             var contact = _query.Cast(origin, origin + direction * (float)binding.Range);
             var target = contact.Target;
             if (!ship.ShipRuntime.CommitShotAdmission(admission)) continue;
-            AcceptedCount++;
-            _hits[_hitCount++] = new(new(session, tick, binding.Id, EntityIndex!(ship.EntityId),
-                ship.ControllingPlayer?.ControlGeneration ?? 0, sequence, binding.Profile, muzzle, origin, contact.Position, contact.Normal, contact.Hit, false),
-                target != null && targets.Allows(ship.ShipRuntime, target.ShipRuntime) ? target : null,
-                contact.StationInstanceId, binding.Values.DamageRequest, AttackerAccountId: attackerAccountId);
+            QueueHitscan(binding, EntityIndex!(ship.EntityId), ship.ControllingPlayer?.ControlGeneration ?? 0,
+                muzzle, origin, contact, target != null && targets.Allows(ship.ShipRuntime, target.ShipRuntime) ? target : null,
+                attackerAccountId);
         }
+    }
+
+    private void FireTurrets(MountedTurrets turrets, Transform2D transform, int faction,
+        ShipController? ship, SpaceStationInstance? station)
+    {
+        var bindings = turrets.Bind(ship?.ShipRuntime);
+        var prepared = false;
+        for (var i = 0; i < bindings.Length; i++)
+        {
+            ref readonly var binding = ref bindings[i];
+            var pivot = transform * turrets.Points[i];
+            var tracking = MountedTurrets.TryAim(_world, pivot, faction, binding.Range, false, out var target);
+            if (ship != null)
+            {
+                if (!ship.ShipRuntime.PrepareShotAdmission(binding, _tick, tracking, out var admission) ||
+                    !ship.ShipRuntime.CommitShotAdmission(admission)) continue;
+            }
+            else if (!AcceptStationShot(station!, binding, tracking)) continue;
+
+            var sequence = binding.State.Sequence;
+            var muzzles = turrets.Weapons[i].TurretPresentation!.MuzzlePoints;
+            var muzzle = (int)((sequence - 1) % muzzles.Count);
+            var origin = pivot + muzzles[muzzle].Rotated((target - pivot).Angle());
+            var direction = (target - origin).Normalized().Rotated(Spread(binding.Id, sequence, binding.SpreadDegrees));
+            if (!prepared)
+            {
+                _query.Prepare(_world, ship?.EntityId ?? string.Empty, faction, TargetCategories.Enemy);
+                prepared = true;
+            }
+            var contact = _query.Cast(origin, origin + direction * (float)binding.Range);
+            QueueHitscan(binding, AcceptedShot.TurretEntity, 0, muzzle, origin, contact, contact.Target,
+                ship?.ControllingPlayer?.Account?.RuntimeId ?? 0);
+        }
+    }
+
+    private bool AcceptStationShot(SpaceStationInstance station, in ShipWeaponController.Binding binding, bool tracking)
+    {
+        var state = binding.State;
+        var speed = binding.Values.AttackSpeed;
+        if (!tracking || !state.CanAccept(_tick, speed)) return state.TryAccept(_tick, speed, tracking);
+        state.ValidateAcceptance(_tick, speed);
+        if (!station.Runtime.TrySpendEnergy(binding.EnergyPerShot)) return state.TryAccept(_tick, speed, false);
+        if (binding.EnergyPerShot > 0) station.Revision = checked(station.Revision + 1);
+        return state.TryAccept(_tick, speed, true);
+    }
+
+    private void QueueHitscan(in ShipWeaponController.Binding binding, int entity, long generation, int muzzle,
+        Vector2 origin, in HitscanContact contact, ShipController? target, long attackerAccountId)
+    {
+        if (_hitCount == _hits.Length) Array.Resize(ref _hits, checked(_hits.Length * 2));
+        AcceptedCount++;
+        _hits[_hitCount++] = new(new(_session, _tick, binding.Id, entity, generation, binding.State.Sequence,
+            binding.Profile, muzzle, origin, contact.Position, contact.Normal, contact.Hit, false),
+            target, contact.StationInstanceId, binding.Values.DamageRequest, AttackerAccountId: attackerAccountId);
     }
 
     public static float Spread(ulong item, long sequence, double degrees)

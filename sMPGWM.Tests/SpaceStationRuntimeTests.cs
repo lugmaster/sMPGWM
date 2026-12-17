@@ -10,6 +10,38 @@ public class SpaceStationRuntimeTests
         Array.Empty<string>()), 0);
 
     [Test]
+    public void TurretsShareStoredEnergyAndPayPassiveDemandDuringElapsedTime()
+    {
+        var pirate = GameplayTestData.Load().SpaceStations.GetById("pirate_station");
+        var station = new SpaceStationRuntime(pirate, 0);
+        Assert.That(station.Energy, Is.EqualTo(pirate.EnergyStorage));
+        Assert.That(station.TrySpendEnergy(pirate.EnergyStorage - 2), Is.True);
+        Assert.That(station.TrySpendEnergy(2), Is.True);
+        Assert.That(station.TrySpendEnergy(2), Is.False);
+        Assert.That(station.Energy, Is.Zero);
+        station.Refresh(1);
+        var expected = pirate.EnergyProduction - pirate.EnergyConsumption - pirate.Turrets.Count * pirate.Turrets[0].EnergyConsumption;
+        Assert.That(station.Energy, Is.EqualTo(expected));
+        station.Refresh(1);
+        Assert.That(station.Energy, Is.EqualTo(expected));
+        station.Refresh(100);
+        Assert.That(station.Energy, Is.EqualTo(pirate.EnergyStorage));
+        station.Damage(double.MaxValue, 100);
+        Assert.That(station.TrySpendEnergy(2), Is.False);
+    }
+
+    [Test]
+    public void PassiveDemandCanDepleteStationAndCannotOverdrawBattery()
+    {
+        var pirate = GameplayTestData.Load().SpaceStations.GetById("pirate_station") with { EnergyProduction = 0 };
+        var station = new SpaceStationRuntime(pirate, 0);
+        station.Refresh(100);
+        Assert.That(station.Energy, Is.Zero);
+        Assert.That(station.TrySpendEnergy(1), Is.False);
+        Assert.That(station.TrySpendEnergy(-1), Is.False);
+    }
+
+    [Test]
     public void RefreshCatchesUpHealthAndShieldAfterDowntimeOnce()
     {
         var station = Create();

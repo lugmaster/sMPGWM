@@ -17,12 +17,13 @@ public static class AsteroidWorldReservations
         var spawnMargin = (float)catalogue.Generation.SpawnClearance + shipRadius;
         foreach (var player in population.Players)
             for (var i = 0; i < 10; i++) result.Add(new(player.Position(i), spawnMargin, "player spawn"));
-        foreach (var agent in population.Agents) result.Add(new(agent.Position, agent.Radius + spawnMargin, "agent spawn"));
         var assets = SpaceStationPreparation.Current ?? throw new InvalidOperationException("Station assets are not ready.");
         foreach (var station in stations)
         {
             var definition = GameplayDefinitions.Current.SpaceStations.All[station.DefinitionIndex];
             var radius = assets.Get(station.DefinitionIndex).Radius;
+            foreach (var spawner in definition.Spawners)
+                result.Add(new(station.Position, spawner.MinimumDistance(radius) + spawner.Radius + spawnMargin, "station agent spawn"));
             foreach (var hub in definition.Presentation.HubPoints) radius = Math.Max(radius, hub.Length() + shipRadius);
             result.Add(new(station.Position, radius + (float)catalogue.Generation.StationClearance, "station and hub approaches"));
         }

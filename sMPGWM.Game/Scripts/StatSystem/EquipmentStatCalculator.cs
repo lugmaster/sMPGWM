@@ -83,7 +83,7 @@ public static class EquipmentStatCalculator
         var productionFraction = 0d;
         var storageFraction = 0d;
         var mass = intrinsicMass;
-        var demand = 0d;
+        var demand = weaponsEnabled ? modifiers.TurretEnergyConsumption : 0;
         var engineDemand = 0d;
         for (var i = 0; i < slots.Count; i++)
         {

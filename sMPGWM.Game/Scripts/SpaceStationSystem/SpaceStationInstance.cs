@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.WeaponSystem;
 
 namespace sMPGWM.Scripts.SpaceStationSystem;
 
@@ -10,6 +11,7 @@ public sealed class SpaceStationInstance
     public Vector2 Position { get; }
     public SpaceStationDefinition Definition => Runtime.Definition;
     public SpaceStationRuntime Runtime { get; }
+    internal MountedTurrets? Turrets { get; }
     public bool Active { get; internal set; }
     public long Revision { get; internal set; } = 1;
 
@@ -25,5 +27,6 @@ public sealed class SpaceStationInstance
         PlanetId = planetId;
         Position = position;
         Runtime = new SpaceStationRuntime(definition, simulationTime);
+        if (definition.Turrets.Count > 0) Turrets = new(definition.Turrets, definition.Presentation.TurretPoints);
     }
 }

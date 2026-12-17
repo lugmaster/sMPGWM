@@ -58,6 +58,19 @@ Select the presentation's `Id` in the top-level `PresentationId` picker in `ship
 
 Open `space_station_presentations` to configure the texture, docking hub points, collider and optional explosion. Choose a `PresentationId` in `space_station_definitions` for each station. Stations can share a presentation while keeping their own icons, stats, recipes and upgrades.
 
+## Arm a station or ship
+
+Open `space_station_definitions` and select `pirate_station` for a working example. Its presentation omits `HubPoints`, so pilots cannot request landing permission. Docking hubs, turret mounts and spawners are independent.
+
+1. In `space_station_presentations` or `ship_presentations`, add `TurretPoints` as offsets from the sprite center. To convert a zero-based pixel index to its center, add 0.5 and subtract half the texture size on each axis. Pixel `[112, 110]` on a 256×256 station becomes `[-15.5, -17.5]`.
+2. In `turret_presentations`, set the sprite, the rotation `Pivot` measured from the top left texture edge and the `MuzzlePoints` relative to the pivot when facing right. Shots alternate between the listed muzzle points.
+3. In `items/turrets`, choose the sprite via `TurretPresentationId` and the firing effects via `PresentationId`. The current turrets are energy-powered hitscan weapons. They target hostile ships automatically.
+4. Assign one `TurretIds` entry per mount in the station, ship or enemy definition, in point order. You can repeat an item. Omit the list or leave it empty to keep all mounts unarmed.
+
+The station starts with a full `EnergyStorage` reserve. Each second it receives `EnergyProduction` and spends its base `EnergyConsumption` plus the passive consumption of each turret. Each accepted shot also spends its `Supply.EnergyPerShot`.
+
+To launch fighters, create an `agent_spawners` entry and select it under the station's `SpawnerIds`. Set `ShipId` to an enemy, `MaximumPopulation` to the live ship limit, `IntervalMs` to the launch interval and `Radius` to the scatter distance beyond the hulls. Each active station runs its own timers and gives launched ships its faction.
+
 ## Configure explosions and sounds
 
 Select an `ExplosionId` in a ship or station presentation. The bundled ships use `explosion_red` and stations use `explosion_big`. Omit the field to disable the explosion.

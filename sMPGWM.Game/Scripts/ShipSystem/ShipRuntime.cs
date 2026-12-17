@@ -74,6 +74,7 @@ public sealed partial class ShipRuntime : IDisposable
     {
         Mechanical = data.Mechanical;
         WeaponFixturePoints = data.Presentation.WeaponFixturePoints;
+        if (data.Turrets.Count > 0) Turrets = new(data.Turrets, data.Presentation.TurretPoints);
         ToolFixturePoint = data.Presentation.ToolFixturePoint;
         if (data.Enemy is not { } enemy) return;
         Enemy = enemy;
@@ -96,6 +97,7 @@ public sealed partial class ShipRuntime : IDisposable
             Array.AsReadOnly(behaviours), Array.AsReadOnly(_conditions.ToArray()))
             { HealthCurrent = _healthSystem.Current,
                 EnemyWeapon = CaptureEnemyWeapon(),
+                Turrets = Turrets?.Capture() ?? [],
                 AttackPermissions = AttackPermissions,
                 WeaponReactivationTick = WeaponReactivationTick,
                 ToolEnergyConsumption = ToolEnergyConsumption,
@@ -189,6 +191,8 @@ public sealed partial class ShipRuntime : IDisposable
 
         RestoreHightech(state, conditionIds.Contains("dead"), definitions);
         RestoreEnemyWeapon(state.EnemyWeapon);
+        if (Turrets == null && state.Turrets.Length != 0) throw new ArgumentException("Unexpected restored turrets.");
+        Turrets?.Restore(state.Turrets);
         _stats.Restore(prepared);
         AttackPermissions = state.AttackPermissions;
         WeaponReactivationTick = state.WeaponReactivationTick;
@@ -467,6 +471,7 @@ public sealed partial class ShipRuntime : IDisposable
         _conditions.Clear();
         _abilityCooldowns.Clear();
         _enemyWeapon?.ReloadFully(resetCooldown: true);
+        Turrets?.ResetCooldowns();
         _healthSystem.Install(ResolvedShipStats.HealthCapacity);
         _shieldSystem.Install(ResolvedShipStats.ShieldCapacity, 0);
         _energySystem.Install(ResolvedShipStats.EnergyStorage, _energySystem.BatteryIdentity, false);
@@ -480,6 +485,7 @@ public sealed partial class ShipRuntime : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (IsAlive) throw new InvalidOperationException("Respawn requires a dead ship.");
+        Turrets?.ResetCooldowns();
         ShipEffectState.RemoveAll();
         _conditions.Clear();
         AfterburnerActive = false;

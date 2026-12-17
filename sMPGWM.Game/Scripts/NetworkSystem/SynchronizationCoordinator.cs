@@ -324,10 +324,18 @@ public partial class SynchronizationCoordinator : Node
 
     public override void _Process(double delta)
     {
-        if (!_active || NetworkManager.IsHost() || !_client.CanPresent) return;
-        NetworkManager.PresentShots(_clock.HostEstimate, _clock.PresentationTick);
-        _remote.RenderEntities(delta, _clock.PresentationTick, GameWorld.Entities);
-        PlayerController.PlayerSession?.ControlledShip?.ShipPresentation.RenderLocal(delta);
+        if (!_active) return;
+        if (!NetworkManager.IsHost())
+        {
+            if (!_client.CanPresent) return;
+            NetworkManager.PresentShots(_clock.HostEstimate, _clock.PresentationTick);
+            _remote.RenderEntities(delta, _clock.PresentationTick, GameWorld.Entities);
+            PlayerController.PlayerSession?.ControlledShip?.ShipPresentation.RenderLocal(delta);
+        }
+        GameWorld.StationPool?.AimTurrets(GameWorld);
+        foreach (var ship in GameWorld.Ships)
+            if (ship.ShipRuntime is { Turrets: not null, WeaponsAvailable: true })
+                ship.ShipPresentation.Turrets?.Aim(GameWorld, ship.ShipRuntime.FactionId);
     }
 
     private void Recover()

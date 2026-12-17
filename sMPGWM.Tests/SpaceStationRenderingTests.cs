@@ -31,9 +31,12 @@ public static class SpaceStationRenderingTests
                 if (body.Role == UniverseBodyRole.Planet) { planetId = body.Id; break; }
             var observer = new Vector2(44342, 389179);
             var position = observer + new Vector2(-233, 200);
-            var definition = GameplayDefinitions.Current.SpaceStations.All[0];
-            Assert.That(world.ApplySpaceStations([new SpaceStationSnapshot(1, 0, planetId, position,
-                definition.Health, definition.ShieldCapacity, 0, 0, false, false, 1)], true), Is.True);
+            var definitions = GameplayDefinitions.Current.SpaceStations;
+            var pirateIndex = definitions.GetIndexById("pirate_station");
+            var piratePosition = observer + new Vector2(233, -180);
+            var service = new SpaceStationInstance(1, 0, planetId, position, definitions.All[0], 0);
+            var pirate = new SpaceStationInstance(2, pirateIndex, planetId, piratePosition, definitions.All[pirateIndex], 0);
+            Assert.That(world.ApplySpaceStations([SpaceStationSnapshot.Capture(service), SpaceStationSnapshot.Capture(pirate)], true), Is.True);
             world.Spawn(new ShipSpawnRecord(1, Guid.NewGuid().ToString("N"), "fighter", observer, 0, Vector2.Zero));
             viewport.AddChild(world);
             var camera = new Camera2D { Position = observer };
@@ -57,11 +60,24 @@ public static class SpaceStationRenderingTests
                 Assert.That(inPhysics, Is.True, "Station activation must exercise deferred reconciliation.");
             }
             await PhysicsStep(1);
+            world.StationPool!.AimTurrets(world);
+            await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             var pool = world.GetNode<Node2D>("SpaceStationPool");
             SpaceStationBody? bodyNode = null;
+            SpaceStationBody? pirateNode = null;
             foreach (var child in pool.GetChildren())
+            {
                 if (child is SpaceStationBody { StationInstanceId: 1 } station) bodyNode = station;
+                if (child is SpaceStationBody { StationInstanceId: 2 } outpost) pirateNode = outpost;
+            }
             Assert.That(bodyNode, Is.Not.Null);
+            Assert.That(pirateNode, Is.Not.Null);
+            for (var index = 0; index < 4; index++)
+            {
+                var mount = pirateNode!.GetNode<Sprite2D>("Turret" + index);
+                Assert.That(mount.IsVisibleInTree(), Is.True);
+                Assert.That(mount.GlobalTransform.X.Dot(mount.GlobalPosition.DirectionTo(observer)), Is.GreaterThan(.99f));
+            }
             var sprite = bodyNode!.GetNode<Sprite2D>("StationSprite");
             Assert.That(sprite.IsVisibleInTree(), Is.True);
             Assert.That(sprite.GetCanvas(), Is.EqualTo(viewport.World2D.Canvas));

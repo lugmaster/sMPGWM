@@ -7,7 +7,7 @@ namespace sMPGWM.Tests.WorldSystem;
 public sealed class SpaceStationRestorationTests
 {
     private static SpaceStationSnapshot Damaged => new(4, 0, 7, new Vector2(32, -40),
-        1200, 0, 6, 2, false, false, 5);
+        1200, 0, 0, 6, 2, false, false, 5);
 
     [Test]
     public void CaptureOwnsDamagedAndDestroyedRowsIndependentlyOfCaller()
@@ -29,6 +29,8 @@ public sealed class SpaceStationRestorationTests
             [Damaged with { Health = 0, Destroyed = true, Active = true }]));
         Assert.Throws<ArgumentException>(() => new RestoredSpaceStationState("content",
             [Damaged with { LastRefreshTime = double.NaN }]));
+        Assert.Throws<ArgumentException>(() => new RestoredSpaceStationState("content",
+            [Damaged with { Energy = double.PositiveInfinity }]));
     }
 
     [Test]

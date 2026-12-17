@@ -19,8 +19,9 @@ public sealed class AgentSpawner(GameWorld world)
     /// <summary>Time between spawns, in milliseconds.</summary>
     public double SpawnInterval { get; set; } = 15000;
     public float Radius { get; set; } = 100;
+    internal float MinimumDistance { get; init; }
 
-    public void Step(double delta)
+    public void Step(double delta, bool enabled = true)
     {
         if (!world.AuthoritativeItems) return;
         if (!double.IsFinite(delta) || delta < 0 || MaximumSpawnAmount < 0 ||
@@ -34,11 +35,11 @@ public sealed class AgentSpawner(GameWorld world)
             if (ship.ShipRuntime.IsAlive) { active++; continue; }
             world.InactivateEntity(ship);
         }
-        if (Request == null) return;
+        if (!enabled || Request == null) return;
         _elapsed = Math.Min(SpawnInterval, _elapsed + delta * 1000);
         if (active >= MaximumSpawnAmount || _elapsed < SpawnInterval || world.Entities.Count >= WorldTopology.MaxEntities) return;
         var angle = (float)Random.Shared.NextDouble() * Mathf.Tau;
-        var distance = Mathf.Sqrt((float)Random.Shared.NextDouble()) * Radius;
+        var distance = MinimumDistance + Mathf.Sqrt((float)Random.Shared.NextDouble()) * Radius;
         var request = Request with { Position = Request.Position + Vector2.FromAngle(angle) * distance };
         ShipController? recycled = null;
         foreach (var ship in _pool)
@@ -59,6 +60,30 @@ public sealed class AgentSpawner(GameWorld world)
         _elapsed = 0;
     }
 
+    internal RestoredAgentSpawnerState Capture(long stationId, string spawnerId)
+    {
+        var entities = new List<string>(_pool.Count);
+        foreach (var ship in _pool)
+            if (GodotObject.IsInstanceValid(ship) && world.Entities.ContainsKey(ship.EntityId))
+                entities.Add(ship.EntityId);
+        return new(stationId, spawnerId, _elapsed, entities.ToArray());
+    }
+
+    internal void Restore(RestoredAgentSpawnerState state, Dictionary<string, ShipController> ships, HashSet<string> assigned)
+    {
+        if (!double.IsFinite(state.ElapsedMs) || state.ElapsedMs < 0 || state.ElapsedMs > SpawnInterval ||
+            state.Entities.Length > MaximumSpawnAmount)
+            throw new ArgumentException("Invalid restored agent spawner state.");
+        _elapsed = state.ElapsedMs;
+        foreach (var id in state.Entities)
+        {
+            if (!assigned.Add(id) || !ships.TryGetValue(id, out var ship) || ship.Agent == null ||
+                ship.Definition.Id != Request!.DefinitionId)
+                throw new ArgumentException("Invalid restored station agent.");
+            _pool.Add(ship);
+        }
+    }
+
     internal void Clear()
     {
         foreach (var ship in _pool)
@@ -71,7 +96,7 @@ public sealed class AgentSpawner(GameWorld world)
     public ShipController Spawn(string definition, Vector2 position, float rotation, int faction) =>
         Spawn(new HostileSpawnRequest(definition, position, rotation, faction));
 
-    internal static ShipDefinition GetDefinition(string id)
+    private static ShipDefinition GetDefinition(string id)
     {
         var definition = GameplayDefinitions.Current.Ships.GetById(id);
         if (definition.Enemy == null) throw new ArgumentException($"'{id}' is not an enemy definition.");

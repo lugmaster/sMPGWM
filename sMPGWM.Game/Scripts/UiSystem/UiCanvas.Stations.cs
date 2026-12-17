@@ -92,7 +92,7 @@ public partial class UiCanvas
             (_sensors?.SelectedTarget?.Station?.Id != _communications.StationId || ship.Docking.ControlsLocked))
             _communications.Close();
         var hint = ship.Docking.IsDocked ? 3 : ship.Docking.ControlsLocked ? 2 : ship.Docking.HasPermission ? 1 :
-            _sensors?.SelectedTarget?.Station != null ? 0 : -1;
+            _sensors?.SelectedTarget?.Station?.Definition.HasHubs == true ? 0 : -1;
         if (hint == _stationHintState) return;
         _stationHintState = hint;
         RefreshStationHint();
@@ -165,7 +165,7 @@ public partial class UiCanvas
         }
         if (input.IsActionPressed("Communications", true, true))
         {
-            if (!input.IsEcho() && !_communications.IsRetraction && _sensors?.SelectedTarget?.Station is { } station)
+            if (!input.IsEcho() && !_communications.IsRetraction && _sensors?.SelectedTarget?.Station is { Definition.HasHubs: true } station)
                 _communications.Open(station.Id, station.Definition.DisplayName);
             return true;
         }

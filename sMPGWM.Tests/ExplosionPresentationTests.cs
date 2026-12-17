@@ -289,7 +289,7 @@ public sealed class ExplosionPresentationTests
         foreach (var planet in universe.Bodies)
             if (planet.Role == UniverseBodyRole.Planet)
                 return new(1, 0, planet.Id, planet.Position + new Vector2(10000, 0),
-                    1200, 0, 6, 2, false, false, 1);
+                    1200, 0, 0, 6, 2, false, false, 1);
         throw new AssertionException("Test universe requires a planet.");
     }
 }

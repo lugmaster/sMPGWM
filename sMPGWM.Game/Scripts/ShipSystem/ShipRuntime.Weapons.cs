@@ -11,6 +11,7 @@ namespace sMPGWM.Scripts.ShipSystem;
 public sealed partial class ShipRuntime
 {
     private WeaponRuntimeState? _enemyWeapon;
+    internal MountedTurrets? Turrets { get; }
     internal ulong EnemyWeaponId { get; private set; }
     public TargetCategories AttackPermissions { get; private set; }
     public long WeaponReactivationTick { get; private set; }
@@ -121,7 +122,7 @@ public sealed partial class ShipRuntime
         admission = default;
         var state = binding.State;
         var values = binding.Values;
-        var eligible = values.AttackSpeed > 0 && requested && WeaponsAvailable && WeaponFixturePoints.Count != 0;
+        var eligible = values.AttackSpeed > 0 && requested && WeaponsAvailable;
         if (eligible && state.Capacity > 0 && state.Rounds == 0)
             state.TryStartReload(tick, values.ReloadDurationTicks);
         if (!eligible || !state.CanAccept(tick, binding.Values.AttackSpeed))

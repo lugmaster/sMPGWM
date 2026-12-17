@@ -70,6 +70,8 @@ internal static class LoadoutDefinitionValidator
             if (!ids.Add(entry.ItemId)) throw new ArgumentException($"{inventory.DisplayName} inventory: duplicate item '{entry.ItemId}'.");
             if (!items.TryGetById(entry.ItemId, out var item))
                 throw new ArgumentException($"{inventory.DisplayName} inventory: missing required item '{entry.ItemId}'.");
+            if (item.CategoryId == "turret")
+                throw new ArgumentException($"Mounted turret '{item.Id}' cannot be placed in starting cargo.");
             if (entry.QualityId != null && (item is not IngredientItemDefinition ingredient ||
                 catalogues != null && !EquipmentUpgradeRules.Qualities(ingredient, catalogues).TryGetById(entry.QualityId, out _)))
                 throw new ArgumentException($"{inventory.DisplayName} inventory: invalid QualityId '{entry.QualityId}' for '{entry.ItemId}'.");

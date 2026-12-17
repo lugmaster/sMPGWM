@@ -87,7 +87,8 @@ public partial class NetworkManager
     {
         if (!IsHost() || SynchronizationCoordinator == null || shot.Session != SynchronizationCoordinator.Session ||
             !ShotEventCodec.IsValid(shot, ShotProfileCount)) return;
-        if (ResolveNetworkEntity(shot.Entity) is { } entity && GameWorld.Entities.TryGetValue(entity, out var ship))
+        if (shot.IsTurret) ShotReceived?.Invoke(shot, null, shot.Tick);
+        else if (ResolveNetworkEntity(shot.Entity) is { } entity && GameWorld.Entities.TryGetValue(entity, out var ship))
             ShotReceived?.Invoke(shot, ship, shot.Tick);
         if (_stagedShotCount == ShotStagingCapacity) { ShotStagingDrops++; return; }
         _stagedShots[_stagedShotCount++] = shot;
@@ -143,13 +144,16 @@ public partial class NetworkManager
         {
             var shot = _pendingShots[i];
             ShipController? ship = null;
-            if (ResolveNetworkEntity(shot.Entity) is { } entity) GameWorld.Entities.TryGetValue(entity, out ship);
+            if (!shot.IsTurret && ResolveNetworkEntity(shot.Entity) is { } entity) GameWorld.Entities.TryGetValue(entity, out ship);
             var timeline = ship?.LocallyControlled == true ? localTick : remoteTick;
-            var expired = shot.Tick <= WeaponBaselineCutoff || (ship == null ? localTick - shot.Tick > 30 : timeline - shot.Tick > 30);
-            if (!expired && (ship == null || timeline < shot.Tick)) continue;
+            var unresolved = ship == null && !shot.IsTurret;
+            var expired = shot.Tick <= WeaponBaselineCutoff || (unresolved ? localTick : timeline) - shot.Tick > 30;
+            if (!expired && (unresolved || timeline < shot.Tick)) continue;
             _pendingShots[i] = _pendingShots[--_pendingShotCount];
             _pendingShots[_pendingShotCount] = default;
-            if (!expired && ship != null) ship.ApplyAcceptedShotEvent(shot, timeline, ShotReceived);
+            if (expired) continue;
+            if (shot.IsTurret) ShotReceived?.Invoke(shot, null, timeline);
+            else ship!.ApplyAcceptedShotEvent(shot, timeline, ShotReceived);
         }
     }
 

@@ -80,7 +80,9 @@ public static class ShotEventCodec
     public static bool IsValid(in AcceptedShot shot, int profileCount) =>
         profileCount is > 0 and <= MaxProfiles && shot.Profile >= 0 && shot.Profile < profileCount &&
         shot.Session != Guid.Empty && shot.Tick >= 0 && shot.Tick <= SnapshotEnvelope.MaxTick &&
-        shot.Item is > 0 and <= long.MaxValue && shot.Entity > 0 && shot.Generation >= 0 && shot.Generation <= SnapshotEnvelope.MaxTick &&
+        shot.Item is > 0 and <= long.MaxValue &&
+        (shot.IsTurret ? shot.Generation == 0 && shot.Muzzle < VfxSystem.TurretPresentationDefinition.MaxMuzzles :
+            shot.Entity > 0 && shot.Generation >= 0 && shot.Generation <= SnapshotEnvelope.MaxTick) &&
         shot.Sequence > 0 && shot.Sequence < long.MaxValue && shot.Muzzle >= 0 &&
         shot.Origin.IsFinite() && shot.Endpoint.IsFinite() && shot.Normal.IsFinite() && (!shot.ShieldContact || shot.Hit) &&
         (!shot.Hit || shot.Normal.LengthSquared() is >= .99f and <= 1.01f);

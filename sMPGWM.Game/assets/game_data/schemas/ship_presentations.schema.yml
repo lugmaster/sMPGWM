@@ -64,6 +64,15 @@ properties:
               type: number
               minimum: -3.4028234663852886e+38
               maximum: 3.4028234663852886e+38
+        TurretPoints:
+          description: Local turret mounts relative to the ship origin, in TurretIds order.
+          type: array
+          maxItems: 16
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items: {type: number, minimum: -3.4028234663852886e+38, maximum: 3.4028234663852886e+38}
         ColliderPoints:
           type: array
           minItems: 3

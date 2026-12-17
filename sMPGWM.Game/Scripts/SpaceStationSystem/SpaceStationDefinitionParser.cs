@@ -4,18 +4,22 @@ using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
+using sMPGWM.Scripts.WeaponSystem;
+using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.SpaceStationSystem;
 
 internal static class SpaceStationDefinitionParser
 {
     internal static SpaceStationDefinition Parse(JToken token, Func<string, IconDefinition> resolveIcon,
-        DefinitionSet<SpaceStationPresentationDefinition> presentations)
+        DefinitionSet<SpaceStationPresentationDefinition> presentations,
+        DefinitionSet<ItemDefinition>? items = null, DefinitionSet<AgentSpawnerDefinition>? spawners = null)
     {
         if (token is not JObject row) throw new ArgumentException("Expected station object.");
         foreach (var property in row.Properties())
             if (property.Name is not ("Id" or "Name" or "Description" or "PresentationId" or "Icon" or
                 "Mass" or "Health" or "HealthRegeneration" or "FactionId" or "ToleratedHits" or "HitResetTime" or "LandingFine" or
+                "EnergyProduction" or "EnergyConsumption" or "EnergyStorage" or "SpawnerIds" or "TurretIds" or
                 "ShieldCapacity" or "RechargeTime" or "DownTime" or "CraftingRecipeIds" or "UpgradeEquipmentCategoryIds"))
                 throw new ArgumentException("Unknown station field: " + property.Name);
         string Text(string field) => row[field]?.Type == JTokenType.String &&
@@ -59,11 +63,21 @@ internal static class SpaceStationDefinitionParser
         var reset = Number(row["HitResetTime"], "HitResetTime");
         if (reset <= 0) throw new ArgumentException("Invalid station HitResetTime");
         if (health <= 0 || shield > 0 && recharge <= 0) throw new ArgumentException("Invalid station capacity or recharge time.");
+        var spawnerIds = row.ContainsKey("SpawnerIds") ? EquipmentCatalogueLoader.Strings(row, "SpawnerIds") : Array.Empty<string>();
+        var resolvedSpawners = new AgentSpawnerDefinition[spawnerIds.Count];
+        for (var i = 0; i < spawnerIds.Count; i++)
+            if (spawners == null || !spawners.TryGetById(spawnerIds[i], out resolvedSpawners[i]))
+                throw new ArgumentException($"Station '{Text("Id")}' references unknown SpawnerIds entry '{spawnerIds[i]}'.");
         return new SpaceStationDefinition(Text("Id"), Text("Name"), Text("Description"), resolveIcon(Text("Icon")),
             presentation, Number(row["Mass"], "Mass"), health,
             Number(row["HealthRegeneration"], "HealthRegeneration"), shield, recharge, Number(row["DownTime"], "DownTime"), recipeIds)
         {
             FactionId = Integer("FactionId", 0),
+            EnergyProduction = Number(row["EnergyProduction"], "EnergyProduction"),
+            EnergyConsumption = Number(row["EnergyConsumption"], "EnergyConsumption"),
+            EnergyStorage = Number(row["EnergyStorage"], "EnergyStorage"),
+            Spawners = Array.AsReadOnly(resolvedSpawners),
+            Turrets = TurretLoadout.Parse(row, presentation.TurretPoints.Count, items),
             ToleratedHits = Integer("ToleratedHits", 0, int.MaxValue - 1),
             HitResetTime = reset,
             LandingFine = Integer("LandingFine", 1),

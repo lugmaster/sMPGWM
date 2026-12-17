@@ -14,6 +14,7 @@ public sealed record ShipPresentationDefinition : GameplayDefinition
     public string ColliderType { get; }
     public IReadOnlyList<Vector2> ColliderPoints { get; }
     public IReadOnlyList<Vector2> WeaponFixturePoints { get; }
+    public IReadOnlyList<Vector2> TurretPoints { get; private init; } = Array.Empty<Vector2>();
     public Vector2 ToolFixturePoint { get; }
 
     private ShipPresentationDefinition(string id, string texturePath, string colliderType, Vector2[] colliderPoints,
@@ -32,7 +33,7 @@ public sealed record ShipPresentationDefinition : GameplayDefinition
         if (token is not JObject row) throw new ArgumentException("Expected a ship presentation object.");
         foreach (var property in row.Properties())
             if (property.Name is not ("Id" or "TexturePath" or "ExplosionId" or "ColliderType" or "ColliderPoints" or
-                "WeaponFixturePoints" or "ToolFixturePoint"))
+                "WeaponFixturePoints" or "ToolFixturePoint" or "TurretPoints"))
                 throw new ArgumentException("Unknown ship presentation field: " + property.Name);
 
         string Text(string field) => row[field]?.Type == JTokenType.String &&
@@ -51,7 +52,9 @@ public sealed record ShipPresentationDefinition : GameplayDefinition
             GameplayDefinitionParser.Points(row, "WeaponFixturePoints", 1),
             GameplayDefinitionParser.Point(row["ToolFixturePoint"], "ToolFixturePoint"))
         {
-            Explosion = GameplayDefinitionParser.OptionalReference(row, "ExplosionId", explosions)
+            Explosion = GameplayDefinitionParser.OptionalReference(row, "ExplosionId", explosions),
+            TurretPoints = row.ContainsKey("TurretPoints")
+                ? Array.AsReadOnly(GameplayDefinitionParser.Points(row, "TurretPoints", 0)) : Array.Empty<Vector2>()
         };
     }
 

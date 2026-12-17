@@ -18,11 +18,19 @@ public static class WorldStationPopulation
             foreach (var player in population.Players)
                 for (var slot = 0; slot < 10; slot++)
                     if (position.DistanceSquaredTo(player.Position(slot)) < (radius + 256) * (radius + 256)) return false;
-            foreach (var agent in population.Agents)
-                if (position.DistanceSquaredTo(agent.Position) < (radius + agent.Radius + 256) * (radius + agent.Radius + 256)) return false;
             return true;
         }
-        var stations = SpaceStationPlacement.GenerateServices(universe, definitions, index => assets.Get(index).Radius, Clear);
+        var radii = new float[definitions.Count];
+        for (var index = 0; index < definitions.Count; index++)
+        {
+            var hull = assets.Get(index).Radius;
+            radii[index] = hull;
+            foreach (var spawner in definitions[index].Spawners)
+                radii[index] = Math.Max(radii[index], spawner.MinimumDistance(hull) + spawner.Radius);
+        }
+        int? fixtureIndex = population?.SpawnStationId is { } id
+            ? GameplayDefinitions.Current.SpaceStations.GetIndexById(id) : null;
+        var stations = SpaceStationPlacement.GenerateServices(universe, definitions, index => radii[index], Clear, fixtureIndex);
         var snapshots = new SpaceStationSnapshot[stations.Length];
         for (var i = 0; i < snapshots.Length; i++) snapshots[i] = SpaceStationSnapshot.Capture(stations[i]);
         return snapshots;

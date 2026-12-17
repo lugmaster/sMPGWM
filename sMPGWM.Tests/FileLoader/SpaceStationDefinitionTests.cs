@@ -17,6 +17,57 @@ public class SpaceStationDefinitionTests
         SpaceStationDefinitionParser.Parse(row, _ => new IconDefinition(), GameplayTestData.LoadStationPresentations());
 
     [Test]
+    public void PirateStationArmsFourOrderedMountsAndLaunchesFightersWithoutDockingHubs()
+    {
+        var data = GameplayTestData.Load();
+        var pirate = data.SpaceStations.GetById("pirate_station");
+        Assert.That(pirate.HasHubs, Is.False);
+        Assert.That(pirate.FactionId, Is.EqualTo(2));
+        Assert.That(pirate.Spawners, Has.Count.EqualTo(1));
+        Assert.That(pirate.Spawners[0], Is.SameAs(data.AgentSpawners.GetById("pirate_fighters")));
+        Assert.That(pirate.Presentation.TexturePath, Is.EqualTo("res://assets/mocks/building_spacestation_pirate.png"));
+        Assert.That(pirate.Turrets, Has.Count.EqualTo(4));
+        Assert.That(pirate.Presentation.TurretPoints, Has.Count.EqualTo(4));
+        var pixels = new Godot.Vector2[] { new(112, 110), new(143, 110), new(112, 145), new(143, 145) };
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            Assert.That(pirate.Turrets[i], Is.SameAs(data.Items.GetById("laser_turret_mk1")));
+            Assert.That(pirate.Presentation.TurretPoints[i], Is.EqualTo(pixels[i] - new Godot.Vector2(127.5f, 127.5f)));
+        }
+    }
+
+    [Test]
+    public void StationsCanOmitHubsTurretsAndSpawnersIndependently()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "space_station_definitions.yml") return;
+            var pirate = GameplayTestData.Find((JArray)document["SpaceStations"]!, "pirate_station");
+            pirate.Remove("SpawnerIds");
+            pirate.Remove("TurretIds");
+        });
+        var station = data.SpaceStations.GetById("pirate_station");
+        Assert.That(station.HasHubs, Is.False);
+        Assert.That(station.Spawners, Is.Empty);
+        Assert.That(station.Turrets, Is.Empty);
+        Assert.That(data.SpaceStations.GetById("trading_station").Presentation.TurretPoints, Is.Empty);
+    }
+
+    [TestCase("SpawnerIds", "['unknown_spawner']")]
+    [TestCase("TurretIds", "['laser_turret_mk1']")]
+    [TestCase("TurretIds", "['laser_mk1', 'laser_mk1', 'laser_mk1', 'laser_mk1']")]
+    public void InvalidStationLoadoutReferencesReportTheStationSource(string field, string values)
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "space_station_definitions.yml")
+                GameplayTestData.Find((JArray)document["SpaceStations"]!, "pirate_station")[field] = JArray.Parse(values);
+        }));
+        Assert.That(error!.CatalogueSource, Is.EqualTo(GameplayCatalogueLoader.SpaceStationSource));
+        Assert.That(error.Message, Does.Contain(field));
+    }
+
+    [Test]
     public void StationCanSelectItsOwnPresentationAndPreservesOrderedDockingPoints()
     {
         var data = GameplayTestData.Load(edit: (file, document) =>
@@ -50,6 +101,9 @@ public class SpaceStationDefinitionTests
 
     [TestCase("RechargeTime", 0)]
     [TestCase("HealthRegeneration", -1)]
+    [TestCase("EnergyProduction", -1)]
+    [TestCase("EnergyConsumption", -1)]
+    [TestCase("EnergyStorage", double.PositiveInfinity)]
     [TestCase("FactionId", -1)]
     [TestCase("ToleratedHits", 1.5)]
     [TestCase("HitResetTime", 0)]

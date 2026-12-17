@@ -44,8 +44,43 @@ public sealed class SpaceStationReplicationTests
         foreach (var planet in universe.Bodies)
             if (planet.Role == UniverseBodyRole.Planet)
                 return new(1, 0, planet.Id, planet.Position + new Vector2(10000, 0),
-                    1200, 0, 6, 2, false, false, 1);
+                    1200, 0, 0, 6, 2, false, false, 1);
         throw new InvalidOperationException("Test universe requires a planet.");
+    }
+
+    [Test]
+    public void PirateStationEnergySurvivesJoinAndHostRestorationAndRejectsOvercharge()
+    {
+        var host = new GameWorld { AuthoritativeItems = true };
+        var client = new GameWorld();
+        var restored = new GameWorld { AuthoritativeItems = true };
+        try
+        {
+            var initial = InstallUniverse(host);
+            client.InstallUniverse(host.Universe!);
+            var definitions = GameplayDefinitions.Current.SpaceStations;
+            var index = definitions.GetIndexById("pirate_station");
+            var pirate = definitions.All[index];
+            var row = initial with { DefinitionIndex = index, Health = pirate.Health, Energy = 13.5 };
+            Assert.That(host.ApplySpaceStations([row], true), Is.True);
+            var publisher = new WorldResourceReplication();
+            publisher.PrepareBaseline(host);
+            using var wire = publisher.EncodeChunk("session", 0);
+            Assert.That(WorldResourceCodec.TryDecode(wire, "session", out var packet), Is.True);
+            Assert.That(new WorldResourceReplication().Apply(packet, client), Is.EqualTo(WorldResourceAdmission.Complete));
+            Assert.That(client.SpaceStations[0].Runtime.Energy, Is.EqualTo(13.5));
+            var invalid = row with { Revision = 2, Energy = pirate.EnergyStorage + 1 };
+            Assert.That(client.ApplySpaceStations([invalid], false), Is.False);
+            Assert.That(client.SpaceStations[0].Runtime.Energy, Is.EqualTo(13.5));
+            restored.RestoreState(host.CaptureState(120, 0));
+            Assert.That(restored.SpaceStations[0].Runtime.Energy, Is.EqualTo(13.5));
+        }
+        finally
+        {
+            host.Clear(); host.Free();
+            client.Clear(); client.Free();
+            restored.Clear(); restored.Free();
+        }
     }
 
     [Test]

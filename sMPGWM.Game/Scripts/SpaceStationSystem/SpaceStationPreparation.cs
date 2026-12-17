@@ -3,12 +3,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using Godot;
 using sMPGWM.Scripts.GameFlowSystem;
+using sMPGWM.Scripts.ItemSystem;
 
 namespace sMPGWM.Scripts.SpaceStationSystem;
 
 public static class SpaceStationPreparation
 {
-    private const string Profile = "space-stations-native-centered-v1;" + SpaceStationColliderBuilder.ProfileVersion;
+    private const string Profile = "space-stations-native-centered-v2;" + SpaceStationColliderBuilder.ProfileVersion;
     public static PreparedSpaceStationCatalogue? Current { get; private set; }
     public static string Checksum => Current?.Checksum ?? string.Empty;
 
@@ -45,16 +46,33 @@ public static class SpaceStationPreparation
                 inputs.Add(prefix + ":shield", definition.ShieldCapacity.ToString("R", CultureInfo.InvariantCulture));
                 inputs.Add(prefix + ":recharge", definition.RechargeTime.ToString("R", CultureInfo.InvariantCulture));
                 inputs.Add(prefix + ":downtime", definition.DownTime.ToString("R", CultureInfo.InvariantCulture));
+                inputs.Add(prefix + ":energyProduction", definition.EnergyProduction.ToString("R", CultureInfo.InvariantCulture));
+                inputs.Add(prefix + ":energyConsumption", definition.EnergyConsumption.ToString("R", CultureInfo.InvariantCulture));
+                inputs.Add(prefix + ":energyStorage", definition.EnergyStorage.ToString("R", CultureInfo.InvariantCulture));
                 inputs.Add(prefix + ":faction", definition.FactionId.ToString(CultureInfo.InvariantCulture));
                 inputs.Add(prefix + ":toleratedHits", definition.ToleratedHits.ToString(CultureInfo.InvariantCulture));
                 inputs.Add(prefix + ":hitResetTime", definition.HitResetTime.ToString("R", CultureInfo.InvariantCulture));
                 inputs.Add(prefix + ":landingFine", definition.LandingFine.ToString(CultureInfo.InvariantCulture));
-                inputs.Add(prefix + ":hubs", presentation.HubPoints.Count.ToString(CultureInfo.InvariantCulture));
-                for (var hub = 0; hub < presentation.HubPoints.Count; hub++)
+                AddPoints(inputs, prefix + ":hub:", presentation.HubPoints);
+                AddPoints(inputs, prefix + ":turretPoint:", presentation.TurretPoints);
+                for (var index = 0; index < definition.Turrets.Count; index++)
                 {
-                    var point = presentation.HubPoints[hub];
-                    inputs.Add(prefix + ":hub:" + hub.ToString(CultureInfo.InvariantCulture),
-                        point.X.ToString("R", CultureInfo.InvariantCulture) + "," + point.Y.ToString("R", CultureInfo.InvariantCulture));
+                    var weapon = definition.Turrets[index];
+                    var key = prefix + ":turret:" + index.ToString(CultureInfo.InvariantCulture);
+                    var mount = weapon.TurretPresentation!;
+                    var shotCost = weapon.Supply is EnergySupplyDefinition supply ? supply.EnergyPerShot : 0;
+                    inputs.Add(key, string.Create(CultureInfo.InvariantCulture,
+                        $"{weapon.Id},{weapon.DamageSource},{weapon.Damage:R},{weapon.AttackSpeed:R},{weapon.Range:R},{weapon.SpreadDegrees:R},{weapon.EnergyConsumption:R},{shotCost:R}"));
+                    inputs.Add(key + ":presentation", string.Create(CultureInfo.InvariantCulture,
+                        $"{mount.Id},{mount.TexturePath},{mount.Pivot.X:R},{mount.Pivot.Y:R}"));
+                    AddPoints(inputs, key + ":muzzle:", mount.MuzzlePoints);
+                }
+                for (var index = 0; index < definition.Spawners.Count; index++)
+                {
+                    var spawner = definition.Spawners[index];
+                    inputs.Add(prefix + ":spawner:" + index.ToString(CultureInfo.InvariantCulture),
+                        string.Create(CultureInfo.InvariantCulture,
+                            $"{spawner.Id},{spawner.ShipId},{spawner.SquadId},{spawner.MaximumPopulation},{spawner.IntervalMs:R},{spawner.Radius:R}"));
                 }
                 inputs.Add(prefix + ":pixels", prepared.PixelChecksum);
                 inputs.Add(prefix + ":dimensions", string.Create(CultureInfo.InvariantCulture, $"{prepared.Size.X}x{prepared.Size.Y}"));
@@ -67,6 +85,13 @@ public static class SpaceStationPreparation
             foreach (var asset in byPresentation.Values) asset.Dispose();
             throw;
         }
+    }
+
+    private static void AddPoints(Dictionary<string, string> inputs, string prefix, IReadOnlyList<Vector2> points)
+    {
+        for (var i = 0; i < points.Count; i++)
+            inputs.Add(prefix + i.ToString(CultureInfo.InvariantCulture),
+                string.Create(CultureInfo.InvariantCulture, $"{points[i].X:R},{points[i].Y:R}"));
     }
 
     private static PreparedSpaceStationAssets PreparePresentation(SpaceStationPresentationDefinition presentation)

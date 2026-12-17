@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 
 namespace sMPGWM.Scripts.WorldSystem;
@@ -8,6 +9,17 @@ public sealed class RestoredSpaceStationState
 {
     public string ContentChecksum { get; }
     public IReadOnlyList<SpaceStationSnapshot> Stations { get; }
+    internal RestoredAgentSpawnerState[] Spawners { get; private init; } = [];
+    internal Dictionary<long, ItemEntity[]> Turrets { get; } = new();
+
+    internal static RestoredSpaceStationState Capture(GameWorld world)
+    {
+        var saved = new RestoredSpaceStationState(SpaceStationPreparation.Checksum, world.CaptureSpaceStations())
+            { Spawners = world.CaptureStationSpawners() };
+        foreach (var station in world.SpaceStations)
+            if (station.Turrets is { } turrets) saved.Turrets.Add(station.Id, turrets.Capture());
+        return saved;
+    }
 
     public RestoredSpaceStationState(string contentChecksum, IReadOnlyList<SpaceStationSnapshot> stations)
     {

@@ -27,9 +27,12 @@ public sealed class EnergySystem
 
     internal void RefreshPower(double production, double demand) => Depleted = IsDepleted(Current, production, demand);
 
-    internal void Advance(double capacity, double production, double demand, SimulationStep step)
+    internal void Advance(double capacity, double production, double demand, SimulationStep step) =>
+        Advance(capacity, production, demand, step.DeltaSeconds);
+
+    internal void Advance(double capacity, double production, double demand, double elapsed)
     {
-        var delta = (production - demand) * step.DeltaSeconds;
+        var delta = (production - demand) * elapsed;
         Current = delta >= 0 ? Current + Math.Min(delta, capacity - Current) : Math.Max(0, Current + delta);
         RefreshPower(production, demand);
     }

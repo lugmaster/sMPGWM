@@ -67,11 +67,12 @@ public partial class RadarControl : Control
                 ? Math.Min(Math.Max(0, radius - 4), length / _sensors.Range * radius) / length : 0;
             var point = center + offset * (float)scale;
             WriteStationDiamond(point, 3);
-            DrawColoredPolygon(_stationDiamond.AsSpan(0, 4), SensorPalette.Station, ReadOnlySpan<Vector2>.Empty, null);
+            var color = SensorPalette.StationColor(observer.ShipRuntime.FactionId, station.Definition.FactionId);
+            DrawColoredPolygon(_stationDiamond.AsSpan(0, 4), color, ReadOnlySpan<Vector2>.Empty, null);
             if (ReferenceEquals(station, _sensors.SelectedTarget?.Station))
             {
                 WriteStationDiamond(point, 6);
-                DrawPolyline(_stationDiamond, SensorPalette.Station, 1, true);
+                DrawPolyline(_stationDiamond, color, 1, true);
             }
         }
         foreach (var sample in _sensors.CloakPings)

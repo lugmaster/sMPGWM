@@ -50,7 +50,8 @@ internal static class GameSessionFactory
         SpaceStationSystem.SpaceStationPreparation.Prepare(GameplayDefinitions.Current.SpaceStations.All);
         var gameWorld = new GameWorld
         {
-            Name = nameof(GameWorld), AuthoritativeItems = startup.Role == NetworkRole.Host
+            Name = nameof(GameWorld), AuthoritativeItems = startup.Role == NetworkRole.Host,
+            StationSpawningPaused = true
         };
         scope.Defer(() => ReleaseNode(gameWorld));
         scope.Defer(gameWorld.Clear);
@@ -68,7 +69,7 @@ internal static class GameSessionFactory
         var asteroidAssets = AsteroidPreparation.Current ?? throw new InvalidOperationException("Asteroid assets are not ready.");
         if (startup.Role == NetworkRole.Host)
         {
-            initialization.Report(66, "Population: preparing player and agent loadouts");
+            initialization.Report(66, "Population: preparing player loadouts");
             gameWorld.InstallPopulation(startup.Population ?? UniversePopulation.AtSpawn(DevelopmentWorldFixture.Create(
                 GameConfigSystem.GameConfig.UseDevLoadout, GameConfigSystem.GameConfig.UseDevSpawningFixture,
                 0), gameWorld.Universe!.SpawnPosition));
@@ -268,14 +269,10 @@ internal static class GameSessionFactory
                 await initialization.PrepareInventory(cancellation => canvas.PrepareInventoryPresentationAsync(cancellation,
                     step => initialization.Report(95, step)));
                 if (sessionReleased || coordinator.SessionInitialization.Stage != SessionInitializationStage.InventoryReady) return;
-                bindings.VerifyReady();
                 coordinator.SessionInitialization.Synchronize(() =>
                 {
-                    if (startup.Role == NetworkRole.Host && startup.RestoredWorldState == null)
-                    {
-                        initialization.Report(99, "Population: activating agent spawners");
-                        gameWorld.Population!.ActivateAgentSpawners();
-                    }
+                    bindings.VerifyReady();
+                    gameWorld.StationSpawningPaused = false;
                 });
             }
             catch (Exception error)

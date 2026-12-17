@@ -16,6 +16,7 @@ using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using sMPGWM.Scripts.VfxSystem;
+using sMPGWM.Scripts.WorldSystem;
 
 using static sMPGWM.Scripts.GameplayDataSystem.GameplayDefinitionParser;
 
@@ -33,6 +34,9 @@ public static class GameplayCatalogueLoader
     internal static readonly CatalogueSource SpaceStationPresentationSource = new("space_station_presentations.yml",
         "space_station_presentations.schema.yml", "SpaceStationPresentations");
     internal static readonly CatalogueSource SpaceStationSource = new("space_station_definitions.yml", "space_station_schema.yml", "SpaceStations");
+    internal static readonly CatalogueSource AgentSpawnerSource = new("agent_spawners.yml", "agent_spawners.schema.yml", "AgentSpawners");
+    internal static readonly CatalogueSource TurretPresentationSource = new("turret_presentations.yml",
+        "turret_presentations.schema.yml", "TurretPresentations");
 
     internal static readonly CatalogueSource ShipPresentationSource = new("ship_presentations.yml",
         "ship_presentations.schema.yml", "ShipPresentations", UserDirectory: "ships/");
@@ -52,15 +56,15 @@ public static class GameplayCatalogueLoader
 
     internal static (DefinitionSet<ShipDefinition> Ships, DefinitionSet<ShipPresentationDefinition> Presentations)
         LoadShips(Func<CatalogueSource, JObject> read, Func<string, bool> textureAvailable, WeaponCatalogues weapons,
-            DefinitionSet<ExplosionDefinition> explosions)
+            DefinitionSet<ExplosionDefinition> explosions, DefinitionSet<ItemDefinition>? items = null)
     {
         var presentations = new DefinitionSet<ShipPresentationDefinition>(
             CatalogueParser.Load(new Catalogue<ShipPresentationDefinition>(ShipPresentationSource,
                 row => ShipPresentationDefinition.Parse(row, textureAvailable, explosions)), read), ShipPresentationSource);
         var ships = CatalogueParser.Load(new Catalogue<ShipDefinition>(ShipSource,
-            row => ShipDefinitionParser.Parse(row, presentations)), read);
+            row => ShipDefinitionParser.Parse(row, presentations, items: items)), read);
         var enemies = CatalogueParser.Load(new Catalogue<ShipDefinition>(EnemySource,
-            row => ShipDefinitionParser.Parse(row, presentations, weapons)), read);
+            row => ShipDefinitionParser.Parse(row, presentations, weapons, items)), read);
         var sources = new Dictionary<string, CatalogueSource>(ships.Length + enemies.Length, StringComparer.Ordinal);
         foreach (var ship in ships) sources.Add(ship.Id, ShipSource);
         foreach (var enemy in enemies)
@@ -119,7 +123,7 @@ public static class GameplayCatalogueLoader
         DamageSourceDefinition.Parse);
 
     internal static WeaponCatalogues LoadWeapons(Func<CatalogueSource, JObject> read,
-        DefinitionSet<ExplosionDefinition> explosions)
+        DefinitionSet<ExplosionDefinition> explosions, Func<string, bool> textureAvailable)
     {
         var sources = new DefinitionSet<DamageSourceDefinition>(CatalogueParser.Load(DamageSources, read), DamageSources.Source);
         var document = read(ProjectileSource);
@@ -127,7 +131,10 @@ public static class GameplayCatalogueLoader
         var flights = new DefinitionSet<ProjectileFlightDefinition>(
             CatalogueParser.Parse(document, flightSource, ProjectileFlightDefinition.Parse), flightSource);
         var projectiles = CatalogueParser.Parse(document, ProjectileSource, row => ProjectileDefinition.Parse(row, flights));
+        var turrets = CatalogueParser.Load(new Catalogue<TurretPresentationDefinition>(TurretPresentationSource,
+            row => TurretPresentationDefinition.Parse(row, textureAvailable)), read);
         return new(new PresentationCatalogues(read(PresentationCatalogues.Source), explosions),
+            new DefinitionSet<TurretPresentationDefinition>(turrets, TurretPresentationSource),
             new DefinitionSet<ProjectileDefinition>(projectiles, ProjectileSource), sources);
     }
 
@@ -136,6 +143,7 @@ public static class GameplayCatalogueLoader
         Abilities.Source, Effects.Source, Behaviours.Source, Targeting.Source, Classifications.Source,
         Stats.Source, MassClasses.Source, Conditions.Source, ProjectileSource, DamageSources.Source, PresentationCatalogues.Source,
         Sounds.Source, ExplosionSource, ShipPresentationSource, SpaceStationPresentationSource, EnemySource,
+        AgentSpawnerSource, TurretPresentationSource,
         EquipmentCatalogueLoader.ModifierSource, EquipmentCatalogueLoader.CategorySource, EquipmentCatalogueLoader.TierSource,
         EquipmentCatalogueLoader.ShardQualitySource, EquipmentCatalogueLoader.StardustQualitySource,
         LoadoutCatalogueLoader.LoadoutSource, LoadoutCatalogueLoader.InventorySource, CraftingCatalogueLoader.Source,
@@ -152,7 +160,7 @@ public static class GameplayCatalogueLoader
         {
             foreach (var category in categories.All)
             {
-                if (!tabs.TryGetById(category.TabCategoryId, out _))
+                if (category.TabCategoryId != null && !tabs.TryGetById(category.TabCategoryId, out _))
                     throw new ArgumentException($"Category '{category.Id}' references unknown TabCategoryId '{category.TabCategoryId}'.");
                 if ((category.Id is "drone" or "kit") != (category.TabCategoryId == "consumable"))
                     throw new ArgumentException($"Category '{category.Id}', TabCategoryId '{category.TabCategoryId}': only drone and kit belong in consumable.");
@@ -162,9 +170,12 @@ public static class GameplayCatalogueLoader
             return true;
         });
         var (sounds, explosions) = LoadExplosions(read, textureAvailable);
-        var weapons = LoadWeapons(read, explosions);
+        var weapons = LoadWeapons(read, explosions, textureAvailable);
         var items = ItemCatalogueLoader.LoadItems(read, categories, resolveIcon, weapons);
-        var (ships, shipPresentations) = LoadShips(read, textureAvailable, weapons, explosions);
+        var (ships, shipPresentations) = LoadShips(read, textureAvailable, weapons, explosions, items);
+        var spawners = new DefinitionSet<AgentSpawnerDefinition>(CatalogueParser.Load(
+            new Catalogue<AgentSpawnerDefinition>(AgentSpawnerSource, row => AgentSpawnerDefinition.Parse(row, ships)), read),
+            AgentSpawnerSource);
         var stationPresentations = LoadStationPresentations(read, textureAvailable, explosions);
         var loadouts = LoadoutCatalogueLoader.LoadLoadouts(read);
         var inventories = LoadoutCatalogueLoader.LoadInventories(read);
@@ -181,6 +192,8 @@ public static class GameplayCatalogueLoader
             SoundEffects = sounds,
             Explosions = explosions,
             ShipPresentations = shipPresentations,
+            AgentSpawners = spawners,
+            TurretPresentations = weapons.TurretPresentations,
             MassClasses = CatalogueParser.WithSource(MassClasses.Source,
                 () => new MassClassDefinitions(CatalogueParser.Load(MassClasses, read))),
             SpaceStationPresentations = stationPresentations,
@@ -192,7 +205,7 @@ public static class GameplayCatalogueLoader
             CraftingRecipes = CraftingCatalogueLoader.Load(read, items, categories),
             SpaceStations = new DefinitionSet<SpaceStationDefinition>(
                 CatalogueParser.Load(new Catalogue<SpaceStationDefinition>(SpaceStationSource,
-                    row => SpaceStationDefinitionParser.Parse(row, resolveIcon, stationPresentations)), read), SpaceStationSource),
+                    row => SpaceStationDefinitionParser.Parse(row, resolveIcon, stationPresentations, items, spawners)), read), SpaceStationSource),
             StationLoadouts = EconomyCatalogueLoader.LoadStationLoadouts(read),
             TradingPolicy = EconomyCatalogueLoader.LoadTradingPolicy(read),
             ItemTabs = tabs,

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.CollisionSystem;
+using sMPGWM.Scripts.VfxSystem;
+using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.SpaceStationSystem;
 
@@ -10,6 +12,7 @@ public sealed class SpaceStationPool : IDisposable
     private sealed class Entry
     {
         internal readonly SpaceStationBody Body;
+        internal readonly TurretVisuals? Turrets;
         internal readonly CollisionShape2D[] Shapes;
         internal readonly int DefinitionIndex;
         internal long Id;
@@ -31,6 +34,7 @@ public sealed class SpaceStationPool : IDisposable
                     Shapes[i] = new CollisionShape2D { Shape = assets.Shapes[i], Disabled = true };
                     Body.AddChild(Shapes[i]);
                 }
+                if (station.Turrets is { } turrets) Turrets = new(Body, turrets);
                 if (station.Definition.Icon?.IconTexture is { } icon)
                 {
                     var size = icon.GetSize();
@@ -38,7 +42,7 @@ public sealed class SpaceStationPool : IDisposable
                     Body.AddChild(new Sprite2D
                     {
                         Name = "StationIcon", Texture = icon, Centered = true,
-                        Position = new Vector2(0, -24), Scale = Vector2.One * scale, ZIndex = 1
+                        Position = new Vector2(0, Turrets == null ? -24 : -64), Scale = Vector2.One * scale, ZIndex = 1
                     });
                 }
             }
@@ -71,6 +75,15 @@ public sealed class SpaceStationPool : IDisposable
     public int Capacity { get; }
     public int ActiveCount { get; private set; }
     internal SpaceStationBody ActiveBody(int index) => _active[index].Body;
+
+    internal void AimTurrets(GameWorld world)
+    {
+        for (var i = 0; i < ActiveCount; i++)
+        {
+            var entry = _active[i];
+            entry.Turrets?.Aim(world, entry.Body.FactionId);
+        }
+    }
 
     public SpaceStationPool(Node parent, PreparedSpaceStationCatalogue assets, IReadOnlyList<SpaceStationInstance> population)
     {

@@ -89,7 +89,7 @@ public partial class GameWorld
             };
         return new RestoredWorldState(completedTick, abilitySequence, _spawnIndex, ships, players, localHotbar,
             Asteroids == null ? null : new RestoredAsteroidState(_asteroidAssets!.Checksum, CaptureAsteroidPopulation(), CaptureAsteroidMining()), _loot?.Capture(),
-            SpaceStations.Count == 0 ? null : new RestoredSpaceStationState(SpaceStationPreparation.Checksum, CaptureSpaceStations()),
+            SpaceStations.Count == 0 ? null : RestoredSpaceStationState.Capture(this),
             Projectiles.Active, CollectionsMarshal.AsSpan(Areas), AreaRevision)
         {
             Universe = Universe, Accounts = CaptureAccounts(),
@@ -117,7 +117,7 @@ public partial class GameWorld
                     throw new ArgumentException("Unknown restored station definition.");
                 var definition = GameplayDefinitions.Current.SpaceStations.All[station.DefinitionIndex];
                 if (station.Health > definition.Health || station.Shield > definition.ShieldCapacity ||
-                    station.ShieldDowntimeRemaining > definition.DownTime / 1000)
+                    station.Energy > definition.EnergyStorage || station.ShieldDowntimeRemaining > definition.DownTime / 1000)
                     throw new ArgumentException("Restored station resources exceed definition capacities.");
                 var planetFound = false;
                 foreach (var body in state.Universe.Bodies)
@@ -198,6 +198,19 @@ public partial class GameWorld
 
         // Reserve saved identities before constructing ships.
         ulong maximumItemIdentity = 0;
+        var turretIds = new HashSet<ItemEntityId>();
+        void ValidateTurrets(ItemEntity[] items)
+        {
+            foreach (var item in items)
+            {
+                if (item.Id.Value is 0 or >= long.MaxValue || !turretIds.Add(item.Id) ||
+                    item.WeaponRuntimeState is not { } weapon || weapon.LastAcceptedTick > state.CompletedTick)
+                    throw new ArgumentException("Invalid restored turret identity or timing.");
+                maximumItemIdentity = Math.Max(maximumItemIdentity, item.Id.Value);
+            }
+        }
+        if (state.SpaceStations != null)
+            foreach (var items in state.SpaceStations.Turrets.Values) ValidateTurrets(items);
         foreach (var flight in state.Projectiles)
         {
             var profiles = GameplayDefinitions.Current.WeaponPresentations.All;
@@ -213,6 +226,7 @@ public partial class GameWorld
         var equippedShips = 0;
         foreach (var ship in state.Ships)
         {
+            ValidateTurrets(ship.Runtime.Turrets);
             if (GameplayDefinitions.Current.Ships.GetById(ship.Entity.ShipId).Enemy != null)
             {
                 if (ship.Inventory != null || ship.Equipment != null || ship.WeaponGroupConfiguration.Bindings.Count != 0 || ship.EquippedConsumables.Count != 0 ||
@@ -295,6 +309,10 @@ public partial class GameWorld
                 var stationRows = new SpaceStationSnapshot[state.SpaceStations.Stations.Count];
                 for (var i = 0; i < stationRows.Length; i++) stationRows[i] = state.SpaceStations.Stations[i];
                 if (!ApplySpaceStations(stationRows, true)) throw new ArgumentException("Invalid restored station population.");
+                RestoreStationSpawners(state.SpaceStations.Spawners, ships);
+                foreach (var station in _spaceStations)
+                    if (station.Turrets is { } turrets)
+                        turrets.Restore(state.SpaceStations.Turrets.GetValueOrDefault(station.Id) ?? []);
                 if (state.StationHits is { } hits)
                     foreach (var (key, value) in hits) _stationHits.Add(key, value);
             }

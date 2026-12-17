@@ -59,7 +59,7 @@ internal static class EquipmentDefinitionValidator
         {
             if (ship.Enemy != null) continue;
             var mass = ship.Mass;
-            var demand = 0d;
+            var demand = ship.StatModifiers.TurretEnergyConsumption;
             var secondary = 0;
             var mining = 0;
             var repair = 0;

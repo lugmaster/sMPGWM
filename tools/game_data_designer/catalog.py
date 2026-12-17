@@ -9,7 +9,7 @@ ITEM_FILES = (
     'battery', 'consumable', 'engine', 'heavy_weapon', 'hull', 'light_weapon',
     'materials', 'medium_weapon', 'mining_laser', 'products', 'radar_scanner',
     'reactor', 'repairing_laser', 'resources', 'shield_generator', 'tool_fixture',
-    'hightech_slot', 'psionic_runtime',
+    'hightech_slot', 'psionic_runtime', 'turrets',
 )
 
 _ROOT_CATALOGUES = (
@@ -31,6 +31,8 @@ _ROOT_CATALOGUES = (
     ('ship_presentations', 'ship_presentations.schema', 'ShipPresentations', 'ship_presentations', 'Id'),
     ('ship_definitions', 'ship_schema', 'Ships', 'ships', 'Name'),
     ('enemies', 'enemies.schema', 'Enemies', 'enemies', 'Name'),
+    ('agent_spawners', 'agent_spawners.schema', 'AgentSpawners', 'agent_spawners', 'Id'),
+    ('turret_presentations', 'turret_presentations.schema', 'TurretPresentations', 'turret_presentations', 'Id'),
     ('space_station_presentations', 'space_station_presentations.schema', 'SpaceStationPresentations', 'space_station_presentations', 'Id'),
     ('space_station_definitions', 'space_station_schema', 'SpaceStations', 'stations', 'Id'),
     ('targeting_definitions', 'targeting_schema', 'TargetingDefinitions', 'targeting', 'Id'),
@@ -86,12 +88,15 @@ _GAMEPLAY_ARRAYS = {
     'ModifiedStatIds': 'stats', 'BlockedByConditions': 'conditions',
     'GrantedConditions': 'conditions', 'GrantedConditionsAfterFirstTick': 'conditions',
     'CraftingRecipeIds': 'recipes', 'UpgradeEquipmentCategoryIds': 'equipment_categories',
+    'SpawnerIds': 'agent_spawners', 'TurretIds': 'items',
 }
 _WEAPON_SCALARS = {**_GAMEPLAY_SCALARS, 'PresentationId': 'weapon_presentations'}
 _TOOL_SCALARS = {**_GAMEPLAY_SCALARS, 'PresentationId': 'tool_presentations'}
 
 # The same field name can refer to different catalogues within a single row.
 ROW_REFERENCES = {
+    'agent_spawners.yml': {('AgentSpawners', 'ShipId'): 'enemies'},
+    'items/turrets.yml': {('Items', 'TurretPresentationId'): 'turret_presentations'},
     'explosion_definitions.yml': {('ExplosionDefinitions', 'SoundId'): 'sound_effects'},
     'weapon_presentations.yml': {('WeaponPresentations', 'ImpactExplosionId'): 'explosions'},
     'ship_presentations.yml': {('ShipPresentations', 'ExplosionId'): 'explosions'},
@@ -107,7 +112,7 @@ ROW_REFERENCES = {
 
 def gameplay_references(document):
     if document in ('items/light_weapon.yml', 'items/medium_weapon.yml', 'items/heavy_weapon.yml',
-                    'effect_definitions.yml'):
+                    'items/turrets.yml', 'effect_definitions.yml'):
         return _WEAPON_SCALARS, _GAMEPLAY_ARRAYS
     if document in ('items/mining_laser.yml', 'items/repairing_laser.yml'):
         return _TOOL_SCALARS, _GAMEPLAY_ARRAYS

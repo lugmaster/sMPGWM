@@ -220,7 +220,8 @@ class CatalogTests(unittest.TestCase):
     def test_presentations_have_separate_pickers_and_references(self):
         ships = {'ship_definitions.yml', 'enemies.yml'}
         stations = {'space_station_definitions.yml'}
-        weapons = {'items/light_weapon.yml', 'items/medium_weapon.yml', 'items/heavy_weapon.yml', 'enemies.yml', 'effect_definitions.yml'}
+        weapons = {'items/light_weapon.yml', 'items/medium_weapon.yml', 'items/heavy_weapon.yml',
+                   'items/turrets.yml', 'enemies.yml', 'effect_definitions.yml'}
         tools = {'items/mining_laser.yml', 'items/repairing_laser.yml'}
         for kind, expected, wrong_id in (('ship_presentations', ships, 'laser_standard'),
                                          ('space_station_presentations', stations, 'fighter'),
@@ -247,6 +248,18 @@ class CatalogTests(unittest.TestCase):
                 errors = validate_documents(documents, self.schemas)
                 self.assertEqual(len(refs), len(errors))
                 self.assertTrue(all(f'unknown {kind} reference' in error for error in errors))
+
+    def test_turret_picker_restricts_items_and_checks_mount_count(self):
+        documents = copy.deepcopy(self.documents)
+        station = next(row for row in documents['space_station_definitions.yml']['SpaceStations']
+                       if row['Id'] == 'pirate_station')
+        rule = next(rule for rule in reference_rules(documents) if rule['document'] == 'space_station_definitions.yml'
+                    and rule['path'] == ['**', 'TurretIds', '*'])
+        self.assertEqual({'field': 'CategoryId', 'equals': 'turret'}, rule['target_where'])
+        station['TurretIds'] = ['laser_mk1']
+        errors = validate_documents(documents, self.schemas)
+        self.assertTrue(any('one turret per TurretPoint' in error for error in errors))
+        self.assertTrue(any('laser_mk1 is not a turret' in error for error in errors))
 
     def test_explosion_and_sound_references_are_optional_and_use_the_correct_pickers(self):
         documents = copy.deepcopy(self.documents)
@@ -335,6 +348,7 @@ class CatalogTests(unittest.TestCase):
         documents = copy.deepcopy(self.documents)
         enemy = documents['enemies.yml']['Enemies'][0]
         enemy['Name'] = 'fighter'
+        documents['agent_spawners.yml']['AgentSpawners'][0]['ShipId'] = 'fighter'
         enemy['Abilities'] = [dict(Costs=[], AbilityId='shieldCapacityBoost', CooldownMs=ms) for ms in (10000, 20000)]
         enemy['Drops'] = [dict(ItemId='iron_ore', Quantity=1), dict(ItemId='iron_ore', Quantity=2),
                           dict(ItemId='ion_thruster', Quantity=1)]

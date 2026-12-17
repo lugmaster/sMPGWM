@@ -60,19 +60,19 @@ These phases describe each participant's **local session lifecycle**, not a shar
 
 ## World population and starting content
 
-Celestial resources are assigned by `GameType` in `assets/game_data/entities/worlds/celestial_resources.yml`. Definitions sharing a type share the same resource list; missing mappings and empty lists mean no resources. Definition IDs identify visual definitions, while numeric body IDs identify runtime instances. `RequiredPlanets` in `worlds/universe.yml` selects a game type; generation chooses eligible visual definitions using their weights. Each celestial definition requires a boolean `SupportsSpaceStation`; only planet instances whose definition enables it receive a station. Changing station eligibility changes multiplayer compatibility without changing celestial placement or visual variation. The star map shows resource display names for discovered celestials. Resource mappings are copied to `user://config/worlds/celestial_resources.yml`; `reload_config_on_start` refreshes the user copy from bundled data.
+Celestial resources are assigned by `GameType` in `assets/game_data/entities/worlds/celestial_resources.yml`. Definitions sharing a type share the same resource list; missing mappings and empty lists mean no resources. Definition IDs identify visual definitions, while numeric body IDs identify runtime instances. `RequiredPlanets` in `worlds/universe.yml` selects a game type; generation chooses eligible visual definitions using their weights. The required `SupportsSpaceStation` flag on a celestial definition controls which planets receive service stations. Changing station eligibility changes multiplayer compatibility without changing celestial placement or visual variation. The star map shows resource display names for discovered celestials. Resource mappings are copied to `user://config/worlds/celestial_resources.yml`; `reload_config_on_start` refreshes the user copy from bundled data.
 
 Gameplay YAML fields use PascalCase. Identifier values, dictionary keys representing identifiers, node names, and shader uniforms keep their original spelling. JSON Schema keywords retain their standard spelling.
 
 The host supplies the session parallax factor, used for both visual projection and gameplay footprints (`radius / factor`). Celestial gameplay residency follows chunks while visible-camera requests and chunk prefetch share one texture cache. Sun exposure is configured by `sunExposure` in `assets/game_data/entities/behaviour_definitions.yml`: the default `ContinuousDamage` uses `laser`, a maximum of 150 damage per second, and linear inward falloff. Damage follows the existing shield and combat rules.
 
-`DevelopmentWorldFixture` describes player spawn grids and recurring agent spawners using existing ship definitions. It produces a `WorldPopulationDefinition`; `WorldPopulation` resolves those descriptions through the ship, item, and agent systems. Asteroid fields are generated independently from the universe seed during loading, with reserved space for celestials, stations, and spawn areas. Their physical bodies and per-peer state follow spatial demand.
+`DevelopmentWorldFixture` sets up player spawn grids and starting loadouts. With `use_dev_spawning_fixture=true`, the host also places a single `pirate_station` near the starting planet. Look north of the spawn point first. Placement searches clockwise for an opening when another body or station blocks that direction. Asteroid generation reserves space for stations, hub approaches, player spawns, and fighter launches.
 
-New-world population runs on the host. Asteroid layouts are prepared during loading, player spawners remain available for later joins, and agent spawners start when the session becomes ready. Multiple player spawners are selected round-robin, with a separate grid index for each. Agent spawners have independent population limits, intervals, and radii. Client synchronization and saved-state restoration apply existing state without repeating initial population or granting starting items again. Existing player respawn behavior retains the ship's equipment and cargo.
+The host assigns new players to spawn grids in round-robin order and tracks a separate slot index for each grid. `use_dev_loadout` selects the development ship loadout. Respawning keeps the ship’s equipment and cargo.
 
-In-memory world capture retains live world state and the next player spawn index, but does not store population descriptions or recurring spawner timers. When restoring a custom scenario, supply its description again through `NetworkStartupData.Population` so later joins use the same player spawners. Otherwise, the session uses the configured development player setup. Restored sessions do not restart recurring fixture agent spawners.
+In-memory world capture preserves the next player spawn index, station spawner timers, and live ship assignments. When restoring a custom scenario, supply `NetworkStartupData.Population` again so later joins use the same player grids. Otherwise the session uses the configured development setup.
 
-The configuration switches `use_dev_loadout` and `use_dev_spawning_fixture` select the development ship setup. Asteroid fields are part of every generated world. Their counts, density, clearances, and placement controls are authored in `assets/game_data/entities/worlds/asteroids/asteroid_fields.yml`; resource and hardness ranges remain in `asteroid_types.yml`. Runtime regeneration, layout-bank size, preparation, pool, and transfer limits belong to `[asteroids]` in `config/config.cfg`. `max_instances_per_field` caps the final count in one field, including all layers, and is shared by generation, restored-state validation and network admission. The YAML `AsteroidCount` range is per layer; with `Layers: 2`, a range of 150?300 produces 300?600 asteroids. Raising this cap does not raise the separate body, shape or layout-memory budgets. The bundled native budgets cover the Large/Many maximum population with headroom; these are safety ceilings, not allocation targets. Only nearby fields become resident. Empty prewarmed pool bodies have no collision-shape nodes; a body creates the nodes required by its assigned appearance and retains them for reuse. `AsteroidPool.ShapeNodeCount` reports actual created nodes, while `ShapeCapacity` remains the per-body worst-case bound used for admission. `use_dev_map_reveal` and `use_dev_asteroid_reveal` set the initial development-only reveal switches in the in-game star map. Both switches change visibility without granting earned discovery.
+Asteroid fields are part of every generated world. Their counts, density, clearances, and placement controls are authored in `assets/game_data/entities/worlds/asteroids/asteroid_fields.yml`; resource and hardness ranges remain in `asteroid_types.yml`. Runtime regeneration, layout-bank size, preparation, pool, and transfer limits belong to `[asteroids]` in `config/config.cfg`. `max_instances_per_field` caps the final count in one field, including all layers, and is shared by generation, restored-state validation and network admission. The YAML `AsteroidCount` range is per layer; with `Layers: 2`, a range of 150?300 produces 300?600 asteroids. Raising this cap does not raise the separate body, shape or layout-memory budgets. The bundled native budgets cover the Large/Many maximum population with headroom; these are safety ceilings, not allocation targets. Only nearby fields become resident. Empty prewarmed pool bodies have no collision-shape nodes; a body creates the nodes required by its assigned appearance and retains them for reuse. `AsteroidPool.ShapeNodeCount` reports actual created nodes, while `ShapeCapacity` remains the per-body worst-case bound used for admission. `use_dev_map_reveal` and `use_dev_asteroid_reveal` set the initial development-only reveal switches in the in-game star map. Both switches change visibility without granting earned discovery.
 
 Player loadouts select their starting cargo through two YAML catalogues.
 
@@ -106,9 +106,19 @@ A presentation defines the ship texture, optional explosion, tool offset and ord
 
 ### Space stations
 
-Each entry in [space_station_definitions.yml](assets/game_data/entities/space_station_definitions.yml) selects a `PresentationId` from [space_station_presentations.yml](assets/game_data/entities/space_station_presentations.yml). The four bundled stations share `standard_station`. It defines the texture, generated collider, ordered docking offsets in `HubPoints` and optional `ExplosionId`. Each station keeps its own icon, stats, recipes and upgrade categories.
+Each entry in [space_station_definitions.yml](assets/game_data/entities/space_station_definitions.yml) selects a `PresentationId` from [space_station_presentations.yml](assets/game_data/entities/space_station_presentations.yml). The four service stations share `standard_station`. The pirate outpost uses `pirate_station`, with four laser mounts and no docking hubs. Each presentation defines the texture, generated collider and optional `ExplosionId`. The optional `HubPoints` and `TurretPoints` lists use pixel offsets from the texture center, with positive Y pointing down. Each station can independently specify `SpawnerIds` to launch fighters.
 
-The station definition also sets `FactionId`. Zero is neutral and a positive ID matching the player's faction is allied. A station tracks damaging hits to its hull or shields separately for each player. It forgives up to `ToleratedHits` and resets that count after `HitResetTime` milliseconds without a hit. The next hit over the limit triggers a cease-fire call and revokes landing clearance. To restore access, request landing permission in Communications, pay the displayed `LandingFine` in credits, then request permission again.
+The station definition sets `FactionId`. Zero is neutral, matching positive IDs are allied and different positive IDs are hostile. Players belong to faction 1 and the pirate station and its fighters belong to faction 2.
+
+Only stations with hubs offer landing communications or issue fines. They track damaging hits to the hull or shields separately for each player. They forgive up to `ToleratedHits` and reset that count after `HitResetTime` milliseconds without a hit. The next hit over the limit triggers a cease-fire call and revokes landing clearance. To restore access, request landing permission in Communications, pay the displayed `LandingFine` in credits, then request permission again.
+
+### Automatic turrets
+
+Set `TurretPoints` on a ship or station presentation and assign one item from [turrets.yml](assets/game_data/entities/items/turrets.yml) per point in the definition's `TurretIds`, in the same order. Up to 16 mounts are supported. Omit `TurretIds` or leave it empty to keep the mounts unarmed. Turrets have no inventory tab, crafting recipe or loot drop.
+
+Each turret tracks the nearest living, uncloaked hostile ship in range. The host resolves shots using the weapon's cadence, energy cost and hitscan collision rules. The pirate station mounts four `laser_turret_mk1` items. Their `TurretPresentationId` selects the sprite, pivot and muzzle offsets in [turret_presentations.yml](assets/game_data/entities/turret_presentations.yml). The `gun_tower` pivot at `[11, 16]` lies between the four center pixels of the rotating base. Its muzzle offsets are relative to that pivot. The weapon's `PresentationId` selects muzzle, tracer and impact effects in [weapon_presentations.yml](assets/game_data/entities/weapon_presentations.yml).
+
+Stations start with a full `EnergyStorage` reserve. Each second, the pirate station produces 60 energy, spends 10 on base consumption and spends 5 per mounted turret. The remaining 30 charges the shared reserve up to 100. Each laser pulse costs another 2 energy. Sustained fire from all four lasers draws 40 per second, so the battery drains and turrets must wait for enough charge to fire.
 
 ### Explosions and sound effects
 
@@ -117,7 +127,7 @@ Set `ExplosionId` on a ship or station presentation to choose a row in [explosio
 | Presentation | ExplosionId | SoundId | File |
 |---|---|---|---|
 | All bundled ships and enemies | `explosion_red` | `explosion_long` | `explosion_long.wav` |
-| `standard_station` | `explosion_big` | `explosion` | `explosion.wav` |
+| `standard_station` and `pirate_station` | `explosion_big` | `explosion` | `explosion.wav` |
 
 Change a sound's `SoundPath` to replace it everywhere. To change only one animation's audio, assign that explosion a different `SoundId`. Omit `SoundId` for a silent animation or `ExplosionId` to disable both effects. The game loads the resources at startup and plays the sound once at the destruction position. Station presentations, explosion definitions and sound effects use local overrides under `user://config/gameplay/`.
 
@@ -127,7 +137,7 @@ Each weapon or tool uses its own `PresentationId` to select a profile in [weapon
 
 | Collection | Used by | Resources |
 |---|---|---|
-| `WeaponPresentations` | Light, medium and heavy weapons, plus `Weapon` in `enemies.yml` | `FireSoundPath`, `Muzzle`, `Tracer` or `Projectile`, `Impact` |
+| `WeaponPresentations` | Light, medium and heavy weapons, automatic turrets and `Weapon` in `enemies.yml` | `FireSoundPath`, `Muzzle`, `Tracer` or `Projectile`, `Impact` |
 | `ToolPresentations` | Mining and repairing lasers | `BeamScenePath`, `BeamShaderPath`, optional `PulseSoundPath` |
 
 Every weapon sprite uses the same settings. For example, the `heavy_canon_standard` profile uses this block for its 352×32 projectile sheet.
@@ -155,18 +165,20 @@ For local overrides, set `reload_config_on_start` to `false` and edit `user://co
 
 ### Enemy ships
 
-An agent spawner selects an enemy by `Name` in [enemies.yml](assets/game_data/entities/enemies.yml). The user override lives at `user://config/ships/enemies.yml`. Enemy and player ship names share a namespace for spawning and replication. Players can only request ships from `ship_definitions.yml`.
+Each entry in a station’s optional `SpawnerIds` list references [agent_spawners.yml](assets/game_data/entities/agent_spawners.yml). The host runs each spawner independently while its station is active. The pirate station launches an `alien_fighter` every 15 seconds up to two live fighters. Destroying the station stops new launches. Existing fighters remain in play.
+
+`ShipId` selects an enemy by `Name` in [enemies.yml](assets/game_data/entities/enemies.yml). The ship takes the station’s faction and the configured `SquadId`. `IntervalMs` controls time between launches, `MaximumPopulation` caps live ships per spawner, and `Radius` adds scatter beyond the two hulls. User overrides live at `user://config/gameplay/agent_spawners.yml` and `user://config/ships/enemies.yml`. Players can only request ships from `ship_definitions.yml`.
 
 Each enemy defines its own health, armor, mass, movement and shield values. `Mass` is the total ship mass. The movement system uses it for turning and braking. `RotationSpeed` is the base turn rate in radians per second before applying mass. With the default settings, the alien fighter's mass of 200 reduces its base rate of 32 to about 10.3 radians per second.
 
-Each enemy has one built-in hitscan weapon that alternates between the fixture points in its ship presentation. `AttackSpeed` sets shots per second. `Weapon.PresentationId` selects the weapon effects and `DamageSource` identifies the damage type. `SupplyMode` controls reloading. Agents have no equipment or cargo containers and skip energy simulation.
+Each enemy has one built-in hitscan weapon that alternates between the fixture points in its ship presentation. `AttackSpeed` sets shots per second. `Weapon.PresentationId` selects the weapon effects and `DamageSource` identifies the damage type. Agents have no equipment or cargo containers. Their definitions set `EnergyProduction`, `EnergyConsumption` and `EnergyStorage` directly. Both supply modes charge `Weapon.EnergyPerShot` on each shot.
 
 | Weapon.SupplyMode | Magazine settings | Behavior |
 |---|---|---|
 | `Ammunition` | Positive integer `AmmoCapacity` and positive `ReloadDuration` in milliseconds | Each fighter automatically reloads after the last round. |
-| `Energy` | Omit both magazine fields or set them to zero | Each fighter can fire at its configured rate without reloading or spending energy. |
+| `Energy` | Omit both magazine fields or set them to zero | Each fighter can fire without reloading while it has enough charge. |
 
-Enemy weapons do not accept `EnergyPerShot`. The bundled fighter fires 15 laser pulses per second for 2.8 damage each. Shield recharge and downtime use milliseconds.
+The bundled fighter fires 15 laser pulses per second for 2.8 damage and 2 energy each. Shield recharge and downtime use milliseconds.
 
 ```yaml
 AbilityIds:
@@ -217,7 +229,7 @@ The two development fighters belong to the same squad. Each tries to boost its o
 
 ### EnergySystem
 
-**Ownership:** Each ship owns its energy reserve and power state. The ship's installed equipment determines production, consumption, and storage capacity. The host calculates energy changes for all ships; clients receive the authoritative results.
+The host simulates each ship's and station's energy reserve. Player ship equipment determines production, consumption and storage capacity. Enemies and stations use the values in their definitions. Mounted turrets draw from their owner's reserve. Clients receive station charge in world resource updates and ship charge in gameplay snapshots.
 
 **Responsibility:** Balance reactor production against equipment consumption, charge or drain the battery, and determine whether powered ship systems can operate. Stored energy stays between zero and the installed battery's capacity.
 
@@ -225,7 +237,7 @@ The two development fighters belong to the same squad. Each tries to boost its o
 
 **Synced: Yes.** The host updates energy during the 60 Hz gameplay simulation. Changes to stored energy, production, consumption, capacity, afterburner state, and depletion are sent through reliable gameplay snapshots on the 30 Hz network cadence. Clients use the confirmed state for their energy display and powered-system availability. Joining players receive the current state during initial synchronization.
 
-**Responsibilities during Initialization Phase:** Establish each ship's power component and energy reserve, then derive its energy balance from the installed loadout and ship modifiers. Newly initialized ships start with empty energy storage and immediately evaluate whether production covers demand. Restored ships recover their saved energy reserve. Clients receive the host's initial resource state before gameplay becomes ready.
+Player ships start with empty energy storage. Enemy ships and stations start fully charged. Restored ships and stations recover their saved reserves. Clients receive the host's initial resource state before gameplay becomes ready.
 
 **Responsibilities during GamePlay Phase:** Update energy as production, equipment demand, and afterburner use change. Recalculate depletion and make the resulting power availability available to movement and shields. Equipment changes update the energy balance and storage limit; replacing or removing the battery clears the ship's stored charge. Keep the HUD and other players informed through the shared gameplay state.
 

@@ -7,11 +7,11 @@ namespace sMPGWM.Scripts.SpaceStationSystem;
 
 public static class SpaceStationPlacement
 {
-    public const string Algorithm = "planet-id-services-angle64-clearance64-distance1.6-v3";
+    public const string Algorithm = "planet-id-services-angle64-clearance64-distance1.6-v4";
 
     public static SpaceStationInstance[] GenerateServices(UniverseManifest universe,
         IReadOnlyList<SpaceStationDefinition> definitions, Func<int, float> radiusForDefinition,
-        Func<Vector2, float, bool> clear)
+        Func<Vector2, float, bool> clear, int? fixtureIndex = null)
     {
         var result = new List<SpaceStationInstance>();
         bool Clear(Vector2 position, float radius)
@@ -34,7 +34,31 @@ public static class SpaceStationPlacement
                 throw new ArgumentException("Too many stations.");
             result.AddRange(stations);
         }
+        if (fixtureIndex is { } fixture)
+        {
+            if (result.Count >= SpaceStationSnapshot.MaxStations) throw new ArgumentException("Too many stations.");
+            var radius = radiusForDefinition(fixture);
+            var position = FindNearSpawn(universe, radius, Clear);
+            result.Add(new SpaceStationInstance(result.Count + 1L, fixture, universe.SpawnBodyId,
+                position, definitions[fixture], 0));
+        }
         return result.ToArray();
+    }
+
+    private static Vector2 FindNearSpawn(UniverseManifest universe, float radius, Func<Vector2, float, bool> clear)
+    {
+        var distance = 1800f;
+        foreach (var body in universe.Bodies)
+            if (body.Id == universe.SpawnBodyId)
+                distance = Math.Max(distance, CelestialFootprint.Radius(body, universe.ParallaxFactor) + radius + 64);
+        for (var ring = 0; ring < 128; ring++)
+        for (var direction = 0; direction < 64; direction++)
+        {
+            var offset = Vector2.Up.Rotated(direction * (MathF.Tau / 64)) * (distance + ring * 256);
+            var position = universe.SpawnPosition + offset;
+            if (ClearCelestials(universe, position, radius) && clear(position, radius)) return position;
+        }
+        throw new InvalidOperationException("No clear station placement near the player spawn.");
     }
 
     public static SpaceStationInstance[] Generate(UniverseManifest universe, SpaceStationDefinition definition,

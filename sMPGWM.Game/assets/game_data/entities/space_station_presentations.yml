@@ -10,3 +10,12 @@ SpaceStationPresentations:
   - [-115, -110]
   - [115, -110]
   Collider: generated
+- Id: pirate_station
+  TexturePath: res://assets/mocks/building_spacestation_pirate.png
+  ExplosionId: explosion_big
+  TurretPoints:
+  - [-15.5, -17.5]
+  - [15.5, -17.5]
+  - [-15.5, 17.5]
+  - [15.5, 17.5]
+  Collider: generated

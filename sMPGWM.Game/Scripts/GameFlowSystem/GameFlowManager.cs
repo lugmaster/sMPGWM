@@ -74,7 +74,7 @@ public partial class GameFlowManager : AbstractSingleton<GameFlowManager>
                 var universe = startup.Universe ?? UniverseGenerator.GenerateDefault(step => session.SessionInitialization.Report(32, step));
                 if (startup.Universe != null)
                     session.SessionInitialization.Report(32, "Universe: using the generated setup preview", $"{universe.Systems.Length} systems, {universe.Bodies.Length} celestial bodies");
-                session.SessionInitialization.Report(34, "Population: preparing player and agent loadouts");
+                session.SessionInitialization.Report(34, "Population: preparing player loadouts");
                 await YieldFrame();
                 cancellation.ThrowIfCancellationRequested();
                 var population = startup.Population ?? DevelopmentWorldFixture.Create(GameConfig.UseDevLoadout,

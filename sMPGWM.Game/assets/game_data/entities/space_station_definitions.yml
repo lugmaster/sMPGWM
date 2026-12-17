@@ -3,6 +3,9 @@ SchemaVersion: "4.0"
 SpaceStations:
 - Id: trading_station
   FactionId: 0
+  EnergyProduction: 0
+  EnergyConsumption: 0
+  EnergyStorage: 0
   ToleratedHits: 2
   HitResetTime: 5000
   LandingFine: 100
@@ -20,6 +23,9 @@ SpaceStations:
   DownTime: 8000
 - Id: manufacturing_station
   FactionId: 0
+  EnergyProduction: 0
+  EnergyConsumption: 0
+  EnergyStorage: 0
   ToleratedHits: 2
   HitResetTime: 5000
   LandingFine: 100
@@ -42,6 +48,9 @@ SpaceStations:
   DownTime: 8000
 - Id: refinery_station
   FactionId: 0
+  EnergyProduction: 0
+  EnergyConsumption: 0
+  EnergyStorage: 0
   ToleratedHits: 2
   HitResetTime: 5000
   LandingFine: 100
@@ -81,6 +90,9 @@ SpaceStations:
   DownTime: 8000
 - Id: armory_station
   FactionId: 0
+  EnergyProduction: 0
+  EnergyConsumption: 0
+  EnergyStorage: 0
   ToleratedHits: 2
   HitResetTime: 5000
   LandingFine: 100
@@ -98,4 +110,26 @@ SpaceStations:
   HealthRegeneration: 50
   ShieldCapacity: 1000
   RechargeTime: 5000
+  DownTime: 8000
+- Id: pirate_station
+  FactionId: 2
+  EnergyProduction: 60
+  EnergyConsumption: 10
+  EnergyStorage: 100
+  ToleratedHits: 0
+  HitResetTime: 5000
+  LandingFine: 100
+  UpgradeEquipmentCategoryIds: []
+  CraftingRecipeIds: []
+  SpawnerIds: [pirate_fighters]
+  TurretIds: [laser_turret_mk1, laser_turret_mk1, laser_turret_mk1, laser_turret_mk1]
+  Name: Pirate Station
+  Description: "A pirate outpost that launches fighters and defends itself with four laser turrets."
+  PresentationId: pirate_station
+  Icon: IconsTwo.Lorc.PirateSkull
+  Mass: 1000.0
+  Health: 600
+  HealthRegeneration: 0
+  ShieldCapacity: 200
+  RechargeTime: 20000
   DownTime: 8000

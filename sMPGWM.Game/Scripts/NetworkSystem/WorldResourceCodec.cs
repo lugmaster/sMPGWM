@@ -11,9 +11,9 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class WorldResourceCodec
 {
-    internal const int Version = 3, RowsPerChunk = 32, MaxDrops = 16384;
+    internal const int Version = 4, RowsPerChunk = 32, MaxDrops = 16384;
     internal const int MaxChunks = MaxDrops / RowsPerChunk;
-    private const int HeaderLength = 9, LootLength = 11, StationLength = 12;
+    private const int HeaderLength = 9, LootLength = 11, StationLength = 13;
 
     internal static Array Encode(string session, long batch, bool baseline, int index, int chunks,
         IReadOnlyList<WorldLootSnapshot> loot, IReadOnlyList<long> removed, IReadOnlyList<SpaceStationSnapshot> stations)
@@ -36,7 +36,7 @@ internal static class WorldResourceCodec
         {
             var station = stations[i];
             using var row = new Array { station.Id, station.DefinitionIndex, station.PlanetId,
-                station.Position.X, station.Position.Y, station.Health, station.Shield,
+                station.Position.X, station.Position.Y, station.Health, station.Shield, station.Energy,
                 station.ShieldDowntimeRemaining, station.LastRefreshTime, station.Active,
                 station.Destroyed, station.Revision };
             stationRows.Add(row);
@@ -90,11 +90,11 @@ internal static class WorldResourceCodec
                 !Int(row[1], 0, int.MaxValue, out var definition) || !Int(row[2], 0, int.MaxValue, out var planet) ||
                 !Number(row[3], out var x) || !Number(row[4], out var y) ||
                 !Number(row[5], out var health) || !Number(row[6], out var shield) ||
-                !Number(row[7], out var downtime) || !Number(row[8], out var refreshTime) ||
-                row[9].VariantType != Variant.Type.Bool || row[10].VariantType != Variant.Type.Bool ||
-                !Int(row[11], 1, long.MaxValue - 1, out var revision)) return false;
+                !Number(row[7], out var energy) || !Number(row[8], out var downtime) || !Number(row[9], out var refreshTime) ||
+                row[10].VariantType != Variant.Type.Bool || row[11].VariantType != Variant.Type.Bool ||
+                !Int(row[12], 1, long.MaxValue - 1, out var revision)) return false;
             var station = new SpaceStationSnapshot(id, (int)definition, (int)planet, new Vector2((float)x, (float)y),
-                health, shield, downtime, refreshTime, row[9].AsBool(), row[10].AsBool(), revision);
+                health, shield, energy, downtime, refreshTime, row[10].AsBool(), row[11].AsBool(), revision);
             if (!station.IsValid) return false;
             stations[i] = station;
         }

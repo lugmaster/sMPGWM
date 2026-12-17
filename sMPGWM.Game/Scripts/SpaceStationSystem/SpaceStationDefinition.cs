@@ -4,6 +4,7 @@ using sMPGWM.Scripts.CraftingSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
+using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.SpaceStationSystem;
 
@@ -16,6 +17,12 @@ public sealed record SpaceStationDefinition : GameplayDefinition
     public double ShieldCapacity { get; }
     public double RechargeTime { get; }
     public double DownTime { get; }
+    public double EnergyProduction { get; internal init; }
+    public double EnergyConsumption { get; internal init; }
+    public double EnergyStorage { get; internal init; }
+    public IReadOnlyList<AgentSpawnerDefinition> Spawners { get; internal init; } = Array.Empty<AgentSpawnerDefinition>();
+    public IReadOnlyList<WeaponItemDefinition> Turrets { get; internal init; } = Array.Empty<WeaponItemDefinition>();
+    public bool HasHubs => Presentation.HubPoints.Count != 0;
     public int FactionId { get; internal init; }
     public int ToleratedHits { get; internal init; }
     public double HitResetTime { get; internal init; }

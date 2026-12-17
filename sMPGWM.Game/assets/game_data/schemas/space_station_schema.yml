@@ -23,6 +23,9 @@ properties:
       - Mass
       - Health
       - HealthRegeneration
+      - EnergyProduction
+      - EnergyConsumption
+      - EnergyStorage
       - ShieldCapacity
       - RechargeTime
       - DownTime
@@ -38,6 +41,21 @@ properties:
           minLength: 1
           maxLength: 64
           pattern: ^[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+        SpawnerIds:
+          description: Agent spawners owned by this station.
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            maxLength: 64
+            pattern: ^[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+        TurretIds:
+          description: Turret items ordered by the presentation's TurretPoints. Omit or leave empty for an unarmed station.
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
         UpgradeEquipmentCategoryIds:
           description: Equipment categories that can be upgraded at this station. An empty list disables upgrading.
           type: array
@@ -80,6 +98,18 @@ properties:
           type: number
           minimum: 0
           description: Health restored per second, including elapsed inactive simulation time on activation.
+        EnergyProduction:
+          type: number
+          minimum: 0
+          description: Energy generated per second.
+        EnergyConsumption:
+          type: number
+          minimum: 0
+          description: Base energy consumed per second before mounted turret costs.
+        EnergyStorage:
+          type: number
+          minimum: 0
+          description: Shared energy capacity and starting charge for the station.
         ShieldCapacity:
           type: number
           minimum: 0

@@ -33,6 +33,8 @@ def reference_rules(documents):
             rule = {'document': document, 'path': ['**', field, '*'], 'target_kind': kind}
             if field == 'RuntimeIds':
                 rule['target_where'] = {'field': 'CategoryId', 'equals': 'psionic_runtime'}
+            if field == 'TurretIds':
+                rule['target_where'] = {'field': 'CategoryId', 'equals': 'turret'}
             if field == 'OfferedModifierIds':
                 if document == 'items/shard_definitions.yml':
                     rule['target_where'] = {'field': 'Operation', 'equals': 'Flat'}

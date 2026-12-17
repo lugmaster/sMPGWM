@@ -13,4 +13,5 @@ public sealed record ShipStatModifiersDefinition
     public double DownTime { get; init; }
     public double EnergyProduction { get; init; }
     public double EnergyStorage { get; init; }
+    internal double TurretEnergyConsumption { get; init; }
 }

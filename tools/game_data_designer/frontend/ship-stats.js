@@ -25,6 +25,10 @@ export function statCatalogue(records, drafts = new Map(), invalid = new Map()) 
   // Apply the same reference rewrites as Store._draft_documents without editing the board.
   if (renames.items.size) {
     const renamed = id => renames.items.get(id) ?? id;
+    for (const ship of catalogue.ships.values()) {
+      if (!ship.error && ship.value.TurretIds)
+        ship.value = {...ship.value, TurretIds: ship.value.TurretIds.map(renamed)};
+    }
     for (const loadout of catalogue.loadouts.values()) {
       if (loadout.error) continue;
       const equipment = loadout.value.Equipment.map(entry => ({
@@ -155,7 +159,12 @@ function movementStats(stats, classes) {
 export function previewShip(catalogue, shipKey, loadoutKey) {
   const ship = read(catalogue.ships, shipKey, 'ship');
   const loadout = read(catalogue.loadouts, loadoutKey, 'loadout');
-  const equipment = equipmentFor(loadout, catalogue.items);
+  const equipment = (ship.TurretIds ?? []).map((id, index) => {
+    const item = read(catalogue.items, id, 'turret');
+    if (item.CategoryId !== 'turret') throw new Error(item.DisplayName + ' is not a turret.');
+    return {slot: 'turret_' + (index + 1), item};
+  });
+  equipment.push(...equipmentFor(loadout, catalogue.items));
   const bySlot = new Map(equipment.map(entry => [entry.slot, entry]));
   const modules = equipment.filter(entry => entry.item.CategoryId === 'hightech_slot');
   const stats = {};
@@ -226,7 +235,7 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
   let firing = 0, tools = 0;
   for (const entry of equipment) {
     const {item} = entry;
-    if (weaponCategories.has(item.CategoryId)) {
+    if (weaponCategories.has(item.CategoryId) || item.CategoryId === 'turret') {
       entry.weapon = weaponStats(item, catalogue);
       entry.active = entry.weapon.active;
       firing += entry.active;

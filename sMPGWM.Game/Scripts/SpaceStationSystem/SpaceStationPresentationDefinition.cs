@@ -11,13 +11,16 @@ public sealed record SpaceStationPresentationDefinition : GameplayDefinition
 {
     public string TexturePath { get; }
     public IReadOnlyList<Vector2> HubPoints { get; }
+    public IReadOnlyList<Vector2> TurretPoints { get; }
     public ExplosionDefinition? Explosion { get; }
 
-    private SpaceStationPresentationDefinition(string id, string texturePath, Vector2[] hubs, ExplosionDefinition? explosion)
+    private SpaceStationPresentationDefinition(string id, string texturePath, Vector2[] hubs, Vector2[] turrets,
+        ExplosionDefinition? explosion)
         : base(id, id, "", null)
     {
         TexturePath = texturePath;
         HubPoints = Array.AsReadOnly(hubs);
+        TurretPoints = Array.AsReadOnly(turrets);
         Explosion = explosion;
     }
 
@@ -26,7 +29,7 @@ public sealed record SpaceStationPresentationDefinition : GameplayDefinition
     {
         if (token is not JObject row) throw new ArgumentException("Expected a station presentation object.");
         foreach (var property in row.Properties())
-            if (property.Name is not ("Id" or "TexturePath" or "ExplosionId" or "HubPoints" or "Collider"))
+            if (property.Name is not ("Id" or "TexturePath" or "ExplosionId" or "HubPoints" or "TurretPoints" or "Collider"))
                 throw new ArgumentException("Unknown station presentation field: " + property.Name);
 
         var texture = GameplayDefinitionParser.Text(row, "TexturePath");
@@ -34,7 +37,8 @@ public sealed record SpaceStationPresentationDefinition : GameplayDefinition
             throw new ArgumentException("Station texture unavailable: " + texture);
         if (GameplayDefinitionParser.Text(row, "Collider") != "generated") throw new ArgumentException("Station collider must be generated.");
         var hubs = row.ContainsKey("HubPoints") ? GameplayDefinitionParser.Points(row, "HubPoints", 0) : Array.Empty<Vector2>();
-        return new(GameplayDefinitionParser.Text(row, "Id"), texture, hubs,
+        var turrets = row.ContainsKey("TurretPoints") ? GameplayDefinitionParser.Points(row, "TurretPoints", 0) : Array.Empty<Vector2>();
+        return new(GameplayDefinitionParser.Text(row, "Id"), texture, hubs, turrets,
             GameplayDefinitionParser.OptionalReference(row, "ExplosionId", explosions));
     }
 }

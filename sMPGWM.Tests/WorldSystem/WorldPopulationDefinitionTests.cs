@@ -1,4 +1,5 @@
 using Godot;
+using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Tests.WorldSystem;
@@ -20,27 +21,34 @@ public sealed class WorldPopulationDefinitionTests
     public void PopulationOwnsItsSpawnerArrays()
     {
         var players = new[] { DevelopmentWorldFixture.DefaultPlayerSpawner };
-        var agents = new[] { new AgentSpawnerDefinition("alien_fighter", new Vector2(10, 20), 0, 2, 1, 2, 1000, 20) };
-        var definition = new WorldPopulationDefinition(42, players, agents);
+        var definition = new WorldPopulationDefinition(42, players);
         var originalPlayer = players[0];
-        var originalAgent = agents[0];
         players[0] = players[0] with { Origin = Vector2.Zero };
-        agents[0] = agents[0] with { Position = Vector2.Zero };
         Assert.That(definition.Players[0], Is.EqualTo(originalPlayer));
-        Assert.That(definition.Agents[0], Is.EqualTo(originalAgent));
     }
 
     [Test]
     public void InvalidSpawnerRulesAreRejectedBeforePopulationInstallation()
     {
         var player = DevelopmentWorldFixture.DefaultPlayerSpawner;
-        var agent = new AgentSpawnerDefinition("alien_fighter", Vector2.Zero, 0, 2, 1, 1, 1000, 10);
-        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player with { Columns = 0 }], []));
-        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player with { Spacing = 0 }], []));
-        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player with { Rotation = float.NaN }], []));
-        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player], [agent with { MaximumPopulation = -1 }]));
-        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player], [agent with { IntervalMs = 0 }]));
-        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player], [agent with { Radius = float.PositiveInfinity }]));
+        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player with { Columns = 0 }]));
+        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player with { Spacing = 0 }]));
+        Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player with { Rotation = float.NaN }]));
+    }
+
+    [TestCase("MaximumPopulation", -1)]
+    [TestCase("IntervalMs", 0)]
+    [TestCase("Radius", -1)]
+    [TestCase("ShipId", "fighter")]
+    [TestCase("ShipId", "unknown")]
+    public void AgentSpawnersRequireValidLimitsAndEnemyShips(string field, object value)
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "agent_spawners.yml")
+                document["AgentSpawners"]![0]![field] = JToken.FromObject(value);
+        }));
+        Assert.That(error!.Message, Does.Contain("agent_spawners.yml"));
     }
 
     [Test]
@@ -49,8 +57,8 @@ public sealed class WorldPopulationDefinitionTests
         var catalogues = GameplayTestData.Load();
         var empty = DevelopmentWorldFixture.Create(false, false, 42);
         var complete = DevelopmentWorldFixture.Create(true, true, 42);
-        Assert.That(empty.Agents, Is.Empty);
-        Assert.That(complete.Agents, Has.Count.EqualTo(1));
+        Assert.That(empty.SpawnStationId, Is.Null);
+        Assert.That(complete.SpawnStationId, Is.EqualTo("pirate_station"));
         Assert.That(complete.Players[0].Origin, Is.EqualTo(empty.Players[0].Origin));
         Assert.That(complete.Players[0].LoadoutId, Is.Not.EqualTo(empty.Players[0].LoadoutId));
         Assert.That(catalogues.Loadouts.GetById(complete.Players[0].LoadoutId).StartingInventoryId,

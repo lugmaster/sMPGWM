@@ -5,9 +5,12 @@ namespace sMPGWM.Scripts.SpaceStationSystem;
 
 public sealed class SpaceStationRuntime
 {
+    private readonly EnergySystem.EnergySystem _energy = new();
+    private readonly double _energyDemand;
     public SpaceStationDefinition Definition { get; }
     public double Health { get; private set; }
     public double Shield { get; private set; }
+    public double Energy => _energy.Current;
     public double ShieldDowntimeRemaining { get; private set; }
     public double LastRefreshTime { get; private set; }
     public bool Destroyed => Health <= 0;
@@ -20,7 +23,22 @@ public sealed class SpaceStationRuntime
         Definition = definition;
         Health = definition.Health;
         Shield = definition.ShieldCapacity;
+        _energyDemand = definition.EnergyConsumption;
+        for (var i = 0; i < definition.Turrets.Count; i++)
+            _energyDemand += definition.Turrets[i].EnergyConsumption;
+        SetEnergy(definition.EnergyStorage);
         LastRefreshTime = simulationTime;
+    }
+
+    private void SetEnergy(double energy) => _energy.Install(energy, 0,
+        EnergySystem.EnergySystem.IsDepleted(energy, Definition.EnergyProduction, _energyDemand));
+
+    public bool TrySpendEnergy(double cost)
+    {
+        if (Destroyed || _energy.Depleted || !_energy.CanSpend(cost)) return false;
+        _energy.Spend(cost);
+        _energy.RefreshPower(Definition.EnergyProduction, _energyDemand);
+        return true;
     }
 
     public void Refresh(double simulationTime)
@@ -30,6 +48,7 @@ public sealed class SpaceStationRuntime
         var elapsed = simulationTime - LastRefreshTime;
         LastRefreshTime = simulationTime;
         if (elapsed == 0 || Destroyed) return;
+        _energy.Advance(Definition.EnergyStorage, Definition.EnergyProduction, _energyDemand, elapsed);
         Health += Math.Min(Definition.Health - Health, Definition.HealthRegeneration * elapsed);
         var rechargeSeconds = Math.Max(0, elapsed - ShieldDowntimeRemaining);
         ShieldDowntimeRemaining = Math.Max(0, ShieldDowntimeRemaining - elapsed);
@@ -55,15 +74,17 @@ public sealed class SpaceStationRuntime
         return new DamageResult(absorbed, healthBefore - Health, absorbed > 0, Destroyed);
     }
 
-    internal void Restore(double health, double shield, double downtime, double lastRefreshTime)
+    internal void Restore(double health, double shield, double energy, double downtime, double lastRefreshTime)
     {
         ValidateTime(lastRefreshTime);
         if (!double.IsFinite(health) || health < 0 || health > Definition.Health ||
             !double.IsFinite(shield) || shield < 0 || shield > Definition.ShieldCapacity ||
+            !EnergySystem.EnergySystem.IsValid(energy, Definition.EnergyStorage) ||
             !double.IsFinite(downtime) || downtime < 0 || downtime > Definition.DownTime / 1000)
             throw new ArgumentException("Invalid station resource state.");
         Health = health;
         Shield = shield;
+        SetEnergy(energy);
         ShieldDowntimeRemaining = downtime;
         LastRefreshTime = lastRefreshTime;
     }

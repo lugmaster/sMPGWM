@@ -29,6 +29,7 @@ public static class ItemDefinitionParser
     private static readonly string[] MiningFields = ["Archetype", "DeliveryType", "Targets", "PresentationId", "Impact", "EfficiencyPercent", "Range", "EnergyConsumption", "EnergyPerSec", "PulseInterval"];
     private static readonly string[] RepairingFields = ["Archetype", "DeliveryType", "Targets", "PresentationId", "Repaired", "Range", "EnergyConsumption", "EnergyPerSec", "PulseInterval"];
     private static readonly string[] WeaponFields = ["Archetype", "DeliveryType", "Targets", "AffectedTargets", "ProjectileId", "PresentationId", "DamageSource", "Damage", "AttackSpeed", "Range", "SpreadDegrees", "EnergyConsumption", "Supply"];
+    private static readonly string[] TurretFields = [.. WeaponFields, "TurretPresentationId"];
     private static readonly string[] AmmunitionFields = ["Mode", "AmmoCapacity", "ReloadDuration"];
     private static readonly string[] EnergyFields = ["Mode", "EnergyPerShot"];
     private static readonly string[] GrantFields = ["BehaviourId", "While", "Lifetime"];
@@ -38,11 +39,13 @@ public static class ItemDefinitionParser
         CheckFields((JObject)row, CategoryFields);
         var id = RequiredString(row, "Id");
         var (canStack, limit) = ResolveStacking(row, false, 1);
+        if (id == "turret" && (row["TabCategoryId"] != null || canStack))
+            throw new ArgumentException("Turrets cannot stack or have a TabCategoryId.");
         return new ItemCategoryDefinition(id, RequiredString(row, "DisplayName"),
             resolveIcon(row["Icon"] is null ? "IconsOne.Software.WarningSignCircleQuestionMarkHelp" : IconKey(row)))
         {
             Description = RequiredString(row, "Description"),
-            TabCategoryId = RequiredString(row, "TabCategoryId"),
+            TabCategoryId = id == "turret" ? null : RequiredString(row, "TabCategoryId"),
             EquipmentCategoryId = row["EquipmentCategoryId"] is null ? null : RequiredString(row, "EquipmentCategoryId"),
             CanStack = canStack,
             StackLimit = limit
@@ -177,7 +180,7 @@ public static class ItemDefinitionParser
                 EnergyPerSec = Number(row, "EnergyPerSec"), PulseInterval = ReadPulseInterval(row, "RepairingLaser"),
                 Repaired = Number(row, "Repaired")
             },
-            "light_weapon" or "medium_weapon" or "heavy_weapon" => ReadWeapon(),
+            "light_weapon" or "medium_weapon" or "heavy_weapon" or "turret" => ReadWeapon(),
             "shard" => new ShardItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             { Mass = mass, BaseValue = ReadBaseValue(row), OfferedModifierIds = EquipmentCatalogueLoader.Strings(row, "OfferedModifierIds") },
             "stardust" => new StardustItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
@@ -217,10 +220,16 @@ public static class ItemDefinitionParser
                 throw new ArgumentException("AffectedTargets: requires a projectile with a blast radius.");
             var source = weapons.DamageSource(RequiredString(row, "DamageSource"));
             var interaction = source.Interaction(delivery);
+            var targets = TargetCategoryParser.Read(row, "Targets");
+            var supply = ReadSupply(row);
+            var turret = GameplayDefinitionParser.OptionalReference(row, "TurretPresentationId", weapons.TurretPresentations);
+            if (categoryId == "turret" && (turret == null || canStack || delivery != WeaponDeliveryType.HitScan ||
+                targets != TargetCategories.Enemy || supply is not EnergySupplyDefinition))
+                throw new ArgumentException("Turrets require TurretPresentationId, Enemy targeting and energy-powered hitscan delivery.");
             return new WeaponItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
                 Mass = mass, Archetype = RequiredString(row, "Archetype"), DeliveryType = delivery,
-                Targets = TargetCategoryParser.Read(row, "Targets"), AffectedTargets = affectedTargets,
+                Targets = targets, AffectedTargets = affectedTargets, TurretPresentation = turret,
                 Projectile = projectile,
                 Presentation = weapons.Presentation(RequiredString(row, "PresentationId"), delivery), DamageSource = source.Id,
                 ShieldDamageMultiplier = interaction.ShieldDamageMultiplier, HullDamageMultiplier = interaction.HullDamageMultiplier,
@@ -228,7 +237,7 @@ public static class ItemDefinitionParser
                 Damage = Number(row, "Damage"), AttackSpeed = Number(row, "AttackSpeed", positive: true),
                 Range = projectile == null ? Number(row, "Range", positive: true) : double.PositiveInfinity,
                 SpreadDegrees = ReadSpread(row),
-                EnergyConsumption = Number(row, "EnergyConsumption"), Supply = ReadSupply(row)
+                EnergyConsumption = Number(row, "EnergyConsumption"), Supply = supply
             };
         }
     }
@@ -251,6 +260,7 @@ public static class ItemDefinitionParser
         "mining_lasers" => MiningFields,
         "repairing_lasers" => RepairingFields,
         "light_weapon" or "medium_weapon" or "heavy_weapon" => WeaponFields,
+        "turret" => TurretFields,
         "resource" => ResourceFields,
         "shard" or "stardust" => IngredientFields,
         "drone" => DroneFields,

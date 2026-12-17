@@ -13,6 +13,9 @@ public sealed class ShipPresentation(ShipController ship)
     private AnimationPlayer? _hitFlash;
     internal Node2D Visuals => _visuals ??= ship.GetNode<Node2D>("ShipVisuals");
     internal Sprite2D Sprite => _sprite ??= Visuals.GetNode<Sprite2D>("Sprite2D");
+    internal VfxSystem.TurretVisuals? Turrets { get; private set; }
+
+    internal void InstallTurrets(WeaponSystem.MountedTurrets turrets) => Turrets = new(Visuals, turrets);
     private Vector2 _offset;
     private float _angleOffset;
     private Color _defenseTint = Colors.White;

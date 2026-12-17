@@ -122,11 +122,35 @@ def _equipment_rules(documents, entities):
     items = {key: value_at(documents[entity.document], entity.pointer)
              for (kind, key), entity in entities.items() if kind == 'items'}
     for category in documents.get('items/item_category_definitions.yml', {}).get('Categories', []):
-        key, tab = category['Id'], category['TabCategoryId']
+        key, tab = category['Id'], category.get('TabCategoryId')
         if (key in ('drone', 'kit')) != (tab == 'consumable'):
             errors.append(f'items/item_category_definitions.yml: {key}: only drone and kit belong in consumable')
         if key == 'psionic_runtime' and (tab != 'modules' or category.get('CanStack') or 'StackLimit' in category):
             errors.append(f'items/item_category_definitions.yml: {key}: runtimes require modules and cannot stack')
+
+    for (kind, key), entity in entities.items():
+        if kind not in ('stations', 'ships', 'enemies'):
+            continue
+        owner = value_at(documents[entity.document], entity.pointer)
+        turrets = owner.get('TurretIds', [])
+        if not turrets:
+            continue
+        profiles = 'space_station_presentations' if kind == 'stations' else 'ship_presentations'
+        profile = entities[profiles, owner['PresentationId']]
+        points = value_at(documents[profile.document], profile.pointer).get('TurretPoints', [])
+        if len(turrets) != len(points):
+            errors.append(f'{entity.document}: {key}: TurretIds must assign one turret per TurretPoint')
+        for turret in turrets:
+            if items[turret]['CategoryId'] != 'turret':
+                errors.append(f'{entity.document}: {key}: {turret} is not a turret')
+    for recipe in documents.get('crafting/crafting_recipe_definitions.yml', {}).get('CraftingRecipeDefinitions', []):
+        for entry in [recipe['Output'], *recipe['RequiredComponents']]:
+            if items[entry['ItemId']]['CategoryId'] == 'turret':
+                errors.append(f"{recipe['Id']}: mounted turrets cannot be used in crafting")
+    for inventory in documents.get('loadouts/starting_inventories.yml', {}).get('StartingInventories', []):
+        for entry in inventory['Items']:
+            if items[entry['ItemId']]['CategoryId'] == 'turret':
+                errors.append(f"{inventory['Id']}: mounted turrets cannot be placed in starting cargo")
 
     slots = {'engine', 'hull', 'shield_generator', 'reactor', 'battery', 'radar_scanner', 'tool_fixture'}
     special = {'tool_1': 'mining_lasers', 'tool_2': 'repairing_lasers',

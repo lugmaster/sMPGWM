@@ -52,11 +52,15 @@ public partial class TargetBracketControl : Control
             var stationSize = stationAssets.Get(station.DefinitionIndex).Texture.GetSize();
             var stationTransform = worldToHud * new Transform2D(0, station.Position);
             var bounds = TargetIndicatorGeometry.ProjectBounds(new Rect2(-stationSize * .5f, stationSize).Grow(4), stationTransform, _corners);
-            if (viewport.Intersects(bounds, true)) DrawBrackets(SensorPalette.Station);
-            else DrawIndicator(worldToHud * station.Position, viewport, SensorPalette.Station, true);
-            for (var point = 0; point < _rangePoints.Length; point++)
-                _rangePoints[point] = stationTransform * RangeCircle[point];
-            DrawPolyline(_rangePoints, new Color(.55f, .55f, .55f, .65f), 1);
+            var color = SensorPalette.StationColor(observer.ShipRuntime.FactionId, station.Definition.FactionId);
+            if (viewport.Intersects(bounds, true)) DrawBrackets(color);
+            else DrawIndicator(worldToHud * station.Position, viewport, color, true);
+            if (station.Definition.HasHubs)
+            {
+                for (var point = 0; point < _rangePoints.Length; point++)
+                    _rangePoints[point] = stationTransform * RangeCircle[point];
+                DrawPolyline(_rangePoints, new Color(.55f, .55f, .55f, .65f), 1);
+            }
         }
 
         var docking = observer.Docking;

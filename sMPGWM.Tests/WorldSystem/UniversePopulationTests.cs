@@ -9,17 +9,17 @@ public sealed class UniversePopulationTests
     public void MovingStartingAreaPreservesRelativeGeometryAndDefinitions()
     {
         var player = new PlayerSpawnerDefinition(new Vector2(640, 360), 4, 140, .5f, "development");
-        var agent = new AgentSpawnerDefinition("alien_fighter", new Vector2(640, 200), 1, 2, 1, 2, 15000, 100);
-        var source = new WorldPopulationDefinition(17, [player], [agent]);
+        var second = player with { Origin = new Vector2(640, 200) };
+        var source = new WorldPopulationDefinition(17, [player, second], spawnStationId: "pirate_station");
         var spawn = new Vector2(100000, 250000);
         var moved = UniversePopulation.AtSpawn(source, spawn);
         Assert.Multiple(() =>
         {
             Assert.That(moved.Players[0].Origin, Is.EqualTo(spawn));
-            Assert.That(moved.Agents[0].Position - spawn, Is.EqualTo(agent.Position - player.Origin));
+            Assert.That(moved.Players[1].Origin - spawn, Is.EqualTo(second.Origin - player.Origin));
             Assert.That(moved.Players[0].Position(9) - spawn, Is.EqualTo(player.Position(9) - player.Origin));
             Assert.That(moved.Players[0].LoadoutId, Is.EqualTo(player.LoadoutId));
-            Assert.That(moved.Agents[0] with { Position = agent.Position }, Is.EqualTo(agent));
+            Assert.That(moved.SpawnStationId, Is.EqualTo("pirate_station"));
             Assert.That(moved.Seed, Is.EqualTo(17));
             Assert.That(source.Players[0].Origin, Is.EqualTo(player.Origin));
         });

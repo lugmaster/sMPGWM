@@ -5,6 +5,7 @@ using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.WorldSystem;
 
@@ -422,12 +423,12 @@ public sealed class AsteroidRestorationTests
             try
             {
                 Assert.DoesNotThrow(() => playersOnly.InstallAsteroids(assets, layout));
-                withAgents.InstallPopulation(new WorldPopulationDefinition(1042, [DevelopmentWorldFixture.DefaultPlayerSpawner],
-                    [new AgentSpawnerDefinition("alien_fighter", Vector2.Zero, 0, 2, 1, fieldCount, 1000, 100)]));
+                TestWorldContext.InstallPirateStations(withAgents, fieldCount, active: false);
+                var previousChildren = withAgents.GetChildCount();
                 var error = Assert.Throws<InvalidOperationException>(() => withAgents.InstallAsteroids(assets, layout));
                 Assert.That(error!.Message, Does.Contain("native budget"));
                 Assert.That(withAgents.Entities, Is.Empty);
-                Assert.That(withAgents.GetChildCount(), Is.Zero);
+                Assert.That(withAgents.GetChildCount(), Is.EqualTo(previousChildren));
                 Assert.That(withAgents.AsteroidFields, Is.Empty);
             }
             finally { playersOnly.Clear(); playersOnly.Free(); withAgents.Clear(); withAgents.Free(); }

@@ -11,6 +11,20 @@ public sealed class ShotReplicationTests
     private const int ProfileCount = 4;
 
     [Test]
+    public void TurretEventsUseWorldSpaceMuzzlesWithoutShipControl()
+    {
+        var shot = Shot(Guid.NewGuid()) with { Entity = AcceptedShot.TurretEntity, Generation = 0, Muzzle = 1 };
+        var bytes = ShotEventCodec.Encode([shot], ProfileCount);
+        var received = new AcceptedShot[1];
+        Assert.That(ShotEventCodec.TryDecode(bytes, received, ProfileCount, out var count), Is.True);
+        Assert.That(count, Is.EqualTo(1));
+        Assert.That(received[0], Is.EqualTo(shot));
+        Assert.That(ShotEventCodec.IsValid(shot with { Entity = -2 }, ProfileCount), Is.False);
+        Assert.That(ShotEventCodec.IsValid(shot with { Generation = 1 }, ProfileCount), Is.False);
+        Assert.That(ShotEventCodec.IsValid(shot with { Muzzle = 16 }, ProfileCount), Is.False);
+    }
+
+    [Test]
     public void PlasmaShotPreservesItsProfileAndShieldContact()
     {
         var profiles = GameplayTestData.Load().WeaponPresentations;

@@ -23,6 +23,7 @@ public sealed record ShipRuntimeState(
 {
     public double HealthCurrent { get; init; }
     internal ShipWeaponSyncState? EnemyWeapon { get; init; }
+    internal ItemSystem.ItemEntity[] Turrets { get; init; } = [];
     public TargetCategories AttackPermissions { get; init; }
     public long WeaponReactivationTick { get; init; }
     public double ToolEnergyConsumption { get; init; }

@@ -7,7 +7,7 @@ public sealed record ItemCategoryDefinition(string id, string displayName, IconD
     : GameplayDefinition(id, displayName, "", icon)
 {
     public string? EquipmentCategoryId { get; init; }
-    public string TabCategoryId { get; init; } = id;
+    public string? TabCategoryId { get; init; } = id;
     public bool CanStack { get; init; }
     public int StackLimit { get; init; } = 1;
 }

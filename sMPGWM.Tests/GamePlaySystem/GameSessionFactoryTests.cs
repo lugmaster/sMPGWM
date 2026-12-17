@@ -8,6 +8,7 @@ using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.MessageSystem;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.UiSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
@@ -247,23 +248,33 @@ public class GameSessionFactoryTests
 
     private static void AssertFixtureShips(GameSession session, bool enabled)
     {
-        if (enabled)
+        var world = session.NetworkManager.GameWorld;
+        SpaceStationInstance? pirate = null;
+        foreach (var station in world.SpaceStations)
         {
-            var spawning = session.NetworkManager.GameWorld.AgentSpawner;
-            spawning.Step(spawning.SpawnInterval / 1000);
-            spawning.Step(spawning.SpawnInterval / 1000);
+            if (station.Definition.Id != "pirate_station") continue;
+            Assert.That(pirate, Is.Null);
+            pirate = station;
+            Assert.That(station.PlanetId, Is.EqualTo(world.Universe!.SpawnBodyId));
+            Assert.That(station.Position.DistanceTo(world.Universe.SpawnPosition), Is.GreaterThan(1200));
         }
-        Assert.That(session.NetworkManager.GameWorld.Players.Count, Is.EqualTo(1));
-        Assert.That(session.NetworkManager.GameWorld.Entities.Count, Is.EqualTo(enabled ? 3 : 1));
+        Assert.That(pirate != null, Is.EqualTo(enabled));
+        if (pirate is { Active: false }) world.StepSpaceStations(new SimulationStep(0));
+        world.StepAgentSpawners(15);
+        world.StepAgentSpawners(15);
+        Assert.That(world.Players.Count, Is.EqualTo(1));
+        Assert.That(world.Entities.Count, Is.EqualTo(enabled ? 3 : 1));
         var aliens = 0;
-        foreach (var ship in session.NetworkManager.GameWorld.Entities.Values)
+        foreach (var ship in world.Entities.Values)
         {
             if (ship.Definition.Name != "alien_fighter") continue;
             aliens++;
             Assert.That(ship.ControllingPlayer, Is.Null);
             Assert.That(ship.ShipRuntime.FactionId, Is.EqualTo(2));
-            var expectedOrigin = session.NetworkManager.GameWorld.Universe!.SpawnPosition + new Vector2(0, -160);
-            Assert.That(ship.Agent!.CaptureState().Origin.DistanceTo(expectedOrigin), Is.LessThanOrEqualTo(100));
+            var spawner = pirate!.Definition.Spawners[0];
+            var minimum = spawner.MinimumDistance(world.StationAssets!.Get(pirate.DefinitionIndex).Radius);
+            Assert.That(ship.Agent!.CaptureState().Origin.DistanceTo(pirate.Position),
+                Is.InRange(minimum - 1, minimum + spawner.Radius + 1));
             Assert.That(ship.GlobalPosition.IsFinite(), Is.True);
             Assert.That(float.IsFinite(ship.GlobalRotation), Is.True);
             Assert.That(ship.Velocity.IsFinite(), Is.True);

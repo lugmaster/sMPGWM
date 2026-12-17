@@ -119,7 +119,7 @@ internal sealed class SessionInitialization(Action complete, Action<string> fail
     {
         if (Stage != SessionInitializationStage.InventoryReady) return;
         Stage = SessionInitializationStage.Binding;
-        Report(99, "Activating player controls and population spawners...");
+        Report(99, "Activating player controls...");
         try
         {
             bindAndActivate();

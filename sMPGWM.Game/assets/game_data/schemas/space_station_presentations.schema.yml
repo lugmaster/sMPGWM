@@ -29,6 +29,18 @@ properties:
           pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
         Collider:
           const: generated
+        TurretPoints:
+          description: Ordered turret pivot offsets from the station center in pixels.
+          type: array
+          maxItems: 16
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: number
+              minimum: -3.4028234663852886e+38
+              maximum: 3.4028234663852886e+38
         HubPoints:
           description: Ordered docking offsets from the station center in pixels.
           type: array

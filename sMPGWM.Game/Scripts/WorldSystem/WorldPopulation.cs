@@ -1,9 +1,3 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
-using Godot;
-using GodotAdvancedLogger.addons.godot_advanced_logger.core;
-using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.LoadoutSystem;
@@ -13,15 +7,11 @@ namespace sMPGWM.Scripts.WorldSystem;
 
 public sealed class WorldPopulation
 {
-    private static readonly ContextLogger Log = new(nameof(WorldPopulation));
-    private readonly GameWorld _world;
     private readonly ILoadout[] _playerLoadouts;
-    private bool _agentsActivated;
     public WorldPopulationDefinition Definition { get; }
 
-    internal WorldPopulation(GameWorld world, WorldPopulationDefinition definition)
+    internal WorldPopulation(WorldPopulationDefinition definition)
     {
-        _world = world;
         Definition = definition;
         _playerLoadouts = new ILoadout[definition.Players.Count];
         for (var i = 0; i < _playerLoadouts.Length; i++)
@@ -29,8 +19,6 @@ public sealed class WorldPopulation
             var player = definition.Players[i];
             _playerLoadouts[i] = CreateLoadout(player.LoadoutId);
         }
-        foreach (var agent in definition.Agents)
-            AgentSpawner.GetDefinition(agent.ShipId);
     }
 
     private static ILoadout CreateLoadout(string loadoutId)
@@ -47,24 +35,4 @@ public sealed class WorldPopulation
     }
 
     internal ILoadout PlayerLoadout(int index) => _playerLoadouts[index % _playerLoadouts.Length];
-
-    public void ActivateAgentSpawners()
-    {
-        if (!_world.AuthoritativeItems || _world.IsRestored || !ReferenceEquals(_world.Population, this))
-            throw new InvalidOperationException("Only a new authoritative world can activate its population spawners.");
-        if (_agentsActivated) return;
-        for (var i = 0; i < Definition.Agents.Count; i++)
-        {
-            var definition = Definition.Agents[i];
-            var spawner = i == 0 ? _world.AgentSpawner : _world.AddAgentSpawner();
-            spawner.MaximumSpawnAmount = definition.MaximumPopulation;
-            spawner.SpawnInterval = definition.IntervalMs;
-            spawner.Radius = definition.Radius;
-            spawner.Request = new HostileSpawnRequest(definition.ShipId, definition.Position,
-                definition.Rotation, definition.Faction) { SquadId = definition.SquadId };
-        }
-        _agentsActivated = true;
-        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"World population activated: agentSpawners={Definition.Agents.Count} playerSpawners={Definition.Players.Count}.");
-    }
-
 }

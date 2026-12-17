@@ -199,7 +199,9 @@ public partial class ScannerControl : Control
             var relation = ShipRuntime.RelationBetween(_sensors.Observer!.ShipRuntime.FactionId, definition.FactionId);
             SetStats(string.Create(CultureInfo.InvariantCulture,
                 $"{definition.DisplayName} ({relation})\nX {station.Position.X:F2}  Y {station.Position.Y:F2}\nHealth {runtime.Health:F0}/{definition.Health:F0}  Shield {runtime.Shield:F0}/{definition.ShieldCapacity:F0}"));
-            _details.Text = definition.Description;
+            _details.Text = definition.EnergyStorage > 0
+                ? string.Create(CultureInfo.InvariantCulture, $"{definition.Description}\nEnergy {runtime.Energy:F0}/{definition.EnergyStorage:F0}")
+                : definition.Description;
         }
         UpdateDetailsVisibility();
     }

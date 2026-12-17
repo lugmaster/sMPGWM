@@ -1,0 +1,21 @@
+Version: "4.0"
+SchemaVersion: "4.0"
+Items:
+- Id: laser_turret_mk1
+  DisplayName: Laser Turret Mk1
+  CategoryId: turret
+  Description: "Tracks nearby hostile ships and fires precise laser pulses."
+  Mass: 3
+  Archetype: Laser
+  DeliveryType: HitScan
+  Targets: [Enemy]
+  TurretPresentationId: gun_tower
+  PresentationId: laser_standard
+  DamageSource: laser
+  Damage: 6
+  AttackSpeed: 5
+  Range: 1200
+  EnergyConsumption: 5
+  Supply:
+    Mode: Energy
+    EnergyPerShot: 2

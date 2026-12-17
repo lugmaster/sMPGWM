@@ -1,16 +1,53 @@
 using Godot;
+using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.UniverseSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.WorldSystem;
 
 [Category("Godot")]
 public sealed class SpaceStationLifecycleTests
 {
+    [Test]
+    public void PirateStationRechargesWithoutIssuingLandingClearanceOrFines()
+    {
+        var world = new GameWorld { AuthoritativeItems = true, Loadout = new StartLoadout() };
+        try
+        {
+            TestWorldContext.InstallPirateStations(world, 1);
+            var station = world.SpaceStations[0];
+            var definition = station.Definition;
+            Assert.That(station.Runtime.TrySpendEnergy(definition.EnergyStorage), Is.True);
+            var revision = station.Revision;
+            world.EnrollPlayer(1, "attacker");
+            world.Spawn(new ShipSpawnRecord(1, Guid.NewGuid().ToString("N"), "fighter",
+                station.Position + new Vector2(400, 0), 0, Vector2.Zero));
+            var player = world.Players[1];
+            var ship = player.ControlledShip!;
+            var account = player.Account!;
+            world.StepSpaceStations(new SimulationStep(60));
+            Assert.That(station.Active, Is.True);
+            Assert.That(station.Runtime.Energy, Is.Positive);
+            Assert.That(station.Revision, Is.GreaterThan(revision));
+            var warned = false;
+            world.StationCeaseFire += (_, _) => warned = true;
+            for (var hit = 0; hit <= definition.ToleratedHits; hit++)
+                world.DamageSpaceStation(station.Id, DamageRequest.Neutral(1), 1, account.RuntimeId);
+            Assert.That(station.Runtime.Shield, Is.LessThan(definition.ShieldCapacity));
+            Assert.That(warned, Is.False);
+            Assert.That(world.RequestLandingPermission(ship, station.Id, 60), Is.EqualTo(StationDockingResult.InvalidState));
+            Assert.That(world.PayLandingFine(ship, station.Id), Is.EqualTo(StationDockingResult.InvalidState));
+            Assert.That(ship.Docking.HasPermission, Is.False);
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
     [Test]
     public void TenPlayerStationSteppingDoesNotAllocateRecurringManagedMemory()
     {

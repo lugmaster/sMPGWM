@@ -17,9 +17,21 @@ properties:
       additionalProperties: false
       required:
       - Id
-      - TabCategoryId
       - DisplayName
       - Description
+      if:
+        properties:
+          Id: {const: turret}
+      then:
+        not:
+          anyOf:
+          - required: [TabCategoryId]
+          - required: [StackLimit]
+          - required: [EquipmentCategoryId]
+        properties:
+          CanStack: {const: false}
+      else:
+        required: [TabCategoryId]
       not:
         required:
         - CanStack

@@ -39,7 +39,8 @@ public sealed class ToolDefinitionTests
         var data = GameplayTestData.Load();
         foreach (var category in data.ItemCategories.All)
         {
-            Assert.That(data.ItemTabs.TryGetById(category.TabCategoryId, out _), Is.True, category.Id);
+            if (category.Id == "turret") Assert.That(category.TabCategoryId, Is.Null);
+            else Assert.That(data.ItemTabs.TryGetById(category.TabCategoryId!, out _), Is.True, category.Id);
         }
         Assert.That(data.ItemCategories.GetById("resource").TabCategoryId, Is.EqualTo("crafting"));
         Assert.That(data.ItemCategories.GetById("drone").TabCategoryId, Is.EqualTo("consumable"));

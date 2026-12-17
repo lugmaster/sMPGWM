@@ -30,6 +30,11 @@ properties:
         Description:
           type: string
           pattern: \S
+        TurretIds:
+          description: Optional fixed weapons in TurretPoints order.
+          type: array
+          maxItems: 16
+          items: {type: string, pattern: '\S'}
         PresentationId:
           type: string
           pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])

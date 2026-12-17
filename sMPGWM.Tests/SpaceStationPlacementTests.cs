@@ -102,6 +102,24 @@ public sealed class SpaceStationPlacementTests
     }
 
     [Test]
+    public void PirateFixtureAddsOneStationNearSpawnAndAvoidsBlockedDirections()
+    {
+        var universe = Universe();
+        var definitions = GameplayTestData.Load().SpaceStations;
+        var index = definitions.GetIndexById("pirate_station");
+        var stations = SpaceStationPlacement.GenerateServices(universe, definitions.All, _ => 180, (_, _) => true, index);
+        Assert.That(stations, Has.Length.EqualTo(9));
+        var pirate = stations[^1];
+        Assert.That(pirate.DefinitionIndex, Is.EqualTo(index));
+        Assert.That(pirate.PlanetId, Is.EqualTo(universe.SpawnBodyId));
+        Assert.That(pirate.Position, Is.EqualTo(universe.SpawnPosition + Vector2.Up * 1800));
+        var blocked = SpaceStationPlacement.GenerateServices(universe, definitions.All, _ => 180,
+            (position, radius) => position.DistanceTo(pirate.Position) > radius + 200, index);
+        Assert.That(blocked[^1].Position.DistanceTo(pirate.Position), Is.GreaterThan(380));
+        Assert.That(blocked[^1].Position.DistanceTo(universe.SpawnPosition), Is.EqualTo(1800).Within(.01f));
+    }
+
+    [Test]
     public void AllServiceTypesRespectReservedVolumes()
     {
         var universe = Universe();

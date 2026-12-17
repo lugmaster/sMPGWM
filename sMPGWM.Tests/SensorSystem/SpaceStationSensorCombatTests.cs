@@ -28,7 +28,7 @@ public sealed class SpaceStationSensorCombatTests
         world.InstallUniverse(universe);
         var definition = GameplayDefinitions.Current.SpaceStations.All[0];
         var snapshot = new SpaceStationSnapshot(1, 0, universe.SpawnBodyId, new Vector2(500, 0),
-            definition.Health, definition.ShieldCapacity, 0, 0, true, false, 1);
+            definition.Health, definition.ShieldCapacity, definition.EnergyStorage, 0, 0, true, false, 1);
         Assert.That(world.ApplySpaceStations([snapshot], true), Is.True);
         return world.SpaceStations[0];
     }
@@ -121,6 +121,35 @@ public sealed class SpaceStationSensorCombatTests
             Assert.That(sensors.SelectedTarget, Is.Null);
             Assert.That(image.Texture, Is.Null);
             Assert.That(icon.Visible, Is.False);
+        }
+        finally { scanner.Free(); }
+    }
+
+    [Test]
+    public void PirateStationIsMarkedHostileAndShowsItsSharedBatteryInScannerDetails()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        TestWorldContext.InstallPirateStations(world, 1);
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var observer = world.Players[1].ControlledShip!;
+        var station = world.SpaceStations[0];
+        observer.Teleport(station.Position + Vector2.Right * 500, 0, Vector2.Zero);
+        using var sensors = new ShipSensorController(world);
+        sensors.Bind(observer);
+        var scanner = GD.Load<PackedScene>("res://scenes/ui/player_hud/scanner_control.tscn").Instantiate<ScannerControl>();
+        world.AddChild(scanner);
+        try
+        {
+            scanner.Bind(sensors, null);
+            sensors.SelectAt(PickPoint(world, station));
+            scanner._Process(.1);
+            Assert.That(SensorPalette.StationColor(observer.ShipRuntime.FactionId, station.Definition.FactionId),
+                Is.EqualTo(ShipRelationPalette.Hostile));
+            Assert.That(scanner.GetNode<Label>("Stats").Text, Does.Contain("Pirate Station (Hostile)"));
+            Assert.That(station.Runtime.TrySpendEnergy(8), Is.True);
+            scanner._Process(.1);
+            Assert.That(scanner.GetNode<Label>("DetailsPanel/Scroll/Details").Text, Does.Contain("Energy 92/100"));
         }
         finally { scanner.Free(); }
     }

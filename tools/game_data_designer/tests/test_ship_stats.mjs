@@ -38,6 +38,20 @@ test('all bundled ships and loadouts match the C# runtime', () => {
   }
 });
 
+test('fixed turret mounts contribute weapon stats, mass and power after a draft rename', () => {
+  const ship = records.find(r => r.value.Name === 'fighter');
+  const turret = records.find(r => r.value.Id === 'laser_turret_mk1');
+  const data = statCatalogue(records, new Map([
+    [String(ship.id), {value: {...ship.value, TurretIds: [turret.value.Id, turret.value.Id]}}],
+    [String(turret.id), {value: {...turret.value, Id: 'twin_laser'}}],
+  ]));
+  const base = preview(), armed = preview(data);
+  assert.equal(armed.stats.Mass, base.stats.Mass + 6);
+  assert.equal(armed.stats.EnergyConsumption, base.stats.EnergyConsumption + 10);
+  assert.equal(armed.scenarios[2].demand, base.scenarios[2].demand + 30);
+  assert.equal(armed.equipment[0].weapon.dps, 30);
+});
+
 test('radar range is zero without a scanner and follows the selected loadout', () => {
   const range = result => result.rows.find(row => row.name === 'Radar range').total;
   assert.equal(range(preview()), 0);

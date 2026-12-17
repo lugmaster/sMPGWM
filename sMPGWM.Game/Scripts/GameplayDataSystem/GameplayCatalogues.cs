@@ -12,6 +12,7 @@ using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.VfxSystem;
+using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.GameplayDataSystem;
 
@@ -27,6 +28,8 @@ public sealed class GameplayCatalogues
     public DefinitionSet<StationLoadoutDefinition> StationLoadouts { get; internal init; } = null!;
     public TradingPolicyDefinition TradingPolicy { get; internal init; } = null!;
     public DefinitionSet<SpaceStationDefinition> SpaceStations { get; internal init; } = null!;
+    public DefinitionSet<AgentSpawnerDefinition> AgentSpawners { get; internal init; } = null!;
+    public DefinitionSet<TurretPresentationDefinition> TurretPresentations { get; internal init; } = null!;
     public DefinitionSet<SpaceStationPresentationDefinition> SpaceStationPresentations { get; internal init; } = null!;
     public DefinitionSet<SoundEffectDefinition> SoundEffects { get; internal init; } = null!;
     public DefinitionSet<ExplosionDefinition> Explosions { get; internal init; } = null!;

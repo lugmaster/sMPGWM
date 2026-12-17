@@ -11,7 +11,7 @@ namespace sMPGWM.Scripts.ShipSystem;
 internal static class ShipDefinitionParser
 {
     internal static ShipDefinition Parse(JToken row, DefinitionSet<ShipPresentationDefinition> presentations,
-        WeaponCatalogues? enemyWeapons = null)
+        WeaponCatalogues? enemyWeapons = null, DefinitionSet<ItemDefinition>? items = null)
     {
         var enemy = enemyWeapons != null;
         if (row is not JObject) throw new ArgumentException("Ship definition must be an object.");
@@ -36,7 +36,7 @@ internal static class ShipDefinitionParser
         foreach (var property in ((JObject)row).Properties())
             Require(property.Name switch
             {
-                "Name" or "Description" or "PresentationId" or "Health" or "Mass" or "Mechanical" => true,
+                "Name" or "Description" or "PresentationId" or "Health" or "Mass" or "Mechanical" or "TurretIds" => true,
                 "StatModifiers" => !enemy,
                 "Speed" or "RotationSpeed" or "Acceleration" or "Armor" or "ShieldCapacity" or
                     "RechargeTime" or "DownTime" or "Weapon" or "Drops" or "Abilities" or "EnergyConsumption" or "EnergyStorage" or "EnergyProduction" => enemy,
@@ -52,11 +52,21 @@ internal static class ShipDefinitionParser
         Require(health > 0, "Health");
         var mass = Number(row["Mass"], "Mass");
         Require(mass >= 0 && mass <= float.MaxValue / 2, "Mass");
+        var turrets = TurretLoadout.Parse(row, presentation.TurretPoints.Count, items);
+        var turretDemand = 0d;
+        foreach (var turret in turrets)
+        {
+            mass += turret.Mass;
+            turretDemand += turret.EnergyConsumption;
+        }
+        Require(mass <= float.MaxValue / 2, "mounted mass");
+        Require(double.IsFinite(turretDemand), "TurretIds energy consumption");
         if (enemyWeapons != null)
             return new ShipDefinition(name, description, presentation, new(), mass, health)
             {
                 Mechanical = (bool)row["Mechanical"]!,
-                Enemy = ParseEnemy(row, health, mass, enemyWeapons)
+                Turrets = turrets,
+                Enemy = ParseEnemy(row, health, mass, enemyWeapons, turretDemand)
             };
         Require(row["StatModifiers"] is JObject, "StatModifiers");
         var modifiers = (JObject)row["StatModifiers"]!;
@@ -67,22 +77,24 @@ internal static class ShipDefinitionParser
         double Modifier(string field) => modifiers.TryGetValue(field, out var value) ? Number(value, field) : 0;
         var stats = new ShipStatModifiersDefinition
         {
+            TurretEnergyConsumption = turretDemand,
             ShieldCapacity = Modifier("ShieldCapacity"), Speed = Modifier("Speed"),
             AfterBurnerSpeed = Modifier("AfterBurnerSpeed"), RotationSpeed = Modifier("RotationSpeed"),
             Acceleration = Modifier("Acceleration"), AfterBurnerAcceleration = Modifier("AfterBurnerAcceleration"),
             Armor = Modifier("Armor"), RechargeTime = Modifier("RechargeTime"), DownTime = Modifier("DownTime"),
             EnergyProduction = Modifier("EnergyProduction"), EnergyStorage = Modifier("EnergyStorage")
         };
-        return new ShipDefinition(name, description, presentation, stats, mass, health) { Mechanical = (bool)row["Mechanical"]! };
+        return new ShipDefinition(name, description, presentation, stats, mass, health)
+            { Mechanical = (bool)row["Mechanical"]!, Turrets = turrets };
     }
 
-    private static EnemyDefinition ParseEnemy(JToken row, double health, double mass, WeaponCatalogues weapons)
+    private static EnemyDefinition ParseEnemy(JToken row, double health, double mass, WeaponCatalogues weapons, double turretDemand)
     {
         var speed = (float)Number(row, "Speed");
         var acceleration = (float)Number(row, "Acceleration");
         var stats = new ResolvedShipStats(speed, speed, (float)Number(row, "RotationSpeed"), acceleration, acceleration,
             mass, Number(row, "Armor"), Number(row, "ShieldCapacity"), Number(row, "RechargeTime"), Number(row, "DownTime"),
-            Number(row, "EnergyProduction"), Number(row, "EnergyConsumption"), Number(row, "EnergyStorage")) { HealthCapacity = health };
+            Number(row, "EnergyProduction"), Number(row, "EnergyConsumption") + turretDemand, Number(row, "EnergyStorage")) { HealthCapacity = health };
         if (!stats.IsValid || (stats.ShieldCapacity > 0 ? stats.RechargeTime == 0 : stats.RechargeTime != 0 || stats.DownTime != 0))
             throw new ArgumentException("Enemy stats or shield recharge times are invalid.");
         if (row["Weapon"] is not JObject weapon || row["Drops"] is not JArray drops || row["Abilities"] is not JArray abilities)
