@@ -167,6 +167,12 @@ public sealed class PresentationCatalogueTests
             root + "drones/mechanical_servo_008.wav",
             root + "drones/mechanical_servo_009.wav"
         }));
+        Assert.That(sounds.Kits.SoundPaths, Is.EqualTo(new[]
+        {
+            root + "kits/gui_007.wav",
+            root + "kits/gui_009.wav",
+            root + "kits/gui_010.wav"
+        }));
     }
 
     [Test]
@@ -232,6 +238,7 @@ public sealed class PresentationCatalogueTests
     [TestCase("ShipSounds", "LandingId")]
     [TestCase("ShipSounds", "TakeOffId")]
     [TestCase("ShipSounds", "DronesId")]
+    [TestCase("ShipSounds", "KitsId")]
     [TestCase("ShipPresentations", "EngineIdleId")]
     [TestCase("ShipPresentations", "EngineAcceleratingId")]
     [TestCase("ShipPresentations", "EngineCruisingId")]

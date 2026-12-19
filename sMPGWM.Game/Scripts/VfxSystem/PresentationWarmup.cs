@@ -35,6 +35,10 @@ internal static class PresentationWarmup
             var drones = new DroneBatch(layer, assets, 1);
             drones.Add(new(16, 0), Vector2.Right, 32, Colors.Green, 1, .3f, 0);
             drones.Flush();
+            var kit = assets.KitParticles.CreateEmitter();
+            kit.Preprocess = .3;
+            layer.AddChild(kit);
+            kit.Emitting = true;
             for (var i = 0; i < assets.WeaponProfileCount; i++)
             {
                 var profile = assets.GetWeaponProfile(i);

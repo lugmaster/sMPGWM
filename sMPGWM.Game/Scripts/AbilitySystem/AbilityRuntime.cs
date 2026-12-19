@@ -16,7 +16,7 @@ public sealed class AbilityRuntime : IDisposable
     internal void Bind(GameWorld world) => _world = world;
     internal long NextIdentity() => checked(++_nextInstance);
     public GameplayCatalogues GameplayCatalogues { get; }
-    internal event Action<DroneLaunch>? DroneLaunched;
+    internal event Action<ConsumableUse>? ConsumableUsed;
 
     public AbilityRuntime(GameplayCatalogues definitions)
     {
@@ -79,7 +79,7 @@ public sealed class AbilityRuntime : IDisposable
         if (AbilityEligibility.Rejection(plan.Definition, plan.Targeting, context, consumable) is { } rejection) return rejection;
         if (tick < 0) return AbilityActivationResult.InvalidGameplayValues;
         if (tick < context.Caster.Deadline(abilityId, owner) || equipment != null && tick < equipment.CooldownDeadlineTicks[index]) return AbilityActivationResult.OnCooldown;
-        DroneLaunch? launchEvent = null;
+        ConsumableUse? consumableUse = null;
         try
         {
             if (plan.Effect is CloakEffect or ShieldBlockEffect or TeleportEffect && tick < context.Caster.AuthoritativeTick)
@@ -105,8 +105,8 @@ public sealed class AbilityRuntime : IDisposable
             }
             // Reserve identity before publishing state changes; observers may activate another ability.
             var instance = NextIdentity();
-            if (consumable is { CategoryId: "drone" } && context.Origin is { } caster && context.Recipient is { } target)
-                launchEvent = new(tick, instance, caster.EntityId, target.EntityId,
+            if (consumable != null && context.Origin is { } caster && context.Recipient is { } target)
+                consumableUse = new(tick, instance, caster.EntityId, target.EntityId,
                     GameplayCatalogues.Items.GetIndexById(consumable.Id), caster.GlobalTransform * caster.ShipRuntime.ToolFixturePoint);
             var affectedTargets = consumable?.AffectedTargets ?? plan.Definition.AffectedTargets ?? TargetCategories.None;
             var result = context.Caster.CommitAbility(this, context, plan, tick, instance, cost, cooldown, deadline, owner, equipment, affectedTargets);
@@ -130,7 +130,7 @@ public sealed class AbilityRuntime : IDisposable
         commitSource?.Invoke();
         context.Target.PublishChanges();
         if (!ReferenceEquals(context.Target, context.Caster)) context.Caster.PublishChanges();
-        if (launchEvent is { } drone) DroneLaunched?.Invoke(drone);
+        if (consumableUse is { } use) ConsumableUsed?.Invoke(use);
         return AbilityActivationResult.Accepted;
     }
 
@@ -215,6 +215,6 @@ public sealed class AbilityRuntime : IDisposable
     public void Dispose()
     {
         _disposed = true;
-        DroneLaunched = null;
+        ConsumableUsed = null;
     }
 }

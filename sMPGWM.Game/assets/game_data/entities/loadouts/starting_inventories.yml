@@ -124,6 +124,12 @@ StartingInventories:
     Quantity: 20
   - ItemId: battery_drones
     Quantity: 20
+  - ItemId: health_kit
+    Quantity: 20
+  - ItemId: shield_kit
+    Quantity: 20
+  - ItemId: energy_kit
+    Quantity: 20
   - ItemId: weapon_kit
     Quantity: 20
   - ItemId: mining_kit

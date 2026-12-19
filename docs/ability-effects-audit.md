@@ -1,6 +1,6 @@
 # Ability visuals and sounds
 
-The bundled game defines **19 abilities**. **12 lack a sound**. Disruptive Explosion uses the plasma firing sound and six drone consumables share servo sounds. **9 have no dedicated world visual**. HUD icons, targeting previews, generic hit flashes and changes to resource bars are excluded from those counts.
+The bundled game defines **20 abilities**. **9 lack a sound** and **6 have no dedicated world visual** across their bundled sources. Disruptive Explosion uses the plasma firing sound, six drones share servo sounds, and five kits cycle through three clips. HUD icons, targeting previews, generic hit flashes and changes to resource bars are excluded from those counts.
 
 ## What to look for first
 
@@ -12,12 +12,9 @@ The tables are a shopping list. Entries describe missing cues or suggested upgra
 
 ## Consumables
 
-The six [drone swarms](../sMPGWM.Game/Scripts/VfxSystem/DroneSwarm.cs) fly to the target, weave across its hull and fire mini lasers with glowing impacts. Salvage uses pale gold, repair green, shield blue, battery yellow, disruption dark violet and sabotage dark orange. Positional servo clips repeat while the drones are active. The two kits still need visuals and audio.
+The six [drone swarms](../sMPGWM.Game/Scripts/VfxSystem/DroneSwarm.cs) fly to the target, weave across its hull and fire mini lasers with glowing impacts. Salvage uses pale gold, repair green, shield blue, battery yellow, disruption dark violet and sabotage dark orange. Positional servo clips repeat while the drones are active.
 
-| Item / ability | On use | Lasting visual on target | Sound |
-|---|---|---|---|
-| Weapon Kit / Overheating | Weapon flare | Hot barrels for 5 s, then venting smoke for 2.5 s while Overheated | Spin-up, then vent hiss |
-| Mining Kit / Mining Efficiency Boost | Mineral glint | Subtle tool shimmer for 10 s | Calibration chirp |
+All five [kits](../sMPGWM.Game/Scripts/VfxSystem/KitEffectPool.cs) send particles upward from the user's ship. Health uses green, shield blue, energy yellow, weapon red and mining purple. Each audible use plays one [kit sound](../sMPGWM.Game/assets/audio/sound_effects/kits/) in sequence. These cues belong to the consumable, so a deflector activating Shield Recharge still needs a separate cue.
 
 ## Psionic runtimes
 
@@ -52,7 +49,7 @@ All **31 light, medium and heavy weapons**, the laser turret and the enemy laser
 | Standard and Hazardous Rocket Launchers | Both use the same rocket and explosion with audio. Reuse Infection on affected ships. A toxic trail or burst would distinguish the hazardous variant before the debuff appears. |
 | Mining and repairing lasers | Blue and green shader beams exist. The shared tool profile has no pulse sound. Look for a cutting buzz and a softer repair pulse. |
 
-The laser turret uses [gun_tower.png](../sMPGWM.Game/assets/mocks/gun_tower.png) from the mock art folder. The 31 weapon items use category icons in inventory. Light and medium weapons share the same rifle icon. These are optional art upgrades. All 19 abilities and 12 status definitions have HUD icons.
+The laser turret uses [gun_tower.png](../sMPGWM.Game/assets/mocks/gun_tower.png) from the mock art folder. The 31 weapon items use category icons in inventory. Light and medium weapons share the same rifle icon. These are optional art upgrades. All 20 abilities and 12 status definitions have HUD icons.
 
 ## Already in the project
 

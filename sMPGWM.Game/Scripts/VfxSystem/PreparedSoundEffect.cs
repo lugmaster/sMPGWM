@@ -7,6 +7,7 @@ namespace sMPGWM.Scripts.VfxSystem;
 public sealed class PreparedSoundEffect
 {
     private readonly IReadOnlyList<float> _pitches;
+    private readonly bool _sequential;
     private int _lastStream = -1;
     private int _lastPitch = -1;
     public IReadOnlyList<AudioStream> Streams { get; }
@@ -17,9 +18,18 @@ public sealed class PreparedSoundEffect
         _pitches = pitches;
     }
 
+    private PreparedSoundEffect(PreparedSoundEffect source)
+    {
+        Streams = source.Streams;
+        _pitches = source._pitches;
+        _sequential = true;
+    }
+
+    internal PreparedSoundEffect CreateSequence() => new(this);
+
     internal (AudioStream Stream, float Pitch) Next()
     {
-        _lastStream = Pick(Streams.Count, _lastStream);
+        _lastStream = _sequential ? (_lastStream + 1) % Streams.Count : Pick(Streams.Count, _lastStream);
         if (_pitches.Count == 0) return (Streams[_lastStream], 1);
         _lastPitch = Pick(_pitches.Count, _lastPitch);
         return (Streams[_lastStream], _pitches[_lastPitch]);

@@ -34,7 +34,7 @@ internal static class DroneRenderingTests
             viewport.AddChild(new ColorRect { Color = new("080f1a"), Position = offset, Size = viewport.Size });
             var data = GameplayDefinitions.Current;
             var session = Guid.NewGuid();
-            var effects = new DronePresentationController();
+            var effects = new ConsumablePresentationController();
             viewport.AddChild(effects);
             effects.Initialize(VfxAssetProvider.Current);
             effects.Clear(0, session);
@@ -100,7 +100,7 @@ internal static class DroneRenderingTests
         return exit;
     }
 
-    private static void CheckHullPasses(DronePresentationController effects, Image before, int swarms)
+    private static void CheckHullPasses(ConsumablePresentationController effects, Image before, int swarms)
     {
         var renderer = effects.GetNode<MultiMeshInstance2D>("Drones");
         var mesh = renderer.Multimesh;
@@ -171,7 +171,7 @@ internal static class DroneRenderingTests
         ship.Teleport(game.Universe!.SpawnPosition, 0, Vector2.Zero);
         await session.Frame();
         var sync = network.SynchronizationCoordinator!;
-        var effects = world.GetNode<DronePresentationController>("DroneEffects");
+        var effects = world.GetNode<ConsumablePresentationController>("ConsumableEffects");
         var mesh = effects.GetNode<MultiMeshInstance2D>("Drones");
         var voice = effects.GetNode<AudioStreamPlayer2D>("DroneVoice0");
         var equipment = ship.EquipmentController;
@@ -180,7 +180,7 @@ internal static class DroneRenderingTests
         Assert.That(ship.AbilitySelection.TryGetSource(ability, out var source), Is.True);
         ship.ShipRuntime.SetHealthCurrent(50);
         var launches = 0;
-        network.DroneLaunchReceived += launch => launches++;
+        network.ConsumableUseReceived += launch => launches++;
         var start = sync.CompletedTick;
         network.ActivateAbility(ability, ship.EntityId, source);
         var bus = AudioServer.GetBusIndex(AudioSettings.AbilitiesBus);
@@ -231,7 +231,7 @@ internal static class DroneRenderingTests
             viewport.AddChild(new ColorRect { Color = new("080f1a"), Size = viewport.Size });
             var data = GameplayDefinitions.Current;
             var session = Guid.NewGuid();
-            var effects = new DronePresentationController();
+            var effects = new ConsumablePresentationController();
             viewport.AddChild(effects);
             effects.Initialize(VfxAssetProvider.Current);
             effects.Clear(0, session);

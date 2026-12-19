@@ -147,6 +147,19 @@ AbilityDefinitions:
   - disrupted
   - silenced
   Icon: IconsOne.Misc.MedkitMedicineHealthPickup
+- Id: restoreEnergy
+  DisplayName: Restore Energy
+  Description: "Restore up to 10% of your maximum stored energy."
+  TargetingId: self
+  Targets: [Self]
+  EffectId: restoreEnergy
+  Activation: Instant
+  BlockedByConditions:
+  - dead
+  - disabled
+  - disrupted
+  - silenced
+  Icon: IconsTwo.Priorblue.BatteryPlus
 - Id: overheating
   DisplayName: Overheating
   Description: "Boost attack speed by 50% for five seconds, followed by a 75% penalty for 2.5 seconds."

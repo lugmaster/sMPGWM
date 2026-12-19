@@ -15,15 +15,16 @@ public sealed class VfxAssetProviderTests
         {
             MuzzleCapacity = 512, TracerCapacity = 512, ImpactCapacity = 512
         };
-        WeaponPresentationDefinition[] profiles = [weapon, weapon, weapon, weapon, weapon with { ImpactCapacity = 255 }];
+        const int remaining = 255 - KitEffectPool.Capacity;
+        WeaponPresentationDefinition[] profiles = [weapon, weapon, weapon, weapon, weapon with { ImpactCapacity = remaining }];
         VfxAssetProvider Prepare() => new([data.Explosions.All[0]], profiles, [data.ToolPresentations.All[0]]);
         Assert.That(Prepare().PoolNodeCount, Is.EqualTo(VfxAssetProvider.MaxPoolNodes));
-        profiles[^1] = profiles[^1] with { ImpactCapacity = 256 };
+        profiles[^1] = profiles[^1] with { ImpactCapacity = remaining + 1 };
         var error = Assert.Throws<InvalidOperationException>(() => Prepare());
         Assert.That(error!.Message, Does.Contain("8193").And.Contain("8192"));
 
         var assets = VfxAssetProvider.Current;
-        Assert.That(assets.PoolNodeCount, Is.EqualTo(3361));
+        Assert.That(assets.PoolNodeCount, Is.EqualTo(3361 + KitEffectPool.Capacity));
     }
 
     [Test]
@@ -191,21 +192,39 @@ public sealed class VfxAssetProviderTests
     }
 
     [Test]
+    public void KitSoundsCycleInOrderAndSharePreparedStreamsAcrossSessions()
+    {
+        var sound = VfxAssetProvider.Current.GetSound(GameplayDefinitions.Current.SoundEffects.Kits);
+        var sequence = sound.CreateSequence();
+        Assert.That(sequence.Streams, Is.SameAs(sound.Streams));
+        for (var i = 0; i < 7; i++)
+        {
+            var (stream, pitch) = sequence.Next();
+            Assert.That(stream, Is.SameAs(sound.Streams[i % 3]));
+            Assert.That(pitch, Is.EqualTo(1));
+        }
+        Assert.That(sound.CreateSequence().Next().Stream, Is.SameAs(sound.Streams[0]));
+    }
+
+    [Test]
     public void RepeatedSoundSelectionUsesOnlyPreparedStreamsWithoutAllocating()
     {
         var provider = VfxAssetProvider.Current;
         var fire = GameplayDefinitions.Current.WeaponPresentations.GetById("laser_standard").FireSound;
         var smg = GameplayDefinitions.Current.WeaponPresentations.GetById("smg_standard").FireSound;
+        var kits = provider.GetSound(GameplayDefinitions.Current.SoundEffects.Kits).CreateSequence();
         for (var i = 0; i < 100; i++)
         {
             provider.GetSound(fire).Next();
             provider.GetSound(smg).Next();
+            kits.Next();
         }
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var i = 0; i < 10000; i++)
         {
             provider.GetSound(fire).Next();
             provider.GetSound(smg).Next();
+            kits.Next();
         }
         Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero);
     }

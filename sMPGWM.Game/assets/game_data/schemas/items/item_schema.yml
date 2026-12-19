@@ -926,6 +926,7 @@ definitions:
     - DisplayName
     - Description
     - CategoryId
+    - EffectColor
     - Abilities
     - Mass
     if:
@@ -935,13 +936,11 @@ definitions:
     then:
       required:
       - Targets
-      - DroneColor
     else:
       not:
         anyOf:
         - required: [Targets]
         - required: [AffectedTargets]
-        - required: [DroneColor]
     not:
       required:
       - CanStack
@@ -958,8 +957,8 @@ definitions:
         enum:
         - drone
         - kit
-      DroneColor:
-        description: Drone lights and laser color in RGB, with each channel from 0 to 1.
+      EffectColor:
+        description: RGB color for kit particles or drone lights and lasers, with each channel from 0 to 1.
         type: array
         minItems: 3
         maxItems: 3

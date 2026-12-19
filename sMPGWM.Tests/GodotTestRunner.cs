@@ -22,6 +22,7 @@ public static class GodotTestRunner
             case "shield": return await ShieldRenderingTests.Run(reportPath);
             case "thruster": return await ThrusterRenderingTests.Run(reportPath);
             case "drone": return await DroneRenderingTests.Run(reportPath);
+            case "kit": return await KitRenderingTests.Run(reportPath);
             case "drone-host": return await DroneRenderingTests.RunHost(host, reportPath);
             case "asteroid": return await AsteroidRenderingTests.Run(reportPath);
             case null: break;

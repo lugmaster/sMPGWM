@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
 
 namespace sMPGWM.Scripts.VfxSystem;
 
@@ -16,6 +17,8 @@ public sealed class VfxAssetProvider
     private readonly WeaponPresentationProfile[] _weapons;
     private readonly ToolPresentationProfile[] _tools;
     private DronePresentationProfile?[] _drones = [];
+    private Color?[] _kitColors = [];
+    internal PreparedKitParticles KitParticles { get; }
     internal ShaderMaterial DroneMaterial { get; }
     internal QuadMesh DroneQuad { get; } = new() { Size = Vector2.One };
     public static VfxAssetProvider Current => _current ?? throw new InvalidOperationException("VFX assets have not been prepared.");
@@ -28,6 +31,10 @@ public sealed class VfxAssetProvider
         if (_current != null) return;
         var assets = new VfxAssetProvider(data.Explosions.All, data.WeaponPresentations.All, data.ToolPresentations.All);
         assets._drones = DronePresentationProfile.Prepare(data);
+        assets._kitColors = new Color?[data.Items.All.Count];
+        for (var i = 0; i < assets._kitColors.Length; i++)
+            if (data.Items.All[i] is ConsumableItemDefinition { CategoryId: "kit" } kit)
+                assets._kitColors[i] = kit.EffectColor;
         foreach (var sound in data.SoundEffects.All) assets.PrepareSound(sound);
         foreach (var turret in data.TurretPresentations.All) assets.Load<Texture2D>(turret.TexturePath);
         _current = assets;
@@ -37,7 +44,7 @@ public sealed class VfxAssetProvider
         IReadOnlyList<WeaponPresentationDefinition> presentations, IReadOnlyList<ToolPresentationDefinition> tools)
     {
         // A single MultiMeshInstance2D holds all drone, beam and impact quads.
-        var nodes = 1 + ShotPresentationController.ShieldCapacity +
+        var nodes = 1 + KitEffectPool.Capacity + ShotPresentationController.ShieldCapacity +
             (long)explosions.Count * ExplosionPresentationController.CapacityPerAnimation;
         foreach (var weapon in presentations)
         {
@@ -49,6 +56,8 @@ public sealed class VfxAssetProvider
         nodes += 2L * tools.Count * ToolPresentationController.Capacity;
         ValidateBudget(nodes);
         DroneMaterial = new ShaderMaterial { Shader = LoadCanvasShader("res://assets/shaders/drone.gdshader") };
+        KitParticles = new(Load<Shader>("res://assets/shaders/kit_rise.gdshader"),
+            LoadCanvasShader("res://assets/shaders/kit_spark.gdshader"));
         _weapons = new WeaponPresentationProfile[presentations.Count];
         for (var i = 0; i < _weapons.Length; i++)
         {
@@ -100,6 +109,7 @@ public sealed class VfxAssetProvider
     public ToolPresentationProfile GetToolProfile(int index) => _tools[index];
     internal DronePresentationProfile? GetDroneProfile(int item) =>
         (uint)item < _drones.Length ? _drones[item] : null;
+    internal Color? GetKitColor(int item) => (uint)item < _kitColors.Length ? _kitColors[item] : null;
     public PreparedSoundEffect GetSound(SoundEffectDefinition definition) => _sounds[definition];
     internal Texture2D GetTurretTexture(TurretPresentationDefinition definition) => (Texture2D)_resources[definition.TexturePath];
 

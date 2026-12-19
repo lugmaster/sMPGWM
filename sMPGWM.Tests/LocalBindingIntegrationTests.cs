@@ -68,6 +68,9 @@ public sealed class LocalBindingIntegrationTests
         }
     }
 
+    [TestCase("health_kit", false)]
+    [TestCase("shield_kit", false)]
+    [TestCase("energy_kit", false)]
     [TestCase("weapon_kit", false)]
     [TestCase("mining_kit", false)]
     [TestCase("repair_drone", true)]
@@ -85,6 +88,10 @@ public sealed class LocalBindingIntegrationTests
             while (slot < inventory.Capacity && inventory.InventorySnapshot.Slots[slot]?.DefinitionId != id) slot++;
             Assert.That(slot, Is.LessThan(inventory.Capacity));
             var item = inventory.InventorySnapshot.Slots[slot]!;
+            var quantity = item.Count;
+            if (id == "health_kit") ship.ShipRuntime.SetHealthCurrent(10);
+            if (id == "shield_kit") ship.ShipRuntime.SetShieldCurrent(10);
+            if (id == "energy_kit") ship.ShipRuntime.TrySpendEnergy(ship.ShipRuntime.Energy.Current);
             var hotbar = session.ItemHotbarController;
             var transfers = (InventoryEquipmentTransferService)CanvasBinding(canvas, "_transfers")!;
             var edit = transfers.OpenEditSession();
@@ -102,7 +109,9 @@ public sealed class LocalBindingIntegrationTests
                 return;
             }
             session.NetworkManager.SynchronizationCoordinator!._PhysicsProcess(1d / 60);
-            Assert.That(ship.ShipRuntime.ActiveBehaviours[0].DefinitionId, Is.EqualTo(item.GetAbility(0).AbilityId));
+            Assert.That(inventory.InventorySnapshot.Slots[slot]?.Count ?? 0, Is.EqualTo(quantity - 1));
+            if (id is "weapon_kit" or "mining_kit")
+                Assert.That(ship.ShipRuntime.ActiveBehaviours[0].DefinitionId, Is.EqualTo(item.GetAbility(0).AbilityId));
         });
     }
 

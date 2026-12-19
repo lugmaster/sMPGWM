@@ -14,6 +14,7 @@ public sealed class SoundEffectDefinitions : DefinitionSet<SoundEffectDefinition
     public SoundEffectDefinition Landing { get; }
     public SoundEffectDefinition TakeOff { get; }
     public SoundEffectDefinition Drones { get; }
+    public SoundEffectDefinition Kits { get; }
 
     internal SoundEffectDefinitions(JObject document)
         : base(CatalogueParser.Parse(document, Source, row => new SoundEffectDefinition(Text(row, "Id"),
@@ -27,5 +28,6 @@ public sealed class SoundEffectDefinitions : DefinitionSet<SoundEffectDefinition
         Landing = RequiredReference(ship, "LandingId", this);
         TakeOff = RequiredReference(ship, "TakeOffId", this);
         Drones = RequiredReference(ship, "DronesId", this);
+        Kits = RequiredReference(ship, "KitsId", this);
     }
 }

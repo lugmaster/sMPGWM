@@ -107,7 +107,7 @@ public partial class NetworkManager
         PublishItemChanges();
         PublishWeaponStates(tick);
         PublishGameplayDeltas();
-        PublishDroneLaunches();
+        PublishConsumableUses();
         PublishScannerSummaries();
     }
 

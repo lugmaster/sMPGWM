@@ -146,24 +146,21 @@ public sealed class ItemDefinitionSchemaTests
         Assert.That(() => Parse(cannon), Throws.InstanceOf<ArgumentException>().With.Message.Contains("AffectedTargets"));
     }
 
-    [Test]
-    public void OnlyDronesRequireAnRgbColor()
+    [TestCase("repair_drone")]
+    [TestCase("weapon_kit")]
+    public void ConsumablesRequireAnRgbEffectColor(string id)
     {
-        var document = Read("consumable");
-        var drone = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
-        var kit = GameplayTestData.Find((JArray)document["Items"]!, "weapon_kit");
-        drone.Remove("DroneColor");
+        var document = OneItem("consumable", id);
+        var item = (JObject)document["Items"]![0]!;
+        item.Remove("EffectColor");
         AssertRejected(document, "consumable");
-        drone["DroneColor"] = new JArray(1, 0);
+        item["EffectColor"] = new JArray(1, 0);
         AssertRejected(document, "consumable");
-        drone["DroneColor"] = new JArray(0, 1.01, 1);
+        item["EffectColor"] = new JArray(0, 1.01, 1);
         AssertRejected(document, "consumable");
-        drone["DroneColor"] = new JArray(0, 0.5, 1);
+        item["EffectColor"] = new JArray(0, 0.5, 1);
         var definitions = AssertAccepted(document, "consumable");
-        Assert.That(((ConsumableItemDefinition)definitions["repair_drone"]).DroneColor, Is.EqualTo(new Godot.Color(0, .5f, 1)));
-        Assert.That(((ConsumableItemDefinition)definitions["weapon_kit"]).DroneColor.A, Is.Zero);
-        kit["DroneColor"] = new JArray(0, 1, 0);
-        AssertRejected(document, "consumable");
+        Assert.That(((ConsumableItemDefinition)definitions[id]).EffectColor, Is.EqualTo(new Godot.Color(0, .5f, 1)));
     }
 
     [Test]

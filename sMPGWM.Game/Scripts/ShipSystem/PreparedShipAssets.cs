@@ -11,6 +11,7 @@ internal sealed class PreparedShipAssets
     internal Rect2 ColliderBounds { get; }
     internal float ColliderRadiusSquared { get; }
     internal DroneHull DroneHull { get; }
+    internal float KitScale { get; }
 
     internal PreparedShipAssets(Texture2D texture, Vector2[] collider, Texture2D shieldMask, Image hull)
     {
@@ -24,6 +25,8 @@ internal sealed class PreparedShipAssets
             ColliderRadiusSquared = Mathf.Max(ColliderRadiusSquared, point.LengthSquared());
         }
         ColliderBounds = bounds;
-        DroneHull = new(hull, Mathf.Sqrt(ColliderRadiusSquared));
+        var radius = Mathf.Sqrt(ColliderRadiusSquared);
+        DroneHull = new(hull, radius);
+        KitScale = Mathf.Clamp(radius / 60, .65f, 2);
     }
 }

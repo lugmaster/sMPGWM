@@ -102,7 +102,6 @@ class CatalogTests(unittest.TestCase):
             item['CategoryId'] = category
             if category == 'kit':
                 del item['Targets']
-                del item['DroneColor']
             for skill in allowed + invalid + ('psionic_drain', 'shortRangeTeleport', 'cloak'):
                 with self.subTest(category=category, skill=skill):
                     item['Abilities'][0]['AbilityId'] = skill

@@ -4,7 +4,7 @@ Items:
 - Id: salvage_drones
   DisplayName: Salvage Drones
   CategoryId: drone
-  DroneColor: [1, 0.91, 0.52]
+  EffectColor: [1, 0.91, 0.52]
   Targets: [Self, Allied, Neutral, Enemy]
   Description: "Revive any eligible wreck in range with up to 50 health."
   StackLimit: 100
@@ -16,7 +16,7 @@ Items:
 - Id: repair_drone
   DisplayName: Repair Drone
   CategoryId: drone
-  DroneColor: [0.18, 1, 0.42]
+  EffectColor: [0.18, 1, 0.42]
   Targets: [Self, Allied, Neutral, Enemy]
   Description: "Restore up to 35 health to any living ship in range, including your own."
   StackLimit: 10
@@ -28,7 +28,7 @@ Items:
 - Id: shield_stabilizing_drone
   DisplayName: Shield Stabilizing Drone
   CategoryId: drone
-  DroneColor: [0.15, 0.57, 1]
+  EffectColor: [0.15, 0.57, 1]
   Targets: [Self, Allied, Neutral, Enemy]
   Description: "Give any living ship in range 50 extra shield capacity for 30 seconds. Normal recharge fills it."
   StackLimit: 100
@@ -40,7 +40,7 @@ Items:
 - Id: disrupter_drone
   DisplayName: Disrupter Drone
   CategoryId: drone
-  DroneColor: [0.54, 0.12, 0.86]
+  EffectColor: [0.54, 0.12, 0.86]
   Targets: [Self, Allied, Neutral, Enemy]
   Description: "Disrupt any living mechanical ship in range for 1.5 seconds."
   StackLimit: 100
@@ -52,7 +52,7 @@ Items:
 - Id: sabotage_drone
   DisplayName: Sabotage Drone
   CategoryId: drone
-  DroneColor: [0.92, 0.28, 0.04]
+  EffectColor: [0.92, 0.28, 0.04]
   Targets: [Self, Allied, Neutral, Enemy]
   Description: "Reduce energy production on any living ship in range by 25% for 2.5 seconds."
   StackLimit: 100
@@ -64,7 +64,7 @@ Items:
 - Id: battery_drones
   DisplayName: Battery Drones
   CategoryId: drone
-  DroneColor: [1, 0.77, 0.02]
+  EffectColor: [1, 0.77, 0.02]
   Targets: [Self, Allied, Neutral, Enemy]
   Description: "Boost energy production on any living ship in range by 25% for 2.5 seconds."
   StackLimit: 100
@@ -73,9 +73,45 @@ Items:
   - AbilityId: energyProductionSurge
     CooldownMs: 3000
     Costs: []
+- Id: health_kit
+  DisplayName: Health Kit
+  CategoryId: kit
+  Icon: IconsTwo.Delapouite.FirstAidKit
+  EffectColor: [0.12, 1, 0.32]
+  Description: "Restore up to 35 health to your ship."
+  StackLimit: 100
+  Mass: 1
+  Abilities:
+  - AbilityId: raiseHealth
+    CooldownMs: 3000
+    Costs: []
+- Id: shield_kit
+  DisplayName: Shield Kit
+  CategoryId: kit
+  Icon: IconsTwo.Delapouite.HealingShield
+  EffectColor: [0.12, 0.48, 1]
+  Description: "Restore up to 50% of your maximum shield. Requires an active shield outside downtime."
+  StackLimit: 100
+  Mass: 1
+  Abilities:
+  - AbilityId: shieldRecharge
+    CooldownMs: 3000
+    Costs: []
+- Id: energy_kit
+  DisplayName: Energy Kit
+  CategoryId: kit
+  EffectColor: [1, 0.85, 0.04]
+  Description: "Restore up to 10% of your maximum stored energy."
+  StackLimit: 100
+  Mass: 1
+  Abilities:
+  - AbilityId: restoreEnergy
+    CooldownMs: 3000
+    Costs: []
 - Id: weapon_kit
   DisplayName: Weapon Kit
   CategoryId: kit
+  EffectColor: [1, 0.09, 0.06]
   Description: "Boost your own attack speed by 50% for five seconds, followed by a 75% penalty for 2.5 seconds."
   StackLimit: 100
   Mass: 1
@@ -86,6 +122,7 @@ Items:
 - Id: mining_kit
   DisplayName: Mining Kit
   CategoryId: kit
+  EffectColor: [0.68, 0.16, 1]
   Description: "Increase your own mining efficiency by 20 percentage points for ten seconds."
   StackLimit: 100
   Mass: 1

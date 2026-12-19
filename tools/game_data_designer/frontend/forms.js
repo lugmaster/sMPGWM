@@ -66,14 +66,12 @@ export function createForm(container, {
                     delete parent.AffectedTargets;
                 }
             }
-            if (path.at(-1) === 'CategoryId' && parent === data && schema.properties?.DroneColor) {
+            if (path.at(-1) === 'CategoryId' && parent === data && schema.properties?.EffectColor) {
                 if (replacement === 'kit') {
                     delete parent.Targets;
                     delete parent.AffectedTargets;
-                    delete parent.DroneColor;
                 } else if (replacement === 'drone') {
                     parent.Targets ??= defaultValue(schema.properties.Targets, rootSchema);
-                    parent.DroneColor ??= defaultValue(schema.properties.DroneColor, rootSchema);
                 }
             }
             if (enemyWeapon && parent === data.Weapon && path.at(-1) === 'SupplyMode') {
@@ -322,7 +320,7 @@ export function createForm(container, {
             && !(hideRange && key === 'Range')
             && !(hideMagazine && magazineFields.includes(key))
             && !(current.EngineMode === 'simple' && complexEngineFields.includes(key))
-            && !(current.CategoryId === 'kit' && (targetFields.includes(key) || key === 'DroneColor'))
+            && !(current.CategoryId === 'kit' && targetFields.includes(key))
             && !(current.DeliveryType === 'HitScan' && (key === 'ProjectileId' || key === 'AffectedTargets'))
             && relationOptions(pathPrefix.concat(path, key), data)?.length !== 0);
         if (missing.length) {

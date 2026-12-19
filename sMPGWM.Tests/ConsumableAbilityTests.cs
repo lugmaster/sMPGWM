@@ -134,12 +134,12 @@ public sealed class ConsumableAbilityTests
     }
 
     [Test]
-    public void DevelopmentLoadoutSeedsAllEightConsumables()
+    public void DevelopmentLoadoutSeedsAllConsumables()
     {
         using var context = new ShipItemTestContext();
         new DevelopmentLoadout().Equip(context.PlayerSession.ControlledShip!, context.InventoryController);
         foreach (var id in new[] { "salvage_drones", "repair_drone", "shield_stabilizing_drone", "disrupter_drone",
-                     "sabotage_drone", "battery_drones", "weapon_kit", "mining_kit" })
+                     "sabotage_drone", "battery_drones", "health_kit", "shield_kit", "energy_kit", "weapon_kit", "mining_kit" })
         {
             var quantity = 0;
             foreach (var item in context.InventoryController.InventorySnapshot.Slots)

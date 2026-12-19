@@ -15,7 +15,7 @@ internal sealed record DronePresentationProfile(Color Tint, long DurationTicks, 
             if (data.Items.All[i] is not ConsumableItemDefinition { CategoryId: "drone" } drone) continue;
             if (!data.AbilityDefinitions.TryGetPlan(drone.Abilities[0].AbilityId, out var plan)) continue;
             var behaviour = plan.Behaviour;
-            profiles[i] = new(drone.DroneColor, behaviour?.DurationTicks ?? 2 * SimulationTiming.StepsPerSecond,
+            profiles[i] = new(drone.EffectColor, behaviour?.DurationTicks ?? 2 * SimulationTiming.StepsPerSecond,
                 behaviour?.Definition.Id);
         }
         return profiles;

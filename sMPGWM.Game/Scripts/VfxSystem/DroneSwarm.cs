@@ -26,7 +26,7 @@ internal sealed class DroneSwarm
     internal long Sequence { get; private set; }
     internal bool Local { get; private set; }
 
-    internal void Start(in AcceptedDroneLaunch launch, DronePresentationProfile profile,
+    internal void Start(in AcceptedConsumableUse launch, DronePresentationProfile profile,
         ShipController caster, ShipController target, bool local)
     {
         Sequence = launch.Sequence;
@@ -49,15 +49,11 @@ internal sealed class DroneSwarm
         _target = null!;
     }
 
-    private static bool Visible(ShipController ship, ShipRuntime? observer) =>
-        GodotObject.IsInstanceValid(ship) && !ship.IsQueuedForDeletion() && ship.IsVisibleInTree() &&
-        (ship.LocallyControlled || ship.ShipRuntime.IsVisibleTo(observer));
-
     internal bool Present(double tick, ShipRuntime? observer, Rect2 view, DroneBatch batch, DroneSoundPool sounds, int slot)
     {
         var elapsed = tick - _tick;
         if (elapsed < 0) return true;
-        if (elapsed >= _profile.DurationTicks || !Visible(_target, observer)) return false;
+        if (elapsed >= _profile.DurationTicks || !ConsumablePresentationController.VisibleTo(_target, observer)) return false;
         var runtime = _target.ShipRuntime;
         // A launch may precede the replicated revive or status change.
         if (runtime.AuthoritativeTick >= _tick && (!runtime.IsAlive ||
@@ -67,7 +63,7 @@ internal sealed class DroneSwarm
         var age = (float)(elapsed * SimulationTiming.DeltaSeconds);
         if (_caster != null)
         {
-            if (!Visible(_caster, observer)) return false;
+            if (!ConsumablePresentationController.VisibleTo(_caster, observer)) return false;
             if (elapsed <= 3) _origin = _caster.ShipPresentation.Visuals.GlobalTransform * _caster.ShipRuntime.ToolFixturePoint;
             _caster = null;
             _flight = Mathf.Clamp(.24f + _origin.DistanceTo(target.Origin) / 1150, .24f, .74f);

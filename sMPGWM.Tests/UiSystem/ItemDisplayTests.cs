@@ -103,7 +103,11 @@ public class ItemDisplayTests
     {
         (string Item, string Hint)[] cases =
         [
+            ("health_kit", "Targets: Self"),
+            ("shield_kit", "Targets: Self"),
+            ("energy_kit", "Targets: Self"),
             ("weapon_kit", "Targets: Self"),
+            ("mining_kit", "Targets: Self"),
             ("psionic_runtime_delayed_explosion", "Targets: Enemy"),
             ("psionic_runtime_delayed_explosion", "Area affects: Enemy"),
             ("psionic_runtime_psionic_drain", "Targets: world point"),

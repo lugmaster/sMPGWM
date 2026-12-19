@@ -44,9 +44,11 @@ internal static class CombatPresentationProfile
         var networkTimes = new double[frames / SimulationTiming.StepsPerNetworkTick];
         var effects = new ShotPresentationController();
         var tools = new ToolPresentationController();
+        var consumables = new ConsumablePresentationController();
         var explosions = new ExplosionPresentationController();
         world.AddChild(effects);
         world.AddChild(tools);
+        world.AddChild(consumables);
         world.AddChild(explosions);
         var memory = Performance.GetMonitor(Performance.Monitor.MemoryStatic);
         var managed = GC.GetAllocatedBytesForCurrentThread();
@@ -54,8 +56,10 @@ internal static class CombatPresentationProfile
         effects.Initialize(assets);
         explosions.Initialize();
         tools.Initialize(assets);
+        consumables.Initialize(assets);
         effects.Clear(0, session);
         tools.Clear(0, session);
+        consumables.Clear(0, session);
         var prepareMs = Elapsed(start);
         managed = GC.GetAllocatedBytesForCurrentThread() - managed;
         memory = Performance.GetMonitor(Performance.Monitor.MemoryStatic) - memory;
@@ -96,12 +100,20 @@ internal static class CombatPresentationProfile
             warmup.QueueFree();
             await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
             var contact = new Vector2(32, 0);
+            var kit = GameplayDefinitions.Current.Items.GetIndexById("weapon_kit");
             var first = Stopwatch.GetTimestamp();
             var previous = first;
             var firstSubmitMs = 0d;
             for (var frame = 0; frame < frames; frame++)
             {
                 var tick = frame + SimulationTiming.StepsPerNetworkTick;
+                if (frame == 0)
+                    for (var i = 0; i < players; i++)
+                    {
+                        var ship = owners[i].ControlledShip!;
+                        consumables.Enqueue(new(session, tick, i + 1, i + 1, i + 1, kit, ship.Position), ship, ship, i == 0);
+                    }
+                consumables.Advance(tick, tick, owners[0].ControlledShip!.ShipRuntime);
                 var aim = Stopwatch.GetTimestamp();
                 world.StationPool.AimTurrets(world);
                 aimTimes[frame] = Elapsed(aim);
@@ -166,6 +178,8 @@ internal static class CombatPresentationProfile
             Assert.That(impacts.HighWater, Is.EqualTo(impacts.Capacity));
             Assert.That(shots.Preempted + impacts.Preempted, Is.Positive);
             Assert.That(tools.Metrics(0).HighWater, Is.Positive);
+            Assert.That(consumables.KitMetrics.HighWater, Is.EqualTo(players));
+            Assert.That(consumables.KitMetrics.Active, Is.Zero);
             var measurements = $"Combat profile {RenderingServer.GetVideoAdapterName()} {RenderingServer.GetCurrentRenderingDriverName()}, " +
                 $"{players} ships, {stations} stations, {frames} frames\n" +
                 $"Pool setup {assets.PoolNodeCount} nodes in {prepareMs:F2} ms, Godot static delta {memory / 1048576:F2} MiB, " +
@@ -173,7 +187,7 @@ internal static class CombatPresentationProfile
                 $"Loading draw {warmupMs:F3} ms, first volley submission {firstSubmitMs:F3} ms, first combat frame {frameTimes[0]:F3} ms, " +
                 $"subsequent frames {Stats(frameTimes)}, " +
                 $"turret aim {Stats(aimTimes)}, host snapshot and event encoding {Stats(networkTimes)}\n" +
-                $"Peak muzzle/tracer/impact/shield {muzzle.HighWater}/{tracer.HighWater}/{impact.HighWater}/{effects.ShieldMetrics.HighWater}, " +
+                $"Peak muzzle/tracer/impact/shield/kits {muzzle.HighWater}/{tracer.HighWater}/{impact.HighWater}/{effects.ShieldMetrics.HighWater}/{consumables.KitMetrics.HighWater}, " +
                 $"peak voices {shots.HighWater}/{impacts.HighWater}, weapons/impacts dropped {shots.WeaponsDropped}/{impacts.ImpactsDropped}, " +
                 $"culled {shots.Culled + impacts.Culled}, preempted {shots.Preempted + impacts.Preempted}";
             File.WriteAllText(reportPath, new XElement("test-run", new XAttribute("passed", 1),

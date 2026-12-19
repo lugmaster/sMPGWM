@@ -20,6 +20,7 @@ internal static class PresentationTransportScenario
         var point = new Vector2(26, -3);
         var lostPoint = new Vector2(-21, 7);
         var drone = GameplayDefinitions.Current.Items.GetIndexById("repair_drone");
+        var kit = GameplayDefinitions.Current.Items.GetIndexById("energy_kit");
         if (mode == "server")
         {
             var player = world.LocalParticipant!.ControlledShip!;
@@ -43,7 +44,9 @@ internal static class PresentationTransportScenario
             network.StageShot(new AcceptedShot(sync.Session, sync.CompletedTick, 123, network.GetNetworkEntityIndex(shooter.EntityId),
                 0, 1, profile, 0, shooter.GlobalPosition, target.ToGlobal(point), Vector2.Right, true, true)
                 { ShieldImpact = Hit(point) });
-            network.StageDroneLaunch(new(sync.CompletedTick, 17, player.EntityId, target.EntityId, drone,
+            network.StageConsumableUse(new(sync.CompletedTick, 17, player.EntityId, target.EntityId, drone,
+                player.GlobalTransform * player.ShipRuntime.ToolFixturePoint));
+            network.StageConsumableUse(new(sync.CompletedTick, 18, player.EntityId, player.EntityId, kit,
                 player.GlobalTransform * player.ShipRuntime.ToolFixturePoint));
             world.DestroyEntity(shooter.EntityId);
             await session.Until(() => File.Exists(recovering), "client requests movement recovery");
@@ -78,8 +81,12 @@ internal static class PresentationTransportScenario
         var sawLiveShot = false;
         var sawLostShot = false;
         var launches = 0;
-        network.DroneLaunchReceived += launch =>
+        var kits = 0;
+        network.ConsumableUseReceived += launch =>
         {
+            if (launch.Session == sync.Session && launch.Sequence == 18 && launch.ItemIndex == kit &&
+                network.ResolveNetworkEntity(launch.Caster) == world.Players[1].ControlledShip!.EntityId &&
+                launch.Caster == launch.Target) kits++;
             if (launch.Session == sync.Session && launch.Sequence == 17 && launch.ItemIndex == drone &&
                 network.ResolveNetworkEntity(launch.Caster) == world.Players[1].ControlledShip!.EntityId &&
                 network.ResolveNetworkEntity(launch.Target) == ship.EntityId) launches++;
@@ -99,8 +106,8 @@ internal static class PresentationTransportScenario
             sawHud |= grid.IsVisibleInTree() && grid.GetChildCount() != 0 &&
                 grid.GetChild<Control>(0).TooltipText.StartsWith("Shield Block", StringComparison.Ordinal);
             if (Time.GetTicksMsec() > deadline)
-                throw new TimeoutException($"Client presentation failed. Shot={sawLiveShot}, drones={launches}, hit={sawHit}, ripple={sawRipple}, tint={sawTint}, HUD={sawHud}.");
-            return launches > 0 && sawLiveShot && sawHit && sawRipple && sawTint && sawHud && !world.Entities.ContainsKey(shooterId);
+                throw new TimeoutException($"Client presentation failed. Shot={sawLiveShot}, drones={launches}, kits={kits}, hit={sawHit}, ripple={sawRipple}, tint={sawTint}, HUD={sawHud}.");
+            return launches > 0 && kits > 0 && sawLiveShot && sawHit && sawRipple && sawTint && sawHud && !world.Entities.ContainsKey(shooterId);
         }, "confirmed flash, shield ripple, block tint and HUD icon");
 
         var previousHit = ship.ShipRuntime.LastHitRevision;
@@ -119,6 +126,7 @@ internal static class PresentationTransportScenario
         if (sawLostShot || shield.GetInstanceShaderParameter("hit_c").AsVector2() != Vector2.Zero)
             throw new InvalidOperationException("The dropped shot arrived or a shield contact was presented twice.");
         if (launches != 1) throw new InvalidOperationException("A drone launch was presented twice.");
+        if (kits != 1) throw new InvalidOperationException("A kit was presented twice.");
         File.WriteAllText(done, "");
     }
 }

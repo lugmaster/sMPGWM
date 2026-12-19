@@ -160,8 +160,8 @@ public partial class NetworkManager
     public void ClearShotPresentation(Guid session, long cutoff)
     {
         ClearToolPulses(session, cutoff);
-        _stagedDroneCount = 0;
-        _droneSequences.Clear(session, cutoff);
+        _stagedConsumableCount = 0;
+        _consumableSequences.Clear(session, cutoff);
         _stagedProjectileCount = 0;
         _projectileQueue.Clear(session, cutoff);
         if (_shotSession != session) { _entityRegistry.Clear(); _hasEntityMap = false; }
@@ -182,6 +182,6 @@ public partial class NetworkManager
         ShotReceived = null; ShotPresentationCleared = null;
         ProjectileReceived = null; VisitProjectiles = null;
         ToolPulseReceived = null;
-        DroneLaunchReceived = null;
+        ConsumableUseReceived = null;
     }
 }

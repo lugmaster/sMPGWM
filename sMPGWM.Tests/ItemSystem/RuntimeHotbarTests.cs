@@ -239,7 +239,7 @@ public sealed class RuntimeHotbarTests
             "psionic_runtime_disruptive_explosion", "psionic_runtime_remove_disrupted", "psionic_runtime_infection",
             "psionic_runtime_remove_infection", "psionic_runtime_delayed_explosion", "psionic_runtime_psionic_drain",
             "salvage_drones", "repair_drone", "shield_stabilizing_drone", "disrupter_drone", "sabotage_drone",
-            "battery_drones", "weapon_kit", "mining_kit"
+            "battery_drones", "health_kit", "shield_kit", "energy_kit", "weapon_kit", "mining_kit"
         }));
 
         var weapon = ItemCellAddress.Equipment("weapon_2");

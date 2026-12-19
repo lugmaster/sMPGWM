@@ -136,11 +136,13 @@ The `[audio]` section of [config.cfg](config/config.cfg) sets the default percen
 
 **Development builds currently reload defaults on startup.** To keep saved levels and modded playlists, set `reload_config_on_start = false` in the packaged [config.cfg](config/config.cfg) and any existing `user://config/config.cfg`. Edit `user://config/music.yml` and restart. Each list accepts 1–64 unique paths to Ogg Vorbis tracks. Use the exact case of imported paths under `res://assets/audio/music/` or put custom tracks under `user://music/` and list them as `user://music/my_track.ogg`. The playlist handles looping. A broken playlist disables music and logs the error.
 
-### Drone swarms
+### Kits and drone swarms
 
-Each accepted drone use launches six drones from the caster's tool fixture. They fan out and sweep across the moving hull at different speeds, firing short pulses as they pass. Set `DroneColor` in [consumable.yml](assets/game_data/entities/items/consumable.yml) to three RGB channels between 0 and 1. Instant repair and salvage use a two-second animation. Timed drones follow the configured behaviour lifetime and stop if the effect is removed. Gameplay applies at cast time.
+The host sends one event per accepted consumable use. Clients animate it locally, and a session reset or movement recovery clears the presentation. Joining a session does not replay earlier uses. Set `EffectColor` in [consumable.yml](assets/game_data/entities/items/consumable.yml) to three RGB channels between 0 and 1.
 
-Ship preparation samples opaque hull pixels for beam contacts. One prewarmed `MultiMeshInstance2D` draws up to 128 swarms with one shader quad per drone. The host sends a launch event per use. Clients animate it locally, and a session reset or movement recovery clears the presentation. Joining a session does not replay earlier launches.
+Kits always target your own ship. Health restores up to 35 health, shield restores up to half of maximum shield while active, and energy restores up to 10% of maximum stored energy. Each has a three-second cooldown. All five kits send a stream of particles upward for 1.4 seconds. The stream follows the ship as it moves and stays upright during turns. The 64 pooled GPU emitters share a baked spark texture and two shader materials.
+
+Each drone use launches six drones from the caster's tool fixture. They fan out and sweep across the moving hull at different speeds, firing short pulses as they pass. Instant repair and salvage use a two-second animation. Timed drones follow the configured behaviour lifetime and stop if the effect is removed. Ship preparation samples opaque hull pixels for beam contacts. One prewarmed `MultiMeshInstance2D` draws up to 128 swarms with one shader quad per drone.
 
 ### Explosions and sound effects
 
@@ -160,6 +162,8 @@ Each positional one-shot pool has 24 voices. Sounds at least 1,600 pixels from t
 The `ShipSounds` section assigns `ShieldDownId`, `ShieldRechargeId`, `ShieldUpId` and `WeaponSystemToggleId`. Ship and station shields repeat the recharge sound during downtime. Shield recovery, destruction or removal stops it. Weapon systems play the toggle sound on both activation and deactivation.
 
 `ShipSounds.DronesId` selects the servo clips for all drone types. Eight positional voices on the Abilities bus follow the nearest active swarms within 1,600 pixels. Each swarm uses one voice from launch until it expires or leaves audible range.
+
+`ShipSounds.KitsId` selects one group for all kits. Each audible kit use plays one clip on the Abilities bus, cycling through `SoundPaths` in order.
 
 All ships share `LandingId` for touchdown and `TakeOffId` for lift-off. Each entry in [ship_presentations.yml](assets/game_data/entities/ship_presentations.yml) selects its own `EngineMode` and engine sounds. The optional `Thrusters` list defines each nozzle by two inclusive pixel coordinates on the texture.
 
@@ -231,9 +235,9 @@ The shared `shader` tool profile uses a `ToolBeamEffect` scene with a `Polygon2D
 
 For local overrides, set `reload_config_on_start` to `false` and edit `user://config/gameplay/weapon_presentations.yml`. Restart the game to load changes. Multiplayer peers need matching YAML and schemas. Each collection supports up to 256 profiles because events carry the row index in one byte.
 
-Startup rejects catalogues requiring more than **8,192 pooled visual nodes**. Count the muzzle, tracer or projectile, and optional impact sprite capacities for each weapon profile. Add 320 shield arcs, 64 sprites per explosion, 192 copies of each beam scene including all its children, and one shared drone mesh node. The bundled definitions use 3,361 nodes, including 3,168 existing effect slots and 128 drone swarms. Texture sizes and audio memory vary independently.
+Startup rejects catalogues requiring more than **8,192 pooled visual nodes**. Count the muzzle, tracer or projectile, and optional impact sprite capacities for each weapon profile. Add 320 shield arcs, 64 sprites per explosion, 192 copies of each beam scene including all its children, 64 kit emitters and one shared drone mesh node. The bundled definitions use 3,425 nodes. Texture sizes and audio memory vary independently.
 
-During loading, an offscreen viewport draws the ship, shield, thruster, weapon, explosion, drone and beam samples once while the camera settles. It uses shared materials and leaves live effects and sound playback untouched. Drones, beams and weapons use the same local and remote presentation clocks.
+During loading, an offscreen viewport draws the ship, shield, thruster, weapon, explosion, kit, drone and beam samples once while the camera settles. It uses shared materials and leaves live effects and sound playback untouched. Kits, drones, beams and weapons use the same local and remote presentation clocks.
 
 ### Enemy ships
 
